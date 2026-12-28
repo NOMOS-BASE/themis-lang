@@ -3,7 +3,7 @@
 **Status:** Draft — 0.0.1; design input, does not change decisions
 **Date:** 29 December 2026
 **Document ID:** THEMIS-LANG-LDB-001 (non-normative design input)
-**Companion specifications:** [THEMIS-LANG-LDS-001](../spec/language/themis-language-design-spec.md), [THEMIS-INDEX-001](../spec/documentation-index.md)
+**Companion specifications:** [THEMIS-LANG-LDS-001](../../spec/language/themis-language-design-spec.md), [THEMIS-INDEX-001](../../spec/documentation-index.md)
 
 This brief synthesizes published evidence for the open design decisions of Themis Lang. It is design input only. The authoritative decision register remains [THEMIS-INDEX-001 §3] and, for language-domain rows, [THEMIS-LANG-LDS-001 §18]. Where this brief and a specification disagree, the specification wins.
 
