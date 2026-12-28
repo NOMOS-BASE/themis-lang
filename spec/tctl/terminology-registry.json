@@ -672,6 +672,405 @@
       "example": "Monomorphization must preserve source semantics and reject self-expanding instantiation with a diagnostic.",
       "status": "active",
       "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-032",
+      "canonical_term": "proof",
+      "definition": "A machine-checkable derivation object produced by a named proof checker, valid within stated assumptions and scope.",
+      "allowed_variants": [
+        "proof artifact",
+        "formal proof"
+      ],
+      "prohibited_terms": [
+        "test proof",
+        "informal proof",
+        "proof without scope"
+      ],
+      "related_terms": [
+        "proven_static",
+        "proven",
+        "trusted computing base"
+      ],
+      "example": "The proof artifact is valid within the declared assumptions and verifier scope.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-033",
+      "canonical_term": "static analysis",
+      "definition": "A compile-time or verifier-time computation over source or TIR that produces a result within a stated scope; it is conservative or exact within scope and is not a proof.",
+      "allowed_variants": [
+        "static analyzer result"
+      ],
+      "prohibited_terms": [
+        "static analysis equals proof",
+        "analyzer verdict is proof"
+      ],
+      "related_terms": [
+        "checked_static",
+        "proof",
+        "assurance status"
+      ],
+      "example": "The static analysis found no network operation in the analyzed scope, so the claim is checked_static.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-034",
+      "canonical_term": "test observation",
+      "definition": "A recorded outcome of executing a named corpus, seed and configuration; a test observation is not a proof and does not establish a universal property.",
+      "allowed_variants": [
+        "observed test result"
+      ],
+      "prohibited_terms": [
+        "test observation equals proof",
+        "tested for all inputs",
+        "sampling proves absence"
+      ],
+      "related_terms": [
+        "tested",
+        "assurance status",
+        "evidence"
+      ],
+      "example": "The test observation records the run id, corpus id and environment hashes.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-035",
+      "canonical_term": "assumption",
+      "definition": "A declared condition that is not discharged within verification scope and is accepted by a named policy; an assumption is not evidence.",
+      "allowed_variants": [
+        "explicit assumption"
+      ],
+      "prohibited_terms": [
+        "assumption equals evidence",
+        "hidden assumption",
+        "unstated precondition"
+      ],
+      "related_terms": [
+        "assumed",
+        "assurance status",
+        "assurance package"
+      ],
+      "example": "The report lists the assumption that the operating system enforces the declared permissions.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-036",
+      "canonical_term": "evidence",
+      "definition": "A record that supports an assurance claim, such as a proof artifact, analysis record, runtime check record or test observation, bound to a revision and scope.",
+      "allowed_variants": [
+        "evidence record",
+        "evidence reference"
+      ],
+      "prohibited_terms": [
+        "evidence equals proof",
+        "self-reported evidence",
+        "stale evidence accepted"
+      ],
+      "related_terms": [
+        "assurance claim",
+        "assurance package",
+        "proof"
+      ],
+      "example": "Every mandatory claim references evidence ids that resolve in the assurance package.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-037",
+      "canonical_term": "assurance package",
+      "definition": "The versioned machine-readable collection of assurance claims, evidence records, assumptions and coverage supplied to translator and policy consumers.",
+      "allowed_variants": [
+        "assurance bundle"
+      ],
+      "prohibited_terms": [
+        "translator produced evidence",
+        "assurance package from prose"
+      ],
+      "related_terms": [
+        "assurance claim",
+        "evidence",
+        "translator profile"
+      ],
+      "example": "Reports record the assurance package id and hash from the same revision as the TIR.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-038",
+      "canonical_term": "assurance status",
+      "definition": "One of the eight values proven_static, checked_static, checked_runtime, tested, assumed, unknown, rejected or not_applicable defined solely by the Assurance Specification; no other status value is permitted.",
+      "allowed_variants": [
+        "status value"
+      ],
+      "prohibited_terms": [
+        "generic pass state",
+        "single verified boolean",
+        "made-up status"
+      ],
+      "related_terms": [
+        "assurance claim",
+        "proven_static",
+        "not_applicable"
+      ],
+      "example": "The report preserves the assurance status of each claim and does not collapse it into a pass state.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-039",
+      "canonical_term": "claim",
+      "definition": "A structured record with id, subject, statement, claim kind, assurance status, evidence references, coverage, limitations and revision identity; a policy decision is not an assurance status.",
+      "allowed_variants": [
+        "structured claim"
+      ],
+      "prohibited_terms": [
+        "claim without id",
+        "claim without evidence reference",
+        "claim without coverage"
+      ],
+      "related_terms": [
+        "translation claim",
+        "assurance claim",
+        "structured report"
+      ],
+      "example": "The claim carries schema version, source revision and tir hash.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-040",
+      "canonical_term": "status basis",
+      "definition": "The record of fields required for a claim status, such as proposition and verifier for proven_static or runtime check ids and program points for checked_runtime; an incomplete basis is treated as unknown.",
+      "allowed_variants": [
+        "status evidence basis"
+      ],
+      "prohibited_terms": [
+        "status without basis",
+        "implicit status",
+        "assumed basis"
+      ],
+      "related_terms": [
+        "assurance status",
+        "unknown",
+        "assurance claim"
+      ],
+      "example": "A claim whose status basis lacks a required field must be treated as unknown.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-041",
+      "canonical_term": "semantic query service",
+      "definition": "The trusted service over canonical TIR that returns typed semantic facts for translation and verification consumers within a declared scope and coverage.",
+      "allowed_variants": [
+        "semantic query"
+      ],
+      "prohibited_terms": [
+        "source parser as query service",
+        "query without scope"
+      ],
+      "related_terms": [
+        "TIR",
+        "semantic fact",
+        "coverage"
+      ],
+      "example": "The semantic query service returns typed facts with scope coverage for the requested symbols.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-042",
+      "canonical_term": "structured report",
+      "definition": "The canonical machine-readable report envelope containing report id, schema version, profile, scope, revision and hashes, ordered sections, claims, assumptions, coverage summary, provenance and validation status.",
+      "allowed_variants": [
+        "report envelope",
+        "canonical report"
+      ],
+      "prohibited_terms": [
+        "prose-only report",
+        "report without provenance",
+        "report without revision"
+      ],
+      "related_terms": [
+        "translation claim",
+        "coverage",
+        "report provenance"
+      ],
+      "example": "The canonical structured report is retained and rendered sentences anchor to claim ids.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-043",
+      "canonical_term": "policy decision",
+      "definition": "A declared policy outcome such as block or allow; it is a claim kind and not one of the eight assurance statuses, and must not be stated as a semantic fact.",
+      "allowed_variants": [
+        "policy outcome",
+        "claim_kind policy_decision"
+      ],
+      "prohibited_terms": [
+        "policy decision as proven_static",
+        "policy decision as evidence",
+        "policy conclusion as fact"
+      ],
+      "related_terms": [
+        "promotion",
+        "policy engine",
+        "decision record"
+      ],
+      "example": "Deployment is blocked because required dependency provenance evidence is missing.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-044",
+      "canonical_term": "source revision",
+      "definition": "The identifier of the source snapshot from which TIR and assurance evidence derive; reports record it and a report or source revision mismatch invalidates the report.",
+      "allowed_variants": [
+        "revision identifier"
+      ],
+      "prohibited_terms": [
+        "floating revision",
+        "unpinned source",
+        "revision omitted"
+      ],
+      "related_terms": [
+        "tir_hash",
+        "structured report",
+        "assurance package"
+      ],
+      "example": "The report records the source revision and tir hash for the analyzed build.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-045",
+      "canonical_term": "tir_hash",
+      "definition": "The hash computed over canonical TIR serialization including the canonicalization version and TIR schema version; provisional until serialization and hash algorithm are fixed.",
+      "allowed_variants": [
+        "TIR digest"
+      ],
+      "prohibited_terms": [
+        "hash of AST",
+        "unversioned hash",
+        "hash of source text"
+      ],
+      "related_terms": [
+        "TIR",
+        "source revision",
+        "provenance"
+      ],
+      "example": "The claim records the tir_hash together with the canonicalization version.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-046",
+      "canonical_term": "trusted computing base",
+      "definition": "The minimized, documented, versioned and tested set of components whose correctness a soundness or verification claim depends on.",
+      "allowed_variants": [
+        "TCB"
+      ],
+      "prohibited_terms": [
+        "unbounded trusted code",
+        "undocumented trusted base"
+      ],
+      "related_terms": [
+        "proof",
+        "verifier",
+        "assurance claim"
+      ],
+      "example": "A soundness claim is only as strong as its verifier, semantics and trusted computing base.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-047",
+      "canonical_term": "translator",
+      "definition": "A read-only component that produces human-facing reports from canonical TIR semantic facts and assurance evidence; it is not a verifier, compiler, policy engine or source of truth.",
+      "allowed_variants": [
+        "translator system"
+      ],
+      "prohibited_terms": [
+        "translator verifies",
+        "translator compiles",
+        "translator authority"
+      ],
+      "related_terms": [
+        "translator profile",
+        "translation claim",
+        "TCTL"
+      ],
+      "example": "The translator does not invent behavior or infer undeclared capabilities.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-048",
+      "canonical_term": "limitation",
+      "definition": "A structured record with id and text that states a boundary or gap of a claim or report, such as an unresolved dependency or unavailable metadata.",
+      "allowed_variants": [
+        "report limitation"
+      ],
+      "prohibited_terms": [
+        "hidden limitation",
+        "limitations always empty"
+      ],
+      "related_terms": [
+        "coverage",
+        "omission",
+        "assurance claim"
+      ],
+      "example": "The report lists the limitation that metadata for one dependency is unavailable.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-049",
+      "canonical_term": "stale evidence",
+      "definition": "Evidence whose revision or validity no longer matches the subject, marked stale, invalidated or unverified with a last validated timestamp; stale evidence blocks promotion.",
+      "allowed_variants": [
+        "invalidated evidence",
+        "unverified evidence"
+      ],
+      "prohibited_terms": [
+        "stale evidence accepted",
+        "reused old evidence",
+        "silently refreshed evidence"
+      ],
+      "related_terms": [
+        "evidence",
+        "policy engine",
+        "promotion"
+      ],
+      "example": "The policy engine blocks promotion when evidence is stale or unsigned.",
+      "status": "active",
+      "since": "0.0.1"
+    },
+    {
+      "term_id": "TCTL-TERM-050",
+      "canonical_term": "obligation",
+      "definition": "A mandatory property or check that a program or artifact must satisfy within a declared assurance domain and scope; a failed mandatory obligation has status rejected.",
+      "allowed_variants": [
+        "mandatory obligation",
+        "verification obligation"
+      ],
+      "prohibited_terms": [
+        "optional obligation treated as mandatory",
+        "failed obligation hidden"
+      ],
+      "related_terms": [
+        "rejected",
+        "assurance claim",
+        "promotion"
+      ],
+      "example": "The verifier rejects the mandatory memory-safety obligation for the function.",
+      "status": "active",
+      "since": "0.0.1"
     }
   ]
 }
