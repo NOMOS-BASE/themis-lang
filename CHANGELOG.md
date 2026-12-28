@@ -17,7 +17,7 @@ First public baseline of the documentation set. No implementation exists in this
 - Themis Assurance Specification 0.0.1 in `spec/assurance/themis-assurance-spec.md`.
 - Themis Translation Specification 0.0.1 in `spec/translation/themis-translation-spec.md`.
 - Themis Lang Documentation Index 0.0.1 in `spec/documentation-index.md`: document inventory, consolidated decision register, specification relationships and change-management rules.
-- Versionless specification paths for all five specification documents.
+- Versionless specification paths for all six specification documents.
 - Open-source `README.md` that introduces Agent-Native Source and links the specification set.
 - Community documents: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` and `GOVERNANCE.md`.
 - Themis Versioning Policy 0.0.1 in `spec/compatibility/versioning-policy.md`: Semantic Versioning 2.0.0, bump rules, release tagging, changelog and deprecation policy.
