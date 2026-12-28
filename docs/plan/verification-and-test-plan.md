@@ -186,6 +186,12 @@ Claims follow [THEMIS-ASSURANCE-SPEC-001 §7] and §4.1. A claim is immutable on
 
 Invalidation triggers include a source revision change, a TIR hash change, a verifier version or ruleset change, invalidation of an input evidence item, and assumption withdrawal. Invalidation propagates transitively through the acyclic evidence dependency graph; any promotion decision that relied on an invalidated input is revoked. A cyclic evidence graph is rejected as invalid input.
 
+### Evidence IDs and conformance record
+
+Evidence IDs use a stable, readable form: `EV-<VTCODE>-<revision-prefix>-<sequence>`, for example `EV-VT17-abc1234-01`. The revision prefix is the short form of the source revision, so an ID cannot silently survive a revision change. A superseded evidence ID keeps its record and gains a stale or invalidated state rather than being reused or deleted.
+
+The V1 conformance record is the single index used by VGATE-10. For each acceptance criterion it lists the suite result IDs, the evidence IDs, the oracle output location, the gate outcome, the environment hashes, and any declared limitation. A criterion row with a missing, stale, or invalidated evidence ID does not pass.
+
 ### Independence and QA reports
 
 The compiler is never the sole authority for claims about its own correctness. The verifier consumes canonical TIR, uses its own declared ruleset and version, and does not accept a compiler assertion as a result ([THEMIS-ASSURANCE-SPEC-001 §10]). A dependency check confirms that the verifier does not depend on compiler internals.
