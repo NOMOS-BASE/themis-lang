@@ -98,8 +98,9 @@ Check each item before you request review of a documentation change:
 
 - Run `python3 scripts/check-docs.py` from the repository root before you commit a documentation change. Exit code 0 means that the mechanical checks pass.
 - The GitHub workflow `docs-check` runs the same checker on every pull request and reports one status check named `docs-check`.
-- The checker verifies the rules that a script can decide: metadata fields, section numbering, forbidden words, code spans, link targets, terminology outside the registry and cross-reference syntax.
+- The checker implements six rules: `spec-metadata` (metadata fields of every file under `spec/`, including the `0.y.z` version), `spec-filename` (no version suffix in a specification file name), `banned-patterns` (internal and non-English text markers), `tracked-ignored` (no tracked file matched by the ignore rules), `relative-links` (every relative Markdown link resolves) and `documentation-index` (the Document inventory of the Documentation Index lists existing `spec/` paths).
 - A reviewer verifies the rules that a script cannot decide: voice, actor, scope, accuracy, terminology fit and inclusive language.
+- Checks that the script does not implement, such as heading order, code-span usage, terminology-registry coverage and cross-reference syntax, are reviewer checklist items in §6 and proposed extensions to the checker (decision D-28).
 - A check that a script cannot decide is recorded as a warning or as an open question. It is not reported as an error, as required by [THEMIS-TRANSLATION-SPEC-001 §8.3].
 
 ## 8. Exceptions
