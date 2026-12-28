@@ -107,8 +107,9 @@ Companion normative artifacts required by the specifications ([THEMIS-INDEX-001 
 | Artifact | Required by | Location | Status |
 |---|---|---|---|
 | V1 grammar artifact | [THEMIS-LANG-LDS-001 §3.4] | `spec/grammar/` | Not yet published; work package WP-02 |
-| TIR schema companion artifact | [THEMIS-ARCH-LANG-001 §7.1] | `spec/tir/` | Publication procedure OPEN (D-10); work package WP-05 |
-| TCTL terminology registry | [THEMIS-TRANSLATION-SPEC-001 §8.2] | OPEN (D-20) | Path, owner and versioning OPEN; work package WP-17 |
+| TIR schema companion artifact | [THEMIS-ARCH-LANG-001 §7.1] | draft `docs/design/tir-schema-draft.md` | Draft design input; publication and version-bump procedure OPEN (D-10); work package WP-05 |
+| TCTL terminology registry | [THEMIS-TRANSLATION-SPEC-001 §8.2] | `spec/tctl/terminology-registry.json` | Published (`schema_version` 0.0.1); work package WP-17 |
+| Claim and evidence schema draft | [THEMIS-ASSURANCE-SPEC-001 §7; §8] | `docs/design/claim-evidence-schema-draft.md` | Draft design input; D-08/D-17/D-19 OPEN |
 | V1 package manifest and lock record schema | [THEMIS-ARCH-LANG-001 §13] | OPEN (D-09) | Schema OPEN; work package WP-20 |
 | Promotion policy and decision record schema | [THEMIS-ASSURANCE-SPEC-001 §17.1] | OPEN (D-08) | Schema and audit location OPEN; work package WP-18 |
 | TCB and assumption records per assurance profile | [THEMIS-ASSURANCE-SPEC-001 §11] | OPEN (D-06) | Composition OPEN; work package WP-16 |
