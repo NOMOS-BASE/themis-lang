@@ -1,0 +1,679 @@
+# Themis Language Design Specification
+
+**Document ID:** THEMIS-LANG-LDS-001  
+**Version:** 0.0.1  
+**Status:** Normative design baseline for prototype implementation  
+**Date:** 29 December 2026  
+**Authority:** Source language and language semantics
+
+## 0. Document authority
+
+This specification defines Themis Agent-Native Source (ANS), its language-level semantics, and the guarantees that a conforming implementation must enforce.
+
+Themis is a general-purpose programming language optimized for AI agents to author, read, transform, debug, verify, and maintain software. The primary source audience is an AI agent. Human comprehension of source code is not a requirement. Human review is provided through read-only translators defined in the Translation Specification.
+
+This document does not define the full compiler architecture, the TIR schema, the assurance evidence model, or human-facing report formats. Those are separate specifications.
+
+### 0.1 Normative terms
+
+- **MUST / MUST NOT:** mandatory requirement.
+- **SHOULD / SHOULD NOT:** recommended requirement; deviations require a recorded rationale.
+- **MAY:** optional behavior.
+- **DECIDED:** recorded with a fixed value in the decisions register (§18). A DECIDED value changes only through a new version of this specification and updated compatibility records (§0.2).
+- **OPEN:** not yet decided; must be resolved by a documented experiment or design review before the affected feature is declared stable.
+- **TCB:** trusted computing base.
+- **ANS:** Agent-Native Source.
+- **TIR:** canonical Themis Intermediate Representation. The TIR schema, serialization and versioning are owned by the Architecture Specification.
+- **TCTL:** Themis Controlled Technical Language (§14).
+- **Semantic fact:** a statement recorded in TIR about a program that verification, optimization and translation consume as data. A semantic fact records a property; it does not by itself establish that the property holds.
+- **Proof:** a machine-checkable derivation object produced by a named proof checker, valid within stated assumptions and scope.
+- **Static analysis:** a compile-time or verifier-time computation over source or TIR that produces a result within a stated scope. A static analysis result is conservative or exact within that scope; it is not a proof.
+- **Test observation:** a recorded outcome of executing a named corpus, seed and configuration. A test observation is not a proof and does not establish a universal property.
+- **Assumption:** a declared condition that is not discharged within verification scope and is accepted by a named policy. An assumption is not evidence.
+- **Effect:** an operation category that changes state outside pure evaluation, as listed in §8.1.
+- **Capability:** an explicit authority value that authorizes a declared effect, as defined in §8.2.
+- **Borrowing (borrow):** a reference to a value that does not transfer ownership and is checked against lifetime and aliasing rules (§6).
+- **Region:** a declared lifetime scope for allocation, with an interface owned by the implementation and syntax subject to §19.
+- **V1 supported subset:** the enumerated set of language features covered by V1 acceptance testing. The enumeration is OPEN (§19).
+
+### 0.2 Authority and compatibility
+
+The specification set has four distinct authorities:
+
+| Specification | Document ID | Owns |
+|---|---|---|
+| Language Design (this document) | THEMIS-LANG-LDS-001 | Source grammar, type rules, ownership, effects, concurrency and language semantics |
+| Architecture | THEMIS-ARCH-LANG-001 | Compiler, TIR schema and serialization, runtime, backends, module lifecycle and system component boundaries |
+| Assurance | THEMIS-ASSURANCE-SPEC-001 | Verification obligations, evidence, trust boundaries and promotion rules |
+| Translation | THEMIS-TRANSLATION-SPEC-001 | Translator behavior, claim schemas, controlled language and human review reports |
+
+This table states the division of authority as it applies to this specification. It does not itself define the authority of the Architecture, Assurance or Translation specifications; the Documentation Index records the authoritative cross-document authority mapping.
+
+A specification MUST NOT silently redefine another specification's authority. A cross-domain change MUST update all affected compatibility records and conformance tests.
+
+## 1. Language identity and objectives
+
+Themis is a general-purpose, statically typed, agent-native language.
+
+The language MUST optimize for:
+1. Correct agent generation on the first attempt.
+2. Deterministic parsing and semantic interpretation.
+3. Low repair cost after compiler or verifier feedback.
+4. Stable local edits and semantic transformations.
+5. Explicit behavior and predictable resource use.
+6. Strong static guarantees.
+7. Efficient native execution.
+8. Machine-readable semantics and diagnostics.
+9. Reproducible builds and versioned interfaces.
+10. Autonomous development under mandatory assurance gates.
+
+The language is not required to optimize for human familiarity, traditional syntax conventions, or visual resemblance to existing programming languages.
+
+Agent productivity MUST be measured as end-to-end verified task cost, not token count alone. Measurements SHOULD include generation tokens, context required, first-pass parse success, first-pass verification success, repair iterations, regression rate, build time and verification cost. The metric set, corpus, seeds, baseline and pass thresholds used for V1 acceptance are OPEN (§19).
+
+## 2. Design principles
+
+### P1. Agent-native source
+
+ANS is designed for agents as the primary author, reader and maintainer. Familiarity to human programmers is not a selection criterion unless it also improves agent correctness or operational quality.
+
+### P2. Explicit semantics, optimized execution
+
+The source must make behavior explicit. The compiler may optimize aggressively when observable semantics and guarantees remain unchanged.
+
+### P3. Deterministic interpretation
+
+A valid source representation MUST have one defined parse and one defined semantic interpretation under a specified language version.
+
+### P4. No hidden behavior
+
+The language MUST NOT introduce hidden type conversions, hidden mutation, hidden allocation, implicit network or filesystem access, implicit concurrency, implicit dependency injection, or implicit error propagation.
+
+### P5. Static guarantees first
+
+Properties that are statically decidable within the supported language model MUST be checked before execution. Runtime checks are supplemental and explicit.
+
+### P6. No unverified escape hatch for checked code
+
+Code within the V1 supported subset MUST NOT have an unverified escape hatch for arbitrary memory access, lifetime bypass, data-race bypass or bounds bypass. Any low-level operation outside the checked subset MUST carry an explicit contract and verification evidence (§6.3).
+
+### P7. Minimal syntax surface
+
+One semantic operation SHOULD have one canonical syntax. Aliases require measurable benefit and MUST canonicalize to one representation.
+
+### P8. Semantic authority is separate from presentation
+
+ANS is the authoring representation. TIR is the canonical semantic representation. Translator reports are read-only human-facing projections.
+
+### P9. No arbitrary cleverness
+
+A feature MUST have a concrete use case, a defined semantic model, a measurable benefit and conformance tests.
+
+## 3. Source model
+
+### 3.1 Representations
+
+Themis has three representations:
+
+1. **Agent-Native Source (ANS):** the primary textual authoring interface for agents.
+2. **Canonical Themis IR (TIR):** a versioned, typed, backend-independent semantic representation. TIR is consumed by verification, optimization, code generation, semantic navigation and translation.
+3. **Human review projections:** reports generated from TIR and assurance evidence. These are read-only and non-executable.
+
+An agent MAY construct TIR through a schema-aware API. The API contract, validation entry point and provenance requirements are owned by the Architecture Specification. Any API that accepts agent-constructed TIR MUST validate that TIR against the TIR schema and record its provenance before the TIR is consumed by verification or code generation.
+
+The implementation MUST provide deterministic mappings between ANS and TIR. If a source construct cannot be represented without semantic loss, compilation MUST fail.
+
+Raw binary token generation is not required and is not the default agent interface.
+
+### 3.2 Source character policy
+
+The canonical textual ANS form MUST be ASCII-only in V1.
+
+The language MUST NOT use:
+- Unicode mathematical operators.
+- Decorative glyphs.
+- Typographic punctuation.
+- Emoji or pictographic syntax.
+- Symbol-heavy shorthand.
+- Multiple glyph spellings for the same operation.
+
+Ordinary ASCII delimiters MAY be used when required for unambiguous structure. Reserved words SHOULD be preferred when they improve agent generation reliability.
+
+Text and byte literals MAY represent non-ASCII content only through defined escape sequences. The escape form is OPEN (§19).
+
+The exact punctuation allowlist is OPEN pending parser and agent-generation experiments. The policy against exotic or decorative symbols is DECIDED.
+
+### 3.3 Lexical rules
+
+The lexical specification MUST define:
+- Character set and encoding.
+- Identifier grammar.
+- Keyword reservation.
+- Whitespace and line endings.
+- Comment syntax.
+- Numeric literal grammar and overflow behavior.
+- Text and byte literal encoding.
+- Escape sequences.
+- Statement and declaration boundaries.
+- Canonical formatting.
+
+The lexer MUST reject unsupported characters and malformed encodings. It MUST NOT silently replace, normalize or discard source bytes.
+
+Identifiers are case-sensitive. Stable symbol IDs, not names, are authoritative for semantic transformations. Names are labels and lookup keys.
+
+### 3.4 Canonical grammar requirements
+
+A V1 grammar covering every construct of this specification MUST be published as a separate normative artifact under `spec/grammar/` before parser conformance is claimed. Publication of that artifact is a precondition for the implementation sequence recorded by the Architecture Specification.
+
+The grammar MUST:
+- Be deterministic and unambiguous.
+- Define all token precedence and associativity.
+- Define statement and declaration termination.
+- Define all block forms and control-flow constructs.
+- Define malformed-input rejection behavior.
+- Define canonical serialization and formatting.
+- Define language-version compatibility.
+- Include positive, negative, ambiguity and round-trip conformance suites.
+
+The parser MUST NOT infer intent from incomplete syntax or probabilistic context.
+
+Syntax candidates MUST be compared by measured agent task performance. Required metrics include first-pass parse rate, first-pass semantic verification rate, token cost, repair iterations, patch locality, regression rate and diagnostic recovery quality.
+
+Candidate families to evaluate:
+1. Keyword-and-record oriented syntax with minimal punctuation.
+2. Compact ASCII expression and statement syntax.
+3. Structured schema API generation followed by canonical textual serialization.
+
+Human aesthetic preference is not a scoring objective.
+
+## 4. Type system
+
+### 4.1 Core model
+
+Themis uses a strong, static type system. Type errors MUST be detected before native execution.
+
+The type system MUST support:
+- Primitive scalar types.
+- Fixed-width integer and floating-point types.
+- Boolean.
+- Text and byte sequences as distinct types.
+- Tuples and records.
+- Enumerations and algebraic data types.
+- Arrays and slices.
+- References and mutable references.
+- Functions and closures.
+- Generic types and functions.
+- Interfaces or trait-like constraints, subject to the open decisions in §19.
+- Explicit resource and capability types.
+
+### 4.2 Type inference
+
+Type inference occurs at compile time. Inference MUST be deterministic and MUST NOT introduce dynamic typing.
+
+The compiler MUST report unresolved or conflicting inference with structured diagnostics. It MUST NOT silently choose a lossy conversion to make a program type-check.
+
+### 4.3 Mutability
+
+Values are immutable by default. Mutation MUST be explicit in declarations and access paths.
+
+A mutable reference MUST be exclusive under the ownership and borrowing rules. Shared access MUST not permit mutation unless a separately specified synchronization abstraction authorizes it.
+
+### 4.4 Conversions
+
+Implicit lossy conversions are prohibited. Conversions that can fail MUST return an explicit result or use a conversion proven valid by type rules.
+
+The language MUST distinguish:
+- Widening conversions proven valid by type rules.
+- Checked conversions that may fail.
+- Explicit reinterpretation operations with narrowly defined semantics.
+
+Bit reinterpretation MUST NOT bypass the memory, alignment or validity rules of §6.2.
+
+## 5. Generics and specialization
+
+### 5.1 Selected strategy
+
+Generic implementation strategy: **monomorphization**.
+
+Each concrete generic instantiation receives a specialized implementation. The compiler MUST NOT silently switch to type erasure or dynamic dispatch as a code-size optimization.
+
+### 5.2 Requirements
+
+- Generic constraints MUST be explicit in the semantic model.
+- Monomorphization MUST preserve source semantics.
+- Specialization identity MUST be stable within a build.
+- Self-expanding or non-terminating instantiation MUST be rejected with a diagnostic that identifies the instantiation cycle or the enforced limit.
+- A numeric specialization cap or code-size cap enforced by an implementation MUST be declared in diagnostics and recorded in TIR metadata; the value of any such cap is OPEN (§19).
+- Code-size growth MUST be measured and reported as a test observation; no numeric threshold is fixed in this version (OPEN §19).
+- Any shared-code optimization MUST be an explicit backend transformation with semantic equivalence evidence stated under §14.
+
+### 5.3 Open decisions
+
+Trait/interface coherence, specialization priority, negative constraints, the numeric specialization cap and compile-time evaluation limits remain OPEN (§19). They require prototypes and conformance tests.
+
+## 6. Ownership, borrowing and memory
+
+### 6.1 Memory policy
+
+Themis has no tracing garbage collector.
+
+The language uses ownership and borrowing as the foundation, with explicit regions, arenas and allocators where needed.
+
+### 6.2 Checked application code obligations
+
+Checked application code is code accepted within the V1 supported subset. For that code (scope: the prohibitions listed in this section, exercised by §20 AC-03 and AC-10), the following MUST NOT be permitted:
+- Use-after-free.
+- Double free.
+- Invalid aliasing of mutable memory.
+- Out-of-bounds access.
+- Invalid reference creation.
+- Lifetime bypass.
+- Data races.
+- Uninitialized reads.
+- Arbitrary pointer dereference without a verified contract.
+
+Code outside the V1 supported subset inherits no guarantee from this section. The enumeration of the V1 supported subset is OPEN (§19).
+
+### 6.3 Low-level programming
+
+Low-level programming is allowed. Checked APIs for low-level operations may expose allocation, memory layout, SIMD, atomics, system calls, FFI and hardware access.
+
+Such APIs MUST have explicit contracts and verification evidence. A narrow TCB may contain privileged implementation code. It MUST be documented, versioned, tested and minimized.
+
+There is no general application-level unverified `unsafe` escape hatch.
+
+### 6.4 Regions and allocators
+
+Allocation behavior MUST be explicit in the semantic model. Region and arena lifetimes MUST be checked. The compiler MUST reject region escape and invalid lifetime relationships.
+
+The exact region syntax, allocator interfaces and lifetime notation remain OPEN (§19).
+
+### 6.5 Checked-code boundary status
+
+The checked-code boundary may evolve as verifier capability matures. New low-level operations MUST be admitted incrementally through explicit contracts, tests and assurance rules. Implementation difficulty alone is not sufficient reason to weaken the obligations of §6.2.
+
+## 7. Error model
+
+### 7.1 Selected strategy
+
+Expected errors use explicit `Result<T,E>` and `Option<T>` values.
+
+There is no implicit exception propagation. Error handling and propagation MUST be visible in source semantics and TIR.
+
+### 7.2 Requirements
+
+- Functions MUST declare their result type.
+- Callers MUST handle or explicitly propagate result values.
+- `Option<T>` represents absence, not arbitrary failure.
+- `Result<T,E>` represents success or a declared failure.
+- Error conversion MUST be explicit or governed by a deterministic declared conversion rule. A declared conversion rule is a statically checked relation between a source error type and a target error type, declared in the program and deterministic for a given language version. The mechanism that declares the relation (interface or trait constraint, or explicit conversion table) is OPEN (§19).
+- Failure path handling coverage: for every `Result<T,E>` or `Option<T>` value that a function produces or receives, each branch MUST be handled explicitly or propagated explicitly; a branch that is neither handled nor propagated MUST be rejected at compile time. Failure paths MUST be represented in control-flow analysis.
+
+Panic or process termination is reserved for violated internal invariants or unrecoverable runtime faults. It MUST NOT be used as ordinary application error handling.
+
+The exact propagation syntax, including whether a postfix propagation operator is retained, remains OPEN (§19).
+
+## 8. Effects and capabilities
+
+### 8.1 Explicit effects
+
+Functions and operations MUST declare or infer effects under deterministic rules. The semantic representation MUST record effects even when source syntax uses inference.
+
+Effect inclusion rule: the declared effect set of a function MUST include every effect of every operation reachable through its call paths unless the effect is discharged by a declared capability contract. A call whose callee requires an effect that is not included in the caller's declared effect set MUST be rejected.
+
+Effect categories include:
+- Memory mutation.
+- Filesystem access.
+- Network access.
+- Process control.
+- Time and clock access.
+- Randomness.
+- Logging and tracing.
+- External device access.
+- Environment access.
+- Synchronization and task control.
+
+### 8.2 Capabilities
+
+Effects and authority are related but distinct. A capability is an explicit authority value that authorizes a declared effect. Capability grants MUST originate at a declared boundary (a module boundary, a program entry point or an explicit grant operation) and MUST be passed explicitly; there is no ambient authority.
+
+Attenuation MUST be explicit: a capability derived from another capability MUST be declared and traceable to an origin grant. Revocation semantics remain OPEN (§19).
+
+A function that requires a capability MUST declare the requirement in its canonical semantics. An access that requires a capability not present on the call path MUST be rejected. No hidden network, filesystem, process or privileged operation is permitted.
+
+TIR MUST record an analysis coverage marker that distinguishes "capability absent" from "capability analysis partial" (§15).
+
+## 9. Functions, modules and interfaces
+
+Functions MUST have explicit parameter and result types in canonical semantics. Visibility, mutability, effects and capability requirements MUST be represented.
+
+Modules MUST have stable identities independent of display names. Public interfaces MUST have versioned semantic and ABI contracts.
+
+The language MUST support deterministic dependency resolution and explicit imports. Implicit global dependency injection is prohibited.
+
+## 10. Concurrency and asynchronous execution
+
+The language MUST support multicore concurrency.
+
+Checked code (scope: the §6.2 obligations applied to the verified concurrency subset declared under §19) MUST prevent data races through ownership, borrowing, synchronization and capability rules. Test observations at finite sampling do not establish absence of data races; a race-freedom claim rests on static analysis or proof within the declared subset.
+
+The concurrency model MUST define:
+- Task creation and ownership.
+- Shared-state access.
+- Atomic operations and memory ordering.
+- Cancellation semantics.
+- Resource cleanup on cancellation.
+- Failure propagation.
+- Deadlock and starvation observability.
+
+Implicit concurrency is prohibited. Creating a task or thread MUST be explicit in semantics.
+
+The V1 memory model, the atomic ordering set, the verified concurrency subset, the exact async syntax and the task runtime remain OPEN (§19).
+
+## 11. Standard library requirements
+
+The standard library MUST provide core primitives for:
+- Core types and collections.
+- Memory and allocators.
+- Synchronization and tasks.
+- Time and clocks.
+- Filesystem.
+- Process and OS interfaces.
+- Cryptography.
+- Logging and tracing.
+- Testing and introspection.
+- Networking and HTTP.
+
+HTTP is a standard-library capability, not exclusively a third-party framework.
+
+The network library SHOULD be layered:
+- Transport: TCP, UDP, TLS, DNS.
+- Protocol: HTTP, WebSocket and codecs.
+- Framework: routing, middleware, server lifecycle.
+- Agent SDK: structured tools, typed inputs and capability policies.
+
+Network APIs MUST expose streaming, cancellation, timeouts, pooling, body limits, certificate verification by default and graceful shutdown.
+
+This section states language-level requirements for the standard library. The initial implementation profile, including which clusters are delivered in V1 and which are deferred to later releases, is recorded by the Architecture Specification; delivery phasing is not fixed by this section.
+
+## 12. Runtime evolution
+
+The language semantics MUST support versioned modules and explicit compatibility contracts.
+
+The runtime architecture distinguishes:
+- Hot-load: load a new module while the process runs.
+- Hot-reload: redirect future calls to a replacement implementation.
+- Hot-swap: replace the runtime generation.
+
+Code MUST NOT be unloaded while any stack frame, callback, thread or function reference can still execute it. State migration MUST use explicit versioned contracts.
+
+Process-generation replacement and rollback are runtime architecture concerns. Rollback cannot reverse arbitrary external side effects; applications must use transactions, idempotency, durable logs or compensation where required.
+
+The delivery phasing of these runtime-evolution levels relative to the initial implementation profile is recorded by the Architecture Specification; this section defines semantics that apply when a level is implemented.
+
+## 13. Agent-native tooling
+
+The toolchain MUST expose typed operations for:
+- Semantic symbol lookup.
+- Definition and reference navigation.
+- Call graph and dependency inspection.
+- Effect and capability inspection.
+- Contract inspection.
+- Ownership and lifetime inspection.
+- Typed source transformations.
+- TIR queries and patches.
+- Test and verifier invocation.
+- ABI and semantic diff.
+- Runtime introspection.
+- Documentation and translator report generation.
+
+Agents SHOULD use stable symbol IDs for transformations rather than relying only on textual search and replacement.
+
+Diagnostics MUST be structured, emitted against a versioned machine-readable diagnostics schema, and include stable code, severity, category, source location, semantic subject, expected and actual values, relevant constraints and machine-readable remediation where available. The schema MUST define closed enumerations for severity and category and a registry of stable diagnostic codes; every diagnostic MUST carry a code from the registry. Diagnostic text is governed by TCTL (§14). The schema version and registry content are OPEN (§19).
+
+## 14. TCTL boundary
+
+Themis Controlled Technical Language (TCTL), inspired by ASD-STE100, governs specifications, diagnostics, API documentation, agent instructions, operational messages and human-facing translator reports.
+
+TCTL does NOT constrain ANS source syntax.
+
+One term has one meaning. This specification uses the terms fixed in §0.1: semantic fact, proof, static analysis, test observation, assumption, effect, capability, borrowing and region.
+
+Evidence categories are distinct and MUST NOT be presented as substitutes for one another:
+- A semantic fact records a property of the program in TIR; it is not evidence that the property holds.
+- A proof is a machine-checkable derivation produced by a named proof checker, valid within stated assumptions and scope.
+- A static analysis is a compile-time or verifier-time computation within a stated scope; its result can be conservative and is not a proof.
+- A test observation is a recorded result of executing a named corpus, seed and configuration; it does not establish a universal property and is not a proof or a static analysis result.
+- An assumption is a declared condition not discharged within verification scope; it is not evidence and MUST be reported as an assumption.
+
+Adjectives that assert a quality without a scope MUST NOT be used in normative statements, diagnostics, API documentation or reports. A quality claim MUST name the property, the subset or scope to which it applies, and the kind of evidence (proof, static analysis, test observation or assumption) that supports it. Terms such as "safe", "secure", "fast" or "complete" require such a scope and evidence.
+
+The terminology registry is maintained under the Translation Specification's authority; this section does not define registry content or translation report schema.
+
+## 15. Canonical TIR requirements
+
+The TIR schema, its canonical serialization and its versioning are owned by the Architecture Specification. This section defines only the semantic obligations that a conforming TIR MUST satisfy for programs accepted under this specification; it does not define the TIR schema.
+
+TIR MUST be:
+- Versioned.
+- Backend-independent.
+- Typed.
+- Deterministic and canonicalizable.
+- Machine-readable.
+- Suitable for independent verification.
+- Rich enough to preserve source semantics without loss.
+
+TIR MUST preserve:
+- Stable symbol IDs.
+- Types and generic instantiations.
+- Control and data flow.
+- Ownership, borrowing and lifetimes.
+- Effects and capabilities, including analysis coverage markers that distinguish "capability absent" from "capability analysis partial" and "effect absent" from "effect analysis partial".
+- Contracts and invariants.
+- Error and failure paths.
+- Concurrency semantics.
+- Resource acquisition and release.
+- Source maps and provenance.
+- Verification status and evidence references.
+
+TIR is not merely serialized syntax or an AST dump. A source-to-TIR transformation that loses behavior MUST fail.
+
+Any TIR hash used by other specifications or tooling MUST be computed over the canonical TIR serialization defined by the Architecture Specification, including the canonicalization version and the TIR schema version. Until the TIR serialization format and hash algorithm are fixed (§19), claims that depend on a TIR hash MUST record the hash algorithm reference and are provisional.
+
+## 16. Compiler and backend conformance
+
+LLVM is the initial native backend for bootstrap and ARM64 support. LLVM is an implementation backend, not the language specification.
+
+The compiler pipeline MUST preserve language semantics. Critical transformations SHOULD use translation validation, differential testing or proof techniques. Any transformation not covered by a validation mechanism remains in the TCB. The V1 preservation mechanism for critical passes and the resulting TCB composition are OPEN (§19).
+
+The compiler host language, the bootstrap strategy and LLVM version pinning are OPEN (§19).
+
+A future custom backend MAY replace LLVM if it conforms to the same language and TIR semantics.
+
+Native execution is the primary path. A verified VM may be used for dynamic execution, isolation and rapidly changing modules. The VM MUST preserve the same language semantics.
+
+Preservation claims MUST state their scope and their evidence kind under §14.
+
+## 17. Illustrative semantic examples
+
+The following examples are illustrative only. They do not freeze ANS punctuation or grammar.
+
+```text
+FUNCTION transfer
+  INPUT account: MutableReference<Account>
+  INPUT amount: Money
+  OUTPUT Result<Unit, TransferError>
+  EFFECT memory.mutate
+
+  IF amount <= Money.zero
+    RETURN Error(TransferError.InvalidAmount)
+  END
+
+  CALL account.withdraw(amount)
+  RETURN Success(Unit)
+END
+```
+
+Negative example — this program MUST be rejected by the type and ownership rules of §4.3 and §6.2:
+
+```text
+FUNCTION bad_mutate
+  INPUT account: Reference<Account>
+  INPUT amount: Money
+  OUTPUT Unit
+
+  CALL account.withdraw(amount)
+END
+```
+
+The call in the negative example mutates through a shared reference. A conforming type checker MUST reject it before execution.
+
+The final syntax MUST be selected by agent-generation and parser experiments (§19).
+
+## 18. Decisions register
+
+| ID | Decision | Status | Value |
+|---|---|---|---|
+| L-01 | Primary audience | DECIDED | AI agents |
+| L-02 | Human readability of source | DECIDED | Not required |
+| L-03 | Source character set | DECIDED | ASCII-only in V1 |
+| L-04 | Exotic Unicode syntax | DECIDED | Prohibited |
+| L-05 | Exact punctuation allowlist | OPEN | Measure parser and agent performance |
+| L-06 | Canonical representation | DECIDED | Versioned TIR |
+| L-07 | Native backend | DECIDED | LLVM bootstrap |
+| L-08 | Execution model | DECIDED | Native primary, verified VM for dynamic execution/isolation |
+| L-09 | Memory model | DECIDED | Ownership, borrowing, regions and explicit allocators |
+| L-10 | Garbage collection | DECIDED | No tracing GC |
+| L-11 | Generics | DECIDED | Monomorphization |
+| L-12 | Error model | DECIDED | Explicit Result and Option |
+| L-13 | Syntax philosophy | DECIDED | Hybrid semantics; surface grammar optimized for agents |
+| L-14 | Type system | DECIDED | Strong and static |
+| L-15 | Type inference | DECIDED | Compile-time |
+| L-16 | Mutability | DECIDED | Immutable by default |
+| L-17 | Effects | DECIDED | Explicit effect system |
+| L-18 | Low-level programming | DECIDED | Allowed |
+| L-19 | General unsafe escape hatch | DECIDED | Prohibited for application code |
+| L-20 | TCTL | DECIDED | Applies to technical language and review output, not ANS |
+
+The status cell of each row is fixed to DECIDED or OPEN. The 20 rows above carry the values of the previous draft register without change: no row is silently added, removed or changed by this version. A DECIDED row changes only through a new version of this specification with updated compatibility records (§0.2). A proposal that would change a DECIDED value is recorded under §19 as an OPEN item, not in this register. The Documentation Index records cross-document decisions and the authoritative open-decision register; this register remains the language-domain decision register.
+
+## 19. Open decisions and required experiments
+
+The following decisions remain OPEN. Each item names the specification that owns it. Items owned by another specification are listed here because §20 acceptance criteria in this document depend on them. Resolving an OPEN item MUST NOT change a DECIDED row in §18; changing a DECIDED value requires a new version of this specification (§0.2).
+
+### 19.1 Language semantics (owner: Language Design, THEMIS-LANG-LDS-001)
+
+- Exact source grammar and punctuation allowlist.
+- Canonical identifier naming policy.
+- Text literal escape form for non-ASCII content under the ASCII-only source policy (§3.2).
+- Trait/interface and coherence model.
+- Lifetime syntax.
+- Region and allocator syntax.
+- Result propagation syntax.
+- Error conversion mechanism (interface/trait constraint or explicit conversion table, §7.2).
+- Panic and termination semantics.
+- Async and task syntax.
+- Compile-time evaluation limits.
+- Generic specialization limits and the numeric specialization or code-size cap (§5.2).
+- Capability grant, attenuation and revocation model (§8.2).
+- V1 supported subset feature list, which defines the supported subset used by §20 AC-03, AC-10 and AC-14.
+- Agent benchmark pass thresholds: metric set, corpus, seeds and baseline for §20 AC-12.
+
+### 19.2 Cross-specification items referenced by this document
+
+- TIR serialization format (owner: Architecture, THEMIS-ARCH-LANG-001).
+- TIR hash algorithm and canonical hash input, including canonicalization version and schema version (owner: Architecture).
+- Themis VM bytecode format (owner: Architecture).
+- V1 memory model, atomic ordering set and verified concurrency subset (owner: Architecture; verification obligations under Assurance, THEMIS-ASSURANCE-SPEC-001).
+- V1 compiler preservation mechanism (translation validation or differential execution) and resulting TCB composition (owner: Architecture; TCB reporting under Assurance).
+- Compiler host language, bootstrap strategy and LLVM version pinning (owner: Architecture).
+- V1 delivery scope for standard-library clusters (networking, HTTP, WebSocket, cryptography) and runtime-evolution levels (hot-load, hot-reload, hot-swap) relative to the initial implementation profile (owner: Architecture).
+- Diagnostics schema version, severity and category enumerations and registry of stable diagnostic codes (owner: Architecture agent interface).
+- Machine-readable format and storage location of decision records (owner: Documentation Index).
+
+### 19.3 Decision record requirements
+
+Each open decision MUST have a decision record containing:
+1. Stable decision record ID.
+2. Competing alternatives.
+3. Test corpus.
+4. Agent task benchmark.
+5. Parser/compiler/verifier implementation cost.
+6. Correctness analysis, stated as a proof, a static analysis or a test observation with its scope.
+7. Evidence link and conformance test IDs.
+8. The owning specification and the §20 items the decision blocks.
+
+## 20. V1 acceptance criteria
+
+A V1 language prototype is acceptable only when every criterion in the table below passes with the stated check types and oracle output.
+
+| ID | Criterion | Check types | Oracle and evidence |
+|---|---|---|---|
+| AC-01 | Grammar is deterministic and has conformance tests | conformance, positive, negative, fuzz | Published grammar artifact under `spec/grammar/` and suites under `tests/grammar/`: every valid input has exactly one parse, ambiguous inputs have one parse, and malformed inputs are rejected with a structured diagnostic. |
+| AC-02 | Type checking is static and deterministic | conformance, positive, negative | Two runs on the same input produce identical diagnostic code sets; the negative suite rejects each ill-typed fixture before execution. |
+| AC-03 | Ownership and borrowing reject invalid programs in the V1 supported subset | negative, mutation | Compile-fail corpus with at least one fixture for each prohibition in §6.2; every mutation of an ownership or borrowing rule makes the matching fixture fail the suite; the supported subset list under §19 is closed. |
+| AC-04 | Effects and capabilities are represented and checked | negative, differential | Effect and capability negative corpus: a callee effect outside the caller's declared effect set is rejected (§8.1), an access without the required capability on the call path is rejected (§8.2), and TIR records effect sets and capability analysis coverage markers. |
+| AC-05 | Generic monomorphization is deterministic | conformance, negative | Two builds of the same input produce identical specialization identities and identical canonical TIR once the TIR serialization decision is fixed; non-terminating or self-expanding instantiation is rejected with a diagnostic identifying the cycle or enforced limit. |
+| AC-06 | Result and Option handling is explicit | negative, conformance | No source syntax provides implicit exception propagation; every Result or Option branch is handled or explicitly propagated (§7.2); TIR contains failure-path records for each branch. |
+| AC-07 | TIR preserves all supported semantics | conformance, differential | ANS-to-TIR-to-ANS round-trip corpus preserves behavior and symbol IDs; native execution agrees with the reference evaluator on the shared corpus. |
+| AC-08 | Diagnostics are structured and stable | conformance, positive | Every diagnostic validates against the versioned diagnostics schema; severity and category values are members of the declared enumerations; codes exist in the registry; golden snapshots keyed by stable code match across repeated runs. |
+| AC-09 | Native ARM64 execution works on macOS | positive, differential | End-to-end suite on macOS ARM64 passes; native results equal VM and reference-evaluator results on the shared corpus. |
+| AC-10 | Verifier integration rejects invalid TIR independently | fuzz, negative | Bounded TIR decoder fuzz runs with no crash or hang; TIR that is malformed or non-canonical is rejected by the verifier without trusting compiler output; the supported subset list under §19 is closed. |
+| AC-11 | Canonical TIR serialization and TIR hash are deterministic | conformance | Canonical serialization and hash computed twice over the same TIR are identical; the hash input includes the canonicalization version and the TIR schema version fixed by the Architecture Specification. |
+| AC-12 | Agent benchmarks demonstrate measurable generation and repair performance | benchmark | Fixed corpus, seeds and baseline; reports first-pass parse rate, first-pass verification success, generation tokens, context size, repair iterations, regression rate, build time and verification cost. Pass thresholds are OPEN (§19) and MUST be fixed in a decision record before this criterion can pass. |
+| AC-13 | Translator output is generated from semantic facts and evidence without parsing source as semantic authority | negative, mutation | Translator run with ANS source absent still renders a report from TIR and assurance evidence; changing evidence changes the corresponding claim; attempted writes to source, TIR, evidence or policy through translator interfaces are rejected. |
+| AC-14 | V1 supported subset is defined and covered by conformance suites | documentary gate, conformance | The §19 supported subset list is closed and every feature in it maps to at least one suite under `tests/`. |
+
+A criterion passes only when its oracle output and check artifacts are attached to the V1 conformance record.
+
+## 21. Repository layout proposal
+
+```text
+themis-lang/
+  spec/
+    language/
+      themis-language-design-spec.md
+    architecture/
+      themis-architecture-spec.md
+    assurance/
+      themis-assurance-spec.md
+    translation/
+      themis-translation-spec.md
+    documentation-index.md
+    grammar/
+    tir/
+    tctl/
+    compatibility/
+  compiler/
+  parser/
+  semantic/
+  verifier/
+  backends/
+    llvm/
+  runtime/
+  std/
+  tools/
+    agent-api/
+    translator/
+    diagnostics/
+  tests/
+    grammar/
+    semantics/
+    ownership/
+    effects/
+    concurrency/
+    assurance/
+    translation/
+    agent-benchmarks/
+  examples/
+```
+
+The paths of the five normative specification files above match the paths fixed in `README.md`. Material that is not published in this repository does not define requirements.
+
+## 22. Final position
+
+Themis source is optimized for agents. Humans are not required to read source code to review system behavior. Human trust is based on strict semantics, independent verification, evidence-linked translators and explicit promotion policy.
+
+The governing principle is:
+
+**Agent-native authoring. Deterministic semantics. Independently verifiable behavior.**
