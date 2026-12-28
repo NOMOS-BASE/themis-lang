@@ -3,13 +3,13 @@
 **Status:** Draft — 0.0.1  
 **Version:** 0.0.1  
 **Date:** 29 December 2026  
-**Authority:** Working agreement for the organization of the public Themis Lang repository and for the change workflow. This document is non-normative. It does not define language semantics, the TIR schema, assurance statuses, translator profiles or TCTL rules; those authorities belong to the specifications named in the [Documentation Index](spec/documentation-index.md).
+**Authority:** Working agreement for the organization of the public Themis Lang repository and for the change workflow. This document is non-normative. It does not define language semantics, the TIR schema, assurance statuses, translator profiles or TCTL rules; those authorities belong to the specifications named in the [Documentation Index](../spec/documentation-index.md).
 
 ## 0. Purpose and scope
 
 This document describes how the public Themis Lang repository is laid out and how a change moves from a worktree to `main`. The repository is public, is licensed under the Apache License 2.0, and its specification set is at version 0.0.1.
 
-The entry point to the project is the [Documentation Index](spec/documentation-index.md). It records the document inventory, the authority mapping, the consolidated decision register and the compatibility rules. Read the Index before this document.
+The entry point to the project is the [Documentation Index](../spec/documentation-index.md). It records the document inventory, the authority mapping, the consolidated decision register and the compatibility rules. Read the Index before this document.
 
 This document covers:
 
@@ -23,14 +23,14 @@ This document covers:
 This document does not cover:
 
 - Language semantics, the TIR schema, assurance statuses or TCTL rules.
-- The decision process for changing a DECIDED item; [GOVERNANCE.md](GOVERNANCE.md) and [THEMIS-INDEX-001 §6] own that process.
+- The decision process for changing a DECIDED item; [GOVERNANCE.md](../GOVERNANCE.md) and [THEMIS-INDEX-001 §6] own that process.
 - Release numbering and compatibility records; `spec/compatibility/versioning-policy.md` owns that policy (planned).
 
 Material that is not published in this repository does not define requirements ([THEMIS-INDEX-001 §1]; decision X-12).
 
 ## 1. Repository layout
 
-The tree below shows the repository layout. Paths marked `# planned` follow the repository layout proposal in [THEMIS-LANG-LDS-001 §21] and the directory entries recorded in the [Documentation Index](spec/documentation-index.md) §1.1. At version 0.0.1, the repository tracks the root files, the five specification documents and this document.
+The tree below shows the repository layout. Paths marked `# planned` follow the repository layout proposal in [THEMIS-LANG-LDS-001 §21] and the directory entries recorded in the [Documentation Index](../spec/documentation-index.md) §1.1. At version 0.0.1, the repository tracks the root files, the five specification documents and this document.
 
 ```text
 themis-lang/
@@ -199,7 +199,7 @@ A companion artifact is not one of the five documents of the normative inventory
 
 ## 6. Branch, worktree and commit workflow
 
-The workflow uses one git worktree and one branch per task so that parallel work does not collide on the same checkout. [CONTRIBUTING.md](CONTRIBUTING.md) states the same rules for contributors.
+The workflow uses one git worktree and one branch per task so that parallel work does not collide on the same checkout. [CONTRIBUTING.md](../CONTRIBUTING.md) states the same rules for contributors.
 
 1. Update `main` and create a worktree from `main`: `git worktree add <path> -b <branch>`.
 2. Work and commit inside that worktree. Do not commit on another task's worktree or branch.
@@ -222,7 +222,7 @@ Push to `main`:
 - Merge fast-forward into `main` when `main` has not moved: `git merge --ff-only <branch>`. When another merge has moved `main`, integrate on the branch, rerun the checks and merge again.
 - An integration merge combines finished task branches into `main` and pushes `main` once after the checks pass.
 - Never force-push `main` and never rewrite history that others have pulled. Resolve conflicts locally on the branch before the merge.
-- An external contributor without write access sends a pull request. A maintainer reviews and merges the pull request under [GOVERNANCE.md](GOVERNANCE.md) (proposed; see REPO-Q-08).
+- An external contributor without write access sends a pull request. A maintainer reviews and merges the pull request under [GOVERNANCE.md](../GOVERNANCE.md) (proposed; see REPO-Q-08).
 
 | Step | Command or action | Rule |
 | --- | --- | --- |
@@ -238,11 +238,11 @@ Push to `main`:
 ## 7. License and headers
 
 - The repository license is the Apache License 2.0, in the root `LICENSE` file. The file keeps the upstream license text verbatim; do not edit its wording or formatting.
-- The SPDX identifier for the license is `Apache-2.0`. [README.md](README.md) and [CONTRIBUTING.md](CONTRIBUTING.md) record the same license.
+- The SPDX identifier for the license is `Apache-2.0`. [README.md](../README.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) record the same license.
 - Source code files for the V1 implementation use the one-line SPDX header in the comment syntax of the file's language, for example `# SPDX-License-Identifier: Apache-2.0` at the top of a Python script (proposed; see REPO-Q-06).
 - Documentation does not carry a license header. A specification document uses its metadata header instead; Markdown files under `docs/` and `spec/` carry no SPDX line.
 - A `NOTICE` file is not present in the repository at version 0.0.1. Whether the project adds one is OPEN (see REPO-Q-05).
-- By contributing, a contributor agrees that their contributions are licensed under the Apache License 2.0 ([CONTRIBUTING.md](CONTRIBUTING.md)).
+- By contributing, a contributor agrees that their contributions are licensed under the Apache License 2.0 ([CONTRIBUTING.md](../CONTRIBUTING.md)).
 
 | File class | License header | Status |
 | --- | --- | --- |
@@ -272,14 +272,14 @@ Push to `main`:
 
 ## 9. Related documents
 
-- [Documentation Index](spec/documentation-index.md) ([THEMIS-INDEX-001]): document inventory, authority mapping, decision register, companion artifacts in §1.1 and compatibility rules.
-- [Language Design Specification](spec/language/themis-language-design-spec.md) ([THEMIS-LANG-LDS-001]): §3.4 grammar artifact, §13 agent-native tooling, §20 acceptance criteria and §21 repository layout proposal.
-- [Architecture Specification](spec/architecture/themis-architecture-spec.md) ([THEMIS-ARCH-LANG-001]): §5 component responsibilities, §6 compiler architecture, §7.1 TIR schema and §8 execution architecture.
-- [Assurance Specification](spec/assurance/themis-assurance-spec.md) ([THEMIS-ASSURANCE-SPEC-001]): §7 claim model, §8 evidence model, §15 test assurance and §17 promotion policy.
-- [Translation Specification](spec/translation/themis-translation-spec.md) ([THEMIS-TRANSLATION-SPEC-001]): §5 claim schema, §8 TCTL, §8.2 terminology registry and §15 open decisions.
-- [README.md](README.md): project overview and the specification table.
-- [CONTRIBUTING.md](CONTRIBUTING.md): contribution process and the worktree, micro-commit and push rules.
-- [GOVERNANCE.md](GOVERNANCE.md): roles, decision process and versioning policy.
+- [Documentation Index](../spec/documentation-index.md) ([THEMIS-INDEX-001]): document inventory, authority mapping, decision register, companion artifacts in §1.1 and compatibility rules.
+- [Language Design Specification](../spec/language/themis-language-design-spec.md) ([THEMIS-LANG-LDS-001]): §3.4 grammar artifact, §13 agent-native tooling, §20 acceptance criteria and §21 repository layout proposal.
+- [Architecture Specification](../spec/architecture/themis-architecture-spec.md) ([THEMIS-ARCH-LANG-001]): §5 component responsibilities, §6 compiler architecture, §7.1 TIR schema and §8 execution architecture.
+- [Assurance Specification](../spec/assurance/themis-assurance-spec.md) ([THEMIS-ASSURANCE-SPEC-001]): §7 claim model, §8 evidence model, §15 test assurance and §17 promotion policy.
+- [Translation Specification](../spec/translation/themis-translation-spec.md) ([THEMIS-TRANSLATION-SPEC-001]): §5 claim schema, §8 TCTL, §8.2 terminology registry and §15 open decisions.
+- [README.md](../README.md): project overview and the specification table.
+- [CONTRIBUTING.md](../CONTRIBUTING.md): contribution process and the worktree, micro-commit and push rules.
+- [GOVERNANCE.md](../GOVERNANCE.md): roles, decision process and versioning policy.
 - `docs/documentation-style.md` (planned, THEMIS-DOC-STYLE-001): writing, formatting and review rules for public documentation.
 - `spec/compatibility/versioning-policy.md` (planned, THEMIS-VERSION-001): version bump, release tags and compatibility records.
 
