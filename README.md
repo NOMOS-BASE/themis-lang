@@ -8,7 +8,7 @@ Start with the [Documentation Index](spec/documentation-index.md). It is the ent
 
 ## Specification set
 
-The normative specification set consists of the five documents below. All five are at version 0.0.1.
+The normative specification set consists of the six documents below. All six are at version 0.0.1.
 
 | Document | Version | Path |
 |---|---|---|
@@ -17,8 +17,27 @@ The normative specification set consists of the five documents below. All five a
 | Themis Assurance Specification | 0.0.1 | [`spec/assurance/themis-assurance-spec.md`](spec/assurance/themis-assurance-spec.md) |
 | Themis Translation Specification | 0.0.1 | [`spec/translation/themis-translation-spec.md`](spec/translation/themis-translation-spec.md) |
 | Themis Lang Documentation Index | 0.0.1 | [`spec/documentation-index.md`](spec/documentation-index.md) |
+| Themis Versioning Policy | 0.0.1 | [`spec/compatibility/versioning-policy.md`](spec/compatibility/versioning-policy.md) |
 
 Read the Documentation Index first. It records which document is authoritative for each domain and which decisions are DECIDED or OPEN.
+
+## Supporting documentation
+
+The documents below are non-normative. They provide guidance, roadmap, design input, or machine-readable support data. They do not define requirements; where a supporting document conflicts with a normative specification, the owning specification governs.
+
+| Document | Kind | Path |
+|---|---|---|
+| Documentation style standard | Guidance | [`docs/documentation-style.md`](docs/documentation-style.md) |
+| Repository organization and workflow | Guidance | [`docs/repo-organization.md`](docs/repo-organization.md) |
+| Build plan | Roadmap | [`docs/plan/build-plan.md`](docs/plan/build-plan.md) |
+| Verification and test plan | Roadmap | [`docs/plan/verification-and-test-plan.md`](docs/plan/verification-and-test-plan.md) |
+| Grammar experiment plan | Roadmap | [`docs/plan/grammar-experiment-plan.md`](docs/plan/grammar-experiment-plan.md) |
+| Open decisions plan | Roadmap | [`docs/plan/open-decisions.md`](docs/plan/open-decisions.md) |
+| Risk register | Roadmap | [`docs/plan/risk-register.md`](docs/plan/risk-register.md) |
+| TIR schema design draft | Design input | [`docs/design/tir-schema-draft.md`](docs/design/tir-schema-draft.md) |
+| Claim and evidence schema design draft | Design input | [`docs/design/claim-evidence-schema-draft.md`](docs/design/claim-evidence-schema-draft.md) |
+| Language design brief | Design input | [`docs/design/language-design-brief.md`](docs/design/language-design-brief.md) |
+| TCTL terminology registry | Machine-readable artifact | [`spec/tctl/terminology-registry.json`](spec/tctl/terminology-registry.json) |
 
 ## Project documents
 
@@ -37,9 +56,23 @@ Read the Documentation Index first. It records which document is authoritative f
 - `spec/architecture/` — Architecture Specification.
 - `spec/assurance/` — Assurance Specification.
 - `spec/translation/` — Translation Specification.
+- `spec/compatibility/` — Versioning Policy.
+- `spec/tctl/` — TCTL terminology registry.
 - `spec/documentation-index.md` — Documentation Index.
+- `docs/` — non-normative guidance, plans and design drafts.
+- `scripts/check-docs.py` — documentation consistency checker.
 
-The repository layout proposal in the Language Design Specification §21 lists directories for components that do not exist yet; this repository currently contains specifications only.
+The repository layout proposal in the Language Design Specification §21 lists directories for components that do not exist yet; this repository currently contains the specification set, supporting documentation and the documentation consistency checker.
+
+## Checks
+
+Run the documentation consistency check from the repository root:
+
+```
+python3 scripts/check-docs.py
+```
+
+The `docs-check` workflow runs the same check on every push and pull request.
 
 ## Contributing
 
