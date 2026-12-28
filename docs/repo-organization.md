@@ -1,0 +1,302 @@
+# Themis Lang Repository Organization and Workflow
+
+**Status:** Draft — 0.0.1  
+**Version:** 0.0.1  
+**Date:** 29 December 2026  
+**Authority:** Working agreement for the organization of the public Themis Lang repository and for the change workflow. This document is non-normative. It does not define language semantics, the TIR schema, assurance statuses, translator profiles or TCTL rules; those authorities belong to the specifications named in the [Documentation Index](../spec/documentation-index.md).
+
+## 0. Purpose and scope
+
+This document describes how the public Themis Lang repository is laid out and how a change moves from a worktree to `main`. The repository is public, is licensed under the Apache License 2.0, and its specification set is at version 0.0.1.
+
+The entry point to the project is the [Documentation Index](../spec/documentation-index.md). It records the document inventory, the authority mapping, the consolidated decision register and the compatibility rules. Read the Index before this document.
+
+This document covers:
+
+- The repository layout, the paths and the owner of each path.
+- Naming conventions for files, identifiers, branches and commit messages.
+- The companion normative artifacts and their owning specifications.
+- The rule that every tracked file must be publishable.
+- The branch, worktree, commit and push workflow.
+- The license, the planned SPDX headers and the automated documentation checks.
+
+This document does not cover:
+
+- Language semantics, the TIR schema, assurance statuses or TCTL rules.
+- The decision process for changing a DECIDED item; [GOVERNANCE.md](../GOVERNANCE.md) and [THEMIS-INDEX-001 §6] own that process.
+- Release numbering and compatibility records; `spec/compatibility/versioning-policy.md` owns that policy (planned).
+
+Material that is not published in this repository does not define requirements ([THEMIS-INDEX-001 §1]; decision X-12).
+
+## 1. Repository layout
+
+The tree below shows the repository layout. Paths marked `# planned` follow the repository layout proposal in [THEMIS-LANG-LDS-001 §21] and the directory entries recorded in the [Documentation Index](../spec/documentation-index.md) §1.1. At version 0.0.1, the repository tracks the root files, the five specification documents and this document.
+
+```text
+themis-lang/
+  README.md
+  LICENSE
+  CONTRIBUTING.md
+  CODE_OF_CONDUCT.md
+  SECURITY.md
+  GOVERNANCE.md
+  CHANGELOG.md
+  .gitignore
+  spec/
+    documentation-index.md
+    language/
+      themis-language-design-spec.md
+    architecture/
+      themis-architecture-spec.md
+    assurance/
+      themis-assurance-spec.md
+    translation/
+      themis-translation-spec.md
+    compatibility/
+      versioning-policy.md          # planned
+    grammar/                        # planned (grammar artifact)
+    tir/                            # planned (TIR schema companion artifact)
+    tctl/
+      terminology-registry.json     # planned (TCTL terminology registry)
+  docs/
+    documentation-style.md          # planned (documentation style standard)
+    repo-organization.md
+    plan/                           # planned (planning documents)
+    design/                         # planned (design drafts)
+  scripts/
+    check-docs.py                   # planned
+  .github/
+    workflows/                      # planned (docs-check)
+  compiler/                         # planned
+  parser/                           # planned
+  semantic/                         # planned
+  verifier/                         # planned
+  backends/
+    llvm/                           # planned
+  runtime/                          # planned
+  std/                              # planned
+  tools/
+    agent-api/                      # planned
+    translator/                     # planned
+    diagnostics/                    # planned
+  tests/
+    grammar/                        # planned
+    semantics/                      # planned
+    ownership/                      # planned
+    effects/                        # planned
+    concurrency/                    # planned
+    assurance/                      # planned
+    translation/                    # planned
+    agent-benchmarks/               # planned
+  examples/                        # planned
+```
+
+`spec/` holds the normative specification set and its companion normative artifacts. `docs/` holds supporting documents: the documentation style standard, this document, planning documents under `docs/plan/` and design drafts under `docs/design/`. A supporting document is non-normative unless the owning specification or the Index records otherwise. `scripts/` holds repository checks. `.github/workflows/` holds continuous integration workflows. The directories listed in [THEMIS-LANG-LDS-001 §21] for the compiler, verifier, runtime, standard library, tools, tests and examples are reserved for the V1 implementation.
+
+## 2. Path inventory
+
+The table records the purpose, the state and the owner of each path. `Status` is `exists` when the path is tracked in the repository at version 0.0.1 and `planned` when the path is reserved and not yet created.
+
+| Path | Purpose | Status | Owning spec / doc |
+| --- | --- | --- | --- |
+| `README.md` | Project overview, specification table and links to the project documents | exists | Repository entry; [THEMIS-INDEX-001] |
+| `LICENSE` | Apache License 2.0 text, kept verbatim | exists | This document §7 |
+| `CONTRIBUTING.md` | How to propose, write, commit and push a change | exists | [GOVERNANCE.md]; this document §6 |
+| `CODE_OF_CONDUCT.md` | Community standards and enforcement | exists | [GOVERNANCE.md] |
+| `SECURITY.md` | How to report a vulnerability | exists | [GOVERNANCE.md] |
+| `GOVERNANCE.md` | Roles, decision process and versioning policy | exists | [THEMIS-INDEX-001 §6] |
+| `CHANGELOG.md` | Notable changes in each release under `Unreleased` and per version | exists | `spec/compatibility/versioning-policy.md` (planned) |
+| `.gitignore` | Excludes local working material and worktree checkouts | exists | This document §5 |
+| `spec/documentation-index.md` | Document inventory, authority mapping, decision register and compatibility rules | exists | THEMIS-INDEX-001 |
+| `spec/language/themis-language-design-spec.md` | Language semantics and the repository layout proposal | exists | THEMIS-LANG-LDS-001 §21 |
+| `spec/architecture/themis-architecture-spec.md` | System architecture, compiler, TIR, execution and agent interface | exists | THEMIS-ARCH-LANG-001 |
+| `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence and promotion | exists | THEMIS-ASSURANCE-SPEC-001 |
+| `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, TCTL and review workflow | exists | THEMIS-TRANSLATION-SPEC-001 |
+| `spec/compatibility/versioning-policy.md` | Version bump, release tag, changelog and compatibility rules | planned | THEMIS-VERSION-001 |
+| `spec/grammar/` | V1 grammar artifact | planned | THEMIS-LANG-LDS-001 §3.4 |
+| `spec/tir/` | TIR schema companion artifact | planned | THEMIS-ARCH-LANG-001 §7.1; decision D-10 |
+| `spec/tctl/terminology-registry.json` | TCTL terminology registry | planned | THEMIS-TRANSLATION-SPEC-001 §8.2; decision D-20 |
+| `docs/documentation-style.md` | Documentation style standard for public documentation | planned | THEMIS-DOC-STYLE-001 |
+| `docs/repo-organization.md` | This document: repository layout, naming, companion artifacts and change workflow | exists | This document |
+| `docs/plan/` | Planning documents for delivery, verification, grammar experiments, open decisions and risks | planned | Planning documents; non-normative |
+| `docs/design/` | Design drafts that feed OPEN decisions, including the TIR schema draft and the claim and evidence schema draft | planned | Design drafts; non-normative |
+| `scripts/check-docs.py` | Mechanical documentation checker | planned | THEMIS-DOC-STYLE-001 §7; this document §8 |
+| `.github/workflows/` | Continuous integration workflows, including the `docs-check` workflow | planned | This document §8 |
+| `compiler/` | Compiler driver and pipeline | planned | THEMIS-ARCH-LANG-001 §5.4; §6 |
+| `parser/` | Parser for the Agent-Native Source (ANS) grammar | planned | THEMIS-ARCH-LANG-001 §5.2 |
+| `semantic/` | Name resolution, type checking and semantic analysis | planned | THEMIS-ARCH-LANG-001 §5.3 |
+| `verifier/` | Independent verifier | planned | THEMIS-ASSURANCE-SPEC-001 §5; THEMIS-ARCH-LANG-001 §5.5 |
+| `backends/llvm/` | LLVM bootstrap backend | planned | THEMIS-ARCH-LANG-001 §6.1; decision L-07 |
+| `runtime/` | Native runtime, verified VM and runtime supervisor | planned | THEMIS-ARCH-LANG-001 §5.9; §8 |
+| `std/` | Standard library | planned | THEMIS-LANG-LDS-001 §11 |
+| `tools/agent-api/` | Typed agent APIs and agent-native tooling | planned | THEMIS-LANG-LDS-001 §13; THEMIS-ARCH-LANG-001 §5.1 |
+| `tools/translator/` | Read-only translators | planned | THEMIS-TRANSLATION-SPEC-001 §2; §4 |
+| `tools/diagnostics/` | Diagnostic tooling and the diagnostic code registry | planned | THEMIS-ARCH-LANG-001 §23.1 OD-11; decision D-12 |
+| `tests/` | Grammar, semantic, ownership, effects, concurrency, assurance, translation and agent-benchmark test suites | planned | THEMIS-LANG-LDS-001 §20; THEMIS-ASSURANCE-SPEC-001 §15; THEMIS-ARCH-LANG-001 §5.6 |
+| `examples/` | Illustrative and conformance examples | planned | THEMIS-LANG-LDS-001 §17 |
+
+## 3. Naming conventions
+
+These conventions apply to every tracked path. A convention marked proposed or OPEN is not fixed and is recorded with the project owner in §10.
+
+- Use lowercase kebab-case for every directory name and file name: lowercase ASCII letters, digits and single hyphens. Examples: `docs/repo-organization.md`, `spec/tir/`, `scripts/check-docs.py`.
+- Specification file names are versionless. The version lives in the metadata header of the document, and a new version replaces the file content in place instead of adding a suffix to the name. For example, `themis-language-design-spec.md` carries `**Version:** 0.0.1` in its header; do not add `-v0.2` to the name.
+- Document IDs are immutable. Each specification has one Document ID: `THEMIS-LANG-LDS-001`, `THEMIS-ARCH-LANG-001`, `THEMIS-ASSURANCE-SPEC-001`, `THEMIS-TRANSLATION-SPEC-001` and `THEMIS-INDEX-001`. An ID identifies the document for its lifetime: it does not change when the version changes, and it is not reused after the document is retired.
+- Cross-references use the form `[<Document ID> §<n>]`, with a version added when the target is not at the current release-set version ([THEMIS-INDEX-001 §0]).
+- Decision identifiers are issued by the owning register only: `L-nn`, `X-nn`, `O-nn` and `D-nn` in [THEMIS-INDEX-001 §3]; language-domain values stay in [THEMIS-LANG-LDS-001 §18]. A companion document uses its own code prefix and does not reissue a register identifier.
+- Commit subject lines use Conventional Commits in English with an imperative mood and lowercase text under about 72 characters. Allowed prefixes include `docs:`, `chore:`, `spec:`, `feat:`, `fix:` and `test:`.
+- Branch names use lowercase kebab-case with an area prefix in the form `<area>/<topic>` (proposed; see REPO-Q-03).
+- Normative documents use the five-field metadata header: Document ID, Version, Status, Date and Authority.
+- Test and source file names for the V1 implementation are not fixed. The planned convention is lowercase kebab-case with an area prefix and one file per test subject (see REPO-Q-07).
+
+| Element | Convention | Example | Status |
+| --- | --- | --- | --- |
+| Directory and file names | lowercase kebab-case | `docs/repo-organization.md` | fixed |
+| Specification file names | versionless; version in the metadata header | `themis-language-design-spec.md` | fixed |
+| Document ID | immutable, form `THEMIS-<AREA>-<NNN>` | `THEMIS-LANG-LDS-001` | fixed |
+| Cross-references | `[<Document ID> §<n>]` | `[THEMIS-INDEX-001 §3]` | fixed |
+| Decision identifiers | issued by the owning register | `D-10`, `L-07` | fixed |
+| Commit messages | Conventional Commits, English, imperative mood | `docs: add repository layout and path inventory` | fixed |
+| Branch names | `<area>/<topic>`, lowercase kebab-case | `docs/repo-organization` | proposed (REPO-Q-03) |
+| Metadata header | Document ID, Version, Status, Date, Authority | `**Version:** 0.0.1` | fixed for normative documents |
+| Test and source file names | lowercase kebab-case, area prefix | not fixed | OPEN (REPO-Q-07) |
+
+## 4. Companion normative artifacts
+
+The companion normative artifacts required by the specification set are recorded in [THEMIS-INDEX-001 §1.1]. The table restates the owning specification, the location and the state of each artifact; the owning specification remains the authority for its content.
+
+| Artifact | Owning spec | Location | Owner | Status |
+| --- | --- | --- | --- | --- |
+| V1 grammar artifact | THEMIS-LANG-LDS-001 §3.4 | `spec/grammar/` | Language Design | planned; file format and file names OPEN |
+| TIR schema companion artifact | THEMIS-ARCH-LANG-001 §7.1 | `spec/tir/` | Architecture | planned; publication and version-bump procedure OPEN (D-10) |
+| TCTL terminology registry | THEMIS-TRANSLATION-SPEC-001 §8.2 | `spec/tctl/terminology-registry.json` | Translation | planned; path, owner and versioning convention OPEN (D-20) |
+| V1 package manifest and lock record schema | THEMIS-ARCH-LANG-001 §13 | not chosen | Architecture | schema OPEN (D-09) |
+| Promotion policy schema and decision record | THEMIS-ASSURANCE-SPEC-001 §17.1 | not chosen | Assurance | schema and audit location OPEN (D-08) |
+| TCB and assumption records | THEMIS-ASSURANCE-SPEC-001 §11; §12 | not chosen | Assurance | composition per profile OPEN (D-06) |
+| Claim and evidence schemas | THEMIS-ASSURANCE-SPEC-001 §7; §8; THEMIS-TRANSLATION-SPEC-001 §5 | design draft `docs/design/claim-evidence-schema-draft.md` (planned) | Assurance and Translation | serialization OPEN (D-19) |
+| Diagnostic schema and code registry | THEMIS-ARCH-LANG-001 §23.1 OD-11 | not chosen | Architecture and Language Design | schema OPEN (D-12) |
+
+A companion artifact is not one of the five documents of the normative inventory. When a companion artifact lands, record its path here and in [THEMIS-INDEX-001 §1.1], and keep its version in its own header or schema field. A design draft under `docs/design/` is an input to an OPEN decision and is not normative until the owning specification records the decision.
+
+## 5. Public and local-only material
+
+- The repository is public. Every tracked file must be publishable as it stands: written in English, with no personal names, personal file paths, machine names, account identifiers or credentials.
+- Secrets and credentials do not go into tracked files or commit messages. A tracked document names the environment variable or the secret store, not the value.
+- `.gitignore` excludes local working material and worktree checkouts from version control. Local working material is non-normative material on a local disk that is not tracked in the repository ([THEMIS-INDEX-001 §1]; decision X-12).
+- A worktree is a checkout of the repository created for one branch of work. A worktree checkout sits outside the tracked paths and is not committed.
+- When local working material becomes a requirement, publish it as a tracked file at the path that owns the subject, and record the owner in the path inventory.
+- Check every staged file for publishability before you commit it. Use `git status --short` and `git diff --cached --stat` to confirm the tracked set.
+
+| Material | Tracked | Rule |
+| --- | --- | --- |
+| Specification documents and companion artifacts | yes, under `spec/` | Publishable, English, metadata header, owner recorded in the Index |
+| Supporting documents | yes, under `docs/` | Publishable, English, style standard applied |
+| Root project documents | yes, at the repository root | Publishable, English |
+| Repository checks and workflows | yes, under `scripts/` and `.github/workflows/` | Publishable, English, SPDX header for source files |
+| Local working material | no, excluded by `.gitignore` | Non-normative; never quoted as a requirement |
+| Worktree checkouts | no, excluded by `.gitignore` | One worktree per task; removed after merge |
+| Credentials and secret values | never | Name the variable and its storage location only |
+
+## 6. Branch, worktree and commit workflow
+
+The workflow uses one git worktree and one branch per task so that parallel work does not collide on the same checkout. [CONTRIBUTING.md](../CONTRIBUTING.md) states the same rules for contributors.
+
+1. Update `main` and create a worktree from `main`: `git worktree add <path> -b <branch>`.
+2. Work and commit inside that worktree. Do not commit on another task's worktree or branch.
+3. Make micro-commits as the change takes shape. A micro-commit is one small, complete change: one idea, one file group and one outcome.
+4. Run the documentation check before each commit: `python3 scripts/check-docs.py`.
+5. Merge the branch into `main` and push `main` when the task is complete and the checks pass.
+6. Remove the worktree and delete the branch after the merge: `git worktree remove <path>`, then `git branch -d <branch>`.
+
+Micro-commits:
+
+- Write the commit message in English and use Conventional Commits prefixes: `docs:`, `chore:`, `spec:`, `feat:`, `fix:`, `test:`.
+- Use the imperative mood in a lowercase subject under about 72 characters: `docs: add security policy`.
+- Keep one change per commit. Split a rename, a content change and a wording fix into separate commits.
+- Do not mix unrelated changes in one commit.
+- Do not amend a commit that has been pushed. Add a new commit instead.
+
+Push to `main`:
+
+- Merge the task branch into `main` and push `main` regularly, after a task or an integration merge completes and the checks pass. Do not hold finished work on a local branch.
+- Merge fast-forward into `main` when `main` has not moved: `git merge --ff-only <branch>`. When another merge has moved `main`, integrate on the branch, rerun the checks and merge again.
+- An integration merge combines finished task branches into `main` and pushes `main` once after the checks pass.
+- Never force-push `main` and never rewrite history that others have pulled. Resolve conflicts locally on the branch before the merge.
+- An external contributor without write access sends a pull request. A maintainer reviews and merges the pull request under [GOVERNANCE.md](../GOVERNANCE.md) (proposed; see REPO-Q-08).
+
+| Step | Command or action | Rule |
+| --- | --- | --- |
+| Create the worktree | `git worktree add <path> -b <branch>` from `main` | One worktree and one branch per task |
+| Work | Edit files inside the worktree | No commits on another task's worktree |
+| Commit | `git add <paths>`, then `git commit -m "<type>: <summary>"` | One micro-commit per small change; Conventional Commits in English |
+| Check | `python3 scripts/check-docs.py` | Run from the repository root before the commit |
+| Merge | `git merge --ff-only <branch>` into `main` | Fast-forward when `main` has not moved |
+| Push | `git push origin main` after the merge | Push regularly; no force-push on `main` |
+| Clean up | `git worktree remove <path>`, then `git branch -d <branch>` | Remove the worktree and the branch after the merge |
+| External contribution | Pull request against `main` | Reviewed by a maintainer (proposed) |
+
+## 7. License and headers
+
+- The repository license is the Apache License 2.0, in the root `LICENSE` file. The file keeps the upstream license text verbatim; do not edit its wording or formatting.
+- The SPDX identifier for the license is `Apache-2.0`. [README.md](../README.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) record the same license.
+- Source code files for the V1 implementation use the one-line SPDX header in the comment syntax of the file's language, for example `# SPDX-License-Identifier: Apache-2.0` at the top of a Python script (proposed; see REPO-Q-06).
+- Documentation does not carry a license header. A specification document uses its metadata header instead; Markdown files under `docs/` and `spec/` carry no SPDX line.
+- A `NOTICE` file is not present in the repository at version 0.0.1. Whether the project adds one is OPEN (see REPO-Q-05).
+- By contributing, a contributor agrees that their contributions are licensed under the Apache License 2.0 ([CONTRIBUTING.md](../CONTRIBUTING.md)).
+
+| File class | License header | Status |
+| --- | --- | --- |
+| `LICENSE` | Apache License 2.0 text, verbatim | exists |
+| `README.md`, `CONTRIBUTING.md` | License statement in prose; no SPDX line | exists |
+| Specification documents and metadata-header documents | Metadata header; no SPDX line | fixed |
+| Documents under `docs/` | No SPDX line | fixed |
+| Future source files under `compiler/`, `parser/`, `semantic/`, `verifier/`, `backends/`, `runtime/`, `std/`, `tools/`, `tests/` and `scripts/` | One-line SPDX `Apache-2.0` header | planned (REPO-Q-06) |
+| `NOTICE` | None | absent; OPEN (REPO-Q-05) |
+
+## 8. Checks and automation
+
+- Run `python3 scripts/check-docs.py` from the repository root before you commit a documentation change. Exit code 0 means that the mechanical checks pass.
+- The GitHub workflow `docs-check` under `.github/workflows/` runs the same checker on every pull request and reports one status check named `docs-check`.
+- The checker verifies the rules that a script can decide: metadata fields, section numbering, forbidden words, code spans, link targets, terminology outside the registry and cross-reference syntax (THEMIS-DOC-STYLE-001 §7).
+- A reviewer verifies the rules that a script cannot decide: voice, actor, scope, accuracy, terminology fit and inclusive language.
+- A check that a script cannot decide is recorded as a warning or as an open question, not as an error.
+- At version 0.0.1, `scripts/check-docs.py` and the `docs-check` workflow are planned and not present in the repository. Until both land, apply the mechanical checks by hand; a required `docs-check` status check on `main` cannot be enabled (see REPO-Q-04).
+
+| Check | Command or workflow | Runs on | Status |
+| --- | --- | --- | --- |
+| Mechanical documentation checks | `python3 scripts/check-docs.py` | Local change, before commit | planned |
+| Continuous integration | Workflow `docs-check` | Pull request; status check `docs-check` | planned |
+| Publishability | `git status --short`, `git diff --cached --stat` | Staged files, before commit | manual |
+| Review checklist | Checklist in `docs/documentation-style.md` | Documentation change | planned |
+| Test suites | Tests under `tests/` | Pull request | planned (V1) |
+
+## 9. Related documents
+
+- [Documentation Index](../spec/documentation-index.md) ([THEMIS-INDEX-001]): document inventory, authority mapping, decision register, companion artifacts in §1.1 and compatibility rules.
+- [Language Design Specification](../spec/language/themis-language-design-spec.md) ([THEMIS-LANG-LDS-001]): §3.4 grammar artifact, §13 agent-native tooling, §20 acceptance criteria and §21 repository layout proposal.
+- [Architecture Specification](../spec/architecture/themis-architecture-spec.md) ([THEMIS-ARCH-LANG-001]): §5 component responsibilities, §6 compiler architecture, §7.1 TIR schema and §8 execution architecture.
+- [Assurance Specification](../spec/assurance/themis-assurance-spec.md) ([THEMIS-ASSURANCE-SPEC-001]): §7 claim model, §8 evidence model, §15 test assurance and §17 promotion policy.
+- [Translation Specification](../spec/translation/themis-translation-spec.md) ([THEMIS-TRANSLATION-SPEC-001]): §5 claim schema, §8 TCTL, §8.2 terminology registry and §15 open decisions.
+- [README.md](../README.md): project overview and the specification table.
+- [CONTRIBUTING.md](../CONTRIBUTING.md): contribution process and the worktree, micro-commit and push rules.
+- [GOVERNANCE.md](../GOVERNANCE.md): roles, decision process and versioning policy.
+- `docs/documentation-style.md` (planned, THEMIS-DOC-STYLE-001): writing, formatting and review rules for public documentation.
+- `spec/compatibility/versioning-policy.md` (planned, THEMIS-VERSION-001): version bump, release tags and compatibility records.
+
+## 10. Open items for the project owner
+
+- **REPO-Q-01** — Should `docs/repo-organization.md` be listed in the Documentation Index as a companion document, and does it receive a fixed Document ID? This Draft carries no Document ID.
+- **REPO-Q-02** — Should the Index record `docs/plan/` and `docs/design/` as non-normative directories, and name the supporting documents `docs/documentation-style.md` and `docs/repo-organization.md` in the inventory?
+- **REPO-Q-03** — Confirm the branch name convention `<area>/<topic>` in lowercase kebab-case. Should a task branch be deleted before a release tag, or kept until the release closes?
+- **REPO-Q-04** — Should `docs-check` become a required status check on `main`, and for which contributors, including external pull requests? The check cannot be required before `scripts/check-docs.py` and the workflow exist.
+- **REPO-Q-05** — Should the repository add a `NOTICE` file? Apache-2.0 §4(d) applies only when the Work includes a `NOTICE` file; none is present at version 0.0.1.
+- **REPO-Q-06** — Confirm the SPDX header rule: one line `SPDX-License-Identifier: Apache-2.0` in every future source file, in the comment syntax of the language, and no SPDX line in documents. Should generated files carry a generated-file header as well?
+- **REPO-Q-07** — Confirm the naming convention for future test and source files, for example one file per test subject with an area prefix. The convention is OPEN in this version.
+- **REPO-Q-08** — Confirm that finished work is merged fast-forward into a single `main` branch and pushed regularly, with no long-lived branches, and that external contributions arrive as pull requests.
+- **REPO-Q-09** — Confirm that continuous integration runs as GitHub Actions under `.github/workflows/`, and whether the workflow file name and the required check name are fixed as `docs-check`.
+
+## 11. Revision history
+
+| Version | Date | Change |
+| --- | --- | --- |
+| 0.0.1 | 29 December 2026 | Initial draft: purpose and scope, repository layout, path inventory, naming conventions, companion normative artifacts, public and local-only material, branch, worktree and commit workflow, license and headers, checks and automation, related documents and open items. |
