@@ -2,7 +2,7 @@
 
 - **Document:** Themis Intermediate Representation (TIR) schema design draft
 - **Status:** Draft design input — not normative; input to D-01 and D-08
-- **Version:** 0.0.1-draft
+- **Version:** 0.0.1
 - **Date:** 29 December 2026
 - **Authority:** None. This draft does not modify, replace, or interpret any normative document.
 

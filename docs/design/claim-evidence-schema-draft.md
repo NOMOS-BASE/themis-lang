@@ -1,6 +1,7 @@
 # Themis Lang Claim and Evidence Schema Draft
 
 **Status:** Draft design input - not normative; input to D-08, D-17, D-19
+**Version:** 0.0.1
 **Scope:** Draft JSON record shapes for assurance claims, evidence, assurance packages and promotion decisions.
 **Normative owners:** [THEMIS-ASSURANCE-SPEC-001](../../spec/assurance/themis-assurance-spec.md) §4, §4.1, §7, §8, §8.1, §9, §11, §12, §16, §17, §17.1, §18; [THEMIS-TRANSLATION-SPEC-001](../../spec/translation/themis-translation-spec.md) §5 and §5.1; [THEMIS-ARCH-LANG-001](../../spec/architecture/themis-architecture-spec.md) §7; [THEMIS-INDEX-001](../../spec/documentation-index.md) §3.4 and §7.
 **Draft codes:** `CLM-01` through `CLM-14` (rules and draft decisions in this document).

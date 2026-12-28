@@ -1,6 +1,7 @@
 # Themis Lang Language Design Brief
 
 **Status:** Draft — 0.0.1; design input, does not change decisions
+**Version:** 0.0.1
 **Date:** 29 December 2026
 **Document ID:** THEMIS-LANG-LDB-001 (non-normative design input)
 **Companion specifications:** [THEMIS-LANG-LDS-001](../../spec/language/themis-language-design-spec.md), [THEMIS-INDEX-001](../../spec/documentation-index.md)
