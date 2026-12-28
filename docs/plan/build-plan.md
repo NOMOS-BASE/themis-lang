@@ -370,3 +370,193 @@ The plan has 21 work packages, WP-01 to WP-21, across Stage 0 to Stage F and the
 - **Evidence:** check output; workflow run record; conformance-record template path.
 - **Open decisions that block exit:** D-10, D-11, D-18, D-20, D-25, D-26, D-27, D-28.
 - **Gate:** GATE-01; precondition to every later gate.
+
+## Stage gates
+
+Each gate has a measurable pass condition and a fail condition. A gate fails closed: missing, stale, invalid or unresolved evidence fails the gate. A gate passes only when its pass condition is demonstrated and a conformance record with the evidence artifact, the revision identity and the check output is attached. A partial pass is a fail. The verification gates `VGATE-01` to `VGATE-10` and the acceptance traceability matrix are defined in `docs/plan/verification-and-test-plan.md`; the stage labels `GATE-00`, `GATE-A` to `GATE-F` and `GATE-DOC` proposed in `docs/plan/open-decisions.md` map to GATE-02 to GATE-08 and to GATE-01 as recorded in the Stage column.
+
+| Gate | Stage | Work packages | Pass condition (measurable) | Fail condition | Verification gates and criteria |
+|---|---|---|---|---|---|
+| GATE-01 | Readiness, before Stage 0 (label `GATE-DOC` in `docs/plan/open-decisions.md`) | WP-21; baseline | Every Definition of Ready item is true and checked: the five normative documents are present at 0.0.1; companion artifacts are published or recorded as OPEN against a gate; the repository layout directories exist; license and SPDX header convention are recorded; the documentation check exits 0 and its self-test passes; the CI workflow runs the check on every change. | Any Definition of Ready item is false or unverified; the documentation check fails. | `VGATE-01`; [THEMIS-INDEX-001 §1, §6] |
+| GATE-02 | Stage 0 (label `GATE-00`) | WP-01 | A recorded decision record selects one grammar and one punctuation allowlist; every metric of [THEMIS-LANG-LDS-001 §3.4] has a measured value per candidate family; the decision record contains the eight items of [THEMIS-LANG-LDS-001 §19.3]. | No decision record; a required metric without a measured value; a selection not backed by the measurement record. Stage A cannot start while the gate is open ([THEMIS-ARCH-LANG-001 §19 Stage 0]). | [THEMIS-ARCH-LANG-001 §19 Stage 0]; [THEMIS-LANG-LDS-001 §3.4, §19.3]; `docs/plan/grammar-experiment-plan.md` |
+| GATE-03 | Stage A (label `GATE-A`) | WP-02, WP-03, WP-04, WP-05, WP-06 | Deterministic parse, type check and TIR round trip for the supported subset: parse twice on the same input yields identical output; positive, negative, ambiguity and round-trip grammar suites pass; the TIR canonicalization round-trip corpus passes; the same input yields the same TIR hash twice; every diagnostic validates against the versioned schema with a registered code; the supported subset list is closed and every feature maps to at least one suite. | Any nondeterministic output, any failing suite, a missing hash version tag, an unregistered diagnostic code, or a missing supported subset list. | `VGATE-01`, `VGATE-02`; [THEMIS-ARCH-LANG-001 §19 Stage A]; [THEMIS-LANG-LDS-001 §20 AC-01, AC-02, AC-05, AC-07, AC-08, AC-11, AC-14] |
+| GATE-04 | Stage B (label `GATE-B`) | WP-07, WP-08, WP-09, WP-10 | Positive and negative suites show rejection of invalid safe programs: the compile-fail corpus derived from the closed supported subset covers each prohibition of [THEMIS-LANG-LDS-001 §6.2]; every mutation of an ownership or borrowing rule fails the matching fixture; the effect and capability negative corpus is rejected; `Result` and `Option` branch fixtures pass; bounded decoder fuzz has zero crashes and zero hangs; malformed and non-canonical TIR is rejected by the verifier without compiler trust; the dependency check shows no compiler internals in the verifier; the verifier release record declares its supported logic and re-checked obligations. | Any accepted invalid fixture, any crash or hang, any verifier dependency on compiler internals, or an undeclared verifier scope. | `VGATE-03`, `VGATE-04`; [THEMIS-ARCH-LANG-001 §19 Stage B]; [THEMIS-LANG-LDS-001 §20 AC-03, AC-04, AC-06, AC-10]; [THEMIS-ASSURANCE-SPEC-001 §20 items 1 to 3] |
+| GATE-05 | Stage C (label `GATE-C`) | WP-11, WP-12, WP-13, WP-20 | Representative programs compile and execute with semantics matching the reference model: differential execution passes on the corpus; end-to-end native execution passes on macOS Apple Silicon ARM64; native and VM results are equal; at least one preservation mechanism is applied to critical passes or the uncovered passes are recorded in the TCB; the ABI conformance suite passes; two builds from identical inputs produce equal content hashes. | Any semantic disagreement between the reference evaluator, the VM and native execution; a critical pass that is neither validated nor in the TCB manifest; an ABI suite failure; a build hash mismatch. | `VGATE-05`; [THEMIS-ARCH-LANG-001 §19 Stage C]; [THEMIS-LANG-LDS-001 §20 AC-07, AC-09]; [THEMIS-ARCH-LANG-001 §20] native and VM agreement, provenance |
+| GATE-06 | Stage D (label `GATE-D`) | WP-14, WP-15 | API contract tests validate each operation schema and its schema version; the TIR, typed patch and TIR query round trip passes; the benchmark runs on a fixed corpus with fixed seeds and reports the metric set against thresholds recorded in the decision record; authority-matrix negative tests reject unauthorized writes. | Any API contract failure, any missing metric on the fixed corpus, a changed corpus or seed without a new decision record, or a threshold miss after O-15 closes. Before O-15 closes the gate reports metrics and does not pass. | `VGATE-09`; [THEMIS-ARCH-LANG-001 §19 Stage D]; [THEMIS-LANG-LDS-001 §20 AC-12] |
+| GATE-07 | Stage E (label `GATE-E`) | WP-16, WP-17, WP-18 | Reports are evidence-linked, revision-bound and unable to authorize deployment: the negative policy matrix covers each fail-closed condition of [THEMIS-ASSURANCE-SPEC-001 §17]; a negative TCTL corpus is rejected; a translator run without ANS source produces a valid report; a translator write attempt to evidence or policy is rejected; all eight statuses are preserved with `status_basis`; evidence invalidation propagates transitively; the assurance package hash is reproducible. | Any allow on a blocking condition, any accepted status collapse, any accepted TCTL violation, any accepted translator write, or a non-reproducible package. | `VGATE-06`, `VGATE-07`; [THEMIS-ARCH-LANG-001 §19 Stage E]; [THEMIS-ASSURANCE-SPEC-001 §20 items 5 to 10 and 12]; [THEMIS-TRANSLATION-SPEC-001 §14 items 3 to 11] |
+| GATE-08 | Stage F (label `GATE-F`) | WP-19 | Replacement and rollback tests pass with a live stack frame, callback, thread and function reference; state migration contract tests pass; process-termination fault injection driven by the external supervisor recovers the required durable state; no code is unloaded while an execution can still reach it. | Any lost required state, any use of reclaimed code, a failed rollback, or a failed recovery after fault injection. | `VGATE-08`; [THEMIS-ARCH-LANG-001 §19 Stage F; §20 runtime replacement] |
+| GATE-09 | V1 acceptance | all | All 14 criteria of [THEMIS-LANG-LDS-001 §20] pass with the stated check types and oracle output attached to the V1 conformance record. | Any criterion without its oracle output or check artifact. | `VGATE-01` to `VGATE-10`; [THEMIS-LANG-LDS-001 §20] |
+| GATE-10 | V1 acceptance | all | All 10 criteria of [THEMIS-ARCH-LANG-001 §20] pass with the stated verification method. | Any criterion without its verification evidence. | [THEMIS-ARCH-LANG-001 §20] |
+| GATE-11 | V1 acceptance | all | All 12 items of [THEMIS-ASSURANCE-SPEC-001 §20] are demonstrated, and unsupported domains and known limitations are published. | Any item missing; any claim of universal verification. | `VGATE-04`, `VGATE-06`; [THEMIS-ASSURANCE-SPEC-001 §20] |
+| GATE-12 | V1 acceptance | all | All 12 items of [THEMIS-TRANSLATION-SPEC-001 §14] are demonstrated. | Any item missing; any report that fails validation presented as a trusted review artifact. | `VGATE-07`; [THEMIS-TRANSLATION-SPEC-001 §14] |
+
+Gate rules:
+
+- Where a numeric threshold is required, it is recorded in a decision record before the stage is declared complete ([THEMIS-ARCH-LANG-001 §19]). A gate that depends on an unfixed threshold reports its metrics and cannot pass.
+- A failed gate blocks every work package that depends on it. The gate re-runs after the defect is fixed, on a new revision, with a new conformance record; the old record is not edited.
+- A gate at V1 acceptance (GATE-09 to GATE-12) is cumulative: all earlier stage gates GATE-01 to GATE-08 must pass first.
+- A gate record names the artifact, the revision identity, the check output and any limitation declared by the verification plan.
+
+## Decision gates
+
+Every `OPEN` row of [THEMIS-INDEX-001 §3] is an open decision: L-05, O-01 to O-15 and D-01 to D-28, 44 rows in total. The decision register, the decision record process and the proposed closure order live in `docs/plan/open-decisions.md`. This section states which work package and which gate each open decision blocks. It changes no status: a row stays `OPEN` until a decision record closes it and the owning specification and [THEMIS-INDEX-001 §3] are updated together.
+
+Rules that apply to every row below:
+
+- A work package whose blocking decision is open may start on the parts that the decision does not affect, but the exit criterion that depends on the decision cannot pass.
+- Where an implementation must pick a value before the decision closes, it records the conservative default of the owning specification in the work package's decision record, and it reports affected output as `unknown` or excludes it from the supported subset rather than choosing silently.
+- A decision that blocks a gate earlier than the stage it is grouped under is escalated to the project owner; see Open items for the project owner.
+- Closing a decision requires a decision record with the eight items of [THEMIS-LANG-LDS-001 §19.3]; no decision is closed by a commit message or an implementation choice.
+
+Language-domain open decisions (owning specification: [THEMIS-LANG-LDS-001]):
+
+| Decision | Subject | Blocks work packages | Blocks gates |
+|---|---|---|---|
+| L-05 | Exact punctuation allowlist | WP-01, WP-02, WP-03 | GATE-02, GATE-03 |
+| O-01 | Complete source grammar | WP-01, WP-02, WP-03 | GATE-02, GATE-03 |
+| O-02 | Canonical identifier naming policy | WP-02, WP-03 | GATE-03 |
+| O-03 | Text literal escape form for non-ASCII content | WP-01, WP-02, WP-03 | GATE-02, GATE-03 |
+| O-04 | Trait/interface and coherence model | WP-04 | GATE-03 |
+| O-05 | Lifetime syntax | WP-07 | GATE-04 |
+| O-06 | Region and allocator syntax | WP-07, WP-20 | GATE-04 |
+| O-07 | Result propagation syntax | WP-09 | GATE-04 |
+| O-08 | Error conversion mechanism | WP-09 | GATE-04 |
+| O-09 | Panic and termination semantics | WP-09, WP-19 | GATE-04, GATE-08 |
+| O-10 | Async and task syntax | WP-07, WP-08 | GATE-04 |
+| O-11 | Compile-time evaluation limits | WP-04 | GATE-03 |
+| O-12 | Generic specialization limits and the specialization or code-size cap | WP-04 | GATE-03 |
+| O-13 | Capability grant, attenuation and revocation model | WP-08 | GATE-04 |
+| O-14 | V1 supported subset feature list | WP-02, WP-07, WP-08, WP-09, WP-10, WP-15 | GATE-03, GATE-04, GATE-09 |
+| O-15 | Agent benchmark pass thresholds: metric set, corpus, seeds and baseline | WP-15 | GATE-06 |
+
+Architecture, assurance, translation and cross-document open decisions:
+
+| Decision | Subject | Blocks work packages | Blocks gates |
+|---|---|---|---|
+| D-01 | TIR canonical serialization format and hash algorithm | WP-05, WP-16, WP-17 | GATE-03, GATE-07, GATE-11 |
+| D-02 | Themis VM bytecode format | WP-12 | GATE-05 |
+| D-03 | Division of static obligations between compiler checks and independent verifier checks | WP-07, WP-08, WP-10 | GATE-04 |
+| D-04 | V1 memory model, atomic ordering set and verified concurrency subset | WP-07, WP-08 | GATE-04 |
+| D-05 | Preservation mechanism for critical compiler passes and resulting TCB composition | WP-11, WP-13, WP-19 | GATE-05, GATE-08 |
+| D-06 | Exact TCB composition for each assurance profile | WP-13, WP-16 | GATE-05, GATE-07, GATE-11 |
+| D-07 | Detailed promotion profiles for development, staging and production | WP-18 | GATE-07 |
+| D-08 | Machine-readable promotion policy schema, decision record schema and audit location | WP-16, WP-18 | GATE-07 |
+| D-09 | On-disk schema of the V1 package manifest and lock record | WP-11, WP-20 | GATE-05 |
+| D-10 | Publication and version-bump procedure for the TIR schema companion artifact | WP-05, WP-21 | GATE-03 |
+| D-11 | Compiler host language, bootstrap strategy, pinned LLVM toolchain version, source-map emission and ARM64 macOS ABI details | WP-03, WP-04, WP-05, WP-11, WP-20 | GATE-03, GATE-05 |
+| D-12 | Diagnostic schema ownership, versioned diagnostic code registry, severity and category enumerations | WP-03, WP-04, WP-06, WP-14 | GATE-03, GATE-04, GATE-06 |
+| D-13 | Standard-library cluster delivery scope and runtime-evolution levels | WP-19 | GATE-08 |
+| D-14 | Rule IDs for `not_applicable` applicability rules and the registry that issues them | WP-16 | GATE-07, GATE-11 |
+| D-15 | Mutation-score pass threshold | WP-16 | GATE-07, GATE-11 |
+| D-16 | Definition of error-path coverage for assurance domain 9 | WP-09, WP-16 | GATE-04, GATE-07 |
+| D-17 | Formal proof logic and proof object format | WP-10, WP-16 | GATE-04, GATE-07 |
+| D-18 | Machine-readable format and storage location of decision records | WP-21 | GATE-01; the decision records cited by GATE-02 to GATE-12 |
+| D-19 | Serialization format and exact encoding of the claim, report, TCTL finding, diff and review schemas | WP-14, WP-17 | GATE-06, GATE-07, GATE-12 |
+| D-20 | TCTL terminology registry path, owner and versioning convention | WP-17, WP-21 | GATE-07, GATE-12 |
+| D-21 | Review granularity and reopening of prior review decisions on a new revision | WP-17 | GATE-07, GATE-12 |
+| D-22 | Presentation of large reports: summary views, pagination and claim limits | WP-17 | GATE-07, GATE-12 |
+| D-23 | Representation of evidence that cannot be retrieved versus evidence that does not exist | WP-16, WP-17 | GATE-07, GATE-12 |
+| D-24 | Translator model selection and deterministic rendering strategy | WP-17 | GATE-07, GATE-12 |
+| D-25 | Alignment of the definition of the eight assurance statuses in other documents with [THEMIS-INDEX-001 §4] | WP-16, WP-21 | GATE-01, GATE-11 |
+| D-26 | Version-bump and compatibility-record convention for the specification set | WP-21 | GATE-01; every specification change record |
+| D-27 | Acceptance criteria and approver for the documentation set itself | WP-21 | GATE-01 |
+| D-28 | Automated manifest and consistency check for the specification set | WP-21 | GATE-01 |
+
+Decision-gate sequencing notes:
+
+- L-05 and O-01 are one experiment and close together at GATE-02 ([THEMIS-LANG-LDS-001 §3.4]; `docs/plan/grammar-experiment-plan.md`).
+- O-14 blocks both the Stage A exit and the Stage B exit, because the negative corpora and acceptance criteria AC-03, AC-10 and AC-14 are defined over the closed supported subset. It is listed against GATE-03 and GATE-04 and MUST close before either is claimed.
+- D-01 blocks every evidence field that records a `tir_hash`; evidence schemas that bind a `tir_hash` MUST NOT be frozen before D-01 closes ([THEMIS-INDEX-001 §8] item 1).
+- D-11 blocks Stage A work, not only Stage C work: the parser, semantic analyzer and TIR canonicalizer share one host and one pinned toolchain.
+- The grouping of open decisions by gate in `docs/plan/open-decisions.md` §5 is the proposed closure order; this table is the build view of the same rows. When the two disagree, this plan is corrected by a new revision and the owning register is updated together.
+
+## Agent operating model
+
+The seven operating roles below are the system roles of [THEMIS-ARCH-LANG-001 §5]. Their read and write authority over source, canonical TIR, assurance evidence, promotion policy and decision records, runtime generations and translator reports is fixed by the authority boundaries matrix of [THEMIS-ARCH-LANG-001 §5.10]; the matrix and the clause text govern where they differ.
+
+| Role | Writes | MUST NOT | Evidence produced | Checked by |
+|---|---|---|---|---|
+| Agent author | ANS source through typed operations only ([THEMIS-ARCH-LANG-001 §5.1]) | Write canonical TIR directly, bypass a typed operation, or authorize promotion | Source revision, typed patch records, request IDs | Parser, semantic analyzer, verifier, policy engine |
+| Compiler | Native and VM artifacts, artifact provenance, transformation records, source maps | Issue deployment authorization, or assert that a claim is verified | Artifacts, provenance, source maps, transformation records | Independent verifier, preservation checks, policy engine |
+| Independent verifier | Assurance claims and evidence | Trust a compiler assertion without independent validation, or read compiler internals | Machine-readable claims, evidence records, unsupported-construct and assumption reports | Dependency check, evidence review, policy engine |
+| Test system | Test evidence only | Present a test observation as a proof | Suites, fuzz and mutation reports, differential and fault-injection reports | Evidence validation, verifier, policy engine |
+| Translator | Translator reports only | Parse ANS as semantic authority, change a claim status, write to source, TIR, evidence or policy, or authorize deployment | Profile reports with content hash, claim count, validation status and TCTL findings | Claim validator, TCTL validator, policy engine |
+| Policy engine | Promotion policy and promotion decision records | Accept a translator report as evidence or as authorization; allow a missing, stale or unsigned input | Machine-readable promotion decision records | Audit record review |
+| Runtime supervisor | Runtime generation state and runtime evidence | Recover from process termination from inside the runtime process; replace code that is still reachable | Generation records, health-check records, rollback artifacts, runtime evidence | Policy engine, runtime recovery tests |
+
+Operating rules:
+
+- **Fail-closed.** The default promotion policy is fail-closed (X-05; [THEMIS-ASSURANCE-SPEC-001 §17]). Missing, stale, invalid, unsigned, insufficient or unknown evidence blocks promotion. The eight assurance statuses are never collapsed into a generic pass state (X-07; [THEMIS-ASSURANCE-SPEC-001 §4]).
+- **Independence of the verifier.** The verifier derives its own result from canonical TIR and MUST NOT accept a compiler assertion without independent validation ([THEMIS-ARCH-LANG-001 §5.5]; [THEMIS-ASSURANCE-SPEC-001 §10]). Until D-03 closes, the verifier release record states its supported logic, the obligations it re-checks independently and the obligations it checks only for structural well-formedness ([THEMIS-ARCH-LANG-001 §5.5]). Obligations outside its declared logic are reported `unknown`; they are never downgraded to a runtime check ([THEMIS-ASSURANCE-SPEC-001 §5.4, §5.5]).
+- **Compiler success is not deployability.** "Compiler success" states that compilation completed; it does not state that an obligation is verified or that an artifact is deployable ([THEMIS-ARCH-LANG-001 §22]; [THEMIS-ARCH-LANG-001 §5.4]).
+- **Translator is not verifier.** A translator report is never verification evidence and never authorizes deployment (X-06; [THEMIS-TRANSLATION-SPEC-001 §2, §3]).
+- **Humans review claims, not source.** Human trust rests on strict semantics, independent verification, evidence-linked translators and explicit promotion policy; a governance review record is written by the human reviewer only ([THEMIS-INDEX-001 §9]; [THEMIS-ARCH-LANG-001 §5.10]).
+- **Roles in the build program.** A gate conformance record is produced by a role other than the role that authored the artifact under test. An agent that implements a work package does not verify its own gate result, and a decision record is approved by a role other than its author.
+
+## Definition of Ready
+
+Implementation work starts only when every item below is true and its check has passed. A false or unverified item means GATE-01 fails and no work package starts. Each item states the condition and the method used to check it.
+
+| Item | Ready condition | Check method |
+|---|---|---|
+| 1. Specification baseline | The five normative documents are present at version 0.0.1 with Document ID and version headers, and every path in [THEMIS-INDEX-001 §1] resolves to an existing file. | Automatic: documentation check. Manual: index review. |
+| 2. Companion artifacts declared | Each companion artifact of [THEMIS-INDEX-001 §1.1] is either published with a version or recorded as OPEN against a gate: grammar artifact, TIR schema, TCTL registry, package manifest and lock schema, promotion policy schema, TCB and assumption records. | Manual: review against [THEMIS-INDEX-001 §1.1]. |
+| 3. Decision gates declared | Every open decision that blocks GATE-02 or GATE-03 has a named owner, a decision record plan and a closure order in `docs/plan/open-decisions.md`; no work package starts on an undeclared blocking decision. | Manual: review of the Decision gates tables against `docs/plan/open-decisions.md`. |
+| 4. Repository layout | The directories of [THEMIS-LANG-LDS-001 §21] exist with the path conventions of `docs/repo-organization.md`: `spec/grammar/`, `spec/tir/`, `spec/tctl/`, `spec/compatibility/`, `parser/`, `semantic/`, `verifier/`, `backends/llvm/`, `runtime/`, `std/`, `tools/agent-api/`, `tools/translator/`, `tools/diagnostics/`, `tests/grammar/`, `tests/semantics/`, `tests/ownership/`, `tests/effects/`, `tests/concurrency/`, `tests/assurance/`, `tests/translation/`, `tests/agent-benchmarks/` and `examples/`. | Automatic: path check in the documentation check. Manual: directory review. |
+| 5. License and attribution | `LICENSE` is present; the SPDX header convention for source files is recorded; the copyright holder for source headers is settled; no `NOTICE` file is created unless the owner decides one is required. | Manual: license review. |
+| 6. Documentation style | `docs/documentation-style.md` exists and defines the project style, including the precedence order between project rules, the Google developer documentation style guide and TCTL. | Manual: style review. |
+| 7. Documentation check and CI | `scripts/check-docs.py` exits 0 on the repository and its self-test passes; `.github/workflows/docs-check.yml` runs the check on every change; `CONTRIBUTING.md` references only files that exist. | Automatic: run the check and the self-test. |
+| 8. Companion plans | `docs/plan/grammar-experiment-plan.md`, `docs/plan/verification-and-test-plan.md`, `docs/plan/open-decisions.md` and `docs/plan/risk-register.md` exist at version 0.0.1 and cover Stage 0 and the verification gates. | Manual: plan review. |
+| 9. Decision-record format | A decision record template and a storage convention exist, including the eight items of [THEMIS-LANG-LDS-001 §19.3]. | Manual: template review. |
+| 10. Repository operations | The worktree and micro-commit conventions of `CONTRIBUTING.md` apply, and the review and approval rule for changes to `spec/` is stated. | Manual: process review. |
+| 11. Risk register current | Each top risk of `docs/plan/risk-register.md` has an owner role and a trigger and response. | Manual: register review. |
+| 12. No calendar criterion | No plan document uses a calendar date as a completion criterion. | Manual: plan review. |
+
+## Risks and change control
+
+The current risk register is `docs/plan/risk-register.md` with identifiers `RISK-01` to `RISK-23`. This plan does not restate the register. It names the main risk themes and the work package that carries the mitigation for each theme.
+
+| Risk theme | Register rows | Where this plan carries the mitigation |
+|---|---|---|
+| Verifier unsoundness or incompleteness | `RISK-01`, `RISK-02` | WP-10, GATE-04, GATE-11 |
+| Trusted computing base growth | `RISK-03` | WP-13, WP-16, GATE-05 |
+| Miscompilation and ABI divergence | `RISK-04`, `RISK-05` | WP-11, WP-13, GATE-05 |
+| Concurrency and memory-model holes | `RISK-06` | WP-07, WP-08, GATE-04 |
+| Ownership and lifetime burden on agents | `RISK-07` | WP-01, WP-07, WP-15 |
+| Runtime evolution leaves stale handles | `RISK-08` | WP-19, GATE-08 |
+| Scope creep, stalled open decisions, documentation drift, branch churn, uncited claims | `RISK-09`, `RISK-10`, `RISK-11`, `RISK-12`, `RISK-14` | Definition of Ready, WP-21, Decision gates, change control below |
+| Supply-chain compromise and prompt injection | `RISK-13`, `RISK-22` | WP-20, WP-14, WP-17 |
+| Low first-pass reliability, token cost, benchmark reliability | `RISK-15`, `RISK-16`, `RISK-17` | WP-01, WP-15, GATE-02, GATE-06 |
+| Translation overstatement and coverage omission | `RISK-18`, `RISK-19`, `RISK-23` | WP-16, WP-17, WP-18, GATE-12 |
+| Legal contamination and security handling | `RISK-20`, `RISK-21` | WP-21, `SECURITY.md` |
+
+Change control for this plan follows [THEMIS-INDEX-001 §6] by analogous scope:
+
+- A change to a work package, a gate condition or a decision gate mapping is a plan change. It opens a new revision of this document, states the old and the new condition, names the affected gates and adds a revision-history entry. A gate condition is not edited in place while its stage is open.
+- A change to source syntax or language semantics requires a Language Design Specification update, grammar and semantic conformance tests, a TIR compatibility review, an assurance impact analysis and a translator mapping impact analysis ([THEMIS-INDEX-001 §6]). Affected work packages: WP-02 to WP-10, WP-16 and WP-17.
+- A change to verification meaning, assurance status or promotion criteria requires an Assurance Specification update, evidence schema migration where needed, verifier conformance tests and a translator compatibility update ([THEMIS-INDEX-001 §6]). Affected work packages: WP-10, WP-16, WP-17, WP-18.
+- A change to human-facing claims, translator profiles, TCTL or report schemas requires a Translation Specification update, claim validation tests and a TCTL registry update where needed ([THEMIS-INDEX-001 §6]). Affected work package: WP-17.
+- A change to component boundaries, the compiler pipeline, the TIR schema or canonical serialization, runtime lifecycle or agent APIs requires an Architecture Specification update, interface and integration tests, and a compatibility review against all affected specifications ([THEMIS-INDEX-001 §6]). When the TIR schema, the canonical serialization or the hash algorithm changes, the review also covers the assurance claim and evidence model, the translation claim and report schemas, and the TIR hash compatibility tests ([THEMIS-INDEX-001 §6]).
+- A cross-domain change updates all affected documents and compatibility records, names the affected acceptance criteria and conformance test IDs, updates cross-references and decision rows, and adds a revision-history entry to every changed document ([THEMIS-INDEX-001 §6]).
+- The version of this plan follows `spec/compatibility/versioning-policy.md`. The plan stays at 0.0.1 until a change record bumps it.
+
+## Open items for the project owner
+
+The following items need an owner decision before the affected part of this plan can be treated as settled. Each item states a gap that no owning specification closes; none of them changes a decision or a status.
+
+| ID | Question or proposal | Recommendation | Affects |
+|---|---|---|---|
+| BP-Q-01 | Which work package opens implementation after GATE-01: Stage 0 only (WP-01), or Stage 0 together with the documentation and CI work (WP-21)? | Start WP-01 and WP-21; start no Stage A work before GATE-02 passes ([THEMIS-ARCH-LANG-001 §19 Stage 0]). | WP-01, WP-02, WP-03; GATE-02, GATE-03 |
+| BP-Q-02 | Does the owner fix the compiler host language and bootstrap strategy (D-11) before Stage A starts, or may the first Stage A work packages proceed on a declared provisional host? | Close D-11 before WP-03 starts so that the parser, semantic analyzer and TIR canonicalizer share one host and one pinned LLVM version. | WP-03, WP-04, WP-05, WP-11; GATE-03, GATE-05 |
+| BP-Q-03 | Should the V1 supported subset (O-14) be frozen at GATE-03 exit, or as an early Stage A deliverable inside WP-02? | Freeze the supported subset before GATE-03 exit; the Stage B negative corpora and acceptance criteria AC-03, AC-10 and AC-14 depend on it. | WP-02, WP-07, WP-10; GATE-03, GATE-04, GATE-09 |
+| BP-Q-04 | Who approves a work package exit and a gate conformance record, and may that role waive a failed gate condition? | Name one approver role; a gate condition is never waived, it is re-run after the defect is fixed on a new revision. | GATE-01 to GATE-12; Definition of Ready item 10 |
+| BP-Q-05 | Should differential execution against the reference evaluator be the default preservation mechanism for critical compiler passes until D-05 closes, with every uncovered pass listed in the TCB manifest? | Adopt the differential-execution default and record the remaining passes in the TCB manifest ([THEMIS-ARCH-LANG-001 §6.3]). | WP-13; GATE-05 |
+| BP-Q-06 | Proposal: publish one conformance record per gate that names the evidence artifact, the revision identity and the check output, and treat a gate pass without that record as a fail. | Adopt. | GATE-01 to GATE-12; WP-21 |
+| BP-Q-07 | Proposal: keep this plan at 0.0.1 and revise it by a change record after each stage gate instead of re-issuing it at every decision closure. | Adopt; decision closures update the decision-gate tables and the affected work packages in the next revision. | This document; change control |
+| BP-Q-08 | Is the documentation-governance label `GATE-DOC` of `docs/plan/open-decisions.md` accepted as the readiness gate GATE-01 plus the documentation work package WP-21? | Adopt: fold documentation-governance decisions D-18 and D-25 to D-28 into GATE-01 and WP-21. | WP-21; GATE-01; D-18, D-25 to D-28 |
+
+## Revision history
+
+| Version | Status | Change | Authority |
+|---|---|---|---|
+| 0.0.1 | Draft | Initial build plan: goals and scope, planning principles, baseline and versioning, 21 work packages, 12 stage gates, decision gates for the 44 open decisions, agent operating model, Definition of Ready, risks and change control. | This document; non-normative |
