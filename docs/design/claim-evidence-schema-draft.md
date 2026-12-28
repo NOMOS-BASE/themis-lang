@@ -189,7 +189,9 @@ Draft JSON shape for the package manifest of [THEMIS-ASSURANCE-SPEC-001 §8.1].
 | 15 | `package_hash` | string | Required | Hash of the canonical serialization of the manifest with `package_hash` excluded (§8.1). |
 | 16 | `created_at` | string | Required | RFC 3339 UTC timestamp. |
 | 17 | `supersedes` | string or null | Optional | Previous package revision ID this revision corrects. |
-| 18 | `freshness_state` | string | Required | One of `fresh`, `stale`, `invalidated`, `unverified` ([THEMIS-ASSURANCE-SPEC-001 §16]), with `last_validated_at` and `invalidated_by_event_id` where applicable. |
+| 18 | `freshness_state` | string | Required | One of `fresh`, `stale`, `invalidated`, `unverified` ([THEMIS-ASSURANCE-SPEC-001 §16]). |
+| 19 | `last_validated_at` | string | Required | RFC 3339 UTC timestamp of the last validation of the package ([THEMIS-ASSURANCE-SPEC-001 §16]). |
+| 20 | `invalidated_by_event_id` | string or null | Required | Event that invalidated the package; null while `freshness_state` is `fresh` or `unverified` ([THEMIS-ASSURANCE-SPEC-001 §16]). |
 
 **CLM-06:** Generating the package twice from identical inputs must produce the same `package_hash` ([THEMIS-ASSURANCE-SPEC-001 §8.1]). The manifest arrays are ordered by ID before hashing.
 
