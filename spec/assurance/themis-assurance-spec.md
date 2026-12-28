@@ -1,0 +1,685 @@
+# Themis Assurance Specification
+
+**Document ID:** THEMIS-ASSURANCE-SPEC-001  
+**Version:** 0.0.1  
+**Status:** Normative assurance architecture baseline  
+**Date:** 29 December 2026  
+**Authority:** Verification obligations, evidence, trust boundaries and promotion policy
+
+This specification is one document of the Themis Lang normative set. Cross-references
+use `[<Document ID> §<n>]` when the target Document ID is known; references to the
+Language Design Specification (`THEMIS-LANG-LDS-001`), the Architecture Specification
+(`THEMIS-ARCH-LANG-001`), the Translation Specification (`THEMIS-TRANSLATION-SPEC-001`)
+and the Documentation Index (`THEMIS-INDEX-001`) are references only and do not restate
+their authority. Where this specification and another document appear to overlap, each
+document governs its own authority as defined by `[THEMIS-INDEX-001 §5]`.
+
+## 0. Purpose
+
+This specification defines when a Themis program may be described as structurally valid,
+statically checked, proven within a stated scope, tested, assurance-qualified or eligible
+for deployment.
+
+Compilation success is not proof of correctness. A successful test suite is not proof of
+all possible executions. A translator report is not verification evidence.
+
+The system MUST state exactly what has been established, by which component, under which
+assumptions, for which source revision and target profile.
+
+## 1. Normative terms
+
+- MUST / MUST NOT: mandatory.
+- SHOULD / SHOULD NOT: recommended; deviations require rationale.
+- MAY: optional.
+- **Claim**: a statement about program behavior or a property.
+- **Evidence**: a machine-verifiable artifact that supports a claim.
+- **Assumption**: a condition accepted but not established by the assurance system.
+- **Unknown**: a property for which the system has insufficient evidence.
+- **Proof**: a conclusion established by a sound static reasoning method within a declared
+  verifier scope and declared assumptions, backed by a proof artifact or a
+  proof-producing method.
+- **Static analysis**: an analysis of the program representation that is not a formal
+  proof, or that is conservative relative to the property it reports.
+- **Runtime check**: a condition evaluated during execution at an identified program point.
+- **Test**: an empirical observation from specified executions of the program or of a
+  component; it does not establish a universal property.
+- **Assurance package**: a versioned collection of claims, evidence, assumptions,
+  coverage and provenance.
+- **Promotion**: authorization to execute or release an artifact in a specified
+  environment.
+- **TCB**: trusted computing base.
+- **Mandatory obligation**: an obligation that a given assurance profile requires to hold
+  before promotion; every mandatory obligation maps to at least one claim.
+- **Material claim**: a claim that belongs to a required assurance domain of the profile,
+  or that supports another material claim; non-material claims MAY be informational.
+- **Target profile**: the declared execution target (platform, ABI, runtime configuration)
+  against which claims and evidence are bound.
+- **Assurance profile**: the declared assurance scope (supported subset, verification
+  domains, required statuses, TCB and promotion policy); a profile references a target
+  profile.
+- **Verifier**: the independent component that validates canonical TIR and checks
+  mandatory obligations within its declared scope.
+- **Status basis**: the machine-checkable record that justifies a claim's status as
+  defined in §4.
+- **Verified concurrency subset**: the declared set of concurrency constructs and
+  ordering rules for which the verifier checks the concurrency properties in §13.
+- **Staleness state**: the validity state of a claim or evidence item as defined in §16.
+- **Closed status set**: the eight statuses of §4, and only those eight.
+
+## 2. Assurance objectives
+
+The assurance system MUST:
+1. Reject malformed or semantically invalid program representations.
+2. Check statically every mandatory property that is decidable within the supported
+   analysis model.
+3. Use runtime checks only where static proof is unavailable or insufficient and the
+   language explicitly permits the check.
+4. Distinguish proof, static analysis, runtime check, test, assumption and unknown.
+5. Produce reproducible, revision-bound evidence.
+6. Prevent translators from inventing or strengthening claims.
+7. Provide independent promotion policy evaluation.
+8. Identify the TCB and external assumptions.
+9. Fail closed when mandatory evidence is missing, invalid, stale or inconsistent.
+10. Support incremental verification without treating unverified dependencies as verified.
+
+Each of these objectives MUST be reportable in machine-readable form with a claim status
+from the closed status set.
+
+## 3. Assurance pipeline
+
+```text
+Source / TIR
+    |
+    v
+Structural validation
+    |
+    v
+Static semantic analysis
+    |
+    v
+Independent verifier
+    |
+    +----> Rejection diagnostics
+    |
+    v
+Assurance evidence package
+    |
+    +----> Test and runtime evidence
+    |
+    +----> Translator reports
+    |
+    v
+Policy evaluation
+    |
+    v
+Promotion decision
+```
+
+The compiler and verifier MUST have separate responsibilities and interfaces. The
+verifier MUST validate canonical TIR and MUST NOT trust the compiler's assertion that its
+own output is valid.
+
+Every arrow in the pipeline MUST carry provenance (producer identity, producer version and
+input identity) so that the assurance package can be reconstructed from its inputs.
+
+## 4. Assurance status model
+
+A single `verified` boolean is insufficient. Each property and claim MUST have one of these
+statuses:
+
+| Status | Meaning | Proof? |
+|---|---|---|
+| `proven_static` | Established by a sound static proof within declared assumptions and verifier scope | Yes, with scope |
+| `checked_static` | Established by a static analysis that is not a formal proof or is conservative | No |
+| `checked_runtime` | Checked during execution at an identified program point | No |
+| `tested` | Observed in specified test executions | No |
+| `assumed` | Accepted as an explicit assumption | No |
+| `unknown` | Not established or insufficiently analyzed | No |
+| `rejected` | A mandatory obligation failed | No |
+| `not_applicable` | Property does not apply under a documented rule | No |
+
+A report MUST NOT collapse these statuses into a generic pass state.
+
+This section is the sole definition of the eight assurance statuses. Other documents MUST
+not paraphrase these meanings; they MUST cite `[THEMIS-ASSURANCE-SPEC-001 §4]` or quote
+the table verbatim.
+
+`proven_static` MUST identify the proposition, verifier version, proof artifact or
+proof-producing method, assumptions and scope. A soundness claim is only as strong as its
+verifier, semantics and TCB.
+
+### 4.1 Machine-checkable status basis
+
+Every claim MUST carry a `status_basis` record. A claim with a missing or incomplete
+`status_basis` MUST be treated as `unknown`, and MUST NOT be treated as established by
+policy. The required fields of `status_basis` depend on the status:
+
+| Status | Required status_basis fields |
+|---|---|
+| `proven_static` | `proposition`, `verifier_id`, `verifier_version`, `ruleset_version`, `proof_artifact_id` or `proof_method`, `assumption_ids`, `scope` |
+| `checked_static` | `analysis_id`, `analysis_version`, `ruleset_version`, `conservativeness` flag or precision declaration, `scope` |
+| `checked_runtime` | `runtime_check_ids` (one or more), `program_points`, `in_tir` flag, `in_final_artifact` evidence reference |
+| `tested` | `test_run_ids`, `test_corpus_id`, `environment_hashes`, `failure_count`, coverage reference where available, `seed` or replay reference where relevant |
+| `assumed` | `assumption_ids` (one or more), each resolving to an assumption record per §12 |
+| `unknown` | `reason_code` and the analysis scope in which the property was not established |
+| `rejected` | `failed_obligation_ids` (one or more), rejection diagnostic reference |
+| `not_applicable` | `rule_id`, resolving to a documented applicability rule |
+
+A status whose required fields cannot be resolved MUST fail closed at policy evaluation.
+
+## 5. Static-first rule
+
+### 5.1 Mandatory static checks
+
+The compiler and verifier MUST perform static checks for every mandatory property that is
+decidable within the supported language and analysis model, including:
+- Syntax and structural validity.
+- Name and symbol resolution.
+- Type correctness.
+- Generic constraint satisfaction and monomorphization validity.
+- Ownership and move correctness.
+- Borrow and lifetime validity.
+- Region escape constraints.
+- Statically knowable resource cleanup paths.
+- Effect declarations and effect inclusion.
+- Capability requirements and authority flow where statically represented.
+- Exhaustiveness of closed pattern matches.
+- Static bounds, alignment and shape constraints when values are known.
+- Verified-subset concurrency properties.
+- ABI and module contract consistency.
+- TIR well-formedness and canonical form.
+
+Where a capability requirement or authority-flow obligation is not statically represented
+in TIR, the obligation is not established; its claim MUST be `unknown` and blocks
+promotion under §17. Such a gap MUST be distinguishable from the absence of a capability.
+
+### 5.2 Verification responsibility matrix
+
+Each assurance profile MUST declare a verification responsibility matrix with one row per
+mandatory obligation and the following columns:
+- Obligation ID.
+- Compiler-side check (which check the compiler performs).
+- Verifier-side independent check (which check the verifier performs on canonical TIR).
+- Evidence type produced by each side.
+- Whether the two results are compared (differential check) or the verifier result is the
+  authoritative evidence.
+
+"Independent verification" means the verifier derives its result from canonical TIR using
+its own declared ruleset and version; it MUST NOT accept a compiler assertion as the
+result. A profile MAY limit the verifier to structural validation plus declared
+obligations, provided the matrix states the limit and unsupported obligations are reported
+as unsupported. The matrix does not relax §5.1 or §10.
+
+### 5.3 When runtime checks are allowed
+
+Runtime checks MAY be emitted only when:
+1. The property depends on a runtime value, external state or environment.
+2. The language specification permits dynamic validation for that property.
+3. The check is explicit in TIR and visible in diagnostics and evidence.
+4. Failure behavior is defined and safe.
+5. The check cannot be bypassed by optimization.
+6. The assurance report identifies the checked condition and execution point.
+
+Examples:
+- A runtime integer must be within a declared range.
+- An array index depends on a value not statically known.
+- A network connection must be available.
+- A file must exist at the time of access.
+- A remote service must satisfy a protocol response condition.
+- A resource quota depends on current system state.
+
+### 5.4 Forbidden fallback
+
+A runtime check MUST NOT replace a required static check merely because static analysis is
+difficult to implement.
+
+If a mandatory static property cannot be established, the implementation MUST:
+- Reject the program; or
+- Mark the feature unsupported until a sound rule is implemented; or
+- Use an explicitly specified dynamic boundary only if the language permits it.
+
+It MUST NOT silently downgrade the property to runtime checking.
+
+### 5.5 Static decidability boundary
+
+"Static verification first" does not mean every fact about future execution can be known at
+compile time. Static analysis can prove properties about all executions within its model,
+reject programs that violate rules, or conservatively fail to establish a property. Values
+and states that depend on runtime input or external systems may require explicit runtime
+checks.
+
+The compiler MUST distinguish:
+- Statically proven.
+- Statically rejected.
+- Not statically established.
+- Permitted dynamic validation.
+- External observation.
+
+Not statically established does not mean safe.
+
+## 6. Verification domains
+
+The assurance engine SHOULD expose independently reportable domains:
+1. Structural validity.
+2. Type safety.
+3. Memory and ownership safety.
+4. Lifetime and region safety.
+5. Resource lifecycle.
+6. Effect soundness.
+7. Capability and authority safety.
+8. Concurrency and data-race safety.
+9. Control-flow and error-path coverage.
+10. ABI and module compatibility.
+11. Compiler transformation preservation.
+12. Target and platform constraints.
+13. Dependency integrity.
+14. Runtime operational properties.
+
+A domain may contain claims with different statuses. A module MUST NOT receive a stronger
+overall label than its weakest mandatory domain.
+
+Each domain MUST report: its scope, the status of each claim in it, the evidence
+references, and whether the domain is supported or unsupported for the profile. An
+unsupported domain MUST be published, not omitted. The coverage criterion for domain 9
+(error-path coverage) MUST be stated by the claims in that domain and MUST reference the
+failure-path rule of `[THEMIS-LANG-LDS-001 §7.2]`; the exact definition is tracked as an
+open item in §21.
+
+## 7. Claim model
+
+Every assurance claim MUST include, with machine-readable field names:
+- `claim_id`: stable claim ID.
+- `claim_kind` and `domain`: claim type and verification domain.
+- `proposition`: exact proposition.
+- `subject_id`: subject symbol, module or artifact.
+- `source_revision`: source revision.
+- `tir_hash`: TIR hash, bound to `tir_hash_algorithm`, `tir_schema_version` and
+  `canonicalization_version`; the canonical serialization and hash algorithm are defined by
+  `[THEMIS-ARCH-LANG-001 §7]`.
+- `target_profile`: target profile.
+- `status`: one of the eight statuses in §4.
+- `status_basis`: the record required by §4.1.
+- `evidence_ids`: evidence references.
+- `assumption_ids`: assumption references.
+- `runtime_check_ids`: runtime-check references, mandatory when `status` is
+  `checked_runtime`.
+- `test_run_ids`: test-run references, mandatory when `status` is `tested`.
+- `rule_id`: applicability-rule reference, mandatory when `status` is `not_applicable`.
+- `failed_obligation_ids`: failed-obligation references, mandatory when `status` is
+  `rejected`.
+- `scope` and `exclusions`: scope and exclusions.
+- `producer_id` and `producer_version`: producer identity and version.
+- `created_at`: creation timestamp.
+- `validity_conditions` and `invalidation_triggers`.
+
+All reference fields (`evidence_ids`, `assumption_ids`, `runtime_check_ids`,
+`test_run_ids`, `rule_id`, `failed_obligation_ids`) MUST resolve to existing records in
+the same assurance package revision; an unresolved reference makes the package invalid and
+fail-closed under §17.
+
+Claims MUST be immutable once included in a signed assurance package. Corrections produce
+a new package revision.
+
+## 8. Evidence model
+
+Evidence types include:
+- Formal proof object.
+- Proof-checker result.
+- Static analysis result.
+- Compiler diagnostic result.
+- Translation-validation result.
+- Property-based test report.
+- Fuzzing report.
+- Differential execution report.
+- Unit, integration and system test result.
+- Runtime check record.
+- Runtime trace.
+- Benchmark report.
+- Dependency attestation.
+- Reproducible build record.
+- Signature and provenance attestation.
+
+Evidence MUST identify, with machine-readable field names: `evidence_id`, `evidence_type`,
+`producer`, `version`, `input_hashes`, `configuration`, `output` / `output_digest`,
+`status`, `limitations`, and either `artifact_uri` or `inline_payload`. Each evidence
+record MUST state whether its artifact is retrievable. An artifact that cannot be retrieved
+MUST be surfaced as an explicit state and MUST NOT be reported as absent or as validated.
+
+A test report MUST include test corpus identity, coverage information where available,
+execution environment, seed or replay data where relevant, and failure count. A mutation
+test report MUST include the mutation score and the number of mutants generated and
+killed; the pass threshold is an open item in §21.
+
+### 8.1 Assurance package
+
+An assurance package MUST have a manifest with: package ID, package version, source
+revision, TIR hash and hash-algorithm reference, list of claims, list of evidence records,
+list of assumption records, TCB manifest hash (§11), promotion-relevant configuration, and
+signature/provenance attestation. The manifest MUST have a canonical serialization with a
+declared version and MUST be hashable so that generating the package twice from identical
+inputs produces the same package hash. The definition of the canonical serialization is
+bound to `[THEMIS-ARCH-LANG-001 §7]` and is tracked as an open item in §21.
+
+## 9. Evidence dependency graph
+
+Evidence MUST form a directed acyclic dependency graph. A derived claim MUST identify the
+evidence and assumptions from which it was derived. A cycle in the graph MUST be rejected
+as invalid input; validation MUST NOT accept a cyclic graph.
+
+If an input evidence item is invalidated, all dependent claims MUST be marked stale and
+recomputed. Invalidation MUST propagate transitively through the graph, and any promotion
+decision that relied on an invalidated item MUST be revoked.
+
+The assurance package MUST support queries such as:
+- Which claims depend on this verifier version?
+- Which modules rely on this assumption?
+- Which report statements are affected by this source change?
+- Which promotion decisions must be revoked after evidence invalidation?
+
+## 10. Compiler and verifier separation
+
+The compiler MUST NOT be the sole authority for claims about its own correctness.
+
+The verifier MUST:
+- Consume canonical TIR or a formally specified intermediate form.
+- Validate structural invariants independently.
+- Reject malformed or noncanonical input.
+- Check mandatory semantic obligations in its declared scope.
+- Emit stable machine-readable results.
+- Record unsupported constructs.
+- Avoid treating compiler metadata as proof unless independently checked.
+
+The compiler MUST provide source-to-TIR and TIR-to-artifact provenance. Critical compiler
+transformations SHOULD use translation validation. Each profile MUST declare which
+critical transformations are covered by translation validation or another declared
+preservation check, and transformations not covered MUST be listed in the TCB (§11).
+
+The verifier's independent scope and the split of obligations between compiler and
+verifier MUST be declared by the profile's verification responsibility matrix (§5.2). The
+definition of the split is tracked as an open item in §21.
+
+## 11. Trusted computing base
+
+The assurance specification MUST enumerate the TCB for each assurance profile.
+
+Potential TCB elements include:
+- Parser and decoder components where their output is trusted.
+- Semantic verifier and proof checker.
+- Proof assistant kernel, if used.
+- Compiler components not covered by translation validation.
+- Runtime primitives and trusted standard-library modules.
+- Operating system, firmware, drivers and hardware.
+- Cryptographic and signing infrastructure.
+
+The TCB MUST be minimized, versioned and auditable. Components outside the TCB are not
+automatically safe; they are subject to explicit interface contracts and runtime
+containment.
+
+Each profile MUST publish a TCB manifest whose records carry: component identity, version,
+content hash, role in the assurance chain, and justification for inclusion in the TCB. The
+TCB manifest hash MUST be recorded in the assurance package (§8.1). Compiler passes not
+covered by a declared preservation check MUST appear in the TCB manifest.
+
+No claim may imply that an external OS, driver, firmware or hardware component has been
+formally verified unless evidence exists.
+
+The exact TCB composition for each assurance profile is an open decision
+(`[THEMIS-INDEX-001 §7]`); this section fixes the manifest format only and does not fix
+composition.
+
+## 12. Assumptions and external boundaries
+
+Assumptions MUST be explicit, stable-ID records. Each assumption record MUST include:
+`assumption_id`, `owner`, `scope`, `rationale`, `review_trigger` (or expiry),
+`dependent_claim_ids`, and acceptance state.
+
+Examples:
+- OS system-call behavior.
+- Device-driver correctness.
+- Cryptographic implementation correctness.
+- External service protocol compliance.
+- Input authenticity.
+- Hardware memory model compliance.
+
+An assumption MUST identify owner, scope, rationale, expiry or review trigger, and
+dependent claims.
+
+Unknown assumptions MUST block promotion when they affect mandatory safety or security
+policy. An assumption that is not accepted by the profile's promotion policy is treated as
+unknown for mandatory obligations.
+
+## 13. Concurrency assurance
+
+Concurrency assurance MUST have a formal memory model and explicit synchronization
+semantics. Each assurance profile MUST declare the memory model and the set of atomic
+ordering guarantees it recognizes.
+
+The verifier MUST reject data races in the declared verified concurrency subset. Atomic
+operations MUST have defined ordering semantics. Task cancellation and resource cleanup
+MUST be included in control-flow analysis.
+
+A test showing no race in sampled executions is not proof of data-race freedom.
+
+A construct outside the verified concurrency subset MUST be identified. It MUST NOT
+inherit the verified subset's guarantee by proximity. The verified concurrency subset MUST
+be declared and MUST list its constructs and ordering rules explicitly.
+
+The choice of memory model, ordering set and verified concurrency subset for V1 is an
+open item in §21; until a profile declares them, concurrency claims are `unknown`.
+
+## 14. Runtime checks
+
+Each runtime check MUST specify:
+- Check ID and kind.
+- Condition.
+- Program point.
+- Inputs and dependencies.
+- Failure result or termination behavior.
+- Whether the check is mandatory or policy-selected.
+- Whether the check is removable under a proven static fact.
+- Evidence that the check is present in the final artifact.
+
+Each runtime check MUST be referenced from the claim that reports
+`status = checked_runtime` via `runtime_check_ids` (§7).
+
+The optimizer MUST preserve required checks unless it proves the condition always holds or
+the language rule explicitly permits elimination.
+
+Runtime checks MUST NOT be described as static proofs.
+
+## 15. Test assurance
+
+Tests provide empirical evidence. They do not establish universal correctness.
+
+The test system SHOULD include:
+- Unit and integration tests.
+- Property-based tests.
+- Fuzzing of parser, decoder and verifier.
+- Differential tests against a reference semantics.
+- Mutation testing of tests and verifier rules.
+- Regression tests for every fixed defect.
+- Target-specific tests.
+- Fault-injection tests for runtime and recovery.
+
+A test pass MUST be bound to exact source, TIR, artifact, dependencies and environment
+hashes.
+
+Mutation and fuzz runs MUST record their inputs, corpus identity, seeds and summary
+metrics in the evidence record (§8). Test results MUST NOT be reported with a status
+stronger than `tested`.
+
+## 16. Translator integration
+
+The translator system MUST consume assurance claims and evidence through a typed interface.
+It MUST NOT independently re-derive semantic facts from source text.
+
+The assurance engine MUST expose:
+- Claim IDs.
+- Status, taken verbatim from the eight statuses in §4 (including `rejected` and
+  `not_applicable`); no other status value is permitted.
+- Evidence references.
+- Assumptions.
+- Coverage and exclusions.
+- Revision identity.
+- Staleness state: one of `fresh`, `stale`, `invalidated`, `unverified`, accompanied by
+  `last_validated_at` and, where applicable, `invalidated_by_event_id`.
+
+A translator report MUST NOT be used as verification evidence. The Translation
+Specification (`THEMIS-TRANSLATION-SPEC-001`) defines how these records may be expressed
+in human-facing reports; that document defines the report and claim schema.
+
+## 17. Promotion policy
+
+Promotion is a policy decision separate from compilation and verification.
+
+A promotion policy MUST define mandatory requirements for:
+- Source and artifact provenance.
+- Required assurance domains.
+- Minimum status for each claim.
+- Dependency status.
+- Capability grants.
+- Target compatibility.
+- Test and operational evidence.
+- Known vulnerabilities and exclusions.
+- Rollback and recovery readiness where relevant.
+
+Default V1 policy:
+- Any mandatory `rejected` claim blocks promotion.
+- Any mandatory `unknown` claim blocks promotion.
+- Required static proofs must be `proven_static` or the exact policy-approved static-analysis status.
+- Required runtime checks must be present and validated.
+- Required tests must pass.
+- Assumptions must be explicitly accepted by policy.
+- Stale or unsigned evidence blocks promotion.
+
+The policy engine MUST emit a machine-readable decision and a human-readable explanation.
+The explanation is a translator projection, not the decision authority.
+
+### 17.1 Policy schema and decision record
+
+A promotion policy MUST be expressible as a versioned machine-readable policy record
+containing at least: `policy_version`, `policy_id`, `assurance_profile`,
+`target_profile`, for each required obligation the `minimum_status` and `domain`,
+accepted `assumption_ids`, runtime-check and test requirements, vulnerability source and
+exclusions, and stable `rule_id` values. The serialization format and policy language are
+an open item in §21.
+
+Each promotion decision MUST emit a decision record containing: `decision_id`,
+`policy_id` and `policy_version`, the subject revision and TIR hash, artifact hashes, the
+assurance package hash, per-rule outcomes (`rule_id`, `outcome`, input references),
+overall `decision` (`allow` or `block`), timestamp, and the explanation reference. A
+decision with any mandatory rule not satisfied MUST be `block`.
+
+### 17.2 V1 promotion profile
+
+V1 uses a single `default` promotion profile for development, staging and production.
+The policy engine MUST reject a profile name it does not recognize, rather than falling
+back to a permissive default. Detailed per-environment promotion profiles are an open
+decision (`[THEMIS-INDEX-001 §7]`); this section does not define them.
+
+## 18. Incremental verification and invalidation
+
+A source change MUST invalidate affected claims according to the semantic dependency graph.
+
+Incremental verification MAY reuse evidence only when:
+- Relevant semantic inputs are unchanged.
+- Verifier version and ruleset are compatible.
+- Dependencies remain valid.
+- Evidence scope includes the changed program region.
+- No invalidation trigger has occurred.
+
+The system MUST prefer recomputation over unsafe evidence reuse.
+
+Invalidation triggers MUST be named on the claim (`invalidation_triggers`, §7) and MUST at
+minimum include source revision change, TIR hash change, verifier version or ruleset
+change, evidence invalidation and assumption withdrawal.
+
+## 19. Security and adversarial requirements
+
+The assurance system MUST treat source, TIR, dependencies, tests, metadata and translator
+inputs as untrusted.
+
+Required defenses:
+- Bounded decoding and resource limits.
+- Verifier fuzzing.
+- Canonical serialization checks.
+- Signature and hash validation.
+- Dependency provenance checks.
+- Protection against claim/evidence substitution.
+- Protection against stale-report reuse.
+- Isolation for untrusted plugins and extensions.
+- Audit logs for policy and promotion decisions.
+
+A compromised translator MUST NOT be able to alter assurance status or authorize
+deployment.
+
+## 20. Conformance and acceptance
+
+A conforming V1 assurance implementation MUST demonstrate:
+1. Independent TIR validation — check: bounded-decoding fuzz of TIR; negative test where
+   compiler-emitted malformed TIR is rejected without trusting the compiler.
+2. Static-first enforcement — check: negative test removing a mandatory static check in
+   favour of a runtime check is rejected; mutation test of verifier rules.
+3. Rejection of invalid ownership, lifetime, effect and capability cases in the supported
+   subset — check: negative corpus with one fixture per case class and recorded verdicts.
+4. Explicit runtime-check records — check: schema validation of runtime-check records;
+   negative test where the optimizer removes a required check fails the suite.
+5. Distinct statuses for proof, static analysis, runtime check, test, assumption and
+   unknown — check: one fixture per status (all eight) with `status_basis` validated, and
+   a negative test that a report collapsing statuses into one pass flag is rejected.
+6. Revision-bound evidence — check: negative test where source changes without a revision
+   change mark evidence stale; hash mismatch fails validation.
+7. Evidence dependency and invalidation — check: cycle-rejection test for the evidence
+   graph; test that invalidating one input marks all transitive dependents stale and
+   revokes dependent promotion decisions.
+8. TCB and assumption reporting — check: schema validation of the TCB manifest (component,
+   version, hash, role, justification) and assumption records (owner, scope, expiry or
+   review trigger); negative test where a claim implies external verification without
+   evidence is rejected.
+9. Fail-closed promotion policy — check: truth-table tests over the §17 default rules;
+   negative test for each blocking condition (rejected, unknown, insufficient status,
+   missing runtime check, failing test, unaccepted assumption, stale or unsigned
+   evidence, unknown profile).
+10. Translator isolation from verification authority — check: negative test that a
+    translator cannot alter status, evidence, policy or promotion decision.
+11. Positive, negative, fuzz and mutation test suites — check: presence of each suite and
+    published metrics (fuzz corpus and duration, mutation score and killed mutants).
+12. Reproducible assurance package generation — check: two builds from identical inputs
+    produce equal package hashes and equal canonical manifest bytes.
+
+The implementation MUST publish unsupported domains and known limitations. It MUST NOT
+claim universal verification.
+
+## 21. Open items and proposed changes
+
+The following items are either not fixed by this version or are changes proposed during
+design review that would alter a draft decision. They are recorded here rather than
+silently applied; each references the owning document where a decision is required.
+
+- O-1: Canonical TIR serialization format and hash algorithm. Claims and evidence bind to
+  a `tir_hash` (§7, §8.1); the concrete format and algorithm are defined by
+  `[THEMIS-ARCH-LANG-001 §7]` and are currently OPEN. Owner: Architecture.
+- O-2: Verifier independent scope (full re-typecheck/ownership check versus structural
+  validation plus declared obligations). §5.2 requires the split to be declared, not
+  fixed. Owner: Assurance/Architecture.
+- O-3: Memory model, atomic ordering set and verified concurrency subset for V1. §13
+  requires declaration; the choice is OPEN. Owner: Language Design/Architecture.
+- O-4: Exact TCB composition per assurance profile (`[THEMIS-INDEX-001 §7]`); §11 fixes
+  manifest format only. Owner: Assurance.
+- O-5: Detailed promotion profiles for development, staging and production
+  (`[THEMIS-INDEX-001 §7]`); §17.2 defines only the `default` profile. Owner: Assurance.
+- O-6: Promotion policy serialization format and policy language (§17.1). Owner:
+  Assurance.
+- O-7: Definition of the V1 supported subset. §5.1, §20 and profile scope refer to the
+  supported subset; its enumeration is not defined here. Owner: Language Design.
+- O-8: Mutation-score pass threshold (§8, §15, §20 item 11). Metrics must be reported;
+  threshold is undecided. Owner: Assurance/QA.
+- O-9: Definition of error-path coverage for domain 9 (§6). Owner: Language Design.
+- O-10: Whether a declared preservation mechanism (translation validation or differential
+  execution) is mandatory for critical compiler passes in V1; currently SHOULD in §10.
+  Owner: Architecture/Assurance.
+- O-11: Definition of rule IDs for `not_applicable` applicability rules and the registry
+  that issues them (§4.1). Owner: Assurance.
+- O-12: Authoritative single definition of the eight statuses in other documents; §4
+  declares this section authoritative and requires citation or verbatim quotation, but
+  `[THEMIS-INDEX-001 §4]` alignment is a cross-document change. Owner: Documentation Index.
