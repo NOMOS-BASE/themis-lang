@@ -42,6 +42,18 @@ Authority rules:
 - **CLM-01:** This document does not redefine any status, evidence type, obligation, or policy rule from the normative specifications. A reader needing the meaning of a status reads [THEMIS-ASSURANCE-SPEC-001 §4]; a reader needing the required fields reads the cited section.
 - **CLM-02:** A field name used here matches the normative field name where the specification gives one (`claim_id`, `status_basis`, `evidence_ids`, `assumption_ids`, `tir_hash`, `producer`, `input_hashes`, `package_id`, `package_version`, `policy_id`, `policy_version`, `decision`). Where the specification names a concept without a field name (for example, the claim type in §7 is called "claim type and domain" and the field `claim_kind` is fixed by [THEMIS-ASSURANCE-SPEC-001 §7]), the specification's field name is used.
 
+Fields of a report claim in [THEMIS-TRANSLATION-SPEC-001 §5] map onto this draft as follows. The report claim schema remains the authority for report records.
+
+| Report claim field ([THEMIS-TRANSLATION-SPEC-001 §5]) | Draft assurance field | Rule |
+|---|---|---|
+| `claim_id` | `claim_id` | Coincidental name only: the report claim ID is report-scoped and is not an assurance claim ID. |
+| `assurance_claim_ids` | `claim_id` | Each entry resolves to a claim in the package named by `assurance_package_id` and `assurance_package_hash`. |
+| `statement` | `proposition` | The report wording is a projection; the assurance `proposition` is the exact property. |
+| `claim_kind`, `assurance_status` | `status` | Equal to or weaker than the referenced claim's `status`; never stronger. |
+| `evidence_ids`, `assumption_ids` | `evidence_ids`, `assumption_ids` | Must be a subset of the referenced claim's references. |
+| `source_revision`, `tir_hash` | `source_revision`, `tir_hash` | Must equal the package and claim values. |
+| `report_id` (envelope) | - | No assurance field; reports are not evidence. |
+
 ## Identifier conventions and referential integrity
 
 Draft prefixes for opaque identifiers:
