@@ -153,7 +153,7 @@ For C5 and C6 the output section asks for a structured declaration document vali
 - Three fixed seeds per cell: seeds 101, 202, 303.
 - Two independent repeats per seed when the API does not accept an explicit seed; when it does, one run per seed per repeat slot with identical parameters.
 - Each candidate, task and model configuration therefore has up to six runs.
-- Main run size: 6 candidates × 96 tasks × 2 primary model configurations × 6 seeds-and-repeats = 6,912 runs. The secondary economy configuration runs on the 24 T1 tasks only (864 runs) unless the pilot shows it adds no signal.
+- Main run size: 6 candidates x 96 tasks x 2 primary model configurations x 6 seeds-and-repeats = 6,912 runs. The secondary economy configuration runs on the 24 T1 tasks only (864 runs) unless the pilot shows it adds no signal.
 - Pilot run: 12 tasks, one per class and tier, all 6 candidates, both primary configurations, 2 seeds = 288 runs. Pilot runs are excluded from final results.
 
 ### 6.4 Blind scoring
