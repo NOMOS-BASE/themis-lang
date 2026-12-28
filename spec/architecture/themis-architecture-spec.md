@@ -1,0 +1,748 @@
+# Themis Language and AI-Native Systems Architecture
+
+**Document ID:** THEMIS-ARCH-LANG-001  
+**Version:** 0.0.1  
+**Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
+**Date:** 29 December 2026  
+**Authority:** System architecture, compiler, TIR, runtime and agent protocol
+
+## 0. Purpose and scope
+
+This document defines the architecture for Themis Lang and its agent-native development ecosystem.
+
+Themis is a general-purpose language for AI agents to build and operate software. It is not a language for training or implementing LLM models.
+
+V1 targets local development on macOS and Apple Silicon ARM64. It does not require Themis OS, distributed execution, a remote package registry or a distributed runtime.
+
+The architecture supports:
+- Agent-native source generation and transformation.
+- Canonical semantic representation.
+- Independent verification and assurance evidence.
+- Multiple read-only human translators.
+- Native execution and a verified dynamic execution path.
+- Runtime module evolution and process-generation recovery.
+- Autonomous agent-led implementation under mandatory gates.
+
+### 0.1 Audience
+
+The primary readers of this specification are agent implementers and human technical reviewers of the architecture. Language semantics belong to THEMIS-LANG-LDS-001. Assurance statuses, evidence and promotion rules belong to THEMIS-ASSURANCE-SPEC-001. Translator profiles, claim schemas, controlled language and review reports belong to THEMIS-TRANSLATION-SPEC-001.
+
+### 0.2 Normative terms and authority boundary
+
+MUST, MUST NOT, SHOULD, SHOULD NOT, MAY and OPEN have the meanings defined in THEMIS-LANG-LDS-001 §0.1. The evidence classes fact, proof, static analysis, test and assumption are distinguished in §22.
+
+This specification owns the system architecture, compiler architecture, the TIR schema and its canonicalization, execution, runtime evolution and the agent tool protocol. It does not redefine the authority of the Language Design Specification, the Assurance Specification or the Translation Specification. It does not define assurance statuses, claim schemas, evidence schemas, translator profiles, TCTL rules or promotion rules.
+
+## 1. Architecture principles
+
+1. Agent-first authoring and maintenance.
+2. Explicit semantics and deterministic transformations.
+3. One canonical semantic authority.
+4. Separation of compiler, verifier, translator and policy authority.
+5. Static verification before runtime.
+6. Native performance without weakening language guarantees.
+7. Small, explicit trusted computing base.
+8. Versioned interfaces and reproducible artifacts.
+9. Fail-closed assurance and promotion.
+10. Incremental implementation without silently weakening requirements.
+
+Each principle is testable through the architecture acceptance criteria in §20.
+
+## 2. System context
+
+The primary actors are:
+- Agent: authors and modifies ANS or typed semantic patches.
+- Compiler: parses, checks and lowers source.
+- Verifier: independently validates semantic obligations.
+- Test system: produces empirical execution evidence.
+- Translator: produces read-only human review projections.
+- Policy engine: decides whether an artifact can be promoted.
+- Runtime supervisor: monitors and recovers runtime generations.
+- Human reviewer: inspects reports and records governance decisions.
+
+No actor receives authority outside its declared responsibility. The authority of each component is bounded by the responsibility list in §5 and summarized in the matrix in §5.10.
+
+## 3. Representation architecture
+
+### 3.1 Agent-Native Source
+
+ANS is the canonical textual authoring interface. It is ASCII-only in V1 and optimized for agent generation, reading, patching and repair. Human readability is not required.
+
+The exact grammar and punctuation allowlist remain OPEN in THEMIS-LANG-LDS-001 §19, pending measured experiments. The source must be deterministic and strict; machine-oriented does not mean ambiguous or probabilistic.
+
+### 3.2 Canonical TIR
+
+TIR is the semantic authority. It is:
+- Versioned.
+- Backend-independent.
+- Typed.
+- Canonicalizable.
+- Independently verifiable.
+- Rich enough to represent effects, capabilities, ownership, lifetimes, control flow, contracts and provenance.
+
+TIR is not an AST serialization. It must carry the semantic information required by the verifier, optimizer, backend, runtime and translator. The TIR schema is defined in §7.
+
+### 3.3 Human review projections
+
+Human-facing reports are read-only projections of TIR and assurance evidence. They do not define semantics and cannot be compiled.
+
+## 4. High-level architecture
+
+```text
+Agent
+  |
+  | source generation / typed semantic patch
+  v
+ANS Parser and Canonicalizer
+  |
+  v
+Semantic Analyzer
+  |
+  v
+Canonical TIR
+  |
+  +-----------------------------+
+  |                             |
+  v                             v
+Independent Verifier       Compiler / Optimizer
+  |                             |
+  v                             v
+Assurance Evidence         Native Artifact / VM Artifact
+  |                             |
+  +--------------+--------------+
+                 |
+                 v
+          Policy Evaluation
+                 |
+          Promotion Decision
+                 |
+                 v
+          Runtime Supervisor
+                 |
+        Runtime Generations
+                 |
+                 v
+          Runtime Evidence
+
+Canonical TIR + Assurance Evidence
+                 |
+                 v
+          Translator System
+                 |
+                 v
+        Human Review Reports
+```
+
+The diagram shows authority direction, not only data flow. Compiler success is necessary but not sufficient for promotion. The policy engine consumes assurance results, artifact provenance, target compatibility and operational evidence.
+
+## 5. Component responsibilities
+
+### 5.1 Agent interface
+
+The agent interface MUST provide typed operations rather than requiring agents to manipulate opaque compiler internals.
+
+Required operations:
+- Parse and validate source.
+- Query symbols and references.
+- Query call graphs and dependencies.
+- Inspect types, effects and capabilities.
+- Inspect ownership and lifetime relationships.
+- Apply typed patches.
+- Request semantic diffs.
+- Run compiler, verifier and tests.
+- Query diagnostics and remediation hints.
+- Request translator reports.
+- Inspect runtime state and traces.
+- Validate and canonicalize TIR supplied through a schema-aware API, with provenance and source revision recorded; the operation MUST reject TIR that is not in canonical form. Direct textual TIR editing is not an agent interface.
+
+The API MUST expose stable IDs and versioned schemas. Each request and response MUST carry a schema version and a request ID. The exact schema names and versions are architecture implementation artifacts; they MUST be versioned, and a change to a response schema MUST follow the compatibility rules of §7.1.
+
+### 5.2 Parser and canonicalizer
+
+Responsibilities:
+- Strict lexical and grammatical validation.
+- Canonical formatting.
+- Stable source locations.
+- Source-to-syntax-tree mapping.
+- Deterministic conversion to semantic analysis inputs.
+- Rejection of unsupported characters and ambiguous constructs.
+
+The parser MUST NOT infer user intent.
+
+### 5.3 Semantic analyzer
+
+Responsibilities:
+- Name and symbol resolution.
+- Type inference and checking.
+- Generic constraint checking.
+- Ownership and borrowing analysis.
+- Effect and capability analysis.
+- Control-flow and error-path construction.
+- TIR generation.
+- Source provenance mapping.
+- Recording analysis coverage markers in TIR for effect and capability analysis (§7.1).
+
+The semantic analyzer is not the final assurance authority. Its TIR output is independently checked.
+
+### 5.4 Compiler
+
+Responsibilities:
+- Lower verified semantic input.
+- Optimize while preserving observable semantics.
+- Generate native or VM artifacts.
+- Emit artifact provenance and source maps.
+- Provide transformation records for critical passes.
+
+The compiler MUST NOT issue its own final deployment authorization.
+
+### 5.5 Independent verifier
+
+Responsibilities:
+- Validate TIR structure and canonical form.
+- Check mandatory static obligations.
+- Validate contracts and invariants in its supported logic.
+- Check effect and capability constraints.
+- Validate ownership, lifetime and concurrency properties.
+- Emit machine-readable claims and evidence.
+- Report unsupported constructs and assumptions.
+
+The verifier MUST NOT trust compiler assertions without independent validation.
+
+The exact division of static obligations between compiler checks and independent verifier checks is OPEN (OD-02). Until that decision is recorded, the verifier MUST state, in its release record, its supported logic, the obligations it re-checks independently and the obligations it checks only for structural well-formedness.
+
+### 5.6 Test system
+
+Responsibilities:
+- Unit and integration tests.
+- Property-based tests.
+- Fuzzing.
+- Differential tests.
+- Regression tests.
+- Fault injection.
+- Runtime and performance observations.
+
+Tests provide empirical evidence, not universal proof.
+
+### 5.7 Translator system
+
+Responsibilities:
+- Query semantic facts and assurance claims.
+- Generate profile-specific reports.
+- Validate controlled terminology.
+- Attach claim and evidence references.
+- Identify unknowns, assumptions and coverage gaps.
+- Emit, for every report, a report content hash, the claim count and a validation status with the list of TCTL findings identified by rule ID.
+
+Translators have no write access to source, TIR, assurance status or deployment policy.
+
+### 5.8 Policy engine
+
+Responsibilities:
+- Evaluate promotion rules.
+- Check evidence freshness and signatures.
+- Check mandatory assurance domains.
+- Check dependency and target compatibility.
+- Record promotion decisions.
+- Fail closed when mandatory evidence is missing or stale.
+
+The policy engine is separate from the compiler and translator.
+
+Policy inputs and the promotion decision record MUST be machine-readable. The schemas for the policy, for a promotion decision record and for the audit location are owned by the Assurance Specification (THEMIS-ASSURANCE-SPEC-001 §17); their current status is OPEN (OD-07). The policy engine MUST reject a translator report presented as assurance evidence or as a promotion authorization.
+
+### 5.9 Runtime supervisor
+
+Responsibilities:
+- Monitor process and runtime generations.
+- Manage health checks.
+- Coordinate safe generation replacement.
+- Retain rollback artifacts.
+- Record runtime evidence.
+- Restart failed generations under policy.
+
+An external supervisor is required for recovery from runtime-process failure. In-process code cannot recover from arbitrary process termination.
+
+### 5.10 Authority boundaries matrix
+
+The matrix summarizes read (R) and write (W) authority over the principal resources. A dash means the component has no authority over that resource. The normative constraint for each boundary is the clause cited in the right-hand column; where this matrix and the clause text differ, the clause text governs.
+
+| Resource | Agent | Parser / canonicalizer | Semantic analyzer | Compiler | Independent verifier | Test system | Translator system | Policy engine | Runtime supervisor |
+|---|---|---|---|---|---|---|---|---|---|
+| ANS source | W via typed operations (§5.1) | R (§5.2) | R (§5.3) | R (§5.4) | R (§5.5) | R (§5.6) | – (§5.7) | R (§5.8) | – (§5.9) |
+| Canonical TIR | W only through the schema-aware validate operation (§5.1) | – (§5.2) | W (§5.3) | R (§5.4) | R (§5.5) | R (§5.6) | R, `agent_projection` only (§5.7, §7.3) | R, hash only (§5.8) | R, module metadata only (§5.9) |
+| Assurance evidence | R | – | – | W, artifact provenance and transformation records only (§5.4) | W (§5.5) | W, test evidence only (§5.6) | – (§5.7) | R (§5.8) | W, runtime evidence only (§5.9) |
+| Promotion policy and decision record | – | – | – | – | – | – | – | W (§5.8) | R (§5.9) |
+| Runtime generation | – | – | – | – | – | – | – | R (§5.8) | W (§5.9) |
+| Translator report | R | – | – | – | – | – | W (§5.7) | R (§5.8) | – |
+
+A governance review record is written by the human reviewer only. No system component has write authority over it.
+
+## 6. Compiler architecture
+
+### 6.1 Bootstrap backend
+
+LLVM is the initial native backend. The first target is macOS ARM64 on Apple Silicon.
+
+LLVM is not the language specification. Language semantics are defined independently in the Language Specification and TIR.
+
+The host language of the V1 compiler, the bootstrap strategy and the pinned LLVM version are OPEN (OD-09). The pinned toolchain version MUST be recorded in the build provenance of every artifact (§13).
+
+### 6.2 Pipeline
+
+```text
+ANS
+ |
+ v
+Lexer and Parser
+ |
+ v
+Canonical Syntax
+ |
+ v
+Name and Type Analysis
+ |
+ v
+Ownership / Lifetime / Effect Analysis
+ |
+ v
+Canonical TIR
+ |
+ +------> Independent Verifier
+ |
+ v
+Optimization IR
+ |
+ v
+LLVM Lowering
+ |
+ v
+Native Object / Executable
+```
+
+The compiler MUST preserve a mapping from source entities to TIR entities and generated artifacts.
+
+### 6.3 Optimization assurance
+
+Optimization MUST preserve language semantics.
+
+Critical transformations SHOULD use:
+- Translation validation.
+- Differential execution against a reference evaluator.
+- Property-based tests.
+- Proof-producing transformations where practical.
+
+An optimization MUST NOT remove required runtime checks unless the compiler proves the checked condition always holds under the relevant assumptions.
+
+The preservation mechanism required for V1 critical passes (translation validation, differential execution or proof) and the resulting V1 trusted computing base composition are OPEN (OD-04). If no preservation mechanism is implemented for a pass, the compiler components of that pass MUST be recorded in the trusted computing base under THEMIS-ASSURANCE-SPEC-001 §11.
+
+### 6.4 Future backend
+
+A custom backend MAY be developed after the LLVM bootstrap. It must implement the same TIR semantics, ABI and conformance suite. Backend selection must not change program meaning.
+
+## 7. TIR architecture
+
+### 7.1 TIR schema and content
+
+This section is the single normative definition of the TIR schema. THEMIS-LANG-LDS-001 §15 constrains the semantic facts that TIR MUST preserve; this section defines the TIR structure, its schema and its canonicalization.
+
+The TIR schema MUST be published as a versioned companion normative artifact under `spec/tir/`. It MUST carry a TIR schema version and a canonical form version.
+
+TIR must represent:
+- Module and symbol identities.
+- Types and concrete generic instances.
+- Control-flow graph.
+- Data-flow relationships.
+- Ownership and borrowing.
+- Lifetimes and regions.
+- Effects and capabilities.
+- Preconditions, postconditions and invariants.
+- Error and termination paths.
+- Concurrency and synchronization semantics.
+- Resource acquisition and release.
+- Source maps.
+- Build and dependency provenance.
+- Verification claims and evidence references.
+- Analysis coverage markers for effect and capability analysis, so that a consumer can distinguish "the capability is absent" from "the analysis is incomplete".
+
+TIR schema changes require versioning and compatibility tests. A TIR compatibility test MUST include canonical round-trip across the affected schema versions and MUST fail if a supported semantic fact cannot be represented in the new schema.
+
+The publication and version-bump procedure for the TIR schema artifact is OPEN (OD-08).
+
+### 7.2 Canonical serialization and TIR hash
+
+TIR MUST have a deterministic canonical serialization. A TIR hash used by assurance claims or translator reports MUST be computed over the canonical serialization of the TIR, and its hash input MUST include the canonical form version, the TIR schema version and the source revision.
+
+The serialization format and the hash algorithm are OPEN (OD-01). Until that decision is recorded, every consumer that records a `tir_hash` MUST also record the canonical serialization version and the hash algorithm reference, and MUST NOT compare hashes produced under different versions.
+
+### 7.3 Projections
+
+The architecture MUST expose two named projections:
+- `execution_projection`: optimized for the compiler and runtime.
+- `agent_projection`: optimized for semantic navigation, patching, explanations and translator queries. It MUST expose symbol display names, source spans, semantic fact IDs and coverage markers.
+
+Both projections MUST derive from the same canonical semantics. Both projections are bound to the TIR schema version of their source TIR.
+
+## 8. Execution architecture
+
+### 8.1 Native execution
+
+Native ARM64 is the primary execution mode for application code and performance-critical workloads.
+
+### 8.2 Verified VM
+
+A verified VM MAY be used for:
+- Dynamic modules.
+- Untrusted extensions.
+- Rapidly changing agent-generated code.
+- Isolated execution.
+- Pre-native execution and validation.
+
+The VM must preserve language semantics. A module must not gain weaker safety guarantees merely because it executes in the VM.
+
+### 8.3 JIT
+
+JIT compilation MAY be added after verification. JIT output must be bound to the verified TIR and compiler version. Runtime-generated native code must not bypass assurance policy.
+
+## 9. Memory and resource architecture
+
+The language uses ownership, borrowing, regions and explicit allocators. There is no tracing GC.
+
+The runtime provides:
+- Allocator interfaces.
+- Region and arena support.
+- Deterministic resource release.
+- Runtime checks where static proof is impossible and explicitly permitted.
+- Resource accounting and tracing.
+
+The runtime MUST NOT silently introduce unbounded allocation or implicit resource acquisition.
+
+## 10. Concurrency architecture
+
+The runtime supports multicore execution. Safe concurrency relies on ownership, borrowing, synchronization and explicit task creation.
+
+The runtime and verifier must agree on:
+- Memory model.
+- Atomic ordering.
+- Task lifecycle.
+- Cancellation.
+- Cleanup.
+- Failure propagation.
+- Synchronization behavior.
+
+A sampled test result cannot establish universal data-race freedom.
+
+The memory model, the atomic ordering set and the verified concurrency subset for V1 are OPEN (OD-03), with the language-level model owned by THEMIS-LANG-LDS-001 §10. Once the model is chosen, TIR MUST record the ordering of every atomic operation and the synchronization identity of every synchronization operation.
+
+## 11. Runtime evolution
+
+### 11.1 Hot-load
+
+Load a new module without stopping the process. The module must satisfy ABI and capability constraints.
+
+### 11.2 Hot-reload
+
+Replace future dispatch targets while existing invocations complete against the old generation. Dispatch indirection and generation IDs are required.
+
+### 11.3 Safe reclamation
+
+Code and metadata may be unloaded only when no stack frame, callback, thread, task, function reference or external handle can execute or reference the old generation.
+
+### 11.4 State migration
+
+State migration requires explicit versioned migration contracts. Migration must be validated before traffic is moved.
+
+### 11.5 Process-generation replacement
+
+For major runtime upgrades:
+1. Start a candidate generation.
+2. Validate runtime and module compatibility.
+3. Run health and assurance checks.
+4. Transfer eligible state.
+5. Shift traffic under policy.
+6. Observe the candidate.
+7. Commit or roll back.
+
+Rollback cannot reverse arbitrary external side effects. Use transactions, idempotency keys, durable logs, outbox patterns or compensating actions.
+
+## 12. Reliability and recovery
+
+Reliability layers:
+1. Prevent.
+2. Detect.
+3. Contain.
+4. Recover.
+5. Learn.
+
+The runtime process and its supervisor must have separate failure domains. The supervisor must retain enough durable metadata to restart or roll back a failed generation.
+
+No in-process mechanism can guarantee recovery from arbitrary process, kernel, hardware or power failure.
+
+## 13. Package and dependency architecture
+
+V1 supports local packages and deterministic dependency resolution. A remote registry is deferred.
+
+A package MUST carry a versioned package manifest. The manifest must record:
+- Stable package identity.
+- Version.
+- Content hash.
+- Dependency constraints.
+- Target compatibility.
+- Capability requirements.
+- Build provenance.
+- License and policy metadata where required.
+
+Deterministic dependency resolution MUST produce a lock record that pins every resolved dependency to an exact version and content hash.
+
+The on-disk schema of the V1 package manifest and of the lock record is OPEN (OD-06). When defined, the schema MUST be versioned and published as a companion normative artifact.
+
+Release build: a build whose dependency set is fully pinned by the lock record, whose inputs are recorded by content hash, and which is eligible for policy evaluation under THEMIS-ASSURANCE-SPEC-001 §17. Dependency resolution must be reproducible. Unpinned or mutable dependencies must not be silently accepted in release builds.
+
+## 14. Standard library architecture
+
+The standard library is divided into:
+- Core and collections.
+- Memory and allocators.
+- Sync and task.
+- Time.
+- Filesystem.
+- Process and OS.
+- Crypto.
+- Logging and tracing.
+- Test and introspection.
+- Network transport.
+- Network protocols.
+- HTTP framework.
+- Agent SDK.
+
+HTTP is part of the standard library. The API must expose streaming, cancellation, timeouts, pooling, TLS verification, limits and graceful shutdown.
+
+## 15. Assurance integration
+
+THEMIS-ASSURANCE-SPEC-001 is the authority for:
+- Assurance statuses [THEMIS-ASSURANCE-SPEC-001 §4].
+- Static verification obligations [§5].
+- Runtime-check classification [§14].
+- Claim model [§7].
+- Evidence model [§8].
+- Trusted computing base [§11].
+- Assumptions [§12].
+- Promotion policy [§17].
+
+The architecture must make these boundaries enforceable. Compiler success does not imply verified or deployable status. This specification restates those boundaries only to the extent needed to enforce them; it does not define their content.
+
+## 16. Translator integration
+
+THEMIS-TRANSLATION-SPEC-001 is the authority for:
+- Translator profiles [THEMIS-TRANSLATION-SPEC-001 §4].
+- Claim schemas [§5].
+- TCTL [§8].
+- Coverage and omission rules [§7].
+- Report provenance [§12].
+- Human review workflow [§13].
+
+Translators consume TIR-derived facts (the `agent_projection` in §7.3) and assurance evidence. They do not independently interpret source as semantic authority. Effect and capability facts delivered to translators MUST include the analysis coverage marker defined in §7.1, so that a translator can distinguish "no capability" from "incomplete analysis".
+
+## 17. Security boundaries
+
+Untrusted source, dependencies, metadata, tests and runtime input must be treated as adversarial.
+
+The architecture must provide the following. Each requirement has a stated verification method.
+
+| Requirement | Verification method |
+|---|---|
+| Bounded parsing and decoding | Fuzz parser and decoders with bounded input sizes; input exceeding a limit must be rejected. |
+| Resource limits | Negative test that exceeds each declared limit; the operation must fail with a resource diagnostic. |
+| Isolated execution for untrusted code | Run an untrusted module in the verified VM and verify that it holds no process authority outside its declared capabilities. |
+| Capability-based authority | Negative suite: an operation without its capability must be rejected. |
+| Signed and hash-bound artifacts | Signature and hash-binding verification test; a tampered artifact must be rejected. |
+| Audit records | Schema test of the record; append-only check. |
+| Verifier fuzzing | Fuzz campaign over the TIR decoder and the verifier; every malformed or non-canonical TIR must be rejected. |
+| Dependency provenance | Test that a lock-record content hash mismatch is rejected. |
+| Protection against stale evidence | Negative test: stale evidence must block promotion under THEMIS-ASSURANCE-SPEC-001 §17. |
+| Translator isolation from deployment authority | Negative test: a translator write attempt must be rejected; the policy engine must reject a translator report presented as evidence. |
+| Report replay protection | A translator report MUST record the `assurance_package_hash` and the staleness state of the evidence it cites; a report whose evidence is not fresh MUST be marked stale and must not be presented as current. |
+
+## 18. Initial implementation profile
+
+This section is the single authoritative statement of the V1 implementation profile. Where another specification or plan states V1 scope, it references this section.
+
+V1 profile:
+- Platform: macOS on Apple Silicon ARM64.
+- Backend: LLVM.
+- Execution: native primary; verified VM for dynamic or isolated execution.
+- Memory: ownership, borrowing, regions and explicit allocators.
+- GC: none.
+- Source: ASCII-only agent-native source.
+- Semantic authority: versioned TIR.
+- Packages: local only; manifest and lock record required (schema OPEN, OD-06).
+- Runtime evolution: module-level load/reload first; process-generation replacement after core runtime.
+- Distributed runtime: deferred.
+- Remote package registry: deferred.
+- Themis OS dependency: none.
+
+## 19. Implementation sequence
+
+This section is the authoritative technical implementation order. A documentation priority list is a summary that references the stages below; where the two differ, this section governs the technical order.
+
+The implementation MUST be agent-led and completion-oriented. It must not use elapsed days as a completion criterion.
+
+Each stage exit criterion MUST be verified by the named check or artifact. Where a numeric threshold is required, it MUST be recorded in the decision record before the stage is declared complete. The V1 supported subset that the negative suites refer to is OPEN (OD-05) and owned by THEMIS-LANG-LDS-001 §20.
+
+### Stage 0: Grammar selection experiment
+
+- Run the competing syntax candidate families defined in THEMIS-LANG-LDS-001 §3.4.
+- Measure first-pass parse rate, first-pass semantic verification rate, token cost, repair iterations, patch locality, regression rate and diagnostic recovery quality.
+- Record the grammar and punctuation decision with evidence.
+
+Exit criteria: a recorded decision record selects one grammar and punctuation allowlist; Stage A cannot start without it.
+
+### Stage A: Semantic foundation
+
+- Publish language grammar.
+- Implement lexer and parser.
+- Implement stable symbols.
+- Implement type checking.
+- Implement TIR schema and canonicalization.
+- Establish semantic conformance tests.
+
+Exit criteria: deterministic parse, type check and TIR round trip for the supported subset. Verification: a parse twice on the same input yields identical output; a positive, negative, ambiguity and round-trip grammar suite passes; a TIR canonicalization round-trip corpus passes; the same input yields the same TIR hash twice.
+
+### Stage B: Safety foundation
+
+- Ownership and borrowing.
+- Lifetime and region checking.
+- Effects and capabilities.
+- Explicit Result and Option.
+- Independent TIR verifier.
+
+Exit criteria: positive and negative test suites demonstrate rejection of invalid safe programs. Verification: a compile-fail corpus derived from the V1 supported subset (OD-05) covers each rejection rule of THEMIS-LANG-LDS-001 §6.2; the verifier rejects malformed and non-canonical TIR independently of the compiler.
+
+### Stage C: Native compiler
+
+- LLVM lowering.
+- ARM64 code generation.
+- ABI and module metadata.
+- Debug and source mapping.
+- Differential and translation validation.
+
+Exit criteria: representative programs compile and execute with semantics matching the reference model. Verification: differential execution against the reference evaluator passes on the corpus; at least one preservation mechanism is applied to critical passes, or the compiler passes are recorded in the TCB (OD-04); end-to-end native execution passes on macOS Apple Silicon ARM64.
+
+### Stage D: Agent toolchain
+
+- Semantic query API.
+- Typed patch API.
+- Structured diagnostics.
+- Semantic diff.
+- Agent benchmark suite.
+
+Exit criteria: agents can implement, repair and refactor tasks with measurable reliability. Verification: API contract tests validate each operation schema and its schema version; a round-trip test of TIR, typed patch and TIR query passes; the benchmark runs on a fixed corpus with fixed seeds and reports the metrics of THEMIS-LANG-LDS-001 §1 against thresholds recorded in the decision record.
+
+### Stage E: Assurance and translation
+
+- Evidence package.
+- Assurance status model.
+- Translator profiles.
+- TCTL validator.
+- Policy gate.
+
+Exit criteria: reports are evidence-linked, revision-bound and unable to authorize deployment. Verification: a negative policy matrix covers each fail-closed condition of THEMIS-ASSURANCE-SPEC-001 §17; a negative TCTL corpus is rejected; a translator run without ANS source produces a valid report; a translator write attempt to evidence or policy is rejected.
+
+### Stage F: Runtime evolution
+
+- Module loading.
+- Dispatch indirection.
+- Safe reclamation.
+- State migration.
+- External supervisor and process generations.
+
+Exit criteria: tested replacement and rollback without unloading live code or losing required durable state. Verification: replacement and rollback tests with a live stack frame, callback, thread and function reference; state migration contract tests; process-termination fault injection driven by the external supervisor.
+
+## 20. Architecture acceptance criteria
+
+The architecture is conformant when each criterion below holds; the verification method states how conformance is demonstrated.
+
+- Components have explicit authority boundaries.
+  Verification: the authority matrix in §5.10 is checked against the component responsibilities, and every MUST NOT boundary has a negative test that an unauthorized write is rejected.
+- TIR is the semantic authority.
+  Verification: verifier, optimizer and translator consume the same TIR hash; a conformance test confirms that no second semantic source is accepted.
+- Compiler and verifier are separated.
+  Verification: negative test in which the compiler emits invalid TIR and the verifier rejects it; dependency check shows the verifier does not depend on compiler internals.
+- Translator cannot change evidence or policy.
+  Verification: negative test that a translator write to evidence, TIR, source or policy is rejected.
+- Promotion is independent and fail-closed.
+  Verification: a decision truth table over the fail-closed conditions of THEMIS-ASSURANCE-SPEC-001 §17, with one negative test per missing, invalid, stale or unsigned input.
+- Static-first verification is enforced.
+  Verification: negative test in which a required static check is replaced by a runtime check and the policy must flag or reject it.
+- Native and VM execution preserve the same semantics.
+  Verification: differential execution of the same corpus on native and VM paths.
+- Runtime replacement respects code lifetime and state migration.
+  Verification: replacement tests with live frame, callback, thread and function reference; state migration contract tests; fault injection.
+- Agent APIs support semantic navigation and typed transformations.
+  Verification: API contract and schema tests, plus a round trip of TIR, typed patch and TIR query.
+- Provenance is preserved end-to-end.
+  Verification: trace test from artifact to source map to TIR to source; a negative test confirms that a broken link is detected.
+
+## 21. Final architecture position
+
+Themis is an agent-operated software production system built around a strict programming language, canonical semantics, independent assurance and evidence-backed human review.
+
+The architecture does not require humans to read source. It requires the system to make behavior inspectable, claims traceable and deployment decisions enforceable.
+
+## 22. Evidence classes and vocabulary
+
+One term has one meaning in this specification. The following classes are distinct and MUST NOT be substituted for one another.
+
+- **Fact**: a semantic property encoded in canonical TIR or recorded in an evidence record. A fact is what the system states; it is not by itself an assurance status or a conclusion.
+- **Proof**: a machine-checkable derivation that establishes a property under declared assumptions, verifier version and scope. A proof is recorded as a proof object.
+- **Static analysis**: a compiler or verifier check that derives a property by a defined analysis procedure. A static analysis result can be conservative, that is, it can fail to establish a property that actually holds.
+- **Test**: an empirical observation of one or more executions. A test is evidence for the exercised inputs only and never establishes a universal property.
+- **Assumption**: a declared condition that is not established by evidence, owned and scoped in THEMIS-ASSURANCE-SPEC-001 §12, and accepted by policy. An assumption is not evidence.
+
+"Compiler success" states that compilation completed; it does not state that an obligation is verified or that an artifact is deployable. Assurance status names and their definitions belong to THEMIS-ASSURANCE-SPEC-001 §4 and are not redefined here. TCTL terminology, prohibited wording and the terminology registry belong to THEMIS-TRANSLATION-SPEC-001 §8.
+
+## 23. Open decisions and assumptions
+
+No decision recorded in the architecture baseline is changed by this revision. Proposals that would change a decision, or that need an experiment before a decision is possible, are recorded here with their owner. This section does not decide them.
+
+### 23.1 Open decisions
+
+- OD-01 TIR canonical serialization and hash algorithm. Owner: Architecture §7.2. Status: OPEN. Blocks: every assurance claim and translator report field that records a `tir_hash`.
+- OD-02 Division of static obligations between compiler checks and independent verifier checks: independent re-check of types and ownership, or structural validation plus declared obligations. Owner: Assurance (THEMIS-ASSURANCE-SPEC-001 §5, §10) with Architecture §5.5. Status: OPEN.
+- OD-03 Memory model, atomic ordering set and verified concurrency subset for V1. Owner: Language Design (THEMIS-LANG-LDS-001 §10) with Architecture §10. Status: OPEN.
+- OD-04 Preservation mechanism for critical optimization passes in V1 and the resulting TCB composition. Owner: Architecture §6.3 with Assurance §11. Status: OPEN. Until decided, the fallback in §6.3 applies: passes without a preservation mechanism are recorded in the TCB.
+- OD-05 Enumeration of the V1 supported subset. Owner: Language Design (THEMIS-LANG-LDS-001 §20) with Architecture §18 and §19. Status: OPEN. Blocks: Stage A and Stage B exit criteria.
+- OD-06 On-disk schema of the V1 package manifest and lock record. Owner: Architecture §13. Status: OPEN.
+- OD-07 Machine-readable promotion policy schema, decision record schema, audit location and the promotion profiles for development, staging and production. Owner: Assurance (THEMIS-ASSURANCE-SPEC-001 §17). Status: OPEN. Architecture §5.8 requires the policy engine to consume and produce these.
+- OD-08 Publication and version-bump procedure for the TIR schema companion artifact. Owner: Architecture §7.1 with the documentation change-management rules. Status: OPEN.
+- OD-09 Compiler host language, bootstrap strategy, pinned LLVM toolchain version, source-map emission and ARM64 macOS ABI details. Owner: Architecture §6.1 and §6.2. Status: OPEN.
+- OD-10 Capability grant, attenuation and revocation semantics and effect inclusion rules. Owner: Language Design (THEMIS-LANG-LDS-001 §8). Status: OPEN. Architecture §7.1 carries analysis coverage markers regardless of this decision.
+- OD-11 Diagnostic schema ownership, versioned diagnostic code registry and severity and category enumerations. Owner: Language Design (THEMIS-LANG-LDS-001 §13). Status: OPEN.
+
+### 23.2 Assumptions
+
+- A-01 The V1 compiler is hosted in an existing implementation language with an LLVM toolchain available on macOS ARM64. The host choice is OD-09.
+- A-02 Until OD-01 closes, TIR canonicalization is required to be deterministic and every recorded `tir_hash` is version-tagged with the canonical form version and the hash algorithm reference.
+- A-03 Assurance assumption records, their owners and their acceptance rules are defined by THEMIS-ASSURANCE-SPEC-001 §12 and are not defined here.
+- A-04 No architecture decision of the baseline is changed by this revision.
+
+### 23.3 Proposals not adopted in this revision
+
+- Making translation validation or differential execution a MUST for critical passes in §6.3 would change a baseline decision; it is recorded as OD-04 and the baseline SHOULD level is kept.
+- Removing the TIR content list from THEMIS-LANG-LDS-001 §15 is outside the authority of this specification; §7.1 instead declares this section the single normative definition of the TIR schema, consistent with the authority table of THEMIS-LANG-LDS-001 §0.2. Synchronisation of the Language Design Specification is left to that document's owner.
+- Proposals that add fields to claim, evidence, report or TCTL schemas belong to THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 and are not adopted in this document.
+
+## 24. Changes in this revision
+
+- §7.1 declares §7 the single normative definition of the TIR schema, with a versioned companion artifact under `spec/tir/`; §7.2 adds canonical serialization and hash-input requirements and records OD-01.
+- §5.5 records the open decision OD-02 on the scope of the independent verifier, with a release-record obligation for the verifier.
+- §6.3 adds the TCB fallback rule for optimization passes and records OD-04 without changing the baseline SHOULD level for preservation mechanisms.
+- §7.1 adds effect and capability analysis coverage markers to the TIR content list and to the translator-facing facts.
+- §5.8 requires machine-readable policy input and a decision record; the schema and audit location are recorded as OD-07.
+- §13 adds manifest and lock-record requirements and defines "release build"; the on-disk schema is recorded as OD-06.
+- §5.10 adds the authority boundaries matrix with negative-test requirements; §5.1 requires a schema version and a request ID on every request and response.
+- §19 and §20 add a named verification method to each stage exit criterion and each acceptance criterion, and §19 states the authoritative technical implementation order.
+
+## 25. Revision history
+
+| Version | Date | Change | Authority |
+|---|---|---|---|
+| 0.0.1 | 29 December 2026 | Initial SemVer baseline: versions reset to 0.0.1 under Semantic Versioning 2.0.0; file names drop the version suffix; no decision changed. | THEMIS-ARCH-LANG-001 |
