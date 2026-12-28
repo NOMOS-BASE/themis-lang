@@ -119,7 +119,7 @@ Language-domain rows L-01 to L-20 reproduce the values of [THEMIS-LANG-LDS-001 �
 |---|---|---|---|---|
 | X-01 | Initial platform: macOS on Apple Silicon ARM64 | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §18] |
 | X-02 | Package management: local packages and deterministic resolution first; remote package registry deferred | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §13; §18] |
-| X-03 | TIR schema has one normative definition; a versioned companion artifact is published under `spec/tir/` | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §7.1] |
+| X-03 | TIR schema has one normative definition; a versioned companion artifact is to be published under `spec/tir/`; publication and version-bump procedure is OPEN (D-10) | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §7.1] |
 | X-04 | Verification is static-first; runtime checks are supplemental and explicit and cannot replace mandatory static rejection or proof obligations | DECIDED | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §5] |
 | X-05 | Promotion is controlled by an independent policy engine; the default promotion policy is fail-closed | DECIDED | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §17; §17.1; §17.2] |
 | X-06 | A translator is not a verifier, is not a policy engine and cannot authorize deployment; a translator report is not verification evidence | DECIDED | THEMIS-TRANSLATION-SPEC-001 | [THEMIS-TRANSLATION-SPEC-001 §0; §2; §3; THEMIS-ASSURANCE-SPEC-001 §0] |
