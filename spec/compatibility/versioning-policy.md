@@ -120,3 +120,100 @@ A version bump MUST follow these steps:
 7. Obtain review and approval under §9 before the release is tagged.
 
 A version bump that skips the classification, the compatibility record or the approval step MUST NOT be released.
+
+## 6. Git tags and releases
+
+A release of the specification set MUST be marked with an annotated Git tag named `v<version>`, for example `v0.0.1`, created at the commit that is the baseline of that release set.
+
+- The tag MUST be an annotated tag; a lightweight tag MUST NOT be used.
+- The tag message MUST name the release-set version and the release date.
+- The tag MUST point to the commit that contains the released artifact versions, their revision-history rows and the matching `CHANGELOG.md` entry.
+- The version in headers and changelog entries is written without the `v` prefix; only the tag uses the `v` prefix.
+- A version MUST NOT be tagged twice. A tag MUST NOT be moved, deleted and re-created, or reused for a different commit.
+- A version whose content changed after tagging MUST be released under a new version with a new tag.
+- A tag whose name would be `v1.0.0` or would start with `v` followed by a MAJOR component greater than zero MUST NOT be created before the project owner approval recorded under §9.
+
+The version of each individual artifact is recorded in its header, its own version field or its release record as listed in §4, and in its revision-history table where the artifact is a specification document. A release is the combination of the versioned artifacts, the annotated tag and the `CHANGELOG.md` entry for that version.
+
+## 7. Revision history and changelog conventions
+
+Each specification document MUST contain a revision-history table with the columns `Version`, `Date`, `Change` and `Authority`.
+
+- The table MUST have one row for each released version of the document, with the oldest version first.
+- The `Change` cell MUST state the change class from §5 (MINOR or PATCH while below 1.0.0) and summarize the change.
+- The `Authority` cell MUST name the Document ID of the document.
+- A document change without a revision-history row MUST NOT be released.
+
+The repository `CHANGELOG.md` MUST follow Keep a Changelog 1.1.0 (<https://keepachangelog.com/en/1.1.0/>) and MUST state that the project follows Semantic Versioning 2.0.0.
+
+- `CHANGELOG.md` MUST keep an `Unreleased` section at the top and one section for each released version, with the newest version first.
+- Each version section MUST carry the release date in ISO 8601 form, `YYYY-MM-DD`.
+- Change entries MUST be grouped under the categories `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` and `Security`; a category with no entries MAY be omitted.
+- Each release MUST have an entry that lists every deprecation, removal and incompatible change in that release.
+- A commit log is not a changelog; the `CHANGELOG.md` entry MUST describe the change in terms of its effect on the public surface.
+
+A specification document SHOULD also state its changes for the current version in a dedicated section, as [THEMIS-INDEX-001 §10] does.
+
+## 8. Compatibility records, deprecation and invalidated evidence
+
+The change-management triggers and record requirements in [THEMIS-INDEX-001 §6] apply to every change made under this policy. This section does not change those requirements; it defines how a compatibility record, a deprecation and an invalidated evidence item are recorded.
+
+### 8.1 Compatibility record
+
+Each release set version MUST have a compatibility record. The record MUST state:
+
+- The release-set version and the date.
+- The change class: MINOR or PATCH while below 1.0.0; MAJOR, MINOR or PATCH after 1.0.0.
+- The list of incompatible changes, with the affected artifact and public surface for each one.
+- The list of deprecated and removed elements, with the version in which each element was deprecated and the version in which it is removed.
+- The list of affected specification documents and the revision-history rows that record the change.
+- The conformance test IDs and acceptance criteria that verify the change.
+- Any OPEN decision that the change touches, by decision ID.
+
+The compatibility record is recorded in the `CHANGELOG.md` entry for the version and in the revision-history rows of the affected documents.
+
+### 8.2 Deprecation
+
+When a public surface element becomes deprecated, the change record MUST mark it as `Deprecated` in `CHANGELOG.md` and, where the element is defined in a specification, mark it deprecated in the specification text.
+
+- The deprecation record MUST name the replacement element or state that no replacement exists.
+- While the version is below 1.0.0, a deprecated element MAY be removed in the next MINOR release.
+- At and after 1.0.0, a deprecated element SHOULD remain available for at least one MINOR release before removal, and removal requires a MAJOR increment.
+
+### 8.3 Invalidated evidence
+
+A test observation, a proof, an assurance claim or a recorded hash that was produced against an earlier version of an artifact is invalidated when a change to the TIR schema, the TIR canonical serialization, the TIR hash input, the VM bytecode format or the ABI prevents the evidence from applying to the new version.
+
+- An invalidated evidence item MUST be marked invalidated in the compatibility record for the release that causes the invalidation.
+- An invalidated evidence item MUST NOT be reused as evidence for the new version; the evidence MUST be regenerated or re-validated under the new version.
+- The hash rule in [THEMIS-ARCH-LANG-001 §7.2] applies: hashes produced under different canonical serialization versions MUST NOT be compared.
+- The status vocabulary and evidence rules remain owned by [THEMIS-ASSURANCE-SPEC-001]. This section records when an item becomes invalidated; it does not define or change an assurance status.
+
+## 9. Review and approval
+
+A release with a version below `1.0.0` MUST be approved by a maintainer as defined in `GOVERNANCE.md`. The approval MUST be visible in the change record for the release.
+
+A release of version `1.0.0`, or of any version with a MAJOR component greater than zero, requires project owner approval. The approval MUST be recorded as a project owner decision in `GOVERNANCE.md` before the version is assigned, before any artifact carries that version and before the annotated tag is created. An approval record MUST name the approved version, the date and the approving role.
+
+A version with a MAJOR component greater than zero MUST NOT exist in the repository without that approval record. A maintainer approval is not sufficient for `1.0.0`.
+
+A change to this policy document follows the change rules of `GOVERNANCE.md` for governance changes and the version bump rules in §5.
+
+## 10. Open questions
+
+The following items are not resolved in version `0.0.1` of this document:
+
+- **Status of D-26.** The version-bump and compatibility-record convention is recorded as OPEN in [THEMIS-INDEX-001 §3]. This policy states a convention, but it does not close D-26; closing D-26 requires a project owner decision recorded under [THEMIS-INDEX-001 §6].
+- **Status of L-05.** The exact punctuation allowlist remains OPEN in [THEMIS-INDEX-001 §3] and [THEMIS-LANG-LDS-001 §18]. This document does not change that status.
+- **Confirmation of the house rule.** The bump rule for `0.y.z` in §5.1 is a project policy that Semantic Versioning 2.0.0 does not define. Its confirmation by the project owner is pending.
+- **Starting version.** The release set starts at `0.0.1` by project decision. Whether a future milestone uses `0.1.0` before `1.0.0` is not decided.
+- **Pre-release identifiers.** The use of pre-release identifiers and build metadata in releases below `1.0.0` is not defined.
+- **Machine-readable compatibility records.** The machine-readable format and storage location of compatibility records and decision records depend on the OPEN item D-18 in [THEMIS-INDEX-001 §3] and [THEMIS-LANG-LDS-001 §19.2].
+- **Companion artifact procedures.** The TIR schema publication and bump procedure (OD-08), the package manifest and lock record schema (OD-06), the VM bytecode format and the ABI details (D-11) are OPEN. This policy applies once those artifacts are defined.
+- **Non-normative documents.** Whether non-normative project documents carry a version number is not decided. This policy requires a version only for the artifacts in §4.
+
+## Revision history
+
+| Version | Date | Change | Authority |
+|---|---|---|---|
+| 0.0.1 | 29 December 2026 | Initial versioning policy baseline under Semantic Versioning 2.0.0, starting at 0.0.1, with the 1.0.0 approval gate; no decision status changed. | THEMIS-VERSION-001 |
