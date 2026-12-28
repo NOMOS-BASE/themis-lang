@@ -70,7 +70,7 @@ themis-lang/
   compiler/                         # planned
   parser/                           # planned
   semantic/                         # planned
-  verifier/                          # planned
+  verifier/                         # planned
   backends/
     llvm/                           # planned
   runtime/                          # planned
@@ -88,7 +88,7 @@ themis-lang/
     assurance/                      # planned
     translation/                    # planned
     agent-benchmarks/               # planned
-  examples/                         # planned
+  examples/                        # planned
 ```
 
 `spec/` holds the normative specification set and its companion normative artifacts. `docs/` holds supporting documents: the documentation style standard, this document, planning documents under `docs/plan/` and design drafts under `docs/design/`. A supporting document is non-normative unless the owning specification or the Index records otherwise. `scripts/` holds repository checks. `.github/workflows/` holds continuous integration workflows. The directories listed in [THEMIS-LANG-LDS-001 §21] for the compiler, verifier, runtime, standard library, tools, tests and examples are reserved for the V1 implementation.
@@ -196,3 +196,107 @@ A companion artifact is not one of the five documents of the normative inventory
 | Local working material | no, excluded by `.gitignore` | Non-normative; never quoted as a requirement |
 | Worktree checkouts | no, excluded by `.gitignore` | One worktree per task; removed after merge |
 | Credentials and secret values | never | Name the variable and its storage location only |
+
+## 6. Branch, worktree and commit workflow
+
+The workflow uses one git worktree and one branch per task so that parallel work does not collide on the same checkout. [CONTRIBUTING.md](CONTRIBUTING.md) states the same rules for contributors.
+
+1. Update `main` and create a worktree from `main`: `git worktree add <path> -b <branch>`.
+2. Work and commit inside that worktree. Do not commit on another task's worktree or branch.
+3. Make micro-commits as the change takes shape. A micro-commit is one small, complete change: one idea, one file group and one outcome.
+4. Run the documentation check before each commit: `python3 scripts/check-docs.py`.
+5. Merge the branch into `main` and push `main` when the task is complete and the checks pass.
+6. Remove the worktree and delete the branch after the merge: `git worktree remove <path>`, then `git branch -d <branch>`.
+
+Micro-commits:
+
+- Write the commit message in English and use Conventional Commits prefixes: `docs:`, `chore:`, `spec:`, `feat:`, `fix:`, `test:`.
+- Use the imperative mood in a lowercase subject under about 72 characters: `docs: add security policy`.
+- Keep one change per commit. Split a rename, a content change and a wording fix into separate commits.
+- Do not mix unrelated changes in one commit.
+- Do not amend a commit that has been pushed. Add a new commit instead.
+
+Push to `main`:
+
+- Merge the task branch into `main` and push `main` regularly, after a task or an integration merge completes and the checks pass. Do not hold finished work on a local branch.
+- Merge fast-forward into `main` when `main` has not moved: `git merge --ff-only <branch>`. When another merge has moved `main`, integrate on the branch, rerun the checks and merge again.
+- An integration merge combines finished task branches into `main` and pushes `main` once after the checks pass.
+- Never force-push `main` and never rewrite history that others have pulled. Resolve conflicts locally on the branch before the merge.
+- An external contributor without write access sends a pull request. A maintainer reviews and merges the pull request under [GOVERNANCE.md](GOVERNANCE.md) (proposed; see REPO-Q-08).
+
+| Step | Command or action | Rule |
+| --- | --- | --- |
+| Create the worktree | `git worktree add <path> -b <branch>` from `main` | One worktree and one branch per task |
+| Work | Edit files inside the worktree | No commits on another task's worktree |
+| Commit | `git add <paths>`, then `git commit -m "<type>: <summary>"` | One micro-commit per small change; Conventional Commits in English |
+| Check | `python3 scripts/check-docs.py` | Run from the repository root before the commit |
+| Merge | `git merge --ff-only <branch>` into `main` | Fast-forward when `main` has not moved |
+| Push | `git push origin main` after the merge | Push regularly; no force-push on `main` |
+| Clean up | `git worktree remove <path>`, then `git branch -d <branch>` | Remove the worktree and the branch after the merge |
+| External contribution | Pull request against `main` | Reviewed by a maintainer (proposed) |
+
+## 7. License and headers
+
+- The repository license is the Apache License 2.0, in the root `LICENSE` file. The file keeps the upstream license text verbatim; do not edit its wording or formatting.
+- The SPDX identifier for the license is `Apache-2.0`. [README.md](README.md) and [CONTRIBUTING.md](CONTRIBUTING.md) record the same license.
+- Source code files for the V1 implementation use the one-line SPDX header in the comment syntax of the file's language, for example `# SPDX-License-Identifier: Apache-2.0` at the top of a Python script (proposed; see REPO-Q-06).
+- Documentation does not carry a license header. A specification document uses its metadata header instead; Markdown files under `docs/` and `spec/` carry no SPDX line.
+- A `NOTICE` file is not present in the repository at version 0.0.1. Whether the project adds one is OPEN (see REPO-Q-05).
+- By contributing, a contributor agrees that their contributions are licensed under the Apache License 2.0 ([CONTRIBUTING.md](CONTRIBUTING.md)).
+
+| File class | License header | Status |
+| --- | --- | --- |
+| `LICENSE` | Apache License 2.0 text, verbatim | exists |
+| `README.md`, `CONTRIBUTING.md` | License statement in prose; no SPDX line | exists |
+| Specification documents and metadata-header documents | Metadata header; no SPDX line | fixed |
+| Documents under `docs/` | No SPDX line | fixed |
+| Future source files under `compiler/`, `parser/`, `semantic/`, `verifier/`, `backends/`, `runtime/`, `std/`, `tools/`, `tests/` and `scripts/` | One-line SPDX `Apache-2.0` header | planned (REPO-Q-06) |
+| `NOTICE` | None | absent; OPEN (REPO-Q-05) |
+
+## 8. Checks and automation
+
+- Run `python3 scripts/check-docs.py` from the repository root before you commit a documentation change. Exit code 0 means that the mechanical checks pass.
+- The GitHub workflow `docs-check` under `.github/workflows/` runs the same checker on every pull request and reports one status check named `docs-check`.
+- The checker verifies the rules that a script can decide: metadata fields, section numbering, forbidden words, code spans, link targets, terminology outside the registry and cross-reference syntax (THEMIS-DOC-STYLE-001 §7).
+- A reviewer verifies the rules that a script cannot decide: voice, actor, scope, accuracy, terminology fit and inclusive language.
+- A check that a script cannot decide is recorded as a warning or as an open question, not as an error.
+- At version 0.0.1, `scripts/check-docs.py` and the `docs-check` workflow are planned and not present in the repository. Until both land, apply the mechanical checks by hand; a required `docs-check` status check on `main` cannot be enabled (see REPO-Q-04).
+
+| Check | Command or workflow | Runs on | Status |
+| --- | --- | --- | --- |
+| Mechanical documentation checks | `python3 scripts/check-docs.py` | Local change, before commit | planned |
+| Continuous integration | Workflow `docs-check` | Pull request; status check `docs-check` | planned |
+| Publishability | `git status --short`, `git diff --cached --stat` | Staged files, before commit | manual |
+| Review checklist | Checklist in `docs/documentation-style.md` | Documentation change | planned |
+| Test suites | Tests under `tests/` | Pull request | planned (V1) |
+
+## 9. Related documents
+
+- [Documentation Index](spec/documentation-index.md) ([THEMIS-INDEX-001]): document inventory, authority mapping, decision register, companion artifacts in §1.1 and compatibility rules.
+- [Language Design Specification](spec/language/themis-language-design-spec.md) ([THEMIS-LANG-LDS-001]): §3.4 grammar artifact, §13 agent-native tooling, §20 acceptance criteria and §21 repository layout proposal.
+- [Architecture Specification](spec/architecture/themis-architecture-spec.md) ([THEMIS-ARCH-LANG-001]): §5 component responsibilities, §6 compiler architecture, §7.1 TIR schema and §8 execution architecture.
+- [Assurance Specification](spec/assurance/themis-assurance-spec.md) ([THEMIS-ASSURANCE-SPEC-001]): §7 claim model, §8 evidence model, §15 test assurance and §17 promotion policy.
+- [Translation Specification](spec/translation/themis-translation-spec.md) ([THEMIS-TRANSLATION-SPEC-001]): §5 claim schema, §8 TCTL, §8.2 terminology registry and §15 open decisions.
+- [README.md](README.md): project overview and the specification table.
+- [CONTRIBUTING.md](CONTRIBUTING.md): contribution process and the worktree, micro-commit and push rules.
+- [GOVERNANCE.md](GOVERNANCE.md): roles, decision process and versioning policy.
+- `docs/documentation-style.md` (planned, THEMIS-DOC-STYLE-001): writing, formatting and review rules for public documentation.
+- `spec/compatibility/versioning-policy.md` (planned, THEMIS-VERSION-001): version bump, release tags and compatibility records.
+
+## 10. Open items for the project owner
+
+- **REPO-Q-01** — Should `docs/repo-organization.md` be listed in the Documentation Index as a companion document, and does it receive a fixed Document ID? This Draft carries no Document ID.
+- **REPO-Q-02** — Should the Index record `docs/plan/` and `docs/design/` as non-normative directories, and name the supporting documents `docs/documentation-style.md` and `docs/repo-organization.md` in the inventory?
+- **REPO-Q-03** — Confirm the branch name convention `<area>/<topic>` in lowercase kebab-case. Should a task branch be deleted before a release tag, or kept until the release closes?
+- **REPO-Q-04** — Should `docs-check` become a required status check on `main`, and for which contributors, including external pull requests? The check cannot be required before `scripts/check-docs.py` and the workflow exist.
+- **REPO-Q-05** — Should the repository add a `NOTICE` file? Apache-2.0 §4(d) applies only when the Work includes a `NOTICE` file; none is present at version 0.0.1.
+- **REPO-Q-06** — Confirm the SPDX header rule: one line `SPDX-License-Identifier: Apache-2.0` in every future source file, in the comment syntax of the language, and no SPDX line in documents. Should generated files carry a generated-file header as well?
+- **REPO-Q-07** — Confirm the naming convention for future test and source files, for example one file per test subject with an area prefix. The convention is OPEN in this version.
+- **REPO-Q-08** — Confirm that finished work is merged fast-forward into a single `main` branch and pushed regularly, with no long-lived branches, and that external contributions arrive as pull requests.
+- **REPO-Q-09** — Confirm that continuous integration runs as GitHub Actions under `.github/workflows/`, and whether the workflow file name and the required check name are fixed as `docs-check`.
+
+## 11. Revision history
+
+| Version | Date | Change |
+| --- | --- | --- |
+| 0.0.1 | 29 December 2026 | Initial draft: purpose and scope, repository layout, path inventory, naming conventions, companion normative artifacts, public and local-only material, branch, worktree and commit workflow, license and headers, checks and automation, related documents and open items. |
