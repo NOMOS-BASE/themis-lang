@@ -1,6 +1,7 @@
 # Themis Lang Verification and Test Plan
 
 **Status:** Draft — 0.0.1
+**Version:** 0.0.1
 **Scope:** Verification strategy, test suites, evidence model, and CI gates for the V1 implementation of Themis Lang.
 **Normative owners:** [THEMIS-LANG-LDS-001](../../spec/language/themis-language-design-spec.md) §20, [THEMIS-ARCH-LANG-001](../../spec/architecture/themis-architecture-spec.md) §20, [THEMIS-ASSURANCE-SPEC-001](../../spec/assurance/themis-assurance-spec.md) §15 and §20, [THEMIS-TRANSLATION-SPEC-001](../../spec/translation/themis-translation-spec.md) §14, and [THEMIS-INDEX-001](../../spec/documentation-index.md) §3.4 and §6.
 

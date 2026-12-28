@@ -1,9 +1,10 @@
 # Themis grammar experiment plan
 
-Status: Draft — 0.0.1
-Date: 29 December 2026
-Authority: Plan for the ANS grammar and punctuation experiment required by THEMIS-LANG-LDS-001 §3.4 and §20 AC-12.
-Owner: Language design (THEMIS-LANG-LDS-001).
+**Status:** Draft — 0.0.1
+**Version:** 0.0.1
+**Date:** 29 December 2026
+**Authority:** Plan for the ANS grammar and punctuation experiment required by THEMIS-LANG-LDS-001 §3.4 and §20 AC-12.
+**Owner:** Language design (THEMIS-LANG-LDS-001).
 
 ## 1. Purpose and success criterion
 
