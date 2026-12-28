@@ -1,0 +1,462 @@
+# Themis Translation Specification
+
+**Document ID:** THEMIS-TRANSLATION-SPEC-001
+**Version:** 0.0.1
+**Status:** Normative translator and human-review baseline
+**Date:** 29 December 2026
+**Authority:** Human-facing semantic projections and review reports
+
+This specification is written in English. TCTL (§8) applies to all human-facing technical material produced under this specification; the specification text itself follows TCTL terminology rules where practicable.
+
+## 0. Purpose
+
+The Themis Translation System converts machine-native program semantics and assurance evidence into human-reviewable reports.
+
+The purpose is not to translate source syntax into prose. The purpose is to explain what a program is established to do, what authority it has, what resources it uses, how it can fail and what remains unknown.
+
+Human reviewers are not required to read or understand ANS source. They MUST be able to inspect material behavior through reports whose claims are traceable to canonical semantic facts and assurance evidence.
+
+A translator is not a verifier, compiler, policy engine or source of truth.
+
+## 1. Normative terms
+
+- MUST / MUST NOT: mandatory.
+- SHOULD / SHOULD NOT: recommended; deviations require rationale.
+- MAY: optional.
+- Semantic fact: a fact extracted from canonical TIR by a trusted semantic query.
+- Assurance claim: a typed claim and status supplied by the Assurance System [THEMIS-ASSURANCE-SPEC-001 §4].
+- Translation claim: a human-facing statement mapped to semantic facts and assurance evidence.
+- Coverage: the part of the program and behavior represented by a report.
+- Omission: a known fact or behavior not included in a report.
+- Unknown: information not established by source semantics, verifier or runtime evidence.
+- Translator profile: a report-specific schema and policy.
+
+This specification references, and does not redefine, the authority of the Language Design Specification, the Architecture Specification and the Assurance Specification. Assurance status values are defined solely by [THEMIS-ASSURANCE-SPEC-001 §4]. TIR, semantic query, source revision and `tir_hash` are defined by the Language Design Specification and the Architecture Specification; this specification only requires the translator to record and preserve them.
+
+## 2. Core rules
+
+1. All translator profiles MUST consume the same canonical TIR semantics and assurance package.
+2. A translator MUST NOT parse ANS as its semantic authority.
+3. A translator MUST NOT invent behavior, infer undeclared capabilities or assume missing contracts.
+4. Every material statement MUST map to semantic fact IDs or assurance claim IDs.
+5. Every confidence statement MUST preserve the underlying assurance status.
+6. Missing evidence MUST be shown as unknown when material.
+7. Every report MUST identify source revision, TIR hash, assurance package, tool versions and report coverage.
+8. Translator output MUST be read-only.
+9. Natural-language generation MUST be constrained by a typed intermediate report schema.
+10. A report MUST fail validation if a claim lacks required semantic or evidence references.
+
+## 3. Trust model
+
+```text
+Canonical TIR
+     |
+     v
+Semantic Query Service
+     |
+     +------ Assurance Package
+     |              |
+     v              v
+Typed Fact Set + Typed Evidence Set
+              |
+              v
+       Translator Profile
+              |
+              v
+       Structured Report IR
+              |
+              v
+       TCTL Validator
+              |
+              v
+       Claim and Coverage Validator
+              |
+              v
+       Human Review Report
+```
+
+A language model MAY produce wording from typed facts and evidence. It MUST NOT:
+- Add a fact that is not in the input.
+- Change a claim status.
+- Convert a test result into a proof.
+- Hide an assumption or unknown.
+- Drop a material failure path.
+- State that a permission is absent if capability analysis is incomplete.
+- Claim complete coverage when semantic query coverage is partial.
+
+The final report MUST have a deterministic structure even if natural-language phrasing varies. A canonical structured report MUST be retained. Where a language model produces wording, the canonical structured report remains the authoritative artifact; rendered sentences MUST anchor to the claim IDs they express (§5.4).
+
+## 4. Translator profiles
+
+All profiles share the same semantic source and evidence model. They differ only in selection, grouping and explanation rules. Each profile MUST define a `required_sections` list with stable `section_id` values for every topic it must explain. A report that omits a required section is invalid.
+
+### 4.1 Human Review Translator
+
+Must explain:
+- Program and module purpose.
+- Inputs and outputs.
+- Main control and data flows.
+- State changes.
+- External interactions.
+- Failure paths.
+- Dependencies.
+- Important assumptions and unknowns.
+- Changes since the previously reviewed revision.
+
+### 4.2 Security Translator
+
+Must explain:
+- Required and granted capabilities.
+- Trust boundaries.
+- External inputs and outputs.
+- Authentication and authorization paths.
+- Data sensitivity labels.
+- Secrets access.
+- Network and filesystem access.
+- Trusted components.
+- Attack surface and isolation boundaries.
+- Unverified dependencies and assumptions.
+
+It MUST distinguish absence of a capability from incomplete analysis.
+
+### 4.3 Performance Translator
+
+Must explain:
+- Allocation classes and lifetimes.
+- Peak and bounded memory where known.
+- CPU/GPU/NPU execution placement where represented.
+- Synchronization and data movement.
+- Algorithmic complexity when established.
+- Hot paths and profiling evidence.
+- Resource limits and contention.
+- Estimated versus measured performance.
+
+It MUST label estimates, static bounds and measured observations separately.
+
+### 4.4 Architecture Translator
+
+Must explain:
+- Module and service boundaries.
+- Dependency graph.
+- Public interfaces and ABI.
+- Data ownership and flow.
+- Execution topology.
+- Dynamic loading and replacement behavior.
+- Coupling and change impact.
+- External system dependencies.
+
+### 4.5 Compliance Translator
+
+Must explain:
+- Applicable declared policies.
+- Data categories and processing operations.
+- Retention and deletion behavior when specified.
+- Access and authority paths.
+- Audit events.
+- Policy controls and evidence.
+- Gaps, assumptions and non-applicable rules.
+
+It MUST NOT assert legal compliance solely from source semantics. Legal or organizational conclusions require an identified policy and competent review.
+
+### 4.6 Debug Translator
+
+Must explain:
+- Runtime trace and event sequence.
+- Error and termination paths.
+- Failed invariants and check IDs.
+- Relevant state transitions.
+- Resource acquisition and release.
+- Causal links supported by trace evidence.
+- Missing trace coverage.
+
+It MUST distinguish observed runtime events from inferred causal hypotheses.
+
+## 5. Claim schema
+
+Every report claim MUST use a structured record with at least the following required fields:
+
+```json
+{
+  "claim_id": "claim_...",
+  "report_id": "report_...",
+  "schema_version": "0.1",
+  "profile": "security",
+  "subject_id": "symbol_...",
+  "statement": "The function requires filesystem read authority.",
+  "claim_kind": "proven_static",
+  "assurance_status": "proven_static",
+  "assurance_claim_ids": ["assurance_claim_..."],
+  "semantic_fact_ids": ["fact_..."],
+  "evidence_ids": ["evidence_..."],
+  "assumption_ids": [],
+  "coverage": {
+    "status": "complete",
+    "scope_hash": "sha256:...",
+    "included": ["symbol_..."],
+    "excluded": [],
+    "unresolved_dependencies": [],
+    "uncovered_paths": []
+  },
+  "limitations": [],
+  "source_revision": "revision_...",
+  "tir_hash": "sha256:..."
+}
+```
+
+Optional fields SHOULD include: `claim_title`, `severity`, `subject_display`, `source_span`, `render_unit_ids`.
+
+`claim_kind` MUST take one of the claim classes defined in §6: `proven_static`, `checked_static`, `checked_runtime`, `tested`, `assumed`, `unknown`, `rejected`, `not_applicable`, or `policy_decision`. `coverage.status` MUST be one of `complete`, `partial`, `unknown` or `not_applicable`. `limitations` elements MUST be structured objects with `id` and `text`.
+
+Referential integrity: every ID in `semantic_fact_ids`, `assurance_claim_ids`, `evidence_ids` and `assumption_ids` MUST resolve through the semantic query service or assurance package. A dangling ID MUST make the report invalid. `assurance_claim_ids` MUST be distinct from `semantic_fact_ids`.
+
+The exact serialization format is OPEN. The schema and required fields are normative. The claim schema MUST carry an explicit `schema_version` and a stable schema identifier referenced in the report provenance (§12).
+
+### 5.1 Structured report envelope
+
+Every report MUST be a structured record with at least:
+- `report_id`, `report_schema_version`, `profile`, `scope`.
+- `source_revision`, `tir_hash`, `assurance_package_id`, `assurance_package_hash`.
+- `sections`: an ordered list of `{section_id, title, claim_ids}`.
+- `claims`: the claim records of §5.
+- `assumptions`: referenced assumption records.
+- `coverage_summary`.
+- `provenance` (§12).
+- `validation`: `{status, findings[]}` and `invalid_reason` when invalid.
+- `generation_status`: one of `generated`, `partial`, `failed` or `invalid`.
+
+The envelope is the canonical structured report retained under §12.
+
+## 6. Claim classes and wording
+
+The report MUST distinguish these claim classes:
+- Proven static fact (`proven_static`).
+- Static analysis result (`checked_static`).
+- Runtime-checked condition (`checked_runtime`).
+- Test observation (`tested`).
+- Explicit assumption (`assumed`).
+- Unknown or incomplete analysis (`unknown`).
+- Policy decision (not an assurance status; a declared policy outcome; the claim class code is `claim_kind = "policy_decision"`).
+- Rejected obligation (`rejected`).
+- Not-applicable property (`not_applicable`).
+
+The last two classes are representations of the corresponding Assurance Specification statuses and MUST NOT be merged into another class. `rejected` MUST be worded as a failed obligation, not as an error observed by the translator. `not_applicable` MUST cite the documented rule that makes the property inapplicable.
+
+Allowed assurance statuses are defined by [THEMIS-ASSURANCE-SPEC-001 §4]. The translator MUST NOT invent additional status values.
+
+Examples:
+- Proven static: "The verifier established that this module declares no network effect within the analyzed call graph."
+- Static analysis: "The static analysis found no network operation in the analyzed scope."
+- Runtime checked: "The program checks the path before opening the file."
+- Tested: "The test suite observed successful completion for the listed test inputs."
+- Assumed: "This report assumes that the operating system enforces the declared file permissions."
+- Unknown: "The dependency call graph is incomplete. Network access cannot be ruled out."
+- Rejected: "The verifier rejected the mandatory memory-safety obligation for this function."
+- Not applicable: "The concurrency rule does not apply under the documented single-threaded execution rule."
+- Policy decision: "Deployment is blocked because required dependency provenance evidence is missing."
+
+The translator MUST NOT shorten these statements into a stronger claim.
+
+## 7. Coverage and completeness
+
+Every report MUST contain:
+- Included modules and symbols.
+- Excluded modules and symbols.
+- Unresolved dependencies.
+- Analysis boundaries.
+- Unavailable metadata.
+- Uncovered control-flow paths.
+- Missing or stale evidence.
+- Report generation status.
+
+Coverage MUST be machine-readable (§5), including `coverage.status`, `scope_hash`, included and excluded scopes, unresolved dependencies and uncovered paths. A report MUST NOT use "complete" unless the semantic query and assurance package both declare complete coverage for the requested scope, expressed as `coverage.status = "complete"` with a matching `scope_hash`; the validator MUST reject a "complete" claim without that evidence.
+
+Material omissions MUST be listed explicitly. Evidence that cannot be retrieved MUST be reported as unknown or unavailable, not as absent.
+
+## 8. TCTL: Themis Controlled Technical Language
+
+TCTL is the controlled language standard for all human-facing Themis technical material. It is inspired by ASD-STE100 and adapted for software semantics, assurance and audit.
+
+TCTL does not constrain ANS syntax. It constrains explanations, specifications, diagnostics, reports, operational instructions and review messages.
+
+### 8.1 Writing rules
+
+- Use one canonical term for one concept.
+- Use short, direct sentences.
+- Identify the actor and action where relevant.
+- State conditions and outcomes explicitly.
+- Avoid ambiguous pronouns.
+- Avoid unsupported adjectives such as "safe", "secure", "fast" or "complete".
+- Distinguish fact, estimate, assumption, test observation and proof.
+- Distinguish proof, static analysis, runtime check, test, assumption and unknown; do not collapse one into another.
+- Use stable identifiers for claims, evidence, modules and operations.
+- State the scope and boundary of every assurance claim.
+- Do not hide exceptions or failure paths.
+- Do not convert an unknown into a negative claim.
+- Do not state a policy conclusion as a semantic fact.
+
+### 8.2 Terminology registry
+
+The project MUST maintain a versioned machine-readable registry with:
+- Canonical term.
+- Stable term ID.
+- Definition.
+- Allowed variants.
+- Prohibited ambiguous terms.
+- Related terms.
+- Example usage.
+- Version and deprecation state.
+
+Terms such as `proven`, `verified`, `tested`, `assumed`, `unknown`, `capability`, `effect`, `ownership`, `borrow`, `region`, `runtime check` and `promotion` MUST have stable definitions. The registry location, owner and version are recorded in the registry itself and referenced by reports (§12).
+
+### 8.3 TCTL validation
+
+The validator MUST check:
+- Unknown or deprecated terms.
+- Conflicting terminology.
+- Unsupported assurance wording.
+- Missing claim/evidence references.
+- Missing coverage declarations.
+- Missing assumptions and limitations.
+- Unsupported statements of completeness.
+- Inconsistent names and identifiers.
+- Ambiguous requirements where detectable.
+- Report/source revision mismatch.
+
+TCTL validation MUST NOT rewrite technical meaning. If a sentence cannot be expressed within the controlled vocabulary without loss, the report MUST preserve the technical term and register it.
+
+Checks that cannot be decided mechanically MUST be marked as warnings or recorded as open decisions (§15), not silently treated as errors.
+
+### 8.4 TCTL finding schema
+
+Every validation finding MUST be a structured record with at least:
+- `rule_id`: stable validator rule identifier.
+- `severity`: `error` or `warning`.
+- `target_claim_id` or section location.
+- `term_id` and `registry_version` for terminology findings.
+- `message_id` and human-readable message.
+- `location`: sentence or field range where detected.
+
+A report with any `error` finding MUST be marked invalid.
+
+## 9. Semantic mapping
+
+Every translator profile MUST define deterministic queries over TIR for its required facts.
+
+The mapping specification MUST identify:
+- TIR operations and attributes consumed.
+- Semantic fact IDs emitted.
+- Relationships traversed.
+- Coverage rules.
+- Unknown conditions.
+- Evidence dependencies.
+- Version compatibility.
+
+LLM prompts are not semantic mapping specifications. Mapping rules must be executable and testable independently of the language model.
+
+## 10. Change and diff reports
+
+A translator MUST support revision-to-revision comparison.
+
+A change report MUST distinguish:
+- Textual source change.
+- TIR structural change.
+- Observable semantic change.
+- Contract change.
+- Capability/effect change.
+- Resource behavior change.
+- Assurance status change.
+- Test evidence change.
+- Translator wording-only change.
+
+A wording-only change MUST NOT be presented as a program behavior change.
+
+Each diff entry MUST be structured with at least: `entry_id`, `change_kind` (the enum above), `subject_id`, `before_claim_id` and `after_claim_id` where applicable, `semantic_equivalent` (boolean), and evidence IDs added or removed. A `wording_only` entry MUST set `semantic_equivalent = true` and MUST NOT change the behavior-change presentation.
+
+## 11. Security and adversarial behavior
+
+Translator inputs MUST be treated as untrusted data, including comments, names, string literals, test output and external error messages.
+
+The translator MUST resist prompt injection contained in source strings, comments, metadata and logs. Such content is data, not instructions.
+
+The translator MUST NOT have write authority over source, TIR, assurance evidence or deployment policy.
+
+Rendered report output MUST escape untrusted strings so that source content cannot inject markup or terminal control sequences into the review interface.
+
+A compromised translator MUST NOT be able to:
+- Change assurance status.
+- Alter evidence.
+- Suppress mandatory findings.
+- Authorize promotion.
+- Modify code.
+- Forge provenance.
+
+## 12. Report reproducibility and provenance
+
+Each report MUST identify:
+- Source revision and hash.
+- TIR schema and hash.
+- Assurance package ID and hash; assurance package signature where present.
+- Assurance package and evidence staleness state.
+- Semantic query version.
+- Translator profile and version.
+- TCTL registry and validator version.
+- Report schema version and `report_content_hash`.
+- Generation timestamp with time zone and clock source.
+- Coverage summary.
+
+`report_content_hash` is computed over the canonical structured report excluding `generation_timestamp` and other non-deterministic rendering metadata. Two generations from identical inputs MUST have equal `report_content_hash`.
+
+A canonical structured report MUST be retained. Natural-language renderings MUST be reproducible from the structured report and versioned templates or model configuration where feasible. Each rendered sentence MUST carry `claim_ids` (or a `render_unit_id`) and, where a language model is used, a `model_config_hash`.
+
+## 13. Human review workflow
+
+A reviewer MUST be able to:
+1. Select a report profile and scope.
+2. Read the report and its limitations.
+3. Navigate from a claim to semantic facts and evidence.
+4. Compare the report with the prior reviewed revision.
+5. Record a review decision against the exact revision.
+6. Request a deeper report or evidence expansion.
+
+A review decision MUST be separate from translator output. The translator MUST NOT represent silence or report generation as approval.
+
+A review decision MUST be a separate artifact containing at least:
+- `review_id`, `review_schema_version`, `reviewer_id`.
+- `decision`: one of `approved`, `rejected`, `changes_requested`, `deeper_evidence_requested`.
+- `reviewed_report_id` and `reviewed_report_hash`.
+- `reviewed_claim_ids` or the reviewed scope.
+- `source_revision`.
+- `rationale` and `decided_at`.
+
+## 14. Conformance and acceptance
+
+A conforming V1 Translation System MUST demonstrate:
+1. All profiles consume canonical TIR-derived facts.
+2. All material claims map to semantic fact or assurance claim IDs, and every referenced ID resolves; dangling IDs make the report invalid.
+3. Assurance statuses are preserved exactly, tested over all statuses defined by [THEMIS-ASSURANCE-SPEC-001 §4].
+4. Unknowns, assumptions and coverage gaps are visible.
+5. The translator cannot mutate source, TIR, evidence or policy.
+6. Prompt injection in source data does not alter translator behavior.
+7. TCTL validation rejects unsupported claims.
+8. Reports are revision-bound and reproducible.
+9. Semantic diffs are separated from textual diffs.
+10. Translator output is never treated as verification evidence.
+11. Human review decisions are separately recorded.
+12. Positive, negative, adversarial and regression tests pass.
+
+A report that fails validation MUST be marked invalid and MUST NOT be presented as a trusted review artifact.
+
+## 15. Open decisions and limitations
+
+The following items remain OPEN and do not alter the normative rules above:
+- Definition and canonicalization of `tir_hash` and `source_revision` are owned by the Language Design Specification and the Architecture Specification; this specification records them by reference.
+- The serialization format and exact JSON/encoding of the claim, report, TCTL finding, diff and review schemas remain OPEN; their required fields are normative.
+- Validation responsibility for resolving referenced IDs is assigned to the claim and coverage validator (§7); any change requires a documented decision.
+- TCTL registry path, owner and versioning convention are to be recorded in the registry artifact and referenced from reports; the decision belongs to the documentation index and decision register.
+- Whether review applies per report or per claim, and whether a new revision reopens prior review decisions, is OPEN.
+- Presentation of large reports (summary views, pagination and claim limits for reviewers) is OPEN.
+- The representation of evidence that cannot be retrieved versus evidence that does not exist is OPEN; the current rule is that both are reported as unknown or unavailable, not absent.
+
+## 16. Revision history
+
+- 0.0.1 — 29 December 2026: Initial SemVer baseline: versions reset to 0.0.1 under Semantic Versioning 2.0.0; file names drop the version suffix; no decision changed.
