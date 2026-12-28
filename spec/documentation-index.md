@@ -1,0 +1,306 @@
+# Themis Lang Documentation Index
+
+**Document ID:** THEMIS-INDEX-001  
+**Version:** 0.0.1  
+**Release set:** Language 0.0.1, Architecture 0.0.1, Assurance 0.0.1, Translation 0.0.1  
+**Date:** 29 December 2026  
+**Status:** Documentation authority and compatibility index  
+**Authority:** Document authority mapping, consolidated decision register, specification relationships, compatibility records and change-management rules
+
+## 0. Document authority and conventions
+
+This document is the Documentation Index of the Themis Lang normative specification set. It records which document is authoritative for which domain, the consolidated cross-document decision register, the relationships and dependencies between the specifications, and the compatibility and change-management rules. It does not define language semantics, the TIR schema, assurance statuses, evidence schemas, translator profiles or TCTL rules; those authorities belong to the owning specifications and are referenced here.
+
+The normative terms MUST, MUST NOT, SHOULD, SHOULD NOT, MAY, DECIDED and OPEN have the meanings defined in [THEMIS-LANG-LDS-001 §0.1]. This specification is written in English. TCTL ([THEMIS-TRANSLATION-SPEC-001 §8]) applies to human-facing technical material; this specification follows TCTL terminology rules where practicable. A cross-reference to another document is written `[<Document ID> §<section>]`, with a version when the target is not the current release-set version.
+
+Material that is not published in this repository does not define requirements.
+
+## 1. Document inventory
+
+The normative specification set consists of the five documents below. The repository paths are the official locations and match `README.md`.
+
+| Document | Version | Document ID | Repository path | Authority |
+|---|---:|---|---|---|
+| Themis Language Design Specification | 0.0.1 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
+| Themis Language and AI-Native Systems Architecture | 0.0.1 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
+| Themis Assurance Specification | 0.0.1 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
+| Themis Translation Specification | 0.0.1 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
+| Themis Lang Documentation Index | 0.0.1 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
+
+Notes on the inventory:
+
+- The canonical document name for `spec/documentation-index.md` in the specification set is "Documentation Index"; the heading of the earlier draft ("Themis Lang Documentation Set") is superseded by this document.
+- Material that is not published in this repository does not define requirements.
+- Decision recorded for this release: the Architecture Specification is placed at `spec/architecture/`. The merged [THEMIS-LANG-LDS-001 §21] lists this directory; the decision is recorded here because the earlier §21 layout proposal did not contain `spec/architecture/`.
+- The paths of the five normative documents above match the repository layout proposal in [THEMIS-LANG-LDS-001 §21].
+
+### 1.1 Companion normative artifacts required by the specifications
+
+Companion normative artifacts are not part of the five-document inventory. Each is owned by a specification and is recorded here so that its location and owner are traceable.
+
+| Artifact | Required by | Owner | Location / status |
+|---|---|---|---|
+| V1 grammar artifact | [THEMIS-LANG-LDS-001 §3.4] | Language Design | `spec/grammar/` |
+| TIR schema companion artifact | [THEMIS-ARCH-LANG-001 §7.1] | Architecture | `spec/tir/`; publication and version-bump procedure OPEN (OD-08) |
+| TCTL terminology registry | [THEMIS-TRANSLATION-SPEC-001 §8.2] | Translation | path, owner and versioning convention OPEN ([THEMIS-TRANSLATION-SPEC-001 §15]) |
+| V1 package manifest and lock record schema | [THEMIS-ARCH-LANG-001 §13] | Architecture | schema OPEN (OD-06) |
+| Promotion policy schema and decision record | [THEMIS-ASSURANCE-SPEC-001 §17.1] | Assurance | schema and audit location OPEN (OD-07) |
+| TCB and assumption records per assurance profile | [THEMIS-ASSURANCE-SPEC-001 §11] | Assurance | composition per profile OPEN ([THEMIS-ASSURANCE-SPEC-001 §21] O-4) |
+
+## 2. Locked direction
+
+- Primary author, reader and maintainer of source: AI agents.
+- Human readability of source is not required.
+- Canonical textual source: ASCII-only in V1.
+- Exotic Unicode glyphs, decorative operators and symbol-heavy shorthand are prohibited.
+- Ordinary ASCII structural punctuation is allowed where required for deterministic grammar.
+- Exact punctuation allowlist and final grammar remain open for measured experiments.
+- Canonical semantic authority: versioned TIR.
+- Human review: read-only translators backed by semantic facts and assurance evidence.
+- Verification: static-first.
+- Runtime checks are supplemental and explicit.
+- Runtime checks cannot replace mandatory static rejection or proof obligations.
+- Translator is not verifier and cannot authorize deployment.
+- Promotion is controlled by an independent policy engine.
+- TCTL applies to specifications, diagnostics and human-facing reports, not ANS source syntax.
+- Single consolidated cross-document decision register: §3 of this document; language-domain decision values remain owned by [THEMIS-LANG-LDS-001 §18].
+
+## 3. Decision register
+
+This register consolidates the decided and open decisions recorded across the specification set. The `Status` column uses `DECIDED` or `OPEN` as defined in [THEMIS-LANG-LDS-001 §0.1]. No status or value in this register changes a decision recorded in an owning specification. The `Reference` column identifies the owning section for each row.
+
+Language-domain rows L-01 to L-20 reproduce the values of [THEMIS-LANG-LDS-001 §18] without change; [THEMIS-LANG-LDS-001 §18] remains the language-domain decision register. Cross-domain rows X-01 to X-12 and open rows O-01 to O-15, D-01 to D-28 are consolidated from the owning specifications and from the open decisions of the earlier Index draft.
+
+### 3.1 Language-domain decisions
+
+| ID | Decision | Status | Owner spec | Reference |
+|---|---|---|---|---|
+| L-01 | Primary audience: AI agents | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-01] |
+| L-02 | Human readability of source not required | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-02] |
+| L-03 | Source character set: ASCII-only in V1 | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-03] |
+| L-04 | Exotic Unicode syntax: prohibited | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-04] |
+| L-05 | Exact punctuation allowlist: measure parser and agent performance | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-05; §19.1] |
+| L-06 | Canonical representation: versioned TIR | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-06; §15] |
+| L-07 | Native backend: LLVM bootstrap | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-07; THEMIS-ARCH-LANG-001 §6.1] |
+| L-08 | Execution model: native primary, verified VM for dynamic execution and isolation | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-08; THEMIS-ARCH-LANG-001 §8] |
+| L-09 | Memory model: ownership, borrowing, regions and explicit allocators | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-09; §6] |
+| L-10 | Garbage collection: no tracing GC | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-10] |
+| L-11 | Generics: monomorphization | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-11; §5.1] |
+| L-12 | Error model: explicit Result and Option | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-12; §7.1] |
+| L-13 | Syntax philosophy: hybrid semantics; surface grammar optimized for agents | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-13; §3] |
+| L-14 | Type system: strong and static | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-14; §4.1] |
+| L-15 | Type inference: compile-time | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-15; §4.2] |
+| L-16 | Mutability: immutable by default | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-16; §4.3] |
+| L-17 | Effects: explicit effect system | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-17; §8.1] |
+| L-18 | Low-level programming: allowed | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-18; §6.3] |
+| L-19 | General unsafe escape hatch: prohibited for application code | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-19; §6.5] |
+| L-20 | TCTL: applies to technical language and review output, not ANS | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §18 L-20; §14] |
+
+### 3.2 Cross-domain decisions
+
+| ID | Decision | Status | Owner spec | Reference |
+|---|---|---|---|---|
+| X-01 | Initial platform: macOS on Apple Silicon ARM64 | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §18] |
+| X-02 | Package management: local packages and deterministic resolution first; remote package registry deferred | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §13; §18] |
+| X-03 | TIR schema has one normative definition; a versioned companion artifact is published under `spec/tir/` | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §7.1] |
+| X-04 | Verification is static-first; runtime checks are supplemental and explicit and cannot replace mandatory static rejection or proof obligations | DECIDED | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §5] |
+| X-05 | Promotion is controlled by an independent policy engine; the default promotion policy is fail-closed | DECIDED | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §17; §17.1; §17.2] |
+| X-06 | A translator is not a verifier, is not a policy engine and cannot authorize deployment; a translator report is not verification evidence | DECIDED | THEMIS-TRANSLATION-SPEC-001 | [THEMIS-TRANSLATION-SPEC-001 §0; §2; §3; THEMIS-ASSURANCE-SPEC-001 §0] |
+| X-07 | Each property and claim carries one of eight distinct assurance statuses; statuses are not collapsed into a generic pass state | DECIDED | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §4] |
+| X-08 | Architecture Specification repository location: `spec/architecture/` | DECIDED | THEMIS-INDEX-001 | [THEMIS-INDEX-001 §1; THEMIS-LANG-LDS-001 §21] (decision recorded in this Index) |
+| X-09 | The Documentation Index records the authoritative cross-document authority mapping and compatibility rules; it does not redefine another specification's authority | DECIDED | THEMIS-INDEX-001 | [THEMIS-INDEX-001 §0; §5; THEMIS-LANG-LDS-001 §0.2] |
+| X-10 | Canonical TIR is the single semantic authority consumed by compiler, verifier, optimizer and translators | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §3.2; §7; THEMIS-LANG-LDS-001 §15] |
+| X-11 | Release set for this documentation cycle: Language 0.0.1, Architecture 0.0.1, Assurance 0.0.1, Translation 0.0.1, with Documentation Index 0.0.1 | DECIDED | THEMIS-INDEX-001 | [THEMIS-INDEX-001 header; §6] |
+| X-12 | Working material that is not published in this repository is non-normative and does not define requirements | DECIDED | THEMIS-INDEX-001 | [THEMIS-INDEX-001 §1; THEMIS-LANG-LDS-001 §21] |
+
+### 3.3 Open decisions: language domain
+
+| ID | Decision | Status | Owner spec | Reference |
+|---|---|---|---|---|
+| O-01 | Complete source grammar | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-02 | Canonical identifier naming policy | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-03 | Text literal escape form for non-ASCII content under the ASCII-only source policy | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-04 | Trait/interface and coherence model | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-05 | Lifetime syntax | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-06 | Region and allocator syntax | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-07 | Result propagation syntax | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-08 | Error conversion mechanism (interface/trait constraint or explicit conversion table) | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-09 | Panic and termination semantics | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-10 | Async and task syntax | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-11 | Compile-time evaluation limits | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-12 | Generic specialization limits and the numeric specialization or code-size cap | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-13 | Capability grant, attenuation and revocation model | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-14 | V1 supported subset feature list | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1; THEMIS-ARCH-LANG-001 §23.1 OD-05; THEMIS-ASSURANCE-SPEC-001 §21 O-7] |
+| O-15 | Agent benchmark pass thresholds: metric set, corpus, seeds and baseline | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+
+### 3.4 Open decisions: architecture, assurance, translation and cross-document
+
+| ID | Decision | Status | Owner spec | Reference |
+|---|---|---|---|---|
+| D-01 | TIR canonical serialization format and hash algorithm | OPEN | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-01; §7.2; THEMIS-ASSURANCE-SPEC-001 §21 O-1; THEMIS-LANG-LDS-001 §19.2] |
+| D-02 | Themis VM bytecode format | OPEN | THEMIS-ARCH-LANG-001 | [THEMIS-LANG-LDS-001 §19.2; THEMIS-ARCH-LANG-001 §8.2] |
+| D-03 | Division of static obligations between compiler checks and independent verifier checks | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-02; THEMIS-ASSURANCE-SPEC-001 §21 O-2; §5.2] |
+| D-04 | V1 memory model, atomic ordering set and verified concurrency subset | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-03; THEMIS-ASSURANCE-SPEC-001 §21 O-3; THEMIS-LANG-LDS-001 §19.2] |
+| D-05 | Preservation mechanism for critical compiler passes (translation validation or differential execution) and resulting TCB composition | OPEN | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-04; §6.3; THEMIS-ASSURANCE-SPEC-001 §21 O-10; §11] |
+| D-06 | Exact TCB composition for each assurance profile | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-4; §11; THEMIS-INDEX-001 §7] |
+| D-07 | Detailed promotion profiles for development, staging and production | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-5; §17.2; THEMIS-INDEX-001 §7] |
+| D-08 | Machine-readable promotion policy schema, decision record schema and audit location | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-07; THEMIS-ASSURANCE-SPEC-001 §21 O-6; §17.1] |
+| D-09 | On-disk schema of the V1 package manifest and lock record | OPEN | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-06; §13] |
+| D-10 | Publication and version-bump procedure for the TIR schema companion artifact | OPEN | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-08; §7.1] |
+| D-11 | Compiler host language, bootstrap strategy, pinned LLVM toolchain version, source-map emission and ARM64 macOS ABI details | OPEN | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-09; §6.1; THEMIS-LANG-LDS-001 §19.2] |
+| D-12 | Diagnostic schema ownership, versioned diagnostic code registry and severity and category enumerations | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-11; THEMIS-LANG-LDS-001 §19.2] |
+| D-13 | Standard-library cluster delivery scope and runtime-evolution levels relative to the V1 implementation profile | OPEN | THEMIS-ARCH-LANG-001 | [THEMIS-LANG-LDS-001 §19.2; THEMIS-ARCH-LANG-001 §18] |
+| D-14 | Rule IDs for `not_applicable` applicability rules and the registry that issues them | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-11; §4.1] |
+| D-15 | Mutation-score pass threshold | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-8; §15; §20] |
+| D-16 | Definition of error-path coverage for assurance domain 9 | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-9; §6] |
+| D-17 | Formal proof logic and proof object format | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §4; THEMIS-INDEX-001 §7] |
+| D-18 | Machine-readable format and storage location of decision records | OPEN | THEMIS-INDEX-001 | [THEMIS-LANG-LDS-001 §19.2; THEMIS-INDEX-001 §7] |
+| D-19 | Serialization format and exact encoding of the claim, report, TCTL finding, diff and review schemas | OPEN | THEMIS-TRANSLATION-SPEC-001 | [THEMIS-TRANSLATION-SPEC-001 §15; §5; §8.4; §10; §13] |
+| D-20 | TCTL terminology registry path, owner and versioning convention | OPEN | THEMIS-TRANSLATION-SPEC-001 | [THEMIS-TRANSLATION-SPEC-001 §15; §8.2] |
+| D-21 | Review granularity (per report or per claim) and reopening of prior review decisions on a new revision | OPEN | THEMIS-TRANSLATION-SPEC-001 | [THEMIS-TRANSLATION-SPEC-001 §15; §13] |
+| D-22 | Presentation of large reports: summary views, pagination and claim limits for reviewers | OPEN | THEMIS-TRANSLATION-SPEC-001 | [THEMIS-TRANSLATION-SPEC-001 §15] |
+| D-23 | Representation of evidence that cannot be retrieved versus evidence that does not exist | OPEN | THEMIS-TRANSLATION-SPEC-001 | [THEMIS-TRANSLATION-SPEC-001 §15] |
+| D-24 | Translator model selection and deterministic rendering strategy | OPEN | THEMIS-TRANSLATION-SPEC-001 | [THEMIS-TRANSLATION-SPEC-001 §3; §12; THEMIS-INDEX-001 §7] |
+| D-25 | Alignment of the definition of the eight assurance statuses in other documents with [THEMIS-INDEX-001 §4] | OPEN | THEMIS-INDEX-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-12] |
+| D-26 | Version-bump and compatibility-record convention for the specification set | OPEN | THEMIS-INDEX-001 | [THEMIS-INDEX-001 §6; §11] |
+| D-27 | Acceptance criteria and approver for the documentation set itself | OPEN | THEMIS-INDEX-001 | [THEMIS-INDEX-001 §7] |
+| D-28 | Automated manifest and consistency check for the specification set | OPEN | THEMIS-INDEX-001 | [THEMIS-INDEX-001 §6; §7] |
+
+## 4. Assurance vocabulary
+
+The eight assurance statuses are defined solely by [THEMIS-ASSURANCE-SPEC-001 §4]. The table below is a verbatim quotation of the status table in [THEMIS-ASSURANCE-SPEC-001 §4]; the owning specification remains the sole authority. No status may be paraphrased or silently upgraded, and a report MUST NOT collapse these statuses into a generic pass state.
+
+| Status | Meaning | Proof? |
+|---|---|---|
+| `proven_static` | Established by a sound static proof within declared assumptions and verifier scope | Yes, with scope |
+| `checked_static` | Established by a static analysis that is not a formal proof or is conservative | No |
+| `checked_runtime` | Checked during execution at an identified program point | No |
+| `tested` | Observed in specified test executions | No |
+| `assumed` | Accepted as an explicit assumption | No |
+| `unknown` | Not established or insufficiently analyzed | No |
+| `rejected` | A mandatory obligation failed | No |
+| `not_applicable` | Property does not apply under a documented rule | No |
+
+## 5. Specification relationships and cross-document authority
+
+### 5.1 Ownership
+
+The table below records the authority mapping of the specification set. Each row restates the authority stated by the owning specification and [THEMIS-LANG-LDS-001 §0.2]; the owning specification remains the source of its own authority definition.
+
+| Specification | Document ID | Owns |
+|---|---|---|
+| Language Design | THEMIS-LANG-LDS-001 | ANS lexical and grammar rules, type system, generic semantics, ownership, borrowing and memory rules, error semantics, effects and capabilities, concurrency semantics and language-level guarantees |
+| Architecture | THEMIS-ARCH-LANG-001 | System architecture, compiler architecture, the TIR schema and its canonicalization, execution, runtime evolution and the agent tool protocol |
+| Assurance | THEMIS-ASSURANCE-SPEC-001 | Verification obligations, assurance statuses, claim and evidence model, evidence dependency, trusted computing base, assumptions, static and runtime check classification and promotion policy |
+| Translation | THEMIS-TRANSLATION-SPEC-001 | Translator profiles, claim schemas and claim classes, semantic mapping, TCTL terminology and writing rules, coverage and omission rules, report provenance and human review workflow |
+| Documentation Index | THEMIS-INDEX-001 | Document authority mapping, consolidated decision register, specification relationships, compatibility records and change-management rules |
+
+### 5.2 Dependency and consumption relationships
+
+- **Language Design → TIR.** The Language Design Specification defines the language semantics and requires canonical TIR as the semantic authority ([THEMIS-LANG-LDS-001 §15]). The TIR schema, its serialization and its canonicalization are owned by the Architecture Specification ([THEMIS-ARCH-LANG-001 §7.1]). TIR is the single semantic authority consumed by compiler, verifier, optimizer and translators ([THEMIS-ARCH-LANG-001 §3.2]).
+- **Architecture → Assurance and Translation.** The Architecture Specification references the Assurance Specification as the authority for assurance statuses, obligations, claim model, evidence model, TCB, assumptions and promotion policy ([THEMIS-ARCH-LANG-001 §15]), and references the Translation Specification as the authority for translator profiles, claim schemas, TCTL, coverage, report provenance and human review workflow ([THEMIS-ARCH-LANG-001 §16]). The Architecture Specification does not define those contents.
+- **Assurance → Language Design and Architecture.** The Assurance Specification defines verification obligations over language semantics and consumes canonical TIR as its verification input. Assurance claims and evidence bind to a source revision and a `tir_hash`; the TIR canonical serialization and hash algorithm are owned by the Architecture Specification and are OPEN (D-01) ([THEMIS-ASSURANCE-SPEC-001 §7; §8; §21 O-1]).
+- **Translation → TIR and Assurance.** Every translator profile consumes canonical TIR-derived semantic facts (the `agent_projection` of [THEMIS-ARCH-LANG-001 §7.3]) and assurance evidence. A translator is not a verifier, compiler, policy engine or source of truth, MUST NOT parse ANS as its semantic authority, MUST NOT change a claim status and MUST NOT authorize deployment. It uses the eight assurance statuses from [THEMIS-ASSURANCE-SPEC-001 §4] and does not redefine them ([THEMIS-TRANSLATION-SPEC-001 §0; §2; §3; §5]).
+- **Documentation Index → all.** This Index records the authority mapping, the consolidated decision register and compatibility rules. It does not define language semantics, the TIR schema, assurance statuses, evidence schemas, translator profiles or TCTL rules, and it does not redefine the authority of another specification.
+
+### 5.3 Precedence when documents overlap
+
+Where two documents appear to address the same topic, each document governs its own authority as stated in §5.1 and [THEMIS-LANG-LDS-001 §0.2]:
+
+- TIR schema, serialization and canonicalization: [THEMIS-ARCH-LANG-001 §7.1].
+- Assurance statuses: [THEMIS-ASSURANCE-SPEC-001 §4]; §4 of this Index is a verbatim quotation only.
+- Language-domain decision values: [THEMIS-LANG-LDS-001 §18].
+- Translator profiles, claim schemas, TCTL and report schemas: [THEMIS-TRANSLATION-SPEC-001].
+- Cross-document authority mapping, consolidated decisions and compatibility: this Index (§1, §3, §5, §6).
+
+A specification MUST NOT silently redefine another specification's authority.
+
+## 6. Change management
+
+A change to source syntax or language semantics requires:
+
+- Language Specification update.
+- Grammar and semantic conformance tests.
+- TIR compatibility review.
+- Assurance impact analysis.
+- Translator mapping impact analysis.
+
+A change to verification meaning, assurance status or promotion criteria requires:
+
+- Assurance Specification update.
+- Evidence schema migration where needed.
+- Verifier conformance tests.
+- Translator compatibility update.
+
+A change to human-facing claims, translator profiles, TCTL or report schemas requires:
+
+- Translation Specification update.
+- Claim validation tests.
+- TCTL registry update where needed.
+
+A change to component boundaries, compiler pipeline, TIR schema or canonical serialization, runtime lifecycle or agent APIs requires:
+
+- Architecture Specification update.
+- Interface and integration tests.
+- Compatibility review against all affected specifications.
+- When the TIR schema, canonical serialization or hash algorithm changes: review of the Assurance claim and evidence model, the Translation claim and report schemas, and the TIR hash compatibility tests.
+
+A cross-domain change MUST update all affected documents and compatibility records. The change record MUST name the affected acceptance criteria and conformance test IDs, MUST update affected cross-references and Decision Register entries, and MUST add a revision-history entry to every changed document. No document may silently redefine another document's authority.
+
+## 7. Open decisions
+
+The authoritative open-decision register is the set of `OPEN` rows in §3 (O-01 to O-15 and D-01 to D-28). The following decisions are intentionally not frozen in this release:
+
+- Language semantics: complete grammar and punctuation allowlist, identifier naming policy, text literal escape for non-ASCII content, trait/interface and coherence model, lifetime syntax, region and allocator syntax, Result propagation syntax, error conversion mechanism, panic and termination semantics, async and task syntax, compile-time evaluation limits, generic specialization limits, capability grant/attenuation/revocation, V1 supported subset feature list, agent benchmark pass thresholds ([THEMIS-LANG-LDS-001 §19.1]).
+- Architecture: TIR serialization format and hash algorithm, VM bytecode format, compiler host language and bootstrap, V1 memory model and atomic ordering set, verified concurrency subset, preservation mechanism for critical compiler passes, package manifest and lock record schema, TIR schema companion artifact version-bump procedure, diagnostic schema and code registry, V1 standard-library and runtime-evolution scope ([THEMIS-ARCH-LANG-001 §23.1]).
+- Assurance: verifier independent scope, exact TCB composition per assurance profile, promotion policy schema and audit location, promotion profiles for development, staging and production, formal proof logic and proof object format, mutation-score pass threshold, error-path coverage definition, rule IDs for `not_applicable` ([THEMIS-ASSURANCE-SPEC-001 §21]).
+- Translation: serialization of claim, report, TCTL finding, diff and review schemas, TCTL terminology registry path and owner, review granularity and reopening, large-report presentation, unavailable versus nonexistent evidence, translator model selection and deterministic rendering strategy ([THEMIS-TRANSLATION-SPEC-001 §15]).
+- Cross-document: machine-readable format and storage location of decision records ([THEMIS-LANG-LDS-001 §19.2]), version-bump and compatibility-record convention, acceptance criteria and approver for the documentation set, and automated manifest and consistency check (D-26 to D-28).
+
+Each open decision requires alternatives, experiments, conformance tests, risk analysis and a recorded decision. Each open decision MUST have a decision record containing: a stable decision record ID; competing alternatives; test corpus; agent task benchmark; parser/compiler/verifier implementation cost; correctness analysis stated as a proof, a static analysis or a test observation with its scope; an evidence link and conformance test IDs; and the owning specification and the §20 items the decision blocks ([THEMIS-LANG-LDS-001 §19.3]).
+
+## 8. Implementation priority
+
+The technical implementation sequence is owned by [THEMIS-ARCH-LANG-001 §19] (Stage 0 to Stage F). The priority list below is the documentation-level summary and references the owning stages; where this list and [THEMIS-ARCH-LANG-001 §19] differ in detail, [THEMIS-ARCH-LANG-001 §19] is the authoritative technical order.
+
+The recommended priority order is:
+
+1. Freeze the assurance vocabulary and mandatory static obligations ([THEMIS-ASSURANCE-SPEC-001 §4; §5]). Freezing the vocabulary and the eight statuses does not depend on the TIR serialization format (D-01); evidence schemas that bind a `tir_hash` MUST NOT be frozen before D-01 closes.
+2. Define the minimal semantic subset and canonical TIR, including TIR canonical serialization and hash input when D-01 closes ([THEMIS-LANG-LDS-001 §19.1; §15]; [THEMIS-ARCH-LANG-001 §7]; Stage 0 and Stage A).
+3. Prototype competing agent-native grammars and measure agent task performance ([THEMIS-LANG-LDS-001 §3.4]; [THEMIS-ARCH-LANG-001 §19 Stage 0]).
+4. Implement parser, type checker and TIR canonicalizer (Stage A).
+5. Implement the independent verifier for the supported subset (Stage B).
+6. Implement the LLVM bootstrap backend (Stage C).
+7. Implement typed agent APIs and semantic diff (Stage D).
+8. Implement translator claim schema and TCTL validation (Stage E).
+9. Implement the fail-closed promotion gate (Stage E).
+10. Expand runtime evolution and recovery (Stage F).
+
+The implementation is completion-driven, not calendar-driven. Unsupported features must be explicitly reported rather than silently approximated.
+
+## 9. Final design position
+
+Themis is not a conventional human-first language with AI assistance. It is an agent-native programming and software assurance system.
+
+The core model is:
+
+**Agents author. The compiler defines executable artifacts. The verifier establishes bounded claims. Translators explain evidence. Policy controls promotion.**
+
+Humans do not need to read source, but they must be able to inspect what is known, what is assumed, what is unverified and why a system is or is not permitted to run.
+
+## 10. Changes in this version
+
+- Added the Document ID `THEMIS-INDEX-001`, the Authority line and the Version line, and added a Document ID column to the document inventory in §1.
+- Added the `[<Document ID> §<n>]` cross-reference convention in §0 and applied it throughout the document.
+- Added the companion normative artifacts table in §1.1 with an owner and a location or status for each artifact.
+- Added the consolidated decision register in §3 with stable IDs, `DECIDED` and `OPEN` status, owner specification and reference; language-domain values remain owned by [THEMIS-LANG-LDS-001 §18].
+- Replaced the paraphrase of assurance statuses in §4 with a verbatim quotation of [THEMIS-ASSURANCE-SPEC-001 §4] and left the authority with Assurance; D-25 records the open alignment item.
+- Added the TIR schema and hash change trigger in §6, and required a change record to name affected acceptance criteria and conformance test IDs.
+- Synchronized the open items of the Language Design, Architecture, Assurance and Translation specifications in §7 under their owning documents.
+- Recorded D-26, D-27 and D-28 for the version-bump and compatibility-record convention, the documentation-set acceptance criteria and approver, and the automated manifest and consistency check.
+
+## 11. Revision history
+
+| Version | Date | Change | Authority |
+|---|---|---|---|
+| 0.0.1 | 29 December 2026 | Initial SemVer baseline: versions reset to 0.0.1 under Semantic Versioning 2.0.0; file names drop the version suffix; no decision changed. | THEMIS-INDEX-001 |
