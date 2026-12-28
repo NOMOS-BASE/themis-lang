@@ -30,7 +30,7 @@ Material that is not published in this repository does not define requirements (
 
 ## 1. Repository layout
 
-The tree below shows the repository layout. Paths marked `# planned` follow the repository layout proposal in [THEMIS-LANG-LDS-001 §21] and the directory entries recorded in the [Documentation Index](../spec/documentation-index.md) §1.1. At version 0.0.1, the repository tracks the root files, the six specification documents and this document.
+The tree below shows the repository layout. Paths marked `# planned` follow the repository layout proposal in [THEMIS-LANG-LDS-001 §21] and the directory entries recorded in the [Documentation Index](../spec/documentation-index.md) §1.1. At version 0.0.1, the repository tracks the root community files, the six specification documents, this document, `docs/documentation-style.md`, the planning documents under `docs/plan/`, the design drafts under `docs/design/`, `scripts/check-docs.py`, and `.github/workflows/docs-check.yml`.
 
 ```text
 themis-lang/
