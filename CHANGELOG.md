@@ -20,6 +20,13 @@ First public baseline of the documentation set. No implementation exists in this
 - Versionless specification paths for all five specification documents.
 - Open-source `README.md` that introduces Agent-Native Source and links the specification set.
 - Community documents: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` and `GOVERNANCE.md`.
+- Themis Versioning Policy 0.0.1 in `spec/compatibility/versioning-policy.md`: Semantic Versioning 2.0.0, bump rules, release tagging, changelog and deprecation policy.
+- Planning documents in `docs/plan/`: build plan, verification and test plan, grammar experiment plan, open decisions plan and risk register.
+- Design drafts in `docs/design/`: TIR schema draft, claim and evidence schema draft and language design brief.
+- TCTL terminology registry in `spec/tctl/terminology-registry.json`, schema version 0.0.1.
+- Documentation guidance: documentation style standard in `docs/documentation-style.md` and repository organization and workflow in `docs/repo-organization.md`.
+- Documentation consistency check in `scripts/check-docs.py` and the `docs-check` GitHub Actions workflow in `.github/workflows/docs-check.yml`.
+- Supporting documentation section and versioning policy entry in `README.md`; versioning policy entry, X-13 and supporting documentation section in `spec/documentation-index.md`.
 
 ### Changed
 
