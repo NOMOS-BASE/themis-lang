@@ -134,3 +134,65 @@ The table records the purpose, the state and the owner of each path. `Status` is
 | `tools/diagnostics/` | Diagnostic tooling and the diagnostic code registry | planned | THEMIS-ARCH-LANG-001 §23.1 OD-11; decision D-12 |
 | `tests/` | Grammar, semantic, ownership, effects, concurrency, assurance, translation and agent-benchmark test suites | planned | THEMIS-LANG-LDS-001 §20; THEMIS-ASSURANCE-SPEC-001 §15; THEMIS-ARCH-LANG-001 §5.6 |
 | `examples/` | Illustrative and conformance examples | planned | THEMIS-LANG-LDS-001 §17 |
+
+## 3. Naming conventions
+
+These conventions apply to every tracked path. A convention marked proposed or OPEN is not fixed and is recorded with the project owner in §10.
+
+- Use lowercase kebab-case for every directory name and file name: lowercase ASCII letters, digits and single hyphens. Examples: `docs/repo-organization.md`, `spec/tir/`, `scripts/check-docs.py`.
+- Specification file names are versionless. The version lives in the metadata header of the document, and a new version replaces the file content in place instead of adding a suffix to the name. For example, `themis-language-design-spec.md` carries `**Version:** 0.0.1` in its header; do not add `-v0.2` to the name.
+- Document IDs are immutable. Each specification has one Document ID: `THEMIS-LANG-LDS-001`, `THEMIS-ARCH-LANG-001`, `THEMIS-ASSURANCE-SPEC-001`, `THEMIS-TRANSLATION-SPEC-001` and `THEMIS-INDEX-001`. An ID identifies the document for its lifetime: it does not change when the version changes, and it is not reused after the document is retired.
+- Cross-references use the form `[<Document ID> §<n>]`, with a version added when the target is not at the current release-set version ([THEMIS-INDEX-001 §0]).
+- Decision identifiers are issued by the owning register only: `L-nn`, `X-nn`, `O-nn` and `D-nn` in [THEMIS-INDEX-001 §3]; language-domain values stay in [THEMIS-LANG-LDS-001 §18]. A companion document uses its own code prefix and does not reissue a register identifier.
+- Commit subject lines use Conventional Commits in English with an imperative mood and lowercase text under about 72 characters. Allowed prefixes include `docs:`, `chore:`, `spec:`, `feat:`, `fix:` and `test:`.
+- Branch names use lowercase kebab-case with an area prefix in the form `<area>/<topic>` (proposed; see REPO-Q-03).
+- Normative documents use the five-field metadata header: Document ID, Version, Status, Date and Authority.
+- Test and source file names for the V1 implementation are not fixed. The planned convention is lowercase kebab-case with an area prefix and one file per test subject (see REPO-Q-07).
+
+| Element | Convention | Example | Status |
+| --- | --- | --- | --- |
+| Directory and file names | lowercase kebab-case | `docs/repo-organization.md` | fixed |
+| Specification file names | versionless; version in the metadata header | `themis-language-design-spec.md` | fixed |
+| Document ID | immutable, form `THEMIS-<AREA>-<NNN>` | `THEMIS-LANG-LDS-001` | fixed |
+| Cross-references | `[<Document ID> §<n>]` | `[THEMIS-INDEX-001 §3]` | fixed |
+| Decision identifiers | issued by the owning register | `D-10`, `L-07` | fixed |
+| Commit messages | Conventional Commits, English, imperative mood | `docs: add repository layout and path inventory` | fixed |
+| Branch names | `<area>/<topic>`, lowercase kebab-case | `docs/repo-organization` | proposed (REPO-Q-03) |
+| Metadata header | Document ID, Version, Status, Date, Authority | `**Version:** 0.0.1` | fixed for normative documents |
+| Test and source file names | lowercase kebab-case, area prefix | not fixed | OPEN (REPO-Q-07) |
+
+## 4. Companion normative artifacts
+
+The companion normative artifacts required by the specification set are recorded in [THEMIS-INDEX-001 §1.1]. The table restates the owning specification, the location and the state of each artifact; the owning specification remains the authority for its content.
+
+| Artifact | Owning spec | Location | Owner | Status |
+| --- | --- | --- | --- | --- |
+| V1 grammar artifact | THEMIS-LANG-LDS-001 §3.4 | `spec/grammar/` | Language Design | planned; file format and file names OPEN |
+| TIR schema companion artifact | THEMIS-ARCH-LANG-001 §7.1 | `spec/tir/` | Architecture | planned; publication and version-bump procedure OPEN (D-10) |
+| TCTL terminology registry | THEMIS-TRANSLATION-SPEC-001 §8.2 | `spec/tctl/terminology-registry.json` | Translation | planned; path, owner and versioning convention OPEN (D-20) |
+| V1 package manifest and lock record schema | THEMIS-ARCH-LANG-001 §13 | not chosen | Architecture | schema OPEN (D-09) |
+| Promotion policy schema and decision record | THEMIS-ASSURANCE-SPEC-001 §17.1 | not chosen | Assurance | schema and audit location OPEN (D-08) |
+| TCB and assumption records | THEMIS-ASSURANCE-SPEC-001 §11; §12 | not chosen | Assurance | composition per profile OPEN (D-06) |
+| Claim and evidence schemas | THEMIS-ASSURANCE-SPEC-001 §7; §8; THEMIS-TRANSLATION-SPEC-001 §5 | design draft `docs/design/claim-evidence-schema-draft.md` (planned) | Assurance and Translation | serialization OPEN (D-19) |
+| Diagnostic schema and code registry | THEMIS-ARCH-LANG-001 §23.1 OD-11 | not chosen | Architecture and Language Design | schema OPEN (D-12) |
+
+A companion artifact is not one of the five documents of the normative inventory. When a companion artifact lands, record its path here and in [THEMIS-INDEX-001 §1.1], and keep its version in its own header or schema field. A design draft under `docs/design/` is an input to an OPEN decision and is not normative until the owning specification records the decision.
+
+## 5. Public and local-only material
+
+- The repository is public. Every tracked file must be publishable as it stands: written in English, with no personal names, personal file paths, machine names, account identifiers or credentials.
+- Secrets and credentials do not go into tracked files or commit messages. A tracked document names the environment variable or the secret store, not the value.
+- `.gitignore` excludes local working material and worktree checkouts from version control. Local working material is non-normative material on a local disk that is not tracked in the repository ([THEMIS-INDEX-001 §1]; decision X-12).
+- A worktree is a checkout of the repository created for one branch of work. A worktree checkout sits outside the tracked paths and is not committed.
+- When local working material becomes a requirement, publish it as a tracked file at the path that owns the subject, and record the owner in the path inventory.
+- Check every staged file for publishability before you commit it. Use `git status --short` and `git diff --cached --stat` to confirm the tracked set.
+
+| Material | Tracked | Rule |
+| --- | --- | --- |
+| Specification documents and companion artifacts | yes, under `spec/` | Publishable, English, metadata header, owner recorded in the Index |
+| Supporting documents | yes, under `docs/` | Publishable, English, style standard applied |
+| Root project documents | yes, at the repository root | Publishable, English |
+| Repository checks and workflows | yes, under `scripts/` and `.github/workflows/` | Publishable, English, SPDX header for source files |
+| Local working material | no, excluded by `.gitignore` | Non-normative; never quoted as a requirement |
+| Worktree checkouts | no, excluded by `.gitignore` | One worktree per task; removed after merge |
+| Credentials and secret values | never | Name the variable and its storage location only |
