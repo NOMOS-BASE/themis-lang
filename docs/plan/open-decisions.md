@@ -104,14 +104,14 @@ register in [THEMIS-LANG-LDS-001 §18].
 | Register | Rows | DECIDED | OPEN | Note |
 |---|---|---|---|---|
 | Language-domain decisions L-01 to L-20 | 20 | 19 | 1 | The single open row is L-05 |
-| Cross-domain decisions X-01 to X-12 | 12 | 12 | 0 | All decided |
+| Cross-domain decisions X-01 to X-13 | 13 | 13 | 0 | All decided; X-13 records the versioning policy (Semantic Versioning 2.0.0 and the 1.0.0 approval gate) |
 | Open decisions O-01 to O-15 | 15 | 0 | 15 | Language domain, owned by [THEMIS-LANG-LDS-001] |
 | Open decisions D-01 to D-28 | 28 | 0 | 28 | Architecture, assurance, translation and cross-document |
-| Total decision register | 75 | 31 | 44 | 44 open rows tracked in Section 1 |
+| Total decision register | 76 | 32 | 44 | 44 open rows tracked in Section 1 |
 
 Closed groups that MUST NOT be reopened by an open decision without a new specification version:
 the locked direction in [THEMIS-INDEX-001 §2] and the `DECIDED` rows L-01 to L-04, L-06 to L-20
-and X-01 to X-12.
+and X-01 to X-13.
 
 ## 3. Decision record process
 
