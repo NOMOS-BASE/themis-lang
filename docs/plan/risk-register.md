@@ -157,7 +157,7 @@ The following questions need an owner decision before this register can move bey
 
 - **RSK-Q-01.** Should the register carry an explicit acceptance owner per row, or is the accountable owner role in the table sufficient for residual-risk acceptance?
 - **RSK-Q-02.** Which review cadence applies: per release-set bump only, or per bump plus a fixed calendar interval?
-- **RSK-Q-03.** Should the check-docs script (D-28) be a required gate for every documentation change, or advisory until it covers all five specifications?
+- **RSK-Q-03.** Should the check-docs script (D-28) be a required gate for every documentation change, or advisory until it covers all six specifications?
 - **RSK-Q-04.** Should a `Critical` rating block a release automatically, or require an explicit written exception from the project owner each time?
 - **RSK-Q-05.** Should the risk-to-gate mapping include the assertion status of each control (implemented, planned, not implemented), given that D-28 and several gates are not implemented yet?
 

@@ -52,7 +52,7 @@ Every versioned artifact listed in §4 starts at version `0.0.1`.
 
 No version of any Themis Lang artifact may have a MAJOR component greater than zero before the project owner approves version `1.0.0`. A version with MAJOR greater than zero, including a pre-release form such as `1.0.0-rc.1`, MUST NOT be assigned, tagged, documented or published before that approval. The approval MUST be a project owner decision recorded in `GOVERNANCE.md`. All versions remain below `1.0.0` until that decision exists.
 
-The starting version `0.0.1` is the same for all five specification documents in the release set, as recorded in [THEMIS-INDEX-001 §1] and in `CHANGELOG.md`. The reset to `0.0.1` is the baseline for this policy. The starting version is a project decision; Semantic Versioning 2.0.0 does not require any particular initial value inside `0.y.z`.
+The starting version `0.0.1` is the same for all six specification documents in the release set, as recorded in [THEMIS-INDEX-001 §1] and in `CHANGELOG.md`. The reset to `0.0.1` is the baseline for this policy. The starting version is a project decision; Semantic Versioning 2.0.0 does not require any particular initial value inside `0.y.z`.
 
 The version of a specification document is recorded in the `Version` field of its header and in its revision-history table (§7). The version of an artifact that is not a specification document is recorded in the artifact itself or in the release record named in §4.
 
@@ -62,7 +62,7 @@ The following artifacts are versioned. The `Source of truth` column names where 
 
 | Artifact | Versioned? | Source of truth | Notes |
 |---|---|---|---|
-| Specification set (release set) | Yes | [THEMIS-INDEX-001 §1]; release tag `v<version>` | Single shared version for the five specification documents; an annotated tag marks the release baseline (§6). |
+| Specification set (release set) | Yes | [THEMIS-INDEX-001 §1]; release tag `v<version>` | Single shared version for the six specification documents; an annotated tag marks the release baseline (§6). |
 | Each specification document | Yes | `Version` field in the document header; revision-history table in the document | The version of a document in a released specification set MUST equal the release-set version. |
 | Language implementation (compiler and runtime) | Yes | Release record of the implementation; `CHANGELOG.md` | No implementation exists in the `0.0.1` documentation baseline. |
 | V1 grammar artifact | Yes | Artifact header under `spec/grammar/`, required by [THEMIS-LANG-LDS-001 §3.4] | The grammar artifact MUST declare the language-version compatibility it covers. |
