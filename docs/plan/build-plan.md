@@ -138,7 +138,7 @@ The plan has 21 work packages, WP-01 to WP-21, across Stage 0 to Stage F and the
 | WP-18 | Stage E | Policy engine and fail-closed promotion gate | WP-16, WP-17 | GATE-07 |
 | WP-19 | Stage F | Runtime evolution, state migration and external supervisor | WP-11, WP-12, WP-18 | GATE-08 |
 | WP-20 | Cross-cutting | Package manifest, lock record and reproducible builds | WP-05 | GATE-05, GATE-11 |
-| WP-21 | Cross-cutting | Documentation, repository operations and CI check | none | GATE-01; all gates |
+| WP-21 | Cross-cutting | Documentation, community files and continuous integration check | none | GATE-01; all gates |
 
 ### WP-01 — Grammar selection experiment
 
@@ -360,11 +360,11 @@ The plan has 21 work packages, WP-01 to WP-21, across Stage 0 to Stage F and the
 - **Open decisions that block exit:** D-09, D-11, D-01.
 - **Gate:** GATE-05, GATE-11.
 
-### WP-21 — Documentation, repository operations and continuous integration
+### WP-21 — Documentation, community files and continuous integration
 
 - **Stage:** Cross-cutting, all stages.
-- **Goal:** Keep the documentation set, the repository layout and the automated documentation check coherent so that every gate can cite a checked record.
-- **Deliverables:** the companion documents `docs/documentation-style.md`, `docs/repo-organization.md`, `spec/compatibility/versioning-policy.md`, `docs/plan/verification-and-test-plan.md`, `docs/plan/open-decisions.md` and `docs/plan/risk-register.md`; the documentation check `scripts/check-docs.py` and the workflow `.github/workflows/docs-check.yml`; corrected contribution references where `CONTRIBUTING.md` names files that do not exist yet; a gate conformance-record template; the decision-record storage convention (D-18); the change-record checklist of [THEMIS-INDEX-001 §6].
+- **Goal:** Keep the documentation set, the repository layout, the community and governance files and the automated documentation check coherent so that every gate can cite a checked record.
+- **Deliverables:** the companion documents `docs/documentation-style.md`, `docs/repo-organization.md`, `spec/compatibility/versioning-policy.md`, `docs/plan/verification-and-test-plan.md`, `docs/plan/open-decisions.md` and `docs/plan/risk-register.md`; the documentation check `scripts/check-docs.py` and the workflow `.github/workflows/docs-check.yml`; corrected contribution references where `CONTRIBUTING.md` names files that do not exist yet; community and governance files kept consistent with the versioning policy and the change record (`README.md`, `CODE_OF_CONDUCT.md`, `GOVERNANCE.md`, `SECURITY.md`, `CHANGELOG.md`); a gate conformance-record template; the decision-record storage convention (D-18); the change-record checklist of [THEMIS-INDEX-001 §6].
 - **Depends on:** no earlier work package; runs across every stage.
 - **Exit criteria (measurable):** the documentation check exits 0 on the repository and its self-test passes; the CI workflow runs the check on every change; every gate record names the evidence artifact, the revision identity and the check output; a cross-domain change carries the change record required by [THEMIS-INDEX-001 §6]; no plan document uses a calendar date as a completion criterion.
 - **Evidence:** check output; workflow run record; conformance-record template path.
