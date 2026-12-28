@@ -112,3 +112,130 @@ register in [THEMIS-LANG-LDS-001 §18].
 Closed groups that MUST NOT be reopened by an open decision without a new specification version:
 the locked direction in [THEMIS-INDEX-001 §2] and the `DECIDED` rows L-01 to L-04, L-06 to L-20
 and X-01 to X-12.
+
+## 3. Decision record process
+
+[THEMIS-LANG-LDS-001 §19.3] requires every open decision to close with a decision record. The
+record is the evidence carrier for the status change, not a summary written after the fact. No row
+in Section 1 becomes `DECIDED` until its record exists and the owning specification and
+[THEMIS-INDEX-001 §3] are updated together.
+
+### 3.1 Six mandatory components
+
+| Component | Required content | [THEMIS-LANG-LDS-001 §19.3] item |
+|---|---|---|
+| Alternatives | At least two competing alternatives, each with its tradeoffs and the reason it was rejected | 2 |
+| Test corpus | The corpus, fixtures and conformance test IDs used to exercise the decision | 3, 7 |
+| Agent task benchmark | The agent benchmark result for the alternative: corpus, seeds, baseline, metrics and measured values; not applicable only when the decision has no source-facing effect, and that exception is recorded with a reason | 4 |
+| Parser, compiler and verifier implementation cost | Estimated and measured implementation cost in each affected component, including changes to existing conformance suites | 5 |
+| Correctness and safety analysis | A proof, a static analysis or a test observation, each stated with its scope and assumptions; a test observation is never recorded as a proof | 6 |
+| Decision record with evidence | A stable decision record ID, an evidence link, the owning specification, the blocked [THEMIS-LANG-LDS-001 §20] items, and the outcome | 1, 7, 8 |
+
+### 3.2 Abbreviated decision record template
+
+```text
+Decision record ID: DR-<registry>-<nn>
+Owning specification: <document ID and section>
+Decision: <what is decided in one sentence>
+Status change: OPEN -> DECIDED
+Gate and date: <GATE code>; <date>
+
+Alternatives:
+  A1: <alternative>; tradeoff: <cost and benefit>; rejected because: <reason>
+  A2: <alternative>; tradeoff: <cost and benefit>; rejected because: <reason>
+
+Test corpus: <corpus and fixtures>; conformance test IDs: <IDs>
+Agent task benchmark: corpus <name>; seeds <range>; baseline <reference>;
+  measured <metric values against the threshold>
+Implementation cost: parser <estimate>; compiler <estimate>; verifier <estimate>
+Correctness and safety analysis: <proof, static analysis or test observation>;
+  scope: <what is covered and what is not>; assumptions: <IDs or none>
+Evidence link: <archived artifact or record reference>
+Blocked acceptance criteria: <AC IDs or none>
+Owner approval: <approver named by D-27>
+```
+
+### 3.3 Workflow
+
+1. Draft the alternatives and the experiment from the row in Section 1.
+2. Run the experiment or analysis and store the corpus, seeds and raw results as the evidence link.
+3. Write the record against the template in Section 3.2 and check that all six components exist.
+4. Review the record against the change-management rules of [THEMIS-INDEX-001 §6]: name affected
+   acceptance criteria and conformance test IDs, update cross-references, and add a revision
+   history entry to every changed document.
+5. Update the owning specification and the `Status` column of [THEMIS-INDEX-001 §3] in the same
+   change record; then update the corresponding row in Section 1.
+6. A decision that changes a `DECIDED` value, or that falls outside the owning specification,
+   requires a specification version bump under D-26 rather than an edit in place.
+
+## 4. Open decisions grouped by domain
+
+The grouping follows the owner specification of each row in [THEMIS-INDEX-001 §3].
+
+| Domain | Owner spec | Open IDs | Count |
+|---|---|---|---|
+| Language | THEMIS-LANG-LDS-001 | L-05, O-01 to O-15, D-04, D-12, D-16 | 19 |
+| Architecture | THEMIS-ARCH-LANG-001 | D-01, D-02, D-05, D-09, D-10, D-11, D-13 | 7 |
+| Assurance | THEMIS-ASSURANCE-SPEC-001 | D-03, D-06, D-07, D-08, D-14, D-15, D-17 | 7 |
+| Translation | THEMIS-TRANSLATION-SPEC-001 | D-19, D-20, D-21, D-22, D-23, D-24 | 6 |
+| Cross-document | THEMIS-INDEX-001 | D-18, D-25, D-26, D-27, D-28 | 5 |
+| Total | All five documents | 44 | 44 |
+
+Notes by domain:
+
+- Language owns 19 rows and the only `GATE-00` rows; the other 25 rows have owners in the
+  architecture, assurance, translation and cross-document documents.
+- Architecture rows D-01 and D-11 gate the semantic foundation; D-02 and D-05 belong to the
+  native compiler; D-08 depends on D-07 and D-18.
+- Assurance rows D-03 and D-17 can close at the safety foundation; D-06, D-07, D-08, D-14, D-15
+  and D-16 belong to the assurance gate.
+- Translation rows D-19 to D-24 close at the assurance and translation gate and depend on the
+  schema and evidence decisions D-01, D-03 and D-08.
+- Cross-document rows D-18 and D-25 to D-28 are documentation-governance decisions tracked at
+  `GATE-DOC` and do not block a language or compiler stage.
+
+## 5. Open decisions grouped by gate
+
+Early gates are the gates whose exit criteria cannot be met while the decision is open: `GATE-00`,
+`GATE-A` and `GATE-B`. Late gates are `GATE-C`, `GATE-D`, `GATE-E`, `GATE-F` and `GATE-DOC`.
+Gate codes are proposed references as stated in Section 0.1.
+
+| Phase | Gate | Stage of [THEMIS-ARCH-LANG-001 §19] | Open decisions | Count |
+|---|---|---|---|---|
+| Early | GATE-00 | Stage 0: grammar selection experiment | L-05, O-01, O-02, O-03 | 4 |
+| Early | GATE-A | Stage A: semantic foundation | O-04, O-11, O-12, O-14, D-01, D-09, D-10, D-11, D-12 | 9 |
+| Early | GATE-B | Stage B: safety foundation | O-05, O-06, O-07, O-08, O-09, O-10, O-13, D-03, D-04, D-17 | 10 |
+| Late | GATE-C | Stage C: native compiler | D-02, D-05 | 2 |
+| Late | GATE-D | Stage D: agent toolchain | O-15 | 1 |
+| Late | GATE-E | Stage E: assurance and translation | D-06, D-07, D-08, D-14, D-15, D-16, D-19, D-20, D-21, D-22, D-23, D-24 | 12 |
+| Late | GATE-F | Stage F: runtime evolution | D-13 | 1 |
+| Late | GATE-DOC | Documentation release gate (proposed) | D-18, D-25, D-26, D-27, D-28 | 5 |
+| Early total | - | - | 23 rows | 23 |
+| Late total | - | - | 21 rows | 21 |
+
+Sequencing rules:
+
+- Stage 0 cannot start in earnest and Stage A cannot exit until the four `GATE-00` rows close;
+  L-05 and O-01 are the same experiment and close together.
+- O-14 (V1 supported subset) blocks both the Stage A exit and the Stage B exit, so it is listed
+  at `GATE-A` and MUST close before the Stage B boundary is claimed.
+- D-01 gates every evidence schema field that records a `tir_hash`; freezing evidence schemas
+  before D-01 closes is prohibited by [THEMIS-INDEX-001 §8] item 1.
+- A late-gate decision MUST NOT be used to defer an early-gate exit criterion; when a late
+  decision turns out to block an early gate, the gate mapping in this plan is corrected by a
+  change to this document.
+- `GATE-DOC` rows can close at any time; only D-18 and D-26 constrain other decisions, because
+  every decision record and every future specification amendment uses them.
+
+## 6. Open items for the project owner
+
+The following items need an owner decision before the corresponding rows of this plan can be
+treated as settled. Each item restates a gap that no owning specification closes.
+
+| ID | Question | Recommendation | Affects |
+|---|---|---|---|
+| OD-Q-01 | Does a documentation-governance decision (D-18, D-25, D-26, D-27, D-28) need the full six-component record of [THEMIS-LANG-LDS-001 §19.3], or a lighter record with the alternatives, evidence link and approver only? | Use the full six-component record for all 44 rows; state "not applicable" with a reason for the agent task benchmark where the decision has no source-facing effect | Sections 1 and 3; [THEMIS-LANG-LDS-001 §19.3] |
+| OD-Q-02 | This plan proposes the gate code `GATE-DOC`, which has no counterpart in [THEMIS-ARCH-LANG-001 §19]. Is a separate documentation gate accepted, or do D-18 and D-25 to D-28 fold into an existing stage? | Keep `GATE-DOC` as a planning label only; the build plan may fold the rows into Stage E | Section 5; D-18, D-25 to D-28 |
+| OD-Q-03 | Is the proposed early-gate closure order (L-05, O-01, O-02, O-03 first; then O-14 and D-01; then the Stage B safety rows) the order to freeze before implementation starts? | Accept the order and freeze the first eight rows by GATE-00 and GATE-A exit | Section 5; [THEMIS-ARCH-LANG-001 §19 Stage 0 and Stage A] |
+| OD-Q-04 | Who approves a decision record, and does the same approver close D-27 for the documentation set? | Name one approver role in D-27 and use it for all decision records, so D-18 and D-27 close together | D-18, D-27; Section 3.3 |
+| OD-Q-05 | Should the record format of Section 3.2 be the starting schema for D-18, with records stored next to the owning specification? | Adopt the Section 3.2 template as the D-18 starting schema; store records in one registry location referenced from the owning specification | D-18; Section 3 |
