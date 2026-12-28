@@ -45,9 +45,9 @@ Themis Lang follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.h
 - All versions stay below 1.0.0 until the project owner approves 1.0.0.
 - Before 1.0.0, a public surface can change in any release. Each change is recorded in [CHANGELOG.md](CHANGELOG.md).
 - After 1.0.0, a breaking change increments the major version, a backward-compatible feature increments the minor version, and a backward-compatible fix increments the patch version.
-- The five specification documents share one release-set version, as defined in the Documentation Index.
+- The six specification documents share one release-set version, as defined in the Documentation Index.
 
-The detailed compatibility and versioning rules are planned for `spec/compatibility/versioning-policy.md`. That file does not exist in the repository yet.
+The detailed compatibility and versioning rules are in [THEMIS-VERSION-001](spec/compatibility/versioning-policy.md).
 
 ## Changing this document
 
