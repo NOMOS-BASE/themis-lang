@@ -99,3 +99,70 @@ Columns used by the register table:
 | RISK-21 | A vulnerability in the verifier, runtime or toolchain is mishandled | Security | Medium | High | A report arrives with no acknowledgement, or no fix timeline is recorded | Use the disclosure process in `SECURITY.md`; private channel to maintainers; severity triage; advisory after the fix | Security owner | A confirmed high-severity issue freezes the release and starts the disclosure timeline | Open |
 | RISK-22 | Prompt injection through untrusted source, metadata or dependencies | Security | High | High | An agent follows instructions embedded in a comment, dependency metadata or diagnostic text | Treat source, metadata, tests and dependencies as adversarial; bounded decoding and resource limits; isolated execution for untrusted code; capability checks; no implicit trust in fields consumed by agents | Architecture / Security | Any instruction-like content in inputs opens an incident record and a review | Open |
 | RISK-23 | A compromised translator alters status or reuses stale evidence | Security | Low | High | A translator write attempt; a report cites evidence that is not fresh | Translator is read-only and isolated from policy authority; the report records the package hash and staleness state; the policy engine rejects a report as evidence | Assurance / Translation | A write attempt or stale reuse blocks promotion and opens a security record | Open |
+
+## Risk-to-gate mapping
+
+Each risk maps to a gate or control already defined in the specification set. A gate is not a mitigation by itself: the gate detects that the risk materialized and triggers the response in the register row.
+
+| Risk IDs | Gate or control | Reference |
+|---|---|---|
+| RISK-01, RISK-02, RISK-06 | Independent TIR validation; bounded-decoding fuzz; static-first enforcement; negative corpus for ownership, lifetime, effect and capability cases | [THEMIS-ASSURANCE-SPEC-001 §20 items 1, 2, 3]; [THEMIS-ASSURANCE-SPEC-001 §5] |
+| RISK-03 | TCB manifest schema and assumption records; claim without evidence rejected | [THEMIS-ASSURANCE-SPEC-001 §20 item 8]; [THEMIS-ASSURANCE-SPEC-001 §11]; [THEMIS-ASSURANCE-SPEC-001 §12] |
+| RISK-04, RISK-05 | Optimizer removing a required runtime check fails the suite; revision-bound evidence; reproducible assurance package | [THEMIS-ASSURANCE-SPEC-001 §20 items 4, 6, 12]; [THEMIS-ASSURANCE-SPEC-001 §14]; [THEMIS-ARCH-LANG-001 §6.3] |
+| RISK-08, RISK-23 | Evidence dependency and invalidation; fail-closed promotion policy; translator isolation from verification authority | [THEMIS-ASSURANCE-SPEC-001 §20 items 7, 9, 10]; [THEMIS-ASSURANCE-SPEC-001 §17]; [THEMIS-ARCH-LANG-001 §17] |
+| RISK-13, RISK-22 | Bounded decoding and resource limits; isolated execution; signed and hash-bound artifacts; dependency provenance; verifier fuzzing; untrusted input treatment | [THEMIS-ARCH-LANG-001 §17]; [THEMIS-ASSURANCE-SPEC-001 §19] |
+| RISK-09, RISK-10, RISK-14 | Single decision register; documented open decisions; owning specification defines each requirement | [THEMIS-INDEX-001 §3]; [THEMIS-INDEX-001 §7] |
+| RISK-11, RISK-12 | Cross-document change record; revision-history entry in every changed document; compatibility review | [THEMIS-INDEX-001 §6] |
+| RISK-15, RISK-16, RISK-17 | Stage 0 grammar experiment; positive, negative, fuzz and mutation suites; published metrics | [THEMIS-INDEX-001 §8]; [THEMIS-ASSURANCE-SPEC-001 §20 item 11] |
+| RISK-18, RISK-19 | Distinct status preservation; no status collapsed into a pass flag; claim without required evidence fails validation | [THEMIS-ASSURANCE-SPEC-001 §20 items 5, 10]; [THEMIS-TRANSLATION-SPEC-001 §5]; [THEMIS-TRANSLATION-SPEC-001 §7] |
+| RISK-20, RISK-21 | Disclosure process in `SECURITY.md`; license record for published artifacts; revision history in every changed document | `SECURITY.md`; [THEMIS-INDEX-001 §6]; `LICENSE` |
+
+## Drift and coherence guard
+
+Documentation drift is the risk that two documents, two releases or two review rounds disagree about a term, a value, an authority or a decision. Coherence is preserved by a small set of controls that are checked together before each release. These controls answer RISK-11 and RISK-14.
+
+1. **Single decision register.** [THEMIS-INDEX-001 §3] is the only consolidated list of decisions and their `DECIDED` or `OPEN` status. An owning specification defines the value; the register records the cross-document state. No other document creates a competing list.
+2. **Document index.** [THEMIS-INDEX-001 §1] records the inventory, repository path, version and authority of each normative document. A document that is absent from the inventory is not normative.
+3. **Automated check-docs script.** A repository check, once implemented under D-28, verifies: every repository path cited in the index exists; every Document ID resolves; every cross-reference points to an existing section and decision ID; every `RISK-nn` and decision ID is unique; document status and version headers are present; and the text of each published document is ASCII with no restricted words. The check fails the change when any item fails.
+4. **Coherence review.** Before a release-set version bump, a reviewer samples each changed claim and checks that the owning specification, the decision register, the translation claim and this register agree. A disagreement is a finding, not a comment: it blocks the release until the owning specification is corrected.
+5. **Change record.** Every cross-domain change carries the record required by [THEMIS-INDEX-001 §6]: affected acceptance criteria, conformance test identifiers, updated cross-references, updated decision rows and a revision-history entry in every changed document.
+6. **Research intake rule.** Working material that is not published in the repository is non-normative ([THEMIS-INDEX-001 §1]). A research finding enters the specification set only through a decision record or a specification change under [THEMIS-INDEX-001 §6]; a claim copied without its source and verification status is rejected at review.
+7. **Stable identifiers.** A risk identifier is assigned once and never reused. A retired risk keeps its row with status `Retired` and a short retirement note, so that older references still resolve.
+
+## Review process and ownership
+
+The register is maintained by the Documentation role and reviewed with the Assurance and Architecture roles. Each area has an accountable owner role named in the register table.
+
+The register is updated when any of the following occurs:
+
+- A release-set version changes.
+- A decision moves from `OPEN` to `DECIDED`, or a new open decision is added.
+- A specification section that a row cites changes.
+- A mitigation lands, is withdrawn or fails to reduce the rating.
+- A trigger fires: an incident, a failed gate, or a coherence finding.
+- A review cycle completes without an update; the review itself is scheduled per release train and at least once per quarter.
+
+| Trigger | Action | Owner role | Output |
+|---|---|---|---|
+| Release-set version bump | Re-score open risks; close or retire resolved rows; run the coherence review | Documentation | Updated register and coherence review record |
+| Decision closed or opened | Update affected rows and the risk-to-gate mapping | Documentation | Diff in the change record for the owning specification |
+| Incident or failed gate | Record the trigger, adjust probability or impact, tighten the mitigation | Risk owner role for the area | Incident note and revised row |
+| Scheduled review | Confirm owner roles, early signals and triggers are still accurate | Documentation | Review record with date and reviewer role |
+
+The project owner accepts residual risk for any row rated `High` or `Critical`. The project owner does not edit the register directly; the accepted decision is recorded in the row `Status` and in the review record.
+
+## Open items for the project owner
+
+The following questions need an owner decision before this register can move beyond its draft state.
+
+- **RSK-Q-01.** Should the register carry an explicit acceptance owner per row, or is the accountable owner role in the table sufficient for residual-risk acceptance?
+- **RSK-Q-02.** Which review cadence applies: per release-set bump only, or per bump plus a fixed calendar interval?
+- **RSK-Q-03.** Should the check-docs script (D-28) be a required gate for every documentation change, or advisory until it covers all five specifications?
+- **RSK-Q-04.** Should a `Critical` rating block a release automatically, or require an explicit written exception from the project owner each time?
+- **RSK-Q-05.** Should the risk-to-gate mapping include the assertion status of each control (implemented, planned, not implemented), given that D-28 and several gates are not implemented yet?
+
+## Revision history
+
+| Version | Date | Change |
+|---|---|---|
+| 0.0.1 | 29 December 2026 | Initial draft: method, 23 risks (RISK-01 to RISK-23), gate mapping, drift and coherence guard, review process and owner open items. |
