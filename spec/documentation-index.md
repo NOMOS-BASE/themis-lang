@@ -1,8 +1,8 @@
 # Themis Lang Documentation Index
 
 **Document ID:** THEMIS-INDEX-001  
-**Version:** 0.0.1  
-**Release set:** Language 0.0.1, Architecture 0.0.1, Assurance 0.0.1, Translation 0.0.1  
+**Version:** 0.0.2  
+**Release set:** Language 0.0.2, Architecture 0.0.2, Assurance 0.0.2, Translation 0.0.2  
 **Date:** 29 December 2026  
 **Status:** Documentation authority and compatibility index  
 **Authority:** Document authority mapping, consolidated decision register, specification relationships, compatibility records and change-management rules
@@ -21,12 +21,12 @@ The normative specification set consists of the six documents below. The reposit
 
 | Document | Version | Document ID | Repository path | Authority |
 |---|---:|---|---|---|
-| Themis Language Design Specification | 0.0.1 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
-| Themis Language and AI-Native Systems Architecture | 0.0.1 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
-| Themis Assurance Specification | 0.0.1 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
-| Themis Translation Specification | 0.0.1 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
-| Themis Lang Documentation Index | 0.0.1 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
-| Themis Versioning Policy | 0.0.1 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
+| Themis Language Design Specification | 0.0.2 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
+| Themis Language and AI-Native Systems Architecture | 0.0.2 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
+| Themis Assurance Specification | 0.0.2 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
+| Themis Translation Specification | 0.0.2 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
+| Themis Lang Documentation Index | 0.0.2 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
+| Themis Versioning Policy | 0.0.2 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
 
 Notes on the inventory:
 
@@ -63,6 +63,7 @@ The files below are supporting documentation. They are guidance, roadmap or desi
 - `docs/design/tir-schema-draft.md` — TIR schema design draft.
 - `docs/design/claim-evidence-schema-draft.md` — claim and evidence schema design draft.
 - `docs/design/language-design-brief.md` — language design brief.
+- `docs/decisions/` — decision record registry. `docs/decisions/README.md` defines the record identifier, the machine-readable header, the record body and the closing procedure; `docs/decisions/DR-IDX-D18.md`, `DR-IDX-D25.md`, `DR-IDX-D26.md` and `DR-IDX-D27.md` are the records referenced by §3 (decision D-18, record DR-IDX-D18).
 
 ## 2. Locked direction
 
@@ -172,16 +173,16 @@ Language-domain rows L-01 to L-20 reproduce the values of [THEMIS-LANG-LDS-001 �
 | D-15 | Mutation-score pass threshold | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-8; §15; §20] |
 | D-16 | Definition of error-path coverage for assurance domain 9 | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-9; §6] |
 | D-17 | Formal proof logic and proof object format | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §4; THEMIS-INDEX-001 §7] |
-| D-18 | Machine-readable format and storage location of decision records | OPEN | THEMIS-INDEX-001 | [THEMIS-LANG-LDS-001 §19.2; THEMIS-INDEX-001 §7] |
+| D-18 | Machine-readable format and storage location of decision records | DECIDED | THEMIS-INDEX-001 | [THEMIS-LANG-LDS-001 §19.2; THEMIS-INDEX-001 §7]; record DR-IDX-D18 |
 | D-19 | Serialization format and exact encoding of the claim, report, TCTL finding, diff and review schemas | OPEN | THEMIS-TRANSLATION-SPEC-001 | [THEMIS-TRANSLATION-SPEC-001 §15; §5; §8.4; §10; §13] |
 | D-20 | TCTL terminology registry path, owner and versioning convention | OPEN | THEMIS-TRANSLATION-SPEC-001 | [THEMIS-TRANSLATION-SPEC-001 §15; §8.2] |
 | D-21 | Review granularity (per report or per claim) and reopening of prior review decisions on a new revision | OPEN | THEMIS-TRANSLATION-SPEC-001 | [THEMIS-TRANSLATION-SPEC-001 §15; §13] |
 | D-22 | Presentation of large reports: summary views, pagination and claim limits for reviewers | OPEN | THEMIS-TRANSLATION-SPEC-001 | [THEMIS-TRANSLATION-SPEC-001 §15] |
 | D-23 | Representation of evidence that cannot be retrieved versus evidence that does not exist | OPEN | THEMIS-TRANSLATION-SPEC-001 | [THEMIS-TRANSLATION-SPEC-001 §15] |
 | D-24 | Translator model selection and deterministic rendering strategy | OPEN | THEMIS-TRANSLATION-SPEC-001 | [THEMIS-TRANSLATION-SPEC-001 §3; §12; THEMIS-INDEX-001 §7] |
-| D-25 | Alignment of the definition of the eight assurance statuses in other documents with [THEMIS-INDEX-001 §4] | OPEN | THEMIS-INDEX-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-12] |
-| D-26 | Version-bump and compatibility-record convention for the specification set | OPEN | THEMIS-INDEX-001 | [THEMIS-INDEX-001 §6; §11] |
-| D-27 | Acceptance criteria and approver for the documentation set itself | OPEN | THEMIS-INDEX-001 | [THEMIS-INDEX-001 §7] |
+| D-25 | Alignment of the definition of the eight assurance statuses in other documents with [THEMIS-INDEX-001 §4] | DECIDED | THEMIS-INDEX-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-12]; record DR-IDX-D25 |
+| D-26 | Version-bump and compatibility-record convention for the specification set | DECIDED | THEMIS-INDEX-001 | [THEMIS-INDEX-001 §6; §11]; record DR-IDX-D26 |
+| D-27 | Acceptance criteria and approver for the documentation set itself | DECIDED | THEMIS-INDEX-001 | [THEMIS-INDEX-001 §7]; record DR-IDX-D27 |
 | D-28 | Automated manifest and consistency check for the specification set | OPEN | THEMIS-INDEX-001 | [THEMIS-INDEX-001 §6; §7] |
 
 ## 4. Assurance vocabulary
@@ -221,7 +222,7 @@ The table below records the authority mapping of the specification set. Each row
 - **Assurance → Language Design and Architecture.** The Assurance Specification defines verification obligations over language semantics and consumes canonical TIR as its verification input. Assurance claims and evidence bind to a source revision and a `tir_hash`; the TIR canonical serialization and hash algorithm are owned by the Architecture Specification and are OPEN (D-01) ([THEMIS-ASSURANCE-SPEC-001 §7; §8; §21 O-1]).
 - **Translation → TIR and Assurance.** Every translator profile consumes canonical TIR-derived semantic facts (the `agent_projection` of [THEMIS-ARCH-LANG-001 §7.3]) and assurance evidence. A translator is not a verifier, compiler, policy engine or source of truth, MUST NOT parse ANS as its semantic authority, MUST NOT change a claim status and MUST NOT authorize deployment. It uses the eight assurance statuses from [THEMIS-ASSURANCE-SPEC-001 §4] and does not redefine them ([THEMIS-TRANSLATION-SPEC-001 §0; §2; §3; §5]).
 - **Documentation Index → all.** This Index records the authority mapping, the consolidated decision register and compatibility rules. It does not define language semantics, the TIR schema, assurance statuses, evidence schemas, translator profiles or TCTL rules, and it does not redefine the authority of another specification.
-- **Versioning Policy ↔ specifications.** [THEMIS-VERSION-001] defines the version number format, bump rules, release tagging, changelog, compatibility-record and deprecation rules for versioned Themis Lang artifacts. It applies to the specifications without changing their authority in §5.1: the release-set versions are listed in §1, the open decisions D-10 and D-26 remain OPEN in §3, and a change to the version-bump or compatibility-record convention requires a revision under §6.
+- **Versioning Policy ↔ specifications.** [THEMIS-VERSION-001] defines the version number format, bump rules, release tagging, changelog, compatibility-record and deprecation rules for versioned Themis Lang artifacts. It applies to the specifications without changing their authority in §5.1: the release-set versions are listed in §1, decision D-26 is DECIDED (record DR-IDX-D26) and the open decision D-10 remains OPEN in §3, and a change to the version-bump or compatibility-record convention requires a revision under §6.
 
 ### 5.3 Precedence when documents overlap
 
@@ -267,6 +268,10 @@ A change to component boundaries, compiler pipeline, TIR schema or canonical ser
 
 A cross-domain change MUST update all affected documents and compatibility records. The change record MUST name the affected acceptance criteria and conformance test IDs, MUST update affected cross-references and Decision Register entries, and MUST add a revision-history entry to every changed document. No document may silently redefine another document's authority.
 
+Version bumps and compatibility records follow [THEMIS-VERSION-001] and the convention recorded in D-26 (record DR-IDX-D26): while the release-set version is below 1.0.0, an incompatible change increments MINOR and resets PATCH to zero, a compatible change increments PATCH, and version 1.0.0 requires written project owner approval. A release-set version has a compatibility record in [CHANGELOG.md](../CHANGELOG.md) and an annotated Git tag `v<version>`; the repository has no root `VERSION` file.
+
+Decision records are stored in the decision registry `docs/decisions/` (record DR-IDX-D18), whose conventions are defined in `docs/decisions/README.md`. The approver role for a decision record and for the gate conformance record is the single role `maintainer` (record DR-IDX-D27); QA produces gate evidence independently and the project owner keeps the override.
+
 ## 7. Open decisions
 
 The authoritative open-decision register is the set of `OPEN` rows in §3 (O-01 to O-15 and D-01 to D-28). The following decisions are intentionally not frozen in this release:
@@ -275,7 +280,7 @@ The authoritative open-decision register is the set of `OPEN` rows in §3 (O-01 
 - Architecture: TIR serialization format and hash algorithm, VM bytecode format, compiler host language and bootstrap, V1 memory model and atomic ordering set, verified concurrency subset, preservation mechanism for critical compiler passes, package manifest and lock record schema, TIR schema companion artifact version-bump procedure, diagnostic schema and code registry, V1 standard-library and runtime-evolution scope ([THEMIS-ARCH-LANG-001 §23.1]).
 - Assurance: verifier independent scope, exact TCB composition per assurance profile, promotion policy schema and audit location, promotion profiles for development, staging and production, formal proof logic and proof object format, mutation-score pass threshold, error-path coverage definition, rule IDs for `not_applicable` ([THEMIS-ASSURANCE-SPEC-001 §21]).
 - Translation: serialization of claim, report, TCTL finding, diff and review schemas, TCTL terminology registry path and owner, review granularity and reopening, large-report presentation, unavailable versus nonexistent evidence, translator model selection and deterministic rendering strategy ([THEMIS-TRANSLATION-SPEC-001 §15]).
-- Cross-document: machine-readable format and storage location of decision records ([THEMIS-LANG-LDS-001 §19.2]), version-bump and compatibility-record convention, acceptance criteria and approver for the documentation set, and automated manifest and consistency check (D-26 to D-28).
+- Cross-document: automated manifest and consistency check (D-28). Decisions D-18, D-25, D-26 and D-27 are DECIDED and recorded in `docs/decisions/`.
 
 Each open decision requires alternatives, experiments, conformance tests, risk analysis and a recorded decision. Each open decision MUST have a decision record containing: a stable decision record ID; competing alternatives; test corpus; agent task benchmark; parser/compiler/verifier implementation cost; correctness analysis stated as a proof, a static analysis or a test observation with its scope; an evidence link and conformance test IDs; and the owning specification and the §20 items the decision blocks ([THEMIS-LANG-LDS-001 §19.3]).
 
@@ -310,6 +315,15 @@ Humans do not need to read source, but they must be able to inspect what is know
 
 ## 10. Changes in this version
 
+Changes in version 0.0.2 (PATCH, compatible):
+
+- Closed decisions D-18, D-25, D-26 and D-27 in §3 and added the record identifier to each `Reference` cell (records DR-IDX-D18, DR-IDX-D25, DR-IDX-D26 and DR-IDX-D27).
+- Added the decision registry `docs/decisions/` to §1.2.
+- Recorded the version-bump and compatibility-record convention and the decision record location in §6.
+- Updated the inventory versions in §1 to the 0.0.2 release set.
+
+Changes in version 0.0.1:
+
 - Added the Document ID `THEMIS-INDEX-001`, the Authority line and the Version line, and added a Document ID column to the document inventory in §1.
 - Added the `[<Document ID> §<n>]` cross-reference convention in §0 and applied it throughout the document.
 - Added the companion normative artifacts table in §1.1 with an owner and a location or status for each artifact.
@@ -327,3 +341,4 @@ Humans do not need to read source, but they must be able to inspect what is know
 | Version | Date | Change | Authority |
 |---|---|---|---|
 | 0.0.1 | 29 December 2026 | Initial SemVer baseline: versions reset to 0.0.1 under Semantic Versioning 2.0.0; file names drop the version suffix; no decision changed. | THEMIS-INDEX-001 |
+| 0.0.2 | 29 December 2026 | PATCH: closed D-18, D-25, D-26 and D-27 with decision records in `docs/decisions/`; recorded the version-bump convention and the decision registry in §6 and §1.2; aligned the inventory versions to the 0.0.2 release set. | THEMIS-INDEX-001 |
