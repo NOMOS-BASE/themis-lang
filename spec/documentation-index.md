@@ -1,8 +1,8 @@
 # Themis Lang Documentation Index
 
 **Document ID:** THEMIS-INDEX-001  
-**Version:** 0.0.6  
-**Release set:** Language 0.0.6, Architecture 0.0.6, Assurance 0.0.6, Translation 0.0.6  
+**Version:** 0.0.7  
+**Release set:** Language 0.0.7, Architecture 0.0.7, Assurance 0.0.7, Translation 0.0.7  
 **Date:** 29 December 2026  
 **Status:** Documentation authority and compatibility index  
 **Authority:** Document authority mapping, consolidated decision register, specification relationships, compatibility records and change-management rules
@@ -21,12 +21,12 @@ The normative specification set consists of the six documents below. The reposit
 
 | Document | Version | Document ID | Repository path | Authority |
 |---|---:|---|---|---|
-| Themis Language Design Specification | 0.0.6 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
-| Themis Language and AI-Native Systems Architecture | 0.0.6 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
-| Themis Assurance Specification | 0.0.6 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
-| Themis Translation Specification | 0.0.6 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
-| Themis Lang Documentation Index | 0.0.6 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
-| Themis Versioning Policy | 0.0.6 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
+| Themis Language Design Specification | 0.0.7 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
+| Themis Language and AI-Native Systems Architecture | 0.0.7 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
+| Themis Assurance Specification | 0.0.7 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
+| Themis Translation Specification | 0.0.7 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
+| Themis Lang Documentation Index | 0.0.7 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
+| Themis Versioning Policy | 0.0.7 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
 
 Notes on the inventory:
 
@@ -42,7 +42,7 @@ Companion artifacts are not part of the six-document inventory. Each is owned by
 | Artifact | Required by | Owner | Location / status |
 |---|---|---|---|
 | V1 grammar artifact | [THEMIS-LANG-LDS-001 §3.4] | Language Design | `spec/grammar/` |
-| TIR schema companion artifact | [THEMIS-ARCH-LANG-001 §7.1] | Architecture | draft design input `docs/design/tir-schema-draft.md`; schema publication and version-bump procedure OPEN (D-01; D-10; OD-08) |
+| TIR schema companion artifact | [THEMIS-ARCH-LANG-001 §7.1] | Architecture | `spec/tir/` (published normative artifact: `spec/tir/themis-tir-schema.md`, `spec/tir/themis-tir-schema.schema.json`, fixtures `spec/tir/fixtures/`, reference tool `scripts/tir_ref.py`; Document ID THEMIS-TIR-SCHEMA-001, schema version 0.0.1, canonical form version 0.0.1; DR-ARCH-D01 and DR-ARCH-D10) |
 | TCTL terminology registry | [THEMIS-TRANSLATION-SPEC-001 §8.2] | Translation | `spec/tctl/terminology-registry.json` (published, `schema_version` 0.0.1) |
 | Claim and evidence schema draft | [THEMIS-ASSURANCE-SPEC-001 §7; §8; §17.1] | Assurance | `docs/design/claim-evidence-schema-draft.md` (draft; not normative) |
 | V1 package manifest and lock record schema | [THEMIS-ARCH-LANG-001 §13] | Architecture | schema OPEN (OD-06) |
@@ -65,6 +65,7 @@ The files below are supporting documentation. They are guidance, roadmap or desi
 - `docs/design/claim-evidence-schema-draft.md` — claim and evidence schema design draft.
 - `docs/design/language-design-brief.md` — language design brief.
 - `docs/decisions/` — decision record registry. `docs/decisions/README.md` defines the record identifier, the machine-readable header, the record body and the closing procedure; `docs/decisions/DR-IDX-D18.md`, `DR-IDX-D25.md`, `DR-IDX-D26.md` and `DR-IDX-D27.md` are the records referenced by §3 (decision D-18, record DR-IDX-D18).
+- `spec/tir/` — published TIR schema companion artifact (Document ID THEMIS-TIR-SCHEMA-001, schema version 0.0.1): normative artifact for [THEMIS-ARCH-LANG-001 §7.1], recorded as a normative companion artifact row in §1.1, with its JSON Schema, golden fixtures and reference tool.
 
 ## 2. Locked direction
 
@@ -317,6 +318,11 @@ Humans do not need to read source, but they must be able to inspect what is know
 
 ## 10. Changes in this version
 
+Changes in version 0.0.7 (PATCH, compatible):
+
+- Published the TIR schema companion artifact under `spec/tir/` (Document ID THEMIS-TIR-SCHEMA-001, schema version 0.0.1, canonical form version 0.0.1) with its JSON Schema draft 2020-12, golden fixtures TIR-01 to TIR-06, negative fixtures TIR-N01 to TIR-N03, expected digest records and reference tool `scripts/tir_ref.py`; §1.1 updates the companion artifact row and §1.2 lists `spec/tir/`.
+- Updated the version header, release-set line and §1 inventory versions to 0.0.7; aligned the headers of the six specification documents to 0.0.7.
+
 Changes in version 0.0.6 (PATCH, compatible):
 
 - Closed decision D-28 in §3 and added the record identifier to its `Reference` cell (record DR-IDX-D28).
@@ -372,3 +378,4 @@ Changes in version 0.0.1:
 | 0.0.4 | 29 December 2026 | PATCH: closed D-01, D-09 and D-10 with decision records DR-ARCH-D01, DR-ARCH-D09 and DR-ARCH-D10; aligned the version header and release set to 0.0.4. | THEMIS-INDEX-001 |
 | 0.0.5 | 29 December 2026 | PATCH: closed O-14 and D-12 with decision records DR-LDS-O14 and DR-LDS-D12; aligned the version header, release set and §1 inventory to 0.0.5. | THEMIS-INDEX-001 |
 | 0.0.6 | 29 December 2026 | PATCH: closed D-28 with decision record DR-IDX-D28; added the documentation consistency check companion artifact row to §1.1; aligned the version header, release set and §1 inventory to 0.0.6. | THEMIS-INDEX-001 |
+| 0.0.7 | 29 December 2026 | PATCH: published the TIR schema companion artifact under `spec/tir/` (THEMIS-TIR-SCHEMA-001, schema version 0.0.1, canonical form version 0.0.1) with JSON Schema, fixtures and reference tool; updated the §1.1 companion artifact row and added the `spec/tir/` entry to §1.2; aligned the version header, release set and §1 inventory to 0.0.7. | THEMIS-INDEX-001 |

@@ -1,0 +1,500 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:themis:tir-schema:0.0.1",
+  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.1",
+  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (Document ID THEMIS-TIR-SCHEMA-001, schema_version 0.0.1, canonical_form_version 0.0.1). The review projection is formatted with RFC 8785 JCS and is never hashed and never accepted as canonical TIR. The hashed form is deterministic CBOR under RFC 8949 section 4.2.1. Floats are absent from v0.0.1: the only scalar types are i64, bool and unit.",
+  "type": "object",
+  "required": [
+    "tir_schema_version",
+    "canonical_form_version",
+    "source_revision",
+    "module"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "tir_schema_version": {
+      "const": "0.0.1"
+    },
+    "canonical_form_version": {
+      "const": "0.0.1"
+    },
+    "source_revision": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Shared source-revision identifier also used by the package manifest and lock record (DR-ARCH-D09)."
+    },
+    "module": {
+      "$ref": "#/$defs/module"
+    }
+  },
+  "$defs": {
+    "type": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": ["i64", "bool", "unit"]
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "description": "Analysis coverage marker pair; a missing marker is rejected and is never defaulted to absent.",
+      "required": ["effects", "capabilities"],
+      "additionalProperties": false,
+      "properties": {
+        "effects": {
+          "enum": ["absent", "present", "incomplete"]
+        },
+        "capabilities": {
+          "enum": ["absent", "present", "incomplete"]
+        }
+      }
+    },
+    "value_id": {
+      "type": "string",
+      "pattern": "^v[0-9]+$"
+    },
+    "block_id": {
+      "type": "string",
+      "pattern": "^b[0-9]+$"
+    },
+    "function_id": {
+      "type": "string",
+      "pattern": "^f[0-9]+$"
+    },
+    "signature": {
+      "type": "object",
+      "required": ["params", "result"],
+      "additionalProperties": false,
+      "properties": {
+        "params": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/type"
+          }
+        },
+        "result": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
+    "argument": {
+      "type": "object",
+      "required": ["id", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
+    "const_instruction": {
+      "type": "object",
+      "required": ["kind", "id", "type", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "const"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        },
+        "value": {
+          "description": "i64 integer in [-9223372036854775808, 9223372036854775807], bool, or null for unit; floats are rejected.",
+          "type": ["integer", "boolean", "null"]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "const": "i64"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "integer",
+                "minimum": -9223372036854775808,
+                "maximum": 9223372036854775807
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "const": "bool"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "const": "unit"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "let_instruction": {
+      "type": "object",
+      "required": ["kind", "id", "name", "type", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "let"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        },
+        "value": {
+          "$ref": "#/$defs/value_id"
+        }
+      }
+    },
+    "binop_instruction": {
+      "type": "object",
+      "required": ["kind", "id", "op", "operands", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "binop"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "op": {
+          "description": "add, sub and mul take two i64 operands and yield i64; eq and lt take two i64 operands and yield bool.",
+          "enum": ["add", "sub", "mul", "eq", "lt"]
+        },
+        "operands": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
+    "call_instruction": {
+      "type": "object",
+      "required": ["kind", "id", "callee", "arguments", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "call"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "callee": {
+          "$ref": "#/$defs/function_id"
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
+    "instruction": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/const_instruction"
+        },
+        {
+          "$ref": "#/$defs/let_instruction"
+        },
+        {
+          "$ref": "#/$defs/binop_instruction"
+        },
+        {
+          "$ref": "#/$defs/call_instruction"
+        }
+      ]
+    },
+    "return_terminator": {
+      "type": "object",
+      "required": ["kind", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "return"
+        },
+        "value": {
+          "$ref": "#/$defs/value_id"
+        }
+      }
+    },
+    "br_terminator": {
+      "type": "object",
+      "required": ["kind", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "br"
+        },
+        "target": {
+          "$ref": "#/$defs/block_id"
+        }
+      }
+    },
+    "cond_br_terminator": {
+      "type": "object",
+      "required": ["kind", "cond", "then_block", "else_block"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "cond_br"
+        },
+        "cond": {
+          "$ref": "#/$defs/value_id"
+        },
+        "then_block": {
+          "$ref": "#/$defs/block_id"
+        },
+        "else_block": {
+          "$ref": "#/$defs/block_id"
+        }
+      }
+    },
+    "unreachable_terminator": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "unreachable"
+        }
+      }
+    },
+    "terminator": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/return_terminator"
+        },
+        {
+          "$ref": "#/$defs/br_terminator"
+        },
+        {
+          "$ref": "#/$defs/cond_br_terminator"
+        },
+        {
+          "$ref": "#/$defs/unreachable_terminator"
+        }
+      ]
+    },
+    "block": {
+      "type": "object",
+      "required": ["id", "instructions", "terminator"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/block_id"
+        },
+        "instructions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/instruction"
+          }
+        },
+        "terminator": {
+          "$ref": "#/$defs/terminator"
+        }
+      }
+    },
+    "region": {
+      "type": "object",
+      "required": ["id", "kind", "blocks", "coverage"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^r[0-9]+$"
+        },
+        "kind": {
+          "enum": ["function_body", "loop_body", "branch", "scope"]
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          }
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        }
+      }
+    },
+    "function": {
+      "type": "object",
+      "required": [
+        "id",
+        "symbol_id",
+        "display_name",
+        "visibility",
+        "signature",
+        "arguments",
+        "entry_block",
+        "regions",
+        "coverage"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/function_id"
+        },
+        "symbol_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "visibility": {
+          "enum": ["public", "private"]
+        },
+        "signature": {
+          "$ref": "#/$defs/signature"
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/argument"
+          }
+        },
+        "entry_block": {
+          "$ref": "#/$defs/block_id"
+        },
+        "regions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/region"
+          }
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        }
+      }
+    },
+    "export_entry": {
+      "type": "object",
+      "required": ["symbol_id", "export_name", "signature"],
+      "additionalProperties": false,
+      "properties": {
+        "symbol_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "export_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "signature": {
+          "$ref": "#/$defs/signature"
+        }
+      }
+    },
+    "export_table": {
+      "type": "object",
+      "description": "Reserved versioned export table placeholder of D-01, D-11 and D-13; additive extension point under D-10.",
+      "required": ["schema_version", "exports"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.0.1"
+        },
+        "exports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/export_entry"
+          }
+        }
+      }
+    },
+    "module": {
+      "type": "object",
+      "required": ["module_id", "generation_id", "export_table", "functions"],
+      "additionalProperties": false,
+      "properties": {
+        "module_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generation_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Reserved generation ID placeholder of D-01 and D-13; carried opaquely in v0.0.1."
+        },
+        "export_table": {
+          "$ref": "#/$defs/export_table"
+        },
+        "functions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/function"
+          }
+        }
+      }
+    }
+  }
+}

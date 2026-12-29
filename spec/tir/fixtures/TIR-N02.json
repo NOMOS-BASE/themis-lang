@@ -1,0 +1,94 @@
+{
+  "module": {
+    "module_id": "m.themis.fixture.hello",
+    "generation_id": "gen-0001",
+    "export_table": {
+      "schema_version": "0.0.1",
+      "exports": []
+    },
+    "functions": [
+      {
+        "id": "f0",
+        "symbol_id": "sym.hello.main",
+        "display_name": "main",
+        "visibility": "public",
+        "signature": {
+          "params": [
+            {
+              "kind": "i64"
+            }
+          ],
+          "result": {
+            "kind": "i64"
+          }
+        },
+        "arguments": [
+          {
+            "id": "v0",
+            "type": {
+              "kind": "i64"
+            }
+          }
+        ],
+        "entry_block": "b0",
+        "regions": [
+          {
+            "id": "r0",
+            "kind": "function_body",
+            "blocks": [
+              {
+                "id": "b0",
+                "instructions": [
+                  {
+                    "kind": "const",
+                    "id": "v1",
+                    "type": {
+                      "kind": "i64"
+                    },
+                    "value": 1
+                  },
+                  {
+                    "kind": "binop",
+                    "id": "v2",
+                    "op": "add",
+                    "operands": [
+                      "v0",
+                      "v1"
+                    ],
+                    "type": {
+                      "kind": "i64"
+                    }
+                  },
+                  {
+                    "kind": "let",
+                    "id": "v3",
+                    "name": "x",
+                    "type": {
+                      "kind": "i64"
+                    },
+                    "value": "v2"
+                  }
+                ],
+                "terminator": {
+                  "kind": "return",
+                  "value": "v3"
+                }
+              }
+            ],
+            "coverage": {
+              "effects": "absent",
+              "capabilities": "absent"
+            }
+          }
+        ],
+        "coverage": {
+          "effects": "absent",
+          "capabilities": "absent"
+        }
+      }
+    ]
+  },
+  "tir_schema_version": "0.0.1",
+  "source_revision": "fixture:tir-01",
+  "canonical_form_version": "0.0.1"
+}

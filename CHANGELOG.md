@@ -25,6 +25,33 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.7] - 2026-12-29
+
+TIR schema companion artifact publication release. No decision value changed and no implementation exists in this release.
+
+### Added
+
+- TIR schema companion normative artifact under `spec/tir/` (Document ID `THEMIS-TIR-SCHEMA-001`, artifact version `0.0.1`, `schema_version` `0.0.1`, `canonical_form_version` `0.0.1`): `spec/tir/themis-tir-schema.md` with the closed-world model (i64, bool, unit; `const`, `let`, `binop`, `call`; `return`, `br`, `cond_br`, `unreachable`; explicit regions and blocks; typed SSA value ids; module identity with reserved `generation_id` and versioned `export_table` placeholders; required `coverage` marker pair), the RFC 8785 canonical JSON review projection, the RFC 8949 core deterministic CBOR hashed form, the `tir_hash` input formula with the 18-byte `themis-tir-hash-v0` domain tag and `u32be` length prefixes, the `{canonicalization_version, hash_algorithm, digest}` record (SHA-256 default, BLAKE3 allowed), the D-10 bump rules, the entity coverage matrix and the revision history.
+- `spec/tir/themis-tir-schema.schema.json`: closed-world JSON Schema draft 2020-12 for the canonical JSON review projection (`additionalProperties: false` at every object).
+- Golden fixture corpus `spec/tir/fixtures/`: positive fixtures `TIR-01.json` to `TIR-06.json` (hello with let and binop, if/else, call, block and region skeleton, module export table placeholder, coverage markers), negative fixtures `TIR-N01.json` to `TIR-N03.json` (missing version field, non-canonical projection, missing coverage marker) and `expected-tir-hashes.json` with the digest record of every positive fixture.
+- `scripts/tir_ref.py`: standard-library reference tool with `hash`, `validate`, `verify-dir` and `--self-test` (55 self-test checks covering JCS key order and string escaping, number rule and duplicate keys, deterministic CBOR vectors and strict decode, hash prefix formula and version binding, structural validation).
+
+### Changed
+
+- `spec/documentation-index.md` §1.1 updates the TIR schema companion artifact row to the published `spec/tir/` artifact; §1.2 lists `spec/tir/`; §10 and §11 record the 0.0.7 changes; the header, release-set line and §1 inventory align to 0.0.7.
+- Release-set version 0.0.7 in the headers of all six specification documents; only the Documentation Index carries content changes.
+
+### Compatibility record
+
+- Release-set version: 0.0.7. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation addition).
+- Incompatible changes: none. The publication adds the TIR schema companion artifact at its own version tuple (`schema version 0.0.1`, `canonical form version 0.0.1`); no specification clause, decision value, public syntax, existing schema, status or diagnostic was removed or redefined and no previously recorded hash exists to invalidate.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/documentation-index.md` (THEMIS-INDEX-001, revision-history row 0.0.7, §1.1 companion artifact row, §1.2 entry, §10 changes); the `Version` headers of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.7 with no content change. New artifact: `spec/tir/themis-tir-schema.md` (THEMIS-TIR-SCHEMA-001 version 0.0.1, first publication).
+- Conformance test IDs and acceptance criteria: `TIR-HASH-01`, `TIR-HASH-02`, `TIR-CBOR-01`, `TIR-JCS-01`, `TIR-SCHEMA-01`, `TIR-18`, `TIR-20`, `TIR-21`, `TIR-23`, `LOAD-01`; `python3 scripts/tir_ref.py --self-test` and `python3 scripts/tir_ref.py verify-dir spec/tir/fixtures` pass; `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass; none of AC-01 to AC-14 of the Language Design Specification §20 is changed.
+- Decisions touched: none. D-01 and D-10 are DECIDED and are implemented by this publication under records DR-ARCH-D01 and DR-ARCH-D10.
+- Approval: approver role `maintainer`.
+
 ## [0.0.6] - 2026-12-29
 
 Documentation-tooling release. No decision value other than D-28 changed and no implementation exists in this release.
