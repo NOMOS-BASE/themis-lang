@@ -1,0 +1,136 @@
+#![forbid(unsafe_code)]
+
+use std::env;
+use std::fs;
+use std::path::Path;
+
+use themis_verify::{compare_bytes, DifferentialRecord};
+
+const POSITIVE: [&str; 6] = [
+    "TIR-01.json",
+    "TIR-02.json",
+    "TIR-03.json",
+    "TIR-04.json",
+    "TIR-05.json",
+    "TIR-06.json",
+];
+
+const NEGATIVE: [(&str, &str); 3] = [
+    ("TIR-N01.json", "TIR-21"),
+    ("TIR-N02.json", "TIR-18"),
+    ("TIR-N03.json", "TIR-20"),
+];
+
+fn main() {
+    std::process::exit(run());
+}
+
+fn check_record<'a>(records: &'a [(String, DifferentialRecord)], failures: &mut Vec<String>) {
+    for (name, record) in records {
+        for (id, status) in &record.obligations {
+            if status == "absent" {
+                failures.push(format!("{}: obligation {} reported absent", name, id));
+            }
+        }
+    }
+    for expected in POSITIVE {
+        match records.iter().find(|(name, _)| name == expected) {
+            None => failures.push(format!("missing required fixture {}", expected)),
+            Some((_, record)) => {
+                if record.compiler != "pass" {
+                    failures.push(format!(
+                        "{}: compiler {} expected pass",
+                        expected, record.compiler
+                    ));
+                }
+                if record.verifier != "pass" {
+                    failures.push(format!(
+                        "{}: verifier {} expected pass",
+                        expected, record.verifier
+                    ));
+                }
+                if !record.agree {
+                    failures.push(format!("{}: compiler and verifier disagree", expected));
+                }
+            }
+        }
+    }
+    for (name, code) in NEGATIVE {
+        let expected = format!("fail({})", code);
+        match records.iter().find(|(candidate, _)| candidate == name) {
+            None => failures.push(format!("missing required fixture {}", name)),
+            Some((_, record)) => {
+                if record.compiler != expected {
+                    failures.push(format!(
+                        "{}: compiler {} expected {}",
+                        name, record.compiler, expected
+                    ));
+                }
+                if record.verifier != expected {
+                    failures.push(format!(
+                        "{}: verifier {} expected {}",
+                        name, record.verifier, expected
+                    ));
+                }
+                if !record.agree {
+                    failures.push(format!("{}: compiler and verifier disagree", name));
+                }
+            }
+        }
+    }
+}
+
+fn run() -> i32 {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.len() != 1 {
+        eprintln!("usage: tir-verify <fixtures-dir>");
+        return 2;
+    }
+    let dir = Path::new(&args[0]);
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) => {
+            eprintln!("tir-verify: cannot read fixtures directory: {}", error);
+            return 1;
+        }
+    };
+    let mut names: Vec<String> = Vec::new();
+    for entry in entries {
+        match entry {
+            Ok(entry) => {
+                if let Some(name) = entry.file_name().to_str() {
+                    if name.starts_with("TIR-") && name.ends_with(".json") {
+                        names.push(name.to_string());
+                    }
+                }
+            }
+            Err(error) => {
+                eprintln!("tir-verify: cannot read directory entry: {}", error);
+                return 1;
+            }
+        }
+    }
+    names.sort();
+
+    let mut records: Vec<(String, DifferentialRecord)> = Vec::new();
+    let mut failures: Vec<String> = Vec::new();
+    for name in &names {
+        match fs::read(dir.join(name)) {
+            Ok(bytes) => {
+                let record = compare_bytes(name, &bytes);
+                println!("{}", record.to_json_line());
+                records.push((name.clone(), record));
+            }
+            Err(error) => failures.push(format!("{}: cannot read fixture: {}", name, error)),
+        }
+    }
+    check_record(&records, &mut failures);
+    if failures.is_empty() {
+        0
+    } else {
+        for failure in failures {
+            eprintln!("tir-verify: {}", failure);
+        }
+        1
+    }
+}

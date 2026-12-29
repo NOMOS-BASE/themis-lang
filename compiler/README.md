@@ -16,6 +16,19 @@ This prototype implements:
 - the versioned D-12 diagnostic JSON shape and code registry in `themis-diag`;
 - the `tir-check` command-line verifier over the golden fixtures in
   `spec/tir/fixtures`;
+- the independent verifier (`themis-verify`, binary `tir-verify`): it re-derives
+  structural and canonical obligations (`VR-STRUCT`) from canonical TIR using only
+  the decoder/TCB functions (`parse_json_strict`, `canonical_json`, `Value`) and
+  its own traversal, without calling the compiler validator; out-of-fragment
+  obligations (`VR-OWN`, `VR-LIFE`, `VR-EFF`, `VR-CAP`, `VR-EXH`, `VR-ABI`) are
+  reported `unsupported` or `unknown` (partial coverage), never `absent`, and
+  block promotion;
+- the differential comparison record between the compiler pipeline and the
+  verifier (`compare_bytes`); the verifier result is authoritative and a
+  compiler assertion is never accepted, so a disagreement is recorded as a
+  failure rather than resolved in the compiler's favour;
+- the TCB boundary: the decoder is reused, the compiler validator is not called
+  by the verifier path;
 - the VM evaluator (`themis-vm`) for the minimal TIR v0.0.1 execution subset:
   `i64`, `bool`, `unit`; `const`, `let`, `binop` (`add`/`sub`/`mul`/`eq`/`lt`),
   `cond_br` if/else, `call`/`return`; with stable `VM-xx` diagnostics;
@@ -50,6 +63,19 @@ cargo run --quiet --bin tir-check -- ../spec/tir/fixtures
 
 The checker prints one line per fixture and a summary, and exits 0 only when
 every positive fixture verifies and every negative fixture is rejected.
+
+## Run the independent verifier and differential check
+
+From the `compiler/` directory:
+
+```text
+cargo run --quiet --bin tir-verify -- ../spec/tir/fixtures
+```
+
+`tir-verify` prints one canonical JSON differential record per fixture and exits
+0 only when the positive fixtures pass, the negative fixtures are rejected with
+their stable codes on both sides, the compiler and verifier agree, and no
+obligation is reported `absent`.
 
 ## Run the VM and runtime tests
 

@@ -1,0 +1,15 @@
+[package]
+name = "themis-verify"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "tir-verify"
+path = "src/main.rs"
+
+[dependencies]
+themis-tir = { path = "../tir" }

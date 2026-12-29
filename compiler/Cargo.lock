@@ -28,5 +28,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "themis-verify"
+version = "0.0.1"
+dependencies = [
+ "themis-tir",
+]
+
+[[package]]
 name = "themis-vm"
 version = "0.0.1"

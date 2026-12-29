@@ -1,0 +1,157 @@
+use std::fs;
+use std::path::PathBuf;
+use std::process::Command;
+
+use themis_tir::{canonical_json, parse_json_strict};
+use themis_verify::vocab::from_ruleset_absence;
+use themis_verify::{compare_bytes, verify_bytes, Cell, Verdict};
+
+fn fixtures_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../spec/tir/fixtures")
+}
+
+fn read_fixture(name: &str) -> Vec<u8> {
+    fs::read(fixtures_dir().join(name)).expect("fixture bytes")
+}
+
+#[test]
+fn positive_fixtures_pass_and_agree() {
+    for index in 1..=6 {
+        let name = format!("TIR-{:02}.json", index);
+        let bytes = read_fixture(&name);
+        let report = verify_bytes(&bytes);
+        assert!(
+            matches!(report.verdict, Verdict::Pass),
+            "{} verifier: {:?}",
+            name,
+            report.verdict
+        );
+        let record = compare_bytes(&name, &bytes);
+        assert_eq!(record.compiler, "pass", "{}", name);
+        assert_eq!(record.verifier, "pass", "{}", name);
+        assert!(record.agree, "{}", name);
+    }
+}
+
+#[test]
+fn negative_fixtures_reject_with_stable_codes_and_agree() {
+    for (name, code) in [
+        ("TIR-N01.json", "TIR-21"),
+        ("TIR-N02.json", "TIR-18"),
+        ("TIR-N03.json", "TIR-20"),
+    ] {
+        let bytes = read_fixture(name);
+        let report = verify_bytes(&bytes);
+        assert_eq!(
+            report.verdict,
+            Verdict::Fail {
+                code: code.to_string()
+            },
+            "{}",
+            name
+        );
+        assert_eq!(
+            report.obligation_status("VR-STRUCT"),
+            Some(format!("fail({})", code).as_str()),
+            "{}",
+            name
+        );
+        for id in ["VR-OWN", "VR-LIFE", "VR-EFF", "VR-CAP", "VR-EXH", "VR-ABI"] {
+            assert_eq!(
+                report.obligation_status(id),
+                Some("unknown"),
+                "{} {}",
+                name,
+                id
+            );
+        }
+        let record = compare_bytes(name, &bytes);
+        assert_eq!(record.compiler, format!("fail({})", code), "{}", name);
+        assert_eq!(record.verifier, format!("fail({})", code), "{}", name);
+        assert!(record.agree, "{}", name);
+    }
+}
+
+#[test]
+fn four_cell_vocabulary_semantics() {
+    assert_eq!(Cell::Absent.as_str(), "absent");
+    assert_eq!(Cell::Partial.as_str(), "partial");
+    assert_eq!(Cell::Unsupported.as_str(), "unsupported");
+    assert_eq!(Cell::Unknown.as_str(), "unknown");
+    assert!(!Cell::Absent.blocks_promotion());
+    assert!(Cell::Partial.blocks_promotion());
+    assert!(Cell::Unsupported.blocks_promotion());
+    assert!(Cell::Unknown.blocks_promotion());
+    assert_eq!(Cell::default(), Cell::Unknown);
+    assert_eq!(from_ruleset_absence(true), Cell::Absent);
+    assert_eq!(from_ruleset_absence(false), Cell::Unknown);
+}
+
+#[test]
+fn verifier_never_reports_absent_for_out_of_fragment_obligations() {
+    for index in 1..=6 {
+        let name = format!("TIR-{:02}.json", index);
+        let bytes = read_fixture(&name);
+        let report = verify_bytes(&bytes);
+        for obligation in &report.obligations {
+            assert_ne!(obligation.status, "absent", "{} {}", name, obligation.id);
+        }
+        for id in ["VR-OWN", "VR-LIFE", "VR-EFF", "VR-CAP", "VR-EXH", "VR-ABI"] {
+            let status = report.obligation_status(id).expect("obligation present");
+            assert_ne!(status, "absent", "{} {}", name, id);
+        }
+        for id in ["VR-OWN", "VR-LIFE", "VR-EXH", "VR-ABI"] {
+            assert_eq!(report.obligation_status(id), Some("unsupported"));
+        }
+    }
+    let report = verify_bytes(&read_fixture("TIR-06.json"));
+    assert_eq!(report.obligation_status("VR-EFF"), Some("unknown"));
+    assert_eq!(report.obligation_status("VR-CAP"), Some("unknown"));
+    assert_eq!(report.obligation_status("VR-STRUCT"), Some("pass"));
+}
+
+#[test]
+fn differential_record_is_deterministic_and_canonical() {
+    let bytes = read_fixture("TIR-01.json");
+    let first = compare_bytes("TIR-01.json", &bytes).to_json_line();
+    let second = compare_bytes("TIR-01.json", &bytes).to_json_line();
+    assert_eq!(first, second);
+    let parsed = parse_json_strict(first.as_bytes()).expect("record parses");
+    let canonical = canonical_json(&parsed).expect("canonical JSON");
+    assert_eq!(String::from_utf8(canonical).unwrap(), first);
+    assert!(first.starts_with(
+        "{\"agree\":true,\"compiler\":\"pass\",\"fixture\":\"TIR-01.json\",\"obligations\":{"
+    ));
+    assert!(first.contains("\"ruleset\":\"themis-verify.obligations.v1\""));
+    assert!(first.contains("\"ruleset_version\":\"0.0.1\""));
+    assert!(first.contains("\"schema_version\":\"0.0.1\""));
+    assert!(first.contains("\"verifier\":\"pass\"}"));
+    assert!(!first.contains('\n'));
+    assert!(!first.contains("\"absent\""));
+}
+
+#[test]
+fn cli_output_is_deterministic_and_exits_zero() {
+    let dir = fixtures_dir().canonicalize().expect("fixtures dir");
+    let compiler_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_tir-verify"))
+            .current_dir(&compiler_dir)
+            .arg(&dir)
+            .output()
+            .expect("run tir-verify")
+    };
+    let first = run();
+    let second = run();
+    assert!(
+        first.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    assert!(second.status.success());
+    assert_eq!(first.stdout, second.stdout);
+    let stdout = String::from_utf8(first.stdout).expect("utf8 stdout");
+    assert!(stdout.contains("\"VR-OWN\":\"unsupported\""));
+    assert!(!stdout.contains("\"absent\""));
+    assert_eq!(stdout.lines().count(), 9);
+}
