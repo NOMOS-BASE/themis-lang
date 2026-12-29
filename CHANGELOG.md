@@ -19,6 +19,37 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `docs/repo-organization.md`: layout, path inventory and checks updated for `NOTICE`, `policy/` and the DCO check; REPO-Q-05 answered; version 0.0.2.
 - `README.md`: `NOTICE` and the ecosystem policies added to the project documents and repository layout.
 
+## [0.0.3] - 2026-12-29
+
+Architecture decision release. No language decision value changed and no implementation exists in this release.
+
+### Added
+
+- Decision records `docs/decisions/DR-ARCH-D11.md` (compiler host language, bootstrap, toolchain pin and ARM64 ABI) and `docs/decisions/DR-ARCH-D13.md` (runtime-evolution levels in V1, swap contract and reloadable units), registered in `docs/decisions/README.md`.
+- Section 2 of `spec/documentation-index.md` gains the runtime-evolution bullet: hot-load, hot-reload and hot-swap are required from the start and all three levels belong to V1.
+- Architecture Specification §19 adds Stage A1 (reloadable module foundation, immediately after Stage A) with its exit criteria and verification.
+- Build plan Definition of Ready items 13 to 16: reloadable module boundary, live hot-load and hot-reload, reachability-guarded unload and rollback by generation switch.
+
+### Changed
+
+- Decisions D-11 and D-13 are DECIDED in `spec/documentation-index.md` §3 and `docs/plan/open-decisions.md` §1, and each row names its decision record. D-13 leaves `GATE-F` for the early batch.
+- Architecture Specification §6.1 fixes the Rust memory-safe non-self-hosted host, seed and exact `major.minor.patch` LLVM pin provenance, gated post-V1 self-hosting, the Apple ARM64 ABI profile companion artifact and one TIR source-span table for DWARF 5 and ECMA-426 source maps.
+- Architecture Specification §18 places hot-load, hot-reload and hot-swap in V1; the compiler and every V1 standard-library module are reloadable units; §19 keeps Stage F for the external supervisor, process-generation replacement and state migration.
+- `docs/plan/build-plan.md` V1 target runtime-evolution row, the two non-goal statements on self-hosting and on the TCB manifest, and WP-19 re-map note.
+- `docs/plan/open-decisions.md` counts, gate grouping and domain grouping re-counted after D-11 and D-13 closed.
+- Release-set version 0.0.3 in the headers of all six specification documents; revision-history rows added in the two specification documents with content changes (`THEMIS-ARCH-LANG-001` and `THEMIS-INDEX-001`).
+
+### Compatibility record
+
+- Release-set version: 0.0.3. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change).
+- Incompatible changes: none. The V1 implementation profile now places hot-swap in V1 and fixes the compiler host and toolchain pin; no public syntax, schema, status or diagnostic was removed or redefined.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/architecture/themis-architecture-spec.md` (THEMIS-ARCH-LANG-001, revision-history row 0.0.3), `spec/documentation-index.md` (THEMIS-INDEX-001, revision-history row 0.0.3); the `Version` headers of THEMIS-LANG-LDS-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.3 with no content change.
+- Conformance test IDs and acceptance criteria: `CMP-ABI-01`, `CMP-PROV-01`, `CMP-MAP-01`, `LOAD-01` to `LOAD-05`, `MIG-01`, `SUP-01`; `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass; no acceptance criterion of the Language Design Specification §20 is changed.
+- Decisions touched: D-11 and D-13 (OPEN to DECIDED).
+- Approval: approver role `maintainer`.
+
 ## [0.0.2] - 2026-12-29
 
 Documentation-governance release. No language decision value changed and no implementation exists in this release.
