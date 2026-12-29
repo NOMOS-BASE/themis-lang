@@ -1,0 +1,29 @@
+# Developer Certificate of Origin (DCO 1.1) check.
+# Every non-merge commit in a pull request must carry a
+# "Signed-off-by: Name <email>" trailer matching the commit author email.
+# Only pull_request is used because a push has no pull request base.
+
+name: dco
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  dco:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check DCO sign-off trailers
+        run: >-
+          python3 scripts/check-dco.py
+          --base "${{ github.event.pull_request.base.sha }}"
+          --head "${{ github.event.pull_request.head.sha }}"
