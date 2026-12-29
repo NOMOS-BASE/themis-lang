@@ -1,0 +1,31 @@
+name: Documentation issue
+description: Report an editorial or accuracy problem in a documentation page.
+title: "[Docs] "
+labels:
+  - documentation
+  - editorial
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: Path or title of the affected page.
+      placeholder: docs/...
+    validations:
+      required: true
+  - type: textarea
+    id: what-is-wrong
+    attributes:
+      label: What is wrong
+      description: Describe the inaccuracy, broken link, or wording problem.
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: suggested-fix
+    attributes:
+      label: Suggested fix
+      description: Optional replacement text or edit proposal.
+      render: markdown
+    validations:
+      required: false
