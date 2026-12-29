@@ -16,8 +16,9 @@ in the register remain the decision owners.
 
 Reading rules:
 
-- A row marked `OPEN` in this plan has the status recorded by [THEMIS-INDEX-001 §3]. Resolving
-  an open decision MUST NOT change a `DECIDED` row in [THEMIS-INDEX-001 §3] or
+- A row marked `OPEN` or `DECIDED` in this plan has the status recorded by
+  [THEMIS-INDEX-001 §3]. A `DECIDED` row names its decision record in `docs/decisions/`.
+  Resolving an open decision MUST NOT change a `DECIDED` row in [THEMIS-INDEX-001 §3] or
   [THEMIS-LANG-LDS-001 §18].
 - The `Blocks` and `Target gate` columns are **proposed references** for sequencing. They map to
   the stages of [THEMIS-ARCH-LANG-001 §19] and to acceptance criteria in
@@ -46,8 +47,8 @@ this plan for documentation-only decisions that no architecture stage covers.
 ## 1. Open decision register
 
 Columns: `ID`; `Decision`; `Owner spec`; `Research input`; `Experiment or analysis needed`;
-`Blocks`; `Target gate`; `Status`. All 44 rows are `OPEN` and keep the owner specification of
-[THEMIS-INDEX-001 §3].
+`Blocks`; `Target gate`; `Status`. Of the 44 rows, 40 are `OPEN` and D-18, D-25, D-26 and D-27
+are `DECIDED`; every row keeps the owner specification of [THEMIS-INDEX-001 §3].
 
 | ID | Decision | Owner spec | Research input | Experiment or analysis needed | Blocks | Target gate | Status |
 |---|---|---|---|---|---|---|---|
@@ -84,30 +85,30 @@ Columns: `ID`; `Decision`; `Owner spec`; `Research input`; `Experiment or analys
 | D-15 | Mutation-score pass threshold | THEMIS-ASSURANCE-SPEC-001 | Assurance and evidence standards | Mutation campaign on the V1 corpus; choose the threshold from observed scores and mutant-to-fault evidence | [THEMIS-ASSURANCE-SPEC-001 §15]; Stage E exit; AC-03 | GATE-E | OPEN |
 | D-16 | Definition of error-path coverage for assurance domain 9 | THEMIS-LANG-LDS-001 | Concurrency and memory model; error handling and diagnostics | Error-path corpus and coverage definition analysis against domain 9 of [THEMIS-ASSURANCE-SPEC-001 §6] | [THEMIS-ASSURANCE-SPEC-001 §6]; O-13; Stage E exit | GATE-E | OPEN |
 | D-17 | Formal proof logic and proof object format | THEMIS-ASSURANCE-SPEC-001 | Assurance and evidence standards | Proof-logic cost and format analysis for `proven_static` claims; prototype proof object check | [THEMIS-ASSURANCE-SPEC-001 §4]; `proven_static` status; Stage B | GATE-B | OPEN |
-| D-18 | Machine-readable format and storage location of decision records | THEMIS-INDEX-001 | Documentation style and governance; assurance and evidence standards | Format and storage analysis; adoption test of the decision record template in Section 3 | [THEMIS-LANG-LDS-001 §19.2]; D-27; D-28; every record in this register | GATE-DOC | OPEN |
+| D-18 | Machine-readable format and storage location of decision records — record DR-IDX-D18 | THEMIS-INDEX-001 | Documentation style and governance; assurance and evidence standards | Format and storage analysis; adoption test of the decision record template in Section 3 | [THEMIS-LANG-LDS-001 §19.2]; D-27; D-28; every record in this register | GATE-DOC | DECIDED |
 | D-19 | Serialization format and exact encoding of the claim, report, TCTL finding, diff and review schemas | THEMIS-TRANSLATION-SPEC-001 | Assurance and evidence standards; documentation style and governance | Schema serialization draft; round-trip and validator tests; bind to the D-01 hash input | [THEMIS-TRANSLATION-SPEC-001 §15]; Stage E exit; AC-13 | GATE-E | OPEN |
 | D-20 | TCTL terminology registry path, owner and versioning convention | THEMIS-TRANSLATION-SPEC-001 | Documentation style and governance | Registry location and versioning analysis with a TCTL validator test | [THEMIS-TRANSLATION-SPEC-001 §8.2]; Stage E exit | GATE-E | OPEN |
 | D-21 | Review granularity (per report or per claim) and reopening of prior review decisions on a new revision | THEMIS-TRANSLATION-SPEC-001 | Documentation style and governance | Review workflow corpus; compare per-report and per-claim review cost and auditability | [THEMIS-TRANSLATION-SPEC-001 §13]; Stage E exit | GATE-E | OPEN |
 | D-22 | Presentation of large reports: summary views, pagination and claim limits for reviewers | THEMIS-TRANSLATION-SPEC-001 | Documentation style and governance | Large-report prototype and reviewer task timing; claim limit analysis | [THEMIS-TRANSLATION-SPEC-001 §15]; Stage E exit | GATE-E | OPEN |
 | D-23 | Representation of evidence that cannot be retrieved versus evidence that does not exist | THEMIS-TRANSLATION-SPEC-001 | Assurance and evidence standards; documentation style and governance | Negative corpus for unavailable and nonexistent evidence; verify status mapping to `unknown` | [THEMIS-TRANSLATION-SPEC-001 §15]; [THEMIS-ASSURANCE-SPEC-001 §4]; Stage E exit | GATE-E | OPEN |
 | D-24 | Translator model selection and deterministic rendering strategy | THEMIS-TRANSLATION-SPEC-001 | LLM code generation; documentation style and governance | Deterministic rendering benchmark and comparison of model selection strategies on fixed evidence inputs | [THEMIS-TRANSLATION-SPEC-001 §3 and §12]; AC-13; Stage E exit | GATE-E | OPEN |
-| D-25 | Alignment of the definition of the eight assurance statuses in other documents with [THEMIS-INDEX-001 §4] | THEMIS-INDEX-001 | Assurance and evidence standards; documentation style and governance | Cross-document status alignment analysis; change record listing affected acceptance criteria and conformance test IDs | [THEMIS-INDEX-001 §4]; [THEMIS-ASSURANCE-SPEC-001 §4]; D-26 | GATE-DOC | OPEN |
-| D-26 | Version-bump and compatibility-record convention for the specification set | THEMIS-INDEX-001 | Documentation style and governance | Convention draft referencing Semantic Versioning 2.0.0 and the compatibility record; dry run on one change | [THEMIS-INDEX-001 §6]; D-10; D-25; all future specification amendments | GATE-DOC | OPEN |
-| D-27 | Acceptance criteria and approver for the documentation set itself | THEMIS-INDEX-001 | Documentation style and governance | Acceptance criteria draft and approver proposal; review against the current release set | [THEMIS-INDEX-001 §7]; D-28; documentation roadmap completion | GATE-DOC | OPEN |
+| D-25 | Alignment of the definition of the eight assurance statuses in other documents with [THEMIS-INDEX-001 §4] — record DR-IDX-D25 | THEMIS-INDEX-001 | Assurance and evidence standards; documentation style and governance | Cross-document status alignment analysis; change record listing affected acceptance criteria and conformance test IDs | [THEMIS-INDEX-001 §4]; [THEMIS-ASSURANCE-SPEC-001 §4]; D-26 | GATE-DOC | DECIDED |
+| D-26 | Version-bump and compatibility-record convention for the specification set — record DR-IDX-D26 | THEMIS-INDEX-001 | Documentation style and governance | Convention draft referencing Semantic Versioning 2.0.0 and the compatibility record; dry run on one change | [THEMIS-INDEX-001 §6]; D-10; D-25; all future specification amendments | GATE-DOC | DECIDED |
+| D-27 | Acceptance criteria and approver for the documentation set itself — record DR-IDX-D27 | THEMIS-INDEX-001 | Documentation style and governance | Acceptance criteria draft and approver proposal; review against the current release set | [THEMIS-INDEX-001 §7]; D-28; documentation roadmap completion | GATE-DOC | DECIDED |
 | D-28 | Automated manifest and consistency check for the specification set | THEMIS-INDEX-001 | Documentation style and governance | Prototype check for document inventory, document identifiers, cross-references and decision register counts | [THEMIS-INDEX-001 §6]; D-27; release consistency | GATE-DOC | OPEN |
 
 ## 2. Decided baseline summary
 
-This plan changes no status. Counts are taken from [THEMIS-INDEX-001 §3] and the language-domain
-register in [THEMIS-LANG-LDS-001 §18].
+This plan records the statuses of [THEMIS-INDEX-001 §3] and changes no status. Counts are taken
+from [THEMIS-INDEX-001 §3] and the language-domain register in [THEMIS-LANG-LDS-001 §18].
 
 | Register | Rows | DECIDED | OPEN | Note |
 |---|---|---|---|---|
 | Language-domain decisions L-01 to L-20 | 20 | 19 | 1 | The single open row is L-05 |
 | Cross-domain decisions X-01 to X-13 | 13 | 13 | 0 | All decided; X-13 records the versioning policy (Semantic Versioning 2.0.0 and the 1.0.0 approval gate) |
 | Open decisions O-01 to O-15 | 15 | 0 | 15 | Language domain, owned by [THEMIS-LANG-LDS-001] |
-| Open decisions D-01 to D-28 | 28 | 0 | 28 | Architecture, assurance, translation and cross-document |
-| Total decision register | 76 | 32 | 44 | 44 open rows tracked in Section 1 |
+| Open decisions D-01 to D-28 | 28 | 4 | 24 | Architecture, assurance, translation and cross-document; D-18, D-25, D-26 and D-27 are DECIDED |
+| Total decision register | 76 | 36 | 40 | 40 open rows tracked in Section 1 |
 
 Closed groups that MUST NOT be reopened by an open decision without a new specification version:
 the locked direction in [THEMIS-INDEX-001 §2] and the `DECIDED` rows L-01 to L-04, L-06 to L-20
@@ -118,7 +119,8 @@ and X-01 to X-13.
 [THEMIS-LANG-LDS-001 §19.3] requires every open decision to close with a decision record. The
 record is the evidence carrier for the status change, not a summary written after the fact. No row
 in Section 1 becomes `DECIDED` until its record exists and the owning specification and
-[THEMIS-INDEX-001 §3] are updated together.
+[THEMIS-INDEX-001 §3] are updated together. Records are stored in the decision registry
+[docs/decisions/](../decisions/README.md) and follow its conventions (record DR-IDX-D18).
 
 ### 3.1 Six mandatory components
 
@@ -178,8 +180,8 @@ The grouping follows the owner specification of each row in [THEMIS-INDEX-001 §
 | Architecture | THEMIS-ARCH-LANG-001 | D-01, D-02, D-05, D-09, D-10, D-11, D-13 | 7 |
 | Assurance | THEMIS-ASSURANCE-SPEC-001 | D-03, D-06, D-07, D-08, D-14, D-15, D-17 | 7 |
 | Translation | THEMIS-TRANSLATION-SPEC-001 | D-19, D-20, D-21, D-22, D-23, D-24 | 6 |
-| Cross-document | THEMIS-INDEX-001 | D-18, D-25, D-26, D-27, D-28 | 5 |
-| Total | All five documents | 44 | 44 |
+| Cross-document | THEMIS-INDEX-001 | D-28 | 1 |
+| Total | All five documents | 40 | 40 |
 
 Notes by domain:
 
@@ -191,8 +193,9 @@ Notes by domain:
   and D-16 belong to the assurance gate.
 - Translation rows D-19 to D-24 close at the assurance and translation gate and depend on the
   schema and evidence decisions D-01, D-03 and D-08.
-- Cross-document rows D-18 and D-25 to D-28 are documentation-governance decisions tracked at
-  `GATE-DOC` and do not block a language or compiler stage.
+- The cross-document rows D-18 and D-25 to D-28 are documentation-governance decisions tracked
+  at `GATE-DOC` and do not block a language or compiler stage; D-18, D-25, D-26 and D-27 are
+  `DECIDED` and recorded in [docs/decisions/](../decisions/README.md), and D-28 remains `OPEN`.
 
 ## 5. Open decisions grouped by gate
 
@@ -209,9 +212,9 @@ Gate codes are proposed references as stated in Section 0.1.
 | Late | GATE-D | Stage D: agent toolchain | O-15 | 1 |
 | Late | GATE-E | Stage E: assurance and translation | D-06, D-07, D-08, D-14, D-15, D-16, D-19, D-20, D-21, D-22, D-23, D-24 | 12 |
 | Late | GATE-F | Stage F: runtime evolution | D-13 | 1 |
-| Late | GATE-DOC | Documentation release gate (proposed) | D-18, D-25, D-26, D-27, D-28 | 5 |
+| Late | GATE-DOC | Documentation release gate (proposed) | D-28 | 1 |
 | Early total | - | - | 23 rows | 23 |
-| Late total | - | - | 21 rows | 21 |
+| Late total | - | - | 17 rows | 17 |
 
 Sequencing rules:
 
@@ -224,8 +227,10 @@ Sequencing rules:
 - A late-gate decision MUST NOT be used to defer an early-gate exit criterion; when a late
   decision turns out to block an early gate, the gate mapping in this plan is corrected by a
   change to this document.
-- `GATE-DOC` rows can close at any time; only D-18 and D-26 constrain other decisions, because
-  every decision record and every future specification amendment uses them.
+- `GATE-DOC` rows can close at any time. D-18 (decision registry) and D-26 (versioning
+  convention) are `DECIDED` and constrain every decision record and every future specification
+  amendment; the remaining `GATE-DOC` row D-28 extends the documentation check to cover the
+  registry and release consistency those decisions define.
 
 ## 6. Open items for the project owner
 
