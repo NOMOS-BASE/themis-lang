@@ -1,0 +1,52 @@
+# Themis Lang
+
+**Release set:** 0.0.16
+**Updated:** 29 December 2026
+
+Themis Lang is an agent-native programming language and software assurance system. AI agents write source in Agent-Native Source (ANS); a compiler lowers it to versioned canonical TIR (Themis Intermediate Representation); an independent verifier establishes bounded assurance claims; and an independent policy engine controls promotion.
+
+Themis Lang is a specification-first project. This repository holds the normative specification set, the consolidated decision register and the supporting plans. No compiler, runtime or implementation exists yet.
+
+## What you can read today
+
+The release set at version 0.0.16 contains six normative documents:
+
+- [Language Design Specification](../spec/language/themis-language-design-spec.md) (THEMIS-LANG-LDS-001) — source syntax, types, memory, effects and concurrency.
+- [Architecture Specification](../spec/architecture/themis-architecture-spec.md) (THEMIS-ARCH-LANG-001) — components, compiler, TIR, execution and agent interface.
+- [Assurance Specification](../spec/assurance/themis-assurance-spec.md) (THEMIS-ASSURANCE-SPEC-001) — verification obligations, assurance statuses, claims, evidence and promotion.
+- [Translation Specification](../spec/translation/themis-translation-spec.md) (THEMIS-TRANSLATION-SPEC-001) — translator profiles, claim schemas, Themis Controlled Technical Language (TCTL) and human review.
+- [Documentation Index](../spec/documentation-index.md) (THEMIS-INDEX-001) — document authority, decision register and compatibility rules.
+- [Versioning Policy](../spec/compatibility/versioning-policy.md) (THEMIS-VERSION-001) — version bumps, release tags and compatibility records.
+
+The repository also publishes the ecosystem policies under [`policy/`](../policy/README.md), the decision records under [`docs/decisions/`](decisions/README.md), the planning documents under [`docs/plan/`](plan/build-plan.md) and the TCTL terminology registry at [`spec/tctl/terminology-registry.json`](../spec/tctl/terminology-registry.json).
+
+## What the design commits to
+
+Each statement below names the document that owns it. Where the specification and this page differ, the specification governs.
+
+- **Agents author source.** The primary author, reader and maintainer of source is an AI agent, and human readability of source is not a requirement (L-01, L-02 in the [Decision register](../spec/documentation-index.md)). Source characters are ASCII-only in V1 (L-03).
+- **One semantic authority.** Themis has one versioned canonical intermediate representation, TIR, that the compiler, verifier, optimizer and translators consume ([Architecture §3.2 and §7](../spec/architecture/themis-architecture-spec.md)).
+- **Verification is static-first.** Mandatory static checks and proof obligations are never replaced by runtime checks. Each property carries one of eight assurance statuses, and a report never collapses them into a pass state ([Assurance §4 and §5](../spec/assurance/themis-assurance-spec.md)).
+- **Memory management without a tracing GC.** The memory model uses ownership, borrowing, regions and explicit allocators, with no tracing garbage collector (L-09, L-10; [Language Design §6](../spec/language/themis-language-design-spec.md)).
+- **Runtime evolution is part of V1.** Hot-load, hot-reload and hot-swap are all required from the start (D-13, record [DR-ARCH-D13](decisions/DR-ARCH-D13.md); [Architecture §11 and §19](../spec/architecture/themis-architecture-spec.md)).
+- **Promotion is separate from compilation.** An independent policy engine decides promotion and fails closed by default ([Assurance §17](../spec/assurance/themis-assurance-spec.md)).
+
+## Where to start
+
+- [Documentation Index](../spec/documentation-index.md) — read first: document inventory, authority mapping and the consolidated decision register.
+- [Feature roadmap](feature-roadmap.md) — what V1 covers and what it leaves outside V1, with the source for each row.
+- [Technical roadmap](technical-roadmap.md) — the stage gates GATE-01 to GATE-12 and the live decision counts.
+- [Discussions](https://github.com/NOMOS-BASE/themis-lang/discussions) — ask a question in Q&A, propose an idea in Ideas, or follow maintainer news in Announcements.
+- [Issues](https://github.com/NOMOS-BASE/themis-lang/issues/new/choose) — report a problem or propose a change with the issue template that matches it.
+- [Security advisories](https://github.com/NOMOS-BASE/themis-lang/security/advisories/new) — report a vulnerability privately; see [SECURITY.md](../SECURITY.md).
+- [Contributing guide](../CONTRIBUTING.md) — how to propose, write, commit and push a change.
+
+## Status and scope
+
+- **Phase:** specification stage. No stage gate has passed, and the [build plan](plan/build-plan.md) declares no stage complete. The [technical roadmap](technical-roadmap.md) records the gate status.
+- **Release set:** version 0.0.16. All six normative documents share this version; the release history is in [CHANGELOG.md](../CHANGELOG.md).
+- **Decision register:** 61 DECIDED rows and 15 OPEN rows at this release, counted from [Documentation Index §3](../spec/documentation-index.md). The count and its method are recorded in the [technical roadmap](technical-roadmap.md).
+- **Capability status:** a capability marked Specified (V1) in the [feature roadmap](feature-roadmap.md) has normative text and, where an open decision governed it, a decision record. It is not running software.
+- **Schedule:** the work is completion-driven. A stage completes when its gate passes with its evidence attached; the project publishes no calendar dates.
+
+Last updated: 29 December 2026
