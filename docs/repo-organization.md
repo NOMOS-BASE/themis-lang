@@ -1,13 +1,13 @@
 # Themis Lang Repository Organization and Workflow
 
-**Status:** Draft — 0.0.7  
-**Version:** 0.0.7  
+**Status:** Draft — 0.0.8  
+**Version:** 0.0.8  
 **Date:** 29 December 2026  
 **Authority:** Working agreement for the organization of the public Themis Lang repository and for the change workflow. This document is non-normative. It does not define language semantics, the TIR schema, assurance statuses, translator profiles or TCTL rules; those authorities belong to the specifications named in the [Documentation Index](../spec/documentation-index.md).
 
 ## 0. Purpose and scope
 
-This document describes how the public Themis Lang repository is laid out and how a change moves from a worktree to `main`. The repository is public, is licensed under the Apache License 2.0, and its specification set is at version 0.0.20.
+This document describes how the public Themis Lang repository is laid out and how a change moves from a worktree to `main`. The repository is public, is licensed under the Apache License 2.0, and its specification set is at version 0.0.21.
 
 The entry point to the project is the [Documentation Index](../spec/documentation-index.md). It records the document inventory, the authority mapping, the consolidated decision register and the compatibility rules. Read the Index before this document.
 
@@ -191,7 +191,7 @@ The companion normative artifacts required by the specification set are recorded
 | --- | --- | --- | --- | --- |
 | V1 grammar artifact | THEMIS-LANG-LDS-001 §3.4 | `spec/grammar/` | Language Design | planned; file format and file names OPEN |
 | TIR schema companion artifact | THEMIS-ARCH-LANG-001 §7.1 | `spec/tir/` (planned); draft design input `docs/design/tir-schema-draft.md` | Architecture | planned; publication and version-bump procedure OPEN (D-10) |
-| TCTL terminology registry | THEMIS-TRANSLATION-SPEC-001 §8.2 | `spec/tctl/terminology-registry.json` | Translation | published at the location above (`schema_version` 0.0.1); path, owner and versioning convention OPEN (D-20) |
+| TCTL terminology registry | THEMIS-TRANSLATION-SPEC-001 §8.2 and §15 | `spec/tctl/terminology-registry.json` | Translation | published at the location above (`schema_version` 0.0.2); path, owner, versioning, changelog and deprecation fixed by record DR-TRL-D20 |
 | V1 package manifest and lock record schema | THEMIS-ARCH-LANG-001 §13 | not chosen | Architecture | schema OPEN (D-09) |
 | Promotion policy schema and decision record | THEMIS-ASSURANCE-SPEC-001 §17.1 | not chosen | Assurance | schema and audit location OPEN (D-08) |
 | TCB and assumption records | THEMIS-ASSURANCE-SPEC-001 §11; §12 | not chosen | Assurance | composition per profile OPEN (D-06) |
@@ -334,3 +334,4 @@ Push to `main`:
 | 0.0.5 | 29 December 2026 | Align the specification set version reference to 0.0.18. |
 | 0.0.6 | 29 December 2026 | Align the specification set version reference to 0.0.19. |
 | 0.0.7 | 29 December 2026 | Align the specification set version reference to 0.0.20. |
+| 0.0.8 | 29 December 2026 | Align the specification set version reference to 0.0.21; record the closure of D-20 for the TCTL terminology registry. |

@@ -1,7 +1,7 @@
 # Themis Lang Versioning and Compatibility Policy
 
 **Document ID:** THEMIS-VERSION-001  
-**Version:** 0.0.20  
+**Version:** 0.0.21  
 **Status:** Normative compatibility and release policy  
 **Date:** 29 December 2026  
 **Authority:** Versioning and release policy for all Themis Lang artifacts
@@ -70,7 +70,7 @@ The following artifacts are versioned. The `Source of truth` column names where 
 | Themis VM bytecode format | Yes | [THEMIS-ARCH-LANG-001 §8.2] | The format is OPEN in the Architecture Specification; when the format is defined, a bytecode module MUST record the bytecode format version that it requires. |
 | ABI (calling convention and binary interface) | Yes | [THEMIS-ARCH-LANG-001 §6.1; §18] and the implementation release record | Host language, bootstrap and ABI details are OPEN (D-11); a release record MUST name the ABI version it implements. |
 | Package manifest and lock record format | Yes | [THEMIS-ARCH-LANG-001 §13] | The on-disk schema is OPEN (OD-06); when defined, the schema MUST be versioned and a manifest MUST declare its schema version. |
-| TCTL terminology registry | Yes | Registry file; version field required by [THEMIS-TRANSLATION-SPEC-001 §8.2] | Registry path, owner and versioning convention are OPEN (D-20). |
+| TCTL terminology registry | Yes | Registry file; version field required by [THEMIS-TRANSLATION-SPEC-001 §8.2] | Path `spec/tctl/terminology-registry.json`, owner THEMIS-TRANSLATION-SPEC-001 §8.2/§15, and the `schema_version` bump rule are fixed by D-20 (record DR-TRL-D20): additions, errata and editorial clarification are PATCH; meaning change, deprecation and removal are MINOR under §5.1; the registry carries a changelog and `deprecated_since`. |
 | Compiler toolchain and pinned build inputs | Yes | Build provenance recorded per [THEMIS-ARCH-LANG-001 §6.1; §13] | The host language, bootstrap strategy and pinned LLVM version are OPEN (OD-09) and MUST be recorded for every artifact. |
 | V1 standard library | Yes | Implementation release record; delivery scope per [THEMIS-ARCH-LANG-001 §14] | Cluster delivery scope for V1 is OPEN (D-13). |
 
@@ -222,3 +222,4 @@ The following items are not resolved in version `0.0.2` of this document:
 |---|---|---|---|
 | 0.0.1 | 29 December 2026 | Initial versioning policy baseline under Semantic Versioning 2.0.0, starting at 0.0.1, with the 1.0.0 approval gate; no decision status changed. | THEMIS-VERSION-001 |
 | 0.0.2 | 29 December 2026 | PATCH: recorded the closure of D-26 and D-18; added the pre-release identifier rule in §5.4; updated the open questions for the 0.0.2 release set. | THEMIS-VERSION-001 |
+| 0.0.21 | 29 December 2026 | PATCH: recorded the closure of D-20 in §4 (TCTL terminology registry path, owner and `schema_version` bump rule under §5.1); no bump rule changed. | THEMIS-VERSION-001 |

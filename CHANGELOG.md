@@ -25,6 +25,35 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.21] - 2026-12-29
+
+Decision-closure release for the TCTL terminology registry path, owner, versioning, changelog, deprecation and validator test. No implementation exists in this release; no previously DECIDED value changed.
+
+### Added
+
+- Decision record `docs/decisions/DR-TRL-D20.md` (registry at fixed path `spec/tctl/terminology-registry.json`, owner THEMIS-TRANSLATION-SPEC-001 §8.2 and §15; `schema_version` bump under THEMIS-VERSION-001 §5.1: term addition, errata and editorial clarification = PATCH, meaning change, deprecation and removal = MINOR; the conflict with the earlier proposal that term addition increments MINOR resolved in favour of §5.1; registry `changelog` array; deprecated term kept with `status: deprecated` and `deprecated_since`; validator test inside the existing `docs-check` workflow with fixtures `TCTL-V01` to `TCTL-V10`; alternatives, test corpus, `not_applicable` agent task benchmark with reason, implementation cost, correctness and safety analysis recorded).
+- `spec/tctl/terminology-registry.json` `path` field and `changelog` array; `schema_version` 0.0.1 to 0.0.2 (PATCH, compatible addition: field addition only, the 50 terms and definitions unchanged); the `owner` field names Section 8.2 and Section 15.
+
+### Changed
+
+- `spec/translation/themis-translation-spec.md` §8.2, §12 and §15 fix the TCTL terminology registry path, owner, versioning, changelog, deprecation and validator test (D-20); §16 revision history adds 0.0.21.
+- `spec/compatibility/versioning-policy.md` §4 records the closure of D-20 for the TCTL terminology registry (path, owner and bump rule under §5.1); §5.1 is unchanged; revision history adds 0.0.21.
+- `spec/documentation-index.md` §3 row D-20 is DECIDED with its record identifier; §1.1, §7, §10 and §11 updated; version header, release-set line and §1 inventory aligned to 0.0.21.
+- `docs/plan/open-decisions.md` row D-20 is DECIDED and the counts, domain and gate tables reflect 5 open rows; `docs/decisions/README.md` records table extended.
+- `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` aligned to release set 0.0.21 and 71 DECIDED and 5 OPEN rows; the feature roadmap records the TCTL registry closure; `README.md` release-set version references aligned to 0.0.21; `docs/repo-organization.md` version 0.0.8.
+- Release-set version 0.0.21 in the headers of the six specification documents.
+
+### Compatibility record
+
+- Release-set version: 0.0.21. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change: closure of one OPEN decision, recorded in a decision record).
+- Incompatible changes: none. No specification clause, decision value, public syntax, schema, status or diagnostic was removed or redefined; D-20 was OPEN and is now fixed. The registry change adds the `path` field and the `changelog` array and bumps registry `schema_version` 0.0.1 to 0.0.2 as a PATCH compatible addition; the 50 terms and definitions are unchanged. No DECIDED row (including L-03) was reopened.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/translation/themis-translation-spec.md` (THEMIS-TRANSLATION-SPEC-001, §8.2, §12, §15, §16 and header); `spec/documentation-index.md` (THEMIS-INDEX-001, §1, §1.1, §3, §7, §10, §11, header and release-set line); `spec/compatibility/versioning-policy.md` (THEMIS-VERSION-001, §4, revision history and header); `spec/tctl/terminology-registry.json` (`schema_version` 0.0.2). The `Version` headers of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001 and THEMIS-ASSURANCE-SPEC-001 are aligned to 0.0.21 with no content change.
+- Conformance test IDs and acceptance criteria: `TCTL-V01` to `TCTL-V10`; the Stage E exit criterion on the TCTL terminology registry and Translation §8.2 are unblocked; the `TCTL-V*` fixtures remain to be run inside the `docs-check` CI workflow once the translator or the extended checker exists. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: D-20 closed as DECIDED (record DR-TRL-D20); no other decision status changed and no DECIDED row reopened.
+- Approval: approver role `maintainer`.
+
 ## [0.0.20] - 2026-12-29
 
 Decision-closure release for claim-level review decisions, summary-first report presentation and the deterministic canonical renderer with mechanical TCTL validation. No implementation exists in this release; no previously DECIDED value changed.

@@ -1,7 +1,7 @@
 # Themis Translation Specification
 
 **Document ID:** THEMIS-TRANSLATION-SPEC-001
-**Version:** 0.0.20
+**Version:** 0.0.21
 **Status:** Normative translator and human-review baseline
 **Date:** 29 December 2026
 **Authority:** Human-facing semantic projections and review reports
@@ -330,9 +330,11 @@ TCTL does not constrain ANS syntax. It constrains explanations, specifications, 
 - Do not convert an unknown into a negative claim.
 - Do not state a policy conclusion as a semantic fact.
 
-### 8.2 Terminology registry
+### 8.2 Terminology registry (D-20)
 
-The project MUST maintain a versioned machine-readable registry with:
+The project MUST maintain a versioned machine-readable registry at the fixed path `spec/tctl/terminology-registry.json`. The registry is owned by this specification, THEMIS-TRANSLATION-SPEC-001 §8.2 and §15 (D-20, record [DR-TRL-D20](../../docs/decisions/DR-TRL-D20.md)). The registry artifact records its own location (`path`), owner (`owner`), identifier (`registry_id`), version (`schema_version`), update date (`updated`), changelog array (`changelog`) and term array (`terms`).
+
+Each term record MUST carry:
 - Canonical term.
 - Stable term ID.
 - Definition.
@@ -340,9 +342,19 @@ The project MUST maintain a versioned machine-readable registry with:
 - Prohibited ambiguous terms.
 - Related terms.
 - Example usage.
-- Version and deprecation state.
+- Version and deprecation state: `status` (`active` or `deprecated`), `since` and, for a deprecated term, `deprecated_since`.
 
-Terms such as `proven`, `verified`, `tested`, `assumed`, `unknown`, `capability`, `effect`, `ownership`, `borrow`, `region`, `runtime check` and `promotion` MUST have stable definitions. The registry location, owner and version are recorded in the registry itself and referenced by reports (§12).
+Terms such as `proven`, `verified`, `tested`, `assumed`, `unknown`, `capability`, `effect`, `ownership`, `borrow`, `region`, `runtime check` and `promotion` MUST have stable definitions. Reports record the registry path, `registry_id` and `schema_version` and reference them by that provenance (§12).
+
+**Versioning.** `schema_version` follows the house rule of [THEMIS-VERSION-001 §5.1]:
+
+- A term addition, an errata correction or an editorial clarification increments PATCH: `0.y.z` becomes `0.y.(z+1)`.
+- A change to the meaning (definition) of an existing term, a deprecation or a removal of a term increments MINOR: `0.y.z` becomes `0.(y+1).0`. A removed term ID and canonical term MUST NOT be reused with a different meaning.
+- Every `schema_version` change adds one entry to the registry `changelog` array with `schema_version`, `date`, `change_class` and `summary`; a `schema_version` change without a matching changelog entry is invalid.
+- A deprecated term remains in the registry with `status` set to `deprecated` and `deprecated_since` set to the `schema_version` that deprecated it; it is never deleted in place. A deprecated term is an error in a new report (§8.3). Removal follows the deprecation rule of [THEMIS-VERSION-001 §8.2].
+- The earlier proposal that adding a term increments MINOR conflicted with [THEMIS-VERSION-001 §5.1] (a compatible addition increments PATCH). The conflict is resolved in favour of §5.1: term addition, errata and editorial clarification are PATCH; meaning change, deprecation and removal are MINOR. D-20 record [DR-TRL-D20](../../docs/decisions/DR-TRL-D20.md) records the resolution, and [THEMIS-VERSION-001 §5.1] is unchanged because it already states the compatible-addition rule.
+
+**Validator test in CI.** The registry MUST be validated mechanically: the file parses as JSON, `path`, `owner`, `registry_id`, `schema_version`, `updated`, `changelog` and `terms` are present, each `term_id` is unique, every term has the required fields and a `status` of `active` or `deprecated`, a deprecated term carries `deprecated_since`, and `schema_version` has a matching changelog entry. The validator fixtures (`TCTL-V01` to `TCTL-V10`, D-20 record) run inside the existing `docs-check` CI workflow by extending `scripts/check-docs.py` or the TCTL validator when the translator implementation exists; no second checker tool is created (D-28).
 
 ### 8.3 TCTL validation
 
@@ -434,7 +446,7 @@ Each report MUST identify:
 - Assurance package and evidence staleness state.
 - Semantic query version.
 - Translator profile and version.
-- TCTL registry and validator version.
+- TCTL registry path, `registry_id` and `schema_version` (§8.2), and validator version.
 - Report schema version and `report_content_hash`.
 - Generation timestamp with time zone and clock source.
 - Coverage summary.
@@ -498,9 +510,9 @@ A report that fails validation MUST be marked invalid and MUST NOT be presented 
 
 The following items remain OPEN and do not alter the normative rules above:
 - Definition and canonicalization of `tir_hash` and `source_revision` are owned by the Language Design Specification and the Architecture Specification; this specification records them by reference.
-- D-19 (record [DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md)), D-21 (record [DR-TRL-D21](../../docs/decisions/DR-TRL-D21.md)), D-22 (record [DR-TRL-D22](../../docs/decisions/DR-TRL-D22.md)), D-23 (record [DR-TRL-D23](../../docs/decisions/DR-TRL-D23.md)) and D-24 (record [DR-TRL-D24](../../docs/decisions/DR-TRL-D24.md)) are DECIDED and no longer OPEN: D-19 fixes the canonical JSON serialization profile (§5.2); D-23 fixes the three-state evidence retrieval vocabulary (§5.3); D-21 fixes the claim-level review unit and claim-scoped reopening (§13); D-22 fixes the summary-first report with stable pagination over the canonical report (§5.1); D-24 fixes the deterministic renderer and mechanical TCTL validation (§3, §8.3, §12).
+- D-19 (record [DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md)), D-20 (record [DR-TRL-D20](../../docs/decisions/DR-TRL-D20.md)), D-21 (record [DR-TRL-D21](../../docs/decisions/DR-TRL-D21.md)), D-22 (record [DR-TRL-D22](../../docs/decisions/DR-TRL-D22.md)), D-23 (record [DR-TRL-D23](../../docs/decisions/DR-TRL-D23.md)) and D-24 (record [DR-TRL-D24](../../docs/decisions/DR-TRL-D24.md)) are DECIDED and no longer OPEN: D-19 fixes the canonical JSON serialization profile (§5.2); D-20 fixes the TCTL terminology registry path `spec/tctl/terminology-registry.json`, owner, versioning under THEMIS-VERSION-001 §5.1, changelog, deprecation state and validator test (§8.2); D-23 fixes the three-state evidence retrieval vocabulary (§5.3); D-21 fixes the claim-level review unit and claim-scoped reopening (§13); D-22 fixes the summary-first report with stable pagination over the canonical report (§5.1); D-24 fixes the deterministic renderer and mechanical TCTL validation (§3, §8.3, §12).
 - Validation responsibility for resolving referenced IDs is assigned to the claim and coverage validator (§7); any change requires a documented decision.
-- TCTL registry path, owner and versioning convention (D-20) remain OPEN; they are to be recorded in the registry artifact and referenced from reports, and the decision belongs to the documentation index and decision register. D-20 is the only translation decision that remains OPEN.
+- No translation decision remains OPEN in [THEMIS-INDEX-001 §3].
 
 ## 16. Revision history
 
@@ -508,3 +520,4 @@ The following items remain OPEN and do not alter the normative rules above:
 - 0.0.2 — 29 December 2026: PATCH: version header aligned to the 0.0.2 release set; no content change.
 - 0.0.18 — 29 December 2026: PATCH: closed D-19 (canonical JSON profile, §5.2) and D-23 (three-state evidence retrieval, §5.3); updated §5, §7, §12 and §15; aligned the version to the 0.0.18 release set.
 - 0.0.20 — 29 December 2026: PATCH: closed D-21 (claim-level review unit, §13), D-22 (summary-first report, §5.1) and D-24 (deterministic renderer and mechanical TCTL, §3, §8.3, §12, §14); updated §14 items 7, 8 and 11; updated §15; aligned the version to the 0.0.20 release set.
+- 0.0.21 — 29 December 2026: PATCH: closed D-20 (TCTL terminology registry path, owner, versioning, changelog, deprecation and validator test, §8.2); updated §12 provenance and §15; aligned the version to the 0.0.21 release set.

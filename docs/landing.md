@@ -1,6 +1,6 @@
 # Themis Lang
 
-**Release set:** 0.0.20
+**Release set:** 0.0.21
 **Updated:** 29 December 2026
 
 Themis Lang is an agent-native programming language and software assurance system. AI agents write source in Agent-Native Source (ANS); a compiler lowers it to versioned canonical TIR (Themis Intermediate Representation); an independent verifier establishes bounded assurance claims; and an independent policy engine controls promotion.
@@ -9,7 +9,7 @@ Themis Lang is a specification-first project. This repository holds the normativ
 
 ## What you can read today
 
-The release set at version 0.0.20 contains six normative documents:
+The release set at version 0.0.21 contains six normative documents:
 
 - [Language Design Specification](../spec/language/themis-language-design-spec.md) (THEMIS-LANG-LDS-001) — source syntax, types, memory, effects and concurrency.
 - [Architecture Specification](../spec/architecture/themis-architecture-spec.md) (THEMIS-ARCH-LANG-001) — components, compiler, TIR, execution and agent interface.
@@ -44,8 +44,8 @@ Each statement below names the document that owns it. Where the specification an
 ## Status and scope
 
 - **Phase:** specification stage. No stage gate has passed, and the [build plan](plan/build-plan.md) declares no stage complete. The [technical roadmap](technical-roadmap.md) records the gate status.
-- **Release set:** version 0.0.20. All six normative documents share this version; the release history is in [CHANGELOG.md](../CHANGELOG.md).
-- **Decision register:** 70 DECIDED rows and 6 OPEN rows at this release, counted from [Documentation Index §3](../spec/documentation-index.md). The count and its method are recorded in the [technical roadmap](technical-roadmap.md).
+- **Release set:** version 0.0.21. All six normative documents share this version; the release history is in [CHANGELOG.md](../CHANGELOG.md).
+- **Decision register:** 71 DECIDED rows and 5 OPEN rows at this release, counted from [Documentation Index §3](../spec/documentation-index.md). The count and its method are recorded in the [technical roadmap](technical-roadmap.md).
 - **Capability status:** a capability marked Specified (V1) in the [feature roadmap](feature-roadmap.md) has normative text and, where an open decision governed it, a decision record. It is not running software.
 - **Schedule:** the work is completion-driven. A stage completes when its gate passes with its evidence attached; the project publishes no calendar dates.
 

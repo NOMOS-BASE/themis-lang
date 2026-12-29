@@ -1,8 +1,8 @@
 # Themis Lang Documentation Style Standard
 
 **Document ID:** THEMIS-DOC-STYLE-001  
-**Version:** 0.0.2  
-**Status:** Draft — 0.0.2  
+**Version:** 0.0.3  
+**Status:** Draft — 0.0.3  
 **Date:** 29 December 2026  
 **Authority:** Writing, formatting and review conventions for public Themis Lang documentation
 
@@ -114,7 +114,7 @@ Check each item before you request review of a documentation change:
 
 ## 9. Open questions
 
-- The path, owner and versioning convention of the terminology registry `spec/tctl/terminology-registry.json` are OPEN in [THEMIS-TRANSLATION-SPEC-001 §15]. This standard uses the path given above until the registry records its own location.
+- The path, owner and versioning convention of the terminology registry `spec/tctl/terminology-registry.json` are fixed by decision D-20 (record [DR-TRL-D20](decisions/DR-TRL-D20.md)) and stated in [THEMIS-TRANSLATION-SPEC-001 §8.2 and §15](../spec/translation/themis-translation-spec.md); this standard uses the path given above.
 - Whether the `docs-check` status check becomes a required status check on the default branch, and which contributors it applies to, is OPEN.
 - Whether this standard names the third-party references of the Google style guide (Merriam-Webster, The Chicago Manual of Style and the Microsoft Writing Style Guide) as fallback sources is OPEN.
 - Whether generated files require an explicit generated-file header is OPEN.
@@ -126,3 +126,4 @@ Check each item before you request review of a documentation change:
 | --- | --- | --- |
 | 0.0.1 | 29 December 2026 | Initial draft of the documentation style standard: purpose, references, precedence, writing rules, specification conventions, terminology, review checklist, enforcement, exceptions and open questions. |
 | 0.0.2 | 29 December 2026 | Add the §6 review checklist item for the `**Release set:**` and `**Updated:**` lines of the landing page and roadmap pages. |
+| 0.0.3 | 29 December 2026 | §9: record the closure of D-20 for the terminology registry path, owner and versioning convention. |
