@@ -1,7 +1,7 @@
 # Themis grammar experiment plan
 
-**Status:** Draft — 0.0.2
-**Version:** 0.0.2
+**Status:** Draft — 0.0.3
+**Version:** 0.0.3
 **Date:** 29 December 2026
 **Authority:** Plan for the ANS grammar and punctuation experiment required by THEMIS-LANG-LDS-001 §3.4 and §20 AC-12.
 **Owner:** Language design (THEMIS-LANG-LDS-001).
@@ -36,7 +36,7 @@ Each work item above maps to a section of the execution plan in §9 and to an ev
 
 ## 3. Candidate syntax families
 
-THEMIS-LANG-LDS-001 §3.4 requires three candidate families with at least two concrete variants each. Every variant is ASCII-only, defines one canonical form per operation, and is specified by a complete EBNF grammar plus a lexer specification. All variants cover the same V1 feature subset so that differences in results are attributable to surface syntax rather than to missing features.
+THEMIS-LANG-LDS-001 §3.4 (lines 182-185) lists three candidate families and does not specify variants. This plan chooses two variants per family as a plan-level choice, giving six candidates C1–C6. Every variant is ASCII-only, defines one canonical form per operation, and is specified by a complete EBNF grammar plus a lexer specification. All variants cover the same V1 feature subset so that differences in results are attributable to surface syntax rather than to missing features.
 
 ### 3.1 Family 1: keyword-and-record oriented syntax with minimal punctuation
 
@@ -101,7 +101,7 @@ Task selection criteria:
 - Every task states an unambiguous observable outcome that can be checked by a deterministic verifier.
 - Every task is expressible in all six candidates without feature loss; tasks that need an undecided syntax feature (for example async syntax, O-10) are excluded from V1 of the suite and listed for the next round.
 - Each task has a specification written in English only, frozen before the experiment, and uses the same wording across candidates after candidate-specific grammar reference insertion.
-- Each tier includes at least four patch tasks, four refactor tasks and four diagnostic repair tasks per quarter of the tier where the tier supports that class.
+- Each tier's 24 tasks are allocated as 12 write + 4 patch + 4 refactor + 4 diagnostic repair, giving at least four tasks in each non-write class where the tier supports that class. This allocation is a plan-level choice, not derived from a power analysis or sample-size calculation.
 - Tasks are unique to this experiment, not copied from public benchmarks, to avoid contamination; public benchmark structure is used for difficulty calibration only.
 
 Golden and verifier oracle generation:
@@ -160,6 +160,7 @@ For C5 and C6 the output section asks for a structured declaration document vali
 - Each candidate, task and model configuration therefore has up to six runs.
 - Main run size: 6 candidates x 96 tasks x 2 primary model configurations x 6 seeds-and-repeats = 6,912 runs. The secondary economy configuration runs on the 24 T1 tasks only (864 runs) unless the pilot shows it adds no signal.
 - Pilot run: 12 tasks, one per class and tier, all 6 candidates, both primary configurations, 2 seeds = 288 runs. Pilot runs are excluded from final results.
+- Economy configuration probe: the economy configuration arm (`deepseek-v4-1-flash-economy-261214`) may run as a supplementary probe on the 12 pilot tasks (GX-Q-03: additional models of the configured provider may be probed during GX-07). It is kept separate from the official 288-run pilot (primary configurations A and B) and is not pooled with it.
 
 ### 6.4 Blind scoring
 
@@ -292,6 +293,8 @@ Order of execution: GX-09 and GX-10 in parallel, then GX-11, then GX-07, then GX
 
 The project owner approved the budget for the whole Stage 0 run on 29 December 2026: the total estimated provider spend must stay below USD 10. The 40 million token total in the table is a reference estimate only. If the projection from the pilot is USD 10 or more, the run stops and the owner decides via GX-Q-02 before spending continues. Each run record stores provider usage, latency and a cost estimate from the provider usage fields.
 
+Owner decision of 29 December 2026 for pilot runs: the pilot pass is not subject to a cost ceiling, including pilots already running. The runtime cost guard (`experiments/grammar-v1/harness/cost_guard.py`) is lifted for pilots through the environment overrides `GX_PER_RUN_CAP_USD` / `GX_GLOBAL_STOP_USD` / `GX_GLOBAL_CEILING_USD`; `cost_estimate_usd` is still recorded and reported for every pilot run. The USD 10 ceiling continues to apply to the main run until the owner answers GX-Q-02 again. The rates used in the harness (`experiments/grammar-v1/harness/model_client.py`) are a fixed conservative ceiling of USD 2 per million input tokens and USD 8 per million output tokens, not the actual per-model price.
+
 ### 9.3 Artifact storage
 
 All artifacts live under a versioned results directory, `experiments/grammar-v1/`, with content hashes recorded in a manifest:
@@ -353,4 +356,5 @@ If no candidate meets the thresholds, the result is a documented no-decision wit
 | --- | --- | --- |
 | 0.0.1 | 29 December 2026 | Initial plan. |
 | 0.0.2 | 29 December 2026 | Stage 0 syntax-only exception before the Stage A compiler exists (sections 4, 5, 7, 9.5); provider cost ceiling of USD 10 for Stage 0 (section 9.2); owner answers to the section 11 open items. |
+| 0.0.3 | 29 December 2026 | Correct source attribution for the candidate variants (section 3); rewrite the per-tier task allocation as 12 write / 4 patch / 4 refactor / 4 diagnostic repair and mark it a plan-level choice (section 5); record the owner decision lifting the pilot cost ceiling with the harness pricing note (section 9.2); record the economy supplementary probe (section 6.3). |
 
