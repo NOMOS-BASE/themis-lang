@@ -25,6 +25,32 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.12] - 2026-12-29
+
+Decision-closure release for capabilities and authority. No implementation exists in this release; no previously DECIDED value changed.
+
+### Added
+
+- Decision record `docs/decisions/DR-LDS-O13.md` (capability grant, attenuation and revocation model: capabilities as linear values passed explicitly with no ambient authority — consumed exactly once, not duplicable and not acquirable from thin air; every grant originating at a declared boundary with an origin grant traceable through a derivation record recorded in canonical TIR and re-derivable by the independent verifier; attenuation minting a new capability that records the parent link and a rights subset, seL4-style, with rights never a superset and implicit narrowing, implicit re-acquisition or rights widening rejected; revocation lexically scoped in V1 with a capability not outliving its grant region and runtime revocation on the derivation tree deferred to post-V1 with in-flight-operation semantics stated as a post-V1 obligation; process control, FFI and devices granted only as non-attenuable root grants carrying an explicit audit marker, with capability safety ending at the host boundary; interaction with DR-LDS-O09 — a capability value is a linear value, no destructor cleanup or revocation is promised on the abort path and a panic site reachable while a capability value is live is a compile-time error; effect sets stay explicit with call-site inclusion and no handler is added; alternatives, test corpus `CAP-*`, agent task benchmark on the E18 obligation pilot with authority-flow negative fixtures, implementation cost, threat model and in-flight revocation analysis recorded).
+
+### Changed
+
+- `spec/language/themis-language-design-spec.md` §8.2 fixes linear capability values, the declared-boundary origin grant, explicit attenuation with a derivation record and rights subset, lexically scoped revocation in V1, non-attenuable root grants with an audit marker for process control, FFI and devices, the DR-LDS-O09 interaction and the TIR derivation/audit fields; §19.1 marks O-13 as DECIDED with its record; revision-history row 0.0.12 added.
+- `spec/documentation-index.md` §3 row O-13 is DECIDED with its record identifier; §7 and §10 updated; version header, release-set line and §1 inventory aligned to 0.0.12.
+- `docs/plan/open-decisions.md` row O-13 is DECIDED and the counts, domain and gate tables reflect 21 open rows; `docs/decisions/README.md` records table extended.
+- Release-set version 0.0.12 in the headers of all six specification documents; only the Language Design Specification and the Documentation Index carry content changes.
+
+### Compatibility record
+
+- Release-set version: 0.0.12. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change: closure of an OPEN decision, recorded in a decision record).
+- Incompatible changes: none. No specification clause, decision value, public syntax, schema, status or diagnostic was removed or redefined; O-13 was OPEN and is now fixed. The exact token spelling of capability, grant, attenuation and root-grant forms stays with the OPEN grammar decision O-01, D-03 (verifier obligation division) remains OPEN, and no DECIDED row (including L-03) was reopened.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001, revision-history row 0.0.12, §8.2, §19.1); `spec/documentation-index.md` (THEMIS-INDEX-001, revision-history row 0.0.12, §3, §7, §10, header and §1). The `Version` headers of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.12 with no content change; ARCH, ASSUR and TRANSLATION content is not edited.
+- Conformance test IDs and acceptance criteria: `CAP-GRANT-01`, `CAP-LINEAR-01`, `CAP-NO-AMBIENT-01`, `CAP-ATTEN-01`, `CAP-DERIV-01`, `CAP-REVOKE-01`, `CAP-ROOT-01`, `CAP-AUDIT-01`, `CAP-PANIC-01`, `CAP-COVERAGE-01`, `SUB-CAP-01`, `E18`; AC-04 and the Stage B safety-foundation obligation of THEMIS-LANG-LDS-001 §20 are unblocked; D-16 remains OPEN. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: O-13 closed as DECIDED (record DR-LDS-O13); no other decision status changed.
+- Approval: approver role `maintainer`.
+
 ## [0.0.11] - 2026-12-29
 
 Decision-closure release for structured concurrency and the memory model. No implementation exists in this release; no previously DECIDED value changed.
