@@ -25,6 +25,32 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.9] - 2026-12-29
+
+Decision-closure release for lifetimes, regions and allocators. No implementation exists in this release; no previously DECIDED value changed.
+
+### Added
+
+- Decision records `docs/decisions/DR-LDS-O05.md` (explicit named lifetime/region parameters as the baseline for references, narrow mechanical elision only in the total unambiguous restricted Rust cases, elision expanded to the named form before checking, syntax independent of the borrow-check algorithm, Hylo-style mutable value semantics as a bounded value-type experiment only) and `DR-LDS-O06.md` (explicit lexical `region`/`arena` blocks with a named region handle visible in signatures, static rejection of region escape with no global storage or return past the region, an explicit allocator value at every allocating operation with no implicit default allocator, bulk-free arena as the standard-library arena over an explicit region block, TIR obligations re-derivable by the independent verifier).
+
+### Changed
+
+- `spec/language/themis-language-design-spec.md` §6.4 fixes region/arena blocks, static region-escape rejection, explicit allocator values and the stdlib arena; new §6.6 fixes the named lifetime-parameter baseline, narrow elision and expansion; §19.1 marks O-05 and O-06 as DECIDED with their records; revision-history row 0.0.9 added.
+- `spec/documentation-index.md` §3 rows O-05 and O-06 are DECIDED with their record identifiers; §7, §10 and §11 updated; version header, release-set line and §1 inventory aligned to 0.0.9.
+- `docs/plan/open-decisions.md` rows O-05 and O-06 are DECIDED and the counts, domain and gate tables reflect 27 open rows; `docs/decisions/README.md` records table extended.
+- Release-set version 0.0.9 in the headers of all six specification documents; only the Language Design Specification and the Documentation Index carry content changes.
+
+### Compatibility record
+
+- Release-set version: 0.0.9. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change: closure of OPEN decisions, recorded in decision records).
+- Incompatible changes: none. No specification clause, decision value, public syntax, schema, status or diagnostic was removed or redefined; the two decisions were OPEN and are now fixed. The exact token spelling of the lifetime and region notation stays with the OPEN grammar decision O-01, and no DECIDED row (including L-03) was reopened.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001, revision-history row 0.0.9, §6.4, §6.6, §19.1); `spec/documentation-index.md` (THEMIS-INDEX-001, revision-history row 0.0.9, §3, §7, §10, header and §1). The `Version` headers of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.9 with no content change.
+- Conformance test IDs and acceptance criteria: `LIF-NAMED-01`, `LIF-ELIDE-01`, `LIF-ELIDE-02`, `LIF-EXPAND-01`, `LIF-ALGO-01`, `LIF-MVS-01`, `REG-BLOCK-01`, `REG-ESCAPE-01`, `REG-ESCAPE-02`, `REG-ESCAPE-03`, `REG-ALLOC-01`, `REG-ARENA-01`, `REG-REVERIFY-01`, `E4`, `E5`; AC-03 and AC-10 of THEMIS-LANG-LDS-001 §20 are unblocked. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: O-05 and O-06 closed as DECIDED (records DR-LDS-O05, DR-LDS-O06); no other decision status changed.
+- Approval: approver role `maintainer`.
+
 ## [0.0.8] - 2026-12-29
 
 Decision-closure release for the V1 type system. No implementation exists in this release; no previously DECIDED value changed.

@@ -1,7 +1,7 @@
 # Themis Language Design Specification
 
 **Document ID:** THEMIS-LANG-LDS-001  
-**Version:** 0.0.8  
+**Version:** 0.0.9  
 **Status:** Normative design baseline for prototype implementation  
 **Date:** 29 December 2026  
 **Authority:** Source language and language semantics
@@ -303,11 +303,29 @@ There is no general application-level unverified `unsafe` escape hatch.
 
 Allocation behavior MUST be explicit in the semantic model. Region and arena lifetimes MUST be checked. The compiler MUST reject region escape and invalid lifetime relationships.
 
-The exact region syntax, allocator interfaces and lifetime notation remain OPEN (§19).
+Region and allocator syntax is DECIDED by record [DR-LDS-O06](../../docs/decisions/DR-LDS-O06.md):
+
+- Allocation is scoped by an explicit lexical `region` or `arena` block that introduces a named region handle; the handle is local to the block and the region ends at block exit.
+- A function, method or type that borrows from or allocates into a region names the region handle as a declared region parameter visible in its signature.
+- Region escape is rejected statically with a stable diagnostic naming the escaping value and the region: a value, reference or handle whose region is a block's region MUST NOT be stored into a global or module static, returned past the region block, or passed to a call whose declared region parameter is an outer region.
+- Every allocating operation takes an allocator value as an explicit parameter; there is no implicit default allocator and no hidden global heap allocator in V1. An allocating operation that omits its allocator argument is rejected.
+- The bulk-free arena is the standard library's arena value over an explicit `arena`/`region` block that frees all allocations at block exit; it is a library type over the language region block, not a hidden global allocator.
+- The region scope, handle identity and allocator argument are recorded in canonical TIR so the independent verifier can re-derive the region-escape result from TIR without trusting the compiler.
 
 ### 6.5 Checked-code boundary status
 
 The checked-code boundary may evolve as verifier capability matures. New low-level operations MUST be admitted incrementally through explicit contracts, tests and assurance rules. Implementation difficulty alone is not sufficient reason to weaken the obligations of §6.2.
+
+### 6.6 Lifetime parameters and elision
+
+Lifetime syntax is DECIDED by record [DR-LDS-O05](../../docs/decisions/DR-LDS-O05.md):
+
+- Explicit named region/lifetime parameters are the baseline for references. A reference type and any function, type or trait declaration that takes or returns a reference names the lifetime/region parameter explicitly; the named form is canonical and is what TIR records.
+- Narrow mechanical elision is permitted only where inference is total and unambiguous: the restricted Rust elision cases (exactly one input reference lifetime and at most one output reference gives the output the input lifetime; a receiver-only input lifetime binds the output; the module or `static` region needs no parameter). Every other missing lifetime parameter is a compile error with a stable diagnostic.
+- Elision is a surface abbreviation that expands deterministically to the named form before checking; TIR records the expanded named form.
+- The lifetime syntax and its expansion rule are independent of the borrow-check algorithm. Changing or upgrading the borrow checker MUST NOT change the surface syntax or the expansion of an elided form.
+- Hylo-style mutable value semantics with non-lexical binding lifetimes is a bounded experiment for value types only and MUST NOT be the core memory model or apply to reference-taking, self-referential or FFI-facing data in V1.
+- The exact token spelling of the lifetime notation is fixed by the grammar decision (O-01, OPEN) within the ASCII-only source policy (§3.2); this section fixes the syntax family and the semantic obligation only.
 
 ## 7. Error model
 
@@ -584,8 +602,8 @@ The following decisions remain OPEN. Each item names the specification that owns
 - Canonical identifier naming policy.
 - Text literal escape form for non-ASCII content under the ASCII-only source policy (§3.2).
 - Trait/interface and coherence model — DECIDED by record [DR-LDS-O04](../../docs/decisions/DR-LDS-O04.md): Rust-style coherence for V1 with the orphan rule (an impl is valid only if the trait or at least one type in the impl is local) and an overlap check; the fundamental-type list is empty and closed; specialization (RFC 1210) and negative impls are excluded from V1; unique impl selection per type/trait pair is an invariant; impl identity carries the generation ID so a reload that would create overlap is rejected at load time ([DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)).
-- Lifetime syntax.
-- Region and allocator syntax.
+- Lifetime syntax — DECIDED by record [DR-LDS-O05](../../docs/decisions/DR-LDS-O05.md): explicit named region/lifetime parameters are the baseline for references; narrow mechanical elision only in the total, unambiguous restricted Rust cases; elision expands to the named form before checking and TIR records the named form; syntax and expansion are independent of the borrow-check algorithm; Hylo-style mutable value semantics is a bounded value-type experiment only.
+- Region and allocator syntax — DECIDED by record [DR-LDS-O06](../../docs/decisions/DR-LDS-O06.md): explicit lexical `region`/`arena` blocks with a named region handle visible in signatures; static rejection of region escape (no global storage, no return past the region, no outer-region argument); an allocator value passed explicitly to every allocating operation with no implicit default allocator; bulk-free arena as the standard-library arena over an explicit region block; region and allocator obligations recorded in TIR for independent re-derivation.
 - Result propagation syntax.
 - Error conversion mechanism (interface/trait constraint or explicit conversion table, §7.2).
 - Panic and termination semantics.
@@ -705,3 +723,4 @@ The governing principle is:
 | 0.0.4 | 29 December 2026 | PATCH: version header aligned to the 0.0.4 release set; no content change. | THEMIS-LANG-LDS-001 |
 | 0.0.5 | 29 December 2026 | PATCH: closed O-14 (record DR-LDS-O14) and D-12 (record DR-LDS-D12); §13 fixes the versioned JSON diagnostics schema, additive-only registry, closed enums, remediation grading and lossless LSP 3.17 and SARIF 2.1.0 adapters; §19.1 and §19.2 record the two closures; added this revision-history table. | THEMIS-LANG-LDS-001 |
 | 0.0.8 | 29 December 2026 | PATCH: closed O-04 (record DR-LDS-O04), O-11 (record DR-LDS-O11) and O-12 (record DR-LDS-O12); §4.1 and §5.1 to §5.3 fix Rust-style coherence with generation-scoped impl identity, declared overridable compile-time evaluation budgets with TIR metadata, and monomorphization with three declared caps and explicit evidenced shared-code reduction; §19.1 records the three closures. | THEMIS-LANG-LDS-001 |
+| 0.0.9 | 29 December 2026 | PATCH: closed O-05 (record DR-LDS-O05) and O-06 (record DR-LDS-O06); §6.4 and new §6.6 fix explicit lexical region/arena blocks with a named handle in signatures, static rejection of region escape, explicit allocator values with no implicit default allocator, the stdlib arena over an explicit region block, and the named lifetime-parameter baseline with narrow mechanical elision and algorithm-independent syntax; §19.1 records the two closures. | THEMIS-LANG-LDS-001 |
