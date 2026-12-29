@@ -47,7 +47,7 @@ this plan for documentation-only decisions that no architecture stage covers.
 ## 1. Open decision register
 
 Columns: `ID`; `Decision`; `Owner spec`; `Research input`; `Experiment or analysis needed`;
-`Blocks`; `Target gate`; `Status`. Of the 44 rows, 27 are `OPEN` and D-01, D-09, D-10, D-11, D-12, D-13, D-18, D-25, D-26, D-27, D-28, O-04, O-05, O-06, O-11, O-12 and O-14 are `DECIDED`; every row keeps the owner specification of [THEMIS-INDEX-001 §3].
+`Blocks`; `Target gate`; `Status`. Of the 44 rows, 24 are `OPEN` and D-01, D-09, D-10, D-11, D-12, D-13, D-18, D-25, D-26, D-27, D-28, O-04, O-05, O-06, O-07, O-08, O-09, O-11, O-12 and O-14 are `DECIDED`; every row keeps the owner specification of [THEMIS-INDEX-001 §3].
 
 | ID | Decision | Owner spec | Research input | Experiment or analysis needed | Blocks | Target gate | Status |
 |---|---|---|---|---|---|---|---|
@@ -58,9 +58,9 @@ Columns: `ID`; `Decision`; `Owner spec`; `Research input`; `Experiment or analys
 | O-04 | Trait/interface and coherence model — record DR-LDS-O04 | THEMIS-LANG-LDS-001 | Type systems and generics; prior-art languages | Coherence and overlap analysis; corpus of conflicting implementations; cost estimate for selection and specialization | Stage A type checker; O-08; O-11; O-12; AC-02; AC-05 | GATE-A | DECIDED |
 | O-05 | Lifetime syntax — record DR-LDS-O05 | THEMIS-LANG-LDS-001 | Ownership, borrowing, lifetimes and regions; prior-art languages | Borrow-checker prototype and annotation corpus; agent benchmark for annotation burden | Stage B; AC-03; O-06 | GATE-B | DECIDED |
 | O-06 | Region and allocator syntax — record DR-LDS-O06 | THEMIS-LANG-LDS-001 | Ownership, borrowing, lifetimes and regions; prior-art languages | Region inference prototype and corpus; compare explicit allocator forms for implementation cost | Stage B; AC-03; O-05 | GATE-B | DECIDED |
-| O-07 | Result propagation syntax | THEMIS-LANG-LDS-001 | Error handling and diagnostics; prior-art languages | Propagation-form corpus; measure token cost and repair iterations; inspect TIR failure-path records | Stage B; AC-06; O-08 | GATE-B | OPEN |
-| O-08 | Error conversion mechanism (interface/trait constraint or explicit conversion table) | THEMIS-LANG-LDS-001 | Error handling and diagnostics; prior-art languages | Compare trait constraint and explicit conversion table for type-checker cost and diagnostic quality | Stage B; AC-06; O-04; O-07 | GATE-B | OPEN |
-| O-09 | Panic and termination semantics | THEMIS-LANG-LDS-001 | Error handling and diagnostics; prior-art languages | Termination analysis against the effect and concurrency rules; negative corpus for panic and termination cases | Stage B; AC-06; AC-09 | GATE-B | OPEN |
+| O-07 | Result propagation syntax — record DR-LDS-O07 | THEMIS-LANG-LDS-001 | Error handling and diagnostics; prior-art languages | Propagation-form corpus; measure token cost and repair iterations; inspect TIR failure-path records | Stage B; AC-06; O-08 | GATE-B | DECIDED |
+| O-08 | Error conversion mechanism (interface/trait constraint or explicit conversion table) — record DR-LDS-O08 | THEMIS-LANG-LDS-001 | Error handling and diagnostics; prior-art languages | Compare trait constraint and explicit conversion table for type-checker cost and diagnostic quality | Stage B; AC-06; O-04; O-07 | GATE-B | DECIDED |
+| O-09 | Panic and termination semantics — record DR-LDS-O09 | THEMIS-LANG-LDS-001 | Error handling and diagnostics; prior-art languages | Termination analysis against the effect and concurrency rules; negative corpus for panic and termination cases | Stage B; AC-06; AC-09 | GATE-B | DECIDED |
 | O-10 | Async and task syntax | THEMIS-LANG-LDS-001 | Concurrency and memory model; prior-art languages | Structured-concurrency prototype with cancellation and failure-propagation corpus | Stage B; D-04; AC-03; AC-04 | GATE-B | OPEN |
 | O-11 | Compile-time evaluation limits — record DR-LDS-O11 | THEMIS-LANG-LDS-001 | Type systems and generics | Budgeted evaluator prototype; measure compile-time cost and termination limits | Stage A; AC-05; O-12 | GATE-A | DECIDED |
 | O-12 | Generic specialization limits and the numeric specialization or code-size cap — record DR-LDS-O12 | THEMIS-LANG-LDS-001 | Type systems and generics; prior-art languages | Monomorphization bloat measurement on a generic-heavy corpus; select the cap from measurements | Stage A; AC-05; O-11 | GATE-A | DECIDED |
@@ -105,9 +105,9 @@ from [THEMIS-INDEX-001 §3] and the language-domain register in [THEMIS-LANG-LDS
 |---|---|---|---|---|
 | Language-domain decisions L-01 to L-20 | 20 | 19 | 1 | The single open row is L-05 |
 | Cross-domain decisions X-01 to X-13 | 13 | 13 | 0 | All decided; X-13 records the versioning policy (Semantic Versioning 2.0.0 and the 1.0.0 approval gate) |
-| Open decisions O-01 to O-15 | 15 | 6 | 9 | Language domain, owned by [THEMIS-LANG-LDS-001]; O-04, O-05, O-06, O-11, O-12 and O-14 are DECIDED |
+| Open decisions O-01 to O-15 | 15 | 9 | 6 | Language domain, owned by [THEMIS-LANG-LDS-001]; O-04, O-05, O-06, O-07, O-08, O-09, O-11, O-12 and O-14 are DECIDED |
 | Open decisions D-01 to D-28 | 28 | 11 | 17 | Architecture, assurance, translation and cross-document; D-01, D-09, D-10, D-11, D-12, D-13, D-18, D-25, D-26, D-27 and D-28 are DECIDED |
-| Total decision register | 76 | 49 | 27 | 27 open rows tracked in Section 1 |
+| Total decision register | 76 | 52 | 24 | 24 open rows tracked in Section 1 |
 
 Closed groups that MUST NOT be reopened by an open decision without a new specification version:
 the locked direction in [THEMIS-INDEX-001 §2] and the `DECIDED` rows L-01 to L-04, L-06 to L-20
@@ -175,18 +175,19 @@ The grouping follows the owner specification of each row in [THEMIS-INDEX-001 §
 
 | Domain | Owner spec | Open IDs | Count |
 |---|---|---|---|
-| Language | THEMIS-LANG-LDS-001 | L-05, O-01 to O-03, O-07 to O-10, O-13, O-15, D-04, D-16 | 12 |
+| Language | THEMIS-LANG-LDS-001 | L-05, O-01 to O-03, O-10, O-13, O-15, D-04, D-16 | 9 |
 | Architecture | THEMIS-ARCH-LANG-001 | D-02, D-05 | 2 |
 | Assurance | THEMIS-ASSURANCE-SPEC-001 | D-03, D-06, D-07, D-08, D-14, D-15, D-17 | 7 |
 | Translation | THEMIS-TRANSLATION-SPEC-001 | D-19, D-20, D-21, D-22, D-23, D-24 | 6 |
 | Cross-document | THEMIS-INDEX-001 | none | 0 |
-| Total | All five documents | 27 | 27 |
+| Total | All five documents | 24 | 24 |
 
 Notes by domain:
 
-- Language owns 12 rows and the only `GATE-00` rows; the other 15 rows have owners in the
-  architecture, assurance, translation and cross-document documents. O-04, O-05, O-06, O-11,
-  O-12, O-14 and D-12 are `DECIDED` and recorded in [docs/decisions/](../decisions/README.md).
+- Language owns 9 rows and the only `GATE-00` rows; the other 15 rows have owners in the
+  architecture, assurance, translation and cross-document documents. O-04, O-05, O-06, O-07,
+  O-08, O-09, O-11, O-12, O-14 and D-12 are `DECIDED` and recorded in
+  [docs/decisions/](../decisions/README.md).
 - Architecture rows D-02 and D-05 belong to the native compiler; D-01, D-09 and D-10 are
   `DECIDED` and recorded in [docs/decisions/](../decisions/README.md), as are D-11 and D-13.
 - Assurance rows D-03 and D-17 can close at the safety foundation; D-06, D-07, D-08, D-14, D-15
@@ -207,13 +208,13 @@ Gate codes are proposed references as stated in Section 0.1.
 |---|---|---|---|---|
 | Early | GATE-00 | Stage 0: grammar selection experiment | L-05, O-01, O-02, O-03 | 4 |
 | Early | GATE-A | Stage A: semantic foundation | none (O-04, O-11 and O-12 closed by records DR-LDS-O04, DR-LDS-O11 and DR-LDS-O12) | 0 |
-| Early | GATE-B | Stage B: safety foundation | O-07, O-08, O-09, O-10, O-13, D-03, D-04, D-17 | 8 |
+| Early | GATE-B | Stage B: safety foundation | O-10, O-13, D-03, D-04, D-17 | 5 |
 | Late | GATE-C | Stage C: native compiler | D-02, D-05 | 2 |
 | Late | GATE-D | Stage D: agent toolchain | O-15 | 1 |
 | Late | GATE-E | Stage E: assurance and translation | D-06, D-07, D-08, D-14, D-15, D-16, D-19, D-20, D-21, D-22, D-23, D-24 | 12 |
 | Late | GATE-F | Stage F: runtime evolution | none (D-13 moved to the early batch and closed by record DR-ARCH-D13) | 0 |
 | Late | GATE-DOC | Documentation release gate (proposed) | none (D-28 closed by record DR-IDX-D28) | 0 |
-| Early total | - | - | 12 rows | 12 |
+| Early total | - | - | 9 rows | 9 |
 | Late total | - | - | 15 rows | 15 |
 
 Sequencing rules:
@@ -227,7 +228,9 @@ Sequencing rules:
   O-12 also closed at `GATE-A` by records DR-LDS-O04, DR-LDS-O11 and DR-LDS-O12; their
   E15/E16 suites and the E15 measurement of the provisional caps remain to be run. O-05 and
   O-06 closed at `GATE-B` by records DR-LDS-O05 and DR-LDS-O06; their E4/E5 suites and the
-  E18 pilot measurement remain to be run.
+  E18 pilot measurement remain to be run. O-07, O-08 and O-09 closed at `GATE-B` by records
+  DR-LDS-O07, DR-LDS-O08 and DR-LDS-O09; their AC-06 conformance suites, the E18 propagation
+  and conversion arms and the O-09 stdlib API-count measurement remain to be run.
 - D-01 closed at `GATE-A` (record DR-ARCH-D01) and fixes the hash input and the version
   tuple for every evidence schema field that records a `tir_hash`; D-10 (record
   DR-ARCH-D10) and D-09 (record DR-ARCH-D09) closed with it.

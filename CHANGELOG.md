@@ -25,6 +25,32 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.10] - 2026-12-29
+
+Decision-closure release for the error model. No implementation exists in this release; no previously DECIDED value changed.
+
+### Added
+
+- Decision records `docs/decisions/DR-LDS-O07.md` (postfix propagation operator accepted only on `Result<T,E>` and `Option<T>` inside a function whose declared result type matches; TIR desugaring to an explicit match with exactly one named conversion node on the failure path and a failure-path record per branch; no operator on `ControlFlow`/`Poll` or other types in V1; token spelling left with grammar decision O-01 under L-03), `DR-LDS-O08.md` (error conversion as a declared conversion relation expressed as a trait/interface constraint under the DR-LDS-O04 coherence model, checked at the conversion site and recorded in TIR as one explicit conversion node whose relation identifier enters the canonical TIR hash; no blanket implicit `From::from`; no implicit transitive chains; failure-path-only conversion) and `DR-LDS-O09.md` (closed panic classification of exactly three classes — invariant violation, resource exhaustion, explicit abort; abort as default termination behavior with no destructor cleanup and no linear value or capability release on the panic path; unwind only as a declared opt-in boundary contract; panic never on the ordinary `Result`/`Option` channel; a panic site reachable while a linear value or capability is live is a compile-time error under strict option (b); every panic site and runtime check carries a declared termination behavior and a traceable identifier; module/FFI abort coherence rule).
+
+### Changed
+
+- `spec/language/themis-language-design-spec.md` §7.2 fixes the propagation, conversion and panic/termination rules and references the ASSUR §5.1 cleanup-path obligation in the O-09 record without editing ASSUR; §19.1 marks O-07, O-08 and O-09 as DECIDED with their records; revision-history row 0.0.10 added.
+- `spec/documentation-index.md` §3 rows O-07, O-08 and O-09 are DECIDED with their record identifiers; §7, §10 and §11 updated; version header, release-set line and §1 inventory aligned to 0.0.10.
+- `docs/plan/open-decisions.md` rows O-07, O-08 and O-09 are DECIDED and the counts, domain and gate tables reflect 24 open rows; `docs/decisions/README.md` records table extended.
+- Release-set version 0.0.10 in the headers of all six specification documents; only the Language Design Specification and the Documentation Index carry content changes.
+
+### Compatibility record
+
+- Release-set version: 0.0.10. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change: closure of OPEN decisions, recorded in decision records).
+- Incompatible changes: none. No specification clause, decision value, public syntax, schema, status or diagnostic was removed or redefined; the three decisions were OPEN and are now fixed. The exact token spelling of the postfix propagation operator stays with the OPEN grammar decision O-01, and no DECIDED row (including L-03) was reopened.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001, revision-history row 0.0.10, §7.2, §19.1); `spec/documentation-index.md` (THEMIS-INDEX-001, revision-history row 0.0.10, §3, §7, §10, header and §1). The `Version` headers of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.10 with no content change.
+- Conformance test IDs and acceptance criteria: `PROP-RES-01`, `PROP-TYPE-01`, `PROP-MATCH-01`, `PROP-DESUGAR-01`, `PROP-NODE-01`, `PROP-FAILPATH-01`, `PROP-SPAN-01`, `CONV-DECL-01`, `CONV-MISSING-01`, `CONV-AMBIG-01`, `CONV-NO-BLANKET-01`, `CONV-NO-CHAIN-01`, `CONV-NODE-01`, `CONV-SITE-01`, `PAN-CLASS-01`, `PAN-ABORT-01`, `PAN-UNWIND-01`, `PAN-NO-RESULT-01`, `PAN-LINEAR-01`, `PAN-CLEANUP-01`, `PAN-BOUNDARY-01`, `PAN-RTCHECK-01`, `E18`; AC-06 and the Stage B error-model obligations of THEMIS-LANG-LDS-001 §20 are unblocked. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: O-07, O-08 and O-09 closed as DECIDED (records DR-LDS-O07, DR-LDS-O08, DR-LDS-O09); no other decision status changed.
+- Approval: approver role `maintainer`.
+
 ## [0.0.9] - 2026-12-29
 
 Decision-closure release for lifetimes, regions and allocators. No implementation exists in this release; no previously DECIDED value changed.
