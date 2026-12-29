@@ -1,7 +1,7 @@
 # Themis grammar experiment plan
 
-**Status:** Draft — 0.0.3
-**Version:** 0.0.3
+**Status:** Draft — 0.0.4
+**Version:** 0.0.4
 **Date:** 29 December 2026
 **Authority:** Plan for the ANS grammar and punctuation experiment required by THEMIS-LANG-LDS-001 §3.4 and §20 AC-12.
 **Owner:** Language design (THEMIS-LANG-LDS-001).
@@ -118,11 +118,12 @@ Until the Stage A compiler exists, the deterministic verifier is limited to pars
 
 ### 6.1 Models and versions
 
-Run every candidate against at least two model configurations from different model families, and at least one smaller economy configuration to test whether results depend on model capability:
+Run every candidate against two primary model configurations from different model families. In this revision both configurations are served through OpenRouter (`https://openrouter.ai/api/v1`), a provider outside the Ark endpoint used by the historical pilot and approved by the project owner on 29 December 2026 (plan 0.0.4, section 9.2). Identifiers, context window, maximum output and list prices are taken from the live OpenRouter model list of 29 December 2026 (`/api/v1/models`):
 
-- Primary configuration A: large general-purpose model, pinned model identifier and version string.
-- Primary configuration B: second model family, large general-purpose model, pinned identifier and version string.
-- Secondary configuration C: economy or smaller model, pinned identifier and version string.
+- Primary configuration A: OpenRouter `deepseek/deepseek-v4.1-flash-1214` (family deepseek), context 1,048,576 tokens, maximum output 393,216 tokens, list price USD 0.015 per million input tokens and USD 0.06 per million output tokens, cache-read USD 0.0003 per million input tokens.
+- Primary configuration B: OpenRouter `z-ai/glm-5.3-flash` (family z-ai), context 1,048,576 tokens, maximum output 943,718 tokens, list price USD 0.075 per million input tokens and USD 0.25 per million output tokens, cache-read USD 0.015 per million input tokens.
+
+Both pins are flash-class models. This revision replaces the earlier requirement that each primary configuration be a large general-purpose model: the project owner accepted on 29 December 2026 that the first version of Themis may be suited to flash-class models. The absence of a large general-purpose arm is a limitation of the evidence and must be stated in the future decision record (DR-GRAMMAR-001, residual open items). The economy configuration C (`deepseek-v4-1-flash-economy-261214` on Ark) is removed from the main run in this revision; the economy probe already ran on the pilot and stays supplementary evidence only (section 6.3).
 
 Exact identifiers, provider, tokenizer identity, context window, sampling parameters and API version are recorded in every run manifest. A model upgrade starts a new run series; results from different versions are never pooled. Grammar-constrained decoding is disabled for the main run and tested only as an optional factor on a fixed subset so that the comparison measures the syntax itself.
 
@@ -158,8 +159,9 @@ For C5 and C6 the output section asks for a structured declaration document vali
 - Three fixed seeds per cell: seeds 101, 202, 303.
 - Two independent repeats per seed when the API does not accept an explicit seed; when it does, one run per seed per repeat slot with identical parameters.
 - Each candidate, task and model configuration therefore has up to six runs.
-- Main run size: 6 candidates x 96 tasks x 2 primary model configurations x 6 seeds-and-repeats = 6,912 runs. The secondary economy configuration runs on the 24 T1 tasks only (864 runs) unless the pilot shows it adds no signal.
-- Pilot run: 12 tasks, one per class and tier, all 6 candidates, both primary configurations, 2 seeds = 288 runs. Pilot runs are excluded from final results.
+- Main run size: 6 candidates x 96 tasks x 2 primary model configurations (A, B on OpenRouter) x 6 seeds-and-repeats = 6,912 runs. The secondary economy configuration arm (864 runs on the 24 T1 tasks) is removed from the main run in this revision: the economy probe on Ark (`deepseek-v4-1-flash-economy-261214`) already ran on the pilot and remains supplementary evidence only.
+- Pilot run: the historical pilot is 12 tasks, one per class and tier, all 6 candidates, both primary configurations (Ark pins), 2 seeds = 288 runs. Pilot runs are excluded from final results and are not pooled with the main run.
+- Pilot on the new OpenRouter pins: waived by the project owner on 29 December 2026 (plan 0.0.4). Once the two models were fixed for a full run, the owner decided the main run starts directly. The GX-Q-01 thresholds and prompts stay as calibrated on the Ark pilot; they are not recalibrated on the new pins. Accepted risk: prompts and thresholds may not transfer to the new model families (section 10).
 - Economy configuration probe: the economy configuration arm (`deepseek-v4-1-flash-economy-261214`) may run as a supplementary probe on the 12 pilot tasks (GX-Q-03: additional models of the configured provider may be probed during GX-07). It is kept separate from the official 288-run pilot (primary configurations A and B) and is not pooled with it.
 
 ### 6.4 Blind scoring
@@ -176,7 +178,8 @@ The mapping from blind labels to candidates is stored separately and unblinded o
 - Fixed container image, recorded by digest, with the compiler and verifier at a pinned commit.
 - macOS host on ARM64 for smoke execution and Linux container for batch execution; either way every result records OS, architecture, CPU model, memory limit and tool versions.
 - Tokenizer identity and version recorded per model configuration. Token counts are taken from the provider usage fields and cross-checked against the local tokenizer.
-- Fixed context budget of 32,768 tokens for grammar reference, task text, existing source and diagnostics. Runs that exceed the budget are truncated by a fixed rule and marked.
+- Output cap removed in this revision: `max_tokens` is set to each model's maximum output (A 393,216, B 943,718 tokens; OpenRouter model list 29 December 2026) instead of the earlier 4,096 cap. Rationale: in the pilot the T4 tasks ended every turn with `finish_reason=length` under the 4,096 cap. If the endpoint accepts `reasoning.effort`, the harness sends `low`; `reasoning_tokens` is recorded per run.
+- Context budget: the fixed 32,768-token budget and its truncation rule are replaced in this revision by no truncation. The prompt is sent whole and the real `prompt_tokens` is recorded; the pilot T4 prompt reached 147,747 tokens. Rationale: the new pins have a context window of 1,048,576 tokens, so the 32,768 budget only cut evidence, and the measured pilot failure was the output cap, not the context.
 - Maximum of 5 repair iterations per task. A run that does not verify within the cap is a failure for solved-rate metrics and is still included in token, time and repair metrics at the cap.
 - No network access during compilation or verification; model calls are logged with request and response token counts.
 
@@ -193,6 +196,12 @@ Rank candidates by the end-to-end verified task cost from §4. If two candidates
 7. Fewer distinct punctuation tokens in the allowlist when all measured differences are within noise.
 
 If the top two candidates remain indistinguishable after all rules, the owner decides, and the decision record states what the tie means rather than claiming a measured winner.
+
+### 6.7 Rate, retry and harness version
+
+- Request pacing (owner directive, 29 December 2026): each request starts at least 0.1 s after the previous request start, about 600 requests per minute, below the 2,500 RPM stated by the project owner. The limiter is global across workers.
+- Retry policy: HTTP 429, 5xx and timeout responses are retried with exponential backoff from a 1 s base, at most 7 retries (waits of 1, 2, 4, 8, 16, 32 and 64 s; each wait capped at 60 s). Other 4xx responses are not retried and are recorded as API errors. `api_retries` is recorded per turn.
+- Harness version: `harness_version` is bumped from 0.1.0 to 0.2.0 for the OpenRouter pins, the rate and retry policy, the output cap removal and the 6,912-run main matrix.
 
 ## 7. Scoring rubric
 
@@ -287,13 +296,15 @@ Order of execution: GX-09 and GX-10 in parallel, then GX-11, then GX-07, then GX
 | Stage | Runs | Estimated tokens | Notes |
 | --- | --- | --- | --- |
 | Pilot (GX-11) | 288 | 1 to 2 million | Includes prompt calibration runs. |
-| Main run (GX-12) | 6,912 primary plus 864 economy | 15 to 30 million | Assumes 2,500 to 4,500 tokens per run including grammar reference, existing source and up to three average repair turns. |
+| Main run (GX-12) | 6,912 (2 OpenRouter primary pins, no economy arm) | 15 to 30 million | Assumes 2,500 to 4,500 tokens per run including grammar reference, existing source and up to three average repair turns. The estimate predates the output cap removal in 0.0.4; the USD 30 hard stop covers the tail. |
 | Repeat or repair reruns | up to 10 percent | 1 to 3 million | Reserved for harness defects or model version drift. |
 | Conformance and ambiguity suites (GX-04) | no model calls | negligible | Local parser and verifier runs only. |
 
-The project owner approved the budget for the whole Stage 0 run on 29 December 2026: the total estimated provider spend must stay below USD 10. The 40 million token total in the table is a reference estimate only. If the projection from the pilot is USD 10 or more, the run stops and the owner decides via GX-Q-02 before spending continues. Each run record stores provider usage, latency and a cost estimate from the provider usage fields.
+The project owner approved the budget for the whole Stage 0 run on 29 December 2026: the total estimated provider spend must stay below USD 10. The 40 million token total in the table is a reference estimate only. If the projection from the pilot is USD 10 or more, the run stops and the owner decides via GX-Q-02 before spending continues. Each run record stores provider usage, latency and a cost estimate from the provider usage fields. This USD 10 ceiling was superseded for the main run by the OpenRouter approval below (plan 0.0.4).
 
-Owner decision of 29 December 2026 for pilot runs: the pilot pass is not subject to a cost ceiling, including pilots already running. The runtime cost guard (`experiments/grammar-v1/harness/cost_guard.py`) is lifted for pilots through the environment overrides `GX_PER_RUN_CAP_USD` / `GX_GLOBAL_STOP_USD` / `GX_GLOBAL_CEILING_USD`; `cost_estimate_usd` is still recorded and reported for every pilot run. The USD 10 ceiling continues to apply to the main run until the owner answers GX-Q-02 again. The rates used in the harness (`experiments/grammar-v1/harness/model_client.py`) are a fixed conservative ceiling of USD 2 per million input tokens and USD 8 per million output tokens, not the actual per-model price.
+Owner decision of 29 December 2026 for pilot runs: the pilot pass is not subject to a cost ceiling, including pilots already running. The runtime cost guard (`experiments/grammar-v1/harness/cost_guard.py`) is lifted for pilots through the environment overrides `GX_PER_RUN_CAP_USD` / `GX_GLOBAL_STOP_USD` / `GX_GLOBAL_CEILING_USD`; `cost_estimate_usd` is still recorded and reported for every pilot run. The USD 10 ceiling applied to the main run until the owner answered GX-Q-02 again (see the OpenRouter approval below). The rates used in the harness until plan 0.0.3 (`experiments/grammar-v1/harness/model_client.py`) were a fixed conservative ceiling of USD 2 per million input tokens and USD 8 per million output tokens, not the actual per-model price; plan 0.0.4 replaces them with the real OpenRouter list prices below.
+
+Owner approval of GX-Q-02 for the main run on OpenRouter, 29 December 2026 (owner directive section 11, 29 December 2026): the main run uses two OpenRouter primary pins with real list prices instead of the USD 2 / USD 8 ceiling: A `deepseek/deepseek-v4.1-flash-1214` at USD 0.015 per million input tokens and USD 0.06 per million output tokens, B `z-ai/glm-5.3-flash` at USD 0.075 per million input tokens and USD 0.25 per million output tokens (cache-read USD 0.0003 and USD 0.015 are recorded but not required for the estimate). The 6,912-run main run is projected at USD 5.17 (at the pilot A/B tokens per run) to USD 11.70 (at the economy pilot tokens per run), so the upper bound is USD 11.7. The hard stop is USD 30 (environment variable `GX_GLOBAL_STOP_USD=30`), about 2.5 times the upper bound, chosen by the tech lead so that one wasted side of the range cannot exhaust the budget before the main run ends. This USD 30 hard stop supersedes the USD 10 ceiling for the main run; pilot runs remain without a cost ceiling. The provider for the main run is OpenRouter, outside the Ark endpoint; approved by the project owner on 29 December 2026.
 
 ### 9.3 Artifact storage
 
@@ -341,12 +352,14 @@ If no candidate meets the thresholds, the result is a documented no-decision wit
 | Schema authoring path is unfamiliar to models. | Family 3 scores low for reasons unrelated to syntax. | Give C5 and C6 schema references of the same token budget; run the pilot before committing to the main run; report failure modes per family. |
 | Grammar bias: a candidate grammar written loosely favours one family. | Selection is an artifact of grammar quality. | Independent grammar review before GX-09 closes; same feature coverage matrix for all six candidates; grammar review checklist attached to the manifest. |
 | Punctuation allowlist not fully covered by the candidates. | L-05 remains partly open. | Explicit allowlist comparison in GX-04 and a punctuation subset table in the decision record. |
+| Flash-class only: both primary pins in 0.0.4 are flash-class models, so there is no large general-purpose arm. | Evidence may not generalise to large general-purpose models. | Stated as a limitation in section 6.1 and in the decision record residual open items; any model upgrade starts a new series under section 6.1. |
+| Pilot on the new pins waived: prompts and GX-Q-01 thresholds are kept from the Ark pilot and are not recalibrated on the OpenRouter pins. | Thresholds or prompts may fit the new families poorly. | Thresholds stay from the Ark pilot; every run records `finish_reason`, `api_retries`, `prompt_tokens` and `reasoning_tokens`; report any rise in length finishes or API errors in the decision record. |
 
 ## Open items for the project owner
 
 - GX-Q-01: What pass thresholds and baseline should fix O-15 and AC-12 before the main run? The plan proposes the rubric floor of 70 out of 100 and rank-first on end-to-end verified task cost, with the numeric thresholds frozen after the pilot. - resolved 29 December 2026: thresholds freeze after the pilot; the rubric floor is 70 out of 100 with no zero dimension; candidates rank first by end-to-end verified task cost, as proposed.
-- GX-Q-02: Is a 40 million token budget cap approved, and who authorises an increase if the pilot projects above it? - resolved 29 December 2026: the owner approved a provider cost ceiling of USD 10 for the whole Stage 0 run; any increase requires owner approval through GX-Q-02. The 40 million token total is a reference estimate only.
-- GX-Q-03: How many model families are required for a valid decision record: the two primary configurations proposed here, or more? - resolved 29 December 2026: two primary model families plus one economy configuration; additional models of the configured provider may be probed during GX-07.
+- GX-Q-02: Is a 40 million token budget cap approved, and who authorises an increase if the pilot projects above it? - resolved 29 December 2026: the owner approved a provider cost ceiling of USD 10 for the whole Stage 0 run; any increase requires owner approval through GX-Q-02. The 40 million token total is a reference estimate only. Revised 29 December 2026 (plan 0.0.4): the owner approved the main run on OpenRouter with a projection of USD 5.2 to 11.7 and a hard stop of USD 30 (`GX_GLOBAL_STOP_USD=30`), which replaces the USD 10 ceiling for the main run.
+- GX-Q-03: How many model families are required for a valid decision record: the two primary configurations proposed here, or more? - resolved 29 December 2026: two primary model families plus one economy configuration; additional models of the configured provider may be probed during GX-07. Revised 29 December 2026 (plan 0.0.4): the economy configuration arm C is removed from the main run, and the two primary configurations on OpenRouter are both flash-class models.
 - GX-Q-04: Is the schema API authoring path (family 3, C5 and C6) required as a V1 product surface, or is it an experiment arm only that may be dropped after measurement? - resolved 29 December 2026: C5 and C6 are experiment arms; whether the schema API authoring path is a V1 requirement is decided from the measured results.
 - GX-Q-05: Should the decision record be allowed to select a punctuation allowlist per task class, or must it fix a single global allowlist for V1? - resolved 29 December 2026: the decision record fixes a single global punctuation allowlist for V1; a per task class allowlist is not allowed.
 
@@ -357,4 +370,5 @@ If no candidate meets the thresholds, the result is a documented no-decision wit
 | 0.0.1 | 29 December 2026 | Initial plan. |
 | 0.0.2 | 29 December 2026 | Stage 0 syntax-only exception before the Stage A compiler exists (sections 4, 5, 7, 9.5); provider cost ceiling of USD 10 for Stage 0 (section 9.2); owner answers to the section 11 open items. |
 | 0.0.3 | 29 December 2026 | Correct source attribution for the candidate variants (section 3); rewrite the per-tier task allocation as 12 write / 4 patch / 4 refactor / 4 diagnostic repair and mark it a plan-level choice (section 5); record the owner decision lifting the pilot cost ceiling with the harness pricing note (section 9.2); record the economy supplementary probe (section 6.3). |
+| 0.0.4 | 29 December 2026 | Main run moves to two OpenRouter pins, `deepseek/deepseek-v4.1-flash-1214` and `z-ai/glm-5.3-flash`, both flash-class with real list prices (section 6.1); main run is 6,912 runs with the 864-run economy arm removed and the pilot on the new pins waived (section 6.3); output cap of 4,096 and the 32,768-token truncation budget removed, `reasoning.effort` low and `reasoning_tokens` recorded (section 6.5); request pacing of 0.1 s, exponential retry up to 7 times on HTTP 429 and 5xx with `api_retries`, harness version 0.2.0 (section 6.7); owner GX-Q-02 approval for the OpenRouter main run, projected USD 5.2 to 11.7, hard stop USD 30 (section 9.2); new risks for the flash-class pins and the waived pilot (section 10). |
 
