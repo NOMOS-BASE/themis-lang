@@ -69,6 +69,15 @@ DR_TEXT_BLOCK_RE = re.compile(r"```text[ \t]*\n(.*?)```", re.DOTALL)
 REF_DEF_RE = re.compile(r"^[ ]{0,3}\[([^\]]+)\]:\s*(\S+)")
 REF_USAGE_RE = re.compile(r"\[([^\[\]\n]+)\]\[([^\[\]\n]*)\]")
 
+PUBLIC_PAGE_PATHS = (
+    "docs/landing.md",
+    "docs/feature-roadmap.md",
+    "docs/technical-roadmap.md",
+)
+PUBLIC_RELEASE_SET_RE = re.compile(
+    r"^\*\*Release set:\*\*[ \t]*(\d+\.\d+\.\d+)[ \t]*$", re.MULTILINE
+)
+
 
 @dataclass
 class RuleResult:
@@ -366,6 +375,41 @@ def check_release_set_version(root: str, files: list) -> list:
     return failures
 
 
+def check_public_pages_release_set(root: str, files: list) -> list:
+    """Rule 11: public page release-set headers match the release-set version."""
+    expected = None
+    if os.path.isfile(os.path.join(root, DOC_INDEX_PATH)):
+        match = SPEC_VERSION_LINE_RE.search(read_text(root, DOC_INDEX_PATH))
+        if match is not None:
+            expected = match.group(1).strip()
+    else:
+        versions = set()
+        for rel in release_set_paths(root):
+            if os.path.isfile(os.path.join(root, rel)):
+                match = SPEC_VERSION_LINE_RE.search(read_text(root, rel))
+                if match is not None:
+                    versions.add(match.group(1).strip())
+        if len(versions) == 1:
+            expected = next(iter(versions))
+    if expected is None:
+        return []
+    failures = []
+    for rel in PUBLIC_PAGE_PATHS:
+        if not os.path.isfile(os.path.join(root, rel)):
+            continue
+        match = PUBLIC_RELEASE_SET_RE.search(read_text(root, rel))
+        if match is None:
+            failures.append(f"{rel}: missing **Release set:** header")
+        else:
+            version = match.group(1)
+            if version != expected:
+                failures.append(
+                    f"{rel}: release set version {version} does not match "
+                    f"expected release-set version {expected}"
+                )
+    return failures
+
+
 def check_decision_register(root: str, files: list) -> list:
     """Rule 8: decision records match the index decision register."""
     failures = []
@@ -562,6 +606,7 @@ CHECKS = (
     ("decision-register", check_decision_register),
     ("changelog-entry", check_changelog_entry),
     ("reference-links", check_reference_links),
+    ("public-pages-release-set", check_public_pages_release_set),
 )
 
 ADVISORY_RULES = frozenset(
@@ -1153,6 +1198,45 @@ def self_test() -> int:
             strict_code = report(results, strict=True)
         if strict_code != 1:
             raise AssertionError(f"strict mode exited {strict_code}")
+
+    @register("rule 11 passes when public pages match the release-set version")
+    def _rule11_pass():
+        results = checks_for(
+            {
+                "spec/guide.md": VALID_SPEC,
+                "spec/documentation-index.md": VALID_INDEX,
+                "docs/landing.md": "# Page\n\n**Release set:** 0.0.1\n",
+                "docs/feature-roadmap.md": "# Page\n\n**Release set:** 0.0.1\n",
+                "docs/technical-roadmap.md": "# Page\n\n**Release set:** 0.0.1\n",
+            }
+        )
+        expect(results, "public-pages-release-set", False)
+
+    @register("rule 11 rejects a public page with a mismatched release-set version")
+    def _rule11_mismatch():
+        results = checks_for(
+            {
+                "spec/guide.md": VALID_SPEC,
+                "spec/documentation-index.md": VALID_INDEX,
+                "docs/landing.md": "# Page\n\n**Release set:** 0.0.1\n",
+                "docs/feature-roadmap.md": "# Page\n\n**Release set:** 0.0.2\n",
+                "docs/technical-roadmap.md": "# Page\n\n**Release set:** 0.0.1\n",
+            }
+        )
+        expect(results, "public-pages-release-set", True, "does not match")
+
+    @register("rule 11 rejects a public page missing the Release set line")
+    def _rule11_missing():
+        results = checks_for(
+            {
+                "spec/guide.md": VALID_SPEC,
+                "spec/documentation-index.md": VALID_INDEX,
+                "docs/landing.md": "# Page\n\n**Release set:** 0.0.1\n",
+                "docs/feature-roadmap.md": "# Page\n\n**Release set:** 0.0.1\n",
+                "docs/technical-roadmap.md": "# Page\n\nNo release set line here.\n",
+            }
+        )
+        expect(results, "public-pages-release-set", True, "missing **Release set:**")
 
     failed = 0
     for name, fn in tests:
