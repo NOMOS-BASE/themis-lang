@@ -1,0 +1,121 @@
+# Decision record registry
+
+This directory is the single registry of decision records for Themis Lang. It is named
+by the [Documentation Index](../../spec/documentation-index.md) §1.2, §3 and §6 and is
+governed by the registry conventions decided in
+[DR-IDX-D18](DR-IDX-D18.md).
+
+A decision record is the evidence carrier for a status change in the consolidated
+decision register of the [Documentation Index](../../spec/documentation-index.md) §3.
+The register in the Index remains the authoritative status table; a record in this
+directory explains and evidences the decision that the register row refers to.
+
+## Record identifier
+
+Every record has an identifier of the form `DR-<REG>-<ID>`:
+
+- `DR` is the fixed prefix for decision records.
+- `<REG>` is the owning register code: `LDS` for the Language Design Specification,
+  `ARCH` for the Architecture Specification, `ASR` for the Assurance Specification,
+  `TRL` for the Translation Specification, and `IDX` for the Documentation Index and
+  cross-document decisions.
+- `<ID>` is the decision identifier from the register, without the hyphen, for example
+  `D18` in `DR-IDX-D18`.
+
+One decision has exactly one record file, named `<record id>.md` in this directory.
+A record identifier is stable: it does not change when the record is revised, and it
+is not reused for another decision. A change to a DECIDED value opens a new record
+with a new identifier; the earlier record is not edited to hide the earlier outcome.
+
+## Machine-readable header
+
+The first block of every record is a `text` code block with one `Field: value` line
+per header field. The field names are fixed:
+
+```text
+Record ID: DR-<REG>-<ID>
+Decision ID: <register id, for example D-18>
+Owning specification: <document ID and section>
+Status: <DECIDED or OPEN>
+Gate: <gate code, for example GATE-DOC>
+Date: <ISO 8601 date, YYYY-MM-DD>
+Approver: <approver role>
+Revisit condition: <condition or trigger that reopens the decision>
+```
+
+The `Status` value is the status recorded in the [Documentation Index](../../spec/documentation-index.md)
+§3 row of the same decision. A record is `DECIDED` only when the owning specification
+and the Index §3 row are updated in the same change record.
+
+## Record body
+
+The body follows the abbreviated decision record template in the
+[open decisions plan](../plan/open-decisions.md) §3.2 and covers all six mandatory
+components of [THEMIS-LANG-LDS-001 §19.3](../../spec/language/themis-language-design-spec.md):
+
+| Body section | Mandatory component |
+|---|---|
+| Alternatives | Competing alternatives, at least two, each with a trade-off and the reason it was rejected |
+| Test corpus | Corpus, fixtures and conformance test IDs used to exercise the decision |
+| Agent task benchmark | Benchmark result, or `not_applicable` with the reason when the decision has no source-facing effect |
+| Implementation cost | Estimated and measured parser, compiler and verifier cost |
+| Correctness and safety analysis | A proof, a static analysis or a test observation, with scope and assumptions |
+| Evidence link, Blocked acceptance criteria, Owner approval | Stable record ID, evidence link, owning specification, blocked acceptance criteria and outcome |
+
+Each section heading in this table appears in every record. An agent task benchmark is
+written as `not_applicable` only with a stated reason and the alternative evidence
+used instead.
+
+## Evidence link
+
+An evidence link MUST point to a public, tracked source:
+
+- a public standard, official documentation page or arXiv address;
+- a file tracked in this repository, given by relative path; or
+- another record in this directory.
+
+A link to unpublished working material does not satisfy the evidence requirement. The
+evidence link is recorded in the record and is not a substitute for the corpus or
+conformance fixtures that the decision closes with.
+
+## Approver role
+
+A single approver role, written as `maintainer` in every public document, approves a
+decision record and the gate conformance record. The approver is not the author of the
+change being approved. QA produces the gate evidence independently; the approver does
+not produce it. The project owner keeps the override and still decides a change to a
+DECIDED value, a scope change, the 1.0.0 approval and legal matters. The role is
+recorded in [DR-IDX-D27](DR-IDX-D27.md).
+
+## Closing a record
+
+1. Draft the alternatives and the experiment from the row in the
+   [open decisions plan](../plan/open-decisions.md) §1.
+2. Run the experiment or analysis and record the corpus, seeds and results as the
+   evidence link.
+3. Write the record against the template and check that all six mandatory components
+   exist.
+4. Obtain approval from the approver role; the approver is not the author.
+5. In the same change record, update the owning specification, the `Status` column of
+   the [Documentation Index](../../spec/documentation-index.md) §3 row, and the
+   corresponding row of the [open decisions plan](../plan/open-decisions.md) §1.
+6. Classify the change and bump the release set under
+   [THEMIS-VERSION-001 §5](../../spec/compatibility/versioning-policy.md): a compatible
+   documentation change increments PATCH, an incompatible change increments MINOR.
+   Add a revision-history row to every changed specification and a
+   [CHANGELOG](../../CHANGELOG.md) entry for the new version.
+7. Run `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test`
+   from the repository root; both must pass before the change is released.
+
+A change to a DECIDED value, or a decision outside the owning specification, requires a
+new specification version under [DR-IDX-D26](DR-IDX-D26.md), not an edit in place of
+the existing record.
+
+## Records in this registry
+
+| Record ID | Decision ID | Owning specification | Status | Gate |
+|---|---|---|---|---|
+| [DR-IDX-D18](DR-IDX-D18.md) | D-18 | THEMIS-INDEX-001 | DECIDED | GATE-DOC |
+| [DR-IDX-D25](DR-IDX-D25.md) | D-25 | THEMIS-INDEX-001 | DECIDED | GATE-DOC |
+| [DR-IDX-D26](DR-IDX-D26.md) | D-26 | THEMIS-INDEX-001 | DECIDED | GATE-DOC |
+| [DR-IDX-D27](DR-IDX-D27.md) | D-27 | THEMIS-INDEX-001 | DECIDED | GATE-DOC |
