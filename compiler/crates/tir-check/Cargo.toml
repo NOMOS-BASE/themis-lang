@@ -1,0 +1,12 @@
+[package]
+name = "themis-tir-check"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "tir-check"
+path = "src/main.rs"
+
+[dependencies]
+themis-tir = { path = "../tir" }
