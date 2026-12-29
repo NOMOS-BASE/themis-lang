@@ -1,8 +1,8 @@
 # Themis Lang Documentation Index
 
 **Document ID:** THEMIS-INDEX-001  
-**Version:** 0.0.3  
-**Release set:** Language 0.0.3, Architecture 0.0.3, Assurance 0.0.3, Translation 0.0.3  
+**Version:** 0.0.4  
+**Release set:** Language 0.0.4, Architecture 0.0.4, Assurance 0.0.4, Translation 0.0.4  
 **Date:** 29 December 2026  
 **Status:** Documentation authority and compatibility index  
 **Authority:** Document authority mapping, consolidated decision register, specification relationships, compatibility records and change-management rules
@@ -157,7 +157,7 @@ Language-domain rows L-01 to L-20 reproduce the values of [THEMIS-LANG-LDS-001 �
 
 | ID | Decision | Status | Owner spec | Reference |
 |---|---|---|---|---|
-| D-01 | TIR canonical serialization format and hash algorithm | OPEN | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-01; §7.2; THEMIS-ASSURANCE-SPEC-001 §21 O-1; THEMIS-LANG-LDS-001 §19.2] |
+| D-01 | TIR canonical serialization format and hash algorithm | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-01; §7.1; §7.2; THEMIS-ASSURANCE-SPEC-001 §21 O-1; THEMIS-LANG-LDS-001 §19.2]; record DR-ARCH-D01 |
 | D-02 | Themis VM bytecode format | OPEN | THEMIS-ARCH-LANG-001 | [THEMIS-LANG-LDS-001 §19.2; THEMIS-ARCH-LANG-001 §8.2] |
 | D-03 | Division of static obligations between compiler checks and independent verifier checks | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-02; THEMIS-ASSURANCE-SPEC-001 §21 O-2; §5.2] |
 | D-04 | V1 memory model, atomic ordering set and verified concurrency subset | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-03; THEMIS-ASSURANCE-SPEC-001 §21 O-3; THEMIS-LANG-LDS-001 §19.2] |
@@ -165,8 +165,8 @@ Language-domain rows L-01 to L-20 reproduce the values of [THEMIS-LANG-LDS-001 �
 | D-06 | Exact TCB composition for each assurance profile | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-4; §11; THEMIS-INDEX-001 §7] |
 | D-07 | Detailed promotion profiles for development, staging and production | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-5; §17.2; THEMIS-INDEX-001 §7] |
 | D-08 | Machine-readable promotion policy schema, decision record schema and audit location | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-07; THEMIS-ASSURANCE-SPEC-001 §21 O-6; §17.1] |
-| D-09 | On-disk schema of the V1 package manifest and lock record | OPEN | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-06; §13] |
-| D-10 | Publication and version-bump procedure for the TIR schema companion artifact | OPEN | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-08; §7.1] |
+| D-09 | On-disk schema of the V1 package manifest and lock record | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-06; §13]; record DR-ARCH-D09 |
+| D-10 | Publication and version-bump procedure for the TIR schema companion artifact | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-08; §7.1]; record DR-ARCH-D10 |
 | D-11 | Compiler host language, bootstrap strategy, pinned LLVM toolchain version, source-map emission and ARM64 macOS ABI details | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-09; §6.1; THEMIS-LANG-LDS-001 §19.2]; record DR-ARCH-D11 |
 | D-12 | Diagnostic schema ownership, versioned diagnostic code registry and severity and category enumerations | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-11; THEMIS-LANG-LDS-001 §19.2] |
 | D-13 | Standard-library cluster delivery scope and runtime-evolution levels relative to the V1 implementation profile | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-LANG-LDS-001 §19.2; THEMIS-ARCH-LANG-001 §11; §18; §19]; record DR-ARCH-D13 |
@@ -316,6 +316,11 @@ Humans do not need to read source, but they must be able to inspect what is know
 
 ## 10. Changes in this version
 
+Changes in version 0.0.4 (PATCH, compatible):
+
+- Closed decisions D-01, D-09 and D-10 in §3 and added the record identifier to each `Reference` cell (records DR-ARCH-D01, DR-ARCH-D09 and DR-ARCH-D10).
+- Updated the version header and the release-set line to 0.0.4.
+
 Changes in version 0.0.3 (PATCH, compatible):
 
 - Closed decisions D-11 and D-13 in §3 and added the record identifier to each `Reference` cell (records DR-ARCH-D11 and DR-ARCH-D13).
@@ -350,3 +355,4 @@ Changes in version 0.0.1:
 | 0.0.1 | 29 December 2026 | Initial SemVer baseline: versions reset to 0.0.1 under Semantic Versioning 2.0.0; file names drop the version suffix; no decision changed. | THEMIS-INDEX-001 |
 | 0.0.2 | 29 December 2026 | PATCH: closed D-18, D-25, D-26 and D-27 with decision records in `docs/decisions/`; recorded the version-bump convention and the decision registry in §6 and §1.2; aligned the inventory versions to the 0.0.2 release set. | THEMIS-INDEX-001 |
 | 0.0.3 | 29 December 2026 | PATCH: closed D-11 and D-13 with decision records DR-ARCH-D11 and DR-ARCH-D13; added the runtime-evolution bullet to §2 Locked direction; aligned the inventory versions to the 0.0.3 release set. | THEMIS-INDEX-001 |
+| 0.0.4 | 29 December 2026 | PATCH: closed D-01, D-09 and D-10 with decision records DR-ARCH-D01, DR-ARCH-D09 and DR-ARCH-D10; aligned the version header and release set to 0.0.4. | THEMIS-INDEX-001 |

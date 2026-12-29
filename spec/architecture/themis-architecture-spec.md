@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.0.3  
+**Version:** 0.0.4  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -350,7 +350,11 @@ A custom backend MAY be developed after the LLVM bootstrap. It must implement th
 
 This section is the single normative definition of the TIR schema. THEMIS-LANG-LDS-001 §15 constrains the semantic facts that TIR MUST preserve; this section defines the TIR structure, its schema and its canonicalization.
 
-The TIR schema MUST be published as a versioned companion normative artifact under `spec/tir/`. It MUST carry a TIR schema version and a canonical form version.
+Canonical TIR is a control-flow graph with typed SSA values and explicit regions and blocks (D-01, record [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md)). One semantic canonical form MUST be kept separate from any optimizer normal form; an optimizer-internal form MUST NOT be used as the canonical TIR.
+
+The TIR schema MUST be published as a versioned companion normative artifact under `spec/tir/`. It MUST carry a TIR schema version and a canonical form version. The publication and version-bump procedure is decided by D-10 (record [DR-ARCH-D10](../../docs/decisions/DR-ARCH-D10.md)): an additive change is a MINOR bump, a semantic change is a MAJOR-class bump under the `0.y.z` house rule, a published canonical form is immutable, and every publication carries golden fixtures and a TIR hash re-baseline.
+
+The first schema version MUST reserve the generation ID and versioned export fields required by the reloadable-unit contract of D-11 and D-13, so that the module identity, generation ID and versioned export table of the compiler and of every V1 standard-library module are representable in canonical TIR without a later breaking change (§11, §18, §19).
 
 TIR must represent:
 - Module and symbol identities.
@@ -369,15 +373,18 @@ TIR must represent:
 - Verification claims and evidence references.
 - Analysis coverage markers for effect and capability analysis, so that a consumer can distinguish "the capability is absent" from "the analysis is incomplete".
 
-TIR schema changes require versioning and compatibility tests. A TIR compatibility test MUST include canonical round-trip across the affected schema versions and MUST fail if a supported semantic fact cannot be represented in the new schema.
-
-The publication and version-bump procedure for the TIR schema artifact is OPEN (OD-08).
+TIR schema changes require versioning and compatibility tests. A TIR compatibility test MUST include canonical round-trip across the affected schema versions and MUST fail if a supported semantic fact cannot be represented in the new schema. Every publication MUST carry golden fixtures: same-version and cross-version round-trip, hash stability and negative fixtures (D-10).
 
 ### 7.2 Canonical serialization and TIR hash
 
-TIR MUST have a deterministic canonical serialization. A TIR hash used by assurance claims or translator reports MUST be computed over the canonical serialization of the TIR, and its hash input MUST include the canonical form version, the TIR schema version and the source revision.
+Canonical TIR MUST have one deterministic serialization (D-01, record [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md)).
 
-The serialization format and the hash algorithm are OPEN (OD-01). Until that decision is recorded, every consumer that records a `tir_hash` MUST also record the canonical serialization version and the hash algorithm reference, and MUST NOT compare hashes produced under different versions.
+- The hashed form of canonical TIR MUST be deterministic CBOR: the core deterministic encoding of RFC 8949, with preferred serialization, no indefinite-length items, map keys sorted in bytewise lexicographic order of their deterministic encodings, and duplicate keys rejected at decode.
+- Canonical JSON under RFC 8785 (JCS) is a review projection only. It MUST NOT be hashed and MUST NOT be accepted as canonical TIR.
+- The hash input MUST be the domain-separation tag, the TIR schema version, the canonicalization version, the source revision and the canonical CBOR bytes, in that order, with each version and revision field length-prefixed.
+- Every recorded `tir_hash` MUST be the record `{canonicalization_version, hash_algorithm, digest}`. SHA-256 (FIPS 180-4) is the default digest algorithm; BLAKE3 is an allowed alternative. A bare digest with no version tuple MUST NOT be accepted.
+- The source revision used in the hash input MUST be the same identifier used by the package manifest and the lock record (§13).
+- A consumer MUST NOT compare hashes produced under different version tuples.
 
 ### 7.3 Projections
 
@@ -486,19 +493,22 @@ No in-process mechanism can guarantee recovery from arbitrary process, kernel, h
 
 V1 supports local packages and deterministic dependency resolution. A remote registry is deferred.
 
-A package MUST carry a versioned package manifest. The manifest must record:
+A package MUST carry a versioned package manifest and a machine-maintained, committed lock record (D-09, record [DR-ARCH-D09](../../docs/decisions/DR-ARCH-D09.md)). Both records MUST carry `schema_version`, separate from the package version, and MUST be published as a versioned companion normative artifact. The manifest must record:
 - Stable package identity.
 - Version.
-- Content hash.
+- Content hash, as the record `{canonicalization_version, hash_algorithm, digest}` shared with §7.2.
 - Dependency constraints.
 - Target compatibility.
 - Capability requirements.
 - Build provenance.
 - License and policy metadata where required.
+- The shared source revision identifier.
 
-Deterministic dependency resolution MUST produce a lock record that pins every resolved dependency to an exact version and content hash.
+Deterministic dependency resolution MUST be minimal version selection (MVS) over the complete requirement graph: the build list is the set of highest required versions that satisfy every requirement. The resolved build list MUST be pinned in the lock record, the lock record MUST be committed, and the resolver identity and version MUST be recorded in it. Packages MUST be stored in a content-addressed immutable store keyed by digest.
 
-The on-disk schema of the V1 package manifest and of the lock record is OPEN (OD-06). When defined, the schema MUST be versioned and published as a companion normative artifact.
+A yank or retract MUST hide a version from new resolutions without deleting the artifact; an existing lock pin MUST stay valid and MUST resolve with a warning.
+
+Every build MUST carry a SLSA-style build provenance record with the builder identity, the recipe version, the toolchain identity including the exact pinned LLVM release (§6.1), the input and lock hashes, the target profile and a reproducible flag, plus a reserved versioned attestation field for later signing and attestation. The source-revision identifier of the manifest and lock record MUST be the same identifier as the `source_revision` of TIR provenance (§7.2).
 
 Release build: a build whose dependency set is fully pinned by the lock record, whose inputs are recorded by content hash, and which is eligible for policy evaluation under THEMIS-ASSURANCE-SPEC-001 §17. Dependency resolution must be reproducible. Unpinned or mutable dependencies must not be silently accepted in release builds.
 
@@ -725,14 +735,14 @@ No decision recorded in the architecture baseline is changed by this revision. P
 
 ### 23.1 Open decisions
 
-- OD-01 TIR canonical serialization and hash algorithm. Owner: Architecture §7.2. Status: OPEN. Blocks: every assurance claim and translator report field that records a `tir_hash`.
+- OD-01 TIR canonical serialization and hash algorithm. Owner: Architecture §7.2. Status: DECIDED by D-01, record [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md).
 - OD-02 Division of static obligations between compiler checks and independent verifier checks: independent re-check of types and ownership, or structural validation plus declared obligations. Owner: Assurance (THEMIS-ASSURANCE-SPEC-001 §5, §10) with Architecture §5.5. Status: OPEN.
 - OD-03 Memory model, atomic ordering set and verified concurrency subset for V1. Owner: Language Design (THEMIS-LANG-LDS-001 §10) with Architecture §10. Status: OPEN.
 - OD-04 Preservation mechanism for critical optimization passes in V1 and the resulting TCB composition. Owner: Architecture §6.3 with Assurance §11. Status: OPEN. Until decided, the fallback in §6.3 applies: passes without a preservation mechanism are recorded in the TCB.
 - OD-05 Enumeration of the V1 supported subset. Owner: Language Design (THEMIS-LANG-LDS-001 §20) with Architecture §18 and §19. Status: OPEN. Blocks: Stage A and Stage B exit criteria.
-- OD-06 On-disk schema of the V1 package manifest and lock record. Owner: Architecture §13. Status: OPEN.
+- OD-06 On-disk schema of the V1 package manifest and lock record. Owner: Architecture §13. Status: DECIDED by D-09, record [DR-ARCH-D09](../../docs/decisions/DR-ARCH-D09.md).
 - OD-07 Machine-readable promotion policy schema, decision record schema, audit location and the promotion profiles for development, staging and production. Owner: Assurance (THEMIS-ASSURANCE-SPEC-001 §17). Status: OPEN. Architecture §5.8 requires the policy engine to consume and produce these.
-- OD-08 Publication and version-bump procedure for the TIR schema companion artifact. Owner: Architecture §7.1 with the documentation change-management rules. Status: OPEN.
+- OD-08 Publication and version-bump procedure for the TIR schema companion artifact. Owner: Architecture §7.1 with the documentation change-management rules. Status: DECIDED by D-10, record [DR-ARCH-D10](../../docs/decisions/DR-ARCH-D10.md).
 - OD-09 Compiler host language, bootstrap strategy, pinned LLVM toolchain version, source-map emission and ARM64 macOS ABI details. Owner: Architecture §6.1 and §6.2. Status: OPEN.
 - OD-10 Capability grant, attenuation and revocation semantics and effect inclusion rules. Owner: Language Design (THEMIS-LANG-LDS-001 §8). Status: OPEN. Architecture §7.1 carries analysis coverage markers regardless of this decision.
 - OD-11 Diagnostic schema ownership, versioned diagnostic code registry and severity and category enumerations. Owner: Language Design (THEMIS-LANG-LDS-001 §13). Status: OPEN.
@@ -740,7 +750,7 @@ No decision recorded in the architecture baseline is changed by this revision. P
 ### 23.2 Assumptions
 
 - A-01 The V1 compiler is hosted in an existing implementation language with an LLVM toolchain available on macOS ARM64. The host choice is OD-09.
-- A-02 Until OD-01 closes, TIR canonicalization is required to be deterministic and every recorded `tir_hash` is version-tagged with the canonical form version and the hash algorithm reference.
+- A-02 OD-01 is closed by D-01 (record [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md)); every recorded `tir_hash` carries the version tuple `{canonicalization_version, hash_algorithm, digest}` of §7.2.
 - A-03 Assurance assumption records, their owners and their acceptance rules are defined by THEMIS-ASSURANCE-SPEC-001 §12 and are not defined here.
 - A-04 No architecture decision of the baseline is changed by this revision.
 
@@ -768,3 +778,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | 0.0.1 | 29 December 2026 | Initial SemVer baseline: versions reset to 0.0.1 under Semantic Versioning 2.0.0; file names drop the version suffix; no decision changed. | THEMIS-ARCH-LANG-001 |
 | 0.0.2 | 29 December 2026 | PATCH: version header aligned to the 0.0.2 release set; no content change. | THEMIS-ARCH-LANG-001 |
 | 0.0.3 | 29 December 2026 | PATCH: closed D-11 and D-13 (records DR-ARCH-D11 and DR-ARCH-D13). §6.1 fixes the Rust memory-safe non-self-hosted host, seed and exact LLVM pin provenance, gated post-V1 self-hosting, the Apple ARM64 ABI profile companion artifact and one TIR span table for DWARF 5 and ECMA-426 source maps. §18 places hot-load, hot-reload and hot-swap in V1. §19 adds Stage A1 (reloadable module foundation after Stage A) and keeps Stage F for the supervisor, process-generation replacement and state migration. | THEMIS-ARCH-LANG-001 |
+| 0.0.4 | 29 December 2026 | PATCH: closed D-01, D-10 and D-09 (records DR-ARCH-D01, DR-ARCH-D10 and DR-ARCH-D09). §7.1 fixes canonical TIR as CFG with typed SSA values and explicit regions and blocks, separate from optimizer normal forms, reserves the generation ID and versioned export fields from the first schema version, and records the `spec/tir/` publication and bump procedure. §7.2 fixes deterministic CBOR as the hashed form, JCS as review projection only, the hash-input formula and the `{canonicalization_version, hash_algorithm, digest}` record with SHA-256 default and BLAKE3 allowed. §13 fixes the versioned manifest and lock record, separate `schema_version`, MVS resolver with the resolved build list pinned in the lock, content-addressed immutable store, yank without deletion, SLSA-style build provenance with a reserved attestation field, and one shared source-revision identifier. | THEMIS-ARCH-LANG-001 |
