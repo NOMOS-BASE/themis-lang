@@ -1,8 +1,8 @@
 # Themis Lang Documentation Index
 
 **Document ID:** THEMIS-INDEX-001  
-**Version:** 0.0.2  
-**Release set:** Language 0.0.2, Architecture 0.0.2, Assurance 0.0.2, Translation 0.0.2  
+**Version:** 0.0.3  
+**Release set:** Language 0.0.3, Architecture 0.0.3, Assurance 0.0.3, Translation 0.0.3  
 **Date:** 29 December 2026  
 **Status:** Documentation authority and compatibility index  
 **Authority:** Document authority mapping, consolidated decision register, specification relationships, compatibility records and change-management rules
@@ -21,12 +21,12 @@ The normative specification set consists of the six documents below. The reposit
 
 | Document | Version | Document ID | Repository path | Authority |
 |---|---:|---|---|---|
-| Themis Language Design Specification | 0.0.2 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
-| Themis Language and AI-Native Systems Architecture | 0.0.2 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
-| Themis Assurance Specification | 0.0.2 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
-| Themis Translation Specification | 0.0.2 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
-| Themis Lang Documentation Index | 0.0.2 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
-| Themis Versioning Policy | 0.0.2 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
+| Themis Language Design Specification | 0.0.3 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
+| Themis Language and AI-Native Systems Architecture | 0.0.3 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
+| Themis Assurance Specification | 0.0.3 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
+| Themis Translation Specification | 0.0.3 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
+| Themis Lang Documentation Index | 0.0.3 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
+| Themis Versioning Policy | 0.0.3 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
 
 Notes on the inventory:
 
@@ -82,6 +82,7 @@ The files below are supporting documentation. They are guidance, roadmap or desi
 - Promotion is controlled by an independent policy engine.
 - TCTL applies to specifications, diagnostics and human-facing reports, not ANS source syntax.
 - Single consolidated cross-document decision register: §3 of this document; language-domain decision values remain owned by [THEMIS-LANG-LDS-001 §18].
+- Runtime evolution: hot-load, hot-reload and hot-swap are required from the start and all three levels belong to V1 (D-13, record [DR-ARCH-D13](../docs/decisions/DR-ARCH-D13.md); [THEMIS-ARCH-LANG-001 §18, §19]).
 
 ## 3. Decision register
 
@@ -166,9 +167,9 @@ Language-domain rows L-01 to L-20 reproduce the values of [THEMIS-LANG-LDS-001 �
 | D-08 | Machine-readable promotion policy schema, decision record schema and audit location | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-07; THEMIS-ASSURANCE-SPEC-001 §21 O-6; §17.1] |
 | D-09 | On-disk schema of the V1 package manifest and lock record | OPEN | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-06; §13] |
 | D-10 | Publication and version-bump procedure for the TIR schema companion artifact | OPEN | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-08; §7.1] |
-| D-11 | Compiler host language, bootstrap strategy, pinned LLVM toolchain version, source-map emission and ARM64 macOS ABI details | OPEN | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-09; §6.1; THEMIS-LANG-LDS-001 §19.2] |
+| D-11 | Compiler host language, bootstrap strategy, pinned LLVM toolchain version, source-map emission and ARM64 macOS ABI details | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-09; §6.1; THEMIS-LANG-LDS-001 §19.2]; record DR-ARCH-D11 |
 | D-12 | Diagnostic schema ownership, versioned diagnostic code registry and severity and category enumerations | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-11; THEMIS-LANG-LDS-001 §19.2] |
-| D-13 | Standard-library cluster delivery scope and runtime-evolution levels relative to the V1 implementation profile | OPEN | THEMIS-ARCH-LANG-001 | [THEMIS-LANG-LDS-001 §19.2; THEMIS-ARCH-LANG-001 §18] |
+| D-13 | Standard-library cluster delivery scope and runtime-evolution levels relative to the V1 implementation profile | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-LANG-LDS-001 §19.2; THEMIS-ARCH-LANG-001 §11; §18; §19]; record DR-ARCH-D13 |
 | D-14 | Rule IDs for `not_applicable` applicability rules and the registry that issues them | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-11; §4.1] |
 | D-15 | Mutation-score pass threshold | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-8; §15; §20] |
 | D-16 | Definition of error-path coverage for assurance domain 9 | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-9; §6] |
@@ -315,6 +316,12 @@ Humans do not need to read source, but they must be able to inspect what is know
 
 ## 10. Changes in this version
 
+Changes in version 0.0.3 (PATCH, compatible):
+
+- Closed decisions D-11 and D-13 in §3 and added the record identifier to each `Reference` cell (records DR-ARCH-D11 and DR-ARCH-D13).
+- Added the runtime-evolution bullet to §2 Locked direction: hot-load, hot-reload and hot-swap are required from the start and all three levels belong to V1.
+- Updated the inventory versions in §1 to the 0.0.3 release set.
+
 Changes in version 0.0.2 (PATCH, compatible):
 
 - Closed decisions D-18, D-25, D-26 and D-27 in §3 and added the record identifier to each `Reference` cell (records DR-IDX-D18, DR-IDX-D25, DR-IDX-D26 and DR-IDX-D27).
@@ -342,3 +349,4 @@ Changes in version 0.0.1:
 |---|---|---|---|
 | 0.0.1 | 29 December 2026 | Initial SemVer baseline: versions reset to 0.0.1 under Semantic Versioning 2.0.0; file names drop the version suffix; no decision changed. | THEMIS-INDEX-001 |
 | 0.0.2 | 29 December 2026 | PATCH: closed D-18, D-25, D-26 and D-27 with decision records in `docs/decisions/`; recorded the version-bump convention and the decision registry in §6 and §1.2; aligned the inventory versions to the 0.0.2 release set. | THEMIS-INDEX-001 |
+| 0.0.3 | 29 December 2026 | PATCH: closed D-11 and D-13 with decision records DR-ARCH-D11 and DR-ARCH-D13; added the runtime-evolution bullet to §2 Locked direction; aligned the inventory versions to the 0.0.3 release set. | THEMIS-INDEX-001 |

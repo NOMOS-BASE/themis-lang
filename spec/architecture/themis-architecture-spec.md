@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.0.2  
+**Version:** 0.0.3  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -284,7 +284,13 @@ LLVM is the initial native backend. The first target is macOS ARM64 on Apple Sil
 
 LLVM is not the language specification. Language semantics are defined independently in the Language Specification and TIR.
 
-The host language of the V1 compiler, the bootstrap strategy and the pinned LLVM version are OPEN (OD-09). The pinned toolchain version MUST be recorded in the build provenance of every artifact (§13).
+The host language of the V1 compiler is Rust, a memory-safe host language, and the V1 compiler is non-self-hosted (D-11, record [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md)). The compiler is a reloadable unit from the first implementation slice: it carries a stable module ID, a generation ID and a versioned export table, and is reached through dispatch indirection with a reachability registry (§11, §18, §19).
+
+The build provenance of every artifact MUST record the seed compiler identity and its exact version, the minimum seed compiler version accepted for the release, and the pinned LLVM toolchain as an exact `major.minor.patch` release (§13). When MLIR is adopted the pin covers the LLVM/MLIR monorepo at the same revision. A toolchain pin update is a reviewed change with a rebuild-and-compare test; a floating latest toolchain MUST NOT be used.
+
+Self-hosting is a staged step after V1, opened by a written gate: stage0 seed to stage1, stage2 and stage3 with a same-result comparison, and diverse double-compiling as a periodic audit rather than a build path.
+
+The Apple ARM64 ABI profile, AAPCS64 with the Apple platform divergences, MUST be published as a normative companion artifact with an assembly-level conformance suite; the same suite gates any later backend (§6.4). Source maps MUST be emitted as DWARF 5 debug information and an ECMA-426 source map from one TIR source-span table, with no second span source.
 
 ### 6.2 Pipeline
 
@@ -574,7 +580,7 @@ V1 profile:
 - Source: ASCII-only agent-native source.
 - Semantic authority: versioned TIR.
 - Packages: local only; manifest and lock record required (schema OPEN, OD-06).
-- Runtime evolution: module-level load/reload first; process-generation replacement after core runtime.
+- Runtime evolution: hot-load, hot-reload and hot-swap are all in V1 (D-13, record [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)). The generation and swap contract is frozen from the first implementation slice; hot-load and hot-reload with two generations `current` and `old` are delivered at Slice 1; process-generation replacement, state migration and the external supervisor are implemented inside V1 before V1 acceptance. The compiler and every standard-library module delivered in V1 are reloadable units under the same model.
 - Distributed runtime: deferred.
 - Remote package registry: deferred.
 - Themis OS dependency: none.
@@ -605,6 +611,18 @@ Exit criteria: a recorded decision record selects one grammar and punctuation al
 - Establish semantic conformance tests.
 
 Exit criteria: deterministic parse, type check and TIR round trip for the supported subset. Verification: a parse twice on the same input yields identical output; a positive, negative, ambiguity and round-trip grammar suite passes; a TIR canonicalization round-trip corpus passes; the same input yields the same TIR hash twice.
+
+### Stage A1: Reloadable module foundation
+
+This stage starts immediately after Stage A and is separate from Stage F (D-13, record [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)).
+
+- Module loading with stable module ID, generation ID and versioned export table.
+- Dispatch indirection and generation IDs.
+- The compiler as a swappable module behind the same boundary.
+- Two generations `current` and `old` for hot-load and hot-reload.
+- Reachability registry with fail-closed behaviour: a third generation load while the old generation is reachable is rejected, and code is unloaded only when the registry confirms that no execution or handle can reach it.
+
+Exit criteria: a module built against the boundary is loaded as generation 1 and generation 2 while generation 1 still has a live stack frame; new calls enter generation 2 while the live frame completes on generation 1; a third load while the old generation is reachable is rejected without terminating live code; rollback to the previous generation is a switch of the current generation. Verification: load, generation-two, fail-closed third-load, unload-guard and rollback fixtures reported by the runtime-evolution foundation of §11.
 
 ### Stage B: Safety foundation
 
@@ -648,13 +666,15 @@ Exit criteria: reports are evidence-linked, revision-bound and unable to authori
 
 ### Stage F: Runtime evolution
 
-- Module loading.
-- Dispatch indirection.
-- Safe reclamation.
-- State migration.
-- External supervisor and process generations.
+- State migration contracts with `forward`, `reverse` or `irreversible` direction.
+- External supervisor with durable metadata, health checks and a recorded rollback target.
+- Process-generation replacement.
+- Full hot-swap execution inside V1, before V1 acceptance.
+- Change classification of body-only versus layout, export and signature change, checked by the verifier with stable error codes.
 
-Exit criteria: tested replacement and rollback without unloading live code or losing required durable state. Verification: replacement and rollback tests with a live stack frame, callback, thread and function reference; state migration contract tests; process-termination fault injection driven by the external supervisor.
+Module loading, dispatch indirection, generation IDs, the compiler as a swappable module and the fail-closed reachability registry are delivered in Stage A1; Stage F keeps the supervisor, process-generation replacement and state migration in full.
+
+Exit criteria: tested replacement and rollback without unloading live code or losing required durable state. Verification: replacement and rollback tests with a live stack frame, callback, thread and function reference; state migration contract tests covering forward, reverse and irreversible declarations; process-termination fault injection driven by the external supervisor.
 
 ## 20. Architecture acceptance criteria
 
@@ -747,3 +767,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 |---|---|---|---|
 | 0.0.1 | 29 December 2026 | Initial SemVer baseline: versions reset to 0.0.1 under Semantic Versioning 2.0.0; file names drop the version suffix; no decision changed. | THEMIS-ARCH-LANG-001 |
 | 0.0.2 | 29 December 2026 | PATCH: version header aligned to the 0.0.2 release set; no content change. | THEMIS-ARCH-LANG-001 |
+| 0.0.3 | 29 December 2026 | PATCH: closed D-11 and D-13 (records DR-ARCH-D11 and DR-ARCH-D13). §6.1 fixes the Rust memory-safe non-self-hosted host, seed and exact LLVM pin provenance, gated post-V1 self-hosting, the Apple ARM64 ABI profile companion artifact and one TIR span table for DWARF 5 and ECMA-426 source maps. §18 places hot-load, hot-reload and hot-swap in V1. §19 adds Stage A1 (reloadable module foundation after Stage A) and keeps Stage F for the supervisor, process-generation replacement and state migration. | THEMIS-ARCH-LANG-001 |

@@ -1,7 +1,7 @@
 # Themis Lang Build Plan
 
-**Status:** Draft — 0.0.1
-**Version:** 0.0.1
+**Status:** Draft — 0.0.2
+**Version:** 0.0.2
 **Date:** 29 December 2026
 **Scope:** V1 implementation program for Themis Lang: work packages, stage gates, decision gates, agent operating model, Definition of Ready, risks and change control.
 **Normative owners:** [THEMIS-LANG-LDS-001](../../spec/language/themis-language-design-spec.md) §3, §19, §20, §21; [THEMIS-ARCH-LANG-001](../../spec/architecture/themis-architecture-spec.md) §18, §19, §20, §23; [THEMIS-ASSURANCE-SPEC-001](../../spec/assurance/themis-assurance-spec.md) §20; [THEMIS-TRANSLATION-SPEC-001](../../spec/translation/themis-translation-spec.md) §14; [THEMIS-INDEX-001](../../spec/documentation-index.md) §3, §6, §8.
@@ -10,13 +10,13 @@ This plan is non-normative. Where it conflicts with a normative specification, t
 
 ## Purpose and status
 
-This plan turns the specification set at version 0.0.1 into an ordered, completion-driven implementation program. It states what the V1 program delivers, in which order, what makes each step complete and how a completion claim is checked. It is a planning companion to the specification set and is not normative.
+This plan turns the specification set at version 0.0.2 into an ordered, completion-driven implementation program. It states what the V1 program delivers, in which order, what makes each step complete and how a completion claim is checked. It is a planning companion to the specification set and is not normative.
 
 - [THEMIS-ARCH-LANG-001 §19] is the authoritative technical implementation order. Where this plan and that section differ in stage order or stage exit criteria, [THEMIS-ARCH-LANG-001 §19] governs ([THEMIS-INDEX-001 §8]).
 - [THEMIS-LANG-LDS-001 §20], [THEMIS-ARCH-LANG-001 §20], [THEMIS-ASSURANCE-SPEC-001 §20] and [THEMIS-TRANSLATION-SPEC-001 §14] own the acceptance criteria that the gates in this plan require.
 - The authoritative decision register remains [THEMIS-INDEX-001 §3]. This plan references OPEN rows and changes none of them.
 
-Status is Draft — 0.0.1. No stage is declared complete by this document. A stage completes only when the gate that closes it passes with its evidence attached (see Stage gates).
+Status is Draft — 0.0.2. No stage is declared complete by this document. A stage completes only when the gate that closes it passes with its evidence attached (see Stage gates).
 
 Companion plans, all non-normative and at version 0.0.1:
 
@@ -46,7 +46,7 @@ The V1 implementation profile is fixed by [THEMIS-ARCH-LANG-001 §18] and is not
 | Verification | Static-first; runtime checks supplemental and explicit | X-04; [THEMIS-ASSURANCE-SPEC-001 §5] |
 | Promotion | Independent policy engine, fail-closed by default | X-05; [THEMIS-ASSURANCE-SPEC-001 §17] |
 | Packages | Local packages only; manifest and lock record required | X-02; D-09 |
-| Runtime evolution | Module-level load and reload first; process-generation replacement after the core runtime | [THEMIS-ARCH-LANG-001 §11, §18] |
+| Runtime evolution | Hot-load, hot-reload and hot-swap all in V1; generation and swap contract frozen from Slice 1; hot-swap execution inside V1 before V1 acceptance (D-13, record DR-ARCH-D13) | [THEMIS-ARCH-LANG-001 §11, §18, §19] |
 
 A V1 release is reached only when the acceptance gates GATE-09, GATE-10, GATE-11 and GATE-12 pass. No 1.0.0 version of any specification exists, and this plan does not set one.
 
@@ -57,8 +57,8 @@ The following items are outside V1 and outside this plan:
 - A distributed runtime. Deferred by [THEMIS-ARCH-LANG-001 §18].
 - A remote package registry, and the signing or transparency infrastructure a registry needs. Deferred by [THEMIS-ARCH-LANG-001 §13, §18]. Local resolution and the lock record are the V1 trust root.
 - A Themis OS or any operating-system dependency ([THEMIS-ARCH-LANG-001 §18]).
-- A self-hosted compiler in V1. The default position is a non-self-hosted compiler built from a pinned toolchain; the host choice is D-11.
-- A fully verified compiler in V1. Preservation for critical passes is a declared mechanism plus a TCB entry ([THEMIS-ARCH-LANG-001 §6.3]).
+- A self-hosted compiler in V1. The V1 compiler is non-self-hosted, built from a pinned toolchain in the memory-safe host language fixed by D-11 (record DR-ARCH-D11). In V1, self-evolve means self-replacement of compiler modules through hot-swap and a rebuild from the pinned toolchain; full self-hosting is post-V1 under a written gate.
+- A fully verified compiler in V1. Preservation for critical passes is a declared mechanism plus a TCB entry ([THEMIS-ARCH-LANG-001 §6.3]). Every pass without a declared preservation check must be named in the TCB manifest; nothing is trusted implicitly.
 - Dependent types, refinement types, information-flow control labels, user-defined algebraic effect handlers with resumable continuations, trait specialization, negative implementations and preemptive cancellation as V1 core features. None of these is a V1 requirement; any addition is an O-14 scope decision.
 - Human readability of source as a design objective ([THEMIS-INDEX-001 §2]; L-02).
 - Calendar schedules. No date is a completion criterion in this plan.
@@ -348,8 +348,9 @@ The plan has 21 work packages, WP-01 to WP-21, across Stage 0 to Stage F and the
 - **Depends on:** WP-11, WP-12, WP-18.
 - **Exit criteria (measurable):** replacement and rollback tests pass with a live stack frame, callback, thread and function reference; no code is unloaded while any execution can still reach it; state migration contract tests pass; process-termination fault injection driven by the external supervisor recovers with required durable state intact; the limitation of rollback for side effects already performed is documented.
 - **Evidence:** replacement and rollback report; state migration contract report; fault-injection report.
-- **Open decisions that block exit:** D-13, D-05, O-09.
+- **Open decisions that block exit:** D-05, O-09.
 - **Gate:** GATE-08.
+- **Re-map by DR-ARCH-D13 (record DR-ARCH-D13):** the module loading, dispatch indirection, generation ID, compiler-as-swappable-module and reachability foundation is delivered in Stage A1 of [THEMIS-ARCH-LANG-001 §19], immediately after Stage A; this work package keeps the external supervisor, process-generation replacement and state migration in full, and its content is unchanged.
 
 ### WP-20 — Packages, manifest, lock record and reproducible builds
 
@@ -513,6 +514,10 @@ Implementation work starts only when every item below is true and its check has 
 | 10. Repository operations | The worktree and micro-commit conventions of `CONTRIBUTING.md` apply, and the review and approval rule for changes to `spec/` is stated. | Manual: process review. |
 | 11. Risk register current | Each top risk of `docs/plan/risk-register.md` has an owner role and a trigger and response. | Manual: register review. |
 | 12. No calendar criterion | No plan document uses a calendar date as a completion criterion. | Manual: plan review. |
+| 13. Reloadable module boundary | The compiler builds a module that carries a stable module ID, a generation ID and a versioned export table (record DR-ARCH-D13). | Automatic: build and module inspection test. Manual: module-boundary review. |
+| 14. Live hot-load and hot-reload | Hot-load and hot-reload run at least minimally on a process that is already running, with two generations `current` and `old`. | Automatic: load and reload fixtures on a live process. |
+| 15. Reachability-guarded unload | Code and metadata are unloaded only when the reachability registry confirms that no execution or handle can still reach the generation. | Automatic: unload-guard negative fixture. |
+| 16. Rollback by generation switch | Rollback to the previous generation is a switch of the current generation, not a rebuild. | Automatic: rollback fixture. |
 
 ## Risks and change control
 
@@ -540,7 +545,7 @@ Change control for this plan follows [THEMIS-INDEX-001 §6] by analogous scope:
 - A change to human-facing claims, translator profiles, TCTL or report schemas requires a Translation Specification update, claim validation tests and a TCTL registry update where needed ([THEMIS-INDEX-001 §6]). Affected work package: WP-17.
 - A change to component boundaries, the compiler pipeline, the TIR schema or canonical serialization, runtime lifecycle or agent APIs requires an Architecture Specification update, interface and integration tests, and a compatibility review against all affected specifications ([THEMIS-INDEX-001 §6]). When the TIR schema, the canonical serialization or the hash algorithm changes, the review also covers the assurance claim and evidence model, the translation claim and report schemas, and the TIR hash compatibility tests ([THEMIS-INDEX-001 §6]).
 - A cross-domain change updates all affected documents and compatibility records, names the affected acceptance criteria and conformance test IDs, updates cross-references and decision rows, and adds a revision-history entry to every changed document ([THEMIS-INDEX-001 §6]).
-- The version of this plan follows `spec/compatibility/versioning-policy.md`. The plan stays at 0.0.1 until a change record bumps it.
+- The version of this plan follows `spec/compatibility/versioning-policy.md`. The plan stays at its current version and is revised by a change record.
 
 ## Open items for the project owner
 
@@ -562,3 +567,4 @@ The following items need an owner decision before the affected part of this plan
 | Version | Status | Change | Authority |
 |---|---|---|---|
 | 0.0.1 | Draft | Initial build plan: goals and scope, planning principles, baseline and versioning, 21 work packages, 12 stage gates, decision gates for the 44 open decisions, agent operating model, Definition of Ready, risks and change control. | This document; non-normative |
+| 0.0.2 | Draft | D-11 and D-13 closed by records DR-ARCH-D11 and DR-ARCH-D13: V1 target runtime-evolution row places hot-load, hot-reload and hot-swap in V1; non-goals define self-evolve in V1 and require the TCB manifest to name every pass without a declared preservation check; Definition of Ready items 13 to 16 added (reloadable module boundary, live hot-load and hot-reload, reachability-guarded unload, rollback by generation switch); WP-19 re-mapped with unchanged content. | This document; non-normative |
