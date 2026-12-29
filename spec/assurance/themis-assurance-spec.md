@@ -1,7 +1,7 @@
 # Themis Assurance Specification
 
 **Document ID:** THEMIS-ASSURANCE-SPEC-001  
-**Version:** 0.0.13  
+**Version:** 0.0.14  
 **Status:** Normative assurance architecture baseline  
 **Date:** 29 December 2026  
 **Authority:** Verification obligations, evidence, trust boundaries and promotion policy
@@ -401,8 +401,13 @@ The verifier MUST:
 - Avoid treating compiler metadata as proof unless independently checked.
 
 The compiler MUST provide source-to-TIR and TIR-to-artifact provenance. Critical compiler
-transformations SHOULD use translation validation. Each profile MUST declare which
-critical transformations are covered by translation validation or another declared
+transformations carry the per-pass preservation contract of decision D-05 (record
+[DR-ARCH-D05](../../docs/decisions/DR-ARCH-D05.md)) and [THEMIS-ARCH-LANG-001 §6.3]:
+differential execution against the reference TIR evaluator is mandatory for every
+critical TIR-to-TIR pass; bounded SMT translation validation (Alive2-style) applies where
+a validator exists and its result, including an alive-tv run in CI, is an evidence kind
+distinct from proof; TIR-to-LLVM lowering and LLVM passes are explicit TCB members. Each
+profile MUST declare which critical transformations are covered by a declared
 preservation check, and transformations not covered MUST be listed in the TCB (§11).
 
 The verifier's independent scope and the split of obligations between compiler and
@@ -411,32 +416,57 @@ definition of the split is tracked as an open item in §21.
 
 ## 11. Trusted computing base
 
-The assurance specification MUST enumerate the TCB for each assurance profile.
+The assurance specification MUST enumerate the trusted computing base (TCB) for each
+assurance profile. The composition per profile is fixed by decision D-06 (record
+[DR-ASR-D06](../../docs/decisions/DR-ASR-D06.md)); this section states it and fixes the
+manifest format.
 
-Potential TCB elements include:
-- Parser and decoder components where their output is trusted.
-- Semantic verifier and proof checker.
-- Proof assistant kernel, if used.
-- Compiler components not covered by translation validation.
-- Runtime primitives and trusted standard-library modules.
-- Operating system, firmware, drivers and hardware.
-- Cryptographic and signing infrastructure.
+Each profile publishes its own TCB manifest; there is no single universal TCB shared
+across profiles. Every profile lists at least:
+- Canonical TIR decoder (bounded decoding and canonical-form check).
+- Independent verifier with its rule set and version (§5.2, D-03).
+- Proof-checker kernel, where a proof path is used; the logic and kernel choice remains
+  OPEN (D-17).
+- Policy engine (§17) and decision-record emitter (§17.1), fail-closed and separate from
+  the compiler and the translator.
+- Compiler components and passes not covered by a declared preservation check (D-05,
+  record [DR-ARCH-D05](../../docs/decisions/DR-ARCH-D05.md)).
+- Runtime-evolution components: module loader, generation-ID allocator, reachability
+  registry, migration-contract validator and supervisor (D-13, record
+  [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)).
 
-The TCB MUST be minimized, versioned and auditable. Components outside the TCB are not
-automatically safe; they are subject to explicit interface contracts and runtime
+Profile rules:
+- The development profile MAY carry unvalidated compiler passes and the pinned LLVM
+  toolchain (including TIR-to-LLVM lowering and LLVM passes, D-05) in its TCB; each such
+  entry is recorded in the manifest with its justification.
+- The staging and production profiles MUST validate each such entry or explicitly accept
+  it as a TCB entry with a recorded justification and independent approval; no entry is
+  inherited from the development profile without that validation or acceptance.
+
+Assumption records (not TCB members by default):
+- The host toolchain, the pinned LLVM toolchain, the seed compiler, the operating system,
+  hardware and cryptographic infrastructure are explicit assumption records under §12
+  with recorded provenance.
+- They are TCB members only when a profile supplies evidence; an assumption not accepted
+  by the profile's promotion policy is treated as unknown for a mandatory obligation.
+
+The TCB MUST be minimized, versioned and auditable. A profile adds a TCB member only
+with a recorded justification and independent approval. Components outside the TCB are
+not automatically safe; they are subject to explicit interface contracts and runtime
 containment.
 
 Each profile MUST publish a TCB manifest whose records carry: component identity, version,
-content hash, role in the assurance chain, and justification for inclusion in the TCB. The
+content hash, role in the assurance chain and justification for inclusion in the TCB. The
 TCB manifest hash MUST be recorded in the assurance package (§8.1). Compiler passes not
 covered by a declared preservation check MUST appear in the TCB manifest.
 
+The compiler is never authoritative for its own claims. A compiler MUST NOT write its own
+TCB entry, its evidence, the promotion policy or the promotion decision; evidence is
+produced independently by the verifier (§10), the preservation contracts of D-05 and the
+frozen-corpus suites.
+
 No claim may imply that an external OS, driver, firmware or hardware component has been
 formally verified unless evidence exists.
-
-The exact TCB composition for each assurance profile is an open decision
-(`[THEMIS-INDEX-001 §7]`); this section fixes the manifest format only and does not fix
-composition.
 
 ## 12. Assumptions and external boundaries
 
@@ -673,8 +703,11 @@ silently applied; each references the owning document where a decision is requir
 - O-2: Verifier independent scope (full re-typecheck/ownership check versus structural validation plus declared obligations). §5.2 requires the split to be declared, not fixed. **Closed by decision D-03 (record [DR-ASR-D03](../../docs/decisions/DR-ASR-D03.md)); the closed V1 verifier obligation set is recorded in §5.2.** Owner: Assurance/Architecture.
 - O-3: Memory model, atomic ordering set and verified concurrency subset for V1. §13
   requires declaration; the choice is OPEN. Owner: Language Design/Architecture.
-- O-4: Exact TCB composition per assurance profile (`[THEMIS-INDEX-001 §7]`); §11 fixes
-  manifest format only. Owner: Assurance.
+- O-4: Exact TCB composition per assurance profile (`[THEMIS-INDEX-001 §7]`); §11 fixed
+  manifest format only before closure. **Closed by decision D-06 (record
+  [DR-ASR-D06](../../docs/decisions/DR-ASR-D06.md)); the per-profile TCB composition,
+  runtime-evolution components, assumption records and the compiler-not-authoritative
+  rule are recorded in §11.** Owner: Assurance.
 - O-5: Detailed promotion profiles for development, staging and production
   (`[THEMIS-INDEX-001 §7]`); §17.2 defines only the `default` profile. Owner: Assurance.
 - O-6: Promotion policy serialization format and policy language (§17.1). Owner:
@@ -685,7 +718,10 @@ silently applied; each references the owning document where a decision is requir
   threshold is undecided. Owner: Assurance/QA.
 - O-9: Definition of error-path coverage for domain 9 (§6). Owner: Language Design.
 - O-10: Whether a declared preservation mechanism (translation validation or differential
-  execution) is mandatory for critical compiler passes in V1; currently SHOULD in §10.
+  execution) is mandatory for critical compiler passes in V1; the prior baseline was
+  SHOULD in §10. **Closed by decision D-05 (record
+  [DR-ARCH-D05](../../docs/decisions/DR-ARCH-D05.md)); §10, §11 and
+  [THEMIS-ARCH-LANG-001 §6.3] record the per-pass preservation contract.**
   Owner: Architecture/Assurance.
 - O-11: Definition of rule IDs for `not_applicable` applicability rules and the registry
   that issues them (§4.1). Owner: Assurance.

@@ -25,6 +25,34 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.14] - 2026-12-29
+
+Decision-closure release for the per-pass preservation contract of critical compiler passes and the per-profile trusted computing base composition. No implementation exists in this release; no previously DECIDED value changed.
+
+### Added
+
+- Decision record `docs/decisions/DR-ARCH-D05.md` (per-pass preservation contract for critical TIR-to-TIR passes: mandatory differential execution against the reference TIR evaluator on the frozen corpus; bounded SMT translation validation Alive2-style where a validator exists; TIR-to-LLVM lowering and LLVM passes as explicit TCB members; alive-tv in CI as an evidence kind distinct from proof; every uncovered pass named in the TCB manifest; no fully verified compiler such as CompCert or CakeML in V1; alternatives, test corpus `PRES-*`, `not_applicable` agent task benchmark with reason and E11 evidence, implementation cost, correctness and safety analysis recorded).
+- Decision record `docs/decisions/DR-ASR-D06.md` (minimal explicit TCB per assurance profile: canonical TIR decoder, independent verifier, proof-checker kernel where used, policy engine, decision-record emitter, uncovered compiler passes and the runtime-evolution components of DR-ARCH-D13 — module loader, generation-ID allocator, reachability registry, migration-contract validator and supervisor; development profile may carry unvalidated passes and the pinned LLVM toolchain in the TCB, staging and production validate or explicitly accept each entry; host toolchain, LLVM pin, seed compiler, OS, hardware and crypto as assumption records with provenance; published TCB manifest with identity, version, content hash, role and justification and its hash bound into the assurance package; the compiler is never authoritative for its own claims; alternatives, test corpus `TCB-*`, `not_applicable` agent task benchmark with reason and E11/E12/E19/E20 evidence, implementation cost, correctness and safety analysis recorded).
+
+### Changed
+
+- `spec/architecture/themis-architecture-spec.md` §6.3 fixes the per-pass preservation contract (mandatory differential execution, bounded SMT translation validation where a validator exists, TIR-to-LLVM lowering and LLVM passes as explicit TCB members, alive-tv in CI as an evidence kind distinct from proof, uncovered passes named in the TCB manifest, no fully verified compiler in V1); §19 Stage C, §23.1 OD-04 and §23.3 record the closure of D-05 and D-06; revision-history row 0.0.14 added.
+- `spec/assurance/themis-assurance-spec.md` §10 binds critical compiler transformations to the D-05 per-pass preservation contract; §11 fixes the per-profile TCB composition, the development/staging/production profile rules, assumption records for host toolchain, LLVM pin, seed compiler, OS, hardware and crypto, the TCB manifest fields and the rule that the compiler is never authoritative for its own claims; §21 O-4 and O-10 record the closure of D-06 and D-05.
+- `spec/documentation-index.md` §3 rows D-05 and D-06 are DECIDED with their record identifiers; §1.1 TCB artifact row, §7 and §10 updated; version header, release-set line and §1 inventory aligned to 0.0.14.
+- `docs/plan/open-decisions.md` rows D-05 and D-06 are DECIDED and the counts, domain and gate tables reflect 17 open rows; `docs/decisions/README.md` records table extended.
+- Release-set version 0.0.14 in the headers of all six specification documents.
+
+### Compatibility record
+
+- Release-set version: 0.0.14. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change: closure of two OPEN decisions, recorded in decision records).
+- Incompatible changes: none. No specification clause, decision value, public syntax, schema, status or diagnostic was removed or redefined; D-05 and D-06 were OPEN and are now fixed. No DECIDED row (including L-03) was reopened.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/architecture/themis-architecture-spec.md` (THEMIS-ARCH-LANG-001, revision-history row 0.0.14, §6.3, §19, §23.1, §23.3, §24); `spec/assurance/themis-assurance-spec.md` (THEMIS-ASSURANCE-SPEC-001, §10, §11, §21 O-4 and O-10); `spec/documentation-index.md` (THEMIS-INDEX-001, revision-history row 0.0.14, §1.1, §3, §7, §10, header and §1). The `Version` headers of THEMIS-LANG-LDS-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.14 with no content change.
+- Conformance test IDs and acceptance criteria: `PRES-01` to `PRES-09`, `TCB-BASE-01`, `TCB-RT-01`, `TCB-DEV-01`, `TCB-STG-01`, `TCB-PRD-01`, `TCB-DELTA-01`, `TCB-MAN-01`, `TCB-HASH-01`, `TCB-ASM-01`, `TCB-AUTH-01`, `TCB-SIZE-01`, `E11`, `E12`, `E19`, `E20`; the Stage C exit criterion on preservation, the Stage E exit criterion on TCB reporting, AC-07 and conformance criterion 8 of THEMIS-ASSURANCE-SPEC-001 §20 are unblocked. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: D-05 and D-06 closed as DECIDED (records DR-ARCH-D05 and DR-ASR-D06); no other decision status changed.
+- Approval: approver role `maintainer`.
+
 ## [0.0.13] - 2026-12-29
 
 Decision-closure release for the VM bytecode format and the compiler/verifier obligation split. No implementation exists in this release; no previously DECIDED value changed.

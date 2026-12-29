@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.0.13  
+**Version:** 0.0.14  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -330,15 +330,17 @@ The compiler MUST preserve a mapping from source entities to TIR entities and ge
 
 Optimization MUST preserve language semantics.
 
-Critical transformations SHOULD use:
-- Translation validation.
-- Differential execution against a reference evaluator.
-- Property-based tests.
-- Proof-producing transformations where practical.
+The preservation mechanism for critical passes is fixed by decision D-05 (record [DR-ARCH-D05](../../docs/decisions/DR-ARCH-D05.md)). Every critical TIR-to-TIR pass carries a **per-pass preservation contract**: the pass identity and version, the preservation contract it claims, the mechanism that discharges it and the evidence produced by that mechanism. A pass that cannot show its preservation evidence does not get promoted.
 
-An optimization MUST NOT remove required runtime checks unless the compiler proves the checked condition always holds under the relevant assumptions.
+The per-pass preservation contract is:
+- **Differential execution against the reference TIR evaluator is mandatory for every critical TIR-to-TIR pass.** The frozen corpus runs through the reference TIR evaluator and through the pass; any disagreement blocks the release. The oracle input stays inside the defined-behaviour boundary of TIR.
+- **Bounded SMT translation validation (Alive2-style) where a validator exists.** It checks each transformation instance automatically under a resource bound and may miss a bug; it supplements and never replaces differential execution. The validator and the IR semantics it checks are TCB members.
+- **TIR-to-LLVM lowering and LLVM passes are explicit TCB members.** TIR-level evidence does not cover the lowering or LLVM's own passes; both are named in the TCB manifest ([THEMIS-ASSURANCE-SPEC-001 §11](../../spec/assurance/themis-assurance-spec.md)), and the pinned LLVM toolchain is an assumption record with provenance.
+- **Bounded translation validation on the LLVM side (alive-tv in CI) is an evidence kind distinct from proof.** It is recorded as bounded translation-validation evidence, never as a proof or a static analysis verdict; a pass or IR shape it does not cover stays in the TCB manifest.
+- **Every pass not covered by a declared preservation mechanism MUST be named in the TCB manifest** of the profile under [THEMIS-ASSURANCE-SPEC-001 §11](../../spec/assurance/themis-assurance-spec.md), with its justification. The fallback is explicit and per pass.
+- **No fully verified compiler (CompCert/CakeML-style) in V1.** It is a post-V1 gate, not a V1 build option.
 
-The preservation mechanism required for V1 critical passes (translation validation, differential execution or proof) and the resulting V1 trusted computing base composition are OPEN (OD-04). If no preservation mechanism is implemented for a pass, the compiler components of that pass MUST be recorded in the trusted computing base under THEMIS-ASSURANCE-SPEC-001 §11.
+Property-based tests and proof-producing transformations where practical MAY supplement the contract but do not replace it. An optimization MUST NOT remove required runtime checks unless the compiler proves the checked condition always holds under the relevant assumptions.
 
 ### 6.4 Future backend
 
@@ -661,7 +663,7 @@ Exit criteria: positive and negative test suites demonstrate rejection of invali
 - Debug and source mapping.
 - Differential and translation validation.
 
-Exit criteria: representative programs compile and execute with semantics matching the reference model. Verification: differential execution against the reference evaluator passes on the corpus; at least one preservation mechanism is applied to critical passes, or the compiler passes are recorded in the TCB (OD-04); end-to-end native execution passes on macOS Apple Silicon ARM64.
+Exit criteria: representative programs compile and execute with semantics matching the reference model. Verification: differential execution against the reference evaluator passes on the corpus; every critical TIR-to-TIR pass carries the per-pass preservation contract of D-05 (record [DR-ARCH-D05](../../docs/decisions/DR-ARCH-D05.md)) and TIR-to-LLVM lowering and LLVM passes are named in the TCB manifest; end-to-end native execution passes on macOS Apple Silicon ARM64.
 
 ### Stage D: Agent toolchain
 
@@ -747,7 +749,7 @@ No decision recorded in the architecture baseline is changed by this revision. P
 - OD-01 TIR canonical serialization and hash algorithm. Owner: Architecture §7.2. Status: DECIDED by D-01, record [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md).
 - OD-02 Division of static obligations between compiler checks and independent verifier checks: independent re-check of types and ownership, or structural validation plus declared obligations. Owner: Assurance (THEMIS-ASSURANCE-SPEC-001 §5, §10) with Architecture §5.5. Status: DECIDED by D-03, record [DR-ASR-D03](../../docs/decisions/DR-ASR-D03.md).
 - OD-03 Memory model, atomic ordering set and verified concurrency subset for V1. Owner: Language Design (THEMIS-LANG-LDS-001 §10) with Architecture §10. Status: OPEN.
-- OD-04 Preservation mechanism for critical optimization passes in V1 and the resulting TCB composition. Owner: Architecture §6.3 with Assurance §11. Status: OPEN. Until decided, the fallback in §6.3 applies: passes without a preservation mechanism are recorded in the TCB.
+- OD-04 Preservation mechanism for critical optimization passes in V1 and the resulting TCB composition. Owner: Architecture §6.3 with Assurance §11. Status: DECIDED by D-05 and D-06, records [DR-ARCH-D05](../../docs/decisions/DR-ARCH-D05.md) and [DR-ASR-D06](../../docs/decisions/DR-ASR-D06.md).
 - OD-05 Enumeration of the V1 supported subset. Owner: Language Design (THEMIS-LANG-LDS-001 §20) with Architecture §18 and §19. Status: OPEN. Blocks: Stage A and Stage B exit criteria.
 - OD-06 On-disk schema of the V1 package manifest and lock record. Owner: Architecture §13. Status: DECIDED by D-09, record [DR-ARCH-D09](../../docs/decisions/DR-ARCH-D09.md).
 - OD-07 Machine-readable promotion policy schema, decision record schema, audit location and the promotion profiles for development, staging and production. Owner: Assurance (THEMIS-ASSURANCE-SPEC-001 §17). Status: OPEN. Architecture §5.8 requires the policy engine to consume and produce these.
@@ -765,7 +767,7 @@ No decision recorded in the architecture baseline is changed by this revision. P
 
 ### 23.3 Proposals not adopted in this revision
 
-- Making translation validation or differential execution a MUST for critical passes in §6.3 would change a baseline decision; it is recorded as OD-04 and the baseline SHOULD level is kept.
+- Making translation validation, differential execution or bounded translation validation a MUST for critical passes in §6.3 was recorded as OD-04 and is now fixed by D-05 (record [DR-ARCH-D05](../../docs/decisions/DR-ARCH-D05.md)); the per-pass preservation contract replaces the baseline SHOULD level.
 - Removing the TIR content list from THEMIS-LANG-LDS-001 §15 is outside the authority of this specification; §7.1 instead declares this section the single normative definition of the TIR schema, consistent with the authority table of THEMIS-LANG-LDS-001 §0.2. Synchronisation of the Language Design Specification is left to that document's owner.
 - Proposals that add fields to claim, evidence, report or TCTL schemas belong to THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 and are not adopted in this document.
 
@@ -780,6 +782,7 @@ No decision recorded in the architecture baseline is changed by this revision. P
 - §5.10 adds the authority boundaries matrix with negative-test requirements; §5.1 requires a schema version and a request ID on every request and response.
 - §19 and §20 add a named verification method to each stage exit criterion and each acceptance criterion, and §19 states the authoritative technical implementation order.
 - §8.2 and §8.3 fix the verified VM bytecode model (typed stack-based instruction set, structured control flow, validation at load time, versioned container sections/chunks with strippable debug chunks, generation identity, decoder and validator in the TCB, VM as candidate sandbox and differential oracle) and record the closure of D-02. §5.5 and §23.1 record the closure of D-03 and the closed V1 verifier obligation set.
+- §6.3 fixes the per-pass preservation contract for critical TIR-to-TIR passes (mandatory differential execution against the reference TIR evaluator, bounded SMT translation validation where a validator exists, TIR-to-LLVM lowering and LLVM passes as explicit TCB members, alive-tv in CI as an evidence kind distinct from proof, uncovered passes named in the TCB manifest, no fully verified compiler in V1) and records the closure of D-05; §19 Stage C and §23.1 OD-04 record the closure of D-05 and D-06.
 
 ## 25. Revision history
 
@@ -790,3 +793,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | 0.0.3 | 29 December 2026 | PATCH: closed D-11 and D-13 (records DR-ARCH-D11 and DR-ARCH-D13). §6.1 fixes the Rust memory-safe non-self-hosted host, seed and exact LLVM pin provenance, gated post-V1 self-hosting, the Apple ARM64 ABI profile companion artifact and one TIR span table for DWARF 5 and ECMA-426 source maps. §18 places hot-load, hot-reload and hot-swap in V1. §19 adds Stage A1 (reloadable module foundation after Stage A) and keeps Stage F for the supervisor, process-generation replacement and state migration. | THEMIS-ARCH-LANG-001 |
 | 0.0.4 | 29 December 2026 | PATCH: closed D-01, D-10 and D-09 (records DR-ARCH-D01, DR-ARCH-D10 and DR-ARCH-D09). §7.1 fixes canonical TIR as CFG with typed SSA values and explicit regions and blocks, separate from optimizer normal forms, reserves the generation ID and versioned export fields from the first schema version, and records the `spec/tir/` publication and bump procedure. §7.2 fixes deterministic CBOR as the hashed form, JCS as review projection only, the hash-input formula and the `{canonicalization_version, hash_algorithm, digest}` record with SHA-256 default and BLAKE3 allowed. §13 fixes the versioned manifest and lock record, separate `schema_version`, MVS resolver with the resolved build list pinned in the lock, content-addressed immutable store, yank without deletion, SLSA-style build provenance with a reserved attestation field, and one shared source-revision identifier. | THEMIS-ARCH-LANG-001 |
 | 0.0.13 | 29 December 2026 | PATCH: closed D-02 and D-03 (records DR-ARCH-D02 and DR-ASR-D03). §8.2 fixes the typed stack-based bytecode validated at load time, structured control flow, versioned container sections/chunks with strippable debug chunks, generation identity, decoder and validator in the TCB and the VM dual role as candidate sandbox and differential oracle; §8.3 binds JIT to load-time-validated bytecode; §5.5 and §23.1 record the closure of D-03. | THEMIS-ARCH-LANG-001 |
+| 0.0.14 | 29 December 2026 | PATCH: closed D-05 and D-06 (records DR-ARCH-D05 and DR-ASR-D06). §6.3 fixes the per-pass preservation contract for critical TIR-to-TIR passes: mandatory differential execution against the reference TIR evaluator, bounded SMT translation validation where a validator exists, TIR-to-LLVM lowering and LLVM passes as explicit TCB members, alive-tv in CI as an evidence kind distinct from proof, every uncovered pass named in the TCB manifest and no fully verified compiler in V1; §19 Stage C and §23.1 OD-04 record the closure. | THEMIS-ARCH-LANG-001 |
