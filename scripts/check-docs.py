@@ -289,13 +289,38 @@ def check_documentation_index(root: str, files: list) -> list:
     return failures
 
 
+def release_set_paths(root: str) -> set:
+    """Return the release-set document paths from the INDEX inventory table.
+
+    Only the six documents in the inventory table are release-set members.
+    Companion artifacts (for example spec/tir/) sit in a later subsection and
+    carry their own version, so they are excluded here.
+    """
+    if not os.path.isfile(os.path.join(root, DOC_INDEX_PATH)):
+        return set()
+    paths = set()
+    in_inventory = False
+    for line in read_text(root, DOC_INDEX_PATH).splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith("#") and DOC_INDEX_HEADING in line:
+            in_inventory = True
+            continue
+        if not in_inventory:
+            continue
+        if stripped.startswith("#"):
+            break
+        if stripped.startswith("|"):
+            for match in DOC_INDEX_PATH_RE.finditer(stripped):
+                paths.add(match.group(0))
+    return paths
+
+
 def check_release_set_version(root: str, files: list) -> list:
-    """Rule 7: spec headers, index version and release-set line agree on one version."""
+    """Rule 7: release-set spec headers, index version and release-set line agree."""
     failures = []
     spec_versions = {}
-    for rel in sorted(
-        f for f in files if f.startswith(SPEC_DIR_PREFIX) and f.endswith(".md")
-    ):
+    in_release_set = release_set_paths(root)
+    for rel in sorted(f for f in files if f in in_release_set):
         text = read_text(root, rel)
         match = SPEC_VERSION_LINE_RE.search(text)
         if match is not None:
@@ -891,6 +916,52 @@ def self_test() -> int:
             }
         )
         expect(results, "release-set-version", True, "does not match index version")
+
+    @register("rule 7 ignores companion artifacts outside the release-set inventory")
+    def _rule7_companion():
+        companion = VALID_SPEC.replace("EXAMPLE-SPEC-001", "EXAMPLE-TIR-SCHEMA-001")
+        companion = companion.replace("**Version:** 0.0.1", "**Version:** 0.0.9")
+        index = (
+            VALID_INDEX
+            + "**Release set:** Language 0.0.1, Index 0.0.1\n\n"
+            "### 1.1 Companion artifacts\n\n"
+            "| Artifact | Location |\n"
+            "|---|---|\n"
+            "| TIR schema | `spec/tir/themis-tir-schema.md` |\n"
+        )
+        results = checks_for(
+            {
+                "spec/guide.md": VALID_SPEC,
+                "spec/tir/themis-tir-schema.md": companion,
+                "spec/documentation-index.md": index,
+            }
+        )
+        expect(results, "release-set-version", False)
+        expect(results, "spec-metadata", False)
+
+    @register("rule 7 still fails a mismatched release-set document")
+    def _rule7_release_set_member():
+        index = (
+            "# Documentation Index\n\n"
+            "**Document ID:** EXAMPLE-INDEX-001  \n"
+            "**Version:** 0.0.1  \n"
+            "**Status:** Draft  \n\n"
+            "## 1. Document inventory\n\n"
+            "| Document | Repository path |\n"
+            "|---|---|\n"
+            "| Language Design Specification | "
+            "`spec/language/themis-language-design-spec.md` |\n"
+            "| Documentation Index | `spec/documentation-index.md` |\n"
+        )
+        mismatched = VALID_SPEC.replace("**Version:** 0.0.1", "**Version:** 0.0.2")
+        results = checks_for(
+            {
+                "spec/language/themis-language-design-spec.md": mismatched,
+                "spec/documentation-index.md": index,
+            }
+        )
+        expect(results, "release-set-version", True, "does not match index version")
+        expect(results, "spec-metadata", False)
 
     @register("rule 8 passes when the decision register and records agree")
     def _rule8_pass():
