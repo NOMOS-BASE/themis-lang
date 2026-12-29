@@ -1,7 +1,7 @@
 # Themis grammar experiment plan
 
-**Status:** Draft — 0.0.1
-**Version:** 0.0.1
+**Status:** Draft — 0.0.2
+**Version:** 0.0.2
 **Date:** 29 December 2026
 **Authority:** Plan for the ANS grammar and punctuation experiment required by THEMIS-LANG-LDS-001 §3.4 and §20 AC-12.
 **Owner:** Language design (THEMIS-LANG-LDS-001).
@@ -72,6 +72,8 @@ All metrics are computed per run and aggregated per candidate and task tier. Eve
 | Verification and build cost | Compiler and verifier CPU time and peak memory per run. | seconds, MB |
 | End-to-end verified task cost | Headline score: tokens plus weighted wall-clock time plus repair iterations for a verified result. Failures count as the full budget with no credit. | composite |
 
+In the Stage 0 run (the grammar experiment run executed before the Stage A compiler exists), First-pass semantic verification rate, End-to-end verified task cost, the behavioral part of Regression rate and the semantic part of Verification and build cost are recorded as `N/A — requires Stage A compiler`; Token cost is measured to the first parse/schema-verified result.
+
 Metric definitions are fixed before the pilot run. Any later change creates a new plan version and is recorded in the decision record.
 
 ## 5. Corpus and task suite
@@ -109,6 +111,8 @@ Golden and verifier oracle generation:
 - For patch and refactor tasks, the oracle is the minimal semantic diff plus the existing passing test suite, so regression rate and patch locality are computed against that suite and diff.
 - Diagnostic repair tasks carry the seeded defect, the expected diagnostic code class and a post-repair test suite; passing requires the triggering diagnostic to disappear and all post-repair tests to pass.
 - Golden outputs are never shown to the model during evaluation. A subset of 12 tasks is solved manually by the experiment author to confirm each task is solvable within the iteration cap.
+
+Until the Stage A compiler exists, the deterministic verifier is limited to parse success, canonical round-trip equality against the golden hash, structural assertions on canonical AST/JSON, static patch locality against the canonical-token minimal diff, and static regression on untouched declarations; behavioural test suites and diagnostic-repair tasks seeded with type/ownership/effect defects are deferred.
 
 ## 6. Experimental protocol
 
@@ -203,7 +207,9 @@ Every rubric item is scored from 0 to 4 using fixed anchors, and the total is a 
 | Implementation cost | 10 | parser, compiler and verifier effort from GX-08 | small grammar, simple lexer, low checker complexity | large special-case handling required |
 | Safety and round-trip | 5 | canonical serialization and round-trip suite | canonical text round-trips with identical TIR and hash | round-trip loses semantics |
 
-Provisional pass thresholds for AC-12 are recorded as proposals for the owner under O-15: a candidate passes only if it reaches the top-ranked position on end-to-end verified task cost and clears the rubric floor of 70 out of 100, with no dimension at 0. These thresholds are provisional until the owner answers GX-Q-01.
+In the Stage 0 syntax-only run, Verified correctness (25) and Edit quality (15) use anchors based on sealed semantic verification, so their scores are recorded through syntax proxies instead: first-pass parse rate for Verified correctness, and static patch locality plus static regression for Edit quality. Their weights stay as the provisional weights in the table and remain provisional until semantic verification is measured in Stage D under O-15.
+
+Provisional pass thresholds for AC-12 are recorded as proposals for the owner under O-15: a candidate passes only if it reaches the top-ranked position on end-to-end verified task cost and clears the rubric floor of 70 out of 100, with no dimension at 0. The owner answered GX-Q-01 on 29 December 2026 in section 11: the proposal stands and the numeric thresholds are frozen after the pilot.
 
 ## 8. Decision record template
 
@@ -284,7 +290,7 @@ Order of execution: GX-09 and GX-10 in parallel, then GX-11, then GX-07, then GX
 | Repeat or repair reruns | up to 10 percent | 1 to 3 million | Reserved for harness defects or model version drift. |
 | Conformance and ambiguity suites (GX-04) | no model calls | negligible | Local parser and verifier runs only. |
 
-The planned budget cap is 40 million tokens. If the pilot projects a higher total, the run stops and the owner decides via GX-Q-02 before spending continues. Each run record stores token counts, latency and cost estimate from the provider usage fields.
+The project owner approved the budget for the whole Stage 0 run on 29 December 2026: the total estimated provider spend must stay below USD 10. The 40 million token total in the table is a reference estimate only. If the projection from the pilot is USD 10 or more, the run stops and the owner decides via GX-Q-02 before spending continues. Each run record stores provider usage, latency and a cost estimate from the provider usage fields.
 
 ### 9.3 Artifact storage
 
@@ -312,7 +318,7 @@ The experiment may conclude and issue a decision record only when all of the fol
 
 - The corpus is frozen and all 96 tasks ran on all six candidates with both primary model configurations and the planned seeds and repeats.
 - Harness failure rate is below 2 percent, and every failure is recorded with its cause.
-- Every required metric in §4 is present for every candidate and task tier.
+- Every required metric in §4 is present for every candidate and task tier, unless the metric is recorded as `N/A — requires Stage A compiler`, in which case the decision record must state that the result covers syntax-surface metrics only and is not a final grammar selection; the semantic verification obligation carries to O-15.
 - The ambiguity, malformed-input, positive, negative and round-trip conformance suites produce the recorded results for every candidate.
 - Blind scoring is complete, overlap disagreements are adjudicated, and the unblinding map is frozen.
 - Either a candidate clears the provisional rubric floor and is ranked first by end-to-end verified task cost, or the owner has been asked to decide through the open items in §11.
@@ -335,9 +341,16 @@ If no candidate meets the thresholds, the result is a documented no-decision wit
 
 ## Open items for the project owner
 
-- GX-Q-01: What pass thresholds and baseline should fix O-15 and AC-12 before the main run? The plan proposes the rubric floor of 70 out of 100 and rank-first on end-to-end verified task cost, with the numeric thresholds frozen after the pilot.
-- GX-Q-02: Is a 40 million token budget cap approved, and who authorises an increase if the pilot projects above it?
-- GX-Q-03: How many model families are required for a valid decision record: the two primary configurations proposed here, or more?
-- GX-Q-04: Is the schema API authoring path (family 3, C5 and C6) required as a V1 product surface, or is it an experiment arm only that may be dropped after measurement?
-- GX-Q-05: Should the decision record be allowed to select a punctuation allowlist per task class, or must it fix a single global allowlist for V1?
+- GX-Q-01: What pass thresholds and baseline should fix O-15 and AC-12 before the main run? The plan proposes the rubric floor of 70 out of 100 and rank-first on end-to-end verified task cost, with the numeric thresholds frozen after the pilot. - resolved 29 December 2026: thresholds freeze after the pilot; the rubric floor is 70 out of 100 with no zero dimension; candidates rank first by end-to-end verified task cost, as proposed.
+- GX-Q-02: Is a 40 million token budget cap approved, and who authorises an increase if the pilot projects above it? - resolved 29 December 2026: the owner approved a provider cost ceiling of USD 10 for the whole Stage 0 run; any increase requires owner approval through GX-Q-02. The 40 million token total is a reference estimate only.
+- GX-Q-03: How many model families are required for a valid decision record: the two primary configurations proposed here, or more? - resolved 29 December 2026: two primary model families plus one economy configuration; additional models of the configured provider may be probed during GX-07.
+- GX-Q-04: Is the schema API authoring path (family 3, C5 and C6) required as a V1 product surface, or is it an experiment arm only that may be dropped after measurement? - resolved 29 December 2026: C5 and C6 are experiment arms; whether the schema API authoring path is a V1 requirement is decided from the measured results.
+- GX-Q-05: Should the decision record be allowed to select a punctuation allowlist per task class, or must it fix a single global allowlist for V1? - resolved 29 December 2026: the decision record fixes a single global punctuation allowlist for V1; a per task class allowlist is not allowed.
+
+## Revision history
+
+| Version | Date | Change |
+| --- | --- | --- |
+| 0.0.1 | 29 December 2026 | Initial plan. |
+| 0.0.2 | 29 December 2026 | Stage 0 syntax-only exception before the Stage A compiler exists (sections 4, 5, 7, 9.5); provider cost ceiling of USD 10 for Stage 0 (section 9.2); owner answers to the section 11 open items. |
 
