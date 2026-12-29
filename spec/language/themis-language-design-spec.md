@@ -1,7 +1,7 @@
 # Themis Language Design Specification
 
 **Document ID:** THEMIS-LANG-LDS-001  
-**Version:** 0.0.4  
+**Version:** 0.0.5  
 **Status:** Normative design baseline for prototype implementation  
 **Date:** 29 December 2026  
 **Authority:** Source language and language semantics
@@ -429,7 +429,7 @@ The toolchain MUST expose typed operations for:
 
 Agents SHOULD use stable symbol IDs for transformations rather than relying only on textual search and replacement.
 
-Diagnostics MUST be structured, emitted against a versioned machine-readable diagnostics schema, and include stable code, severity, category, source location, semantic subject, expected and actual values, relevant constraints and machine-readable remediation where available. The schema MUST define closed enumerations for severity and category and a registry of stable diagnostic codes; every diagnostic MUST carry a code from the registry. Diagnostic text is governed by TCTL (§14). The schema version and registry content are OPEN (§19).
+Diagnostics MUST be structured, emitted against a versioned machine-readable diagnostics schema, and include stable code, severity, category, source location, semantic subject, expected and actual values, relevant constraints and machine-readable remediation where available. A single versioned JSON diagnostics schema is the source of truth and every other view is a projection of it (record [DR-LDS-D12](../../docs/decisions/DR-LDS-D12.md)). The schema carries `schema_version` and a versioned, additive-only registry of stable diagnostic codes; every diagnostic MUST carry a `code` from the registry. `severity` is the closed enumeration `{error, warning, info, hint}` and `category` is a closed enumeration defined by the registry. Every diagnostic carries a source range (file, byte offsets, line and column), a semantic subject (symbol ID), `expected` and `actual` values, `constraints`, `related` diagnostics, a structured `remediation` `{span, replacement, applicability}` where a fix exists, and a `rendered` text view governed by TCTL (§14). The `applicability` enumeration is `{MachineApplicable, MaybeIncorrect, HasPlaceholders, Unspecified}`; only a `MachineApplicable` edit may be applied automatically by the agent repair loop. Golden snapshot tests MUST be keyed by the stable diagnostic code. LSP 3.17 and SARIF 2.1.0 projections are lossless adapters of the internal schema. A model-generated hint MUST NOT be the primary remediation surface; remediation comes from the structured fields and a registry entry per code.
 
 ## 14. TCTL boundary
 
@@ -576,7 +576,7 @@ The following decisions remain OPEN. Each item names the specification that owns
 - Compile-time evaluation limits.
 - Generic specialization limits and the numeric specialization or code-size cap (§5.2).
 - Capability grant, attenuation and revocation model (§8.2).
-- V1 supported subset feature list, which defines the supported subset used by §20 AC-03, AC-10 and AC-14.
+- V1 supported subset feature list, which defines the supported subset used by §20 AC-03, AC-10 and AC-14 — DECIDED by record [DR-LDS-O14](../../docs/decisions/DR-LDS-O14.md). The closed V1 subset has a closed keyword and operator set; ownership, move and named-region borrowing; lexical region and arena with an explicit allocator value; linear resources; one structured scope; two-tier atomics; one declared aliasing model of the Tree Borrows family; explicit effect sets, linear capabilities and boundary grants; bidirectional checking with local HM inference inside function bodies and boundary annotations; generics and traits with Rust-style coherence; bounded const evaluation; and module, lifecycle and generation constructs (stable module ID, generation ID, versioned export table, dispatch indirection, reachability fail-closed). Excluded from V1: implicit conversions, user-defined operators and overload precedence, macros, abbreviations, refinement and dependent types, type-level programming, specialization, negative impls, user-defined effect handlers, row-polymorphic or Boolean effect inference, IFC labels and detached tasks.
 - Agent benchmark pass thresholds: metric set, corpus, seeds and baseline for §20 AC-12.
 
 ### 19.2 Cross-specification items referenced by this document
@@ -588,7 +588,7 @@ The following decisions remain OPEN. Each item names the specification that owns
 - V1 compiler preservation mechanism (translation validation or differential execution) and resulting TCB composition (owner: Architecture; TCB reporting under Assurance).
 - Compiler host language, bootstrap strategy and LLVM version pinning (owner: Architecture).
 - V1 delivery scope for standard-library clusters (networking, HTTP, WebSocket, cryptography) and runtime-evolution levels (hot-load, hot-reload, hot-swap) relative to the initial implementation profile (owner: Architecture).
-- Diagnostics schema version, severity and category enumerations and registry of stable diagnostic codes (owner: Architecture agent interface).
+- Diagnostics schema version, severity and category enumerations and registry of stable diagnostic codes (owner: Language Design; §13) — DECIDED by record [DR-LDS-D12](../../docs/decisions/DR-LDS-D12.md): one versioned JSON diagnostics schema is the source of truth with a closed `severity` enumeration, a closed `category` enumeration, an additive-only code registry, graded remediation applicability and lossless LSP 3.17 and SARIF 2.1.0 adapters.
 - Machine-readable format and storage location of decision records (owner: Documentation Index).
 
 ### 19.3 Decision record requirements
@@ -677,3 +677,13 @@ Themis source is optimized for agents. Humans are not required to read source co
 The governing principle is:
 
 **Agent-native authoring. Deterministic semantics. Independently verifiable behavior.**
+
+## Revision history
+
+| Version | Date | Change | Authority |
+|---|---|---|---|
+| 0.0.1 | 29 December 2026 | Initial SemVer baseline: versions reset to 0.0.1 under Semantic Versioning 2.0.0; file names drop the version suffix; no decision changed. | THEMIS-LANG-LDS-001 |
+| 0.0.2 | 29 December 2026 | PATCH: version header aligned to the 0.0.2 release set; no content change. | THEMIS-LANG-LDS-001 |
+| 0.0.3 | 29 December 2026 | PATCH: version header aligned to the 0.0.3 release set; no content change. | THEMIS-LANG-LDS-001 |
+| 0.0.4 | 29 December 2026 | PATCH: version header aligned to the 0.0.4 release set; no content change. | THEMIS-LANG-LDS-001 |
+| 0.0.5 | 29 December 2026 | PATCH: closed O-14 (record DR-LDS-O14) and D-12 (record DR-LDS-D12); §13 fixes the versioned JSON diagnostics schema, additive-only registry, closed enums, remediation grading and lossless LSP 3.17 and SARIF 2.1.0 adapters; §19.1 and §19.2 record the two closures; added this revision-history table. | THEMIS-LANG-LDS-001 |

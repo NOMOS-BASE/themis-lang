@@ -25,6 +25,35 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.5] - 2026-12-29
+
+Language decision release. No prior decision value changed and no implementation exists in this release.
+
+### Added
+
+- Decision records `docs/decisions/DR-LDS-O14.md` (closed V1 supported subset) and `docs/decisions/DR-LDS-D12.md` (versioned JSON diagnostics schema, code registry, enumerations and remediation grading), registered in `docs/decisions/README.md`.
+
+### Changed
+
+- Decisions O-14 and D-12 are DECIDED in `spec/documentation-index.md` §3 and `docs/plan/open-decisions.md` §1, and each row names its decision record.
+- Language Design Specification §13 fixes one versioned JSON diagnostics schema as the source of truth: `schema_version`, an additive-only versioned registry of stable codes, closed `severity` {error, warning, info, hint} and closed `category` enumerations, source range (file, byte offsets, line and column), semantic subject (symbol ID), expected and actual, constraints, related diagnostics, structured remediation `{span, replacement, applicability}` with the four-grade applicability enum where only `MachineApplicable` is auto-applied, golden snapshots keyed by stable code, lossless LSP 3.17 and SARIF 2.1.0 adapters, and no model hint as the primary remediation surface.
+- Language Design Specification §19.1 and §19.2 record O-14 and D-12 as closed by their records; the closed V1 supported subset includes closed keyword and operator sets, ownership, move and named-region borrowing, lexical regions and arenas with an explicit allocator value, linear resources, one structured scope, two-tier atomics, a declared Tree Borrows-family aliasing model, explicit effect sets with linear capabilities and boundary grants, bidirectional checking with local HM inference and boundary annotations, generics and traits with Rust-style coherence, bounded const evaluation, and module, lifecycle and generation constructs (stable module ID, generation ID, versioned export table, dispatch indirection, reachability fail-closed); it excludes implicit conversions, user-defined operators and overload precedence, macros, abbreviations, refinement and dependent types, type-level programming, specialization, negative impls, user-defined effect handlers, row-polymorphic or Boolean effect inference, IFC labels and detached tasks.
+- Language Design Specification gains a revision-history table.
+- `spec/documentation-index.md` §7 open-decision lists remove the closed V1 supported subset and diagnostics schema clauses; §1 inventory versions aligned to 0.0.5.
+- `docs/plan/open-decisions.md` counts and gate and domain groupings re-counted after O-14 and D-12 closed (DECIDED 43, OPEN 33; GATE-A open rows 3; early 17, late 16).
+- Release-set version 0.0.5 in the headers of all six specification documents; revision-history rows added in the two specification documents with content changes (`THEMIS-LANG-LDS-001` and `THEMIS-INDEX-001`).
+
+### Compatibility record
+
+- Release-set version: 0.0.5. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change).
+- Incompatible changes: none. The V1 supported subset is now closed and the diagnostics schema, registry, enumerations, remediation grading and adapters are fixed; no public syntax, schema, status or diagnostic was removed or redefined and no conforming program or recorded artifact exists yet.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001, revision-history row 0.0.5), `spec/documentation-index.md` (THEMIS-INDEX-001, revision-history row 0.0.5); the `Version` headers of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.5 with no content change.
+- Conformance test IDs and acceptance criteria: `SUB-KW-01`, `SUB-OWN-01`, `SUB-REG-01`, `SUB-LIN-01`, `SUB-SCOPE-01`, `SUB-ATOM-01`, `SUB-ALIAS-01`, `SUB-EFF-01`, `SUB-CAP-01`, `SUB-INF-01`, `SUB-GEN-01`, `SUB-CONST-01`, `SUB-MOD-01`, `SUB-EXCL-01`, `DIAG-SCHEMA-01`, `DIAG-REG-01`, `DIAG-ENUM-01`, `DIAG-REMED-01`, `DIAG-SNAP-01`, `DIAG-LSP-01`, `DIAG-SARIF-01`, `DIAG-TEXT-01`, `E17`, `E18`; acceptance criteria AC-03, AC-08, AC-10 and AC-14 of the Language Design Specification §20 are unblocked; `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: O-14 and D-12 (OPEN to DECIDED).
+- Approval: approver role `maintainer`.
+
 ## [0.0.4] - 2026-12-29
 
 Architecture decision release. No language decision value changed and no implementation exists in this release.
