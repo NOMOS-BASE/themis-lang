@@ -2,7 +2,15 @@
 
 Themis Lang is an early-stage specification project. This document describes how to propose, write and commit changes.
 
-By contributing, you agree that your contributions are licensed under the Apache License 2.0. See [LICENSE](LICENSE).
+By contributing, you agree that your contributions are licensed under the Apache License 2.0. See [LICENSE](LICENSE). Every commit carries a `Signed-off-by` trailer under the DCO 1.1; see [Sign-off and license](#sign-off-and-license).
+
+## Sign-off and license
+
+- Every commit carries a sign-off trailer in the form `Signed-off-by: Your Name <your@email>`. Create the trailer with `git commit -s`. The sign-off must match the author of the commit.
+- The sign-off certifies the [Developer Certificate of Origin 1.1](https://developercertificate.org). It states that you have the right to submit the contribution under the project license; it is not a copyright transfer.
+- A contribution is licensed under the Apache License 2.0 (inbound = outbound). A contributor retains the copyright of their contribution. The project does not require a copyright assignment or a contributor license agreement (CLA).
+- For an AI-generated contribution, the person or organization that submits it must have the right to submit the content under the project license and must state its provenance. See [policy/THEMIS-CONTRIBUTION-POLICY.md](policy/THEMIS-CONTRIBUTION-POLICY.md).
+- The sign-off is checked automatically: `python3 scripts/check-dco.py` checks a commit range locally, and the `dco` GitHub Actions workflow checks the sign-off on every pull request.
 
 ## Before you start
 
@@ -48,11 +56,6 @@ The detailed project standard lives in `docs/documentation-style.md`. Run `pytho
 
 Keep specification files under `spec/` consistent with the vocabulary and versioning rules of the Documentation Index and the Language Design Specification.
 
-## Sign-off and license
-
-- Sign-off is not required. A `Signed-off-by` trailer in the DCO style is welcome but optional.
-- A contributor license agreement (CLA) is not in place. Whether the project adopts a CLA is OPEN and is recorded with the project owner.
-
 ## Release notes
 
 Add every user-visible change to [CHANGELOG.md](CHANGELOG.md) under the `Unreleased` heading, following the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) categories.
@@ -61,7 +64,6 @@ Add every user-visible change to [CHANGELOG.md](CHANGELOG.md) under the `Unrelea
 
 The following parts of the contribution process are not fixed yet:
 
-- A CLA or equivalent legal agreement.
 - The reviewer assignment and approval rule for changes to `spec/`.
 - The issue triage process and response times.
 - The scope of automated checks beyond `python3 scripts/check-docs.py`.

@@ -49,6 +49,20 @@ The documents below are non-normative. They provide guidance, roadmap, design in
 | [GOVERNANCE.md](GOVERNANCE.md) | Roles, decision process and versioning policy |
 | [CHANGELOG.md](CHANGELOG.md) | Notable changes in each release |
 | [LICENSE](LICENSE) | Apache License 2.0 |
+| [NOTICE](NOTICE) | Copyright, attribution and trademark notice |
+
+## Ecosystem policies
+
+The ecosystem-level policies of Themis are separate from the normative specification set. The index of the policies is [policy/README.md](policy/README.md).
+
+| Policy | Path |
+|---|---|
+| IP ownership policy | [`policy/THEMIS-IP-OWNERSHIP-POLICY.md`](policy/THEMIS-IP-OWNERSHIP-POLICY.md) |
+| Licensing policy | [`policy/THEMIS-LICENSING-POLICY.md`](policy/THEMIS-LICENSING-POLICY.md) |
+| Exclusive publishing policy | [`policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`](policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md) |
+| Trademark policy | [`policy/THEMIS-TRADEMARK-POLICY.md`](policy/THEMIS-TRADEMARK-POLICY.md) |
+| Contribution policy | [`policy/THEMIS-CONTRIBUTION-POLICY.md`](policy/THEMIS-CONTRIBUTION-POLICY.md) |
+| Governance policy | [`policy/THEMIS-GOVERNANCE-POLICY.md`](policy/THEMIS-GOVERNANCE-POLICY.md) |
 
 ## Repository layout
 
@@ -59,10 +73,13 @@ The documents below are non-normative. They provide guidance, roadmap, design in
 - `spec/compatibility/` — Versioning Policy.
 - `spec/tctl/` — TCTL terminology registry.
 - `spec/documentation-index.md` — Documentation Index.
+- `NOTICE` — copyright, attribution and trademark notice.
+- `policy/` — ecosystem policies (IP ownership, licensing, exclusive publishing, trademark, contribution, governance).
 - `docs/` — non-normative guidance, plans and design drafts.
 - `scripts/check-docs.py` — documentation consistency checker.
+- `scripts/check-dco.py` — DCO 1.1 sign-off checker.
 
-The repository layout proposal in the Language Design Specification §21 lists directories for components that do not exist yet; this repository currently contains the specification set, supporting documentation and the documentation consistency checker.
+The repository layout proposal in the Language Design Specification §21 lists directories for components that do not exist yet; this repository currently contains the specification set, supporting documentation, the ecosystem policies and the repository checks.
 
 ## Checks
 
@@ -72,7 +89,7 @@ Run the documentation consistency check from the repository root:
 python3 scripts/check-docs.py
 ```
 
-The `docs-check` workflow runs the same check on every push and pull request.
+The `docs-check` workflow runs the same check on every push and pull request. The `dco` workflow runs `python3 scripts/check-dco.py` on every pull request to check the `Signed-off-by` trailer of each commit.
 
 ## Contributing
 

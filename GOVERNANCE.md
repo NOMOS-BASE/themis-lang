@@ -4,13 +4,21 @@ This document describes the roles, the decision process and the versioning polic
 
 ## Roles
 
-### Project owner
+### IP owner (an individual)
 
-The project owner holds the final decision in these areas:
+The project owner is the IP owner: an individual who holds the copyright of the original Themis work and the ownership of the Themis trademarks. The IP owner decides the open source license of the project and grants the publishing right to the Publisher. Ownership of the original work does not transfer to the Publisher. See [policy/THEMIS-IP-OWNERSHIP-POLICY.md](policy/THEMIS-IP-OWNERSHIP-POLICY.md), [policy/THEMIS-TRADEMARK-POLICY.md](policy/THEMIS-TRADEMARK-POLICY.md) and [policy/THEMIS-LICENSING-POLICY.md](policy/THEMIS-LICENSING-POLICY.md).
+
+The IP owner holds the final decision in these areas:
 
 - Approval of the 1.0.0 release.
 - Changes that are not reversible, such as a change to the locked direction in the [Documentation Index](spec/documentation-index.md) §2 or a change to a DECIDED item that alters an existing guarantee.
 - Transfer or delegation of ownership of the project.
+
+### Publisher (a company)
+
+The Publisher is a company that holds the exclusive official publishing rights under a contract with the IP owner. The exclusive right covers the official channels: the official repositories, the official releases, the package registry, the documentation portal, the website and the community infrastructure. See [policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md](policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md).
+
+The exclusive publishing right is a publishing and operating right. It is not copyright ownership. It does not prevent anyone from forking the source code or distributing a compliant derivative work, and it does not change the `Apache-2.0` obligations of a contributor.
 
 ### Maintainers
 
@@ -26,6 +34,14 @@ How the project owner appoints or removes maintainers is OPEN and is recorded by
 ### Contributors
 
 Anyone who proposes an issue, a pull request, a specification change or a review comment is a contributor. A contributor does not need write access to the repository. The rules for contributions are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+A contributor retains the copyright of their contribution and signs off every commit under the DCO 1.1. The project does not require a copyright assignment or a contributor license agreement. See [policy/THEMIS-CONTRIBUTION-POLICY.md](policy/THEMIS-CONTRIBUTION-POLICY.md).
+
+## Ownership and decision authority
+
+The ecosystem-level decision authority belongs to the ecosystem policies. The decision authority table is kept in [policy/THEMIS-GOVERNANCE-POLICY.md](policy/THEMIS-GOVERNANCE-POLICY.md) §1 and is not repeated here, so that this document and the policies do not drift apart. The license of each component is defined in [policy/THEMIS-LICENSING-POLICY.md](policy/THEMIS-LICENSING-POLICY.md).
+
+The Publisher operates the official project but does not change a language specification outside technical governance. An officer of the Publisher follows the same technical governance process as any other participant.
 
 ## Decision process
 
@@ -59,7 +75,7 @@ A change to this governance document needs approval from the project owner. Send
 
 ## Open items
 
+Resolved by the ecosystem architecture: the project owner is an individual IP owner who retains the original IP and the trademarks, and contributions use DCO 1.1 sign-off without a CLA or copyright assignment. See [policy/THEMIS-IP-OWNERSHIP-POLICY.md](policy/THEMIS-IP-OWNERSHIP-POLICY.md) and [policy/THEMIS-CONTRIBUTION-POLICY.md](policy/THEMIS-CONTRIBUTION-POLICY.md).
+
 - The process for appointing and removing maintainers.
-- The legal vehicle for the project owner role.
 - A response-time commitment for issues and security reports.
-- Whether the project adopts a contributor license agreement.

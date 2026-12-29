@@ -1,7 +1,7 @@
 # Themis Lang Repository Organization and Workflow
 
-**Status:** Draft — 0.0.1  
-**Version:** 0.0.1  
+**Status:** Draft — 0.0.2  
+**Version:** 0.0.2  
 **Date:** 29 December 2026  
 **Authority:** Working agreement for the organization of the public Themis Lang repository and for the change workflow. This document is non-normative. It does not define language semantics, the TIR schema, assurance statuses, translator profiles or TCTL rules; those authorities belong to the specifications named in the [Documentation Index](../spec/documentation-index.md).
 
@@ -30,7 +30,7 @@ Material that is not published in this repository does not define requirements (
 
 ## 1. Repository layout
 
-The tree below shows the repository layout. Paths marked `# planned` follow the repository layout proposal in [THEMIS-LANG-LDS-001 §21] and the directory entries recorded in the [Documentation Index](../spec/documentation-index.md) §1.1. At version 0.0.1, the repository tracks the root community files, the six specification documents, this document, `docs/documentation-style.md`, the planning documents under `docs/plan/`, the design drafts under `docs/design/`, `scripts/check-docs.py`, and `.github/workflows/docs-check.yml`.
+The tree below shows the repository layout. Paths marked `# planned` follow the repository layout proposal in [THEMIS-LANG-LDS-001 §21] and the directory entries recorded in the [Documentation Index](../spec/documentation-index.md) §1.1. At version 0.0.2, the repository tracks the root community files, `NOTICE`, `policy/`, the six specification documents, this document, `docs/documentation-style.md`, the planning documents under `docs/plan/`, the design drafts under `docs/design/`, `scripts/check-docs.py`, `scripts/check-dco.py`, `.github/workflows/docs-check.yml` and `.github/workflows/dco.yml`.
 
 ```text
 themis-lang/
@@ -41,7 +41,16 @@ themis-lang/
   SECURITY.md
   GOVERNANCE.md
   CHANGELOG.md
+  NOTICE
   .gitignore
+  policy/
+    README.md
+    THEMIS-IP-OWNERSHIP-POLICY.md
+    THEMIS-LICENSING-POLICY.md
+    THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md
+    THEMIS-TRADEMARK-POLICY.md
+    THEMIS-CONTRIBUTION-POLICY.md
+    THEMIS-GOVERNANCE-POLICY.md
   spec/
     documentation-index.md
     language/
@@ -65,8 +74,11 @@ themis-lang/
     design/                         # design drafts
   scripts/
     check-docs.py
+    check-dco.py
   .github/
-    workflows/                      # docs-check workflow
+    workflows/
+      docs-check.yml
+      dco.yml
   compiler/                         # planned
   parser/                           # planned
   semantic/                         # planned
@@ -91,7 +103,7 @@ themis-lang/
   examples/                        # planned
 ```
 
-`spec/` holds the normative specification set and its companion normative artifacts. `docs/` holds supporting documents: the documentation style standard, this document, planning documents under `docs/plan/` and design drafts under `docs/design/`. A supporting document is non-normative unless the owning specification or the Index records otherwise. `scripts/` holds repository checks. `.github/workflows/` holds continuous integration workflows. The directories listed in [THEMIS-LANG-LDS-001 §21] for the compiler, verifier, runtime, standard library, tools, tests and examples are reserved for the V1 implementation.
+`spec/` holds the normative specification set and its companion normative artifacts. `policy/` holds the ecosystem-level policies: IP ownership, licensing, exclusive publishing, trademark, contribution and governance. `docs/` holds supporting documents: the documentation style standard, this document, planning documents under `docs/plan/` and design drafts under `docs/design/`. A supporting document is non-normative unless the owning specification or the Index records otherwise. `scripts/` holds repository checks. `.github/workflows/` holds continuous integration workflows. The directories listed in [THEMIS-LANG-LDS-001 §21] for the compiler, verifier, runtime, standard library, tools, tests and examples are reserved for the V1 implementation.
 
 ## 2. Path inventory
 
@@ -106,6 +118,8 @@ The table records the purpose, the state and the owner of each path. `Status` is
 | `SECURITY.md` | How to report a vulnerability | exists | [GOVERNANCE.md] |
 | `GOVERNANCE.md` | Roles, decision process and versioning policy | exists | [THEMIS-INDEX-001 §6] |
 | `CHANGELOG.md` | Notable changes in each release under `Unreleased` and per version | exists | `spec/compatibility/versioning-policy.md` |
+| `NOTICE` | Copyright, attribution and trademark notice | exists | This document §7; [THEMIS-IP-OWNERSHIP-POLICY-001] |
+| `policy/` | Ecosystem policies: IP ownership, licensing, exclusive publishing, trademark, contribution and governance | exists | [policy/README.md](../policy/README.md) |
 | `.gitignore` | Excludes local working material and worktree checkouts | exists | This document §5 |
 | `spec/documentation-index.md` | Document inventory, authority mapping, decision register and compatibility rules | exists | THEMIS-INDEX-001 |
 | `spec/language/themis-language-design-spec.md` | Language semantics and the repository layout proposal | exists | THEMIS-LANG-LDS-001 §21 |
@@ -121,7 +135,9 @@ The table records the purpose, the state and the owner of each path. `Status` is
 | `docs/plan/` | Planning documents for delivery, verification, grammar experiments, open decisions and risks | exists | Planning documents; non-normative |
 | `docs/design/` | Design drafts that feed OPEN decisions, including the TIR schema draft and the claim and evidence schema draft | exists | Design drafts; non-normative |
 | `scripts/check-docs.py` | Mechanical documentation checker | exists | THEMIS-DOC-STYLE-001 §7; this document §8 |
-| `.github/workflows/` | Continuous integration workflows, including the `docs-check` workflow | exists | This document §8 |
+| `scripts/check-dco.py` | DCO 1.1 sign-off checker for a commit range | exists | [THEMIS-CONTRIBUTION-POLICY-001]; this document §8 |
+| `.github/workflows/` | Continuous integration workflows, including the `docs-check` and `dco` workflows | exists | This document §8 |
+| `.github/workflows/dco.yml` | `dco` workflow: checks the DCO 1.1 sign-off on every pull request | exists | [THEMIS-CONTRIBUTION-POLICY-001]; this document §8 |
 | `compiler/` | Compiler driver and pipeline | planned | THEMIS-ARCH-LANG-001 §5.4; §6 |
 | `parser/` | Parser for the Agent-Native Source (ANS) grammar | planned | THEMIS-ARCH-LANG-001 §5.2 |
 | `semantic/` | Name resolution, type checking and semantic analysis | planned | THEMIS-ARCH-LANG-001 §5.3 |
@@ -241,8 +257,8 @@ Push to `main`:
 - The SPDX identifier for the license is `Apache-2.0`. [README.md](../README.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) record the same license.
 - Source code files for the V1 implementation use the one-line SPDX header in the comment syntax of the file's language, for example `# SPDX-License-Identifier: Apache-2.0` at the top of a Python script (proposed; see REPO-Q-06).
 - Documentation does not carry a license header. A specification document uses its metadata header instead; Markdown files under `docs/` and `spec/` carry no SPDX line.
-- At version 0.0.1 the repository has no `NOTICE` file. Whether the project adds one is OPEN (see REPO-Q-05).
-- By contributing, a contributor agrees that their contributions are licensed under the Apache License 2.0 ([CONTRIBUTING.md](../CONTRIBUTING.md)).
+- At version 0.0.2 the repository has a root `NOTICE` file that records the copyright, attribution and trademark notice. The file follows the owner decision recorded in [NOTICE](../NOTICE) and the [IP ownership policy](../policy/THEMIS-IP-OWNERSHIP-POLICY.md).
+- A contributor signs off every commit under the DCO 1.1 and retains the copyright of their contribution. The inbound license is the Apache License 2.0 ([CONTRIBUTING.md](../CONTRIBUTING.md); [contribution policy](../policy/THEMIS-CONTRIBUTION-POLICY.md)).
 
 | File class | License header | Status |
 | --- | --- | --- |
@@ -251,12 +267,14 @@ Push to `main`:
 | Specification documents and metadata-header documents | Metadata header; no SPDX line | fixed |
 | Documents under `docs/` | No SPDX line | fixed |
 | Future source files under `compiler/`, `parser/`, `semantic/`, `verifier/`, `backends/`, `runtime/`, `std/`, `tools/`, `tests/` and `scripts/` | One-line SPDX `Apache-2.0` header | planned (REPO-Q-06) |
-| `NOTICE` | None | absent; OPEN (REPO-Q-05) |
+| `NOTICE` | Copyright, attribution and trademark notice; no SPDX line | exists |
 
 ## 8. Checks and automation
 
 - Run `python3 scripts/check-docs.py` from the repository root before you commit a documentation change. Exit code 0 means that the mechanical checks pass.
 - The GitHub workflow `docs-check` under `.github/workflows/` runs the same checker on every pull request and reports one status check named `docs-check`.
+- The GitHub workflow `dco` under `.github/workflows/dco.yml` runs `python3 scripts/check-dco.py` on every pull request and checks the `Signed-off-by` trailer of every commit in the pull request.
+- The documentation checker keeps the six rules below; the DCO check is a separate script and workflow.
 - The checker implements six rules: `spec-metadata` (metadata fields of every file under `spec/`, including the `0.y.z` version), `spec-filename` (no version suffix in a specification file name), `banned-patterns` (internal and non-English text markers), `tracked-ignored` (no tracked file matched by the ignore rules), `relative-links` (every relative Markdown link resolves) and `documentation-index` (the Document inventory of the Documentation Index lists existing `spec/` paths).
 - A reviewer verifies the rules that a script cannot decide: voice, actor, scope, accuracy, terminology fit and inclusive language.
 - Checks that the script does not implement, such as heading order, code-span usage, terminology-registry coverage and cross-reference syntax, are reviewer checklist items in `docs/documentation-style.md` §6 and proposed extensions to the checker (decision D-28).
@@ -267,6 +285,7 @@ Push to `main`:
 | --- | --- | --- | --- |
 | Mechanical documentation checks | `python3 scripts/check-docs.py` | Local change, before commit | exists |
 | Continuous integration | Workflow `docs-check` | Pull request; status check `docs-check` | exists |
+| DCO sign-off | `python3 scripts/check-dco.py`; workflow `dco` | Local change, before commit; pull request | exists |
 | Publishability | `git status --short`, `git diff --cached --stat` | Staged files, before commit | manual |
 | Review checklist | Checklist in `docs/documentation-style.md` | Documentation change | exists |
 | Test suites | Tests under `tests/` | Pull request | planned (V1) |
@@ -281,6 +300,8 @@ Push to `main`:
 - [README.md](../README.md): project overview and the specification table.
 - [CONTRIBUTING.md](../CONTRIBUTING.md): contribution process and the worktree, micro-commit and push rules.
 - [GOVERNANCE.md](../GOVERNANCE.md): roles, decision process and versioning policy.
+- [NOTICE](../NOTICE): copyright, attribution and trademark notice.
+- [policy/README.md](../policy/README.md): index of the ecosystem policies (IP ownership, licensing, exclusive publishing, trademark, contribution and governance).
 - `docs/documentation-style.md` (THEMIS-DOC-STYLE-001): writing, formatting and review rules for public documentation.
 - `spec/compatibility/versioning-policy.md` (THEMIS-VERSION-001): version bump, release tags and compatibility records.
 
@@ -290,7 +311,7 @@ Push to `main`:
 - **REPO-Q-02** — Should the Index record `docs/plan/` and `docs/design/` as non-normative directories, and name the supporting documents `docs/documentation-style.md` and `docs/repo-organization.md` in the inventory?
 - **REPO-Q-03** — Confirm the branch name convention `<area>/<topic>` in lowercase kebab-case. Should a task branch be deleted before a release tag, or kept until the release closes?
 - **REPO-Q-04** — Should `docs-check` become a required status check on `main`, and for which contributors, including external pull requests? Both `scripts/check-docs.py` and the `docs-check` workflow exist at version 0.0.1.
-- **REPO-Q-05** — Should the repository add a `NOTICE` file? Apache-2.0 §4(d) applies only when the Work includes a `NOTICE` file; none is present at version 0.0.1.
+- **REPO-Q-05** — answered by the project owner: the repository adds a `NOTICE` file (see [NOTICE](../NOTICE); [policy/THEMIS-IP-OWNERSHIP-POLICY.md](../policy/THEMIS-IP-OWNERSHIP-POLICY.md)).
 - **REPO-Q-06** — Confirm the SPDX header rule: one line `SPDX-License-Identifier: Apache-2.0` in every future source file, in the comment syntax of the language, and no SPDX line in documents. Should generated files carry a generated-file header as well?
 - **REPO-Q-07** — Confirm the naming convention for future test and source files, for example one file per test subject with an area prefix. The convention is OPEN in this version.
 - **REPO-Q-08** — Confirm that finished work is merged fast-forward into a single `main` branch and pushed regularly, with no long-lived branches, and that external contributions arrive as pull requests.
@@ -301,3 +322,4 @@ Push to `main`:
 | Version | Date | Change |
 | --- | --- | --- |
 | 0.0.1 | 29 December 2026 | Initial draft: purpose and scope, repository layout, path inventory, naming conventions, companion normative artifacts, public and local-only material, branch, worktree and commit workflow, license and headers, checks and automation, related documents and open items. |
+| 0.0.2 | 29 December 2026 | Align repository organization with the ecosystem policies: NOTICE, policy/, DCO check. |

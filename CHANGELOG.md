@@ -6,6 +6,19 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Added
+
+- Ecosystem policies in `policy/`: `THEMIS-IP-OWNERSHIP-POLICY.md`, `THEMIS-LICENSING-POLICY.md`, `THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`, `THEMIS-TRADEMARK-POLICY.md`, `THEMIS-CONTRIBUTION-POLICY.md` and `THEMIS-GOVERNANCE-POLICY.md`, with the index in `policy/README.md`.
+- `NOTICE`: copyright, attribution and trademark notice.
+- DCO 1.1 sign-off check in `scripts/check-dco.py` and the `dco` GitHub Actions workflow in `.github/workflows/dco.yml`.
+
+### Changed
+
+- `GOVERNANCE.md` roles: the individual IP owner and the exclusive Publisher replace the project owner role; a new section points to the decision authority table in `policy/THEMIS-GOVERNANCE-POLICY.md`.
+- `CONTRIBUTING.md`: DCO 1.1 sign-off on every commit; contributors retain copyright; no CLA or copyright assignment.
+- `docs/repo-organization.md`: layout, path inventory and checks updated for `NOTICE`, `policy/` and the DCO check; REPO-Q-05 answered; version 0.0.2.
+- `README.md`: `NOTICE` and the ecosystem policies added to the project documents and repository layout.
+
 ## [0.0.2] - 2026-12-29
 
 Documentation-governance release. No language decision value changed and no implementation exists in this release.
