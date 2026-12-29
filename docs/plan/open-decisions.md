@@ -47,7 +47,7 @@ this plan for documentation-only decisions that no architecture stage covers.
 ## 1. Open decision register
 
 Columns: `ID`; `Decision`; `Owner spec`; `Research input`; `Experiment or analysis needed`;
-`Blocks`; `Target gate`; `Status`. Of the 44 rows, 17 are `OPEN` and D-01, D-02, D-03, D-04, D-05, D-06, D-09, D-10, D-11, D-12, D-13, D-18, D-25, D-26, D-27, D-28, O-04, O-05, O-06, O-07, O-08, O-09, O-10, O-11, O-12, O-13 and O-14 are `DECIDED`; every row keeps the owner specification of [THEMIS-INDEX-001 §3].
+`Blocks`; `Target gate`; `Status`. Of the 44 rows, 15 are `OPEN` and D-01, D-02, D-03, D-04, D-05, D-06, D-09, D-10, D-11, D-12, D-13, D-16, D-17, D-18, D-25, D-26, D-27, D-28, O-04, O-05, O-06, O-07, O-08, O-09, O-10, O-11, O-12, O-13 and O-14 are `DECIDED`; every row keeps the owner specification of [THEMIS-INDEX-001 §3].
 
 | ID | Decision | Owner spec | Research input | Experiment or analysis needed | Blocks | Target gate | Status |
 |---|---|---|---|---|---|---|---|
@@ -82,8 +82,8 @@ Columns: `ID`; `Decision`; `Owner spec`; `Research input`; `Experiment or analys
 | D-13 | Standard-library cluster delivery scope and runtime-evolution levels relative to the V1 implementation profile — record DR-ARCH-D13 (left GATE-F for the early batch) | THEMIS-ARCH-LANG-001 | Runtime evolution and recovery | Scope analysis of standard-library clusters and hot-load, hot-reload and hot-swap levels against the initial implementation profile | [THEMIS-ARCH-LANG-001 §18]; Stage A1; Stage F exit | GATE-A (moved from GATE-F, record DR-ARCH-D13) | DECIDED |
 | D-14 | Rule IDs for `not_applicable` applicability rules and the registry that issues them | THEMIS-ASSURANCE-SPEC-001 | Assurance and evidence standards | Rule registry draft; check that every `not_applicable` claim cites a rule ID | [THEMIS-ASSURANCE-SPEC-001 §4.1]; Stage E exit | GATE-E | OPEN |
 | D-15 | Mutation-score pass threshold | THEMIS-ASSURANCE-SPEC-001 | Assurance and evidence standards | Mutation campaign on the V1 corpus; choose the threshold from observed scores and mutant-to-fault evidence | [THEMIS-ASSURANCE-SPEC-001 §15]; Stage E exit; AC-03 | GATE-E | OPEN |
-| D-16 | Definition of error-path coverage for assurance domain 9 | THEMIS-LANG-LDS-001 | Concurrency and memory model; error handling and diagnostics | Error-path corpus and coverage definition analysis against domain 9 of [THEMIS-ASSURANCE-SPEC-001 §6] | [THEMIS-ASSURANCE-SPEC-001 §6]; O-13; Stage E exit | GATE-E | OPEN |
-| D-17 | Formal proof logic and proof object format | THEMIS-ASSURANCE-SPEC-001 | Assurance and evidence standards | Proof-logic cost and format analysis for `proven_static` claims; prototype proof object check | [THEMIS-ASSURANCE-SPEC-001 §4]; `proven_static` status; Stage B | GATE-B | OPEN |
+| D-16 | Definition of error-path coverage for assurance domain 9 — record DR-ASR-D16 | THEMIS-LANG-LDS-001 | Concurrency and memory model; error handling and diagnostics | Error-path corpus and coverage definition analysis against domain 9 of [THEMIS-ASSURANCE-SPEC-001 §6] | [THEMIS-ASSURANCE-SPEC-001 §6]; O-13; Stage E exit | GATE-E | DECIDED |
+| D-17 | Formal proof logic and proof object format — record DR-ASR-D17 | THEMIS-ASSURANCE-SPEC-001 | Assurance and evidence standards | Proof-logic cost and format analysis for `proven_static` claims; prototype proof object check | [THEMIS-ASSURANCE-SPEC-001 §4]; `proven_static` status; Stage B | GATE-B | DECIDED |
 | D-18 | Machine-readable format and storage location of decision records — record DR-IDX-D18 | THEMIS-INDEX-001 | Documentation style and governance; assurance and evidence standards | Format and storage analysis; adoption test of the decision record template in Section 3 | [THEMIS-LANG-LDS-001 §19.2]; D-27; D-28; every record in this register | GATE-DOC | DECIDED |
 | D-19 | Serialization format and exact encoding of the claim, report, TCTL finding, diff and review schemas | THEMIS-TRANSLATION-SPEC-001 | Assurance and evidence standards; documentation style and governance | Schema serialization draft; round-trip and validator tests; bind to the D-01 hash input | [THEMIS-TRANSLATION-SPEC-001 §15]; Stage E exit; AC-13 | GATE-E | OPEN |
 | D-20 | TCTL terminology registry path, owner and versioning convention | THEMIS-TRANSLATION-SPEC-001 | Documentation style and governance | Registry location and versioning analysis with a TCTL validator test | [THEMIS-TRANSLATION-SPEC-001 §8.2]; Stage E exit | GATE-E | OPEN |
@@ -106,8 +106,8 @@ from [THEMIS-INDEX-001 §3] and the language-domain register in [THEMIS-LANG-LDS
 | Language-domain decisions L-01 to L-20 | 20 | 19 | 1 | The single open row is L-05 |
 | Cross-domain decisions X-01 to X-13 | 13 | 13 | 0 | All decided; X-13 records the versioning policy (Semantic Versioning 2.0.0 and the 1.0.0 approval gate) |
 | Open decisions O-01 to O-15 | 15 | 11 | 4 | Language domain, owned by [THEMIS-LANG-LDS-001]; O-04, O-05, O-06, O-07, O-08, O-09, O-10, O-11, O-12, O-13 and O-14 are DECIDED |
-| Open decisions D-01 to D-28 | 28 | 16 | 12 | Architecture, assurance, translation and cross-document; D-01, D-02, D-03, D-04, D-05, D-06, D-09, D-10, D-11, D-12, D-13, D-18, D-25, D-26, D-27 and D-28 are DECIDED |
-| Total decision register | 76 | 59 | 17 | 17 open rows tracked in Section 1 |
+| Open decisions D-01 to D-28 | 28 | 18 | 10 | Architecture, assurance, translation and cross-document; D-01, D-02, D-03, D-04, D-05, D-06, D-09, D-10, D-11, D-12, D-13, D-16, D-17, D-18, D-25, D-26, D-27 and D-28 are DECIDED |
+| Total decision register | 76 | 61 | 15 | 15 open rows tracked in Section 1 |
 
 Closed groups that MUST NOT be reopened by an open decision without a new specification version:
 the locked direction in [THEMIS-INDEX-001 §2] and the `DECIDED` rows L-01 to L-04, L-06 to L-20
@@ -175,24 +175,24 @@ The grouping follows the owner specification of each row in [THEMIS-INDEX-001 §
 
 | Domain | Owner spec | Open IDs | Count |
 |---|---|---|---|
-| Language | THEMIS-LANG-LDS-001 | L-05, O-01 to O-03, O-15, D-16 | 6 |
+| Language | THEMIS-LANG-LDS-001 | L-05, O-01 to O-03, O-15 | 5 |
 | Architecture | THEMIS-ARCH-LANG-001 | none (D-05 closed by record DR-ARCH-D05) | 0 |
-| Assurance | THEMIS-ASSURANCE-SPEC-001 | D-07, D-08, D-14, D-15, D-17 | 5 |
+| Assurance | THEMIS-ASSURANCE-SPEC-001 | D-07, D-08, D-14, D-15 | 4 |
 | Translation | THEMIS-TRANSLATION-SPEC-001 | D-19, D-20, D-21, D-22, D-23, D-24 | 6 |
 | Cross-document | THEMIS-INDEX-001 | none | 0 |
-| Total | All five documents | 17 | 17 |
+| Total | All five documents | 15 | 15 |
 
 Notes by domain:
 
-- Language owns 6 rows and the only `GATE-00` rows; the other 15 rows have owners in the
+- Language owns 5 rows and the only `GATE-00` rows; the other 10 rows have owners in the
   architecture, assurance, translation and cross-document documents. O-04, O-05, O-06, O-07,
   O-08, O-09, O-10, O-11, O-12, O-13, O-14, D-04 and D-12 are `DECIDED` and recorded in
-  [docs/decisions/](../decisions/README.md).
+  [docs/decisions/](../decisions/README.md), as is D-16 (record DR-ASR-D16).
 - Architecture rows D-05 (closed by record DR-ARCH-D05); D-01, D-09 and D-10 are
   `DECIDED` and recorded in [docs/decisions/](../decisions/README.md), as are D-02, D-11 and D-13.
-- Assurance row D-17 can close at the safety foundation (D-03 closed by record DR-ASR-D03;
-  D-06 closed by record DR-ASR-D06); D-07, D-08, D-14, D-15 and D-16 belong to the assurance
-  gate.
+- Assurance row D-17 closed at the safety foundation (record DR-ASR-D17; D-03 closed by
+  record DR-ASR-D03; D-06 closed by record DR-ASR-D06); D-07, D-08, D-14 and D-15 belong to
+  the assurance gate, and D-16 closed at the assurance gate (record DR-ASR-D16).
 - Translation rows D-19 to D-24 close at the assurance and translation gate and depend on the
   schema and evidence decisions D-01, D-03 and D-08.
 - The cross-document rows D-18 and D-25 to D-28 are documentation-governance decisions tracked
@@ -209,14 +209,14 @@ Gate codes are proposed references as stated in Section 0.1.
 |---|---|---|---|---|
 | Early | GATE-00 | Stage 0: grammar selection experiment | L-05, O-01, O-02, O-03 | 4 |
 | Early | GATE-A | Stage A: semantic foundation | none (O-04, O-11 and O-12 closed by records DR-LDS-O04, DR-LDS-O11 and DR-LDS-O12) | 0 |
-| Early | GATE-B | Stage B: safety foundation | D-17 (D-03 closed by record DR-ASR-D03; O-13 closed by record DR-LDS-O13) | 1 |
+| Early | GATE-B | Stage B: safety foundation | none (D-17 closed by record DR-ASR-D17; D-03 closed by record DR-ASR-D03; O-13 closed by record DR-LDS-O13) | 0 |
 | Late | GATE-C | Stage C: native compiler | none (D-05 closed by record DR-ARCH-D05; D-02 closed by record DR-ARCH-D02) | 0 |
 | Late | GATE-D | Stage D: agent toolchain | O-15 | 1 |
-| Late | GATE-E | Stage E: assurance and translation | D-07, D-08, D-14, D-15, D-16, D-19, D-20, D-21, D-22, D-23, D-24 | 11 |
+| Late | GATE-E | Stage E: assurance and translation | D-07, D-08, D-14, D-15, D-19, D-20, D-21, D-22, D-23, D-24 | 10 |
 | Late | GATE-F | Stage F: runtime evolution | none (D-13 moved to the early batch and closed by record DR-ARCH-D13) | 0 |
 | Late | GATE-DOC | Documentation release gate (proposed) | none (D-28 closed by record DR-IDX-D28) | 0 |
-| Early total | - | - | 5 rows | 5 |
-| Late total | - | - | 12 rows | 12 |
+| Early total | - | - | 4 rows | 4 |
+| Late total | - | - | 11 rows | 11 |
 
 Sequencing rules:
 
@@ -237,7 +237,7 @@ Sequencing rules:
   structured-concurrency prototype remain to be run. O-13 closed at `GATE-B` by record
   DR-LDS-O13; its capability derivation, attenuation, lexical-revocation and root-grant
   audit fixtures and the E18 obligation pilot with the authority-flow negative fixtures
-  remain to be run. D-03 closed at `GATE-B` by record DR-ASR-D03; its E10 negative corpus (one fixture per obligation class, the 4-cell absent/partial/unsupported/unknown matrix and the compiler/verifier rejection overlap) remains to be run. D-02 closed at `GATE-C` by record DR-ARCH-D02; its E9 decoder fuzz, VM-versus-reference-evaluator cross-check and stack-versus-register measurement remain to be run. D-05 closed at `GATE-C` by record DR-ARCH-D05; its E11 injected pass-bug catch rate, frozen-corpus size, bounded translation-validation false negatives and TCB cost per pass remain to be run. D-06 closed at `GATE-E` by record DR-ASR-D06; its per-profile TCB manifest fixtures, the assumption-record fixtures and the E19/E20 measurements remain to be run.
+  remain to be run. D-03 closed at `GATE-B` by record DR-ASR-D03; its E10 negative corpus (one fixture per obligation class, the 4-cell absent/partial/unsupported/unknown matrix and the compiler/verifier rejection overlap) remains to be run. D-02 closed at `GATE-C` by record DR-ARCH-D02; its E9 decoder fuzz, VM-versus-reference-evaluator cross-check and stack-versus-register measurement remain to be run. D-05 closed at `GATE-C` by record DR-ARCH-D05; its E11 injected pass-bug catch rate, frozen-corpus size, bounded translation-validation false negatives and TCB cost per pass remain to be run. D-06 closed at `GATE-E` by record DR-ASR-D06; its per-profile TCB manifest fixtures, the assumption-record fixtures and the E19/E20 measurements remain to be run. D-17 closed at `GATE-B` by record DR-ASR-D17; its E25 checker prototype trial, negative-proof suite and `PROOF-*` fixtures remain to be run. D-16 closed at `GATE-E` by record DR-ASR-D16; its E7 TIR path-ID fixtures, TIR-09/TIR-10 schema extension and `EPC-*` fixtures remain to be run.
 - D-01 closed at `GATE-A` (record DR-ARCH-D01) and fixes the hash input and the version
   tuple for every evidence schema field that records a `tir_hash`; D-10 (record
   DR-ARCH-D10) and D-09 (record DR-ARCH-D09) closed with it.

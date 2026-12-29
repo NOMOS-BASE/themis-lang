@@ -25,6 +25,33 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.15] - 2026-12-29
+
+Decision-closure release for domain 9 error-path coverage over TIR path IDs and the proof-carrying split for `proven_static`. No implementation exists in this release; no previously DECIDED value changed.
+
+### Added
+
+- Decision record `docs/decisions/DR-ASR-D16.md` (domain 9 error-path coverage as a countable set over TIR path IDs in six categories — Result and Option failure-return edges, cancellation checkpoint edges, sibling-cancellation delivery, timeout-induced failure, cleanup-failure paths and abnormal termination paths; a claim cites `covered_path_ids` and `uncovered_path_ids` with per-category counts and not a percentage alone; cancellation and cleanup paths are mandatory coverage; the definition is bound to LDS §7.2 and TIR-09/TIR-10 and computed from canonical TIR without trusting the compiler; alternatives, test corpus `EPC-*`, `not_applicable` agent task benchmark with reason and E7 evidence, implementation cost, correctness and safety analysis recorded).
+- Decision record `docs/decisions/DR-ASR-D17.md` (proof-carrying split: an untrusted producer emits a proof object and a small independent checker checks it against a fixed logic; `status_basis` records `proof_logic_name`, `proof_logic_version`, `proof_object_format`, `proof_object_format_version`, `checker_id` and `checker_version`; the checker kernel is a TCB member with logic and format versions; V1 claims `proven_static` only where a real checker exists and passed the negative-proof tests, all else `checked_static`, `tested` or `unknown`; an SMT certificate path puts the SMT checker and theory axioms in the TCB and labels bounded results `checked_static`, never `proven_static`; proof fields stay opaque until the checker prototype passes negative-proof tests; alternatives, test corpus `PROOF-*`, `not_applicable` agent task benchmark with reason and E25/E10/E11/E12/E14 evidence, implementation cost, correctness and safety analysis recorded).
+
+### Changed
+
+- `spec/assurance/themis-assurance-spec.md` §4.1 adds the proof-carrying `status_basis` fields and the D-17 proof-carrying split, gating, SMT-label and opaque-field rules; §6 fixes domain 9 coverage over TIR path IDs with covered and uncovered lists and mandatory cancellation and cleanup coverage (D-16); §11 records the proof-checker kernel with logic and format versions and the SMT checker and theory axioms where that path is used (D-17); §12 records logic and theory assumptions for a proof path; §21 O-9 records the closure of D-16.
+- `spec/documentation-index.md` §3 rows D-16 and D-17 are DECIDED with their record identifiers; §1.1 claim and evidence schema row, §7 and §10 updated; version header, release-set line and §1 inventory aligned to 0.0.15.
+- `docs/plan/open-decisions.md` rows D-16 and D-17 are DECIDED and the counts, domain and gate tables reflect 15 open rows; `docs/decisions/README.md` records table extended.
+- Release-set version 0.0.15 in the headers of all six specification documents.
+
+### Compatibility record
+
+- Release-set version: 0.0.15. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change: closure of two OPEN decisions, recorded in decision records).
+- Incompatible changes: none. No specification clause, decision value, public syntax, schema, status or diagnostic was removed or redefined; D-16 and D-17 were OPEN and are now fixed. No DECIDED row (including L-03) was reopened.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/assurance/themis-assurance-spec.md` (THEMIS-ASSURANCE-SPEC-001, §4.1, §6, §11, §12, §21 O-9); `spec/documentation-index.md` (THEMIS-INDEX-001, revision-history row 0.0.15, §1.1, §3, §7, §10, header and §1). The `Version` headers of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.15 with no content change.
+- Conformance test IDs and acceptance criteria: `EPC-01` to `EPC-12`, `PROOF-01` to `PROOF-08`, `E7`, `E25`; the domain 9 error-path coverage obligation of THEMIS-ASSURANCE-SPEC-001 §6, the O-9 closure, the `status_basis` proof fields of §4.1, the proof-checker kernel TCB entry of §11, the Stage E exit criterion on coverage reporting, the Stage E criterion on distinct proof evidence and conformance criterion 5 of THEMIS-ASSURANCE-SPEC-001 §20 are unblocked. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: D-16 and D-17 closed as DECIDED (records DR-ASR-D16 and DR-ASR-D17); no other decision status changed.
+- Approval: approver role `maintainer`.
+
 ## [0.0.14] - 2026-12-29
 
 Decision-closure release for the per-pass preservation contract of critical compiler passes and the per-profile trusted computing base composition. No implementation exists in this release; no previously DECIDED value changed.

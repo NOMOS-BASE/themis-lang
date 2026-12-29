@@ -1,7 +1,7 @@
 # Themis Assurance Specification
 
 **Document ID:** THEMIS-ASSURANCE-SPEC-001  
-**Version:** 0.0.14  
+**Version:** 0.0.15  
 **Status:** Normative assurance architecture baseline  
 **Date:** 29 December 2026  
 **Authority:** Verification obligations, evidence, trust boundaries and promotion policy
@@ -156,7 +156,7 @@ policy. The required fields of `status_basis` depend on the status:
 
 | Status | Required status_basis fields |
 |---|---|
-| `proven_static` | `proposition`, `verifier_id`, `verifier_version`, `ruleset_version`, `proof_artifact_id` or `proof_method`, `assumption_ids`, `scope` |
+| `proven_static` | `proposition`, `verifier_id`, `verifier_version`, `ruleset_version`, `proof_logic_name`, `proof_logic_version`, `proof_object_format`, `proof_object_format_version`, `checker_id`, `checker_version`, `proof_artifact_id` or `proof_method`, `assumption_ids`, `scope` |
 | `checked_static` | `analysis_id`, `analysis_version`, `ruleset_version`, `conservativeness` flag or precision declaration, `scope` |
 | `checked_runtime` | `runtime_check_ids` (one or more), `program_points`, `in_tir` flag, `in_final_artifact` evidence reference |
 | `tested` | `test_run_ids`, `test_corpus_id`, `environment_hashes`, `failure_count`, coverage reference where available, `seed` or replay reference where relevant |
@@ -166,6 +166,22 @@ policy. The required fields of `status_basis` depend on the status:
 | `not_applicable` | `rule_id`, resolving to a documented applicability rule |
 
 A status whose required fields cannot be resolved MUST fail closed at policy evaluation.
+
+The proof-carrying split is fixed by decision D-17 (record
+[DR-ASR-D17](../../docs/decisions/DR-ASR-D17.md)). A `proven_static` claim is supported
+by a proof object emitted by an untrusted producer and checked by a small independent
+checker against a fixed logic; the logic name and version, the proof-object format and
+version, and the checker identity and version are recorded in `status_basis` and the
+checker kernel is a TCB member (§11). A `proven_static` claim whose proof fields are
+missing, unresolvable or name a different logic, format or checker version than the
+accepted proof object fails closed to `unknown`. V1 claims `proven_static` only for an
+obligation class where a real independent checker exists and has passed the
+negative-proof test suite; all other obligations use `checked_static`, `tested` or
+`unknown`. Where an SMT certificate path is used, the SMT checker and its theory axioms
+are TCB members, the certificate format and checker version are recorded, and the
+bounded result (with its declared resource bounds) is labelled `checked_static`, never
+`proven_static`. The proof-object and proof-checker fields stay opaque and are not
+interpreted until the checker prototype passes the negative-proof tests.
 
 ## 5. Static-first rule
 
@@ -291,10 +307,34 @@ overall label than its weakest mandatory domain.
 
 Each domain MUST report: its scope, the status of each claim in it, the evidence
 references, and whether the domain is supported or unsupported for the profile. An
-unsupported domain MUST be published, not omitted. The coverage criterion for domain 9
-(error-path coverage) MUST be stated by the claims in that domain and MUST reference the
-failure-path rule of `[THEMIS-LANG-LDS-001 §7.2]`; the exact definition is tracked as an
-open item in §21.
+unsupported domain MUST be published, not omitted.
+
+Domain 9 (error-path coverage) is fixed by decision D-16 (record
+[DR-ASR-D16](../../docs/decisions/DR-ASR-D16.md)):
+- Coverage is a countable set over TIR path IDs, not a percentage or a single scalar.
+  The denominator is the set of every path ID that canonical TIR records in the TIR-09
+  and TIR-10 sections for the subject under claim. The claim MUST cite
+  `covered_path_ids` and `uncovered_path_ids` with per-category counts; a percentage MAY
+  appear only beside the two lists.
+- The path universe has six categories: every `Result`/`Option` failure-return edge,
+  every cancellation checkpoint edge, sibling-cancellation delivery, timeout-induced
+  failure, cleanup-failure path and abnormal termination path. Each category is bound to
+  the failure-path rule of `[THEMIS-LANG-LDS-001 §7.2]` and the structured scope and
+  cancellation rules of `[THEMIS-LANG-LDS-001 §10.1]`.
+- Cancellation and cleanup paths are mandatory coverage: every path ID in the
+  cancellation-checkpoint, sibling-cancellation, timeout-induced-failure and
+  cleanup-failure categories MUST be covered. An uncovered mandatory path ID fails the
+  claim and blocks promotion under §17; a profile or policy MUST NOT waive or defer those
+  categories to runtime tests.
+- Every uncovered path ID in the remaining categories is listed in `uncovered_path_ids`
+  and keeps the coverage claim `unknown` until covered. An unreachable path ID stays in
+  the universe and is covered only by a static basis with its justification.
+- The independent verifier and the assurance engine compute the path universe and the
+  covered and uncovered sets from canonical TIR without trusting compiler metadata;
+  where the compiler emits a path list, the verifier re-derives and compares it and the
+  verifier result is authoritative. Until the published TIR schema carries the TIR-09
+  and TIR-10 path IDs, the domain 9 coverage obligation is `unknown` and blocks
+  promotion.
 
 ## 7. Claim model
 
@@ -425,8 +465,10 @@ Each profile publishes its own TCB manifest; there is no single universal TCB sh
 across profiles. Every profile lists at least:
 - Canonical TIR decoder (bounded decoding and canonical-form check).
 - Independent verifier with its rule set and version (§5.2, D-03).
-- Proof-checker kernel, where a proof path is used; the logic and kernel choice remains
-  OPEN (D-17).
+- Proof-checker kernel, where a proof path is used, with the proof logic name and
+  version and the proof-object format and version recorded on the manifest entry (D-17,
+  record [DR-ASR-D17](../../docs/decisions/DR-ASR-D17.md)); where an SMT certificate path
+  is used, the SMT checker and its theory axioms are listed as TCB members.
 - Policy engine (§17) and decision-record emitter (§17.1), fail-closed and separate from
   the compiler and the translator.
 - Compiler components and passes not covered by a declared preservation check (D-05,
@@ -488,6 +530,12 @@ dependent claims.
 Unknown assumptions MUST block promotion when they affect mandatory safety or security
 policy. An assumption that is not accepted by the profile's promotion policy is treated as
 unknown for mandatory obligations.
+
+Where a proof path is used, the logic soundness assumption and any SMT theory axioms not
+listed as TCB members are recorded as assumption records under this section; where an SMT
+certificate path is used, the SMT checker and the theory axioms are listed in the TCB
+manifest (§11) and the bounded result is labelled `checked_static`, never
+`proven_static` (D-17, record [DR-ASR-D17](../../docs/decisions/DR-ASR-D17.md)).
 
 ## 13. Concurrency assurance
 
@@ -716,7 +764,10 @@ silently applied; each references the owning document where a decision is requir
   supported subset; its enumeration is not defined here. Owner: Language Design.
 - O-8: Mutation-score pass threshold (§8, §15, §20 item 11). Metrics must be reported;
   threshold is undecided. Owner: Assurance/QA.
-- O-9: Definition of error-path coverage for domain 9 (§6). Owner: Language Design.
+- O-9: Definition of error-path coverage for domain 9 (§6). **Closed by decision D-16
+  (record [DR-ASR-D16](../../docs/decisions/DR-ASR-D16.md)); §6 records the countable
+  TIR path-ID universe, the covered and uncovered path-ID lists and the mandatory
+  cancellation and cleanup coverage.** Owner: Language Design.
 - O-10: Whether a declared preservation mechanism (translation validation or differential
   execution) is mandatory for critical compiler passes in V1; the prior baseline was
   SHOULD in §10. **Closed by decision D-05 (record
