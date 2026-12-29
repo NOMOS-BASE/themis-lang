@@ -6,6 +6,35 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-12-29
+
+Documentation-governance release. No language decision value changed and no implementation exists in this release.
+
+### Added
+
+- Decision record registry `docs/decisions/`: `README.md` with the record identifier convention `DR-<REG>-<ID>`, the machine-readable header, the record body and the closing procedure, and the four Batch 0 decision records `docs/decisions/DR-IDX-D18.md`, `docs/decisions/DR-IDX-D25.md`, `docs/decisions/DR-IDX-D26.md` and `docs/decisions/DR-IDX-D27.md`.
+- Section 1.2 of `spec/documentation-index.md` lists the decision registry `docs/decisions/`.
+- Section 6 of `spec/documentation-index.md` records the version-bump and compatibility-record convention and the decision record registry.
+- Pre-release identifier rule `0.y.z-rc.N` and `0.y.z-alpha.N` in `spec/compatibility/versioning-policy.md` §5.4.
+
+### Changed
+
+- Decisions D-18, D-25, D-26 and D-27 are DECIDED in `spec/documentation-index.md` §3 and `docs/plan/open-decisions.md` §1, and each row names its decision record.
+- `GOVERNANCE.md` names the decision registry, the single approver role `maintainer`, the house rule for releases below 1.0.0, annotated release tags and the compatibility record; the statement that the decision record format and location are OPEN is removed.
+- `spec/compatibility/versioning-policy.md` records the closure of D-26 and D-18, the pre-release rule and the updated open questions.
+- Release-set version 0.0.2 in the headers of all six specification documents; revision-history rows added in the four documents that carry a revision-history table.
+
+### Compatibility record
+
+- Release-set version: 0.0.2. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change).
+- Incompatible changes: none.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/documentation-index.md` (THEMIS-INDEX-001, revision-history row 0.0.2), `spec/compatibility/versioning-policy.md` (THEMIS-VERSION-001, revision-history row 0.0.2), `spec/architecture/themis-architecture-spec.md` (THEMIS-ARCH-LANG-001, revision-history row 0.0.2, version header only) and `spec/translation/themis-translation-spec.md` (THEMIS-TRANSLATION-SPEC-001, revision-history row 0.0.2, version header only); the `Version` headers of THEMIS-LANG-LDS-001 and THEMIS-ASSURANCE-SPEC-001 are aligned to 0.0.2 with no content change, and neither document has a revision-history table at this revision.
+- Conformance test IDs and acceptance criteria: documentation acceptance criteria DOC-01 to DOC-04 of `docs/decisions/DR-IDX-D27.md`; `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass; none of AC-01 to AC-14 of the Language Design Specification §20 is changed.
+- Decisions touched: D-18, D-25, D-26 and D-27 (OPEN to DECIDED); D-28 remains OPEN.
+- Approval: approver role `maintainer`.
+
 ## [0.0.1] - 2026-12-29
 
 First public baseline of the documentation set. No implementation exists in this release.
