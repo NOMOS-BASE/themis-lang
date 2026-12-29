@@ -1,7 +1,7 @@
 # Themis Language Design Specification
 
 **Document ID:** THEMIS-LANG-LDS-001  
-**Version:** 0.0.10  
+**Version:** 0.0.11  
 **Status:** Normative design baseline for prototype implementation  
 **Date:** 29 December 2026  
 **Authority:** Source language and language semantics
@@ -405,7 +405,37 @@ The concurrency model MUST define:
 
 Implicit concurrency is prohibited. Creating a task or thread MUST be explicit in semantics.
 
-The V1 memory model, the atomic ordering set, the verified concurrency subset, the exact async syntax and the task runtime remain OPEN (§19).
+### 10.1 Structured task scope and cancellation
+
+Task syntax is DECIDED by record [DR-LDS-O10](../../docs/decisions/DR-LDS-O10.md):
+
+- One structured scope/task-group construct is the only task-creation form in the verified subset. A child task is spawned explicitly inside the scope block; there is no other task-creation form in checked code.
+- Scope exit joins every child task: a child handle is owned by the scope and MUST NOT escape the scope block.
+- The failure policy and the timeout are declared in the scope's syntax, not as runtime configuration; omitting either is rejected with a stable diagnostic.
+- Cancellation is cooperative, requested only through an explicit cancellation token threaded through the declared effect set and capability set, and delivered only at declared cancellation checkpoints; each checkpoint is an explicit control-flow edge with language-defined cleanup of locals and linear-value handling consistent with [DR-LDS-O09](../../docs/decisions/DR-LDS-O09.md). There is no implicit cancellation, no asynchronous preemption and no implicit detach.
+- Detached tasks are excluded from the verified subset; a task that must outlive a lexical scope is admitted only through a declared unverified boundary recorded in the TCB or through a reified named scope object with a declared handle, failure policy, timeout and cancellation token. Long-lived agent tasks and hot-reload may use a reified named scope so that the reachability rule of [THEMIS-ARCH-LANG-001 §11.3](../../spec/architecture/themis-architecture-spec.md) can enumerate every task that can reach a generation.
+- The scope tree, join points and cancellation-checkpoint edges are recorded in canonical TIR so the independent verifier and control-flow analysis can re-derive them without trusting the compiler.
+- The exact ASCII token spelling of the scope, spawn, failure-policy, timeout and checkpoint forms follows the grammar decision O-01 (OPEN) within the ASCII-only source policy (§3.2).
+
+### 10.2 Memory model and two-tier atomic ordering
+
+The V1 memory model, the atomic ordering set and the verified concurrency subset are DECIDED by record [DR-LDS-D04](../../docs/decisions/DR-LDS-D04.md):
+
+- The memory model is a repaired axiomatic model of the RC11 family; the original C++11 axioms are excluded. The model identity and version are recorded in the TCB manifest.
+- DRF-SC is the contract: race-free verified code is sequentially consistent, and any racy access to non-atomic data is rejected at compile and verification time rather than given semantics.
+- Ordering is two-tier. The safe application subset admits exactly `SeqCst`, `Acquire`, `Release` and `AcqRel`. `Relaxed` is opt-in only, only inside a declared low-level subset whose operations declare the model, ordering and contract with litmus and model-check evidence. The full C++11 ordering set is not exposed directly in the verified subset, and standalone fence operations belong to the low-level subset only when admitted with evidence.
+- TIR records the ordering of every atomic operation and the synchronization identity of every synchronization operation.
+
+### 10.3 Aliasing model, references and task-boundary classification
+
+Aliasing and cross-task classification are DECIDED by record [DR-LDS-D04](../../docs/decisions/DR-LDS-D04.md):
+
+- The aliasing model for low-level operations is the **Tree Borrows** family; the exact model and version are named in the TCB manifest, and every low-level operation declares the model it is checked against. Optimizer aliasing assumptions are aligned with the declared model per pass, and each foreign function carries a contract for what the model assumes across the boundary.
+- Shared references are immutable unless the pointee type carries a declared interior-mutability marker with its own synchronization contract; unique references are exclusive.
+- A value crosses a task boundary only when a declared `Send`/`Sync`-like classification admits it; the classification is recorded and re-derivable by the independent verifier from TIR.
+- Evidence is labelled by kind: static verification or proof for race-freedom and DRF-SC claims within the declared model and scope; bounded model checking (GenMC-style, loom-style) and dynamic checks (Miri, ThreadSanitizer) are test evidence only.
+
+The exact async surface syntax beyond the scope family above and the concrete task runtime implementation remain OPEN (§19).
 
 ## 11. Standard library requirements
 
@@ -609,7 +639,7 @@ The following decisions remain OPEN. Each item names the specification that owns
 - Result propagation syntax — DECIDED by record [DR-LDS-O07](../../docs/decisions/DR-LDS-O07.md): postfix propagation operator accepted only on `Result<T,E>` and `Option<T>` operands inside a function whose declared result type matches; TIR desugars to an explicit match with exactly one named conversion node on the failure path and a failure-path record per branch; no propagation operator on `ControlFlow`, `Poll` or other types in V1; exact ASCII token spelling stays with grammar decision O-01 (OPEN) under L-03.
 - Error conversion mechanism (interface/trait constraint or explicit conversion table, §7.2) — DECIDED by record [DR-LDS-O08](../../docs/decisions/DR-LDS-O08.md): a declared conversion relation expressed as a trait/interface constraint under the coherence model of DR-LDS-O04, checked at the conversion site and recorded in TIR as one explicit conversion node whose relation identifier enters the canonical TIR hash; no blanket implicit `From::from`; no implicit transitive chains; conversion applies only to the failure path.
 - Panic and termination semantics — DECIDED by record [DR-LDS-O09](../../docs/decisions/DR-LDS-O09.md): a closed panic classification of exactly three classes (invariant violation, resource exhaustion, explicit abort); abort is the default termination behavior; unwind only as a declared opt-in boundary contract; panic never reachable from ordinary `Result`/`Option` handling; no destructor cleanup promised for linear values or capabilities on the panic path; a panic site reachable while a linear value or capability is live is a compile-time error (strict option b); every panic site and runtime check carries a declared termination behavior and a traceable identifier; mixing abort and unwind across a module or FFI boundary is rejected at load time; the ASSUR §5.1 cleanup-path obligation is referenced in the record without editing ASSUR.
-- Async and task syntax.
+- Async and task syntax — DECIDED by record [DR-LDS-O10](../../docs/decisions/DR-LDS-O10.md): one structured scope/task-group construct is the only task-creation form in the verified subset, with explicit child spawn inside the scope block, join at scope exit, failure policy and timeout declared in syntax, cooperative cancellation through an explicit token threaded in effects/capabilities and delivered only at declared cancellation checkpoints, detached tasks excluded (long-lived tasks require a declared unverified boundary or a reified named scope object; long-lived agent tasks and hot-reload may use a reified named scope per ARCH §11.3), and the scope tree recorded in TIR; exact token spelling stays with grammar decision O-01 (OPEN) under L-03.
 - Compile-time evaluation limits — DECIDED by record [DR-LDS-O11](../../docs/decisions/DR-LDS-O11.md): declared, overridable budgets for recursion/expansion depth, type length and const-eval step/fuel (provisional defaults 128, 1048576 and 1000000 steps until experiment E15); cycles rejected with a diagnostic naming the cycle or the limit; limits in force recorded in TIR metadata under `compile_time_budgets`; no Turing-complete type-level computation and no impl-generating macro.
 - Generic specialization limits and the numeric specialization or code-size cap (§5.2) — DECIDED by record [DR-LDS-O12](../../docs/decisions/DR-LDS-O12.md): monomorphization stays the V1 strategy with three declared, overridable caps (instantiation depth per item, specializations per generic item, code-size/build-time cap; provisional defaults 128, 1024, 67108864 bytes and 300 seconds until experiment E15), recorded in TIR metadata under `monomorphization_caps`; a cap hit is a diagnostic and never switches to erasure or dictionary passing; shared-code reduction is an explicit backend transform with equivalence evidence under §14.
 - Capability grant, attenuation and revocation model (§8.2).
@@ -621,7 +651,7 @@ The following decisions remain OPEN. Each item names the specification that owns
 - TIR serialization format (owner: Architecture, THEMIS-ARCH-LANG-001).
 - TIR hash algorithm and canonical hash input, including canonicalization version and schema version (owner: Architecture).
 - Themis VM bytecode format (owner: Architecture).
-- V1 memory model, atomic ordering set and verified concurrency subset (owner: Architecture; verification obligations under Assurance, THEMIS-ASSURANCE-SPEC-001).
+- V1 memory model, atomic ordering set and verified concurrency subset (owner: Architecture; verification obligations under Assurance, THEMIS-ASSURANCE-SPEC-001) — DECIDED by record [DR-LDS-D04](../../docs/decisions/DR-LDS-D04.md): a repaired RC11-style axiomatic model with the DRF-SC contract (race-free verified code is sequentially consistent; racy non-atomic access is rejected, not given semantics); two-tier ordering (safe subset `SeqCst`/`Acquire`/`Release`/`AcqRel`; `Relaxed` opt-in only in a declared low-level subset with litmus/model-check evidence); the Tree Borrows aliasing family named with model and version in the TCB; shared references immutable unless a declared interior-mutability marker and unique references exclusive; Send/Sync-like classification at task boundaries; evidence labelled by kind with Miri/loom/GenMC/TSan as test evidence only.
 - V1 compiler preservation mechanism (translation validation or differential execution) and resulting TCB composition (owner: Architecture; TCB reporting under Assurance).
 - Compiler host language, bootstrap strategy and LLVM version pinning (owner: Architecture).
 - V1 delivery scope for standard-library clusters (networking, HTTP, WebSocket, cryptography) and runtime-evolution levels (hot-load, hot-reload, hot-swap) relative to the initial implementation profile (owner: Architecture).
@@ -727,3 +757,4 @@ The governing principle is:
 | 0.0.8 | 29 December 2026 | PATCH: closed O-04 (record DR-LDS-O04), O-11 (record DR-LDS-O11) and O-12 (record DR-LDS-O12); §4.1 and §5.1 to §5.3 fix Rust-style coherence with generation-scoped impl identity, declared overridable compile-time evaluation budgets with TIR metadata, and monomorphization with three declared caps and explicit evidenced shared-code reduction; §19.1 records the three closures. | THEMIS-LANG-LDS-001 |
 | 0.0.9 | 29 December 2026 | PATCH: closed O-05 (record DR-LDS-O05) and O-06 (record DR-LDS-O06); §6.4 and new §6.6 fix explicit lexical region/arena blocks with a named handle in signatures, static rejection of region escape, explicit allocator values with no implicit default allocator, the stdlib arena over an explicit region block, and the named lifetime-parameter baseline with narrow mechanical elision and algorithm-independent syntax; §19.1 records the two closures. | THEMIS-LANG-LDS-001 |
 | 0.0.10 | 29 December 2026 | PATCH: closed O-07 (record DR-LDS-O07), O-08 (record DR-LDS-O08) and O-09 (record DR-LDS-O09); §7.2 fixes the postfix propagation operator on `Result`/`Option` with the fixed match desugaring and one named conversion node, the declared conversion relation as a coherent trait/interface constraint with no blanket conversion and no implicit chains, and the closed panic classification with abort as default, opt-in unwind boundary contracts, no cleanup promise on the panic path and compile-time rejection of a panic site with a live linear value or capability (strict option b); §19.1 records the three closures. | THEMIS-LANG-LDS-001 |
+| 0.0.11 | 29 December 2026 | PATCH: closed O-10 (record DR-LDS-O10) and D-04 (record DR-LDS-D04); §10 adds §10.1 to §10.3 fixing the single structured scope/task-group task-creation form with declared failure policy and timeout, cooperative cancellation through an explicit token at declared checkpoints, detached-task exclusion with reified named scope route, the repaired RC11-style axiomatic memory model with DRF-SC and race rejection, the two-tier atomic ordering set, the Tree Borrows aliasing family with model and version in the TCB, shared-reference immutability with declared interior-mutability markers, unique-reference exclusivity, Send/Sync-like task-boundary classification and evidence labelling by kind; §19.1 and §19.2 record the two closures. | THEMIS-LANG-LDS-001 |

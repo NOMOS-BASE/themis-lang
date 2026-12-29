@@ -25,6 +25,32 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.11] - 2026-12-29
+
+Decision-closure release for structured concurrency and the memory model. No implementation exists in this release; no previously DECIDED value changed.
+
+### Added
+
+- Decision records `docs/decisions/DR-LDS-O10.md` (one structured scope/task-group construct as the only task-creation form in the verified subset with explicit child spawn inside the scope block, join at scope exit, failure policy and timeout declared in syntax, cooperative cancellation through an explicit token threaded in effects/capabilities and delivered only at declared cancellation checkpoints with language-defined cleanup, detached tasks excluded — a task that must outlive its lexical scope requires a declared unverified boundary or a reified named scope object, long-lived agent tasks and hot-reload may use a reified named scope per THEMIS-ARCH-LANG-001 §11.3, scope tree recorded in TIR, exact token spelling left with grammar decision O-01 under L-03) and `DR-LDS-D04.md` (repaired RC11-style axiomatic memory model with the DRF-SC contract, racy non-atomic access rejected rather than given semantics, two-tier atomic ordering with `SeqCst`/`Acquire`/`Release`/`AcqRel` in the safe subset and `Relaxed` opt-in only in a declared low-level subset with litmus/model-check evidence, full C++11 ordering set and original C++11 axioms rejected, Tree Borrows aliasing family named with model and version in the TCB and aligned per optimizer pass, shared references immutable unless a declared interior-mutability marker and unique references exclusive, Send/Sync-like task-boundary classification re-derivable from TIR, evidence labelled by kind with bounded model checking and dynamic tools as test evidence only).
+
+### Changed
+
+- `spec/language/themis-language-design-spec.md` §10 adds §10.1 to §10.3 fixing the structured task scope, the memory model and two-tier atomic ordering, and the aliasing model, references and task-boundary classification; §19.1 marks O-10 as DECIDED and §19.2 marks D-04 as DECIDED with their records; revision-history row 0.0.11 added.
+- `spec/documentation-index.md` §3 rows O-10 and D-04 are DECIDED with their record identifiers; §7, §10 and §11 updated; version header, release-set line and §1 inventory aligned to 0.0.11.
+- `docs/plan/open-decisions.md` rows O-10 and D-04 are DECIDED and the counts, domain and gate tables reflect 22 open rows; `docs/decisions/README.md` records table extended.
+- Release-set version 0.0.11 in the headers of all six specification documents; only the Language Design Specification and the Documentation Index carry content changes.
+
+### Compatibility record
+
+- Release-set version: 0.0.11. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change: closure of OPEN decisions, recorded in decision records).
+- Incompatible changes: none. No specification clause, decision value, public syntax, schema, status or diagnostic was removed or redefined; the two decisions were OPEN and are now fixed. The exact token spelling of the scope, spawn, failure-policy, timeout and checkpoint forms and of the atomic ordering annotations stays with the OPEN grammar decision O-01, and no DECIDED row (including L-03) was reopened.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001, revision-history row 0.0.11, §10.1 to §10.3, §19.1, §19.2); `spec/documentation-index.md` (THEMIS-INDEX-001, revision-history row 0.0.11, §3, §7, §10, header and §1). The `Version` headers of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.11 with no content change; ARCH, ASSUR and TRANSLATION content is not edited.
+- Conformance test IDs and acceptance criteria: `TASK-SCOPE-01`, `TASK-JOIN-01`, `TASK-POLICY-01`, `TASK-CANCEL-01`, `TASK-CHECKPOINT-01`, `TASK-CLEANUP-01`, `TASK-NO-DETACH-01`, `TASK-BOUNDARY-01`, `TASK-REIFIED-01`, `TASK-TIR-01`, `MM-DRFSC-01`, `MM-RACE-01`, `MM-TIER-01`, `MM-LITMUS-01`, `MM-MODEL-01`, `MM-ALIAS-01`, `MM-ALIAS-02`, `MM-SYNC-01`, `MM-EVID-01`, `MM-OPT-01`, `MM-FFI-01`, `E6`, `E18`; AC-03 and AC-10 and the Stage B safety-foundation obligations of THEMIS-LANG-LDS-001 §20 are unblocked. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: O-10 and D-04 closed as DECIDED (records DR-LDS-O10, DR-LDS-D04); no other decision status changed.
+- Approval: approver role `maintainer`.
+
 ## [0.0.10] - 2026-12-29
 
 Decision-closure release for the error model. No implementation exists in this release; no previously DECIDED value changed.
