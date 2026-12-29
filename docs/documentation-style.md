@@ -1,8 +1,8 @@
 # Themis Lang Documentation Style Standard
 
 **Document ID:** THEMIS-DOC-STYLE-001  
-**Version:** 0.0.1  
-**Status:** Draft — 0.0.1  
+**Version:** 0.0.2  
+**Status:** Draft — 0.0.2  
 **Date:** 29 December 2026  
 **Authority:** Writing, formatting and review conventions for public Themis Lang documentation
 
@@ -89,6 +89,7 @@ Check each item before you request review of a documentation change:
 - [ ] Each technical term is the canonical term from `spec/tctl/terminology-registry.json`.
 - [ ] Each cross-reference uses the form `[<Document ID> §<n>]` and points to an existing section.
 - [ ] Each link has descriptive text and resolves to an existing file or an approved external source.
+- [ ] A landing page, feature roadmap or technical roadmap under `docs/` carries a `**Release set:**` line that matches the release-set version of the six normative documents, and an `**Updated:**` line; both lines are updated in the same change that closes a decision, passes a stage gate or bumps the release set.
 - [ ] Tables have a sentence-case header row, and lists follow §3.
 - [ ] The text describes the specified state and contains no "now", "new", "currently" or "will" in a normative clause.
 - [ ] The text uses inclusive language.
@@ -124,3 +125,4 @@ Check each item before you request review of a documentation change:
 | Version | Date | Change |
 | --- | --- | --- |
 | 0.0.1 | 29 December 2026 | Initial draft of the documentation style standard: purpose, references, precedence, writing rules, specification conventions, terminology, review checklist, enforcement, exceptions and open questions. |
+| 0.0.2 | 29 December 2026 | Add the §6 review checklist item for the `**Release set:**` and `**Updated:**` lines of the landing page and roadmap pages. |

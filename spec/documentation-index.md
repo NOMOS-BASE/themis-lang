@@ -1,8 +1,8 @@
 # Themis Lang Documentation Index
 
 **Document ID:** THEMIS-INDEX-001  
-**Version:** 0.0.15  
-**Release set:** Language 0.0.15, Architecture 0.0.15, Assurance 0.0.15, Translation 0.0.15  
+**Version:** 0.0.16  
+**Release set:** Language 0.0.16, Architecture 0.0.16, Assurance 0.0.16, Translation 0.0.16  
 **Date:** 29 December 2026  
 **Status:** Documentation authority and compatibility index  
 **Authority:** Document authority mapping, consolidated decision register, specification relationships, compatibility records and change-management rules
@@ -21,12 +21,12 @@ The normative specification set consists of the six documents below. The reposit
 
 | Document | Version | Document ID | Repository path | Authority |
 |---|---:|---|---|---|
-| Themis Language Design Specification | 0.0.15 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
-| Themis Language and AI-Native Systems Architecture | 0.0.15 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
-| Themis Assurance Specification | 0.0.15 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
-| Themis Translation Specification | 0.0.15 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
-| Themis Lang Documentation Index | 0.0.15 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
-| Themis Versioning Policy | 0.0.15 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
+| Themis Language Design Specification | 0.0.16 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
+| Themis Language and AI-Native Systems Architecture | 0.0.16 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
+| Themis Assurance Specification | 0.0.16 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
+| Themis Translation Specification | 0.0.16 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
+| Themis Lang Documentation Index | 0.0.16 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
+| Themis Versioning Policy | 0.0.16 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
 
 Notes on the inventory:
 
@@ -56,6 +56,9 @@ The files below are supporting documentation. They are guidance, roadmap or desi
 
 - `docs/documentation-style.md` — documentation style standard.
 - `docs/repo-organization.md` — repository organization and change workflow.
+- `docs/landing.md` — public landing page: what Themis Lang is, what can be read today, and where to start.
+- `docs/feature-roadmap.md` — public feature roadmap in user language: V1 capabilities, open decisions and features outside V1, each with its source.
+- `docs/technical-roadmap.md` — public technical roadmap: stage gates GATE-01 to GATE-12, decision gate counts and planning document links.
 - `docs/plan/build-plan.md` — V1 build plan and stage gates.
 - `docs/plan/verification-and-test-plan.md` — verification and test plan.
 - `docs/plan/grammar-experiment-plan.md` — grammar and punctuation experiment plan.
@@ -318,6 +321,11 @@ Humans do not need to read source, but they must be able to inspect what is know
 
 ## 10. Changes in this version
 
+Changes in version 0.0.16 (PATCH, compatible):
+
+- Added the public pages `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` to §1.2 as supporting (non-normative) documentation.
+- Updated the version header, the release-set line and §1 inventory versions to 0.0.16; aligned the headers of the six specification documents to 0.0.16. No decision status or normative clause changed.
+
 Changes in version 0.0.15 (PATCH, compatible):
 
 - Closed decisions D-16 and D-17 in §3 and added the record identifiers to their `Reference` cells (records DR-ASR-D16 and DR-ASR-D17).
@@ -435,3 +443,4 @@ Changes in version 0.0.1:
 | 0.0.13 | 29 December 2026 | PATCH: closed D-02 and D-03 with decision records DR-ARCH-D02 and DR-ASR-D03; aligned the version header, release set and §1 inventory to 0.0.13. | THEMIS-INDEX-001 |
 | 0.0.14 | 29 December 2026 | PATCH: closed D-05 and D-06 with decision records DR-ARCH-D05 and DR-ASR-D06; aligned the version header, release set and §1 inventory to 0.0.14. | THEMIS-INDEX-001 |
 | 0.0.15 | 29 December 2026 | PATCH: closed D-16 and D-17 with decision records DR-ASR-D16 and DR-ASR-D17; aligned the version header, release set and §1 inventory to 0.0.15. | THEMIS-INDEX-001 |
+| 0.0.16 | 29 December 2026 | PATCH: added the public landing page, feature roadmap and technical roadmap to §1.2; aligned the version header, release set and §1 inventory to 0.0.16; no decision changed. | THEMIS-INDEX-001 |

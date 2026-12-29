@@ -2,22 +2,22 @@
 
 Themis Lang is an agent-native programming language. Themis source is Agent-Native Source: first-class, verifiable artifacts that AI agents author, compose and check. The primary author, reader and maintainer of Themis source is an AI agent; human readability of source is not a requirement.
 
-**Status:** early design. The specification set is at version 0.0.14. No compiler, runtime or implementation exists yet.
+**Status:** early design. The specification set is at version 0.0.16. No compiler, runtime or implementation exists yet.
 
 Start with the [Documentation Index](spec/documentation-index.md). It is the entry point to the specification set: document inventory, specification relationships and the consolidated decision register.
 
 ## Specification set
 
-The normative specification set consists of the six documents below. All six are at version 0.0.14.
+The normative specification set consists of the six documents below. All six are at version 0.0.16.
 
 | Document | Version | Path |
 |---|---|---|
-| Themis Language Design Specification | 0.0.14 | [`spec/language/themis-language-design-spec.md`](spec/language/themis-language-design-spec.md) |
-| Themis Language and AI-Native Systems Architecture | 0.0.14 | [`spec/architecture/themis-architecture-spec.md`](spec/architecture/themis-architecture-spec.md) |
-| Themis Assurance Specification | 0.0.14 | [`spec/assurance/themis-assurance-spec.md`](spec/assurance/themis-assurance-spec.md) |
-| Themis Translation Specification | 0.0.14 | [`spec/translation/themis-translation-spec.md`](spec/translation/themis-translation-spec.md) |
-| Themis Lang Documentation Index | 0.0.14 | [`spec/documentation-index.md`](spec/documentation-index.md) |
-| Themis Versioning Policy | 0.0.14 | [`spec/compatibility/versioning-policy.md`](spec/compatibility/versioning-policy.md) |
+| Themis Language Design Specification | 0.0.16 | [`spec/language/themis-language-design-spec.md`](spec/language/themis-language-design-spec.md) |
+| Themis Language and AI-Native Systems Architecture | 0.0.16 | [`spec/architecture/themis-architecture-spec.md`](spec/architecture/themis-architecture-spec.md) |
+| Themis Assurance Specification | 0.0.16 | [`spec/assurance/themis-assurance-spec.md`](spec/assurance/themis-assurance-spec.md) |
+| Themis Translation Specification | 0.0.16 | [`spec/translation/themis-translation-spec.md`](spec/translation/themis-translation-spec.md) |
+| Themis Lang Documentation Index | 0.0.16 | [`spec/documentation-index.md`](spec/documentation-index.md) |
+| Themis Versioning Policy | 0.0.16 | [`spec/compatibility/versioning-policy.md`](spec/compatibility/versioning-policy.md) |
 
 Read the Documentation Index first. It records which document is authoritative for each domain and which decisions are DECIDED or OPEN.
 
@@ -29,6 +29,9 @@ The documents below are non-normative. They provide guidance, roadmap, design in
 |---|---|---|
 | Documentation style standard | Guidance | [`docs/documentation-style.md`](docs/documentation-style.md) |
 | Repository organization and workflow | Guidance | [`docs/repo-organization.md`](docs/repo-organization.md) |
+| Landing page | Marketing | [`docs/landing.md`](docs/landing.md) |
+| Feature roadmap | Roadmap | [`docs/feature-roadmap.md`](docs/feature-roadmap.md) |
+| Technical roadmap | Roadmap | [`docs/technical-roadmap.md`](docs/technical-roadmap.md) |
 | Build plan | Roadmap | [`docs/plan/build-plan.md`](docs/plan/build-plan.md) |
 | Verification and test plan | Roadmap | [`docs/plan/verification-and-test-plan.md`](docs/plan/verification-and-test-plan.md) |
 | Grammar experiment plan | Roadmap | [`docs/plan/grammar-experiment-plan.md`](docs/plan/grammar-experiment-plan.md) |
@@ -75,7 +78,7 @@ The ecosystem-level policies of Themis are separate from the normative specifica
 - `spec/documentation-index.md` — Documentation Index.
 - `NOTICE` — copyright, attribution and trademark notice.
 - `policy/` — ecosystem policies (IP ownership, licensing, exclusive publishing, trademark, contribution, governance).
-- `docs/` — non-normative guidance, plans and design drafts.
+- `docs/` — non-normative guidance, the landing page, the feature and technical roadmaps, plans and design drafts.
 - `scripts/check-docs.py` — documentation consistency checker.
 - `scripts/check-dco.py` — DCO 1.1 sign-off checker.
 

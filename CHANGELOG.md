@@ -25,6 +25,36 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.16] - 2026-12-29
+
+Public documentation release: landing page, feature roadmap and technical roadmap. No implementation exists in this release; no decision status and no normative clause changed.
+
+### Added
+
+- `docs/landing.md` — public landing page: what Themis Lang is, the six normative documents at release set 0.0.16, the ecosystem policies and decision records, the locked design positions with their sources, and the starting links (Documentation Index, feature roadmap, technical roadmap, Discussions, Issues, Security advisories).
+- `docs/feature-roadmap.md` — public feature roadmap in user language with the status values `Specified (V1)`, `Open decision`, `Post-V1` and `Not planned for V1`; each capability row names the specification section, decision record or build plan section that states it, and the page states that no compiler, runtime or implementation exists yet.
+- `docs/technical-roadmap.md` — public technical roadmap: stage gates GATE-01 to GATE-12 with short exit conditions and status read from the build plan, the decision gate counts measured from `spec/documentation-index.md` §3 at HEAD (76 register rows: 61 `DECIDED`, 15 `OPEN`) and links to the planning documents.
+
+### Changed
+
+- `spec/documentation-index.md` §1.2 lists `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` as supporting documentation; §10 and §11 record the change; the version header, release-set line and §1 inventory are aligned to 0.0.16.
+- Release-set version 0.0.16 in the headers of all six specification documents.
+- `docs/repo-organization.md` version 0.0.3: repository layout and path inventory add the landing page, the feature roadmap and the technical roadmap; the `docs/` description and the specification set version reference are aligned.
+- `docs/documentation-style.md` version 0.0.2: the §6 review checklist adds an item for the `**Release set:**` and `**Updated:**` lines of landing and roadmap pages.
+- `README.md`: the supporting documentation table adds the landing page, the feature roadmap and the technical roadmap; the release-set version references are aligned to 0.0.16.
+
+### Compatibility record
+
+- Release-set version: 0.0.16. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change: public pages added and the release set bumped; no specification clause, decision value, public syntax, schema, status or diagnostic changed).
+- Incompatible changes: none. No decision row changed status: the register holds 61 `DECIDED` and 15 `OPEN` rows before and after this release. No `DECIDED` row (including L-03) was reopened.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/documentation-index.md` (THEMIS-INDEX-001, §1.2, §10, §11, header and §1). The `Version` headers of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.16 with no content change.
+- Conformance test IDs and acceptance criteria: no conformance test ID or acceptance criterion is affected; `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: none.
+- Supporting documents changed: `docs/repo-organization.md` (0.0.2 to 0.0.3); `docs/documentation-style.md` (0.0.1 to 0.0.2); `README.md`.
+- Approval: approver role `maintainer`.
+
 ## [0.0.15] - 2026-12-29
 
 Decision-closure release for domain 9 error-path coverage over TIR path IDs and the proof-carrying split for `proven_static`. No implementation exists in this release; no previously DECIDED value changed.
