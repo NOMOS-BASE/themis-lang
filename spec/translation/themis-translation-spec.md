@@ -1,7 +1,7 @@
 # Themis Translation Specification
 
 **Document ID:** THEMIS-TRANSLATION-SPEC-001
-**Version:** 0.0.17
+**Version:** 0.0.18
 **Status:** Normative translator and human-review baseline
 **Date:** 29 December 2026
 **Authority:** Human-facing semantic projections and review reports
@@ -209,7 +209,7 @@ Optional fields SHOULD include: `claim_title`, `severity`, `subject_display`, `s
 
 Referential integrity: every ID in `semantic_fact_ids`, `assurance_claim_ids`, `evidence_ids` and `assumption_ids` MUST resolve through the semantic query service or assurance package. A dangling ID MUST make the report invalid. `assurance_claim_ids` MUST be distinct from `semantic_fact_ids`.
 
-The exact serialization format is OPEN. The schema and required fields are normative. The claim schema MUST carry an explicit `schema_version` and a stable schema identifier referenced in the report provenance (§12).
+Serialization is fixed by D-19 in §5.2. The schema and required fields are normative. Every claim record carries explicit `schema_version` and `canonicalization_version` plus a stable schema identifier referenced in §12.
 
 ### 5.1 Structured report envelope
 
@@ -225,6 +225,36 @@ Every report MUST be a structured record with at least:
 - `generation_status`: one of `generated`, `partial`, `failed` or `invalid`.
 
 The envelope is the canonical structured report retained under §12.
+
+### 5.2 Canonical JSON serialization profile (D-19)
+
+One shared serialization profile per RFC 8785 (JCS) applies to every structured JSON artifact in the specification set: claim, report, TCTL finding, diff, review, promotion policy and promotion decision record. Encoding is UTF-8 without BOM, with deterministic property order (property names sorted by UTF-16 code units) and no insignificant whitespace.
+
+Input MUST be the I-JSON subset of RFC 7493: duplicate keys and non-I-JSON input are rejected at parse time and never coerced (NaN, Infinity, integers outside the IEEE 754 binary64 safe integer range and lone surrogates are rejected).
+
+Every artifact carries `schema_version` and `canonicalization_version` with profile identifier `jcs-rfc8785-1`; a missing or unsupported version is invalid. A different canonicalization profile requires a new identifier and a decision record.
+
+Hashes over JSON artifacts are the `{canonicalization_version, hash_algorithm, digest}` record of [THEMIS-ARCH-LANG-001 §7.2] computed over canonical bytes only (SHA-256 default, BLAKE3 allowed); a bare digest is not accepted and hashes from different version tuples MUST NOT be compared.
+
+Schema evolution is strict: any field addition or removal bumps `schema_version`, optional additive fields are not exempt, every schema is closed-world and unknown fields MUST be rejected at validation, an unknown `schema_version` is rejected, and a profile change changes `canonicalization_version` for every artifact and invalidates earlier hashes.
+
+Alignment with D-01 (record [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md)): TIR is hashed as deterministic CBOR per [THEMIS-ARCH-LANG-001 §7.2]. The JCS projection of TIR is review-only and never hashed or accepted as canonical TIR. A JSON artifact records `tir_hash` as the versioned record of §7.2 without substituting a JCS hash; the two encodings share the record shape but have separate canonicalization-version namespaces and MUST NOT be compared across.
+
+### 5.3 Evidence retrieval state vocabulary (D-23)
+
+Evidence retrieval uses three exact states: `present`, `unretrievable` and `absent`. `present` means the evidence record exists, the artifact is fetched and its digest equals the recorded `output_digest`; `present` is a retrieval fact, not a validation. `unretrievable` means the evidence record exists but a hash-verified artifact cannot be fetched now (unavailable store, timeout, transport or access error, or a fetched artifact whose digest mismatches `output_digest`). `absent` means no evidence record exists for the referenced evidence identifier.
+
+Each evidence record and report evidence projection carries `retrieval_status` (the exact enum) and `retrieval_attempt` with `attempted_at` (timestamp with time zone and clock source), `error_class` (stable enum; `none` when present; `storage_unavailable`, `timeout`, `access_denied`, `transport_error` or `integrity_mismatch` for `unretrievable`) and `retry_after` (null for `absent`). `absent` has no fetch attempt: `retrieval_attempt` is null.
+
+Both non-present states block promotion when mandatory under [THEMIS-ASSURANCE-SPEC-001 §17] and MUST NOT be reported as validated, as a pass or as `present`. An `unretrievable` item MUST NOT be reported as `absent`, and an `absent` item MUST NOT be reported as `unretrievable`. Retry follows `retry_after`; after the retry limit an unretrievable mandatory item stays unretrievable and blocking, never flipping to absent.
+
+Evidence health (`valid`, `incomplete`, `invalidated`, `unretrievable`) and `retrieval_status` are separate fields and separate vocabularies from the eight assurance statuses of [THEMIS-ASSURANCE-SPEC-001 §4] and the staleness states (`fresh`, `stale`, `invalidated`, `unverified`) of [THEMIS-ASSURANCE-SPEC-001 §16]; a translator or policy report MUST keep claim assurance status, evidence staleness state and retrieval status as separate fields and MUST NOT reuse an assurance status value as retrieval status or evidence health.
+
+| Retrieval status | Report wording | Policy outcome (mandatory / not mandatory) |
+|---|---|---|
+| `present` | The evidence record exists and its artifact hash is verified. | Determined by the existing mandate rules / determined by the existing mandate rules |
+| `unretrievable` | The evidence record exists but its artifact cannot be retrieved. | `block` / `unknown` |
+| `absent` | No evidence record exists. | `block` / `unknown` |
 
 ## 6. Claim classes and wording
 
@@ -270,7 +300,7 @@ Every report MUST contain:
 
 Coverage MUST be machine-readable (§5), including `coverage.status`, `scope_hash`, included and excluded scopes, unresolved dependencies and uncovered paths. A report MUST NOT use "complete" unless the semantic query and assurance package both declare complete coverage for the requested scope, expressed as `coverage.status = "complete"` with a matching `scope_hash`; the validator MUST reject a "complete" claim without that evidence.
 
-Material omissions MUST be listed explicitly. Evidence that cannot be retrieved MUST be reported as unknown or unavailable, not as absent.
+Material omissions MUST be listed explicitly. Evidence retrieval uses the three-state vocabulary of §5.3 (D-23, record [DR-TRL-D23](../../docs/decisions/DR-TRL-D23.md)); both `unretrievable` and `absent` evidence is reported as unknown or unavailable and never as validated; an unretrievable item is never reported as absent; both block promotion when mandatory.
 
 ## 8. TCTL: Themis Controlled Technical Language
 
@@ -404,9 +434,11 @@ Each report MUST identify:
 - Generation timestamp with time zone and clock source.
 - Coverage summary.
 
-`report_content_hash` is computed over the canonical structured report excluding `generation_timestamp` and other non-deterministic rendering metadata. Two generations from identical inputs MUST have equal `report_content_hash`.
+`report_content_hash` is the versioned record `{canonicalization_version, hash_algorithm, digest}` computed over the JCS canonical bytes (§5.2) of the structured report after removing `generation_timestamp` and any member of the reserved `rendering_metadata` object (non-deterministic rendering metadata: render timestamps, host, duration and ephemeral renderer runtime data). All semantic fields, claims, evidence references, section ordering, schema and canonicalization versions, provenance versions, `template_id` and `model_config_hash` remain included. Excluded members are removed before canonicalization. Two generations from identical inputs MUST have equal `report_content_hash`.
 
 A canonical structured report MUST be retained. Natural-language renderings MUST be reproducible from the structured report and versioned templates or model configuration where feasible. Each rendered sentence MUST carry `claim_ids` (or a `render_unit_id`) and, where a language model is used, a `model_config_hash`.
+
+- Report evidence projections carry `retrieval_status` and `retrieval_attempt` per §5.3.
 
 ## 13. Human review workflow
 
@@ -450,14 +482,14 @@ A report that fails validation MUST be marked invalid and MUST NOT be presented 
 
 The following items remain OPEN and do not alter the normative rules above:
 - Definition and canonicalization of `tir_hash` and `source_revision` are owned by the Language Design Specification and the Architecture Specification; this specification records them by reference.
-- The serialization format and exact JSON/encoding of the claim, report, TCTL finding, diff and review schemas remain OPEN; their required fields are normative.
+- D-19 (record [DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md)) fixes the canonical JSON serialization profile (§5.2) and D-23 (record [DR-TRL-D23](../../docs/decisions/DR-TRL-D23.md)) fixes the three-state evidence retrieval vocabulary (§5.3); both are no longer OPEN.
 - Validation responsibility for resolving referenced IDs is assigned to the claim and coverage validator (§7); any change requires a documented decision.
 - TCTL registry path, owner and versioning convention are to be recorded in the registry artifact and referenced from reports; the decision belongs to the documentation index and decision register.
 - Whether review applies per report or per claim, and whether a new revision reopens prior review decisions, is OPEN.
 - Presentation of large reports (summary views, pagination and claim limits for reviewers) is OPEN.
-- The representation of evidence that cannot be retrieved versus evidence that does not exist is OPEN; the current rule is that both are reported as unknown or unavailable, not absent.
 
 ## 16. Revision history
 
 - 0.0.1 — 29 December 2026: Initial SemVer baseline: versions reset to 0.0.1 under Semantic Versioning 2.0.0; file names drop the version suffix; no decision changed.
 - 0.0.2 — 29 December 2026: PATCH: version header aligned to the 0.0.2 release set; no content change.
+- 0.0.18 — 29 December 2026: PATCH: closed D-19 (canonical JSON profile, §5.2) and D-23 (three-state evidence retrieval, §5.3); updated §5, §7, §12 and §15; aligned the version to the 0.0.18 release set.

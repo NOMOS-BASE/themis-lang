@@ -25,6 +25,34 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.18] - 2026-12-29
+
+Decision-closure release for the shared canonical JSON serialization profile of claims, reports and related structured artifacts and for the three-state evidence retrieval vocabulary. No implementation exists in this release; no previously DECIDED value changed.
+
+### Added
+
+- Decision record `docs/decisions/DR-TRL-D19.md` (one shared RFC 8785 (JCS) canonical JSON profile for claim, report, TCTL finding, diff, review, promotion policy and promotion decision-record schemas; UTF-8 without BOM, deterministic property order by UTF-16 code units, I-JSON subset with duplicate keys and non-I-JSON input rejected; explicit `schema_version` and `canonicalization_version` with profile identifier `jcs-rfc8785-1`; versioned `{canonicalization_version, hash_algorithm, digest}` hash record with SHA-256 default and BLAKE3 allowed; `report_content_hash` excludes `generation_timestamp` and `rendering_metadata` before canonicalization; strict closed-world schema evolution with `schema_version` bumps; TIR stays deterministic CBOR under DR-ARCH-D01 and the JCS TIR projection is review-only; alternatives, test corpus `CJS-01` to `CJS-14`, `not_applicable` agent task benchmark with reason and E12 evidence, implementation cost, correctness and safety analysis recorded).
+- Decision record `docs/decisions/DR-TRL-D23.md` (three-state evidence retrieval vocabulary `present`, `unretrievable` and `absent` with `retrieval_status` and `retrieval_attempt` carrying `attempted_at`, `error_class` and `retry_after`; `present` is a hash-verified retrieval fact, not a validation; both non-present states block promotion when mandatory under fail-closed policy and are never reported as validated or as `present`; `unretrievable` and `absent` are never interchanged; retry escalation keeps `unretrievable` and never flips to `absent`; evidence health and retrieval status stay separate from the eight assurance statuses and the staleness states; alternatives, test corpus `EVS-01` to `EVS-12`, `not_applicable` agent task benchmark with reason and E10/E12 evidence, implementation cost, correctness and safety analysis recorded).
+
+### Changed
+
+- `spec/translation/themis-translation-spec.md` §5, §5.2, §5.3, §7, §12 and §15 fix the canonical JSON serialization profile and the three-state evidence retrieval vocabulary (D-19 and D-23); §16 revision history adds 0.0.18.
+- `spec/documentation-index.md` §3 rows D-19 and D-23 are DECIDED with their record identifiers; §1.1, §7, §10 and §11 updated; version header, release-set line and §1 inventory aligned to 0.0.18.
+- `docs/plan/open-decisions.md` rows D-19 and D-23 are DECIDED and the counts, domain and gate tables reflect 11 open rows; `docs/decisions/README.md` records table extended.
+- `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` aligned to release set 0.0.18 and 65 DECIDED and 11 OPEN rows; `README.md` release-set version references aligned to 0.0.18; `docs/repo-organization.md` version 0.0.5.
+- Release-set version 0.0.18 in the headers of the six specification documents.
+
+### Compatibility record
+
+- Release-set version: 0.0.18. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change: closure of two OPEN decisions, recorded in decision records).
+- Incompatible changes: none. No specification clause, decision value, public syntax, schema, status or diagnostic was removed or redefined; D-19 and D-23 were OPEN and are now fixed. No DECIDED row (including L-03) was reopened.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/translation/themis-translation-spec.md` (THEMIS-TRANSLATION-SPEC-001, §5, §5.2, §5.3, §7, §12, §15, §16 and header); `spec/documentation-index.md` (THEMIS-INDEX-001, §1, §1.1, §3, §7, §10, §11, header and release-set line). The `Version` headers of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.18 with no content change.
+- Conformance test IDs and acceptance criteria: `CJS-01` to `CJS-14`, `EVS-01` to `EVS-12`, `E12`; AC-13, the Stage E exit criterion on report serialization and the claim/report hash precondition, the Stage E exit criterion on unavailable versus nonexistent evidence, the translation §7 rule and the assurance evidence retrieval fields of §8 are unblocked. The `CJS-*` fixtures and the `EVS-*` negative retrieval fixtures remain to be run. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: D-19 and D-23 closed as DECIDED (records DR-TRL-D19 and DR-TRL-D23); no other decision status changed and no DECIDED row reopened.
+- Approval: approver role `maintainer`.
+
 ## [0.0.17] - 2026-12-29
 
 Decision-closure release for the three graded promotion profiles and the promotion policy, decision-record, append-only audit and signing schemas. No implementation exists in this release; no previously DECIDED value changed.
