@@ -1,0 +1,11 @@
+[package]
+name = "themis-runtime"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+themis-vm = { path = "../vm" }

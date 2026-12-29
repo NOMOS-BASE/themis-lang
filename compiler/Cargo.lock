@@ -7,6 +7,13 @@ name = "themis-diag"
 version = "0.0.1"
 
 [[package]]
+name = "themis-runtime"
+version = "0.0.1"
+dependencies = [
+ "themis-vm",
+]
+
+[[package]]
 name = "themis-tir"
 version = "0.0.1"
 dependencies = [
@@ -19,3 +26,7 @@ version = "0.0.1"
 dependencies = [
  "themis-tir",
 ]
+
+[[package]]
+name = "themis-vm"
+version = "0.0.1"

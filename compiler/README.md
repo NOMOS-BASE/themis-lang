@@ -15,11 +15,21 @@ This prototype implements:
 - the `tir_hash` input formula of DR-ARCH-D01 and the SHA-256 digest record;
 - the versioned D-12 diagnostic JSON shape and code registry in `themis-diag`;
 - the `tir-check` command-line verifier over the golden fixtures in
-  `spec/tir/fixtures`.
+  `spec/tir/fixtures`;
+- the VM evaluator (`themis-vm`) for the minimal TIR v0.0.1 execution subset:
+  `i64`, `bool`, `unit`; `const`, `let`, `binop` (`add`/`sub`/`mul`/`eq`/`lt`),
+  `cond_br` if/else, `call`/`return`; with stable `VM-xx` diagnostics;
+- the runtime (`themis-runtime`) Stage A1 prototype: stable `ModuleId`,
+  monotonic `GenerationId`, versioned export table, dispatch indirection,
+  `current`/`old` two generations, reachability registry with fail-closed third
+  load, rollback as a current-generation switch, and stable `RT-xx` diagnostics.
 
 It is not a parser, compiler or type checker. It does not cover the full V1
 supported subset of decision O-14, and it makes no conformance claim beyond the
-published fixtures.
+published fixtures. The runtime is a Stage A1 prototype: it has no type checker,
+ownership, effects or capabilities, and it deliberately omits state migration,
+an external supervisor, process-generation replacement and change
+classification / hot-swap (those belong to Slice 4 / Stage F).
 
 ## Build and test
 
@@ -40,3 +50,12 @@ cargo run --quiet --bin tir-check -- ../spec/tir/fixtures
 
 The checker prints one line per fixture and a summary, and exits 0 only when
 every positive fixture verifies and every negative fixture is rejected.
+
+## Run the VM and runtime tests
+
+From the `compiler/` directory:
+
+```text
+cargo test --quiet -p themis-vm
+cargo test --quiet -p themis-runtime --test stage_a1
+```
