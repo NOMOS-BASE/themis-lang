@@ -25,6 +25,34 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.19] - 2026-12-29
+
+Decision-closure release for the versioned applicability-rule registry and for the per-profile, per-domain mutation-score threshold policy. No implementation exists in this release; no previously DECIDED value changed.
+
+### Added
+
+- Decision record `docs/decisions/DR-ASR-D14.md` (versioned applicability-rule registry as the normative table of `THEMIS-ASSURANCE-SPEC-001` §4.2 with stable `NA-<domain>-<nnn>` IDs, owner, scope, definition, rule version and deprecation state `active`/`deprecated`/`retired`; every `not_applicable` claim carries `rule_id` and `registry_version` in the claim and its `status_basis`; missing, malformed, unresolvable, deprecated, retired or wrong-version rules fail closed to `unknown` with a `reason_code` and block promotion; registry validated like a public error-code index with no ID reuse, retired entries kept, PATCH bump for a new rule and MINOR bump for a meaning change, deprecated or retired rule; initial V1 registry `0.1.0` with `NA-mem-001`, `NA-life-001`, `NA-cap-001` and `NA-conc-001`; alternatives, test corpus `APR-01` to `APR-14` including negative `not_applicable` claims mapping to `unknown`, `not_applicable` agent task benchmark with reason and E10/E12/E14 evidence, implementation cost, correctness and safety analysis recorded).
+- Decision record `docs/decisions/DR-ASR-D15.md` (no single global threshold; per-profile and per-domain thresholds recorded in the `mutation_thresholds` policy map; development does not require mutation evidence and staging/production fail closed without a declared threshold for a gated domain; verifier-rule, TCTL-validator and claim-mapping thresholds strictly higher than any declared application-code threshold; mutation evidence declares `mutation_operator_set` and `equivalent_mutant_policy` with per-mutant exclusion justification and unclassified survivors counted as survived; mutation score is `tested` evidence only and never `proven_static` or proof; thresholds calibrated from the V1 mutation campaign E14 with a `threshold_reference`; V1 runs mutation only on verifier rules, TCTL validator rules and translator claim-mapping rules and whole-codebase mutation is deferred; alternatives, test corpus `MUT-01` to `MUT-16`, `not_applicable` agent task benchmark with reason and E14/E10/E12 evidence, implementation cost, correctness and safety analysis recorded).
+
+### Changed
+
+- `spec/assurance/themis-assurance-spec.md` §4.1, §4.2, §7, §8, §15, §17.1, §17.2, §20 and §21 fix the applicability-rule registry and fail-closed `unknown` binding (D-14) and the mutation threshold, operator-set, equivalent-mutant-policy, calibration, `tested`-only and V1-scope rules (D-15); §4.2 is new.
+- `spec/documentation-index.md` §3 rows D-14 and D-15 are DECIDED with their record identifiers; §7 and §11 updated; §10 adds the 0.0.19 change note; version header, release-set line and §1 inventory aligned to 0.0.19.
+- `docs/plan/open-decisions.md` rows D-14 and D-15 are DECIDED and the counts, domain and gate tables reflect 9 open rows; `docs/decisions/README.md` records table extended.
+- `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` aligned to release set 0.0.19 and 67 DECIDED and 9 OPEN rows; the feature roadmap mutation and `not_applicable` row is now Specified (V1); `README.md` release-set version references aligned to 0.0.19; `docs/repo-organization.md` version 0.0.6.
+- Release-set version 0.0.19 in the headers of the six specification documents.
+
+### Compatibility record
+
+- Release-set version: 0.0.19. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change: closure of two OPEN decisions, recorded in decision records).
+- Incompatible changes: none. No specification clause, decision value, public syntax, schema, status or diagnostic was removed or redefined; D-14 and D-15 were OPEN and are now fixed. No DECIDED row (including L-03) was reopened.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/assurance/themis-assurance-spec.md` (THEMIS-ASSURANCE-SPEC-001, §4.1, §4.2, §7, §8, §15, §17.1, §17.2, §20, §21 and header); `spec/documentation-index.md` (THEMIS-INDEX-001, §1, §3, §7, §10, §11, header and release-set line). The `Version` headers of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.19 with no content change.
+- Conformance test IDs and acceptance criteria: `APR-01` to `APR-14`, `MUT-01` to `MUT-16`, `E14`; the Stage E exit criterion on applicability rules, conformance criterion 5 for the `not_applicable` status basis, the Stage E exit criterion on the mutation threshold and conformance criterion 11 for the V1 mutation suite scope are unblocked; AC-03 remains subject to the published metrics. The `APR-*` and `MUT-*` fixtures, the registry validator and the E14 mutation campaign remain to be run. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: D-14 and D-15 closed as DECIDED (records DR-ASR-D14 and DR-ASR-D15); no other decision status changed and no DECIDED row reopened.
+- Approval: approver role `maintainer`.
+
 ## [0.0.18] - 2026-12-29
 
 Decision-closure release for the shared canonical JSON serialization profile of claims, reports and related structured artifacts and for the three-state evidence retrieval vocabulary. No implementation exists in this release; no previously DECIDED value changed.

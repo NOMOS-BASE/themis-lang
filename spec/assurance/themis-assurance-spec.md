@@ -1,7 +1,7 @@
 # Themis Assurance Specification
 
 **Document ID:** THEMIS-ASSURANCE-SPEC-001  
-**Version:** 0.0.18  
+**Version:** 0.0.19  
 **Status:** Normative assurance architecture baseline  
 **Date:** 29 December 2026  
 **Authority:** Verification obligations, evidence, trust boundaries and promotion policy
@@ -163,9 +163,15 @@ policy. The required fields of `status_basis` depend on the status:
 | `assumed` | `assumption_ids` (one or more), each resolving to an assumption record per §12 |
 | `unknown` | `reason_code` and the analysis scope in which the property was not established |
 | `rejected` | `failed_obligation_ids` (one or more), rejection diagnostic reference |
-| `not_applicable` | `rule_id`, resolving to a documented applicability rule |
+| `not_applicable` | `rule_id` and `registry_version`, resolving to an `active` applicability rule in the §4.2 registry at that registry version |
 
 A status whose required fields cannot be resolved MUST fail closed at policy evaluation.
+A `not_applicable` claim whose `rule_id` or `registry_version` is missing, whose `rule_id`
+does not resolve at the cited `registry_version`, or whose cited rule is `deprecated` or
+`retired` at that version MUST fail closed to `unknown` with a `reason_code`, and MUST NOT
+be reported or evaluated as `not_applicable`. The applicability-rule registry and its
+fail-closed binding are fixed by decision D-14 (record
+[DR-ASR-D14](../../docs/decisions/DR-ASR-D14.md)) in §4.2.
 
 The proof-carrying split is fixed by decision D-17 (record
 [DR-ASR-D17](../../docs/decisions/DR-ASR-D17.md)). A `proven_static` claim is supported
@@ -182,6 +188,57 @@ are TCB members, the certificate format and checker version are recorded, and th
 bounded result (with its declared resource bounds) is labelled `checked_static`, never
 `proven_static`. The proof-object and proof-checker fields stay opaque and are not
 interpreted until the checker prototype passes the negative-proof tests.
+
+### 4.2 Applicability-rule registry
+
+Decision D-14 (record [DR-ASR-D14](../../docs/decisions/DR-ASR-D14.md)) fixes a versioned
+applicability-rule registry. The registry is the normative table of this section; its
+version is the `registry_version` value declared beside the table and is independent of
+the document version. The initial V1 value is `0.1.0`. A `not_applicable` claim is valid
+only by citing an `active` rule of this registry at a stated registry version.
+
+- **Stable IDs.** A rule ID has the form `NA-<domain>-<nnn>`: the fixed prefix `NA-`, the
+  lowercase domain code of the §6 verification domain (`struct` 1, `type` 2, `mem` 3,
+  `life` 4, `res` 5, `eff` 6, `cap` 7, `conc` 8, `errpath` 9, `abi` 10, `trans` 11,
+  `target` 12, `dep` 13, `runtime` 14) and a three-digit sequence within that domain. A
+  rule ID is never reused, renumbered or reassigned, including after retirement.
+- **Entry fields.** Every entry MUST carry `rule_id`; `owner` (the owning specification and
+  section `THEMIS-ASSURANCE-SPEC-001 §4.2`, with the `maintainer` role for change
+  approval); `scope` (verification domain and obligation class, or the subject shape the
+  rule applies to); `definition` (the normative condition under which the property does
+  not apply, checkable by the verifier from canonical TIR); `rule_version` (integer
+  starting at `1`, incremented on a change of meaning); and `deprecation_state` (`active`,
+  `deprecated` or `retired`, with `deprecated_since` and `superseded_by` where a successor
+  exists). A retired entry stays in the registry and remains resolvable; it is never
+  deleted.
+- **Claim binding.** A `not_applicable` claim MUST carry `rule_id` and `registry_version`
+  in the claim record (§7) and in its `status_basis` (§4.1); `registry_version` MUST name
+  a published registry version in which the cited rule is `active` at that version. Free
+  text may accompany the reference and MUST NOT replace it.
+- **Fail closed to `unknown`.** Missing, malformed or unresolvable `rule_id`, missing or
+  unknown `registry_version`, or a cited rule that is `deprecated` or `retired` at the
+  cited version yields `status = unknown` with a `reason_code`, never `not_applicable`.
+  The package fails closed and promotion blocks under §17.
+- **Validation.** The registry is validated like a public error-code index. The registry
+  validator rejects a duplicate or malformed `rule_id`, a reused or renumbered retired ID,
+  a missing required field, an `active` entry without a `definition` or `scope`, an unknown
+  `deprecation_state`, a `deprecated_since` that is not a registry version, a
+  `superseded_by` that does not resolve, and a `rule_version` that regresses.
+- **Versioning.** Adding an `active` rule bumps the PATCH component of `registry_version`;
+  changing the meaning of an existing rule, or moving a rule to `deprecated` or `retired`,
+  bumps the MINOR component under [THEMIS-VERSION-001 §5.1]. Each bump records a revision
+  note naming the changed rule IDs.
+
+Registry, `registry_version` `0.1.0`:
+
+| Rule ID | Owner | Scope | Definition | Rule version | Deprecation state |
+|---|---|---|---|---|---|
+| `NA-mem-001` | THEMIS-ASSURANCE-SPEC-001 §4.2, maintainer | Domain 3, ownership and move obligation | The ownership and move obligation does not apply to a subject that contains only scalar values with no move or borrow operation; the verifier re-derives the absence from canonical TIR | 1 | `active` |
+| `NA-life-001` | THEMIS-ASSURANCE-SPEC-001 §4.2, maintainer | Domain 4, lifetime and region obligation | The lifetime and region obligation does not apply to a subject that contains no borrowed or region-typed value and no region parameter; the verifier re-derives the absence from canonical TIR | 1 | `active` |
+| `NA-cap-001` | THEMIS-ASSURANCE-SPEC-001 §4.2, maintainer | Domain 7, capability requirement and authority-flow obligation | The capability and authority obligation does not apply to a subject that declares no capability parameter, holds no capability value and performs no authority operation; the verifier re-derives the absence from canonical TIR | 1 | `active` |
+| `NA-conc-001` | THEMIS-ASSURANCE-SPEC-001 §4.2, maintainer | Domain 8, data-race obligation | The data-race obligation does not apply to a subject that declares no task or async scope, no shared mutable state and no atomic operation; the verifier re-derives the absence from canonical TIR | 1 | `active` |
+
+Further rules are added only through a registry version bump and do not reopen D-14.
 
 ## 5. Static-first rule
 
@@ -355,7 +412,8 @@ Every assurance claim MUST include, with machine-readable field names:
 - `runtime_check_ids`: runtime-check references, mandatory when `status` is
   `checked_runtime`.
 - `test_run_ids`: test-run references, mandatory when `status` is `tested`.
-- `rule_id`: applicability-rule reference, mandatory when `status` is `not_applicable`.
+- `rule_id` and `registry_version`: applicability-rule references, mandatory when `status`
+  is `not_applicable`; the rule resolves in the §4.2 registry at the cited version.
 - `failed_obligation_ids`: failed-obligation references, mandatory when `status` is
   `rejected`.
 - `scope` and `exclusions`: scope and exclusions.
@@ -364,9 +422,10 @@ Every assurance claim MUST include, with machine-readable field names:
 - `validity_conditions` and `invalidation_triggers`.
 
 All reference fields (`evidence_ids`, `assumption_ids`, `runtime_check_ids`,
-`test_run_ids`, `rule_id`, `failed_obligation_ids`) MUST resolve to existing records in
-the same assurance package revision; an unresolved reference makes the package invalid and
-fail-closed under §17.
+`test_run_ids`, `rule_id` and `registry_version`, `failed_obligation_ids`) MUST resolve to
+existing records in the same assurance package revision; an unresolved reference makes the
+package invalid and fail-closed under §17. A `not_applicable` claim whose applicability
+rule does not resolve fails closed to `unknown` under §4.1 and §4.2.
 
 Claims MUST be immutable once included in a signed assurance package. Corrections produce
 a new package revision.
@@ -398,8 +457,18 @@ MUST be surfaced as an explicit state and MUST NOT be reported as absent or as v
 
 A test report MUST include test corpus identity, coverage information where available,
 execution environment, seed or replay data where relevant, and failure count. A mutation
-test report MUST include the mutation score and the number of mutants generated and
-killed; the pass threshold is an open item in §21.
+test report MUST include the mutation score, the number of mutants generated, killed,
+survived and equivalent, the `mutation_operator_set` (enabled operators by name with
+their definitions and a versioned operator-set identifier, each marked default or
+non-default with a rationale for a non-default operator), the `equivalent_mutant_policy`
+(triage rule and a per-mutant justification for every mutant excluded from the score
+denominator; an unclassified surviving mutant counts as survived), the `mutation_score`
+as killed divided by generated minus equivalent-excluded, `scope_targets`, the target
+class and domain, `assurance_profile` and `threshold_reference`. An absent or undeclared
+operator set or equivalent-mutant policy makes the mutation evidence invalid. Mutation
+score is `tested` evidence only, never proof, and a mutation-backed claim has a status no
+stronger than `tested` (decision D-15, record
+[DR-ASR-D15](../../docs/decisions/DR-ASR-D15.md)).
 
 ### 8.1 Assurance package
 
@@ -597,6 +666,35 @@ Mutation and fuzz runs MUST record their inputs, corpus identity, seeds and summ
 metrics in the evidence record (§8). Test results MUST NOT be reported with a status
 stronger than `tested`.
 
+Mutation-score thresholds are fixed by decision D-15 (record
+[DR-ASR-D15](../../docs/decisions/DR-ASR-D15.md)):
+
+- **No single global threshold.** Each policy records per-profile and per-domain
+  thresholds in its `mutation_thresholds` map keyed by mutation target class. The
+  `development` profile does not require mutation evidence; `staging` and `production`
+  require a declared threshold for each mutation-gated domain and fail closed when it is
+  missing.
+- **Verifier rules and translator validators gated higher than application code.** The
+  threshold for verifier rules, for TCTL validator rules and for translator claim-mapping
+  rules MUST each be strictly higher than any application-code threshold declared by the
+  same policy; an application-code threshold equal to or higher fails closed. Application
+  code is not mutation-gated in V1.
+- **Declared operator set and equivalent-mutant policy.** Every mutation evidence record
+  carries `mutation_operator_set` and `equivalent_mutant_policy` as required by §8;
+  default operators are stable and minimise equivalent mutants, a non-default operator is
+  declared with a rationale, and an equivalent mutant is excluded from the score
+  denominator only with a recorded per-mutant justification.
+- **Calibration.** Threshold values are calibrated from the V1 mutation campaign (E14)
+  run on the V1 target classes with a declared operator set and equivalent-mutant policy;
+  a staging or production threshold not derived from campaign data and without a
+  `threshold_reference` is invalid, and thresholds are recalibrated when the corpus or the
+  operator set changes.
+- **`tested` evidence only.** A mutation score is `tested` evidence under §4 and §8 only,
+  never proof and never `proven_static`; it MUST NOT replace a required static proof.
+- **V1 mutation scope.** V1 gates run mutation only on verifier rules, TCTL validator
+  rules and translator claim-mapping rules. Whole-codebase mutation is deferred beyond V1
+  and a V1 policy MUST NOT require a whole-codebase campaign at promotion.
+
 ## 16. Translator integration
 
 The translator system MUST consume assurance claims and evidence through a typed interface.
@@ -672,10 +770,17 @@ A promotion policy MUST be a versioned machine-readable policy record containing
 `policy_id`, `policy_version`, `schema_version`, `canonicalization_version`,
 `assurance_profile` (one of `development`, `staging`, `production`), `target_profile`,
 for each required obligation the `minimum_status` and `domain`, accepted `assumption_ids`,
-runtime-check and test requirements, the mutation threshold per domain where the profile
-requires it, the required provenance level, the TCB manifest requirement, the independent
-reviewer requirement, vulnerability source and exclusions, and stable `rule_id` values. A
-`rule_id` is never reused for a different rule.
+runtime-check and test requirements, the `mutation_thresholds` map declared per profile and
+keyed by mutation target class (verifier rules, TCTL validator rules, translator
+claim-mapping rules, and application code only when a policy declares it) where the
+profile requires it, the required provenance level, the TCB manifest requirement, the
+independent reviewer requirement, vulnerability source and exclusions, and stable
+`rule_id` values. A `rule_id` is never reused for a different rule. A verifier-rule,
+TCTL-validator or claim-mapping threshold MUST be strictly higher than any declared
+application-code threshold; a missing staging or production threshold for a mutation-gated
+class, or a threshold without its `threshold_reference`, fails closed (decision D-15,
+record [DR-ASR-D15](../../docs/decisions/DR-ASR-D15.md); the threshold policy is in §15
+and §17.2).
 
 Each promotion decision MUST emit one decision record containing: `decision_id`, `policy_id`,
 `policy_version`, the subject revision (`subject_revision`), `tir_hash`, artifact hashes
@@ -684,7 +789,8 @@ Each promotion decision MUST emit one decision record containing: `decision_id`,
 `explanation_reference`, the independent reviewer reference where the profile requires one,
 and the `signatures` block. A per-rule `outcome` is one of `satisfied`, `violated`,
 `unknown` or `not_applicable`; `not_applicable` requires a resolved applicability rule id
-under §4.1 and is otherwise `unknown`. A rule that cannot be evaluated is `unknown`. A
+and `registry_version` under §4.1 and §4.2 and is otherwise `unknown`. A rule that cannot
+be evaluated is `unknown`. A
 decision with any mandatory rule not satisfied MUST be `block`; `allow` requires every
 mandatory rule to be `satisfied`.
 
@@ -731,6 +837,7 @@ policy record.
 | Source and artifact provenance | L1 provenance record | signed provenance record (L2) | hardened provenance (L3 target) |
 | Independent verifier (§5.2, D-03) | not required | required | required |
 | Mutation threshold | not required | required, declared per domain in the policy | required, declared per domain in the policy |
+| Application-code mutation threshold | not required | not required; if declared, strictly lower than verifier-rule, TCTL-validator and claim-mapping thresholds | same as staging |
 | Accepted assumptions (§12) | not required | not required | required; every assumption in scope accepted with owner, scope, review trigger or expiry |
 | TCB manifest (§11) | not required | not required | required; manifest hash bound into the assurance package; every non-base entry validated or explicitly accepted |
 | Independent reviewer | not required | not required | required; one human reviewer distinct from the author of the change |
@@ -738,9 +845,15 @@ policy record.
 - **Development.** The default policy plus the §5.1 static checks, the required tests and an
   L1 provenance record (provenance exists and is recorded; it is not authenticity evidence).
 - **Staging.** All development requirements plus evidence from the independent verifier for
-  the declared obligation set, the required tests, a mutation threshold declared per domain
-  in the policy and a signed L2 provenance record. The threshold values remain governed by
-  the open decision D-15; a staging policy with no declared threshold fails closed.
+  the declared obligation set, the required tests, mutation thresholds declared per
+  profile and per domain in the policy for the V1 target classes (verifier rules, TCTL
+  validator rules and translator claim-mapping rules) and a signed L2 provenance record.
+  The thresholds are fixed by decision D-15 (record
+  [DR-ASR-D15](../../docs/decisions/DR-ASR-D15.md)): each value is calibrated from the V1
+  mutation campaign with a declared operator set and equivalent-mutant policy, carries a
+  `threshold_reference`, and is strictly higher than any application-code threshold; a
+  staging policy with no declared threshold for a gated domain fails closed, and a V1
+  policy MUST NOT require whole-codebase mutation.
 - **Production.** All staging requirements plus every assumption in scope accepted under
   §12, a TCB manifest under §11, a provenance level declared at the L3 target and one
   independent reviewer. L3 is a target: a provenance record below the declared level is
@@ -800,8 +913,10 @@ A conforming V1 assurance implementation MUST demonstrate:
 4. Explicit runtime-check records — check: schema validation of runtime-check records;
    negative test where the optimizer removes a required check fails the suite.
 5. Distinct statuses for proof, static analysis, runtime check, test, assumption and
-   unknown — check: one fixture per status (all eight) with `status_basis` validated, and
-   a negative test that a report collapsing statuses into one pass flag is rejected.
+   unknown — check: one fixture per status (all eight) with `status_basis` validated, a
+   negative test that a report collapsing statuses into one pass flag is rejected, and a
+   negative `not_applicable` claim with a missing or unresolvable `rule_id` or
+   `registry_version` fails closed to `unknown` (D-14, §4.2).
 6. Revision-bound evidence — check: negative test where source changes without a revision
    change mark evidence stale; hash mismatch fails validation.
 7. Evidence dependency and invalidation — check: cycle-rejection test for the evidence
@@ -818,7 +933,11 @@ A conforming V1 assurance implementation MUST demonstrate:
 10. Translator isolation from verification authority — check: negative test that a
     translator cannot alter status, evidence, policy or promotion decision.
 11. Positive, negative, fuzz and mutation test suites — check: presence of each suite and
-    published metrics (fuzz corpus and duration, mutation score and killed mutants).
+    published metrics (fuzz corpus and duration, mutation score and killed mutants). In V1
+    the mutation suite covers only the verifier rules, TCTL validator rules and translator
+    claim-mapping rules (D-15, §15); whole-codebase mutation is deferred; every mutation
+    evidence record declares its operator set and equivalent-mutant policy and is
+    `tested` evidence only.
 12. Reproducible assurance package generation — check: two builds from identical inputs
     produce equal package hashes and equal canonical manifest bytes.
 
@@ -847,8 +966,12 @@ silently applied; each references the owning document where a decision is requir
 - O-6: Promotion policy serialization format and policy language (§17.1). **Closed by decision D-08 (record [DR-ASR-D08](../../docs/decisions/DR-ASR-D08.md)); §17.1 records the versioned canonical JSON schema family, the decision-record fields and per-rule outcomes, the append-only audit keyed by `decision_id`, role-separated threshold signing with an offline root and the Sigstore condition.** Owner: Assurance.
 - O-7: Definition of the V1 supported subset. §5.1, §20 and profile scope refer to the
   supported subset; its enumeration is not defined here. Owner: Language Design.
-- O-8: Mutation-score pass threshold (§8, §15, §20 item 11). Metrics must be reported;
-  threshold is undecided. Owner: Assurance/QA.
+- O-8: Mutation-score pass threshold (§8, §15, §20 item 11). **Closed by decision D-15
+  (record [DR-ASR-D15](../../docs/decisions/DR-ASR-D15.md)); §8, §15, §17.1 and §17.2
+  record the per-profile and per-domain thresholds calibrated from the V1 mutation
+  campaign, the operator-set and equivalent-mutant-policy evidence fields, the
+  `tested`-only rule and the V1 mutation scope of verifier rules, TCTL validator rules
+  and translator claim-mapping rules.** Owner: Assurance/QA.
 - O-9: Definition of error-path coverage for domain 9 (§6). **Closed by decision D-16
   (record [DR-ASR-D16](../../docs/decisions/DR-ASR-D16.md)); §6 records the countable
   TIR path-ID universe, the covered and uncovered path-ID lists and the mandatory
@@ -860,7 +983,11 @@ silently applied; each references the owning document where a decision is requir
   [THEMIS-ARCH-LANG-001 §6.3] record the per-pass preservation contract.**
   Owner: Architecture/Assurance.
 - O-11: Definition of rule IDs for `not_applicable` applicability rules and the registry
-  that issues them (§4.1). Owner: Assurance.
+  that issues them (§4.1). **Closed by decision D-14 (record
+  [DR-ASR-D14](../../docs/decisions/DR-ASR-D14.md)); §4.2 records the versioned
+  applicability-rule registry with stable `NA-<domain>-<nnn>` IDs, its entry fields,
+  claim binding of `rule_id` and `registry_version`, validation and versioning rules and
+  the fail-closed mapping to `unknown`.** Owner: Assurance.
 - O-12: Authoritative single definition of the eight statuses in other documents; §4
   declares this section authoritative and requires citation or verbatim quotation, but
   `[THEMIS-INDEX-001 §4]` alignment is a cross-document change. Owner: Documentation Index.
