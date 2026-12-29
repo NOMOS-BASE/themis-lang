@@ -1,7 +1,7 @@
 # Themis Language Design Specification
 
 **Document ID:** THEMIS-LANG-LDS-001  
-**Version:** 0.0.7  
+**Version:** 0.0.8  
 **Status:** Normative design baseline for prototype implementation  
 **Date:** 29 December 2026  
 **Authority:** Source language and language semantics
@@ -203,7 +203,9 @@ The type system MUST support:
 - References and mutable references.
 - Functions and closures.
 - Generic types and functions.
-- Interfaces or trait-like constraints, subject to the open decisions in §19.
+- Interfaces or trait-like constraints with Rust-style coherence: orphan rule
+  and overlap check, empty fundamental-type list and unique impl selection per
+  type/trait pair in V1 (record [DR-LDS-O04](../../docs/decisions/DR-LDS-O04.md)).
 - Explicit resource and capability types.
 
 ### 4.2 Type inference
@@ -211,6 +213,13 @@ The type system MUST support:
 Type inference occurs at compile time. Inference MUST be deterministic and MUST NOT introduce dynamic typing.
 
 The compiler MUST report unresolved or conflicting inference with structured diagnostics. It MUST NOT silently choose a lossy conversion to make a program type-check.
+
+Every type-level and compile-time evaluation MUST be bounded by declared,
+overridable budgets (recursion/expansion depth, type length and const-eval
+step/fuel budget) whose values in force are recorded in TIR metadata; a cycle is
+rejected with a diagnostic naming the cycle or the limit. V1 has no
+Turing-complete type-level computation and no macro outside a declared bounded
+form (record [DR-LDS-O11](../../docs/decisions/DR-LDS-O11.md)).
 
 ### 4.3 Mutability
 
@@ -243,13 +252,21 @@ Each concrete generic instantiation receives a specialized implementation. The c
 - Monomorphization MUST preserve source semantics.
 - Specialization identity MUST be stable within a build.
 - Self-expanding or non-terminating instantiation MUST be rejected with a diagnostic that identifies the instantiation cycle or the enforced limit.
-- A numeric specialization cap or code-size cap enforced by an implementation MUST be declared in diagnostics and recorded in TIR metadata; the value of any such cap is OPEN (§19).
-- Code-size growth MUST be measured and reported as a test observation; no numeric threshold is fixed in this version (OPEN §19).
-- Any shared-code optimization MUST be an explicit backend transformation with semantic equivalence evidence stated under §14.
+- Three numeric caps are declared and enforced: instantiation depth per item, specializations per generic item, and a code-size/build-time cap. Each cap is overridable per build profile with a finite declared value; the caps in force are recorded in TIR metadata under `monomorphization_caps` and a cap hit is rejected with a diagnostic naming the cap and the limit (record [DR-LDS-O12](../../docs/decisions/DR-LDS-O12.md)). The provisional defaults are replaced by measured values from experiment E15 before the Stage A exit is frozen.
+- Code-size growth MUST be measured and reported as a test observation on the generic-heavy corpus.
+- Exceeding a cap MUST reject the build; it MUST NOT switch to type erasure or dictionary passing. Any shared-code optimization MUST be an explicit backend transformation that is declared, never silent, with semantic equivalence evidence stated under §14.
 
 ### 5.3 Open decisions
 
-Trait/interface coherence, specialization priority, negative constraints, the numeric specialization cap and compile-time evaluation limits remain OPEN (§19). They require prototypes and conformance tests.
+Trait/interface coherence is DECIDED by record
+[DR-LDS-O04](../../docs/decisions/DR-LDS-O04.md): Rust-style orphan rule and
+overlap check, empty fundamental-type list, unique impl selection per type/trait
+pair, and specialization and negative impls excluded from V1 with
+generation-scoped impl identity for hot reload. Compile-time evaluation limits
+are DECIDED by record [DR-LDS-O11](../../docs/decisions/DR-LDS-O11.md); the
+generic caps are DECIDED by record [DR-LDS-O12](../../docs/decisions/DR-LDS-O12.md).
+Generic surface syntax and specialization priority remain OPEN (§19). They
+require prototypes and conformance tests.
 
 ## 6. Ownership, borrowing and memory
 
@@ -566,15 +583,15 @@ The following decisions remain OPEN. Each item names the specification that owns
 - Exact source grammar and punctuation allowlist.
 - Canonical identifier naming policy.
 - Text literal escape form for non-ASCII content under the ASCII-only source policy (§3.2).
-- Trait/interface and coherence model.
+- Trait/interface and coherence model — DECIDED by record [DR-LDS-O04](../../docs/decisions/DR-LDS-O04.md): Rust-style coherence for V1 with the orphan rule (an impl is valid only if the trait or at least one type in the impl is local) and an overlap check; the fundamental-type list is empty and closed; specialization (RFC 1210) and negative impls are excluded from V1; unique impl selection per type/trait pair is an invariant; impl identity carries the generation ID so a reload that would create overlap is rejected at load time ([DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)).
 - Lifetime syntax.
 - Region and allocator syntax.
 - Result propagation syntax.
 - Error conversion mechanism (interface/trait constraint or explicit conversion table, §7.2).
 - Panic and termination semantics.
 - Async and task syntax.
-- Compile-time evaluation limits.
-- Generic specialization limits and the numeric specialization or code-size cap (§5.2).
+- Compile-time evaluation limits — DECIDED by record [DR-LDS-O11](../../docs/decisions/DR-LDS-O11.md): declared, overridable budgets for recursion/expansion depth, type length and const-eval step/fuel (provisional defaults 128, 1048576 and 1000000 steps until experiment E15); cycles rejected with a diagnostic naming the cycle or the limit; limits in force recorded in TIR metadata under `compile_time_budgets`; no Turing-complete type-level computation and no impl-generating macro.
+- Generic specialization limits and the numeric specialization or code-size cap (§5.2) — DECIDED by record [DR-LDS-O12](../../docs/decisions/DR-LDS-O12.md): monomorphization stays the V1 strategy with three declared, overridable caps (instantiation depth per item, specializations per generic item, code-size/build-time cap; provisional defaults 128, 1024, 67108864 bytes and 300 seconds until experiment E15), recorded in TIR metadata under `monomorphization_caps`; a cap hit is a diagnostic and never switches to erasure or dictionary passing; shared-code reduction is an explicit backend transform with equivalence evidence under §14.
 - Capability grant, attenuation and revocation model (§8.2).
 - V1 supported subset feature list, which defines the supported subset used by §20 AC-03, AC-10 and AC-14 — DECIDED by record [DR-LDS-O14](../../docs/decisions/DR-LDS-O14.md). The closed V1 subset has a closed keyword and operator set; ownership, move and named-region borrowing; lexical region and arena with an explicit allocator value; linear resources; one structured scope; two-tier atomics; one declared aliasing model of the Tree Borrows family; explicit effect sets, linear capabilities and boundary grants; bidirectional checking with local HM inference inside function bodies and boundary annotations; generics and traits with Rust-style coherence; bounded const evaluation; and module, lifecycle and generation constructs (stable module ID, generation ID, versioned export table, dispatch indirection, reachability fail-closed). Excluded from V1: implicit conversions, user-defined operators and overload precedence, macros, abbreviations, refinement and dependent types, type-level programming, specialization, negative impls, user-defined effect handlers, row-polymorphic or Boolean effect inference, IFC labels and detached tasks.
 - Agent benchmark pass thresholds: metric set, corpus, seeds and baseline for §20 AC-12.
@@ -687,3 +704,4 @@ The governing principle is:
 | 0.0.3 | 29 December 2026 | PATCH: version header aligned to the 0.0.3 release set; no content change. | THEMIS-LANG-LDS-001 |
 | 0.0.4 | 29 December 2026 | PATCH: version header aligned to the 0.0.4 release set; no content change. | THEMIS-LANG-LDS-001 |
 | 0.0.5 | 29 December 2026 | PATCH: closed O-14 (record DR-LDS-O14) and D-12 (record DR-LDS-D12); §13 fixes the versioned JSON diagnostics schema, additive-only registry, closed enums, remediation grading and lossless LSP 3.17 and SARIF 2.1.0 adapters; §19.1 and §19.2 record the two closures; added this revision-history table. | THEMIS-LANG-LDS-001 |
+| 0.0.8 | 29 December 2026 | PATCH: closed O-04 (record DR-LDS-O04), O-11 (record DR-LDS-O11) and O-12 (record DR-LDS-O12); §4.1 and §5.1 to §5.3 fix Rust-style coherence with generation-scoped impl identity, declared overridable compile-time evaluation budgets with TIR metadata, and monomorphization with three declared caps and explicit evidenced shared-code reduction; §19.1 records the three closures. | THEMIS-LANG-LDS-001 |

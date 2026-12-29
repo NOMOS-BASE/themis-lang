@@ -1,8 +1,8 @@
 # Themis Lang Documentation Index
 
 **Document ID:** THEMIS-INDEX-001  
-**Version:** 0.0.7  
-**Release set:** Language 0.0.7, Architecture 0.0.7, Assurance 0.0.7, Translation 0.0.7  
+**Version:** 0.0.8  
+**Release set:** Language 0.0.8, Architecture 0.0.8, Assurance 0.0.8, Translation 0.0.8  
 **Date:** 29 December 2026  
 **Status:** Documentation authority and compatibility index  
 **Authority:** Document authority mapping, consolidated decision register, specification relationships, compatibility records and change-management rules
@@ -21,12 +21,12 @@ The normative specification set consists of the six documents below. The reposit
 
 | Document | Version | Document ID | Repository path | Authority |
 |---|---:|---|---|---|
-| Themis Language Design Specification | 0.0.7 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
-| Themis Language and AI-Native Systems Architecture | 0.0.7 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
-| Themis Assurance Specification | 0.0.7 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
-| Themis Translation Specification | 0.0.7 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
-| Themis Lang Documentation Index | 0.0.7 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
-| Themis Versioning Policy | 0.0.7 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
+| Themis Language Design Specification | 0.0.8 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
+| Themis Language and AI-Native Systems Architecture | 0.0.8 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
+| Themis Assurance Specification | 0.0.8 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
+| Themis Translation Specification | 0.0.8 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
+| Themis Lang Documentation Index | 0.0.8 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
+| Themis Versioning Policy | 0.0.8 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
 
 Notes on the inventory:
 
@@ -142,15 +142,15 @@ Language-domain rows L-01 to L-20 reproduce the values of [THEMIS-LANG-LDS-001 �
 | O-01 | Complete source grammar | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
 | O-02 | Canonical identifier naming policy | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
 | O-03 | Text literal escape form for non-ASCII content under the ASCII-only source policy | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
-| O-04 | Trait/interface and coherence model | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-04 | Trait/interface and coherence model | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §4.1; §5.2; §19.1]; record DR-LDS-O04 |
 | O-05 | Lifetime syntax | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
 | O-06 | Region and allocator syntax | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
 | O-07 | Result propagation syntax | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
 | O-08 | Error conversion mechanism (interface/trait constraint or explicit conversion table) | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
 | O-09 | Panic and termination semantics | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
 | O-10 | Async and task syntax | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
-| O-11 | Compile-time evaluation limits | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
-| O-12 | Generic specialization limits and the numeric specialization or code-size cap | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-11 | Compile-time evaluation limits | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §4.2; §5.2; §19.1]; record DR-LDS-O11 |
+| O-12 | Generic specialization limits and the numeric specialization or code-size cap | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §5.1; §5.2; §19.1]; record DR-LDS-O12 |
 | O-13 | Capability grant, attenuation and revocation model | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
 | O-14 | V1 supported subset feature list | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1; THEMIS-ARCH-LANG-001 §23.1 OD-05; THEMIS-ASSURANCE-SPEC-001 §21 O-7]; record DR-LDS-O14 |
 | O-15 | Agent benchmark pass thresholds: metric set, corpus, seeds and baseline | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
@@ -279,7 +279,7 @@ Decision records are stored in the decision registry `docs/decisions/` (record D
 
 The authoritative open-decision register is the set of `OPEN` rows in §3 (O-01 to O-15 and D-01 to D-28). The following decisions are intentionally not frozen in this release:
 
-- Language semantics: complete grammar and punctuation allowlist, identifier naming policy, text literal escape for non-ASCII content, trait/interface and coherence model, lifetime syntax, region and allocator syntax, Result propagation syntax, error conversion mechanism, panic and termination semantics, async and task syntax, compile-time evaluation limits, generic specialization limits, capability grant/attenuation/revocation, agent benchmark pass thresholds ([THEMIS-LANG-LDS-001 §19.1]). Decisions O-14 (V1 supported subset) and D-12 (diagnostics schema, registry and enumerations) are DECIDED and recorded in `docs/decisions/` (records DR-LDS-O14 and DR-LDS-D12).
+- Language semantics: complete grammar and punctuation allowlist, identifier naming policy, text literal escape for non-ASCII content, lifetime syntax, region and allocator syntax, Result propagation syntax, error conversion mechanism, panic and termination semantics, async and task syntax, capability grant/attenuation/revocation, agent benchmark pass thresholds ([THEMIS-LANG-LDS-001 §19.1]). Decisions O-04 (coherence), O-11 (compile-time evaluation limits), O-12 (generic caps), O-14 (V1 supported subset) and D-12 (diagnostics schema, registry and enumerations) are DECIDED and recorded in `docs/decisions/` (records DR-LDS-O04, DR-LDS-O11, DR-LDS-O12, DR-LDS-O14 and DR-LDS-D12).
 - Architecture: TIR serialization format and hash algorithm, VM bytecode format, compiler host language and bootstrap, V1 memory model and atomic ordering set, verified concurrency subset, preservation mechanism for critical compiler passes, package manifest and lock record schema, TIR schema companion artifact version-bump procedure, V1 standard-library and runtime-evolution scope ([THEMIS-ARCH-LANG-001 §23.1]).
 - Assurance: verifier independent scope, exact TCB composition per assurance profile, promotion policy schema and audit location, promotion profiles for development, staging and production, formal proof logic and proof object format, mutation-score pass threshold, error-path coverage definition, rule IDs for `not_applicable` ([THEMIS-ASSURANCE-SPEC-001 §21]).
 - Translation: serialization of claim, report, TCTL finding, diff and review schemas, TCTL terminology registry path and owner, review granularity and reopening, large-report presentation, unavailable versus nonexistent evidence, translator model selection and deterministic rendering strategy ([THEMIS-TRANSLATION-SPEC-001 §15]).
@@ -317,6 +317,12 @@ The core model is:
 Humans do not need to read source, but they must be able to inspect what is known, what is assumed, what is unverified and why a system is or is not permitted to run.
 
 ## 10. Changes in this version
+
+Changes in version 0.0.8 (PATCH, compatible):
+
+- Closed decisions O-04, O-11 and O-12 in §3 and added the record identifier to each `Reference` cell (records DR-LDS-O04, DR-LDS-O11 and DR-LDS-O12).
+- Updated §7 to remove the coherence, compile-time evaluation limit and generic cap clauses from the open language list and record the three closures.
+- Updated the version header, the release-set line and §1 inventory versions to 0.0.8; aligned the headers of the six specification documents to 0.0.8.
 
 Changes in version 0.0.7 (PATCH, compatible):
 
@@ -379,3 +385,4 @@ Changes in version 0.0.1:
 | 0.0.5 | 29 December 2026 | PATCH: closed O-14 and D-12 with decision records DR-LDS-O14 and DR-LDS-D12; aligned the version header, release set and §1 inventory to 0.0.5. | THEMIS-INDEX-001 |
 | 0.0.6 | 29 December 2026 | PATCH: closed D-28 with decision record DR-IDX-D28; added the documentation consistency check companion artifact row to §1.1; aligned the version header, release set and §1 inventory to 0.0.6. | THEMIS-INDEX-001 |
 | 0.0.7 | 29 December 2026 | PATCH: published the TIR schema companion artifact under `spec/tir/` (THEMIS-TIR-SCHEMA-001, schema version 0.0.1, canonical form version 0.0.1) with JSON Schema, fixtures and reference tool; updated the §1.1 companion artifact row and added the `spec/tir/` entry to §1.2; aligned the version header, release set and §1 inventory to 0.0.7. | THEMIS-INDEX-001 |
+| 0.0.8 | 29 December 2026 | PATCH: closed O-04, O-11 and O-12 with decision records DR-LDS-O04, DR-LDS-O11 and DR-LDS-O12; aligned the version header, release set and §1 inventory to 0.0.8. | THEMIS-INDEX-001 |

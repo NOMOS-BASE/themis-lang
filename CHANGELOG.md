@@ -25,6 +25,32 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.8] - 2026-12-29
+
+Decision-closure release for the V1 type system. No implementation exists in this release; no previously DECIDED value changed.
+
+### Added
+
+- Decision records `docs/decisions/DR-LDS-O04.md` (Rust-style trait coherence for V1: orphan rule, overlap check, empty fundamental-type list, unique impl selection per type/trait pair, exclusion of specialization and negative impls, generation-scoped impl identity for hot reload), `DR-LDS-O11.md` (declared overridable compile-time evaluation budgets for recursion/expansion depth, type length and const-eval step/fuel, cycle diagnostics, TIR metadata, no Turing-complete type-level computation, no impl-generating macro) and `DR-LDS-O12.md` (monomorphization kept with three declared caps — instantiation depth per item, specializations per generic item, code-size/build-time cap — cap diagnostics, TIR metadata, no cap-exceeded fallback, explicit evidenced shared-code reduction).
+
+### Changed
+
+- `spec/language/themis-language-design-spec.md` §4.1, §4.2 and §5.1 to §5.3 fix the coherence, compile-time budget and generic-cap rules; §19.1 marks O-04, O-11 and O-12 as DECIDED with their records; revision-history row 0.0.8 added.
+- `spec/documentation-index.md` §3 rows O-04, O-11 and O-12 are DECIDED with their record identifiers; §7, §10 and §11 updated; version header, release-set line and §1 inventory aligned to 0.0.8.
+- `docs/plan/open-decisions.md` rows O-04, O-11 and O-12 are DECIDED and the counts and gate tables reflect 29 open rows; `docs/decisions/README.md` records table extended.
+- Release-set version 0.0.8 in the headers of all six specification documents; only the Language Design Specification and the Documentation Index carry content changes.
+
+### Compatibility record
+
+- Release-set version: 0.0.8. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change: closure of OPEN decisions, recorded in decision records).
+- Incompatible changes: none. No specification clause, decision value, public syntax, schema, status or diagnostic was removed or redefined; the three decisions were OPEN and are now fixed, and the provisional numeric defaults are declared as provisional until experiment E15.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001, revision-history row 0.0.8, §4.1, §4.2, §5.1, §5.2, §5.3, §19.1); `spec/documentation-index.md` (THEMIS-INDEX-001, revision-history row 0.0.8, §3, §7, §10, header and §1). The `Version` headers of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.8 with no content change.
+- Conformance test IDs and acceptance criteria: `COH-ORPHAN-01`, `COH-OVERLAP-01`, `COH-FUND-01`, `COH-UNIQUE-01`, `COH-SPEC-NEG-01`, `COH-NEGIMPL-01`, `COH-GEN-01`, `E16`, `BUDGET-DEPTH-01`, `BUDGET-TYPE-01`, `BUDGET-FUEL-01`, `BUDGET-CYCLE-01`, `BUDGET-OVR-01`, `BUDGET-META-01`, `BUDGET-DET-01`, `MONO-DEPTH-01`, `MONO-SPEC-01`, `MONO-SIZE-01`, `MONO-CYCLE-01`, `MONO-CAP-META-01`, `MONO-OVR-01`, `MONO-SHARE-01`, `MONO-NOFALLBACK-01`, `E15`; AC-02 and AC-05 of THEMIS-LANG-LDS-001 §20 are unblocked. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: O-04, O-11 and O-12 closed as DECIDED (records DR-LDS-O04, DR-LDS-O11, DR-LDS-O12); no other decision status changed.
+- Approval: approver role `maintainer`.
+
 ## [0.0.7] - 2026-12-29
 
 TIR schema companion artifact publication release. No decision value changed and no implementation exists in this release.
