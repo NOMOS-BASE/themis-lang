@@ -25,6 +25,35 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.6] - 2026-12-29
+
+Documentation-tooling release. No decision value other than D-28 changed and no implementation exists in this release.
+
+### Added
+
+- Decision record `docs/decisions/DR-IDX-D28.md` (manifest and consistency check, advisory-first new rules, `--strict-consistency`, self-test fixtures and dry-run E22 evidence), registered in `docs/decisions/README.md`.
+- Companion artifact row for `scripts/check-docs.py` in `spec/documentation-index.md` §1.1.
+
+### Changed
+
+- Decision D-28 is DECIDED in `spec/documentation-index.md` §3 and `docs/plan/open-decisions.md` §1, and each row names its decision record; the plan counts, domain grouping and gate grouping are re-counted after D-28 closed.
+- `scripts/check-docs.py` adds four consistency rules: `release-set-version`, `decision-register`, `changelog-entry` and `reference-links` (reference-style definitions and usages resolved like inline links). The six existing rules keep their hard-fail behaviour; rule 1 stays scoped to `spec/**/*.md`, rule 3 keeps failing hard, and rule 4 keeps failing hard on tracked ignored files.
+- The four new rules run in advisory mode (WARN, exit 0) by default and become required under `--strict-consistency`; the flip criterion is six-spec coverage with zero warnings on `main` (Q-RSK-03).
+- `scripts/check-docs.py --self-test` grows from 13 to 28 fixtures covering PASS and FAIL expectations for the new rules, metadata scope and advisory versus strict exit behaviour.
+- `.github/workflows/docs-check.yml` runs the self-test before the consistency check; every Actions dependency stays pinned to a full-length commit SHA.
+- Release-set version 0.0.6 in the headers of all six specification documents; revision-history row added in the Documentation Index; the Documentation Index inventory and release-set line aligned to 0.0.6.
+
+### Compatibility record
+
+- Release-set version: 0.0.6. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation and tooling change).
+- Incompatible changes: none. No specification clause, decision value other than D-28, public syntax, schema, status or diagnostic was removed or redefined; the four new checker rules are advisory by default and report zero warnings on `main`.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/documentation-index.md` (THEMIS-INDEX-001, revision-history row 0.0.6, §1.1 companion artifact row, §3 D-28 row, §7 cross-document list); the `Version` headers of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.6 with no content change.
+- Conformance test IDs and acceptance criteria: documentation acceptance criteria `DOC-01` to `DOC-04` of `docs/decisions/DR-IDX-D27.md`; `python3 scripts/check-docs.py`, `python3 scripts/check-docs.py --strict-consistency` and `python3 scripts/check-docs.py --self-test` pass; none of AC-01 to AC-14 of the Language Design Specification §20 is changed.
+- Decisions touched: D-28 (OPEN to DECIDED).
+- Approval: approver role `maintainer`.
+
 ## [0.0.5] - 2026-12-29
 
 Language decision release. No prior decision value changed and no implementation exists in this release.

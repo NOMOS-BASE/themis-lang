@@ -47,7 +47,7 @@ this plan for documentation-only decisions that no architecture stage covers.
 ## 1. Open decision register
 
 Columns: `ID`; `Decision`; `Owner spec`; `Research input`; `Experiment or analysis needed`;
-`Blocks`; `Target gate`; `Status`. Of the 44 rows, 33 are `OPEN` and D-01, D-09, D-10, D-11, D-12, D-13, D-18, D-25, D-26, D-27 and O-14
+`Blocks`; `Target gate`; `Status`. Of the 44 rows, 32 are `OPEN` and D-01, D-09, D-10, D-11, D-12, D-13, D-18, D-25, D-26, D-27, D-28 and O-14
 are `DECIDED`; every row keeps the owner specification of [THEMIS-INDEX-001 §3].
 
 | ID | Decision | Owner spec | Research input | Experiment or analysis needed | Blocks | Target gate | Status |
@@ -95,7 +95,7 @@ are `DECIDED`; every row keeps the owner specification of [THEMIS-INDEX-001 §3]
 | D-25 | Alignment of the definition of the eight assurance statuses in other documents with [THEMIS-INDEX-001 §4] — record DR-IDX-D25 | THEMIS-INDEX-001 | Assurance and evidence standards; documentation style and governance | Cross-document status alignment analysis; change record listing affected acceptance criteria and conformance test IDs | [THEMIS-INDEX-001 §4]; [THEMIS-ASSURANCE-SPEC-001 §4]; D-26 | GATE-DOC | DECIDED |
 | D-26 | Version-bump and compatibility-record convention for the specification set — record DR-IDX-D26 | THEMIS-INDEX-001 | Documentation style and governance | Convention draft referencing Semantic Versioning 2.0.0 and the compatibility record; dry run on one change | [THEMIS-INDEX-001 §6]; D-10; D-25; all future specification amendments | GATE-DOC | DECIDED |
 | D-27 | Acceptance criteria and approver for the documentation set itself — record DR-IDX-D27 | THEMIS-INDEX-001 | Documentation style and governance | Acceptance criteria draft and approver proposal; review against the current release set | [THEMIS-INDEX-001 §7]; D-28; documentation roadmap completion | GATE-DOC | DECIDED |
-| D-28 | Automated manifest and consistency check for the specification set | THEMIS-INDEX-001 | Documentation style and governance | Prototype check for document inventory, document identifiers, cross-references and decision register counts | [THEMIS-INDEX-001 §6]; D-27; release consistency | GATE-DOC | OPEN |
+| D-28 | Automated manifest and consistency check for the specification set — record DR-IDX-D28 | THEMIS-INDEX-001 | Documentation style and governance | Prototype check for document inventory, document identifiers, cross-references and decision register counts | [THEMIS-INDEX-001 §6]; D-27; release consistency | GATE-DOC | DECIDED |
 
 ## 2. Decided baseline summary
 
@@ -107,8 +107,8 @@ from [THEMIS-INDEX-001 §3] and the language-domain register in [THEMIS-LANG-LDS
 | Language-domain decisions L-01 to L-20 | 20 | 19 | 1 | The single open row is L-05 |
 | Cross-domain decisions X-01 to X-13 | 13 | 13 | 0 | All decided; X-13 records the versioning policy (Semantic Versioning 2.0.0 and the 1.0.0 approval gate) |
 | Open decisions O-01 to O-15 | 15 | 1 | 14 | Language domain, owned by [THEMIS-LANG-LDS-001]; O-14 is DECIDED |
-| Open decisions D-01 to D-28 | 28 | 10 | 18 | Architecture, assurance, translation and cross-document; D-01, D-09, D-10, D-11, D-12, D-13, D-18, D-25, D-26 and D-27 are DECIDED |
-| Total decision register | 76 | 43 | 33 | 33 open rows tracked in Section 1 |
+| Open decisions D-01 to D-28 | 28 | 11 | 17 | Architecture, assurance, translation and cross-document; D-01, D-09, D-10, D-11, D-12, D-13, D-18, D-25, D-26, D-27 and D-28 are DECIDED |
+| Total decision register | 76 | 44 | 32 | 32 open rows tracked in Section 1 |
 
 Closed groups that MUST NOT be reopened by an open decision without a new specification version:
 the locked direction in [THEMIS-INDEX-001 §2] and the `DECIDED` rows L-01 to L-04, L-06 to L-20
@@ -180,8 +180,8 @@ The grouping follows the owner specification of each row in [THEMIS-INDEX-001 §
 | Architecture | THEMIS-ARCH-LANG-001 | D-02, D-05 | 2 |
 | Assurance | THEMIS-ASSURANCE-SPEC-001 | D-03, D-06, D-07, D-08, D-14, D-15, D-17 | 7 |
 | Translation | THEMIS-TRANSLATION-SPEC-001 | D-19, D-20, D-21, D-22, D-23, D-24 | 6 |
-| Cross-document | THEMIS-INDEX-001 | D-28 | 1 |
-| Total | All five documents | 33 | 33 |
+| Cross-document | THEMIS-INDEX-001 | none | 0 |
+| Total | All five documents | 32 | 32 |
 
 Notes by domain:
 
@@ -195,8 +195,8 @@ Notes by domain:
 - Translation rows D-19 to D-24 close at the assurance and translation gate and depend on the
   schema and evidence decisions D-01, D-03 and D-08.
 - The cross-document rows D-18 and D-25 to D-28 are documentation-governance decisions tracked
-  at `GATE-DOC` and do not block a language or compiler stage; D-18, D-25, D-26 and D-27 are
-  `DECIDED` and recorded in [docs/decisions/](../decisions/README.md), and D-28 remains `OPEN`.
+  at `GATE-DOC` and do not block a language or compiler stage; D-18, D-25, D-26, D-27 and D-28
+  are `DECIDED` and recorded in [docs/decisions/](../decisions/README.md).
 
 ## 5. Open decisions grouped by gate
 
@@ -213,9 +213,9 @@ Gate codes are proposed references as stated in Section 0.1.
 | Late | GATE-D | Stage D: agent toolchain | O-15 | 1 |
 | Late | GATE-E | Stage E: assurance and translation | D-06, D-07, D-08, D-14, D-15, D-16, D-19, D-20, D-21, D-22, D-23, D-24 | 12 |
 | Late | GATE-F | Stage F: runtime evolution | none (D-13 moved to the early batch and closed by record DR-ARCH-D13) | 0 |
-| Late | GATE-DOC | Documentation release gate (proposed) | D-28 | 1 |
+| Late | GATE-DOC | Documentation release gate (proposed) | none (D-28 closed by record DR-IDX-D28) | 0 |
 | Early total | - | - | 17 rows | 17 |
-| Late total | - | - | 16 rows | 16 |
+| Late total | - | - | 15 rows | 15 |
 
 Sequencing rules:
 
@@ -232,10 +232,10 @@ Sequencing rules:
   decision turns out to block an early gate, the gate mapping in this plan is corrected by a
   change to this document. D-11 and D-13 closed at `GATE-A` in the early batch; D-13 left
   `GATE-F` under its decision record DR-ARCH-D13.
-- `GATE-DOC` rows can close at any time. D-18 (decision registry) and D-26 (versioning
-  convention) are `DECIDED` and constrain every decision record and every future specification
-  amendment; the remaining `GATE-DOC` row D-28 extends the documentation check to cover the
-  registry and release consistency those decisions define.
+- `GATE-DOC` rows can close at any time. D-18 (decision registry), D-26 (versioning
+  convention) and D-28 (manifest and consistency check, record DR-IDX-D28) are `DECIDED`
+  and constrain every decision record and every future specification amendment; no
+  `GATE-DOC` row remains `OPEN`.
 
 ## 6. Open items for the project owner
 
