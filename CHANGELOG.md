@@ -19,6 +19,12 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `docs/repo-organization.md`: layout, path inventory and checks updated for `NOTICE`, `policy/` and the DCO check; REPO-Q-05 answered; version 0.0.2.
 - `README.md`: `NOTICE` and the ecosystem policies added to the project documents and repository layout.
 
+### Fixed
+
+- `docs/repo-organization.md`: version references aligned with the 0.0.2 document header; the specification set version reference updated to 0.0.3.
+- `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
+- `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
+
 ## [0.0.3] - 2026-12-29
 
 Architecture decision release. No language decision value changed and no implementation exists in this release.

@@ -2,8 +2,19 @@ Themis Lang
 Copyright 2026 Le Trong Tuan
 
 This repository contains the Themis Lang specification set (six specification
-documents) and the Themis Lang documentation. These works are developed by the
-project owner and by the contributors of the project.
+documents) and the Themis Lang documentation. It also contains the Themis
+ecosystem policies under `policy/`, the repository checks under `scripts/`,
+the continuous integration workflows under `.github/workflows/`, and the
+project documents of the repository. These works are developed by the project
+owner and by the contributors of the project.
+
+Third-party attribution:
+
+- `CODE_OF_CONDUCT.md` adapts the Contributor Covenant, version 2.1, licensed
+  under CC BY 4.0. The upstream text is available at
+  https://www.contributor-covenant.org/version/2/1/code_of_conduct.html. The
+  Community Impact Guidelines in that file were inspired by Mozilla's code of
+  conduct enforcement ladder.
 
 Themis, the Themis name and the Themis logos are trademarks of the project
 owner. The Apache License 2.0 does not grant permission to use the Themis

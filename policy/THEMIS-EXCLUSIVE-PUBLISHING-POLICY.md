@@ -1,7 +1,7 @@
 # Themis exclusive publishing policy
 
 **Document ID:** THEMIS-EXCLUSIVE-PUBLISHING-POLICY-001  
-**Version:** 0.0.1  
+**Version:** 0.0.2  
 **Status:** Policy  
 **Date:** 29 December 2026  
 **Authority:** The IP owner (an individual)
@@ -61,7 +61,7 @@ When a trigger occurs, these effects apply:
 - A distribution that was already released keeps its license.
 - The IP owner may appoint a new publisher.
 - The Publisher must hand over the official infrastructure under the mechanism of the contract.
-- The trademark use right of the Publisher ends.
+- The trademark use right of the Publisher may end.
 - Community forks continue independently.
 
 ## 5. Legal agreement
@@ -75,3 +75,4 @@ This repository does not publish the contract. This policy states the architectu
 | Version | Date | Change |
 | --- | --- | --- |
 | 0.0.1 | 29 December 2026 | Initial policy: exclusive publishing grant, limits, sublicensing, continuity rules and the legal agreement reference. |
+| 0.0.2 | 29 December 2026 | Clarify the continuity effect on the trademark use right: it may end. |

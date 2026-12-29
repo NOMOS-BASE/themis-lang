@@ -7,7 +7,7 @@
 
 ## 0. Purpose and scope
 
-This document describes how the public Themis Lang repository is laid out and how a change moves from a worktree to `main`. The repository is public, is licensed under the Apache License 2.0, and its specification set is at version 0.0.1.
+This document describes how the public Themis Lang repository is laid out and how a change moves from a worktree to `main`. The repository is public, is licensed under the Apache License 2.0, and its specification set is at version 0.0.3.
 
 The entry point to the project is the [Documentation Index](../spec/documentation-index.md). It records the document inventory, the authority mapping, the consolidated decision register and the compatibility rules. Read the Index before this document.
 
@@ -107,7 +107,7 @@ themis-lang/
 
 ## 2. Path inventory
 
-The table records the purpose, the state and the owner of each path. `Status` is `exists` when the path is tracked in the repository at version 0.0.1 and `planned` when the path is reserved and not yet created.
+The table records the purpose, the state and the owner of each path. `Status` is `exists` when the path is tracked in the repository at version 0.0.2 and `planned` when the path is reserved and not yet created.
 
 | Path | Purpose | Status | Owning spec / doc |
 | --- | --- | --- | --- |
@@ -279,7 +279,7 @@ Push to `main`:
 - A reviewer verifies the rules that a script cannot decide: voice, actor, scope, accuracy, terminology fit and inclusive language.
 - Checks that the script does not implement, such as heading order, code-span usage, terminology-registry coverage and cross-reference syntax, are reviewer checklist items in `docs/documentation-style.md` §6 and proposed extensions to the checker (decision D-28).
 - A check that a script cannot decide is recorded as a warning or as an open question, not as an error.
-- At version 0.0.1, `scripts/check-docs.py` and the `docs-check` workflow exist and run. Whether `docs-check` becomes a required status check on `main`, and for which contributors, is OPEN (see REPO-Q-04).
+- At version 0.0.2, `scripts/check-docs.py`, `scripts/check-dco.py` and the `docs-check` and `dco` workflows exist and run. Whether `docs-check` becomes a required status check on `main`, and for which contributors, is OPEN (see REPO-Q-04).
 
 | Check | Command or workflow | Runs on | Status |
 | --- | --- | --- | --- |
@@ -310,7 +310,7 @@ Push to `main`:
 - **REPO-Q-01** — Should `docs/repo-organization.md` be listed in the Documentation Index as a companion document, and does it receive a fixed Document ID? This Draft carries no Document ID.
 - **REPO-Q-02** — Should the Index record `docs/plan/` and `docs/design/` as non-normative directories, and name the supporting documents `docs/documentation-style.md` and `docs/repo-organization.md` in the inventory?
 - **REPO-Q-03** — Confirm the branch name convention `<area>/<topic>` in lowercase kebab-case. Should a task branch be deleted before a release tag, or kept until the release closes?
-- **REPO-Q-04** — Should `docs-check` become a required status check on `main`, and for which contributors, including external pull requests? Both `scripts/check-docs.py` and the `docs-check` workflow exist at version 0.0.1.
+- **REPO-Q-04** — Should `docs-check` become a required status check on `main`, and for which contributors, including external pull requests? Both `scripts/check-docs.py` and the `docs-check` workflow exist at version 0.0.2.
 - **REPO-Q-05** — answered by the project owner: the repository adds a `NOTICE` file (see [NOTICE](../NOTICE); [policy/THEMIS-IP-OWNERSHIP-POLICY.md](../policy/THEMIS-IP-OWNERSHIP-POLICY.md)).
 - **REPO-Q-06** — Confirm the SPDX header rule: one line `SPDX-License-Identifier: Apache-2.0` in every future source file, in the comment syntax of the language, and no SPDX line in documents. Should generated files carry a generated-file header as well?
 - **REPO-Q-07** — Confirm the naming convention for future test and source files, for example one file per test subject with an area prefix. The convention is OPEN in this version.
