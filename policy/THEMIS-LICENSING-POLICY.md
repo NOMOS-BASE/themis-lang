@@ -1,7 +1,7 @@
 # Themis licensing policy
 
 **Document ID:** THEMIS-LICENSING-POLICY-001  
-**Version:** 0.0.1  
+**Version:** 0.0.2  
 **Status:** Policy  
 **Date:** 29 December 2026  
 **Authority:** The IP owner (an individual)
@@ -61,7 +61,7 @@ A dependency whose license conflicts with `Apache-2.0` blocks the release until 
 In this repository:
 
 - The root `LICENSE` file contains `Apache-2.0`.
-- The documentation in this repository is covered by the root `LICENSE` until the IP owner approves a separate documentation license. Whether the `CC BY 4.0` default for documentation applies to the files in this repository is OPEN for the IP owner.
+- The documentation files in this repository are covered by the root `LICENSE` (`Apache-2.0`). The IP owner decided on 29 December 2026 that the `CC BY 4.0` documentation default does not apply to this repository; a separate documentation repository may adopt it.
 
 ## 6. Relation to other policies
 
@@ -74,3 +74,4 @@ In this repository:
 | Version | Date | Change |
 | --- | --- | --- |
 | 0.0.1 | 29 December 2026 | Initial policy: default license table, Apache-2.0 recipient rights, trademark boundary, release checks and the current repository status. |
+| 0.0.2 | 29 December 2026 | Close the documentation license status: the root LICENSE (Apache-2.0) covers the files in this repository; the CC BY 4.0 default does not apply to this repository. |

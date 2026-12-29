@@ -7,7 +7,7 @@ This directory contains the ecosystem-level policies of Themis: IP ownership, li
 | Document | Document ID | Version | Path |
 | --- | --- | --- | --- |
 | IP ownership policy | `THEMIS-IP-OWNERSHIP-POLICY-001` | 0.0.1 | [THEMIS-IP-OWNERSHIP-POLICY.md](THEMIS-IP-OWNERSHIP-POLICY.md) |
-| Licensing policy | `THEMIS-LICENSING-POLICY-001` | 0.0.1 | [THEMIS-LICENSING-POLICY.md](THEMIS-LICENSING-POLICY.md) |
+| Licensing policy | `THEMIS-LICENSING-POLICY-001` | 0.0.2 | [THEMIS-LICENSING-POLICY.md](THEMIS-LICENSING-POLICY.md) |
 | Exclusive publishing policy | `THEMIS-EXCLUSIVE-PUBLISHING-POLICY-001` | 0.0.2 | [THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md](THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md) |
 | Trademark policy | `THEMIS-TRADEMARK-POLICY-001` | 0.0.1 | [THEMIS-TRADEMARK-POLICY.md](THEMIS-TRADEMARK-POLICY.md) |
 | Contribution policy | `THEMIS-CONTRIBUTION-POLICY-001` | 0.0.1 | [THEMIS-CONTRIBUTION-POLICY.md](THEMIS-CONTRIBUTION-POLICY.md) |
