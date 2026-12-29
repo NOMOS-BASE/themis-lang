@@ -1,7 +1,7 @@
 # Themis Assurance Specification
 
 **Document ID:** THEMIS-ASSURANCE-SPEC-001  
-**Version:** 0.0.12  
+**Version:** 0.0.13  
 **Status:** Normative assurance architecture baseline  
 **Date:** 29 December 2026  
 **Authority:** Verification obligations, evidence, trust boundaries and promotion policy
@@ -195,20 +195,31 @@ promotion under §17. Such a gap MUST be distinguishable from the absence of a c
 
 ### 5.2 Verification responsibility matrix
 
-Each assurance profile MUST declare a verification responsibility matrix with one row per
-mandatory obligation and the following columns:
+Each assurance profile MUST declare a verification responsibility matrix with one row per mandatory obligation and the following columns:
 - Obligation ID.
 - Compiler-side check (which check the compiler performs).
 - Verifier-side independent check (which check the verifier performs on canonical TIR).
 - Evidence type produced by each side.
-- Whether the two results are compared (differential check) or the verifier result is the
-  authoritative evidence.
+- Whether the two results are compared (differential check) or the verifier result is the authoritative evidence.
 
-"Independent verification" means the verifier derives its result from canonical TIR using
-its own declared ruleset and version; it MUST NOT accept a compiler assertion as the
-result. A profile MAY limit the verifier to structural validation plus declared
-obligations, provided the matrix states the limit and unsupported obligations are reported
-as unsupported. The matrix does not relax §5.1 or §10.
+"Independent verification" means the verifier derives its result from canonical TIR using its own declared ruleset and version; it MUST NOT accept a compiler assertion as the result. A profile MAY limit the verifier to structural validation plus declared obligations, provided the matrix states the limit and unsupported obligations are reported as unsupported. The matrix does not relax §5.1 or §10.
+
+The V1 verifier obligation set is fixed by decision D-03 (record [DR-ASR-D03](../../docs/decisions/DR-ASR-D03.md)) and is the closed fragment below. The compiler performs the full static checks of §5.1; the independent verifier re-derives the rows below from canonical TIR with its own ruleset and version. Type re-checking is re-derived only where the rule is cheap and complete and is not a V1 obligation class of its own.
+
+| Obligation ID | Compiler-side check | Verifier-side independent check on canonical TIR | Evidence type | Comparison |
+|---|---|---|---|---|
+| `VR-STRUCT` | Syntax, structural validity, name and symbol resolution, TIR well-formedness and canonical form | Re-derives structural and canonical validity, well-formedness and canonical form from canonical TIR | Compiler check result; verifier structural verdict | Differential comparison recorded |
+| `VR-OWN` | Ownership and move correctness, borrow rules | Re-derives ownership and move obligations from canonical TIR | Compiler check result; verifier verdict with rule ID | Differential comparison recorded |
+| `VR-LIFE` | Borrow and lifetime validity, region escape constraints | Re-derives lifetime/region and region-escape obligations from canonical TIR | Compiler check result; verifier verdict with rule ID | Differential comparison recorded |
+| `VR-EFF` | Effect declarations and effect inclusion at call sites | Re-derives declared effect sets, call graph and call-site inclusion from canonical TIR | Compiler check result; verifier verdict with rule ID and coverage marker | Differential comparison recorded; verifier result is authoritative |
+| `VR-CAP` | Capability requirements, authority flow, boundary grants, attenuation and lexical scope | Re-derives authority flow and capability derivation records from canonical TIR without trusting compiler metadata | Compiler check result; verifier verdict with rule ID and coverage marker | Differential comparison recorded; verifier result is authoritative |
+| `VR-EXH` | Exhaustiveness of closed pattern matches | Re-derives exhaustiveness of every closed match from canonical TIR | Compiler check result; verifier verdict with rule ID | Differential comparison recorded |
+| `VR-ABI` | ABI and module contract consistency | Re-derives the ABI and module contract obligations from canonical TIR | Compiler check result; verifier verdict with rule ID | Differential comparison recorded |
+
+Rules for every row:
+- The verifier result is authoritative evidence. A compiler assertion MUST NOT be accepted as the verification result; where the two disagree the verifier result stands and the disagreement is recorded as a failure.
+- Partial analysis or an obligation outside the closed fragment MUST be reported as `unknown` or `unsupported`, never as `absent`. The four cells absent / partial / unsupported / unknown are distinct; `unknown` and `unsupported` block promotion under §17 and MUST NOT be reported as a pass or as the absence of the property.
+- A differential comparison is recorded for every row that names one; the comparison result and any disagreement are part of the evidence.
 
 ### 5.3 When runtime checks are allowed
 
@@ -659,9 +670,7 @@ silently applied; each references the owning document where a decision is requir
 - O-1: Canonical TIR serialization format and hash algorithm. Claims and evidence bind to
   a `tir_hash` (§7, §8.1); the concrete format and algorithm are defined by
   `[THEMIS-ARCH-LANG-001 §7]` and are currently OPEN. Owner: Architecture.
-- O-2: Verifier independent scope (full re-typecheck/ownership check versus structural
-  validation plus declared obligations). §5.2 requires the split to be declared, not
-  fixed. Owner: Assurance/Architecture.
+- O-2: Verifier independent scope (full re-typecheck/ownership check versus structural validation plus declared obligations). §5.2 requires the split to be declared, not fixed. **Closed by decision D-03 (record [DR-ASR-D03](../../docs/decisions/DR-ASR-D03.md)); the closed V1 verifier obligation set is recorded in §5.2.** Owner: Assurance/Architecture.
 - O-3: Memory model, atomic ordering set and verified concurrency subset for V1. §13
   requires declaration; the choice is OPEN. Owner: Language Design/Architecture.
 - O-4: Exact TCB composition per assurance profile (`[THEMIS-INDEX-001 §7]`); §11 fixes

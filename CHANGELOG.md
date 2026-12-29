@@ -25,6 +25,34 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.13] - 2026-12-29
+
+Decision-closure release for the VM bytecode format and the compiler/verifier obligation split. No implementation exists in this release; no previously DECIDED value changed.
+
+### Added
+
+- Decision record `docs/decisions/DR-ARCH-D02.md` (Themis VM bytecode: typed bytecode with structured control flow, validated at load time, deterministic semantics and a specification owned independently of the native backend; V1 typed stack-based instruction set on the WebAssembly validation model with register allocation internal to the VM; versioned container sections/chunks with optional strippable debug chunks; decoder and validator in the TCB; generation identity on every bytecode module for safe reclamation consistent with DR-ARCH-D13; VM reused as candidate sandbox and differential oracle with the reference evaluator; alternatives, test corpus `VM-*`, `not_applicable` agent task benchmark with reason and E9 evidence, implementation cost, correctness and safety analysis recorded).
+- Decision record `docs/decisions/DR-ASR-D03.md` (compiler performs the full §5.1 static checks; independent verifier re-derives a closed declared V1 obligation set from canonical TIR — structural/canonical validity, ownership, lifetime/region, effect inclusion, capability/authority, exhaustiveness, ABI-contract — with type re-checking only where cheap and complete; partial or out-of-fragment analysis reported `unknown`/`unsupported` and never `absent`; differential comparison recorded where both sides check; verifier result authoritative and a compiler assertion never accepted; alternatives, test corpus `VER-*` with the 4-cell absent/partial/unsupported/unknown matrix, `not_applicable` agent task benchmark with reason and E10 evidence, implementation cost, correctness and safety analysis recorded).
+
+### Changed
+
+- `spec/architecture/themis-architecture-spec.md` §8.2 fixes the verified VM bytecode model and §8.3 binds JIT to load-time-validated bytecode or verified TIR; §5.5 and §23.1 record the closure of D-03; revision-history row 0.0.13 added.
+- `spec/assurance/themis-assurance-spec.md` §5.2 fixes the closed V1 verifier obligation matrix with per-row compiler check, verifier re-derivation, evidence type and comparison, and the `unknown`/`unsupported` never `absent` and verifier-authoritative rules; §21 O-2 records the closure of D-03.
+- `spec/documentation-index.md` §3 rows D-02 and D-03 are DECIDED with their record identifiers; §7 and §10 updated; version header, release-set line and §1 inventory aligned to 0.0.13.
+- `docs/plan/open-decisions.md` rows D-02 and D-03 are DECIDED and the counts, domain and gate tables reflect 19 open rows; `docs/decisions/README.md` records table extended.
+- Release-set version 0.0.13 in the headers of all six specification documents.
+
+### Compatibility record
+
+- Release-set version: 0.0.13. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change: closure of two OPEN decisions, recorded in decision records).
+- Incompatible changes: none. No specification clause, decision value, public syntax, schema, status or diagnostic was removed or redefined; D-02 and D-03 were OPEN and are now fixed. No DECIDED row (including L-03) was reopened.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/architecture/themis-architecture-spec.md` (THEMIS-ARCH-LANG-001, revision-history row 0.0.13, §8.2, §8.3, §5.5, §23.1, §24); `spec/assurance/themis-assurance-spec.md` (THEMIS-ASSURANCE-SPEC-001, §5.2, §21 O-2); `spec/documentation-index.md` (THEMIS-INDEX-001, revision-history row 0.0.13, §3, §7, §10, header and §1). The `Version` headers of THEMIS-LANG-LDS-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.13 with no content change.
+- Conformance test IDs and acceptance criteria: `VM-DEC-01`, `VM-DEC-02`, `VM-VAL-01`, `VM-VAL-02`, `VM-SEC-01`, `VM-DBG-01`, `VM-GEN-01`, `VM-DIFF-01`, `VM-FUZZ-01`, `VM-OBJ-01`, `VER-STR-01`, `VER-OWN-01`, `VER-LIFE-01`, `VER-EFF-01`, `VER-CAP-01`, `VER-EXH-01`, `VER-ABI-01`, `VER-CELL-01`, `VER-DIFF-01`, `VER-AUTH-01`, `VER-NOTRUST-01`, `VER-COST-01`, `E9`, `E10`, `E11`, `E18`; AC-07, AC-09, AC-10 and the Stage B and Stage C obligations are unblocked. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: D-02 and D-03 closed as DECIDED (records DR-ARCH-D02 and DR-ASR-D03); no other decision status changed.
+- Approval: approver role `maintainer`.
+
 ## [0.0.12] - 2026-12-29
 
 Decision-closure release for capabilities and authority. No implementation exists in this release; no previously DECIDED value changed.

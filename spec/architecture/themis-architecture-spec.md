@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.0.12  
+**Version:** 0.0.13  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -208,7 +208,7 @@ Responsibilities:
 
 The verifier MUST NOT trust compiler assertions without independent validation.
 
-The exact division of static obligations between compiler checks and independent verifier checks is OPEN (OD-02). Until that decision is recorded, the verifier MUST state, in its release record, its supported logic, the obligations it re-checks independently and the obligations it checks only for structural well-formedness.
+The division of static obligations between compiler checks and independent verifier checks is fixed by decision D-03 (record [DR-ASR-D03](../../docs/decisions/DR-ASR-D03.md)); the closed V1 verifier obligation set is recorded in [THEMIS-ASSURANCE-SPEC-001 §5.2](../../spec/assurance/themis-assurance-spec.md). The verifier derives every obligation from canonical TIR with its own declared ruleset and version and never accepts a compiler assertion as the result.
 
 ### 5.6 Test system
 
@@ -402,18 +402,27 @@ Native ARM64 is the primary execution mode for application code and performance-
 
 ### 8.2 Verified VM
 
-A verified VM MAY be used for:
+The verified VM is the execution engine for:
 - Dynamic modules.
 - Untrusted extensions.
 - Rapidly changing agent-generated code.
 - Isolated execution.
 - Pre-native execution and validation.
 
-The VM must preserve language semantics. A module must not gain weaker safety guarantees merely because it executes in the VM.
+The VM also serves as the candidate sandbox for agent-generated code and as the differential oracle that cross-checks the reference evaluator.
+
+The VM bytecode format is fixed by decision D-02 (record [DR-ARCH-D02](../../docs/decisions/DR-ARCH-D02.md)) and specified in a normative companion artifact owned independently of the native backend:
+- Typed bytecode with structured control flow and deterministic semantics. The V1 instruction set is typed and stack-based and is validated on the WebAssembly validation model; register allocation is internal to the VM and is not part of the format. Unstructured jumps are not part of the format.
+- Validated at load time. The decoder and the validator run before any instruction executes and are members of the trusted computing base ([THEMIS-ASSURANCE-SPEC-001 §11](../../spec/assurance/themis-assurance-spec.md)); a container that fails decoding or validation is rejected with a stable error code.
+- Versioned container sections and chunks. A container carries a format version and is divided into length-delimited sections; unknown required sections are rejected; debug chunks (source spans, names, TIR mapping) are optional and strippable without changing validation or semantics.
+- Generation identity. Every bytecode module carries the generation identity of the module generation it was produced from (record [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)); the reachability registry uses it for safe reclamation, and loading a third generation while an older generation is reachable fails closed.
+- Ownership, lifetime and capability facts. The obligation set the load-time validator re-derives is the closed declared V1 fragment of [THEMIS-ASSURANCE-SPEC-001 §5.2](../../spec/assurance/themis-assurance-spec.md); partial or out-of-fragment analysis is recorded with a coverage marker and reported `unknown` or `unsupported`, never as absent.
+
+The VM and the native backend consume the same canonical TIR; the bytecode format is not shaped by the native backend. The VM must preserve language semantics. A module must not gain weaker safety guarantees merely because it executes in the VM. VM execution is cross-checked against the reference evaluator on the corpus; a disagreement is a release-blocking failure.
 
 ### 8.3 JIT
 
-JIT compilation MAY be added after verification. JIT output must be bound to the verified TIR and compiler version. Runtime-generated native code must not bypass assurance policy.
+JIT compilation MAY be added after verification. JIT output must be bound to the verified TIR and compiler version and consumes load-time-validated bytecode or verified TIR; it may not bypass load-time validation. Runtime-generated native code must not bypass assurance policy.
 
 ## 9. Memory and resource architecture
 
@@ -736,7 +745,7 @@ No decision recorded in the architecture baseline is changed by this revision. P
 ### 23.1 Open decisions
 
 - OD-01 TIR canonical serialization and hash algorithm. Owner: Architecture §7.2. Status: DECIDED by D-01, record [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md).
-- OD-02 Division of static obligations between compiler checks and independent verifier checks: independent re-check of types and ownership, or structural validation plus declared obligations. Owner: Assurance (THEMIS-ASSURANCE-SPEC-001 §5, §10) with Architecture §5.5. Status: OPEN.
+- OD-02 Division of static obligations between compiler checks and independent verifier checks: independent re-check of types and ownership, or structural validation plus declared obligations. Owner: Assurance (THEMIS-ASSURANCE-SPEC-001 §5, §10) with Architecture §5.5. Status: DECIDED by D-03, record [DR-ASR-D03](../../docs/decisions/DR-ASR-D03.md).
 - OD-03 Memory model, atomic ordering set and verified concurrency subset for V1. Owner: Language Design (THEMIS-LANG-LDS-001 §10) with Architecture §10. Status: OPEN.
 - OD-04 Preservation mechanism for critical optimization passes in V1 and the resulting TCB composition. Owner: Architecture §6.3 with Assurance §11. Status: OPEN. Until decided, the fallback in §6.3 applies: passes without a preservation mechanism are recorded in the TCB.
 - OD-05 Enumeration of the V1 supported subset. Owner: Language Design (THEMIS-LANG-LDS-001 §20) with Architecture §18 and §19. Status: OPEN. Blocks: Stage A and Stage B exit criteria.
@@ -770,6 +779,7 @@ No decision recorded in the architecture baseline is changed by this revision. P
 - §13 adds manifest and lock-record requirements and defines "release build"; the on-disk schema is recorded as OD-06.
 - §5.10 adds the authority boundaries matrix with negative-test requirements; §5.1 requires a schema version and a request ID on every request and response.
 - §19 and §20 add a named verification method to each stage exit criterion and each acceptance criterion, and §19 states the authoritative technical implementation order.
+- §8.2 and §8.3 fix the verified VM bytecode model (typed stack-based instruction set, structured control flow, validation at load time, versioned container sections/chunks with strippable debug chunks, generation identity, decoder and validator in the TCB, VM as candidate sandbox and differential oracle) and record the closure of D-02. §5.5 and §23.1 record the closure of D-03 and the closed V1 verifier obligation set.
 
 ## 25. Revision history
 
@@ -779,3 +789,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | 0.0.2 | 29 December 2026 | PATCH: version header aligned to the 0.0.2 release set; no content change. | THEMIS-ARCH-LANG-001 |
 | 0.0.3 | 29 December 2026 | PATCH: closed D-11 and D-13 (records DR-ARCH-D11 and DR-ARCH-D13). §6.1 fixes the Rust memory-safe non-self-hosted host, seed and exact LLVM pin provenance, gated post-V1 self-hosting, the Apple ARM64 ABI profile companion artifact and one TIR span table for DWARF 5 and ECMA-426 source maps. §18 places hot-load, hot-reload and hot-swap in V1. §19 adds Stage A1 (reloadable module foundation after Stage A) and keeps Stage F for the supervisor, process-generation replacement and state migration. | THEMIS-ARCH-LANG-001 |
 | 0.0.4 | 29 December 2026 | PATCH: closed D-01, D-10 and D-09 (records DR-ARCH-D01, DR-ARCH-D10 and DR-ARCH-D09). §7.1 fixes canonical TIR as CFG with typed SSA values and explicit regions and blocks, separate from optimizer normal forms, reserves the generation ID and versioned export fields from the first schema version, and records the `spec/tir/` publication and bump procedure. §7.2 fixes deterministic CBOR as the hashed form, JCS as review projection only, the hash-input formula and the `{canonicalization_version, hash_algorithm, digest}` record with SHA-256 default and BLAKE3 allowed. §13 fixes the versioned manifest and lock record, separate `schema_version`, MVS resolver with the resolved build list pinned in the lock, content-addressed immutable store, yank without deletion, SLSA-style build provenance with a reserved attestation field, and one shared source-revision identifier. | THEMIS-ARCH-LANG-001 |
+| 0.0.13 | 29 December 2026 | PATCH: closed D-02 and D-03 (records DR-ARCH-D02 and DR-ASR-D03). §8.2 fixes the typed stack-based bytecode validated at load time, structured control flow, versioned container sections/chunks with strippable debug chunks, generation identity, decoder and validator in the TCB and the VM dual role as candidate sandbox and differential oracle; §8.3 binds JIT to load-time-validated bytecode; §5.5 and §23.1 record the closure of D-03. | THEMIS-ARCH-LANG-001 |
