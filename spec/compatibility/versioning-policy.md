@@ -1,7 +1,7 @@
 # Themis Lang Versioning and Compatibility Policy
 
 **Document ID:** THEMIS-VERSION-001  
-**Version:** 0.0.1  
+**Version:** 0.0.2  
 **Status:** Normative compatibility and release policy  
 **Date:** 29 December 2026  
 **Authority:** Versioning and release policy for all Themis Lang artifacts
@@ -14,7 +14,7 @@ This document does not redefine the authority of the Documentation Index, the La
 
 The normative terms MUST, MUST NOT, SHOULD, SHOULD NOT and MAY have the meanings defined in [THEMIS-LANG-LDS-001 §0.1]. This document is written in English and follows Google developer documentation style where that style does not conflict with the normative terms.
 
-This document does not change the status or the value of any decision recorded in [THEMIS-INDEX-001 §3]. In this version, the version of every document in the release set is `0.0.1`. The decision D-26 (version-bump and compatibility-record convention) remains OPEN in [THEMIS-INDEX-001 §3], and the language decision L-05 (exact punctuation allowlist) remains OPEN in [THEMIS-INDEX-001 §3] and in [THEMIS-LANG-LDS-001 §18]. Recording a status change to D-26 or L-05 requires a revision of the owning document under [THEMIS-INDEX-001 §6].
+This document does not change the status or the value of any decision recorded in [THEMIS-INDEX-001 §3]. In this version, the version of every document in the release set is `0.0.2`. The decision D-26 (version-bump and compatibility-record convention) is DECIDED and recorded as DR-IDX-D26 in [THEMIS-INDEX-001 §3]; the decision D-18 (machine-readable format and storage location of decision records) is DECIDED and recorded as DR-IDX-D18. The language decision L-05 (exact punctuation allowlist) remains OPEN in [THEMIS-INDEX-001 §3] and in [THEMIS-LANG-LDS-001 §18]. Recording a status change to L-05 requires a revision of the owning document under [THEMIS-INDEX-001 §6].
 
 ## 1. Normative terms
 
@@ -121,6 +121,10 @@ A version bump MUST follow these steps:
 
 A version bump that skips the classification, the compatibility record or the approval step MUST NOT be released.
 
+### 5.4 Pre-release identifiers
+
+Below `1.0.0`, a pre-release identifier of the form `0.y.z-rc.N` or `0.y.z-alpha.N` MAY be used for a trial release, where `N` is a positive integer. The pre-release form is recorded in the artifact or the release record that the trial covers and in the annotated tag `v<version>`. A pre-release identifier MUST NOT be used in the `Version` header of a released specification document, and build metadata MUST NOT be used in a document header. A trial release does not replace the released specification set at the final `0.y.z` version.
+
 ## 6. Git tags and releases
 
 A release of the specification set MUST be marked with an annotated Git tag named `v<version>`, for example `v0.0.1`, created at the commit that is the baseline of that release set.
@@ -201,14 +205,14 @@ A change to this policy document follows the change rules of `GOVERNANCE.md` for
 
 ## 10. Open questions
 
-The following items are not resolved in version `0.0.1` of this document:
+The following items are not resolved in version `0.0.2` of this document:
 
-- **Status of D-26.** The version-bump and compatibility-record convention is recorded as OPEN in [THEMIS-INDEX-001 §3]. This policy states a convention, but it does not close D-26; closing D-26 requires a project owner decision recorded under [THEMIS-INDEX-001 §6].
+- **Decision D-26.** D-26 is DECIDED and recorded as DR-IDX-D26 in [THEMIS-INDEX-001 §3]. The house rule in §5.1, the pre-release rule in §5.4, the artifact list in §4, the annotated tag rule in §6, the changelog rule in §7 and the compatibility-record rule in §8 are the recorded convention. A change to the convention requires a new decision record and a version bump under §5.
 - **Status of L-05.** The exact punctuation allowlist remains OPEN in [THEMIS-INDEX-001 §3] and [THEMIS-LANG-LDS-001 §18]. This document does not change that status.
-- **Confirmation of the house rule.** The bump rule for `0.y.z` in §5.1 is a project policy that Semantic Versioning 2.0.0 does not define. Its confirmation by the project owner is pending.
+- **Confirmation of the house rule.** The bump rule for `0.y.z` in §5.1 is a project policy that Semantic Versioning 2.0.0 does not define. The D-26 decision record records the confirmation of this house rule for releases below `1.0.0`.
 - **Starting version.** The release set starts at `0.0.1` by project decision. Whether a future milestone uses `0.1.0` before `1.0.0` is not decided.
-- **Pre-release identifiers.** The use of pre-release identifiers and build metadata in releases below `1.0.0` is not defined.
-- **Machine-readable compatibility records.** The machine-readable format and storage location of compatibility records and decision records depend on the OPEN item D-18 in [THEMIS-INDEX-001 §3] and [THEMIS-LANG-LDS-001 §19.2].
+- **Pre-release identifiers.** The pre-release forms allowed below `1.0.0` are stated in §5.4. A change to that set requires a new decision record.
+- **Machine-readable compatibility records.** Decision D-18 is DECIDED and recorded as DR-IDX-D18: decision records live in the registry `docs/decisions/` and follow `docs/decisions/README.md`. The compatibility record remains the `CHANGELOG.md` entry for the version and the revision-history rows required by §8.1.
 - **Companion artifact procedures.** The TIR schema publication and bump procedure (OD-08), the package manifest and lock record schema (OD-06), the VM bytecode format and the ABI details (D-11) are OPEN. This policy applies once those artifacts are defined.
 - **Non-normative documents.** Whether non-normative project documents carry a version number is not decided. This policy requires a version only for the artifacts in §4.
 
@@ -217,3 +221,4 @@ The following items are not resolved in version `0.0.1` of this document:
 | Version | Date | Change | Authority |
 |---|---|---|---|
 | 0.0.1 | 29 December 2026 | Initial versioning policy baseline under Semantic Versioning 2.0.0, starting at 0.0.1, with the 1.0.0 approval gate; no decision status changed. | THEMIS-VERSION-001 |
+| 0.0.2 | 29 December 2026 | PATCH: recorded the closure of D-26 and D-18; added the pre-release identifier rule in §5.4; updated the open questions for the 0.0.2 release set. | THEMIS-VERSION-001 |

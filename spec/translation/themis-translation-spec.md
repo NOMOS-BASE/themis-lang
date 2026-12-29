@@ -1,7 +1,7 @@
 # Themis Translation Specification
 
 **Document ID:** THEMIS-TRANSLATION-SPEC-001
-**Version:** 0.0.1
+**Version:** 0.0.2
 **Status:** Normative translator and human-review baseline
 **Date:** 29 December 2026
 **Authority:** Human-facing semantic projections and review reports
@@ -460,3 +460,4 @@ The following items remain OPEN and do not alter the normative rules above:
 ## 16. Revision history
 
 - 0.0.1 — 29 December 2026: Initial SemVer baseline: versions reset to 0.0.1 under Semantic Versioning 2.0.0; file names drop the version suffix; no decision changed.
+- 0.0.2 — 29 December 2026: PATCH: version header aligned to the 0.0.2 release set; no content change.

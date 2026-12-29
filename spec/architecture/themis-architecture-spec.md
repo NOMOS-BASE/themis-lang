@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.0.1  
+**Version:** 0.0.2  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -746,3 +746,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | Version | Date | Change | Authority |
 |---|---|---|---|
 | 0.0.1 | 29 December 2026 | Initial SemVer baseline: versions reset to 0.0.1 under Semantic Versioning 2.0.0; file names drop the version suffix; no decision changed. | THEMIS-ARCH-LANG-001 |
+| 0.0.2 | 29 December 2026 | PATCH: version header aligned to the 0.0.2 release set; no content change. | THEMIS-ARCH-LANG-001 |
