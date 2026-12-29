@@ -1,7 +1,7 @@
 # Themis Assurance Specification
 
 **Document ID:** THEMIS-ASSURANCE-SPEC-001  
-**Version:** 0.0.16  
+**Version:** 0.0.17  
 **Status:** Normative assurance architecture baseline  
 **Date:** 29 December 2026  
 **Authority:** Verification obligations, evidence, trust boundaries and promotion policy
@@ -619,7 +619,8 @@ in human-facing reports; that document defines the report and claim schema.
 
 ## 17. Promotion policy
 
-Promotion is a policy decision separate from compilation and verification.
+Promotion is a policy decision separate from compilation and verification. The policy
+engine MUST be fail-closed and MUST be separate from the compiler and the translator.
 
 A promotion policy MUST define mandatory requirements for:
 - Source and artifact provenance.
@@ -629,6 +630,7 @@ A promotion policy MUST define mandatory requirements for:
 - Capability grants.
 - Target compatibility.
 - Test and operational evidence.
+- Mutation testing evidence where the profile requires it.
 - Known vulnerabilities and exclusions.
 - Rollback and recovery readiness where relevant.
 
@@ -641,30 +643,114 @@ Default V1 policy:
 - Assumptions must be explicitly accepted by policy.
 - Stale or unsigned evidence blocks promotion.
 
-The policy engine MUST emit a machine-readable decision and a human-readable explanation.
-The explanation is a translator projection, not the decision authority.
+The policy engine MUST fail closed: a missing, stale, unsigned, unresolvable or unknown
+input, an unrecognized `assurance_profile` or `target_profile`, an unknown `rule_id` and a
+rule that cannot be evaluated all evaluate to `block`; no permissive default applies. A
+profile MAY add rules to the default policy; a profile or policy MUST NOT waive or weaken a
+blocking default rule. The policy engine MUST emit a machine-readable decision and a
+human-readable explanation. The explanation is a translator projection, not the decision
+authority; a translator MUST NOT alter a decision, a policy or a per-rule outcome.
+
+Decision D-07 (record [DR-ASR-D07](../../docs/decisions/DR-ASR-D07.md)) fixes the three
+graded promotion profiles. Decision D-08 (record
+[DR-ASR-D08](../../docs/decisions/DR-ASR-D08.md)) fixes the policy schema, the
+decision-record schema, the append-only audit store and the signing rules.
 
 ### 17.1 Policy schema and decision record
 
-A promotion policy MUST be expressible as a versioned machine-readable policy record
-containing at least: `policy_version`, `policy_id`, `assurance_profile`,
-`target_profile`, for each required obligation the `minimum_status` and `domain`,
-accepted `assumption_ids`, runtime-check and test requirements, vulnerability source and
-exclusions, and stable `rule_id` values. The serialization format and policy language are
-an open item in §21.
+The promotion policy and the decision record are one versioned JSON schema family (D-08).
+Each schema carries `schema_version` and `canonicalization_version`; the `policy_version`
+of a policy is separate from `schema_version`. Schemas are closed-world: an unknown field is
+rejected. Records are serialized as canonical JSON by the canonicalization profile fixed by
+decision D-19 (I-JSON subset, deterministic property order, duplicate keys rejected). Every
+hash is recorded as the `{canonicalization_version, hash_algorithm, digest}` record of
+[THEMIS-ARCH-LANG-001 §7.2] and is computed over canonical bytes only; the signing and
+hashing input of a decision record is the canonical bytes of the record with its
+`signatures` field removed, and timestamps stay outside the content hash.
 
-Each promotion decision MUST emit a decision record containing: `decision_id`,
-`policy_id` and `policy_version`, the subject revision and TIR hash, artifact hashes, the
-assurance package hash, per-rule outcomes (`rule_id`, `outcome`, input references),
-overall `decision` (`allow` or `block`), timestamp, and the explanation reference. A
-decision with any mandatory rule not satisfied MUST be `block`.
+A promotion policy MUST be a versioned machine-readable policy record containing at least:
+`policy_id`, `policy_version`, `schema_version`, `canonicalization_version`,
+`assurance_profile` (one of `development`, `staging`, `production`), `target_profile`,
+for each required obligation the `minimum_status` and `domain`, accepted `assumption_ids`,
+runtime-check and test requirements, the mutation threshold per domain where the profile
+requires it, the required provenance level, the TCB manifest requirement, the independent
+reviewer requirement, vulnerability source and exclusions, and stable `rule_id` values. A
+`rule_id` is never reused for a different rule.
 
-### 17.2 V1 promotion profile
+Each promotion decision MUST emit one decision record containing: `decision_id`, `policy_id`,
+`policy_version`, the subject revision (`subject_revision`), `tir_hash`, artifact hashes
+(`artifact_hashes`), the `assurance_package_hash`, per-rule outcomes (`rule_id`, `outcome`,
+`input_references`), the overall `decision` (`allow` or `block`), the timestamp, the
+`explanation_reference`, the independent reviewer reference where the profile requires one,
+and the `signatures` block. A per-rule `outcome` is one of `satisfied`, `violated`,
+`unknown` or `not_applicable`; `not_applicable` requires a resolved applicability rule id
+under §4.1 and is otherwise `unknown`. A rule that cannot be evaluated is `unknown`. A
+decision with any mandatory rule not satisfied MUST be `block`; `allow` requires every
+mandatory rule to be `satisfied`.
 
-V1 uses a single `default` promotion profile for development, staging and production.
-The policy engine MUST reject a profile name it does not recognize, rather than falling
-back to a permissive default. Detailed per-environment promotion profiles are an open
-decision (`[THEMIS-INDEX-001 §7]`); this section does not define them.
+**Append-only audit records.** Every decision record MUST be written to an append-only audit
+store keyed by `decision_id` before promotion proceeds; a promotion without a durable
+decision record is blocked. An audit record and its decision record MUST NOT be modified or
+deleted once written; a correction is a new record that names the superseded `decision_id`
+and carries its own `decision_id`. The store is owned by the promotion gate and kept outside
+the compiler and the translator; the assurance package (§8.1) references the decision record
+by hash.
+
+**Signing.** Policies and decision records MUST be signed with TUF-style role-separated
+threshold keys: the policy role and the decision-record role use separate keys with an
+explicit threshold of keys per role, and the root role that names and rotates those keys is
+offline. Each `signatures` entry names the role, key id, algorithm and the signature over the
+canonical bytes. An unsigned or under-threshold policy or decision record blocks promotion.
+Online keys MUST NOT be used for a role whose artifacts clients trust for installation.
+Sigstore keyless signing is not used in V1; it may be adopted only after a transparency-log
+or OIDC dependency is accepted and listed as a TCB member (§11) or an assumption record
+(§12). Signing keys, verification keys and the offline root are recorded in the TCB manifest
+or as assumption records under §11 and §12.
+
+**Fail-closed and independent.** The policy engine MUST be fail-closed as stated in §17; it
+MUST reject an unrecognized profile name rather than falling back to a permissive default,
+and it MUST NOT accept a translator report as assurance evidence or as promotion
+authorization.
+
+### 17.2 Graded promotion profiles
+
+Decision D-07 (record [DR-ASR-D07](../../docs/decisions/DR-ASR-D07.md)) fixes three graded
+profiles named `development`, `staging` and `production`; a policy MUST name exactly one of
+the three as its `assurance_profile`. The former single `default` profile is withdrawn: the
+policy engine MUST reject `default` and any name outside the three. The profile names are
+internal promotion-rigor grades and import no level of DO-178C, IEC 61508 or ISO 26262; a
+policy MUST NOT use design assurance, integrity or safety level names from those standards
+and MUST NOT claim compliance with them. The profile rule set is capped at the rules needed
+for fail-closed promotion; a policy adds a rule only with its rationale recorded in the
+policy record.
+
+| Requirement | development | staging | production |
+|---|---|---|---|
+| §5.1 mandatory static checks | required | required | required |
+| Tests (§15) | required | required | required |
+| Source and artifact provenance | L1 provenance record | signed provenance record (L2) | hardened provenance (L3 target) |
+| Independent verifier (§5.2, D-03) | not required | required | required |
+| Mutation threshold | not required | required, declared per domain in the policy | required, declared per domain in the policy |
+| Accepted assumptions (§12) | not required | not required | required; every assumption in scope accepted with owner, scope, review trigger or expiry |
+| TCB manifest (§11) | not required | not required | required; manifest hash bound into the assurance package; every non-base entry validated or explicitly accepted |
+| Independent reviewer | not required | not required | required; one human reviewer distinct from the author of the change |
+
+- **Development.** The default policy plus the §5.1 static checks, the required tests and an
+  L1 provenance record (provenance exists and is recorded; it is not authenticity evidence).
+- **Staging.** All development requirements plus evidence from the independent verifier for
+  the declared obligation set, the required tests, a mutation threshold declared per domain
+  in the policy and a signed L2 provenance record. The threshold values remain governed by
+  the open decision D-15; a staging policy with no declared threshold fails closed.
+- **Production.** All staging requirements plus every assumption in scope accepted under
+  §12, a TCB manifest under §11, a provenance level declared at the L3 target and one
+  independent reviewer. L3 is a target: a provenance record below the declared level is
+  listed as a declared gap with its justification and carries the independent reviewer's
+  acceptance. No third-party assessor is required in V1; production independence is capped
+  at the independent verifier and one human reviewer distinct from the author. The reviewer
+  does not produce the evidence and MUST NOT be the author of the change.
+- **No inheritance of trust.** Staging and production inherit the requirement columns above;
+  no profile inherits an unaccepted TCB entry, an unaccepted assumption or an unlisted
+  provenance gap from a lower profile.
 
 ## 18. Incremental verification and invalidation
 
@@ -728,7 +814,7 @@ A conforming V1 assurance implementation MUST demonstrate:
 9. Fail-closed promotion policy — check: truth-table tests over the §17 default rules;
    negative test for each blocking condition (rejected, unknown, insufficient status,
    missing runtime check, failing test, unaccepted assumption, stale or unsigned
-   evidence, unknown profile).
+   evidence, unknown profile). The three graded profiles of §17.2 and the per-rule outcomes of §17.1 are exercised by the policy-engine contract tests and the negative policy matrix.
 10. Translator isolation from verification authority — check: negative test that a
     translator cannot alter status, evidence, policy or promotion decision.
 11. Positive, negative, fuzz and mutation test suites — check: presence of each suite and
@@ -757,9 +843,8 @@ silently applied; each references the owning document where a decision is requir
   runtime-evolution components, assumption records and the compiler-not-authoritative
   rule are recorded in §11.** Owner: Assurance.
 - O-5: Detailed promotion profiles for development, staging and production
-  (`[THEMIS-INDEX-001 §7]`); §17.2 defines only the `default` profile. Owner: Assurance.
-- O-6: Promotion policy serialization format and policy language (§17.1). Owner:
-  Assurance.
+  (`[THEMIS-INDEX-001 §7]`). **Closed by decision D-07 (record [DR-ASR-D07](../../docs/decisions/DR-ASR-D07.md)); §17.2 records the three graded profiles, the independence cap and the rule that no DO-178C, IEC 61508 or ISO 26262 level is imported.** Owner: Assurance.
+- O-6: Promotion policy serialization format and policy language (§17.1). **Closed by decision D-08 (record [DR-ASR-D08](../../docs/decisions/DR-ASR-D08.md)); §17.1 records the versioned canonical JSON schema family, the decision-record fields and per-rule outcomes, the append-only audit keyed by `decision_id`, role-separated threshold signing with an offline root and the Sigstore condition.** Owner: Assurance.
 - O-7: Definition of the V1 supported subset. §5.1, §20 and profile scope refer to the
   supported subset; its enumeration is not defined here. Owner: Language Design.
 - O-8: Mutation-score pass threshold (§8, §15, §20 item 11). Metrics must be reported;

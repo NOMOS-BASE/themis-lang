@@ -25,6 +25,35 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.17] - 2026-12-29
+
+Decision-closure release for the three graded promotion profiles and the promotion policy, decision-record, append-only audit and signing schemas. No implementation exists in this release; no previously DECIDED value changed.
+
+### Added
+
+- Decision record `docs/decisions/DR-ASR-D07.md` (three graded promotion profiles named `development`, `staging` and `production` expressed in the §17.1 policy schema; development requires the §5.1 static checks, the required tests and an L1 provenance record; staging adds independent verifier evidence for the §5.2 obligation set, a per-domain mutation threshold declared in the policy and signed L2 provenance; production adds every assumption in scope accepted under §12, a TCB manifest with its hash bound into the assurance package and every non-base entry validated or accepted, an L3 provenance target with declared gaps carrying reviewer acceptance, and one human reviewer distinct from the author; the single `default` profile is withdrawn and the engine rejects `default` and unknown names; no DO-178C, IEC 61508 or ISO 26262 level is imported; a profile adds rules but never waives a blocking default rule; production independence is capped at the independent verifier and one human reviewer; alternatives, test corpus `POL-01` to `POL-13`, `not_applicable` agent task benchmark with reason and E10/E11/E12/E14/E25 evidence, implementation cost, correctness and safety analysis recorded).
+- Decision record `docs/decisions/DR-ASR-D08.md` (one versioned closed-world canonical JSON schema family for the promotion policy and the promotion decision record, each carrying `schema_version` and `canonicalization_version`; the policy and decision-record fields; the per-rule outcomes `satisfied`, `violated`, `unknown` and `not_applicable`, with `allow` only when every mandatory rule is satisfied; the hash and signing input excludes `signatures` and is computed over canonical bytes; the append-only audit store keyed by `decision_id` with a correction record naming the superseded `decision_id`; TUF-style role-separated threshold signing with an offline root and no Sigstore keyless signing in V1; the policy engine stays separate from the compiler and the translator; alternatives, test corpus `PDS-01` to `PDS-14`, `not_applicable` agent task benchmark with reason and E10/E11/E12/E25 evidence, implementation cost, correctness and safety analysis recorded).
+
+### Changed
+
+- `spec/assurance/themis-assurance-spec.md` §17, §17.1 and §17.2 fix the fail-closed promotion policy, the policy and decision-record schemas, the append-only audit store, the signing rules and the three graded promotion profiles with the independence cap and the no-level-import rule (D-07 and D-08); §20 item 9 names the profiles and per-rule outcomes; §21 O-5 and O-6 record the closures.
+- `spec/architecture/themis-architecture-spec.md` §5.8, §23.1 OD-07 and §24 record the closure of D-07 and D-08.
+- `spec/documentation-index.md` §3 rows D-07 and D-08 are DECIDED with their record identifiers; §1.1, §7, §10 and §11 updated; version header, release-set line and §1 inventory aligned to 0.0.17.
+- `docs/plan/open-decisions.md` rows D-07 and D-08 are DECIDED and the counts, domain and gate tables reflect 13 open rows; `docs/decisions/README.md` records table extended.
+- `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` aligned to release set 0.0.17 and 63 DECIDED and 13 OPEN rows; `README.md` release-set version references aligned to 0.0.17; `docs/repo-organization.md` version 0.0.4.
+- Release-set version 0.0.17 in the headers of the six specification documents.
+
+### Compatibility record
+
+- Release-set version: 0.0.17. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change: closure of two OPEN decisions, recorded in decision records).
+- Incompatible changes: none. No specification clause, decision value, public syntax, schema, status or diagnostic was removed or redefined; D-07 and D-08 were OPEN and are now fixed. No DECIDED row (including L-03) was reopened.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/assurance/themis-assurance-spec.md` (THEMIS-ASSURANCE-SPEC-001, §17, §17.1, §17.2, §20 item 9, §21 O-5 and O-6); `spec/architecture/themis-architecture-spec.md` (THEMIS-ARCH-LANG-001, §5.8, §23.1 OD-07, §24); `spec/documentation-index.md` (THEMIS-INDEX-001, §1.1, §3, §7, §10, §11, header and §1). The `Version` headers of THEMIS-LANG-LDS-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.17 with no content change.
+- Conformance test IDs and acceptance criteria: `POL-01` to `POL-13`, `PDS-01` to `PDS-14`, `E12`; the Stage E exit criterion on the promotion policy and conformance criterion 9 of THEMIS-ASSURANCE-SPEC-001 §20 are unblocked. The `POL-*` suite, the negative policy matrix, the `PDS-*` contract tests, the schema, canonicalization, audit and signing fixtures and the E12 measurements remain to be run. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: D-07 and D-08 closed as DECIDED (records DR-ASR-D07 and DR-ASR-D08); no other decision status changed and no DECIDED row reopened.
+- Approval: approver role `maintainer`.
+
 ## [0.0.16] - 2026-12-29
 
 Public documentation release: landing page, feature roadmap and technical roadmap. No implementation exists in this release; no decision status and no normative clause changed.

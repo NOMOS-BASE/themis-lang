@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.0.16  
+**Version:** 0.0.17  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -247,7 +247,7 @@ Responsibilities:
 
 The policy engine is separate from the compiler and translator.
 
-Policy inputs and the promotion decision record MUST be machine-readable. The schemas for the policy, for a promotion decision record and for the audit location are owned by the Assurance Specification (THEMIS-ASSURANCE-SPEC-001 §17); their current status is OPEN (OD-07). The policy engine MUST reject a translator report presented as assurance evidence or as a promotion authorization.
+Policy inputs and the promotion decision record MUST be machine-readable. The schemas for the policy, for a promotion decision record and for the audit location are owned by the Assurance Specification (THEMIS-ASSURANCE-SPEC-001 §17); the schema and the three graded promotion profiles are fixed by [THEMIS-ASSURANCE-SPEC-001 §17.1 and §17.2] (decisions D-07 and D-08, records [DR-ASR-D07](../../docs/decisions/DR-ASR-D07.md) and [DR-ASR-D08](../../docs/decisions/DR-ASR-D08.md)). The policy engine MUST reject a translator report presented as assurance evidence or as a promotion authorization.
 
 ### 5.9 Runtime supervisor
 
@@ -752,7 +752,7 @@ No decision recorded in the architecture baseline is changed by this revision. P
 - OD-04 Preservation mechanism for critical optimization passes in V1 and the resulting TCB composition. Owner: Architecture §6.3 with Assurance §11. Status: DECIDED by D-05 and D-06, records [DR-ARCH-D05](../../docs/decisions/DR-ARCH-D05.md) and [DR-ASR-D06](../../docs/decisions/DR-ASR-D06.md).
 - OD-05 Enumeration of the V1 supported subset. Owner: Language Design (THEMIS-LANG-LDS-001 §20) with Architecture §18 and §19. Status: OPEN. Blocks: Stage A and Stage B exit criteria.
 - OD-06 On-disk schema of the V1 package manifest and lock record. Owner: Architecture §13. Status: DECIDED by D-09, record [DR-ARCH-D09](../../docs/decisions/DR-ARCH-D09.md).
-- OD-07 Machine-readable promotion policy schema, decision record schema, audit location and the promotion profiles for development, staging and production. Owner: Assurance (THEMIS-ASSURANCE-SPEC-001 §17). Status: OPEN. Architecture §5.8 requires the policy engine to consume and produce these.
+- OD-07 Machine-readable promotion policy schema, decision record schema, audit location and the promotion profiles for development, staging and production. Owner: Assurance (THEMIS-ASSURANCE-SPEC-001 §17). Status: DECIDED by D-07 and D-08, records [DR-ASR-D07](../../docs/decisions/DR-ASR-D07.md) and [DR-ASR-D08](../../docs/decisions/DR-ASR-D08.md). Architecture §5.8 requires the policy engine to consume and produce these.
 - OD-08 Publication and version-bump procedure for the TIR schema companion artifact. Owner: Architecture §7.1 with the documentation change-management rules. Status: DECIDED by D-10, record [DR-ARCH-D10](../../docs/decisions/DR-ARCH-D10.md).
 - OD-09 Compiler host language, bootstrap strategy, pinned LLVM toolchain version, source-map emission and ARM64 macOS ABI details. Owner: Architecture §6.1 and §6.2. Status: OPEN.
 - OD-10 Capability grant, attenuation and revocation semantics and effect inclusion rules. Owner: Language Design (THEMIS-LANG-LDS-001 §8). Status: OPEN. Architecture §7.1 carries analysis coverage markers regardless of this decision.
@@ -783,6 +783,7 @@ No decision recorded in the architecture baseline is changed by this revision. P
 - §19 and §20 add a named verification method to each stage exit criterion and each acceptance criterion, and §19 states the authoritative technical implementation order.
 - §8.2 and §8.3 fix the verified VM bytecode model (typed stack-based instruction set, structured control flow, validation at load time, versioned container sections/chunks with strippable debug chunks, generation identity, decoder and validator in the TCB, VM as candidate sandbox and differential oracle) and record the closure of D-02. §5.5 and §23.1 record the closure of D-03 and the closed V1 verifier obligation set.
 - §6.3 fixes the per-pass preservation contract for critical TIR-to-TIR passes (mandatory differential execution against the reference TIR evaluator, bounded SMT translation validation where a validator exists, TIR-to-LLVM lowering and LLVM passes as explicit TCB members, alive-tv in CI as an evidence kind distinct from proof, uncovered passes named in the TCB manifest, no fully verified compiler in V1) and records the closure of D-05; §19 Stage C and §23.1 OD-04 record the closure of D-05 and D-06.
+- §5.8 and §23.1 OD-07 record the closure of D-07 and D-08 by records DR-ASR-D07 and DR-ASR-D08: the policy and decision-record schema, the append-only audit, the role-separated threshold signing and the three graded promotion profiles are owned by THEMIS-ASSURANCE-SPEC-001 §17.
 
 ## 25. Revision history
 

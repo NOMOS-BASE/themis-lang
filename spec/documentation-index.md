@@ -1,8 +1,8 @@
 # Themis Lang Documentation Index
 
 **Document ID:** THEMIS-INDEX-001  
-**Version:** 0.0.16  
-**Release set:** Language 0.0.16, Architecture 0.0.16, Assurance 0.0.16, Translation 0.0.16  
+**Version:** 0.0.17  
+**Release set:** Language 0.0.17, Architecture 0.0.17, Assurance 0.0.17, Translation 0.0.17  
 **Date:** 29 December 2026  
 **Status:** Documentation authority and compatibility index  
 **Authority:** Document authority mapping, consolidated decision register, specification relationships, compatibility records and change-management rules
@@ -21,12 +21,12 @@ The normative specification set consists of the six documents below. The reposit
 
 | Document | Version | Document ID | Repository path | Authority |
 |---|---:|---|---|---|
-| Themis Language Design Specification | 0.0.16 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
-| Themis Language and AI-Native Systems Architecture | 0.0.16 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
-| Themis Assurance Specification | 0.0.16 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
-| Themis Translation Specification | 0.0.16 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
-| Themis Lang Documentation Index | 0.0.16 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
-| Themis Versioning Policy | 0.0.16 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
+| Themis Language Design Specification | 0.0.17 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
+| Themis Language and AI-Native Systems Architecture | 0.0.17 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
+| Themis Assurance Specification | 0.0.17 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
+| Themis Translation Specification | 0.0.17 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
+| Themis Lang Documentation Index | 0.0.17 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
+| Themis Versioning Policy | 0.0.17 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
 
 Notes on the inventory:
 
@@ -46,7 +46,7 @@ Companion artifacts are not part of the six-document inventory. Each is owned by
 | TCTL terminology registry | [THEMIS-TRANSLATION-SPEC-001 §8.2] | Translation | `spec/tctl/terminology-registry.json` (published, `schema_version` 0.0.1) |
 | Claim and evidence schema draft | [THEMIS-ASSURANCE-SPEC-001 §7; §8; §17.1] | Assurance | `docs/design/claim-evidence-schema-draft.md` (draft; not normative; proof-carrying `status_basis` proof fields fixed by record DR-ASR-D17) |
 | V1 package manifest and lock record schema | [THEMIS-ARCH-LANG-001 §13] | Architecture | schema OPEN (OD-06) |
-| Promotion policy schema and decision record | [THEMIS-ASSURANCE-SPEC-001 §17.1] | Assurance | schema and audit location OPEN (OD-07) |
+| Promotion policy schema and decision record | [THEMIS-ASSURANCE-SPEC-001 §17.1; §17.2] | Assurance | schema, audit store and the three graded promotion profiles DECIDED (records DR-ASR-D07 and DR-ASR-D08); schema fixed by [THEMIS-ASSURANCE-SPEC-001 §17.1] |
 | TCB and assumption records per assurance profile | [THEMIS-ASSURANCE-SPEC-001 §11] | Assurance | composition per profile DECIDED (record DR-ASR-D06); manifest format and per-profile composition fixed by [THEMIS-ASSURANCE-SPEC-001 §11] |
 | Documentation consistency check | [THEMIS-INDEX-001 §6; §7] | Documentation | `scripts/check-docs.py` (active; manifest and consistency rules extended by record DR-IDX-D28) |
 
@@ -168,8 +168,8 @@ Language-domain rows L-01 to L-20 reproduce the values of [THEMIS-LANG-LDS-001 �
 | D-04 | V1 memory model, atomic ordering set and verified concurrency subset | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §6.2; §10; §19.2; THEMIS-ARCH-LANG-001 §23.1 OD-03; THEMIS-ASSURANCE-SPEC-001 §21 O-3]; record DR-LDS-D04 |
 | D-05 | Preservation mechanism for critical compiler passes (translation validation or differential execution) and resulting TCB composition | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-04; §6.3; THEMIS-ASSURANCE-SPEC-001 §21 O-10; §10; §11]; record DR-ARCH-D05 |
 | D-06 | Exact TCB composition for each assurance profile | DECIDED | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-4; §11; §12; THEMIS-INDEX-001 §7]; record DR-ASR-D06 |
-| D-07 | Detailed promotion profiles for development, staging and production | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-5; §17.2; THEMIS-INDEX-001 §7] |
-| D-08 | Machine-readable promotion policy schema, decision record schema and audit location | OPEN | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-07; THEMIS-ASSURANCE-SPEC-001 §21 O-6; §17.1] |
+| D-07 | Detailed promotion profiles for development, staging and production | DECIDED | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ASSURANCE-SPEC-001 §21 O-5; §17.2; THEMIS-INDEX-001 §7]; record DR-ASR-D07 |
+| D-08 | Machine-readable promotion policy schema, decision record schema and audit location | DECIDED | THEMIS-ASSURANCE-SPEC-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-07; THEMIS-ASSURANCE-SPEC-001 §21 O-6; §17.1]; record DR-ASR-D08 |
 | D-09 | On-disk schema of the V1 package manifest and lock record | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-06; §13]; record DR-ARCH-D09 |
 | D-10 | Publication and version-bump procedure for the TIR schema companion artifact | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-08; §7.1]; record DR-ARCH-D10 |
 | D-11 | Compiler host language, bootstrap strategy, pinned LLVM toolchain version, source-map emission and ARM64 macOS ABI details | DECIDED | THEMIS-ARCH-LANG-001 | [THEMIS-ARCH-LANG-001 §23.1 OD-09; §6.1; THEMIS-LANG-LDS-001 §19.2]; record DR-ARCH-D11 |
@@ -284,7 +284,7 @@ The authoritative open-decision register is the set of `OPEN` rows in §3 (O-01 
 
 - Language semantics: complete grammar and punctuation allowlist, identifier naming policy, text literal escape for non-ASCII content, agent benchmark pass thresholds ([THEMIS-LANG-LDS-001 §19.1]). Decisions O-04 (coherence), O-05 (lifetime syntax), O-06 (region and allocator syntax), O-07 (result propagation syntax), O-08 (error conversion mechanism), O-09 (panic and termination semantics), O-10 (task syntax and structured scope), O-11 (compile-time evaluation limits), O-12 (generic caps), O-13 (capability grant, attenuation and revocation), O-14 (V1 supported subset), D-04 (memory model, atomic ordering set and verified concurrency subset) and D-12 (diagnostics schema, registry and enumerations) are DECIDED and recorded in `docs/decisions/` (records DR-LDS-O04, DR-LDS-O05, DR-LDS-O06, DR-LDS-O07, DR-LDS-O08, DR-LDS-O09, DR-LDS-O10, DR-LDS-O11, DR-LDS-O12, DR-LDS-O13, DR-LDS-O14, DR-LDS-D04 and DR-LDS-D12).
 - Architecture: TIR serialization format and hash algorithm, compiler host language and bootstrap, V1 memory model and atomic ordering set, verified concurrency subset, package manifest and lock record schema, TIR schema companion artifact version-bump procedure, V1 standard-library and runtime-evolution scope ([THEMIS-ARCH-LANG-001 §23.1]). Decisions D-02 (VM bytecode format) and D-05 (preservation mechanism and TCB composition) are DECIDED and recorded in `docs/decisions/` (records DR-ARCH-D02 and DR-ARCH-D05).
-- Assurance: promotion policy schema and audit location, promotion profiles for development, staging and production, mutation-score pass threshold, rule IDs for `not_applicable` ([THEMIS-ASSURANCE-SPEC-001 §21]). Decisions D-03 (compiler and verifier obligation division), D-06 (TCB composition per assurance profile), D-16 (error-path coverage definition) and D-17 (proof logic, proof-object format and proof-carrying split) are DECIDED and recorded in `docs/decisions/` (records DR-ASR-D03, DR-ASR-D06, DR-ASR-D16 and DR-ASR-D17).
+- Assurance: mutation-score pass threshold, rule IDs for `not_applicable` ([THEMIS-ASSURANCE-SPEC-001 §21]). Decisions D-03 (compiler and verifier obligation division), D-06 (TCB composition per assurance profile), D-07 (graded promotion profiles), D-08 (policy schema, decision record, audit store and signing), D-16 (error-path coverage definition) and D-17 (proof logic, proof-object format and proof-carrying split) are DECIDED and recorded in `docs/decisions/` (records DR-ASR-D03, DR-ASR-D06, DR-ASR-D07, DR-ASR-D08, DR-ASR-D16 and DR-ASR-D17).
 - Translation: serialization of claim, report, TCTL finding, diff and review schemas, TCTL terminology registry path and owner, review granularity and reopening, large-report presentation, unavailable versus nonexistent evidence, translator model selection and deterministic rendering strategy ([THEMIS-TRANSLATION-SPEC-001 §15]).
 - Cross-document: automated manifest and consistency check (D-28). Decisions D-18, D-25, D-26, D-27 and D-28 are DECIDED and recorded in `docs/decisions/`.
 
@@ -320,6 +320,12 @@ The core model is:
 Humans do not need to read source, but they must be able to inspect what is known, what is assumed, what is unverified and why a system is or is not permitted to run.
 
 ## 10. Changes in this version
+
+Changes in version 0.0.17 (PATCH, compatible):
+
+- Closed decisions D-07 and D-08 in §3 and added the record identifiers to their `Reference` cells (records DR-ASR-D07 and DR-ASR-D08).
+- Updated §1.1 to record the DECIDED promotion policy schema, audit store and three graded profiles, and §7 to remove the promotion policy schema, audit location and promotion profile clauses from the open assurance list.
+- Updated the version header, the release-set line and §1 inventory versions to 0.0.17; aligned the headers of the six specification documents to 0.0.17.
 
 Changes in version 0.0.16 (PATCH, compatible):
 
@@ -444,3 +450,4 @@ Changes in version 0.0.1:
 | 0.0.14 | 29 December 2026 | PATCH: closed D-05 and D-06 with decision records DR-ARCH-D05 and DR-ASR-D06; aligned the version header, release set and §1 inventory to 0.0.14. | THEMIS-INDEX-001 |
 | 0.0.15 | 29 December 2026 | PATCH: closed D-16 and D-17 with decision records DR-ASR-D16 and DR-ASR-D17; aligned the version header, release set and §1 inventory to 0.0.15. | THEMIS-INDEX-001 |
 | 0.0.16 | 29 December 2026 | PATCH: added the public landing page, feature roadmap and technical roadmap to §1.2; aligned the version header, release set and §1 inventory to 0.0.16; no decision changed. | THEMIS-INDEX-001 |
+| 0.0.17 | 29 December 2026 | PATCH: closed D-07 and D-08 with decision records DR-ASR-D07 and DR-ASR-D08; aligned the version header, release set and §1 inventory to 0.0.17. | THEMIS-INDEX-001 |
