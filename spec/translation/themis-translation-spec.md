@@ -1,7 +1,7 @@
 # Themis Translation Specification
 
 **Document ID:** THEMIS-TRANSLATION-SPEC-001
-**Version:** 0.0.19
+**Version:** 0.0.20
 **Status:** Normative translator and human-review baseline
 **Date:** 29 December 2026
 **Authority:** Human-facing semantic projections and review reports
@@ -75,7 +75,7 @@ Typed Fact Set + Typed Evidence Set
        Human Review Report
 ```
 
-A language model MAY produce wording from typed facts and evidence. It MUST NOT:
+A language model MAY produce wording from typed facts and evidence only on the optional non-authoritative paraphrase path; it MUST NOT run in the authoritative path. It MUST NOT:
 - Add a fact that is not in the input.
 - Change a claim status.
 - Convert a test result into a proof.
@@ -85,6 +85,8 @@ A language model MAY produce wording from typed facts and evidence. It MUST NOT:
 - Claim complete coverage when semantic query coverage is partial.
 
 The final report MUST have a deterministic structure even if natural-language phrasing varies. A canonical structured report MUST be retained. Where a language model produces wording, the canonical structured report remains the authoritative artifact; rendered sentences MUST anchor to the claim IDs they express (§5.4).
+
+In V1 the canonical translator is a deterministic renderer from the structured report IR using versioned templates (`template_id`, `template_version`) (D-24, record [DR-TRL-D24](../../docs/decisions/DR-TRL-D24.md)); no language model is in the authoritative path. Every rendered sentence carries `claim_ids` and `template_id`, and identical inputs produce an equal `report_content_hash` (§12). The optional language model paraphrase is a separate, non-authoritative rendering anchored to `claim_ids` with `model_config_hash`, gated by TCTL and claim validators, and disabled by default; it never replaces the canonical structured report or the deterministic rendering. A model MUST NOT be used on the authoritative path.
 
 ## 4. Translator profiles
 
@@ -220,6 +222,10 @@ Every report MUST be a structured record with at least:
 - `claims`: the claim records of §5.
 - `assumptions`: referenced assumption records.
 - `coverage_summary`.
+- `summary`: counts by assurance status, domain, severity and coverage, presented before the detail (D-22, record [DR-TRL-D22](../../docs/decisions/DR-TRL-D22.md)).
+- `total_claim_count` and `omitted_claim_count` on the report and on every rendered page and header.
+- Pagination view fields `page_size`, `cursor` and `ordering`: a view over the canonical structured report only; a claim limit or pagination never removes a material claim from the canonical report, and rendered summaries and pages reference claims by `claim_ids`.
+- `large_report_threshold`: the configured claim count above which a large-report warning is emitted and an explicit deeper-report or show-all request is required before full expansion; the warning is emitted, not a silent truncation.
 - `provenance` (§12).
 - `validation`: `{status, findings[]}` and `invalid_reason` when invalid.
 - `generation_status`: one of `generated`, `partial`, `failed` or `invalid`.
@@ -340,21 +346,20 @@ Terms such as `proven`, `verified`, `tested`, `assumed`, `unknown`, `capability`
 
 ### 8.3 TCTL validation
 
-The validator MUST check:
-- Unknown or deprecated terms.
-- Conflicting terminology.
-- Unsupported assurance wording.
+Mechanical checks produce errors. The validator MUST check, as errors, at least:
+- Registry terms: unknown or deprecated terms.
+- Banned terms.
+- Status wording: unsupported assurance wording.
 - Missing claim/evidence references.
-- Missing coverage declarations.
+- Coverage declarations: missing coverage declarations.
 - Missing assumptions and limitations.
 - Unsupported statements of completeness.
 - Inconsistent names and identifiers.
-- Ambiguous requirements where detectable.
 - Report/source revision mismatch.
 
-TCTL validation MUST NOT rewrite technical meaning. If a sentence cannot be expressed within the controlled vocabulary without loss, the report MUST preserve the technical term and register it.
+Checks that cannot be decided mechanically, including ambiguous requirements where detectable and other wording checks, MUST be reported as warnings and NEVER as errors (D-24, record [DR-TRL-D24](../../docs/decisions/DR-TRL-D24.md)). A mechanical check decision is deterministic; an undecidable wording check does not block a report as an error.
 
-Checks that cannot be decided mechanically MUST be marked as warnings or recorded as open decisions (§15), not silently treated as errors.
+TCTL validation MUST NOT rewrite technical meaning. If a sentence cannot be expressed within the controlled vocabulary without loss, the report MUST preserve the technical term and register it.
 
 ### 8.4 TCTL finding schema
 
@@ -436,9 +441,15 @@ Each report MUST identify:
 
 `report_content_hash` is the versioned record `{canonicalization_version, hash_algorithm, digest}` computed over the JCS canonical bytes (§5.2) of the structured report after removing `generation_timestamp` and any member of the reserved `rendering_metadata` object (non-deterministic rendering metadata: render timestamps, host, duration and ephemeral renderer runtime data). All semantic fields, claims, evidence references, section ordering, schema and canonicalization versions, provenance versions, `template_id` and `model_config_hash` remain included. Excluded members are removed before canonicalization. Two generations from identical inputs MUST have equal `report_content_hash`.
 
-A canonical structured report MUST be retained. Natural-language renderings MUST be reproducible from the structured report and versioned templates or model configuration where feasible. Each rendered sentence MUST carry `claim_ids` (or a `render_unit_id`) and, where a language model is used, a `model_config_hash`.
+A canonical structured report MUST be retained. Natural-language renderings MUST be reproducible from the structured report and versioned templates or model configuration where feasible. Each rendered sentence MUST carry `claim_ids` and `template_id`; the optional paraphrase path additionally carries `model_config_hash`.
 
 - Report evidence projections carry `retrieval_status` and `retrieval_attempt` per §5.3.
+
+### 12.1 Deterministic renderer and optional paraphrase (D-24)
+
+In V1 the canonical translator is a deterministic renderer from the structured report IR using versioned templates (`template_id`, `template_version`) (D-24, record [DR-TRL-D24](../../docs/decisions/DR-TRL-D24.md)); no language model runs in the authoritative path. Every rendered sentence carries `claim_ids` and `template_id`. Identical inputs produce an equal `report_content_hash`, and deterministic rendering adds no timestamp or rendering metadata to the hash.
+
+The optional LLM paraphrase is a separate, non-authoritative rendering, anchored to `claim_ids`, carrying `model_config_hash`, gated by TCTL and claim validators, and disabled by default. It never replaces the canonical structured report or the deterministic rendering and is not hashed as the authoritative report.
 
 ## 13. Human review workflow
 
@@ -452,13 +463,18 @@ A reviewer MUST be able to:
 
 A review decision MUST be separate from translator output. The translator MUST NOT represent silence or report generation as approval.
 
+The review unit is the claim (D-21, record [DR-TRL-D21](../../docs/decisions/DR-TRL-D21.md)). A review decision references `claim_ids`, `report_content_hash` and `source_revision`; `reviewed_report_hash` stays bound to `report_content_hash`. Report-level approval is an aggregate of per-claim decisions and exists only when every material claim in the reviewed report has a current per-claim decision of `approved`; a `rejected` or `changes_requested` decision blocks report approval. The aggregate is computed and is not a substitute for the per-claim records.
+
+A new revision reopens ONLY claims whose proposition or statement, assurance status (`claim_kind` or `assurance_status`), evidence references, `tir_hash` or `report_content_hash` changed; unchanged claims keep their prior decision and carry a pointer `prior_review_id` (the prior `review_id`) with the prior decision preserved. Reopening is a NEW decision record with a new `review_id`, never an edit of an existing record; prior review records are immutable and append-only.
+
+Every review decision MUST record reviewer identity (`reviewer_id`), producer identity (translator or producer identity and version) and `rationale`. Generation or reviewer silence is NEVER approval; the absence of a review decision is not `approved` and MUST NOT be aggregated as approval.
+
 A review decision MUST be a separate artifact containing at least:
-- `review_id`, `review_schema_version`, `reviewer_id`.
+- `review_id`, `review_schema_version`, `reviewer_id`, `producer_id`.
+- `claim_ids`, `report_content_hash` and `source_revision`; `reviewed_report_hash` bound to `report_content_hash`.
 - `decision`: one of `approved`, `rejected`, `changes_requested`, `deeper_evidence_requested`.
-- `reviewed_report_id` and `reviewed_report_hash`.
-- `reviewed_claim_ids` or the reviewed scope.
-- `source_revision`.
 - `rationale` and `decided_at`.
+- `prior_review_id` where applicable.
 
 ## 14. Conformance and acceptance
 
@@ -469,11 +485,11 @@ A conforming V1 Translation System MUST demonstrate:
 4. Unknowns, assumptions and coverage gaps are visible.
 5. The translator cannot mutate source, TIR, evidence or policy.
 6. Prompt injection in source data does not alter translator behavior.
-7. TCTL validation rejects unsupported claims.
-8. Reports are revision-bound and reproducible.
+7. TCTL validation rejects unsupported claims; mechanical TCTL checks are errors and undecidable wording checks are warnings only.
+8. Reports are revision-bound, reproducible and rendered by a deterministic renderer from versioned templates; summary-first report views omit no material claim from the canonical report.
 9. Semantic diffs are separated from textual diffs.
 10. Translator output is never treated as verification evidence.
-11. Human review decisions are separately recorded.
+11. Human review decisions are separately recorded per claim as append-only records bound to `report_content_hash` and `source_revision`; report approval is an aggregate of per-claim decisions; a new revision reopens only changed claims and unchanged claims carry `prior_review_id`.
 12. Positive, negative, adversarial and regression tests pass.
 
 A report that fails validation MUST be marked invalid and MUST NOT be presented as a trusted review artifact.
@@ -482,14 +498,13 @@ A report that fails validation MUST be marked invalid and MUST NOT be presented 
 
 The following items remain OPEN and do not alter the normative rules above:
 - Definition and canonicalization of `tir_hash` and `source_revision` are owned by the Language Design Specification and the Architecture Specification; this specification records them by reference.
-- D-19 (record [DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md)) fixes the canonical JSON serialization profile (§5.2) and D-23 (record [DR-TRL-D23](../../docs/decisions/DR-TRL-D23.md)) fixes the three-state evidence retrieval vocabulary (§5.3); both are no longer OPEN.
+- D-19 (record [DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md)), D-21 (record [DR-TRL-D21](../../docs/decisions/DR-TRL-D21.md)), D-22 (record [DR-TRL-D22](../../docs/decisions/DR-TRL-D22.md)), D-23 (record [DR-TRL-D23](../../docs/decisions/DR-TRL-D23.md)) and D-24 (record [DR-TRL-D24](../../docs/decisions/DR-TRL-D24.md)) are DECIDED and no longer OPEN: D-19 fixes the canonical JSON serialization profile (§5.2); D-23 fixes the three-state evidence retrieval vocabulary (§5.3); D-21 fixes the claim-level review unit and claim-scoped reopening (§13); D-22 fixes the summary-first report with stable pagination over the canonical report (§5.1); D-24 fixes the deterministic renderer and mechanical TCTL validation (§3, §8.3, §12).
 - Validation responsibility for resolving referenced IDs is assigned to the claim and coverage validator (§7); any change requires a documented decision.
-- TCTL registry path, owner and versioning convention are to be recorded in the registry artifact and referenced from reports; the decision belongs to the documentation index and decision register.
-- Whether review applies per report or per claim, and whether a new revision reopens prior review decisions, is OPEN.
-- Presentation of large reports (summary views, pagination and claim limits for reviewers) is OPEN.
+- TCTL registry path, owner and versioning convention (D-20) remain OPEN; they are to be recorded in the registry artifact and referenced from reports, and the decision belongs to the documentation index and decision register. D-20 is the only translation decision that remains OPEN.
 
 ## 16. Revision history
 
 - 0.0.1 — 29 December 2026: Initial SemVer baseline: versions reset to 0.0.1 under Semantic Versioning 2.0.0; file names drop the version suffix; no decision changed.
 - 0.0.2 — 29 December 2026: PATCH: version header aligned to the 0.0.2 release set; no content change.
 - 0.0.18 — 29 December 2026: PATCH: closed D-19 (canonical JSON profile, §5.2) and D-23 (three-state evidence retrieval, §5.3); updated §5, §7, §12 and §15; aligned the version to the 0.0.18 release set.
+- 0.0.20 — 29 December 2026: PATCH: closed D-21 (claim-level review unit, §13), D-22 (summary-first report, §5.1) and D-24 (deterministic renderer and mechanical TCTL, §3, §8.3, §12, §14); updated §14 items 7, 8 and 11; updated §15; aligned the version to the 0.0.20 release set.

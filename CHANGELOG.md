@@ -25,6 +25,35 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.20] - 2026-12-29
+
+Decision-closure release for claim-level review decisions, summary-first report presentation and the deterministic canonical renderer with mechanical TCTL validation. No implementation exists in this release; no previously DECIDED value changed.
+
+### Added
+
+- Decision record `docs/decisions/DR-TRL-D21.md` (review unit is the claim; a review decision references `claim_ids`, `report_content_hash` and `source_revision`; report-level approval is an aggregate of per-claim decisions; a new revision reopens only claims whose proposition or statement, assurance status, evidence references, `tir_hash` or `report_content_hash` changed, with unchanged claims carrying `prior_review_id`; reviewer identity, producer identity and rationale are mandatory; generation or reviewer silence is never approval; reopening is a new append-only record; alternatives, test corpus `REV-01` to `REV-12`, `not_applicable` agent task benchmark with reason and E23/E21/D-19 evidence, implementation cost, correctness and safety analysis recorded).
+- Decision record `docs/decisions/DR-TRL-D22.md` (summary-first report with counts by assurance status, domain, severity and coverage before the detail, then a paginated claim list with deterministic ordering and stable cursors; explicit `total_claim_count` and `omitted_claim_count`; no material claim omitted from the canonical structured report; `page_size`, claim limit and show-all expansion path; `large_report_threshold` warning requiring an explicit deeper-report or show-all request; alternatives, test corpus `RPT-01` to `RPT-12`, `not_applicable` agent task benchmark with reason and E23/D-19 evidence, implementation cost, correctness and safety analysis recorded).
+- Decision record `docs/decisions/DR-TRL-D24.md` (V1 canonical translator is a deterministic renderer from the structured report IR using versioned templates with `template_id` and `template_version`; no LLM in the authoritative path; every rendered sentence carries `claim_ids` and `template_id`; identical inputs produce an equal `report_content_hash`; optional LLM paraphrase is separate, non-authoritative, anchored to `claim_ids` with `model_config_hash`, gated by TCTL and claim validators and disabled by default; mechanical TCTL checks are errors and undecidable checks are warnings only; alternatives, test corpus `REN-01` to `REN-14` plus E21 and E23, `not_applicable` agent task benchmark with reason and E21/E23/D-19 evidence, implementation cost, correctness and safety analysis recorded).
+
+### Changed
+
+- `spec/translation/themis-translation-spec.md` §3, §5.1, §8.3, §12, §12.1, §13, §14 and §15 fix claim-level review decisions (D-21), summary-first report presentation (D-22) and the deterministic renderer with mechanical TCTL validation (D-24); §14 items 7, 8 and 11 extended; §16 revision history adds 0.0.20.
+- `spec/documentation-index.md` §3 rows D-21, D-22 and D-24 are DECIDED with their record identifiers; §7, §10 and §11 updated; version header, release-set line and §1 inventory aligned to 0.0.20.
+- `docs/plan/open-decisions.md` rows D-21, D-22 and D-24 are DECIDED and the counts, domain and gate tables reflect 6 open rows; `docs/decisions/README.md` records table extended.
+- `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` aligned to release set 0.0.20 and 70 DECIDED and 6 OPEN rows; the feature roadmap adds Specified (V1) rows for claim-level review decisions, summary-first report presentation and the deterministic canonical renderer; `README.md` release-set version references aligned to 0.0.20; `docs/repo-organization.md` version 0.0.7.
+- Release-set version 0.0.20 in the headers of the six specification documents.
+
+### Compatibility record
+
+- Release-set version: 0.0.20. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change: closure of three OPEN decisions, recorded in decision records).
+- Incompatible changes: none. No specification clause, decision value, public syntax, schema, status or diagnostic was removed or redefined; D-21, D-22 and D-24 were OPEN and are now fixed. No DECIDED row (including L-03) was reopened.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/translation/themis-translation-spec.md` (THEMIS-TRANSLATION-SPEC-001, §3, §5.1, §8.3, §12, §12.1, §13, §14, §15, §16 and header); `spec/documentation-index.md` (THEMIS-INDEX-001, §1, §3, §7, §10, §11, header and release-set line). The `Version` headers of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.20 with no content change.
+- Conformance test IDs and acceptance criteria: `REV-01` to `REV-12`, `RPT-01` to `RPT-12`, `REN-01` to `REN-14`, `E21`, `E23`; the Stage E exit criteria on claim-level human review records, large-report presentation and deterministic report rendering with mechanical TCTL validation and Translation §14 items 7, 8 and 11 are unblocked; AC-13 remains subject to the published measurements. The `REV-*`, `RPT-*` and `REN-*` fixtures and the E21/E23 measurements remain to be run. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: D-21, D-22 and D-24 closed as DECIDED (records DR-TRL-D21, DR-TRL-D22 and DR-TRL-D24); no other decision status changed and no DECIDED row reopened.
+- Approval: approver role `maintainer`.
+
 ## [0.0.19] - 2026-12-29
 
 Decision-closure release for the versioned applicability-rule registry and for the per-profile, per-domain mutation-score threshold policy. No implementation exists in this release; no previously DECIDED value changed.

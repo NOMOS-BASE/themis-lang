@@ -1,13 +1,13 @@
 # Themis Lang Repository Organization and Workflow
 
-**Status:** Draft — 0.0.6  
-**Version:** 0.0.6  
+**Status:** Draft — 0.0.7  
+**Version:** 0.0.7  
 **Date:** 29 December 2026  
 **Authority:** Working agreement for the organization of the public Themis Lang repository and for the change workflow. This document is non-normative. It does not define language semantics, the TIR schema, assurance statuses, translator profiles or TCTL rules; those authorities belong to the specifications named in the [Documentation Index](../spec/documentation-index.md).
 
 ## 0. Purpose and scope
 
-This document describes how the public Themis Lang repository is laid out and how a change moves from a worktree to `main`. The repository is public, is licensed under the Apache License 2.0, and its specification set is at version 0.0.19.
+This document describes how the public Themis Lang repository is laid out and how a change moves from a worktree to `main`. The repository is public, is licensed under the Apache License 2.0, and its specification set is at version 0.0.20.
 
 The entry point to the project is the [Documentation Index](../spec/documentation-index.md). It records the document inventory, the authority mapping, the consolidated decision register and the compatibility rules. Read the Index before this document.
 
@@ -333,3 +333,4 @@ Push to `main`:
 | 0.0.4 | 29 December 2026 | Align the specification set version reference to 0.0.17. |
 | 0.0.5 | 29 December 2026 | Align the specification set version reference to 0.0.18. |
 | 0.0.6 | 29 December 2026 | Align the specification set version reference to 0.0.19. |
+| 0.0.7 | 29 December 2026 | Align the specification set version reference to 0.0.20. |
