@@ -4,3 +4,92 @@ docs_dir: _site_src
 
 theme:
   name: material
+  features:
+    - navigation.sections
+    - navigation.top
+
+nav:
+  - Home: index.md
+  - Overview: overview.md
+  - Features roadmap: docs/feature-roadmap.md
+  - Technical roadmap: docs/technical-roadmap.md
+  - Specification:
+      - Documentation Index: spec/documentation-index.md
+      - Language Design Specification: spec/language/themis-language-design-spec.md
+      - Architecture Specification: spec/architecture/themis-architecture-spec.md
+      - Assurance Specification: spec/assurance/themis-assurance-spec.md
+      - Translation Specification: spec/translation/themis-translation-spec.md
+      - TIR Schema: spec/tir/themis-tir-schema.md
+      - Versioning Policy: spec/compatibility/versioning-policy.md
+  - Policies:
+      - Policy index: policy/README.md
+      - Contribution Policy: policy/THEMIS-CONTRIBUTION-POLICY.md
+      - Exclusive Publishing Policy: policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md
+      - Governance Policy: policy/THEMIS-GOVERNANCE-POLICY.md
+      - IP Ownership Policy: policy/THEMIS-IP-OWNERSHIP-POLICY.md
+      - Licensing Policy: policy/THEMIS-LICENSING-POLICY.md
+      - Trademark Policy: policy/THEMIS-TRADEMARK-POLICY.md
+  - Docs:
+      - Documentation style: docs/documentation-style.md
+      - Repository organization: docs/repo-organization.md
+      - Plans:
+          - Build plan: docs/plan/build-plan.md
+          - Grammar experiment plan: docs/plan/grammar-experiment-plan.md
+          - Open decisions: docs/plan/open-decisions.md
+          - Risk register: docs/plan/risk-register.md
+          - Verification and test plan: docs/plan/verification-and-test-plan.md
+      - Design drafts:
+          - Claim evidence schema draft: docs/design/claim-evidence-schema-draft.md
+          - Language design brief: docs/design/language-design-brief.md
+          - TIR schema draft: docs/design/tir-schema-draft.md
+      - Decision records:
+          - Decision register: docs/decisions/README.md
+          - DR-ARCH-D01: docs/decisions/DR-ARCH-D01.md
+          - DR-ARCH-D02: docs/decisions/DR-ARCH-D02.md
+          - DR-ARCH-D05: docs/decisions/DR-ARCH-D05.md
+          - DR-ARCH-D09: docs/decisions/DR-ARCH-D09.md
+          - DR-ARCH-D10: docs/decisions/DR-ARCH-D10.md
+          - DR-ARCH-D11: docs/decisions/DR-ARCH-D11.md
+          - DR-ARCH-D13: docs/decisions/DR-ARCH-D13.md
+          - DR-ASR-D03: docs/decisions/DR-ASR-D03.md
+          - DR-ASR-D06: docs/decisions/DR-ASR-D06.md
+          - DR-ASR-D07: docs/decisions/DR-ASR-D07.md
+          - DR-ASR-D08: docs/decisions/DR-ASR-D08.md
+          - DR-ASR-D14: docs/decisions/DR-ASR-D14.md
+          - DR-ASR-D15: docs/decisions/DR-ASR-D15.md
+          - DR-ASR-D16: docs/decisions/DR-ASR-D16.md
+          - DR-ASR-D17: docs/decisions/DR-ASR-D17.md
+          - DR-IDX-D18: docs/decisions/DR-IDX-D18.md
+          - DR-IDX-D25: docs/decisions/DR-IDX-D25.md
+          - DR-IDX-D26: docs/decisions/DR-IDX-D26.md
+          - DR-IDX-D27: docs/decisions/DR-IDX-D27.md
+          - DR-IDX-D28: docs/decisions/DR-IDX-D28.md
+          - DR-LDS-D04: docs/decisions/DR-LDS-D04.md
+          - DR-LDS-D12: docs/decisions/DR-LDS-D12.md
+          - DR-LDS-O04: docs/decisions/DR-LDS-O04.md
+          - DR-LDS-O05: docs/decisions/DR-LDS-O05.md
+          - DR-LDS-O06: docs/decisions/DR-LDS-O06.md
+          - DR-LDS-O07: docs/decisions/DR-LDS-O07.md
+          - DR-LDS-O08: docs/decisions/DR-LDS-O08.md
+          - DR-LDS-O09: docs/decisions/DR-LDS-O09.md
+          - DR-LDS-O10: docs/decisions/DR-LDS-O10.md
+          - DR-LDS-O11: docs/decisions/DR-LDS-O11.md
+          - DR-LDS-O12: docs/decisions/DR-LDS-O12.md
+          - DR-LDS-O13: docs/decisions/DR-LDS-O13.md
+          - DR-LDS-O14: docs/decisions/DR-LDS-O14.md
+          - DR-TRL-D19: docs/decisions/DR-TRL-D19.md
+          - DR-TRL-D20: docs/decisions/DR-TRL-D20.md
+          - DR-TRL-D21: docs/decisions/DR-TRL-D21.md
+          - DR-TRL-D22: docs/decisions/DR-TRL-D22.md
+          - DR-TRL-D23: docs/decisions/DR-TRL-D23.md
+          - DR-TRL-D24: docs/decisions/DR-TRL-D24.md
+  - Changelog: CHANGELOG.md
+  - Contributing: CONTRIBUTING.md
+  - Governance: GOVERNANCE.md
+  - Code of conduct: CODE_OF_CONDUCT.md
+  - Security: SECURITY.md
+  - Notice: NOTICE
+  - Community:
+      - Discussions: https://github.com/NOMOS-BASE/themis-lang/discussions
+      - Issues: https://github.com/NOMOS-BASE/themis-lang/issues/new/choose
+      - Releases: https://github.com/NOMOS-BASE/themis-lang/releases

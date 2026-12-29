@@ -31,11 +31,28 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install "mkdocs-material==9.8.3"
       - name: Stage documentation sources
+        # The site home is the landing page; the README is published as the
+        # Overview page. The landing page is authored at docs/landing.md, so
+        # its relative links are written for a page one directory below the
+        # site root. The staged copy sits at the site root, so rewrite the
+        # link targets of that copy to the published site layout. The tracked
+        # source files are not modified.
         run: |
           mkdir -p _site_src
-          cp README.md _site_src/index.md
+          cp docs/landing.md _site_src/index.md
+          sed -i \
+            -e 's#](\.\./#](#g' \
+            -e 's#](decisions/#](docs/decisions/#g' \
+            -e 's#](plan/#](docs/plan/#g' \
+            -e 's#](feature-roadmap\.md)#](docs/feature-roadmap.md)#g' \
+            -e 's#](technical-roadmap\.md)#](docs/technical-roadmap.md)#g' \
+            _site_src/index.md
+          cp README.md _site_src/overview.md
           cp CHANGELOG.md CONTRIBUTING.md GOVERNANCE.md CODE_OF_CONDUCT.md SECURITY.md LICENSE NOTICE _site_src/
           cp -r spec docs policy _site_src/
+          # The same landing content is now the site home; drop the duplicate
+          # copy under docs/ so it is not published twice.
+          rm _site_src/docs/landing.md
       - name: Build the site
         run: mkdocs build
       - name: Configure GitHub Pages
