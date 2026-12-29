@@ -25,6 +25,35 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.4] - 2026-12-29
+
+Architecture decision release. No language decision value changed and no implementation exists in this release.
+
+### Added
+
+- Decision records `docs/decisions/DR-ARCH-D01.md` (canonical TIR, deterministic CBOR hashed form and TIR hash), `docs/decisions/DR-ARCH-D10.md` (TIR schema companion artifact publication and version bump) and `docs/decisions/DR-ARCH-D09.md` (versioned manifest, lock record, MVS resolver, immutable store and build provenance), registered in `docs/decisions/README.md`.
+
+### Changed
+
+- Decisions D-01, D-09 and D-10 are DECIDED in `spec/documentation-index.md` §3 and `docs/plan/open-decisions.md` §1, and each row names its decision record.
+- Architecture Specification §7.1 fixes canonical TIR as a control-flow graph with typed SSA values and explicit regions and blocks, separate from optimizer normal forms, reserves the generation ID and versioned export fields from the first schema version, and records the `spec/tir/` publication and bump procedure (additive change is a MINOR bump, a semantic change is a MAJOR-class bump under the `0.y.z` house rule, published canonical form immutable, golden fixtures and hash re-baseline).
+- Architecture Specification §7.2 fixes deterministic CBOR (RFC 8949 core deterministic encoding) as the hashed form, canonical JSON (RFC 8785 JCS) as review projection only, the hash-input formula (domain-separation tag, TIR schema version, canonicalization version, source revision, canonical bytes) and the `{canonicalization_version, hash_algorithm, digest}` record with SHA-256 default and BLAKE3 allowed.
+- Architecture Specification §13 fixes the versioned manifest and lock record with `schema_version` separate from package SemVer, versioned hash records, minimal version selection (MVS) over the complete requirement graph with the resolved build list pinned in the committed lock and resolver identity recorded, a content-addressed immutable store, yank without deletion with kept lock pins and a warning, SLSA-style build provenance with the pinned LLVM release and a reserved attestation field, and one shared source-revision identifier with TIR provenance.
+- Architecture Specification §23.1 records OD-01, OD-06 and OD-08 as DECIDED and §23.2 assumption A-02 points at the closed decision.
+- `docs/plan/open-decisions.md` counts, gate grouping and domain grouping re-counted after D-01, D-09 and D-10 closed.
+- Release-set version 0.0.4 in the headers of all six specification documents; revision-history rows added in the two specification documents with content changes (`THEMIS-ARCH-LANG-001` and `THEMIS-INDEX-001`).
+
+### Compatibility record
+
+- Release-set version: 0.0.4. Date: 2026-12-29.
+- Change class: PATCH (compatible documentation change).
+- Incompatible changes: none. The TIR schema, canonical encoding, hash record, manifest and lock record schemas, resolver policy, store, yank policy and build provenance are fixed for the first schema version; no public syntax, schema, status or diagnostic was removed or redefined and no recorded hash exists yet.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/architecture/themis-architecture-spec.md` (THEMIS-ARCH-LANG-001, revision-history row 0.0.4), `spec/documentation-index.md` (THEMIS-INDEX-001, revision-history row 0.0.4); the `Version` headers of THEMIS-LANG-LDS-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.4 with no content change.
+- Conformance test IDs and acceptance criteria: `TIR-HASH-01`, `TIR-HASH-02`, `TIR-CBOR-01`, `TIR-JCS-01`, `TIR-SCHEMA-01`, `TIR-SCHEMA-02`, `TIR-18`, `TIR-21`, `TIR-23`, `TIR-24`, `LOAD-01`, `PKG-MANIFEST-01`, `PKG-LOCK-01`, `PKG-MVS-01`, `PKG-STORE-01`, `PKG-YANK-01`, `PKG-PROV-01`, `CMP-PROV-01`; `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass; no acceptance criterion of the Language Design Specification §20 is changed.
+- Decisions touched: D-01, D-09 and D-10 (OPEN to DECIDED).
+- Approval: approver role `maintainer`.
+
 ## [0.0.3] - 2026-12-29
 
 Architecture decision release. No language decision value changed and no implementation exists in this release.
