@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Developer Certificate of Origin (DCO 1.1) sign-off checker.
 
-Run from the repository root:
+Run from anywhere inside the repository (the repository root is resolved
+with git rev-parse --show-toplevel):
 
     python3 scripts/check-dco.py --base <sha> --head <sha>
     python3 scripts/check-dco.py --self-test
@@ -21,6 +22,8 @@ input are invalid.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import itertools
 import os
 import re
@@ -91,6 +94,17 @@ def git_run(args: list, cwd: str, extra_env: dict = None) -> subprocess.Complete
 
 def short_sha(sha: str) -> str:
     return sha[:12]
+
+
+def resolve_repo_root(start_dir: str):
+    """Return the git top-level directory for start_dir, or None."""
+    proc = git_run(["rev-parse", "--show-toplevel"], start_dir)
+    if proc.returncode != 0:
+        return None
+    root = proc.stdout.strip()
+    if not root or not os.path.isdir(root):
+        return None
+    return root
 
 
 def parse_message_trailers(message: str) -> list:
@@ -235,6 +249,17 @@ FIXTURE_IDENTITY = {
     "GIT_COMMITTER_EMAIL": "author@example.com",
 }
 
+# Command line overrides that make fixture commits independent of the
+# developer's ambient git config (gpg signing, commit templates, hooks).
+FIXTURE_GIT_CONFIG = [
+    "-c",
+    "commit.gpgSign=false",
+    "-c",
+    "commit.template=",
+    "-c",
+    "core.hooksPath=/dev/null",
+]
+
 
 def self_test() -> int:
     """Run DCO fixtures in a temporary directory outside the repository."""
@@ -247,11 +272,21 @@ def self_test() -> int:
         return 1
 
     case_counter = itertools.count(1)
+    ambient_env = {}
+
+    def fixture_env(extra: dict = None) -> dict:
+        env = dict(ambient_env)
+        if extra:
+            env.update(extra)
+        return env
+
+    def fixture_git(args: list, cwd: str, extra_env: dict = None):
+        return git_run(FIXTURE_GIT_CONFIG + args, cwd, extra_env=fixture_env(extra_env))
 
     def new_repo() -> str:
         root = os.path.join(tmp_base, f"case-{next(case_counter):02d}")
         os.makedirs(root)
-        proc = git_run(["init", "-q", "-b", "main"], root)
+        proc = fixture_git(["init", "-q", "-b", "main"], root)
         if proc.returncode != 0:
             raise AssertionError(f"git init failed: {proc.stderr.strip()}")
         return root
@@ -260,16 +295,16 @@ def self_test() -> int:
         path = os.path.join(root, filename)
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(content)
-        add = git_run(["add", filename], root)
+        add = fixture_git(["add", filename], root)
         if add.returncode != 0:
             raise AssertionError(f"git add failed: {add.stderr.strip()}")
         env = dict(FIXTURE_IDENTITY)
         if identity:
             env.update(identity)
-        proc = git_run(["commit", "-q", "-m", message], root, extra_env=env)
+        proc = fixture_git(["commit", "-q", "-m", message], root, extra_env=env)
         if proc.returncode != 0:
             raise AssertionError(f"git commit failed: {proc.stderr.strip()}")
-        rev = git_run(["rev-parse", "HEAD"], root)
+        rev = fixture_git(["rev-parse", "HEAD"], root)
         if rev.returncode != 0:
             raise AssertionError(f"git rev-parse failed: {rev.stderr.strip()}")
         return rev.stdout.strip()
@@ -334,7 +369,7 @@ def self_test() -> int:
     def _merge_commit_skipped():
         root = new_repo()
         base = commit(root, "a.txt", "one\n", "chore: base commit")
-        checkout = git_run(["checkout", "-q", "-b", "feature"], root)
+        checkout = fixture_git(["checkout", "-q", "-b", "feature"], root)
         if checkout.returncode != 0:
             raise AssertionError(f"git checkout failed: {checkout.stderr.strip()}")
         commit(
@@ -343,17 +378,17 @@ def self_test() -> int:
             "two\n",
             "feat: add feature commit\n\nSigned-off-by: Example Author <author@example.com>\n",
         )
-        back = git_run(["checkout", "-q", "main"], root)
+        back = fixture_git(["checkout", "-q", "main"], root)
         if back.returncode != 0:
             raise AssertionError(f"git checkout failed: {back.stderr.strip()}")
-        merge = git_run(
+        merge = fixture_git(
             ["merge", "-q", "--no-ff", "-m", "Merge branch feature", "feature"],
             root,
             extra_env=FIXTURE_IDENTITY,
         )
         if merge.returncode != 0:
             raise AssertionError(f"git merge failed: {merge.stderr.strip()}")
-        rev = git_run(["rev-parse", "HEAD"], root)
+        rev = fixture_git(["rev-parse", "HEAD"], root)
         if rev.returncode != 0:
             raise AssertionError(f"git rev-parse failed: {rev.stderr.strip()}")
         head = rev.stdout.strip()
@@ -369,6 +404,62 @@ def self_test() -> int:
         results = run_cases(root, base, base)
         if results:
             raise AssertionError(f"expected no commits, got {results}")
+
+    baseline_cases = list(tests)
+
+    @register("fixtures ignore ambient gpgSign and hooks config")
+    def _ambient_config_ignored():
+        ambient_dir = os.path.join(tmp_base, "ambient-config")
+        hooks_dir = os.path.join(ambient_dir, "hooks")
+        os.makedirs(hooks_dir, exist_ok=True)
+        config_path = os.path.join(ambient_dir, "gitconfig")
+        with open(config_path, "w", encoding="utf-8") as fh:
+            fh.write(
+                "[commit]\n"
+                "\tgpgSign = true\n"
+                "[core]\n"
+                f"\thooksPath = {hooks_dir.replace(os.sep, '/')}\n"
+                "[gpg]\n"
+                "\tprogram = /bin/false\n"
+            )
+        ambient_env.clear()
+        ambient_env.update(
+            {"GIT_CONFIG_GLOBAL": config_path, "GIT_CONFIG_SYSTEM": "/dev/null"}
+        )
+        try:
+            for name, fn in baseline_cases:
+                try:
+                    fn()
+                except AssertionError as exc:
+                    raise AssertionError(f"{name}: {exc}") from exc
+        finally:
+            ambient_env.clear()
+
+    @register("invocation from a repository subdirectory works")
+    def _subdirectory_invocation():
+        root = new_repo()
+        base = commit(root, "a.txt", "one\n", "chore: base commit")
+        head = commit(
+            root,
+            "b.txt",
+            "two\n",
+            "feat: add signed commit\n\nSigned-off-by: Example Author <author@example.com>\n",
+        )
+        subdir = os.path.join(root, "nested", "deeper")
+        os.makedirs(subdir)
+        previous = os.getcwd()
+        buffer = io.StringIO()
+        os.chdir(subdir)
+        try:
+            with contextlib.redirect_stdout(buffer):
+                rc = main(["--base", base, "--head", head])
+        finally:
+            os.chdir(previous)
+        output = buffer.getvalue()
+        if rc != 0 or "SUMMARY: 1/1 commits signed off" not in output:
+            raise AssertionError(
+                f"expected rc 0 and a passing summary, got rc={rc} output={output!r}"
+            )
 
     failed = 0
     for name, fn in tests:
@@ -418,11 +509,12 @@ def main(argv=None) -> int:
     if not args.head:
         print("FAIL --head is required (the checker does not guess the range end)")
         return 2
-    if not os.path.isdir(".git") and not os.path.isfile(".git"):
-        print("FAIL not in a git repository root; run from the repository root")
+    root = resolve_repo_root(os.getcwd())
+    if root is None:
+        print("FAIL not inside a git repository; run from the repository or a subdirectory")
         return 2
     try:
-        results = check_range(os.getcwd(), args.base, args.head)
+        results = check_range(root, args.base, args.head)
     except GitError as exc:
         print(f"FAIL git error: {exc}")
         return 2
