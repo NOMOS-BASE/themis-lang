@@ -15,6 +15,8 @@ verifies that each rule reports PASS and FAIL as expected.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import itertools
 import os
 import re
@@ -56,6 +58,16 @@ INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
 DOC_INDEX_PATH = "spec/documentation-index.md"
 DOC_INDEX_HEADING = "Document inventory"
 DOC_INDEX_PATH_RE = re.compile(r"spec/[A-Za-z0-9_./-]+\.md")
+
+RELEASE_SET_LINE_RE = re.compile(
+    r"^\*\*Release set:\*\*[ \t]*(.+?)[ \t]*$", re.MULTILINE
+)
+VERSION_TOKEN_RE = re.compile(r"\b\d+\.\d+\.\d+\b")
+DECISION_ROW_ID_RE = re.compile(r"^(L|X|O|D)-\d+$")
+DR_PATH_PREFIX = "docs/decisions/DR-"
+DR_TEXT_BLOCK_RE = re.compile(r"```text[ \t]*\n(.*?)```", re.DOTALL)
+REF_DEF_RE = re.compile(r"^[ ]{0,3}\[([^\]]+)\]:\s*(\S+)")
+REF_USAGE_RE = re.compile(r"\[([^\[\]\n]+)\]\[([^\[\]\n]*)\]")
 
 
 @dataclass
@@ -125,7 +137,9 @@ def strip_code_blocks(text: str) -> str:
 def check_spec_metadata(root: str, files: list) -> list:
     """Rule 1: every spec Markdown file carries metadata with a 0.y.z version."""
     failures = []
-    for rel in sorted(f for f in files if f.startswith(SPEC_DIR_PREFIX) and f.endswith(".md")):
+    for rel in sorted(
+        f for f in files if f.startswith(SPEC_DIR_PREFIX) and f.endswith(".md")
+    ):
         text = read_text(root, rel)
         for marker in SPEC_METADATA_MARKERS:
             if marker not in text:
@@ -226,7 +240,9 @@ def check_relative_links(root: str, files: list) -> list:
 def check_documentation_index(root: str, files: list) -> list:
     """Rule 6: the documentation index inventory lists existing spec files."""
     failures = []
-    if DOC_INDEX_PATH not in files and not os.path.isfile(os.path.join(root, DOC_INDEX_PATH)):
+    if DOC_INDEX_PATH not in files and not os.path.isfile(
+        os.path.join(root, DOC_INDEX_PATH)
+    ):
         return failures
     text = read_text(root, DOC_INDEX_PATH)
     lines = text.splitlines()
@@ -248,7 +264,7 @@ def check_documentation_index(root: str, files: list) -> list:
         return failures
 
     section = []
-    for line in lines[start_idx + 1:]:
+    for line in lines[start_idx + 1 :]:
         stripped = line.lstrip()
         if stripped.startswith("#"):
             level = len(stripped) - len(stripped.lstrip("#"))
@@ -269,9 +285,244 @@ def check_documentation_index(root: str, files: list) -> list:
         )
     for path in paths:
         if not os.path.isfile(os.path.join(root, path)):
-            failures.append(
-                f"{DOC_INDEX_PATH}: inventory path {path} does not exist"
+            failures.append(f"{DOC_INDEX_PATH}: inventory path {path} does not exist")
+    return failures
+
+
+def check_release_set_version(root: str, files: list) -> list:
+    """Rule 7: spec headers, index version and release-set line agree on one version."""
+    failures = []
+    spec_versions = {}
+    for rel in sorted(
+        f for f in files if f.startswith(SPEC_DIR_PREFIX) and f.endswith(".md")
+    ):
+        text = read_text(root, rel)
+        match = SPEC_VERSION_LINE_RE.search(text)
+        if match is not None:
+            spec_versions[rel] = match.group(1).strip()
+
+    index_text = None
+    if DOC_INDEX_PATH in files or os.path.isfile(os.path.join(root, DOC_INDEX_PATH)):
+        index_text = read_text(root, DOC_INDEX_PATH)
+    index_match = (
+        SPEC_VERSION_LINE_RE.search(index_text) if index_text is not None else None
+    )
+    index_version = index_match.group(1).strip() if index_match is not None else None
+
+    if len(set(spec_versions.values())) > 1:
+        failures.append(
+            "spec headers disagree on **Version:** "
+            + ", ".join(
+                f"{rel}={version}" for rel, version in sorted(spec_versions.items())
             )
+        )
+    if index_version is None:
+        if spec_versions:
+            failures.append(
+                f"{DOC_INDEX_PATH}: missing **Version:** to compare against spec headers"
+            )
+        return failures
+
+    for rel, version in sorted(spec_versions.items()):
+        if version != index_version:
+            failures.append(
+                f"{rel}: version {version!r} does not match index version {index_version!r}"
+            )
+
+    if index_text is not None:
+        release_match = RELEASE_SET_LINE_RE.search(index_text)
+        if release_match is not None:
+            for token in VERSION_TOKEN_RE.findall(release_match.group(1)):
+                if token != index_version:
+                    failures.append(
+                        f"{DOC_INDEX_PATH}: release set version {token} does not match "
+                        f"index version {index_version}"
+                    )
+    return failures
+
+
+def check_decision_register(root: str, files: list) -> list:
+    """Rule 8: decision records match the index decision register."""
+    failures = []
+    records = sorted(
+        f for f in files if f.startswith(DR_PATH_PREFIX) and f.endswith(".md")
+    )
+    index_text = None
+    if DOC_INDEX_PATH in files or os.path.isfile(os.path.join(root, DOC_INDEX_PATH)):
+        index_text = read_text(root, DOC_INDEX_PATH)
+
+    section_lines = None
+    if index_text is not None:
+        lines = index_text.splitlines()
+        for index, line in enumerate(lines):
+            stripped = line.lstrip()
+            if stripped.startswith("## ") and "Decision register" in stripped:
+                section_lines = []
+                for section_line in lines[index + 1 :]:
+                    section_stripped = section_line.lstrip()
+                    if section_stripped.startswith("#"):
+                        level = len(section_stripped) - len(
+                            section_stripped.lstrip("#")
+                        )
+                        if level <= 2:
+                            break
+                    section_lines.append(section_line)
+                break
+
+    if section_lines is None:
+        if records:
+            failures.append(
+                f"{DOC_INDEX_PATH}: missing '## 3. Decision register' section"
+            )
+        return failures
+
+    rows = []
+    for line in section_lines:
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if len(cells) < 3:
+            continue
+        if DECISION_ROW_ID_RE.match(cells[0]):
+            rows.append((cells[0], cells[2]))
+    row_status = {decision_id: status for decision_id, status in rows}
+
+    record_data = []
+    for rel in records:
+        stem = os.path.splitext(os.path.basename(rel))[0]
+        text = read_text(root, rel)
+        block_match = DR_TEXT_BLOCK_RE.search(text)
+        if block_match is None:
+            failures.append(f"{rel}: missing ```text header block")
+            continue
+        header = {}
+        for line in block_match.group(1).splitlines():
+            if ":" in line:
+                key, value = line.split(":", 1)
+                header[key.strip()] = value.strip()
+        record_id = header.get("Record ID")
+        decision_id = header.get("Decision ID")
+        status = header.get("Status")
+        for field_name, field_value in (
+            ("Record ID", record_id),
+            ("Decision ID", decision_id),
+            ("Status", status),
+        ):
+            if not field_value:
+                failures.append(f"{rel}: missing {field_name} in header")
+        if record_id and record_id != stem:
+            failures.append(
+                f"{rel}: Record ID {record_id!r} does not match file name {stem!r}"
+            )
+        if decision_id and decision_id not in row_status:
+            failures.append(
+                f"{rel}: Decision ID {decision_id} not found in the index decision register"
+            )
+        if decision_id and status and decision_id in row_status:
+            if status != row_status[decision_id]:
+                failures.append(
+                    f"{rel}: status {status!r} does not match index row "
+                    f"{decision_id} status {row_status[decision_id]!r}"
+                )
+        record_data.append((decision_id, status))
+
+    decided_od_rows = [
+        decision_id
+        for decision_id, status in rows
+        if status == "DECIDED" and re.match(r"^(O|D)-", decision_id)
+    ]
+    decided_records = sum(1 for _, status in record_data if status == "DECIDED")
+    if len(decided_od_rows) != decided_records:
+        failures.append(
+            f"DECIDED record count ({decided_records}) does not match DECIDED "
+            f"O-/D- row count in the index ({len(decided_od_rows)})"
+        )
+    record_decision_ids = {decision_id for decision_id, _ in record_data if decision_id}
+    for decision_id in decided_od_rows:
+        if decision_id not in record_decision_ids:
+            failures.append(
+                f"{decision_id}: DECIDED index row has no matching decision record"
+            )
+    return failures
+
+
+def check_changelog_entry(root: str, files: list) -> list:
+    """Rule 9: CHANGELOG.md carries an entry for the index version."""
+    failures = []
+    if DOC_INDEX_PATH not in files and not os.path.isfile(
+        os.path.join(root, DOC_INDEX_PATH)
+    ):
+        return failures
+    index_text = read_text(root, DOC_INDEX_PATH)
+    index_match = SPEC_VERSION_LINE_RE.search(index_text)
+    if index_match is None:
+        return [f"{DOC_INDEX_PATH}: missing **Version:** for changelog check"]
+    version = index_match.group(1).strip()
+
+    changelog = "CHANGELOG.md"
+    if changelog not in files and not os.path.isfile(os.path.join(root, changelog)):
+        return [f"{changelog}: file is missing"]
+    text = read_text(root, changelog)
+    heading_re = re.compile(
+        rf"^## \[{re.escape(version)}\](?: - \d{{4}}-\d{{2}}-\d{{2}})?[ \t]*$",
+        re.MULTILINE,
+    )
+    if heading_re.search(text) is None:
+        failures.append(
+            f"{changelog}: missing heading '## [{version}]' for the index version"
+        )
+    return failures
+
+
+def check_reference_links(root: str, files: list) -> list:
+    """Rule 10: reference-style Markdown definitions and usages resolve."""
+    failures = []
+
+    def normalize(label: str) -> str:
+        return re.sub(r"\s+", " ", label.strip().lower())
+
+    for rel in sorted(f for f in files if f.endswith(".md")):
+        text = strip_code_blocks(read_text(root, rel))
+        base = os.path.dirname(rel)
+        processed = [
+            INLINE_CODE_RE.sub(lambda m: " " * len(m.group(0)), line)
+            for line in text.splitlines()
+        ]
+        labels = set()
+        for lineno, line in enumerate(processed, 1):
+            match = REF_DEF_RE.match(line)
+            if match is None:
+                continue
+            labels.add(normalize(match.group(1)))
+            target = match.group(2).strip("<>")
+            if target.startswith(LINK_SKIP_PREFIXES):
+                continue
+            path_part = target.split("#", 1)[0].split("?", 1)[0]
+            if not path_part:
+                continue
+            candidate = os.path.normpath(os.path.join(base, path_part))
+            if not os.path.exists(os.path.join(root, candidate)):
+                failures.append(
+                    f"{rel}:{lineno}: broken reference-style definition target "
+                    f"{target!r} (resolved to {candidate})"
+                )
+        for lineno, line in enumerate(processed, 1):
+            for match in REF_USAGE_RE.finditer(line):
+                link_text = match.group(1)
+                label = match.group(2)
+                if not link_text.strip():
+                    continue
+                if not label:
+                    label = link_text
+                normalized = normalize(label)
+                if not normalized:
+                    continue
+                if normalized not in labels:
+                    failures.append(
+                        f"{rel}:{lineno}: unresolved reference-style usage "
+                        f"label {label!r}"
+                    )
     return failures
 
 
@@ -282,6 +533,19 @@ CHECKS = (
     ("tracked-ignored", check_tracked_ignored),
     ("relative-links", check_relative_links),
     ("documentation-index", check_documentation_index),
+    ("release-set-version", check_release_set_version),
+    ("decision-register", check_decision_register),
+    ("changelog-entry", check_changelog_entry),
+    ("reference-links", check_reference_links),
+)
+
+ADVISORY_RULES = frozenset(
+    {
+        "release-set-version",
+        "decision-register",
+        "changelog-entry",
+        "reference-links",
+    }
 )
 
 
@@ -295,18 +559,28 @@ def run_checks(root: str) -> list:
     return results
 
 
-def report(results: list) -> int:
-    """Print PASS or FAIL for each rule and return the process exit code."""
+def report(results: list, strict: bool = False) -> int:
+    """Print PASS, FAIL or WARN for each rule and return the process exit code."""
     failed = 0
+    warnings = 0
     for result in results:
-        status = "PASS" if result.passed else "FAIL"
-        print(f"{status} {result.name}")
-        if not result.passed:
+        if result.passed:
+            print(f"PASS {result.name}")
+        elif result.name in ADVISORY_RULES and not strict:
+            warnings += 1
+            print(f"WARN {result.name}")
+            for message in result.failures:
+                print(f"  - {message}")
+        else:
             failed += 1
+            print(f"FAIL {result.name}")
             for message in result.failures:
                 print(f"  - {message}")
     total = len(results)
-    print(f"SUMMARY: {total - failed}/{total} rules passed, {failed} failed")
+    passed = total - failed - warnings
+    print(
+        f"SUMMARY: {passed}/{total} rules passed, {failed} failed, {warnings} warnings"
+    )
     return 0 if failed == 0 else 1
 
 
@@ -381,7 +655,9 @@ def self_test() -> int:
             raise AssertionError(
                 f"rule {rule} was expected to pass but failed: {result.failures}"
             )
-        if needle is not None and not any(needle in message for message in result.failures):
+        if needle is not None and not any(
+            needle in message for message in result.failures
+        ):
             raise AssertionError(
                 f"rule {rule} failures do not mention {needle!r}: {result.failures}"
             )
@@ -397,37 +673,46 @@ def self_test() -> int:
 
     @register("clean fixture passes every rule")
     def _clean():
-        results = checks_for({
-            ".gitignore": "internal/\n",
-            "README.md": "# Example\n\nSee [the guide](spec/guide.md).\n",
-            "spec/guide.md": VALID_SPEC,
-            "spec/documentation-index.md": VALID_INDEX,
-        })
+        results = checks_for(
+            {
+                ".gitignore": "internal/\n",
+                "CHANGELOG.md": "## [0.0.1]\n",
+                "README.md": "# Example\n\nSee [the guide](spec/guide.md).\n",
+                "spec/guide.md": VALID_SPEC,
+                "spec/documentation-index.md": VALID_INDEX,
+            }
+        )
         for rule, result in results.items():
             if not result.passed:
-                raise AssertionError(f"rule {rule} failed on clean fixture: {result.failures}")
+                raise AssertionError(
+                    f"rule {rule} failed on clean fixture: {result.failures}"
+                )
 
     @register("rule 1 rejects missing metadata")
     def _rule1_missing():
-        results = checks_for({
-            "README.md": "# Example\n",
-            "spec/guide.md": "# Specification\n\nBody without metadata.\n",
-        })
+        results = checks_for(
+            {
+                "README.md": "# Example\n",
+                "spec/guide.md": "# Specification\n\nBody without metadata.\n",
+            }
+        )
         expect(results, "spec-metadata", True, "missing **Document ID:**")
         expect(results, "spec-metadata", True, "missing **Version:**")
         expect(results, "spec-metadata", True, "missing **Status:**")
 
     @register("rule 1 rejects version 1.0.0 and above")
     def _rule1_major():
-        results = checks_for({
-            "README.md": "# Example\n",
-            "spec/guide.md": (
-                "# Specification\n\n"
-                "**Document ID:** EXAMPLE-SPEC-001  \n"
-                "**Version:** 1.0.0  \n"
-                "**Status:** Draft  \n"
-            ),
-        })
+        results = checks_for(
+            {
+                "README.md": "# Example\n",
+                "spec/guide.md": (
+                    "# Specification\n\n"
+                    "**Document ID:** EXAMPLE-SPEC-001  \n"
+                    "**Version:** 1.0.0  \n"
+                    "**Status:** Draft  \n"
+                ),
+            }
+        )
         expect(
             results,
             "spec-metadata",
@@ -437,23 +722,27 @@ def self_test() -> int:
 
     @register("rule 1 rejects a version that does not match 0.y.z")
     def _rule1_pattern():
-        results = checks_for({
-            "README.md": "# Example\n",
-            "spec/guide.md": (
-                "# Specification\n\n"
-                "**Document ID:** EXAMPLE-SPEC-001  \n"
-                "**Version:** 0.1  \n"
-                "**Status:** Draft  \n"
-            ),
-        })
+        results = checks_for(
+            {
+                "README.md": "# Example\n",
+                "spec/guide.md": (
+                    "# Specification\n\n"
+                    "**Document ID:** EXAMPLE-SPEC-001  \n"
+                    "**Version:** 0.1  \n"
+                    "**Status:** Draft  \n"
+                ),
+            }
+        )
         expect(results, "spec-metadata", True, "does not match 0.<minor>.<patch>")
 
     @register("rule 2 rejects a version suffix in a spec filename")
     def _rule2():
-        results = checks_for({
-            "README.md": "# Example\n",
-            "spec/guide-v0.0.1.md": VALID_SPEC,
-        })
+        results = checks_for(
+            {
+                "README.md": "# Example\n",
+                "spec/guide-v0.0.1.md": VALID_SPEC,
+            }
+        )
         expect(results, "spec-filename", True, "version suffix")
         expect(results, "spec-metadata", False)
 
@@ -475,11 +764,13 @@ def self_test() -> int:
 
     @register("rule 3 exempts the checker script and .gitignore")
     def _rule3_exempt():
-        results = checks_for({
-            ".gitignore": "notes/\ninternal/\n",
-            "scripts/check-docs.py": "# techlead kanban /Users/ t_deadbeef\n",
-            "README.md": "# Example\n\nClean text.\n",
-        })
+        results = checks_for(
+            {
+                ".gitignore": "notes/\ninternal/\n",
+                "scripts/check-docs.py": "# techlead kanban /Users/ t_deadbeef\n",
+                "README.md": "# Example\n\nClean text.\n",
+            }
+        )
         expect(results, "banned-patterns", False)
 
     @register("rule 4 rejects a tracked file that is ignored")
@@ -496,34 +787,40 @@ def self_test() -> int:
 
     @register("rule 5 rejects a broken relative Markdown link")
     def _rule5():
-        results = checks_for({
-            "README.md": "# Example\n\nSee [the guide](docs/missing.md).\n",
-        })
+        results = checks_for(
+            {
+                "README.md": "# Example\n\nSee [the guide](docs/missing.md).\n",
+            }
+        )
         expect(results, "relative-links", True, "broken relative link")
 
     @register("rule 5 ignores external, anchor, and mailto links")
     def _rule5_skip():
-        results = checks_for({
-            "README.md": (
-                "# Example\n\n"
-                "[site](https://example.com) "
-                "[anchor](#example) "
-                "[mail](mailto:docs@example.com) "
-                "[guide](spec/guide.md) "
-                "[section](spec/guide.md#body)\n"
-            ),
-            "spec/guide.md": VALID_SPEC,
-        })
+        results = checks_for(
+            {
+                "README.md": (
+                    "# Example\n\n"
+                    "[site](https://example.com) "
+                    "[anchor](#example) "
+                    "[mail](mailto:docs@example.com) "
+                    "[guide](spec/guide.md) "
+                    "[section](spec/guide.md#body)\n"
+                ),
+                "spec/guide.md": VALID_SPEC,
+            }
+        )
         expect(results, "relative-links", False)
 
     @register("rule 6 rejects an inventory path that does not exist")
     def _rule6():
         index = VALID_INDEX + "| Missing Specification | `spec/missing.md` |\n"
-        results = checks_for({
-            "README.md": "# Example\n",
-            "spec/guide.md": VALID_SPEC,
-            "spec/documentation-index.md": index,
-        })
+        results = checks_for(
+            {
+                "README.md": "# Example\n",
+                "spec/guide.md": VALID_SPEC,
+                "spec/documentation-index.md": index,
+            }
+        )
         expect(results, "documentation-index", True, "spec/missing.md")
 
     @register("rule 6 rejects an index without the Document inventory heading")
@@ -535,16 +832,256 @@ def self_test() -> int:
             "**Status:** Draft  \n\n"
             "No inventory table here.\n"
         )
-        results = checks_for({
-            "README.md": "# Example\n",
-            "spec/documentation-index.md": index,
-        })
+        results = checks_for(
+            {
+                "README.md": "# Example\n",
+                "spec/documentation-index.md": index,
+            }
+        )
         expect(results, "documentation-index", True, "Document inventory")
 
     @register("rule 6 passes when the documentation index is absent")
     def _rule6_absent():
         results = checks_for({"README.md": "# Example\n"})
         expect(results, "documentation-index", False)
+
+    DECISION_INDEX_HEADER = (
+        VALID_INDEX + "\n## 3. Decision register\n\n"
+        "| ID | Decision | Status | Owner spec | Reference |\n"
+        "|---|---|---|---|---|\n"
+    )
+
+    def dr_record(record_id: str, decision_id: str, status: str) -> str:
+        return (
+            f"# {record_id}\n\n"
+            "```text\n"
+            f"Record ID: {record_id}\n"
+            f"Decision ID: {decision_id}\n"
+            f"Status: {status}\n"
+            "```\n\n"
+            "Body.\n"
+        )
+
+    @register("rule 7 passes when spec headers and release set agree")
+    def _rule7_pass():
+        index = VALID_INDEX + "**Release set:** Language 0.0.1, Index 0.0.1\n"
+        results = checks_for(
+            {
+                "spec/guide.md": VALID_SPEC,
+                "spec/documentation-index.md": index,
+            }
+        )
+        expect(results, "release-set-version", False)
+
+    @register("rule 7 rejects a release-set version mismatch")
+    def _rule7_fail():
+        index = VALID_INDEX + "**Release set:** Language 0.0.2, Index 0.0.1\n"
+        results = checks_for(
+            {
+                "spec/guide.md": VALID_SPEC,
+                "spec/documentation-index.md": index,
+            }
+        )
+        expect(results, "release-set-version", True, "release set version 0.0.2")
+        spec_mismatch = VALID_SPEC.replace("**Version:** 0.0.1", "**Version:** 0.0.2")
+        results = checks_for(
+            {
+                "spec/guide.md": spec_mismatch,
+                "spec/documentation-index.md": VALID_INDEX,
+            }
+        )
+        expect(results, "release-set-version", True, "does not match index version")
+
+    @register("rule 8 passes when the decision register and records agree")
+    def _rule8_pass():
+        results = checks_for(
+            {
+                "CHANGELOG.md": "## [0.0.1]\n",
+                "spec/guide.md": VALID_SPEC,
+                "spec/documentation-index.md": DECISION_INDEX_HEADER
+                + "| D-01 | Thing | DECIDED | OWNER | ref |\n"
+                + "| D-02 | Other | OPEN | OWNER | ref |\n",
+                "docs/decisions/DR-ARCH-D01.md": dr_record(
+                    "DR-ARCH-D01", "D-01", "DECIDED"
+                ),
+            }
+        )
+        expect(results, "decision-register", False)
+
+    @register("rule 8 rejects a filename and Record ID mismatch")
+    def _rule8_filename():
+        results = checks_for(
+            {
+                "CHANGELOG.md": "## [0.0.1]\n",
+                "spec/guide.md": VALID_SPEC,
+                "spec/documentation-index.md": DECISION_INDEX_HEADER
+                + "| D-01 | Thing | DECIDED | OWNER | ref |\n",
+                "docs/decisions/DR-ARCH-D02.md": dr_record(
+                    "DR-ARCH-D01", "D-01", "DECIDED"
+                ),
+            }
+        )
+        expect(results, "decision-register", True, "Record ID")
+
+    @register("rule 8 rejects a Decision ID missing from the index")
+    def _rule8_missing_id():
+        results = checks_for(
+            {
+                "spec/documentation-index.md": DECISION_INDEX_HEADER
+                + "| D-01 | Thing | DECIDED | OWNER | ref |\n",
+                "docs/decisions/DR-ARCH-D99.md": dr_record(
+                    "DR-ARCH-D99", "D-99", "DECIDED"
+                ),
+            }
+        )
+        expect(results, "decision-register", True, "Decision ID D-99")
+
+    @register("rule 8 rejects a record and INDEX status mismatch")
+    def _rule8_status():
+        results = checks_for(
+            {
+                "spec/documentation-index.md": DECISION_INDEX_HEADER
+                + "| D-01 | Thing | OPEN | OWNER | ref |\n",
+                "docs/decisions/DR-ARCH-D01.md": dr_record(
+                    "DR-ARCH-D01", "D-01", "DECIDED"
+                ),
+            }
+        )
+        expect(
+            results, "decision-register", True, "does not match index row D-01 status"
+        )
+
+    @register("rule 8 rejects a DECIDED row count mismatch")
+    def _rule8_count():
+        results = checks_for(
+            {
+                "spec/documentation-index.md": DECISION_INDEX_HEADER
+                + "| D-01 | Thing | DECIDED | OWNER | ref |\n"
+                + "| D-02 | Other | DECIDED | OWNER | ref |\n",
+                "docs/decisions/DR-ARCH-D01.md": dr_record(
+                    "DR-ARCH-D01", "D-01", "DECIDED"
+                ),
+            }
+        )
+        expect(results, "decision-register", True, "record count (1)")
+        expect(results, "decision-register", True, "D-02")
+
+    @register("rule 8 rejects records when the index has no section 3 heading")
+    def _rule8_no_section():
+        results = checks_for(
+            {
+                "spec/documentation-index.md": VALID_INDEX,
+                "docs/decisions/DR-ARCH-D01.md": dr_record(
+                    "DR-ARCH-D01", "D-01", "DECIDED"
+                ),
+            }
+        )
+        expect(results, "decision-register", True, "Decision register")
+        results = checks_for({"spec/documentation-index.md": VALID_INDEX})
+        expect(results, "decision-register", False)
+
+    @register("rule 9 passes when CHANGELOG has the index version heading")
+    def _rule9_pass():
+        results = checks_for(
+            {
+                "CHANGELOG.md": "## [0.0.1] - 2026-12-29\n",
+                "spec/documentation-index.md": VALID_INDEX,
+            }
+        )
+        expect(results, "changelog-entry", False)
+
+    @register("rule 9 rejects a missing CHANGELOG heading")
+    def _rule9_fail():
+        results = checks_for(
+            {
+                "CHANGELOG.md": "## [0.0.2] - 2026-12-29\n",
+                "spec/documentation-index.md": VALID_INDEX,
+            }
+        )
+        expect(results, "changelog-entry", True, "CHANGELOG")
+
+    @register("rule 10 passes with valid reference-style links")
+    def _rule10_pass():
+        results = checks_for(
+            {
+                "README.md": (
+                    "# Example\n\n"
+                    "See [the guide][g], [g][] and [site][home].\n"
+                    "Inline `[missing][nope]` is ignored.\n\n"
+                    "```\n[missing][nope]\n```\n\n"
+                    '[g]: spec/guide.md "Title"\n'
+                    "[home]: https://example.com\n"
+                ),
+                "spec/guide.md": VALID_SPEC,
+            }
+        )
+        expect(results, "reference-links", False)
+
+    @register("rule 10 rejects a broken reference-style definition target")
+    def _rule10_definition():
+        results = checks_for(
+            {
+                "README.md": "# Example\n\n[g]: docs/missing.md\n",
+            }
+        )
+        expect(
+            results,
+            "reference-links",
+            True,
+            "broken reference-style definition target",
+        )
+
+    @register("rule 10 rejects an unresolved reference-style usage")
+    def _rule10_usage():
+        results = checks_for(
+            {
+                "README.md": "# Example\n\nSee [text][missing] and [gone][].\n",
+            }
+        )
+        expect(results, "reference-links", True, "unresolved reference-style usage")
+
+    @register("metadata rule does not apply to non-spec Markdown")
+    def _metadata_scope():
+        results = checks_for(
+            {
+                "docs/note.md": "# Note\n\nNo metadata here.\n",
+                "spec/guide.md": VALID_SPEC,
+            }
+        )
+        expect(results, "spec-metadata", False)
+        results = checks_for(
+            {
+                "docs/note.md": "# Note\n\nNo metadata here.\n",
+                "spec/guide.md": "# Guide\n\nNo metadata here.\n",
+            }
+        )
+        expect(results, "spec-metadata", True, "missing **Document ID:**")
+
+    @register("advisory mode warns and exits 0 while strict mode exits 1")
+    def _advisory_vs_strict():
+        root = make_fixture(
+            {
+                "CHANGELOG.md": "## [0.0.2] - 2026-12-29\n",
+                "README.md": "# Example\n",
+                "spec/guide.md": VALID_SPEC,
+                "spec/documentation-index.md": VALID_INDEX,
+            }
+        )
+        results = run_checks(root)
+        failing = [result.name for result in results if not result.passed]
+        if failing != ["changelog-entry"]:
+            raise AssertionError(f"expected only changelog-entry to fail: {failing}")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            advisory_code = report(results, strict=False)
+        if advisory_code != 0:
+            raise AssertionError(f"advisory mode exited {advisory_code}")
+        if "WARN changelog-entry" not in out.getvalue():
+            raise AssertionError(f"missing WARN line: {out.getvalue()}")
+        with contextlib.redirect_stdout(io.StringIO()):
+            strict_code = report(results, strict=True)
+        if strict_code != 1:
+            raise AssertionError(f"strict mode exited {strict_code}")
 
     failed = 0
     for name, fn in tests:
@@ -559,7 +1096,9 @@ def self_test() -> int:
         else:
             print(f"PASS self-test: {name}")
 
-    print(f"SUMMARY: {len(tests) - failed}/{len(tests)} self-tests passed, {failed} failed")
+    print(
+        f"SUMMARY: {len(tests) - failed}/{len(tests)} self-tests passed, {failed} failed"
+    )
     shutil.rmtree(tmp_base, ignore_errors=True)
     return 0 if failed == 0 else 1
 
@@ -578,13 +1117,18 @@ def main(argv=None) -> int:
         action="store_true",
         help="Run rule fixtures in a temporary directory outside the repository.",
     )
+    parser.add_argument(
+        "--strict-consistency",
+        action="store_true",
+        help="Treat consistency rule failures as errors instead of warnings.",
+    )
     args = parser.parse_args(argv)
     if args.self_test:
         return self_test()
     if not os.path.isdir(".git") and not os.path.isfile(".git"):
         print("FAIL not in a git repository root; run from the repository root")
         return 1
-    return report(run_checks(os.getcwd()))
+    return report(run_checks(os.getcwd()), strict=args.strict_consistency)
 
 
 if __name__ == "__main__":
