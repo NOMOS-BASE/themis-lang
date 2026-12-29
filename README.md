@@ -2,22 +2,22 @@
 
 Themis Lang is an agent-native programming language. Themis source is Agent-Native Source: first-class, verifiable artifacts that AI agents author, compose and check. The primary author, reader and maintainer of Themis source is an AI agent; human readability of source is not a requirement.
 
-**Status:** early design. The specification set is at version 0.0.1. No compiler, runtime or implementation exists yet.
+**Status:** early design. The specification set is at version 0.0.14. No compiler, runtime or implementation exists yet.
 
 Start with the [Documentation Index](spec/documentation-index.md). It is the entry point to the specification set: document inventory, specification relationships and the consolidated decision register.
 
 ## Specification set
 
-The normative specification set consists of the six documents below. All six are at version 0.0.1.
+The normative specification set consists of the six documents below. All six are at version 0.0.14.
 
 | Document | Version | Path |
 |---|---|---|
-| Themis Language Design Specification | 0.0.1 | [`spec/language/themis-language-design-spec.md`](spec/language/themis-language-design-spec.md) |
-| Themis Language and AI-Native Systems Architecture | 0.0.1 | [`spec/architecture/themis-architecture-spec.md`](spec/architecture/themis-architecture-spec.md) |
-| Themis Assurance Specification | 0.0.1 | [`spec/assurance/themis-assurance-spec.md`](spec/assurance/themis-assurance-spec.md) |
-| Themis Translation Specification | 0.0.1 | [`spec/translation/themis-translation-spec.md`](spec/translation/themis-translation-spec.md) |
-| Themis Lang Documentation Index | 0.0.1 | [`spec/documentation-index.md`](spec/documentation-index.md) |
-| Themis Versioning Policy | 0.0.1 | [`spec/compatibility/versioning-policy.md`](spec/compatibility/versioning-policy.md) |
+| Themis Language Design Specification | 0.0.14 | [`spec/language/themis-language-design-spec.md`](spec/language/themis-language-design-spec.md) |
+| Themis Language and AI-Native Systems Architecture | 0.0.14 | [`spec/architecture/themis-architecture-spec.md`](spec/architecture/themis-architecture-spec.md) |
+| Themis Assurance Specification | 0.0.14 | [`spec/assurance/themis-assurance-spec.md`](spec/assurance/themis-assurance-spec.md) |
+| Themis Translation Specification | 0.0.14 | [`spec/translation/themis-translation-spec.md`](spec/translation/themis-translation-spec.md) |
+| Themis Lang Documentation Index | 0.0.14 | [`spec/documentation-index.md`](spec/documentation-index.md) |
+| Themis Versioning Policy | 0.0.14 | [`spec/compatibility/versioning-policy.md`](spec/compatibility/versioning-policy.md) |
 
 Read the Documentation Index first. It records which document is authoritative for each domain and which decisions are DECIDED or OPEN.
 
@@ -94,6 +94,14 @@ The `docs-check` workflow runs the same check on every push and pull request. Th
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a change. All participants are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Community
+
+The rendered specification set is published at the Themis Lang website: https://nomos-base.github.io/themis-lang/
+
+- Discussions: https://github.com/NOMOS-BASE/themis-lang/discussions — use the Q&A category for questions, Ideas for proposals, and Announcements for maintainer news.
+- Issues: https://github.com/NOMOS-BASE/themis-lang/issues/new/choose — choose the issue template that matches your report.
+- Security advisories: https://github.com/NOMOS-BASE/themis-lang/security/advisories/new — report a vulnerability privately. See [SECURITY.md](SECURITY.md).
 
 ## License
 
