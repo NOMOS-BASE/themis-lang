@@ -44,7 +44,7 @@ fn cli_json_positive_exit_zero() {
     assert!(trimmed.contains(
         "\"modules\":[{\"generation_id\":\"1\",\"module_id\":\"themis.test.cli\",\"module_name\":\"cli\"}]"
     ));
-    assert!(trimmed.ends_with("\"schema_version\":\"1.0\",\"specializations\":[]}"));
+    assert!(trimmed.ends_with("\"schema_version\":\"1.1\",\"specializations\":[]}"));
     fs::remove_file(path).ok();
 }
 

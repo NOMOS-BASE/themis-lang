@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::str::FromStr;
 
-pub const DIAGNOSTIC_SCHEMA_VERSION: &str = "0.0.1";
+pub const DIAGNOSTIC_SCHEMA_VERSION: &str = "1.1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DiagnosticCode {
@@ -109,40 +109,35 @@ impl Severity {
     }
 }
 
+/// Closed `category` enumeration of diagnostics schema 1.1 (six members).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Category {
-    Schema,
-    Canonicalization,
-    Serialization,
-    Hash,
-    Reference,
+    Syntax,
     Type,
-    Coverage,
-    Limit,
+    Coherence,
+    Budget,
+    Monomorphization,
+    Tir,
 }
 
 impl Category {
-    pub const ALL: [Category; 8] = [
-        Category::Schema,
-        Category::Canonicalization,
-        Category::Serialization,
-        Category::Hash,
-        Category::Reference,
+    pub const ALL: [Category; 6] = [
+        Category::Syntax,
         Category::Type,
-        Category::Coverage,
-        Category::Limit,
+        Category::Coherence,
+        Category::Budget,
+        Category::Monomorphization,
+        Category::Tir,
     ];
 
     pub fn as_str(self) -> &'static str {
         match self {
-            Category::Schema => "schema",
-            Category::Canonicalization => "canonicalization",
-            Category::Serialization => "serialization",
-            Category::Hash => "hash",
-            Category::Reference => "reference",
+            Category::Syntax => "syntax",
             Category::Type => "type",
-            Category::Coverage => "coverage",
-            Category::Limit => "limit",
+            Category::Coherence => "coherence",
+            Category::Budget => "budget",
+            Category::Monomorphization => "monomorphization",
+            Category::Tir => "tir",
         }
     }
 }
@@ -181,53 +176,54 @@ pub struct RegistryEntry {
     pub explanation: &'static str,
 }
 
+/// Every TIR code of registry version 0.0.2 is category `tir`, severity `error`.
 pub const REGISTRY: &[RegistryEntry] = &[
     RegistryEntry {
         code: DiagnosticCode::Tir18,
         severity: Severity::Error,
-        category: Category::Canonicalization,
+        category: Category::Tir,
         explanation: "document is not in canonical JSON (JCS) form",
     },
     RegistryEntry {
         code: DiagnosticCode::Tir19,
         severity: Severity::Error,
-        category: Category::Schema,
+        category: Category::Tir,
         explanation: "block must have exactly one terminator",
     },
     RegistryEntry {
         code: DiagnosticCode::Tir20,
         severity: Severity::Error,
-        category: Category::Coverage,
+        category: Category::Tir,
         explanation: "coverage marker pair is missing or invalid",
     },
     RegistryEntry {
         code: DiagnosticCode::Tir21,
         severity: Severity::Error,
-        category: Category::Schema,
+        category: Category::Tir,
         explanation: "document does not satisfy the closed-world schema",
     },
     RegistryEntry {
         code: DiagnosticCode::Tir22,
         severity: Severity::Error,
-        category: Category::Reference,
-        explanation: "reference or type rule is not satisfied",
+        category: Category::Tir,
+        explanation: "reference, type or control-flow rule is not satisfied",
     },
     RegistryEntry {
         code: DiagnosticCode::Tir23,
         severity: Severity::Error,
-        category: Category::Hash,
+        category: Category::Tir,
         explanation: "hash digest record is invalid",
     },
     RegistryEntry {
         code: DiagnosticCode::TirCbor01,
         severity: Severity::Error,
-        category: Category::Serialization,
+        category: Category::Tir,
         explanation: "deterministic CBOR encoding or decoding defect",
     },
     RegistryEntry {
         code: DiagnosticCode::TirHash01,
         severity: Severity::Error,
-        category: Category::Hash,
+        category: Category::Tir,
         explanation: "computed digest does not match the expected digest record",
     },
 ];
@@ -248,15 +244,16 @@ pub fn lookup(code: &str) -> Result<&'static RegistryEntry, UnknownCode> {
     Ok(registry_entry(parsed))
 }
 
+/// D-12 span: `{file, start_byte, end_byte, start_line, start_col, end_line, end_col}`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SourceRange {
+pub struct Span {
     pub file: String,
     pub start_byte: u64,
     pub end_byte: u64,
     pub start_line: u64,
-    pub start_column: u64,
+    pub start_col: u64,
     pub end_line: u64,
-    pub end_column: u64,
+    pub end_col: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -273,37 +270,65 @@ pub struct Remediation {
     pub applicability: Applicability,
 }
 
+/// The single TCTL rendered-text formula of diagnostics schema 1.1 (W0
+/// section 1.4). Shared by every emitter so the rendered text is always
+/// derivable from the structured fields.
+pub fn rendered_text(code: &str, span: &Span, expected: &[String], actual: &str) -> String {
+    if expected.is_empty() {
+        format!(
+            "line {}:{}: {}: found {}",
+            span.start_line, span.start_col, code, actual
+        )
+    } else {
+        format!(
+            "line {}:{}: {}: expected {}, found {}",
+            span.start_line,
+            span.start_col,
+            code,
+            expected.join(" or "),
+            actual
+        )
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnostic {
     pub schema_version: String,
     pub code: DiagnosticCode,
     pub severity: Severity,
     pub category: Category,
+    pub span: Span,
     pub subject: Option<String>,
-    pub range: SourceRange,
-    pub expected: Option<String>,
-    pub actual: Option<String>,
+    pub expected: Vec<String>,
+    pub actual: String,
     pub constraints: Vec<String>,
-    pub related: Vec<Diagnostic>,
+    pub related: Vec<Span>,
     pub remediation: Option<Remediation>,
+    pub rendered: String,
 }
 
 impl Diagnostic {
-    pub fn new(code: DiagnosticCode, range: SourceRange) -> Self {
+    pub fn new(code: DiagnosticCode, span: Span) -> Self {
         let entry = registry_entry(code);
+        let rendered = rendered_text(code.as_str(), &span, &[], "");
         Self {
             schema_version: DIAGNOSTIC_SCHEMA_VERSION.to_string(),
             code,
             severity: entry.severity,
             category: entry.category,
+            span,
             subject: None,
-            range,
-            expected: None,
-            actual: None,
+            expected: Vec::new(),
+            actual: String::new(),
             constraints: Vec::new(),
             related: Vec::new(),
             remediation: None,
+            rendered,
         }
+    }
+
+    fn refresh_rendered(&mut self) {
+        self.rendered = rendered_text(self.code.as_str(), &self.span, &self.expected, &self.actual);
     }
 
     pub fn with_subject(mut self, subject: impl Into<String>) -> Self {
@@ -312,12 +337,14 @@ impl Diagnostic {
     }
 
     pub fn with_expected(mut self, expected: impl Into<String>) -> Self {
-        self.expected = Some(expected.into());
+        self.expected.push(expected.into());
+        self.refresh_rendered();
         self
     }
 
     pub fn with_actual(mut self, actual: impl Into<String>) -> Self {
-        self.actual = Some(actual.into());
+        self.actual = actual.into();
+        self.refresh_rendered();
         self
     }
 
@@ -326,22 +353,29 @@ impl Diagnostic {
         self
     }
 
+    pub fn with_related(mut self, span: Span) -> Self {
+        self.related.push(span);
+        self
+    }
+
     pub fn with_remediation(mut self, remediation: Remediation) -> Self {
         self.remediation = Some(remediation);
         self
     }
 
+    /// Plain-text summary for the human-readable CLI modes; the JSON envelope
+    /// carries only the registry `code` and `rendered` text.
     pub fn message(&self) -> String {
         let entry = registry_entry(self.code);
         let mut out = format!("{}: {}", self.code.as_str(), entry.explanation);
         if let Some(subject) = &self.subject {
             out.push_str(&format!("; subject {}", subject));
         }
-        if let Some(expected) = &self.expected {
-            out.push_str(&format!("; expected {}", expected));
+        if !self.expected.is_empty() {
+            out.push_str(&format!("; expected {}", self.expected.join(" or ")));
         }
-        if let Some(actual) = &self.actual {
-            out.push_str(&format!("; actual {}", actual));
+        if !self.actual.is_empty() {
+            out.push_str(&format!("; actual {}", self.actual));
         }
         if !self.constraints.is_empty() {
             out.push_str(&format!("; constraints {}", self.constraints.join(", ")));
@@ -349,24 +383,26 @@ impl Diagnostic {
         out
     }
 
+    /// One-line canonical (JCS, sorted keys) schema 1.1 JSON envelope.
+    pub fn to_json(&self) -> String {
+        String::from_utf8(self.to_canonical_json()).expect("diagnostic JSON is UTF-8")
+    }
+
     pub fn to_canonical_json(&self) -> Vec<u8> {
         let mut out = Vec::new();
-        write_json(&self.to_json(), &mut out);
+        write_json(&self.to_value(), &mut out);
         out
     }
 
-    fn to_json(&self) -> Json {
-        let mut range = BTreeMap::new();
-        range.insert("file".to_string(), Json::Str(self.range.file.clone()));
-        range.insert("start_byte".to_string(), Json::Num(self.range.start_byte));
-        range.insert("end_byte".to_string(), Json::Num(self.range.end_byte));
-        range.insert("start_line".to_string(), Json::Num(self.range.start_line));
-        range.insert(
-            "start_column".to_string(),
-            Json::Num(self.range.start_column),
-        );
-        range.insert("end_line".to_string(), Json::Num(self.range.end_line));
-        range.insert("end_column".to_string(), Json::Num(self.range.end_column));
+    fn to_value(&self) -> Json {
+        let mut span = BTreeMap::new();
+        span.insert("file".to_string(), Json::Str(self.span.file.clone()));
+        span.insert("start_byte".to_string(), Json::Num(self.span.start_byte));
+        span.insert("end_byte".to_string(), Json::Num(self.span.end_byte));
+        span.insert("start_line".to_string(), Json::Num(self.span.start_line));
+        span.insert("start_col".to_string(), Json::Num(self.span.start_col));
+        span.insert("end_line".to_string(), Json::Num(self.span.end_line));
+        span.insert("end_col".to_string(), Json::Num(self.span.end_col));
 
         let mut object = BTreeMap::new();
         object.insert(
@@ -385,7 +421,7 @@ impl Diagnostic {
             "category".to_string(),
             Json::Str(self.category.as_str().to_string()),
         );
-        object.insert("message".to_string(), Json::Str(self.message()));
+        object.insert("span".to_string(), Json::Object(span));
         object.insert(
             "subject".to_string(),
             self.subject
@@ -393,21 +429,11 @@ impl Diagnostic {
                 .map(|s| Json::Str(s.clone()))
                 .unwrap_or(Json::Null),
         );
-        object.insert("range".to_string(), Json::Object(range));
         object.insert(
             "expected".to_string(),
-            self.expected
-                .as_ref()
-                .map(|s| Json::Str(s.clone()))
-                .unwrap_or(Json::Null),
+            Json::Array(self.expected.iter().map(|s| Json::Str(s.clone())).collect()),
         );
-        object.insert(
-            "actual".to_string(),
-            self.actual
-                .as_ref()
-                .map(|s| Json::Str(s.clone()))
-                .unwrap_or(Json::Null),
-        );
+        object.insert("actual".to_string(), Json::Str(self.actual.clone()));
         object.insert(
             "constraints".to_string(),
             Json::Array(
@@ -419,22 +445,22 @@ impl Diagnostic {
         );
         object.insert(
             "related".to_string(),
-            Json::Array(self.related.iter().map(|d| d.to_json()).collect()),
+            Json::Array(self.related.iter().map(span_value).collect()),
         );
         object.insert(
             "remediation".to_string(),
             match &self.remediation {
                 None => Json::Null,
                 Some(remediation) => {
-                    let mut span = BTreeMap::new();
-                    span.insert("file".to_string(), Json::Str(remediation.span.file.clone()));
-                    span.insert(
+                    let mut rem_span = BTreeMap::new();
+                    rem_span.insert("file".to_string(), Json::Str(remediation.span.file.clone()));
+                    rem_span.insert(
                         "start_byte".to_string(),
                         Json::Num(remediation.span.start_byte),
                     );
-                    span.insert("end_byte".to_string(), Json::Num(remediation.span.end_byte));
+                    rem_span.insert("end_byte".to_string(), Json::Num(remediation.span.end_byte));
                     let mut rem = BTreeMap::new();
-                    rem.insert("span".to_string(), Json::Object(span));
+                    rem.insert("span".to_string(), Json::Object(rem_span));
                     rem.insert(
                         "replacement".to_string(),
                         Json::Str(remediation.replacement.clone()),
@@ -447,8 +473,21 @@ impl Diagnostic {
                 }
             },
         );
+        object.insert("rendered".to_string(), Json::Str(self.rendered.clone()));
         Json::Object(object)
     }
+}
+
+fn span_value(span: &Span) -> Json {
+    let mut map = BTreeMap::new();
+    map.insert("file".to_string(), Json::Str(span.file.clone()));
+    map.insert("start_byte".to_string(), Json::Num(span.start_byte));
+    map.insert("end_byte".to_string(), Json::Num(span.end_byte));
+    map.insert("start_line".to_string(), Json::Num(span.start_line));
+    map.insert("start_col".to_string(), Json::Num(span.start_col));
+    map.insert("end_line".to_string(), Json::Num(span.end_line));
+    map.insert("end_col".to_string(), Json::Num(span.end_col));
+    Json::Object(map)
 }
 
 enum Json {
@@ -537,15 +576,15 @@ fn utf16_cmp(a: &str, b: &str) -> std::cmp::Ordering {
 mod tests {
     use super::*;
 
-    fn sample_range() -> SourceRange {
-        SourceRange {
+    fn sample_span() -> Span {
+        Span {
             file: "TIR-01.json".to_string(),
             start_byte: 0,
             end_byte: 10,
             start_line: 1,
-            start_column: 1,
+            start_col: 1,
             end_line: 1,
-            end_column: 11,
+            end_col: 11,
         }
     }
 
@@ -557,14 +596,12 @@ mod tests {
         assert_eq!(
             categories,
             vec![
-                "schema",
-                "canonicalization",
-                "serialization",
-                "hash",
-                "reference",
+                "syntax",
                 "type",
-                "coverage",
-                "limit"
+                "coherence",
+                "budget",
+                "monomorphization",
+                "tir"
             ]
         );
         let grades: Vec<&str> = Applicability::ALL.iter().map(|a| a.as_str()).collect();
@@ -585,7 +622,7 @@ mod tests {
         let entry = lookup("TIR-18").unwrap();
         assert_eq!(entry.code, DiagnosticCode::Tir18);
         assert_eq!(entry.severity, Severity::Error);
-        assert_eq!(entry.category, Category::Canonicalization);
+        assert_eq!(entry.category, Category::Tir);
         assert!(lookup("TIR-20").is_ok());
         assert!(lookup("TIR-21").is_ok());
         assert!(lookup("TIR-CBOR-01").is_ok());
@@ -594,6 +631,81 @@ mod tests {
         assert!(lookup("NOT-A-CODE").is_err());
         assert!("TIR-18".parse::<DiagnosticCode>().is_ok());
         assert!("TIR-99".parse::<DiagnosticCode>().is_err());
+    }
+
+    #[test]
+    fn registry_tir_codes_keep_strings_category_tir_severity_error() {
+        let codes: Vec<&str> = DiagnosticCode::ALL.iter().map(|c| c.as_str()).collect();
+        assert_eq!(
+            codes,
+            vec![
+                "TIR-18",
+                "TIR-19",
+                "TIR-20",
+                "TIR-21",
+                "TIR-22",
+                "TIR-23",
+                "TIR-CBOR-01",
+                "TIR-HASH-01"
+            ]
+        );
+        for entry in registry() {
+            assert_eq!(entry.category, Category::Tir);
+            assert_eq!(entry.severity, Severity::Error);
+            assert_eq!(lookup(entry.code.as_str()).unwrap().code, entry.code);
+        }
+    }
+
+    #[test]
+    fn rendered_text_uses_the_single_schema_1_1_formula() {
+        let span = Span {
+            file: "main.themis".to_string(),
+            start_byte: 142,
+            end_byte: 149,
+            start_line: 7,
+            start_col: 13,
+            end_line: 7,
+            end_col: 20,
+        };
+        let expected = vec!["seq".to_string(), "relaxed".to_string()];
+        assert_eq!(
+            rendered_text("SYN-ATOMIC-TIER-INVALID", &span, &expected, "acquire"),
+            "line 7:13: SYN-ATOMIC-TIER-INVALID: expected seq or relaxed, found acquire"
+        );
+        assert_eq!(
+            rendered_text("SYN-UNTERMINATED-BLOCK", &span, &[], "EOF"),
+            "line 7:13: SYN-UNTERMINATED-BLOCK: found EOF"
+        );
+        let tir_span = Span {
+            file: "x".to_string(),
+            start_byte: 0,
+            end_byte: 0,
+            start_line: 1,
+            start_col: 1,
+            end_line: 1,
+            end_col: 1,
+        };
+        assert_eq!(
+            rendered_text("TIR-21", &tir_span, &["0.0.5".to_string()], "missing"),
+            "line 1:1: TIR-21: expected 0.0.5, found missing"
+        );
+    }
+
+    #[test]
+    fn builders_recompute_rendered_from_structured_fields() {
+        let diagnostic = Diagnostic::new(DiagnosticCode::Tir21, sample_span())
+            .with_expected("0.0.5")
+            .with_actual("missing");
+        assert_eq!(
+            diagnostic.rendered,
+            "line 1:1: TIR-21: expected 0.0.5, found missing"
+        );
+        let bare = Diagnostic::new(DiagnosticCode::Tir18, sample_span()).with_actual("not JCS");
+        assert_eq!(bare.rendered, "line 1:1: TIR-18: found not JCS");
+        assert_eq!(
+            bare.rendered,
+            rendered_text(bare.code.as_str(), &bare.span, &bare.expected, &bare.actual)
+        );
     }
 
     #[test]
@@ -607,39 +719,54 @@ mod tests {
             replacement: "x".to_string(),
             applicability: Applicability::MachineApplicable,
         };
-        let diagnostic = Diagnostic::new(DiagnosticCode::Tir21, sample_range())
+        let diagnostic = Diagnostic::new(DiagnosticCode::Tir21, sample_span())
             .with_subject("sym.hello.main")
-            .with_expected("0.0.1")
+            .with_expected("0.0.5")
             .with_actual("missing")
             .with_constraint("closed-world")
             .with_remediation(remediation);
-        let json = String::from_utf8(diagnostic.to_canonical_json()).unwrap();
+        let json = diagnostic.to_json();
+        assert_eq!(
+            json,
+            String::from_utf8(diagnostic.to_canonical_json()).unwrap()
+        );
         assert!(json.starts_with(
-            "{\"actual\":\"missing\",\"category\":\"schema\",\"code\":\"TIR-21\",\"constraints\":[\"closed-world\"],\"expected\":\"0.0.1\",\"message\":"
+            "{\"actual\":\"missing\",\"category\":\"tir\",\"code\":\"TIR-21\",\"constraints\":[\"closed-world\"],\"expected\":[\"0.0.5\"],\"related\":"
         ));
-        assert!(json.contains("\"constraints\":[\"closed-world\"]"));
-        assert!(json.contains("\"expected\":\"0.0.1\""));
-        assert!(json.contains("\"message\":"));
-        assert!(json.contains("\"range\":{\"end_byte\":10,\"end_column\":11,\"end_line\":1,\"file\":\"TIR-01.json\",\"start_byte\":0,\"start_column\":1,\"start_line\":1}"));
+        assert!(json.contains("\"span\":{\"end_byte\":10,\"end_col\":11,\"end_line\":1,\"file\":\"TIR-01.json\",\"start_byte\":0,\"start_col\":1,\"start_line\":1}"));
         assert!(json.contains("\"related\":[]"));
         assert!(json.contains("\"remediation\":{\"applicability\":\"MachineApplicable\",\"replacement\":\"x\",\"span\":{\"end_byte\":1,\"file\":\"TIR-01.json\",\"start_byte\":0}}"));
-        assert!(json.contains("\"schema_version\":\"0.0.1\""));
+        assert!(json.contains("\"schema_version\":\"1.1\""));
         assert!(json.contains("\"severity\":\"error\""));
         assert!(json.contains("\"subject\":\"sym.hello.main\""));
+        assert!(json.contains("\"rendered\":\"line 1:1: TIR-21: expected 0.0.5, found missing\""));
+        assert!(!json.contains("\"message\""));
         assert!(!json.contains('\n'));
     }
 
     #[test]
     fn absent_optional_fields_serialize_as_null_or_empty() {
-        let diagnostic = Diagnostic::new(DiagnosticCode::Tir20, sample_range());
-        let json = String::from_utf8(diagnostic.to_canonical_json()).unwrap();
+        let diagnostic = Diagnostic::new(DiagnosticCode::Tir20, sample_span());
+        let json = diagnostic.to_json();
         assert!(json.contains("\"subject\":null"));
-        assert!(json.contains("\"expected\":null"));
-        assert!(json.contains("\"actual\":null"));
+        assert!(json.contains("\"expected\":[]"));
+        assert!(json.contains("\"actual\":\"\""));
         assert!(json.contains("\"remediation\":null"));
         assert!(json.contains("\"related\":[]"));
+        assert!(json.ends_with("\"subject\":null}"));
         assert_eq!(diagnostic.severity, Severity::Error);
-        assert_eq!(diagnostic.category, Category::Coverage);
+        assert_eq!(diagnostic.category, Category::Tir);
+    }
+
+    #[test]
+    fn related_spans_serialize_as_span_array() {
+        let mut second = sample_span();
+        second.start_line = 2;
+        let diagnostic =
+            Diagnostic::new(DiagnosticCode::Tir22, sample_span()).with_related(second.clone());
+        let json = diagnostic.to_json();
+        assert!(json.contains("\"related\":[{\"end_byte\":10,\"end_col\":11,\"end_line\":1,\"file\":\"TIR-01.json\",\"start_byte\":0,\"start_col\":1,\"start_line\":2}]"));
+        assert_eq!(diagnostic.related, vec![second]);
     }
 
     #[test]

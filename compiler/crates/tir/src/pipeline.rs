@@ -1,4 +1,4 @@
-use themis_diag::{Diagnostic, DiagnosticCode, SourceRange};
+use themis_diag::{Diagnostic, DiagnosticCode, Span};
 
 use crate::cbor::{cbor_decode, cbor_encode};
 use crate::error::CanonicalizationError;
@@ -19,7 +19,7 @@ pub fn is_negative_fixture_name(name: &str) -> bool {
     name.starts_with("TIR-N")
 }
 
-pub fn whole_file_range(file: &str, bytes: &[u8]) -> SourceRange {
+pub fn whole_file_range(file: &str, bytes: &[u8]) -> Span {
     let mut line = 1u64;
     let mut column = 1u64;
     for byte in bytes {
@@ -30,14 +30,14 @@ pub fn whole_file_range(file: &str, bytes: &[u8]) -> SourceRange {
             column += 1;
         }
     }
-    SourceRange {
+    Span {
         file: file.to_string(),
         start_byte: 0,
         end_byte: bytes.len() as u64,
         start_line: 1,
-        start_column: 1,
+        start_col: 1,
         end_line: line,
-        end_column: column,
+        end_col: column,
     }
 }
 

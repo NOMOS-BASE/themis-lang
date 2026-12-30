@@ -5,7 +5,8 @@
 //! structural rules (`schema`); it never calls the compiler validator
 //! `themis_tir::validate_document`.
 
-use themis_tir::{canonical_json, parse_json_strict, Value};
+use themis_diag::{registry_entry, Diagnostic, DiagnosticCode};
+use themis_tir::{canonical_json, parse_json_strict, whole_file_range, Value};
 
 use crate::schema::first_structural_error;
 
@@ -50,6 +51,8 @@ pub struct Obligation {
 pub struct VerificationReport {
     pub verdict: Verdict,
     pub obligations: Vec<Obligation>,
+    /// Schema 1.1 diagnostics: empty on pass, one diagnostic on fail.
+    pub diagnostics: Vec<Diagnostic>,
 }
 
 impl VerificationReport {
@@ -64,6 +67,7 @@ impl VerificationReport {
 fn report(verdict: Verdict, statuses: [(&'static str, &str); 7]) -> VerificationReport {
     VerificationReport {
         verdict,
+        diagnostics: Vec::new(),
         obligations: OBLIGATION_IDS
             .iter()
             .map(|id| Obligation {
@@ -79,12 +83,19 @@ fn report(verdict: Verdict, statuses: [(&'static str, &str); 7]) -> Verification
     }
 }
 
-fn fail_report(code: &str) -> VerificationReport {
+fn fail_diagnostic(code: &str, bytes: &[u8]) -> Diagnostic {
+    let parsed = DiagnosticCode::parse(code).expect("verifier fail code is a registered code");
+    let entry = registry_entry(parsed);
+    Diagnostic::new(parsed, whole_file_range("", bytes)).with_actual(entry.explanation)
+}
+
+fn fail_report(code: &str, bytes: &[u8]) -> VerificationReport {
     let struct_status = format!("fail({})", code);
     VerificationReport {
         verdict: Verdict::Fail {
             code: code.to_string(),
         },
+        diagnostics: vec![fail_diagnostic(code, bytes)],
         obligations: vec![
             Obligation {
                 id: "VR-STRUCT",
@@ -153,17 +164,17 @@ fn scan_coverage(value: &Value, coverage: &mut Coverage) {
 pub fn verify_bytes(bytes: &[u8]) -> VerificationReport {
     let document = match parse_json_strict(bytes) {
         Ok(document) => document,
-        Err(_) => return fail_report(TIR18),
+        Err(_) => return fail_report(TIR18, bytes),
     };
     let canonical = match canonical_json(&document) {
         Ok(canonical) => canonical,
-        Err(_) => return fail_report(TIR18),
+        Err(_) => return fail_report(TIR18, bytes),
     };
     if canonical != bytes {
-        return fail_report(TIR18);
+        return fail_report(TIR18, bytes);
     }
     if let Some(code) = first_structural_error(&document) {
-        return fail_report(code);
+        return fail_report(code, bytes);
     }
     let mut coverage = Coverage::default();
     scan_coverage(&document, &mut coverage);

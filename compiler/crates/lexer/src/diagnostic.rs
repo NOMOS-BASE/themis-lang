@@ -15,6 +15,32 @@ pub struct Remediation {
     pub applicability: String,
 }
 
+pub const DIAGNOSTIC_SCHEMA_VERSION: &str = "1.1";
+
+/// The single TCTL rendered-text formula of diagnostics schema 1.1 (W0 section 1.4).
+///
+/// With a non-empty expected list:
+/// `line <start_line>:<start_col>: <code>: expected <entries joined " or ">, found <actual>`
+/// With an empty expected list:
+/// `line <start_line>:<start_col>: <code>: found <actual>`
+pub fn rendered_text(code: &str, span: &Span, expected: &[String], actual: &str) -> String {
+    if expected.is_empty() {
+        format!(
+            "line {}:{}: {}: found {}",
+            span.start_line, span.start_col, code, actual
+        )
+    } else {
+        format!(
+            "line {}:{}: {}: expected {}, found {}",
+            span.start_line,
+            span.start_col,
+            code,
+            expected.join(" or "),
+            actual
+        )
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnostic {
     pub schema_version: String,
@@ -22,6 +48,7 @@ pub struct Diagnostic {
     pub severity: String,
     pub category: String,
     pub span: Span,
+    pub subject: Option<String>,
     pub expected: Vec<String>,
     pub actual: String,
     pub constraints: Vec<String>,
@@ -41,19 +68,14 @@ impl Diagnostic {
         related: Vec<Span>,
         remediation: Option<Remediation>,
     ) -> Diagnostic {
-        let rendered = format!(
-            "line {}:{}: expected {}, found {}",
-            span.start_line,
-            span.start_col,
-            expected.join(" or "),
-            actual
-        );
+        let rendered = rendered_text(code, &span, &expected, &actual);
         Diagnostic {
-            schema_version: "1.0".to_string(),
+            schema_version: DIAGNOSTIC_SCHEMA_VERSION.to_string(),
             code: code.to_string(),
             severity: "error".to_string(),
             category: "syntax".to_string(),
             span,
+            subject: None,
             expected,
             actual,
             constraints,
@@ -65,7 +87,7 @@ impl Diagnostic {
 
     pub fn to_json(&self) -> String {
         format!(
-            "{{\"actual\":{},\"category\":{},\"code\":{},\"constraints\":{},\"expected\":{},\"related\":{},\"remediation\":{},\"rendered\":{},\"schema_version\":{},\"severity\":{},\"span\":{}}}",
+            "{{\"actual\":{},\"category\":{},\"code\":{},\"constraints\":{},\"expected\":{},\"related\":{},\"remediation\":{},\"rendered\":{},\"schema_version\":{},\"severity\":{},\"span\":{},\"subject\":{}}}",
             json_string(&self.actual),
             json_string(&self.category),
             json_string(&self.code),
@@ -76,8 +98,16 @@ impl Diagnostic {
             json_string(&self.rendered),
             json_string(&self.schema_version),
             json_string(&self.severity),
-            json_span(&self.span)
+            json_span(&self.span),
+            json_optional_string(&self.subject)
         )
+    }
+}
+
+fn json_optional_string(value: &Option<String>) -> String {
+    match value {
+        None => "null".to_string(),
+        Some(value) => json_string(value),
     }
 }
 

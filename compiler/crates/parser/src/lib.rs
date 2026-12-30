@@ -5,12 +5,12 @@
 //! (candidate C2 `kw-record-delimited`).
 //!
 //! Diagnostics use the D-12 JSON diagnostic shape of
-//! `spec/grammar/diagnostics.md` section 1 (schema_version "1.0", category
-//! "syntax", `span` with start_col/end_col, `expected` as a list, derived
-//! `rendered`), built from the same `Diagnostic` struct as `themis-lexer`.
-//! The `themis-diag` crate is NOT used because its `Diagnostic` shape differs
-//! from D-12 (schema_version 0.0.1, `range`/`start_column`, no `syntax`
-//! category, no `rendered`).
+//! `spec/grammar/diagnostics.md` section 1 (schema_version "1.1", category
+//! "syntax", `span` with start_col/end_col, mandatory `subject` key, `expected`
+//! as a list, derived `rendered` by the shared TCTL `rendered_text` helper),
+//! built from the same `Diagnostic` struct as `themis-lexer`.
+//! The `themis-diag` crate remains the TIR-pipeline envelope; both emit
+//! schema 1.1 JSON.
 
 mod ast;
 pub mod canonical;
@@ -24,7 +24,9 @@ pub use canonical::canonical_text;
 pub use json::{parse as parse_json, stringify as stringify_json, Json};
 pub use parser::{parse_module, ParseResult, MAX_NESTING_DEPTH};
 pub use symbols::{collect_symbols, symbols_to_json, Symbol, SymbolKind};
-pub use themis_lexer::{Diagnostic, Remediation, RemediationSpan, Span};
+pub use themis_lexer::{
+    rendered_text, Diagnostic, Remediation, RemediationSpan, Span, DIAGNOSTIC_SCHEMA_VERSION,
+};
 
 /// Decode a STRING token text including quotes: `u{HEX}` becomes the Unicode
 /// scalar value, every other character is literal. Malformed or defensive

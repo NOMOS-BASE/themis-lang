@@ -437,8 +437,8 @@ fn check_bytes_accepts_canonical_and_rejects_non_canonical() {
     with_newline.push(b'\n');
     let error = check_bytes("sample.json", &with_newline).unwrap_err();
     assert_eq!(error.code, DiagnosticCode::Tir18);
-    assert_eq!(error.range.start_byte, 0);
-    assert_eq!(error.range.end_byte, with_newline.len() as u64);
+    assert_eq!(error.span.start_byte, 0);
+    assert_eq!(error.span.end_byte, with_newline.len() as u64);
 }
 
 // ---- schema 0.0.5 validation rules ---------------------------------------
@@ -2146,4 +2146,37 @@ fn switch_irrefutable_record_arm_followed_by_wildcard_accepted() {
     let arms = r#"[{"args":[],"fields":[{"name":"num","pattern":{"kind":"wildcard"}},{"name":"tag","pattern":{"kind":"wildcard"}}],"pattern_kind":"record","record_name":"card","target":"b1"},{"args":[],"pattern_kind":"wildcard","target":"b1"}]"#;
     let document = record_switch_document(arms, VALID_FIELD_INSTRUCTION);
     assert!(validate_document(&document).is_empty());
+}
+
+#[test]
+fn pipeline_diagnostic_renders_schema_1_1_envelope() {
+    let bytes = b"{";
+    let error = check_bytes("sample.json", bytes).unwrap_err();
+    assert_eq!(error.schema_version, "1.1");
+    assert_eq!(error.code, DiagnosticCode::Tir18);
+    assert_eq!(error.category, themis_diag::Category::Tir);
+    assert_eq!(error.severity, themis_diag::Severity::Error);
+    assert_eq!(error.subject, None);
+    assert_eq!(error.span.file, "sample.json");
+    assert_eq!(error.span.start_line, 1);
+    assert_eq!(error.span.start_col, 1);
+    assert_eq!(error.span.end_byte, bytes.len() as u64);
+    assert_eq!(
+        error.rendered,
+        themis_diag::rendered_text(
+            error.code.as_str(),
+            &error.span,
+            &error.expected,
+            &error.actual
+        )
+    );
+    assert!(error
+        .rendered
+        .starts_with("line 1:1: TIR-18: expected canonical JCS bytes, found "));
+    let json = error.to_json();
+    assert!(json.contains("\"schema_version\":\"1.1\""));
+    assert!(json.contains("\"category\":\"tir\""));
+    assert!(json.contains("\"subject\":null"));
+    assert!(json.contains("\"rendered\":\"line 1:1: TIR-18: expected canonical JCS bytes, found "));
+    assert!(!json.contains('\n'));
 }

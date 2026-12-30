@@ -2456,7 +2456,7 @@ mod tests {
         assert_eq!(
             diag.rendered,
             format!(
-                "line {}:{}: expected do, found newline",
+                "line {}:{}: SYN-EXPECTED-KEYWORD: expected do, found newline",
                 diag.span.start_line, diag.span.start_col
             )
         );
@@ -2534,7 +2534,7 @@ mod tests {
         assert_eq!(result.diagnostics.len(), 1, "{:?}", result.diagnostics);
         let diag = result.diagnostics[0].clone();
         assert_eq!(diag.code, "SYN-NESTING-DEPTH");
-        assert_eq!(diag.schema_version, "1.0");
+        assert_eq!(diag.schema_version, "1.1");
         assert_eq!(diag.severity, "error");
         assert_eq!(diag.category, "syntax");
         assert_eq!(diag.expected, vec!["nesting depth at most 128".to_string()]);

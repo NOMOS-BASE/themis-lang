@@ -141,14 +141,114 @@ fn differential_record_is_deterministic_and_canonical() {
     let canonical = canonical_json(&parsed).expect("canonical JSON");
     assert_eq!(String::from_utf8(canonical).unwrap(), first);
     assert!(first.starts_with(
-        "{\"agree\":true,\"compiler\":\"pass\",\"fixture\":\"TIR-01.json\",\"obligations\":{"
+        "{\"agree\":true,\"compiler\":\"pass\",\"diagnostics\":[],\"fixture\":\"TIR-01.json\",\"obligations\":{"
     ));
     assert!(first.contains("\"ruleset\":\"themis-verify.obligations.v1\""));
     assert!(first.contains("\"ruleset_version\":\"0.0.1\""));
-    assert!(first.contains("\"schema_version\":\"0.0.5\""));
+    assert!(first.contains("\"schema_version\":\"1.1\""));
+    assert!(first.contains("\"tir_schema_version\":\"0.0.5\""));
     assert!(first.contains("\"verifier\":\"pass\"}"));
     assert!(!first.contains('\n'));
     assert!(!first.contains("\"absent\""));
+}
+
+#[test]
+fn failed_report_carries_a_registered_schema_1_1_diagnostic() {
+    for (name, code) in [
+        ("TIR-N01.json", "TIR-21"),
+        ("TIR-N02.json", "TIR-18"),
+        ("TIR-N03.json", "TIR-20"),
+        ("TIR-N06.json", "TIR-22"),
+    ] {
+        let bytes = read_fixture(name);
+        let report = verify_bytes(&bytes);
+        assert_eq!(report.diagnostics.len(), 1, "{}", name);
+        let diagnostic = &report.diagnostics[0];
+        assert_eq!(diagnostic.code.as_str(), code, "{}", name);
+        assert_eq!(diagnostic.schema_version, "1.1");
+        assert_eq!(diagnostic.category, themis_diag::Category::Tir);
+        assert_eq!(diagnostic.severity, themis_diag::Severity::Error);
+        assert_eq!(diagnostic.span.file, "");
+        assert_eq!(diagnostic.span.start_byte, 0);
+        assert_eq!(diagnostic.span.end_byte, bytes.len() as u64);
+        assert_eq!(diagnostic.span.start_line, 1);
+        assert_eq!(diagnostic.span.start_col, 1);
+        assert_eq!(
+            diagnostic.rendered,
+            themis_diag::rendered_text(
+                diagnostic.code.as_str(),
+                &diagnostic.span,
+                &diagnostic.expected,
+                &diagnostic.actual
+            ),
+            "{}",
+            name
+        );
+        let entry = themis_diag::lookup(code).expect("code is in the diagnostics registry");
+        assert_eq!(entry.category, themis_diag::Category::Tir);
+    }
+}
+
+#[test]
+fn passing_report_has_no_diagnostics() {
+    for index in 1..=36 {
+        let name = format!("TIR-{:02}.json", index);
+        let report = verify_bytes(&read_fixture(&name));
+        assert!(report.diagnostics.is_empty(), "{}", name);
+    }
+}
+
+#[test]
+fn differential_record_fail_json_carries_diagnostics_and_schema_1_1() {
+    let bytes = read_fixture("TIR-N01.json");
+    let line = compare_bytes("TIR-N01.json", &bytes).to_json_line();
+    let parsed = parse_json_strict(line.as_bytes()).expect("record parses");
+    let map = parsed.as_object().expect("record object");
+    assert_eq!(
+        map.get("schema_version").and_then(|v| v.as_str()),
+        Some("1.1")
+    );
+    assert_eq!(
+        map.get("tir_schema_version").and_then(|v| v.as_str()),
+        Some("0.0.5")
+    );
+    let diagnostics = map
+        .get("diagnostics")
+        .and_then(|v| v.as_array())
+        .expect("diagnostics array");
+    assert_eq!(diagnostics.len(), 1);
+    let diagnostic = diagnostics[0].as_object().expect("diagnostic object");
+    assert_eq!(
+        diagnostic.get("code").and_then(|v| v.as_str()),
+        Some("TIR-21")
+    );
+    assert_eq!(
+        diagnostic.get("category").and_then(|v| v.as_str()),
+        Some("tir")
+    );
+    assert_eq!(
+        diagnostic.get("severity").and_then(|v| v.as_str()),
+        Some("error")
+    );
+    assert_eq!(
+        diagnostic.get("schema_version").and_then(|v| v.as_str()),
+        Some("1.1")
+    );
+    let span = diagnostic
+        .get("span")
+        .and_then(|v| v.as_object())
+        .expect("span object");
+    assert_eq!(
+        span.get("file").and_then(|v| v.as_str()),
+        Some("TIR-N01.json")
+    );
+    assert_eq!(span.get("start_line").and_then(|v| v.as_i64()), Some(1));
+    assert_eq!(span.get("start_col").and_then(|v| v.as_i64()), Some(1));
+    assert!(diagnostic
+        .get("rendered")
+        .and_then(|v| v.as_str())
+        .expect("rendered")
+        .starts_with("line 1:1: TIR-21: found "));
 }
 
 #[test]

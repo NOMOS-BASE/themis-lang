@@ -592,7 +592,7 @@ fn invalid_escape_raw_u_open_at_eof() {
 fn invalid_escape_payload_fields() {
     let result = out("\"u{12a}\"");
     let diag = &result.diagnostics[0];
-    assert_eq!(diag.schema_version, "1.0");
+    assert_eq!(diag.schema_version, "1.1");
     assert_eq!(diag.severity, "error");
     assert_eq!(diag.category, "syntax");
     assert_eq!(
@@ -776,14 +776,14 @@ fn diagnostic_to_json_fields_and_no_newline() {
     let result = out("\"u{12a}\"\n");
     let diag = &result.diagnostics[0];
     let json = diag.to_json();
-    assert!(json.contains("\"schema_version\":\"1.0\""));
+    assert!(json.contains("\"schema_version\":\"1.1\""));
     assert!(json.contains("\"code\":\"SYN-INVALID-ESCAPE\""));
     assert!(json.contains("\"severity\":\"error\""));
     assert!(json.contains("\"category\":\"syntax\""));
     assert!(json.contains("\"file\":\"test.themis\""));
     assert!(json.contains("\"start_col\":"));
     assert!(json.contains("\"end_col\":"));
-    assert!(json.contains("\"rendered\":\"line 1:2: expected "));
+    assert!(json.contains("\"rendered\":\"line 1:2: SYN-INVALID-ESCAPE: expected "));
     assert!(!json.contains('\n'));
 
     let actual_pos = json.find("\"actual\":").unwrap();
@@ -797,6 +797,7 @@ fn diagnostic_to_json_fields_and_no_newline() {
     let schema_pos = json.find("\"schema_version\":").unwrap();
     let severity_pos = json.find("\"severity\":").unwrap();
     let span_pos = json.find("\"span\":").unwrap();
+    let subject_pos = json.find("\"subject\":").unwrap();
     assert!(actual_pos < category_pos);
     assert!(category_pos < code_pos);
     assert!(code_pos < constraints_pos);
@@ -807,6 +808,8 @@ fn diagnostic_to_json_fields_and_no_newline() {
     assert!(rendered_pos < schema_pos);
     assert!(schema_pos < severity_pos);
     assert!(severity_pos < span_pos);
+    assert!(span_pos < subject_pos);
+    assert!(json.contains("\"subject\":null"));
 }
 
 #[test]
@@ -823,7 +826,7 @@ fn excluded_construct_payload_and_json() {
     );
     assert_eq!(
         diag.rendered,
-        "line 1:1: expected no production accepts this word; identifiers cannot use it, found macro"
+        "line 1:1: SYN-EXCLUDED-CONSTRUCT: expected no production accepts this word; identifiers cannot use it, found macro"
     );
     let json = diag.to_json();
     assert!(json.contains("\"code\":\"SYN-EXCLUDED-CONSTRUCT\""));
@@ -841,6 +844,6 @@ fn rendered_format_uses_start_line_and_col() {
     assert_eq!(diag.span.start_col, 3);
     assert_eq!(
         diag.rendered,
-        "line 2:3: expected ( ) { } , : = -> . [ ] < >, found ;"
+        "line 2:3: SYN-DISALLOWED-TOKEN: expected ( ) { } , : = -> . [ ] < >, found ;"
     );
 }

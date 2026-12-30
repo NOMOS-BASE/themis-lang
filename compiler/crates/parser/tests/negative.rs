@@ -32,7 +32,7 @@ fn check(source: &[u8], expected_code: &str) -> Vec<Diagnostic> {
             "code {} is not in the diagnostics.md template table",
             diagnostic.code
         );
-        assert_eq!(diagnostic.schema_version, "1.0");
+        assert_eq!(diagnostic.schema_version, "1.1");
         assert_eq!(diagnostic.severity, "error");
         assert_eq!(diagnostic.category, "syntax");
         assert!(

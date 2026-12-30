@@ -270,7 +270,7 @@ fn mono_non_generic_program_empty_specializations_and_default_caps() {
     assert!(result.ok);
     let json = document_json(&result);
     assert!(json.contains(DEFAULT_CAPS_JSON));
-    assert!(json.ends_with("\"schema_version\":\"1.0\",\"specializations\":[]}"));
+    assert!(json.ends_with("\"schema_version\":\"1.1\",\"specializations\":[]}"));
     assert!(result.specializations.is_empty());
 }
 

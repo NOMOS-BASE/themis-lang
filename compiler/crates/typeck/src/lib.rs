@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use themis_parser::{Diagnostic, Module};
+use themis_parser::Module;
 
 pub mod budget;
 mod call;
@@ -45,6 +45,7 @@ pub use budget::{
 pub use coherence::{check_generation_coherence, ImplHead};
 pub use json::document_json;
 pub use mono::SpecializationEntry;
+pub use themis_parser::{rendered_text, Diagnostic};
 pub use ty::{type_text, Prim, Ty};
 pub use typed::{
     check_module_typed, TypedArm, TypedBindingKind, TypedCallTarget, TypedCheck, TypedDeclaration,

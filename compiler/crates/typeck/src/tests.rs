@@ -25,7 +25,7 @@ pub(crate) fn assert_code(items: &str, code: &str) {
     );
     for d in &r.diagnostics {
         assert_eq!(d.category, "type");
-        assert_eq!(d.schema_version, "1.0");
+        assert_eq!(d.schema_version, "1.1");
         assert_eq!(d.severity, "error");
         assert!(!d.expected.is_empty() && !d.actual.is_empty() && !d.constraints.is_empty());
         assert!(d.rendered.starts_with("line ") && d.rendered.is_ascii());
@@ -312,7 +312,7 @@ fn determinism_json_byte_identical() {
     assert!(json.contains(
         "\"modules\":[{\"generation_id\":\"1\",\"module_id\":\"themis.test.m\",\"module_name\":\"t\"}]"
     ));
-    assert!(json.ends_with("\"ok\":true,\"schema_version\":\"1.0\",\"specializations\":[]}"));
+    assert!(json.ends_with("\"ok\":true,\"schema_version\":\"1.1\",\"specializations\":[]}"));
 }
 
 #[test]

@@ -20,10 +20,14 @@ fn expected_failure(message: &str) -> i32 {
     1
 }
 
-fn check_document(path: &str) -> i32 {
+fn check_document(path: &str, json_mode: bool) -> i32 {
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
         Err(error) => {
+            if json_mode {
+                eprintln!("tir-check: cannot read document: {}", error);
+                return 2;
+            }
             println!("ERROR {}: cannot read document: {}", path, error);
             return 1;
         }
@@ -32,7 +36,15 @@ fn check_document(path: &str) -> i32 {
         Ok(checked) => {
             match canonical_json(&checked.digest_record.to_value()) {
                 Ok(canonical) => {
-                    println!("{}", String::from_utf8_lossy(&canonical));
+                    let digest = String::from_utf8_lossy(&canonical);
+                    if json_mode {
+                        println!(
+                            "{{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{},\"ok\":true,\"schema_version\":\"1.1\"}}",
+                            digest
+                        );
+                    } else {
+                        println!("{}", digest);
+                    }
                 }
                 Err(error) => {
                     println!("ERROR {}: cannot render digest record: {}", path, error);
@@ -42,7 +54,15 @@ fn check_document(path: &str) -> i32 {
             0
         }
         Err(diagnostic) => {
-            println!("{} {}", diagnostic.code.as_str(), diagnostic.message());
+            if json_mode {
+                println!(
+                    "{{\"diagnostic_codes\":[\"{}\"],\"diagnostics\":[{}],\"ok\":false,\"schema_version\":\"1.1\"}}",
+                    diagnostic.code.as_str(),
+                    diagnostic.to_json()
+                );
+            } else {
+                println!("{} {}", diagnostic.code.as_str(), diagnostic.message());
+            }
             1
         }
     }
@@ -51,10 +71,13 @@ fn check_document(path: &str) -> i32 {
 fn run() -> i32 {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.len() == 2 && args[0] == "--document" {
-        return check_document(&args[1]);
+        return check_document(&args[1], false);
+    }
+    if args.len() == 3 && args[0] == "--document" && args[2] == "--json" {
+        return check_document(&args[1], true);
     }
     if args.len() != 1 {
-        eprintln!("usage: tir-check <fixtures-dir> | tir-check --document <file>");
+        eprintln!("usage: tir-check <fixtures-dir> | tir-check --document <file> [--json]");
         return 2;
     }
     let dir = Path::new(&args[0]);
@@ -172,8 +195,8 @@ fn run() -> i32 {
                         println!(
                             "FAIL {}: digest record mismatch: expected {}, actual {}",
                             name,
-                            diagnostic.expected.unwrap_or_default(),
-                            diagnostic.actual.unwrap_or_default()
+                            diagnostic.expected.join(" or "),
+                            diagnostic.actual
                         );
                         failures += 1;
                     }

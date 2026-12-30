@@ -4,10 +4,11 @@
 //! Deterministic lexer for THEMIS grammar v0.0.23 (candidate C2 kw-record-delimited).
 //!
 //! Diagnostics use the D-12 JSON diagnostic shape of `spec/grammar/diagnostics.md`
-//! section 1 (schema_version "1.0", category "syntax", `span` with start_col/end_col,
-//! `expected` as a list, derived `rendered`). The `themis-diag` crate was NOT used and
-//! no codes were added to it: its `Diagnostic` shape differs from D-12
-//! (schema_version 0.0.1, `range`/`start_column`, no `syntax` category, no `rendered`).
+//! section 1 (schema_version "1.1", category "syntax", `span` with start_col/end_col,
+//! mandatory `subject` key (null when there is no symbol subject), `expected` as a
+//! list, derived `rendered` by the single TCTL formula `rendered_text`). The
+//! `themis-diag` crate remains the TIR-pipeline envelope (its own `Diagnostic`
+//! type); both emit schema 1.1 JSON.
 //!
 //! SYN codes used, exact names from diagnostics.md v0.0.23:
 //! - SYN-NON-ASCII-CHARACTER (byte 0x80..=0xFF)
@@ -29,6 +30,8 @@ mod diagnostic;
 mod lexer;
 mod tokens;
 
-pub use diagnostic::{Diagnostic, Remediation, RemediationSpan};
+pub use diagnostic::{
+    rendered_text, Diagnostic, Remediation, RemediationSpan, DIAGNOSTIC_SCHEMA_VERSION,
+};
 pub use lexer::lex;
 pub use tokens::{LexOutput, Span, Token, TokenKind};

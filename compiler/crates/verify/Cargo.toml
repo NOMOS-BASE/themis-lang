@@ -12,4 +12,5 @@ name = "tir-verify"
 path = "src/main.rs"
 
 [dependencies]
+themis-diag = { path = "../diag" }
 themis-tir = { path = "../tir" }
