@@ -9,7 +9,7 @@
   `tir-check`, built in release mode by the runner.
 - Registry schema version read at run time from
   `spec/diagnostics/registry.json` (`1.2` at this run). TIR schema and
-  canonical form versions read from `spec/tir/themis-tir-schema.md` (`0.0.6`
+  canonical form versions read from `spec/tir/themis-tir-schema.md` (`0.0.7`
   at this run).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
 
@@ -123,16 +123,13 @@ obligations: proven}`.
 
 ## Limitations and gaps
 
-- `positive/region_alloc_borrow` is checked but not lowered: the lowerer
-  emits `borrow rr` with the region block handle `rr`, and the TIR validator
-  rejects it with TIR-22 `borrow region "rr" is not a declared lifetime
-  parameter` (`compiler/crates/tir-lower/src/lower.rs:59-64` and
-  `compiler/crates/tir/src/validate.rs:1313`). This is a lowerer/validator
-  gap tracked in the suite comment thread.
-- Legacy effect names `io`, `state`, `heap` are accepted by the parser
-  (`compiler/crates/parser/src/parser.rs:48,938`) and flow into TIR, where
-  the closed effect set rejects them (TIR-21, `compiler/crates/tir/src/validate.rs:132`);
-  the suite uses only closed effect keywords.
+- `positive/region_alloc_borrow` is lowered and validated under TIR 0.0.7
+  (F12 closed the borrow-region rule): `borrow rr` on the region block handle
+  `rr` lowers, `tir-check --document` accepts it, and the fixture asserts
+  `lower: ok` plus the `incomplete` region coverage markers.
+- Legacy effect names `io`, `state`, `heap` are rejected by the parser after
+  F13 with `SYN-UNKNOWN-EFFECT`; the closed effect set is the only accepted
+  spelling and this suite uses only closed effect keywords.
 - The four library-only registry codes named in `FEATURE-MAP.md` have no CLI
   source form; the suite does not claim to cover them.
 

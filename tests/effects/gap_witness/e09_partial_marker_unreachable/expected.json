@@ -1,8 +1,0 @@
-{
-  "codes": [],
-  "lower": "reject",
-  "lower_contains": "indirect call through a function value",
-  "lower_rc": 2,
-  "note": "WP-08 gap: the typed model marks this function capabilities=incomplete obligations=partial, but lowering rejects indirect calls, so a partial marker cannot appear in TIR JSON",
-  "ok": true
-}

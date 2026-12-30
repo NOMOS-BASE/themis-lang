@@ -19,7 +19,7 @@ Fixture paths are relative to `tests/effects/`.
 | Capability linearity | negative/n10_capability_double_use, n11_capability_copy_without_move, n12_capability_leak_unconsumed |
 | Capability moved between bindings | positive/e07_capability_moved_between_bindings |
 | Coverage marker absent vs incomplete | positive/e08_absent_vs_incomplete_markers, positive/e02_effect_none_empty, positive/e01_subset_call |
-| Partial capability analysis marker | gap_witness/e09_partial_marker_unreachable (typed marker unreachable in TIR; see RESULTS) |
+| Partial capability analysis marker | positive/e09_partial_marker_incomplete_markers (low_level and dispatch functions lower with coverage `incomplete`; resolved gap witness e09) |
 | Failed static capability never downgraded to runtime check | negative/n16_static_capability_not_downgraded |
 
 ## Diagnostic codes emitted by fixtures

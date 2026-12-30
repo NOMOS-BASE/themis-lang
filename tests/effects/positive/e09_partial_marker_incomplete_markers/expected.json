@@ -1,0 +1,25 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "note": "WP-08 gap closed in TIR 0.0.7: low_level and dispatch functions stay in module.functions and carry coverage incomplete markers",
+  "ok": true,
+  "tir": {
+    "function_coverage": {
+      "call_dispatch": {
+        "capabilities": "incomplete",
+        "effects": "incomplete"
+      },
+      "raw": {
+        "capabilities": "incomplete",
+        "effects": "incomplete",
+        "regions": "incomplete"
+      },
+      "target": {
+        "capabilities": "absent",
+        "effects": "absent"
+      }
+    },
+    "module_low_level": true,
+    "no_runtime_checks": true
+  }
+}

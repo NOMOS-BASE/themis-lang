@@ -7,7 +7,7 @@
 - Binaries: `themis-check`, `themis-lower`, `tir-check` (release, built by the
   runner).
 - Registry schema `1.2` from `spec/diagnostics/registry.json`; TIR schema and
-  canonical form `0.0.6` from `spec/tir/themis-tir-schema.md`.
+  canonical form `0.0.7` from `spec/tir/themis-tir-schema.md`.
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
 
 ## Replay
@@ -19,19 +19,19 @@ python3 tests/effects/run_effects_suite.py
 ## Result
 
 ```
-ALL 25 CASES PASS
+ALL 26 CASES PASS
 ```
 
-Two consecutive runs ended with `ALL 25 CASES PASS`, exit code 0. Each
+Two consecutive runs ended with `ALL 26 CASES PASS`, exit code 0. Each
 fixture runs `themis-check` twice and lowered fixtures run `themis-lower
 --json` twice; stdout, stderr and exit codes were identical between runs.
 
 | Group | Cases | Pass | Fail |
 |---|---:|---:|---:|
-| positive | 8 | 8 | 0 |
+| positive | 9 | 9 | 0 |
 | negative | 16 | 16 | 0 |
 | gap_witness | 1 | 1 | 0 |
-| total | 25 | 25 | 0 |
+| total | 26 | 26 | 0 |
 
 Every expected and emitted code is in the registry with matching category and
 severity; every check document carries the registry schema version; every
@@ -52,43 +52,33 @@ lowered document was validated by `tir-check --document`.
 | TIR records capability coverage markers distinguishing absent from incomplete | positive/e02_effect_none_empty and e08 show function coverage `absent`; e01/e03/e04/e05/e06/e07 show `present` and `obligations: proven`; every lowered region carries `incomplete` (e08 asserts both markers in one document) |
 | Derivation record, rights subset, parent link, root grant | positive/e03_capability_grant_boundary (`capability_grants`), positive/e04/e05/e06 (`capability_derives`: capability, parent, rights) |
 | A failed static capability check is never downgraded to a runtime check | negative/n16_static_capability_not_downgraded: check exits 1 with CAP-ABSENT and its output contains neither `rc.` nor `runtime_check` |
-| Partial analysis marker in TIR JSON | gap_witness/e09_partial_marker_unreachable: see gaps below |
+| Partial analysis marker in TIR JSON | positive/e09_partial_marker_incomplete_markers: lowered low_level function `raw` carries `{effects, capabilities, regions}` all `incomplete`, dispatch function `call_dispatch` carries `effects` and `capabilities` `incomplete`, and the normal function `target` stays `absent` (former gap witness gap_witness/e09_partial_marker_unreachable, resolved in TIR 0.0.7) |
 
 ## TIR inspection notes
 
 - `themis-lower --json` emits `functions[].effects` in declared order and
-  `functions[].coverage = {effects, capabilities, obligations}`. `effects` and
-  `capabilities` are from `{absent, present, incomplete}`; `obligations` is
-  from `{proven, absent, partial}` (TIR schema 0.0.6 section 1.8).
+  `functions[].coverage = {effects, capabilities, regions}` plus optional
+  `obligations`. `effects`, `capabilities` and `regions` are from `{absent,
+  present, incomplete}`; `obligations` is from `{proven, absent, partial}`
+  (TIR schema 0.0.7 section 1.8).
 - Lowered regions always carry `{effects: incomplete, capabilities: incomplete}`;
   `e08_absent_vs_incomplete_markers` checks both the function `absent` markers
   and the region `incomplete` markers in the same lowered document.
+- `e09_partial_marker_incomplete_markers` checks the function-level
+  `incomplete` markers: all three markers on a `low_level` function, `effects`
+  and `capabilities` on a `dispatch` function, and `absent` on a plain
+  function in the same document.
 - No lowered fixture produced a `runtime_checks` entry, which is expected:
   static effect and capability checks are not runtime checks.
 
-## Gaps found while building this suite
+## Gap witness status after TIR 0.0.7
 
-- **Function-level partial/incomplete capability marker is unreachable from
-  the CLI.** The typed model sets `capabilities=incomplete` and
-  `obligations=partial` only when the function is inside a `low_level` block
-  (`compiler/crates/typeck/src/capability.rs:574,1354`) or contains an
-  indirect call (`capability.rs:1354`). Typed lowering skips `low_level` blocks
-  (`compiler/crates/typeck/src/typed.rs:937-941`,
-  `compiler/crates/tir-lower/src/lower.rs:59-64`) and rejects indirect calls
-  (`compiler/crates/tir-lower/src/lower.rs:2028`). So `themis-lower --json`
-  can only emit `absent`/`present`/`proven` on functions. This is witnessed by
-  `gap_witness/e09_partial_marker_unreachable`, and the schema side is covered
-  by the spec fixture TIR-43.
-- **Low-level function bodies are omitted from TIR silently.** A module with
-  a normal function plus a `low_level` function keeps only the normal function
-  in `module.functions` (`lower.rs:59-64` drops the whole block); a module
-  whose only functions are inside a `low_level` block fails lowering with
-  `TIR schema requires at least one function in module.functions`
-  (`lower.rs:978`). This is a lowerer gap reported in the suite comment
-  thread.
-- **Legacy effect keywords.** `io`, `state`, `heap` are no longer accepted by
-  the parser after F13 (`SYN-UNKNOWN-EFFECT`); the closed effect set is the
-  only accepted spelling. This suite uses only the closed keywords.
+| Witness | Before | Status at this revision |
+|---|---|---|
+| Function-level partial/incomplete coverage marker unreachable from the CLI | gap (`gap_witness/e09_partial_marker_unreachable`, lowering rejected indirect calls and dropped `low_level` blocks; schema side was spec fixture TIR-43) | resolved: `low_level` and `dispatch` functions stay in `module.functions` and carry `incomplete` markers; converted to positive case `positive/e09_partial_marker_incomplete_markers` |
+| Low-level function bodies omitted from TIR silently | gap (only normal functions kept; a `low_level`-only module failed lowering) | resolved: `low_level` functions stay in `module.functions` with the `low_level` marker; covered by `positive/e09_partial_marker_incomplete_markers` |
+| Call through a function value (fn pointer parameter) | rejected by lowering | remaining limitation, not a TIR 0.0.7 coverage gap: TIR has no instruction for a fn-value indirect call. Kept as `gap_witness/e09_fn_value_indirect_call_lower_reject` (lower rc=2, message `indirect call through a function value`); the partial coverage marker gap itself is closed above |
+| Legacy effect keywords | `io`, `state`, `heap` were accepted by the parser before F13 | resolved by F13: parser rejects them with `SYN-UNKNOWN-EFFECT`; the closed effect set is the only accepted spelling |
 
 Every tracked file in this suite is ASCII and free of repository-internal
 markers.

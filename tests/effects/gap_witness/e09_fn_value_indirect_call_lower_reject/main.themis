@@ -1,4 +1,4 @@
-module m id "themis.efx.gap_witness.e09_partial_marker_unreachable" generation 1 aliasing tree_borrows do
+module m id "themis.efx.gap_witness.e09_fn_value_indirect_call_lower_reject" generation 1 aliasing tree_borrows do
   capability fs filesystem
   grant fs at boundary main
   fn call_fn (g: fn (capability fs) -> Int, c: capability fs) -> Int effects none do

@@ -1,4 +1,4 @@
-module m id "themis.err.gap_witness.g01_propagate_conversion_lower_reject" generation 1 aliasing tree_borrows do
+module m id "themis.err.positive.er13_propagate_conversion_relation" generation 1 aliasing tree_borrows do
   trait Convert [t] do
     fn convert_err () -> t effects none
   end

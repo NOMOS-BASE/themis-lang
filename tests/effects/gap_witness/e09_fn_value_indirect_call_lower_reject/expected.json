@@ -1,0 +1,8 @@
+{
+  "codes": [],
+  "lower": "reject",
+  "lower_contains": "indirect call through a function value",
+  "lower_rc": 2,
+  "note": "Remaining limitation after TIR 0.0.7: a call through a function value has no TIR instruction, so lowering rejects it with rc=2. The partial coverage marker gap itself is closed and witnessed by positive/e09_partial_marker_incomplete_markers.",
+  "ok": true
+}

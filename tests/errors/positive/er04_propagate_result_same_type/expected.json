@@ -8,7 +8,7 @@
     ],
     "failure_path_count": 0,
     "no_runtime_checks": true,
-    "note": "D-16 category 1: TIR 0.0.6 carries no arm failure_path record for the propagation edge (gap witness g02)",
+    "note": "D-16 category 2: TIR 0.0.7 propagate carries conversion_relation_id and path_id; failure_path is required only on err/none switch arms (see er14)",
     "propagate_relation_ids": [
       "rel_Text_Text"
     ]

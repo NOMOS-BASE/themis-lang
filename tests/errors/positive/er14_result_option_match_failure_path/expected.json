@@ -1,0 +1,10 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "note": "WP-09 gap closed in TIR 0.0.7: Result and Option match arms lower with failure_path records on the err and none arms (two failure paths in one document)",
+  "ok": true,
+  "tir": {
+    "failure_path_count": 2,
+    "no_runtime_checks": true
+  }
+}

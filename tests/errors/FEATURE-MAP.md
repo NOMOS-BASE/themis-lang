@@ -16,7 +16,7 @@ Fixture paths are relative to `tests/errors/`.
 | Propagation on Option | positive/er05_propagate_option |
 | Propagation operand must be Result/Option | negative/n06_propagate_on_int_operand, n07_propagate_on_record_operand |
 | Propagation return-type match | negative/n08_propagate_result_in_int_function, n09_propagate_result_in_option_function, n10_propagate_option_in_result_function, n11_propagate_option_element_mismatch |
-| Propagation with conversion relation | gap_witness/g01_propagate_conversion_lower_reject (check accepts; lower rejected, see RESULTS) |
+| Propagation with conversion relation | positive/er13_propagate_conversion_relation (declared Text->Int relation lowers with propagate node, conversion_relation_id and path_id; resolved gap witness g01) |
 | Declared conversion relation accepted | positive/er06_convert_declared_relation |
 | Conversion relation missing / ambiguous / transitive / blanket | negative/n12_conversion_missing, n13_conversion_ambiguous, n14_conversion_transitive_chain, n15_conversion_blanket |
 | Conversion only on failure path | negative/n16_conversion_not_failure_path |
@@ -27,7 +27,7 @@ Fixture paths are relative to `tests/errors/`.
 | Invalid or missing panic class | negative/n20_panic_invalid_class, n21_panic_missing_class |
 | Panic never on the Result channel | negative/n22_panic_not_on_result_channel |
 | Result arity and return mismatch | negative/n23_result_arity_mismatch, n24_plain_return_mismatch |
-| Failure-path records in TIR | gap_witness/g02_failure_path_records_absent (zero records; see RESULTS) |
+| Failure-path records in TIR | positive/er01, er02, er03 (err/none arm carries failure_path, count 1), positive/er14_result_option_match_failure_path (count 2: Result err arm and Option none arm; resolved gap witness g02) |
 
 ## Diagnostic codes emitted by fixtures
 

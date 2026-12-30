@@ -2,11 +2,11 @@
 
 ## Recorded run
 
-- Date: 2026-12-31 (Asia/Ho_Chi_Minh), Stage B re-baseline on TIR schema 0.0.6
+- Date: 2026-12-31 (Asia/Ho_Chi_Minh), F14 re-baseline on TIR schema 0.0.7
 - Command: `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/tir/run_tir_suite.py`
 - Fixture count: 46 (`find tests/tir -name expected.json | wc -l` = 46)
 - Expected versions: read dynamically from `spec/tir/themis-tir-schema.md` at
-  run time (`schema=0.0.6 canonical=0.0.6` on this run). A missing or
+  run time (`schema=0.0.7 canonical=0.0.7` on this run). A missing or
   unreadable schema artifact or missing header line aborts the run with a
   `FAIL:` message.
 
@@ -19,11 +19,23 @@
 | negative | 16 | 16 | 0 |
 | total | 46 | 46 | 0 |
 
-The runner exits 0 and prints `ALL 46 FIXTURES PASS`.
+The runner exits 0 and prints `ALL 46 FIXTURES PASS`. Two consecutive runs
+produced the same result.
 
-## Stage B fixture re-baseline
+## TIR 0.0.7 re-baseline
 
-The 0.0.6 schema closes the effect keyword set and adds named lifetime
+Under TIR 0.0.7 (F12 `be9b6c0`, F13 `18208cc`) all 46 fixtures lower, print
+and round-trip without fixture edits: the runner reads the schema/canonical
+version pair from the spec, the tracked per-fixture `expected.json` files hold
+symbols/codes rather than version strings, and the negative TIR documents are
+rebuilt from the current lowering output through their schema-neutral
+`mutation` (the tracked `document.json` files stay as historical inputs).
+Fixture count is unchanged at 46; the F12/F13 test additions live in the
+compiler crates and in tests/ownership, tests/effects and tests/errors.
+
+## Stage B fixture re-baseline (0.0.6, kept for history)
+
+The 0.0.6 schema closed the effect keyword set and added named lifetime
 parameters for borrow regions. Fixtures that used pre-v1.1 spellings were
 updated; no fixture was dropped and the expected symbol sets are unchanged:
 

@@ -1,4 +1,10 @@
 {
   "codes": [],
-  "ok": true
+  "lower": "ok",
+  "note": "WP-07 gap closed in TIR 0.0.7: borrow of the region block handle rr lowers and validates",
+  "ok": true,
+  "tir": {
+    "no_runtime_checks": true,
+    "region_coverage_incomplete": true
+  }
 }

@@ -13,7 +13,7 @@ sources.
 tests/diagnostics/cases/<category>/<CODE>.json      how to generate the code
 tests/diagnostics/snapshots/<category>/<CODE>.json  golden diagnostic snapshot
 tests/diagnostics/fixtures/*.themis                 small sources for Stage B codes
-tests/diagnostics/fixtures/tir_19_document.json     TIR-01 with a bad terminator (0.0.6)
+tests/diagnostics/fixtures/tir_19_document.json     TIR-01 with a bad terminator (0.0.7)
 tests/diagnostics/library-only.json                 codes with no CLI path
 tests/diagnostics/run_diagnostics_suite.py          runner (python3 stdlib)
 tests/diagnostics/RESULTS.md                        recorded run

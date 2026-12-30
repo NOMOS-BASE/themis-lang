@@ -1,0 +1,8 @@
+module m id "themis.err.positive.er14_result_option_match_failure_path" generation 1 aliasing tree_borrows do
+  fn fr (r: Result <Int, Text>) -> Result <Int, Text> effects none do
+    ret match r { ok(x) -> ok(x), err(e) -> err(e) }
+  end
+  fn fo (o: Option <Int>) -> Option <Int> effects none do
+    ret match o { some(x) -> some(x), none -> none }
+  end
+end

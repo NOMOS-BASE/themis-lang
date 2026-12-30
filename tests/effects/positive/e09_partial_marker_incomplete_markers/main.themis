@@ -1,0 +1,13 @@
+module m id "themis.efx.positive.e09_partial_marker_incomplete_markers" generation 1 aliasing tree_borrows do
+  export version 1 fn target (n: Int) -> Int effects none do
+    ret n add 1
+  end
+  low_level do
+    fn raw (x: Int) -> Int effects memory_mutate do
+      ret x
+    end
+  end
+  fn call_dispatch () -> Int effects none do
+    ret dispatch target(1)
+  end
+end

@@ -1,0 +1,16 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "note": "WP-09 gap closed in TIR 0.0.7: propagate on a declared Text->Int conversion relation lowers to a propagate node with conversion_relation_id and path_id, and tir-check accepts the document (no TIR-22)",
+  "ok": true,
+  "tir": {
+    "conversion_relation_ids": [
+      "rel_Text_Int"
+    ],
+    "failure_path_count": 0,
+    "no_runtime_checks": true,
+    "propagate_relation_ids": [
+      "rel_Text_Int"
+    ]
+  }
+}

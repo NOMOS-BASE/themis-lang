@@ -1,6 +1,0 @@
-{
-  "codes": [],
-  "lower": "ok",
-  "note": "declared Text->Int conversion propagate now lowers to valid TIR under TIR 0.0.7 (F12 closed the WP-09 gap)",
-  "ok": true
-}

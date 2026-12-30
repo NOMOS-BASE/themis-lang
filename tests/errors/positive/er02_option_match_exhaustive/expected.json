@@ -2,5 +2,9 @@
   "codes": [],
   "lower": "ok",
   "note": "exhaustive Option match now lowers under TIR 0.0.7 (F12 closed the WP-09 switch-pattern gap)",
-  "ok": true
+  "ok": true,
+  "tir": {
+    "failure_path_count": 1,
+    "no_runtime_checks": true
+  }
 }

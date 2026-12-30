@@ -2,5 +2,15 @@
   "codes": [],
   "lower": "ok",
   "note": "Result match with convert_to now lowers under TIR 0.0.7 (F12 closed the WP-09 switch-pattern gap)",
-  "ok": true
+  "ok": true,
+  "tir": {
+    "conversion_relation_ids": [
+      "rel_Text_Int"
+    ],
+    "convert_relation_ids": [
+      "rel_Text_Int"
+    ],
+    "failure_path_count": 1,
+    "no_runtime_checks": true
+  }
 }
