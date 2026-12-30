@@ -25,6 +25,43 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.32] - 2026-12-30
+
+Decision closure release. D-29 (record DR-ARCH-D29) fixes the two-tier execution model of the V1 profile at the change-frequency boundary: AOT native (LLVM) for L0–L3 and performance-critical code, validated bytecode on the verified VM whose interpreter is tier 0 for the dynamic tier L4 (hot-load, hot-reload and hot-swap), with the D-13 two-generation contract and memory model unchanged and no JIT, deoptimization or in-place swap in V1. No earlier decision is reopened and no language rule, grammar production, TIR schema version, canonical rule, diagnostic template or conformance suite changed.
+
+### Added
+
+- `docs/decisions/DR-ARCH-D29.md`: decision record D-29 with the five decision points, alternatives A1 to A3, test corpus (`VM-DEC-01`, `VM-DEC-02`, `VM-VAL-01`, `VM-VAL-02`, `VM-SEC-01`, `VM-DBG-01`, `VM-GEN-01`, `VM-OBJ-01`, `VM-FUZZ-01`, `VM-DIFF-01`), `not_applicable` agent task benchmark with reason, implementation cost, correctness and safety analysis, evidence link, blocked acceptance criteria and owner approval.
+- `docs/decisions/README.md`: D-29 registry row (GATE-A, `maintainer`).
+
+### Changed
+
+- `spec/architecture/themis-architecture-spec.md`: §8.1 and §8.2 state the two-tier execution model at the change-frequency boundary L0–L4, bytecode as the carrier of hot-load, hot-reload and hot-swap for L4 and the verified VM interpreter as tier 0, with the hot-swap contract of D-13 unchanged; §8.3 keeps JIT "MAY be added after verification" and out of V1; §18 states the Execution line as the two modes at the L0–L4 tiers; §19 lets the WP-12 bytecode container, validator and interpreter proceed before or in parallel with WP-11 without changing the Stage C gate; §24 and §25 record the closure; version header aligned to 0.0.32.
+- `spec/documentation-index.md`: §3 adds the D-29 DECIDED row (owner THEMIS-ARCH-LANG-001, reference record DR-ARCH-D29), §7 and §10 record the closure, §11 adds the 0.0.32 row; version header, release-set line and §1 inventory aligned to 0.0.32. The register now counts 76 DECIDED and 1 OPEN rows (O-15).
+- `docs/plan/build-plan.md`: the V1 target Execution row states the two execution modes at the L0–L4 change-frequency tiers of D-29; WP-12 names the interpreter as tier 0 and bytecode as the carrier of L4 hot-load, hot-reload and hot-swap and may proceed before or in parallel with WP-11 without changing its dependencies or GATE-05; revision history adds 0.0.3; header aligned to 0.0.3.
+- `docs/feature-roadmap.md`: the Native execution and verified VM row states the two-tier model and cites DR-ARCH-D29; release set aligned to 0.0.32.
+- `spec/grammar/` at version 0.0.32: the five grammar artifact headers aligned to the 0.0.32 release set and `conformance.json` carries `schema_version` 0.0.32 with the suite definitions unchanged.
+- `spec/compatibility/versioning-policy.md` §0 and §4 record the grammar artifact version 0.0.32 and a 0.0.32 revision row; `spec/language/themis-language-design-spec.md` §3.4 aligns the grammar artifact version reference and adds a 0.0.32 revision row; `spec/translation/themis-translation-spec.md` adds a 0.0.32 revision row; the `Version` headers of THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.32.
+- `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` aligned to release set 0.0.32 (decision register count updated to 76 DECIDED and 1 OPEN); `README.md` specification-set versions aligned to 0.0.32.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.32 |
+| Date | 2026-12-30 |
+| Change class | PATCH (compatible, decision closure and profile alignment) |
+| Approval | maintainer |
+
+- Release-set version: 0.0.32. Date: 2026-12-30.
+- Change class: PATCH (compatible). D-29 adds the execution tiering of the V1 profile and records it as DECIDED; no public surface is removed or altered incompatibly; D-02, D-13 and D-11 keep their status and value and the memory model is unchanged.
+- Incompatible changes: none. No earlier decision value or status changed; no grammar production, terminal, keyword, punctuation allowlist, typing rule, canonical rule, diagnostic template or conformance suite changed; the TIR schema and canonical form versions remain 0.0.5.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/architecture/themis-architecture-spec.md` (THEMIS-ARCH-LANG-001), `spec/grammar/themis-grammar-v1.md` (THEMIS-GRAMMAR-001), `spec/grammar/canonical-format.md` (THEMIS-GRAMMAR-CANON-001), `spec/grammar/conformance.md` (THEMIS-GRAMMAR-CONF-001), `spec/grammar/conformance.json`, `spec/grammar/diagnostics.md` (THEMIS-GRAMMAR-DIAG-001), `spec/grammar/grammar-reference.md` (THEMIS-GRAMMAR-REF-001), `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001), `spec/documentation-index.md` (THEMIS-INDEX-001), `spec/compatibility/versioning-policy.md` (THEMIS-VERSION-001); the `Version` headers of THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.32.
+- Conformance test IDs and acceptance criteria: `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass; D-29 cites `VM-DEC-01`, `VM-DEC-02`, `VM-VAL-01`, `VM-VAL-02`, `VM-SEC-01`, `VM-DBG-01`, `VM-GEN-01`, `VM-OBJ-01`, `VM-FUZZ-01` and `VM-DIFF-01`.
+- Decisions touched: D-29 added to the decision register as DECIDED (record DR-ARCH-D29); D-02, D-13 and D-11 unchanged.
+- Approval: approver role `maintainer`.
+
 ## [0.0.31] - 2026-12-30
 
 Documentation closure release. The Architecture Specification §23.1 now records OD-03, OD-05, OD-09, OD-10 and OD-11 as DECIDED by the records that already carried those decisions, removing the drift against the decision register of the Documentation Index. No decision value, normative clause, grammar production, TIR schema version, canonical rule, diagnostic template or conformance suite changed.

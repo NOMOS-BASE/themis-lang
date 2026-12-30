@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.0.31  
+**Version:** 0.0.32  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -402,16 +402,22 @@ Both projections MUST derive from the same canonical semantics. Both projections
 
 ### 8.1 Native execution
 
-Native ARM64 is the primary execution mode for application code and performance-critical workloads.
+The execution model is two-tier, and the boundary between AOT native execution and bytecode execution is the change-frequency boundary (D-29, record [DR-ARCH-D29](../../docs/decisions/DR-ARCH-D29.md)). Native ARM64 execution through LLVM is the primary execution mode for the tiers L0–L3 and for performance-critical code:
+
+- L0–L1 (boot and core, runtime services): AOT native, immutable; a change is delivered by blue-green replacement.
+- L2–L3 (standard library, framework): versioned AOT native modules; they change rarely and are replaced by blue-green deployment or a version switch.
+- L4 (business logic): bytecode, which changes frequently and is loaded and replaced by hot-load and hot-swap under the two generations of D-13.
 
 ### 8.2 Verified VM
 
-The verified VM is the execution engine for:
+The verified VM is the execution engine for the dynamic tier L4 and for:
 - Dynamic modules.
 - Untrusted extensions.
 - Rapidly changing agent-generated code.
 - Isolated execution.
 - Pre-native execution and validation.
+
+Bytecode is the carrier of hot-load, hot-reload and hot-swap for the dynamic tier L4 (D-29, record [DR-ARCH-D29](../../docs/decisions/DR-ARCH-D29.md)). Every bytecode module is validated at load time before any instruction executes (D-02, record [DR-ARCH-D02](../../docs/decisions/DR-ARCH-D02.md)). The interpreter of the verified VM is the execution tier 0 of the dynamic tier in V1; hot-swap still uses the two generations `current` and `old` and the reachability registry of D-13, with no deoptimization, no in-place swap and no runtime ownership or reference-count promotion.
 
 The VM also serves as the candidate sandbox for agent-generated code and as the differential oracle that cross-checks the reference evaluator.
 
@@ -426,7 +432,7 @@ The VM and the native backend consume the same canonical TIR; the bytecode forma
 
 ### 8.3 JIT
 
-JIT compilation MAY be added after verification. JIT output must be bound to the verified TIR and compiler version and consumes load-time-validated bytecode or verified TIR; it may not bypass load-time validation. Runtime-generated native code must not bypass assurance policy.
+JIT compilation MAY be added after verification. JIT is not part of the V1 profile: the interpreter of the verified VM is the execution tier 0 of the dynamic tier in V1 (D-29, record [DR-ARCH-D29](../../docs/decisions/DR-ARCH-D29.md)). JIT output must be bound to the verified TIR and compiler version and consumes load-time-validated bytecode or verified TIR; it may not bypass load-time validation. Runtime-generated native code must not bypass assurance policy.
 
 ## 9. Memory and resource architecture
 
@@ -597,7 +603,7 @@ This section is the single authoritative statement of the V1 implementation prof
 V1 profile:
 - Platform: macOS on Apple Silicon ARM64.
 - Backend: LLVM.
-- Execution: native primary; verified VM for dynamic or isolated execution.
+- Execution: two execution modes at the change-frequency tiers of D-29 (record [DR-ARCH-D29](../../docs/decisions/DR-ARCH-D29.md)): AOT native (LLVM) for L0–L3 and performance-critical code; validated bytecode on the verified VM, whose interpreter is tier 0, for the dynamic tier L4 (hot-load, hot-reload and hot-swap). No JIT in V1.
 - Memory: ownership, borrowing, regions and explicit allocators.
 - GC: none.
 - Source: ASCII-only agent-native source.
@@ -658,6 +664,8 @@ Exit criteria: a module built against the boundary is loaded as generation 1 and
 Exit criteria: positive and negative test suites demonstrate rejection of invalid safe programs. Verification: a compile-fail corpus derived from the V1 supported subset (OD-05, DECIDED by O-14, record [DR-LDS-O14](../../docs/decisions/DR-LDS-O14.md)) covers each rejection rule of THEMIS-LANG-LDS-001 §6.2; the verifier rejects malformed and non-canonical TIR independently of the compiler.
 
 ### Stage C: Native compiler
+
+The bytecode container, the load-time validator and the interpreter (work package WP-12 of the build plan) MAY proceed before or in parallel with the native compiler (work package WP-11); the Stage C exit criteria and gate are unchanged (D-29, record [DR-ARCH-D29](../../docs/decisions/DR-ARCH-D29.md)).
 
 - LLVM lowering.
 - ARM64 code generation.
@@ -791,6 +799,7 @@ No decision recorded in the architecture baseline is changed by this revision. P
 - §23.1 OD-09 records the closure of D-11 by record DR-ARCH-D11; §23.2 A-01 states the host fixed by §6.1: Rust, a memory-safe host language, non-self-hosted in V1.
 - §23.1 OD-10 records the closure of O-13 by record DR-LDS-O13: the capability grant, attenuation and revocation model and the effect inclusion rules are owned by THEMIS-LANG-LDS-001 §8.
 - §23.1 OD-11 records the closure of D-12 by record DR-LDS-D12: the versioned diagnostics schema and the additive-only diagnostic code registry are published under `spec/diagnostics/`.
+- §8.1, §8.2, §8.3, §18 and §19 record D-29 by record DR-ARCH-D29: the execution model is two-tier at the change-frequency boundary (AOT native for L0–L3 and performance-critical code, validated bytecode on the verified VM interpreter, tier 0, for the dynamic tier L4); bytecode is the carrier of hot-load, hot-reload and hot-swap for L4; the interpreter is the V1 dynamic-tier engine and JIT remains "MAY be added after verification"; the hot-swap contract of D-13 is unchanged and no JIT, deoptimization or in-place swap is in V1; the WP-12 bytecode container, validator and interpreter may proceed before or in parallel with WP-11 without changing the Stage C gate.
 
 ## 25. Revision history
 
@@ -812,3 +821,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | 0.0.29 | 30 December 2026 | PATCH: version header aligned to the 0.0.29 release set; §7.1 records the TIR schema companion artifact publication at schema version 0.0.4 and canonical form version 0.0.4 (THEMIS-TIR-SCHEMA-001). | THEMIS-ARCH-LANG-001 |
 | 0.0.30 | 30 December 2026 | PATCH: version header aligned to the 0.0.30 release set; §7.1 records the TIR schema companion artifact publication at schema version 0.0.5 and canonical form version 0.0.5 (THEMIS-TIR-SCHEMA-001). | THEMIS-ARCH-LANG-001 |
 | 0.0.31 | 30 December 2026 | PATCH: closed OD-03, OD-05, OD-09, OD-10 and OD-11 in §23.1 to match the decision records DR-LDS-D04 (D-04), DR-LDS-O14 (O-14), DR-ARCH-D11 (D-11), DR-LDS-O13 (O-13) and DR-LDS-D12 (D-12); §10, §19 and §23.1 record the closure of D-04 and O-14, and §23.2 A-01 states the Rust memory-safe non-self-hosted host of D-11. No decision value changed. | THEMIS-ARCH-LANG-001 |
+| 0.0.32 | 30 December 2026 | PATCH: closed D-29 (record DR-ARCH-D29). §8.1 and §8.2 fix the two-tier execution model at the change-frequency boundary L0–L4, bytecode as the carrier of the dynamic tier L4 and the interpreter of the verified VM as tier 0; §8.3 keeps JIT "MAY be added after verification" and out of V1; §18 states the Execution line as the two modes at the L0–L4 tiers; §19 lets the WP-12 bytecode container, validator and interpreter proceed before or in parallel with WP-11 without changing the Stage C gate. No earlier decision reopened. | THEMIS-ARCH-LANG-001 |

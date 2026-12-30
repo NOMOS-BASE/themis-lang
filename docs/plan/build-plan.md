@@ -1,8 +1,8 @@
 # Themis Lang Build Plan
 
-**Status:** Draft — 0.0.2
-**Version:** 0.0.2
-**Date:** 29 December 2026
+**Status:** Draft — 0.0.3
+**Version:** 0.0.3
+**Date:** 30 December 2026
 **Scope:** V1 implementation program for Themis Lang: work packages, stage gates, decision gates, agent operating model, Definition of Ready, risks and change control.
 **Normative owners:** [THEMIS-LANG-LDS-001](../../spec/language/themis-language-design-spec.md) §3, §19, §20, §21; [THEMIS-ARCH-LANG-001](../../spec/architecture/themis-architecture-spec.md) §18, §19, §20, §23; [THEMIS-ASSURANCE-SPEC-001](../../spec/assurance/themis-assurance-spec.md) §20; [THEMIS-TRANSLATION-SPEC-001](../../spec/translation/themis-translation-spec.md) §14; [THEMIS-INDEX-001](../../spec/documentation-index.md) §3, §6, §8.
 
@@ -39,7 +39,7 @@ The V1 implementation profile is fixed by [THEMIS-ARCH-LANG-001 §18] and is not
 |---|---|---|
 | Platform | macOS on Apple Silicon ARM64 | X-01; [THEMIS-ARCH-LANG-001 §18] |
 | Native backend | LLVM bootstrap | L-07; [THEMIS-ARCH-LANG-001 §6.1] |
-| Execution | Native primary; verified VM for dynamic or isolated execution | L-08; [THEMIS-ARCH-LANG-001 §8] |
+| Execution | Two execution modes at the change-frequency tiers of D-29 (record DR-ARCH-D29): AOT native (LLVM) for L0–L3 and performance-critical code; validated bytecode on the verified VM, interpreter tier 0, for the dynamic tier L4 (hot-load, hot-reload and hot-swap). No JIT in V1 | L-08; D-29; [THEMIS-ARCH-LANG-001 §8, §18] |
 | Memory | Ownership, borrowing, regions and explicit allocators; no tracing GC | L-09, L-10 |
 | Source | ASCII-only agent-native source | L-03 |
 | Semantic authority | Versioned canonical TIR | L-06, X-10 |
@@ -267,7 +267,7 @@ The plan has 21 work packages, WP-01 to WP-21, across Stage 0 to Stage F and the
 
 - **Stage:** Stage C.
 - **Goal:** Provide a validated VM path and a reference evaluator that preserves the same language semantics as native execution.
-- **Deliverables:** reference TIR evaluator with a stated well-defined subset in which behaviour is total and deterministic; Themis VM bytecode format (D-02) with a decoder and validator; VM execution path; a shared corpus for differential execution.
+- **Deliverables:** reference TIR evaluator with a stated well-defined subset in which behaviour is total and deterministic; Themis VM bytecode format (D-02) with a decoder and validator; VM execution path whose interpreter is execution tier 0 of the dynamic tier L4, with bytecode as the carrier of hot-load, hot-reload and hot-swap for L4 under the two generations of D-13 (D-29, record DR-ARCH-D29); a shared corpus for differential execution. The bytecode container, load-time validator and interpreter MAY proceed before or in parallel with WP-11 without changing this work package's dependencies or GATE-05.
 - **Depends on:** WP-05, WP-10.
 - **Exit criteria (measurable):** the same corpus on the reference evaluator and on the VM yields equal results; malformed or unvalidated bytecode is rejected before execution; differential execution of the shared corpus passes; unsupported bytecode constructs are reported rather than approximated.
 - **Evidence:** differential report; bytecode validation report; shared corpus definition.
@@ -568,3 +568,4 @@ The following items need an owner decision before the affected part of this plan
 |---|---|---|---|
 | 0.0.1 | Draft | Initial build plan: goals and scope, planning principles, baseline and versioning, 21 work packages, 12 stage gates, decision gates for the 44 open decisions, agent operating model, Definition of Ready, risks and change control. | This document; non-normative |
 | 0.0.2 | Draft | D-11 and D-13 closed by records DR-ARCH-D11 and DR-ARCH-D13: V1 target runtime-evolution row places hot-load, hot-reload and hot-swap in V1; non-goals define self-evolve in V1 and require the TCB manifest to name every pass without a declared preservation check; Definition of Ready items 13 to 16 added (reloadable module boundary, live hot-load and hot-reload, reachability-guarded unload, rollback by generation switch); WP-19 re-mapped with unchanged content. | This document; non-normative |
+| 0.0.3 | Draft | D-29 closed by record DR-ARCH-D29: the V1 target Execution row states the two execution modes at the change-frequency tiers L0–L4 (AOT native for L0–L3 and performance-critical code; validated bytecode on the verified VM, interpreter tier 0, for the dynamic tier L4, hot-load and hot-swap, no JIT in V1); WP-12 names the interpreter as tier 0 and bytecode as the carrier of L4 hot-load, hot-reload and hot-swap and may proceed before or in parallel with WP-11 without changing its dependencies or GATE-05. | This document; non-normative |
