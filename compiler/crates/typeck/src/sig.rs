@@ -154,6 +154,7 @@ impl Checker {
                         .iter()
                         .map(|p| p.name.name.clone())
                         .collect();
+                    let decl_key = Self::declaration_cycle_key(&generic_names);
                     let previous_mono = self.mono.current.clone();
                     self.mono
                         .register(&symbol_id, MonoKind::Record, generic_names, &r.span, false);
@@ -161,7 +162,7 @@ impl Checker {
                     self.start_type_measurement();
                     let _ = self.charge_type_node(&r.span);
                     self.expansion_stack
-                        .push((r.name.name.clone(), r.span.clone()));
+                        .push((r.name.name.clone(), r.span.clone(), decl_key));
                     let mut fields: Vec<(String, Ty)> = Vec::new();
                     let mut first_spans: Vec<(String, Span)> = Vec::new();
                     for field in r.fields.iter() {
@@ -209,6 +210,7 @@ impl Checker {
                         .iter()
                         .map(|p| p.name.name.clone())
                         .collect();
+                    let decl_key = Self::declaration_cycle_key(&generic_names);
                     let previous_mono = self.mono.current.clone();
                     self.mono.register(
                         &enum_symbol_id,
@@ -221,7 +223,7 @@ impl Checker {
                     self.start_type_measurement();
                     let _ = self.charge_type_node(&e.span);
                     self.expansion_stack
-                        .push((e.name.name.clone(), e.span.clone()));
+                        .push((e.name.name.clone(), e.span.clone(), decl_key));
                     let mut variants: Vec<(String, Vec<Ty>, Span)> = Vec::new();
                     for v in e.variants.iter() {
                         let payload: Vec<Ty> = v

@@ -91,7 +91,14 @@ pub(crate) struct Checker {
     pub caps: MonomorphizationCaps,
     pub mono: MonoState,
     pub symbol_indexes: Vec<HashMap<(String, u64, u64), String>>,
-    pub expansion_stack: Vec<(String, Span)>,
+    /// Active named type expansions. The third element is the cycle key: the
+    /// resolved type arguments (`Some`), or `None` while an instantiation's
+    /// arguments are still being resolved (a pending entry never matches a
+    /// cycle). `mono_expansion_depth` counts declaration-field expansions under
+    /// substitution, during which mono edges are not recorded on the
+    /// referencing item.
+    pub expansion_stack: Vec<(String, Span, Option<Vec<Ty>>)>,
+    pub mono_expansion_depth: u32,
     pub type_len: u64,
     pub type_halted: bool,
     pub const_infos: Vec<HashMap<String, ConstInfo>>,
@@ -248,6 +255,7 @@ impl Checker {
             mono: MonoState::default(),
             symbol_indexes,
             expansion_stack: Vec::new(),
+            mono_expansion_depth: 0,
             type_len: 0,
             type_halted: false,
             const_infos,
@@ -262,6 +270,7 @@ impl Checker {
         self.scopes.clear();
         self.return_ty = None;
         self.expansion_stack.clear();
+        self.mono_expansion_depth = 0;
         self.type_len = 0;
         self.type_halted = false;
         self.current_genv = Genv::default();

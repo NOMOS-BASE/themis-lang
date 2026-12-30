@@ -95,24 +95,42 @@ impl Checker {
         true
     }
 
-    fn check_named_cycle_and_depth(&mut self, name: &str, span: &Span) -> bool {
-        let limit = self.budgets.recursion_depth.value;
-        if let Some(first_idx) = self
-            .expansion_stack
-            .iter()
-            .position(|(stack_name, _)| stack_name == name)
-        {
-            let mut names: Vec<String> = self.expansion_stack[first_idx..]
+    pub(crate) fn declaration_cycle_key(generic_names: &[String]) -> Option<Vec<Ty>> {
+        Some(
+            generic_names
                 .iter()
-                .map(|(stack_name, _)| stack_name.clone())
+                .map(|name| Ty::Param(name.clone()))
+                .collect(),
+        )
+    }
+
+    pub(crate) fn check_named_cycle_and_depth(
+        &mut self,
+        name: &str,
+        arg_key: &[Ty],
+        span: &Span,
+    ) -> bool {
+        let limit = self.budgets.recursion_depth.value;
+        let active = self.expansion_stack.len().saturating_sub(1);
+        if let Some(first_idx) =
+            self.expansion_stack[..active]
+                .iter()
+                .position(|(stack_name, _, stack_key)| {
+                    stack_name == name
+                        && matches!(stack_key, Some(key) if key.as_slice() == arg_key)
+                })
+        {
+            let mut names: Vec<String> = self.expansion_stack[first_idx..active]
+                .iter()
+                .map(|(stack_name, _, _)| stack_name.clone())
                 .collect();
             names.push(name.to_string());
             let cycle = names.join(" -> ");
-            let related: Vec<Span> = self.expansion_stack[first_idx..]
+            let related: Vec<Span> = self.expansion_stack[first_idx..active]
                 .iter()
-                .map(|(_, decl_span)| decl_span.clone())
+                .map(|(_, decl_span, _)| decl_span.clone())
                 .collect();
-            let count = self.expansion_stack.len() as u64;
+            let count = active as u64;
             self.emit_in(
                 "budget",
                 C_BUDGET_CYCLE,
@@ -129,7 +147,7 @@ impl Checker {
             );
             return false;
         }
-        let depth = self.expansion_stack.len() as u64;
+        let depth = active as u64;
         if depth > limit {
             self.emit_in(
                 "budget",
@@ -219,11 +237,8 @@ impl Checker {
                             );
                             return Ty::Error;
                         }
-                        if !self.check_named_cycle_and_depth(&name.name, &name.span) {
-                            return Ty::Error;
-                        }
                         self.expansion_stack
-                            .push((name.name.clone(), def.span.clone()));
+                            .push((name.name.clone(), def.span.clone(), None));
                         let arg_tys: Vec<Ty> = args
                             .iter()
                             .map(|arg| self.resolve_type_inner(arg, genv))
@@ -232,7 +247,14 @@ impl Checker {
                             self.expansion_stack.pop();
                             return Ty::Error;
                         }
-                        if !arg_tys.iter().any(has_var_or_error) {
+                        if !self.check_named_cycle_and_depth(&name.name, &arg_tys, &name.span) {
+                            self.expansion_stack.pop();
+                            return Ty::Error;
+                        }
+                        if let Some(top) = self.expansion_stack.last_mut() {
+                            top.2 = Some(arg_tys.clone());
+                        }
+                        if self.mono_expansion_depth == 0 && !arg_tys.iter().any(has_var_or_error) {
                             let symbol_id = def.symbol_id.clone();
                             self.record_mono_edge(symbol_id, false, arg_tys.clone(), span);
                         }
@@ -255,6 +277,12 @@ impl Checker {
                             fields = def.fields.clone();
                         } else {
                             let mut first_spans: Vec<(String, themis_parser::Span)> = Vec::new();
+                            // Declaration-field expansion under substitution must not
+                            // record mono edges on the referencing item; the declaration's
+                            // own edges (recorded in sig.rs) already describe those
+                            // dependencies. Intentionally the smallest guard (a per-call
+                            // flag), not an edge-graph redesign.
+                            self.mono_expansion_depth += 1;
                             for field in def.fields_ast.iter() {
                                 if let Some((_, first)) =
                                     first_spans.iter().find(|(n, _)| n == &field.name.name)
@@ -274,6 +302,7 @@ impl Checker {
                                 let fty = self.resolve_type_inner(&field.ty, &ext);
                                 fields.push((field.name.name.clone(), fty));
                             }
+                            self.mono_expansion_depth -= 1;
                         }
                         self.expansion_stack.pop();
                         if self.type_halted {
@@ -294,20 +323,22 @@ impl Checker {
                             );
                             return Ty::Error;
                         }
-                        if !self.check_named_cycle_and_depth(&name.name, &name.span) {
-                            return Ty::Error;
-                        }
                         self.expansion_stack
-                            .push((name.name.clone(), def.span.clone()));
+                            .push((name.name.clone(), def.span.clone(), None));
                         let arg_tys: Vec<Ty> = args
                             .iter()
                             .map(|arg| self.resolve_type_inner(arg, genv))
                             .collect();
-                        self.expansion_stack.pop();
                         if self.type_halted {
+                            self.expansion_stack.pop();
                             return Ty::Error;
                         }
-                        if !arg_tys.iter().any(has_var_or_error) {
+                        if !self.check_named_cycle_and_depth(&name.name, &arg_tys, &name.span) {
+                            self.expansion_stack.pop();
+                            return Ty::Error;
+                        }
+                        self.expansion_stack.pop();
+                        if self.mono_expansion_depth == 0 && !arg_tys.iter().any(has_var_or_error) {
                             let symbol_id = def.symbol_id.clone();
                             self.record_mono_edge(symbol_id, false, arg_tys.clone(), span);
                         }

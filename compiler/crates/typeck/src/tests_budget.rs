@@ -467,3 +467,101 @@ fn budget_cross_module_const_reference_ok() {
         result.diagnostic_codes
     );
 }
+
+#[test]
+fn budget_nested_generic_box_box_int_ok() {
+    let result = check_profile(
+        "  record box[t] { item: t }
+  fn f (b: box<box<Int>>) -> box<box<Int>> effects none do
+    ret b
+  end",
+        "{}",
+    );
+    assert!(result.ok, "expected ok, got {:?}", result.diagnostic_codes);
+    assert!(result.diagnostic_codes.is_empty());
+    assert_eq!(result.specializations.len(), 2);
+    assert_eq!(
+        result.specializations[0].identity,
+        "themis.test.m/record#0[Int]"
+    );
+    assert_eq!(result.specializations[0].symbol, "themis.test.m/record#0");
+    assert_eq!(result.specializations[0].type_args, vec!["Int".to_string()]);
+    assert_eq!(
+        result.specializations[1].identity,
+        "themis.test.m/record#0[record { item: Int }]"
+    );
+    assert_eq!(result.specializations[1].symbol, "themis.test.m/record#0");
+
+    let access = check_profile(
+        "  record box[t] { item: t }
+  fn f (b: box<box<Int>>) -> Int effects none do
+    ret b.item.item
+  end",
+        "{}",
+    );
+    assert!(access.ok, "expected ok, got {:?}", access.diagnostic_codes);
+    assert!(access.diagnostic_codes.is_empty());
+}
+
+#[test]
+fn budget_nested_generic_box_triple_depth_override() {
+    let items = "  record box[t] { item: t }
+  fn f (b: box<box<box<Int>>>) -> Int effects none do
+    ret b.item.item.item
+  end";
+    let default_result = check_profile(items, "{}");
+    assert!(
+        default_result.ok,
+        "expected default ok, got {:?}",
+        default_result.diagnostic_codes
+    );
+    let low = check_profile(items, "{\"compile_time_budgets\":{\"recursion_depth\":1}}");
+    assert!(!low.ok);
+    let diag = find(&low, "BUDGET-DEPTH-LIMIT");
+    assert_eq!(diag.category, "budget");
+    assert!(has_constraint(diag, "budget_kind=recursion_depth"));
+    assert!(has_constraint(diag, "limit=1"));
+    assert!(has_constraint(diag, "count=2"));
+    assert!(!low.diagnostic_codes.iter().any(|c| c == "BUDGET-CYCLE"));
+    // Depth is 0-based: the outermost box is depth 0, so the innermost box of
+    // box<box<box<Int>>> has depth 2 and passes when the limit is 2.
+    let boundary = check_profile(items, "{\"compile_time_budgets\":{\"recursion_depth\":2}}");
+    assert!(
+        boundary.ok,
+        "expected recursion_depth 2 boundary pass, got {:?}",
+        boundary.diagnostic_codes
+    );
+}
+
+#[test]
+fn budget_generic_recursive_record_hits_depth_limit() {
+    let result = check_profile(
+        "  record box[t] { item: t }
+  record rec[t] { f: rec<box<t>> }
+  fn start (x: rec<Int>) -> Int effects none do
+    ret 1
+  end",
+        "{}",
+    );
+    assert!(!result.ok);
+    let diag = find(&result, "BUDGET-DEPTH-LIMIT");
+    assert_eq!(diag.category, "budget");
+    assert!(has_constraint(diag, "budget_kind=recursion_depth"));
+    assert!(has_constraint(diag, "limit=128"));
+    assert!(has_constraint(diag, "count=129"));
+    assert!(!result.diagnostic_codes.iter().any(|c| c == "BUDGET-CYCLE"));
+}
+
+#[test]
+fn budget_nested_generic_determinism_twice() {
+    let source = module(
+        "  record box[t] { item: t }
+  fn f (b: box<box<Int>>) -> box<box<Int>> effects none do
+    ret b
+  end",
+    );
+    let first = check_source_with_profile("test.themis", &source, None);
+    let second = check_source_with_profile("test.themis", &source, None);
+    assert_eq!(document_json(&first), document_json(&second));
+    assert_eq!(first.diagnostic_codes, second.diagnostic_codes);
+}
