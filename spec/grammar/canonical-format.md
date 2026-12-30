@@ -1,7 +1,7 @@
 # Canonical format — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-CANON-001  
-**Version:** 0.0.37  
+**Version:** 0.0.38  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 31 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
@@ -67,6 +67,15 @@ SYN-MISSING-TYPE-ANNOTATION), not repaired by the printer.
 - Captures and borrows: "move x", "borrow r x" and "borrow r mut x" with single spaces.
 - Atomic operations: "atomic seq load place", "atomic relaxed store place = atom", "atomic seq cas place atom atom".
 - Dispatch: "dispatch f(args)" with no space before the opening paren.
+- Module boundary termination (DR-LDS-O09): the optional clause is written "termination abort" or "termination unwind" after "aliasing tree_borrows" and before "do" with single spaces; when the clause is absent the canonical printer omits it (default abort) and never adds an unwind clause.
+- Explicit effect sets (DR-LDS-O14, DR-LDS-O13): the empty set is written "effects none"; a non-empty set is written "effects NAME, NAME" in the declared order with ", " separators and one space after "effects"; the effect names are the closed keyword set and are never reordered by the printer.
+- Capability declaration and type (DR-LDS-O13): a declaration is "capability NAME" with the declared class when present ("capability NAME CLASS", single space, CLASS in the closed set); the type is "capability NAME" with single spaces.
+- Grant declaration (DR-LDS-O13): "grant NAME at boundary BOUNDARY" with single spaces and the optional audit marker as one trailing " audit" when present; the printer never adds or drops the audit marker.
+- Capability attenuation (DR-LDS-O13): "attenuate NAME { r, s }" with single spaces, "{ " after the opening brace and " }" before the closing brace, rights in declared order separated by ", "; the rights set is never empty.
+- Result and Option (DR-LDS-O07): the types follow the generic type application spacing ("Result <T, E>", "Option <T>"); the constructors are the predeclared names "ok", "err", "some" in call form and the keyword atom "none".
+- Propagation (DR-LDS-O07): "expr propagate" with single spaces; it is postfix only and never printed in prefix position.
+- Error conversion (DR-LDS-O08): "convert_to TARGET (expr)" with one space after "convert_to" and one space before the opening paren of the parenthesised operand.
+- Panic (DR-LDS-O09): "panic CLASS expr" with single spaces and CLASS exactly one of "invariant_violation", "resource_exhaustion" and "explicit_abort".
 
 ## 4. Canonical sample
 
@@ -110,3 +119,4 @@ A rejected sample must produce a structured diagnostic with a template id from
 | 0.0.35 | 30 December 2026 | Version header aligned to the 0.0.35 release set; no canonical rule changed (diagnostics schema 1.1 and diagnostics code registry version 0.0.2 are published under `spec/diagnostics/`). | THEMIS-GRAMMAR-CANON-001 |
 | 0.0.36 | 30 December 2026 | Version header aligned to the 0.0.36 release set; no canonical rule changed (the owning specifications replace the remaining OPEN wording for decided items; no decision value or status changed). | THEMIS-GRAMMAR-CANON-001 |
 | 0.0.37 | 31 December 2026 | Added canonical rules for grammar v1.1 part 1: lifetime/region parameter order and named lifetime references (DR-LDS-O05), region and arena blocks and the `alloc` expression (DR-LDS-O06), the structured scope header order, child task block and `join` marker (DR-LDS-O10), the two-tier `atomic` operation forms (DR-LDS-D04), the `low_level` block and the `cancel`/`region` parameter modifiers and `cancel` effect value; the atomic operations bullet replaced the previous `load`/`store`/`cas` forms. | THEMIS-GRAMMAR-CANON-001 |
+| 0.0.38 | 31 December 2026 | Added canonical rules for grammar v1.1 part 2: the module boundary termination clause (DR-LDS-O09), effect sets and the closed effect names (DR-LDS-O14, DR-LDS-O13), capability declaration, type, grant and attenuation (DR-LDS-O13), `Result`/`Option` types and constructors (DR-LDS-O07), postfix `propagate`, `convert_to` and the panic classes (DR-LDS-O07, DR-LDS-O08, DR-LDS-O09). No existing canonical rule changed. | THEMIS-GRAMMAR-CANON-001 |

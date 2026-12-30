@@ -1,6 +1,26 @@
 {
   "codes": [
     {
+      "category": "borrow",
+      "code": "BRW-ALIASING-VIOLATION",
+      "severity": "error"
+    },
+    {
+      "category": "borrow",
+      "code": "BRW-DANGLING-REFERENCE",
+      "severity": "error"
+    },
+    {
+      "category": "borrow",
+      "code": "BRW-LIFETIME-MISMATCH",
+      "severity": "error"
+    },
+    {
+      "category": "borrow",
+      "code": "BRW-MUTABLE-ALIAS",
+      "severity": "error"
+    },
+    {
       "category": "budget",
       "code": "BUDGET-CYCLE",
       "severity": "error"
@@ -26,6 +46,36 @@
       "severity": "error"
     },
     {
+      "category": "capability",
+      "code": "CAP-ABSENT",
+      "severity": "error"
+    },
+    {
+      "category": "capability",
+      "code": "CAP-ANALYSIS-PARTIAL",
+      "severity": "error"
+    },
+    {
+      "category": "capability",
+      "code": "CAP-DERIVED-NON-ATTENUABLE",
+      "severity": "error"
+    },
+    {
+      "category": "capability",
+      "code": "CAP-RIGHTS-WIDEN",
+      "severity": "error"
+    },
+    {
+      "category": "capability",
+      "code": "CAP-SCOPE-ESCAPE",
+      "severity": "error"
+    },
+    {
+      "category": "capability",
+      "code": "CAP-UNTRACEABLE-PARENT",
+      "severity": "error"
+    },
+    {
       "category": "coherence",
       "code": "COH-GEN-OVERLAP",
       "severity": "error"
@@ -38,6 +88,81 @@
     {
       "category": "coherence",
       "code": "COH-OVERLAP",
+      "severity": "error"
+    },
+    {
+      "category": "effect",
+      "code": "EFX-ANALYSIS-PARTIAL",
+      "severity": "error"
+    },
+    {
+      "category": "effect",
+      "code": "EFX-CANCEL-WITHOUT-TOKEN",
+      "severity": "error"
+    },
+    {
+      "category": "effect",
+      "code": "EFX-OUTSIDE-SET",
+      "severity": "error"
+    },
+    {
+      "category": "error",
+      "code": "ERR-CONVERSION-AMBIGUOUS",
+      "severity": "error"
+    },
+    {
+      "category": "error",
+      "code": "ERR-CONVERSION-BLANKET",
+      "severity": "error"
+    },
+    {
+      "category": "error",
+      "code": "ERR-CONVERSION-CHAIN",
+      "severity": "error"
+    },
+    {
+      "category": "error",
+      "code": "ERR-CONVERSION-MISSING",
+      "severity": "error"
+    },
+    {
+      "category": "error",
+      "code": "ERR-CONVERSION-NOT-FAILURE-PATH",
+      "severity": "error"
+    },
+    {
+      "category": "error",
+      "code": "ERR-PANIC-BOUNDARY-MIX",
+      "severity": "error"
+    },
+    {
+      "category": "error",
+      "code": "ERR-PANIC-IMPLICIT-UNWIND",
+      "severity": "error"
+    },
+    {
+      "category": "error",
+      "code": "ERR-PANIC-LIVE-CAPABILITY",
+      "severity": "error"
+    },
+    {
+      "category": "error",
+      "code": "ERR-PANIC-LIVE-LINEAR",
+      "severity": "error"
+    },
+    {
+      "category": "error",
+      "code": "ERR-PROPAGATE-OPERAND",
+      "severity": "error"
+    },
+    {
+      "category": "error",
+      "code": "ERR-PROPAGATE-RETURN-MISMATCH",
+      "severity": "error"
+    },
+    {
+      "category": "error",
+      "code": "ERR-RUNTIME-CHECK-UNATTRIBUTED",
       "severity": "error"
     },
     {
@@ -63,6 +188,71 @@
     {
       "category": "monomorphization",
       "code": "MONO-SPEC-LIMIT",
+      "severity": "error"
+    },
+    {
+      "category": "ownership",
+      "code": "OWN-LINEAR-DUPLICATE",
+      "severity": "error"
+    },
+    {
+      "category": "ownership",
+      "code": "OWN-LINEAR-LEAK",
+      "severity": "error"
+    },
+    {
+      "category": "ownership",
+      "code": "OWN-MOVE-OF-BORROWED",
+      "severity": "error"
+    },
+    {
+      "category": "ownership",
+      "code": "OWN-UNINITIALIZED-USE",
+      "severity": "error"
+    },
+    {
+      "category": "ownership",
+      "code": "OWN-USE-AFTER-MOVE",
+      "severity": "error"
+    },
+    {
+      "category": "region",
+      "code": "RGN-ALLOCATOR-MISMATCH",
+      "severity": "error"
+    },
+    {
+      "category": "region",
+      "code": "RGN-ESCAPE",
+      "severity": "error"
+    },
+    {
+      "category": "region",
+      "code": "RGN-GENERATION-EXPIRED",
+      "severity": "error"
+    },
+    {
+      "category": "region",
+      "code": "RGN-RELEASE-LIVE-VALUE",
+      "severity": "error"
+    },
+    {
+      "category": "scope",
+      "code": "SCP-CANCEL-MISUSE",
+      "severity": "error"
+    },
+    {
+      "category": "scope",
+      "code": "SCP-DATA-RACE",
+      "severity": "error"
+    },
+    {
+      "category": "scope",
+      "code": "SCP-JOIN-ESCAPE",
+      "severity": "error"
+    },
+    {
+      "category": "scope",
+      "code": "SCP-TASK-ESCAPE",
       "severity": "error"
     },
     {
@@ -92,7 +282,17 @@
     },
     {
       "category": "syntax",
+      "code": "SYN-DUPLICATE-EFFECT",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
       "code": "SYN-DUPLICATE-FIELD",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-DUPLICATE-RIGHT",
       "severity": "error"
     },
     {
@@ -127,7 +327,22 @@
     },
     {
       "category": "syntax",
+      "code": "SYN-INVALID-CAPABILITY-CLASS",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-INVALID-CAPABILITY-RIGHT",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
       "code": "SYN-INVALID-ESCAPE",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-INVALID-PANIC-CLASS",
       "severity": "error"
     },
     {
@@ -143,6 +358,11 @@
     {
       "category": "syntax",
       "code": "SYN-MISSING-ALLOCATOR",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-MISSING-AUDIT-MARKER",
       "severity": "error"
     },
     {
@@ -187,6 +407,11 @@
     },
     {
       "category": "syntax",
+      "code": "SYN-PROPAGATE-MISPLACED",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
       "code": "SYN-REGION-HANDLE-OUT-OF-SCOPE",
       "severity": "error"
     },
@@ -217,12 +442,22 @@
     },
     {
       "category": "syntax",
+      "code": "SYN-UNKNOWN-EFFECT",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
       "code": "SYN-UNTERMINATED-BLOCK",
       "severity": "error"
     },
     {
       "category": "syntax",
       "code": "SYN-UNTERMINATED-STRING",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-UNWIND-MISPLACED",
       "severity": "error"
     },
     {
@@ -366,6 +601,6 @@
       "severity": "error"
     }
   ],
-  "registry_version": "0.0.3",
-  "schema_version": "1.1"
+  "registry_version": "0.0.4",
+  "schema_version": "1.2"
 }

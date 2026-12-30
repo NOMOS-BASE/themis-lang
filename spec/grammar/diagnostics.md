@@ -1,7 +1,7 @@
 # Diagnostic templates — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-DIAG-001  
-**Version:** 0.0.37  
+**Version:** 0.0.38  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 31 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
@@ -18,7 +18,7 @@ outside this artifact.
 
 Required fields on every diagnostic:
 
-- `schema_version`: string, diagnostics schema version (`1.1`).
+- `schema_version`: string, diagnostics schema version (`1.2`).
 - `code`: stable template id from the table in section 3; additive-only registry.
 - `severity`: closed enum member; every syntax diagnostic is `error`.
 - `category`: closed enum member; every syntax diagnostic is `syntax`.
@@ -41,7 +41,7 @@ Example envelope for one C2 diagnostic:
 
 ```json
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "code": "SYN-ATOMIC-TIER-INVALID",
   "severity": "error",
   "category": "syntax",
@@ -79,8 +79,8 @@ Example envelope for one C2 diagnostic:
 | SYN-UNEXPECTED-TOKEN | A token is syntactically valid but no production accepts it in the current context. | the legal continuation set after the previous token | spelling of the offending token | Unspecified | none |
 | SYN-UNEXPECTED-EOF | Input ends inside a construct that still requires tokens. | closing token or continuation set | end of input | HasPlaceholders | append the missing closing token |
 | SYN-EXPECTED-IDENT | A non-keyword token appears where an identifier is required (for example an INT or STRING). | [IDENT] | spelling of the offending token | Unspecified | none |
-| SYN-EXPECTED-TYPE | A token that cannot start a type appears in a type position. | Int, Float, Bool, Text, Bytes, Unit, Allocator, Region, IDENT, "(", "record", "array", "slice", "linear", "atomic", "borrow", or "fn" | spelling of the offending token | Unspecified | none |
-| SYN-EXPECTED-EXPR | An expression is required but the next token cannot start one, including end of line or terminator. | INT, FLOAT, STRING, true, false, unit, IDENT, "(", "{", "array", "if", "match", "atomic", "alloc", "dispatch", "not", "move", or "borrow" | spelling of the offending token or newline | MaybeIncorrect | supply a placeholder expression |
+| SYN-EXPECTED-TYPE | A token that cannot start a type appears in a type position. | Int, Float, Bool, Text, Bytes, Unit, Allocator, Region, Result, Option, IDENT, "(", "record", "array", "slice", "linear", "atomic", "borrow", "capability", or "fn" | spelling of the offending token | Unspecified | none |
+| SYN-EXPECTED-EXPR | An expression is required but the next token cannot start one, including end of line or terminator. | INT, FLOAT, STRING, true, false, unit, none, IDENT, "(", "{", "array", "if", "match", "atomic", "alloc", "dispatch", "attenuate", "convert_to", "panic", "not", "move", or "borrow" | spelling of the offending token or newline | MaybeIncorrect | supply a placeholder expression |
 | SYN-EXPECTED-KEYWORD | A mandatory structural keyword is missing at the point the production requires it. | the one required keyword | spelling of the offending token or end of input | MachineApplicable when the keyword is fixed by the production; else Unspecified | insert the required keyword |
 | SYN-UNTERMINATED-BLOCK | Input ends with a block still open: its closing delimiter was never seen. | the keyword "end" on its own line | EOF | MachineApplicable | append the closing delimiter at end of input |
 | SYN-UNTERMINATED-STRING | A string literal starts with double quote and reaches end of line without the closing quote. | closing double quote before end of line | end of line inside string | MaybeIncorrect | close the string with a double quote |
@@ -107,13 +107,22 @@ Example envelope for one C2 diagnostic:
 | SYN-CHILD-HANDLE-ESCAPE | A child task handle name is used outside the scope block that owns it. | a child handle inside the scope block that spawned it | the child handle name used outside the scope | Unspecified | none; the child handle is owned by the scope and cannot escape it |
 | SYN-LOW-LEVEL-MISPLACED | The "low_level" marker appears anywhere other than module top level (inside a function body, nested inside another low_level block, or in a declaration position). | "low_level do ... end" as a module item at module top level | the keyword "low_level" at the offending position | Unspecified | none; place the low_level block at module top level |
 | SYN-CANCEL-TOKEN-UNDECLARED | A checkpoint names a cancel token that is neither the enclosing scope's declared token nor a parameter with the "cancel" modifier in scope. | the enclosing scope's declared cancel token name or a "cancel" parameter name in scope | the token identifier written at the checkpoint | Unspecified | none; name the declared cancel token |
+| SYN-UNKNOWN-EFFECT | An effect name in an effects list is not a member of the closed effect keyword set (DR-LDS-O14, DR-LDS-O13: no user-defined effect name and no effect handler). | a closed effect name: memory_mutate, filesystem, network, process_control, clock, random, logging, device, environment, task_control, or cancel | the identifier or keyword written in effect position | MaybeIncorrect | replace with a member of the closed effect keyword set |
+| SYN-DUPLICATE-EFFECT | One effects list repeats an effect name. | each effect name at most once in one effects list | the repeated effect name with its first span in related | MachineApplicable when the repeated entry is the only defect; else Unspecified | remove the repeated effect name |
+| SYN-INVALID-CAPABILITY-CLASS | The token after a capability declaration name is not a member of the closed capability class set (DR-LDS-O13). | a closed class: filesystem, network, process_control, ffi, or device; or an omitted class for the default attenuable generic class | the token written in class position | MaybeIncorrect | replace with a closed class or remove the class token for the generic class |
+| SYN-MISSING-AUDIT-MARKER | A grant declaration for a non-attenuable capability class (process_control, ffi or device) has no audit marker (DR-LDS-O13). | the keyword "audit" after the boundary name | the token found where "audit" is required, typically the end of the declaration line | MachineApplicable | append " audit" to the grant declaration |
+| SYN-INVALID-CAPABILITY-RIGHT | A token in an attenuation rights set is not a member of the closed rights set (DR-LDS-O13). | a closed right: read, write, call, or attenuate | the token written in rights position | MaybeIncorrect | replace with a member of the closed rights set |
+| SYN-DUPLICATE-RIGHT | One attenuation rights set repeats a right. | each right at most once in one rights set | the repeated right with its first span in related | MachineApplicable when the repeated entry is the only defect; else Unspecified | remove the repeated right |
+| SYN-INVALID-PANIC-CLASS | The token in panic class position is not a member of the closed three-member panic classification (DR-LDS-O09). | invariant_violation, resource_exhaustion, or explicit_abort | the token written in panic class position | MaybeIncorrect | replace with one of the three admitted panic classes |
+| SYN-PROPAGATE-MISPLACED | "propagate" appears where no operand precedes it (DR-LDS-O07: propagation is postfix only). | an expression before "propagate": expr propagate | the keyword "propagate" at the offending position | Unspecified | none; write the propagated operand before "propagate" |
+| SYN-UNWIND-MISPLACED | "unwind" appears anywhere other than a module boundary termination clause (DR-LDS-O09: unwind is only an explicit opt-in boundary contract). | "termination unwind" in the module header after "aliasing tree_borrows" and before "do" | the keyword "unwind" at the offending position | Unspecified | none; declare the module boundary termination clause or remove "unwind" |
 
 ## 4. Variant-specific notes
 
 - Block open delimiter: "do" at the end of a block header line; block close delimiter: "end" on its own line.
 - Statement or declaration boundary: newline; there is no statement terminator punctuation.
 - Missing effect set fix insertion form: effects none.
-- Mandatory keywords checked by SYN-EXPECTED-KEYWORD: aliasing tree_borrows in the module header, do at the end of every block header, effects after a return type, then and else in an if expression, end at a block close.
+- Mandatory keywords checked by SYN-EXPECTED-KEYWORD: aliasing tree_borrows in the module header, do at the end of every block header, effects after a return type, then and else in an if expression, end at a block close, and invariant_violation, resource_exhaustion or explicit_abort after panic.
 - Disallowed tokens checked by SYN-DISALLOWED-TOKEN: semicolon ";", angle bracket "<" or ">" in expression position, symbolic operators "+" "-" "*" "/" "==" "!=", and any character outside the allowlist.
 - Invalid atomic tier example: `store acquire a 1`; expected is [seq, relaxed].
 - Missing boundary annotation example: `fn f (x) -> Int`; expected is a
@@ -145,6 +154,22 @@ Example envelope for one C2 diagnostic:
   "atomic seq|relaxed load|store|cas" forms; the non-atomic conflicting access rule of
   DR-LDS-D04 is a data-race rejection with a compiler diagnostic and does not add a syntax
   template.
+- Grammar v1.1 part 2 templates (release set 0.0.38): the 9 templates from
+  SYN-UNKNOWN-EFFECT to SYN-UNWIND-MISPLACED cover the new productions.
+  SYN-UNKNOWN-EFFECT, SYN-DUPLICATE-EFFECT and SYN-MISSING-EFFECTS are effect-set
+  checks (DR-LDS-O14, DR-LDS-O13); SYN-INVALID-CAPABILITY-CLASS,
+  SYN-MISSING-AUDIT-MARKER, SYN-INVALID-CAPABILITY-RIGHT and SYN-DUPLICATE-RIGHT
+  are capability declaration and attenuation checks (DR-LDS-O13);
+  SYN-INVALID-PANIC-CLASS, SYN-PROPAGATE-MISPLACED and SYN-UNWIND-MISPLACED are
+  error-model and boundary checks (DR-LDS-O07, DR-LDS-O08, DR-LDS-O09). The
+  semantic obligations of the same family are registry codes in the `effect`,
+  `capability` and `error` categories (`EFX-*`, `CAP-*`, `ERR-*`) and are not
+  syntax templates: an effect outside the caller's declared set is
+  `EFX-OUTSIDE-SET`, a rights superset at attenuation is `CAP-RIGHTS-WIDEN`, a
+  required capability absent from the call path is `CAP-ABSENT`, propagation on
+  a non-Result/Option type is `ERR-PROPAGATE-OPERAND`, a missing conversion
+  relation is `ERR-CONVERSION-MISSING` and a panic site with a live linear
+  value or capability is `ERR-PANIC-LIVE-LINEAR` or `ERR-PANIC-LIVE-CAPABILITY`.
 - Missing scope policy example: `scope s timeout 5 seconds cancel tok do ... join ... end`;
   expected [fail_fast, collect_all]. Missing lifetime example: `fn f (b: borrow Image) -> borrow Image`
   with no lifetime parameter and one input reference expands by the restricted elision case
@@ -154,12 +179,16 @@ Example envelope for one C2 diagnostic:
 
 ## 5. Coverage cross-check
 
-32 templates are defined. All templates are reachable from the C2 grammar except
+41 templates are defined. All templates are reachable from the C2 grammar except
 SYN-DUPLICATE-FIELD and SYN-ATOMIC-TIER-INVALID which are parse-tree checks at a single
-production point, SYN-NESTING-DEPTH which is a parser nesting guard, and SYN-INVALID-ESCAPE
+production point, SYN-DUPLICATE-EFFECT, SYN-DUPLICATE-RIGHT, SYN-INVALID-CAPABILITY-CLASS,
+SYN-MISSING-AUDIT-MARKER, SYN-INVALID-PANIC-CLASS, SYN-PROPAGATE-MISPLACED and
+SYN-UNWIND-MISPLACED which are parse-tree or signature checks over one production point or
+one declaration, SYN-NESTING-DEPTH which is a parser nesting guard, and SYN-INVALID-ESCAPE
 and SYN-EXCLUDED-CONSTRUCT which are lexer checks (string escapes and reserved excluded
 words). The 13 templates added in release set 0.0.37 are parse-tree or signature checks
-over the grammar v1.1 part 1 productions.
+over the grammar v1.1 part 1 productions and the 9 templates added in release set 0.0.38
+are parse-tree or signature checks over the grammar v1.1 part 2 productions.
 
 ## 6. Revision history
 
@@ -181,3 +210,4 @@ over the grammar v1.1 part 1 productions.
 | 0.0.35 | 30 December 2026 | Version header aligned to the 0.0.35 release set; §1 aligns the envelope to diagnostics schema 1.1 (adds the `subject` string-or-null field and the `rendered` formula of THEMIS-DIAG-REG-001 §1.4 with the code segment); no template of §3 changed. | THEMIS-GRAMMAR-DIAG-001 |
 | 0.0.36 | 30 December 2026 | Version header aligned to the 0.0.36 release set; no template changed (the owning specifications replace the remaining OPEN wording for decided items; no decision value or status changed). | THEMIS-GRAMMAR-DIAG-001 |
 | 0.0.37 | 31 December 2026 | Added the 13 grammar v1.1 part 1 syntax templates (SYN-MISSING-LIFETIME-PARAM, SYN-AMBIGUOUS-LIFETIME, SYN-LIFETIME-UNDECLARED, SYN-MISSING-ALLOCATOR, SYN-REGION-HANDLE-OUT-OF-SCOPE, SYN-MISSING-SCOPE-POLICY, SYN-MISSING-SCOPE-TIMEOUT, SYN-SCOPE-TIMEOUT-INVALID, SYN-MISSING-SCOPE-JOIN, SYN-TASK-OUTSIDE-SCOPE, SYN-CHILD-HANDLE-ESCAPE, SYN-LOW-LEVEL-MISPLACED, SYN-CANCEL-TOKEN-UNDECLARED), 19 to 32 templates; extended the SYN-EXPECTED-TYPE and SYN-EXPECTED-EXPR expected sets for the new type and expression forms; no existing template id changed. | THEMIS-GRAMMAR-DIAG-001 |
+| 0.0.38 | 31 December 2026 | Added the 9 grammar v1.1 part 2 syntax templates (SYN-UNKNOWN-EFFECT, SYN-DUPLICATE-EFFECT, SYN-INVALID-CAPABILITY-CLASS, SYN-MISSING-AUDIT-MARKER, SYN-INVALID-CAPABILITY-RIGHT, SYN-DUPLICATE-RIGHT, SYN-INVALID-PANIC-CLASS, SYN-PROPAGATE-MISPLACED, SYN-UNWIND-MISPLACED), 32 to 41 templates; extended the SYN-EXPECTED-TYPE and SYN-EXPECTED-EXPR expected sets and the SYN-EXPECTED-KEYWORD note for the new type, expression and panic forms; aligned the envelope `schema_version` to 1.2; no existing template id changed. | THEMIS-GRAMMAR-DIAG-001 |

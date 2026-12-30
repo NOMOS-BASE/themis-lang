@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.0.37",
+  "schema_version": "0.0.38",
   "document_id": "THEMIS-GRAMMAR-CONF-001",
   "candidate": "C2",
   "variant_name": "kw-record-delimited",
@@ -112,6 +112,68 @@
         "negative": ["misplaced low_level"],
         "round_trip": ["GX-CON-RT-01 low_level block"],
         "diagnostic_codes": ["SYN-LOW-LEVEL-MISPLACED"]
+      }
+    ]
+  },
+  "grammar_v1_1_part2_plan": {
+    "release_set": "0.0.38",
+    "decisions": ["DR-LDS-O07", "DR-LDS-O08", "DR-LDS-O09", "DR-LDS-O13", "DR-LDS-O14"],
+    "keywords": 111,
+    "punctuation": 13,
+    "reserved_excluded_keywords": 18,
+    "diagnostic_templates": 41,
+    "registry_version": "0.0.4",
+    "registry_codes": 120,
+    "diagnostic_schema_version": "1.2",
+    "status": "fixture plan only; fixture files are created by the implementation and QA work that follows",
+    "fixtures": [
+      {
+        "family": "explicit_effect_sets",
+        "decision": "DR-LDS-O14, DR-LDS-O13",
+        "positive": ["EFF-SET-01"],
+        "negative": ["EFF-SET-01"],
+        "round_trip": ["GX-CON-RT-01 effect sets"],
+        "diagnostic_codes": ["SYN-UNKNOWN-EFFECT", "SYN-DUPLICATE-EFFECT", "SYN-MISSING-EFFECTS"]
+      },
+      {
+        "family": "capability_type_class_grant_audit",
+        "decision": "DR-LDS-O13",
+        "positive": ["CAP-DECL-01"],
+        "negative": ["CAP-DECL-01"],
+        "round_trip": ["GX-CON-RT-01 capability declarations, grants and capability type"],
+        "diagnostic_codes": ["SYN-INVALID-CAPABILITY-CLASS", "SYN-MISSING-AUDIT-MARKER"]
+      },
+      {
+        "family": "capability_attenuation_rights",
+        "decision": "DR-LDS-O13",
+        "positive": ["CAP-ATTEN-01"],
+        "negative": ["CAP-ATTEN-01"],
+        "round_trip": ["GX-CON-RT-01 attenuation expression"],
+        "diagnostic_codes": ["SYN-INVALID-CAPABILITY-RIGHT", "SYN-DUPLICATE-RIGHT", "SYN-EXPECTED-TOKEN"]
+      },
+      {
+        "family": "result_option_propagate",
+        "decision": "DR-LDS-O07",
+        "positive": ["PROP-RES-01"],
+        "negative": ["PROP-RES-01"],
+        "round_trip": ["GX-CON-RT-01 Result and Option types, constructors, none and propagate"],
+        "diagnostic_codes": ["SYN-PROPAGATE-MISPLACED", "ERR-PROPAGATE-OPERAND", "ERR-PROPAGATE-RETURN-MISMATCH"]
+      },
+      {
+        "family": "error_conversion",
+        "decision": "DR-LDS-O08",
+        "positive": ["CONV-DECL-01"],
+        "negative": ["CONV-DECL-01"],
+        "round_trip": ["GX-CON-RT-01 convert_to expression"],
+        "diagnostic_codes": ["SYN-EXCLUDED-CONSTRUCT", "SYN-EXPECTED-TOKEN"]
+      },
+      {
+        "family": "panic_classes_and_boundary_termination",
+        "decision": "DR-LDS-O09",
+        "positive": ["PAN-CLASS-01"],
+        "negative": ["PAN-CLASS-01"],
+        "round_trip": ["GX-CON-RT-01 panic expression and termination clause"],
+        "diagnostic_codes": ["SYN-INVALID-PANIC-CLASS", "SYN-UNWIND-MISPLACED", "ERR-PANIC-LIVE-LINEAR", "ERR-PANIC-LIVE-CAPABILITY", "ERR-PANIC-BOUNDARY-MIX"]
       }
     ]
   },

@@ -1,7 +1,7 @@
 # Themis Diagnostics Schema and Code Registry
 
 **Document ID:** THEMIS-DIAG-REG-001  
-**Version:** 0.0.3  
+**Version:** 0.0.4  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §13  
 **Date:** 31 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §13](../language/themis-language-design-spec.md))  
@@ -19,29 +19,31 @@ The diagnostic envelope and span syntax are owned by
 restated here. The reference syntax templates are owned by
 [spec/grammar/diagnostics.md §3](../grammar/diagnostics.md). This artifact adds
 the closed enumerations, the remediation applicability grading, the full code
-registry for all six categories, the runtime-check diagnostic record shape, the
+registry for all categories, the runtime-check diagnostic record shape, the
 golden snapshot scheme and the lossless LSP 3.17 and SARIF 2.1.0 adapter mapping,
 and the conformance-ID to code map.
 
-This registry version publishes schema_version `1.1` and registry_version `0.0.3`:
-73 codes across six categories (syntax 32, type 20, coherence 3, budget 5,
-monomorphization 5, tir 8). Two fixtures under `spec/diagnostics/fixtures/` carry
-schema_version `1.1` as well; the third fixture is the runtime-check record of §5.
+This registry version publishes schema_version `1.2` and registry_version `0.0.4`:
+120 codes across 13 categories (syntax 41, type 20, coherence 3, budget 5,
+monomorphization 5, tir 8, ownership 5, borrow 4, region 4, scope 4, effect 3,
+capability 6, error 12). Two fixtures under `spec/diagnostics/fixtures/` carry
+schema_version `1.2` as well; the third fixture is the runtime-check record of §5.
 
 ## 1. Schema
 
-- **`schema_version`:** `1.1`. Every diagnostic carries `schema_version` and
+- **`schema_version`:** `1.2`. Every diagnostic carries `schema_version` and
   validates against this schema. The schema version moves under
   [THEMIS-VERSION-001](../compatibility/versioning-policy.md) separately from the
   release-set version and from `registry_version`. Schema `1.1` is a MINOR,
-  additive change from `1.0`; §1.5 records the change.
+  additive change from `1.0` and schema `1.2` is a MINOR, additive change from
+  `1.1`; §1.5 and §1.6 record the changes.
 - **Envelope fields:** the syntax and span rules are in
   [spec/grammar/diagnostics.md §1 and §2](../grammar/diagnostics.md); the field
   list below is the registry-side summary for every category.
 
 | Field | Type | Required | Rule |
 |---|---|---|---|
-| `schema_version` | string | mandatory | Diagnostics schema version; `1.1` in this registry version. |
+| `schema_version` | string | mandatory | Diagnostics schema version; `1.2` in this registry version. |
 | `code` | string | mandatory | One code from the registry in §2; an unregistered code is rejected. |
 | `severity` | string | mandatory | Member of the closed `severity` enumeration below. |
 | `category` | string | mandatory | Member of the closed `category` enumeration below. |
@@ -55,9 +57,9 @@ schema_version `1.1` as well; the third fixture is the runtime-check record of �
 | `rendered` | string | mandatory | Text view derived only from the structured fields by the formula of §1.4 (TCTL, [THEMIS-TRANSLATION-SPEC-001 §8](../translation/themis-translation-spec.md)). |
 
 A diagnostics document that lacks `schema_version` or carries a value other than
-`1.1` is rejected (`DIAG-SCHEMA-01`). The required key set is closed: the keys
+`1.2` is rejected (`DIAG-SCHEMA-01`). The required key set is closed: the keys
 above are the complete envelope, and no other key is valid. The fixture
-`spec/diagnostics/fixtures/diagnostic-1.1.json` is one schema `1.1` envelope; its
+`spec/diagnostics/fixtures/diagnostic-1.2.json` is one schema `1.2` envelope; its
 exact content appears in §4.
 
 ### 1.1 Closed enumerations
@@ -66,10 +68,13 @@ exact content appears in §4.
   spelling is valid. Every code in this registry version has severity `error`; the
   other members stay reserved for future codes in an additive registry change.
 - **`category`** is the closed enumeration
-  `{syntax, type, coherence, budget, monomorphization, tir}` (six members). The
-  member `tir` is added in registry version `0.0.2`; a category addition is an
-  additive registry change under §1.3 and does not require a new major schema
-  version. A new member is added only by an additive registry change with a new
+  `{syntax, type, coherence, budget, monomorphization, tir, ownership, borrow,
+  region, scope, effect, capability, error}` (13 members). The member `tir` is
+  added in registry version `0.0.2`, and the seven members `ownership`, `borrow`,
+  `region`, `scope`, `effect`, `capability` and `error` are added in registry
+  version `0.0.4` under schema `1.2`; a category addition is an additive registry
+  change under §1.3 and does not require a new major schema version. A new
+  member is added only by an additive registry change with a new
   `registry_version`; an existing member is never removed or renamed within
   `schema_version` `1.x`.
 - **`span`** keeps the shape of [DR-LDS-D12](../../docs/decisions/DR-LDS-D12.md):
@@ -128,7 +133,7 @@ Within `schema_version` `1.x` the code set is additive-only:
 Every emitter -- compiler, verifier and runtime-check -- MUST derive `rendered`
 from the structured fields by exactly one formula (TCTL,
 [THEMIS-TRANSLATION-SPEC-001 §8](../translation/themis-translation-spec.md)). No
-other short form is valid for schema `1.1`.
+other short form is valid for schema `1.2`.
 
 When `expected` is a non-empty list:
 
@@ -191,36 +196,122 @@ removed or renamed, no code is removed or renamed and no meaning changes.
 - **Remediation:** unchanged from `1.0`: null or `{span, replacement,
   applicability}` with the four grades of §1.2.
 
+### 1.6 Schema version 1.2 (MINOR additive from 1.1)
+
+Schema `1.2` is a MINOR, additive change from `1.1` under
+[THEMIS-VERSION-001 §5.1](../compatibility/versioning-policy.md). No field is
+removed or renamed, no code is removed or renamed and no meaning changes.
+
+- **`category` members:** the closed enumeration gains seven members for the
+  Stage B semantic code families: `ownership`, `borrow`, `region`, `scope`,
+  `effect`, `capability` and `error`. The enumeration grows from six to 13
+  members; the six previous members keep their meaning and every existing code
+  keeps its category.
+- **Category decision (option A):** the registry adds the seven categories
+  rather than mapping the Stage B codes onto `type`. Reason: the closed
+  `category` enumeration is the field an agent uses to locate the obligation
+  area of a diagnostic, the additive rule of §1.3 admits a new member with a new
+  `registry_version` without a new major schema version, and each of the seven
+  families has its own obligation owner (ownership checker, borrow checker,
+  region checker, concurrency/scope checker, effect checker, authority checker,
+  error/type checker). Mapping them to `type` would have collapsed seven distinct
+  obligation areas into one member, made `category` less useful for the agent
+  repair loop and left the §2 family prefix (`OWN-`, `BRW-`, `RGN-`, `SCP-`,
+  `EFX-`, `CAP-`, `ERR-`) disagreeing with the category field. Option B (keep
+  six categories and map to `type`) was rejected.
+- **No other change:** the envelope fields, the `severity` enumeration, the span
+  shape, the remediation shape and grades and the `rendered` formula of §1.4 are
+  unchanged from `1.1`.
+
 ## 2. Diagnostic code registry
 
-The table below is the full registry for this version: 73 codes across the six
-categories (syntax 32, type 20, coherence 3, budget 5, monomorphization 5, tir 8).
-Every code has severity `error`. The syntax rows summarize the 32 templates owned
+The table below is the full registry for this version: 120 codes across 13
+categories (syntax 41, type 20, coherence 3, budget 5, monomorphization 5, tir 8,
+ownership 5, borrow 4, region 4, scope 4, effect 3, capability 6, error 12).
+Every code has severity `error`. The syntax rows summarize the 41 templates owned
 by [spec/grammar/diagnostics.md §3](../grammar/diagnostics.md); the remaining rows
-name codes used by the later stages. Registry version `0.0.3` is additive over
-`0.0.2`: it adds 13 `syntax` codes for the grammar v1.1 part 1 productions; no
-existing row changed. The machine-readable copy [`registry.json`](registry.json)
-carries `registry_version` `0.0.3` and `schema_version` `1.1` and lists the same 73
-codes sorted by code.
+name codes used by the later stages. Registry version `0.0.4` is additive over
+`0.0.3`: it adds 9 `syntax` codes for the grammar v1.1 part 2 productions and the
+38 semantic Stage B codes of the `ownership`, `borrow`, `region`, `scope`,
+`effect`, `capability` and `error` categories; no existing row changed. The
+machine-readable copy [`registry.json`](registry.json) carries `registry_version`
+`0.0.4` and `schema_version` `1.2` and lists the same 120 codes sorted by code.
 
 | Code | Category | Severity | Title | Emitted by |
 |---|---|---|---|---|
+| `BRW-ALIASING-VIOLATION` | borrow | error | Access violates the declared Tree Borrows aliasing rules | borrow checker (aliasing model) |
+| `BRW-DANGLING-REFERENCE` | borrow | error | Reference outlives the region of the borrowed value | borrow checker |
+| `BRW-LIFETIME-MISMATCH` | borrow | error | Borrow lifetime exceeds the declared lifetime relation | borrow checker |
+| `BRW-MUTABLE-ALIAS` | borrow | error | Mutable borrow overlaps another live reference | borrow checker |
+| `BUDGET-CYCLE` | budget | error | Type or const evaluation cycle exceeds the budget | budget checker |
+| `BUDGET-DEPTH-LIMIT` | budget | error | Type expansion depth exceeds the depth budget | budget checker |
+| `BUDGET-FUEL-LIMIT` | budget | error | Const evaluation exceeds the fuel budget | budget checker (const evaluator) |
+| `BUDGET-OVERRIDE-UNBOUNDED` | budget | error | Budget override is not a finite declared value | budget checker (build-profile validation) |
+| `BUDGET-TYPE-LENGTH-LIMIT` | budget | error | Type length exceeds the type-length budget | budget checker |
+| `CAP-ABSENT` | capability | error | Required capability is not present on the call path | authority checker |
+| `CAP-ANALYSIS-PARTIAL` | capability | error | Capability analysis coverage is partial and reported as unknown, not absent | authority checker (coverage marker) |
+| `CAP-DERIVED-NON-ATTENUABLE` | capability | error | Derived capability of a non-attenuable root grant | authority checker |
+| `CAP-RIGHTS-WIDEN` | capability | error | Attenuation requests a right the parent capability does not hold | authority checker |
+| `CAP-SCOPE-ESCAPE` | capability | error | Capability escapes the lexical scope that granted it | authority checker |
+| `CAP-UNTRACEABLE-PARENT` | capability | error | Capability derivation record does not trace to an origin grant | authority checker |
+| `COH-GEN-OVERLAP` | coherence | error | Reload would overlap or orphan a live impl | coherence checker (load-time check) |
+| `COH-ORPHAN` | coherence | error | Impl is neither for a local trait nor a local type | coherence checker |
+| `COH-OVERLAP` | coherence | error | Two impls overlap for the same type and trait pair | coherence checker |
+| `EFX-ANALYSIS-PARTIAL` | effect | error | Effect analysis coverage is partial and reported as unknown, not absent | effect checker (coverage marker) |
+| `EFX-CANCEL-WITHOUT-TOKEN` | effect | error | Cancel effect is declared or used without a cancel token | effect checker |
+| `EFX-OUTSIDE-SET` | effect | error | Callee or operation effect is outside the caller's declared effect set | effect checker |
+| `ERR-CONVERSION-AMBIGUOUS` | error | error | Conversion relations for the error pair are overlapping or ambiguous | type checker (conversion lookup) |
+| `ERR-CONVERSION-BLANKET` | error | error | Blanket conversion impl or implicit conversion is not allowed | coherence checker (conversion declaration) |
+| `ERR-CONVERSION-CHAIN` | error | error | Implicit transitive conversion chain is not allowed | type checker (conversion lookup) |
+| `ERR-CONVERSION-MISSING` | error | error | No declared conversion relation for the error type pair | type checker (conversion lookup) |
+| `ERR-CONVERSION-NOT-FAILURE-PATH` | error | error | Conversion is applied outside the failure path | type checker (conversion check) |
+| `ERR-PANIC-BOUNDARY-MIX` | error | error | Abort and unwind termination are mixed across a boundary | module load checker |
+| `ERR-PANIC-IMPLICIT-UNWIND` | error | error | Unwind is not an explicit declared boundary opt-in | module load checker |
+| `ERR-PANIC-LIVE-CAPABILITY` | error | error | Panic site is reachable while a capability is live | authority checker (panic-path check) |
+| `ERR-PANIC-LIVE-LINEAR` | error | error | Panic site is reachable while a linear value is live | ownership checker (panic-path check) |
+| `ERR-PROPAGATE-OPERAND` | error | error | Propagation operand type is not Result or Option | type checker (propagation check) |
+| `ERR-PROPAGATE-RETURN-MISMATCH` | error | error | Enclosing declared return type does not match the propagated operand | type checker (propagation check) |
+| `ERR-RUNTIME-CHECK-UNATTRIBUTED` | error | error | Runtime check lacks a failure result or termination behavior | runtime-check attribution check |
+| `MONO-CYCLE` | monomorphization | error | Generic instantiation cycle does not terminate | monomorphization pass |
+| `MONO-DEPTH-LIMIT` | monomorphization | error | Instantiation depth exceeds the per-item cap | monomorphization pass |
+| `MONO-OVERRIDE-UNBOUNDED` | monomorphization | error | Monomorphization cap override is not finite | monomorphization pass (cap validation) |
+| `MONO-SIZE-LIMIT` | monomorphization | error | Generated code size or build time exceeds the cap | monomorphization pass |
+| `MONO-SPEC-LIMIT` | monomorphization | error | Specializations per generic item exceed the cap | monomorphization pass |
+| `OWN-LINEAR-DUPLICATE` | ownership | error | Linear value is used more than once | ownership checker (linear-resource check) |
+| `OWN-LINEAR-LEAK` | ownership | error | Linear value is still live at normal return or branch merge | ownership checker (linear-resource check) |
+| `OWN-MOVE-OF-BORROWED` | ownership | error | Value is moved while a borrow of it is live | ownership checker |
+| `OWN-UNINITIALIZED-USE` | ownership | error | Value is used before it is initialized | ownership checker |
+| `OWN-USE-AFTER-MOVE` | ownership | error | Value is used after it was moved | ownership checker |
+| `RGN-ALLOCATOR-MISMATCH` | region | error | Allocated value is used with an allocator outside its region | region checker |
+| `RGN-ESCAPE` | region | error | Value or reference escapes its region | region checker |
+| `RGN-GENERATION-EXPIRED` | region | error | Region handle generation is released or not reachable | region checker (generation reachability) |
+| `RGN-RELEASE-LIVE-VALUE` | region | error | Region is released while a borrowed handle is live | region checker |
+| `SCP-CANCEL-MISUSE` | scope | error | Cancellation token is used outside the scope that owns it | scope checker |
+| `SCP-DATA-RACE` | scope | error | Conflicting non-atomic accesses are not ordered by a synchronization edge | concurrency checker |
+| `SCP-JOIN-ESCAPE` | scope | error | Child task handle or child value escapes its scope | scope checker |
+| `SCP-TASK-ESCAPE` | scope | error | Child task outlives or runs outside its owning scope | scope checker |
 | `SYN-AMBIGUOUS-LIFETIME` | syntax | error | Output reference lifetime is ambiguous under elision | parser (signature check) |
 | `SYN-ATOMIC-TIER-INVALID` | syntax | error | Atomic ordering is not seq or relaxed | parser (parse-tree check) |
 | `SYN-CANCEL-TOKEN-UNDECLARED` | syntax | error | Checkpoint names an undeclared cancel token | parser (scope check) |
 | `SYN-CHILD-HANDLE-ESCAPE` | syntax | error | Child task handle is used outside its scope | parser (scope check) |
 | `SYN-DISALLOWED-TOKEN` | syntax | error | Token is not allowed by the punctuation allowlist or its position | parser |
+| `SYN-DUPLICATE-EFFECT` | syntax | error | Effects list repeats an effect name | parser (parse-tree check) |
 | `SYN-DUPLICATE-FIELD` | syntax | error | Record declaration or literal repeats a field name | parser (parse-tree check) |
+| `SYN-DUPLICATE-RIGHT` | syntax | error | Attenuation rights set repeats a right | parser (parse-tree check) |
 | `SYN-EXCLUDED-CONSTRUCT` | syntax | error | Reserved excluded-V1 word appears in source | lexer |
 | `SYN-EXPECTED-EXPR` | syntax | error | Expected an expression | parser |
 | `SYN-EXPECTED-IDENT` | syntax | error | Expected an identifier | parser |
 | `SYN-EXPECTED-KEYWORD` | syntax | error | Expected a required keyword | parser |
 | `SYN-EXPECTED-TOKEN` | syntax | error | Expected a token from the allowed set | parser |
 | `SYN-EXPECTED-TYPE` | syntax | error | Expected a type | parser |
+| `SYN-INVALID-CAPABILITY-CLASS` | syntax | error | Capability class is not a member of the closed class set | parser (signature check) |
+| `SYN-INVALID-CAPABILITY-RIGHT` | syntax | error | Attenuation right is not a member of the closed rights set | parser (parse-tree check) |
 | `SYN-INVALID-ESCAPE` | syntax | error | String escape sequence is malformed | lexer |
+| `SYN-INVALID-PANIC-CLASS` | syntax | error | Panic class is not one of the three admitted classes | parser (parse-tree check) |
 | `SYN-LIFETIME-UNDECLARED` | syntax | error | Lifetime/region name is not a declared lifetime parameter | parser (signature check) |
 | `SYN-LOW-LEVEL-MISPLACED` | syntax | error | low_level marker appears outside module top level | parser (placement check) |
 | `SYN-MISSING-ALLOCATOR` | syntax | error | Allocating operation omits the explicit allocator argument | parser (region check) |
+| `SYN-MISSING-AUDIT-MARKER` | syntax | error | Non-attenuable root grant omits the audit marker | parser (declaration check) |
 | `SYN-MISSING-EFFECTS` | syntax | error | Function signature omits the effects clause | parser |
 | `SYN-MISSING-LIFETIME-PARAM` | syntax | error | Reference signature omits a lifetime parameter and no elision case applies | parser (signature check) |
 | `SYN-MISSING-SCOPE-JOIN` | syntax | error | Scope block has no join marker before end | parser (scope check) |
@@ -229,14 +320,25 @@ codes sorted by code.
 | `SYN-MISSING-TYPE-ANNOTATION` | syntax | error | Missing type annotation at a signature boundary | parser |
 | `SYN-NESTING-DEPTH` | syntax | error | Nesting exceeds the parser depth limit | parser (nesting guard) |
 | `SYN-NON-ASCII-CHARACTER` | syntax | error | Non-ASCII byte appears in source text | parser |
+| `SYN-PROPAGATE-MISPLACED` | syntax | error | propagate appears without a preceding operand | parser (placement check) |
 | `SYN-REGION-HANDLE-OUT-OF-SCOPE` | syntax | error | Region or arena handle is used outside its block | parser (region check) |
 | `SYN-RESERVED-KEYWORD` | syntax | error | Keyword used where an identifier is required | parser |
 | `SYN-SCOPE-TIMEOUT-INVALID` | syntax | error | Scope timeout unit or duration is invalid | parser (scope check) |
 | `SYN-TASK-OUTSIDE-SCOPE` | syntax | error | Task block appears outside any scope block | parser (scope check) |
 | `SYN-UNEXPECTED-EOF` | syntax | error | Input ends inside an unfinished construct | parser |
 | `SYN-UNEXPECTED-TOKEN` | syntax | error | Token is not accepted in this context | parser |
+| `SYN-UNKNOWN-EFFECT` | syntax | error | Effect name is not a member of the closed effect keyword set | parser (signature check) |
 | `SYN-UNTERMINATED-BLOCK` | syntax | error | Block is not closed with end | parser |
 | `SYN-UNTERMINATED-STRING` | syntax | error | String literal is not closed before end of line | parser |
+| `SYN-UNWIND-MISPLACED` | syntax | error | unwind appears outside a module termination clause | parser (placement check) |
+| `TIR-18` | tir | error | Document is not in canonical JSON (JCS) form | TIR pipeline (parse and canonical-form check) |
+| `TIR-19` | tir | error | Block must have exactly one terminator | TIR validator |
+| `TIR-20` | tir | error | Coverage marker pair is missing or invalid | TIR validator |
+| `TIR-21` | tir | error | Document does not satisfy the closed-world schema | TIR validator (and verifier schema check) |
+| `TIR-22` | tir | error | Reference, type or control-flow rule is not satisfied | TIR validator |
+| `TIR-23` | tir | error | Hash digest record is invalid | TIR pipeline (digest record check) |
+| `TIR-CBOR-01` | tir | error | Deterministic CBOR encoding or decoding defect | TIR pipeline (CBOR codec) |
+| `TIR-HASH-01` | tir | error | Computed digest does not match the expected digest record | TIR pipeline (hash record check) |
 | `TYP-ARITY-MISMATCH` | type | error | Type or call arity does not match the declaration | type checker |
 | `TYP-ARRAY-SIZE` | type | error | Array size is not a valid constant | type checker |
 | `TYP-CONFLICTING-INFERENCE` | type | error | Local inference yields conflicting types | type checker |
@@ -257,27 +359,6 @@ codes sorted by code.
 | `TYP-UNKNOWN-NAME` | type | error | Name is not bound in scope | type checker |
 | `TYP-UNKNOWN-TYPE` | type | error | Type name is not declared | type checker |
 | `TYP-UNRESOLVED-INFERENCE` | type | error | Local inference cannot determine the type | type checker |
-| `COH-GEN-OVERLAP` | coherence | error | Reload would overlap or orphan a live impl | coherence checker (load-time check) |
-| `COH-ORPHAN` | coherence | error | Impl is neither for a local trait nor a local type | coherence checker |
-| `COH-OVERLAP` | coherence | error | Two impls overlap for the same type and trait pair | coherence checker |
-| `BUDGET-CYCLE` | budget | error | Type or const evaluation cycle exceeds the budget | budget checker |
-| `BUDGET-DEPTH-LIMIT` | budget | error | Type expansion depth exceeds the depth budget | budget checker |
-| `BUDGET-FUEL-LIMIT` | budget | error | Const evaluation exceeds the fuel budget | budget checker (const evaluator) |
-| `BUDGET-OVERRIDE-UNBOUNDED` | budget | error | Budget override is not a finite declared value | budget checker (build-profile validation) |
-| `BUDGET-TYPE-LENGTH-LIMIT` | budget | error | Type length exceeds the type-length budget | budget checker |
-| `MONO-CYCLE` | monomorphization | error | Generic instantiation cycle does not terminate | monomorphization pass |
-| `MONO-DEPTH-LIMIT` | monomorphization | error | Instantiation depth exceeds the per-item cap | monomorphization pass |
-| `MONO-OVERRIDE-UNBOUNDED` | monomorphization | error | Monomorphization cap override is not finite | monomorphization pass (cap validation) |
-| `MONO-SIZE-LIMIT` | monomorphization | error | Generated code size or build time exceeds the cap | monomorphization pass |
-| `MONO-SPEC-LIMIT` | monomorphization | error | Specializations per generic item exceed the cap | monomorphization pass |
-| `TIR-18` | tir | error | Document is not in canonical JSON (JCS) form | TIR pipeline (parse and canonical-form check) |
-| `TIR-19` | tir | error | Block must have exactly one terminator | TIR validator |
-| `TIR-20` | tir | error | Coverage marker pair is missing or invalid | TIR validator |
-| `TIR-21` | tir | error | Document does not satisfy the closed-world schema | TIR validator (and verifier schema check) |
-| `TIR-22` | tir | error | Reference, type or control-flow rule is not satisfied | TIR validator |
-| `TIR-23` | tir | error | Hash digest record is invalid | TIR pipeline (digest record check) |
-| `TIR-CBOR-01` | tir | error | Deterministic CBOR encoding or decoding defect | TIR pipeline (CBOR codec) |
-| `TIR-HASH-01` | tir | error | Computed digest does not match the expected digest record | TIR pipeline (hash record check) |
 
 ## 3. Conformance-ID to code map
 
@@ -336,9 +417,9 @@ Source: [DR-LDS-D12](../../docs/decisions/DR-LDS-D12.md).
 
 | Conformance test ID | Schema element |
 |---|---|
-| `DIAG-SCHEMA-01` | Every diagnostic validates against schema `1.1` and every diagnostics document carries `schema_version` (§1, §1.5, §4) |
-| `DIAG-REG-01` | Every `code` is a member of `registry.json` (73 codes, §2); an unregistered code is rejected |
-| `DIAG-ENUM-01` | `severity` and `category` are the closed enumerations of §1.1 (six categories including `tir`) |
+| `DIAG-SCHEMA-01` | Every diagnostic validates against schema `1.2` and every diagnostics document carries `schema_version` (§1, §1.5, §1.6, §4) |
+| `DIAG-REG-01` | Every `code` is a member of `registry.json` (120 codes, §2); an unregistered code is rejected |
+| `DIAG-ENUM-01` | `severity` and `category` are the closed enumerations of §1.1 (13 categories) |
 | `DIAG-REMED-01` | `remediation` uses `{span, replacement, applicability}` with the four grades of §1.2; only `MachineApplicable` is auto-applied |
 | `DIAG-SNAP-01` | Golden snapshots keyed by stable `code` match across repeated runs (§6.1) |
 | `DIAG-LSP-01` | Lossless LSP 3.17 adapter of the envelope (§6.2 and §6.4) |
@@ -392,14 +473,50 @@ codes added in registry version `0.0.3` cover the grammar v1.1 part 1 production
 | `TASK-NO-DETACH-01` | Parse-level `SYN-EXCLUDED-CONSTRUCT` (`spawn` remains a reserved excluded word) |
 | `MM-TIER-01` | `SYN-ATOMIC-TIER-INVALID` |
 | `low_level` placement | `SYN-LOW-LEVEL-MISPLACED` |
+| `EFF-SET-01` | `SYN-UNKNOWN-EFFECT`; `SYN-DUPLICATE-EFFECT`; `SYN-MISSING-EFFECTS` |
+| `CAP-DECL-01` | `SYN-INVALID-CAPABILITY-CLASS`; `SYN-MISSING-AUDIT-MARKER` |
+| `CAP-ATTEN-01` | `SYN-INVALID-CAPABILITY-RIGHT`; `SYN-DUPLICATE-RIGHT` |
+| `PROP-RES-01` | `SYN-PROPAGATE-MISPLACED` |
+| `CONV-DECL-01` | `SYN-EXCLUDED-CONSTRUCT` (`convert` stays a reserved excluded word); `SYN-EXPECTED-TOKEN` for a missing operand paren |
+| `PAN-CLASS-01` | `SYN-INVALID-PANIC-CLASS`; `SYN-UNWIND-MISPLACED` |
+
+The last six rows are the grammar v1.1 part 2 syntax templates; the semantic
+codes of the same families are in §3.8.
+
+### 3.8 Stage B semantic code families (DR-LDS-O07, DR-LDS-O08, DR-LDS-O09, DR-LDS-O13, DR-LDS-O14)
+
+Source: [DR-LDS-O05](../../docs/decisions/DR-LDS-O05.md) to
+[DR-LDS-O14](../../docs/decisions/DR-LDS-O14.md) and
+[spec/grammar/themis-grammar-v1.md §4.2](../grammar/themis-grammar-v1.md). The 38
+semantic codes added in registry version `0.0.4` (categories `ownership`,
+`borrow`, `region`, `scope`, `effect`, `capability`, `error`) cover the seven
+Stage B prohibition and obligation groups below. The verification gate column
+names the gate of [docs/plan/verification-and-test-plan.md](../../docs/plan/verification-and-test-plan.md)
+that the suites for the group belong to.
+
+| Group (category) | Obligation | Conformance test IDs | Registry codes | Gate |
+|---|---|---|---|---|
+| Ownership (`ownership`) | Every value has one owner; moves are explicit; a linear value is consumed exactly once | `SUB-OWN-01`, `SUB-LIN-01`; VT-09 and VT-10 | `OWN-USE-AFTER-MOVE`, `OWN-MOVE-OF-BORROWED`, `OWN-LINEAR-DUPLICATE`, `OWN-LINEAR-LEAK`, `OWN-UNINITIALIZED-USE` | VGATE-03, VGATE-04 |
+| Borrow and lifetime (`borrow`) | Named-region borrows checked before execution; one declared aliasing model of the Tree Borrows family | `SUB-OWN-01`, `SUB-ALIAS-01`; VT-09 and VT-11 | `BRW-DANGLING-REFERENCE`, `BRW-LIFETIME-MISMATCH`, `BRW-MUTABLE-ALIAS`, `BRW-ALIASING-VIOLATION` | VGATE-03 |
+| Region (`region`) | Lexical region and arena with an explicit allocator value; no value escapes its region | `REG-BLOCK-01`, `REG-ALLOC-01`; VT-11 | `RGN-ESCAPE`, `RGN-ALLOCATOR-MISMATCH`, `RGN-RELEASE-LIVE-VALUE`, `RGN-GENERATION-EXPIRED` | VGATE-03 |
+| Scope and concurrency (`scope`) | One structured scope; two-tier atomics; no data race; cooperative cancellation only | `TASK-SCOPE-01`, `TASK-JOIN-01`, `TASK-POLICY-01`, `TASK-CANCEL-01`, `MM-TIER-01`; VT-13 | `SCP-DATA-RACE`, `SCP-JOIN-ESCAPE`, `SCP-TASK-ESCAPE`, `SCP-CANCEL-MISUSE` | VGATE-03 |
+| Effects (`effect`) | Explicit effect sets with call-site inclusion; no handler; coverage marker never reports partial as absent | `SUB-EFF-01`, `EFX-OUTSIDE-SET-01` (VT-12) | `EFX-OUTSIDE-SET`, `EFX-CANCEL-WITHOUT-TOKEN`, `EFX-ANALYSIS-PARTIAL` | VGATE-03 |
+| Capabilities and authority (`capability`) | Linear capabilities, no ambient authority, boundary grants, attenuation rights subset, non-attenuable root grants, lexical revocation, coverage marker | `CAP-GRANT-01`, `CAP-LINEAR-01`, `CAP-NO-AMBIENT-01`, `CAP-ATTEN-01`, `CAP-DERIV-01`, `CAP-REVOKE-01`, `CAP-ROOT-01`, `CAP-AUDIT-01`, `CAP-PANIC-01`, `CAP-COVERAGE-01`, `SUB-CAP-01`; VT-12 | `CAP-ABSENT`, `CAP-RIGHTS-WIDEN`, `CAP-UNTRACEABLE-PARENT`, `CAP-DERIVED-NON-ATTENUABLE`, `CAP-SCOPE-ESCAPE`, `CAP-ANALYSIS-PARTIAL` | VGATE-03, VGATE-04 |
+| Error model and panic (`error`) | Result/Option only; postfix propagate operand and return match; one declared conversion relation, no blanket or chained conversion; three panic classes; abort default with declared unwind opt-in; live-linear panic rejected | `PROP-RES-01`, `PROP-TYPE-01`, `PROP-MATCH-01`, `PROP-DESUGAR-01`, `PROP-NODE-01`, `PROP-FAILPATH-01`, `PROP-SPAN-01`, `CONV-DECL-01`, `CONV-MISSING-01`, `CONV-AMBIG-01`, `CONV-NO-BLANKET-01`, `CONV-NO-CHAIN-01`, `CONV-NODE-01`, `CONV-SITE-01`, `PAN-CLASS-01`, `PAN-ABORT-01`, `PAN-UNWIND-01`, `PAN-NO-RESULT-01`, `PAN-LINEAR-01`, `PAN-CLEANUP-01`, `PAN-BOUNDARY-01`, `PAN-RTCHECK-01`; VT-14 | `ERR-PROPAGATE-OPERAND`, `ERR-PROPAGATE-RETURN-MISMATCH`, `ERR-CONVERSION-MISSING`, `ERR-CONVERSION-AMBIGUOUS`, `ERR-CONVERSION-BLANKET`, `ERR-CONVERSION-CHAIN`, `ERR-CONVERSION-NOT-FAILURE-PATH`, `ERR-PANIC-LIVE-LINEAR`, `ERR-PANIC-LIVE-CAPABILITY`, `ERR-PANIC-BOUNDARY-MIX`, `ERR-PANIC-IMPLICIT-UNWIND`, `ERR-RUNTIME-CHECK-UNATTRIBUTED` | VGATE-03 |
+
+The syntax templates for the same families stay in the `syntax` category and are
+mapped in §3.7 and [spec/grammar/diagnostics.md §3](../grammar/diagnostics.md):
+`SYN-UNKNOWN-EFFECT`, `SYN-DUPLICATE-EFFECT`, `SYN-INVALID-CAPABILITY-CLASS`,
+`SYN-MISSING-AUDIT-MARKER`, `SYN-INVALID-CAPABILITY-RIGHT`, `SYN-DUPLICATE-RIGHT`,
+`SYN-INVALID-PANIC-CLASS`, `SYN-PROPAGATE-MISPLACED` and `SYN-UNWIND-MISPLACED`.
 
 ## 4. Diagnostics documents and fixtures
 
-Every diagnostics document MUST carry `schema_version` `1.1` in its JSON: a
+Every diagnostics document MUST carry `schema_version` `1.2` in its JSON: a
 diagnostic envelope, a runtime-check record (§5) and a golden snapshot (§6.1). A
 document without `schema_version` or with another value is rejected
 (`DIAG-SCHEMA-01`). The registry file [`registry.json`](registry.json) carries
-`registry_version` `0.0.3` and `schema_version` `1.1`.
+`registry_version` `0.0.4` and `schema_version` `1.2`.
 
 The fixtures under `spec/diagnostics/fixtures/` are normative examples. Each file
 parses as JSON and validates by hand against the section named below; the files
@@ -407,9 +524,9 @@ are examples, not a test suite.
 
 | Fixture file | What it shows | Validates against |
 |---|---|---|
-| `spec/diagnostics/fixtures/diagnostic-1.1.json` | One schema `1.1` envelope for `SYN-ATOMIC-TIER-INVALID` with `subject: null`, the §1.4 rendered formula and a `MaybeIncorrect` remediation | §1, §1.1, §1.2, §1.4 |
+| `spec/diagnostics/fixtures/diagnostic-1.2.json` | One schema `1.2` envelope for `SYN-ATOMIC-TIER-INVALID` with `subject: null`, the §1.4 rendered formula and a `MaybeIncorrect` remediation | §1, §1.1, §1.2, §1.4 |
 | `spec/diagnostics/fixtures/remediation-grades.json` | One remediation object per applicability grade (four examples) | §1.2 |
-| `spec/diagnostics/fixtures/runtime-check-record.json` | One `runtime_check` record with an embedded schema `1.1` diagnostic | §5, §1 |
+| `spec/diagnostics/fixtures/runtime-check-record.json` | One `runtime_check` record with an embedded schema `1.2` diagnostic | §5, §1 |
 
 ### 4.1 Envelope fixture
 
@@ -438,7 +555,7 @@ are examples, not a test suite.
     "applicability": "MaybeIncorrect"
   },
   "rendered": "line 7:13: SYN-ATOMIC-TIER-INVALID: expected seq or relaxed, found acquire",
-  "schema_version": "1.1"
+  "schema_version": "1.2"
 }
 ```
 
@@ -446,7 +563,7 @@ are examples, not a test suite.
 
 ```json
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "fixture": "remediation-grades",
   "examples": [
     {
@@ -501,11 +618,11 @@ unresolved `check_id` makes the package invalid and fail-closed
 A runtime check is not a static proof and MUST NOT be described as one.
 
 The record is a closed object with exactly the keys below; any other key is
-invalid. Its `schema_version` is `1.1`, the diagnostics schema version of §1.
+invalid. Its `schema_version` is `1.2`, the diagnostics schema version of §1.
 
 | Field | Type | Required | Rule |
 |---|---|---|---|
-| `schema_version` | string | mandatory | `"1.1"`, the diagnostics schema version of §1. |
+| `schema_version` | string | mandatory | `"1.2"`, the diagnostics schema version of §1. |
 | `record_kind` | string | mandatory | `"runtime_check"`; a record with another value is not this shape. |
 | `check_id` | string | mandatory | Stable identifier unique within the artifact; ASCII matching `^rc\.[A-Za-z0-9_]+\.[A-Za-z0-9_]+\.[0-9]+$` (recommended form `rc.<function_id>.<block_id>.<ordinal>`). |
 | `check_kind` | string | mandatory | Member of the closed enumeration of §5.1 (one level, no subtypes). |
@@ -517,7 +634,7 @@ invalid. Its `schema_version` is `1.1`, the diagnostics schema version of §1.
 | `policy_selected` | boolean | mandatory | True when a policy selects the check. Exactly one of `mandatory` and `policy_selected` MUST be true; both true or both false is invalid. |
 | `removable_under` | string or null | mandatory key | Null when the check is not removable; otherwise the stable identifier of the static fact whose proof permits removal. A check with `mandatory: true` and `removable_under: null` MUST NOT be removed by an optimizer. |
 | `evidence_ref` | object | mandatory | Closed object `{"artifact": <string>, "section": <string>}`; both non-empty ASCII; identifies where the check is present in the final artifact. |
-| `diagnostic` | object | mandatory | A full schema `1.1` diagnostic object as defined in §1; its `code` MUST be a code of §2. A runtime-check failure diagnostic uses the `tir` category (`TIR-22`, reference, type or control-flow rule not satisfied) in this registry version, with severity `error`, `subject` set to the symbol ID of the function when known, and `rendered` by the formula of §1.4. |
+| `diagnostic` | object | mandatory | A full schema `1.2` diagnostic object as defined in §1; its `code` MUST be a code of §2. A runtime-check failure diagnostic uses the `tir` category (`TIR-22`, reference, type or control-flow rule not satisfied) in this registry version, with severity `error`, `subject` set to the symbol ID of the function when known, and `rendered` by the formula of §1.4. |
 
 ### 5.1 Closed `check_kind` enumeration
 
@@ -573,11 +690,11 @@ invalid. Its `schema_version` is `1.1`, the diagnostics schema version of §1.
 
 `spec/diagnostics/fixtures/runtime-check-record.json` is one record for a
 `bounds` check selected by policy, with the failure diagnostic embedded in schema
-`1.1`:
+`1.2`:
 
 ```json
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "record_kind": "runtime_check",
   "check_id": "rc.f0.b0.0",
   "check_kind": "bounds",
@@ -600,7 +717,7 @@ invalid. Its `schema_version` is `1.1`, the diagnostics schema version of §1.
     "section": "function f0 block b0 instruction v2"
   },
   "diagnostic": {
-    "schema_version": "1.1",
+    "schema_version": "1.2",
     "code": "TIR-22",
     "severity": "error",
     "category": "tir",
@@ -629,7 +746,7 @@ invalid. Its `schema_version` is `1.1`, the diagnostics schema version of §1.
 ### 6.1 Golden snapshot scheme
 
 - **Path:** `tests/diagnostics/snapshots/<category>/<code>.json`.
-- **File content:** exactly one diagnostic JSON object in schema `1.1` including
+- **File content:** exactly one diagnostic JSON object in schema `1.2` including
   `rendered`; no wrapper object, ASCII, keys sorted by UTF-16 code units.
 - **Key:** the `code` string and the `<category>` directory. The snapshot is keyed
   by the stable code, not by line number or by rendered text alone
@@ -650,7 +767,7 @@ invalid. Its `schema_version` is `1.1`, the diagnostics schema version of §1.
 
 ### 6.2 LSP 3.17 adapter
 
-The LSP adapter projects one schema `1.1` diagnostic to one LSP 3.17 `Diagnostic`.
+The LSP adapter projects one schema `1.2` diagnostic to one LSP 3.17 `Diagnostic`.
 Lines and columns are converted from one-based (D-12) to zero-based (LSP); source
 is ASCII-only, so one byte is one character; LSP end positions are exclusive, as
 are D-12 end positions.
@@ -664,7 +781,7 @@ are D-12 end positions.
 | `rendered` | `message`: the rendered string |
 | `related` | `relatedInformation`: one item per related entry; `location.uri` is the related file and `location.range` is the related span in the same zero-based conversion; `message` is `"related: <code>"`, where `<code>` is the code of the related entry when the entry is a diagnostic with a code, and the owning diagnostic code when the entry is a bare span. Omit `relatedInformation` when `related` is empty. |
 | `subject`, `expected`, `actual`, `constraints`, `remediation` | carried inside `data` only |
-| full diagnostic | `data`: the complete internal schema `1.1` diagnostic JSON object |
+| full diagnostic | `data`: the complete internal schema `1.2` diagnostic JSON object |
 
 Rules:
 
@@ -677,7 +794,7 @@ Rules:
   `data` is the source diagnostic JSON and every projected field equals the
   deterministic projection of `data` in the table.
 
-Illustrative projection of `diagnostic-1.1.json` (`data` elided):
+Illustrative projection of `diagnostic-1.2.json` (`data` elided):
 
 ```json
 {
@@ -692,7 +809,7 @@ Illustrative projection of `diagnostic-1.1.json` (`data` elided):
 
 ### 6.3 SARIF 2.1.0 adapter
 
-The SARIF adapter projects a list of schema `1.1` diagnostics to one SARIF 2.1.0
+The SARIF adapter projects a list of schema `1.2` diagnostics to one SARIF 2.1.0
 log with one run:
 
 ```json
@@ -730,7 +847,7 @@ Rules:
 | `span` | `locations[0].physicalLocation`: `artifactLocation.uri` = `span.file`; `region` = `{"startLine": start_line, "startColumn": start_col, "endLine": end_line, "endColumn": end_col}`. SARIF lines and columns are one-based and `endColumn` is exclusive, so the D-12 values project unchanged. |
 | `related` | `relatedLocations`: one entry `{"id": <1-based ordinal>, "physicalLocation": {"artifactLocation": {"uri": <related file>}, "region": <converted related span>}, "message": {"text": "related: <code>"}}`; `<code>` follows the LSP rule of §6.2. Omit `relatedLocations` when `related` is empty. |
 | `remediation` | `fixes`: when `remediation` is not null, one fix `{"artifactChanges": [{"artifactLocation": {"uri": <remediation file>}, "replacements": [{"deletedRegion": {"charOffset": span.start_byte, "charLength": span.end_byte - span.start_byte}, "insertedContent": {"text": replacement}}]}], "properties": {"applicability": <grade>}}`. `<remediation file>` is the `file` of the remediation span, or the diagnostic `span.file` when the remediation span has no `file`. Omit `fixes` when `remediation` is null. D-12 remediation spans carry byte offsets; source is ASCII-only, so one byte is one character and `charOffset` and `charLength` are exact. |
-| full diagnostic | `properties`: the complete internal schema `1.1` diagnostic JSON object |
+| full diagnostic | `properties`: the complete internal schema `1.2` diagnostic JSON object |
 
 Rules:
 
@@ -742,7 +859,7 @@ Rules:
   carried under `properties.applicability`; both are recovered from `properties`
   on unproject.
 
-Illustrative result for `diagnostic-1.1.json` (`properties` elided):
+Illustrative result for `diagnostic-1.2.json` (`properties` elided):
 
 ```json
 {
@@ -776,7 +893,7 @@ Illustrative result for `diagnostic-1.1.json` (`properties` elided):
 
 ### 6.4 Lossless round-trip rule
 
-For every schema `1.1` diagnostic `d`:
+For every schema `1.2` diagnostic `d`:
 
 1. LSP: `projectLsp(d) = L`; `unprojectLsp(L) := L.data`; require deep-equal
    `unprojectLsp(L)` and `d`, and require every projected field of `L` to equal
@@ -797,9 +914,9 @@ internal field that the target can express
 
 | Conformance test ID | Fixed by this artifact |
 |---|---|
-| `DIAG-SCHEMA-01` | `schema_version` `1.1` required in every diagnostics document (fields table, §1.5, §4) |
-| `DIAG-REG-01` | Every `code` is a row of `registry.json`: 73 codes (§2) |
-| `DIAG-ENUM-01` | Closed `severity` and `category` enumerations of §1.1 (six categories including `tir`) |
+| `DIAG-SCHEMA-01` | `schema_version` `1.2` required in every diagnostics document (fields table, §1.5, §1.6, §4) |
+| `DIAG-REG-01` | Every `code` is a row of `registry.json`: 120 codes (§2) |
+| `DIAG-ENUM-01` | Closed `severity` and `category` enumerations of §1.1 (13 categories) |
 | `DIAG-REMED-01` | Remediation shape and four grades of §1.2; only `MachineApplicable` auto-applied |
 | `DIAG-TEXT-01` | Rendered formula of §1.4 |
 | `DIAG-SNAP-01` | Snapshot path, key and comparison of §6.1; regeneration twice is identical |
@@ -813,3 +930,4 @@ internal field that the target can express
 | 0.0.1 | 30 December 2026 | Initial publication of the diagnostics schema (schema_version 1.0), closed severity and category enumerations, four-grade remediation applicability, additive-only registry rule, 52-code registry (syntax 19, type 20, coherence 3, budget 5, monomorphization 5) and the conformance-ID to code map for DR-LDS-O04, DR-LDS-O11, DR-LDS-O12, DR-LDS-D12 and DR-LDS-O14. | THEMIS-DIAG-REG-001 |
 | 0.0.2 | 30 December 2026 | Schema version 1.1 (MINOR additive from 1.0): mandatory `subject` key of type string or null, `category` gains `tir`, and the rendered formula of §1.4 is fixed. Registry version 0.0.2 adds the `tir` category and eight codes (TIR-18, TIR-19, TIR-20, TIR-21, TIR-22, TIR-23, TIR-CBOR-01, TIR-HASH-01), 60 codes in total (syntax 19, type 20, coherence 3, budget 5, monomorphization 5, tir 8), sorted by code. Adds the runtime-check diagnostic record shape (§5), the golden snapshot scheme, the lossless LSP 3.17 and SARIF 2.1.0 adapter mapping and round-trip rule (§6) and the fixtures under `spec/diagnostics/fixtures/` (§4). | THEMIS-DIAG-REG-001 |
 | 0.0.3 | 31 December 2026 | Additive registry change for grammar v1.1 part 1 (release set 0.0.37): adds 13 `syntax` codes (SYN-AMBIGUOUS-LIFETIME, SYN-CANCEL-TOKEN-UNDECLARED, SYN-CHILD-HANDLE-ESCAPE, SYN-LIFETIME-UNDECLARED, SYN-LOW-LEVEL-MISPLACED, SYN-MISSING-ALLOCATOR, SYN-MISSING-LIFETIME-PARAM, SYN-MISSING-SCOPE-JOIN, SYN-MISSING-SCOPE-POLICY, SYN-MISSING-SCOPE-TIMEOUT, SYN-REGION-HANDLE-OUT-OF-SCOPE, SYN-SCOPE-TIMEOUT-INVALID, SYN-TASK-OUTSIDE-SCOPE), 73 codes in total (syntax 32, type 20, coherence 3, budget 5, monomorphization 5, tir 8), sorted by code; adds §3.7 conformance-ID map; schema_version stays `1.1`, no existing code changed. | THEMIS-DIAG-REG-001 |
+| 0.0.4 | 31 December 2026 | Schema version 1.2 (MINOR additive from 1.1): the closed `category` enumeration gains `ownership`, `borrow`, `region`, `scope`, `effect`, `capability` and `error` (six to 13 members; option A recorded in §1.6, option B mapping to `type` rejected). Registry version 0.0.4 adds 47 codes: 9 `syntax` codes for grammar v1.1 part 2 (SYN-UNKNOWN-EFFECT, SYN-DUPLICATE-EFFECT, SYN-INVALID-CAPABILITY-CLASS, SYN-MISSING-AUDIT-MARKER, SYN-INVALID-CAPABILITY-RIGHT, SYN-DUPLICATE-RIGHT, SYN-INVALID-PANIC-CLASS, SYN-PROPAGATE-MISPLACED, SYN-UNWIND-MISPLACED) and 38 semantic Stage B codes (ownership 5, borrow 4, region 4, scope 4, effect 3, capability 6, error 12), 120 codes in total (syntax 41, type 20, coherence 3, budget 5, monomorphization 5, tir 8, ownership 5, borrow 4, region 4, scope 4, effect 3, capability 6, error 12), sorted by code; adds §3.8 Stage B code map with VGATE-03 and VGATE-04; fixtures moved to schema 1.2 (`diagnostic-1.2.json`, `remediation-grades.json`, `runtime-check-record.json`); no existing code changed. | THEMIS-DIAG-REG-001 |

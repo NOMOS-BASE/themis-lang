@@ -1,7 +1,7 @@
 # Conformance suites — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-CONF-001  
-**Version:** 0.0.37  
+**Version:** 0.0.38  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 31 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4; §20 AC-01](../language/themis-language-design-spec.md))  
@@ -111,7 +111,34 @@ handle escape semantics, the non-atomic conflicting access data race, cancellati
 cooperativity) carry the compiler and verifier codes added in the later Stage B
 work and are not asserted by these grammar fixtures.
 
-## 6. Revision history
+## 6. Fixture plan for grammar v1.1 part 2 (release set 0.0.38)
+
+The grammar v1.1 part 2 productions publish the syntax families fixed by DR-LDS-O07,
+DR-LDS-O08, DR-LDS-O09, DR-LDS-O13 and DR-LDS-O14. The fixture files for these
+features are created by the implementation and QA work that follows; this section
+fixes the planned fixture inventory, one positive, one negative and one round-trip
+fixture per family. The fixtures run under the existing suites `GX-CON-POS-01`,
+`GX-CON-NEG-01` and `GX-CON-RT-01`; no new suite id is added.
+
+| Feature | Positive fixture | Negative fixture | Round-trip fixture |
+|---|---|---|---|
+| Explicit effect sets over the closed effect keyword set (DR-LDS-O14, DR-LDS-O13) | `EFF-SET-01`: `effects none` and a set of two or more closed effect names (`effects filesystem, logging`, `effects cancel, task_control`) | `EFF-SET-01`: an effect name outside the closed set (SYN-UNKNOWN-EFFECT); a repeated effect name (SYN-DUPLICATE-EFFECT); a missing effects clause (SYN-MISSING-EFFECTS) | Effect sets print in declared order and re-parse identically |
+| Capability type, class, grant and audit marker (DR-LDS-O13) | `CAP-DECL-01`: `capability fs_cap filesystem`, a classless default capability, `grant fs_cap at boundary fs_root audit`, `grant log_cap at boundary log_root`, a parameter `c: capability fs_cap` | `CAP-DECL-01`: a class token outside the closed set (SYN-INVALID-CAPABILITY-CLASS); a grant of the process_control, ffi or device class without the audit marker (SYN-MISSING-AUDIT-MARKER) | Capability declarations, grants and the capability type print and re-parse identically |
+| Capability attenuation and rights set (DR-LDS-O13) | `CAP-ATTEN-01`: `attenuate c { read }` and `attenuate c { read, write, call, attenuate }` | `CAP-ATTEN-01`: a right token outside the closed set (SYN-INVALID-CAPABILITY-RIGHT); a repeated right (SYN-DUPLICATE-RIGHT); an empty rights set (SYN-EXPECTED-TOKEN) | The attenuation expression prints and re-parses identically |
+| Result and Option builtin types, constructors and postfix propagate (DR-LDS-O07) | `PROP-RES-01`: `Result <Unit, LogError>` and `Option <Bytes>` return types, `ok(unit)`, `err(e)`, `some(v)`, the `none` atom and pattern, and `expr propagate` in a function with a matching declared return | `PROP-RES-01`: `propagate` with no operand (SYN-PROPAGATE-MISPLACED); the semantic wrong-operand and return-mismatch cases are `ERR-PROPAGATE-OPERAND` and `ERR-PROPAGATE-RETURN-MISMATCH` in the registry | `Result`/`Option` types, constructors, `none` and postfix `propagate` print and re-parse identically |
+| Explicit error conversion (DR-LDS-O08) | `CONV-DECL-01`: `convert_to OuterError (e)` on the failure path | `CONV-DECL-01`: the word `convert` remains a reserved excluded word (SYN-EXCLUDED-CONSTRUCT); a missing operand paren is SYN-EXPECTED-TOKEN | The conversion expression prints and re-parses identically |
+| Panic classes and boundary termination (DR-LDS-O09) | `PAN-CLASS-01`: `panic invariant_violation "msg"`, `panic resource_exhaustion "msg"`, `panic explicit_abort unit`, and the module headers `termination abort` and `termination unwind` | `PAN-CLASS-01`: a token in panic class position outside the three classes (SYN-INVALID-PANIC-CLASS); `unwind` outside the module termination clause (SYN-UNWIND-MISPLACED) | The panic expression and the termination clause print and re-parse identically |
+
+The stated negative fixtures assert the registered template id from
+`spec/grammar/diagnostics.md` §3 and the registry `spec/diagnostics/registry.json`
+version 0.0.4. The semantic obligations that are not syntax (effect outside the
+caller's declared set, rights widening, absent capability, propagation operand or
+return mismatch, missing or chained conversion, panic with a live linear value or
+capability, abort/unwind boundary mixing) carry the `EFX-*`, `CAP-*`, `ERR-*`,
+`OWN-*`, `BRW-*`, `RGN-*` and `SCP-*` registry codes and are not asserted by these
+grammar fixtures.
+
+## 7. Revision history
 
 | Version | Date | Change | Authority |
 |---|---|---|---|
@@ -131,3 +158,4 @@ work and are not asserted by these grammar fixtures.
 | 0.0.35 | 30 December 2026 | Version header aligned to the 0.0.35 release set; no suite definition changed (diagnostics schema 1.1 and diagnostics code registry version 0.0.2 are published under `spec/diagnostics/`). | THEMIS-GRAMMAR-CONF-001 |
 | 0.0.36 | 30 December 2026 | Version header aligned to the 0.0.36 release set; no suite definition changed (the owning specifications replace the remaining OPEN wording for decided items; no decision value or status changed). | THEMIS-GRAMMAR-CONF-001 |
 | 0.0.37 | 31 December 2026 | Added the fixture plan for grammar v1.1 part 1 (§5): positive, negative and round-trip fixtures for lifetime/region parameters and references (DR-LDS-O05), region and arena blocks with explicit allocator argument (DR-LDS-O06), structured scope with policy, timeout, cancel token, task and join (DR-LDS-O10), two-tier atomic operations (DR-LDS-D04) and the `low_level` marker; suite definitions and recorded Stage 0 results unchanged. | THEMIS-GRAMMAR-CONF-001 |
+| 0.0.38 | 31 December 2026 | Added the fixture plan for grammar v1.1 part 2 (§6): positive, negative and round-trip fixtures for explicit effect sets (DR-LDS-O14, DR-LDS-O13), capability type, class, grant audit marker and attenuation (DR-LDS-O13), `Result`/`Option` and postfix `propagate` (DR-LDS-O07), `convert_to` (DR-LDS-O08) and panic classes with the boundary termination clause (DR-LDS-O09); suite definitions and recorded Stage 0 results unchanged. | THEMIS-GRAMMAR-CONF-001 |

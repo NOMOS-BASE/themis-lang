@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "record_kind": "runtime_check",
   "check_id": "rc.f0.b0.0",
   "check_kind": "bounds",
@@ -22,7 +22,7 @@
     "section": "function f0 block b0 instruction v2"
   },
   "diagnostic": {
-    "schema_version": "1.1",
+    "schema_version": "1.2",
     "code": "TIR-22",
     "severity": "error",
     "category": "tir",

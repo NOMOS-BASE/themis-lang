@@ -23,10 +23,24 @@
 // the atomic keyword prefix (DR-LDS-D04), and the module-level low_level
 // marker for code that crosses the checked-code boundary (THEMIS-LANG-LDS-001
 // section 6.3). No punctuation token is added; the allowlist stays at 13.
+// Grammar v1.1 part 2 (release set 0.0.38): explicit effect sets over the
+// closed effect keyword set (DR-LDS-O14, DR-LDS-O13), linear capabilities with
+// the capability type, attenuation, capability classes and the root-grant
+// audit marker (DR-LDS-O13), the Result and Option builtin types, postfix
+// propagate, convert_to and the three panic classes plus the module-level
+// boundary termination clause (DR-LDS-O07, DR-LDS-O08, DR-LDS-O09). No
+// punctuation token is added; the allowlist stays at 13 and the 18 reserved
+// excluded words are unchanged.
 
 start: module_decl
 
-module_decl: "module" IDENT "id" STRING "generation" INT "aliasing" "tree_borrows" "do" _sep module_item* "end" _sep?
+// Module boundary declaration (DR-LDS-O09): an optional termination clause
+// declares the boundary contract. Abort is the default when the clause is
+// absent; unwind is only an explicit opt-in boundary contract.
+module_decl: "module" IDENT "id" STRING "generation" INT "aliasing" "tree_borrows" termination_clause? "do" _sep module_item* "end" _sep?
+termination_clause: "termination" termination_behavior
+termination_behavior: "abort"
+                    | "unwind"
 
 module_item: fn_decl _sep
            | record_decl _sep
@@ -62,10 +76,22 @@ exportable: fn_decl
 // parameter.
 fn_decl: "fn" IDENT generic_params? lifetime_params? "(" params? ")" "->" type effects_clause "do" _sep stmt* "end"
 effects_clause: "effects" effects_list
+// Explicit effect set (DR-LDS-O14, DR-LDS-O13): the effect names are a closed
+// keyword set, one per effect category of THEMIS-LANG-LDS-001 section 8.1 plus
+// cancel; there is no user-defined effect name and no effect handler.
 effects_list: "none"
-            | effect_ref ("," effect_ref)*
-effect_ref: IDENT
-          | "cancel"
+            | effect_name ("," effect_name)*
+effect_name: "memory_mutate"
+           | "filesystem"
+           | "network"
+           | "process_control"
+           | "clock"
+           | "random"
+           | "logging"
+           | "device"
+           | "environment"
+           | "task_control"
+           | "cancel"
 generic_params: "[" generic_param ("," generic_param)* "]"
 generic_param: IDENT (":" IDENT)?
 lifetime_params: "[" lifetime_param ("," lifetime_param)* "]"
@@ -93,8 +119,21 @@ trait_decl: "trait" IDENT generic_params? lifetime_params? "do" _sep trait_sig* 
 trait_sig: "fn" IDENT generic_params? lifetime_params? "(" params? ")" "->" type effects_clause _sep
 impl_decl: "impl" generic_params? lifetime_params? IDENT "for" type "do" _sep fn_item* "end"
 
-capability_decl: "capability" IDENT
-grant_decl: "grant" IDENT "at" "boundary" IDENT
+// Capability declaration (DR-LDS-O13): the capability class is a closed
+// keyword set; an omitted class is the default attenuable generic class. The
+// classes process_control, ffi and device are non-attenuable root-grant
+// classes and require the audit marker on every grant declaration.
+capability_decl: "capability" IDENT capability_class?
+capability_class: "filesystem"
+                | "network"
+                | "process_control"
+                | "ffi"
+                | "device"
+// Root grant at a declared boundary (DR-LDS-O13): a grant is always an origin
+// grant at a named boundary; the optional audit marker is mandatory for the
+// non-attenuable classes.
+grant_decl: "grant" IDENT "at" "boundary" IDENT audit_marker?
+audit_marker: "audit"
 const_decl: "const" IDENT ":" type "=" expr "budget" INT
 
 type: base_type
@@ -102,6 +141,10 @@ type: base_type
     | "atomic" base_type
     | "borrow" lifetime_ref "mut"? type
     | "fn" "(" type_list? ")" "->" type
+    | capability_type
+// Capability type (DR-LDS-O13): a capability value is linear by construction;
+// there is no separate linear wrapper for a capability type.
+capability_type: "capability" IDENT
 lifetime_ref: IDENT
             | "static"
 base_type: "Int"
@@ -112,6 +155,8 @@ base_type: "Int"
          | "Unit"
          | "Allocator"
          | "Region"
+         | "Result" generic_args
+         | "Option" generic_args
          | IDENT generic_args?
          | tuple_type
          | record_type
@@ -171,8 +216,12 @@ unary: "not" unary
      | "borrow" lifetime_ref "mut"? unary
      | postfix
 postfix: atom postfix_op*
+// Postfix propagation (DR-LDS-O07): "expr propagate" is the only propagation
+// form; it is accepted only on a Result or Option operand and never on another
+// type. No question-mark punctuation token exists.
 postfix_op: "." IDENT
           | "(" args? ")"
+          | "propagate"
 args: expr ("," expr)*
 
 atom: INT
@@ -181,6 +230,7 @@ atom: INT
     | "true"
     | "false"
     | "unit"
+    | "none"
     | IDENT
     | "(" expr ")"
     | tuple_expr
@@ -189,6 +239,9 @@ atom: INT
     | if_expr
     | match_expr
     | alloc_expr
+    | attenuate_expr
+    | convert_expr
+    | panic_expr
     | atomic_expr
     | atomic_load_expr
     | atomic_store_expr
@@ -210,6 +263,7 @@ pattern: WILDCARD
        | STRING
        | "true"
        | "false"
+       | "none"
        | IDENT "(" pattern_list? ")"
        | IDENT "{" field_patterns "}"
 pattern_list: pattern ("," pattern)*
@@ -218,6 +272,23 @@ field_pattern: IDENT ":" pattern
 // Allocating operation (DR-LDS-O06): the allocator value is a mandatory
 // explicit argument of the alloc expression, written before the type.
 alloc_expr: "alloc" IDENT type
+// Capability attenuation (DR-LDS-O13): mints a new capability whose rights are
+// a subset of the parent's rights; the rights set is a closed keyword enum in
+// braces so a right list never collides with an argument list.
+attenuate_expr: "attenuate" IDENT rights_set
+rights_set: "{" right ("," right)* "}"
+right: "read" | "write" | "call" | "attenuate"
+// Explicit error conversion expression (DR-LDS-O08): one conversion node at
+// the conversion site, wrapped in parentheses so the target type and the
+// operand are unambiguous.
+convert_expr: "convert_to" type "(" expr ")"
+// Panic (DR-LDS-O09): the class is the closed three-member enumeration; abort
+// is the default termination behavior and unwind is only a declared boundary
+// opt-in. There is no fourth panic class and no separate abort operator.
+panic_expr: "panic" panic_class expr
+panic_class: "invariant_violation"
+           | "resource_exhaustion"
+           | "explicit_abort"
 atomic_expr: "atomic" "(" expr ")"
 // Two-tier atomic operations (DR-LDS-D04): the atomic keyword prefix, the
 // ordering tier (seq or relaxed only) and the operation keyword, in that order.
@@ -229,7 +300,7 @@ atomic_cas_expr: "atomic" tier "cas" place atom atom
 dispatch_expr: "dispatch" IDENT "(" args? ")"
 
 // --- lexer terminals ---
-IDENT: /(?!(?:module|id|generation|aliasing|tree_borrows|low_level|end|export|version|fn|record|enum|trait|impl|for|capability|grant|at|boundary|const|budget|region|arena|alloc|allocator|let|mut|if|then|else|match|ret|scope|task|join|cancel|checkpoint|timeout|milliseconds|seconds|fail_fast|collect_all|move|borrow|static|linear|atomic|seq|relaxed|load|store|cas|dispatch|unload|effects|none|do|true|false|unit|not|and|or|add|sub|mul|div|rem|eq|ne|lt|le|gt|ge|array|slice|Int|Float|Bool|Text|Bytes|Unit|Allocator|Region|macro|handler|detached|implicit|operator|overload|special|negative|refine|dependent|where|typelevel|label|secret|taint|spawn|convert|abbrev)\b)[A-Za-z][A-Za-z0-9_]*/
+IDENT: /(?!(?:module|id|generation|aliasing|tree_borrows|low_level|end|export|version|fn|record|enum|trait|impl|for|capability|grant|at|boundary|attenuate|audit|read|write|call|ffi|const|budget|region|arena|alloc|allocator|let|mut|if|then|else|match|ret|scope|task|join|cancel|checkpoint|timeout|milliseconds|seconds|fail_fast|collect_all|move|borrow|static|linear|atomic|seq|relaxed|load|store|cas|dispatch|unload|propagate|convert_to|panic|invariant_violation|resource_exhaustion|explicit_abort|termination|abort|unwind|effects|none|memory_mutate|filesystem|network|process_control|clock|random|logging|device|environment|task_control|do|true|false|unit|not|and|or|add|sub|mul|div|rem|eq|ne|lt|le|gt|ge|array|slice|Int|Float|Bool|Text|Bytes|Unit|Allocator|Region|Result|Option|macro|handler|detached|implicit|operator|overload|special|negative|refine|dependent|where|typelevel|label|secret|taint|spawn|convert|abbrev)\b)[A-Za-z][A-Za-z0-9_]*/
 WILDCARD: "_"
 INT: /[0-9][0-9_]*/
 FLOAT: /[0-9][0-9_]*\.[0-9][0-9_]*/
@@ -244,19 +315,26 @@ _sep: NL+
 // C2 kw-record-delimited quick reference (generated from this grammar and diagnostics.md).
 // Ident:   lower_snake_case for every identifier kind (DR-LDS-O02)
 // Strings: "printable ASCII; u{HEX} escape for non-ASCII, control, quote and u{ (DR-LDS-O03)
-// Module:  module NAME id "stable.id" generation N aliasing tree_borrows do
-//              <items> end
-// Items:   fn | record | enum | trait | impl | capability | grant | const |
+// Module:  module NAME id "stable.id" generation N aliasing tree_borrows
+//              termination abort|unwind? do <items> end
+// Items:   fn | record | enum | trait | impl | capability NAME CLASS? |
+//          grant NAME at boundary BOUNDARY audit? | const |
 //          export version N <fn|capability|const> | low_level do <items> end
 // Fn:      fn NAME [T: Bound] [region r] (move?|allocator?|grant?|region?|cancel? p: Type, ...) -> Type
-//              effects none | effects e, ... | effects cancel do
+//              effects none | effects E, ... do
 //              <statements>
 //          end
-// Types:   Int Float Bool Text Bytes Unit Allocator Region | Name | Name <A, B> |
+//          E = memory_mutate | filesystem | network | process_control | clock |
+//              random | logging | device | environment | task_control | cancel
+//          CLASS = filesystem | network | process_control | ffi | device
+// Types:   Int Float Bool Text Bytes Unit Allocator Region | Result <T, E> |
+//          Option <T> | capability NAME | Name | Name <A, B> |
 //          (T, U) | record { f: T } | array T N | slice T |
 //          linear T | atomic T | borrow r T | borrow r mut T | borrow static T | fn (T) -> T
 // Expr:    x or y, x and y, x eq|ne|lt|le|gt|ge y, x add|sub y,
 //          x mul|div|rem y, not x; call f(a, b), field a.b;
+//          e propagate; convert_to T (e); panic invariant_violation|resource_exhaustion|explicit_abort e;
+//          attenuate c { read, write, call, attenuate }; none;
 //          record literal { f: e }; array(e, ...); tuple (a, b);
 //          if c then a else b; match e { p -> e, ... };
 //          move x; borrow r x; borrow r mut x; atomic(e); alloc a T;
@@ -271,20 +349,26 @@ _sep: NL+
 //          region r alloc allocator do <stmts> end | arena r alloc allocator do <stmts> end |
 //          load "path" | unload NAME | expr
 // Scope:   POLICY = fail_fast | collect_all; UNIT = milliseconds | seconds
-// Pattern: _ x 1 "s" true false Variant(p,..) Variant { f: p }
+// Pattern: _ x 1 "s" true false none Variant(p,..) Variant { f: p }
 // Tiers:   seq | relaxed (no other atomic ordering exists)
+// Panic:   invariant_violation | resource_exhaustion | explicit_abort (closed)
+// Term:    termination abort (default) | termination unwind (declared opt-in)
 // Excluded (reserved, rejected SYN-EXCLUDED-CONSTRUCT):
 //          macro handler detached implicit operator overload special negative
 //          refine dependent where typelevel label secret taint spawn convert abbrev
 // Diagnostic template ids (from diagnostics.md):
 //   SYN-AMBIGUOUS-LIFETIME SYN-ATOMIC-TIER-INVALID SYN-CANCEL-TOKEN-UNDECLARED
-//   SYN-CHILD-HANDLE-ESCAPE SYN-DISALLOWED-TOKEN SYN-DUPLICATE-FIELD
-//   SYN-EXCLUDED-CONSTRUCT SYN-EXPECTED-EXPR SYN-EXPECTED-IDENT SYN-EXPECTED-KEYWORD
-//   SYN-EXPECTED-TOKEN SYN-EXPECTED-TYPE SYN-INVALID-ESCAPE SYN-LIFETIME-UNDECLARED
-//   SYN-LOW-LEVEL-MISPLACED SYN-MISSING-ALLOCATOR SYN-MISSING-EFFECTS
-//   SYN-MISSING-LIFETIME-PARAM SYN-MISSING-SCOPE-JOIN SYN-MISSING-SCOPE-POLICY
-//   SYN-MISSING-SCOPE-TIMEOUT SYN-MISSING-TYPE-ANNOTATION SYN-NESTING-DEPTH
-//   SYN-NON-ASCII-CHARACTER SYN-REGION-HANDLE-OUT-OF-SCOPE SYN-RESERVED-KEYWORD
+//   SYN-CHILD-HANDLE-ESCAPE SYN-DISALLOWED-TOKEN SYN-DUPLICATE-EFFECT
+//   SYN-DUPLICATE-FIELD SYN-DUPLICATE-RIGHT SYN-EXCLUDED-CONSTRUCT
+//   SYN-EXPECTED-EXPR SYN-EXPECTED-IDENT SYN-EXPECTED-KEYWORD SYN-EXPECTED-TOKEN
+//   SYN-EXPECTED-TYPE SYN-INVALID-CAPABILITY-CLASS SYN-INVALID-CAPABILITY-RIGHT
+//   SYN-INVALID-ESCAPE SYN-INVALID-PANIC-CLASS SYN-LIFETIME-UNDECLARED
+//   SYN-LOW-LEVEL-MISPLACED SYN-MISSING-ALLOCATOR SYN-MISSING-AUDIT-MARKER
+//   SYN-MISSING-EFFECTS SYN-MISSING-LIFETIME-PARAM SYN-MISSING-SCOPE-JOIN
+//   SYN-MISSING-SCOPE-POLICY SYN-MISSING-SCOPE-TIMEOUT
+//   SYN-MISSING-TYPE-ANNOTATION SYN-NESTING-DEPTH SYN-NON-ASCII-CHARACTER
+//   SYN-PROPAGATE-MISPLACED SYN-REGION-HANDLE-OUT-OF-SCOPE SYN-RESERVED-KEYWORD
 //   SYN-SCOPE-TIMEOUT-INVALID SYN-TASK-OUTSIDE-SCOPE SYN-UNEXPECTED-EOF
 //   SYN-UNEXPECTED-TOKEN SYN-UNTERMINATED-BLOCK SYN-UNTERMINATED-STRING
+//   SYN-UNKNOWN-EFFECT SYN-UNWIND-MISPLACED
 // REF-END
