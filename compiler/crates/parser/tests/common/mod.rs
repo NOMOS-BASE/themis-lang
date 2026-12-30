@@ -11,7 +11,7 @@ pub fn repo_root() -> PathBuf {
 }
 
 pub fn tasks_dir(group: &str) -> PathBuf {
-    repo_root().join("experiments/grammar-v1/tasks").join(group)
+    repo_root().join("tests/grammar/golden/tasks").join(group)
 }
 
 /// Sorted list of Stage 0 task JSON files (`T*.json`) in a task group.

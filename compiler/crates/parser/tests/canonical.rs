@@ -269,7 +269,7 @@ fn canonical_pilot_12_tasks_exact_match() {
 
 #[test]
 fn canonical_samples_roundtrip_and_normalize_whitespace() {
-    let path = common::repo_root().join("experiments/grammar-v1/tools/samples.json");
+    let path = common::repo_root().join("tests/grammar/golden/tools/samples.json");
     let json = themis_parser::json::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
     let samples = json.get("C2").and_then(|value| value.as_array()).unwrap();
     assert_eq!(samples.len(), 4);

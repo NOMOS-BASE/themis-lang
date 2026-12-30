@@ -1,0 +1,41 @@
+{
+  "C1": [
+    "module M id \"p\" generation 1 aliasing tree_borrows\n  macro m = 1\nend\n",
+    "module M id \"p\" generation 1 aliasing tree_borrows\n  fn f () -> Int effects none\n    let x = 1;\n  end\nend\n",
+    "module M id \"p\" generation 1 aliasing tree_borrows\n  fn f () -> Int effects none\n    ret 1 + 2\n  end\nend\n",
+    "module M id \"p\" generation 1 aliasing tree_borrows\n  fn f (x: Int) -> Int\n    ret x\n  end\nend\n",
+    "module M id \"p\" generation 1 aliasing tree_borrows\n  impl !Trait for Point\n  end\nend\n",
+    "module M id \"p\" generation 1 aliasing tree_borrows\n  fn f (x: Int) -> Int effects none\n    store acquire a 1\n  end\nend\n",
+    "module M id \"p\" generation 1 aliasing tree_borrows\n  fn f () -> Int effects none\n    let label = 1\n    ret label\n  end\nend\n",
+    "module M id \"p\" generation 1 aliasing tree_borrows\n  fn f () -> Int effects none\n    let end = 1\n    ret end\n  end\nend\n"
+  ],
+  "C2": [
+    "module M id \"p\" generation 1 aliasing tree_borrows do\n  handler h = 1\nend\n",
+    "module M id \"p\" generation 1 aliasing tree_borrows do\n  fn f () -> Int effects none do\n    let x = a < b\n  end\nend\n",
+    "module M id \"p\" generation 1 aliasing tree_borrows do\n  fn f () -> Int effects none\n    ret 1\n  end\nend\n",
+    "module M id \"p\" generation 1 aliasing tree_borrows do\n  impl !Trait for Point do\n  end\nend\n",
+    "module M id \"p\" generation 1 aliasing tree_borrows do\n  fn f () -> Int effects none do\n    let x = 1;\n  end\nend\n",
+    "module M id \"p\" generation 1 aliasing tree_borrows do\n  fn f () -> Int effects none do\n    let label = 1\n    ret label\n  end\nend\n",
+    "module M id \"p\" generation 1 aliasing tree_borrows do\n  fn f () -> Int effects none do\n    let export = 1\n    ret export\n  end\nend\n"
+  ],
+  "C3": [
+    "module M id \"p\" gen 1 aliasing tree_borrows {\n  macro m;\n}",
+    "module M id \"p\" gen 1 aliasing tree_borrows {\n  fn f<T>(x: T) -> T where T: Eq { ret x; }\n}",
+    "module M id \"p\" gen 1 aliasing tree_borrows {\n  impl !Trait for Point { }\n}",
+    "module M id \"p\" gen 1 aliasing tree_borrows {\n  fn f (x: Int) -> Int { ret x; }\n}",
+    "module M id \"p\" gen 1 aliasing tree_borrows {\n  fn f (a: Int) -> Int effects {} { store acquire a 1; }\n}",
+    "module M id \"p\" gen 1 aliasing tree_borrows {\n  fn f (x: Int) -> Int effects {} { ret x; }\n  label secret x;\n}",
+    "module M id \"p\" gen 1 aliasing tree_borrows {\n  fn f () -> Int effects {} { let allocator = 1; ret allocator; }\n}",
+    "module M id \"p\" gen 1 aliasing tree_borrows {\n  fn f () -> Int effects {} { let label = 1; ret label; }\n}"
+  ],
+  "C4": [
+    "(module M id \"p\" gen 1 aliasing tree_borrows (macro m))",
+    "(module M id \"p\" gen 1 aliasing tree_borrows (fn f () Int [ (store acquire a 1) ]))",
+    "(module M id \"p\" gen 1 aliasing tree_borrows (impl !Trait for Point []))",
+    "(module M id \"p\" gen 1 aliasing tree_borrows (fn f () Int (effects) [ (let x 1; (ret x)) ]))",
+    "(module M id \"p\" gen 1 aliasing tree_borrows (fn f (x : Int) Int [ (ret (= x 1)) ]))",
+    "(module M id \"p\" gen 1 aliasing tree_borrows (fn f () Int [ (ret 1) ]))",
+    "(module M id \"p\" gen 1 aliasing tree_borrows (fn f () Int (effects) [ (let label 1 (ret label)) ]))",
+    "(module M id \"p\" gen 1 aliasing tree_borrows (fn f () Int (effects) [ (let allocator 1 (ret allocator)) ]))"
+  ]
+}

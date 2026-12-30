@@ -67,7 +67,7 @@ fn golden_pilot_12_tasks_all_parse() {
 
 #[test]
 fn samples_c2_parse_ok() {
-    let path = repo_root().join("experiments/grammar-v1/tools/samples.json");
+    let path = repo_root().join("tests/grammar/golden/tools/samples.json");
     let json = parse_json(&fs::read_to_string(&path).unwrap()).unwrap();
     let samples = json.get("C2").and_then(Json::as_array).unwrap();
     assert_eq!(samples.len(), 4);
@@ -85,7 +85,7 @@ fn samples_c2_parse_ok() {
 
 #[test]
 fn rejects_c2_all_rejected() {
-    let path = repo_root().join("experiments/grammar-v1/tools/rejects.json");
+    let path = repo_root().join("tests/grammar/golden/tools/rejects.json");
     let json = parse_json(&fs::read_to_string(&path).unwrap()).unwrap();
     let rejects = json.get("C2").and_then(Json::as_array).unwrap();
     assert_eq!(rejects.len(), 7);
