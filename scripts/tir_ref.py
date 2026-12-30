@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference canonicalizer and TIR hash tool for the TIR schema v0.0.2.
+"""Reference canonicalizer and TIR hash tool for the TIR schema v0.0.3.
 
 The tool is part of the TIR schema companion artifact
 THEMIS-TIR-SCHEMA-001 (spec/tir/themis-tir-schema.md). It uses the Python
@@ -10,10 +10,11 @@ standard library only and implements:
     (preferred serialization, definite lengths, bytewise lexicographic
     map key ordering, duplicate keys rejected at decode);
   * the tir_hash input formula of DR-ARCH-D01;
-  * the closed-world structural validation of schema v0.0.2 mirrored by
+  * the closed-world structural validation of schema v0.0.3 mirrored by
     spec/tir/themis-tir-schema.schema.json, including types, declarations,
     metadata (compile-time budgets and monomorphization caps), the closed
-    instruction set, the switch terminator and block parameters.
+    instruction set, the switch terminator with record patterns, nested
+    patterns, scrutinee_field and block parameters.
 
 Usage from the repository root:
 
@@ -32,8 +33,8 @@ import os
 import re
 import sys
 
-TIR_SCHEMA_VERSION = "0.0.2"
-CANONICAL_FORM_VERSION = "0.0.2"
+TIR_SCHEMA_VERSION = "0.0.3"
+CANONICAL_FORM_VERSION = "0.0.3"
 DEFAULT_HASH_ALGORITHM = "sha-256"
 ALLOWED_HASH_ALGORITHMS = ("sha-256", "blake3")
 DOMAIN_TAG = b"themis-tir-hash-v0"
@@ -89,7 +90,10 @@ CAP_KINDS = (
     "build_time_seconds",
 )
 TIERS = frozenset({"seq", "relaxed"})
-PATTERN_KINDS = frozenset({"variant", "int", "text", "bool", "wildcard", "ident"})
+PATTERN_KINDS = frozenset({"variant", "int", "text", "bool", "wildcard", "ident", "record"})
+NESTED_PATTERN_KINDS = frozenset(
+    {"wildcard", "ident", "int", "text", "bool", "variant", "record"}
+)
 UNSUPPORTED_CONSTRUCTS = frozenset({"load", "unload"})
 BINOP_OPS = frozenset(
     {
@@ -135,6 +139,7 @@ INSTRUCTION_KINDS = frozenset(
         "dispatch",
         "region_alloc",
         "variant_payload",
+        "scrutinee_field",
         "unsupported_construct",
     }
 )
@@ -145,7 +150,7 @@ class CanonicalizationError(Exception):
 
 
 class ValidationError(Exception):
-    """A document violates the closed-world schema of v0.0.2."""
+    """A document violates the closed-world schema of v0.0.3."""
 
 
 class CborError(Exception):
@@ -464,8 +469,13 @@ def _is_ident(value) -> bool:
     return isinstance(value, str) and bool(IDENT_RE.match(value))
 
 
-def validate_type(value, path, errors):
-    """Validate one type object of the closed-world model; return it or None."""
+def validate_type(value, path, errors, records=None):
+    """Validate one type object of the closed-world model; return it or None.
+
+    ``records`` maps declared record names to their declaration objects so
+    that a record type alias (name + args) resolves and its structural fields
+    agree with the substituted declaration fields.
+    """
     if not isinstance(value, dict):
         errors.append("%s: type must be an object" % path)
         return None
@@ -477,24 +487,83 @@ def validate_type(value, path, errors):
         _check_keys(value, ("kind",), path, errors)
         return value
     if kind == "record":
-        if not _check_keys(value, ("kind", "fields"), path, errors):
+        if not _check_optional_keys(value, ("kind", "fields"), ("name", "args"), path, errors):
             return value
+        has_name = "name" in value
+        has_args = "args" in value
+        if has_name != has_args:
+            errors.append(
+                "%s: record alias fields name and args must be present together or absent together"
+                % path
+            )
+        alias_name = value.get("name") if has_name else None
+        alias_args = value.get("args") if has_args else None
+        if has_name and not _is_ident(alias_name):
+            errors.append("%s.name: expected identifier" % path)
+            alias_name = None
+        if has_args:
+            if not isinstance(alias_args, list):
+                errors.append("%s.args: expected array" % path)
+                alias_args = None
+            else:
+                for index, arg in enumerate(alias_args):
+                    validate_type(arg, "%s.args[%d]" % (path, index), errors, records)
         fields = value["fields"]
+        fields_ok = True
         if not isinstance(fields, list) or not fields:
             errors.append("%s.fields: expected non-empty array" % path)
-            return value
-        names = set()
-        for index, field in enumerate(fields):
-            fpath = "%s.fields[%d]" % (path, index)
-            if not _check_keys(field, ("name", "type"), fpath, errors):
-                continue
-            if not _is_ident(field["name"]):
-                errors.append("%s.name: expected identifier" % fpath)
-            elif field["name"] in names:
-                errors.append("%s.name: duplicate field name %s" % (fpath, field["name"]))
+            fields_ok = False
+        else:
+            names = set()
+            for index, field in enumerate(fields):
+                fpath = "%s.fields[%d]" % (path, index)
+                if not _check_keys(field, ("name", "type"), fpath, errors):
+                    fields_ok = False
+                    continue
+                if not _is_ident(field["name"]):
+                    errors.append("%s.name: expected identifier" % fpath)
+                elif field["name"] in names:
+                    errors.append("%s.name: duplicate field name %s" % (fpath, field["name"]))
+                else:
+                    names.add(field["name"])
+                validate_type(field["type"], fpath + ".type", errors, records)
+        if alias_name is not None and alias_args is not None and records is not None:
+            decl = records.get(alias_name)
+            if decl is None:
+                errors.append(
+                    "%s.name: unresolved record declaration %r" % (path, alias_name)
+                )
             else:
-                names.add(field["name"])
-            validate_type(field["type"], fpath + ".type", errors)
+                generic_names = [
+                    p["name"]
+                    for p in decl.get("generic_params", [])
+                    if isinstance(p, dict) and isinstance(p.get("name"), str)
+                ]
+                if len(generic_names) != len(alias_args):
+                    errors.append(
+                        "%s.args: record alias argument count does not match record generic parameters"
+                        % path
+                    )
+                elif fields_ok:
+                    mapping = dict(zip(generic_names, alias_args))
+                    decl_fields = decl.get("fields")
+                    expected_fields = None
+                    if isinstance(decl_fields, list):
+                        expected_fields = [
+                            {
+                                "name": f.get("name"),
+                                "type": substitute_type(f.get("type"), mapping),
+                            }
+                            for f in decl_fields
+                            if isinstance(f, dict)
+                        ]
+                    if expected_fields is None or not _record_fields_equal(
+                        fields, expected_fields
+                    ):
+                        errors.append(
+                            "%s.fields: record alias structural fields do not match record declaration %s"
+                            % (path, alias_name)
+                        )
         return value
     if kind == "enum":
         if not _check_keys(value, ("kind", "name", "args"), path, errors):
@@ -505,7 +574,7 @@ def validate_type(value, path, errors):
             errors.append("%s.args: expected array" % path)
         else:
             for index, arg in enumerate(value["args"]):
-                validate_type(arg, "%s.args[%d]" % (path, index), errors)
+                validate_type(arg, "%s.args[%d]" % (path, index), errors, records)
         return value
     if kind == "tuple":
         if not _check_keys(value, ("kind", "elements"), path, errors):
@@ -515,12 +584,12 @@ def validate_type(value, path, errors):
             errors.append("%s.elements: expected non-empty array" % path)
             return value
         for index, element in enumerate(elements):
-            validate_type(element, "%s.elements[%d]" % (path, index), errors)
+            validate_type(element, "%s.elements[%d]" % (path, index), errors, records)
         return value
     if kind == "array":
         if not _check_keys(value, ("kind", "element", "size"), path, errors):
             return value
-        validate_type(value["element"], path + ".element", errors)
+        validate_type(value["element"], path + ".element", errors, records)
         size = value["size"]
         if not _is_int(size) or size < 1 or size > U64_MAX:
             errors.append("%s.size: expected integer in [1, 2^64 - 1]" % path)
@@ -528,7 +597,7 @@ def validate_type(value, path, errors):
     if kind in ("slice", "linear", "atomic"):
         if not _check_keys(value, ("kind", "element"), path, errors):
             return value
-        validate_type(value["element"], path + ".element", errors)
+        validate_type(value["element"], path + ".element", errors, records)
         return value
     if kind == "borrow":
         if not _check_keys(value, ("kind", "region", "mutable", "target"), path, errors):
@@ -537,7 +606,7 @@ def validate_type(value, path, errors):
             errors.append("%s.region: expected identifier" % path)
         if not isinstance(value["mutable"], bool):
             errors.append("%s.mutable: expected boolean" % path)
-        validate_type(value["target"], path + ".target", errors)
+        validate_type(value["target"], path + ".target", errors, records)
         return value
     if kind == "fn":
         if not _check_keys(value, ("kind", "params", "result"), path, errors):
@@ -547,8 +616,8 @@ def validate_type(value, path, errors):
             errors.append("%s.params: expected array" % path)
         else:
             for index, param in enumerate(params):
-                validate_type(param, "%s.params[%d]" % (path, index), errors)
-        validate_type(value["result"], path + ".result", errors)
+                validate_type(param, "%s.params[%d]" % (path, index), errors, records)
+        validate_type(value["result"], path + ".result", errors, records)
         return value
     if kind == "param":
         if not _check_keys(value, ("kind", "name"), path, errors):
@@ -560,6 +629,222 @@ def validate_type(value, path, errors):
     return None
 
 
+def _strip_record_alias(value):
+    """Return a copy of a type object with record alias annotations removed.
+
+    The structural ``fields`` of a record type stay the authority of type
+    equality; optional ``name`` and ``args`` are printing annotations only.
+    """
+    if isinstance(value, dict):
+        out = {}
+        for key, item in value.items():
+            if value.get("kind") == "record" and key in ("name", "args"):
+                continue
+            out[key] = _strip_record_alias(item)
+        return out
+    if isinstance(value, list):
+        return [_strip_record_alias(item) for item in value]
+    return value
+
+
+def types_equal(a, b) -> bool:
+    return _strip_record_alias(a) == _strip_record_alias(b)
+
+
+def _record_fields_equal(a, b) -> bool:
+    if not isinstance(a, list) or not isinstance(b, list) or len(a) != len(b):
+        return False
+    for left, right in zip(a, b):
+        if not isinstance(left, dict) or not isinstance(right, dict):
+            return False
+        if left.get("name") != right.get("name"):
+            return False
+        if not types_equal(left.get("type"), right.get("type")):
+            return False
+    return True
+
+
+def _signatures_equal(a, b) -> bool:
+    if not isinstance(a, tuple) or not isinstance(b, tuple):
+        return False
+    params_a, result_a = a
+    params_b, result_b = b
+    if len(params_a) != len(params_b):
+        return False
+    for left, right in zip(params_a, params_b):
+        if not types_equal(left, right):
+            return False
+    return types_equal(result_a, result_b)
+
+
+def validate_pattern(pattern, expected_type, path, errors, records, enums_by_name):
+    """Validate a nested switch sub-pattern object of schema v0.0.3.
+
+    Returns True when the pattern is irrefutable, False when it is refutable
+    and None when it is structurally invalid.
+    """
+    if not isinstance(pattern, dict):
+        errors.append("%s: pattern must be an object" % path)
+        return None
+    kind = pattern.get("kind")
+    if not isinstance(kind, str) or kind not in NESTED_PATTERN_KINDS:
+        errors.append("%s.kind: nested pattern kind %r is not in the closed set" % (path, kind))
+        return None
+    if kind == "wildcard":
+        if not _check_keys(pattern, ("kind",), path, errors):
+            return None
+        return True
+    if kind == "ident":
+        if not _check_keys(pattern, ("kind", "name"), path, errors):
+            return None
+        if not _is_ident(pattern["name"]):
+            errors.append("%s.name: expected identifier" % path)
+            return None
+        return True
+    if kind in ("int", "text", "bool"):
+        if not _check_keys(pattern, ("kind", "value"), path, errors):
+            return None
+        value = pattern["value"]
+        if kind == "int":
+            if not _is_int(value) or value < I64_MIN or value > I64_MAX:
+                errors.append("%s.value: expected i64 integer" % path)
+            if expected_type is not None and (
+                not isinstance(expected_type, dict) or expected_type.get("kind") != "i64"
+            ):
+                errors.append("%s: int pattern requires an i64 value type" % path)
+        elif kind == "text":
+            if not isinstance(value, str):
+                errors.append("%s.value: expected text string" % path)
+            if expected_type is not None and (
+                not isinstance(expected_type, dict) or expected_type.get("kind") != "text"
+            ):
+                errors.append("%s: text pattern requires a text value type" % path)
+        else:
+            if not isinstance(value, bool):
+                errors.append("%s.value: expected bool" % path)
+            if expected_type is not None and (
+                not isinstance(expected_type, dict) or expected_type.get("kind") != "bool"
+            ):
+                errors.append("%s: bool pattern requires a bool value type" % path)
+        return False
+    if kind == "variant":
+        if not _check_keys(
+            pattern, ("kind", "variant", "payload_count", "payload"), path, errors
+        ):
+            return None
+        variant_name = pattern["variant"]
+        if not _is_ident(variant_name):
+            errors.append("%s.variant: expected identifier" % path)
+            return None
+        payload_count = pattern["payload_count"]
+        payload = pattern["payload"]
+        if not _is_int(payload_count) or payload_count < 0:
+            errors.append("%s.payload_count: expected non-negative integer" % path)
+        if not isinstance(payload, list):
+            errors.append("%s.payload: expected array" % path)
+            payload = []
+        if expected_type is not None:
+            if not isinstance(expected_type, dict) or expected_type.get("kind") != "enum":
+                errors.append("%s: variant pattern requires an enum value type" % path)
+                return False
+            enum_name = expected_type.get("name")
+            decl = enums_by_name.get(enum_name)
+            if decl is None:
+                errors.append("%s: unresolved enum %r" % (path, enum_name))
+                return False
+            variant = None
+            for candidate in decl.get("variants", []):
+                if isinstance(candidate, dict) and candidate.get("name") == variant_name:
+                    variant = candidate
+                    break
+            if variant is None:
+                errors.append("%s.variant: unresolved variant %r" % (path, variant_name))
+                return False
+            variant_payload = variant.get("payload", [])
+            if _is_int(payload_count) and payload_count != len(variant_payload):
+                errors.append(
+                    "%s.payload_count: does not match variant payload arity" % path
+                )
+            if len(payload) != len(variant_payload):
+                errors.append("%s.payload: count does not match variant payload" % path)
+            generic_names = [
+                p["name"]
+                for p in decl.get("generic_params", [])
+                if isinstance(p, dict) and isinstance(p.get("name"), str)
+            ]
+            type_args = expected_type.get("args", [])
+            if len(generic_names) != len(type_args):
+                errors.append(
+                    "%s: enum type argument count does not match enum generic parameters" % path
+                )
+            else:
+                mapping = dict(zip(generic_names, type_args))
+                for index, item in enumerate(payload):
+                    item_type = (
+                        substitute_type(variant_payload[index], mapping)
+                        if index < len(variant_payload)
+                        else None
+                    )
+                    validate_pattern(
+                        item,
+                        item_type,
+                        "%s.payload[%d]" % (path, index),
+                        errors,
+                        records,
+                        enums_by_name,
+                    )
+        return False
+    # kind == "record"
+    if not _check_keys(pattern, ("kind", "record_name", "fields"), path, errors):
+        return None
+    record_name = pattern["record_name"]
+    if not _is_ident(record_name):
+        errors.append("%s.record_name: expected identifier" % path)
+    elif records is not None and record_name not in records:
+        errors.append("%s.record_name: unresolved record declaration %r" % (path, record_name))
+    fields = pattern["fields"]
+    if not isinstance(fields, list) or not fields:
+        errors.append("%s.fields: expected non-empty array" % path)
+        return None
+    irrefutable = True
+    seen = set()
+    for index, field in enumerate(fields):
+        fpath = "%s.fields[%d]" % (path, index)
+        if not _check_keys(field, ("name", "pattern"), fpath, errors):
+            irrefutable = False
+            continue
+        field_name = field["name"]
+        if not _is_ident(field_name):
+            errors.append("%s.name: expected identifier" % fpath)
+            irrefutable = False
+            continue
+        if field_name in seen:
+            errors.append("%s.name: duplicate field pattern %s" % (fpath, field_name))
+            irrefutable = False
+            continue
+        seen.add(field_name)
+        field_type = None
+        if expected_type is not None:
+            if not isinstance(expected_type, dict) or expected_type.get("kind") != "record":
+                errors.append("%s: record pattern requires a record value type" % path)
+            else:
+                for candidate in expected_type.get("fields", []):
+                    if isinstance(candidate, dict) and candidate.get("name") == field_name:
+                        field_type = candidate.get("type")
+                        break
+                if field_type is None:
+                    errors.append(
+                        "%s.name: field %r does not exist in the record value type"
+                        % (fpath, field_name)
+                    )
+        sub = validate_pattern(
+            field["pattern"], field_type, fpath + ".pattern", errors, records, enums_by_name
+        )
+        if sub is not True:
+            irrefutable = False
+    return irrefutable
+
+
 def substitute_type(value, mapping):
     """Substitute generic param type names with concrete type arguments."""
     if not isinstance(value, dict):
@@ -568,13 +853,17 @@ def substitute_type(value, mapping):
     if kind == "param":
         return mapping.get(value.get("name"), value)
     if kind == "record":
-        return {
+        result = {
             "kind": "record",
             "fields": [
                 {"name": f.get("name"), "type": substitute_type(f.get("type"), mapping)}
                 for f in value.get("fields", [])
             ],
         }
+        if "name" in value and "args" in value:
+            result["name"] = value["name"]
+            result["args"] = [substitute_type(a, mapping) for a in value.get("args", [])]
+        return result
     if kind == "enum":
         return {
             "kind": "enum",
@@ -616,6 +905,11 @@ def render_type(value) -> str:
     if kind in SCALAR_TYPE_KINDS:
         return kind
     if kind == "record":
+        if "name" in value and "args" in value:
+            args = value.get("args", [])
+            if not args:
+                return value["name"]
+            return value["name"] + "<" + ",".join(render_type(a) for a in args) + ">"
         return "record{" + ",".join(
             "%s:%s" % (f["name"], render_type(f["type"])) for f in value["fields"]
         ) + "}"
@@ -693,7 +987,7 @@ def _generic_params(value, path, errors):
     return names
 
 
-def _signature_types(value, path, errors):
+def _signature_types(value, path, errors, records=None):
     """Validate a function signature; return (params list, result) or None."""
     if not _check_keys(value, ("params", "result"), path, errors):
         return None
@@ -703,9 +997,9 @@ def _signature_types(value, path, errors):
         return None
     valid = True
     for index, param in enumerate(params):
-        if validate_type(param, "%s.params[%d]" % (path, index), errors) is None:
+        if validate_type(param, "%s.params[%d]" % (path, index), errors, records) is None:
             valid = False
-    result = validate_type(value["result"], path + ".result", errors)
+    result = validate_type(value["result"], path + ".result", errors, records)
     if result is None or not valid:
         return None
     return (params, result)
@@ -814,6 +1108,16 @@ def validate_document(document) -> list:
         if not isinstance(module[field], str) or not module[field]:
             errors.append("document.module.%s: expected non-empty string" % field)
 
+    # record declarations are resolved by name for record type aliases and
+    # record patterns; build the map before any type object is validated.
+    records_by_name = {}
+    if isinstance(module["declarations"], list):
+        for decl in module["declarations"]:
+            if isinstance(decl, dict) and decl.get("kind") == "record":
+                record_name = decl.get("name")
+                if _is_ident(record_name) and record_name not in records_by_name:
+                    records_by_name[record_name] = decl
+
     # -- metadata structure -------------------------------------------------
     metadata = module["metadata"]
     if _check_optional_keys(
@@ -876,7 +1180,9 @@ def validate_document(document) -> list:
             errors.append("%s.display_name: expected non-empty string" % path)
         signature = None
         if "signature" in function:
-            signature = _signature_types(function["signature"], path + ".signature", errors)
+            signature = _signature_types(
+                function["signature"], path + ".signature", errors, records_by_name
+            )
         else:
             errors.append("%s: missing required field(s) ['signature']" % path)
         generic_param_names = []
@@ -949,7 +1255,7 @@ def validate_document(document) -> list:
                         errors.append("%s.name: duplicate field name" % fpath)
                     else:
                         names.add(field["name"])
-                    validate_type(field["type"], fpath + ".type", errors)
+                    validate_type(field["type"], fpath + ".type", errors, records_by_name)
         elif kind == "enum":
             keys = decl_common + ("generic_params", "variants")
             if not _check_keys(decl, keys, path, errors):
@@ -975,7 +1281,9 @@ def validate_document(document) -> list:
                         errors.append("%s.payload: expected array" % vpath)
                     else:
                         for p_index, p_type in enumerate(payload):
-                            validate_type(p_type, "%s.payload[%d]" % (vpath, p_index), errors)
+                            validate_type(
+                                p_type, "%s.payload[%d]" % (vpath, p_index), errors, records_by_name
+                            )
                 if isinstance(name, str) and name and name not in enums_by_name:
                     enums_by_name[name] = decl
         elif kind == "trait":
@@ -998,7 +1306,9 @@ def validate_document(document) -> list:
                         errors.append("%s.name: duplicate method name" % mpath)
                     else:
                         names.add(method["name"])
-                    _signature_types(method["signature"], mpath + ".signature", errors)
+                    _signature_types(
+                        method["signature"], mpath + ".signature", errors, records_by_name
+                    )
                     _effects(method["effects"], mpath + ".effects", errors)
                 if isinstance(name, str) and name and name not in traits_by_name:
                     traits_by_name[name] = decl
@@ -1009,7 +1319,7 @@ def validate_document(document) -> list:
             _generic_params(decl["generic_params"], path + ".generic_params", errors)
             if not _is_ident(decl["trait_name"]):
                 errors.append("%s.trait_name: expected identifier" % path)
-            validate_type(decl["for_type"], path + ".for_type", errors)
+            validate_type(decl["for_type"], path + ".for_type", errors, records_by_name)
             methods = decl["methods"]
             if not isinstance(methods, list):
                 errors.append("%s.methods: expected array" % path)
@@ -1036,7 +1346,7 @@ def validate_document(document) -> list:
             keys = decl_common + ("type", "value", "budget")
             if not _check_keys(decl, keys, path, errors):
                 continue
-            t = validate_type(decl["type"], path + ".type", errors)
+            t = validate_type(decl["type"], path + ".type", errors, records_by_name)
             _const_value(decl["value"], t, path + ".value", errors)
             budget = decl["budget"]
             if not _is_int(budget) or budget < 0 or budget > U64_MAX:
@@ -1100,7 +1410,12 @@ def validate_document(document) -> list:
                 continue
             valid_args = []
             for arg_index, arg in enumerate(type_args):
-                if validate_type(arg, "%s.type_args[%d]" % (path, arg_index), errors) is None:
+                if (
+                    validate_type(
+                        arg, "%s.type_args[%d]" % (path, arg_index), errors, records_by_name
+                    )
+                    is None
+                ):
                     valid_args = None
                     break
                 valid_args.append(arg)
@@ -1180,12 +1495,14 @@ def validate_document(document) -> list:
                 if "signature" not in entry:
                     errors.append("%s: missing required field(s) ['signature']" % path)
                     continue
-                export_sig = _signature_types(entry["signature"], path + ".signature", errors)
+                export_sig = _signature_types(
+                    entry["signature"], path + ".signature", errors, records_by_name
+                )
                 header = headers_by_symbol.get(symbol_id)
                 if header is None:
                     errors.append("%s.symbol_id: unresolved function symbol %s" % (path, symbol_id))
                 elif export_sig is not None and header["signature"] is not None:
-                    if export_sig != header["signature"]:
+                    if not _signatures_equal(export_sig, header["signature"]):
                         errors.append(
                             "%s.signature: export signature does not match function signature"
                             % path
@@ -1205,6 +1522,7 @@ def validate_document(document) -> list:
         "decl_symbols": decl_symbols,
         "decls_by_symbol": decl_by_symbol,
         "enums_by_name": enums_by_name,
+        "records_by_name": records_by_name,
         "specializations": specialization_map,
         "exports_by_name": exports_by_name,
     }
@@ -1252,6 +1570,7 @@ def _validate_function(function, context, errors):
     _coverage(function["coverage"], path + ".coverage", errors)
     signature = header["signature"]
     generic_param_names = set(header["generic_params"])
+    records = context.get("records_by_name", {})
 
     value_types = {}
 
@@ -1261,13 +1580,21 @@ def _validate_function(function, context, errors):
         errors.append("%s.arguments: expected array" % path)
         arguments = []
     arg_types = []
+    argument_names = set()
     for arg_index, argument in enumerate(arguments):
         arg_path = "%s.arguments[%d]" % (path, arg_index)
-        if not _check_keys(argument, ("id", "type"), arg_path, errors):
+        if not _check_keys(argument, ("id", "name", "type"), arg_path, errors):
             arg_types.append(None)
             continue
         value_id = argument["id"]
-        t = validate_type(argument["type"], arg_path + ".type", errors)
+        arg_name = argument["name"]
+        if not _is_ident(arg_name):
+            errors.append("%s.name: expected identifier" % arg_path)
+        elif arg_name in argument_names:
+            errors.append("%s.name: duplicate argument name %s" % (arg_path, arg_name))
+        else:
+            argument_names.add(arg_name)
+        t = validate_type(argument["type"], arg_path + ".type", errors, records)
         arg_types.append(t)
         if not isinstance(value_id, str) or not VALUE_ID_RE.match(value_id):
             errors.append("%s.id: expected v<digits>" % arg_path)
@@ -1280,7 +1607,7 @@ def _validate_function(function, context, errors):
             errors.append("%s.arguments: argument count does not match signature params" % path)
         else:
             for index, arg_type in enumerate(arg_types):
-                if arg_type is not None and arg_type != signature[0][index]:
+                if arg_type is not None and not types_equal(arg_type, signature[0][index]):
                     errors.append(
                         "%s.arguments[%d].type: does not match signature params[%d]"
                         % (path, index, index)
@@ -1381,7 +1708,7 @@ def _validate_function(function, context, errors):
                     if not _check_keys(param, ("id", "type"), param_path, errors):
                         continue
                     value_id = param["id"]
-                    t = validate_type(param["type"], param_path + ".type", errors)
+                    t = validate_type(param["type"], param_path + ".type", errors, records)
                     if not isinstance(value_id, str) or not VALUE_ID_RE.match(value_id):
                         errors.append("%s.id: expected v<digits>" % param_path)
                     elif value_id in value_types:
@@ -1415,7 +1742,7 @@ def _validate_function(function, context, errors):
             if "type" not in instruction:
                 errors.append("%s: missing required field(s) ['type']" % instr_path)
                 continue
-            t = validate_type(instruction["type"], instr_path + ".type", errors)
+            t = validate_type(instruction["type"], instr_path + ".type", errors, records)
             if value_id in value_types:
                 errors.append("%s.id: duplicate value id %s" % (instr_path, value_id))
                 continue
@@ -1431,7 +1758,7 @@ def _validate_function(function, context, errors):
             errors.append("%s: unresolved value %s" % (value_path, value_id))
             return None
         t = value_types[value_id]
-        if expected is not None and t != expected:
+        if expected is not None and not types_equal(t, expected):
             errors.append(
                 "%s: value %s has type %s, expected %s"
                 % (value_path, value_id, json.dumps(t, sort_keys=True), json.dumps(expected, sort_keys=True))
@@ -1478,7 +1805,7 @@ def _validate_function(function, context, errors):
             if not _is_ident(instruction["name"]):
                 errors.append("%s.name: expected identifier" % instr_path)
             ref = get_value(instruction["value"], instr_path + ".value")
-            if ref is not None and t is not None and ref != t:
+            if ref is not None and t is not None and not types_equal(ref, t):
                 errors.append("%s.type: let type does not match its value" % instr_path)
         elif kind == "binop":
             if not _check_keys(
@@ -1500,11 +1827,11 @@ def _validate_function(function, context, errors):
             right = get_value(operands[1], instr_path + ".operands[1]")
             if left is None or right is None or t is None:
                 continue
-            if left != right:
+            if not types_equal(left, right):
                 errors.append("%s.operands: operand types differ" % instr_path)
                 continue
             if op in ARITH_NUMERIC_OPS:
-                if left.get("kind") not in ("i64", "f64") or t != left:
+                if left.get("kind") not in ("i64", "f64") or not types_equal(t, left):
                     errors.append("%s.type: %s takes two equal i64 or f64 operands and yields that type" % (instr_path, op))
             elif op == "rem":
                 if left.get("kind") != "i64" or t.get("kind") != "i64":
@@ -1550,7 +1877,7 @@ def _validate_function(function, context, errors):
                 for index, arg in enumerate(args):
                     expected = params[index] if index < len(params) else None
                     get_value(arg, "%s.arguments[%d]" % (instr_path, index), expected)
-                if t is not None and t != result:
+                if t is not None and not types_equal(t, result):
                     errors.append("%s.type: call type does not match callee result" % instr_path)
             elif isinstance(callee, str) and callee in context["specializations"]:
                 spec = context["specializations"][callee]
@@ -1582,7 +1909,7 @@ def _validate_function(function, context, errors):
                 for index, arg in enumerate(args):
                     expected = inst_params[index] if index < len(inst_params) else None
                     get_value(arg, "%s.arguments[%d]" % (instr_path, index), expected)
-                if t is not None and t != inst_result:
+                if t is not None and not types_equal(t, inst_result):
                     errors.append(
                         "%s.type: call type does not match instantiated callee result" % instr_path
                     )
@@ -1597,8 +1924,12 @@ def _validate_function(function, context, errors):
             elif t is not None:
                 decl = _find_decl(context, symbol)
                 decl_type = decl.get("type") if isinstance(decl, dict) else None
-                if decl_type is not None and validate_type(decl_type, instr_path + ".symbol", errors) is not None:
-                    if t != decl_type:
+                if (
+                    decl_type is not None
+                    and validate_type(decl_type, instr_path + ".symbol", errors, records)
+                    is not None
+                ):
+                    if not types_equal(t, decl_type):
                         errors.append("%s.type: does not match const declaration type" % instr_path)
         elif kind == "unary":
             if not _check_keys(
@@ -1707,7 +2038,7 @@ def _validate_function(function, context, errors):
             if matched is None:
                 errors.append("%s.field: unknown record field %r" % (instr_path, field_name))
                 continue
-            if t is not None and t != matched.get("type"):
+            if t is not None and not types_equal(t, matched.get("type")):
                 errors.append("%s.type: does not match the selected field type" % instr_path)
         elif kind == "array_literal":
             if not _check_keys(
@@ -1718,7 +2049,9 @@ def _validate_function(function, context, errors):
             ):
                 continue
             elements = instruction["elements"]
-            element_type = validate_type(instruction["element_type"], instr_path + ".element_type", errors)
+            element_type = validate_type(
+                instruction["element_type"], instr_path + ".element_type", errors, records
+            )
             size = instruction["size"]
             if not isinstance(elements, list) or not elements:
                 errors.append("%s.elements: expected non-empty array" % instr_path)
@@ -1730,7 +2063,7 @@ def _validate_function(function, context, errors):
                 continue
             if t.get("size") != size:
                 errors.append("%s.type: array type size does not match literal size" % instr_path)
-            if element_type is not None and t.get("element") != element_type:
+            if element_type is not None and not types_equal(t.get("element"), element_type):
                 errors.append("%s.element_type: does not match array element type" % instr_path)
             for index, element in enumerate(elements):
                 get_value(element, "%s.elements[%d]" % (instr_path, index), element_type)
@@ -1751,7 +2084,7 @@ def _validate_function(function, context, errors):
                 continue
             if t.get("region") != region or t.get("mutable") != mutable:
                 errors.append("%s.type: borrow type does not match region and mutability" % instr_path)
-            if val_type is not None and t.get("target") != val_type:
+            if val_type is not None and not types_equal(t.get("target"), val_type):
                 errors.append("%s.type: borrow target does not match the borrowed value type" % instr_path)
         elif kind == "atomic":
             if not _check_keys(instruction, ("kind", "id", "value", "type"), instr_path, errors):
@@ -1759,13 +2092,13 @@ def _validate_function(function, context, errors):
             val_type = get_value(instruction["value"], instr_path + ".value")
             if not isinstance(t, dict) or t.get("kind") != "atomic":
                 errors.append("%s.type: atomic instruction requires an atomic type" % instr_path)
-            elif val_type is not None and t.get("element") != val_type:
+            elif val_type is not None and not types_equal(t.get("element"), val_type):
                 errors.append("%s.type: atomic element does not match the wrapped value type" % instr_path)
         elif kind == "move":
             if not _check_keys(instruction, ("kind", "id", "value", "type"), instr_path, errors):
                 continue
             ref = get_value(instruction["value"], instr_path + ".value")
-            if ref is not None and t is not None and ref != t:
+            if ref is not None and t is not None and not types_equal(ref, t):
                 errors.append("%s.type: move type does not match its value" % instr_path)
         elif kind in ("load_atomic", "store_atomic", "cas"):
             if kind == "load_atomic":
@@ -1786,7 +2119,7 @@ def _validate_function(function, context, errors):
                 continue
             element = place_type.get("element")
             if kind == "load_atomic":
-                if t is not None and t != element:
+                if t is not None and not types_equal(t, element):
                     errors.append("%s.type: load_atomic result must be the atomic element type" % instr_path)
             elif kind == "store_atomic":
                 get_value(instruction["value"], instr_path + ".value", element)
@@ -1829,7 +2162,7 @@ def _validate_function(function, context, errors):
             for index, arg in enumerate(args):
                 expected = params[index] if index < len(params) else None
                 get_value(arg, "%s.arguments[%d]" % (instr_path, index), expected)
-            if t is not None and t != result:
+            if t is not None and not types_equal(t, result):
                 errors.append("%s.type: dispatch type does not match export result" % instr_path)
         elif kind == "region_alloc":
             if not _check_keys(
@@ -1850,13 +2183,16 @@ def _validate_function(function, context, errors):
             if t is not None and t != type_unit:
                 errors.append("%s.type: region_alloc yields unit" % instr_path)
         elif kind == "variant_payload":
-            if not _check_keys(
+            if not _check_optional_keys(
                 instruction,
                 ("kind", "id", "scrutinee", "variant", "index", "type"),
+                ("name",),
                 instr_path,
                 errors,
             ):
                 continue
+            if "name" in instruction and not _is_ident(instruction["name"]):
+                errors.append("%s.name: expected identifier" % instr_path)
             scrutinee = get_value(instruction["scrutinee"], instr_path + ".scrutinee")
             if scrutinee is None:
                 continue
@@ -1885,8 +2221,56 @@ def _validate_function(function, context, errors):
             if not _is_int(index) or index < 0 or index >= len(variant_payload):
                 errors.append("%s.index: out of range for variant payload" % instr_path)
                 continue
-            if t is not None and t != variant_payload[index]:
+            if t is not None and not types_equal(t, variant_payload[index]):
                 errors.append("%s.type: does not match the variant payload type" % instr_path)
+        elif kind == "scrutinee_field":
+            if not _check_keys(
+                instruction,
+                ("kind", "id", "scrutinee", "path", "type"),
+                instr_path,
+                errors,
+            ):
+                continue
+            path_items = instruction["path"]
+            if not isinstance(path_items, list) or not path_items:
+                errors.append("%s.path: expected non-empty array" % instr_path)
+                continue
+            for index, item in enumerate(path_items):
+                if not _is_ident(item):
+                    errors.append("%s.path[%d]: expected identifier" % (instr_path, index))
+            scrutinee_type = get_value(instruction["scrutinee"], instr_path + ".scrutinee")
+            if scrutinee_type is None:
+                continue
+            current = scrutinee_type
+            ok = True
+            for index, item in enumerate(path_items):
+                if not _is_ident(item):
+                    ok = False
+                    break
+                if not isinstance(current, dict) or current.get("kind") != "record":
+                    errors.append(
+                        "%s.path[%d]: scrutinee_field path step requires a record value type"
+                        % (instr_path, index)
+                    )
+                    ok = False
+                    break
+                matched = None
+                for field in current.get("fields", []):
+                    if isinstance(field, dict) and field.get("name") == item:
+                        matched = field
+                        break
+                if matched is None:
+                    errors.append(
+                        "%s.path[%d]: field %r does not exist in the record value type"
+                        % (instr_path, index, item)
+                    )
+                    ok = False
+                    break
+                current = matched.get("type")
+            if ok and t is not None and not types_equal(t, current):
+                errors.append(
+                    "%s.type: does not match the type of the field selected by path" % instr_path
+                )
         elif kind == "unsupported_construct":
             if not _check_keys(
                 instruction, ("kind", "id", "construct", "source_text", "type"), instr_path, errors
@@ -1986,6 +2370,8 @@ def _validate_function(function, context, errors):
                     expected_keys = ("pattern_kind", "variant", "payload_count", "target", "args")
                 elif pattern_kind == "wildcard":
                     expected_keys = ("pattern_kind", "target", "args")
+                elif pattern_kind == "record":
+                    expected_keys = ("pattern_kind", "record_name", "fields", "target", "args")
                 else:
                     expected_keys = ("pattern_kind", "value", "target", "args")
                 if not _check_keys(arm, expected_keys, apath, errors):
@@ -2061,6 +2447,79 @@ def _validate_function(function, context, errors):
                     if catch_all:
                         errors.append("%s: at most one catch-all arm is allowed" % apath)
                     catch_all = True
+                elif pattern_kind == "record":
+                    record_name = arm["record_name"]
+                    if not _is_ident(record_name):
+                        errors.append("%s.record_name: expected identifier" % apath)
+                    elif records is not None and record_name not in records:
+                        errors.append(
+                            "%s.record_name: unresolved record declaration %r" % (apath, record_name)
+                        )
+                    scrutinee_record = None
+                    if scrutinee_type is not None:
+                        if (
+                            not isinstance(scrutinee_type, dict)
+                            or scrutinee_type.get("kind") != "record"
+                        ):
+                            errors.append("%s: record pattern requires a record scrutinee" % apath)
+                        else:
+                            scrutinee_record = scrutinee_type
+                    record_irrefutable = True
+                    arm_fields = arm["fields"]
+                    if not isinstance(arm_fields, list) or not arm_fields:
+                        errors.append("%s.fields: expected non-empty array" % apath)
+                        record_irrefutable = False
+                    else:
+                        seen_fields = set()
+                        for field_index, field in enumerate(arm_fields):
+                            fpath = "%s.fields[%d]" % (apath, field_index)
+                            if not _check_keys(field, ("name", "pattern"), fpath, errors):
+                                record_irrefutable = False
+                                continue
+                            field_name = field["name"]
+                            if not _is_ident(field_name):
+                                errors.append("%s.name: expected identifier" % fpath)
+                                record_irrefutable = False
+                                continue
+                            if field_name in seen_fields:
+                                errors.append(
+                                    "%s.name: duplicate field pattern %s" % (fpath, field_name)
+                                )
+                                record_irrefutable = False
+                                continue
+                            seen_fields.add(field_name)
+                            field_type = None
+                            if isinstance(scrutinee_record, dict):
+                                for candidate in scrutinee_record.get("fields", []):
+                                    if (
+                                        isinstance(candidate, dict)
+                                        and candidate.get("name") == field_name
+                                    ):
+                                        field_type = candidate.get("type")
+                                        break
+                                if field_type is None:
+                                    errors.append(
+                                        "%s.name: field %r does not exist in the scrutinee record type"
+                                        % (fpath, field_name)
+                                    )
+                            sub = validate_pattern(
+                                field["pattern"],
+                                field_type,
+                                fpath + ".pattern",
+                                errors,
+                                records,
+                                context["enums_by_name"],
+                            )
+                            if sub is not True:
+                                record_irrefutable = False
+                    if record_irrefutable:
+                        if catch_all:
+                            errors.append("%s: at most one catch-all arm is allowed" % apath)
+                        if len(arms) > 1:
+                            errors.append(
+                                "%s: an irrefutable record arm must be the only arm" % apath
+                            )
+                        catch_all = True
                 else:  # wildcard
                     if catch_all:
                         errors.append("%s: at most one catch-all arm is allowed" % apath)
@@ -2375,7 +2834,7 @@ def _sample_document(fixture="self-test"):
                     "display_name": "main",
                     "visibility": "public",
                     "signature": {"params": [t["i64"]], "result": t["i64"]},
-                    "arguments": [{"id": "v0", "type": t["i64"]}],
+                    "arguments": [{"id": "v0", "name": "p0", "type": t["i64"]}],
                     "entry_block": "b0",
                     "regions": [
                         {
@@ -2537,8 +2996,8 @@ def run_self_test() -> int:
     preimage = tir_hash_preimage(sample)
     manual = (
         b"themis-tir-hash-v0"
-        + b"\x00\x00\x00\x050.0.2"
-        + b"\x00\x00\x00\x050.0.2"
+        + b"\x00\x00\x00\x050.0.3"
+        + b"\x00\x00\x00\x050.0.3"
         + b"\x00\x00\x00\x11fixture:self-test"
         + cbor_encode(sample)
     )
@@ -2769,6 +3228,191 @@ def run_self_test() -> int:
         term["default"] = {"target": "b1", "args": []}
 
     mutation("validate-switch-default-absent-when-exhaustive", exhaustive_switch_with_default)
+
+    # Case 5b: schema 0.0.3 additions - argument names, record aliases,
+    # scrutinee_field and record switch patterns.
+    mutation(
+        "validate-argument-name-required",
+        lambda d: d["module"]["functions"][0]["arguments"][0].__delitem__("name"),
+    )
+
+    def duplicate_argument_name(d):
+        fn = d["module"]["functions"][0]
+        fn["signature"]["params"].append({"kind": "i64"})
+        fn["arguments"].append({"id": "v6", "name": "p0", "type": {"kind": "i64"}})
+
+    mutation("validate-argument-name-unique", duplicate_argument_name)
+
+    alias_box_type = {
+        "kind": "record",
+        "name": "Box",
+        "args": [{"kind": "i64"}],
+        "fields": [{"name": "item", "type": {"kind": "i64"}}],
+    }
+    box_decl = {
+        "kind": "record",
+        "symbol_id": "sym.record.box",
+        "name": "Box",
+        "generic_params": [{"name": "T"}],
+        "fields": [{"name": "item", "type": {"kind": "param", "name": "T"}}],
+    }
+
+    def with_box_alias(d):
+        d["module"]["declarations"].append(box_decl)
+        fn = d["module"]["functions"][0]
+        fn["signature"]["params"][0] = alias_box_type
+        fn["arguments"][0]["type"] = alias_box_type
+
+    mutation("validate-record-alias-roundtrip", with_box_alias, expect_rejected=False)
+
+    def with_box_alias_no_args(d):
+        d["module"]["declarations"].append(box_decl)
+        fn = d["module"]["functions"][0]
+        half = dict(alias_box_type)
+        half.pop("args")
+        fn["signature"]["params"][0] = half
+        fn["arguments"][0]["type"] = half
+
+    mutation("validate-record-alias-name-without-args-rejected", with_box_alias_no_args)
+
+    def with_box_alias_wrong_fields(d):
+        d["module"]["declarations"].append(box_decl)
+        fn = d["module"]["functions"][0]
+        wrong = {
+            "kind": "record",
+            "name": "Box",
+            "args": [{"kind": "i64"}],
+            "fields": [{"name": "item", "type": {"kind": "bool"}}],
+        }
+        fn["signature"]["params"][0] = wrong
+        fn["arguments"][0]["type"] = wrong
+
+    mutation("validate-record-alias-fields-mismatch-rejected", with_box_alias_wrong_fields)
+    expect("render-type-record-alias", render_type(alias_box_type) == "Box<i64>")
+
+    card_decl = {
+        "kind": "record",
+        "symbol_id": "sym.record.card",
+        "name": "card",
+        "generic_params": [],
+        "fields": [
+            {"name": "num", "type": {"kind": "i64"}},
+            {"name": "tag", "type": {"kind": "bool"}},
+        ],
+    }
+    card_type = {
+        "kind": "record",
+        "fields": [
+            {"name": "num", "type": {"kind": "i64"}},
+            {"name": "tag", "type": {"kind": "bool"}},
+        ],
+    }
+
+    def record_scrutinee_doc():
+        d = _sample_document()
+        d["module"]["declarations"].append(card_decl)
+        fn = d["module"]["functions"][0]
+        fn["signature"]["params"][0] = card_type
+        fn["arguments"][0]["type"] = card_type
+        return d
+
+    def with_scrutinee_field(d=None):
+        d = record_scrutinee_doc() if d is None else d
+        fn = d["module"]["functions"][0]
+        fn["regions"][0]["blocks"][0]["instructions"].append(
+            {
+                "kind": "scrutinee_field",
+                "id": "v2",
+                "scrutinee": "v0",
+                "path": ["num"],
+                "type": {"kind": "i64"},
+            }
+        )
+        fn["regions"][0]["blocks"][0]["terminator"] = {"kind": "return", "value": "v2"}
+        return d
+
+    expect(
+        "validate-scrutinee-field-valid",
+        validate_document(with_scrutinee_field()) == [],
+    )
+
+    def bad_scrutinee_field():
+        d = record_scrutinee_doc()
+        fn = d["module"]["functions"][0]
+        fn["regions"][0]["blocks"][0]["instructions"].append(
+            {
+                "kind": "scrutinee_field",
+                "id": "v2",
+                "scrutinee": "v0",
+                "path": ["missing"],
+                "type": {"kind": "i64"},
+            }
+        )
+        fn["regions"][0]["blocks"][0]["terminator"] = {"kind": "return", "value": "v2"}
+        return d
+
+    expect(
+        "validate-scrutinee-field-bad-path-rejected",
+        bool(validate_document(bad_scrutinee_field())),
+    )
+
+    def record_pattern_doc(fields, extra_arms=False, with_default=False):
+        d = record_scrutinee_doc()
+        fn = d["module"]["functions"][0]
+        blocks = fn["regions"][0]["blocks"]
+        blocks.append(
+            {
+                "id": "b1",
+                "instructions": [],
+                "terminator": {"kind": "return", "value": "v1"},
+            }
+        )
+        term = {
+            "kind": "switch",
+            "scrutinee": "v0",
+            "arms": [
+                {
+                    "pattern_kind": "record",
+                    "record_name": "card",
+                    "fields": fields,
+                    "target": "b1",
+                    "args": [],
+                }
+            ],
+        }
+        if extra_arms:
+            term["arms"].append(
+                {"pattern_kind": "wildcard", "target": "b1", "args": []}
+            )
+        if with_default:
+            term["default"] = {"target": "b1", "args": []}
+        blocks[0]["terminator"] = term
+        return d
+
+    irrefutable_fields = [
+        {"name": "num", "pattern": {"kind": "ident", "name": "k"}},
+        {"name": "tag", "pattern": {"kind": "wildcard"}},
+    ]
+    refutable_fields = [
+        {"name": "num", "pattern": {"kind": "int", "value": 1}},
+        {"name": "tag", "pattern": {"kind": "wildcard"}},
+    ]
+    expect(
+        "validate-record-pattern-irrefutable-single-arm",
+        validate_document(record_pattern_doc(irrefutable_fields)) == [],
+    )
+    expect(
+        "validate-record-pattern-irrefutable-not-only-arm",
+        bool(validate_document(record_pattern_doc(irrefutable_fields, extra_arms=True))),
+    )
+    expect(
+        "validate-record-pattern-refutable-default-required",
+        bool(validate_document(record_pattern_doc(refutable_fields))),
+    )
+    expect(
+        "validate-record-pattern-refutable-with-default",
+        validate_document(record_pattern_doc(refutable_fields, with_default=True)) == [],
+    )
 
     # Case 6: type substitution and specialization identity rendering.
     t = _sample_types()

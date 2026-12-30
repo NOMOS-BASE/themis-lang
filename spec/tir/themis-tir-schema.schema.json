@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:themis:tir-schema:0.0.2",
-  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.2",
-  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (schema_version 0.0.2, canonical_form_version 0.0.2). Every object rejects unknown fields. The model has 17 type kinds, 21 instruction kinds, 5 terminator kinds, 5 region kinds, 8 declaration kinds and 3 export kinds. Float values are canonical decimal strings, never JSON numbers. The review projection is formatted with RFC 8785 JCS and is never hashed; the hashed form is deterministic CBOR under RFC 8949 section 4.2.1.",
+  "$id": "urn:themis:tir-schema:0.0.3",
+  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.3",
+  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (schema_version 0.0.3, canonical_form_version 0.0.3). Every object rejects unknown fields. The model has 17 type kinds, 22 instruction kinds, 7 switch pattern kinds, 5 terminator kinds, 5 region kinds, 8 declaration kinds and 3 export kinds. Record type aliases carry optional name and args; function arguments carry required source argument names; variant_payload carries an optional payload binder name; switch record patterns are recursive and scrutinee_field reads a record field path. Float values are canonical decimal strings, never JSON numbers. The review projection is formatted with RFC 8785 JCS and is never hashed; the hashed form is deterministic CBOR under RFC 8949 section 4.2.1.",
   "type": "object",
   "required": [
     "tir_schema_version",
@@ -13,10 +13,10 @@
   "additionalProperties": false,
   "properties": {
     "tir_schema_version": {
-      "const": "0.0.2"
+      "const": "0.0.3"
     },
     "canonical_form_version": {
-      "const": "0.0.2"
+      "const": "0.0.3"
     },
     "source_revision": {
       "$ref": "#/$defs/non_empty_string"
@@ -153,9 +153,26 @@
         "fields"
       ],
       "additionalProperties": false,
+      "dependentRequired": {
+        "name": [
+          "args"
+        ],
+        "args": [
+          "name"
+        ]
+      },
       "properties": {
         "kind": {
           "const": "record"
+        },
+        "name": {
+          "$ref": "#/$defs/ident"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/type"
+          }
         },
         "fields": {
           "type": "array",
@@ -178,7 +195,7 @@
           }
         }
       },
-      "$comment": "Structural record type with ordered named fields; record types are not nominal."
+      "$comment": "Structural record type with ordered named fields; record types are not nominal. Optional name and args preserve a record alias for printing and specialization identities; fields remains the structural authority and must equal the declaration fields after substituting args."
     },
     "type_enum": {
       "type": "object",
@@ -482,6 +499,7 @@
       "type": "object",
       "required": [
         "id",
+        "name",
         "type"
       ],
       "additionalProperties": false,
@@ -489,10 +507,14 @@
         "id": {
           "$ref": "#/$defs/value_id"
         },
+        "name": {
+          "$ref": "#/$defs/ident"
+        },
         "type": {
           "$ref": "#/$defs/type"
         }
-      }
+      },
+      "$comment": "Entry SSA argument with its source parameter name; names are unique within the arguments array."
     },
     "const_value": {
       "description": "Const literal value typed by the sibling type: i64 integer, bool, null for unit, canonical decimal string for f64 (never a JSON number), text string, or lowercase hex string for bytes.",
@@ -1282,11 +1304,47 @@
           "type": "integer",
           "minimum": 0
         },
+        "name": {
+          "$ref": "#/$defs/ident"
+        },
         "type": {
           "$ref": "#/$defs/type"
         }
       },
-      "$comment": "Reads payload index of a variant from an enum scrutinee value."
+      "$comment": "Reads payload index of a variant from an enum scrutinee value. Optional name is the source binder name of that payload position; when present, the arm block may reference this instruction id."
+    },
+    "scrutinee_field_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "scrutinee",
+        "path",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "scrutinee_field"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "scrutinee": {
+          "$ref": "#/$defs/value_id"
+        },
+        "path": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/ident"
+          }
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Reads a record field by a non-empty field-name path from the scrutinee value; the type is the final field type along the path."
     },
     "unsupported_construct_instruction": {
       "type": "object",
@@ -1423,6 +1481,9 @@
         },
         {
           "$ref": "#/$defs/variant_payload_instruction"
+        },
+        {
+          "$ref": "#/$defs/scrutinee_field_instruction"
         },
         {
           "$ref": "#/$defs/unsupported_construct_instruction"
@@ -1677,6 +1738,213 @@
         }
       }
     },
+    "pattern_field": {
+      "type": "object",
+      "required": [
+        "name",
+        "pattern"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/ident"
+        },
+        "pattern": {
+          "$ref": "#/$defs/switch_pattern"
+        }
+      }
+    },
+    "switch_pattern_wildcard": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "wildcard"
+        }
+      }
+    },
+    "switch_pattern_ident": {
+      "type": "object",
+      "required": [
+        "kind",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "ident"
+        },
+        "name": {
+          "$ref": "#/$defs/ident"
+        }
+      }
+    },
+    "switch_pattern_int": {
+      "type": "object",
+      "required": [
+        "kind",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "int"
+        },
+        "value": {
+          "type": "integer",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        }
+      }
+    },
+    "switch_pattern_text": {
+      "type": "object",
+      "required": [
+        "kind",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "text"
+        },
+        "value": {
+          "type": "string"
+        }
+      }
+    },
+    "switch_pattern_bool": {
+      "type": "object",
+      "required": [
+        "kind",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "bool"
+        },
+        "value": {
+          "type": "boolean"
+        }
+      }
+    },
+    "switch_pattern_variant": {
+      "type": "object",
+      "required": [
+        "kind",
+        "variant",
+        "payload_count",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "variant"
+        },
+        "variant": {
+          "$ref": "#/$defs/ident"
+        },
+        "payload_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "payload": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/switch_pattern"
+          }
+        }
+      }
+    },
+    "switch_pattern_record": {
+      "type": "object",
+      "required": [
+        "kind",
+        "record_name",
+        "fields"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "record"
+        },
+        "record_name": {
+          "$ref": "#/$defs/ident"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/pattern_field"
+          }
+        }
+      }
+    },
+    "switch_pattern": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/switch_pattern_wildcard"
+        },
+        {
+          "$ref": "#/$defs/switch_pattern_ident"
+        },
+        {
+          "$ref": "#/$defs/switch_pattern_int"
+        },
+        {
+          "$ref": "#/$defs/switch_pattern_text"
+        },
+        {
+          "$ref": "#/$defs/switch_pattern_bool"
+        },
+        {
+          "$ref": "#/$defs/switch_pattern_variant"
+        },
+        {
+          "$ref": "#/$defs/switch_pattern_record"
+        }
+      ]
+    },
+    "switch_arm_record": {
+      "type": "object",
+      "required": [
+        "pattern_kind",
+        "record_name",
+        "fields",
+        "target",
+        "args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pattern_kind": {
+          "const": "record"
+        },
+        "record_name": {
+          "$ref": "#/$defs/ident"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/pattern_field"
+          }
+        },
+        "target": {
+          "$ref": "#/$defs/block_id"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        }
+      },
+      "$comment": "Record pattern arm: record_name resolves a declared record; every fields[].name must be a field of the scrutinee record type and sub-patterns are checked against those field types. An irrefutable record arm must be the only arm; a refutable record arm requires default or catch-all."
+    },
     "switch_arm": {
       "oneOf": [
         {
@@ -1696,6 +1964,9 @@
         },
         {
           "$ref": "#/$defs/switch_arm_ident"
+        },
+        {
+          "$ref": "#/$defs/switch_arm_record"
         }
       ]
     },
@@ -1725,7 +1996,7 @@
           "$ref": "#/$defs/edge"
         }
       },
-      "$comment": "Match terminator: default is required when the arms are not exhaustive and must be absent when the arms are exhaustive or a catch-all ident/wildcard arm is present."
+      "$comment": "Match terminator: default is required when the arms are not exhaustive and must be absent when the arms are exhaustive or a catch-all ident/wildcard/irrefutable record arm is present."
     },
     "unreachable_terminator": {
       "type": "object",
@@ -2441,7 +2712,7 @@
       "additionalProperties": false,
       "properties": {
         "schema_version": {
-          "const": "0.0.2"
+          "const": "0.0.3"
         },
         "exports": {
           "type": "array",

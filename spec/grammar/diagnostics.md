@@ -1,7 +1,7 @@
 # Diagnostic templates — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-DIAG-001  
-**Version:** 0.0.27  
+**Version:** 0.0.28  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
@@ -132,3 +132,4 @@ words).
 | 0.0.25 | 30 December 2026 | Version header aligned to the 0.0.25 release set; no content change (canonical-format.md errata for generic spacing and top-level item layout; no template changed). | THEMIS-GRAMMAR-DIAG-001 |
 | 0.0.26 | 30 December 2026 | Version header aligned to the 0.0.26 release set; no template changed. The 19 syntax templates of §3 are registry rows of the diagnostics schema and code registry companion artifact under `spec/diagnostics/` (THEMIS-DIAG-REG-001, version 0.0.1, record DR-LDS-D12). | THEMIS-GRAMMAR-DIAG-001 |
 | 0.0.27 | 30 December 2026 | Version header aligned to the 0.0.27 release set; no template changed (TIR schema companion artifact published at schema version 0.0.2 and canonical form version 0.0.2 under `spec/tir/`). | THEMIS-GRAMMAR-DIAG-001 |
+| 0.0.28 | 30 December 2026 | Version header aligned to the 0.0.28 release set; no template changed (TIR schema companion artifact republished at schema version 0.0.3 and canonical form version 0.0.3 under `spec/tir/`). | THEMIS-GRAMMAR-DIAG-001 |
