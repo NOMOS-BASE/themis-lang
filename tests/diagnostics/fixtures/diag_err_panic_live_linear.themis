@@ -1,0 +1,5 @@
+module m id "diag.err_panic_live_linear" generation 1 aliasing tree_borrows do
+  fn f (x: linear Int) -> Int effects none do
+    panic invariant_violation 1
+  end
+end

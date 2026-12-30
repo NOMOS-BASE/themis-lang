@@ -1,0 +1,26 @@
+{
+  "actual": "attenuate c of non-attenuable capability class process_control",
+  "category": "capability",
+  "code": "CAP-DERIVED-NON-ATTENUABLE",
+  "constraints": [
+    "process_control, ffi and device authority is granted only as non-attenuable root grants"
+  ],
+  "expected": [
+    "a root grant of a non-attenuable class used only as a root (no derivation)"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 5:27: CAP-DERIVED-NON-ATTENUABLE: expected a root grant of a non-attenuable class used only as a root (no derivation), found attenuate c of non-attenuable capability class process_control",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 278,
+    "end_col": 47,
+    "end_line": 5,
+    "file": "tests/diagnostics/fixtures/diag_cap_derived_non_attenuable.themis",
+    "start_byte": 258,
+    "start_col": 27,
+    "start_line": 5
+  },
+  "subject": null
+}

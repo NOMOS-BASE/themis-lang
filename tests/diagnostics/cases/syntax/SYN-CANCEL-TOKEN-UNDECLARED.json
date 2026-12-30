@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "--json",
+    "tests/grammar/cases/negative/rejects/stage_b_neg_cancel_token_undeclared.themis"
+  ],
+  "code": "SYN-CANCEL-TOKEN-UNDECLARED",
+  "files": [
+    "tests/grammar/cases/negative/rejects/stage_b_neg_cancel_token_undeclared.themis"
+  ],
+  "note": "Stage B grammar v1.1 negative fixture.",
+  "tool": "themis-parse"
+}

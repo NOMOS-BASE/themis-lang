@@ -1,0 +1,36 @@
+{
+  "actual": "panic invariant_violation while linear value x is live",
+  "category": "error",
+  "code": "ERR-PANIC-LIVE-LINEAR",
+  "constraints": [
+    "strict option (b): a panic site reachable while a linear value is live is a compile-time error"
+  ],
+  "expected": [
+    "no live linear value at a reachable panic site"
+  ],
+  "related": [
+    {
+      "end_byte": 88,
+      "end_col": 10,
+      "end_line": 2,
+      "file": "tests/diagnostics/fixtures/diag_err_panic_live_linear.themis",
+      "start_byte": 87,
+      "start_col": 9,
+      "start_line": 2
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 3:5: ERR-PANIC-LIVE-LINEAR: expected no live linear value at a reachable panic site, found panic invariant_violation while linear value x is live",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 156,
+    "end_col": 32,
+    "end_line": 3,
+    "file": "tests/diagnostics/fixtures/diag_err_panic_live_linear.themis",
+    "start_byte": 129,
+    "start_col": 5,
+    "start_line": 3
+  },
+  "subject": null
+}

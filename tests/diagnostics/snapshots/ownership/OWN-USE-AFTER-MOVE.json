@@ -1,0 +1,26 @@
+{
+  "actual": "use of already-moved value `p`",
+  "category": "ownership",
+  "code": "OWN-USE-AFTER-MOVE",
+  "constraints": [
+    "a value is moved at most once; reassigning the binding restores it"
+  ],
+  "expected": [
+    "value `p` that has not been moved"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 5:9: OWN-USE-AFTER-MOVE: expected value `p` that has not been moved, found use of already-moved value `p`",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 179,
+    "end_col": 12,
+    "end_line": 5,
+    "file": "tests/diagnostics/fixtures/diag_own_use_after_move.themis",
+    "start_byte": 176,
+    "start_col": 9,
+    "start_line": 5
+  },
+  "subject": null
+}

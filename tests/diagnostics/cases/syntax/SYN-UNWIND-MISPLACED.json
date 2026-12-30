@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "--json",
+    "tests/grammar/cases/negative/rejects/stage_b_neg_unwind_misplaced.themis"
+  ],
+  "code": "SYN-UNWIND-MISPLACED",
+  "files": [
+    "tests/grammar/cases/negative/rejects/stage_b_neg_unwind_misplaced.themis"
+  ],
+  "note": "Stage B grammar v1.1 negative fixture.",
+  "tool": "themis-parse"
+}

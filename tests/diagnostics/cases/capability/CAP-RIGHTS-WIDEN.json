@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_cap_rights_widen.themis"
+  ],
+  "code": "CAP-RIGHTS-WIDEN",
+  "files": [
+    "tests/diagnostics/fixtures/diag_cap_rights_widen.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

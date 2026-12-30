@@ -1,0 +1,26 @@
+{
+  "actual": "returning value borrowing region `rr` escapes past region block",
+  "category": "region",
+  "code": "RGN-ESCAPE",
+  "constraints": [
+    "a value borrowing an active region block cannot be returned past the block boundary"
+  ],
+  "expected": [
+    "a value does not escape the region or arena block that owns its allocation"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 6:11: RGN-ESCAPE: expected a value does not escape the region or arena block that owns its allocation, found returning value borrowing region `rr` escapes past region block",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 228,
+    "end_col": 12,
+    "end_line": 6,
+    "file": "tests/diagnostics/fixtures/diag_rgn_escape.themis",
+    "start_byte": 227,
+    "start_col": 11,
+    "start_line": 6
+  },
+  "subject": null
+}

@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_rgn_escape.themis"
+  ],
+  "code": "RGN-ESCAPE",
+  "files": [
+    "tests/diagnostics/fixtures/diag_rgn_escape.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

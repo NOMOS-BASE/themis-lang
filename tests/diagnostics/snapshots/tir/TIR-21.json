@@ -9,7 +9,7 @@
   "related": [],
   "remediation": null,
   "rendered": "line 1:1: TIR-21: expected document, found missing required field tir_schema_version",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 1539,

@@ -1,0 +1,7 @@
+module m id "diag.err_panic_live_capability" generation 1 aliasing tree_borrows do
+  capability fs filesystem
+  grant fs at boundary main
+  fn f (c: capability fs) -> Int effects none do
+    panic explicit_abort 1
+  end
+end

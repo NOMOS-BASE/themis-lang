@@ -1,0 +1,36 @@
+{
+  "actual": "read",
+  "category": "syntax",
+  "code": "SYN-DUPLICATE-RIGHT",
+  "constraints": [
+    "rights in one attenuation rights set are unique"
+  ],
+  "expected": [
+    "each right at most once in one rights set"
+  ],
+  "related": [
+    {
+      "end_byte": 259,
+      "end_col": 46,
+      "end_line": 5,
+      "file": "main",
+      "start_byte": 255,
+      "start_col": 42,
+      "start_line": 5
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 5:48: SYN-DUPLICATE-RIGHT: expected each right at most once in one rights set, found read",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 265,
+    "end_col": 52,
+    "end_line": 5,
+    "file": "main",
+    "start_byte": 261,
+    "start_col": 48,
+    "start_line": 5
+  },
+  "subject": null
+}

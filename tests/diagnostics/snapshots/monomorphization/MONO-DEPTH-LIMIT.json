@@ -14,7 +14,7 @@
   "related": [],
   "remediation": null,
   "rendered": "line 6:9: MONO-DEPTH-LIMIT: expected instantiation depth within limit 2, found instantiation depth 3 exceeds limit 2",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 186,

@@ -1,0 +1,26 @@
+{
+  "actual": "reference with lifetime `a` to local storage `z`",
+  "category": "borrow",
+  "code": "BRW-DANGLING-REFERENCE",
+  "constraints": [
+    "a reference in fn f may not outlive the region of the borrowed value; local storage ends before a declared lifetime parameter or `static`"
+  ],
+  "expected": [
+    "a reference whose lifetime does not exceed the storage of `z`"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 4:18: BRW-DANGLING-REFERENCE: expected a reference whose lifetime does not exceed the storage of `z`, found reference with lifetime `a` to local storage `z`",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 176,
+    "end_col": 19,
+    "end_line": 4,
+    "file": "tests/diagnostics/fixtures/diag_brw_dangling_reference.themis",
+    "start_byte": 175,
+    "start_col": 18,
+    "start_line": 4
+  },
+  "subject": null
+}

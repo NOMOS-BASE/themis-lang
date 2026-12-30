@@ -1,0 +1,7 @@
+module m id "diag.own_linear_duplicate" generation 1 aliasing tree_borrows do
+  fn f (t: linear Int) -> linear Int effects none do
+    let a: linear Int = move t
+    let b: linear Int = move t
+    ret a
+  end
+end

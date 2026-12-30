@@ -1,0 +1,36 @@
+{
+  "actual": "memory_mutate",
+  "category": "syntax",
+  "code": "SYN-DUPLICATE-EFFECT",
+  "constraints": [
+    "effect names in one effects list are unique"
+  ],
+  "expected": [
+    "each effect name at most once in one effects list"
+  ],
+  "related": [
+    {
+      "end_byte": 128,
+      "end_col": 39,
+      "end_line": 2,
+      "file": "main",
+      "start_byte": 115,
+      "start_col": 26,
+      "start_line": 2
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 2:41: SYN-DUPLICATE-EFFECT: expected each effect name at most once in one effects list, found memory_mutate",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 143,
+    "end_col": 54,
+    "end_line": 2,
+    "file": "main",
+    "start_byte": 130,
+    "start_col": 41,
+    "start_line": 2
+  },
+  "subject": null
+}

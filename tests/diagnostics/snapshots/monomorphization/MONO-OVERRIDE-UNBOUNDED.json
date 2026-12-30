@@ -11,7 +11,7 @@
   "related": [],
   "remediation": null,
   "rendered": "line 1:1: MONO-OVERRIDE-UNBOUNDED: expected declared finite integer budget override >= 1, found instantiation_depth=null",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 0,

@@ -11,7 +11,7 @@
   "related": [],
   "remediation": null,
   "rendered": "line 3:14: TYP-UNRESOLVED-INFERENCE: expected a non-empty array literal or an expected array type, found empty array literal",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 149,

@@ -14,7 +14,7 @@
   "related": [],
   "remediation": null,
   "rendered": "line 8:19: MONO-SPEC-LIMIT: expected specializations per item within limit 2, found specializations for themis.ty.mono.spec_limit/fn#0 3 exceeds limit 2",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 257,

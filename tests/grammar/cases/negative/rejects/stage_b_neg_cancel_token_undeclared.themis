@@ -1,0 +1,6 @@
+module m id "themis.gx.stageb.neg_cancel_token_undeclared" generation 1 aliasing tree_borrows do
+  fn run () -> Unit effects none do
+    checkpoint ghost
+    ret unit
+  end
+end

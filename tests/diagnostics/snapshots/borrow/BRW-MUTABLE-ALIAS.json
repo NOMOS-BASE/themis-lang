@@ -1,0 +1,26 @@
+{
+  "actual": "mutable borrow of `p` overlaps a live reference",
+  "category": "borrow",
+  "code": "BRW-MUTABLE-ALIAS",
+  "constraints": [
+    "declared tree_borrows model: a mutable borrow is unique while live"
+  ],
+  "expected": [
+    "a mutable borrow of `p` with no other live reference"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 8:36: BRW-MUTABLE-ALIAS: expected a mutable borrow of `p` with no other live reference, found mutable borrow of `p` overlaps a live reference",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 330,
+    "end_col": 55,
+    "end_line": 8,
+    "file": "tests/diagnostics/fixtures/diag_brw_mutable_alias.themis",
+    "start_byte": 311,
+    "start_col": 36,
+    "start_line": 8
+  },
+  "subject": null
+}

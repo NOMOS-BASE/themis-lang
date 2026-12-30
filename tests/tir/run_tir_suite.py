@@ -32,8 +32,8 @@ PACKAGES = ("themis-tir-lower", "themis-tir", "themis-tir-check", "themis-parser
 BINARIES = ("themis-lower", "themis-print", "themis-parse")
 EXPECTED_KEYS = ("ok", "roundtrip", "unsupported")
 # The expected version pair is read from the schema artifact instead of a
-# hardcoded allowlist: the old ("0.0.2", "0.0.3") tuple broke every fixture
-# when the schema bumped 0.0.2 -> 0.0.5.
+# hardcoded allowlist: a hardcoded tuple broke every fixture on each schema
+# bump.
 SCHEMA_SPEC = "spec/tir/themis-tir-schema.md"
 SCHEMA_VERSION_RE = re.compile(r"^\*\*Schema version:\*\*\s*(\S+)\s*$", re.MULTILINE)
 CANONICAL_VERSION_RE = re.compile(r"^\*\*Canonical form version:\*\*\s*(\S+)\s*$", re.MULTILINE)

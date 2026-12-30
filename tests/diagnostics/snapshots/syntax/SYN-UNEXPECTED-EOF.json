@@ -18,7 +18,7 @@
     }
   },
   "rendered": "line 3:12: SYN-UNEXPECTED-EOF: expected <expr>, found EOF",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 115,

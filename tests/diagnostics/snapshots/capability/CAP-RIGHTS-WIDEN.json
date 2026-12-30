@@ -1,0 +1,26 @@
+{
+  "actual": "attenuate requests right `write` not held by parent `d`",
+  "category": "capability",
+  "code": "CAP-RIGHTS-WIDEN",
+  "constraints": [
+    "attenuation mints a capability whose rights are a subset of the parent's rights; no right may be added at any derivation step"
+  ],
+  "expected": [
+    "rights subset of parent `d` holding read"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 6:13: CAP-RIGHTS-WIDEN: expected rights subset of parent `d` holding read, found attenuate requests right `write` not held by parent `d`",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 266,
+    "end_col": 40,
+    "end_line": 6,
+    "file": "tests/diagnostics/fixtures/diag_cap_rights_widen.themis",
+    "start_byte": 239,
+    "start_col": 13,
+    "start_line": 6
+  },
+  "subject": null
+}

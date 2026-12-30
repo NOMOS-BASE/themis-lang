@@ -1,5 +1,5 @@
 module m id "themis.tir.unsupported.load_ext" generation 1 aliasing tree_borrows do
-  fn f () -> Unit effects io do
+  fn f () -> Unit effects environment do
     load "themis.ext.mod"
     ret unit
   end

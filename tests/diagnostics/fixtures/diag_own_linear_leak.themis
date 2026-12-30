@@ -1,0 +1,5 @@
+module m id "diag.own_linear_leak" generation 1 aliasing tree_borrows do
+  fn f (t: linear Int) -> Int effects none do
+    ret 1
+  end
+end

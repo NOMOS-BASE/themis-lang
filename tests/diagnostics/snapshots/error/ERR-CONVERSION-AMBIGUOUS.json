@@ -1,0 +1,26 @@
+{
+  "actual": "2 overlapping conversion relations from Text to Int at site",
+  "category": "error",
+  "code": "ERR-CONVERSION-AMBIGUOUS",
+  "constraints": [
+    "conversion relations must be coherent; overlapping impls are ambiguous"
+  ],
+  "expected": [
+    "exactly one declared conversion relation from Text to Int"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 16:13: ERR-CONVERSION-AMBIGUOUS: expected exactly one declared conversion relation from Text to Int, found 2 overlapping conversion relations from Text to Int at site",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 440,
+    "end_col": 33,
+    "end_line": 16,
+    "file": "tests/diagnostics/fixtures/diag_err_conversion_ambiguous.themis",
+    "start_byte": 420,
+    "start_col": 13,
+    "start_line": 16
+  },
+  "subject": null
+}

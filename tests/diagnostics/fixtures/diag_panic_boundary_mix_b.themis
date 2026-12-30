@@ -1,0 +1,5 @@
+module b id "diag.panic.mix.b" generation 1 aliasing tree_borrows do
+  fn g (x: Int) -> Int effects none do
+    ret x
+  end
+end

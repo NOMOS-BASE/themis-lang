@@ -18,7 +18,7 @@
     }
   },
   "rendered": "line 1:77: SYN-UNTERMINATED-BLOCK: expected the keyword \"end\" on its own line, found EOF",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 161,

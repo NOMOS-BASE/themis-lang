@@ -1,0 +1,33 @@
+{
+  "actual": "newline",
+  "category": "syntax",
+  "code": "SYN-MISSING-AUDIT-MARKER",
+  "constraints": [
+    "grant for a non-attenuable capability class requires the audit marker"
+  ],
+  "expected": [
+    "the keyword \"audit\" after the boundary name"
+  ],
+  "related": [],
+  "remediation": {
+    "applicability": "MachineApplicable",
+    "replacement": " audit",
+    "span": {
+      "end_byte": 144,
+      "start_byte": 144
+    }
+  },
+  "rendered": "line 3:27: SYN-MISSING-AUDIT-MARKER: expected the keyword \"audit\" after the boundary name, found newline",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 144,
+    "end_col": 27,
+    "end_line": 3,
+    "file": "main",
+    "start_byte": 144,
+    "start_col": 27,
+    "start_line": 3
+  },
+  "subject": null
+}

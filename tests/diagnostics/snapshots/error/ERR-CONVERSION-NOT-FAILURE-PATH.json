@@ -1,0 +1,26 @@
+{
+  "actual": "carrier value Option<Text>",
+  "category": "error",
+  "code": "ERR-CONVERSION-NOT-FAILURE-PATH",
+  "constraints": [
+    "conversion applies only to failure values on the error/None path; success values and ordinary carriers are never converted"
+  ],
+  "expected": [
+    "a failure error value convertible to Int"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 11:9: ERR-CONVERSION-NOT-FAILURE-PATH: expected a failure error value convertible to Int, found carrier value Option<Text>",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 333,
+    "end_col": 27,
+    "end_line": 11,
+    "file": "tests/diagnostics/fixtures/diag_err_conversion_not_failure_path.themis",
+    "start_byte": 315,
+    "start_col": 9,
+    "start_line": 11
+  },
+  "subject": null
+}

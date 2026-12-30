@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_own_use_after_move.themis"
+  ],
+  "code": "OWN-USE-AFTER-MOVE",
+  "files": [
+    "tests/diagnostics/fixtures/diag_own_use_after_move.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

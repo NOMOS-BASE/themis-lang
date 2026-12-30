@@ -1,0 +1,5 @@
+module m id "themis.gx.stageb.lifetime_borrow" generation 1 aliasing tree_borrows do
+  fn pick [region a] (x: borrow a Int) -> borrow a Int effects none do
+    ret x
+  end
+end

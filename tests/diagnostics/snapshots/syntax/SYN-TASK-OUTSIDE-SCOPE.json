@@ -1,0 +1,26 @@
+{
+  "actual": "task",
+  "category": "syntax",
+  "code": "SYN-TASK-OUTSIDE-SCOPE",
+  "constraints": [
+    "scope is the only task-creation form; no detached task exists"
+  ],
+  "expected": [
+    "a \"scope ... do ... join ... end\" block enclosing the task"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:5: SYN-TASK-OUTSIDE-SCOPE: expected a \"scope ... do ... join ... end\" block enclosing the task, found task",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 136,
+    "end_col": 9,
+    "end_line": 3,
+    "file": "main",
+    "start_byte": 132,
+    "start_col": 5,
+    "start_line": 3
+  },
+  "subject": null
+}

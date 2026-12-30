@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_brw_aliasing_violation.themis"
+  ],
+  "code": "BRW-ALIASING-VIOLATION",
+  "files": [
+    "tests/diagnostics/fixtures/diag_brw_aliasing_violation.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

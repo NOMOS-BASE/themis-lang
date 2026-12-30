@@ -9,7 +9,7 @@
   "related": [],
   "remediation": null,
   "rendered": "line 1:1: TIR-20: expected document.module.functions[0], found missing required field coverage",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 1512,

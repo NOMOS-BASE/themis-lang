@@ -1,0 +1,33 @@
+{
+  "actual": "cancel",
+  "category": "syntax",
+  "code": "SYN-MISSING-SCOPE-TIMEOUT",
+  "constraints": [
+    "scope header requires an explicit bounded timeout"
+  ],
+  "expected": [
+    "timeout followed by a positive decimal integer and milliseconds or seconds"
+  ],
+  "related": [],
+  "remediation": {
+    "applicability": "HasPlaceholders",
+    "replacement": "timeout <duration>",
+    "span": {
+      "end_byte": 172,
+      "start_byte": 172
+    }
+  },
+  "rendered": "line 3:23: SYN-MISSING-SCOPE-TIMEOUT: expected timeout followed by a positive decimal integer and milliseconds or seconds, found cancel",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 172,
+    "end_col": 23,
+    "end_line": 3,
+    "file": "main",
+    "start_byte": 172,
+    "start_col": 23,
+    "start_line": 3
+  },
+  "subject": null
+}

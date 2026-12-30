@@ -33,7 +33,7 @@
   ],
   "remediation": null,
   "rendered": "line 3:18: BUDGET-CYCLE: expected acyclic const evaluation, found cycle a -> b -> a",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 129,

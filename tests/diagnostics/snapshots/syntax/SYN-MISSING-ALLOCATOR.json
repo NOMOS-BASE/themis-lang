@@ -1,0 +1,33 @@
+{
+  "actual": "1",
+  "category": "syntax",
+  "code": "SYN-MISSING-ALLOCATOR",
+  "constraints": [
+    "allocating operation requires an explicit allocator argument; no implicit default allocator"
+  ],
+  "expected": [
+    "alloc followed by an allocator value and a type: alloc ALLOCATOR Type"
+  ],
+  "related": [],
+  "remediation": {
+    "applicability": "HasPlaceholders",
+    "replacement": "<allocator>",
+    "span": {
+      "end_byte": 156,
+      "start_byte": 156
+    }
+  },
+  "rendered": "line 3:24: SYN-MISSING-ALLOCATOR: expected alloc followed by an allocator value and a type: alloc ALLOCATOR Type, found 1",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 156,
+    "end_col": 24,
+    "end_line": 3,
+    "file": "main",
+    "start_byte": 156,
+    "start_col": 24,
+    "start_line": 3
+  },
+  "subject": null
+}

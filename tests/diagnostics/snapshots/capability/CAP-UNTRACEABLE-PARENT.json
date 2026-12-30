@@ -1,0 +1,26 @@
+{
+  "actual": "capability value `c` of type capability fs has no origin grant",
+  "category": "capability",
+  "code": "CAP-UNTRACEABLE-PARENT",
+  "constraints": [
+    "capability values cannot be forged; the derivation chain must trace to an origin grant declared in the module"
+  ],
+  "expected": [
+    "a capability value traced to an origin grant at a declared boundary"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:9: CAP-UNTRACEABLE-PARENT: expected a capability value traced to an origin grant at a declared boundary, found capability value `c` of type capability fs has no origin grant",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 116,
+    "end_col": 10,
+    "end_line": 3,
+    "file": "tests/diagnostics/fixtures/diag_cap_untraceable_parent.themis",
+    "start_byte": 115,
+    "start_col": 9,
+    "start_line": 3
+  },
+  "subject": null
+}

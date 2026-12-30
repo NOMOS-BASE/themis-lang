@@ -1,0 +1,45 @@
+{
+  "actual": "task `t1` write `shared` conflicts with task `t2` write `shared` at line 10",
+  "category": "scope",
+  "code": "SCP-DATA-RACE",
+  "constraints": [
+    "shared place `shared` accessed by sibling child tasks `t1` and `t2` of one structured scope"
+  ],
+  "expected": [
+    "non-conflicting accesses to shared place `shared` (both accesses atomic, or no write, or task-local)"
+  ],
+  "related": [
+    {
+      "end_byte": 245,
+      "end_col": 15,
+      "end_line": 6,
+      "file": "tests/diagnostics/fixtures/diag_scp_data_race.themis",
+      "start_byte": 239,
+      "start_col": 9,
+      "start_line": 6
+    },
+    {
+      "end_byte": 308,
+      "end_col": 15,
+      "end_line": 10,
+      "file": "tests/diagnostics/fixtures/diag_scp_data_race.themis",
+      "start_byte": 302,
+      "start_col": 9,
+      "start_line": 10
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 10:9: SCP-DATA-RACE: expected non-conflicting accesses to shared place `shared` (both accesses atomic, or no write, or task-local), found task `t1` write `shared` conflicts with task `t2` write `shared` at line 10",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 308,
+    "end_col": 15,
+    "end_line": 10,
+    "file": "tests/diagnostics/fixtures/diag_scp_data_race.themis",
+    "start_byte": 302,
+    "start_col": 9,
+    "start_line": 10
+  },
+  "subject": null
+}

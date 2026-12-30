@@ -22,7 +22,7 @@
   ],
   "remediation": null,
   "rendered": "line 2:3: COH-ORPHAN: expected an impl whose trait or at least one record/enum type is declared in the module that owns the impl, found impl stamp for t",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 115,

@@ -1,0 +1,26 @@
+{
+  "actual": "propagate",
+  "category": "syntax",
+  "code": "SYN-PROPAGATE-MISPLACED",
+  "constraints": [
+    "propagation is postfix only; write the propagated operand before propagate"
+  ],
+  "expected": [
+    "expr propagate"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:18: SYN-PROPAGATE-MISPLACED: expected expr propagate, found propagate",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 158,
+    "end_col": 27,
+    "end_line": 3,
+    "file": "main",
+    "start_byte": 149,
+    "start_col": 18,
+    "start_line": 3
+  },
+  "subject": null
+}

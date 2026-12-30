@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_scp_join_escape.themis"
+  ],
+  "code": "SCP-JOIN-ESCAPE",
+  "files": [
+    "tests/diagnostics/fixtures/diag_scp_join_escape.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

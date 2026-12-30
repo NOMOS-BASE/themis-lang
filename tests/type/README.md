@@ -30,7 +30,9 @@ What the runner does:
 4. Asserts:
    - exit code is `0` when `expected.ok` is true and `1` when it is false;
    - stdout of the two runs is byte-identical;
-   - the JSON document is one line with `schema_version` `1.0`;
+   - the JSON document is one line with `schema_version` equal to the
+     `schema_version` field of `spec/diagnostics/registry.json` (`1.2` at the
+     Stage B re-baseline);
    - `ok` equals `expected.ok`;
    - `diagnostic_codes` equals `sorted(expected.codes)` exactly;
    - every entry of `expected.selection` has an `impl_selection` entry in the

@@ -15,12 +15,13 @@
     "grant",
     "const",
     "export",
+    "low_level",
     "end"
   ],
   "related": [],
   "remediation": null,
-  "rendered": "line 2:3: SYN-UNEXPECTED-TOKEN: expected fn or record or enum or trait or impl or capability or grant or const or export or end, found let",
-  "schema_version": "1.1",
+  "rendered": "line 2:3: SYN-UNEXPECTED-TOKEN: expected fn or record or enum or trait or impl or capability or grant or const or export or low_level or end, found let",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 70,

@@ -1,0 +1,6 @@
+module m id "themis.gx.stageb.neg_propagate_misplaced" generation 1 aliasing tree_borrows do
+  fn f (x: Int) -> Int effects none do
+    let y: Int = propagate x
+    ret y
+  end
+end

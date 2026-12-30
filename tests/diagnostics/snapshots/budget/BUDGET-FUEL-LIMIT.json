@@ -14,7 +14,7 @@
   "related": [],
   "remediation": null,
   "rendered": "line 2:30: BUDGET-FUEL-LIMIT: expected const evaluation within 5 steps, found const evaluation steps 6 exceed limit 5",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 119,

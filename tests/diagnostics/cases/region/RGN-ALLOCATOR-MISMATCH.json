@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_rgn_allocator_mismatch.themis"
+  ],
+  "code": "RGN-ALLOCATOR-MISMATCH",
+  "files": [
+    "tests/diagnostics/fixtures/diag_rgn_allocator_mismatch.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

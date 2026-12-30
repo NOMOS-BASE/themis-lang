@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_err_conversion_blanket.themis"
+  ],
+  "code": "ERR-CONVERSION-BLANKET",
+  "files": [
+    "tests/diagnostics/fixtures/diag_err_conversion_blanket.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

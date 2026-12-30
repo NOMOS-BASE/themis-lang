@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_err_conversion_ambiguous.themis"
+  ],
+  "code": "ERR-CONVERSION-AMBIGUOUS",
+  "files": [
+    "tests/diagnostics/fixtures/diag_err_conversion_ambiguous.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

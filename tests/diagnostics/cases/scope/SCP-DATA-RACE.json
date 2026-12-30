@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_scp_data_race.themis"
+  ],
+  "code": "SCP-DATA-RACE",
+  "files": [
+    "tests/diagnostics/fixtures/diag_scp_data_race.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

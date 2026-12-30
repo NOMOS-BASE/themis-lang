@@ -1,0 +1,7 @@
+module m id "themis.gx.stageb.neg_low_level_misplaced" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    low_level do
+      ret 1
+    end
+  end
+end

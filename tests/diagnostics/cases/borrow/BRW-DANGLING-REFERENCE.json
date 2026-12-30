@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_brw_dangling_reference.themis"
+  ],
+  "code": "BRW-DANGLING-REFERENCE",
+  "files": [
+    "tests/diagnostics/fixtures/diag_brw_dangling_reference.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

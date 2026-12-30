@@ -1,0 +1,33 @@
+{
+  "actual": "end",
+  "category": "syntax",
+  "code": "SYN-MISSING-SCOPE-JOIN",
+  "constraints": [
+    "scope exit joins every child task"
+  ],
+  "expected": [
+    "the keyword \"join\" on its own line before \"end\""
+  ],
+  "related": [],
+  "remediation": {
+    "applicability": "MachineApplicable",
+    "replacement": "join",
+    "span": {
+      "end_byte": 220,
+      "start_byte": 220
+    }
+  },
+  "rendered": "line 5:5: SYN-MISSING-SCOPE-JOIN: expected the keyword \"join\" on its own line before \"end\", found end",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 223,
+    "end_col": 8,
+    "end_line": 5,
+    "file": "main",
+    "start_byte": 220,
+    "start_col": 5,
+    "start_line": 5
+  },
+  "subject": null
+}

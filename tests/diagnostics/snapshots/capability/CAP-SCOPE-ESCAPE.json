@@ -1,0 +1,26 @@
+{
+  "actual": "capability value `d` used after its scope/region revoked it",
+  "category": "capability",
+  "code": "CAP-SCOPE-ESCAPE",
+  "constraints": [
+    "revocation is lexical in V1: leaving the scope or region that granted a capability revokes it together with its derived capabilities"
+  ],
+  "expected": [
+    "a capability value used inside the scope that granted or derived it"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 10:9: CAP-SCOPE-ESCAPE: expected a capability value used inside the scope that granted or derived it, found capability value `d` used after its scope/region revoked it",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 340,
+    "end_col": 10,
+    "end_line": 10,
+    "file": "tests/diagnostics/fixtures/diag_cap_scope_escape.themis",
+    "start_byte": 339,
+    "start_col": 9,
+    "start_line": 10
+  },
+  "subject": null
+}

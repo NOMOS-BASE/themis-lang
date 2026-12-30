@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_own_linear_duplicate.themis"
+  ],
+  "code": "OWN-LINEAR-DUPLICATE",
+  "files": [
+    "tests/diagnostics/fixtures/diag_own_linear_duplicate.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

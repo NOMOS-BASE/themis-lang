@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "--json",
+    "tests/grammar/cases/negative/rejects/stage_b_neg_missing_timeout.themis"
+  ],
+  "code": "SYN-MISSING-SCOPE-TIMEOUT",
+  "files": [
+    "tests/grammar/cases/negative/rejects/stage_b_neg_missing_timeout.themis"
+  ],
+  "note": "Stage B grammar v1.1 negative fixture.",
+  "tool": "themis-parse"
+}

@@ -1,0 +1,26 @@
+{
+  "actual": "no direct relation from Text to Bool; only transitive chain rel_Text_Int -> rel_Int_Bool at site",
+  "category": "error",
+  "code": "ERR-CONVERSION-CHAIN",
+  "constraints": [
+    "conversion lookup is exactly one declared relation step; no implicit transitive chain"
+  ],
+  "expected": [
+    "one declared conversion relation from Text to Bool"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 16:13: ERR-CONVERSION-CHAIN: expected one declared conversion relation from Text to Bool, found no direct relation from Text to Bool; only transitive chain rel_Text_Int -> rel_Int_Bool at site",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 442,
+    "end_col": 34,
+    "end_line": 16,
+    "file": "tests/diagnostics/fixtures/diag_err_conversion_chain.themis",
+    "start_byte": 421,
+    "start_col": 13,
+    "start_line": 16
+  },
+  "subject": null
+}

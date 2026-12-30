@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_cap_scope_escape.themis"
+  ],
+  "code": "CAP-SCOPE-ESCAPE",
+  "files": [
+    "tests/diagnostics/fixtures/diag_cap_scope_escape.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

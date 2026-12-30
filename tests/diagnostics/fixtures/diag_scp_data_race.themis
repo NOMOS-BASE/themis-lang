@@ -1,0 +1,17 @@
+module m id "diag.scp_data_race" generation 1 aliasing tree_borrows do
+  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    let mut shared: Int = 0
+    scope s fail_fast timeout 1 seconds cancel tok do
+      task t1 do
+        shared = 1
+        ret unit
+      end
+      task t2 do
+        shared = 2
+        ret unit
+      end
+      join
+    end
+    ret unit
+  end
+end

@@ -11,7 +11,7 @@
   "related": [],
   "remediation": null,
   "rendered": "line 2:12: TYP-UNKNOWN-TYPE: expected declared type name, found ghost",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 104,

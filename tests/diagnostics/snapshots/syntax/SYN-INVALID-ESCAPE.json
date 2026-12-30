@@ -12,7 +12,7 @@
   "related": [],
   "remediation": null,
   "rendered": "line 3:10: SYN-INVALID-ESCAPE: expected a valid u{HEX} escape (uppercase hex, 1-6 digits, no leading zeros, Unicode scalar value) or the encoded literal u{75}{, found u{0041}",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 119,

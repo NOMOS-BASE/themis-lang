@@ -1,0 +1,29 @@
+{
+  "actual": "jump",
+  "category": "syntax",
+  "code": "SYN-INVALID-CAPABILITY-RIGHT",
+  "constraints": [
+    "closed attenuation rights set"
+  ],
+  "expected": [
+    "read",
+    "write",
+    "call",
+    "attenuate"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 5:42: SYN-INVALID-CAPABILITY-RIGHT: expected read or write or call or attenuate, found jump",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 257,
+    "end_col": 46,
+    "end_line": 5,
+    "file": "main",
+    "start_byte": 253,
+    "start_col": 42,
+    "start_line": 5
+  },
+  "subject": null
+}

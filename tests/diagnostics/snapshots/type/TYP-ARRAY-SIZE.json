@@ -11,7 +11,7 @@
   "related": [],
   "remediation": null,
   "rendered": "line 2:23: TYP-ARRAY-SIZE: expected positive integer array size that fits in u64, found 0",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 109,

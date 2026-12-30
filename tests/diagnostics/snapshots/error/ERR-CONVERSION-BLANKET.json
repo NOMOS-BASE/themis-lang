@@ -1,0 +1,26 @@
+{
+  "actual": "generic impl Convert for Named { name: Ident { name: \"x\", span: Span { file: \"tests/diagnostics/fixtures/diag_err_conversion_blanket.themis\", start_byte: 172, end_byte: 173, start_line: 5, start_col: 24, end_line: 5, end_col: 25 } }, args: [], span: Span { file: \"tests/diagnostics/fixtures/diag_err_conversion_blanket.themis\", start_byte: 172, end_byte: 173, start_line: 5, start_col: 24, end_line: 5, end_col: 25 } }",
+  "category": "error",
+  "code": "ERR-CONVERSION-BLANKET",
+  "constraints": [
+    "no blanket conversion impl; one declared relation per exact error type pair"
+  ],
+  "expected": [
+    "concrete source and target error types"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 5:3: ERR-CONVERSION-BLANKET: expected concrete source and target error types, found generic impl Convert for Named { name: Ident { name: \"x\", span: Span { file: \"tests/diagnostics/fixtures/diag_err_conversion_blanket.themis\", start_byte: 172, end_byte: 173, start_line: 5, start_col: 24, end_line: 5, end_col: 25 } }, args: [], span: Span { file: \"tests/diagnostics/fixtures/diag_err_conversion_blanket.themis\", start_byte: 172, end_byte: 173, start_line: 5, start_col: 24, end_line: 5, end_col: 25 } }",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 245,
+    "end_col": 6,
+    "end_line": 9,
+    "file": "tests/diagnostics/fixtures/diag_err_conversion_blanket.themis",
+    "start_byte": 151,
+    "start_col": 3,
+    "start_line": 5
+  },
+  "subject": null
+}

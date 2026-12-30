@@ -1,0 +1,6 @@
+module m id "diag.brw_dangling_reference" generation 1 aliasing tree_borrows do
+  fn f [region a] (p: Int) -> borrow a Int effects none do
+    let z: Int = 1
+    ret borrow a z
+  end
+end

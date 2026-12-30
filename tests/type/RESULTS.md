@@ -91,6 +91,17 @@ its coverage source: it is produced by the library API
 covered by the crate unit test in `compiler/crates/typeck/src/tests_coherence.rs`
 and has no fixture in this suite.
 
+## Stage B re-baseline
+
+- Date: 2026-12-31 (Asia/Ho_Chi_Minh). Expected `schema_version` is read
+  dynamically from `spec/diagnostics/registry.json` (`1.2` at this run).
+- One fixture changed: `positive/linear_type`. The old fixture took a linear
+  parameter and returned `1` without consuming it, which the Stage B
+  ownership rule now rejects with `OWN-LINEAR-LEAK`. The fixture now returns
+  the linear value (`-> linear pt`, `ret tok`, `effects memory_mutate` for the
+  closed effect keyword set), so it stays valid under the spec rule rather
+  than widening it. No fixture was removed; the total stays 100.
+
 ## Limits and notes
 
 - Every tracked file in this suite is ASCII and free of repository-internal

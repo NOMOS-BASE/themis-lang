@@ -1,0 +1,26 @@
+{
+  "actual": "fn fetch declares effect network requiring capability class network but declares no capability of that class",
+  "category": "capability",
+  "code": "CAP-ABSENT",
+  "constraints": [
+    "a privileged operation requires a capability present on the call path and declared in the callee signature"
+  ],
+  "expected": [
+    "fn fetch with a capability parameter of class network declared in its signature"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 4:6: CAP-ABSENT: expected fn fetch with a capability parameter of class network declared in its signature, found fn fetch declares effect network requiring capability class network but declares no capability of that class",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 132,
+    "end_col": 11,
+    "end_line": 4,
+    "file": "tests/diagnostics/fixtures/diag_cap_absent.themis",
+    "start_byte": 127,
+    "start_col": 6,
+    "start_line": 4
+  },
+  "subject": null
+}

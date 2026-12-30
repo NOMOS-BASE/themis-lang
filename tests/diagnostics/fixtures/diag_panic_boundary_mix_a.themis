@@ -1,0 +1,5 @@
+module a id "diag.panic.mix.a" generation 1 aliasing tree_borrows termination unwind do
+  fn f (x: Int) -> Int effects none do
+    panic invariant_violation x
+  end
+end

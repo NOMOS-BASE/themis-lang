@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_efx_outside_set.themis"
+  ],
+  "code": "EFX-OUTSIDE-SET",
+  "files": [
+    "tests/diagnostics/fixtures/diag_efx_outside_set.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

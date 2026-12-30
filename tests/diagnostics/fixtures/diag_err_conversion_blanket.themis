@@ -1,0 +1,10 @@
+module m id "diag.err_conversion_blanket" generation 1 aliasing tree_borrows do
+  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  impl [x] Convert for x do
+    fn convert_err () -> x effects none do
+      ret x
+    end
+  end
+end

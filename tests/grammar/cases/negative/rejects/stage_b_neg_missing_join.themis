@@ -1,0 +1,8 @@
+module m id "themis.gx.stageb.neg_missing_join" generation 1 aliasing tree_borrows do
+  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    scope s fail_fast timeout 1 seconds cancel tok do
+      ret unit
+    end
+    ret unit
+  end
+end

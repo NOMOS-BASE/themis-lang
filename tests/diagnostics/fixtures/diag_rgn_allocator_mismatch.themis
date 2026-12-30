@@ -1,0 +1,9 @@
+module m id "diag.rgn_allocator_mismatch" generation 1 aliasing tree_borrows do
+  record pt { x: Int }
+  fn f (allocator a: Allocator, allocator b: Allocator) -> Int effects memory_mutate do
+    region rr alloc a do
+      let p: pt = alloc b pt
+      ret 1
+    end
+  end
+end

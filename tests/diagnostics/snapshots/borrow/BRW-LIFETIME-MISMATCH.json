@@ -1,0 +1,26 @@
+{
+  "actual": "returned reference with lifetime `b`",
+  "category": "borrow",
+  "code": "BRW-LIFETIME-MISMATCH",
+  "constraints": [
+    "the declared return type borrows in region(s) a; a returned reference must use the declared output lifetime"
+  ],
+  "expected": [
+    "a declared lifetime parameter of fn f or the module region `static`"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:9: BRW-LIFETIME-MISMATCH: expected a declared lifetime parameter of fn f or the module region `static`, found returned reference with lifetime `b`",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 183,
+    "end_col": 10,
+    "end_line": 3,
+    "file": "tests/diagnostics/fixtures/diag_brw_lifetime_mismatch.themis",
+    "start_byte": 182,
+    "start_col": 9,
+    "start_line": 3
+  },
+  "subject": null
+}

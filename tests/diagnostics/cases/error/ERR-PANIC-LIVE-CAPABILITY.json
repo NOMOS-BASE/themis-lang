@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_err_panic_live_capability.themis"
+  ],
+  "code": "ERR-PANIC-LIVE-CAPABILITY",
+  "files": [
+    "tests/diagnostics/fixtures/diag_err_panic_live_capability.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

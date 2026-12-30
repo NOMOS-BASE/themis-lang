@@ -2,9 +2,9 @@
 
 ## Recorded run
 
-- Code HEAD under test: `1bdce6a` (`fix(parser): add schema_version to
-  themis-parse json documents`) with this suite in the same tree
-- Commands:
+- Date: 2026-12-31 (Asia/Ho_Chi_Minh), Stage B re-baseline (schema 1.2,
+  120-code registry)
+- Command:
 
 ```
 export PATH="$HOME/.cargo/bin:$PATH"
@@ -13,30 +13,66 @@ find tests/diagnostics/snapshots -name '*.json' | wc -l
 python3 scripts/check-docs.py
 ```
 
-- Invocation directories: repository root and a scratch directory outside the
-  repository, two consecutive runs, identical output, both exit 0
-- Registered codes: 60 (`spec/diagnostics/registry.json`, schema `1.1`,
-  registry version `0.0.2`)
-- Snapshot files: 56 (`find tests/diagnostics/snapshots -name '*.json' | wc -l`
-  = 56); case files: 56; library-only codes: 4; total 56 + 4 = 60
+- Registered codes: 120 (`spec/diagnostics/registry.json`, schema `1.2`)
+- Snapshot files: 102 (`find tests/diagnostics/snapshots -name '*.json' | wc -l`
+  = 102); case files: 102; library-only codes: 18; total 102 + 18 = 120
 
 ## Category summary
 
 | Category | Registry codes | Snapshots | Library-only |
 |---|---|---|---|
+| borrow | 4 | 4 | 0 |
 | budget | 5 | 5 | 0 |
+| capability | 6 | 5 | 1 |
 | coherence | 3 | 2 | 1 |
+| effect | 3 | 1 | 2 |
+| error | 12 | 10 | 2 |
 | monomorphization | 5 | 5 | 0 |
-| syntax | 19 | 19 | 0 |
+| ownership | 5 | 4 | 1 |
+| region | 4 | 2 | 2 |
+| scope | 4 | 3 | 1 |
+| syntax | 41 | 36 | 5 |
 | tir | 8 | 5 | 3 |
 | type | 20 | 20 | 0 |
-| total | 60 | 56 | 4 |
+| total | 120 | 102 | 18 |
+
+## Stage B additions
+
+- All 56 pre-Stage-B snapshots were regenerated for registry schema `1.2`
+  (every diagnostic field now carries `schema_version` `1.2`; parser expected
+  lists reflect the v1.1 keyword set).
+- 46 new CLI-reachable codes have a case and a snapshot: 17 parser `SYN-*`
+  codes reuse the Stage B grammar negative fixtures under
+  `tests/grammar/cases/negative/rejects/`; 29 typeck codes (BRW/CAP/EFX/ERR/
+  OWN/RGN/SCP categories) use small fixtures under
+  `tests/diagnostics/fixtures/diag_*.themis`. `ERR-PANIC-BOUNDARY-MIX` uses the
+  two-module pair `diag_panic_boundary_mix_a.themis` and
+  `diag_panic_boundary_mix_b.themis`.
+- 13 new registry codes are library-only (reserved code with no emitter in this
+  tree, or parser-shadowed by another code) plus `SCP-TASK-ESCAPE`; each has a
+  reason and a witness in `tests/diagnostics/library-only.json`.
+- `tests/diagnostics/fixtures/tir_19_document.json` was re-baselined from
+  0.0.5 to 0.0.6 so the validator reports TIR-19 instead of TIR-21.
 
 ## Library-only codes
 
 | Code | Category | Witness package and test |
 |---|---|---|
+| `CAP-ANALYSIS-PARTIAL` | capability | `themis-typeck` `tests_b7::positive_typed_coverage_partial_marker` |
 | `COH-GEN-OVERLAP` | coherence | `themis-typeck` `tests_coherence::generation_coherence_direct_calls` |
+| `EFX-ANALYSIS-PARTIAL` | effect | `themis-typeck` `tests_b7::positive_typed_coverage_partial_marker` |
+| `EFX-CANCEL-WITHOUT-TOKEN` | effect | `themis-typeck` `tests_b6::negative_cancel_param_missing_cancel_effect` |
+| `ERR-PANIC-IMPLICIT-UNWIND` | error | `themis-typeck` `tests_b8::positive_panic_unwind_declared_boundary` |
+| `ERR-RUNTIME-CHECK-UNATTRIBUTED` | error | `themis-typeck` `tests_b8::positive_panic_three_classes_no_live_linear` |
+| `OWN-UNINITIALIZED-USE` | ownership | `themis-typeck` `tests_ownership::negative_use_after_move` |
+| `RGN-GENERATION-EXPIRED` | region | `themis-typeck` `tests_b6::negative_allocator_alloc_outside_block` |
+| `RGN-RELEASE-LIVE-VALUE` | region | `themis-typeck` `tests_b6::negative_region_escape_return_allocated` |
+| `SCP-TASK-ESCAPE` | scope | `themis-typeck` `tests_b6::syntax_task_outside_scope` |
+| `SYN-AMBIGUOUS-LIFETIME` | syntax | `themis-typeck` `tests_ownership::negative_return_short_lifetime` |
+| `SYN-CHILD-HANDLE-ESCAPE` | syntax | `themis-typeck` `tests_b6::negative_join_escape_after_scope` |
+| `SYN-LIFETIME-UNDECLARED` | syntax | `themis-typeck` `tests_ownership::negative_undeclared_lifetime_in_borrow_expr` |
+| `SYN-MISSING-LIFETIME-PARAM` | syntax | `themis-typeck` `tests_ownership::negative_missing_lifetime_param` |
+| `SYN-REGION-HANDLE-OUT-OF-SCOPE` | syntax | `themis-typeck` `tests_b6::negative_region_escape_return_allocated` |
 | `TIR-23` | tir | `themis-tir` `tests::hash_input_layout_and_version_binding` |
 | `TIR-CBOR-01` | tir | `themis-tir` `tests::strict_cbor_decode_rejects_defects` |
 | `TIR-HASH-01` | tir | `themis-diag` `tests::registry_lookup_and_unknown_code_rejection` |
@@ -47,32 +83,29 @@ Reasons and file locations are in `tests/diagnostics/library-only.json`.
 
 | Check | Cases |
 |---|---|
-| snapshot regeneration plus validate (one per snapshot) | 56 |
+| snapshot regeneration plus validate (one per snapshot) | 102 |
 | validation negatives (code, severity, category, rendered, schema_version) | 5 |
 | remediation four-grade fixture and diagnostics | 1 |
 | LSP 3.17 project/unproject round-trip | 10 |
 | SARIF 2.1.0 project/unproject round-trip | 10 |
 | runtime-check record valid and missing `evidence_ref` | 2 |
-| total | 84 |
+| total | 130 |
 
-The runner exits 0 and prints `ALL 84 CASES PASS`.
+The runner exits 0 and prints `ALL 130 CASES PASS`.
 
 ## Notes
 
 - `themis-parse --json` prints `{"ok":..,"diagnostics":[..],"symbols":[..]}` and
-  carries `schema_version` `1.1` on each diagnostic; `themis-check --json` and
+  carries `schema_version` `1.2` on each diagnostic; `themis-check --json` and
   `tir-check --document --json` also carry a document-level `schema_version`
-  `1.1`. The runner requires every diagnostic to be `1.1` and requires any
-  document-level `schema_version` to be `1.1`.
+  `1.2`. The runner reads the expected value from the registry.
 - `spec/diagnostics/fixtures/remediation-grades.json` is a wrapper document
   (`examples` array), not a single diagnostic, so it is checked in Python and
   four full diagnostics built from its examples are validated with
   `themis-diag validate`.
-- Every snapshot is exactly one schema `1.1` diagnostic JSON object, per
+- Every snapshot is exactly one schema `1.2` diagnostic JSON object, per
   `spec/diagnostics/themis-diagnostics-registry.md` section 6.1: no wrapper
   document. The runner fails when a snapshot is not one diagnostic object.
 - `SYN-NON-ASCII-CHARACTER` uses `tests/diagnostics/fixtures/non_ascii_single.themis`,
   which holds exactly one non-ASCII byte (0xC3), so the parser reports exactly
-  one diagnostic and the snapshot is that one diagnostic object. The lexer is
-  byte-oriented and reports one diagnostic per non-ASCII byte, so a multi-byte
-  UTF-8 character emits one diagnostic per byte.
+  one diagnostic and the snapshot is that one diagnostic object.

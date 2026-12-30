@@ -21,7 +21,7 @@
   ],
   "remediation": null,
   "rendered": "line 6:8: TYP-IMPL-SIGNATURE-MISMATCH: expected fn go with trait signature (t) -> Int effects none, found fn go with signature (t) -> Text effects none",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 190,

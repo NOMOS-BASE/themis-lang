@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_own_move_of_borrowed.themis"
+  ],
+  "code": "OWN-MOVE-OF-BORROWED",
+  "files": [
+    "tests/diagnostics/fixtures/diag_own_move_of_borrowed.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

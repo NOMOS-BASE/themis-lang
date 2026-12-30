@@ -21,7 +21,7 @@
   ],
   "remediation": null,
   "rendered": "line 2:26: SYN-DUPLICATE-FIELD: expected unique field names inside one record, found x",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 91,

@@ -1,0 +1,26 @@
+{
+  "actual": "low_level",
+  "category": "syntax",
+  "code": "SYN-LOW-LEVEL-MISPLACED",
+  "constraints": [
+    "low_level marker is module-level only; nested low_level is rejected"
+  ],
+  "expected": [
+    "\"low_level do ... end\" as a module item at module top level"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:5: SYN-LOW-LEVEL-MISPLACED: expected \"low_level do ... end\" as a module item at module top level, found low_level",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 139,
+    "end_col": 14,
+    "end_line": 3,
+    "file": "main",
+    "start_byte": 130,
+    "start_col": 5,
+    "start_line": 3
+  },
+  "subject": null
+}

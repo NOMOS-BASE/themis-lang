@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_cap_absent.themis"
+  ],
+  "code": "CAP-ABSENT",
+  "files": [
+    "tests/diagnostics/fixtures/diag_cap_absent.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

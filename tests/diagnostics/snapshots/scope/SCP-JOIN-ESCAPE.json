@@ -1,0 +1,26 @@
+{
+  "actual": "child task handle `child` escapes its owning scope",
+  "category": "scope",
+  "code": "SCP-JOIN-ESCAPE",
+  "constraints": [
+    "a child task is owned by its structured scope and is joined before the scope exits"
+  ],
+  "expected": [
+    "a child task handle used inside the scope block that owns it"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 9:18: SCP-JOIN-ESCAPE: expected a child task handle used inside the scope block that owns it, found child task handle `child` escapes its owning scope",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 276,
+    "end_col": 23,
+    "end_line": 9,
+    "file": "tests/diagnostics/fixtures/diag_scp_join_escape.themis",
+    "start_byte": 271,
+    "start_col": 18,
+    "start_line": 9
+  },
+  "subject": null
+}

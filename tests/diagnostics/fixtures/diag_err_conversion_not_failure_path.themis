@@ -1,0 +1,13 @@
+module m id "diag.err_conversion_not_failure_path" generation 1 aliasing tree_borrows do
+  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  impl Convert for Text do
+    fn convert_err () -> Int effects none do
+      ret 1
+    end
+  end
+  fn bad (o: Option <Text>) -> Int effects none do
+    ret convert_to Int (o)
+  end
+end

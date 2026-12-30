@@ -13,7 +13,7 @@
   "related": [],
   "remediation": null,
   "rendered": "line 6:18: MONO-SIZE-LIMIT: expected monomorphized code size within limit 100, found monomorphized code size 144 exceeds limit 100",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 196,

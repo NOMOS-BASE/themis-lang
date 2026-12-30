@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_brw_mutable_alias.themis"
+  ],
+  "code": "BRW-MUTABLE-ALIAS",
+  "files": [
+    "tests/diagnostics/fixtures/diag_brw_mutable_alias.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

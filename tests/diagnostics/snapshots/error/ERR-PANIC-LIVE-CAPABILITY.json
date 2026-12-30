@@ -1,0 +1,36 @@
+{
+  "actual": "panic explicit_abort while capability c is live",
+  "category": "error",
+  "code": "ERR-PANIC-LIVE-CAPABILITY",
+  "constraints": [
+    "a panic site reachable while a capability is live is a compile-time error"
+  ],
+  "expected": [
+    "no live capability at a reachable panic site"
+  ],
+  "related": [
+    {
+      "end_byte": 147,
+      "end_col": 10,
+      "end_line": 4,
+      "file": "tests/diagnostics/fixtures/diag_err_panic_live_capability.themis",
+      "start_byte": 146,
+      "start_col": 9,
+      "start_line": 4
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 5:5: ERR-PANIC-LIVE-CAPABILITY: expected no live capability at a reachable panic site, found panic explicit_abort while capability c is live",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 213,
+    "end_col": 27,
+    "end_line": 5,
+    "file": "tests/diagnostics/fixtures/diag_err_panic_live_capability.themis",
+    "start_byte": 191,
+    "start_col": 5,
+    "start_line": 5
+  },
+  "subject": null
+}

@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_cap_derived_non_attenuable.themis"
+  ],
+  "code": "CAP-DERIVED-NON-ATTENUABLE",
+  "files": [
+    "tests/diagnostics/fixtures/diag_cap_derived_non_attenuable.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

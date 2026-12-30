@@ -1,0 +1,26 @@
+{
+  "actual": "move of borrowed value `p`",
+  "category": "ownership",
+  "code": "OWN-MOVE-OF-BORROWED",
+  "constraints": [
+    "a value cannot be moved while a reference to it is live"
+  ],
+  "expected": [
+    "a move of `p` with no live borrow of it"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 8:17: OWN-MOVE-OF-BORROWED: expected a move of `p` with no live borrow of it, found move of borrowed value `p`",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 288,
+    "end_col": 23,
+    "end_line": 8,
+    "file": "tests/diagnostics/fixtures/diag_own_move_of_borrowed.themis",
+    "start_byte": 282,
+    "start_col": 17,
+    "start_line": 8
+  },
+  "subject": null
+}

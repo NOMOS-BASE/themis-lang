@@ -1,0 +1,7 @@
+module m id "themis.gx.stageb.capability_audit_grant" generation 1 aliasing tree_borrows do
+  capability p process_control
+  grant p at boundary main audit
+  export version 1 fn entry (grant c: capability p) -> capability p effects none do
+    ret c
+  end
+end

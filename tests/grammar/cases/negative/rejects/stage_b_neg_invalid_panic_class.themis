@@ -1,0 +1,5 @@
+module m id "themis.gx.stageb.neg_invalid_panic_class" generation 1 aliasing tree_borrows do
+  fn f (x: Int) -> Int effects none do
+    panic fourth_class x
+  end
+end

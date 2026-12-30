@@ -1,0 +1,6 @@
+module m id "themis.gx.stageb.neg_missing_allocator" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects memory_mutate do
+    let x: Int = alloc 1
+    ret x
+  end
+end

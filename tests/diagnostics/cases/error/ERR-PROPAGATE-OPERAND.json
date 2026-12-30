@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_err_propagate_operand.themis"
+  ],
+  "code": "ERR-PROPAGATE-OPERAND",
+  "files": [
+    "tests/diagnostics/fixtures/diag_err_propagate_operand.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

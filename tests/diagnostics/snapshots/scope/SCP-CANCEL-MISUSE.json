@@ -1,0 +1,26 @@
+{
+  "actual": "cancel token `tok` is not threaded through the declared effect set of fn run (missing `cancel` effect)",
+  "category": "scope",
+  "code": "SCP-CANCEL-MISUSE",
+  "constraints": [
+    "cancellation is cooperative and requested only through a declared cancel token threaded in the effect set"
+  ],
+  "expected": [
+    "cancel token `tok` threaded through the declared effect set of fn run"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:48: SCP-CANCEL-MISUSE: expected cancel token `tok` threaded through the declared effect set of fn run, found cancel token `tok` is not threaded through the declared effect set of fn run (missing `cancel` effect)",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 184,
+    "end_col": 51,
+    "end_line": 3,
+    "file": "tests/diagnostics/fixtures/diag_scp_cancel_misuse.themis",
+    "start_byte": 181,
+    "start_col": 48,
+    "start_line": 3
+  },
+  "subject": null
+}

@@ -12,6 +12,7 @@
     "true",
     "false",
     "unit",
+    "none",
     "IDENT",
     "(",
     "{",
@@ -22,10 +23,17 @@
     "load",
     "store",
     "cas",
+    "alloc",
     "dispatch",
+    "attenuate",
+    "convert_to",
+    "panic",
     "not",
     "move",
-    "borrow"
+    "borrow",
+    "propagate",
+    "termination",
+    "static"
   ],
   "related": [],
   "remediation": {
@@ -36,8 +44,8 @@
       "start_byte": 110
     }
   },
-  "rendered": "line 3:13: SYN-EXPECTED-EXPR: expected INT or FLOAT or STRING or true or false or unit or IDENT or ( or { or array or if or match or atomic or load or store or cas or dispatch or not or move or borrow, found )",
-  "schema_version": "1.1",
+  "rendered": "line 3:13: SYN-EXPECTED-EXPR: expected INT or FLOAT or STRING or true or false or unit or none or IDENT or ( or { or array or if or match or atomic or load or store or cas or alloc or dispatch or attenuate or convert_to or panic or not or move or borrow or propagate or termination or static, found )",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 110,

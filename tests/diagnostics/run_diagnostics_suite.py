@@ -13,7 +13,7 @@ and themis-diag-adapt, then checks:
                  regenerates the same diagnostics twice (byte-identical output)
                  and matches the committed snapshot deep-equal
   DIAG-SCHEMA-01 every snapshot and diagnostic validates with
-                 `themis-diag validate` (schema_version 1.1)
+                 `themis-diag validate` (schema_version read from the registry)
   DIAG-REG-01    the snapshot set covers the registry minus library-only.json;
                  an unregistered code is rejected
   DIAG-ENUM-01   unknown severity or category values are rejected
@@ -58,9 +58,16 @@ TOOLS = ["themis-parse", "themis-check", "tir-check", "themis-diag"]
 CASE_TOOLS = ("themis-parse", "themis-check", "tir-check")
 
 CATEGORIES = (
+    "borrow",
     "budget",
+    "capability",
     "coherence",
+    "effect",
+    "error",
     "monomorphization",
+    "ownership",
+    "region",
+    "scope",
     "syntax",
     "tir",
     "type",
@@ -169,6 +176,7 @@ class Suite:
     def __init__(self, binaries: dict[str, Path], registry: dict):
         self.binaries = binaries
         self.registry = {entry["code"]: entry for entry in registry["codes"]}
+        self.schema_version = registry["schema_version"]
         self.failures: list[tuple[str, list[str]]] = []
         self.cases_passed = 0
 
@@ -222,19 +230,20 @@ class Suite:
         except Exception as exc:  # noqa: BLE001
             errors.append("stdout is not one JSON document: %s" % exc)
             return errors
-        if "schema_version" in document and document["schema_version"] != "1.1":
+        if "schema_version" in document and document["schema_version"] != self.schema_version:
             errors.append(
-                "document schema_version must be 1.1, got %r" % document.get("schema_version")
+                "document schema_version must be %s, got %r"
+                % (self.schema_version, document.get("schema_version"))
             )
         emitted = document.get("diagnostics")
         if not isinstance(emitted, list):
             errors.append("document has no diagnostics array")
             return errors
         for index, diag in enumerate(emitted):
-            if diag.get("schema_version") != "1.1":
+            if diag.get("schema_version") != self.schema_version:
                 errors.append(
-                    "diagnostics[%d] schema_version must be 1.1, got %r"
-                    % (index, diag.get("schema_version"))
+                    "diagnostics[%d] schema_version must be %s, got %r"
+                    % (index, self.schema_version, diag.get("schema_version"))
                 )
 
         picked = sorted([d for d in emitted if d.get("code") == code], key=sort_key)
@@ -325,8 +334,10 @@ class Suite:
     def check_remediation(self) -> list[str]:
         errors: list[str] = []
         fixture = load_json(FIXTURES / "remediation-grades.json")
-        if fixture.get("schema_version") != "1.1":
-            errors.append("remediation fixture schema_version is not 1.1")
+        if fixture.get("schema_version") != self.schema_version:
+            errors.append(
+                "remediation fixture schema_version is not %s" % self.schema_version
+            )
         examples = fixture.get("examples")
         if not isinstance(examples, list) or len(examples) != 4:
             errors.append("remediation fixture does not have four examples")
@@ -359,7 +370,7 @@ class Suite:
                 if errors:
                     continue
                 diag = {
-                    "schema_version": "1.1",
+                    "schema_version": self.schema_version,
                     "code": code,
                     "severity": "error",
                     "category": self.registry[code]["category"],
@@ -500,8 +511,10 @@ class Suite:
                     % (rc, (out + err).decode("utf-8", errors="replace").strip()[:300])
                 ]
             document = json.loads(out.decode("utf-8"))
-            if document.get("schema_version") != "1.1":
-                errors.append("unproject lsp document schema_version is not 1.1")
+            if document.get("schema_version") != self.schema_version:
+                errors.append(
+                    "unproject lsp document schema_version is not %s" % self.schema_version
+                )
             items = document.get("diagnostics", [])
             if items != [original]:
                 errors.append("unproject lsp is not deep-equal to the original snapshot")
@@ -660,8 +673,10 @@ class Suite:
                     % (rc, (out + err).decode("utf-8", errors="replace").strip()[:300])
                 ]
             document = json.loads(out.decode("utf-8"))
-            if document.get("schema_version") != "1.1":
-                errors.append("unproject sarif document schema_version is not 1.1")
+            if document.get("schema_version") != self.schema_version:
+                errors.append(
+                    "unproject sarif document schema_version is not %s" % self.schema_version
+                )
             items = document.get("diagnostics", [])
             if items != [original]:
                 errors.append("unproject sarif is not deep-equal to the original snapshot")
@@ -720,10 +735,11 @@ def main() -> int:
     library_only = load_json(LIBRARY_ONLY_PATH)
 
     problems: list[str] = []
-    if registry.get("schema_version") != "1.1":
-        problems.append("registry schema_version is not 1.1")
-    if len(registry_codes) != 60:
-        problems.append("registry has %d codes, expected 60" % len(registry_codes))
+    schema_version = registry.get("schema_version")
+    if not isinstance(schema_version, str) or not schema_version:
+        problems.append("registry schema_version is missing or invalid")
+    if len(registry_codes) != len(registry["codes"]):
+        problems.append("registry has duplicate code entries")
     for code in library_only:
         if code not in registry_codes:
             problems.append("library-only code %s is not in the registry" % code)

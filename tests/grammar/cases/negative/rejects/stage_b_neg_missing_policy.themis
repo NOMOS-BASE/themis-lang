@@ -1,0 +1,8 @@
+module m id "themis.gx.stageb.neg_missing_policy" generation 1 aliasing tree_borrows do
+  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    scope s timeout 1 seconds cancel tok do
+      join
+    end
+    ret unit
+  end
+end

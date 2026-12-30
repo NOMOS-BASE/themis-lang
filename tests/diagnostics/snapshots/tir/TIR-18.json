@@ -13,7 +13,7 @@
   "related": [],
   "remediation": null,
   "rendered": "line 1:1: TIR-18: expected canonical JCS bytes, found file is not in canonical JCS form (3362 bytes, expected 1568 canonical bytes)",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 3362,

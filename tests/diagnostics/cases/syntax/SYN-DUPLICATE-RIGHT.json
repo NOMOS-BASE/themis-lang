@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "--json",
+    "tests/grammar/cases/negative/rejects/stage_b_neg_duplicate_right.themis"
+  ],
+  "code": "SYN-DUPLICATE-RIGHT",
+  "files": [
+    "tests/grammar/cases/negative/rejects/stage_b_neg_duplicate_right.themis"
+  ],
+  "note": "Stage B grammar v1.1 negative fixture.",
+  "tool": "themis-parse"
+}

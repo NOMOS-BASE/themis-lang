@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "--json",
+    "tests/grammar/cases/negative/rejects/stage_b_neg_missing_audit.themis"
+  ],
+  "code": "SYN-MISSING-AUDIT-MARKER",
+  "files": [
+    "tests/grammar/cases/negative/rejects/stage_b_neg_missing_audit.themis"
+  ],
+  "note": "Stage B grammar v1.1 negative fixture.",
+  "tool": "themis-parse"
+}

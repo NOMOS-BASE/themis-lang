@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "--json",
+    "tests/grammar/cases/negative/rejects/stage_b_neg_invalid_right.themis"
+  ],
+  "code": "SYN-INVALID-CAPABILITY-RIGHT",
+  "files": [
+    "tests/grammar/cases/negative/rejects/stage_b_neg_invalid_right.themis"
+  ],
+  "note": "Stage B grammar v1.1 negative fixture.",
+  "tool": "themis-parse"
+}

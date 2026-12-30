@@ -1,0 +1,28 @@
+{
+  "actual": "fourth_class",
+  "category": "syntax",
+  "code": "SYN-INVALID-PANIC-CLASS",
+  "constraints": [
+    "closed three-member panic classification"
+  ],
+  "expected": [
+    "invariant_violation",
+    "resource_exhaustion",
+    "explicit_abort"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:11: SYN-INVALID-PANIC-CLASS: expected invariant_violation or resource_exhaustion or explicit_abort, found fourth_class",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 154,
+    "end_col": 23,
+    "end_line": 3,
+    "file": "main",
+    "start_byte": 142,
+    "start_col": 11,
+    "start_line": 3
+  },
+  "subject": null
+}

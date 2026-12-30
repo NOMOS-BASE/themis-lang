@@ -1,0 +1,26 @@
+{
+  "actual": "propagated Result operand Result<Int,Text> with ok type Int in function returning Int",
+  "category": "error",
+  "code": "ERR-PROPAGATE-RETURN-MISMATCH",
+  "constraints": [
+    "propagation requires the enclosing declared return type to match the propagated operand"
+  ],
+  "expected": [
+    "enclosing return Result<Int,E'> matching the propagated ok type Int"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:9: ERR-PROPAGATE-RETURN-MISMATCH: expected enclosing return Result<Int,E'> matching the propagated ok type Int, found propagated Result operand Result<Int,Text> with ok type Int in function returning Int",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 160,
+    "end_col": 20,
+    "end_line": 3,
+    "file": "tests/diagnostics/fixtures/diag_err_propagate_return_mismatch.themis",
+    "start_byte": 149,
+    "start_col": 9,
+    "start_line": 3
+  },
+  "subject": null
+}

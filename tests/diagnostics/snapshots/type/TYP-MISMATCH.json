@@ -11,7 +11,7 @@
   "related": [],
   "remediation": null,
   "rendered": "line 3:18: TYP-MISMATCH: expected Int, found Float",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 150,

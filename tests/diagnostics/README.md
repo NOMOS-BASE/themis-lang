@@ -1,8 +1,9 @@
 # Diagnostics conformance suite
 
-Tracked conformance suite for the diagnostics schema `1.1` and the 60-code
-registry (`spec/diagnostics/registry.json`, THEMIS-DIAG-REG-001 version
-0.0.2). The suite runs the release command line tools only: `themis-parse`,
+Tracked conformance suite for the diagnostics schema `1.2` and the 120-code
+registry (`spec/diagnostics/registry.json`, THEMIS-DIAG-REG-001). The suite
+reads the expected `schema_version` and the code set dynamically from the
+registry and runs the release command line tools only: `themis-parse`,
 `themis-check`, `tir-check` and `themis-diag`. It never modifies compiler
 sources.
 
@@ -10,9 +11,9 @@ sources.
 
 ```
 tests/diagnostics/cases/<category>/<CODE>.json      how to generate the code
-tests/diagnostics/snapshots/<category>/<CODE>.json  golden schema 1.1 snapshot
-tests/diagnostics/fixtures/*.themis                 small sources for syntax codes
-tests/diagnostics/fixtures/tir_19_document.json     TIR-01 with a bad terminator
+tests/diagnostics/snapshots/<category>/<CODE>.json  golden diagnostic snapshot
+tests/diagnostics/fixtures/*.themis                 small sources for Stage B codes
+tests/diagnostics/fixtures/tir_19_document.json     TIR-01 with a bad terminator (0.0.6)
 tests/diagnostics/library-only.json                 codes with no CLI path
 tests/diagnostics/run_diagnostics_suite.py          runner (python3 stdlib)
 tests/diagnostics/RESULTS.md                        recorded run
@@ -35,25 +36,34 @@ Each case file is JSON with:
 ## Snapshot files
 
 Per `spec/diagnostics/themis-diagnostics-registry.md` section 6.1, a snapshot is
-exactly one full internal diagnostic object in schema `1.1` including
-`rendered`, with sorted keys; there is no wrapper document. Every case triggers
-exactly one diagnostic for its code, and the runner fails when a snapshot is
-not one diagnostic object or when the regenerated diagnostics differ from it.
-The comparison is deep-equal on parsed JSON values.
+exactly one full internal diagnostic object in the registry schema version
+including `rendered`, with sorted keys; there is no wrapper document. Every
+case triggers exactly one diagnostic for its code, and the runner fails when a
+snapshot is not one diagnostic object or when the regenerated diagnostics
+differ from it. The comparison is deep-equal on parsed JSON values.
 
 ## Library-only codes
 
 `library-only.json` maps each registered code that has no command line path to
-a reason and a witness test. Four codes are library-only:
-`COH-GEN-OVERLAP` (coherence), `TIR-23`, `TIR-CBOR-01` and `TIR-HASH-01`
-(tir). The other 56 codes have a case and a snapshot.
+a reason and a witness test or source location. Eighteen codes are
+library-only: the four pre-Stage-B codes (`COH-GEN-OVERLAP`, `TIR-23`,
+`TIR-CBOR-01`, `TIR-HASH-01`) and fourteen reserved or parser-shadowed Stage B
+codes (`CAP-ANALYSIS-PARTIAL`, `EFX-ANALYSIS-PARTIAL`,
+`EFX-CANCEL-WITHOUT-TOKEN`, `ERR-PANIC-IMPLICIT-UNWIND`,
+`ERR-RUNTIME-CHECK-UNATTRIBUTED`, `OWN-UNINITIALIZED-USE`,
+`RGN-GENERATION-EXPIRED`, `RGN-RELEASE-LIVE-VALUE`, `SCP-TASK-ESCAPE`,
+`SYN-AMBIGUOUS-LIFETIME`, `SYN-CHILD-HANDLE-ESCAPE`,
+`SYN-LIFETIME-UNDECLARED`, `SYN-MISSING-LIFETIME-PARAM`,
+`SYN-REGION-HANDLE-OUT-OF-SCOPE`). The other 102 codes have a case and a
+snapshot.
 
 ## What the runner checks
 
 - `DIAG-SNAP-01`: each case runs its tool twice; stdout must be byte-identical,
-  the tool exit code stable, every diagnostic reports `schema_version` `1.1`
-  (a document-level `schema_version`, when emitted, must be `1.1`), and the
-  diagnostics picked by `code` are deep-equal to the committed snapshot.
+  the tool exit code stable, every diagnostic reports the registry
+  `schema_version` (a document-level `schema_version`, when emitted, must match
+  too), and the diagnostics picked by `code` are deep-equal to the committed
+  snapshot.
 - `DIAG-SCHEMA-01` / `DIAG-REG-01` / `DIAG-ENUM-01` / `DIAG-TEXT-01`: every
   snapshot passes `themis-diag validate --registry spec/diagnostics/registry.json`.
   Negative copies of a snapshot with an unknown code, unknown severity,
@@ -64,13 +74,14 @@ a reason and a witness test. Four codes are library-only:
   checked in Python (four grades, applicability equals grade, code in registry,
   integer span offsets, string replacement) and one full diagnostic per grade
   is built and validated with `themis-diag validate`.
-- `DIAG-LSP-01` / `DIAG-SARIF-01`: ten snapshots spanning all six categories,
-  with and without remediation and with and without related entries, are
-  projected twice (byte-identical), projected fields are checked in Python
-  (zero-based LSP range, integer LSP severity, LSP message equals `rendered`,
-  SARIF level, one-based SARIF region, `properties` equals the diagnostic,
-  `relatedInformation`/`relatedLocations` and `fixes` when present), and
-  `themis-diag unproject` must return the original diagnostic deep-equal.
+- `DIAG-LSP-01` / `DIAG-SARIF-01`: ten snapshots spanning the legacy six
+  categories, with and without remediation and with and without related
+  entries, are projected twice (byte-identical), projected fields are checked
+  in Python (zero-based LSP range, integer LSP severity, LSP message equals
+  `rendered`, SARIF level, one-based SARIF region, `properties` equals the
+  diagnostic, `relatedInformation`/`relatedLocations` and `fixes` when
+  present), and `themis-diag unproject` must return the original diagnostic
+  deep-equal.
 - runtime-check record: `spec/diagnostics/fixtures/runtime-check-record.json`
   is accepted (exit 0) and a copy without `evidence_ref` is rejected (exit 1).
 
@@ -90,7 +101,7 @@ cargo build --release --manifest-path compiler/Cargo.toml \
 ```
 
 The run prints a per-category table (registry codes, snapshots, library-only),
-the library-only list, and ends with `ALL 84 CASES PASS` on success or
+the library-only list, and ends with `ALL 130 CASES PASS` on success or
 `FAIL ...` lines and exit 1 on any failure.
 
 ## Replay one case by hand

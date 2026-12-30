@@ -1,0 +1,26 @@
+{
+  "actual": "missing conversion relation from Text to Int at conversion site",
+  "category": "error",
+  "code": "ERR-CONVERSION-MISSING",
+  "constraints": [
+    "declare exactly one Convert relation impl for the exact error type pair"
+  ],
+  "expected": [
+    "a declared conversion relation from Text to Int"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 6:13: ERR-CONVERSION-MISSING: expected a declared conversion relation from Text to Int, found missing conversion relation from Text to Int at conversion site",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 242,
+    "end_col": 33,
+    "end_line": 6,
+    "file": "tests/diagnostics/fixtures/diag_err_conversion_missing.themis",
+    "start_byte": 222,
+    "start_col": 13,
+    "start_line": 6
+  },
+  "subject": null
+}

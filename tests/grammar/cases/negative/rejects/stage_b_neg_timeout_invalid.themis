@@ -1,0 +1,8 @@
+module m id "themis.gx.stageb.neg_timeout_invalid" generation 1 aliasing tree_borrows do
+  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    scope s fail_fast timeout 1 minutes cancel tok do
+      join
+    end
+    ret unit
+  end
+end

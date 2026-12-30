@@ -1,0 +1,11 @@
+module m id "themis.gx.stageb.scope_task" generation 1 aliasing tree_borrows do
+  fn run (cancel tok: CancelToken) -> Unit effects cancel, task_control do
+    scope s fail_fast timeout 100 milliseconds cancel tok do
+      task child do
+        ret unit
+      end
+      join
+    end
+    ret unit
+  end
+end

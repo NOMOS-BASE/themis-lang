@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_own_linear_leak.themis"
+  ],
+  "code": "OWN-LINEAR-LEAK",
+  "files": [
+    "tests/diagnostics/fixtures/diag_own_linear_leak.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "--json",
+    "tests/grammar/cases/negative/rejects/stage_b_neg_invalid_panic_class.themis"
+  ],
+  "code": "SYN-INVALID-PANIC-CLASS",
+  "files": [
+    "tests/grammar/cases/negative/rejects/stage_b_neg_invalid_panic_class.themis"
+  ],
+  "note": "Stage B grammar v1.1 negative fixture.",
+  "tool": "themis-parse"
+}

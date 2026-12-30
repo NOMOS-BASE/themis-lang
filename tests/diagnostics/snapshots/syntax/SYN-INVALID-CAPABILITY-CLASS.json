@@ -1,0 +1,31 @@
+{
+  "actual": "bogus",
+  "category": "syntax",
+  "code": "SYN-INVALID-CAPABILITY-CLASS",
+  "constraints": [
+    "closed capability class set; omitted class is the default attenuable generic class"
+  ],
+  "expected": [
+    "filesystem",
+    "network",
+    "process_control",
+    "ffi",
+    "device",
+    "omitted class for the default attenuable generic class"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 2:16: SYN-INVALID-CAPABILITY-CLASS: expected filesystem or network or process_control or ffi or device or omitted class for the default attenuable generic class, found bogus",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 118,
+    "end_col": 21,
+    "end_line": 2,
+    "file": "main",
+    "start_byte": 113,
+    "start_col": 16,
+    "start_line": 2
+  },
+  "subject": null
+}

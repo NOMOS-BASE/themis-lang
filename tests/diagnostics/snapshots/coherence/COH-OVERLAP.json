@@ -22,7 +22,7 @@
   ],
   "remediation": null,
   "rendered": "line 5:3: COH-OVERLAP: expected at most one impl for each (type, trait) pair, found overlapping impls stamp for t and record { n: Int }",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 179,

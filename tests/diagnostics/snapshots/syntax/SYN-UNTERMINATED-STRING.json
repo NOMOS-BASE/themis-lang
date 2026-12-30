@@ -18,7 +18,7 @@
     }
   },
   "rendered": "line 3:9: SYN-UNTERMINATED-STRING: expected closing double quote before end of line, found end of line inside string",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 111,

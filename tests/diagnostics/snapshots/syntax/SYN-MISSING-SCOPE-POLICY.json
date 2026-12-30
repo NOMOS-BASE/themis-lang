@@ -1,0 +1,34 @@
+{
+  "actual": "timeout",
+  "category": "syntax",
+  "code": "SYN-MISSING-SCOPE-POLICY",
+  "constraints": [
+    "scope header requires an explicit failure policy"
+  ],
+  "expected": [
+    "fail_fast",
+    "collect_all"
+  ],
+  "related": [],
+  "remediation": {
+    "applicability": "MachineApplicable",
+    "replacement": "fail_fast",
+    "span": {
+      "end_byte": 161,
+      "start_byte": 161
+    }
+  },
+  "rendered": "line 3:13: SYN-MISSING-SCOPE-POLICY: expected fail_fast or collect_all, found timeout",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 161,
+    "end_col": 13,
+    "end_line": 3,
+    "file": "main",
+    "start_byte": 161,
+    "start_col": 13,
+    "start_line": 3
+  },
+  "subject": null
+}

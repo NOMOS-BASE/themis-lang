@@ -1,0 +1,5 @@
+module m id "diag.brw_lifetime_mismatch" generation 1 aliasing tree_borrows do
+  fn f [region a, region b] (x: borrow a Int, y: borrow b Int) -> borrow a Int effects none do
+    ret y
+  end
+end

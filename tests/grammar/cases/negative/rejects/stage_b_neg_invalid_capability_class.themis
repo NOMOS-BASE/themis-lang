@@ -1,0 +1,6 @@
+module m id "themis.gx.stageb.neg_invalid_capability_class" generation 1 aliasing tree_borrows do
+  capability c bogus
+  fn f () -> Int effects none do
+    ret 1
+  end
+end

@@ -1,0 +1,36 @@
+{
+  "actual": "call to callee requires effect filesystem outside the declared effect set of fn caller",
+  "category": "effect",
+  "code": "EFX-OUTSIDE-SET",
+  "constraints": [
+    "the declared effect set of a function must include every effect of every operation reachable through its call paths; effect checks are static and have no runtime fallback"
+  ],
+  "expected": [
+    "fn caller effects including filesystem"
+  ],
+  "related": [
+    {
+      "end_byte": 139,
+      "end_col": 12,
+      "end_line": 4,
+      "file": "tests/diagnostics/fixtures/diag_efx_outside_set.themis",
+      "start_byte": 133,
+      "start_col": 6,
+      "start_line": 4
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 8:9: EFX-OUTSIDE-SET: expected fn caller effects including filesystem, found call to callee requires effect filesystem outside the declared effect set of fn caller",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 305,
+    "end_col": 23,
+    "end_line": 8,
+    "file": "tests/diagnostics/fixtures/diag_efx_outside_set.themis",
+    "start_byte": 291,
+    "start_col": 9,
+    "start_line": 8
+  },
+  "subject": null
+}

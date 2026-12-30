@@ -1,0 +1,35 @@
+{
+  "actual": "minutes",
+  "category": "syntax",
+  "code": "SYN-SCOPE-TIMEOUT-INVALID",
+  "constraints": [
+    "scope timeout uses a positive integer and the closed time unit set"
+  ],
+  "expected": [
+    "milliseconds",
+    "seconds",
+    "a positive decimal integer duration"
+  ],
+  "related": [],
+  "remediation": {
+    "applicability": "MaybeIncorrect",
+    "replacement": "milliseconds",
+    "span": {
+      "end_byte": 182,
+      "start_byte": 182
+    }
+  },
+  "rendered": "line 3:33: SYN-SCOPE-TIMEOUT-INVALID: expected milliseconds or seconds or a positive decimal integer duration, found minutes",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 182,
+    "end_col": 33,
+    "end_line": 3,
+    "file": "main",
+    "start_byte": 182,
+    "start_col": 33,
+    "start_line": 3
+  },
+  "subject": null
+}

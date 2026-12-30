@@ -1,0 +1,26 @@
+{
+  "actual": "module declares termination unwind while another linked module declares abort",
+  "category": "error",
+  "code": "ERR-PANIC-BOUNDARY-MIX",
+  "constraints": [
+    "if any linked unit is compiled or declared with abort, the whole program termination behavior is abort; mixing is rejected"
+  ],
+  "expected": [
+    "unwind boundary first with every linked unit declaring unwind"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 1:1: ERR-PANIC-BOUNDARY-MIX: expected unwind boundary first with every linked unit declaring unwind, found module declares termination unwind while another linked module declares abort",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 168,
+    "end_col": 4,
+    "end_line": 5,
+    "file": "tests/diagnostics/fixtures/diag_panic_boundary_mix_a.themis",
+    "start_byte": 0,
+    "start_col": 1,
+    "start_line": 1
+  },
+  "subject": null
+}

@@ -1,0 +1,26 @@
+{
+  "actual": "unwind",
+  "category": "syntax",
+  "code": "SYN-UNWIND-MISPLACED",
+  "constraints": [
+    "unwind is only an explicit opt-in module boundary termination clause"
+  ],
+  "expected": [
+    "\"termination unwind\" in the module header after \"aliasing tree_borrows\" and before \"do\""
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:5: SYN-UNWIND-MISPLACED: expected \"termination unwind\" in the module header after \"aliasing tree_borrows\" and before \"do\", found unwind",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 133,
+    "end_col": 11,
+    "end_line": 3,
+    "file": "main",
+    "start_byte": 127,
+    "start_col": 5,
+    "start_line": 3
+  },
+  "subject": null
+}

@@ -11,7 +11,7 @@
   "related": [],
   "remediation": null,
   "rendered": "line 4:11: TYP-UNKNOWN-FIELD: expected known record field, found unknown field `b`",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 159,

@@ -1,0 +1,26 @@
+{
+  "actual": "ghost",
+  "category": "syntax",
+  "code": "SYN-CANCEL-TOKEN-UNDECLARED",
+  "constraints": [
+    "checkpoint must name a declared cancel token"
+  ],
+  "expected": [
+    "the enclosing scope's declared cancel token name or a \"cancel\" parameter name in scope"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:16: SYN-CANCEL-TOKEN-UNDECLARED: expected the enclosing scope's declared cancel token name or a \"cancel\" parameter name in scope, found ghost",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 153,
+    "end_col": 21,
+    "end_line": 3,
+    "file": "main",
+    "start_byte": 148,
+    "start_col": 16,
+    "start_line": 3
+  },
+  "subject": null
+}

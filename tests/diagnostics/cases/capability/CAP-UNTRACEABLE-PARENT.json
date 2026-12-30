@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_cap_untraceable_parent.themis"
+  ],
+  "code": "CAP-UNTRACEABLE-PARENT",
+  "files": [
+    "tests/diagnostics/fixtures/diag_cap_untraceable_parent.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

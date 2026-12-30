@@ -1,0 +1,26 @@
+{
+  "actual": "linear value `t` is still live",
+  "category": "ownership",
+  "code": "OWN-LINEAR-LEAK",
+  "constraints": [
+    "a linear value must be consumed exactly once: returned, moved, or passed to a `move` parameter before its scope ends"
+  ],
+  "expected": [
+    "linear value `t` consumed exactly once"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 2:9: OWN-LINEAR-LEAK: expected linear value `t` consumed exactly once, found linear value `t` is still live",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 82,
+    "end_col": 10,
+    "end_line": 2,
+    "file": "tests/diagnostics/fixtures/diag_own_linear_leak.themis",
+    "start_byte": 81,
+    "start_col": 9,
+    "start_line": 2
+  },
+  "subject": null
+}

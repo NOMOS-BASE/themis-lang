@@ -13,6 +13,9 @@
     "Bytes",
     "Unit",
     "Allocator",
+    "Region",
+    "Result",
+    "Option",
     "IDENT",
     "(",
     "record",
@@ -21,12 +24,14 @@
     "linear",
     "atomic",
     "borrow",
-    "fn"
+    "capability",
+    "fn",
+    "static"
   ],
   "related": [],
   "remediation": null,
-  "rendered": "line 2:12: SYN-EXPECTED-TYPE: expected Int or Float or Bool or Text or Bytes or Unit or Allocator or IDENT or ( or record or array or slice or linear or atomic or borrow or fn, found )",
-  "schema_version": "1.1",
+  "rendered": "line 2:12: SYN-EXPECTED-TYPE: expected Int or Float or Bool or Text or Bytes or Unit or Allocator or Region or Result or Option or IDENT or ( or record or array or slice or linear or atomic or borrow or capability or fn or static, found )",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 76,

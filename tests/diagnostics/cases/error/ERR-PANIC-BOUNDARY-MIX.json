@@ -1,0 +1,15 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_panic_boundary_mix_a.themis",
+    "tests/diagnostics/fixtures/diag_panic_boundary_mix_b.themis"
+  ],
+  "code": "ERR-PANIC-BOUNDARY-MIX",
+  "files": [
+    "tests/diagnostics/fixtures/diag_panic_boundary_mix_a.themis",
+    "tests/diagnostics/fixtures/diag_panic_boundary_mix_b.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

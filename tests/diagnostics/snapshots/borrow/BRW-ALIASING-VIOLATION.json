@@ -1,0 +1,26 @@
+{
+  "actual": "read of `p` while a mutable borrow is live",
+  "category": "borrow",
+  "code": "BRW-ALIASING-VIOLATION",
+  "constraints": [
+    "declared tree_borrows model: a mutable borrow is unique while live"
+  ],
+  "expected": [
+    "a read of `p` with no live mutable borrow"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 8:19: BRW-ALIASING-VIOLATION: expected a read of `p` with no live mutable borrow, found read of `p` while a mutable borrow is live",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 302,
+    "end_col": 22,
+    "end_line": 8,
+    "file": "tests/diagnostics/fixtures/diag_brw_aliasing_violation.themis",
+    "start_byte": 299,
+    "start_col": 19,
+    "start_line": 8
+  },
+  "subject": null
+}

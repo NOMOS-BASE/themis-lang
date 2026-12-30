@@ -45,6 +45,40 @@ NAMING_MODULE = (
 )
 
 
+STAGE_B_POSITIVE = {
+    "stage_b_lifetime_borrow": 'module m id "themis.gx.stageb.lifetime_borrow" generation 1 aliasing tree_borrows do\n  fn pick [region a] (x: borrow a Int) -> borrow a Int effects none do\n    ret x\n  end\nend\n',
+    "stage_b_region_alloc": 'module m id "themis.gx.stageb.region_alloc" generation 1 aliasing tree_borrows do\n  record pt { x: Int }\n  fn f (allocator heap: Allocator) -> Int effects memory_mutate do\n    region rr alloc heap do\n      let p: pt = alloc heap pt\n      ret 1\n    end\n  end\nend\n',
+    "stage_b_arena_alloc": 'module m id "themis.gx.stageb.arena_alloc" generation 1 aliasing tree_borrows do\n  record pt { x: Int }\n  fn f (allocator heap: Allocator) -> Int effects memory_mutate do\n    arena ar alloc heap do\n      let p: pt = alloc heap pt\n      ret 1\n    end\n  end\nend\n',
+    "stage_b_scope_task": 'module m id "themis.gx.stageb.scope_task" generation 1 aliasing tree_borrows do\n  fn run (cancel tok: CancelToken) -> Unit effects cancel, task_control do\n    scope s fail_fast timeout 100 milliseconds cancel tok do\n      task child do\n        ret unit\n      end\n      join\n    end\n    ret unit\n  end\nend\n',
+    "stage_b_capability_attenuate": 'module m id "themis.gx.stageb.capability_attenuate" generation 1 aliasing tree_borrows do\n  capability fs filesystem\n  grant fs at boundary main\n  fn f (move c: capability fs) -> capability fs effects filesystem do\n    let d: capability fs = attenuate c { read }\n    ret d\n  end\nend\n',
+    "stage_b_capability_audit_grant": 'module m id "themis.gx.stageb.capability_audit_grant" generation 1 aliasing tree_borrows do\n  capability p process_control\n  grant p at boundary main audit\n  export version 1 fn entry (grant c: capability p) -> capability p effects none do\n    ret c\n  end\nend\n',
+    "stage_b_result_option_propagate": 'module m id "themis.gx.stageb.result_option_propagate" generation 1 aliasing tree_borrows do\n  trait Convert [t] do\n    fn convert_err () -> t effects none\n  end\n  fn f (r: Result <Int, Text>) -> Result <Int, Text> effects none do\n    ret ok(r propagate)\n  end\n  fn g (o: Option <Int>) -> Option <Int> effects none do\n    ret some(o propagate)\n  end\n  fn h (msg: Text) -> Result <Int, Int> effects none do\n    ret err(convert_to Int (msg))\n  end\nend\n',
+    "stage_b_panic_termination": 'module m id "themis.gx.stageb.panic_termination" generation 1 aliasing tree_borrows termination unwind do\n  fn f (x: Int) -> Int effects none do\n    panic invariant_violation x\n  end\nend\n',
+    "stage_b_low_level": 'module m id "themis.gx.stageb.low_level" generation 1 aliasing tree_borrows do\n  low_level do\n    fn raw (x: Int) -> Int effects memory_mutate do\n      ret x\n    end\n  end\nend\n',
+    "stage_b_closed_effects": 'module m id "themis.gx.stageb.closed_effects" generation 1 aliasing tree_borrows termination abort do\n  fn io_fn () -> Int effects memory_mutate, filesystem, network, process_control, clock, random, logging, device, environment, task_control, cancel do\n    ret 1\n  end\nend\n',
+}
+
+STAGE_B_NEGATIVE = {
+    "stage_b_neg_duplicate_effect": 'module m id "themis.gx.stageb.neg_duplicate_effect" generation 1 aliasing tree_borrows do\n  fn f () -> Int effects memory_mutate, memory_mutate do\n    ret 1\n  end\nend\n',
+    "stage_b_neg_unknown_effect": 'module m id "themis.gx.stageb.neg_unknown_effect" generation 1 aliasing tree_borrows do\n  fn f () -> Int effects bogus do\n    ret 1\n  end\nend\n',
+    "stage_b_neg_missing_policy": 'module m id "themis.gx.stageb.neg_missing_policy" generation 1 aliasing tree_borrows do\n  fn run (cancel tok: CancelToken) -> Unit effects cancel do\n    scope s timeout 1 seconds cancel tok do\n      join\n    end\n    ret unit\n  end\nend\n',
+    "stage_b_neg_missing_timeout": 'module m id "themis.gx.stageb.neg_missing_timeout" generation 1 aliasing tree_borrows do\n  fn run (cancel tok: CancelToken) -> Unit effects cancel do\n    scope s fail_fast cancel tok do\n      join\n    end\n    ret unit\n  end\nend\n',
+    "stage_b_neg_timeout_invalid": 'module m id "themis.gx.stageb.neg_timeout_invalid" generation 1 aliasing tree_borrows do\n  fn run (cancel tok: CancelToken) -> Unit effects cancel do\n    scope s fail_fast timeout 1 minutes cancel tok do\n      join\n    end\n    ret unit\n  end\nend\n',
+    "stage_b_neg_missing_join": 'module m id "themis.gx.stageb.neg_missing_join" generation 1 aliasing tree_borrows do\n  fn run (cancel tok: CancelToken) -> Unit effects cancel do\n    scope s fail_fast timeout 1 seconds cancel tok do\n      ret unit\n    end\n    ret unit\n  end\nend\n',
+    "stage_b_neg_task_outside_scope": 'module m id "themis.gx.stageb.neg_task_outside_scope" generation 1 aliasing tree_borrows do\n  fn run () -> Unit effects none do\n    task child do\n      ret unit\n    end\n    ret unit\n  end\nend\n',
+    "stage_b_neg_invalid_panic_class": 'module m id "themis.gx.stageb.neg_invalid_panic_class" generation 1 aliasing tree_borrows do\n  fn f (x: Int) -> Int effects none do\n    panic fourth_class x\n  end\nend\n',
+    "stage_b_neg_invalid_capability_class": 'module m id "themis.gx.stageb.neg_invalid_capability_class" generation 1 aliasing tree_borrows do\n  capability c bogus\n  fn f () -> Int effects none do\n    ret 1\n  end\nend\n',
+    "stage_b_neg_missing_allocator": 'module m id "themis.gx.stageb.neg_missing_allocator" generation 1 aliasing tree_borrows do\n  fn f () -> Int effects memory_mutate do\n    let x: Int = alloc 1\n    ret x\n  end\nend\n',
+    "stage_b_neg_missing_audit": 'module m id "themis.gx.stageb.neg_missing_audit" generation 1 aliasing tree_borrows do\n  capability p process_control\n  grant p at boundary main\n  fn f () -> Int effects none do\n    ret 1\n  end\nend\n',
+    "stage_b_neg_duplicate_right": 'module m id "themis.gx.stageb.neg_duplicate_right" generation 1 aliasing tree_borrows do\n  capability fs filesystem\n  grant fs at boundary main\n  fn f (move c: capability fs) -> capability fs effects filesystem do\n    let d: capability fs = attenuate c { read, read }\n    ret d\n  end\nend\n',
+    "stage_b_neg_invalid_right": 'module m id "themis.gx.stageb.neg_invalid_right" generation 1 aliasing tree_borrows do\n  capability fs filesystem\n  grant fs at boundary main\n  fn f (move c: capability fs) -> capability fs effects filesystem do\n    let d: capability fs = attenuate c { jump }\n    ret d\n  end\nend\n',
+    "stage_b_neg_propagate_misplaced": 'module m id "themis.gx.stageb.neg_propagate_misplaced" generation 1 aliasing tree_borrows do\n  fn f (x: Int) -> Int effects none do\n    let y: Int = propagate x\n    ret y\n  end\nend\n',
+    "stage_b_neg_cancel_token_undeclared": 'module m id "themis.gx.stageb.neg_cancel_token_undeclared" generation 1 aliasing tree_borrows do\n  fn run () -> Unit effects none do\n    checkpoint ghost\n    ret unit\n  end\nend\n',
+    "stage_b_neg_unwind_misplaced": 'module m id "themis.gx.stageb.neg_unwind_misplaced" generation 1 aliasing tree_borrows do\n  fn f () -> Int effects none do\n    unwind\n    ret 1\n  end\nend\n',
+    "stage_b_neg_low_level_misplaced": 'module m id "themis.gx.stageb.neg_low_level_misplaced" generation 1 aliasing tree_borrows do\n  fn f () -> Int effects none do\n    low_level do\n      ret 1\n    end\n  end\nend\n',
+}
+
+
 def write(path: Path, text: str) -> None:
     if not text.isascii():
         raise SystemExit("non-ASCII fixture text: %s" % path)
@@ -114,6 +148,11 @@ def main() -> None:
             '  end\n'
             'end\n' % escape,
         )
+
+    for name, source in STAGE_B_POSITIVE.items():
+        write(CASES / "positive" / "samples" / (name + ".themis"), source)
+    for name, source in STAGE_B_NEGATIVE.items():
+        write(CASES / "negative" / "rejects" / (name + ".themis"), source)
 
     probes = {
         "probe_store.themis": (

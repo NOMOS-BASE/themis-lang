@@ -1,8 +1,8 @@
 module m id "themis.tir.roundtrip.move_linear" generation 1 aliasing tree_borrows do
   record pt { x: Int }
-  fn consume (p: pt, tok: linear pt) -> Int effects state do
+  fn consume (p: pt, tok: linear pt) -> linear pt effects memory_mutate do
     let q: pt = move p
     let t: linear pt = move tok
-    ret q.x
+    ret t
   end
 end

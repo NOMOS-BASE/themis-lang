@@ -1,0 +1,14 @@
+module m id "themis.gx.stageb.result_option_propagate" generation 1 aliasing tree_borrows do
+  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  fn f (r: Result <Int, Text>) -> Result <Int, Text> effects none do
+    ret ok(r propagate)
+  end
+  fn g (o: Option <Int>) -> Option <Int> effects none do
+    ret some(o propagate)
+  end
+  fn h (msg: Text) -> Result <Int, Int> effects none do
+    ret err(convert_to Int (msg))
+  end
+end

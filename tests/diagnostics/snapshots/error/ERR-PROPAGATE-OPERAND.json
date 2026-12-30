@@ -1,0 +1,26 @@
+{
+  "actual": "Int",
+  "category": "error",
+  "code": "ERR-PROPAGATE-OPERAND",
+  "constraints": [
+    "propagation is accepted only on Result and Option operands; ControlFlow, Poll and user types have no propagation"
+  ],
+  "expected": [
+    "Result<T,E> or Option<T> operand"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:9: ERR-PROPAGATE-OPERAND: expected Result<T,E> or Option<T> operand, found Int",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 137,
+    "end_col": 20,
+    "end_line": 3,
+    "file": "tests/diagnostics/fixtures/diag_err_propagate_operand.themis",
+    "start_byte": 126,
+    "start_col": 9,
+    "start_line": 3
+  },
+  "subject": null
+}

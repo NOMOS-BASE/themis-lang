@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_brw_lifetime_mismatch.themis"
+  ],
+  "code": "BRW-LIFETIME-MISMATCH",
+  "files": [
+    "tests/diagnostics/fixtures/diag_brw_lifetime_mismatch.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

@@ -1,6 +1,6 @@
 module m id "themis.tir.roundtrip.atomic_seq" generation 1 aliasing tree_borrows do
   record cell { v: atomic Int }
-  fn f (c: cell) -> Int effects state do
+  fn f (c: cell) -> Int effects memory_mutate do
     store seq c.v 1
     let old: Int = load seq c.v
     let ok: Bool = cas seq c.v old 2

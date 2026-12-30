@@ -350,8 +350,8 @@ def main() -> int:
 
     passed, stats, failures, codes = suite_negative(binary, templates, schema_version)
     rows.append(("GX-CON-NEG-01", "PASS" if passed else "FAIL",
-                 "inputs=%d rejected=%d codes=%d/19" % (
-                     stats["inputs"], stats["rejected"], len(codes))))
+                 "inputs=%d rejected=%d codes=%d/%d" % (
+                     stats["inputs"], stats["rejected"], len(codes), len(templates))))
     all_failures += failures
     negative_stats = stats
     print("negative groups: " + ", ".join(

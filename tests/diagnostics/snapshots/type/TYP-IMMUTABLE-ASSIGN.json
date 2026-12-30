@@ -21,7 +21,7 @@
   ],
   "remediation": null,
   "rendered": "line 4:5: TYP-IMMUTABLE-ASSIGN: expected a mutable binding (let mut) or function parameter, found immutable binding x",
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "severity": "error",
   "span": {
     "end_byte": 144,

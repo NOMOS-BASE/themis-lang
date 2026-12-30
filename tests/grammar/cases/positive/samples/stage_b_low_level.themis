@@ -1,0 +1,7 @@
+module m id "themis.gx.stageb.low_level" generation 1 aliasing tree_borrows do
+  low_level do
+    fn raw (x: Int) -> Int effects memory_mutate do
+      ret x
+    end
+  end
+end

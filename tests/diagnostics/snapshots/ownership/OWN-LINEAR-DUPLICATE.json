@@ -1,0 +1,26 @@
+{
+  "actual": "linear value `t` used more than once",
+  "category": "ownership",
+  "code": "OWN-LINEAR-DUPLICATE",
+  "constraints": [
+    "a linear value is consumed exactly once; a second use or consume is rejected"
+  ],
+  "expected": [
+    "linear value `t` consumed at most once"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 4:25: OWN-LINEAR-DUPLICATE: expected linear value `t` consumed at most once, found linear value `t` used more than once",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 192,
+    "end_col": 31,
+    "end_line": 4,
+    "file": "tests/diagnostics/fixtures/diag_own_linear_duplicate.themis",
+    "start_byte": 186,
+    "start_col": 25,
+    "start_line": 4
+  },
+  "subject": null
+}

@@ -1,9 +1,7 @@
 module m id "themis.tir.roundtrip.borrow_immutable" generation 1 aliasing tree_borrows do
   record pt { x: Int, y: Int }
-  fn f (p: pt) -> Int effects state do
-    scope rr do
-      let b: borrow rr pt = borrow rr p
-      ret p.x
-    end
+  fn f [region rr] (p: pt) -> Int effects memory_mutate do
+    let b: borrow rr pt = borrow rr p
+    ret p.x
   end
 end

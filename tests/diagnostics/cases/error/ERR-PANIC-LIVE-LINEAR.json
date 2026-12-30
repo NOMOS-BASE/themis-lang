@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/diagnostics/fixtures/diag_err_panic_live_linear.themis"
+  ],
+  "code": "ERR-PANIC-LIVE-LINEAR",
+  "files": [
+    "tests/diagnostics/fixtures/diag_err_panic_live_linear.themis"
+  ],
+  "note": "Stage B typeck negative fixture.",
+  "tool": "themis-check"
+}

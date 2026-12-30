@@ -1,4 +1,13 @@
 {
+  "CAP-ANALYSIS-PARTIAL": {
+    "category": "capability",
+    "reason": "Reserved coverage-marker diagnostic (compiler/crates/typeck/src/diag.rs:70): no emitter raises it in this tree. Partial capability coverage is carried by the typed coverage obligations marker `partial`, checked by the witness test.",
+    "witness": {
+      "file": "compiler/crates/typeck/src/tests_b7.rs",
+      "package": "themis-typeck",
+      "test": "tests_b7::positive_typed_coverage_partial_marker"
+    }
+  },
   "COH-GEN-OVERLAP": {
     "category": "coherence",
     "reason": "Load-time generation reload check. themis-check has no reload or generation-coherence entry point; the code is emitted only by the typeck library check generation_coherence().",
@@ -6,6 +15,123 @@
       "file": "compiler/crates/typeck/src/tests_coherence.rs",
       "package": "themis-typeck",
       "test": "tests_coherence::generation_coherence_direct_calls"
+    }
+  },
+  "EFX-ANALYSIS-PARTIAL": {
+    "category": "effect",
+    "reason": "Reserved coverage-marker diagnostic (compiler/crates/typeck/src/diag.rs:71): no emitter raises it in this tree. Partial analysis coverage is carried by the typed coverage obligations marker `partial`, checked by the witness test.",
+    "witness": {
+      "file": "compiler/crates/typeck/src/tests_b7.rs",
+      "package": "themis-typeck",
+      "test": "tests_b7::positive_typed_coverage_partial_marker"
+    }
+  },
+  "EFX-CANCEL-WITHOUT-TOKEN": {
+    "category": "effect",
+    "reason": "No emitter exists in this tree (no constant in compiler/crates/typeck/src/diag.rs). A declared or used cancel without a declared cancel token is reported by SCP-CANCEL-MISUSE, exercised by the witness test.",
+    "witness": {
+      "file": "compiler/crates/typeck/src/tests_b6.rs",
+      "package": "themis-typeck",
+      "test": "tests_b6::negative_cancel_param_missing_cancel_effect"
+    }
+  },
+  "ERR-PANIC-IMPLICIT-UNWIND": {
+    "category": "error",
+    "reason": "Reserved registry code (compiler/crates/typeck/src/diag.rs:83): no emitter raises it in this tree. Unwind is only reachable through an explicit module boundary termination clause, checked by the witness test.",
+    "witness": {
+      "file": "compiler/crates/typeck/src/tests_b8.rs",
+      "package": "themis-typeck",
+      "test": "tests_b8::positive_panic_unwind_declared_boundary"
+    }
+  },
+  "ERR-RUNTIME-CHECK-UNATTRIBUTED": {
+    "category": "error",
+    "reason": "Reserved registry code (compiler/crates/typeck/src/diag.rs:84): no emitter raises it in this tree. Every panic site carries runtime_check_id attribution, checked by the witness test.",
+    "witness": {
+      "file": "compiler/crates/typeck/src/tests_b8.rs",
+      "package": "themis-typeck",
+      "test": "tests_b8::positive_panic_three_classes_no_live_linear"
+    }
+  },
+  "OWN-UNINITIALIZED-USE": {
+    "category": "ownership",
+    "reason": "Reserved in the registry (comment at compiler/crates/typeck/src/ownership.rs:47). The grammar has no declaration form that creates an uninitialized binding, so no CLI input reaches this code.",
+    "witness": {
+      "file": "compiler/crates/typeck/src/tests_ownership.rs",
+      "package": "themis-typeck",
+      "test": "tests_ownership::negative_use_after_move"
+    }
+  },
+  "RGN-GENERATION-EXPIRED": {
+    "category": "region",
+    "reason": "Reserved in the registry (comment at compiler/crates/typeck/src/region.rs:25). The grammar has no region-handle generation release form, so no CLI input reaches this code.",
+    "witness": {
+      "file": "compiler/crates/typeck/src/tests_b6.rs",
+      "package": "themis-typeck",
+      "test": "tests_b6::negative_allocator_alloc_outside_block"
+    }
+  },
+  "RGN-RELEASE-LIVE-VALUE": {
+    "category": "region",
+    "reason": "Reserved in the registry (comment at compiler/crates/typeck/src/region.rs:25). The grammar has no explicit region release form, so no CLI input reaches this code.",
+    "witness": {
+      "file": "compiler/crates/typeck/src/tests_b6.rs",
+      "package": "themis-typeck",
+      "test": "tests_b6::negative_region_escape_return_allocated"
+    }
+  },
+  "SCP-TASK-ESCAPE": {
+    "category": "scope",
+    "reason": "The parser rejects a task outside a structured scope first with SYN-TASK-OUTSIDE-SCOPE (compiler/crates/parser/src/parser.rs:1815), and a structured scope always carries policy, timeout and cancel token, so the typeck emit_task_escape branch (compiler/crates/typeck/src/scope.rs:286) is not reachable through the CLI pipeline.",
+    "witness": {
+      "file": "compiler/crates/typeck/src/tests_b6.rs",
+      "package": "themis-typeck",
+      "test": "tests_b6::syntax_task_outside_scope"
+    }
+  },
+  "SYN-AMBIGUOUS-LIFETIME": {
+    "category": "syntax",
+    "reason": "The parser does not emit this signature code; typeck reports BRW-LIFETIME-MISMATCH for the same source situation (compiler/crates/typeck/src/borrow.rs:10-13). The witness test covers the short output lifetime case.",
+    "witness": {
+      "file": "compiler/crates/typeck/src/tests_ownership.rs",
+      "package": "themis-typeck",
+      "test": "tests_ownership::negative_return_short_lifetime"
+    }
+  },
+  "SYN-CHILD-HANDLE-ESCAPE": {
+    "category": "syntax",
+    "reason": "The parser does not emit this scope code; typeck reports SCP-JOIN-ESCAPE for a child task handle used outside its scope (compiler/crates/typeck/src/scope.rs:14-19). The witness test covers the after-scope escape case.",
+    "witness": {
+      "file": "compiler/crates/typeck/src/tests_b6.rs",
+      "package": "themis-typeck",
+      "test": "tests_b6::negative_join_escape_after_scope"
+    }
+  },
+  "SYN-LIFETIME-UNDECLARED": {
+    "category": "syntax",
+    "reason": "The parser does not emit this signature code; typeck reports BRW-LIFETIME-MISMATCH for an undeclared lifetime name (compiler/crates/typeck/src/borrow.rs:10-13). The witness test covers an undeclared lifetime in a borrow expression.",
+    "witness": {
+      "file": "compiler/crates/typeck/src/tests_ownership.rs",
+      "package": "themis-typeck",
+      "test": "tests_ownership::negative_undeclared_lifetime_in_borrow_expr"
+    }
+  },
+  "SYN-MISSING-LIFETIME-PARAM": {
+    "category": "syntax",
+    "reason": "The parser does not emit this signature code; typeck reports BRW-LIFETIME-MISMATCH for a missing lifetime parameter with no elision case (compiler/crates/typeck/src/borrow.rs:10-13). The witness test covers the missing output lifetime parameter case.",
+    "witness": {
+      "file": "compiler/crates/typeck/src/tests_ownership.rs",
+      "package": "themis-typeck",
+      "test": "tests_ownership::negative_missing_lifetime_param"
+    }
+  },
+  "SYN-REGION-HANDLE-OUT-OF-SCOPE": {
+    "category": "syntax",
+    "reason": "The parser does not emit this region code; typeck reports RGN-ESCAPE or RGN-ALLOCATOR-MISMATCH for region handle use outside its block (compiler/crates/typeck/src/region.rs). The witness test covers a value escaping its region.",
+    "witness": {
+      "file": "compiler/crates/typeck/src/tests_b6.rs",
+      "package": "themis-typeck",
+      "test": "tests_b6::negative_region_escape_return_allocated"
     }
   },
   "TIR-23": {
@@ -28,7 +154,7 @@
   },
   "TIR-HASH-01": {
     "category": "tir",
-    "reason": "Expected digest mismatch branch (compiler/crates/tir/src/pipeline.rs:148) is only reached in tir-check fixture-directory mode, which prints a text FAIL line instead of a schema 1.1 diagnostic. No CLI invocation emits the diagnostic.",
+    "reason": "Expected digest mismatch branch (compiler/crates/tir/src/pipeline.rs:148) is only reached in tir-check fixture-directory mode, which prints a text FAIL line instead of a schema diagnostic. No CLI invocation emits the diagnostic.",
     "witness": {
       "file": "compiler/crates/diag/src/lib.rs",
       "package": "themis-diag",

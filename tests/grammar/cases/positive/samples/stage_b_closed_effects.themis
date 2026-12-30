@@ -1,0 +1,5 @@
+module m id "themis.gx.stageb.closed_effects" generation 1 aliasing tree_borrows termination abort do
+  fn io_fn () -> Int effects memory_mutate, filesystem, network, process_control, clock, random, logging, device, environment, task_control, cancel do
+    ret 1
+  end
+end

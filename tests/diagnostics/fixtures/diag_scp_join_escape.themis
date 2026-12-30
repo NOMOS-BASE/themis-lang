@@ -1,0 +1,12 @@
+module m id "diag.scp_join_escape" generation 1 aliasing tree_borrows do
+  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    scope s fail_fast timeout 1 seconds cancel tok do
+      task child do
+        ret unit
+      end
+      join
+    end
+    let x: Int = child
+    ret unit
+  end
+end
