@@ -1,5 +1,5 @@
 {
-  "canonical_form_version": "0.0.6",
+  "canonical_form_version": "0.0.7",
   "module": {
     "aliasing": "tree_borrows",
     "declarations": [
@@ -12,7 +12,7 @@
     ],
     "export_table": {
       "exports": [],
-      "schema_version": "0.0.6"
+      "schema_version": "0.0.7"
     },
     "functions": [
       {
@@ -27,7 +27,8 @@
         ],
         "coverage": {
           "capabilities": "absent",
-          "effects": "absent"
+          "effects": "absent",
+          "regions": "absent"
         },
         "display_name": "main",
         "effects": [],
@@ -138,5 +139,5 @@
     "module_name": "hello"
   },
   "source_revision": "fixture:tir-01",
-  "tir_schema_version": "0.0.6"
+  "tir_schema_version": "0.0.7"
 }

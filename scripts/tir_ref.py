@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference canonicalizer and TIR hash tool for the TIR schema v0.0.5.
+"""Reference canonicalizer and TIR hash tool for the TIR schema v0.0.7.
 
 The tool is part of the TIR schema companion artifact
 THEMIS-TIR-SCHEMA-001 (spec/tir/themis-tir-schema.md). It uses the Python
@@ -10,11 +10,12 @@ standard library only and implements:
     (preferred serialization, definite lengths, bytewise lexicographic
     map key ordering, duplicate keys rejected at decode);
   * the tir_hash input formula of DR-ARCH-D01;
-  * the closed-world structural validation of schema v0.0.5 mirrored by
+  * the closed-world structural validation of schema v0.0.7 mirrored by
     spec/tir/themis-tir-schema.schema.json, including types, declarations,
     metadata (compile-time budgets and monomorphization caps), the closed
-    instruction set, the switch terminator with record patterns, nested
-    patterns, scrutinee_field and block parameters.
+    instruction set, the switch terminator with enum, record and
+    Result/Option patterns, nested patterns, scrutinee_field, payload,
+    failure-path records and block parameters.
 
 Usage from the repository root:
 
@@ -33,8 +34,8 @@ import os
 import re
 import sys
 
-TIR_SCHEMA_VERSION = "0.0.6"
-CANONICAL_FORM_VERSION = "0.0.6"
+TIR_SCHEMA_VERSION = "0.0.7"
+CANONICAL_FORM_VERSION = "0.0.7"
 DEFAULT_HASH_ALGORITHM = "sha-256"
 ALLOWED_HASH_ALGORITHMS = ("sha-256", "blake3")
 DOMAIN_TAG = b"themis-tir-hash-v0"
@@ -160,10 +161,39 @@ CAP_KINDS = (
 )
 TIERS = frozenset({"seq", "relaxed"})
 ARGUMENT_MODIFIERS = frozenset({"move", "allocator", "grant", "region", "cancel"})
-PATTERN_KINDS = frozenset({"variant", "int", "text", "bool", "wildcard", "ident", "record"})
-NESTED_PATTERN_KINDS = frozenset(
-    {"wildcard", "ident", "int", "text", "bool", "variant", "record"}
+PATTERN_KINDS = frozenset(
+    {
+        "variant",
+        "int",
+        "text",
+        "bool",
+        "wildcard",
+        "ident",
+        "record",
+        "ok",
+        "err",
+        "some",
+        "none",
+    }
 )
+NESTED_PATTERN_KINDS = frozenset(
+    {
+        "wildcard",
+        "ident",
+        "int",
+        "text",
+        "bool",
+        "variant",
+        "record",
+        "ok",
+        "err",
+        "some",
+        "none",
+    }
+)
+RESULT_OPTION_PATTERN_KINDS = frozenset({"ok", "err", "some", "none"})
+PAYLOAD_CASES = frozenset({"ok", "err", "some"})
+FAILURE_ARM_PATTERN_KINDS = frozenset({"err", "none"})
 UNSUPPORTED_CONSTRUCTS = frozenset({"load", "unload"})
 BINOP_OPS = frozenset(
     {
@@ -210,6 +240,7 @@ INSTRUCTION_KINDS = frozenset(
         "region_alloc",
         "variant_payload",
         "scrutinee_field",
+        "payload",
         "unsupported_construct",
         "alloc",
         "task_spawn",
@@ -235,7 +266,7 @@ class CanonicalizationError(Exception):
 
 
 class ValidationError(Exception):
-    """A document violates the closed-world schema of v0.0.6."""
+    """A document violates the closed-world schema of v0.0.7."""
 
 
 class CborError(Exception):
@@ -832,6 +863,35 @@ def validate_pattern(pattern, expected_type, path, errors, records, enums_by_nam
             ):
                 errors.append("%s: bool pattern requires a bool value type" % path)
         return False
+    if kind in ("ok", "err", "some", "none"):
+        if kind == "none":
+            if not _check_keys(pattern, ("kind",), path, errors):
+                return None
+            if expected_type is not None and (
+                not isinstance(expected_type, dict) or expected_type.get("kind") != "option"
+            ):
+                errors.append("%s: TIR-22 none pattern requires an option value type" % path)
+            return False
+        if not _check_keys(pattern, ("kind", "payload"), path, errors):
+            return None
+        payload = pattern["payload"]
+        payload_type = None
+        if kind in ("ok", "err"):
+            if expected_type is not None:
+                if not isinstance(expected_type, dict) or expected_type.get("kind") != "result":
+                    errors.append(
+                        "%s: TIR-22 %s pattern requires a result value type" % (path, kind)
+                    )
+                else:
+                    payload_type = expected_type.get("ok" if kind == "ok" else "error")
+        else:
+            if expected_type is not None:
+                if not isinstance(expected_type, dict) or expected_type.get("kind") != "option":
+                    errors.append("%s: TIR-22 some pattern requires an option value type" % path)
+                else:
+                    payload_type = expected_type.get("element")
+        validate_pattern(payload, payload_type, path + ".payload", errors, records, enums_by_name)
+        return False
     if kind == "variant":
         if not _check_keys(
             pattern, ("kind", "variant", "payload_count", "payload"), path, errors
@@ -1084,12 +1144,24 @@ def collect_param_names(value, out):
             collect_param_names(item, out)
 
 
-def _coverage(value, path, errors):
-    if not _check_optional_keys(
-        value, ("capabilities", "effects"), ("obligations",), path, errors
-    ):
-        return
-    for field in ("capabilities", "effects"):
+def _coverage(value, path, errors, require_regions=False):
+    if require_regions:
+        if not _check_optional_keys(
+            value,
+            ("capabilities", "effects", "regions"),
+            ("obligations",),
+            path,
+            errors,
+        ):
+            return
+        fields = ("capabilities", "effects", "regions")
+    else:
+        if not _check_optional_keys(
+            value, ("capabilities", "effects"), ("obligations",), path, errors
+        ):
+            return
+        fields = ("capabilities", "effects")
+    for field in fields:
         item = value[field]
         if item not in COVERAGE_VALUES:
             errors.append(
@@ -1131,7 +1203,12 @@ def _walk_types(value, visit):
 
 
 def check_lifetimes(value, allowed, path, errors):
-    """Every borrow region in value must be 'static' or a declared lifetime."""
+    """Every borrow region in value must be a permitted region name.
+
+    A permitted name is 'static', a declared lifetime/region parameter, or,
+    inside a function body, the name of a region_alloc or arena region of the
+    same function (the region block handle of DR-LDS-O06).
+    """
     seen = set()
 
     def visit(node):
@@ -1147,7 +1224,8 @@ def check_lifetimes(value, allowed, path, errors):
     _walk_types(value, visit)
     for region in sorted(seen):
         errors.append(
-            "%s: borrow region %r is not a declared lifetime parameter" % (path, region)
+            "%s: borrow region %r is not a declared lifetime/region parameter, 'static', "
+            "or a region/arena handle of the function" % (path, region)
         )
 
 
@@ -1962,6 +2040,7 @@ def validate_document(document) -> list:
         "conversion_relations": conversion_relations,
         "runtime_checks": runtime_checks,
         "termination": termination,
+        "module_low_level": module.get("low_level") is True,
     }
     for check_id, entry in runtime_checks.items():
         point = entry.get("program_point")
@@ -1974,6 +2053,13 @@ def validate_document(document) -> list:
     for function in functions:
         if isinstance(function, dict) and isinstance(function.get("id"), str):
             _validate_function(function, context, errors)
+    if module.get("low_level") is True and not any(
+        isinstance(function, dict) and function.get("low_level") is True
+        for function in functions
+    ):
+        errors.append(
+            "document.module.low_level: true requires at least one function with low_level true"
+        )
     return errors
 
 
@@ -2005,15 +2091,23 @@ def _validate_function(function, context, errors):
             "effects",
             "generic_params",
         ),
-        ("lifetime_params", "runtime_check_ids"),
+        ("lifetime_params", "runtime_check_ids", "low_level"),
         path,
         errors,
     ):
         return
     if function["visibility"] not in VISIBILITIES:
         errors.append("%s.visibility: value is not in the closed set" % path)
+    function_low_level = function.get("low_level", False)
+    if not isinstance(function_low_level, bool):
+        errors.append("%s.low_level: expected boolean" % path)
+        function_low_level = False
+    if function_low_level and not context.get("module_low_level", False):
+        errors.append(
+            "%s.low_level: a low_level function requires module.low_level true" % path
+        )
     _effects(function["effects"], path + ".effects", errors)
-    _coverage(function["coverage"], path + ".coverage", errors)
+    _coverage(function["coverage"], path + ".coverage", errors, require_regions=True)
     signature = header["signature"]
     generic_param_names = set(header["generic_params"])
     generic_param_names |= set(
@@ -2296,9 +2390,18 @@ def _validate_function(function, context, errors):
             errors.append(
                 "%s.parent_scope: unresolved scope name %s" % (region_path, parent_scope)
             )
+    # A region_alloc or arena block handle is a permitted borrow region of the
+    # same function (DR-LDS-O06): the handle is visible inside its block.
+    allowed_lifetimes = (
+        allowed_lifetimes
+        | {name for name, _ in region_alloc_regions}
+        | arena_names
+    )
 
     # register instruction definitions
     instruction_defs = []
+    has_dispatch = False
+    named_payloads = set()
     for block_path, block in block_records:
         instructions = block["instructions"]
         if not isinstance(instructions, list):
@@ -2313,6 +2416,14 @@ def _validate_function(function, context, errors):
             if kind not in INSTRUCTION_KINDS:
                 errors.append("%s: instruction kind %r is not in the closed set" % (instr_path, kind))
                 continue
+            if kind == "dispatch":
+                has_dispatch = True
+            if (
+                kind == "payload"
+                and isinstance(instruction.get("name"), str)
+                and isinstance(instruction.get("case"), str)
+            ):
+                named_payloads.add((instruction["name"], instruction["case"]))
             value_id = instruction.get("id")
             if not isinstance(value_id, str) or not VALUE_ID_RE.match(value_id):
                 errors.append("%s.id: expected v<digits>" % instr_path)
@@ -2368,15 +2479,20 @@ def _validate_function(function, context, errors):
     type_unit = {"kind": "unit"}
     expected_result = signature[1] if signature is not None else None
     path_ids = {}
+    instructions_by_id = {
+        instruction["id"]: instruction
+        for _, instruction in instruction_defs
+        if isinstance(instruction.get("id"), str)
+    }
 
-    def register_path_id(pid, ppath):
+    def register_path_id(pid, ppath, kind="record", value_id=None):
         if not isinstance(pid, str) or not PATH_ID_RE.match(pid):
             errors.append("%s.path_id: expected p.<segment>.<segment>..." % ppath)
             return
         if pid in path_ids:
             errors.append("%s.path_id: duplicate path id %s" % (ppath, pid))
         else:
-            path_ids[pid] = ppath
+            path_ids[pid] = {"path": ppath, "kind": kind, "value_id": value_id, "paired": False}
 
     def check_relation(rel_id, ipath):
         relation = context.get("conversion_relations", {}).get(rel_id)
@@ -2678,6 +2794,11 @@ def _validate_function(function, context, errors):
             mutable = instruction["mutable"]
             if not _is_ident(region):
                 errors.append("%s.region: expected identifier" % instr_path)
+            elif region != "static" and region not in allowed_lifetimes:
+                errors.append(
+                    "%s.region: borrow region %r is not a declared lifetime/region parameter, "
+                    "'static', or a region/arena handle of the function" % (instr_path, region)
+                )
             if not isinstance(mutable, bool):
                 errors.append("%s.mutable: expected boolean" % instr_path)
             val_type = get_value(instruction["value"], instr_path + ".value")
@@ -2873,6 +2994,41 @@ def _validate_function(function, context, errors):
                 errors.append(
                     "%s.type: does not match the type of the field selected by path" % instr_path
                 )
+        elif kind == "payload":
+            if not _check_optional_keys(
+                instruction,
+                ("kind", "id", "scrutinee", "case", "type"),
+                ("name",),
+                instr_path,
+                errors,
+            ):
+                continue
+            if "name" in instruction and not _is_ident(instruction["name"]):
+                errors.append("%s.name: expected identifier" % instr_path)
+            case = instruction["case"]
+            if case not in PAYLOAD_CASES:
+                errors.append("%s.case: value is not in the closed set" % instr_path)
+            scrutinee_type = get_value(instruction["scrutinee"], instr_path + ".scrutinee")
+            if scrutinee_type is None or case not in PAYLOAD_CASES:
+                continue
+            if case in ("ok", "err"):
+                if not isinstance(scrutinee_type, dict) or scrutinee_type.get("kind") != "result":
+                    errors.append(
+                        "%s.scrutinee: payload case %s requires a Result scrutinee" % (instr_path, case)
+                    )
+                    continue
+                payload_type = scrutinee_type.get("ok" if case == "ok" else "error")
+            else:
+                if not isinstance(scrutinee_type, dict) or scrutinee_type.get("kind") != "option":
+                    errors.append(
+                        "%s.scrutinee: payload case some requires an Option scrutinee" % instr_path
+                    )
+                    continue
+                payload_type = scrutinee_type.get("element")
+            if t is not None and not types_equal(t, payload_type):
+                errors.append(
+                    "%s.type: does not match the %s payload type of the scrutinee" % (instr_path, case)
+                )
         elif kind == "unsupported_construct":
             if not _check_keys(
                 instruction, ("kind", "id", "construct", "source_text", "type"), instr_path, errors
@@ -2947,17 +3103,20 @@ def _validate_function(function, context, errors):
             if t is not None and t != type_unit:
                 errors.append("%s.type: cancel yields unit" % instr_path)
             if "path_id" in instruction:
-                register_path_id(instruction["path_id"], instr_path)
+                register_path_id(
+                    instruction["path_id"], instr_path, kind="record", value_id=value_id
+                )
         elif kind == "propagate":
             if not _check_keys(
                 instruction,
-                ("kind", "id", "operand", "conversion_relation_id", "type"),
+                ("kind", "id", "operand", "conversion_relation_id", "path_id", "type"),
                 instr_path,
                 errors,
             ):
                 continue
             operand_type = get_value(instruction["operand"], instr_path + ".operand")
             relation = check_relation(instruction["conversion_relation_id"], instr_path)
+            register_path_id(instruction["path_id"], instr_path, kind="node", value_id=value_id)
             if operand_type is None:
                 continue
             operand_kind = operand_type.get("kind")
@@ -2970,12 +3129,23 @@ def _validate_function(function, context, errors):
                 if t is not None and not types_equal(t, operand_type.get("ok")):
                     errors.append("%s.type: propagate yields the Result ok type" % instr_path)
                 if expected_result is not None:
-                    if not types_equal(expected_result, operand_type):
+                    if (
+                        not isinstance(expected_result, dict)
+                        or expected_result.get("kind") != "result"
+                    ):
                         errors.append(
-                            "%s: propagate return type must match the Result operand type"
+                            "%s: TIR-22 propagate on a Result operand requires a Result return type"
+                            % instr_path
+                        )
+                    elif not types_equal(expected_result.get("ok"), operand_type.get("ok")):
+                        errors.append(
+                            "%s: TIR-22 propagate return ok type must equal the Result operand ok type"
                             % instr_path
                         )
                     elif relation is not None:
+                        # The return error type E' must equal the operand error type E or be
+                        # produced by the declared conversion relation E -> E' named by
+                        # conversion_relation_id (DR-LDS-O07, DR-LDS-O08).
                         if relation.get("from") is None or not types_equal(
                             relation["from"], operand_type.get("error")
                         ):
@@ -2997,16 +3167,32 @@ def _validate_function(function, context, errors):
                     errors.append(
                         "%s: propagate return type must match the Option operand type" % instr_path
                     )
+                elif relation is not None:
+                    if relation.get("from") is None or not types_equal(
+                        relation["from"], operand_type.get("element")
+                    ):
+                        errors.append(
+                            "%s.conversion_relation_id: relation source does not match the Option element type"
+                            % instr_path
+                        )
+                    if relation.get("to") is None or not types_equal(
+                        relation["to"], operand_type.get("element")
+                    ):
+                        errors.append(
+                            "%s.conversion_relation_id: relation target does not match the Option element type"
+                            % instr_path
+                        )
         elif kind == "convert":
             if not _check_keys(
                 instruction,
-                ("kind", "id", "operand", "conversion_relation_id", "type"),
+                ("kind", "id", "operand", "conversion_relation_id", "path_id", "type"),
                 instr_path,
                 errors,
             ):
                 continue
             operand_type = get_value(instruction["operand"], instr_path + ".operand")
             relation = check_relation(instruction["conversion_relation_id"], instr_path)
+            register_path_id(instruction["path_id"], instr_path, kind="node", value_id=value_id)
             if operand_type is not None and relation is not None:
                 if relation.get("from") is None or not types_equal(
                     relation["from"], operand_type
@@ -3269,6 +3455,8 @@ def _validate_function(function, context, errors):
             catch_all_count = 0
             record_irrefutable_count = 0
             variant_payloads = {}
+            seen_result_option = set()
+            pending_bindings = []
             enum_decl = None
             if scrutinee_type is not None and scrutinee_type.get("kind") == "enum":
                 enum_decl = context["enums_by_name"].get(scrutinee_type.get("name"))
@@ -3283,18 +3471,34 @@ def _validate_function(function, context, errors):
                     continue
                 if pattern_kind == "variant":
                     expected_keys = ("pattern_kind", "variant", "payload_count", "target", "args")
+                    optional_arm_keys = ("failure_path",)
                 elif pattern_kind == "wildcard":
                     expected_keys = ("pattern_kind", "target", "args")
+                    optional_arm_keys = ("failure_path",)
                 elif pattern_kind == "record":
                     expected_keys = ("pattern_kind", "record_name", "fields", "target", "args")
+                    optional_arm_keys = ("failure_path",)
+                elif pattern_kind in ("ok", "err", "some"):
+                    expected_keys = ("pattern_kind", "target", "args")
+                    optional_arm_keys = ("binding", "failure_path")
+                elif pattern_kind == "none":
+                    expected_keys = ("pattern_kind", "target", "args")
+                    optional_arm_keys = ("failure_path",)
                 else:
                     expected_keys = ("pattern_kind", "value", "target", "args")
+                    optional_arm_keys = ("failure_path",)
                 if not _check_optional_keys(
-                    arm, expected_keys, ("failure_path",), apath, errors
+                    arm, expected_keys, optional_arm_keys, apath, errors
                 ):
                     continue
                 edge = {"target": arm["target"], "args": arm["args"]}
                 check_edge(edge, apath, None)
+                is_failure_arm = pattern_kind in FAILURE_ARM_PATTERN_KINDS
+                if is_failure_arm and "failure_path" not in arm:
+                    errors.append(
+                        "%s.failure_path: TIR-22 a %s arm requires a failure_path record"
+                        % (apath, pattern_kind)
+                    )
                 if "failure_path" in arm:
                     fpath = apath + ".failure_path"
                     failure_path = arm["failure_path"]
@@ -3305,13 +3509,64 @@ def _validate_function(function, context, errors):
                         fpath,
                         errors,
                     ):
-                        register_path_id(failure_path["path_id"], fpath)
+                        fp_id = failure_path["path_id"]
+                        fp_node = failure_path.get("node")
+                        if not isinstance(fp_id, str) or not PATH_ID_RE.match(fp_id):
+                            errors.append(
+                                "%s.path_id: expected p.<segment>.<segment>..." % fpath
+                            )
+                        elif fp_id in path_ids:
+                            owner = path_ids[fp_id]
+                            if (
+                                owner.get("kind") == "node"
+                                and owner.get("value_id") == fp_node
+                                and not owner.get("paired")
+                            ):
+                                # One D-16 path id per branch: the arm record and the
+                                # propagate/convert node of that branch share the id.
+                                owner["paired"] = True
+                            else:
+                                errors.append("%s.path_id: duplicate path id %s" % (fpath, fp_id))
+                        else:
+                            path_ids[fp_id] = {
+                                "path": fpath,
+                                "kind": "arm",
+                                "value_id": fp_node,
+                                "paired": False,
+                            }
                         if failure_path["category"] not in FAILURE_PATH_CATEGORIES:
                             errors.append("%s.category: value is not in the closed set" % fpath)
                         if failure_path["exit_kind"] not in FAILURE_PATH_EXIT_KINDS:
                             errors.append("%s.exit_kind: value is not in the closed set" % fpath)
+                        node_instruction = None
                         if "node" in failure_path:
                             get_value(failure_path["node"], fpath + ".node")
+                            if isinstance(fp_node, str):
+                                node_instruction = instructions_by_id.get(fp_node)
+                        if is_failure_arm:
+                            if "node" not in failure_path:
+                                errors.append(
+                                    "%s.node: TIR-22 a %s arm failure_path requires the node of its propagate or convert instruction"
+                                    % (fpath, pattern_kind)
+                                )
+                            elif (
+                                node_instruction is None
+                                or node_instruction.get("kind") not in ("propagate", "convert")
+                            ):
+                                errors.append(
+                                    "%s.node: TIR-22 a %s arm failure_path node must be a propagate or convert instruction"
+                                    % (fpath, pattern_kind)
+                                )
+                            if failure_path.get("category") != "result_failure_return":
+                                errors.append(
+                                    "%s.category: TIR-22 a %s arm failure_path requires result_failure_return"
+                                    % (fpath, pattern_kind)
+                                )
+                            if failure_path.get("exit_kind") != "return_error":
+                                errors.append(
+                                    "%s.exit_kind: TIR-22 a %s arm failure_path requires return_error"
+                                    % (fpath, pattern_kind)
+                                )
                         if "conversion_relation_id" in failure_path:
                             check_relation(failure_path["conversion_relation_id"], fpath)
                         elif failure_path.get("exit_kind") == "return_error":
@@ -3319,6 +3574,22 @@ def _validate_function(function, context, errors):
                                 "%s.conversion_relation_id: required for a return_error failure path"
                                 % fpath
                             )
+                        if node_instruction is not None and node_instruction.get("kind") in (
+                            "propagate",
+                            "convert",
+                        ):
+                            if node_instruction.get("path_id") != fp_id:
+                                errors.append(
+                                    "%s.path_id: must equal the path_id of its propagate/convert node %s"
+                                    % (fpath, fp_node)
+                                )
+                            if failure_path.get(
+                                "conversion_relation_id"
+                            ) != node_instruction.get("conversion_relation_id"):
+                                errors.append(
+                                    "%s.conversion_relation_id: must equal the conversion_relation_id of its propagate/convert node %s"
+                                    % (fpath, fp_node)
+                                )
                 if pattern_kind == "variant":
                     if scrutinee_type is None:
                         continue
@@ -3346,6 +3617,25 @@ def _validate_function(function, context, errors):
                     elif payload_count != len(variant.get("payload", [])):
                         errors.append("%s.payload_count: does not match variant payload arity" % apath)
                     variant_payloads[variant_name] = len(variant.get("payload", []))
+                elif pattern_kind in RESULT_OPTION_PATTERN_KINDS:
+                    if pattern_kind in ("ok", "err", "some") and "binding" in arm:
+                        if not _is_ident(arm["binding"]):
+                            errors.append("%s.binding: expected identifier" % apath)
+                        else:
+                            pending_bindings.append((arm["binding"], pattern_kind, apath))
+                    if scrutinee_type is None:
+                        continue
+                    required_kind = "result" if pattern_kind in ("ok", "err") else "option"
+                    if scrutinee_type.get("kind") != required_kind:
+                        errors.append(
+                            "%s: TIR-22 %s pattern requires a %s scrutinee"
+                            % (apath, pattern_kind, required_kind)
+                        )
+                    if pattern_kind in seen_result_option:
+                        errors.append(
+                            "%s.pattern_kind: duplicate arm for %s" % (apath, pattern_kind)
+                        )
+                    seen_result_option.add(pattern_kind)
                 elif pattern_kind == "int":
                     if scrutinee_type is None:
                         continue
@@ -3470,6 +3760,12 @@ def _validate_function(function, context, errors):
                         )
                     catch_all_count += 1
                     catch_all = True
+            for binding, payload_case, bpath in pending_bindings:
+                if (binding, payload_case) not in named_payloads:
+                    errors.append(
+                        "%s.binding: TIR-22 no payload instruction carries the binding name %r for case %s"
+                        % (bpath, binding, payload_case)
+                    )
             has_default = "default" in terminator
             if has_default:
                 check_edge(terminator["default"], tpath + ".default", None)
@@ -3488,6 +3784,10 @@ def _validate_function(function, context, errors):
                     exhaustive = bool(all_variants) and seen_variants == all_variants
                 elif scrutinee_type.get("kind") == "bool":
                     exhaustive = seen_values >= {("bool", True), ("bool", False)}
+                elif scrutinee_type.get("kind") == "result":
+                    exhaustive = seen_result_option >= {"ok", "err"}
+                elif scrutinee_type.get("kind") == "option":
+                    exhaustive = seen_result_option >= {"some", "none"}
                 elif catch_all:
                     exhaustive = True
             if catch_all:
@@ -3503,6 +3803,23 @@ def _validate_function(function, context, errors):
         else:  # unreachable
             if not _check_keys(terminator, ("kind",), tpath, errors):
                 continue
+
+    # -- function coverage markers driven by the typed analysis ---------------
+    coverage_markers = function["coverage"] if isinstance(function.get("coverage"), dict) else {}
+    if function_low_level:
+        for field in ("effects", "capabilities", "regions"):
+            if coverage_markers.get(field) != "incomplete":
+                errors.append(
+                    "%s.coverage.%s: a low_level function requires the incomplete coverage marker"
+                    % (path, field)
+                )
+    if has_dispatch:
+        for field in ("effects", "capabilities"):
+            if coverage_markers.get(field) != "incomplete":
+                errors.append(
+                    "%s.coverage.%s: a function with an indirect dispatch call requires the incomplete coverage marker"
+                    % (path, field)
+                )
 
 
 def _find_decl(context, symbol):
@@ -3809,7 +4126,7 @@ def _sample_document(fixture="self-test"):
                             "coverage": {"effects": "absent", "capabilities": "absent"},
                         }
                     ],
-                    "coverage": {"effects": "absent", "capabilities": "absent"},
+                    "coverage": {"effects": "absent", "capabilities": "absent", "regions": "absent"},
                     "effects": [],
                     "generic_params": [],
                 }
@@ -3947,8 +4264,8 @@ def run_self_test() -> int:
     preimage = tir_hash_preimage(sample)
     manual = (
         b"themis-tir-hash-v0"
-        + b"\x00\x00\x00\x050.0.6"
-        + b"\x00\x00\x00\x050.0.6"
+        + b"\x00\x00\x00\x050.0.7"
+        + b"\x00\x00\x00\x050.0.7"
         + b"\x00\x00\x00\x11fixture:self-test"
         + cbor_encode(sample)
     )
@@ -4567,7 +4884,12 @@ def run_self_test() -> int:
         fn = module["functions"][0]
         fn["lifetime_params"] = ["r"]
         fn["runtime_check_ids"] = ["rc.f0.b0.0"]
-        fn["coverage"]["obligations"] = "proven"
+        fn["coverage"] = {
+            "effects": "present",
+            "capabilities": "present",
+            "regions": "present",
+            "obligations": "proven",
+        }
         fn["signature"] = {
             "params": [cap_type, t["region"], {"kind": "region"}],
             "result": result_type,
@@ -4634,6 +4956,7 @@ def run_self_test() -> int:
                                 "id": "v13",
                                 "operand": "v12",
                                 "conversion_relation_id": "rel_text_text",
+                                "path_id": "p.f0.b0.arm0",
                                 "type": t["i64"],
                             },
                             {
@@ -4846,6 +5169,343 @@ def run_self_test() -> int:
         and render_type(t_new["result"]) == "Result<i64,text>"
         and render_type(t_new["option"]) == "Option<i64>",
     )
+
+    # Case 5e: schema 0.0.7 additions.
+    def result_option_document(carrier):
+        d = _sample_document()
+        t = _sample_types()
+        module = d["module"]
+        if carrier == "result":
+            payload_ty = t["i64"]
+            other_ty = t["text"]
+            outer = {"kind": "result", "ok": payload_ty, "error": other_ty}
+            ok_case, fail_case = "ok", "err"
+            relation = {"id": "rel_tt", "from": other_ty, "to": other_ty}
+            rel_id = "rel_tt"
+            ok_ctor, fail_ctor = "ok", "err"
+        else:
+            payload_ty = t["i64"]
+            outer = {"kind": "option", "element": payload_ty}
+            ok_case, fail_case = "some", "none"
+            relation = {"id": "rel_ii", "from": payload_ty, "to": payload_ty}
+            rel_id = "rel_ii"
+            ok_ctor, fail_ctor = "some", "none"
+        module["conversion_relations"] = [relation]
+        fn = module["functions"][0]
+        fn["signature"] = {"params": [outer], "result": outer}
+        fn["arguments"] = [{"id": "v0", "name": "carrier", "type": outer}]
+        ok_arm = {
+            "pattern_kind": ok_case,
+            "binding": "item",
+            "target": "b1",
+            "args": [],
+        }
+        fail_arm = {
+            "pattern_kind": fail_case,
+            "target": "b2",
+            "args": [],
+            "failure_path": {
+                "path_id": "p.f0.b0.fail0",
+                "category": "result_failure_return",
+                "exit_kind": "return_error",
+                "node": "v3",
+                "conversion_relation_id": rel_id,
+            },
+        }
+        if fail_case == "err":
+            fail_arm["binding"] = "cause"
+        fail_block = {"id": "b2", "params": []}
+        if fail_case == "err":
+            fail_block["instructions"] = [
+                {"kind": "payload", "id": "v6", "scrutinee": "v0", "case": "err",
+                 "name": "cause", "type": other_ty},
+                {"kind": "err", "id": "v7", "value": "v6", "type": outer},
+            ]
+            fail_block["terminator"] = {"kind": "return", "value": "v7"}
+        else:
+            fail_block["instructions"] = [
+                {"kind": "none", "id": "v6", "type": outer},
+            ]
+            fail_block["terminator"] = {"kind": "return", "value": "v6"}
+        fn["regions"] = [
+            {
+                "id": "r0",
+                "kind": "function_body",
+                "coverage": {"effects": "absent", "capabilities": "absent"},
+                "blocks": [
+                    {
+                        "id": "b0",
+                        "params": [],
+                        "instructions": [
+                            {"kind": "const", "id": "v1", "type": t["i64"], "value": 7},
+                            {"kind": ok_ctor, "id": "v2", "value": "v1", "type": outer},
+                            {"kind": "propagate", "id": "v3", "operand": "v2",
+                             "conversion_relation_id": rel_id,
+                             "path_id": "p.f0.b0.fail0", "type": payload_ty},
+                        ],
+                        "terminator": {
+                            "kind": "switch",
+                            "scrutinee": "v0",
+                            "arms": [ok_arm, fail_arm],
+                        },
+                    },
+                    {
+                        "id": "b1",
+                        "params": [],
+                        "instructions": [
+                            {"kind": "payload", "id": "v4", "scrutinee": "v0",
+                             "case": ok_case, "name": "item", "type": payload_ty},
+                            {"kind": ok_ctor, "id": "v5", "value": "v4", "type": outer},
+                        ],
+                        "terminator": {"kind": "return", "value": "v5"},
+                    },
+                    fail_block,
+                ],
+            }
+        ]
+        return d
+
+    expect(
+        "validate-result-switch-valid",
+        validate_document(result_option_document("result")) == [],
+    )
+    expect(
+        "validate-option-switch-valid",
+        validate_document(result_option_document("option")) == [],
+    )
+
+    def result_option_mutation(name, carrier, mutate, expect_rejected=True):
+        doc = result_option_document(carrier)
+        mutate(doc)
+        rejected = bool(validate_document(doc))
+        expect(name, rejected if expect_rejected else not rejected)
+
+    def ro_arm(doc, index):
+        fn = doc["module"]["functions"][0]
+        return fn["regions"][0]["blocks"][0]["terminator"]["arms"][index]
+
+    result_option_mutation(
+        "validate-result-failure-arm-requires-failure-path",
+        "result",
+        lambda d: ro_arm(d, 1).pop("failure_path"),
+    )
+    result_option_mutation(
+        "validate-switch-pattern-mismatches-scrutinee",
+        "result",
+        lambda d: ro_arm(d, 0).__setitem__("pattern_kind", "some"),
+    )
+    result_option_mutation(
+        "validate-failure-path-node-relation-mismatch",
+        "result",
+        lambda d: ro_arm(d, 1)["failure_path"].__setitem__(
+            "conversion_relation_id", "rel_missing"
+        ),
+    )
+    result_option_mutation(
+        "validate-failure-path-path-id-matches-node",
+        "result",
+        lambda d: ro_arm(d, 1)["failure_path"].__setitem__("path_id", "p.f0.b0.other0"),
+    )
+    result_option_mutation(
+        "validate-result-binding-requires-payload",
+        "result",
+        lambda d: ro_arm(d, 0).__setitem__("binding", "missing_binder"),
+    )
+
+    # Propagate with a declared conversion relation E -> E' (E' differs from E).
+    def propagate_relation_document():
+        d = _sample_document()
+        t = _sample_types()
+        module = d["module"]
+        operand_ty = {"kind": "result", "ok": t["i64"], "error": t["text"]}
+        return_ty = {"kind": "result", "ok": t["i64"], "error": t["bytes"]}
+        module["conversion_relations"] = [
+            {"id": "rel_text_bytes", "from": t["text"], "to": t["bytes"]},
+            {"id": "rel_text_text", "from": t["text"], "to": t["text"]},
+        ]
+        fn = module["functions"][0]
+        fn["signature"] = {"params": [operand_ty], "result": return_ty}
+        fn["arguments"] = [{"id": "v0", "name": "input", "type": operand_ty}]
+        fn["regions"][0]["blocks"][0]["instructions"] = [
+            {"kind": "propagate", "id": "v1", "operand": "v0",
+             "conversion_relation_id": "rel_text_bytes",
+             "path_id": "p.f0.b0.prop0", "type": t["i64"]},
+            {"kind": "ok", "id": "v2", "value": "v1", "type": return_ty},
+        ]
+        fn["regions"][0]["blocks"][0]["terminator"] = {"kind": "return", "value": "v2"}
+        return d
+
+    expect(
+        "validate-propagate-with-conversion-relation-valid",
+        validate_document(propagate_relation_document()) == [],
+    )
+
+    def propagate_mismatch_document():
+        d = propagate_relation_document()
+        instrs = d["module"]["functions"][0]["regions"][0]["blocks"][0]["instructions"]
+        instrs[0]["conversion_relation_id"] = "rel_text_text"
+        return d
+
+    expect(
+        "validate-propagate-return-error-requires-matching-relation",
+        bool(validate_document(propagate_mismatch_document())),
+    )
+
+    # Region block handle as a permitted borrow region (DR-LDS-O06).
+    def region_handle_document():
+        d = _sample_document()
+        t = _sample_types()
+        fn = d["module"]["functions"][0]
+        borrow_ty = {"kind": "borrow", "region": "rr", "mutable": False, "target": t["i64"]}
+        fn["regions"] = [
+            {
+                "id": "r0",
+                "kind": "function_body",
+                "coverage": {"effects": "absent", "capabilities": "absent"},
+                "blocks": [
+                    {
+                        "id": "b0",
+                        "params": [],
+                        "instructions": [
+                            {"kind": "borrow", "id": "v1", "region": "rr", "mutable": False,
+                             "value": "v0", "type": borrow_ty},
+                            {"kind": "const", "id": "v2", "type": t["i64"], "value": 0},
+                        ],
+                        "terminator": {"kind": "return", "value": "v2"},
+                    }
+                ],
+            },
+            {
+                "id": "r1",
+                "kind": "arena",
+                "name": "rr",
+                "allocator": "al0",
+                "coverage": {"effects": "absent", "capabilities": "absent"},
+                "blocks": [
+                    {"id": "b1", "params": [], "instructions": [],
+                     "terminator": {"kind": "unreachable"}}
+                ],
+            },
+        ]
+        return d
+
+    expect(
+        "validate-borrow-region-handle-valid",
+        validate_document(region_handle_document()) == [],
+    )
+
+    def region_handle_removed():
+        d = region_handle_document()
+        fn = d["module"]["functions"][0]
+        fn["regions"] = fn["regions"][:1]
+        return validate_document(d)
+
+    expect("validate-borrow-region-handle-requires-region", bool(region_handle_removed()))
+
+    # low_level functions stay in module.functions with the per-function marker.
+    def low_level_document():
+        d = _sample_document()
+        module = d["module"]
+        module["low_level"] = True
+        helper = json.loads(json.dumps(module["functions"][0]))
+        helper["id"] = "f1"
+        helper["symbol_id"] = "sym.self.helper"
+        helper["display_name"] = "helper"
+        helper["low_level"] = True
+        helper["regions"][0]["blocks"][0]["terminator"] = {"kind": "return", "value": "v1"}
+        helper["coverage"] = {
+            "effects": "incomplete",
+            "capabilities": "incomplete",
+            "regions": "incomplete",
+        }
+        module["functions"].append(helper)
+        module["declarations"].append(
+            {
+                "kind": "fn",
+                "symbol_id": "sym.self.helper",
+                "name": "helper",
+                "function_id": "f1",
+            }
+        )
+        return d
+
+    expect("validate-low-level-function-valid", validate_document(low_level_document()) == [])
+
+    def low_level_coverage_present():
+        d = low_level_document()
+        d["module"]["functions"][1]["coverage"]["effects"] = "present"
+        return validate_document(d)
+
+    expect("validate-low-level-requires-incomplete-coverage", bool(low_level_coverage_present()))
+
+    def low_level_module_without_function():
+        d = _sample_document()
+        d["module"]["low_level"] = True
+        return validate_document(d)
+
+    expect(
+        "validate-module-low-level-requires-low-level-function",
+        bool(low_level_module_without_function()),
+    )
+
+    def dispatch_document(capabilities_marker):
+        d = _sample_document()
+        t = _sample_types()
+        fn = d["module"]["functions"][0]
+        fn["signature"] = {"params": [t["i64"]], "result": t["i64"]}
+        fn["coverage"] = {
+            "effects": "incomplete",
+            "capabilities": capabilities_marker,
+            "regions": "absent",
+        }
+        d["module"]["export_table"]["exports"] = [
+            {
+                "version": 1,
+                "kind": "fn",
+                "symbol_id": "sym.self.main",
+                "export_name": "main_fn",
+                "signature": {"params": [t["i64"]], "result": t["i64"]},
+            }
+        ]
+        fn["regions"][0]["blocks"][0]["instructions"] = [
+            {"kind": "dispatch", "id": "v1", "callee": "main_fn",
+             "arguments": ["v0"], "type": t["i64"]},
+        ]
+        fn["regions"][0]["blocks"][0]["terminator"] = {"kind": "return", "value": "v1"}
+        return d
+
+    expect(
+        "validate-dispatch-requires-incomplete-coverage",
+        validate_document(dispatch_document("incomplete")) == [],
+    )
+    expect(
+        "validate-dispatch-rejects-present-coverage",
+        bool(validate_document(dispatch_document("present"))),
+    )
+
+    nested_errors = []
+    nested_irrefutable = validate_pattern(
+        {"kind": "ok", "payload": {"kind": "ident", "name": "v"}},
+        _sample_types()["result"],
+        "nested",
+        nested_errors,
+        {},
+        {},
+    )
+    expect(
+        "validate-nested-result-pattern-valid",
+        nested_errors == [] and nested_irrefutable is False,
+    )
+    nested_errors = []
+    validate_pattern(
+        {"kind": "some", "payload": {"kind": "wildcard"}},
+        _sample_types()["result"],
+        "nested",
+        nested_errors,
+        {},
+        {},
+    )
+    expect("validate-nested-result-pattern-mismatch", bool(nested_errors))
 
     # Case 6: type substitution and specialization identity rendering.
     t = _sample_types()

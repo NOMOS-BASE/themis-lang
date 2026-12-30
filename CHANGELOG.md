@@ -25,6 +25,47 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.40] - 2026-12-31
+
+TIR schema 0.0.7 release (Stage B gap closure). The TIR schema companion artifact
+(THEMIS-TIR-SCHEMA-001, version 0.0.7, schema version 0.0.7, canonical form version 0.0.7)
+closes the seven TIR representation gaps measured by the Stage B conformance suites
+(`tests/ownership`, `tests/effects`, `tests/errors`) for the WP-07, WP-08 and WP-09 exit
+criteria: Result/Option switch patterns `ok`/`err`/`some`/`none` with payload bindings and
+the `payload` instruction, failure-branch records with `path_id` on `propagate`/`convert`
+and `failure_path` on every `err`/`none` arm, the per-function `coverage` triple with
+`incomplete` markers for `low_level` and `dispatch`, the per-function `low_level` marker,
+the `propagate` conversion-relation rule of DR-LDS-O07/O-08, the region-handle borrow rule
+of DR-LDS-O06, and the legacy effect-name clarifying note. No decision value or status
+changed: the register stays at 77 DECIDED and 1 OPEN (O-15).
+
+### Added
+
+- `spec/tir/themis-tir-schema.md` and `spec/tir/themis-tir-schema.schema.json` version 0.0.7: four Result/Option switch pattern kinds `ok`, `err`, `some`, `none` (11 switch pattern kinds) with optional `binding` on `ok`/`err`/`some`, recursive nested Result/Option sub-patterns, scrutinee-type agreement and exhaustiveness; the new `payload` instruction (38 instruction kinds); required `path_id` on `propagate` and `convert`; a required `failure_path` on every `err` and `none` switch arm with the arm record and its `propagate`/`convert` node sharing one D-16 path id, one `conversion_relation_id` and the node value id; the per-function `coverage` triple `{effects, capabilities, regions}` (region coverage keeps the required `{effects, capabilities}` pair) with `incomplete` required on `low_level` functions (`effects`, `capabilities`, `regions`) and on functions with an indirect `dispatch` call (`effects`, `capabilities`); the optional per-function `low_level` marker with the `module.low_level` consistency rule; the `propagate` return rule aligned with DR-LDS-O07/O-08; the borrow region rule admitting the `region_alloc`/`arena` region handle of the same function (DR-LDS-O06); and the clarifying note that TIR accepts only the closed eleven-name effect keyword set (no legacy `io`, `state`, `heap`).
+- `spec/tir/fixtures/`: positive fixtures TIR-45 to TIR-49 (Result switch with failure_path, Option switch, propagate/convert with a declared `Text -> Bytes` relation, arena region-handle borrow, low_level function with incomplete coverage markers and a dispatch function) and negative fixtures TIR-N29 to TIR-N32 (propagate return error with no matching relation, `some` pattern on a result scrutinee, `err` arm without failure_path, `dispatch` function with `present` coverage); all 49 positive and 32 negative fixtures re-baselined under the 0.0.7 version tuple with `expected-tir-hashes.json`.
+- `scripts/tir_ref.py`: schema 0.0.7 validation rules for the Result/Option switch patterns, `payload` instruction, failure-branch path-id/relation agreement, per-function coverage triple with `low_level`/`dispatch` incomplete rules, per-function `low_level` marker, propagate conversion-relation rule and region-handle borrow rule; `--self-test` extended (136 checks).
+- TIR revision row 0.0.7, entity coverage matrix updates (TIR-05, TIR-06, TIR-07, TIR-09, TIR-16) and the migration record from 0.0.6 to 0.0.7 with the documented compatibility notes.
+- `spec/grammar/themis-grammar-v1.md`: clarifying note in the revision history that the grammar v1.1 effect keyword set is closed and the legacy `io`, `state` and `heap` effect names are rejected with `SYN-UNKNOWN-EFFECT` (no grammar production changed).
+
+### Changed
+
+- Release set 0.0.40: headers of the six specification documents and the release-set lines aligned; `spec/documentation-index.md` section 1.1 and section 1.2 companion-artifact rows (TIR schema version 0.0.7, 22 type kinds, 38 instruction kinds, 11 switch pattern kinds, fixtures TIR-01 to TIR-49 and TIR-N01 to TIR-N32), section 10 and revision history updated; public pages and `README.md` aligned.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.40 |
+| Date | 2026-12-31 |
+| Change class | PATCH (compatible, additive TIR schema extension); TIR schema MINOR additive 0.0.6 to 0.0.7 |
+| Approval | maintainer |
+
+- Release-set version: 0.0.40. Date: 2026-12-31.
+- Change class: PATCH (compatible) for the specification set; the TIR schema moves MINOR 0.0.6 to 0.0.7 under THEMIS-VERSION-001 section 5 and DR-ARCH-D10, and the canonical form version moves to 0.0.7 with a full fixture hash re-baseline.
+- Incompatible changes: none at the specification level. Tightenings follow the closed-world model closure: `path_id` becomes required on `propagate` and `convert`; `regions` becomes required in the function `coverage` object; `failure_path` becomes required on `err` and `none` switch arms and must agree with its propagate/convert node; a `low_level` function requires all three coverage markers `incomplete` and a `dispatch` function requires `effects` and `capabilities` `incomplete`. Implementation note: the tracked compiler crates and the TIR round-trip suite under `tests/tir/` still target schema 0.0.6 / release set 0.0.39 and are expected to be synced to schema 0.0.7 by the next implementation work (F12); the parser still accepts the legacy effect shim until F13; TIR fixtures were re-baselined to 0.0.7 and the compiler crates are untouched by this publication.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/tir/themis-tir-schema.md` (THEMIS-TIR-SCHEMA-001), `spec/tir/themis-tir-schema.schema.json`, `spec/tir/fixtures/`, `scripts/tir_ref.py`, `spec/documentation-index.md` (THEMIS-INDEX-001), `spec/grammar/themis-grammar-v1.md` (revision-history clarifying note); the `Version` headers of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.40.
+
 ## [0.0.39] - 2026-12-31
 
 TIR schema 0.0.6 release (Stage B). The TIR schema companion artifact (THEMIS-TIR-SCHEMA-001, version 0.0.6, schema version 0.0.6, canonical form version 0.0.6) publishes the Stage B constructs of grammar v1.1 so that lowering and an independent verifier can re-check the Stage B obligations (WP-07 to WP-10): named lifetime/region parameter lists and named-region borrows (DR-LDS-O05), region/arena regions with the explicit allocator and the `alloc` instruction (DR-LDS-O06), the structured scope region with failure policy, timeout and cancel token plus task regions and task spawn/join/cancel instructions (DR-LDS-O10), the two-tier atomic surface (DR-LDS-D04), the closed effect keyword set (DR-LDS-O14), capability classes, grant audit marker and capability instructions (DR-LDS-O13), `Result`/`Option` constructors and `propagate`/`convert` with `conversion_relation_id` (DR-LDS-O07, DR-LDS-O08), the closed panic classes with termination behavior and runtime-check identities (DR-LDS-O09), per-branch `failure_path` path-id records (DR-ASR-D16) and obligation coverage markers (DR-ASR-D17). No decision value or status changed: the register stays at 77 DECIDED and 1 OPEN (O-15).

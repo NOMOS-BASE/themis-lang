@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:themis:tir-schema:0.0.6",
-  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.6",
-  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (schema_version 0.0.6, canonical_form_version 0.0.6). Every object rejects unknown fields. The model has 22 type kinds, 37 instruction kinds, 7 switch pattern kinds, 5 terminator kinds, 7 region kinds, 8 declaration kinds and 3 export kinds. Stage B constructs of grammar v1.1 are represented: named lifetime/region parameter lists and named-region borrow types (region handle type and arena handle type), the region_alloc and arena region kinds with an explicit allocator and the alloc instruction, the structured scope region with failure policy, timeout and cancel token plus task regions, task_spawn, task_join, scope_join and cancel instructions, the two-tier atomic load/store/cas instructions over the seq and relaxed tiers, the Result and Option type kinds with the ok, err, some and none instructions and the propagate and convert instructions carrying conversion_relation_id, capability types and the capability_grant, capability_derive and capability_revoke instructions, capability classes, the grant audit marker, the closed effect keyword set, the panic instruction with the three closed panic classes and the module termination boundary, per-branch failure_path path-id records with unique path ids, runtime_check_ids linking functions and panic sites to module runtime_checks records, coverage obligations markers (proven, absent, partial), and module runtime_checks and conversion_relations tables. Record type aliases carry optional name and args; function arguments carry required source argument names and an optional modifier from move, allocator, grant, region and cancel; trait method signatures carry named parameters (name and type); impl methods share the impl generic parameter scope without redeclaring it; variant_payload carries an optional payload binder name; switch record patterns are recursive and scrutinee_field reads a record field path. A switch arm is irrefutable when it is wildcard, ident, or a record arm whose every sub-pattern is irrefutable; an irrefutable record arm may be followed by other (unreachable but well-formed) arms, and at most one catch-all wildcard/ident arm and at most one irrefutable record arm are allowed per switch. Float values are canonical decimal strings, never JSON numbers. The review projection is formatted with RFC 8785 JCS and is never hashed; the hashed form is deterministic CBOR under RFC 8949 section 4.2.1.",
+  "$id": "urn:themis:tir-schema:0.0.7",
+  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.7",
+  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (schema_version 0.0.7, canonical_form_version 0.0.7). Every object rejects unknown fields. The model has 22 type kinds, 38 instruction kinds, 11 switch pattern kinds, 5 terminator kinds, 7 region kinds, 8 declaration kinds and 3 export kinds. Stage B constructs of grammar v1.1 are represented: named lifetime/region parameter lists and named-region borrow types (region handle type and arena handle type), the region_alloc and arena region kinds with an explicit allocator and the alloc instruction, the structured scope region with failure policy, timeout and cancel token plus task regions, task_spawn, task_join, scope_join and cancel instructions, the two-tier atomic load/store/cas instructions over the seq and relaxed tiers, the Result and Option type kinds with the ok, err, some and none instructions, the payload instruction that reads a Result or Option payload into an arm block, and the propagate and convert instructions carrying conversion_relation_id and a mandatory failure-path path_id; capability types and the capability_grant, capability_derive and capability_revoke instructions, capability classes, the grant audit marker, the closed effect keyword set, the panic instruction with the three closed panic classes and the module termination boundary, per-branch failure_path path-id records with unique path ids and mandatory records on err and none arms, runtime_check_ids linking functions and panic sites to module runtime_checks records, per-function coverage markers with required effects, capabilities and regions markers and optional obligations markers (proven, absent, partial), per-function low_level markers, and module runtime_checks and conversion_relations tables. Record type aliases carry optional name and args; function arguments carry required source argument names and an optional modifier from move, allocator, grant, region and cancel; trait method signatures carry named parameters (name and type); impl methods share the impl generic parameter scope without redeclaring it; variant_payload carries an optional payload binder name; switch record patterns are recursive and scrutinee_field reads a record field path; switch arms carry ok(binding), err(binding), some(binding) and none Result/Option patterns that must match their scrutinee type, and nested Result/Option sub-patterns are recursive. A switch arm is irrefutable when it is wildcard, ident, or a record arm whose every sub-pattern is irrefutable; an irrefutable record arm may be followed by other (unreachable but well-formed) arms, and at most one catch-all wildcard/ident arm and at most one irrefutable record arm are allowed per switch. Float values are canonical decimal strings, never JSON numbers. The review projection is formatted with RFC 8785 JCS and is never hashed; the hashed form is deterministic CBOR under RFC 8949 section 4.2.1.",
   "type": "object",
   "required": [
     "tir_schema_version",
@@ -13,10 +13,10 @@
   "additionalProperties": false,
   "properties": {
     "tir_schema_version": {
-      "const": "0.0.6"
+      "const": "0.0.7"
     },
     "canonical_form_version": {
-      "const": "0.0.6"
+      "const": "0.0.7"
     },
     "source_revision": {
       "$ref": "#/$defs/non_empty_string"
@@ -333,7 +333,8 @@
         "target": {
           "$ref": "#/$defs/type"
         }
-      }
+      },
+      "$comment": "Named-region borrow of target; region is static, a declared lifetime/region parameter of the enclosing declaration, or the name of a region_alloc or arena region of the same function (the region block handle visible inside the block, DR-LDS-O06)."
     },
     "type_fn": {
       "type": "object",
@@ -475,7 +476,49 @@
           "$comment": "Verifier-relevant obligation coverage marker: proven, absent or partial."
         }
       },
-      "description": "Analysis coverage marker pair plus optional obligation coverage marker (proven, absent, partial); a missing effects or capabilities marker is rejected and is never defaulted to absent."
+      "description": "Analysis coverage marker pair plus optional obligation coverage marker (proven, absent, partial); a missing effects or capabilities marker is rejected and is never defaulted to absent.",
+      "$comment": "Region-level coverage marker (effects, capabilities) plus optional obligations marker."
+    },
+    "function_coverage": {
+      "type": "object",
+      "required": [
+        "effects",
+        "capabilities",
+        "regions"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "effects": {
+          "enum": [
+            "absent",
+            "present",
+            "incomplete"
+          ]
+        },
+        "capabilities": {
+          "enum": [
+            "absent",
+            "present",
+            "incomplete"
+          ]
+        },
+        "regions": {
+          "enum": [
+            "absent",
+            "present",
+            "incomplete"
+          ]
+        },
+        "obligations": {
+          "enum": [
+            "proven",
+            "absent",
+            "partial"
+          ],
+          "$comment": "Verifier-relevant obligation coverage marker: proven, absent or partial."
+        }
+      },
+      "description": "Per-function coverage marker triple (effects, capabilities, regions) plus optional obligation coverage marker; a missing marker is rejected and is never defaulted to absent. incomplete states that the typed analysis did not cover the entity (low_level function or indirect dispatch call)."
     },
     "generic_param": {
       "type": "object",
@@ -1403,6 +1446,42 @@
       },
       "$comment": "Reads a record field by a non-empty field-name path from the scrutinee value; the type is the final field type along the path."
     },
+    "payload_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "scrutinee",
+        "case",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "payload"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "scrutinee": {
+          "$ref": "#/$defs/value_id"
+        },
+        "case": {
+          "enum": [
+            "ok",
+            "err",
+            "some"
+          ]
+        },
+        "name": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Reads the Result ok or error payload or the Option some payload of the scrutinee into an arm block; case ok and err require a result scrutinee and type equal to the ok or error type, case some requires an option scrutinee and type equal to the element type. Optional name is the source binder name of the payload position and matches the binding of the switch arm."
+    },
     "unsupported_construct_instruction": {
       "type": "object",
       "required": [
@@ -1541,6 +1620,9 @@
         },
         {
           "$ref": "#/$defs/scrutinee_field_instruction"
+        },
+        {
+          "$ref": "#/$defs/payload_instruction"
         },
         {
           "$ref": "#/$defs/unsupported_construct_instruction"
@@ -1858,6 +1940,125 @@
         }
       }
     },
+    "switch_arm_ok": {
+      "type": "object",
+      "required": [
+        "pattern_kind",
+        "target",
+        "args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pattern_kind": {
+          "const": "ok"
+        },
+        "binding": {
+          "$ref": "#/$defs/ident"
+        },
+        "target": {
+          "$ref": "#/$defs/block_id"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        },
+        "failure_path": {
+          "$ref": "#/$defs/failure_path"
+        }
+      },
+      "$comment": "Result ok arm ok(binding); the scrutinee type must be a result type. A binding name must name a payload instruction with case ok in the function."
+    },
+    "switch_arm_err": {
+      "type": "object",
+      "required": [
+        "pattern_kind",
+        "target",
+        "args",
+        "failure_path"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pattern_kind": {
+          "const": "err"
+        },
+        "binding": {
+          "$ref": "#/$defs/ident"
+        },
+        "target": {
+          "$ref": "#/$defs/block_id"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        },
+        "failure_path": {
+          "$ref": "#/$defs/failure_path"
+        }
+      },
+      "$comment": "Result err arm err(binding); the scrutinee type must be a result type. The arm is a failure branch and requires a failure_path record with category result_failure_return, exit_kind return_error and the node of its propagate or convert instruction."
+    },
+    "switch_arm_some": {
+      "type": "object",
+      "required": [
+        "pattern_kind",
+        "target",
+        "args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pattern_kind": {
+          "const": "some"
+        },
+        "binding": {
+          "$ref": "#/$defs/ident"
+        },
+        "target": {
+          "$ref": "#/$defs/block_id"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        },
+        "failure_path": {
+          "$ref": "#/$defs/failure_path"
+        }
+      },
+      "$comment": "Option some arm some(binding); the scrutinee type must be an option type. A binding name must name a payload instruction with case some in the function."
+    },
+    "switch_arm_none": {
+      "type": "object",
+      "required": [
+        "pattern_kind",
+        "target",
+        "args",
+        "failure_path"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pattern_kind": {
+          "const": "none"
+        },
+        "target": {
+          "$ref": "#/$defs/block_id"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        },
+        "failure_path": {
+          "$ref": "#/$defs/failure_path"
+        }
+      },
+      "$comment": "Option none arm; the scrutinee type must be an option type. The arm is a failure branch and requires a failure_path record with category result_failure_return, exit_kind return_error and the node of its propagate or convert instruction."
+    },
     "pattern_field": {
       "type": "object",
       "required": [
@@ -2004,6 +2205,70 @@
         }
       }
     },
+    "switch_pattern_ok": {
+      "type": "object",
+      "required": [
+        "kind",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "ok"
+        },
+        "payload": {
+          "$ref": "#/$defs/switch_pattern"
+        }
+      },
+      "$comment": "Nested Result ok sub-pattern checked against the result ok type."
+    },
+    "switch_pattern_err": {
+      "type": "object",
+      "required": [
+        "kind",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "err"
+        },
+        "payload": {
+          "$ref": "#/$defs/switch_pattern"
+        }
+      },
+      "$comment": "Nested Result err sub-pattern checked against the result error type."
+    },
+    "switch_pattern_some": {
+      "type": "object",
+      "required": [
+        "kind",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "some"
+        },
+        "payload": {
+          "$ref": "#/$defs/switch_pattern"
+        }
+      },
+      "$comment": "Nested Option some sub-pattern checked against the option element type."
+    },
+    "switch_pattern_none": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "none"
+        }
+      },
+      "$comment": "Nested Option none sub-pattern; requires an option value type."
+    },
     "switch_pattern": {
       "oneOf": [
         {
@@ -2026,6 +2291,18 @@
         },
         {
           "$ref": "#/$defs/switch_pattern_record"
+        },
+        {
+          "$ref": "#/$defs/switch_pattern_ok"
+        },
+        {
+          "$ref": "#/$defs/switch_pattern_err"
+        },
+        {
+          "$ref": "#/$defs/switch_pattern_some"
+        },
+        {
+          "$ref": "#/$defs/switch_pattern_none"
         }
       ]
     },
@@ -2090,6 +2367,18 @@
         },
         {
           "$ref": "#/$defs/switch_arm_record"
+        },
+        {
+          "$ref": "#/$defs/switch_arm_ok"
+        },
+        {
+          "$ref": "#/$defs/switch_arm_err"
+        },
+        {
+          "$ref": "#/$defs/switch_arm_some"
+        },
+        {
+          "$ref": "#/$defs/switch_arm_none"
         }
       ]
     },
@@ -2119,7 +2408,7 @@
           "$ref": "#/$defs/edge"
         }
       },
-      "$comment": "Match terminator: at most one catch-all wildcard/ident arm and at most one irrefutable record arm are allowed. default is required when the arms are not exhaustive and must be absent when the arms are exhaustive or a catch-all arm (wildcard, ident, or an irrefutable record arm) is present."
+      "$comment": "Match terminator: at most one catch-all wildcard/ident arm and at most one irrefutable record arm are allowed. default is required when the arms are not exhaustive and must be absent when the arms are exhaustive or a catch-all arm (wildcard, ident, or an irrefutable record arm) is present. A result scrutinee is exhaustive when ok and err arms are both present; an option scrutinee is exhaustive when some and none arms are both present."
     },
     "unreachable_terminator": {
       "type": "object",
@@ -2428,7 +2717,7 @@
           }
         },
         "coverage": {
-          "$ref": "#/$defs/coverage"
+          "$ref": "#/$defs/function_coverage"
         },
         "effects": {
           "type": "array",
@@ -2461,9 +2750,13 @@
           "items": {
             "$ref": "#/$defs/runtime_check_id"
           }
+        },
+        "low_level": {
+          "type": "boolean",
+          "$comment": "Present and true for a function declared in a low_level block; such a function stays in module.functions, requires module.low_level true and requires the incomplete effects, capabilities and regions coverage markers."
         }
       },
-      "$comment": "Entry block must declare params []; block params are the join values of if and match expressions. lifetime_params lists the named lifetime/region parameters in declared order; runtime_check_ids lists the module runtime_checks check ids attributed to this function."
+      "$comment": "Entry block must declare params []; block params are the join values of if and match expressions. lifetime_params lists the named lifetime/region parameters in declared order; runtime_check_ids lists the module runtime_checks check ids attributed to this function; low_level marks a function of a low_level block."
     },
     "decl_record": {
       "type": "object",
@@ -2990,7 +3283,7 @@
       "additionalProperties": false,
       "properties": {
         "schema_version": {
-          "const": "0.0.6"
+          "const": "0.0.7"
         },
         "exports": {
           "type": "array",
@@ -3055,7 +3348,7 @@
         },
         "low_level": {
           "type": "boolean",
-          "$comment": "Present and true when the module declares a low_level block that crosses the checked-code boundary."
+          "$comment": "Present and true when the module declares a low_level block that crosses the checked-code boundary. Every function of that block stays in module.functions with its own low_level true marker; module.low_level true requires at least one such function."
         },
         "runtime_checks": {
           "type": "array",
@@ -3227,7 +3520,7 @@
           "$ref": "#/$defs/ident"
         }
       },
-      "$comment": "Per-branch failure-path record of the D-16 domain 9 path-ID universe; path_id is unique in the function and conversion_relation_id is required for a return_error exit."
+      "$comment": "Per-branch failure-path record of the D-16 domain 9 path-ID universe; path_id is unique in the function and conversion_relation_id is required for a return_error exit. An err or none switch arm requires this record with category result_failure_return, exit_kind return_error and the node of its propagate or convert instruction, and the record path_id and conversion_relation_id equal those of that node."
     },
     "runtime_check": {
       "type": "object",
@@ -3511,6 +3804,7 @@
         "id",
         "operand",
         "conversion_relation_id",
+        "path_id",
         "type"
       ],
       "additionalProperties": false,
@@ -3527,11 +3821,14 @@
         "conversion_relation_id": {
           "$ref": "#/$defs/ident"
         },
+        "path_id": {
+          "$ref": "#/$defs/path_id"
+        },
         "type": {
           "$ref": "#/$defs/type"
         }
       },
-      "$comment": "Postfix propagate on a Result or Option operand: yields the ok or element type; the function return type must equal the operand type; conversion_relation_id names the single declared conversion relation on the failure path."
+      "$comment": "Postfix propagate on a Result or Option operand: yields the ok or element type; the enclosing return type is Result<T', E'> with T' equal to the operand ok type and E' equal to the operand error type or produced by the declared conversion relation E -> E' named by conversion_relation_id, or Option<T> with matching element type. path_id is the D-16 failure-path id of the propagation failure branch and is unique in the function (it equals the path_id of the switch arm failure_path whose node is this instruction)."
     },
     "convert_instruction": {
       "type": "object",
@@ -3540,6 +3837,7 @@
         "id",
         "operand",
         "conversion_relation_id",
+        "path_id",
         "type"
       ],
       "additionalProperties": false,
@@ -3556,11 +3854,14 @@
         "conversion_relation_id": {
           "$ref": "#/$defs/ident"
         },
+        "path_id": {
+          "$ref": "#/$defs/path_id"
+        },
         "type": {
           "$ref": "#/$defs/type"
         }
       },
-      "$comment": "Explicit error conversion convert_to TARGET (expr); conversion_relation_id names the single declared conversion relation whose source is the operand type and whose target is type."
+      "$comment": "Explicit error conversion convert_to TARGET (expr); conversion_relation_id names the single declared conversion relation whose source is the operand type and whose target is type. path_id is the D-16 failure-path id of the conversion branch and is unique in the function (it equals the path_id of the switch arm failure_path whose node is this instruction)."
     },
     "capability_grant_instruction": {
       "type": "object",
