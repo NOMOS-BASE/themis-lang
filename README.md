@@ -2,7 +2,7 @@
 
 Themis Lang is an agent-native programming language. Themis source is Agent-Native Source: first-class, verifiable artifacts that AI agents author, compose and check. The primary author, reader and maintainer of Themis source is an AI agent; human readability of source is not a requirement.
 
-**Status:** early design. The specification set is at version 0.0.36. The Stage A lexer, parser, type checker and TIR round trip are implemented under `compiler/crates/`, with the TIR schema companion artifact at version 0.0.5 under `spec/tir/` (`ALL 46 FIXTURES PASS` in `tests/tir/`) and the diagnostics schema and code registry at diagnostics schema version 1.1 and registry version 0.0.2 (60 codes) under `spec/diagnostics/`; there is no backend and no complete virtual machine or runtime yet.
+**Status:** early design. The specification set is at version 0.0.36. The Stage A front end is implemented under `compiler/crates/`: lexer, parser, type checker, TIR round trip and diagnostics. The TIR schema companion artifact is at version 0.0.5 under `spec/tir/` (`ALL 46 FIXTURES PASS` in `tests/tir/`); the diagnostics schema is at version 1.1 and the code registry at version 0.0.2 (60 codes) under `spec/diagnostics/`, with schema 1.1 emitters in `compiler/crates/diag/` and lossless LSP 3.17 and SARIF 2.1.0 adapters in `compiler/crates/diag-adapt/` (`ALL 84 CASES PASS` in `tests/diagnostics/`). There is no backend and no complete virtual machine or runtime yet.
 
 Start with the [Documentation Index](spec/documentation-index.md). It is the entry point to the specification set: document inventory, specification relationships and the consolidated decision register.
 
@@ -47,6 +47,8 @@ The documents below are non-normative. They provide guidance, roadmap, design in
 | Grammar conformance suites | Conformance suite | [`tests/grammar/RESULTS.md`](tests/grammar/RESULTS.md) |
 | Type conformance suites | Conformance suite | [`tests/type/RESULTS.md`](tests/type/RESULTS.md) |
 | TIR conformance suites | Conformance suite | [`tests/tir/RESULTS.md`](tests/tir/RESULTS.md) |
+| Diagnostics conformance suites | Conformance suite | [`tests/diagnostics/RESULTS.md`](tests/diagnostics/RESULTS.md) |
+| Diagnostics emitters and lossless LSP/SARIF adapters | Compiler crate | `compiler/crates/diag/`, `compiler/crates/diag-adapt/` |
 
 ## Project documents
 
@@ -89,10 +91,11 @@ The ecosystem-level policies of Themis are separate from the normative specifica
 - `NOTICE` — copyright, attribution and trademark notice.
 - `policy/` — ecosystem policies (IP ownership, licensing, exclusive publishing, trademark, contribution, governance).
 - `docs/` — non-normative guidance, the landing page, the feature and technical roadmaps, plans and design drafts.
-- `compiler/crates/` — compiler crates: Stage A lexer, parser, type checker, diagnostics, TIR (`tir`, `tir-check`, `tir-lower`), plus verifier, runtime and VM crates.
+- `compiler/crates/` — compiler crates: Stage A lexer, parser, type checker, diagnostics (`diag`, `diag-adapt`), TIR (`tir`, `tir-check`, `tir-lower`), plus verifier, runtime and VM crates.
 - `tests/grammar/` — grammar conformance suites and their recorded results.
 - `tests/type/` — type conformance suites and their recorded results.
 - `tests/tir/` — TIR conformance suites and their recorded results.
+- `tests/diagnostics/` — diagnostics conformance suite, golden snapshots keyed by stable code and their recorded results.
 - `scripts/check-docs.py` — documentation consistency checker.
 - `scripts/check-dco.py` — DCO 1.1 sign-off checker.
 
