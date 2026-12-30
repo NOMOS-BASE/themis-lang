@@ -34,9 +34,9 @@ abort (trigger in `failures/current.bin` + `current.meta`), 2 bad arguments.
 - `repro/` — minimized inputs for the stack-overflow crash found in the first run (regression
   evidence; fixed by A6 `MAX_NESTING_DEPTH=128` / `SYN-NESTING-DEPTH`).
 - `replay-run1.log`, `replay-run2.log` — first-attempt (pre-fix) crash logs.
-- `replay-run3-full.log`, `replay-run4-full.log` — two full post-fix pass logs (3 seeds × 120 s).
+- `replay-run3-full.log`, `replay-run4-full.log` — two full post-fix pass logs (3 seeds x 120 s).
 
 ## Current state
 
-PASS: two full replays after the A6 depth-guard fix, 3 seeds × 120 s, 505,661 and 491,709 inputs,
+PASS: two full replays after the A6 depth-guard fix, 3 seeds x 120 s, 505,661 and 491,709 inputs,
 crashes=0, hangs=0, max latency 0.201 s. See `REPORT.md`.

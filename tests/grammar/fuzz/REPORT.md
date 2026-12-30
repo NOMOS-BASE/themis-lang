@@ -3,7 +3,7 @@
 Date: 2026-12-30 (Asia/Ho_Chi_Minh, run 3: 15:51-15:57, run 4: 15:57-16:03)
 Status: **PASS — bounded run complete, crashes=0, hangs=0.**
 History: first attempt (15:35) found a real stack-overflow crash on deep expression nesting and was
-blocked; parser owner fixed it in A6 (`t_e83c4cd2`, `MAX_NESTING_DEPTH=128`, `SYN-NESTING-DEPTH`);
+blocked; parser owner fixed it in A6 (`MAX_NESTING_DEPTH=128`, `SYN-NESTING-DEPTH`);
 the minimized repro now returns a diagnostic with exit 0 (verified again below) and the full bound
 was rerun twice.
 
@@ -36,7 +36,7 @@ UTF-8 (`0xFF`, `0x80`, `0xC3 0x28`, `0xED 0xA0 0x80`), truncate, duplicate lines
 (>10k chars), deep nesting (10k `(` / `if true then ` / `do\n`), empty, random bytes (≤4 KiB),
 byte swap, byte repeat, control bytes (`0x00`, `0x01`, `0x7f`), and 2-7 round multi-mutation.
 Every seed also runs a deterministic prelude: the 139 raw corpus modules plus one of each special
-case (empty, long-ident 10,001, deep `do`×10k, deep `(`×10k, invalid UTF-8, emoji, random 1 KiB).
+case (empty, long-ident 10,001, deep `do` x10k, deep `(` x10k, invalid UTF-8, emoji, random 1 KiB).
 
 ## Seeds and duration (actual)
 
@@ -79,7 +79,7 @@ Two full replays were run after the fix:
 - Boundary re-check (QA independent, outside the diff): synthesized modules with 127/128/129/996/10000
   nested `(` → exit 0 in all cases; 128 opens pass the guard and fail only on ordinary
   `SYN-EXPECTED-EXPR` (no expression inside), 129 emits `SYN-NESTING-DEPTH`. Also verified exit 0
-  with diagnostics for deep `do`×10k, deep `if true then `×10k, 20k-char identifier, invalid UTF-8,
+  with diagnostics for deep `do` x10k, deep `if true then ` x10k, 20k-char identifier, invalid UTF-8,
   emoji, `; \ ` # @ $ ~ %`, empty input, and 4 KiB random bytes.
 
 ## Replay
@@ -94,7 +94,7 @@ cargo build --release --bin themis-fuzz --manifest-path compiler/Cargo.toml
 
 Logged runs:
 - `replay-run1.log`, `replay-run2.log` — first attempt (pre-fix), identical crash at input 161, rc=134.
-- `replay-run3-full.log` — full pass after A6 fix (3 seeds × 120 s), `RESULT: PASS (all seeds, crashes=0 hangs=0)`.
+- `replay-run3-full.log` — full pass after A6 fix (3 seeds x 120 s), `RESULT: PASS (all seeds, crashes=0 hangs=0)`.
 - `replay-run4-full.log` — second full pass confirmation, identical corpus sha, same seeds/duration, `RESULT: PASS`.
 
 ## QA checks (2026-12-30, post-fix)
