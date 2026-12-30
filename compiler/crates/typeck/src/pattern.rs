@@ -195,6 +195,12 @@ impl Checker {
                 }
             },
             Pattern::Record { name, fields, span } => match &scrutinee {
+                // Record pattern rule: the pattern name must be a declared record
+                // type and every pattern field must exist on the scrutinee record
+                // type. The record name in the pattern does NOT constrain nominal
+                // identity because record types are structural (Ty::Record(fields):
+                // two records with equal fields are the same type). Techlead ruling,
+                // structural rule to be written into spec at WP-05.
                 Ty::Error => {
                     for field in fields {
                         self.check_pattern(&field.pattern, &Ty::Error);
@@ -215,6 +221,7 @@ impl Checker {
                             );
                         }
                     }
+                    let mut all_irrefutable = true;
                     let mut seen: Vec<(String, Span)> = Vec::new();
                     for field in fields {
                         if let Some((_, first_span)) =
@@ -234,7 +241,10 @@ impl Checker {
                         if let Some((_, field_ty)) =
                             sfields.iter().find(|(key, _)| key == &field.name.name)
                         {
-                            self.check_pattern(&field.pattern, &field_ty.clone());
+                            let cov = self.check_pattern(&field.pattern, &field_ty.clone());
+                            if !matches!(cov, Coverage::CatchAll) {
+                                all_irrefutable = false;
+                            }
                         } else {
                             self.emit_one(
                                 diag::C_PATTERN_MISMATCH,
@@ -245,9 +255,14 @@ impl Checker {
                                 vec![],
                             );
                             self.check_pattern(&field.pattern, &Ty::Error);
+                            all_irrefutable = false;
                         }
                     }
-                    Coverage::Other
+                    if all_irrefutable {
+                        Coverage::CatchAll
+                    } else {
+                        Coverage::Other
+                    }
                 }
                 other => {
                     self.emit_one(

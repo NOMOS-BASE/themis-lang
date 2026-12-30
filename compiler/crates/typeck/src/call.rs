@@ -304,7 +304,7 @@ impl Checker {
     ) -> Ty {
         let exp = expected.map(|e| self.resolve_ty(e));
         match exp {
-            None | Some(Ty::Var(_)) => {
+            None => {
                 self.emit_one(
                     diag::C_UNRESOLVED_INFERENCE,
                     span,
@@ -318,6 +318,34 @@ impl Checker {
                     self.check_expr(&f.value, None, diag::C_MISMATCH);
                 }
                 Ty::Error
+            }
+            Some(Ty::Var(_)) => {
+                // Limited to an inference-variable expectation (e.g. a nested
+                // record literal in a generic record parameter); an
+                // annotation-free literal (None) still errors.
+                let mut seen: Vec<(String, Span)> = Vec::new();
+                let mut out_fields: Vec<(String, Ty)> = Vec::new();
+                for init in fields {
+                    if let Some((_, first_span)) =
+                        seen.iter().find(|(name, _)| name == &init.name.name)
+                    {
+                        let related = vec![first_span.clone()];
+                        self.emit_one(
+                            diag::C_DUPLICATE_DECL,
+                            &init.name.span,
+                            vec!["unique field names inside one record literal".to_string()],
+                            init.name.name.clone(),
+                            "record literal field names are unique",
+                            related,
+                        );
+                        continue;
+                    }
+                    seen.push((init.name.name.clone(), init.name.span.clone()));
+                    let ft = self.check_expr(&init.value, None, diag::C_MISMATCH);
+                    let resolved = self.resolve_ty(&ft);
+                    out_fields.push((init.name.name.clone(), resolved));
+                }
+                Ty::Record(out_fields)
             }
             Some(Ty::Error) => {
                 for f in fields {
@@ -465,7 +493,9 @@ impl Checker {
     }
 
     fn resolve_arg_for_param(&mut self, arg: &Expr, param: &Ty) {
-        if contains_var(param) {
+        if !contains_var(param) {
+            self.check_expr(arg, Some(param), diag::C_MISMATCH);
+        } else if matches!(param, Ty::Var(_)) {
             let at = self.check_expr(arg, None, diag::C_MISMATCH);
             let ar = self.resolve_ty(&at);
             if matches!(ar, Ty::Error) {
@@ -505,7 +535,13 @@ impl Checker {
                 ),
             }
         } else {
-            self.check_expr(arg, Some(param), diag::C_MISMATCH);
+            let resolved = self.resolve_ty(param);
+            let on_mismatch = if resolved != *param {
+                diag::C_CONFLICTING_INFERENCE
+            } else {
+                diag::C_MISMATCH
+            };
+            self.check_expr(arg, Some(param), on_mismatch);
         }
     }
 }

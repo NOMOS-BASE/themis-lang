@@ -269,6 +269,16 @@ impl Checker {
                     }
                     let genv = self.build_genv(&t.generic_params);
                     let infos = generic_param_infos(&t.generic_params);
+                    if t.generic_params.len() > 1 {
+                        self.emit_one(
+                            C_ARITY_MISMATCH,
+                            &t.span,
+                            vec!["[] or [one generic parameter]".to_string()],
+                            format!("[{} generic parameters]", t.generic_params.len()),
+                            "V1 trait accepts at most one generic parameter (impl has a single for_type)",
+                            vec![],
+                        );
+                    }
                     let mut sigs: Vec<TraitSigInfo> = Vec::new();
                     let mut first_spans: Vec<(String, Span)> = Vec::new();
                     for sig in t.sigs.iter() {
@@ -518,21 +528,22 @@ impl Checker {
             }
 
             if let Some(trait_def) = &trait_def {
-                let subst_map: Vec<(String, Ty)> = if !trait_def.generic_params.is_empty() {
-                    vec![(trait_def.generic_params[0].name.clone(), for_type.clone())]
-                } else {
-                    vec![]
-                };
-                for sig in trait_def.sigs.iter() {
-                    let exp_params: Vec<Ty> =
-                        sig.params.iter().map(|t| subst(t, &subst_map)).collect();
-                    let exp_ret = subst(&sig.ret, &subst_map);
-                    let found = resolved
-                        .iter()
-                        .find(|(method, _, _, _, _)| method.name.name == sig.name);
-                    match found {
-                        None => {
-                            self.emit_one(
+                if trait_def.generic_params.len() <= 1 {
+                    let subst_map: Vec<(String, Ty)> = if !trait_def.generic_params.is_empty() {
+                        vec![(trait_def.generic_params[0].name.clone(), for_type.clone())]
+                    } else {
+                        vec![]
+                    };
+                    for sig in trait_def.sigs.iter() {
+                        let exp_params: Vec<Ty> =
+                            sig.params.iter().map(|t| subst(t, &subst_map)).collect();
+                        let exp_ret = subst(&sig.ret, &subst_map);
+                        let found = resolved
+                            .iter()
+                            .find(|(method, _, _, _, _)| method.name.name == sig.name);
+                        match found {
+                            None => {
+                                self.emit_one(
                                 C_IMPL_SIGNATURE_MISMATCH,
                                 &decl.span,
                                 vec![format!(
@@ -543,31 +554,31 @@ impl Checker {
                                 "impl must implement every trait method with the exact trait signature",
                                 vec![sig.span.clone()],
                             );
-                        }
-                        Some((method, params, ret, effects, _)) => {
-                            let params_ok = params.len() == exp_params.len()
-                                && params
-                                    .iter()
-                                    .zip(exp_params.iter())
-                                    .all(|(a, b)| types_equal(a, b));
-                            let ret_ok = types_equal(ret, &exp_ret);
-                            let effects_ok = Self::effects_equal(effects, &sig.effects);
-                            if !(params_ok && ret_ok && effects_ok) {
-                                let exp_param_text: Vec<String> =
-                                    exp_params.iter().map(type_text).collect();
-                                let param_text: Vec<String> =
-                                    params.iter().map(type_text).collect();
-                                let sig_effects = if sig.effects.is_empty() {
-                                    "none".to_string()
-                                } else {
-                                    sig.effects.join(",")
-                                };
-                                let method_effects = if effects.is_empty() {
-                                    "none".to_string()
-                                } else {
-                                    effects.join(",")
-                                };
-                                self.emit_one(
+                            }
+                            Some((method, params, ret, effects, _)) => {
+                                let params_ok = params.len() == exp_params.len()
+                                    && params
+                                        .iter()
+                                        .zip(exp_params.iter())
+                                        .all(|(a, b)| types_equal(a, b));
+                                let ret_ok = types_equal(ret, &exp_ret);
+                                let effects_ok = Self::effects_equal(effects, &sig.effects);
+                                if !(params_ok && ret_ok && effects_ok) {
+                                    let exp_param_text: Vec<String> =
+                                        exp_params.iter().map(type_text).collect();
+                                    let param_text: Vec<String> =
+                                        params.iter().map(type_text).collect();
+                                    let sig_effects = if sig.effects.is_empty() {
+                                        "none".to_string()
+                                    } else {
+                                        sig.effects.join(",")
+                                    };
+                                    let method_effects = if effects.is_empty() {
+                                        "none".to_string()
+                                    } else {
+                                        effects.join(",")
+                                    };
+                                    self.emit_one(
                                     C_IMPL_SIGNATURE_MISMATCH,
                                     &method.name.span,
                                     vec![format!(
@@ -587,24 +598,25 @@ impl Checker {
                                     "impl method signature must match the trait signature after substituting the trait generic parameter with the impl for type",
                                     vec![sig.span.clone()],
                                 );
+                                }
                             }
                         }
                     }
-                }
-                for (method, _, _, _, _) in resolved.iter() {
-                    let declared = trait_def
-                        .sigs
-                        .iter()
-                        .any(|sig| sig.name == method.name.name);
-                    if !declared {
-                        self.emit_one(
-                            C_IMPL_SIGNATURE_MISMATCH,
-                            &method.name.span,
-                            vec!["no methods beyond the trait declaration".to_string()],
-                            method.name.name.clone(),
-                            "impl may only declare methods declared by the trait",
-                            vec![],
-                        );
+                    for (method, _, _, _, _) in resolved.iter() {
+                        let declared = trait_def
+                            .sigs
+                            .iter()
+                            .any(|sig| sig.name == method.name.name);
+                        if !declared {
+                            self.emit_one(
+                                C_IMPL_SIGNATURE_MISMATCH,
+                                &method.name.span,
+                                vec!["no methods beyond the trait declaration".to_string()],
+                                method.name.name.clone(),
+                                "impl may only declare methods declared by the trait",
+                                vec![],
+                            );
+                        }
                     }
                 }
             }

@@ -273,3 +273,33 @@ fn mono_non_generic_program_empty_specializations_and_default_caps() {
     assert!(json.ends_with("\"schema_version\":\"1.0\",\"specializations\":[]}"));
     assert!(result.specializations.is_empty());
 }
+
+#[test]
+fn record_param_two_record_literals_two_specializations() {
+    let result = check_profile(
+        "  record box[t] { item: t }
+  fn get[t] (b: box<t>) -> t effects none do
+    ret b.item
+  end
+  fn main () -> Int effects none do
+    let a: Int = get({ item: 1 })
+    let b: Text = get({ item: \"s\" })
+    ret a
+  end",
+        "{}",
+    );
+    assert!(result.ok, "expected ok, got {:?}", result.diagnostic_codes);
+    let record_ids: Vec<String> = result
+        .specializations
+        .iter()
+        .filter(|s| s.symbol == "themis.test.m/record#0")
+        .map(|s| s.identity.clone())
+        .collect();
+    assert_eq!(
+        record_ids,
+        vec![
+            "themis.test.m/record#0[Int]".to_string(),
+            "themis.test.m/record#0[Text]".to_string()
+        ]
+    );
+}

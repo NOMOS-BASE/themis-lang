@@ -476,3 +476,215 @@ fn diagnostics_sorted_by_span_and_code() {
         }
     }
 }
+
+#[test]
+fn record_param_accepts_record_literal() {
+    let src = module(
+        "  record box[t] { item: t }
+  fn get[t] (b: box<t>) -> t effects none do
+    ret b.item
+  end
+  fn main () -> Int effects none do
+    ret get({ item: 1 })
+  end",
+    );
+    assert_ok(&src);
+}
+
+#[test]
+fn record_param_rejects_wrong_field_type() {
+    assert_code(
+        "  record box[t] { item: t }
+  fn get[t] (b: box<t>) -> t effects none do
+    ret b.item
+  end
+  fn main () -> Int effects none do
+    let x: Int = get({ item: true })
+    ret x
+  end",
+        "TYP-MISMATCH",
+    );
+}
+
+#[test]
+fn record_param_nested_record_literal() {
+    let src = module(
+        "  record box[t] { item: t }
+  fn get[t] (b: box<t>) -> t effects none do
+    ret b.item
+  end
+  fn main () -> box<Int> effects none do
+    ret get({ item: { item: 2 } })
+  end",
+    );
+    assert_ok(&src);
+}
+
+#[test]
+fn record_param_conflicting_inference_preserved() {
+    assert_code(
+        "  fn pick[t] (a: t, b: t) -> t effects none do
+    ret a
+  end
+  fn main () -> Int effects none do
+    ret pick(1, true)
+  end",
+        "TYP-CONFLICTING-INFERENCE",
+    );
+}
+
+#[test]
+fn record_param_bound_structured_conflict() {
+    assert_code(
+        "  record box[t] { item: t }
+  fn pick[t] (a: t, b: box<t>) -> t effects none do
+    ret a
+  end
+  fn main () -> Int effects none do
+    let bb: box<Bool> = { item: true }
+    ret pick(1, bb)
+  end",
+        "TYP-CONFLICTING-INFERENCE",
+    );
+}
+
+#[test]
+fn record_pattern_structural_same_shape_accepted() {
+    let src = module(
+        "  record a { x: Int }
+  record b { x: Int }
+  fn f (p: a) -> Int effects none do
+    ret match p { b { x: q } -> q, _ -> 0 }
+  end",
+    );
+    assert_ok(&src);
+}
+
+#[test]
+fn record_pattern_foreign_field_pattern_mismatch() {
+    assert_code(
+        "  record a { x: Int }
+  record c { y: Int }
+  fn f (p: a) -> Int effects none do
+    ret match p { c { y: q } -> q, _ -> 0 }
+  end",
+        "TYP-PATTERN-MISMATCH",
+    );
+}
+
+#[test]
+fn record_pattern_field_absent_on_scrutinee_mismatch() {
+    assert_code(
+        "  record a { x: Int }
+  record d { x: Int, extra: Int }
+  fn f (p: a) -> Int effects none do
+    ret match p { d { extra: q } -> q, _ -> 0 }
+  end",
+        "TYP-PATTERN-MISMATCH",
+    );
+}
+
+#[test]
+fn record_pattern_undeclared_record_name_mismatch() {
+    assert_code(
+        "  record a { x: Int }
+  fn f (p: a) -> Int effects none do
+    ret match p { e { x: q } -> q, _ -> 0 }
+  end",
+        "TYP-PATTERN-MISMATCH",
+    );
+}
+
+#[test]
+fn record_pattern_irrefutable_ident_exhaustive() {
+    let src = module(
+        "  record rec { x: Int }
+  fn f (p: rec) -> Int effects none do
+    ret match p { rec { x: q } -> q }
+  end",
+    );
+    assert_ok(&src);
+}
+
+#[test]
+fn record_pattern_refutable_literal_non_exhaustive() {
+    assert_code(
+        "  record rec { x: Int }
+  fn f (p: rec) -> Int effects none do
+    ret match p { rec { x: 1 } -> 1 }
+  end",
+        "TYP-NON-EXHAUSTIVE-MATCH",
+    );
+}
+
+#[test]
+fn record_pattern_enum_field_variant_non_exhaustive() {
+    assert_code(
+        "  enum e { a, b }
+  record rec { y: e }
+  fn f (p: rec) -> Int effects none do
+    ret match p { rec { y: a } -> 1 }
+  end",
+        "TYP-NON-EXHAUSTIVE-MATCH",
+    );
+}
+
+#[test]
+fn trait_two_generic_params_arity_mismatch() {
+    let src = module(
+        "  trait conv [t, u] do
+    fn go (x: t) -> u effects none
+  end",
+    );
+    let r = check(&src);
+    assert!(!r.ok);
+    assert!(
+        r.diagnostic_codes
+            .contains(&"TYP-ARITY-MISMATCH".to_string()),
+        "got {:?}",
+        r.diagnostic_codes
+    );
+    let d = r
+        .diagnostics
+        .iter()
+        .find(|d| d.code == "TYP-ARITY-MISMATCH")
+        .expect("arity diagnostic");
+    assert!(
+        d.expected
+            .iter()
+            .any(|e| e.contains("[] or [one generic parameter]")),
+        "expected was {:?}",
+        d.expected
+    );
+    assert!(d.constraints.iter().any(|c| {
+        c == "V1 trait accepts at most one generic parameter (impl has a single for_type)"
+    }));
+}
+
+#[test]
+fn trait_two_generic_params_impl_only_arity() {
+    let src = module(
+        "  trait conv [t, u] do
+    fn go (x: t) -> u effects none
+  end
+  impl conv for Int do
+    fn go (x: Int) -> Text effects none do
+      ret \"s\"
+    end
+  end",
+    );
+    let r = check(&src);
+    assert!(!r.ok);
+    assert!(
+        r.diagnostic_codes
+            .contains(&"TYP-ARITY-MISMATCH".to_string()),
+        "got {:?}",
+        r.diagnostic_codes
+    );
+    assert!(
+        !r.diagnostic_codes
+            .contains(&"TYP-IMPL-SIGNATURE-MISMATCH".to_string()),
+        "got {:?}",
+        r.diagnostic_codes
+    );
+}
