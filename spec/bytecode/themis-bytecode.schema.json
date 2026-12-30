@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:themis:bytecode-container-schema:0.0.1",
+  "title": "Themis VM bytecode container framing projection, schema version 0.0.1",
+  "description": "Closed-world JSON Schema for the framing projection of a Themis VM bytecode container under THEMIS-BYTECODE-001 part 1 (format_version 0.0.1, schema_version 0.0.1). Every object rejects unknown fields. The projection carries the container magic, the two version fields, the header (module_id, generation_id, tir_hash tuple, provenance) and the length-delimited section list (tag, flags, length, payload_hex). The flags bitfield has one defined bit: bit 0 REQUIRED. Section tag 0 is reserved and never valid; tag 1 (module) is the required section and carries the REQUIRED bit; tags 2 (code) and 3 (debug) are optional and carry no flag bit; unassigned tags are either optional (ignored by length) or required (rejected by the container rules of THEMIS-BYTECODE-001 section 3). Semantic rules that JSON Schema cannot express (declared length equals the payload byte count, non-decreasing tag order, at most one copy of a tag, the required section present, the unknown-required rejection and the generation identity rules) are stated in THEMIS-BYTECODE-001 section 3 and checked by spec/bytecode/fixtures/check-fixtures.py. The projection is a fixture and review form; it is not the wire encoding of the container.",
+  "type": "object",
+  "required": [
+    "magic",
+    "format_version",
+    "schema_version",
+    "header",
+    "sections"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "magic": {
+      "const": "THEMISVM",
+      "description": "Container magic, eight ASCII characters; any other value is rejected (BC-MAGIC)."
+    },
+    "format_version": {
+      "const": "0.0.1",
+      "description": "Bytecode container format version the container requires; a reader rejects a format version it does not implement (BC-FORMAT-VERSION)."
+    },
+    "schema_version": {
+      "const": "0.0.1",
+      "description": "Schema version of the container header and section framing surface (BC-SCHEMA-VERSION)."
+    },
+    "header": {
+      "$ref": "#/$defs/header"
+    },
+    "sections": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/section"
+      },
+      "description": "Length-delimited sections in non-decreasing tag order; the required module section (tag 1) MUST appear exactly once."
+    }
+  },
+  "$defs": {
+    "non_empty_string": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version_string": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "payload_hex": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{2})*$"
+    },
+    "header": {
+      "type": "object",
+      "required": [
+        "module_id",
+        "generation_id",
+        "tir_hash",
+        "provenance"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "module_id": {
+          "$ref": "#/$defs/non_empty_string",
+          "description": "Stable module identifier of the module generation the container was produced from; equals the source TIR module_id."
+        },
+        "generation_id": {
+          "$ref": "#/$defs/non_empty_string",
+          "description": "Opaque generation identifier of the module generation the container was produced from (DR-ARCH-D13); equals the source TIR generation_id."
+        },
+        "tir_hash": {
+          "type": "object",
+          "required": [
+            "canonicalization_version",
+            "hash_algorithm",
+            "digest"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "canonicalization_version": {
+              "$ref": "#/$defs/version_string",
+              "description": "TIR canonical form version the digest was computed under (THEMIS-ARCH-LANG-001 section 7.2)."
+            },
+            "hash_algorithm": {
+              "enum": [
+                "sha-256",
+                "blake3"
+              ]
+            },
+            "digest": {
+              "$ref": "#/$defs/digest",
+              "description": "Lowercase hexadecimal digest of the canonical TIR hash input under hash_algorithm (SHA-256 and BLAKE3 digests are 64 lowercase hex characters)."
+            }
+          },
+          "description": "The tir_hash tuple of the source canonical TIR; a bare digest with no version tuple is rejected (BC-TIR-HASH-TUPLE)."
+        },
+        "provenance": {
+          "type": "object",
+          "required": [
+            "compiler_version"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "compiler_version": {
+              "$ref": "#/$defs/non_empty_string",
+              "description": "Version of the compiler that emitted the container."
+            },
+            "toolchain_pin": {
+              "$ref": "#/$defs/non_empty_string",
+              "description": "Pinned toolchain identifier of the producing compiler build; present when the compiler release record pins its toolchain."
+            }
+          },
+          "description": "Build provenance of the container; carries no validation authority."
+        }
+      }
+    },
+    "section": {
+      "type": "object",
+      "required": [
+        "tag",
+        "flags",
+        "length",
+        "payload_hex"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tag": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "Section tag from the v0.0.1 registry: 1 module (required), 2 code (optional), 3 debug (optional, strippable); 0 is reserved and every other value is an unassigned tag."
+        },
+        "flags": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "description": "Section flag bitfield; bit 0 (value 1) is REQUIRED and every other bit MUST be zero."
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Declared byte length of the payload; MUST equal the number of payload bytes present (BC-SECTION-LENGTH)."
+        },
+        "payload_hex": {
+          "$ref": "#/$defs/payload_hex",
+          "description": "Payload bytes as lowercase hexadecimal; the payload grammar belongs to part 2, except the strippable debug section fixed by THEMIS-BYTECODE-001 section 1.2."
+        }
+      },
+      "allOf": [
+        {
+          "not": {
+            "properties": {
+              "tag": {
+                "const": 0
+              }
+            },
+            "required": [
+              "tag"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "tag": {
+                "const": 1
+              }
+            },
+            "required": [
+              "tag"
+            ]
+          },
+          "then": {
+            "properties": {
+              "flags": {
+                "const": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "tag": {
+                "enum": [
+                  2,
+                  3
+                ]
+              }
+            },
+            "required": [
+              "tag"
+            ]
+          },
+          "then": {
+            "properties": {
+              "flags": {
+                "const": 0
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
