@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.0.25  
+**Version:** 0.0.26  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -799,3 +799,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | 0.0.23 | 30 December 2026 | PATCH: version header aligned to the 0.0.23 release set; no content change (identifier naming policy O-02 and string literal escape form O-03 recorded in the Language Design Specification and the grammar artifact). | THEMIS-ARCH-LANG-001 |
 | 0.0.24 | 30 December 2026 | PATCH: version header aligned to the 0.0.24 release set; no content change (SYN-NESTING-DEPTH diagnostic template recorded in the grammar artifact diagnostics registry). | THEMIS-ARCH-LANG-001 |
 | 0.0.25 | 30 December 2026 | PATCH: version header aligned to the 0.0.25 release set; no content change (canonical format prose errata in the grammar artifact). | THEMIS-ARCH-LANG-001 |
+| 0.0.26 | 30 December 2026 | PATCH: version header aligned to the 0.0.26 release set; no content change (diagnostics schema and code registry companion artifact published under `spec/diagnostics/`, record DR-LDS-D12). | THEMIS-ARCH-LANG-001 |

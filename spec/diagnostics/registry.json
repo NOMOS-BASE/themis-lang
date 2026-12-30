@@ -1,0 +1,266 @@
+{
+  "codes": [
+    {
+      "category": "budget",
+      "code": "BUDGET-CYCLE",
+      "severity": "error"
+    },
+    {
+      "category": "budget",
+      "code": "BUDGET-DEPTH-LIMIT",
+      "severity": "error"
+    },
+    {
+      "category": "budget",
+      "code": "BUDGET-FUEL-LIMIT",
+      "severity": "error"
+    },
+    {
+      "category": "budget",
+      "code": "BUDGET-OVERRIDE-UNBOUNDED",
+      "severity": "error"
+    },
+    {
+      "category": "budget",
+      "code": "BUDGET-TYPE-LENGTH-LIMIT",
+      "severity": "error"
+    },
+    {
+      "category": "coherence",
+      "code": "COH-GEN-OVERLAP",
+      "severity": "error"
+    },
+    {
+      "category": "coherence",
+      "code": "COH-ORPHAN",
+      "severity": "error"
+    },
+    {
+      "category": "coherence",
+      "code": "COH-OVERLAP",
+      "severity": "error"
+    },
+    {
+      "category": "monomorphization",
+      "code": "MONO-CYCLE",
+      "severity": "error"
+    },
+    {
+      "category": "monomorphization",
+      "code": "MONO-DEPTH-LIMIT",
+      "severity": "error"
+    },
+    {
+      "category": "monomorphization",
+      "code": "MONO-OVERRIDE-UNBOUNDED",
+      "severity": "error"
+    },
+    {
+      "category": "monomorphization",
+      "code": "MONO-SIZE-LIMIT",
+      "severity": "error"
+    },
+    {
+      "category": "monomorphization",
+      "code": "MONO-SPEC-LIMIT",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-ATOMIC-TIER-INVALID",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-DISALLOWED-TOKEN",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-DUPLICATE-FIELD",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-EXCLUDED-CONSTRUCT",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-EXPECTED-EXPR",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-EXPECTED-IDENT",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-EXPECTED-KEYWORD",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-EXPECTED-TOKEN",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-EXPECTED-TYPE",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-INVALID-ESCAPE",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-MISSING-EFFECTS",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-MISSING-TYPE-ANNOTATION",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-NESTING-DEPTH",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-NON-ASCII-CHARACTER",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-RESERVED-KEYWORD",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-UNEXPECTED-EOF",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-UNEXPECTED-TOKEN",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-UNTERMINATED-BLOCK",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-UNTERMINATED-STRING",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-ARITY-MISMATCH",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-ARRAY-SIZE",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-CONFLICTING-INFERENCE",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-DUPLICATE-DECL",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-EXPORT-INVALID",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-IMMUTABLE-ASSIGN",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-IMPL-SIGNATURE-MISMATCH",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-MISMATCH",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-MISSING-FIELD",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-NON-EXHAUSTIVE-MATCH",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-NOT-CALLABLE",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-NOT-CONSTANT",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-OPERATOR-MISMATCH",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-PATTERN-MISMATCH",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-RETURN-MISMATCH",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-TRAIT-BOUND-NOT-SATISFIED",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-UNKNOWN-FIELD",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-UNKNOWN-NAME",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-UNKNOWN-TYPE",
+      "severity": "error"
+    },
+    {
+      "category": "type",
+      "code": "TYP-UNRESOLVED-INFERENCE",
+      "severity": "error"
+    }
+  ],
+  "registry_version": "0.0.1",
+  "schema_version": "1.0"
+}

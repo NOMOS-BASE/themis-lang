@@ -25,6 +25,41 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.26] - 2026-12-30
+
+Companion artifact release for the diagnostics schema and the diagnostic code registry. `spec/diagnostics/` publishes the versioned JSON diagnostics schema and the additive-only code registry decided by DR-LDS-D12, covering 52 codes across the five categories; no grammar production, terminal, keyword, punctuation token, canonical rule, conformance suite, golden corpus text or hash changed, and no decision row changed.
+
+### Added
+
+- `spec/diagnostics/themis-diagnostics-registry.md` (Document ID THEMIS-DIAG-REG-001, version 0.0.1): the diagnostics schema (`schema_version` 1.0), the envelope field list (syntax and span rules owned by `spec/grammar/diagnostics.md` §1 and §2), the closed `severity` enumeration `{error, warning, info, hint}`, the closed `category` enumeration `{syntax, type, coherence, budget, monomorphization}`, the four-grade remediation applicability `{MachineApplicable, MaybeIncorrect, HasPlaceholders, Unspecified}` with only `MachineApplicable` auto-applied, the additive-only registry rule, the registry table `code | category | severity | title | emitted by`, the conformance-ID to code map for DR-LDS-O04, DR-LDS-O11, DR-LDS-O12, DR-LDS-D12 and DR-LDS-O14, and a revision-history row.
+- `spec/diagnostics/registry.json`: the machine-readable registry with 52 codes sorted by code (`registry_version` 0.0.1, `schema_version` 1.0), each entry carrying `category`, `code` and `severity` `error`; the code set is the 19 syntax templates of `spec/grammar/diagnostics.md` plus 33 codes for `type` (20), `coherence` (3), `budget` (5) and `monomorphization` (5) used by the later stages.
+
+### Changed
+
+- `spec/documentation-index.md`: added the diagnostics schema and code registry companion artifact row to §1.1 and the `spec/diagnostics/` entry to §1.2; §10 and §11 record the change; version header, release-set line and §1 inventory aligned to 0.0.26.
+- `spec/grammar/` at version 0.0.26: the five grammar artifact headers aligned to the 0.0.26 release set; `conformance.json` carries `schema_version` 0.0.26 with the suite definitions unchanged; `diagnostics.md` notes in its revision history that its 19 syntax templates are registry rows of THEMIS-DIAG-REG-001; no grammar production, terminal, keyword or punctuation token changed.
+- `spec/language/themis-language-design-spec.md` §3.4 grammar artifact version reference aligned to 0.0.26; `spec/compatibility/versioning-policy.md` §0 and §4 record the grammar artifact version 0.0.26 and the diagnostics companion artifact; revision histories add 0.0.26.
+- `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` aligned to release set 0.0.26; `README.md` release-set version references aligned to 0.0.26. The decision register is unchanged: 75 DECIDED and 1 OPEN rows.
+- The `Version` headers of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.26 with no content change except the Architecture and Translation revision-history rows.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.26 |
+| Date | 2026-12-30 |
+| Change class | PATCH (compatible, additive companion artifact) |
+| Approval | maintainer |
+
+- Release-set version: 0.0.26. Date: 2026-12-30.
+- Change class: PATCH (compatible). A new normative companion artifact is published with its own version 0.0.1; the registry is additive-only and no existing code is removed or renamed.
+- Incompatible changes: none. No grammar production, terminal, keyword, punctuation allowlist, typing rule, canonical rule, diagnostic template or conformance suite changed; no decision value or decision status changed; the decision register remains 75 DECIDED and 1 OPEN rows.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/diagnostics/themis-diagnostics-registry.md` (THEMIS-DIAG-REG-001, version 0.0.1), `spec/diagnostics/registry.json`, `spec/grammar/themis-grammar-v1.md` (THEMIS-GRAMMAR-001), `spec/grammar/canonical-format.md` (THEMIS-GRAMMAR-CANON-001), `spec/grammar/conformance.md` (THEMIS-GRAMMAR-CONF-001), `spec/grammar/conformance.json`, `spec/grammar/diagnostics.md` (THEMIS-GRAMMAR-DIAG-001), `spec/grammar/grammar-reference.md` (THEMIS-GRAMMAR-REF-001), `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001), `spec/documentation-index.md` (THEMIS-INDEX-001) and `spec/compatibility/versioning-policy.md` (THEMIS-VERSION-001). The `Version` headers of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.26.
+- Conformance test IDs and acceptance criteria: the diagnostics schema and registry conformance IDs `DIAG-SCHEMA-01`, `DIAG-REG-01`, `DIAG-ENUM-01`, `DIAG-REMED-01` and `DIAG-SNAP-01` of DR-LDS-D12, the coherence IDs of DR-LDS-O04, the budget IDs of DR-LDS-O11 and the monomorphization IDs of DR-LDS-O12 map to registry codes as recorded in §3 of THEMIS-DIAG-REG-001; the Stage 0 grammar suites are unchanged. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: none; no row opened, closed or changed.
+- Approval: approver role `maintainer`.
+
 ## [0.0.25] - 2026-12-30
 
 Errata release for the canonical format description. The prose of `spec/grammar/canonical-format.md` section 2 contradicted the canonical printer and the golden corpus on two whitespace and layout rules; the prose is corrected to match the accepted canonical text. No canonical rule, grammar production, terminal, keyword, punctuation token, diagnostic template, conformance suite, golden corpus text or hash changed, and no decision row changed.

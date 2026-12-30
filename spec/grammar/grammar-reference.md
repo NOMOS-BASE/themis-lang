@@ -1,7 +1,7 @@
 # Grammar reference — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-REF-001  
-**Version:** 0.0.25  
+**Version:** 0.0.26  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md), prompt budget §6.2)  
