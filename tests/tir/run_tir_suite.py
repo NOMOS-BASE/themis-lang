@@ -31,7 +31,12 @@ GROUPS = ("roundtrip", "unsupported", "negative")
 PACKAGES = ("themis-tir-lower", "themis-tir", "themis-tir-check", "themis-parser")
 BINARIES = ("themis-lower", "themis-print", "themis-parse")
 EXPECTED_KEYS = ("ok", "roundtrip", "unsupported")
-ALLOWED_VERSIONS = ("0.0.2", "0.0.3")
+# The expected version pair is read from the schema artifact instead of a
+# hardcoded allowlist: the old ("0.0.2", "0.0.3") tuple broke every fixture
+# when the schema bumped 0.0.2 -> 0.0.5.
+SCHEMA_SPEC = "spec/tir/themis-tir-schema.md"
+SCHEMA_VERSION_RE = re.compile(r"^\*\*Schema version:\*\*\s*(\S+)\s*$", re.MULTILINE)
+CANONICAL_VERSION_RE = re.compile(r"^\*\*Canonical form version:\*\*\s*(\S+)\s*$", re.MULTILINE)
 CODE_LINE_RE = re.compile(r"^([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+):")
 TIR_CODE_RE = re.compile(r"^(TIR-[0-9]+)\b")
 UNSUPPORTED_CONSTRUCTS = ("load", "unload")
@@ -39,6 +44,31 @@ UNSUPPORTED_CONSTRUCTS = ("load", "unload")
 
 def repo_root() -> Path:
     return Path(__file__).resolve().parent.parent.parent
+
+
+def load_spec_versions(root: Path) -> tuple[str, str]:
+    """Return (schema version, canonical form version) from the TIR spec.
+
+    The spec artifact is the single source of truth; a missing or unreadable
+    artifact is a hard failure (no silent fallback to an old version tuple).
+    """
+    path = root / SCHEMA_SPEC
+    try:
+        body = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise SystemExit("FAIL: cannot read TIR schema spec %s: %s" % (path, exc))
+    schema = SCHEMA_VERSION_RE.search(body)
+    canonical = CANONICAL_VERSION_RE.search(body)
+    missing = []
+    if schema is None:
+        missing.append("Schema version")
+    if canonical is None:
+        missing.append("Canonical form version")
+    if missing:
+        raise SystemExit(
+            "FAIL: %s has no %s header line" % (SCHEMA_SPEC, " / ".join(missing))
+        )
+    return schema.group(1), canonical.group(1)
 
 
 def find_cargo() -> str:
@@ -148,7 +178,9 @@ def lower_cmd(lower_bin: Path, mode: str, revision: str, source: Path, profile: 
     return cmd
 
 
-def check_positive(binaries: dict[str, Path], group: str, case: Path, expected: dict) -> list[str]:
+def check_positive(
+    binaries: dict[str, Path], group: str, case: Path, expected: dict, versions: tuple[str, str]
+) -> list[str]:
     failures: list[str] = []
     source = case / "main.themis"
     if not source.exists():
@@ -174,14 +206,16 @@ def check_positive(binaries: dict[str, Path], group: str, case: Path, expected: 
     except Exception as exc:  # noqa: BLE001
         return failures + ["tir_json is not JSON: %s" % exc]
     schema_version = document.get("tir_schema_version")
-    if schema_version not in ALLOWED_VERSIONS:
+    expected_schema, expected_canonical = versions
+    if schema_version != expected_schema:
         failures.append(
-            "tir_schema_version expected one of %s, got %r" % (ALLOWED_VERSIONS, schema_version)
+            "tir_schema_version expected %r from %s, got %r"
+            % (expected_schema, SCHEMA_SPEC, schema_version)
         )
-    if document.get("canonical_form_version") != schema_version:
+    if document.get("canonical_form_version") != expected_canonical:
         failures.append(
-            "canonical_form_version expected %r, got %r"
-            % (schema_version, document.get("canonical_form_version"))
+            "canonical_form_version expected %r from %s, got %r"
+            % (expected_canonical, SCHEMA_SPEC, document.get("canonical_form_version"))
         )
     if document.get("source_revision") != revision:
         failures.append("source_revision expected %r, got %r" % (revision, document.get("source_revision")))
@@ -201,10 +235,10 @@ def check_positive(binaries: dict[str, Path], group: str, case: Path, expected: 
         hash_record = json.loads(hout1.decode("utf-8"))
     except Exception as exc:  # noqa: BLE001
         return failures + ["hash record is not JSON: %s" % exc]
-    if hash_record.get("canonicalization_version") != schema_version:
+    if hash_record.get("canonicalization_version") != expected_canonical:
         failures.append(
-            "hash record canonicalization_version expected %r, got %r"
-            % (schema_version, hash_record.get("canonicalization_version"))
+            "hash record canonicalization_version expected %r from %s, got %r"
+            % (expected_canonical, SCHEMA_SPEC, hash_record.get("canonicalization_version"))
         )
     if hash_record.get("hash_algorithm") != "sha-256":
         failures.append("hash_algorithm expected sha-256, got %r" % hash_record.get("hash_algorithm"))
@@ -451,6 +485,8 @@ def check_negative_document(binaries: dict[str, Path], group: str, case: Path, e
 def main() -> int:
     root = repo_root()
     tir_dir = Path(__file__).resolve().parent
+    versions = load_spec_versions(root)
+    print("TIR versions from %s: schema=%s canonical=%s" % (SCHEMA_SPEC, versions[0], versions[1]))
     release = build_binaries(root)
     binaries = {name: release / name for name in BINARIES}
     tir_check = release / "themis-tir-check"
@@ -478,7 +514,7 @@ def main() -> int:
             failed.append((group, case.name, ["expected.json missing keys: %s" % missing]))
             continue
         if expected.get("ok"):
-            problems = check_positive(binaries, group, case, expected)
+            problems = check_positive(binaries, group, case, expected, versions)
         elif "document" in expected:
             problems = check_negative_document(binaries, group, case, expected)
         else:

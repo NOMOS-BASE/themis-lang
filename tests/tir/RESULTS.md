@@ -2,52 +2,45 @@
 
 ## Recorded run
 
-- Code HEAD under test: `870af32` (`fix(typeck): dispatch targets exported fn names only`)
+- Code HEAD under test: `00dbc44` (`docs(architecture): close OD-03, OD-05, OD-09, OD-10 and OD-11 to match decision records`) with the runner fix in this commit (`test(tir): derive expected TIR versions from the schema artifact`); fixtures and compiler sources unchanged
 - Command: `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/tir/run_tir_suite.py`
-- Invocation directories: repository root and `/tmp` (two consecutive runs,
-  identical summary and identical failure list)
+- Invocation directories: repository root and a scratch directory outside the
+  repository (two consecutive runs, identical output, both exit 0)
 - Fixture count: 46 (`find tests/tir -name expected.json | wc -l` = 46)
+- Expected versions: read dynamically from `spec/tir/themis-tir-schema.md` at
+  run time (`schema=0.0.5 canonical=0.0.5` on this run); the runner no longer
+  hardcodes the old 0.0.2/0.0.3 allowlist, so a schema bump needs no runner
+  edit. A missing or unreadable schema artifact or missing header line aborts
+  the run with a `FAIL:` message.
 
 ## Group summary
 
 | Group | Fixtures | Pass | Fail |
 |---|---|---|---|
-| roundtrip | 28 | 6 | 22 |
+| roundtrip | 28 | 28 | 0 |
 | unsupported | 2 | 2 | 0 |
 | negative | 16 | 16 | 0 |
-| total | 46 | 24 | 22 |
+| total | 46 | 46 | 0 |
 
-The runner exits 1: `FAILED 22 of 46 fixtures`. The suite is authored to the
-lossless round-trip target (TIR schema 0.0.3) and is expected to be red until
-the schema 0.0.3 and lossless lower/print changes land.
+The runner exits 0 and prints `ALL 46 FIXTURES PASS`.
 
-## Passing roundtrip fixtures (6)
+## Roundtrip fixtures (28)
 
-The six passing roundtrip fixtures are `array_literal`, `atomic_expr`,
-`capability_grant`, `let_mut_assign`, `scope_shadow` and `let_inferred`
-(canonical text assertion disabled for `let_inferred`; TIR byte, digest and
-symbol identity round trip asserted). None of them uses a named parameter,
-record alias, payload binder or record pattern. Both unsupported fixtures and
-all 16 negative fixtures pass.
+All 28 roundtrip fixtures pass under TIR schema 0.0.5: lower `--json` twice is
+byte-identical, `--hash` twice is identical, the document version pair equals
+the spec pair, `tir-check --document` exits 0, `themis-print` output is
+canonical and equals `themis-parse --canonical main.themis`, re-lowering the
+printed ANS gives byte-identical TIR and the same digest, and TIR symbol IDs
+match the parser declaration symbols (with `symbols` and `specializations`
+compared when present). `roundtrip/let_inferred` keeps `canonical_text: false`
+because the printer materializes inferred `let` types; its TIR byte, digest and
+symbol identity checks pass.
 
-## Failing roundtrip fixtures (22) and root causes
+## Unsupported fixtures (2)
 
-All 22 failures are deterministic and reproduce identical output on both runs.
-
-| Root cause | Fixtures |
-|---|---|
-| Function argument names lost in TIR 0.0.2; printer synthesizes `p0`, `p1` | `atomic_relaxed`, `atomic_seq`, `borrow_immutable`, `borrow_mut`, `const_ref`, `dispatch_export`, `enum_catchall`, `enum_many_variants`, `enum_payload_match`, `export_version`, `generic_fn_specializations`, `if_expr`, `literals_float_text_bytes`, `move_linear`, `nested_if_match`, `prims_binop_not`, `record_literal_field`, `scope_region_alloc`, `trait_impl`, `tuple` (20 fixtures; `enum_payload_match` also loses payload binder names `n`, `a`, `b`) |
-| Named record aliases normalized to structural records; generic alias type arguments lost and specialization identity lost on re-lower (TIR bytes and digest differ) | `generic_record` (`box<Int>` prints as `record { item: Int }`; `specializations` `record#0[i64]` is lost on re-lower; hash differs) |
-| Record pattern lowered to a wildcard catch-all; record pattern switch with binders rejected by the TIR validator | `record_pattern` (`themis-lower` exits 2, TIR-22 `at most one catch-all arm is allowed`) |
-
-`roundtrip/let_inferred` passes its TIR byte/digest/symbol checks; printer
-materializes inferred `let` types (`let x = 1` prints `let x: Int = 1`), so
-canonical text identity is not asserted for that fixture (`canonical_text:
-false` in its `expected.json`).
-
-Determinism observations: for every fixture where `themis-lower` succeeds,
-two runs produce byte-identical TIR JSON and identical `--hash` records; for
-every check-fail fixture two runs produce identical stderr and empty stdout.
+`unsupported/load` and `unsupported/unload` pass: the `unsupported_construct`
+marker is present, carries construct `load`/`unload` with unit type and the
+expected `source_text`, and the document round trips under 0.0.5.
 
 ## Negative fixtures (16)
 
@@ -63,12 +56,25 @@ every check-fail fixture two runs produce identical stderr and empty stdout.
   (BUDGET-FUEL-LIMIT), `dispatch_non_exported` (TYP-UNKNOWN-NAME).
 - 4 negative TIR documents: `tir_doc_block_args_mismatch` (TIR-22),
   `tir_doc_unsupported_construct_bad` (TIR-21), `tir_doc_metadata_missing`
-  (TIR-21), `tir_doc_coverage_missing` (TIR-20).
+  (TIR-21), `tir_doc_coverage_missing` (TIR-20). The tracked `document.json`
+  files were generated under 0.0.2, so the runner applies the schema-neutral
+  `mutation` to the current 0.0.5 lowering output; if a tracked file ever
+  matches the current schema version it is used as-is.
+
+## Version source check
+
+A mismatch probe validated the dynamic check: when the schema artifact is
+temporarily set to 0.0.9 while the compiler still emits 0.0.5, the runner
+prints `TIR versions from spec/tir/themis-tir-schema.md: schema=0.0.9
+canonical=0.0.9` and fails 30 of 46 fixtures with
+`tir_schema_version expected '0.0.9' from spec/tir/themis-tir-schema.md, got
+'0.0.5'` (plus the canonical form and hash canonicalization version lines);
+missing spec file and missing header lines both raise `FAIL:` immediately.
 
 ## Related checks
 
 - `python3 scripts/tir_ref.py verify-dir spec/tir/fixtures`:
-  `verify-dir: 28 fixtures verified, 14 negative fixtures rejected, 0 failures`
+  `verify-dir: 36 fixtures verified, 24 negative fixtures rejected, 0 failures`
 - `python3 scripts/check-docs.py`: `11/11 rules passed, 0 failed, 0 warnings`
 
 ## Replay

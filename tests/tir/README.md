@@ -23,8 +23,9 @@ tests/tir/FEATURE-MAP.md                   construct and exit-criteria map
 Groups:
 
 - `roundtrip/`: lowering succeeds and the round trip is lossless under the
-  target TIR schema 0.0.3 (function argument names, named record aliases with
-  type arguments, variant payload binder names and record-pattern switches).
+  current TIR schema version (function argument names, named record aliases
+  with type arguments, variant payload binder names and record-pattern
+  switches).
 - `unsupported/`: module-level `load "path"` and `unload NAME` lower to the
   declared `unsupported_construct` marker with the exact `source_text`.
 - `negative/`: ANS programs that fail the type checker or budget checks (exit
@@ -53,10 +54,15 @@ Required keys: `ok`, `roundtrip`, `unsupported` (booleans). Optional keys:
 `themis-tir-lower`, `themis-tir`, `themis-tir-check` and `themis-parser` with
 `cargo build --release`, then for every fixture:
 
-1. `themis-lower --json --source-revision <fixed> main.themis` twice is
-   byte-identical, and `themis-lower --hash` twice is identical; the digest
-   record names `sha-256`, the document version tuple and a 64-character hex
-   digest.
+1. The expected version pair is read from the normative artifact
+   `spec/tir/themis-tir-schema.md` (the `**Schema version:**` and
+   `**Canonical form version:**` header lines); a missing or unreadable
+   artifact aborts the run with a `FAIL:` message instead of a silent
+   fallback. `themis-lower --json --source-revision <fixed> main.themis` twice
+   is byte-identical, and `themis-lower --hash` twice is identical; the digest
+   record names `sha-256`, the canonical form version from the spec and a
+   64-character hex digest; the document `tir_schema_version` and
+   `canonical_form_version` must equal the spec pair.
 2. `tir-check --document <tir>` exits 0.
 3. `themis-print <tir>` exits 0 and its canonical ANS equals
    `themis-parse --canonical main.themis` (when `canonical_text` is true), and
