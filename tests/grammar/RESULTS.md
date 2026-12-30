@@ -46,7 +46,7 @@ Exit code 0.
 | Suite | Count | Pass condition met |
 |---|---|---|
 | GX-CON-POS-01 | 130 inputs (120 corpus modules + 4 samples + 6 naming witnesses) | every input ok, zero diagnostics, non-empty symbols |
-| GX-CON-NEG-01 | 124 reject inputs (96 malformed + 16 seeded defects + 7 C2 rejects + 5 invalid escapes) | every input rejected with a diagnostics.md template code, schema 1.0 / error / syntax envelope, non-empty expected/actual/rendered and valid span |
+| GX-CON-NEG-01 | 124 reject inputs (96 malformed + 16 seeded defects + 7 C2 rejects + 5 invalid escapes) | every input rejected with a diagnostics.md template code, schema version read from `spec/diagnostics/registry.json` (`1.1` at this run) / error / syntax envelope, non-empty expected/actual/rendered and valid span |
 | GX-CON-AMB-01 | 2 probes (`store seq h 1 add 2`, `cas seq h 0 1 add 2`) | parse ok, zero diagnostics, two runs identical canonical and symbols |
 | GX-CON-RT-01 | 130 inputs (same positive set) | parse -> canonical -> re-parse ok, canonical idempotent, symbol (kind, name, parent) identity preserved |
 | GX-CON-CAN-01 | 130 inputs (same positive set) | two parses identical (canonical + symbols), canonical ASCII-only, one trailing LF, no trailing CR or trailing space, canonical idempotent |

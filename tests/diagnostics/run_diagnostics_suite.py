@@ -129,6 +129,16 @@ def load_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def load_single_snapshot(path: Path) -> tuple[dict | None, list[str]]:
+    snapshot = load_json(path)
+    if not isinstance(snapshot, dict) or "code" not in snapshot or "diagnostics" in snapshot:
+        return None, [
+            "snapshot %s must be one diagnostic JSON object with top-level code and"
+            " no wrapper (section 6.1)" % path.relative_to(ROOT)
+        ]
+    return snapshot, []
+
+
 def sort_key(diag: dict):
     span = diag["span"]
     return (
@@ -232,15 +242,11 @@ class Suite:
         if not snapshot_path.exists():
             errors.append("missing snapshot %s" % snapshot_path.relative_to(ROOT))
             return errors
-        snapshot = load_json(snapshot_path)
-        if isinstance(snapshot, dict) and "diagnostics" in snapshot:
-            if snapshot.get("schema_version") != "1.1":
-                errors.append("snapshot document schema_version must be 1.1")
-            want = sorted(snapshot["diagnostics"], key=sort_key)
-        else:
-            want = [snapshot]
-        if not want:
-            errors.append("snapshot is empty")
+        snapshot, snapshot_errors = load_single_snapshot(snapshot_path)
+        if snapshot_errors:
+            errors.extend(snapshot_errors)
+            return errors
+        want = [snapshot]
         for diag in picked:
             if diag.get("category") != category:
                 errors.append("emitted category %r != %s" % (diag.get("category"), category))
@@ -399,9 +405,9 @@ class Suite:
     def check_lsp(self, category: str, code: str) -> list[str]:
         errors: list[str] = []
         snapshot_rel = "tests/diagnostics/snapshots/%s/%s.json" % (category, code)
-        original = load_json(ROOT / snapshot_rel)
-        if isinstance(original, dict) and "diagnostics" in original:
-            return ["round-trip snapshot %s is a wrapper document" % code]
+        original, snapshot_errors = load_single_snapshot(ROOT / snapshot_rel)
+        if snapshot_errors:
+            return snapshot_errors
         argv = [
             str(self.binaries["themis-diag"]),
             "project",
@@ -504,9 +510,9 @@ class Suite:
     def check_sarif(self, category: str, code: str) -> list[str]:
         errors: list[str] = []
         snapshot_rel = "tests/diagnostics/snapshots/%s/%s.json" % (category, code)
-        original = load_json(ROOT / snapshot_rel)
-        if isinstance(original, dict) and "diagnostics" in original:
-            return ["round-trip snapshot %s is a wrapper document" % code]
+        original, snapshot_errors = load_single_snapshot(ROOT / snapshot_rel)
+        if snapshot_errors:
+            return snapshot_errors
         argv = [
             str(self.binaries["themis-diag"]),
             "project",

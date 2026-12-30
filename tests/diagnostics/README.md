@@ -34,12 +34,12 @@ Each case file is JSON with:
 
 ## Snapshot files
 
-A snapshot for a code emitted once by its command is one full internal
-diagnostic object in schema `1.1` including `rendered`, with sorted keys. When
-one command emits more than one diagnostic with the same code (for example the
-two non-ASCII byte reports of `SYN-NON-ASCII-CHARACTER`), the snapshot is a
-document `{"schema_version":"1.1","diagnostics":[...]}` with entries sorted by
-span and code. The comparison is deep-equal on parsed JSON values.
+Per `spec/diagnostics/themis-diagnostics-registry.md` section 6.1, a snapshot is
+exactly one full internal diagnostic object in schema `1.1` including
+`rendered`, with sorted keys; there is no wrapper document. Every case triggers
+exactly one diagnostic for its code, and the runner fails when a snapshot is
+not one diagnostic object or when the regenerated diagnostics differ from it.
+The comparison is deep-equal on parsed JSON values.
 
 ## Library-only codes
 

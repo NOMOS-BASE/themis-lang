@@ -23,6 +23,17 @@ def repo_root() -> Path:
     return Path(__file__).resolve().parent.parent.parent
 
 
+def expected_schema_version(root: Path) -> str:
+    path = root / "spec" / "diagnostics" / "registry.json"
+    try:
+        version = json.loads(path.read_text(encoding="utf-8"))["schema_version"]
+    except (OSError, ValueError, KeyError) as exc:
+        raise SystemExit("FAIL: cannot read schema_version from %s: %s" % (path, exc))
+    if not isinstance(version, str) or not version:
+        raise SystemExit("FAIL: invalid schema_version in %s" % path)
+    return version
+
+
 def find_cargo() -> str:
     found = shutil.which("cargo")
     if found:
@@ -77,7 +88,7 @@ def run_once(binary: Path, case_dir: Path) -> tuple[int, bytes, bytes]:
     return proc.returncode, proc.stdout, proc.stderr
 
 
-def check_fixture(binary: Path, case_dir: Path) -> list[str]:
+def check_fixture(binary: Path, case_dir: Path, want_schema: str) -> list[str]:
     failures: list[str] = []
     expected = json.loads((case_dir / "expected.json").read_text(encoding="utf-8"))
     sources = sorted(p.name for p in case_dir.glob("*.themis"))
@@ -108,8 +119,10 @@ def check_fixture(binary: Path, case_dir: Path) -> list[str]:
         ))
         return failures
 
-    if document.get("schema_version") != "1.0":
-        failures.append("schema_version expected 1.0, got %r" % document.get("schema_version"))
+    if document.get("schema_version") != want_schema:
+        failures.append(
+            "schema_version expected %s, got %r" % (want_schema, document.get("schema_version"))
+        )
     if document.get("ok") != expected["ok"]:
         failures.append("ok expected %r, got %r" % (expected["ok"], document.get("ok")))
 
@@ -145,6 +158,7 @@ def main() -> int:
     root = repo_root()
     type_dir = Path(__file__).resolve().parent
     binary = build_check(root)
+    want_schema = expected_schema_version(root)
     fixtures = list_fixtures(type_dir)
     if not fixtures:
         print("FAIL: no fixtures found under %s" % type_dir)
@@ -155,7 +169,7 @@ def main() -> int:
     failed: list[tuple[str, str, list[str]]] = []
     for group, case_dir in fixtures:
         counts[group] = counts.get(group, 0) + 1
-        problems = check_fixture(binary, case_dir)
+        problems = check_fixture(binary, case_dir, want_schema)
         if problems:
             failed.append((group, case_dir.name, problems))
         else:

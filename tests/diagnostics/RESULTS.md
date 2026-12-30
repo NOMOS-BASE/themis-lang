@@ -2,8 +2,8 @@
 
 ## Recorded run
 
-- Code HEAD under test: `9320f91` (`feat(diag): add lossless LSP and SARIF
-  adapters and runtime-check records`) with this suite in the same tree
+- Code HEAD under test: `1bdce6a` (`fix(parser): add schema_version to
+  themis-parse json documents`) with this suite in the same tree
 - Commands:
 
 ```
@@ -68,5 +68,11 @@ The runner exits 0 and prints `ALL 84 CASES PASS`.
   (`examples` array), not a single diagnostic, so it is checked in Python and
   four full diagnostics built from its examples are validated with
   `themis-diag validate`.
-- `SYN-NON-ASCII-CHARACTER` has two diagnostics because the fixture contains
-  one two-byte UTF-8 character; its snapshot is a `diagnostics` document.
+- Every snapshot is exactly one schema `1.1` diagnostic JSON object, per
+  `spec/diagnostics/themis-diagnostics-registry.md` section 6.1: no wrapper
+  document. The runner fails when a snapshot is not one diagnostic object.
+- `SYN-NON-ASCII-CHARACTER` uses `tests/diagnostics/fixtures/non_ascii_single.themis`,
+  which holds exactly one non-ASCII byte (0xC3), so the parser reports exactly
+  one diagnostic and the snapshot is that one diagnostic object. The lexer is
+  byte-oriented and reports one diagnostic per non-ASCII byte, so a multi-byte
+  UTF-8 character emits one diagnostic per byte.

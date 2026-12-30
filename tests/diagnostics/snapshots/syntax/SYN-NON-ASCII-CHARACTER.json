@@ -1,57 +1,26 @@
 {
-  "diagnostics": [
-    {
-      "actual": "U+00C3 byte 0xC3",
-      "category": "syntax",
-      "code": "SYN-NON-ASCII-CHARACTER",
-      "constraints": [
-        "source is ASCII-only"
-      ],
-      "expected": [
-        "ASCII character (0x00 to 0x7F)"
-      ],
-      "related": [],
-      "remediation": null,
-      "rendered": "line 3:9: SYN-NON-ASCII-CHARACTER: expected ASCII character (0x00 to 0x7F), found U+00C3 byte 0xC3",
-      "schema_version": "1.1",
-      "severity": "error",
-      "span": {
-        "end_byte": 107,
-        "end_col": 10,
-        "end_line": 3,
-        "file": "main",
-        "start_byte": 106,
-        "start_col": 9,
-        "start_line": 3
-      },
-      "subject": null
-    },
-    {
-      "actual": "U+00A9 byte 0xA9",
-      "category": "syntax",
-      "code": "SYN-NON-ASCII-CHARACTER",
-      "constraints": [
-        "source is ASCII-only"
-      ],
-      "expected": [
-        "ASCII character (0x00 to 0x7F)"
-      ],
-      "related": [],
-      "remediation": null,
-      "rendered": "line 3:10: SYN-NON-ASCII-CHARACTER: expected ASCII character (0x00 to 0x7F), found U+00A9 byte 0xA9",
-      "schema_version": "1.1",
-      "severity": "error",
-      "span": {
-        "end_byte": 108,
-        "end_col": 11,
-        "end_line": 3,
-        "file": "main",
-        "start_byte": 107,
-        "start_col": 10,
-        "start_line": 3
-      },
-      "subject": null
-    }
+  "actual": "U+00C3 byte 0xC3",
+  "category": "syntax",
+  "code": "SYN-NON-ASCII-CHARACTER",
+  "constraints": [
+    "source is ASCII-only"
   ],
-  "schema_version": "1.1"
+  "expected": [
+    "ASCII character (0x00 to 0x7F)"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:9: SYN-NON-ASCII-CHARACTER: expected ASCII character (0x00 to 0x7F), found U+00C3 byte 0xC3",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 107,
+    "end_col": 10,
+    "end_line": 3,
+    "file": "main",
+    "start_byte": 106,
+    "start_col": 9,
+    "start_line": 3
+  },
+  "subject": null
 }

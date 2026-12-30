@@ -1,5 +1,5 @@
 module M id "diag.fixture" generation 1 aliasing tree_borrows do
   fn f () -> Int effects none do
-    ret Ã©
+    ret Ã
   end
 end

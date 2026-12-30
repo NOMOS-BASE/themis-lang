@@ -60,6 +60,17 @@ def load_templates() -> set[str]:
     return set(re.findall(r"^\| (SYN-[A-Z0-9-]+) \|", text, re.MULTILINE))
 
 
+def load_schema_version() -> str:
+    path = ROOT / "spec" / "diagnostics" / "registry.json"
+    try:
+        version = json.loads(path.read_text(encoding="utf-8"))["schema_version"]
+    except (OSError, ValueError, KeyError) as exc:
+        raise SystemExit("schema_version unreadable from %s: %s" % (path, exc))
+    if not isinstance(version, str) or not version:
+        raise SystemExit("invalid schema_version in %s" % path)
+    return version
+
+
 def run_cli(binary: Path, path: Path) -> dict:
     proc = subprocess.run(
         [str(binary), "--json", "--canonical", str(path)],
@@ -136,7 +147,8 @@ def suite_positive(binary: Path) -> tuple[bool, dict, list[str]]:
     return passed, {"inputs": len(inputs), "parsed_ok": ok_count}, failures
 
 
-def suite_negative(binary: Path, templates: set[str]) -> tuple[bool, dict, list[str], list[str]]:
+def suite_negative(binary: Path, templates: set[str],
+                   schema_version: str) -> tuple[bool, dict, list[str], list[str]]:
     reject_groups = [
         ("malformed", sorted(CASES.glob("negative/malformed/*.themis"))),
         ("seeded", sorted(CASES.glob("negative/seeded/*.themis"))),
@@ -165,7 +177,8 @@ def suite_negative(binary: Path, templates: set[str]) -> tuple[bool, dict, list[
                     good = False
                     failures.append("%s/%s: code %r not in diagnostics.md"
                                     % (group, path.name, code))
-                if diag.get("schema_version") != "1.0" or diag.get("severity") != "error" \
+                if diag.get("schema_version") != schema_version \
+                        or diag.get("severity") != "error" \
                         or diag.get("category") != "syntax":
                     good = False
                     failures.append("%s/%s: bad diagnostic envelope"
@@ -325,6 +338,7 @@ def main() -> int:
         raise SystemExit("tests/grammar/cases missing; run tests/grammar/make_cases.py")
     binary = build_parser()
     templates = load_templates()
+    schema_version = load_schema_version()
 
     rows = []
     all_failures: list[str] = []
@@ -334,7 +348,7 @@ def main() -> int:
                  "inputs=%d parsed_ok=%d" % (stats["inputs"], stats["parsed_ok"])))
     all_failures += failures
 
-    passed, stats, failures, codes = suite_negative(binary, templates)
+    passed, stats, failures, codes = suite_negative(binary, templates, schema_version)
     rows.append(("GX-CON-NEG-01", "PASS" if passed else "FAIL",
                  "inputs=%d rejected=%d codes=%d/19" % (
                      stats["inputs"], stats["rejected"], len(codes))))

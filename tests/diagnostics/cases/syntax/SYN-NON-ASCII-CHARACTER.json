@@ -3,10 +3,10 @@
   "tool": "themis-parse",
   "argv": [
     "--json",
-    "tests/diagnostics/fixtures/syntax_non_ascii.themis"
+    "tests/diagnostics/fixtures/non_ascii_single.themis"
   ],
   "files": [
-    "tests/diagnostics/fixtures/syntax_non_ascii.themis"
+    "tests/diagnostics/fixtures/non_ascii_single.themis"
   ],
-  "note": "Parser fixture: source contains a non-ASCII byte."
+  "note": "Parser fixture: source contains exactly one non-ASCII byte."
 }
