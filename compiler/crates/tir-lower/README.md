@@ -1,7 +1,7 @@
 # themis-tir-lower
 
 `themis-tir-lower` lowers a checked THEMIS module (source -> parser -> type
-checker typed model) to a TIR v0.0.5 document. It never re-checks types and
+checker typed model) to a TIR v0.0.6 document. It never re-checks types and
 never re-parses the typed model; all lowering reads public fields of the
 `themis_typeck` typed model. The document is validated with
 `themis_tir::validate_document` and hashed with `themis_tir::tir_hash_record`.
@@ -35,16 +35,16 @@ declarations. A profile parse error is reported as a usage error (exit 2).
 
 | Field | Value |
 |---|---|
-| `tir_schema_version` | `"0.0.5"` |
-| `canonical_form_version` | `"0.0.5"` |
+| `tir_schema_version` | `"0.0.6"` |
+| `canonical_form_version` | `"0.0.6"` |
 | `source_revision` | `--source-revision S` when given (non-empty), otherwise `sha256:` + sha256 hex of the source bytes |
-| `module` | schema 0.0.5 module object |
+| `module` | schema 0.0.6 module object |
 
 ## Module
 
 - `module_id`, `generation_id`, `module_name`, `aliasing` come from the typed
   module (`module_id` is the decoded string literal).
-- `export_table.schema_version` is `"0.0.5"`; `export_table.exports` entries come
+- `export_table.schema_version` is `"0.0.6"`; `export_table.exports` entries come
   from source-order `export` declarations (`version` parsed as an integer).
   `fn` exports carry the function signature.
 - `declarations` are emitted in source order. An `export` declaration emits the
@@ -97,7 +97,7 @@ of their inner declaration.
 `Bytes` -> `bytes`, `Unit` -> `unit`, `Allocator` -> `allocator`, structural
 `record` -> record type, nominal `enum` -> enum type, `tuple`, `array`,
 `slice`, `linear`, `atomic`, `borrow`, `fn`, `param` map one-to-one to the
-v0.0.5 type objects. Unresolved fresh variables or error types fail lowering.
+v0.0.6 type objects. Unresolved fresh variables or error types fail lowering.
 
 Record alias rule: when an AST type annotation is a named record type and the
 type checker recorded a concrete record instantiation at that span, the emitted
@@ -133,7 +133,7 @@ with their own `generic_params` only.
 | Construct | Lowering shape |
 |---|---|
 | `let x: T = e` | lower `e`, then `let` instruction `{name: x, type: T, value}`; `T` uses the AST annotation when present, otherwise structural; binding map `x -> result` |
-| assignment `x = e` | lower `e`, then `let` instruction with name `x` (SSA rename of the display name; schema 0.0.5 has no assign instruction) |
+| assignment `x = e` | lower `e`, then `let` instruction with name `x` (SSA rename of the display name; schema 0.0.6 has no assign instruction) |
 | statement expression | lower the expression; the value is discarded; bare local references emit no instruction |
 | `ret e` | lower `e`; current block terminator `return {value}` |
 | `if c then a else b` | lower `c`; current block terminator `cond_br` to two fresh blocks; each branch lowers into its block and ends with `br join [value]`; one join block with one parameter receiving the branch result; result value is the join parameter |
@@ -151,7 +151,7 @@ subpatterns are checked by the type checker and are not re-tested at runtime.
 Top-level variant arms only carry `payload_count`, so a record subpattern or
 nested variant subpattern inside a top-level variant arm is rejected with an
 internal error (see limitations). An irrefutable record arm may be followed by
-trailing arms; schema 0.0.5 allows them and lowering emits every arm as written.
+trailing arms; schema 0.0.6 allows them and lowering emits every arm as written.
 
 ## Expression shapes
 
@@ -165,13 +165,13 @@ const -> `const_ref`; zero-payload variant -> `variant`; binop -> `binop`;
 (function id for non-generic functions, specialization identity for generic
 functions) or `variant` (variant construction); `dispatch` -> `dispatch`.
 
-## Deliberate limitations (v0.0.5 schema)
+## Deliberate limitations (v0.0.6 schema)
 
 - `coverage` is `{effects: "incomplete", capabilities: "incomplete"}` because
   this lowering performs no effect or capability analysis.
 - Field-path assignment (`base.field = e`) is lowered as a `let` rename of the
-  base binding name because v0.0.5 has no place-store instruction.
-- First-class function references and indirect calls have no v0.0.5
+  base binding name because v0.0.6 has no place-store instruction.
+- First-class function references and indirect calls have no v0.0.6
   instruction and fail with an internal lowering error.
 - `dispatch` requires the callee to be an exported non-generic function, as
   required by the TIR validator.
@@ -185,13 +185,13 @@ functions) or `variant` (variant construction); `dispatch` -> `dispatch`.
   carries `payload_count`, not recursive payload patterns.
 - `switch` `default` edges are not emitted by lowering; the printer renders an
   existing `default` as `_`, which cannot reproduce the original default edge.
-- Const declarations can only carry scalar types per TIR 0.0.5, so a record
+- Const declarations can only carry scalar types per TIR 0.0.6, so a record
   alias annotation on a `const` fails validation even though the annotation is
   threaded into the lowered const type.
 
 ## Printer (TIR -> ANS)
 
-`themis-print [FILE|-]` reads a canonical TIR v0.0.5 JSON document from `FILE`
+`themis-print [FILE|-]` reads a canonical TIR v0.0.6 JSON document from `FILE`
 or stdin (`-`), parses it with `themis_tir::parse_json_strict`, validates it
 with `themis_tir::validate_document`, and prints canonical ANS source to stdout.
 

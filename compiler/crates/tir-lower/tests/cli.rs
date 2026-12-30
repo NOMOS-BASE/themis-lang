@@ -51,7 +51,7 @@ fn cli_json_output_is_canonical_valid_tir() {
     let stdout = output.stdout;
     let document = parse_json_strict(&stdout).expect("json parses");
     let value: &Value = document.get("tir_schema_version").expect("version");
-    assert_eq!(value.as_str(), Some("0.0.5"));
+    assert_eq!(value.as_str(), Some("0.0.6"));
     assert_eq!(
         document.get("source_revision").and_then(Value::as_str),
         Some("cli:json")
@@ -78,7 +78,7 @@ fn cli_hash_and_default_digest_are_deterministic() {
     assert_eq!(first.stdout, second.stdout);
     let text = String::from_utf8(first.stdout.clone()).expect("utf8");
     assert!(text.contains("\"hash_algorithm\":\"sha-256\""));
-    assert!(text.contains("\"canonicalization_version\":\"0.0.5\""));
+    assert!(text.contains("\"canonicalization_version\":\"0.0.6\""));
 
     let default = run_lower(&[path]);
     assert_eq!(default.status.code(), Some(0));
@@ -115,7 +115,7 @@ fn cli_load_construct_emits_valid_unsupported_marker_document() {
     fs::write(
         &input,
         source(
-            "  fn f () -> Unit effects io do\n    load \"themis.ext.mod\"\n    unload ext_mod\n    ret unit\n  end",
+            "  fn f () -> Unit effects filesystem do\n    load \"themis.ext.mod\"\n    unload ext_mod\n    ret unit\n  end",
         ),
     )
     .expect("write input");

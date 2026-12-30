@@ -130,7 +130,7 @@ fn record_literal_and_field_access_lower() {
     assert!(kinds.contains(&"record_literal".to_string()));
     assert!(kinds.contains(&"field".to_string()));
     assert!(kinds.contains(&"binop".to_string()));
-    assert_eq!(schema_version(document), "0.0.5");
+    assert_eq!(schema_version(document), "0.0.6");
 }
 
 fn schema_version(document: &Value) -> &str {
@@ -333,7 +333,7 @@ fn trait_and_impl_declarations_lower() {
 fn borrow_atomic_linear_types_lower() {
     let outcome = assert_ok(
         r#"  record pt { x: Int, y: Int }
-  fn f (cell: atomic Int, tok: linear Int, allocator heap: Allocator) -> Int effects state do
+  fn f [region rr] (cell: atomic Int, tok: linear Int, allocator heap: Allocator) -> Int effects memory_mutate do
     store seq cell 1
     let old: Int = load seq cell
     let ok: Bool = cas seq cell old 2
@@ -394,7 +394,7 @@ fn borrow_atomic_linear_types_lower() {
 #[test]
 fn atomic_ops_lower_seq_and_relaxed_tiers() {
     let outcome = assert_ok(
-        r#"  fn f (cell: atomic Int) -> Int effects state do
+        r#"  fn f (cell: atomic Int) -> Int effects memory_mutate do
     store seq cell 1
     store relaxed cell 2
     let a: Int = load seq cell
@@ -466,7 +466,7 @@ fn dispatch_to_exported_fn_lowers() {
 #[test]
 fn region_alloc_and_scope_shapes_lower() {
     let outcome = assert_ok(
-        r#"  fn f (heap: Allocator) -> Int effects state do
+        r#"  fn f (heap: Allocator) -> Int effects memory_mutate do
     scope s do
       let z: Int = 1
     end
@@ -495,6 +495,20 @@ fn region_alloc_and_scope_shapes_lower() {
         Some("s")
     );
     assert_eq!(
+        regions[1].get("policy").and_then(Value::as_str),
+        Some("fail_fast")
+    );
+    let timeout = regions[1].get("timeout").expect("scope timeout");
+    assert_eq!(timeout.get("value").and_then(Value::as_i64), Some(1));
+    assert_eq!(
+        timeout.get("unit").and_then(Value::as_str),
+        Some("milliseconds")
+    );
+    assert_eq!(
+        regions[1].get("cancel_token").and_then(Value::as_str),
+        Some("s")
+    );
+    assert_eq!(
         regions[2].get("kind").and_then(Value::as_str),
         Some("region_alloc")
     );
@@ -509,7 +523,7 @@ fn region_alloc_and_scope_shapes_lower() {
 #[test]
 fn unsupported_marker_covers_only_load_and_unload() {
     let outcome = assert_ok(
-        r#"  fn f () -> Unit effects io do
+        r#"  fn f () -> Unit effects filesystem do
     load "themis.ext.mod"
     unload ext_mod
     ret unit
@@ -866,7 +880,7 @@ fn printer_round_trip_const_and_generic_call() {
 #[test]
 fn printer_round_trip_scope_and_region_alloc() {
     let printed = assert_round_trip(
-        r#"  fn f (heap: Allocator) -> Int effects state do
+        r#"  fn f (heap: Allocator) -> Int effects memory_mutate do
     scope s do
       let z: Int = 1
     end
@@ -883,7 +897,7 @@ fn printer_round_trip_scope_and_region_alloc() {
 #[test]
 fn printer_round_trip_load_unload() {
     let printed = assert_round_trip(
-        r#"  fn f () -> Unit effects io do
+        r#"  fn f () -> Unit effects filesystem do
     load "themis.ext.mod"
     unload ext_mod
     ret unit
@@ -896,7 +910,7 @@ fn printer_round_trip_load_unload() {
 #[test]
 fn printer_round_trip_atomics_and_borrow() {
     let printed = assert_round_trip(
-        r#"  fn f (cell: atomic Int, tok: linear Int, allocator heap: Allocator) -> Int effects state do
+        r#"  fn f [region rr] (cell: atomic Int, tok: linear Int, allocator heap: Allocator) -> Int effects memory_mutate do
     store seq cell 1
     let old: Int = load seq cell
     let ok: Bool = cas seq cell old 2
@@ -1382,7 +1396,7 @@ fn record_alias_nested_in_container_types() {
   fn f (tup: (box<Int>, card), cb: fn (box<Int>) -> card) -> Unit effects none do
     ret unit
   end
-  fn g (allocator heap: Allocator, b: box<Int>) -> Int effects state do
+  fn g [region rr] (allocator heap: Allocator, b: box<Int>) -> Int effects memory_mutate do
     region rr alloc heap do
       let r: borrow rr box<Int> = borrow rr b
       ret 1
@@ -1952,7 +1966,7 @@ fn canonical_round_trip_impl_method_own_generic() {
 #[test]
 fn arguments_carry_modifiers() {
     let outcome = assert_ok(
-        r#"  fn take (move v: linear Int, allocator a: Allocator, grant p: Text, n: Int) -> Int effects state do
+        r#"  fn take (move v: linear Int, allocator a: Allocator, grant p: Text, n: Int) -> Int effects memory_mutate do
     ret n
   end"#,
     );
@@ -1984,7 +1998,7 @@ fn arguments_carry_modifiers() {
 #[test]
 fn canonical_round_trip_argument_modifiers() {
     let printed = assert_lossless_items(
-        r#"  fn take (move v: linear Int, allocator a: Allocator, grant p: Text, n: Int) -> Int effects state do
+        r#"  fn take (move v: linear Int, allocator a: Allocator, grant p: Text, n: Int) -> Int effects memory_mutate do
     ret n
   end"#,
     );
@@ -2007,7 +2021,7 @@ fn re_lower_preserves_specializations_for_generic_fn_and_impl() {
   fn identity[t] (x: t) -> t effects none do
     ret x
   end
-  fn take (move v: linear Int, allocator heap: Allocator) -> Int effects state do
+  fn take (move v: linear Int, allocator heap: Allocator) -> Int effects memory_mutate do
     let a: Int = identity(1)
     ret a
   end"#,
@@ -2253,7 +2267,7 @@ fn canonical_round_trip_if_match_let_mut_assign() {
 #[test]
 fn canonical_round_trip_scope_and_region() {
     let printed = assert_lossless_items(
-        r#"  fn f (heap: Allocator) -> Int effects state do
+        r#"  fn f (heap: Allocator) -> Int effects memory_mutate do
     scope s do
       let z: Int = 1
     end
@@ -2308,7 +2322,7 @@ fn canonical_round_trip_atomic_borrow_trait_const_and_literals() {
     let s: Text = greeting
     ret s eq "hi"
   end
-  fn atomics (cell: atomic Int, heap: Allocator) -> Int effects state do
+  fn atomics [region rr] (cell: atomic Int, heap: Allocator) -> Int effects memory_mutate do
     let old: Int = load seq cell
     let ok: Bool = cas seq cell old k
     let wrapped: atomic Int = atomic(old add 1)
@@ -2410,7 +2424,7 @@ fn record_alias_in_enum_variant_payload_and_impl_for_type() {
 
 #[test]
 fn tir_29_to_32_are_documented_unprintable_public_fn_without_export() {
-    // TIR-29..TIR-32 are valid 0.0.5 documents, but each declares a function
+    // TIR-29..TIR-32 are valid 0.0.6 documents, but each declares a function
     // with visibility "public" while module.export_table.exports is empty.
     // tir_to_ans keeps the printer invariant that public functions require an
     // export entry instead of inventing source, so all four fail with the

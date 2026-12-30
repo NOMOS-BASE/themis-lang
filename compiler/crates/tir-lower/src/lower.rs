@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Deterministic ANS (typed model) to TIR v0.0.5 lowering.
+//! Deterministic ANS (typed model) to TIR v0.0.6 lowering.
 //!
 //! See README.md for the full lowering contract and the CFG-shape table.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use themis_parser::{
-    Exportable, FnDecl, GenericParam, Item, Module, Stmt as AstStmt, Type as AstType,
+    Exportable, FnDecl, GenericParam, Item, LifetimeParam, Module, Stmt as AstStmt, Type as AstType,
 };
 use themis_tir::{Value, CANONICAL_FORM_VERSION, TIR_SCHEMA_VERSION};
 use themis_typeck::{
@@ -62,6 +62,15 @@ fn ast_generic_params_value(params: &[GenericParam]) -> Value {
         out.push(object(pairs));
     }
     Value::Array(out)
+}
+
+fn ast_lifetime_params_value(params: &[LifetimeParam]) -> Value {
+    Value::Array(
+        params
+            .iter()
+            .map(|param| string(&param.name.name))
+            .collect(),
+    )
 }
 
 fn effects_value(effects: &[String]) -> Value {
@@ -510,13 +519,23 @@ fn declarations_and_exports(
                         ("type", ty_to_tir_annotated(field_ty, &ast_field.ty, insts)?),
                     ]));
                 }
-                declarations.push(object(vec![
-                    ("kind", string("record")),
-                    ("symbol_id", string(&symbol_id)),
-                    ("name", string(&name)),
-                    ("generic_params", generic_params_value(generic_params)),
-                    ("fields", Value::Array(out_fields)),
-                ]));
+                let mut pairs = vec![
+                    ("kind".to_string(), string("record")),
+                    ("symbol_id".to_string(), string(&symbol_id)),
+                    ("name".to_string(), string(&name)),
+                    (
+                        "generic_params".to_string(),
+                        generic_params_value(generic_params),
+                    ),
+                    ("fields".to_string(), Value::Array(out_fields)),
+                ];
+                if !record.lifetime_params.is_empty() {
+                    pairs.push((
+                        "lifetime_params".to_string(),
+                        ast_lifetime_params_value(&record.lifetime_params),
+                    ));
+                }
+                declarations.push(Value::Object(pairs.into_iter().collect()));
             }
             TypedDeclarationKind::Enum {
                 generic_params,
@@ -538,13 +557,23 @@ fn declarations_and_exports(
                         ("payload", Value::Array(payload_values)),
                     ]));
                 }
-                declarations.push(object(vec![
-                    ("kind", string("enum")),
-                    ("symbol_id", string(&symbol_id)),
-                    ("name", string(&name)),
-                    ("generic_params", generic_params_value(generic_params)),
-                    ("variants", Value::Array(out_variants)),
-                ]));
+                let mut pairs = vec![
+                    ("kind".to_string(), string("enum")),
+                    ("symbol_id".to_string(), string(&symbol_id)),
+                    ("name".to_string(), string(&name)),
+                    (
+                        "generic_params".to_string(),
+                        generic_params_value(generic_params),
+                    ),
+                    ("variants".to_string(), Value::Array(out_variants)),
+                ];
+                if !enumeration.lifetime_params.is_empty() {
+                    pairs.push((
+                        "lifetime_params".to_string(),
+                        ast_lifetime_params_value(&enumeration.lifetime_params),
+                    ));
+                }
+                declarations.push(Value::Object(pairs.into_iter().collect()));
             }
             TypedDeclarationKind::Trait {
                 generic_params,
@@ -565,25 +594,42 @@ fn declarations_and_exports(
                             ),
                         ]));
                     }
-                    out_methods.push(object(vec![
-                        ("name", string(&method.name)),
+                    let mut method_pairs = vec![
+                        ("name".to_string(), string(&method.name)),
                         (
-                            "signature",
+                            "signature".to_string(),
                             object(vec![
                                 ("params", Value::Array(params)),
                                 ("result", ty_to_tir_annotated(&method.ret, &sig.ret, insts)?),
                             ]),
                         ),
-                        ("effects", effects_value(&method.effects)),
-                    ]));
+                        ("effects".to_string(), effects_value(&method.effects)),
+                    ];
+                    if !sig.lifetime_params.is_empty() {
+                        method_pairs.push((
+                            "lifetime_params".to_string(),
+                            ast_lifetime_params_value(&sig.lifetime_params),
+                        ));
+                    }
+                    out_methods.push(Value::Object(method_pairs.into_iter().collect()));
                 }
-                declarations.push(object(vec![
-                    ("kind", string("trait")),
-                    ("symbol_id", string(&symbol_id)),
-                    ("name", string(&name)),
-                    ("generic_params", generic_params_value(generic_params)),
-                    ("methods", Value::Array(out_methods)),
-                ]));
+                let mut pairs = vec![
+                    ("kind".to_string(), string("trait")),
+                    ("symbol_id".to_string(), string(&symbol_id)),
+                    ("name".to_string(), string(&name)),
+                    (
+                        "generic_params".to_string(),
+                        generic_params_value(generic_params),
+                    ),
+                    ("methods".to_string(), Value::Array(out_methods)),
+                ];
+                if !trait_decl.lifetime_params.is_empty() {
+                    pairs.push((
+                        "lifetime_params".to_string(),
+                        ast_lifetime_params_value(&trait_decl.lifetime_params),
+                    ));
+                }
+                declarations.push(Value::Object(pairs.into_iter().collect()));
             }
             TypedDeclarationKind::Impl {
                 generic_params,
@@ -601,18 +647,28 @@ fn declarations_and_exports(
                 let Item::Impl(impl_decl) = item else {
                     return Err(format!("impl declaration {:?} is not an AST impl", name));
                 };
-                declarations.push(object(vec![
-                    ("kind", string("impl")),
-                    ("symbol_id", string(&symbol_id)),
-                    ("name", string(&name)),
-                    ("generic_params", generic_params_value(generic_params)),
-                    ("trait_name", string(trait_name)),
+                let mut pairs = vec![
+                    ("kind".to_string(), string("impl")),
+                    ("symbol_id".to_string(), string(&symbol_id)),
+                    ("name".to_string(), string(&name)),
                     (
-                        "for_type",
+                        "generic_params".to_string(),
+                        generic_params_value(generic_params),
+                    ),
+                    ("trait_name".to_string(), string(trait_name)),
+                    (
+                        "for_type".to_string(),
                         ty_to_tir_annotated(for_type, &impl_decl.for_type, insts)?,
                     ),
-                    ("methods", Value::Array(method_ids)),
-                ]));
+                    ("methods".to_string(), Value::Array(method_ids)),
+                ];
+                if !impl_decl.lifetime_params.is_empty() {
+                    pairs.push((
+                        "lifetime_params".to_string(),
+                        ast_lifetime_params_value(&impl_decl.lifetime_params),
+                    ));
+                }
+                declarations.push(Value::Object(pairs.into_iter().collect()));
                 for method_symbol in method_fn_ids {
                     let function_id = fn_ids.get(method_symbol).ok_or_else(|| {
                         format!("impl method symbol {:?} has no function", method_symbol)
@@ -960,6 +1016,10 @@ struct RegionBuild {
     kind: &'static str,
     name: Option<String>,
     allocator: Option<String>,
+    policy: Option<String>,
+    timeout: Option<Value>,
+    cancel_token: Option<String>,
+    parent_scope: Option<String>,
     blocks: Vec<BlockBuild>,
 }
 
@@ -994,6 +1054,18 @@ impl RegionBuild {
         }
         if let Some(allocator) = self.allocator {
             pairs.push(("allocator", string(&allocator)));
+        }
+        if let Some(policy) = self.policy {
+            pairs.push(("policy", string(&policy)));
+        }
+        if let Some(timeout) = self.timeout {
+            pairs.push(("timeout", timeout));
+        }
+        if let Some(cancel_token) = self.cancel_token {
+            pairs.push(("cancel_token", string(&cancel_token)));
+        }
+        if let Some(parent_scope) = self.parent_scope {
+            pairs.push(("parent_scope", string(&parent_scope)));
         }
         object(pairs)
     }
@@ -1073,6 +1145,10 @@ impl<'a> Lowerer<'a> {
             kind,
             name,
             allocator,
+            policy: None,
+            timeout: None,
+            cancel_token: None,
+            parent_scope: None,
             blocks: Vec::new(),
         });
         self.regions.len() - 1
@@ -1258,6 +1334,12 @@ impl<'a> Lowerer<'a> {
     fn lower_scope(&mut self, name: &str, body: &[TypedStmt]) -> Result<(), String> {
         let enclosing = self.current.0;
         let region = self.new_region("scope", None, None);
+        self.regions[region].policy = Some("fail_fast".to_string());
+        self.regions[region].timeout = Some(object(vec![
+            ("value", Value::Int(1)),
+            ("unit", string("milliseconds")),
+        ]));
+        self.regions[region].cancel_token = Some(name.to_string());
         let block = self.new_block(region);
         self.regions[region].blocks[block].scope_name = Some(name.to_string());
         let entry_id = self.block_id(region, block);
@@ -1605,7 +1687,7 @@ impl<'a> Lowerer<'a> {
                     ))
                 }
                 themis_typeck::TypedCallTarget::Indirect { .. } => Err(
-                    "indirect call through a function value is not representable in TIR v0.0.5"
+                    "indirect call through a function value is not representable in TIR v0.0.6"
                         .to_string(),
                 ),
             },
@@ -1628,7 +1710,7 @@ impl<'a> Lowerer<'a> {
                 ty_to_tir(ty)?,
             )),
             TypedIdentTarget::Fn { symbol_id, .. } => Err(format!(
-                "first-class reference to function {:?} ({}) is not representable in TIR v0.0.5",
+                "first-class reference to function {:?} ({}) is not representable in TIR v0.0.6",
                 name, symbol_id
             )),
             TypedIdentTarget::Variant {
@@ -1907,7 +1989,7 @@ impl<'a> Lowerer<'a> {
                 for subpattern in payload {
                     if nested_variant_unrepresentable(subpattern) {
                         return Err(
-                            "TIR 0.0.5 cannot represent a record or nested variant subpattern inside a top-level variant switch arm".to_string()
+                            "TIR 0.0.6 cannot represent a record or nested variant subpattern inside a top-level variant switch arm".to_string()
                         );
                     }
                 }
@@ -1995,6 +2077,7 @@ impl<'a> Lowerer<'a> {
         // generic params only (impl params live on the impl declaration and
         // are in scope per schema 1.4.1); typeck merges them instead.
         let generic_params = ast_generic_params_value(&self.ast_fn.generic_params);
+        let lifetime_params = ast_lifetime_params_value(&self.ast_fn.lifetime_params);
         let effects = effects_value(&self.function.effects);
         Ok(object(vec![
             ("id", string(function_id)),
@@ -2008,6 +2091,7 @@ impl<'a> Lowerer<'a> {
             ("coverage", coverage_value()),
             ("effects", effects),
             ("generic_params", generic_params),
+            ("lifetime_params", lifetime_params),
         ]))
     }
 

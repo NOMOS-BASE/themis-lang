@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! TIR v0.0.5 to canonical ANS source printer.
+//! TIR v0.0.6 to canonical ANS source printer.
 //!
 //! Inverts the CFG and expression shapes emitted by `lower.rs`. The printed
 //! text is canonicalized with `themis_parser::canonical_text` and parses back
@@ -20,7 +20,7 @@ fn unrecognized(message: String) -> String {
     }
 }
 
-/// Print a TIR v0.0.5 document as canonical ANS source ending in one LF.
+/// Print a TIR v0.0.6 document as canonical ANS source ending in one LF.
 pub fn tir_to_ans(tir: &Value) -> Result<String, String> {
     let document = tir;
     let errors = validate_document(document);
@@ -311,6 +311,31 @@ fn render_generic_params(params: &[Value]) -> Result<String, String> {
     Ok(format!("[{}]", parts.join(", ")))
 }
 
+fn render_lifetime_params(params: &[String]) -> Result<String, String> {
+    if params.is_empty() {
+        return Ok(String::new());
+    }
+    let mut parts = Vec::new();
+    for name in params {
+        require_ident(name, "lifetime parameter")?;
+        parts.push(format!("region {}", name));
+    }
+    Ok(format!("[{}]", parts.join(", ")))
+}
+
+fn lifetime_params_field(value: &Value, what: &str) -> Result<Vec<String>, String> {
+    match value.get("lifetime_params") {
+        None => Ok(Vec::new()),
+        Some(_) => {
+            let names = string_array_field(value, "lifetime_params", what)?;
+            for name in &names {
+                require_ident(name, "lifetime parameter")?;
+            }
+            Ok(names)
+        }
+    }
+}
+
 fn render_effects(effects: &[String]) -> String {
     if effects.is_empty() {
         "none".to_string()
@@ -351,6 +376,7 @@ struct FunctionData {
     argument_types: Vec<Value>,
     argument_modifiers: Vec<Option<String>>,
     generic_params: Vec<Value>,
+    lifetime_params: Vec<String>,
     effects: Vec<String>,
     regions: Vec<RegionData>,
     block_lookup: HashMap<String, (usize, usize)>,
@@ -361,6 +387,9 @@ struct RegionData {
     kind: String,
     name: Option<String>,
     allocator: Option<String>,
+    policy: Option<String>,
+    timeout: Option<(i64, String)>,
+    cancel_token: Option<String>,
     blocks: Vec<BlockData>,
 }
 
@@ -385,7 +414,7 @@ impl ModuleData {
     fn parse(document: &Value) -> Result<Self, String> {
         object_value(document, "document")?;
         let version = str_field(document, "tir_schema_version", "document")?;
-        if version != "0.0.5" {
+        if version != "0.0.6" {
             return Err(format!("unsupported tir_schema_version {:?}", version));
         }
         let module = object_field(document, "module", "document")?;
@@ -719,6 +748,7 @@ impl ModuleData {
         require_ident(&name, "record declaration")?;
         let generic =
             render_generic_params(array_field(decl, "generic_params", "record declaration")?)?;
+        let lifetime = render_lifetime_params(&lifetime_params_field(decl, "record declaration")?)?;
         let fields = array_field(decl, "fields", "record declaration")?;
         let mut parts = Vec::new();
         for field in fields {
@@ -727,9 +757,10 @@ impl ModuleData {
             parts.push(format!("{}: {}", field_name, field_ty));
         }
         Ok(vec![format!(
-            "record {}{} {{ {} }}",
+            "record {}{}{} {{ {} }}",
             name,
             generic,
+            lifetime,
             parts.join(", ")
         )])
     }
@@ -739,6 +770,7 @@ impl ModuleData {
         require_ident(&name, "enum declaration")?;
         let generic =
             render_generic_params(array_field(decl, "generic_params", "enum declaration")?)?;
+        let lifetime = render_lifetime_params(&lifetime_params_field(decl, "enum declaration")?)?;
         let variants = array_field(decl, "variants", "enum declaration")?;
         let mut parts = Vec::new();
         for variant in variants {
@@ -755,9 +787,10 @@ impl ModuleData {
             }
         }
         Ok(vec![format!(
-            "enum {}{} {{ {} }}",
+            "enum {}{}{} {{ {} }}",
             name,
             generic,
+            lifetime,
             parts.join(", ")
         )])
     }
@@ -767,8 +800,9 @@ impl ModuleData {
         require_ident(&name, "trait declaration")?;
         let generic =
             render_generic_params(array_field(decl, "generic_params", "trait declaration")?)?;
+        let lifetime = render_lifetime_params(&lifetime_params_field(decl, "trait declaration")?)?;
         let mut lines = Vec::new();
-        lines.push(format!("trait {}{} do", name, generic));
+        lines.push(format!("trait {}{}{} do", name, generic, lifetime));
         let methods = array_field(decl, "methods", "trait declaration")?;
         for method in methods {
             let method_name = str_field(method, "name", "trait method")?;
@@ -776,6 +810,8 @@ impl ModuleData {
             let params = array_field(signature, "params", "trait method signature")?;
             let result = object_field(signature, "result", "trait method signature")?;
             let effects = string_array_field(method, "effects", "trait method")?;
+            let method_lifetime =
+                render_lifetime_params(&lifetime_params_field(method, "trait method")?)?;
             let mut param_parts = Vec::new();
             let mut seen_params = HashSet::new();
             for param in params {
@@ -792,8 +828,9 @@ impl ModuleData {
                 param_parts.push(format!("{}: {}", param_name, render_type(ty)?));
             }
             lines.push(format!(
-                "  fn {} ({}) -> {} effects {}",
+                "  fn {}{} ({}) -> {} effects {}",
                 method_name,
+                method_lifetime,
                 param_parts.join(", "),
                 render_type(result)?,
                 render_effects(&effects)
@@ -806,12 +843,13 @@ impl ModuleData {
     fn print_impl_decl(&self, decl: &Value, methods: &[&Value]) -> Result<Vec<String>, String> {
         let generic =
             render_generic_params(array_field(decl, "generic_params", "impl declaration")?)?;
+        let lifetime = render_lifetime_params(&lifetime_params_field(decl, "impl declaration")?)?;
         let trait_name = str_field(decl, "trait_name", "impl declaration")?;
         let for_type = render_type(object_field(decl, "for_type", "impl declaration")?)?;
         let mut lines = Vec::new();
         lines.push(format!(
-            "impl{} {} for {} do",
-            generic, trait_name, for_type
+            "impl{}{} {} for {} do",
+            generic, lifetime, trait_name, for_type
         ));
         for method_decl in methods {
             let function_id = str_field(method_decl, "function_id", "fn declaration")?;
@@ -961,7 +999,10 @@ impl FunctionData {
                             id, index
                         )
                     })?;
-                    if !matches!(modifier, "move" | "allocator" | "grant") {
+                    if !matches!(
+                        modifier,
+                        "move" | "allocator" | "grant" | "region" | "cancel"
+                    ) {
                         return Err(format!(
                             "function {} argument {} modifier {:?} is invalid",
                             id, index, modifier
@@ -976,6 +1017,7 @@ impl FunctionData {
             argument_modifiers.push(modifier);
         }
         let generic_params = array_field(value, "generic_params", "function")?.clone();
+        let lifetime_params = lifetime_params_field(value, "function")?;
         let effects = string_array_field(value, "effects", "function")?;
         let region_values = array_field(value, "regions", "function")?;
         if region_values.is_empty() {
@@ -1002,6 +1044,34 @@ impl FunctionData {
                     value
                         .as_str()
                         .ok_or_else(|| "region allocator must be a string".to_string())?
+                        .to_string(),
+                ),
+                None => None,
+            };
+            let policy = match region_value.get("policy") {
+                Some(value) => Some(
+                    value
+                        .as_str()
+                        .ok_or_else(|| "region policy must be a string".to_string())?
+                        .to_string(),
+                ),
+                None => None,
+            };
+            let timeout = match region_value.get("timeout") {
+                Some(value) => {
+                    object_value(value, "region timeout")?;
+                    Some((
+                        int_field(value, "value", "region timeout")?,
+                        str_field(value, "unit", "region timeout")?,
+                    ))
+                }
+                None => None,
+            };
+            let cancel_token = match region_value.get("cancel_token") {
+                Some(value) => Some(
+                    value
+                        .as_str()
+                        .ok_or_else(|| "region cancel_token must be a string".to_string())?
                         .to_string(),
                 ),
                 None => None,
@@ -1060,6 +1130,9 @@ impl FunctionData {
                 kind,
                 name,
                 allocator,
+                policy,
+                timeout,
+                cancel_token,
                 blocks,
             });
         }
@@ -1104,6 +1177,7 @@ impl FunctionData {
             argument_types,
             argument_modifiers,
             generic_params,
+            lifetime_params,
             effects,
             regions,
             block_lookup,
@@ -1143,7 +1217,7 @@ fn instruction_uses(instr: &Value) -> Result<Vec<String>, String> {
     let kind = kind_of(instr, "instruction")?;
     let mut out = Vec::new();
     match kind.as_str() {
-        "const" | "const_ref" | "region_alloc" | "unsupported_construct" => {}
+        "const" | "const_ref" | "region_alloc" | "unsupported_construct" | "scope_join" => {}
         "let" => out.push(str_field(instr, "value", "let instruction")?),
         "binop" => {
             for operand in array_field(instr, "operands", "binop instruction")? {
@@ -1388,6 +1462,7 @@ impl<'a> FunctionPrinter<'a> {
 
     fn header(&self) -> Result<String, String> {
         let generic = render_generic_params(&self.function.generic_params)?;
+        let lifetime = render_lifetime_params(&self.function.lifetime_params)?;
         let mut params = Vec::new();
         for (index, name) in self.param_names.iter().enumerate() {
             let ty = render_type(&self.function.argument_types[index])?;
@@ -1400,9 +1475,10 @@ impl<'a> FunctionPrinter<'a> {
         let result = object_field(&self.function.signature, "result", "function signature")?;
         let ret = render_type(result)?;
         Ok(format!(
-            "fn {}{} ({}) -> {} effects {} do",
+            "fn {}{}{} ({}) -> {} effects {} do",
             self.function.display_name,
             generic,
+            lifetime,
             params.join(", "),
             ret,
             render_effects(&self.function.effects)
@@ -1542,13 +1618,24 @@ impl<'a> FunctionPrinter<'a> {
                     let target_snap = self.function.block_snapshot(&target)?;
                     if target_snap.region_idx != region_idx {
                         let target_region_idx = target_snap.region_idx;
-                        let (target_kind, target_name, target_allocator, target_first) = {
+                        let (
+                            target_kind,
+                            target_name,
+                            target_allocator,
+                            target_first,
+                            target_policy,
+                            target_timeout,
+                            target_cancel,
+                        ) = {
                             let region = self.function.region(target_region_idx)?;
                             (
                                 region.kind.clone(),
                                 region.name.clone(),
                                 region.allocator.clone(),
                                 region.blocks[0].id.clone(),
+                                region.policy.clone(),
+                                region.timeout.clone(),
+                                region.cancel_token.clone(),
                             )
                         };
                         if target != target_first {
@@ -1585,7 +1672,36 @@ impl<'a> FunctionPrinter<'a> {
                                         )
                                     })?;
                                 require_ident(&scope_name, "scope name")?;
-                                self.push_line(format!("scope {} do", scope_name));
+                                let join_id = self.scope_join_id(&scope_name)?;
+                                let is_legacy = target_policy.as_deref() == Some("fail_fast")
+                                    && target_timeout == Some((1, "milliseconds".to_string()))
+                                    && target_cancel.as_deref() == Some(scope_name.as_str())
+                                    && join_id.is_none();
+                                if is_legacy {
+                                    self.push_line(format!("scope {} do", scope_name));
+                                } else {
+                                    let policy = target_policy.ok_or_else(|| {
+                                        format!("scope region {} has no policy", target_region_idx)
+                                    })?;
+                                    let (timeout_value, timeout_unit) =
+                                        target_timeout.ok_or_else(|| {
+                                            format!(
+                                                "scope region {} has no timeout",
+                                                target_region_idx
+                                            )
+                                        })?;
+                                    let cancel = target_cancel.ok_or_else(|| {
+                                        format!(
+                                            "scope region {} has no cancel_token",
+                                            target_region_idx
+                                        )
+                                    })?;
+                                    require_ident(&cancel, "scope cancel token")?;
+                                    self.push_line(format!(
+                                        "scope {} {} timeout {} {} cancel {} do",
+                                        scope_name, policy, timeout_value, timeout_unit, cancel
+                                    ));
+                                }
                                 self.depth += 1;
                                 self.scopes.push(HashMap::new());
                                 let mut body_ctx = ctx.clone();
@@ -1597,6 +1713,14 @@ impl<'a> FunctionPrinter<'a> {
                                     region_idx,
                                 )?;
                                 self.scopes.pop();
+                                if !is_legacy {
+                                    if let Some(join_id) = join_id {
+                                        if !self.consumed_instrs.contains(&join_id) {
+                                            self.mark_consumed(&join_id)?;
+                                        }
+                                        self.push_line("join".to_string());
+                                    }
+                                }
                                 self.depth -= 1;
                                 self.push_line("end".to_string());
                                 current = continuation_id;
@@ -1705,6 +1829,26 @@ impl<'a> FunctionPrinter<'a> {
         }
     }
 
+    fn scope_join_id(&self, scope_name: &str) -> Result<Option<String>, String> {
+        let mut found: Option<String> = None;
+        for (id, instruction) in &self.function.instrs {
+            if kind_of(instruction, "instruction")? != "scope_join" {
+                continue;
+            }
+            if str_field(instruction, "scope", "scope_join instruction")? != scope_name {
+                continue;
+            }
+            if found.is_some() {
+                return Err(format!(
+                    "scope {} has multiple scope_join instructions",
+                    scope_name
+                ));
+            }
+            found = Some(id.clone());
+        }
+        Ok(found)
+    }
+
     fn process_instruction(
         &mut self,
         instruction: &Value,
@@ -1716,6 +1860,12 @@ impl<'a> FunctionPrinter<'a> {
         match kind.as_str() {
             "let" => self.emit_let(instruction, ctx, outer_region),
             "region_alloc" => Ok(()),
+            "scope_join" => {
+                if !self.consumed_instrs.contains(&id) {
+                    self.mark_consumed(&id)?;
+                }
+                Ok(())
+            }
             "unsupported_construct" => {
                 self.mark_consumed(&id)?;
                 let source_text = str_field(instruction, "source_text", "unsupported_construct")?;
