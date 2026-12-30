@@ -21,7 +21,8 @@ experiment and close together.
 - **Selected grammar.** The V1 source grammar is candidate **C2 `kw-record-delimited`** of
   Family 1 (keyword-and-record oriented syntax with mandatory block delimiters), the top
   ranked candidate of the Stage 0 grammar experiment
-  ([ranking](../../experiments/grammar-v1/runs/main/aggregates/ranking.md)). The selected
+  (`experiments/grammar-v1/runs/main/aggregates/ranking.md`, an experiment artifact
+  outside this repository; plan §9.3). The selected
   grammar is published as the normative companion artifact `spec/grammar/` (Document ID
   `THEMIS-GRAMMAR-001`, version 0.0.22, language version Themis V1 supported subset):
   [themis-grammar-v1.md](../../spec/grammar/themis-grammar-v1.md) with
@@ -97,8 +98,9 @@ and the published artifact `spec/grammar/` are updated in the same change record
 
 - **Corpus.** Frozen 96-task corpus at `experiments/grammar-v1/tasks/full/`, content hash
   `36443791535e75424e6c7390a8cc895c56c7a884f9771972ecbec47d9b71d55c` (sha256 over sorted
-  lines `<file_sha256>  <basename>\n`), frozen at 2026-12-29T20:04:54Z, recorded in
-  [tasks/full/manifest.json](../../experiments/grammar-v1/tasks/full/manifest.json).
+  lines `<file_sha256>  <basename>\n`), frozen at 2026-12-29T20:04:54Z, recorded at
+  `experiments/grammar-v1/tasks/full/manifest.json` (experiment directory outside this
+  repository).
 - **Tiers and classes.** Four tiers T1 to T4, 24 tasks per tier, each tier split 12 write,
   4 patch, 4 refactor and 4 diagnostic repair (quota in the task manifest), for 96 tasks
   total. Selection criteria, golden and oracle provenance are fixed by the
@@ -122,8 +124,9 @@ and the published artifact `spec/grammar/` are updated in the same change record
 - **Models and versions.** Two primary configurations served through OpenRouter
   (`https://openrouter.ai/api/v1`), both flash-class: A `deepseek/deepseek-v4.1-flash-1214`
   (family deepseek, max output 393,216), B `z-ai/glm-5.3-flash` (family z-ai, max output
-  943,718). No large general-purpose arm. Recorded in
-  [main_manifest.json](../../experiments/grammar-v1/runs/main/main_manifest.json).
+  943,718). No large general-purpose arm. Recorded at
+  `experiments/grammar-v1/runs/main/main_manifest.json` (experiment directory outside this
+  repository).
 - **Protocol.** Prompt template sha256 `013ac4e4a806ec0065ad7d709fac39ebdc501533ca78c1f88e9c21f80a8fec35`;
   harness version 0.2.0; seeds 101, 202, 303; repeats 0 and 1; generation dropped from the
   main run; temperature 0, reasoning effort low; no output cap (max_tokens at the model
@@ -133,10 +136,10 @@ and the published artifact `spec/grammar/` are updated in the same change record
 - **Blind scoring.** Blind labels B1 to B6 in `blind_bundle/`, unblinded after the rubric
   scores were frozen with `unblind_map.json`; single reviewer (qa); second reviewer and
   15 percent overlap adjudication pending.
-- **Aggregate table for all candidates** (from
-  [ranking.md](../../experiments/grammar-v1/runs/main/aggregates/ranking.md),
-  [rubric.md](../../experiments/grammar-v1/runs/main/aggregates/rubric.md) and
-  [metrics.md](../../experiments/grammar-v1/runs/main/aggregates/metrics.md)):
+- **Aggregate table for all candidates** (from the experiment-directory aggregates
+  `experiments/grammar-v1/runs/main/aggregates/ranking.md`,
+  `experiments/grammar-v1/runs/main/aggregates/rubric.md` and
+  `experiments/grammar-v1/runs/main/aggregates/metrics.md`):
 
 | Rank | Candidate | Syntax-proxy cost per verified task USD | First-pass parse | Verified rate | Repair mean | Rubric total 0..100 | Floor 70 | Core definition lines | Allowlist tokens |
 |---:|---|---:|---:|---:|---:|---:|---|---:|---:|
@@ -198,26 +201,35 @@ and the published artifact `spec/grammar/` are updated in the same change record
 
 ## Evidence and conformance test IDs
 
-- **Frozen results bundle (docs tracked in this repository).** Ranking
-  [ranking.md](../../experiments/grammar-v1/runs/main/aggregates/ranking.md) (sha256
+The experiment artifacts cited below are files of the experiment directory
+`experiments/grammar-v1/`, which is outside this repository: raw run records and the frozen
+corpus are retained in the experiment directory (plan §9.3 Artifact storage); only the
+grammar artifact and this decision record are published to the repository specification
+tree. They are therefore listed as plain paths, not repository links. The repository-tracked
+evidence is the published `spec/grammar/` artifact and the related decision records.
+
+- **Frozen results bundle (experiment directory, outside this repository).** Ranking
+  `experiments/grammar-v1/runs/main/aggregates/ranking.md` (sha256
   `b591a2dbb1108d5408ca059c9bdaab4c7a6b8d6ab0539469b057dcc7ef3f4c56`), rubric
-  [rubric.md](../../experiments/grammar-v1/runs/main/aggregates/rubric.md), metrics
-  [metrics.md](../../experiments/grammar-v1/runs/main/aggregates/metrics.md), limitations
-  [limitations.md](../../experiments/grammar-v1/runs/main/aggregates/limitations.md),
+  `experiments/grammar-v1/runs/main/aggregates/rubric.md`, metrics
+  `experiments/grammar-v1/runs/main/aggregates/metrics.md`, limitations
+  `experiments/grammar-v1/runs/main/aggregates/limitations.md`,
   implementation cost
-  [implementation_cost.json](../../experiments/grammar-v1/runs/main/aggregates/implementation_cost.json),
+  `experiments/grammar-v1/runs/main/aggregates/implementation_cost.json`,
   punctuation allowlist
-  [punctuation_allowlist.md](../../experiments/grammar-v1/runs/main/aggregates/punctuation_allowlist.md),
+  `experiments/grammar-v1/runs/main/aggregates/punctuation_allowlist.md`,
   local conformance
-  [conformance_local.json](../../experiments/grammar-v1/runs/main/aggregates/conformance_local.json),
-  blind bundle [README](../../experiments/grammar-v1/runs/main/aggregates/blind_bundle/README.md)
-  and [unblind_map.json](../../experiments/grammar-v1/runs/main/aggregates/unblind_map.json).
-- **Run and task manifests.** [main_manifest.json](../../experiments/grammar-v1/runs/main/main_manifest.json)
+  `experiments/grammar-v1/runs/main/aggregates/conformance_local.json`,
+  blind bundle `experiments/grammar-v1/runs/main/aggregates/blind_bundle/README.md`
+  and `experiments/grammar-v1/runs/main/aggregates/unblind_map.json`.
+- **Run and task manifests (experiment directory, outside this repository).**
+  `experiments/grammar-v1/runs/main/main_manifest.json`
   (harness 0.2.0, 6,912 cells) and
-  [tasks/full/manifest.json](../../experiments/grammar-v1/tasks/full/manifest.json)
+  `experiments/grammar-v1/tasks/full/manifest.json`
   (corpus content hash above).
-- **Published artifact.** `spec/grammar/` files listed in the Decision section, Document ID
-  `THEMIS-GRAMMAR-001`, version 0.0.22, language-version compatibility statement in
+- **Published artifact (tracked repository evidence).** `spec/grammar/` files listed in the
+  Decision section, Document ID `THEMIS-GRAMMAR-001`, version 0.0.22,
+  language-version compatibility statement in
   [themis-grammar-v1.md](../../spec/grammar/themis-grammar-v1.md) §1.
 - **Conformance test IDs.** `GX-CON-POS-01`, `GX-CON-NEG-01`, `GX-CON-AMB-01`,
   `GX-CON-RT-01`, `GX-CON-CAN-01`; results in
@@ -320,3 +332,4 @@ and the published artifact `spec/grammar/` are updated in the same change record
 | Version | Date | Change | Authority |
 |---|---|---|---|
 | 0.0.1 | 30 December 2026 | Initial record: closes O-01 and L-05 with the provisional Stage 0 selection of candidate C2 `kw-record-delimited` and the 13-token punctuation allowlist; publishes the grammar artifact under `spec/grammar/`. | DR-LDS-O01 |
+| 0.0.2 | 30 December 2026 | Evidence links for experiment artifacts corrected: paths stay as untracked experiment-directory references (plan §9.2); tracked spec/grammar and DR evidence unchanged. | DR-LDS-O01 |
