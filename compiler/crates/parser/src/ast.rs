@@ -1,0 +1,535 @@
+// SPDX-License-Identifier: Apache-2.0
+
+use themis_lexer::Span;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Ident {
+    pub name: String,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Module {
+    pub name: Ident,
+    pub id: Ident,
+    pub generation: Ident,
+    pub items: Vec<Item>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Item {
+    Fn(FnDecl),
+    Record(RecordDecl),
+    Enum(EnumDecl),
+    Trait(TraitDecl),
+    Impl(ImplDecl),
+    Capability(CapabilityDecl),
+    Grant(GrantDecl),
+    Const(ConstDecl),
+    Export(ExportDecl),
+}
+
+impl Item {
+    pub fn span(&self) -> &Span {
+        match self {
+            Item::Fn(d) => &d.span,
+            Item::Record(d) => &d.span,
+            Item::Enum(d) => &d.span,
+            Item::Trait(d) => &d.span,
+            Item::Impl(d) => &d.span,
+            Item::Capability(d) => &d.span,
+            Item::Grant(d) => &d.span,
+            Item::Const(d) => &d.span,
+            Item::Export(d) => &d.span,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FnDecl {
+    pub name: Ident,
+    pub generic_params: Vec<GenericParam>,
+    pub params: Vec<Param>,
+    pub ret: Type,
+    pub effects: Effects,
+    pub body: Vec<Stmt>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GenericParam {
+    pub name: Ident,
+    pub bound: Option<Ident>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ParamMod {
+    Move,
+    Allocator,
+    Grant,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Param {
+    pub modifier: Option<ParamMod>,
+    pub name: Ident,
+    pub ty: Type,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Effects {
+    None { span: Span },
+    Set { refs: Vec<Ident>, span: Span },
+}
+
+impl Effects {
+    pub fn span(&self) -> &Span {
+        match self {
+            Effects::None { span } => span,
+            Effects::Set { span, .. } => span,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecordDecl {
+    pub name: Ident,
+    pub generic_params: Vec<GenericParam>,
+    pub fields: Vec<FieldDecl>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FieldDecl {
+    pub name: Ident,
+    pub ty: Type,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnumDecl {
+    pub name: Ident,
+    pub generic_params: Vec<GenericParam>,
+    pub variants: Vec<Variant>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Variant {
+    pub name: Ident,
+    pub payload: Vec<Type>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TraitDecl {
+    pub name: Ident,
+    pub generic_params: Vec<GenericParam>,
+    pub sigs: Vec<TraitSig>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TraitSig {
+    pub name: Ident,
+    pub params: Vec<Param>,
+    pub ret: Type,
+    pub effects: Effects,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImplDecl {
+    pub generic_params: Vec<GenericParam>,
+    pub trait_name: Ident,
+    pub for_type: Type,
+    pub items: Vec<FnDecl>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CapabilityDecl {
+    pub name: Ident,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GrantDecl {
+    pub capability: Ident,
+    pub boundary: Ident,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConstDecl {
+    pub name: Ident,
+    pub ty: Type,
+    pub value: Expr,
+    pub budget: Ident,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExportDecl {
+    pub version: Ident,
+    pub declaration: Exportable,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Exportable {
+    Fn(FnDecl),
+    Capability(CapabilityDecl),
+    Const(ConstDecl),
+}
+
+impl Exportable {
+    pub fn span(&self) -> &Span {
+        match self {
+            Exportable::Fn(d) => &d.span,
+            Exportable::Capability(d) => &d.span,
+            Exportable::Const(d) => &d.span,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Type {
+    Prim {
+        kind: Prim,
+        span: Span,
+    },
+    Named {
+        name: Ident,
+        args: Vec<Type>,
+        span: Span,
+    },
+    Tuple {
+        elems: Vec<Type>,
+        span: Span,
+    },
+    Record {
+        fields: Vec<FieldDecl>,
+        span: Span,
+    },
+    Array {
+        elem: Box<Type>,
+        size: Ident,
+        span: Span,
+    },
+    Slice {
+        elem: Box<Type>,
+        span: Span,
+    },
+    Linear {
+        inner: Box<Type>,
+        span: Span,
+    },
+    Atomic {
+        inner: Box<Type>,
+        span: Span,
+    },
+    Borrow {
+        region: Ident,
+        mutable: bool,
+        target: Box<Type>,
+        span: Span,
+    },
+    Fn {
+        params: Vec<Type>,
+        ret: Box<Type>,
+        span: Span,
+    },
+}
+
+impl Type {
+    pub fn span(&self) -> &Span {
+        match self {
+            Type::Prim { span, .. } => span,
+            Type::Named { span, .. } => span,
+            Type::Tuple { span, .. } => span,
+            Type::Record { span, .. } => span,
+            Type::Array { span, .. } => span,
+            Type::Slice { span, .. } => span,
+            Type::Linear { span, .. } => span,
+            Type::Atomic { span, .. } => span,
+            Type::Borrow { span, .. } => span,
+            Type::Fn { span, .. } => span,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Prim {
+    Int,
+    Float,
+    Bool,
+    Text,
+    Bytes,
+    Unit,
+    Allocator,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Stmt {
+    Let {
+        mutable: bool,
+        name: Ident,
+        ty: Option<Type>,
+        value: Expr,
+        span: Span,
+    },
+    Assign {
+        target: LValue,
+        value: Expr,
+        span: Span,
+    },
+    Ret {
+        value: Expr,
+        span: Span,
+    },
+    Scope {
+        name: Ident,
+        body: Vec<Stmt>,
+        span: Span,
+    },
+    Region {
+        name: Ident,
+        alloc: Ident,
+        body: Vec<Stmt>,
+        span: Span,
+    },
+    Load {
+        path: Ident,
+        span: Span,
+    },
+    Unload {
+        name: Ident,
+        span: Span,
+    },
+    Expr {
+        expr: Expr,
+        span: Span,
+    },
+}
+
+impl Stmt {
+    pub fn span(&self) -> &Span {
+        match self {
+            Stmt::Let { span, .. } => span,
+            Stmt::Assign { span, .. } => span,
+            Stmt::Ret { span, .. } => span,
+            Stmt::Scope { span, .. } => span,
+            Stmt::Region { span, .. } => span,
+            Stmt::Load { span, .. } => span,
+            Stmt::Unload { span, .. } => span,
+            Stmt::Expr { span, .. } => span,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LValue {
+    pub parts: Vec<Ident>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Expr {
+    pub kind: ExprKind,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BinOp {
+    Or,
+    And,
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Rem,
+}
+
+impl BinOp {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            BinOp::Or => "or",
+            BinOp::And => "and",
+            BinOp::Eq => "eq",
+            BinOp::Ne => "ne",
+            BinOp::Lt => "lt",
+            BinOp::Le => "le",
+            BinOp::Gt => "gt",
+            BinOp::Ge => "ge",
+            BinOp::Add => "add",
+            BinOp::Sub => "sub",
+            BinOp::Mul => "mul",
+            BinOp::Div => "div",
+            BinOp::Rem => "rem",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Tier {
+    Seq,
+    Relaxed,
+}
+
+impl Tier {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Tier::Seq => "seq",
+            Tier::Relaxed => "relaxed",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Place {
+    pub parts: Vec<Ident>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FieldInit {
+    pub name: Ident,
+    pub value: Expr,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Arm {
+    pub pattern: Pattern,
+    pub body: Expr,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExprKind {
+    Int {
+        text: String,
+    },
+    Float {
+        text: String,
+    },
+    String {
+        text: String,
+    },
+    Bool(bool),
+    Unit,
+    Ident(Ident),
+    BinOp {
+        op: BinOp,
+        lhs: Box<Expr>,
+        rhs: Box<Expr>,
+    },
+    Not {
+        expr: Box<Expr>,
+    },
+    Move {
+        expr: Box<Expr>,
+    },
+    Borrow {
+        region: Ident,
+        mutable: bool,
+        target: Box<Expr>,
+    },
+    Paren {
+        inner: Box<Expr>,
+    },
+    Tuple(Vec<Expr>),
+    RecordLit(Vec<FieldInit>),
+    ArrayLit(Vec<Expr>),
+    If {
+        cond: Box<Expr>,
+        then_branch: Box<Expr>,
+        else_branch: Box<Expr>,
+    },
+    Match {
+        scrutinee: Box<Expr>,
+        arms: Vec<Arm>,
+    },
+    Atomic {
+        inner: Box<Expr>,
+    },
+    Load {
+        tier: Tier,
+        tier_span: Span,
+        place: Place,
+    },
+    Store {
+        tier: Tier,
+        tier_span: Span,
+        place: Place,
+        value: Box<Expr>,
+    },
+    Cas {
+        tier: Tier,
+        tier_span: Span,
+        place: Place,
+        expected: Box<Expr>,
+        desired: Box<Expr>,
+    },
+    Dispatch {
+        name: Ident,
+        args: Vec<Expr>,
+    },
+    Field {
+        base: Box<Expr>,
+        field: Ident,
+    },
+    Call {
+        callee: Box<Expr>,
+        args: Vec<Expr>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Pattern {
+    Wildcard {
+        span: Span,
+    },
+    Ident {
+        name: Ident,
+    },
+    Int {
+        text: String,
+        span: Span,
+    },
+    String {
+        text: String,
+        span: Span,
+    },
+    Bool {
+        value: bool,
+        span: Span,
+    },
+    Variant {
+        name: Ident,
+        payload: Vec<Pattern>,
+        span: Span,
+    },
+    Record {
+        name: Ident,
+        fields: Vec<FieldPattern>,
+        span: Span,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FieldPattern {
+    pub name: Ident,
+    pub pattern: Pattern,
+    pub span: Span,
+}

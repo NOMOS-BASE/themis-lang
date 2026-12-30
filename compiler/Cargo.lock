@@ -7,6 +7,17 @@ name = "themis-diag"
 version = "0.0.1"
 
 [[package]]
+name = "themis-lexer"
+version = "0.0.1"
+
+[[package]]
+name = "themis-parser"
+version = "0.0.1"
+dependencies = [
+ "themis-lexer",
+]
+
+[[package]]
 name = "themis-runtime"
 version = "0.0.1"
 dependencies = [
