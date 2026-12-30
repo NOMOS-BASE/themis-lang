@@ -5,7 +5,7 @@
 
 Themis Lang is an agent-native programming language and software assurance system. AI agents write source in Agent-Native Source (ANS); a compiler lowers it to versioned canonical TIR (Themis Intermediate Representation); an independent verifier establishes bounded assurance claims; and an independent policy engine controls promotion.
 
-Themis Lang is a specification-first project. This repository holds the normative specification set, the consolidated decision register and the supporting plans. No compiler, runtime or implementation exists yet.
+Themis Lang is a specification-first project. This repository holds the normative specification set, the consolidated decision register, the supporting plans, and the Stage A compiler crates under `compiler/crates/` with their conformance suites under `tests/`. There is no backend and no complete virtual machine or runtime yet.
 
 ## What you can read today
 
@@ -18,7 +18,7 @@ The release set at version 0.0.26 contains six normative documents:
 - [Documentation Index](../spec/documentation-index.md) (THEMIS-INDEX-001) — document authority, decision register and compatibility rules.
 - [Versioning Policy](../spec/compatibility/versioning-policy.md) (THEMIS-VERSION-001) — version bumps, release tags and compatibility records.
 
-The repository also publishes the ecosystem policies under [`policy/`](../policy/README.md), the decision records under [`docs/decisions/`](decisions/README.md), the planning documents under [`docs/plan/`](plan/build-plan.md), the V1 grammar artifact under [`spec/grammar/`](../spec/grammar/themis-grammar-v1.md) and the TCTL terminology registry at [`spec/tctl/terminology-registry.json`](../spec/tctl/terminology-registry.json).
+The repository also publishes the ecosystem policies under [`policy/`](../policy/README.md), the decision records under [`docs/decisions/`](decisions/README.md), the planning documents under [`docs/plan/`](plan/build-plan.md), the V1 grammar artifact under [`spec/grammar/`](../spec/grammar/themis-grammar-v1.md), the diagnostics schema and code registry under [`spec/diagnostics/`](../spec/diagnostics/themis-diagnostics-registry.md), the TCTL terminology registry at [`spec/tctl/terminology-registry.json`](../spec/tctl/terminology-registry.json), and the Stage A grammar and type conformance suites under [`tests/grammar/`](../tests/grammar/RESULTS.md) and [`tests/type/`](../tests/type/RESULTS.md).
 
 ## What the design commits to
 
@@ -35,7 +35,7 @@ Each statement below names the document that owns it. Where the specification an
 
 - [Documentation Index](../spec/documentation-index.md) — read first: document inventory, authority mapping and the consolidated decision register.
 - [Feature roadmap](feature-roadmap.md) — what V1 covers and what it leaves outside V1, with the source for each row.
-- [Technical roadmap](technical-roadmap.md) — the stage gates GATE-01 to GATE-12 and the live decision counts.
+- [Technical roadmap](technical-roadmap.md) — the work package status of Stage A, the stage gates GATE-01 to GATE-12 and the live decision counts.
 - [Discussions](https://github.com/NOMOS-BASE/themis-lang/discussions) — ask a question in Q&A, propose an idea in Ideas, or follow maintainer news in Announcements.
 - [Issues](https://github.com/NOMOS-BASE/themis-lang/issues/new/choose) — report a problem or propose a change with the issue template that matches it.
 - [Security advisories](https://github.com/NOMOS-BASE/themis-lang/security/advisories/new) — report a vulnerability privately; see [SECURITY.md](../SECURITY.md).
@@ -43,7 +43,7 @@ Each statement below names the document that owns it. Where the specification an
 
 ## Status and scope
 
-- **Phase:** specification stage. No stage gate has passed, and the [build plan](plan/build-plan.md) declares no stage complete. The [technical roadmap](technical-roadmap.md) records the gate status.
+- **Phase:** Stage A implementation. Work packages WP-02, WP-03 and WP-04 are complete with tracked evidence; WP-05 and WP-06 are not complete, so GATE-03 is `Not passed`. No stage gate has passed, and the [build plan](plan/build-plan.md) declares no stage complete. The [technical roadmap](technical-roadmap.md) records the work package and gate status.
 - **Release set:** version 0.0.26. All six normative documents share this version; the release history is in [CHANGELOG.md](../CHANGELOG.md).
 - **Decision register:** 75 DECIDED rows and 1 OPEN rows at this release, counted from [Documentation Index §3](../spec/documentation-index.md). The count and its method are recorded in the [technical roadmap](technical-roadmap.md).
 - **Capability status:** a capability marked Specified (V1) in the [feature roadmap](feature-roadmap.md) has normative text and, where an open decision governed it, a decision record. It is not running software.

@@ -3,9 +3,9 @@
 **Release set:** 0.0.26
 **Updated:** 30 December 2026
 
-This page is the public technical roadmap of the V1 implementation program. It summarizes the stage gates, the decision gates and the planning documents that own them. It is non-normative and it changes no status. Where this page and the [build plan](plan/build-plan.md) or a normative specification differ, the owning document governs ([Documentation Index](../spec/documentation-index.md) §0 and §5).
+This page is the public technical roadmap of the V1 implementation program. It summarizes the stage gates, the Stage A work package status, the decision gates and the planning documents that own them. It is non-normative and it changes no status. Where this page and the [build plan](plan/build-plan.md) or a normative specification differ, the owning document governs ([Documentation Index](../spec/documentation-index.md) §0 and §5).
 
-No stage gate has passed. The [build plan](plan/build-plan.md) declares no stage complete, and no work package is recorded as finished. The program is completion-driven: a stage completes when its gate passes with its conformance record attached. No calendar date is a completion criterion ([Architecture §19](../spec/architecture/themis-architecture-spec.md); [Documentation Index §8](../spec/documentation-index.md)).
+No stage gate has passed. The [build plan](plan/build-plan.md) declares no stage complete. Three Stage A work packages (WP-02, WP-03 and WP-04) are complete with tracked evidence at this commit, WP-05 and WP-06 are not complete, and GATE-03 stays `Not passed` (see [Work package status](#work-package-status)). The program is completion-driven: a stage completes when its gate passes with its conformance record attached. No calendar date is a completion criterion ([Architecture §19](../spec/architecture/themis-architecture-spec.md); [Documentation Index §8](../spec/documentation-index.md)).
 
 ## Stage gates
 
@@ -27,6 +27,20 @@ The gates below follow the stage order of [Architecture §19](../spec/architectu
 | GATE-12 | V1 acceptance | all | All 12 items of [Translation §14](../spec/translation/themis-translation-spec.md) are demonstrated. | Not passed |
 
 The gates GATE-09 to GATE-12 are cumulative: every earlier stage gate must pass first. A gate record names the evidence artifact, the revision identity, the check output and any declared limitation.
+
+## Work package status
+
+The status of a work package is read from its deliverables and exit criteria in the [build plan](plan/build-plan.md) and from the tracked evidence artifacts present at this commit. It is not a calendar statement. The table covers the five Stage A work packages; `WP-` identifiers and deliverables belong to the build plan.
+
+| Work package | Stage | Status | Evidence at this commit |
+|---|---|---|---|
+| WP-02 | Stage A | Complete | V1 grammar artifact under [`spec/grammar/`](../spec/grammar/themis-grammar-v1.md) and the grammar conformance suites in [`tests/grammar/`](../tests/grammar/RESULTS.md) (`ALL 5 SUITES PASS`, 30 December 2026). |
+| WP-03 | Stage A | Complete | Lexer, parser and canonical formatter in `compiler/crates/lexer/` and `compiler/crates/parser/`; the grammar suites in [`tests/grammar/RESULTS.md`](../tests/grammar/RESULTS.md) replay determinism, round trip and canonical form. |
+| WP-04 | Stage A | Complete | Type checker in `compiler/crates/typeck/`; the type conformance suites in [`tests/type/`](../tests/type/RESULTS.md) (`ALL 99 FIXTURES PASS`, 30 December 2026). |
+| WP-05 | Stage A | Not complete | TIR schema companion artifact published under [`spec/tir/`](../spec/tir/themis-tir-schema.md); the work package is not recorded complete. |
+| WP-06 | Stage A | Not complete | Diagnostics schema and code registry published under [`spec/diagnostics/`](../spec/diagnostics/themis-diagnostics-registry.md); the work package is not recorded complete. |
+
+GATE-03 is the gate of WP-02, WP-03, WP-04, WP-05 and WP-06 together, so it stays `Not passed` while WP-05 and WP-06 are not complete. No stage gate has passed.
 
 ## Decision gates
 
@@ -52,6 +66,6 @@ The [build plan §Decision gates](plan/build-plan.md) maps each decision to the 
 
 ## How this page is maintained
 
-- **Sources of truth.** Stage and gate status is read from the [build plan](plan/build-plan.md) and from the conformance records referenced there. Decision counts are measured from [Documentation Index §3](../spec/documentation-index.md). This page does not raise a status on its own: a gate is marked passed only after the build plan records a pass with a conformance record, and a decision is marked `DECIDED` only after the register records it.
-- **When to update.** Update this page when a gate passes with its conformance record, when a decision closes, or when the release set moves. The update lands in the same release-set bump as the change that triggers it, with the `**Release set:**` line and the `**Updated:**` line updated together.
+- **Sources of truth.** Stage and gate status is read from the [build plan](plan/build-plan.md) and from the conformance records referenced there. Work package status in [Work package status](#work-package-status) is read from the build-plan deliverables and exit criteria for WP-02 to WP-06 and from the tracked evidence files named in the table. Decision counts are measured from [Documentation Index §3](../spec/documentation-index.md). This page does not raise a status on its own: a gate is marked passed only after the build plan records a pass with a conformance record, and a decision is marked `DECIDED` only after the register records it.
+- **When to update.** Update this page when a gate passes with its conformance record, when a work package completes or its evidence moves, when a decision closes, or when the release set moves. The update lands in the same release-set bump as the change that triggers it, with the `**Release set:**` line and the `**Updated:**` line updated together.
 - **Consistency.** The `**Release set:**` line matches the index version of the six normative documents at the commit that contains this page. A reviewer checks this line as part of the documentation review checklist ([Documentation style standard](documentation-style.md) §6).

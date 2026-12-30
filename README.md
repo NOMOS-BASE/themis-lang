@@ -2,7 +2,7 @@
 
 Themis Lang is an agent-native programming language. Themis source is Agent-Native Source: first-class, verifiable artifacts that AI agents author, compose and check. The primary author, reader and maintainer of Themis source is an AI agent; human readability of source is not a requirement.
 
-**Status:** early design. The specification set is at version 0.0.26. No compiler, runtime or implementation exists yet.
+**Status:** early design. The specification set is at version 0.0.26. The Stage A lexer, parser and type checker are implemented under `compiler/crates/`; there is no backend and no complete virtual machine or runtime yet.
 
 Start with the [Documentation Index](spec/documentation-index.md). It is the entry point to the specification set: document inventory, specification relationships and the consolidated decision register.
 
@@ -41,6 +41,9 @@ The documents below are non-normative. They provide guidance, roadmap, design in
 | Claim and evidence schema design draft | Design input | [`docs/design/claim-evidence-schema-draft.md`](docs/design/claim-evidence-schema-draft.md) |
 | Language design brief | Design input | [`docs/design/language-design-brief.md`](docs/design/language-design-brief.md) |
 | TCTL terminology registry | Machine-readable artifact | [`spec/tctl/terminology-registry.json`](spec/tctl/terminology-registry.json) |
+| Diagnostics schema and code registry | Machine-readable artifact | [`spec/diagnostics/themis-diagnostics-registry.md`](spec/diagnostics/themis-diagnostics-registry.md) |
+| Grammar conformance suites | Conformance suite | [`tests/grammar/RESULTS.md`](tests/grammar/RESULTS.md) |
+| Type conformance suites | Conformance suite | [`tests/type/RESULTS.md`](tests/type/RESULTS.md) |
 
 ## Project documents
 
@@ -75,14 +78,20 @@ The ecosystem-level policies of Themis are separate from the normative specifica
 - `spec/translation/` — Translation Specification.
 - `spec/compatibility/` — Versioning Policy.
 - `spec/tctl/` — TCTL terminology registry.
+- `spec/grammar/` — V1 grammar artifact and grammar conformance files.
+- `spec/diagnostics/` — diagnostics schema and code registry.
+- `spec/tir/` — TIR schema companion artifact.
 - `spec/documentation-index.md` — Documentation Index.
 - `NOTICE` — copyright, attribution and trademark notice.
 - `policy/` — ecosystem policies (IP ownership, licensing, exclusive publishing, trademark, contribution, governance).
 - `docs/` — non-normative guidance, the landing page, the feature and technical roadmaps, plans and design drafts.
+- `compiler/crates/` — compiler crates: Stage A lexer, parser, type checker and diagnostics, plus TIR, verifier, runtime and VM crates.
+- `tests/grammar/` — grammar conformance suites and their recorded results.
+- `tests/type/` — type conformance suites and their recorded results.
 - `scripts/check-docs.py` — documentation consistency checker.
 - `scripts/check-dco.py` — DCO 1.1 sign-off checker.
 
-The repository layout proposal in the Language Design Specification §21 lists directories for components that do not exist yet; this repository currently contains the specification set, supporting documentation, the ecosystem policies and the repository checks.
+The repository layout proposal in the Language Design Specification §21 lists directories for components that do not exist yet; this repository currently contains the specification set, supporting documentation, the ecosystem policies, the repository checks, the Stage A compiler crates and the Stage A conformance suites. There is no backend and no complete virtual machine or runtime yet.
 
 ## Checks
 
