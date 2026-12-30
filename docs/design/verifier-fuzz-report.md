@@ -6,7 +6,7 @@ Date: 31 December 2026
 
 ## Command
 
-Run from `/Users/tuanle/codes/themis-lang/compiler`:
+Run from `compiler/` (relative to the repository root):
 
 ```
 cargo run -q -p themis-verify --bin tir-verify -- --fuzz 2000 --seed 1 --fixtures ../spec/tir/fixtures

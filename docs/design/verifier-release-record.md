@@ -137,10 +137,10 @@ cargo tree -p themis-verify
 Actual output:
 
 ```
-themis-verify v0.0.1 (/Users/tuanle/codes/themis-lang/compiler/crates/verify)
-|-- themis-diag v0.0.1 (/Users/tuanle/codes/themis-lang/compiler/crates/diag)
-`-- themis-tir v0.0.1 (/Users/tuanle/codes/themis-lang/compiler/crates/tir)
-    `-- themis-diag v0.0.1 (/Users/tuanle/codes/themis-lang/compiler/crates/diag)
+themis-verify v0.0.1 (compiler/crates/verify)
+|-- themis-diag v0.0.1 (compiler/crates/diag)
+`-- themis-tir v0.0.1 (compiler/crates/tir)
+    `-- themis-diag v0.0.1 (compiler/crates/diag)
 ```
 
 (the tree output uses box-drawing glyphs on the terminal; the dependency set is
