@@ -521,6 +521,9 @@ impl Checker {
     }
 
     fn check_dispatch(&mut self, name: &Ident, args: &[Expr], span: &Span) -> Ty {
+        if !self.local().export_fns.contains(&name.name) {
+            return self.dispatch_unknown_name(name, args);
+        }
         match self.lookup_value(&name.name, &name.span) {
             Lookup::Found(ValueDef::Fn(info)) => self.check_named_call(&info, args, span),
             Lookup::Ambiguous => {
@@ -529,21 +532,23 @@ impl Checker {
                 }
                 Ty::Error
             }
-            _ => {
-                self.emit_one(
-                    diag::C_UNKNOWN_NAME,
-                    &name.span,
-                    vec!["function name declared in this module".to_string()],
-                    name.name.clone(),
-                    "dispatch target must resolve to a function in the module value namespace",
-                    Vec::new(),
-                );
-                for a in args {
-                    self.check_expr(a, None, diag::C_MISMATCH);
-                }
-                Ty::Error
-            }
+            _ => self.dispatch_unknown_name(name, args),
         }
+    }
+
+    fn dispatch_unknown_name(&mut self, name: &Ident, args: &[Expr]) -> Ty {
+        self.emit_one(
+            diag::C_UNKNOWN_NAME,
+            &name.span,
+            vec!["exported function name (export version N fn NAME)".to_string()],
+            name.name.clone(),
+            "dispatch targets the versioned export table; non-exported functions are not dispatchable",
+            Vec::new(),
+        );
+        for a in args {
+            self.check_expr(a, None, diag::C_MISMATCH);
+        }
+        Ty::Error
     }
 
     fn check_atomic_place(&mut self, place: &Place, what: &str) -> Option<Ty> {

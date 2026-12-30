@@ -96,7 +96,10 @@ impl Checker {
                 }
                 Item::Capability(c) => self.register_capability(c, item_idx),
                 Item::Export(exp) => match &exp.declaration {
-                    Exportable::Fn(f) => self.register_fn_placeholder(f, item_idx),
+                    Exportable::Fn(f) => {
+                        self.local_mut().export_fns.insert(f.name.name.clone());
+                        self.register_fn_placeholder(f, item_idx);
+                    }
                     Exportable::Const(c) => {
                         let symbol_id = self.item_symbol("const", &c.name.span);
                         if self.register_value(&c.name, item_idx) {

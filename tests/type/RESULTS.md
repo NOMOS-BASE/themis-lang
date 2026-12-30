@@ -28,22 +28,22 @@ cd tests/type/<group>/<name>
 Last line of the runner output:
 
 ```
-ALL 99 FIXTURES PASS
+ALL 100 FIXTURES PASS
 ```
 
 Run twice in a row with the same result (both runs ended with
-`ALL 99 FIXTURES PASS`, exit code 0). Determinism: for every fixture the runner
+`ALL 100 FIXTURES PASS`, exit code 0). Determinism: for every fixture the runner
 executes `themis-check` twice and requires the two stdout byte streams to be
 identical and the two exit codes to match.
 
 | Group | Fixtures | Minimum | Pass | Fail |
 |---|---:|---:|---:|---:|
 | positive | 39 | 28 | 39 | 0 |
-| negative | 31 | 24 | 31 | 0 |
+| negative | 32 | 24 | 32 | 0 |
 | coherence | 11 | 8 | 11 | 0 |
 | budget | 9 | 8 | 9 | 0 |
 | mono | 9 | 8 | 9 | 0 |
-| total | 99 | 76 | 99 | 0 |
+| total | 100 | 76 | 100 | 0 |
 
 ## Why these fixture counts
 
@@ -61,11 +61,13 @@ than only sampling them:
   relaxed load/store/cas, dispatch, generic functions and records, traits and
   impls, blanket impls and generic bounds, const references, capabilities and
   grants, versioned exports, load/unload, move and borrow.
-- `negative/` (31): one single-error fixture per each of the 20 type diagnostic
+- `negative/` (32): one single-error fixture per each of the 20 type diagnostic
   codes (25 fixtures counting the three implicit-conversion rejections and the
   extra duplicate-binding and const-overflow cases), plus 6 multi-error
   fixtures with two codes each. Implicit conversions are rejected in both
   directions for Int/Float and for Int to Bool.
+- `negative/typ_dispatch_not_exported` was added because dispatch now requires
+  an exported fn name per TIR 0.0.2 section 1.6 / DR-LDS-O14 export table.
 - `coherence/` (11): three orphan shapes (foreign trait with foreign type,
   foreign trait for primitive, foreign blanket impl), two acceptance cases
   (local trait, local type), three overlap shapes (same module, cross module,

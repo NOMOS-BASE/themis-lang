@@ -2,7 +2,7 @@
 
 #![allow(dead_code)]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use themis_parser::{Effects, FieldDecl, Span, TraitSig, Type, Variant};
 
@@ -107,6 +107,7 @@ pub(crate) struct ModuleNs {
     pub value_spans: HashMap<String, Span>,
     pub type_owner: HashMap<String, usize>,
     pub value_owner: HashMap<String, usize>,
+    pub export_fns: HashSet<String>,
 }
 
 pub(crate) enum Lookup<T> {

@@ -15,11 +15,11 @@ fixture that exercises it. Fixture names are relative to `tests/type/`.
 | One structured scope; no detached tasks | SUB-SCOPE-01 | positive/scope_nested_shadowing, positive/load_unload |
 | Two-tier atomics (sequential consistency plus relaxed tier) | SUB-ATOM-01 | positive/atomic_type, positive/atomic_seq_ops, positive/atomic_relaxed_ops |
 | One declared aliasing model (Tree Borrows family) | SUB-ALIAS-01 | positive/borrow_type, positive/region_alloc_borrow, positive/borrow_mut_region (every fixture module declares `aliasing tree_borrows`) |
-| Explicit effect sets, linear capabilities and boundary grants | SUB-EFF-01, SUB-CAP-01 | positive/capability_grant, positive/export_version, positive/dispatch (functions declare `effects none`, `effects state`, `effects io`) |
+| Explicit effect sets, linear capabilities and boundary grants | SUB-EFF-01, SUB-CAP-01 | positive/capability_grant, positive/export_version, positive/dispatch (functions declare `effects none`, `effects state`, `effects io`; dispatch targets exported fn names only, see negative/typ_dispatch_not_exported) |
 | Bidirectional checking with local HM inference; boundary annotations | SUB-INF-01 | positive/let_inferred, positive/let_annotated, positive/generic_fn_infer, positive/record_literal_field, negative/typ_unresolved_inference, negative/typ_conflicting_inference |
 | Generics and traits with Rust-style coherence; monomorphization; no specialization, no negative impls | SUB-GEN-01 | positive/generic_fn_infer, positive/generic_record, positive/local_trait_impl, positive/generic_blanket_impl, positive/generic_bound_blanket; coherence/* (11 fixtures); mono/* (9 fixtures) |
 | Bounded const evaluation with declared, overridable budgets | SUB-CONST-01 | positive/const_ref, positive/const_forward_ref; budget/* (9 fixtures); negative/typ_not_constant, negative/const_overflow |
-| Module, lifecycle and generation constructs: stable module id, generation id, versioned export table, dispatch indirection, load/unload | SUB-MOD-01 | positive/export_version, positive/dispatch, positive/load_unload, coherence/local_type_accept (generation 2, impl identity carries the generation) |
+| Module, lifecycle and generation constructs: stable module id, generation id, versioned export table, dispatch indirection, load/unload | SUB-MOD-01 | positive/export_version, positive/dispatch, positive/load_unload, negative/typ_dispatch_not_exported, coherence/local_type_accept (generation 2, impl identity carries the generation; dispatch targets exported fn names only) |
 
 ## Diagnostic codes
 
@@ -44,7 +44,7 @@ fixture that exercises it. Fixture names are relative to `tests/type/`.
 | TYP-RETURN-MISMATCH | negative/typ_return_mismatch, negative/multi_return_and_arity |
 | TYP-TRAIT-BOUND-NOT-SATISFIED | negative/typ_trait_bound_not_satisfied, coherence/trait_bound_not_satisfied |
 | TYP-UNKNOWN-FIELD | negative/typ_unknown_field, negative/multi_unknown_name_and_field |
-| TYP-UNKNOWN-NAME | negative/typ_unknown_name, negative/multi_unknown_name_and_field |
+| TYP-UNKNOWN-NAME | negative/typ_unknown_name, negative/multi_unknown_name_and_field, negative/typ_dispatch_not_exported |
 | TYP-UNKNOWN-TYPE | negative/typ_unknown_type, negative/multi_duplicate_and_unknown_type |
 | TYP-UNRESOLVED-INFERENCE | negative/typ_unresolved_inference |
 

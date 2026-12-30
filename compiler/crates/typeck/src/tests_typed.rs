@@ -181,17 +181,21 @@ fn typed_fn<'a>(typed: &'a TypedModule, name: &str) -> &'a TypedFunction {
 }
 
 fn fn_symbol_id(ast: &Module, name: &str) -> String {
-    let decl = ast
+    let span = ast
         .items
         .iter()
         .find_map(|item| match item {
-            Item::Fn(f) if f.name.name == name => Some(f),
+            Item::Fn(f) if f.name.name == name => Some(f.name.span.clone()),
+            Item::Export(exp) => match &exp.declaration {
+                Exportable::Fn(f) if f.name.name == name => Some(f.name.span.clone()),
+                _ => None,
+            },
             _ => None,
         })
         .unwrap_or_else(|| panic!("missing fn {}", name));
     collect_symbols(ast)
         .into_iter()
-        .find(|s| s.kind == SymbolKind::Fn && s.span == decl.name.span)
+        .find(|s| s.kind == SymbolKind::Fn && s.span == span)
         .map(|s| s.id)
         .expect("fn symbol")
 }
@@ -258,7 +262,7 @@ fn typed_rich_module_all_nodes_typed() {
       let bf: borrow rr pt = borrow rr q
       let fld: Int = q.x
       let rv: Int = match q { pt { x: rx, y: ry } -> rx add ry }
-      let vv: Int = dispatch plain(1)
+      let vv: Int = dispatch pub_fn(1)
       let e2: err = bad(1)
       let okv: err = ok
       let bm: Int = match b { true -> 1, false -> 0 }
@@ -483,10 +487,10 @@ fn typed_generic_call_target() {
 #[test]
 fn typed_dispatch_target() {
     let (ast, typed) = typed_ok(
-        r#"  fn target (n: Int) -> Int effects none do
+        r#"  export version 1 fn target (n: Int) -> Int effects none do
     ret n add 1
   end
-  fn g[t] (x: t) -> t effects none do
+  export version 2 fn g[t] (x: t) -> t effects none do
     ret x
   end
   fn f () -> Int effects none do

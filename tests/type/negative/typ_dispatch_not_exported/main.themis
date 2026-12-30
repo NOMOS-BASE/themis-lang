@@ -1,0 +1,8 @@
+module m id "themis.ty.negative.typ_dispatch_not_exported" generation 1 aliasing tree_borrows do
+  fn target (n: Int) -> Int effects none do
+    ret n add 1
+  end
+  fn f () -> Int effects none do
+    ret dispatch target(1)
+  end
+end

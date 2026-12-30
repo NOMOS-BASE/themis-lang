@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use crate::tests::{assert_ok, module};
+use crate::tests::{assert_code, assert_ok, module};
 
 #[test]
 fn positive_primitives_and_binops() {
@@ -234,4 +234,53 @@ fn positive_generic_fn_bool_inference() {
     ret a
   end"#,
     ));
+}
+
+#[test]
+fn positive_dispatch_exported_fn() {
+    assert_ok(&module(
+        r#"  export version 1 fn target (n: Int) -> Int effects none do
+    ret n add 1
+  end
+  fn f () -> Int effects none do
+    ret dispatch target(1)
+  end"#,
+    ));
+}
+
+#[test]
+fn negative_dispatch_non_exported_fn() {
+    assert_code(
+        r#"  fn target (n: Int) -> Int effects none do
+    ret n add 1
+  end
+  fn f () -> Int effects none do
+    ret dispatch target(1)
+  end"#,
+        "TYP-UNKNOWN-NAME",
+    );
+}
+
+#[test]
+fn negative_dispatch_exported_capability() {
+    assert_code(
+        r#"  export version 1 capability target
+  fn f () -> Int effects none do
+    ret dispatch target(1)
+  end"#,
+        "TYP-UNKNOWN-NAME",
+    );
+}
+
+#[test]
+fn negative_dispatch_exported_fn_arity_mismatch() {
+    assert_code(
+        r#"  export version 1 fn target (n: Int) -> Int effects none do
+    ret n add 1
+  end
+  fn f () -> Int effects none do
+    ret dispatch target(1, 2)
+  end"#,
+        "TYP-ARITY-MISMATCH",
+    );
 }
