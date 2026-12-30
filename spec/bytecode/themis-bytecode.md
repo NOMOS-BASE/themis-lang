@@ -1,8 +1,10 @@
-# Themis VM Bytecode Container Specification, Part 1: Container and Section Framing
+# Themis VM Bytecode Format Specification, version 0.0.1
+
+## Part 1: Container and Section Framing. Part 2: Instruction Set, Validation and Obligation Facts
 
 **Document ID:** THEMIS-BYTECODE-001  
 **Version:** 0.0.1  
-**Status:** Normative companion artifact to THEMIS-ARCH-LANG-001 §8.2, part 1 of 2  
+**Status:** Normative companion artifact to THEMIS-ARCH-LANG-001 §8.2, parts 1 and 2  
 **Date:** 30 December 2026  
 **Owner:** Architecture Specification ([THEMIS-ARCH-LANG-001 §8.2](../architecture/themis-architecture-spec.md))  
 **Decision record:** [DR-ARCH-D02](../../docs/decisions/DR-ARCH-D02.md)  
@@ -19,13 +21,15 @@ the VM and the native backend both consume canonical TIR
 ([THEMIS-ARCH-LANG-001 §7.1](../architecture/themis-architecture-spec.md)), and no
 container field is shaped by the native backend (D-02, alternative A4).
 
-This document has two parts. **Part 1**, published in this version 0.0.1, fixes the
-container: the magic, the two version fields, the header, the length-delimited section
-framing, the closed v0.0.1 section tag registry, the reject rules and their stable error
-codes, the strippable debug section and the framing fixtures. **Part 2** fixes the typed
-stack-based instruction set, the payload grammar of the `module`, `code` and `debug`
-sections and the load-time typed validation; part 2 is **not published in this version**
-and nothing in part 2 is fixed here (§8 lists the gaps explicitly).
+This document has two parts, both published in version 0.0.1. **Part 1** (§1 to §8)
+fixes the container: the magic, the two version fields, the header, the length-delimited
+section framing, the closed v0.0.1 section tag registry, the reject rules and their stable
+error codes, the strippable debug section and the framing fixtures. **Part 2** (§10 to
+§19) fixes the typed stack-based instruction set of the closed v0.0.1 subset, the
+structured control flow, the payload record grammar of the `module`, `code` and `debug`
+sections, the one-pass load-time validation algorithm and its stable error code registry,
+the obligation facts with the four-cell coverage markers, the deterministic semantics and
+the conformance test IDs. §8 records the items this version still does not fix.
 
 The owning specification remains the single normative definition of the VM bytecode
 format; this artifact publishes the concrete v0.0.1 container and its schema surface. If
@@ -74,7 +78,16 @@ Scope of v0.0.1. This is the initial publication of part 1. It fixes the contain
 the malformed-length rejection, the optional strippable debug section, the `BC-*` error
 code registry, the JSON framing projection `themis-bytecode.schema.json` and the framing
 fixture set. It fixes no instruction, no opcode, no payload grammar and no validation
-algorithm.
+algorithm; those are fixed by part 2 (§10 to §19) in this same version.
+
+Part 2 of v0.0.1 fixes the closed subset: types `i64`, `bool` and `unit`; the
+instructions `const`, `let`, `binop` (`add`, `sub`, `mul`, `eq`, `lt`) and `call`; the
+terminators `return` and `cond_br`; the structured constructs `block`, `loop` and `if`;
+the payload record grammar of the `module`, `code` and `debug` sections; the
+WebAssembly-kind one-pass validation algorithm with the `BV-*` code registry; the
+ownership, lifetime, effect and capability obligation facts with the four coverage cells;
+and the deterministic semantics of the subset. Part 2 adds no section tag and changes no
+rule of §1 to §8; the obligation facts are carried inside the `module` payload.
 
 ## 1. Container model
 
@@ -202,7 +215,7 @@ order of every remaining section is preserved.
   reject a container on the basis of the debug payload contents; the debug payload
   carries no validation authority.
 - The debug payload content grammar (source spans, names and the mapping to TIR) belongs
-  to part 2 (§8). The strippability rule and the strip operation are fixed here.
+  to part 2 (§12.3). The strippability rule and the strip operation are fixed here.
 
 ## 2. JSON framing projection
 
@@ -352,6 +365,11 @@ diagnostics: they are not registered in
 none of them to that registry and changes nothing in it, and a rejection emits no
 diagnostic envelope with a source span (no source span exists at load time).
 
+Part 2 introduces a second, separate load-time code registry with the `BV-` prefix
+(§16). The `BV-*` codes are owned by this artifact as well, are likewise not registered
+in [THEMIS-DIAG-REG-001](../diagnostics/themis-diagnostics-registry.md), add nothing to
+that registry and carry no source span.
+
 ## 6. Fixtures and conformance
 
 Fixtures live under `spec/bytecode/fixtures/` and are the JSON framing projection of §2
@@ -410,42 +428,500 @@ This document owns the five conformance test IDs it derives from
 | `VM-DBG-01` | Debug chunk strip equivalence: the same module with and without the debug section validates to the same verdict and executes with the same result; stripping changes neither the validation outcome nor the execution semantics. | §1.5; fixtures `debug-strip-pair-a.json` and `debug-strip-pair-b.json`; the strip equality assertion of `expected.json` and `check-fixtures.py`. Execution equivalence is asserted by the VM suite once the VM exists. |
 | `VM-GEN-01` | Generation identity and third-generation fail-closed: every container carries the generation identity of its module generation, a generation check precedes entry into a loaded module, and loading a third generation while the old generation is still reachable fails closed with no purge-and-kill. | §1.2 (R7 `BC-GEN-IDENTITY`, `generation_id` in every fixture) and §3.2 (R16 `BC-GEN-THIRD-LOAD`). The two-generation and third-load runtime behaviour is exercised by `LOAD-01`, `LOAD-02` and `LOAD-03` of [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md); part 1 carries no multi-generation container fixture. |
 
-The conformance test IDs `VM-VAL-01`, `VM-VAL-02`, `VM-DIFF-01`, `VM-FUZZ-01` and
-`VM-OBJ-01` named by [DR-ARCH-D02](../../docs/decisions/DR-ARCH-D02.md) belong to the
-typed instruction set and load-time validation (part 2) and are **not** owned by this
-document.
+The conformance test IDs `VM-VAL-01`, `VM-VAL-02` and `VM-OBJ-01` named by
+[DR-ARCH-D02](../../docs/decisions/DR-ARCH-D02.md) belong to the typed instruction set,
+the load-time validation and the obligation facts of part 2 and are owned by §19 of this
+document. `VM-GEN-01` keeps its framing evidence in this section and gains the part 2
+pre-entry generation-check evidence of §19. `VM-DIFF-01` (VM versus reference evaluator
+cross-check) and `VM-FUZZ-01` (bounded decoder fuzz budget) remain VM suite IDs: they
+require the VM implementation and the reference evaluator corpus and are not fixed by
+this document.
 
 ## 8. What this version does not fix
 
-The following items are not fixed by v0.0.1 and are recorded here as gaps of part 1:
+The following items are not fixed by v0.0.1 and are recorded here as gaps common to
+part 1 and part 2:
 
-- **Instruction set and validation (part 2).** The typed stack-based instruction set,
-  opcodes, structured control flow, local and operand typing, load-time validation and
-  the ownership and capability obligation facts of D-02 are part 2 and are not fixed by
-  this version. The conformance test IDs `VM-VAL-01`, `VM-VAL-02`, `VM-DIFF-01`,
-  `VM-FUZZ-01` and `VM-OBJ-01` depend on part 2.
-- **Payload grammar.** The payload grammar of the `module`, `code` and `debug` sections
-  belongs to part 2. In v0.0.1 the payload bytes are opaque to the framing, apart from
-  the strippability of the debug section in §1.5. The `module` payload of the fixtures is
-  empty and asserts framing validity only.
-- **Debug payload record.** The internal record of the debug chunk (source spans, names
-  and mapping to TIR) is not fixed here; the tag, optionality, cardinality and strip rule
-  are fixed in §1.4 and §1.5.
 - **Binary wire encoding.** The container is defined here at the field level and
   published with the JSON framing projection of §2; the binary wire encoding (field byte
   order, string encoding, length-prefix form and the physical container envelope) is not
   fixed by this version. A later version that fixes the wire encoding MUST preserve
-  every constraint of §1 to §3 and MUST reject with the same §5 codes.
+  every constraint of §1 to §3 and of §10 to §19 and MUST reject with the same §5 and §16
+  codes.
 - **Generation-ID allocation format.** The concrete format and allocation rule of a
   generation ID is owned by [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md) and the
   runtime; `generation_id` is carried opaquely here.
-- **Reference decoder.** No VM implementation exists yet; the only executable check of
-  this version is [`check-fixtures.py`](fixtures/check-fixtures.py) over the §6 fixture
-  set. The negative fixtures for the remaining §5 codes and the bounded decoder fuzz
-  corpus (`VM-FUZZ-01`, `VM-DEC-02`) belong to the VM work.
+- **Reference bytecode decoder, validator and interpreter.** No bytecode decoder or
+  validator implementation exists in this version. The minimal-subset evaluator in
+  `compiler/crates/vm/` evaluates the TIR-level subset whose types, instructions and
+  terminators part 2 restates in §11 to §14; its runtime error codes `VM-01` to `VM-09`
+  are runtime errors and are not part of either load-time code registry. The only
+  executable check of this version is [`check-fixtures.py`](fixtures/check-fixtures.py),
+  which covers the part 1 framing projection only. The negative fixtures for the `BV-*`
+  codes of §16 and for the facts of §17 belong to the VM work.
+- **Differential cross-check and fuzz budget.** `VM-DIFF-01` and `VM-FUZZ-01` require
+  the VM implementation and the reference evaluator corpus and are not fixed here.
+- **Runtime errors outside the closed subset.** The closed subset of §13 has no
+  allocation, no effect and no exception instruction; runtime behavior beyond the two
+  deterministic traps of §18 is not fixed by this version.
+- **LDS arithmetic overflow rule.** The current publication of
+  [THEMIS-LANG-LDS-001](../language/themis-language-design-spec.md) lists numeric
+  literal grammar and overflow behavior as a lexical requirement but fixes no overflow
+  rule; §18 fixes checked `i64` arithmetic for v0.0.1. If LDS fixes an overflow rule,
+  this artifact follows it at the next version bump.
+- **Debug payload validation.** §12.3 fixes the record shape of the debug payload for
+  producers; consistent with §1.5, the decoder does not validate it and it carries no
+  validation authority.
 
-## 9. Revision history
+## 10. Part 2 scope and the closed v0.0.1 subset
+
+Part 2 fixes the executable content of the two payload sections and the validator rules
+that run before any instruction executes. The v0.0.1 instruction set is **closed**: the
+only types, instructions, terminators and structured constructs are those listed in §11
+to §14. A payload that uses any other type token, instruction opcode, terminator opcode
+or control-flow construct is rejected by §16 (`BV-PAYLOAD-FORM` or `BV-CF-UNSTRUCTURED`),
+never silently ignored.
+
+The subset is the one currently evaluated by the minimal-subset evaluator in
+`compiler/crates/vm/`: types `i64`, `bool` and `unit`; instructions `const`, `let`,
+`binop` (`add`, `sub`, `mul`, `eq`, `lt`) and `call`; terminators `return` and `cond_br`.
+Part 2 states this subset as a typed stack-based bytecode with structured control flow
+and load-time validation on the WebAssembly validation model (D-02, record
+[DR-ARCH-D02](../../docs/decisions/DR-ARCH-D02.md)).
+
+The following instruction classes do **not** exist in v0.0.1 and MUST NOT be encoded by
+any opcode of this format:
+
+- No garbage collection instruction, no write barrier and no safepoint.
+- No unwind or exception instruction and no exception handler table.
+- No unstructured jump instruction: no absolute or offset jump, no jump into the middle
+  of a block, no jump to a label outside the enclosing structured constructs.
+- No implicit allocation instruction: the subset has no allocation opcode at all, and
+  the format defines no operation that allocates implicitly. Any future allocation
+  operation would be an explicit, separately specified instruction of a later version.
+- No instruction with an implicit host-dependent effect (I/O, clock, locale, address
+  exposure or unordered iteration).
+
+## 11. Types and values
+
+The closed type set of v0.0.1 has three type tokens:
+
+| Type token | Value set | Literal form |
+|---|---|---|
+| `i64` | Signed 64-bit two's complement integers, range -2^63 to 2^63-1 inclusive. | Decimal integer literal with optional leading `-` and no other prefix; the literal MUST lie in range (`BV-PAYLOAD-FORM`). |
+| `bool` | `true` and `false`. | `true` or `false`. |
+| `unit` | The single value `unit`. | `unit`. |
+
+Rules:
+
+- Every value has exactly one type of this closed set. There is no implicit conversion,
+  no subtyping, no dynamic type, no generic parameter and no reference, pointer or
+  aggregate type in v0.0.1.
+- A type token outside this set is rejected (`BV-PAYLOAD-FORM`, V1).
+- A literal whose form does not match its declared type is rejected
+  (`BV-PAYLOAD-FORM`, V1). An `i64` literal outside the range above is rejected at
+  validation; it never reaches execution.
+
+## 12. Payload record model
+
+Part 2 fixes the payload of the `module`, `code` and `debug` sections as a closed
+record. The record is the normative payload shape; the binary wire encoding is not fixed
+by this version (§8) and the JSON framing projection of §2 is a fixture and review form,
+not the wire encoding. Records are closed-world: a missing required field, an unknown
+field or a wrong primitive type is rejected (`BV-PAYLOAD-FORM`, V1). Identifiers, labels
+and symbols are non-empty strings; an empty one is rejected (`BV-PAYLOAD-FORM`, V1).
+
+The container tag registry of §1.4 is unchanged: part 2 adds no section tag. The
+obligation facts of §17 are carried inside the `module` payload record.
+
+### 12.1 `module` payload record
+
+| Field | Type | Rule |
+|---|---|---|
+| `kind` | string | Constant `"module"`. |
+| `module_id` | string | Non-empty; MUST equal `header.module_id` (`BV-IDENTITY-MISMATCH`, V2). |
+| `generation_id` | string | Non-empty; MUST equal `header.generation_id` (`BV-IDENTITY-MISMATCH`, V2). |
+| `exports` | array | Export and symbol table entries `{symbol, function_id}`; the only resolution table for `call` targets. Symbols are unique (`BV-DUPLICATE-DEF`, V3) and every `function_id` MUST be declared in `functions` (`BV-FUNCTION-SET`, V4). |
+| `functions` | array | Function signature entries `{function_id, params, result}`. `function_id` is unique (`BV-DUPLICATE-DEF`, V3); `params` is a list of `{id, type}` with unique `id` within the function (`BV-DUPLICATE-DEF`, V3); `result` is a type token of §11. |
+| `facts` | array | Obligation fact records, one per function and obligation class (§17). |
+
+A module with an empty `functions` list declares no executable function; its `code`
+section is then not required. A module with one or more declared functions requires the
+`code` section (§12.2).
+
+### 12.2 `code` payload record
+
+| Field | Type | Rule |
+|---|---|---|
+| `kind` | string | Constant `"code"`. |
+| `functions` | array | One entry `{function_id, body}` per function declared in the `module` payload; the function set MUST equal the declared function set (`BV-FUNCTION-SET`, V4). |
+
+A function `body` and the structured constructs have this closed record grammar:
+
+```text
+body        ::= { "items": [ item* ], "term": terminator? }
+item        ::= instruction
+              | block       = { "op": "block", "label": label, "body": body }
+              | loop        = { "op": "loop", "label": label, "body": body }
+              | if          = { "op": "if", "label": label, "cond": value_id,
+                                "then": body, "else": body }
+terminator  ::= return       = { "op": "return", "value": value_id }
+              | cond_br      = { "op": "cond_br", "cond": value_id,
+                                 "if": label, "else": label }
+```
+
+- `instruction` is one record of the closed instruction table of §13.
+- `term` is optional in the `block`, `loop` and `if` arm bodies and MUST be present in
+  the function body (`BV-CF-MISSING-TERMINATOR`, V11). When present it is the last
+  element of the body by construction of the record.
+- Labels and value ids are non-empty strings; labels are unique within a function
+  (`BV-DUPLICATE-DEF`, V3); value ids are unique within a function (§15).
+- The `if` construct has the two labelled arms `then` and `else`; both arms MUST be
+  present and an arm MAY be an empty body.
+
+### 12.3 `debug` payload record
+
+The `debug` payload is an optional informational record:
+
+```text
+{ "kind": "debug",
+  "records": [ { "function_id": string, "value_id": string?,
+                 "span": { "file": string, "start": integer, "end": integer } } ] }
+```
+
+Consistent with §1.5, the decoder MUST NOT accept or reject a container on the basis of
+the debug payload contents: no rule of §16 refers to this record, a malformed debug
+payload does not change the validation verdict, and stripping the section removes it
+whole. `value_id` is optional because a record may describe a function rather than a
+value. The span integers are non-negative offsets in the recorded file.
+
+## 13. Instruction set v0.0.1
+
+Every instruction declares a new value id and its type. The instruction set is closed
+to the four opcodes below; any other opcode is rejected (`BV-PAYLOAD-FORM`, V1).
+
+| Opcode | Record fields | Operands and types | Declared result type |
+|---|---|---|---|
+| `const` | `id`, `type`, `literal` | No operand. `literal` matches `type` (§11). | The declared `type`. |
+| `let` | `id`, `value` | `value` is a visible declared value id; its type is the bound type. | Type of `value`. |
+| `binop` | `id`, `binop`, `lhs`, `rhs` | `lhs` and `rhs` are visible declared value ids of type `i64`; `binop` is one of the closed set below. | `add`, `sub`, `mul` produce `i64`; `eq`, `lt` produce `bool`. |
+| `call` | `id`, `callee`, `args` | `callee` is an export symbol resolved through `exports` (`BV-UNKNOWN-CALLEE`, V8); `args` is a list of visible declared value ids whose types equal the callee parameter types in order (`BV-ARITY-MISMATCH`, V7; `BV-TYPE-MISMATCH`, V6). | Declared `result` type of the callee function. |
+
+Closed `binop` set:
+
+| `binop` | Operand types | Result type | Meaning |
+|---|---|---|---|
+| `add` | `i64`, `i64` | `i64` | Exact sum, checked (§18). |
+| `sub` | `i64`, `i64` | `i64` | Exact difference, checked (§18). |
+| `mul` | `i64`, `i64` | `i64` | Exact product, checked (§18). |
+| `eq` | `i64`, `i64` | `bool` | `true` when equal. |
+| `lt` | `i64`, `i64` | `bool` | `true` when left is less than right. |
+
+`binop` has no operand of type `bool` in v0.0.1; `eq` and `lt` compare `i64` values
+only. A `binop` name outside the closed set is rejected (`BV-PAYLOAD-FORM`, V1). There
+is no `div`, no `rem`, no shift or bitwise opcode and no unary opcode in this subset.
+
+A `call` names its target by the export symbol, not by an instruction offset or function
+index: the symbol is resolved through the module export and symbol table (dispatch
+indirection of D-13, record [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)), and the
+generation check of §16 (V13) runs before entry into the target module. No instruction
+carries a register number, a slot index or a physical frame offset; register allocation
+is internal to the VM and is not represented in the format.
+
+## 14. Structured control flow and terminators
+
+Control flow is structured only. The structured constructs are `block ... end`,
+`loop ... end` and `if ... else ... end` of §12.2, and the only terminators are `return`
+and `cond_br`:
+
+| Terminator | Record fields | Typing and structured rule | Effect |
+|---|---|---|---|
+| `return` | `value` | `value` is a visible declared value id whose type equals the function `result` type (`BV-TYPE-MISMATCH`, V6). | Exits the current function with the value of `value`. |
+| `cond_br` | `cond`, `if`, `else` | `cond` is a visible declared value id of type `bool` (`BV-TYPE-MISMATCH`, V6). Both `if` and `else` are labels of `block`, `loop` or `if` constructs that strictly enclose the terminator in the same function (V9, V10). | Evaluates `cond` once; on `true` transfers control to the `if` target, on `false` to the `else` target. |
+
+Structured rules:
+
+- A label names a whole construct, never an instruction offset. The only branch targets
+  are the labels on the enclosing control stack of the terminator. A branch can
+  therefore leave an enclosing construct or re-enter an enclosing loop, and can never
+  enter the middle of a block or jump into a construct from outside.
+- Branch to a `block` label or an `if` label transfers control to the first item after
+  the matching `end`; the construct is left. Branch to a `loop` label transfers control
+  to the first item of the loop body: this is the only backward edge of the subset and it
+  is structured because the `loop` construct encloses the terminator.
+- The root function body carries no label and is never a branch target; a function exits
+  only through `return`. `cond_br` targets that are not declared in the function reject
+  `BV-UNKNOWN-LABEL` (V9); targets that are declared but do not enclose the terminator
+  reject `BV-CF-UNSTRUCTURED` (V10). An unstructured jump opcode is outside the closed
+  instruction set and rejects `BV-PAYLOAD-FORM` (V1); a malformed or unbalanced
+  construct rejects `BV-CF-UNSTRUCTURED` (V10).
+- The constructs of v0.0.1 have no block parameters and no block results: each construct
+  has the unit effect on the operand stack. Values declared inside a construct are not
+  visible after its `end` (§15).
+- A `block`, `loop` or `if` arm body with no `term` falls through to the first item after
+  the matching `end`. A function body MUST carry a `term`; a function body without one
+  rejects `BV-CF-MISSING-TERMINATOR` (V11). A terminator appears only in the `term`
+  position of a body.
+- Both `if` arms are present; the construct evaluates `cond` once and executes exactly
+  one arm. An empty arm body performs no item and falls through.
+- A `loop` body that is entered again by a `cond_br` to its label executes from its
+  first item; value ids declared inside the loop body are bound afresh on each entry,
+  while value ids declared before the loop keep their values.
+
+## 15. Typed stack, locals and scopes
+
+Every value id of a function is a typed local. An instruction operand is a reference to
+a declared value id, and its type is the declared type of that id; there is no dynamic
+typing and no untyped stack slot.
+
+- **Declaration before use.** A value id is declared by a function parameter or by the
+  `const`, `let`, `binop` or `call` instruction that produces it. A reference to an id
+  that is not declared before it in program order, or that is not visible at the
+  reference, rejects `BV-UNDECLARED-VALUE` (V5).
+- **Scopes.** A parameter is visible in the whole function body. A value id declared in a
+  body is visible in the items after its declaration within the same body and in bodies
+  nested inside that scope; it is not visible after the enclosing construct's `end`.
+- **Uniqueness.** A value id, parameter id and label are unique within a function; a
+  duplicate rejects `BV-DUPLICATE-DEF` (V3).
+- **Validation operand stack.** Validation keeps a type context mapping every visible id
+  to its type and a typed operand stack per function frame. Reading an operand yields
+  its declared type; `binop` requires `[i64, i64]` on the stack and pushes `i64` or
+  `bool`; `call` consumes the argument types left to right and pushes the callee result
+  type; `return` and `cond_br` require their value types. Constructs are entered and
+  left at the same operand height because they have no block results.
+- **No registers in the format.** The format carries no register, register class, spill
+  slot, machine type or frame offset. Register allocation is internal to the VM and is
+  not visible to the encoder, the decoder or the validator (D-02, alternative A3).
+
+## 16. Load-time validation and validator error code registry
+
+Decoding and validation run at load time before any instruction executes (D-02). A
+container that fails decoding, payload validation or the pre-entry check is rejected
+with exactly one stable error code; no instruction of a rejected module executes and no
+partial execution occurs.
+
+### 16.1 Evaluation order and algorithm
+
+Order of evaluation:
+
+1. Container rules R1 to R16 of §3.2, in their listed order (part 1).
+2. Payload validation rules V1 to V12 of §16.2, in their listed order, over the whole
+   `module` and `code` payload records.
+3. Pre-entry loader rule V13 of §16.2, before entry into the loaded module.
+
+The first failing rule in this order is reported with exactly one code. Within one rule
+the traversal is deterministic: sections in tag order, module payload fields in table
+order, functions in module declaration order, then items in program order.
+
+The payload validation is a single linear pass over each function body of the
+WebAssembly kind (D-02):
+
+```text
+for each declared function in module declaration order:
+    context  := parameter id -> type
+    labels   := empty control stack
+    validate body:
+        for each item in program order:
+            instruction: check operand ids declared and visible (V5),
+                         check operand types and result type (V6/V7),
+                         resolve call callee symbol (V8),
+                         bind declared id -> type (V3)
+            block/loop/if:
+                check condition type for if (V6)
+                push construct label on the control stack
+                validate the arm or body
+                pop the construct label
+                at end: value ids declared inside go out of scope
+        at term (if present):
+            return: check value type equals function result (V6)
+            cond_br: check condition is bool (V6);
+                     each label must be declared (V9) and on the enclosing
+                     control stack (V10)
+        if this is the function body and term is absent: reject (V11)
+```
+
+The pass visits each instruction exactly once and each construct once on entry and once
+on exit; it needs no fixpoint and no second pass, because operands are typed ids declared
+before use and control flow is structured. Rules V2, V4 and V12 are checked at module
+level in their place in the V order.
+
+### 16.2 Validation reject rule table
+
+| Rule | Error code | Reject condition |
+|---|---|---|
+| V1 | `BV-PAYLOAD-FORM` | A `module`, `code` or instruction/terminator record is not the closed shape of §12 and §13: missing required field, unknown field, wrong primitive type, empty identifier, label or symbol, unknown type token outside §11, unknown instruction opcode or terminator opcode, unknown `binop` name, malformed or out-of-range literal, or malformed `if` construct without both arms. The `debug` record of §12.3 is not checked by this rule and carries no validation authority. |
+| V2 | `BV-IDENTITY-MISMATCH` | The `module` payload `module_id` or `generation_id` differs from the container header value. |
+| V3 | `BV-DUPLICATE-DEF` | A duplicate `function_id`, duplicate export symbol, duplicate parameter id, duplicate value id, duplicate label, duplicate fact record for a subject and obligation class, or duplicate code body for the same function in the same module. |
+| V4 | `BV-FUNCTION-SET` | The `code` function set differs from the declared function set: a body exists for an undeclared function, a declared function has no body when a `code` section is present, the `code` section is absent while the module declares one or more functions, or an export names a function not declared in `functions`. |
+| V5 | `BV-UNDECLARED-VALUE` | An operand, condition, argument, return value, `if` condition or `let` source names a value id not declared before use in a visible scope, or a value id is used after the `end` of the construct that declared it. |
+| V6 | `BV-TYPE-MISMATCH` | A declared type disagrees with the instruction: `binop` operand not `i64`, `let` binding differs from its source, `if` or `cond_br` condition not `bool`, `call` argument type differs from the callee parameter type, or `return` value type differs from the function result type. |
+| V7 | `BV-ARITY-MISMATCH` | A `call` argument list length differs from the declared parameter count of the callee function. |
+| V8 | `BV-UNKNOWN-CALLEE` | A `call` `callee` symbol is not present in the module export and symbol table. |
+| V9 | `BV-UNKNOWN-LABEL` | A `cond_br` `if` or `else` label is not declared by any `block`, `loop` or `if` construct in the same function. |
+| V10 | `BV-CF-UNSTRUCTURED` | An unstructured control transfer, a jump into the middle of a construct, a `cond_br` target label that is not on the enclosing control stack of the terminator, or a malformed or unbalanced structured construct. |
+| V11 | `BV-CF-MISSING-TERMINATOR` | A function body has no terminator `term`, or a terminator appears outside the `term` position of a body. |
+| V12 | `BV-FACT-COVERAGE` | The `facts` list of §17 violates the fact rules: a missing or extra fact record for a declared function and one of the four obligation classes, an obligation class outside the closed set, a coverage marker outside the four cells, a fragment value outside `{in, out}`, an analysis value outside `{complete, partial, undecided}`, or an `absent` marker where the fragment is `out` or the analysis is not `complete`. |
+| V13 | `BV-GEN-MISMATCH` | Pre-entry loader rule, not a payload rule: entry into a loaded module is requested with a generation identity other than the loaded module `generation_id`, or the generation is stale after reclamation; checked before the first instruction of the module (D-13). |
+
+### 16.3 Validator error code registry
+
+The stable validator codes of part 2 use the `BV-` prefix. They are owned by
+THEMIS-BYTECODE-001, are stable identifiers and are never reused for a different rule.
+They are not registered in
+[THEMIS-DIAG-REG-001](../diagnostics/themis-diagnostics-registry.md), are not source
+diagnostics and carry no source span.
+
+| Code | Meaning | Reported by |
+|---|---|---|
+| `BV-PAYLOAD-FORM` | A payload or instruction record violates the closed v0.0.1 record grammar. | validator (V1) |
+| `BV-IDENTITY-MISMATCH` | Module payload identity disagrees with the container header. | validator (V2) |
+| `BV-DUPLICATE-DEF` | A function, symbol, parameter, value, label or fact record is defined more than once. | validator (V3) |
+| `BV-FUNCTION-SET` | Module function declarations, export targets and code bodies disagree. | validator (V4) |
+| `BV-UNDECLARED-VALUE` | A value id is referenced before declaration or outside its scope. | validator (V5) |
+| `BV-TYPE-MISMATCH` | A type requirement of an instruction, terminator or signature is violated. | validator (V6) |
+| `BV-ARITY-MISMATCH` | A call argument count differs from the callee parameter count. | validator (V7) |
+| `BV-UNKNOWN-CALLEE` | A call callee symbol is not in the export and symbol table. | validator (V8) |
+| `BV-UNKNOWN-LABEL` | A branch label is not declared in the function. | validator (V9) |
+| `BV-CF-UNSTRUCTURED` | A control transfer violates the structured control-flow rules. | validator (V10) |
+| `BV-CF-MISSING-TERMINATOR` | A function body lacks a terminator or places one outside the terminator position. | validator (V11) |
+| `BV-FACT-COVERAGE` | An obligation fact record or coverage marker violates the §17 rules. | validator (V12) |
+| `BV-GEN-MISMATCH` | Pre-entry generation check failed for the loaded module. | loader (V13) |
+
+The `BV-*` codes are distinct from the `BC-*` container and loader codes of §5 and from
+the runtime error codes of the minimal-subset evaluator (`VM-01` to `VM-09` in
+`compiler/crates/vm/`), which are not load-time codes.
+
+## 17. Obligation facts and coverage markers
+
+The `module` payload carries an obligation fact record for every declared function and
+every obligation class of the closed V1 fragment. The fact records make the ownership,
+lifetime, effect and capability obligations explicit in the bytecode instead of dropping
+them (D-02; record [DR-ASR-D03](../../docs/decisions/DR-ASR-D03.md);
+[THEMIS-ASSURANCE-SPEC-001 §5.2](../assurance/themis-assurance-spec.md)).
+
+Closed obligation classes:
+
+| Obligation class | Assurance matrix row | Subject |
+|---|---|---|
+| `ownership` | `VR-OWN` | Function id declared in `functions`. |
+| `lifetime` | `VR-LIFE` | Function id declared in `functions`. |
+| `effect` | `VR-EFF` | Function id declared in `functions`. |
+| `capability` | `VR-CAP` | Function id declared in `functions`. |
+
+A fact record has the closed record shape:
+
+```text
+{ "obligation": "ownership" | "lifetime" | "effect" | "capability",
+  "subject": function_id,
+  "fragment": "in" | "out",
+  "analysis": "complete" | "partial" | "undecided",
+  "coverage": "absent" | "partial" | "unsupported" | "unknown",
+  "detail": string? }
+```
+
+The four coverage cells are distinct and are never interchangeable:
+
+| Coverage marker | Meaning |
+|---|---|
+| `absent` | The obligation is established absent for the subject by a complete analysis inside the closed V1 fragment. |
+| `partial` | The obligation is present or encoded for the subject, but the analysis covers only part of the subject or part of the obligation class. |
+| `unsupported` | The obligation is outside the closed V1 fragment and is not re-derivable in this bytecode validator. |
+| `unknown` | The analysis could not be completed or decided for any other reason. |
+
+Coverage rules enforced by the validator (`BV-FACT-COVERAGE`, V12):
+
+- Every declared function MUST have exactly one fact record for each of the four
+  obligation classes: four records per function, no missing record and no duplicate. An
+  obligation class is never silently dropped by omitting its record.
+- `fragment` is `in` or `out`; `analysis` is `complete`, `partial` or `undecided`;
+  `coverage` is one of the four cells. Any other token rejects.
+- When `fragment` is `out`, `coverage` MUST be `unsupported` or `unknown`.
+- When `analysis` is `partial`, `coverage` MUST be `partial` or `unknown`.
+- When `analysis` is `undecided`, `coverage` MUST be `unknown`.
+- `coverage` `absent` is valid only when `fragment` is `in` and `analysis` is
+  `complete`. A partial analysis and an out-of-fragment obligation are **never** reported
+  as `absent`.
+- `unknown` and `unsupported` are never reported as a pass and never treated as the
+  absence of the property; per [DR-ASR-D03](../../docs/decisions/DR-ASR-D03.md) they
+  block promotion and MUST NOT be read as `absent`.
+
+A producer MUST NOT claim `absent` for a partial analysis or for an obligation outside the
+fragment, and the validator rejects such a fact record instead of trusting it. The fact
+records are payload facts of the bytecode: they state the obligation coverage derived
+from source canonical TIR, and the independent verifier of D-03 remains authoritative
+evidence for the obligation classes it re-derives from canonical TIR.
+
+## 18. Deterministic semantics
+
+The subset has deterministic semantics and is independent of the host. Two runs of the
+same valid container with the same arguments produce the same result or the same
+deterministic trap, independent of host word size, endianness, locale, clock, memory
+address, hash-table iteration order or concurrent scheduling.
+
+Evaluation order:
+
+- Items of a body execute in program order.
+- An instruction reads its operands left to right (`binop` reads `lhs` then `rhs`;
+  `call` evaluates `args` left to right). The subset has no side effect, so operand
+  evaluation cannot be observed out of order, and the order is fixed for determinism.
+- A `call` evaluates its arguments left to right, then enters the callee frame: the
+  callee binds its parameters to the argument values in parameter order, gets fresh
+  locals and cannot read the caller locals. `return` yields the value of `return.value`.
+- An `if` construct evaluates `cond` once and executes exactly one arm. A `cond_br`
+  evaluates `cond` once and transfers to exactly one target label.
+- `const` yields its exact literal value; `let` copies the value of its source id.
+- Values are typed by §11; no operation reads an untyped value because validation ran
+  before execution.
+
+Values, overflow and traps:
+
+- `i64` arithmetic is exact signed 64-bit arithmetic with checked operations. `add`,
+  `sub` and `mul` whose exact mathematical result lies outside the `i64` range trap
+  deterministically with runtime error `VM-07`; the result never wraps, saturates or
+  depends on the host. Runtime error `VM-07` is the arithmetic overflow runtime code of
+  the minimal-subset evaluator in `compiler/crates/vm/`, not a load-time validator code.
+- Call depth is bounded at 256 nested frames; entering a call beyond the bound traps
+  deterministically with runtime error `VM-08`, the call-depth runtime code of the same
+  evaluator. The bound is part of the deterministic semantics so that a diverging
+  recursion traps instead of depending on host stack size.
+- The current publication of [THEMIS-LANG-LDS-001](../language/themis-language-design-spec.md)
+  lists numeric literal grammar and overflow behavior as a lexical requirement but fixes
+  no arithmetic overflow rule. v0.0.1 therefore fixes checked `i64` arithmetic and the
+  deterministic trap above; if LDS fixes an overflow rule, this artifact follows it at
+  the next version bump (§8).
+- The subset contains no division, no remainder, no allocation, no I/O, no mutation and
+  no exception, so no division-by-zero, allocation failure, effect ordering or unwinding
+  behavior exists to specify in v0.0.1.
+- Generation check before entry: the loader compares the requested module identity and
+  generation identity with the loaded module header before the first instruction (V13,
+  `BV-GEN-MISMATCH`), and a `call` dispatches through the export symbol table with the
+  generation check before entry into the target module (D-13). A `call` never binds to
+  a raw instruction offset of a reclaimed or replaced generation.
+- VM execution preserves language semantics; a module executed in the VM gains no
+  weaker guarantee than the same module executed natively. The VM-versus-reference
+  evaluator cross-check (`VM-DIFF-01`) is a VM suite obligation and is not fixed by this
+  version.
+
+## 19. Conformance test IDs of part 2
+
+Part 2 derives these conformance test IDs from
+[DR-ARCH-D02](../../docs/decisions/DR-ARCH-D02.md) and owns them in this document:
+
+| Test ID | Assertion | Evidence of this version |
+|---|---|---|
+| `VM-VAL-01` | Typed structural validation: a valid module passes the one-pass validator of §16; an operand or return type mismatch, a call arity mismatch, an undeclared or out-of-scope value, a duplicate definition and an unknown callee are each rejected before execution with the stable `BV-*` code of §16.2; operand and local types are checked at declaration-before-use. | §11, §13, §15 and the V1 to V11 rules of §16.2; the negative and positive validator fixtures belong to the VM suite. |
+| `VM-VAL-02` | Structured control-flow rejection: an unstructured jump opcode, a jump into the middle of a block, a `cond_br` target outside the enclosing constructs, a malformed or unbalanced construct and a function body without a terminator are rejected with the stable code of §16.2; valid `block`, `loop` and `if` nesting with `return` and `cond_br` validates. | §14 and the V1, V9, V10 and V11 rules of §16.2; negative control-flow fixtures and the positive structured-loop fixture belong to the VM suite. |
+| `VM-GEN-01` | Generation identity and pre-entry check: every container carries its module generation identity (§1.2, R7); the module payload identity equals the header (`BV-IDENTITY-MISMATCH`, V2); the generation check precedes entry into a loaded module (`BV-GEN-MISMATCH`, V13); a `call` dispatches through the export symbol table (D-13); loading a third generation while the old generation is reachable fails closed (`BC-GEN-THIRD-LOAD`, R16). | §1.2, §3.2 (R7, R16), §13 (`call` dispatch), §16.2 (V2, V13) and §18; multi-generation runtime behaviour is exercised by `LOAD-01` to `LOAD-03` of [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md). |
+| `VM-OBJ-01` | Obligation facts and coverage markers: the `module` payload carries one fact record per function and obligation class for ownership, lifetime, effect and capability; the four coverage cells `absent`, `partial`, `unsupported` and `unknown` are distinct; a partial analysis or an out-of-fragment obligation is never reported as `absent`; the validator rejects a missing fact record and an `absent` marker with fragment `out` or analysis not `complete`. | §17 and rule V12 (`BV-FACT-COVERAGE`) of §16.2; the four-cell fixture matrix belongs to the VM and verifier suites. |
+
+The conformance test IDs `VM-DEC-01`, `VM-DEC-02`, `VM-SEC-01`, `VM-DBG-01` and
+`VM-GEN-01` of §7 remain owned by part 1 of this document (`VM-GEN-01` is shared with the
+rows above). `VM-DIFF-01` and `VM-FUZZ-01` remain VM suite IDs not fixed by this
+version (§8).
+
+## 20. Revision history
 
 | Version | Date | Change | Authority |
 |---|---|---|---|
 | 0.0.1 | 30 December 2026 | Initial publication of part 1 of THEMIS-BYTECODE-001 under DR-ARCH-D02: container magic and the two version fields; header (`module_id`, `generation_id`, `tir_hash` tuple, `provenance`); length-delimited sections with `tag`, `flags` and `length`; closed v0.0.1 section tag registry (`module`, `code`, `debug`); required, optional and cardinality rules; unknown required section, duplicate required section and malformed length rejections; `BC-*` error code registry; strippable debug section (`VM-DBG-01`); JSON Schema draft 2020-12 framing projection; fixtures `valid-minimal`, `unknown-required-section`, `duplicate-required-section`, `malformed-length`, `debug-strip-pair-a` and `debug-strip-pair-b`, `expected.json` and the fixture checker. | THEMIS-BYTECODE-001 |
+| 0.0.1 | 30 December 2026 | Initial publication of part 2 of THEMIS-BYTECODE-001 under DR-ARCH-D02 and DR-ASR-D03: closed v0.0.1 subset (`i64`, `bool`, `unit`; `const`, `let`, `binop` and `call`; `return` and `cond_br`); structured `block`, `loop` and `if` constructs with no unstructured jump and no jump into the middle of a block; closed payload record of the `module`, `code` and `debug` sections without a new section tag; typed stack, locals and scopes with declaration-before-use; one-pass WebAssembly-kind load-time validation algorithm and the `BV-*` validator error code registry; obligation facts for ownership, lifetime, effect and capability with the four coverage cells `absent`, `partial`, `unsupported` and `unknown` where partial or out-of-fragment is never `absent`; deterministic evaluation order, checked `i64` overflow trap and host independence; no instruction for GC, write barrier, safepoint, unwind or exception, unstructured jump or implicit allocation; conformance test IDs `VM-VAL-01`, `VM-VAL-02`, `VM-GEN-01` and `VM-OBJ-01`. The container rules of part 1 are unchanged; the JSON framing schema is unchanged. | THEMIS-BYTECODE-001 |
