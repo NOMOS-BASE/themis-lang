@@ -1,7 +1,7 @@
 # Conformance suites — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-CONF-001  
-**Version:** 0.0.32  
+**Version:** 0.0.33  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4; §20 AC-01](../language/themis-language-design-spec.md))  
@@ -101,3 +101,4 @@ Stage A and O-15 work.
 | 0.0.30 | 30 December 2026 | Version header aligned to the 0.0.30 release set; no suite definition changed (TIR schema companion artifact republished at schema version 0.0.5 and canonical form version 0.0.5 under `spec/tir/`). | THEMIS-GRAMMAR-CONF-001 |
 | 0.0.31 | 30 December 2026 | Version header aligned to the 0.0.31 release set; no suite definition changed (the Architecture Specification closes OD-03, OD-05, OD-09, OD-10 and OD-11). | THEMIS-GRAMMAR-CONF-001 |
 | 0.0.32 | 30 December 2026 | Version header aligned to the 0.0.32 release set; no suite definition changed (the Architecture Specification closes D-29, record DR-ARCH-D29). | THEMIS-GRAMMAR-CONF-001 |
+| 0.0.33 | 30 December 2026 | Version header aligned to the 0.0.33 release set; no suite definition changed (the Architecture Specification closes D-30, record DR-ARCH-D30). | THEMIS-GRAMMAR-CONF-001 |

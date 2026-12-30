@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.0.32  
+**Version:** 0.0.33  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -447,6 +447,8 @@ The runtime provides:
 
 The runtime MUST NOT silently introduce unbounded allocation or implicit resource acquisition.
 
+Arena lifetime is bound to the module generation (D-30, record [DR-ARCH-D30](../../docs/decisions/DR-ARCH-D30.md)): a region or arena of a module generation has the lifetime of that generation, and module-scoped storage of a generation lives in the arena of that generation. Lexical `region` and `arena` blocks keep the rules of [THEMIS-LANG-LDS-001 §6.4](../../spec/language/themis-language-design-spec.md). The single release gate for a generation arena is the reachability registry of D-13 (record [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)): the arena is freed only when the registry confirms that no stack frame, callback, thread, task, function reference or external handle can reach the generation, and static escape analysis alone MUST NOT be used to free it. A swap that would change the lifetime of an existing value, that is a value escaping across a generation boundary, is rejected fail-closed; promoting ownership or lifetime at runtime is prohibited. Reference counting and shared ownership are not part of V1 (D-30); if they are needed later they are a language abstraction with a verifier obligation under record [DR-ASR-D03](../../docs/decisions/DR-ASR-D03.md), not a runtime-only behaviour, and there is no implicit resource acquisition.
+
 ## 10. Concurrency architecture
 
 The runtime supports multicore execution. Safe concurrency relies on ownership, borrowing, synchronization and explicit task creation.
@@ -476,7 +478,7 @@ Replace future dispatch targets while existing invocations complete against the 
 
 ### 11.3 Safe reclamation
 
-Code and metadata may be unloaded only when no stack frame, callback, thread, task, function reference or external handle can execute or reference the old generation.
+Code and metadata may be unloaded only when no stack frame, callback, thread, task, function reference or external handle can execute or reference the old generation. The arena of a module generation is released through the same reachability registry of D-13 (record [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)) and only after the registry confirms that no handle of those classes can reach the generation (D-30, record [DR-ARCH-D30](../../docs/decisions/DR-ARCH-D30.md)); static escape analysis alone MUST NOT be used to free the arena, and a swap that would require promoting ownership or lifetime of an existing value at runtime is rejected fail-closed.
 
 ### 11.4 State migration
 
@@ -799,6 +801,7 @@ No decision recorded in the architecture baseline is changed by this revision. P
 - §23.1 OD-09 records the closure of D-11 by record DR-ARCH-D11; §23.2 A-01 states the host fixed by §6.1: Rust, a memory-safe host language, non-self-hosted in V1.
 - §23.1 OD-10 records the closure of O-13 by record DR-LDS-O13: the capability grant, attenuation and revocation model and the effect inclusion rules are owned by THEMIS-LANG-LDS-001 §8.
 - §23.1 OD-11 records the closure of D-12 by record DR-LDS-D12: the versioned diagnostics schema and the additive-only diagnostic code registry are published under `spec/diagnostics/`.
+- §9 and §11.3 record D-30 by record DR-ARCH-D30: the lifetime of a module generation's arena is bound to the generation (lexical region and arena blocks keep THEMIS-LANG-LDS-001 §6.4); the reachability registry of D-13 is the single release gate for a generation arena and static escape analysis alone must not be used to free it; a swap that would change the lifetime of an existing value across a generation boundary is rejected fail-closed and runtime ownership or lifetime promotion is prohibited; reference counting and shared ownership are not part of V1 and a later need is a language abstraction with a verifier obligation, never a runtime-only behaviour, with no implicit resource acquisition.
 - §8.1, §8.2, §8.3, §18 and §19 record D-29 by record DR-ARCH-D29: the execution model is two-tier at the change-frequency boundary (AOT native for L0–L3 and performance-critical code, validated bytecode on the verified VM interpreter, tier 0, for the dynamic tier L4); bytecode is the carrier of hot-load, hot-reload and hot-swap for L4; the interpreter is the V1 dynamic-tier engine and JIT remains "MAY be added after verification"; the hot-swap contract of D-13 is unchanged and no JIT, deoptimization or in-place swap is in V1; the WP-12 bytecode container, validator and interpreter may proceed before or in parallel with WP-11 without changing the Stage C gate.
 
 ## 25. Revision history
@@ -822,3 +825,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | 0.0.30 | 30 December 2026 | PATCH: version header aligned to the 0.0.30 release set; §7.1 records the TIR schema companion artifact publication at schema version 0.0.5 and canonical form version 0.0.5 (THEMIS-TIR-SCHEMA-001). | THEMIS-ARCH-LANG-001 |
 | 0.0.31 | 30 December 2026 | PATCH: closed OD-03, OD-05, OD-09, OD-10 and OD-11 in §23.1 to match the decision records DR-LDS-D04 (D-04), DR-LDS-O14 (O-14), DR-ARCH-D11 (D-11), DR-LDS-O13 (O-13) and DR-LDS-D12 (D-12); §10, §19 and §23.1 record the closure of D-04 and O-14, and §23.2 A-01 states the Rust memory-safe non-self-hosted host of D-11. No decision value changed. | THEMIS-ARCH-LANG-001 |
 | 0.0.32 | 30 December 2026 | PATCH: closed D-29 (record DR-ARCH-D29). §8.1 and §8.2 fix the two-tier execution model at the change-frequency boundary L0–L4, bytecode as the carrier of the dynamic tier L4 and the interpreter of the verified VM as tier 0; §8.3 keeps JIT "MAY be added after verification" and out of V1; §18 states the Execution line as the two modes at the L0–L4 tiers; §19 lets the WP-12 bytecode container, validator and interpreter proceed before or in parallel with WP-11 without changing the Stage C gate. No earlier decision reopened. | THEMIS-ARCH-LANG-001 |
+| 0.0.33 | 30 December 2026 | PATCH: closed D-30 (record DR-ARCH-D30). §9 binds arena lifetime to the module generation, keeps lexical region and arena blocks under THEMIS-LANG-LDS-001 §6.4 and prohibits runtime ownership or lifetime promotion and reference counting or shared ownership in V1; §9 and §11.3 make the reachability registry of D-13 the single release gate for a generation arena and prohibit static escape analysis alone as the release reason; a swap that would change the lifetime of an existing value across a generation boundary is rejected fail-closed. No earlier decision reopened. | THEMIS-ARCH-LANG-001 |

@@ -25,6 +25,38 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.33] - 2026-12-30
+
+Decision closure release. D-30 (record DR-ARCH-D30) fixes the lifetime rule of a module generation's arena: the arena has the lifetime of its generation, the reachability registry of D-13 is the only release gate, a swap that would change the lifetime of an existing value across a generation boundary is rejected fail-closed, and runtime ownership or lifetime promotion is prohibited. Reference counting and shared ownership are not part of V1. D-02, D-13, D-11 and D-04 keep their status and value; no language rule, grammar production, TIR schema version, canonical rule, diagnostic template or conformance suite changed.
+
+### Added
+
+- `docs/decisions/DR-ARCH-D30.md`: decision record D-30 with the four decision clauses, alternatives A1 to A4, test corpus (`LOAD-02`, `LOAD-03`, `LOAD-04`, `VER-LIFE-01`, `VER-OWN-01`, `VER-CELL-01`), `not_applicable` agent task benchmark with reason, implementation cost, correctness and safety analysis, evidence link, blocked acceptance criteria and owner approval.
+- `docs/decisions/README.md`: D-30 registry row (GATE-A, `maintainer`).
+
+### Changed
+
+- `spec/architecture/themis-architecture-spec.md`: §9 binds arena lifetime to the module generation, keeps lexical region and arena blocks under THEMIS-LANG-LDS-001 §6.4, makes the reachability registry of D-13 the only release gate, prohibits static escape analysis alone as the release reason and prohibits runtime ownership or lifetime promotion and reference counting or shared ownership in V1; §11.3 states the same release gate and fail-closed swap rule for a generation arena; §24 and §25 record the closure; version header aligned to 0.0.33.
+- `spec/documentation-index.md`: §3 adds the D-30 DECIDED row (owner THEMIS-ARCH-LANG-001, reference record DR-ARCH-D30), §7 and §10 record the closure, §11 adds the 0.0.33 row; version header, release-set line and §1 inventory aligned to 0.0.33. The register now counts 77 DECIDED and 1 OPEN rows (O-15).
+- `spec/grammar/` at version 0.0.33: the five grammar artifact headers aligned to the 0.0.33 release set and `conformance.json` carries `schema_version` 0.0.33 with the suite definitions unchanged.
+- `spec/compatibility/versioning-policy.md` §0 and §4 record the grammar artifact version 0.0.33 and a 0.0.33 revision row; `spec/language/themis-language-design-spec.md` §3.4 aligns the grammar artifact version reference and adds a 0.0.33 revision row; `spec/translation/themis-translation-spec.md` adds a 0.0.33 revision row; the `Version` headers of THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.33.
+- `docs/landing.md`, `docs/technical-roadmap.md` and `docs/feature-roadmap.md` aligned to release set 0.0.33 (decision register count updated to 77 DECIDED and 1 OPEN); `README.md` specification-set versions aligned to 0.0.33.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.33 |
+| Date | 2026-12-30 |
+| Change class | PATCH (compatible, decision closure and profile alignment) |
+| Approval | maintainer |
+
+- Release-set version: 0.0.33. Date: 2026-12-30.
+- Change class: PATCH (compatible). D-30 states the lifetime rule of a generation arena and records it as DECIDED; no public surface is removed or altered incompatibly; D-02, D-13, D-11 and D-04 keep their status and value and the memory model is unchanged.
+- Incompatible changes: none. No earlier decision value or status changed; no grammar production, terminal, keyword, punctuation allowlist, typing rule, canonical rule, diagnostic template or conformance suite changed; the TIR schema and canonical form versions remain 0.0.5.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/architecture/themis-architecture-spec.md` (THEMIS-ARCH-LANG-001), `spec/grammar/themis-grammar-v1.md` (THEMIS-GRAMMAR-001), `spec/grammar/canonical-format.md` (THEMIS-GRAMMAR-CANON-001), `spec/grammar/conformance.md` (THEMIS-GRAMMAR-CONF-001), `spec/grammar/conformance.json`, `spec/grammar/diagnostics.md` (THEMIS-GRAMMAR-DIAG-001), `spec/grammar/grammar-reference.md` (THEMIS-GRAMMAR-REF-001), `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001), `spec/documentation-index.md` (THEMIS-INDEX-001), `spec/compatibility/versioning-policy.md` (THEMIS-VERSION-001); the `Version` headers of THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.33.
+
 ## [0.0.32] - 2026-12-30
 
 Decision closure release. D-29 (record DR-ARCH-D29) fixes the two-tier execution model of the V1 profile at the change-frequency boundary: AOT native (LLVM) for L0–L3 and performance-critical code, validated bytecode on the verified VM whose interpreter is tier 0 for the dynamic tier L4 (hot-load, hot-reload and hot-swap), with the D-13 two-generation contract and memory model unchanged and no JIT, deoptimization or in-place swap in V1. No earlier decision is reopened and no language rule, grammar production, TIR schema version, canonical rule, diagnostic template or conformance suite changed.
