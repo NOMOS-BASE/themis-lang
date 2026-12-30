@@ -20,9 +20,9 @@ fn document_mode_prints_digest_record_for_valid_document() {
         .expect("tir-check runs");
     assert!(output.status.success(), "valid document must exit 0");
     let stdout = String::from_utf8(output.stdout).expect("utf8 stdout");
-    assert!(stdout.contains("\"canonicalization_version\":\"0.0.2\""));
+    assert!(stdout.contains("\"canonicalization_version\":\"0.0.3\""));
     assert!(stdout.contains(
-        "\"digest\":\"c83e96e253f726638975bee3da7fd72747693ca498a2299716276bde0f1cb2e9\""
+        "\"digest\":\"519f22285a7dae6d0fc451ed8d756a10c0a4ad73a1fd3564571c59bfe357b25b\""
     ));
     assert!(stdout.contains("\"hash_algorithm\":\"sha-256\""));
 }
@@ -51,5 +51,5 @@ fn fixtures_directory_mode_still_verifies_all_fixtures() {
         .expect("tir-check runs");
     assert!(output.status.success(), "fixtures directory must verify");
     let stdout = String::from_utf8(output.stdout).expect("utf8 stdout");
-    assert!(stdout.contains("28 fixtures verified, 14 negative fixtures rejected, 0 failures"));
+    assert!(stdout.contains("32 fixtures verified, 20 negative fixtures rejected, 0 failures"));
 }

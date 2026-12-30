@@ -4,9 +4,9 @@ use themis_diag::DiagnosticCode;
 
 use super::*;
 
-const SAMPLE: &str = r#"{"canonical_form_version":"0.0.2","module":{"aliasing":"tree_borrows","declarations":[{"function_id":"f0","kind":"fn","name":"main","symbol_id":"sym.hello.main"}],"export_table":{"exports":[],"schema_version":"0.0.2"},"functions":[{"arguments":[{"id":"v0","type":{"kind":"i64"}}],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"main","effects":[],"entry_block":"b0","generic_params":[],"id":"f0","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"const","type":{"kind":"i64"},"value":1},{"id":"v2","kind":"binop","op":"add","operands":["v0","v1"],"type":{"kind":"i64"}},{"id":"v3","kind":"let","name":"x","type":{"kind":"i64"},"value":"v2"}],"terminator":{"kind":"return","value":"v3"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[{"kind":"i64"}],"result":{"kind":"i64"}},"symbol_id":"sym.hello.main","visibility":"public"}],"generation_id":"gen-0001","metadata":{"compile_time_budgets":{"const_eval_fuel":{"limit":1000000,"source":"default"},"recursion_depth":{"limit":128,"source":"default"},"type_length":{"limit":1048576,"source":"default"}},"monomorphization_caps":{"build_time_seconds":{"limit":300,"source":"default"},"code_size_bytes":{"limit":67108864,"source":"default"},"instantiation_depth":{"limit":128,"source":"default"},"specializations_per_item":{"limit":1024,"source":"default"}},"specializations":[]},"module_id":"m.themis.fixture.hello","module_name":"hello"},"source_revision":"fixture:tir-01","tir_schema_version":"0.0.2"}"#;
+const SAMPLE: &str = r#"{"canonical_form_version":"0.0.3","module":{"aliasing":"tree_borrows","declarations":[{"function_id":"f0","kind":"fn","name":"main","symbol_id":"sym.hello.main"}],"export_table":{"exports":[],"schema_version":"0.0.3"},"functions":[{"arguments":[{"id":"v0","name":"p0","type":{"kind":"i64"}}],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"main","effects":[],"entry_block":"b0","generic_params":[],"id":"f0","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"const","type":{"kind":"i64"},"value":1},{"id":"v2","kind":"binop","op":"add","operands":["v0","v1"],"type":{"kind":"i64"}},{"id":"v3","kind":"let","name":"x","type":{"kind":"i64"},"value":"v2"}],"terminator":{"kind":"return","value":"v3"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[{"kind":"i64"}],"result":{"kind":"i64"}},"symbol_id":"sym.hello.main","visibility":"public"}],"generation_id":"gen-0001","metadata":{"compile_time_budgets":{"const_eval_fuel":{"limit":1000000,"source":"default"},"recursion_depth":{"limit":128,"source":"default"},"type_length":{"limit":1048576,"source":"default"}},"monomorphization_caps":{"build_time_seconds":{"limit":300,"source":"default"},"code_size_bytes":{"limit":67108864,"source":"default"},"instantiation_depth":{"limit":128,"source":"default"},"specializations_per_item":{"limit":1024,"source":"default"}},"specializations":[]},"module_id":"m.themis.fixture.hello","module_name":"hello"},"source_revision":"fixture:tir-01","tir_schema_version":"0.0.3"}"#;
 
-const ENUM_SAMPLE: &str = r#"{"canonical_form_version":"0.0.2","module":{"aliasing":"tree_borrows","declarations":[{"generic_params":[],"kind":"enum","name":"color","symbol_id":"sym.enum.color","variants":[{"name":"red","payload":[]},{"name":"green","payload":[{"kind":"i64"}]}]},{"function_id":"f0","kind":"fn","name":"describe","symbol_id":"sym.enum.describe"}],"export_table":{"exports":[],"schema_version":"0.0.2"},"functions":[{"arguments":[],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"describe","effects":[],"entry_block":"b0","generic_params":[],"id":"f0","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"const","type":{"kind":"i64"},"value":5},{"enum":"color","id":"v2","kind":"variant","payload":["v1"],"type":{"args":[],"kind":"enum","name":"color"},"variant":"green"}],"terminator":{"arms":[{"args":[],"pattern_kind":"variant","payload_count":0,"target":"b1","variant":"red"},{"args":[],"pattern_kind":"variant","payload_count":1,"target":"b2","variant":"green"}],"kind":"switch","scrutinee":"v2"}},{"id":"b1","instructions":[{"id":"v3","kind":"const","type":{"kind":"i64"},"value":0}],"terminator":{"kind":"return","value":"v3"}},{"id":"b2","instructions":[{"id":"v4","index":0,"kind":"variant_payload","scrutinee":"v2","type":{"kind":"i64"},"variant":"green"}],"terminator":{"kind":"return","value":"v4"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[],"result":{"kind":"i64"}},"symbol_id":"sym.enum.describe","visibility":"public"}],"generation_id":"gen-0001","metadata":{"compile_time_budgets":{"const_eval_fuel":{"limit":1000000,"source":"default"},"recursion_depth":{"limit":128,"source":"default"},"type_length":{"limit":1048576,"source":"default"}},"monomorphization_caps":{"build_time_seconds":{"limit":300,"source":"default"},"code_size_bytes":{"limit":67108864,"source":"default"},"instantiation_depth":{"limit":128,"source":"default"},"specializations_per_item":{"limit":1024,"source":"default"}},"specializations":[]},"module_id":"m.themis.fixture.enum","module_name":"enums"},"source_revision":"fixture:tir-08","tir_schema_version":"0.0.2"}"#;
+const ENUM_SAMPLE: &str = r#"{"canonical_form_version":"0.0.3","module":{"aliasing":"tree_borrows","declarations":[{"generic_params":[],"kind":"enum","name":"color","symbol_id":"sym.enum.color","variants":[{"name":"red","payload":[]},{"name":"green","payload":[{"kind":"i64"}]}]},{"function_id":"f0","kind":"fn","name":"describe","symbol_id":"sym.enum.describe"}],"export_table":{"exports":[],"schema_version":"0.0.3"},"functions":[{"arguments":[],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"describe","effects":[],"entry_block":"b0","generic_params":[],"id":"f0","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"const","type":{"kind":"i64"},"value":5},{"enum":"color","id":"v2","kind":"variant","payload":["v1"],"type":{"args":[],"kind":"enum","name":"color"},"variant":"green"}],"terminator":{"arms":[{"args":[],"pattern_kind":"variant","payload_count":0,"target":"b1","variant":"red"},{"args":[],"pattern_kind":"variant","payload_count":1,"target":"b2","variant":"green"}],"kind":"switch","scrutinee":"v2"}},{"id":"b1","instructions":[{"id":"v3","kind":"const","type":{"kind":"i64"},"value":0}],"terminator":{"kind":"return","value":"v3"}},{"id":"b2","instructions":[{"id":"v4","index":0,"kind":"variant_payload","scrutinee":"v2","type":{"kind":"i64"},"variant":"green"}],"terminator":{"kind":"return","value":"v4"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[],"result":{"kind":"i64"}},"symbol_id":"sym.enum.describe","visibility":"public"}],"generation_id":"gen-0001","metadata":{"compile_time_budgets":{"const_eval_fuel":{"limit":1000000,"source":"default"},"recursion_depth":{"limit":128,"source":"default"},"type_length":{"limit":1048576,"source":"default"}},"monomorphization_caps":{"build_time_seconds":{"limit":300,"source":"default"},"code_size_bytes":{"limit":67108864,"source":"default"},"instantiation_depth":{"limit":128,"source":"default"},"specializations_per_item":{"limit":1024,"source":"default"}},"specializations":[]},"module_id":"m.themis.fixture.enum","module_name":"enums"},"source_revision":"fixture:tir-08","tir_schema_version":"0.0.3"}"#;
 
 fn sample_document() -> Value {
     parse_json_strict(SAMPLE.as_bytes()).unwrap()
@@ -354,8 +354,8 @@ fn hash_input_layout_and_version_binding() {
     let preimage = tir_hash_preimage(&document).unwrap();
     let mut manual = Vec::new();
     manual.extend_from_slice(b"themis-tir-hash-v0");
-    manual.extend_from_slice(b"\x00\x00\x00\x050.0.2");
-    manual.extend_from_slice(b"\x00\x00\x00\x050.0.2");
+    manual.extend_from_slice(b"\x00\x00\x00\x050.0.3");
+    manual.extend_from_slice(b"\x00\x00\x00\x050.0.3");
     manual.extend_from_slice(b"\x00\x00\x00\x0efixture:tir-01");
     manual.extend_from_slice(&cbor_encode(&document).unwrap());
     assert_eq!(preimage, manual);
@@ -363,7 +363,7 @@ fn hash_input_layout_and_version_binding() {
     assert_eq!(length_prefix("ab").unwrap(), b"\x00\x00\x00\x02ab");
 
     let record = tir_hash_record(&document).unwrap();
-    assert_eq!(record.canonicalization_version, "0.0.2");
+    assert_eq!(record.canonicalization_version, "0.0.3");
     assert_eq!(record.hash_algorithm, HashAlgorithm::Sha256);
     assert_eq!(record.hash_algorithm.as_str(), "sha-256");
     assert_eq!(record.digest.len(), 64);
@@ -381,7 +381,7 @@ fn hash_input_layout_and_version_binding() {
     );
     assert_eq!(
         map.get("canonicalization_version").and_then(Value::as_str),
-        Some("0.0.2")
+        Some("0.0.3")
     );
 
     let mut changed_version = document.clone();
@@ -441,10 +441,10 @@ fn check_bytes_accepts_canonical_and_rejects_non_canonical() {
     assert_eq!(error.range.end_byte, with_newline.len() as u64);
 }
 
-// ---- schema 0.0.2 validation rules ---------------------------------------
+// ---- schema 0.0.3 validation rules ---------------------------------------
 
 #[test]
-fn version_fields_must_be_002() {
+fn version_fields_must_be_003() {
     let mut document = sample_document();
     object_mut(&mut document).insert(
         "canonical_form_version".to_string(),
@@ -477,7 +477,7 @@ fn record_type_requires_unique_fields() {
     object_mut(&mut function).insert(
         "arguments".to_string(),
         parse_fragment(
-            r#"[{"id":"v0","type":{"kind":"record","fields":[{"name":"a","type":{"kind":"i64"}},{"name":"a","type":{"kind":"bool"}}]}}]"#,
+            r#"[{"id":"v0","name":"p0","type":{"kind":"record","fields":[{"name":"a","type":{"kind":"i64"}},{"name":"a","type":{"kind":"bool"}}]}}]"#,
         ),
     );
     object_mut(&mut function).insert(
@@ -563,7 +563,7 @@ fn undeclared_generic_param_is_rejected() {
     let mut document = sample_document();
     object_mut(first_function_mut(&mut document)).insert(
         "arguments".to_string(),
-        parse_fragment(r#"[{"id":"v0","type":{"kind":"param","name":"T"}}]"#),
+        parse_fragment(r#"[{"id":"v0","name":"p0","type":{"kind":"param","name":"T"}}]"#),
     );
     object_mut(first_function_mut(&mut document)).insert(
         "signature".to_string(),
@@ -676,7 +676,7 @@ fn specializations_must_be_strictly_sorted() {
     let mut document = sample_document();
     // Add a generic function and two out-of-order specializations.
     let generic_fn = parse_fragment(
-        r#"{"arguments":[{"id":"v0","type":{"kind":"param","name":"T"}}],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"identity","effects":[],"entry_block":"b0","generic_params":[{"name":"T"}],"id":"f1","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"let","name":"x","type":{"kind":"param","name":"T"},"value":"v0"}],"terminator":{"kind":"return","value":"v1"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[{"kind":"param","name":"T"}],"result":{"kind":"param","name":"T"}},"symbol_id":"sym.generic.identity","visibility":"public"}"#,
+        r#"{"arguments":[{"id":"v0","name":"p0","type":{"kind":"param","name":"T"}}],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"identity","effects":[],"entry_block":"b0","generic_params":[{"name":"T"}],"id":"f1","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"let","name":"x","type":{"kind":"param","name":"T"},"value":"v0"}],"terminator":{"kind":"return","value":"v1"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[{"kind":"param","name":"T"}],"result":{"kind":"param","name":"T"}},"symbol_id":"sym.generic.identity","visibility":"public"}"#,
     );
     functions_mut(&mut document).push(generic_fn);
     declarations_mut(&mut document).push(parse_fragment(
@@ -700,7 +700,7 @@ fn specializations_must_be_strictly_sorted() {
 fn specialization_identity_must_match_rendered_type_args() {
     let mut document = sample_document();
     let generic_fn = parse_fragment(
-        r#"{"arguments":[{"id":"v0","type":{"kind":"param","name":"T"}}],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"identity","effects":[],"entry_block":"b0","generic_params":[{"name":"T"}],"id":"f1","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"let","name":"x","type":{"kind":"param","name":"T"},"value":"v0"}],"terminator":{"kind":"return","value":"v1"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[{"kind":"param","name":"T"}],"result":{"kind":"param","name":"T"}},"symbol_id":"sym.generic.identity","visibility":"public"}"#,
+        r#"{"arguments":[{"id":"v0","name":"p0","type":{"kind":"param","name":"T"}}],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"identity","effects":[],"entry_block":"b0","generic_params":[{"name":"T"}],"id":"f1","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"let","name":"x","type":{"kind":"param","name":"T"},"value":"v0"}],"terminator":{"kind":"return","value":"v1"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[{"kind":"param","name":"T"}],"result":{"kind":"param","name":"T"}},"symbol_id":"sym.generic.identity","visibility":"public"}"#,
     );
     functions_mut(&mut document).push(generic_fn);
     declarations_mut(&mut document).push(parse_fragment(
@@ -899,7 +899,7 @@ fn binop_closed_operator_set_and_typing() {
     let mut document = sample_document();
     object_mut(first_function_mut(&mut document)).insert(
         "arguments".to_string(),
-        parse_fragment(r#"[{"id":"v0","type":{"kind":"f64"}}]"#),
+        parse_fragment(r#"[{"id":"v0","name":"p0","type":{"kind":"f64"}}]"#),
     );
     object_mut(first_function_mut(&mut document)).insert(
         "signature".to_string(),
@@ -938,7 +938,9 @@ fn load_atomic_requires_atomic_place_and_tier() {
     let mut document = sample_document();
     object_mut(first_function_mut(&mut document)).insert(
         "arguments".to_string(),
-        parse_fragment(r#"[{"id":"v0","type":{"kind":"atomic","element":{"kind":"i64"}}}]"#),
+        parse_fragment(
+            r#"[{"id":"v0","name":"p0","type":{"kind":"atomic","element":{"kind":"i64"}}}]"#,
+        ),
     );
     object_mut(first_function_mut(&mut document)).insert(
         "signature".to_string(),
@@ -961,7 +963,9 @@ fn store_atomic_and_cas_result_types() {
     let mut document = sample_document();
     object_mut(first_function_mut(&mut document)).insert(
         "arguments".to_string(),
-        parse_fragment(r#"[{"id":"v0","type":{"kind":"atomic","element":{"kind":"i64"}}}]"#),
+        parse_fragment(
+            r#"[{"id":"v0","name":"p0","type":{"kind":"atomic","element":{"kind":"i64"}}}]"#,
+        ),
     );
     object_mut(first_function_mut(&mut document)).insert(
         "signature".to_string(),
@@ -985,7 +989,9 @@ fn store_atomic_and_cas_result_types() {
     let mut document = sample_document();
     object_mut(first_function_mut(&mut document)).insert(
         "arguments".to_string(),
-        parse_fragment(r#"[{"id":"v0","type":{"kind":"atomic","element":{"kind":"i64"}}}]"#),
+        parse_fragment(
+            r#"[{"id":"v0","name":"p0","type":{"kind":"atomic","element":{"kind":"i64"}}}]"#,
+        ),
     );
     object_mut(first_function_mut(&mut document)).insert(
         "signature".to_string(),
@@ -1179,7 +1185,7 @@ fn switch_bool_patterns_require_both_arms() {
     );
     object_mut(first_function_mut(&mut document)).insert(
         "arguments".to_string(),
-        parse_fragment(r#"[{"id":"v0","type":{"kind":"bool"}}]"#),
+        parse_fragment(r#"[{"id":"v0","name":"p0","type":{"kind":"bool"}}]"#),
     );
     object_mut(first_function_mut(&mut document)).insert(
         "signature".to_string(),
@@ -1349,7 +1355,7 @@ fn variant_payload_index_must_be_in_range() {
 
 #[test]
 fn generic_function_must_be_called_via_specialization() {
-    let generic_fn = r#"{"arguments":[{"id":"v0","type":{"kind":"param","name":"T"}}],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"identity","effects":[],"entry_block":"b0","generic_params":[{"name":"T"}],"id":"f1","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"let","name":"x","type":{"kind":"param","name":"T"},"value":"v0"}],"terminator":{"kind":"return","value":"v1"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[{"kind":"param","name":"T"}],"result":{"kind":"param","name":"T"}},"symbol_id":"sym.generic.identity","visibility":"public"}"#;
+    let generic_fn = r#"{"arguments":[{"id":"v0","name":"p0","type":{"kind":"param","name":"T"}}],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"identity","effects":[],"entry_block":"b0","generic_params":[{"name":"T"}],"id":"f1","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"let","name":"x","type":{"kind":"param","name":"T"},"value":"v0"}],"terminator":{"kind":"return","value":"v1"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[{"kind":"param","name":"T"}],"result":{"kind":"param","name":"T"}},"symbol_id":"sym.generic.identity","visibility":"public"}"#;
     let mut document = sample_document();
     functions_mut(&mut document).push(parse_fragment(generic_fn));
     declarations_mut(&mut document).push(parse_fragment(
@@ -1371,7 +1377,7 @@ fn generic_function_must_be_called_via_specialization() {
 
 #[test]
 fn specialization_call_checks_instantiated_signature() {
-    let generic_fn = r#"{"arguments":[{"id":"v0","type":{"kind":"param","name":"T"}}],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"identity","effects":[],"entry_block":"b0","generic_params":[{"name":"T"}],"id":"f1","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"let","name":"x","type":{"kind":"param","name":"T"},"value":"v0"}],"terminator":{"kind":"return","value":"v1"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[{"kind":"param","name":"T"}],"result":{"kind":"param","name":"T"}},"symbol_id":"sym.generic.identity","visibility":"public"}"#;
+    let generic_fn = r#"{"arguments":[{"id":"v0","name":"p0","type":{"kind":"param","name":"T"}}],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"identity","effects":[],"entry_block":"b0","generic_params":[{"name":"T"}],"id":"f1","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"let","name":"x","type":{"kind":"param","name":"T"},"value":"v0"}],"terminator":{"kind":"return","value":"v1"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[{"kind":"param","name":"T"}],"result":{"kind":"param","name":"T"}},"symbol_id":"sym.generic.identity","visibility":"public"}"#;
     let mut document = sample_document();
     functions_mut(&mut document).push(parse_fragment(generic_fn));
     declarations_mut(&mut document).push(parse_fragment(
@@ -1546,4 +1552,341 @@ fn borrow_instruction_matches_borrow_type_fields() {
         DiagnosticCode::Tir22,
         "region and mutability"
     ));
+}
+
+// ---- schema 0.0.3 record and match rules ---------------------------------
+
+fn record_switch_document(arms: &str, field_instruction: &str) -> Value {
+    let mut document = sample_document();
+    declarations_mut(&mut document).push(parse_fragment(
+        r#"{"fields":[{"name":"num","type":{"kind":"i64"}},{"name":"tag","type":{"kind":"bool"}}],"generic_params":[],"kind":"record","name":"card","symbol_id":"sym.record.card"}"#,
+    ));
+    object_mut(first_function_mut(&mut document)).insert(
+        "arguments".to_string(),
+        parse_fragment(
+            r#"[{"id":"v0","name":"c","type":{"fields":[{"name":"num","type":{"kind":"i64"}},{"name":"tag","type":{"kind":"bool"}}],"kind":"record"}}]"#,
+        ),
+    );
+    object_mut(first_function_mut(&mut document)).insert(
+        "signature".to_string(),
+        parse_fragment(
+            r#"{"params":[{"fields":[{"name":"num","type":{"kind":"i64"}},{"name":"tag","type":{"kind":"bool"}}],"kind":"record"}],"result":{"kind":"i64"}}"#,
+        ),
+    );
+    let regions = r#"[{"blocks":[{"id":"b0","instructions":[],"terminator":{"kind":"switch","scrutinee":"v0","arms":ARMS}},{"id":"b1","instructions":[FIELD],"terminator":{"kind":"return","value":"v1"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}]"#;
+    object_mut(first_function_mut(&mut document)).insert(
+        "regions".to_string(),
+        parse_fragment(
+            &regions
+                .replace("ARMS", arms)
+                .replace("FIELD", field_instruction),
+        ),
+    );
+    document
+}
+
+const RECORD_IRREFUTABLE_ARMS: &str = r#"[{"args":[],"fields":[{"name":"num","pattern":{"kind":"wildcard"}},{"name":"tag","pattern":{"kind":"wildcard"}}],"pattern_kind":"record","record_name":"card","target":"b1"}]"#;
+
+const VALID_FIELD_INSTRUCTION: &str =
+    r#"{"id":"v1","kind":"scrutinee_field","path":["num"],"scrutinee":"v0","type":{"kind":"i64"}}"#;
+
+#[test]
+fn match_0_0_3_argument_name_required() {
+    let mut document = sample_document();
+    let arguments = array_mut(
+        object_mut(first_function_mut(&mut document))
+            .get_mut("arguments")
+            .unwrap(),
+    );
+    object_mut(&mut arguments[0]).remove("name");
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir21,
+        "missing required field name"
+    ));
+}
+
+#[test]
+fn match_0_0_3_argument_name_unique() {
+    let mut document = sample_document();
+    object_mut(first_function_mut(&mut document)).insert(
+        "signature".to_string(),
+        parse_fragment(r#"{"params":[{"kind":"i64"},{"kind":"i64"}],"result":{"kind":"i64"}}"#),
+    );
+    let arguments = array_mut(
+        object_mut(first_function_mut(&mut document))
+            .get_mut("arguments")
+            .unwrap(),
+    );
+    arguments.push(parse_fragment(
+        r#"{"id":"v9","name":"p0","type":{"kind":"i64"}}"#,
+    ));
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir21,
+        "duplicate argument name p0"
+    ));
+}
+
+#[test]
+fn match_0_0_3_record_alias_name_requires_args() {
+    let mut document = sample_document();
+    object_mut(first_function_mut(&mut document)).insert(
+        "signature".to_string(),
+        parse_fragment(
+            r#"{"params":[{"kind":"i64"}],"result":{"kind":"record","name":"box","fields":[{"name":"item","type":{"kind":"i64"}}]}}"#,
+        ),
+    );
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir21,
+        "name and args must be present together"
+    ));
+}
+
+#[test]
+fn match_0_0_3_record_alias_args_requires_name() {
+    let mut document = sample_document();
+    object_mut(first_function_mut(&mut document)).insert(
+        "signature".to_string(),
+        parse_fragment(
+            r#"{"params":[{"kind":"i64"}],"result":{"kind":"record","args":[],"fields":[{"name":"item","type":{"kind":"i64"}}]}}"#,
+        ),
+    );
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir21,
+        "name and args must be present together"
+    ));
+}
+
+#[test]
+fn match_0_0_3_record_alias_must_resolve_declaration() {
+    let mut document = sample_document();
+    object_mut(first_function_mut(&mut document)).insert(
+        "signature".to_string(),
+        parse_fragment(
+            r#"{"params":[{"kind":"i64"}],"result":{"kind":"record","name":"missing","args":[],"fields":[{"name":"item","type":{"kind":"i64"}}]}}"#,
+        ),
+    );
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir22,
+        "unresolved record declaration"
+    ));
+}
+
+#[test]
+fn match_0_0_3_record_alias_arity_matches_generics() {
+    let mut document = sample_document();
+    declarations_mut(&mut document).push(parse_fragment(
+        r#"{"fields":[{"name":"item","type":{"kind":"param","name":"T"}}],"generic_params":[{"name":"T"}],"kind":"record","name":"box","symbol_id":"sym.record.box"}"#,
+    ));
+    object_mut(first_function_mut(&mut document)).insert(
+        "signature".to_string(),
+        parse_fragment(
+            r#"{"params":[{"kind":"i64"}],"result":{"kind":"record","name":"box","args":[],"fields":[{"name":"item","type":{"kind":"i64"}}]}}"#,
+        ),
+    );
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir22,
+        "argument count does not match record generic parameters"
+    ));
+}
+
+#[test]
+fn match_0_0_3_record_alias_fields_must_match_declaration() {
+    let mut document = sample_document();
+    declarations_mut(&mut document).push(parse_fragment(
+        r#"{"fields":[{"name":"item","type":{"kind":"param","name":"T"}}],"generic_params":[{"name":"T"}],"kind":"record","name":"box","symbol_id":"sym.record.box"}"#,
+    ));
+    object_mut(first_function_mut(&mut document)).insert(
+        "signature".to_string(),
+        parse_fragment(
+            r#"{"params":[{"kind":"i64"}],"result":{"kind":"record","name":"box","args":[{"kind":"i64"}],"fields":[{"name":"item","type":{"kind":"bool"}}]}}"#,
+        ),
+    );
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir22,
+        "record alias structural fields do not match record declaration box"
+    ));
+}
+
+#[test]
+fn match_0_0_3_variant_payload_name_must_be_identifier() {
+    let mut document = enum_document();
+    let regions = array_mut(
+        object_mut(first_function_mut(&mut document))
+            .get_mut("regions")
+            .unwrap(),
+    );
+    let blocks = array_mut(object_mut(&mut regions[0]).get_mut("blocks").unwrap());
+    let instructions = array_mut(object_mut(&mut blocks[2]).get_mut("instructions").unwrap());
+    object_mut(&mut instructions[0]).insert("name".to_string(), Value::String("9bad".to_string()));
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir21,
+        "expected identifier"
+    ));
+    assert!(errors.iter().any(|error| {
+        error.code == DiagnosticCode::Tir21
+            && error.path.ends_with(".name")
+            && error.message.contains("expected identifier")
+    }));
+}
+
+#[test]
+fn match_0_0_3_record_arm_refutable_requires_default() {
+    let arms = r#"[{"args":[],"fields":[{"name":"num","pattern":{"kind":"int","value":1}},{"name":"tag","pattern":{"kind":"wildcard"}}],"pattern_kind":"record","record_name":"card","target":"b1"}]"#;
+    let document = record_switch_document(arms, VALID_FIELD_INSTRUCTION);
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir22,
+        "default is required"
+    ));
+}
+
+#[test]
+fn match_0_0_3_irrefutable_record_arm_must_be_only_arm() {
+    let arms = r#"[{"args":[],"fields":[{"name":"num","pattern":{"kind":"ident","name":"k"}},{"name":"tag","pattern":{"kind":"wildcard"}}],"pattern_kind":"record","record_name":"card","target":"b1"},{"args":[],"pattern_kind":"wildcard","target":"b1"}]"#;
+    let document = record_switch_document(arms, VALID_FIELD_INSTRUCTION);
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir22,
+        "an irrefutable record arm must be the only arm"
+    ));
+}
+
+#[test]
+fn match_0_0_3_nested_record_variant_pattern_accepts() {
+    let mut document = sample_document();
+    declarations_mut(&mut document).push(parse_fragment(
+        r#"{"fields":[{"name":"x","type":{"kind":"i64"}}],"generic_params":[],"kind":"record","name":"inner","symbol_id":"sym.record.inner"}"#,
+    ));
+    declarations_mut(&mut document).push(parse_fragment(
+        r#"{"fields":[{"name":"inner","type":{"fields":[{"name":"x","type":{"kind":"i64"}}],"kind":"record"}},{"name":"color","type":{"args":[],"kind":"enum","name":"color"}}],"generic_params":[],"kind":"record","name":"card","symbol_id":"sym.record.card"}"#,
+    ));
+    declarations_mut(&mut document).push(parse_fragment(
+        r#"{"generic_params":[],"kind":"enum","name":"color","symbol_id":"sym.enum.color","variants":[{"name":"red","payload":[]},{"name":"green","payload":[{"kind":"i64"}]}]}"#,
+    ));
+    object_mut(first_function_mut(&mut document)).insert(
+        "arguments".to_string(),
+        parse_fragment(
+            r#"[{"id":"v0","name":"c","type":{"fields":[{"name":"inner","type":{"fields":[{"name":"x","type":{"kind":"i64"}}],"kind":"record"}},{"name":"color","type":{"args":[],"kind":"enum","name":"color"}}],"kind":"record"}}]"#,
+        ),
+    );
+    object_mut(first_function_mut(&mut document)).insert(
+        "signature".to_string(),
+        parse_fragment(
+            r#"{"params":[{"fields":[{"name":"inner","type":{"fields":[{"name":"x","type":{"kind":"i64"}}],"kind":"record"}},{"name":"color","type":{"args":[],"kind":"enum","name":"color"}}],"kind":"record"}],"result":{"kind":"i64"}}"#,
+        ),
+    );
+    object_mut(first_function_mut(&mut document)).insert(
+        "regions".to_string(),
+        parse_fragment(
+            r#"[{"blocks":[{"id":"b0","instructions":[],"terminator":{"arms":[{"args":[],"fields":[{"name":"inner","pattern":{"fields":[{"name":"x","pattern":{"kind":"ident","name":"n"}}],"kind":"record","record_name":"inner"}},{"name":"color","pattern":{"kind":"variant","payload":[{"kind":"int","value":3}],"payload_count":1,"variant":"green"}}],"pattern_kind":"record","record_name":"card","target":"b1"}],"default":{"args":[],"target":"b1"},"kind":"switch","scrutinee":"v0"}},{"id":"b1","instructions":[{"id":"v1","kind":"scrutinee_field","path":["inner","x"],"scrutinee":"v0","type":{"kind":"i64"}}],"terminator":{"kind":"return","value":"v1"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}]"#,
+        ),
+    );
+    assert!(validate_document(&document).is_empty());
+}
+
+#[test]
+fn match_0_0_3_scrutinee_field_path_must_be_non_empty() {
+    let field =
+        r#"{"id":"v1","kind":"scrutinee_field","path":[],"scrutinee":"v0","type":{"kind":"i64"}}"#;
+    let document = record_switch_document(RECORD_IRREFUTABLE_ARMS, field);
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir22,
+        "expected non-empty array"
+    ));
+}
+
+#[test]
+fn match_0_0_3_scrutinee_field_path_must_exist() {
+    let field = r#"{"id":"v1","kind":"scrutinee_field","path":["missing"],"scrutinee":"v0","type":{"kind":"i64"}}"#;
+    let document = record_switch_document(RECORD_IRREFUTABLE_ARMS, field);
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir22,
+        "does not exist in the record value type"
+    ));
+}
+
+#[test]
+fn match_0_0_3_scrutinee_field_type_must_match() {
+    let field = r#"{"id":"v1","kind":"scrutinee_field","path":["num"],"scrutinee":"v0","type":{"kind":"bool"}}"#;
+    let mut document = record_switch_document(RECORD_IRREFUTABLE_ARMS, field);
+    object_mut(first_function_mut(&mut document)).insert(
+        "signature".to_string(),
+        parse_fragment(
+            r#"{"params":[{"fields":[{"name":"num","type":{"kind":"i64"}},{"name":"tag","type":{"kind":"bool"}}],"kind":"record"}],"result":{"kind":"bool"}}"#,
+        ),
+    );
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir22,
+        "does not match the type of the field selected by path"
+    ));
+}
+
+#[test]
+fn match_0_0_3_rejects_older_schema_version() {
+    let mut document = sample_document();
+    object_mut(&mut document).insert(
+        "tir_schema_version".to_string(),
+        Value::String("0.0.2".to_string()),
+    );
+    object_mut(&mut document).insert(
+        "canonical_form_version".to_string(),
+        Value::String("0.0.2".to_string()),
+    );
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir21,
+        "unsupported version"
+    ));
+}
+
+#[test]
+fn match_0_0_3_record_alias_substitution_and_structural_equality() {
+    let mut document = sample_document();
+    declarations_mut(&mut document).push(parse_fragment(
+        r#"{"fields":[{"name":"item","type":{"kind":"param","name":"T"}}],"generic_params":[{"name":"T"}],"kind":"record","name":"box","symbol_id":"sym.record.box"}"#,
+    ));
+    object_mut(first_function_mut(&mut document)).insert(
+        "arguments".to_string(),
+        parse_fragment(
+            r#"[{"id":"v0","name":"b","type":{"fields":[{"name":"item","type":{"kind":"i64"}}],"kind":"record"}}]"#,
+        ),
+    );
+    object_mut(first_function_mut(&mut document)).insert(
+        "signature".to_string(),
+        parse_fragment(
+            r#"{"params":[{"args":[{"kind":"i64"}],"fields":[{"name":"item","type":{"kind":"i64"}}],"kind":"record","name":"box"}],"result":{"kind":"i64"}}"#,
+        ),
+    );
+    object_mut(first_function_mut(&mut document)).insert(
+        "regions".to_string(),
+        parse_fragment(
+            r#"[{"blocks":[{"id":"b0","instructions":[{"base":"v0","field":"item","id":"v1","kind":"field","type":{"kind":"i64"}}],"terminator":{"kind":"return","value":"v1"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}]"#,
+        ),
+    );
+    assert!(validate_document(&document).is_empty());
 }

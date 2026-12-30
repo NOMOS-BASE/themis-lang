@@ -5,8 +5,8 @@ use themis_diag::DiagnosticCode;
 use crate::error::ValidationError;
 use crate::json::Value;
 
-pub const TIR_SCHEMA_VERSION: &str = "0.0.2";
-pub const CANONICAL_FORM_VERSION: &str = "0.0.2";
+pub const TIR_SCHEMA_VERSION: &str = "0.0.3";
+pub const CANONICAL_FORM_VERSION: &str = "0.0.3";
 pub const I64_MIN: i64 = i64::MIN;
 pub const I64_MAX: i64 = i64::MAX;
 
@@ -35,7 +35,7 @@ const TYPE_KINDS: [&str; 17] = [
     "fn",
     "param",
 ];
-const INSTRUCTION_KINDS: [&str; 21] = [
+const INSTRUCTION_KINDS: [&str; 22] = [
     "const",
     "let",
     "binop",
@@ -56,6 +56,7 @@ const INSTRUCTION_KINDS: [&str; 21] = [
     "dispatch",
     "region_alloc",
     "variant_payload",
+    "scrutinee_field",
     "unsupported_construct",
 ];
 const TERMINATOR_KINDS: [&str; 5] = ["return", "br", "cond_br", "switch", "unreachable"];
@@ -85,7 +86,12 @@ const CAP_KINDS: [&str; 4] = [
     "code_size_bytes",
     "build_time_seconds",
 ];
-const PATTERN_KINDS: [&str; 6] = ["variant", "int", "text", "bool", "wildcard", "ident"];
+const PATTERN_KINDS: [&str; 7] = [
+    "variant", "int", "text", "bool", "wildcard", "ident", "record",
+];
+const NESTED_PATTERN_KINDS: [&str; 7] = [
+    "wildcard", "ident", "int", "text", "bool", "variant", "record",
+];
 const TIERS: [&str; 2] = ["seq", "relaxed"];
 const UNSUPPORTED_CONSTRUCTS: [&str; 2] = ["load", "unload"];
 const BINOP_OPS: [&str; 13] = [
@@ -320,6 +326,7 @@ fn validate_type(
     value: Option<&Value>,
     path: &str,
     errors: &mut Vec<ValidationError>,
+    records: &BTreeMap<String, &Value>,
 ) -> Option<Value> {
     let Some(value) = value else {
         issue(
@@ -355,11 +362,69 @@ fn validate_type(
     }
     match kind {
         "record" => {
-            if !check_keys(value, &["kind", "fields"], path, errors) {
+            if !check_optional_keys(value, &["kind", "fields"], &["name", "args"], path, errors) {
                 return Some(value.clone());
             }
-            let fields = match map.get("fields").and_then(Value::as_array) {
-                Some(items) if !items.is_empty() => items,
+            let has_name = map.contains_key("name");
+            let has_args = map.contains_key("args");
+            if has_name != has_args {
+                if has_name {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.args", path),
+                        "name and args must be present together",
+                    );
+                } else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.name", path),
+                        "name and args must be present together",
+                    );
+                }
+            }
+            let mut alias_name: Option<String> = if has_name {
+                map.get("name")
+                    .and_then(Value::as_str)
+                    .map(|name| name.to_string())
+            } else {
+                None
+            };
+            if has_name && !alias_name.as_deref().map(is_ident).unwrap_or(false) {
+                issue(
+                    errors,
+                    DiagnosticCode::Tir21,
+                    &format!("{}.name", path),
+                    "expected identifier",
+                );
+                alias_name = None;
+            }
+            let mut alias_args: Option<Vec<Value>> = None;
+            if has_args {
+                match map.get("args").and_then(Value::as_array) {
+                    Some(args) => {
+                        for (index, arg) in args.iter().enumerate() {
+                            validate_type(
+                                Some(arg),
+                                &format!("{}.args[{}]", path, index),
+                                errors,
+                                records,
+                            );
+                        }
+                        alias_args = Some(args.clone());
+                    }
+                    None => issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.args", path),
+                        "expected array",
+                    ),
+                }
+            }
+            let mut fields_ok = true;
+            let fields: Vec<Value> = match map.get("fields").and_then(Value::as_array) {
+                Some(items) if !items.is_empty() => items.clone(),
                 _ => {
                     issue(
                         errors,
@@ -367,13 +432,15 @@ fn validate_type(
                         &format!("{}.fields", path),
                         "expected non-empty array",
                     );
-                    return Some(value.clone());
+                    fields_ok = false;
+                    Vec::new()
                 }
             };
             let mut names = BTreeSet::new();
             for (index, field) in fields.iter().enumerate() {
                 let fpath = format!("{}.fields[{}]", path, index);
                 if !check_keys(field, &["name", "type"], &fpath, errors) {
+                    fields_ok = false;
                     continue;
                 }
                 match field.get("name").and_then(Value::as_str) {
@@ -394,7 +461,79 @@ fn validate_type(
                         "expected identifier",
                     ),
                 }
-                validate_type(field.get("type"), &format!("{}.type", fpath), errors);
+                validate_type(
+                    field.get("type"),
+                    &format!("{}.type", fpath),
+                    errors,
+                    records,
+                );
+            }
+            if let (Some(alias_name), Some(alias_args)) = (&alias_name, &alias_args) {
+                match records.get(alias_name.as_str()) {
+                    None => issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.name", path),
+                        format!("unresolved record declaration {:?}", alias_name),
+                    ),
+                    Some(decl) => {
+                        let generic_names = enum_generic_names(decl);
+                        if generic_names.len() != alias_args.len() {
+                            issue(
+                                errors,
+                                DiagnosticCode::Tir22,
+                                &format!("{}.args", path),
+                                "record alias argument count does not match record generic parameters",
+                            );
+                        } else if fields_ok {
+                            let mut mapping = BTreeMap::new();
+                            for (name, arg) in generic_names.iter().zip(alias_args.iter()) {
+                                mapping.insert(name.clone(), arg.clone());
+                            }
+                            let expected_fields =
+                                decl.get("fields")
+                                    .and_then(Value::as_array)
+                                    .map(|decl_fields| {
+                                        decl_fields
+                                            .iter()
+                                            .filter(|field| field.as_object().is_some())
+                                            .map(|field| {
+                                                let mut out = BTreeMap::new();
+                                                out.insert(
+                                                    "name".to_string(),
+                                                    field
+                                                        .get("name")
+                                                        .cloned()
+                                                        .unwrap_or(Value::Null),
+                                                );
+                                                out.insert(
+                                                    "type".to_string(),
+                                                    substitute_type(
+                                                        field.get("type").unwrap_or(&Value::Null),
+                                                        &mapping,
+                                                    ),
+                                                );
+                                                Value::Object(out)
+                                            })
+                                            .collect::<Vec<Value>>()
+                                    });
+                            let matches = expected_fields
+                                .map(|expected| record_fields_equal(&fields, &expected))
+                                .unwrap_or(false);
+                            if !matches {
+                                issue(
+                                    errors,
+                                    DiagnosticCode::Tir22,
+                                    &format!("{}.fields", path),
+                                    format!(
+                                        "record alias structural fields do not match record declaration {}",
+                                        alias_name
+                                    ),
+                                );
+                            }
+                        }
+                    }
+                }
             }
             Some(value.clone())
         }
@@ -414,7 +553,12 @@ fn validate_type(
             match map.get("args").and_then(Value::as_array) {
                 Some(args) => {
                     for (index, arg) in args.iter().enumerate() {
-                        validate_type(Some(arg), &format!("{}.args[{}]", path, index), errors);
+                        validate_type(
+                            Some(arg),
+                            &format!("{}.args[{}]", path, index),
+                            errors,
+                            records,
+                        );
                     }
                 }
                 None => issue(
@@ -447,6 +591,7 @@ fn validate_type(
                     Some(element),
                     &format!("{}.elements[{}]", path, index),
                     errors,
+                    records,
                 );
             }
             Some(value.clone())
@@ -455,7 +600,12 @@ fn validate_type(
             if !check_keys(value, &["kind", "element", "size"], path, errors) {
                 return Some(value.clone());
             }
-            validate_type(map.get("element"), &format!("{}.element", path), errors);
+            validate_type(
+                map.get("element"),
+                &format!("{}.element", path),
+                errors,
+                records,
+            );
             match map.get("size").and_then(Value::as_i64) {
                 Some(size) if size >= 1 => {}
                 _ => issue(
@@ -471,7 +621,12 @@ fn validate_type(
             if !check_keys(value, &["kind", "element"], path, errors) {
                 return Some(value.clone());
             }
-            validate_type(map.get("element"), &format!("{}.element", path), errors);
+            validate_type(
+                map.get("element"),
+                &format!("{}.element", path),
+                errors,
+                records,
+            );
             Some(value.clone())
         }
         "borrow" => {
@@ -500,7 +655,12 @@ fn validate_type(
                     "expected boolean",
                 );
             }
-            validate_type(map.get("target"), &format!("{}.target", path), errors);
+            validate_type(
+                map.get("target"),
+                &format!("{}.target", path),
+                errors,
+                records,
+            );
             Some(value.clone())
         }
         "fn" => {
@@ -510,7 +670,12 @@ fn validate_type(
             match map.get("params").and_then(Value::as_array) {
                 Some(params) => {
                     for (index, param) in params.iter().enumerate() {
-                        validate_type(Some(param), &format!("{}.params[{}]", path, index), errors);
+                        validate_type(
+                            Some(param),
+                            &format!("{}.params[{}]", path, index),
+                            errors,
+                            records,
+                        );
                     }
                 }
                 None => issue(
@@ -520,7 +685,12 @@ fn validate_type(
                     "expected array",
                 ),
             }
-            validate_type(map.get("result"), &format!("{}.result", path), errors);
+            validate_type(
+                map.get("result"),
+                &format!("{}.result", path),
+                errors,
+                records,
+            );
             Some(value.clone())
         }
         "param" => {
@@ -549,6 +719,63 @@ fn validate_type(
             None
         }
     }
+}
+
+fn strip_record_alias(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => {
+            let omit_alias = map.get("kind").and_then(Value::as_str) == Some("record");
+            let mut out = BTreeMap::new();
+            for (key, item) in map {
+                if omit_alias && (key == "name" || key == "args") {
+                    continue;
+                }
+                out.insert(key.clone(), strip_record_alias(item));
+            }
+            Value::Object(out)
+        }
+        Value::Array(items) => Value::Array(items.iter().map(strip_record_alias).collect()),
+        _ => value.clone(),
+    }
+}
+
+fn types_equal(a: &Value, b: &Value) -> bool {
+    strip_record_alias(a) == strip_record_alias(b)
+}
+
+fn record_fields_equal(a: &[Value], b: &[Value]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    for (left, right) in a.iter().zip(b.iter()) {
+        if left.as_object().is_none() || right.as_object().is_none() {
+            return false;
+        }
+        if left.get("name") != right.get("name") {
+            return false;
+        }
+        let (Some(left_type), Some(right_type)) = (left.get("type"), right.get("type")) else {
+            return false;
+        };
+        if !types_equal(left_type, right_type) {
+            return false;
+        }
+    }
+    true
+}
+
+fn signatures_equal(a: &(Vec<Value>, Value), b: &(Vec<Value>, Value)) -> bool {
+    let (params_a, result_a) = a;
+    let (params_b, result_b) = b;
+    if params_a.len() != params_b.len() {
+        return false;
+    }
+    for (left, right) in params_a.iter().zip(params_b.iter()) {
+        if !types_equal(left, right) {
+            return false;
+        }
+    }
+    types_equal(result_a, result_b)
 }
 
 fn substitute_type(value: &Value, mapping: &BTreeMap<String, Value>) -> Value {
@@ -588,6 +815,21 @@ fn substitute_type(value: &Value, mapping: &BTreeMap<String, Value>) -> Value {
             let mut out = BTreeMap::new();
             out.insert("kind".to_string(), Value::String("record".to_string()));
             out.insert("fields".to_string(), Value::Array(fields));
+            if map.contains_key("name") && map.contains_key("args") {
+                if let Some(name) = map.get("name") {
+                    out.insert("name".to_string(), name.clone());
+                }
+                let args = map
+                    .get("args")
+                    .and_then(Value::as_array)
+                    .map(|args| {
+                        args.iter()
+                            .map(|arg| substitute_type(arg, mapping))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                out.insert("args".to_string(), Value::Array(args));
+            }
             Value::Object(out)
         }
         Some("enum") => {
@@ -699,6 +941,19 @@ fn render_type(value: &Value) -> Option<String> {
     }
     match kind {
         "record" => {
+            if let (Some(name), Some(args)) = (
+                value.get("name").and_then(Value::as_str),
+                value.get("args").and_then(Value::as_array),
+            ) {
+                if args.is_empty() {
+                    return Some(name.to_string());
+                }
+                let mut parts = Vec::new();
+                for arg in args {
+                    parts.push(render_type(arg)?);
+                }
+                return Some(format!("{}<{}>", name, parts.join(",")));
+            }
             let fields = value.get("fields")?.as_array()?;
             let mut parts = Vec::new();
             for field in fields {
@@ -886,6 +1141,7 @@ fn signature_types(
     value: &Value,
     path: &str,
     errors: &mut Vec<ValidationError>,
+    records: &BTreeMap<String, &Value>,
 ) -> Option<(Vec<Value>, Value)> {
     if !check_keys(value, &["params", "result"], path, errors) {
         return None;
@@ -902,12 +1158,22 @@ fn signature_types(
     let mut param_types = Vec::new();
     let mut valid = true;
     for (index, param) in params.iter().enumerate() {
-        match validate_type(Some(param), &format!("{}.params[{}]", path, index), errors) {
+        match validate_type(
+            Some(param),
+            &format!("{}.params[{}]", path, index),
+            errors,
+            records,
+        ) {
             Some(t) => param_types.push(t),
             None => valid = false,
         }
     }
-    let result = validate_type(value.get("result"), &format!("{}.result", path), errors)?;
+    let result = validate_type(
+        value.get("result"),
+        &format!("{}.result", path),
+        errors,
+        records,
+    )?;
     if !valid {
         return None;
     }
@@ -1040,6 +1306,7 @@ struct Context<'a> {
     decl_symbols: BTreeMap<String, String>,
     decl_by_symbol: BTreeMap<String, &'a Value>,
     enums_by_name: BTreeMap<String, &'a Value>,
+    records_by_name: BTreeMap<String, &'a Value>,
     specializations: BTreeMap<String, &'a Value>,
     exports_by_name: BTreeMap<String, &'a Value>,
 }
@@ -1069,7 +1336,7 @@ fn get_value(
         return None;
     };
     if let Some(expected) = expected {
-        if actual != expected {
+        if !types_equal(actual, expected) {
             issue(
                 errors,
                 DiagnosticCode::Tir22,
@@ -1219,6 +1486,20 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
         }
     }
 
+    let mut records_by_name: BTreeMap<String, &Value> = BTreeMap::new();
+    if let Some(Value::Array(items)) = module.get("declarations") {
+        for decl in items {
+            if decl.get("kind").and_then(Value::as_str) != Some("record") {
+                continue;
+            }
+            if let Some(name) = decl.get("name").and_then(Value::as_str) {
+                if is_ident(name) && !records_by_name.contains_key(name) {
+                    records_by_name.insert(name.to_string(), decl);
+                }
+            }
+        }
+    }
+
     // -- metadata structure -------------------------------------------------
     let metadata = module.get("metadata").expect("module keys checked");
     if check_optional_keys(
@@ -1355,7 +1636,12 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
             ),
         }
         let signature = match function.get("signature") {
-            Some(value) => signature_types(value, &format!("{}.signature", path), &mut errors),
+            Some(value) => signature_types(
+                value,
+                &format!("{}.signature", path),
+                &mut errors,
+                &records_by_name,
+            ),
             None => {
                 issue(
                     &mut errors,
@@ -1509,7 +1795,12 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
                             "expected identifier",
                         ),
                     }
-                    validate_type(field.get("type"), &format!("{}.type", fpath), &mut errors);
+                    validate_type(
+                        field.get("type"),
+                        &format!("{}.type", fpath),
+                        &mut errors,
+                        &records_by_name,
+                    );
                 }
                 true
             }
@@ -1564,6 +1855,7 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
                                     Some(p_type),
                                     &format!("{}.payload[{}]", vpath, p_index),
                                     &mut errors,
+                                    &records_by_name,
                                 );
                             }
                         }
@@ -1632,7 +1924,12 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
                         ),
                     }
                     if let Some(signature) = method.get("signature") {
-                        signature_types(signature, &format!("{}.signature", mpath), &mut errors);
+                        signature_types(
+                            signature,
+                            &format!("{}.signature", mpath),
+                            &mut errors,
+                            &records_by_name,
+                        );
                     }
                     if let Some(effects_value) = method.get("effects") {
                         effects(effects_value, &format!("{}.effects", mpath), &mut errors);
@@ -1674,6 +1971,7 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
                     decl.get("for_type"),
                     &format!("{}.for_type", path),
                     &mut errors,
+                    &records_by_name,
                 );
                 match decl.get("methods").and_then(Value::as_array) {
                     Some(methods) => {
@@ -1742,7 +2040,12 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
                 if !check_keys(decl, &keys, &path, &mut errors) {
                     continue;
                 }
-                let t = validate_type(decl.get("type"), &format!("{}.type", path), &mut errors);
+                let t = validate_type(
+                    decl.get("type"),
+                    &format!("{}.type", path),
+                    &mut errors,
+                    &records_by_name,
+                );
                 const_value(
                     decl.get("value"),
                     t.as_ref(),
@@ -1918,6 +2221,7 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
                     Some(arg),
                     &format!("{}.type_args[{}]", path, arg_index),
                     &mut errors,
+                    &records_by_name,
                 ) {
                     Some(t) => valid_args.push(t),
                     None => {
@@ -2084,7 +2388,12 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
                     continue;
                 }
                 let export_sig = entry.get("signature").and_then(|value| {
-                    signature_types(value, &format!("{}.signature", path), &mut errors)
+                    signature_types(
+                        value,
+                        &format!("{}.signature", path),
+                        &mut errors,
+                        &records_by_name,
+                    )
                 });
                 match headers_by_symbol
                     .get(symbol_id)
@@ -2100,7 +2409,7 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
                         if let (Some(export_sig), Some(header_sig)) =
                             (export_sig, header.signature.as_ref())
                         {
-                            if &export_sig != header_sig {
+                            if !signatures_equal(&export_sig, header_sig) {
                                 issue(
                                     &mut errors,
                                     DiagnosticCode::Tir22,
@@ -2139,6 +2448,7 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
         decl_symbols,
         decl_by_symbol,
         enums_by_name,
+        records_by_name,
         specializations: specialization_map,
         exports_by_name,
     };
@@ -2218,14 +2528,38 @@ fn validate_function(
         }
     };
     let mut arg_types: Vec<Option<Value>> = Vec::new();
+    let mut argument_names: BTreeSet<String> = BTreeSet::new();
     for (index, argument) in arguments.iter().enumerate() {
         let arg_path = format!("{}.arguments[{}]", path, index);
-        if !check_keys(argument, &["id", "type"], &arg_path, errors) {
+        if !check_keys(argument, &["id", "name", "type"], &arg_path, errors) {
             arg_types.push(None);
             continue;
         }
+        match argument.get("name").and_then(Value::as_str) {
+            Some(name) if is_ident(name) => {
+                if !argument_names.insert(name.to_string()) {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.name", arg_path),
+                        format!("duplicate argument name {}", name),
+                    );
+                }
+            }
+            _ => issue(
+                errors,
+                DiagnosticCode::Tir21,
+                &format!("{}.name", arg_path),
+                "expected identifier",
+            ),
+        }
         let value_id = argument.get("id").and_then(Value::as_str);
-        let t = validate_type(argument.get("type"), &format!("{}.type", arg_path), errors);
+        let t = validate_type(
+            argument.get("type"),
+            &format!("{}.type", arg_path),
+            errors,
+            &context.records_by_name,
+        );
         arg_types.push(t.clone());
         match value_id {
             Some(id) if is_prefixed_digits(id, b'v') => {
@@ -2259,7 +2593,7 @@ fn validate_function(
         } else {
             for (index, arg_type) in arg_types.iter().enumerate() {
                 if let Some(arg_type) = arg_type {
-                    if arg_type != &param_types[index] {
+                    if !types_equal(arg_type, &param_types[index]) {
                         issue(
                             errors,
                             DiagnosticCode::Tir22,
@@ -2479,8 +2813,12 @@ fn validate_function(
                         continue;
                     }
                     let value_id = param.get("id").and_then(Value::as_str);
-                    let t =
-                        validate_type(param.get("type"), &format!("{}.type", param_path), errors);
+                    let t = validate_type(
+                        param.get("type"),
+                        &format!("{}.type", param_path),
+                        errors,
+                        &context.records_by_name,
+                    );
                     param_types.push(t.clone());
                     match value_id {
                         Some(id) if is_prefixed_digits(id, b'v') => {
@@ -2574,7 +2912,12 @@ fn validate_function(
                 );
                 continue;
             };
-            let t = validate_type(Some(type_value), &format!("{}.type", instr_path), errors);
+            let t = validate_type(
+                Some(type_value),
+                &format!("{}.type", instr_path),
+                errors,
+                &context.records_by_name,
+            );
             if value_types.contains_key(value_id) {
                 issue(
                     errors,
@@ -2647,7 +2990,7 @@ fn validate_function(
                     errors,
                 );
                 if let (Some(reference), Some(t)) = (reference, t) {
-                    if &reference != t {
+                    if !types_equal(&reference, t) {
                         issue(
                             errors,
                             DiagnosticCode::Tir22,
@@ -2714,7 +3057,7 @@ fn validate_function(
                 let (Some(left), Some(right), Some(t)) = (left, right, t) else {
                     continue;
                 };
-                if left != right {
+                if !types_equal(&left, &right) {
                     issue(
                         errors,
                         DiagnosticCode::Tir22,
@@ -2727,7 +3070,7 @@ fn validate_function(
                 let result_kind = t.get("kind").and_then(Value::as_str);
                 match op {
                     "add" | "sub" | "mul" | "div" => {
-                        if !matches!(left_kind, Some("i64" | "f64")) || t != &left {
+                        if !matches!(left_kind, Some("i64" | "f64")) || !types_equal(t, &left) {
                             issue(
                                 errors,
                                 DiagnosticCode::Tir22,
@@ -2860,7 +3203,7 @@ fn validate_function(
                         );
                     }
                     if let Some(t) = t {
-                        if t != result {
+                        if !types_equal(t, result) {
                             issue(
                                 errors,
                                 DiagnosticCode::Tir22,
@@ -2938,7 +3281,7 @@ fn validate_function(
                         );
                     }
                     if let Some(t) = t {
-                        if t != &inst_result {
+                        if !types_equal(t, &inst_result) {
                             issue(
                                 errors,
                                 DiagnosticCode::Tir22,
@@ -2980,9 +3323,10 @@ fn validate_function(
                                         Some(decl_type),
                                         &format!("{}.symbol", instr_path),
                                         &mut scratch,
+                                        &context.records_by_name,
                                     )
                                     .is_some()
-                                        && t != decl_type
+                                        && !types_equal(t, decl_type)
                                     {
                                         issue(
                                             errors,
@@ -3319,7 +3663,11 @@ fn validate_function(
                     continue;
                 };
                 if let Some(t) = t {
-                    if Some(t) != matched.get("type") {
+                    if matched
+                        .get("type")
+                        .map(|field_type| !types_equal(t, field_type))
+                        .unwrap_or(true)
+                    {
                         issue(
                             errors,
                             DiagnosticCode::Tir22,
@@ -3342,6 +3690,7 @@ fn validate_function(
                     instruction.get("element_type"),
                     &format!("{}.element_type", instr_path),
                     errors,
+                    &context.records_by_name,
                 );
                 let size = instruction.get("size").and_then(Value::as_i64);
                 let Some(elements) = instruction
@@ -3385,7 +3734,10 @@ fn validate_function(
                     );
                 }
                 if let Some(element_type) = element_type.as_ref() {
-                    if t.get("element") != Some(element_type) {
+                    if t.get("element")
+                        .map(|element| !types_equal(element, element_type))
+                        .unwrap_or(true)
+                    {
                         issue(
                             errors,
                             DiagnosticCode::Tir22,
@@ -3461,7 +3813,10 @@ fn validate_function(
                     );
                 }
                 if let Some(value_type) = value_type {
-                    if t.get("target") != Some(&value_type) {
+                    if t.get("target")
+                        .map(|target| !types_equal(target, &value_type))
+                        .unwrap_or(true)
+                    {
                         issue(
                             errors,
                             DiagnosticCode::Tir22,
@@ -3496,7 +3851,10 @@ fn validate_function(
                         "atomic instruction requires an atomic type",
                     );
                 } else if let Some(value_type) = value_type {
-                    if t.get("element") != Some(&value_type) {
+                    if t.get("element")
+                        .map(|element| !types_equal(element, &value_type))
+                        .unwrap_or(true)
+                    {
                         issue(
                             errors,
                             DiagnosticCode::Tir22,
@@ -3523,7 +3881,7 @@ fn validate_function(
                     errors,
                 );
                 if let (Some(reference), Some(t)) = (reference, t) {
-                    if &reference != t {
+                    if !types_equal(&reference, t) {
                         issue(
                             errors,
                             DiagnosticCode::Tir22,
@@ -3574,7 +3932,10 @@ fn validate_function(
                 match kind {
                     "load_atomic" => {
                         if let Some(t) = t {
-                            if Some(t) != element {
+                            if element
+                                .map(|element| !types_equal(t, element))
+                                .unwrap_or(true)
+                            {
                                 issue(
                                     errors,
                                     DiagnosticCode::Tir22,
@@ -3593,7 +3954,7 @@ fn validate_function(
                             errors,
                         );
                         if let Some(t) = t {
-                            if t != &unit_type {
+                            if !types_equal(t, &unit_type) {
                                 issue(
                                     errors,
                                     DiagnosticCode::Tir22,
@@ -3700,7 +4061,7 @@ fn validate_function(
                 }
                 let result_value = Value::Object(result.clone());
                 if let Some(t) = t {
-                    if t != &result_value {
+                    if !types_equal(t, &result_value) {
                         issue(
                             errors,
                             DiagnosticCode::Tir22,
@@ -3755,7 +4116,7 @@ fn validate_function(
                     }
                 }
                 if let Some(t) = t {
-                    if t != &unit_type {
+                    if !types_equal(t, &unit_type) {
                         issue(
                             errors,
                             DiagnosticCode::Tir22,
@@ -3766,13 +4127,28 @@ fn validate_function(
                 }
             }
             "variant_payload" => {
-                if !check_keys(
+                if !check_optional_keys(
                     instruction,
                     &["kind", "id", "scrutinee", "variant", "index", "type"],
+                    &["name"],
                     instr_path,
                     errors,
                 ) {
                     continue;
+                }
+                if instruction.as_object().unwrap().contains_key("name")
+                    && !instruction
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .map(is_ident)
+                        .unwrap_or(false)
+                {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.name", instr_path),
+                        "expected identifier",
+                    );
                 }
                 let scrutinee = get_value(
                     instruction.get("scrutinee"),
@@ -3853,13 +4229,111 @@ fn validate_function(
                     continue;
                 };
                 if let Some(t) = t {
-                    if Some(t) != variant_payload.get(index as usize) {
+                    if variant_payload
+                        .get(index as usize)
+                        .map(|payload_type| !types_equal(t, payload_type))
+                        .unwrap_or(true)
+                    {
                         issue(
                             errors,
                             DiagnosticCode::Tir22,
                             &format!("{}.type", instr_path),
                             "does not match the variant payload type",
                         );
+                    }
+                }
+            }
+            "scrutinee_field" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "scrutinee", "path", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let path_items: &[Value] = match instruction
+                    .get("path")
+                    .and_then(Value::as_array)
+                    .filter(|items| !items.is_empty())
+                {
+                    Some(items) => items,
+                    None => {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.path", instr_path),
+                            "expected non-empty array",
+                        );
+                        continue;
+                    }
+                };
+                for (index, item) in path_items.iter().enumerate() {
+                    if !item.as_str().map(is_ident).unwrap_or(false) {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.path[{}]", instr_path, index),
+                            "expected identifier",
+                        );
+                    }
+                }
+                let Some(mut current) = get_value(
+                    instruction.get("scrutinee"),
+                    &format!("{}.scrutinee", instr_path),
+                    None,
+                    &value_types,
+                    errors,
+                ) else {
+                    continue;
+                };
+                let mut ok = true;
+                for (index, item) in path_items.iter().enumerate() {
+                    let Some(item) = item.as_str().filter(|item| is_ident(item)) else {
+                        ok = false;
+                        break;
+                    };
+                    if current.get("kind").and_then(Value::as_str) != Some("record") {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.path[{}]", instr_path, index),
+                            "scrutinee_field path step requires a record value type",
+                        );
+                        ok = false;
+                        break;
+                    }
+                    let matched =
+                        current
+                            .get("fields")
+                            .and_then(Value::as_array)
+                            .and_then(|fields| {
+                                fields.iter().find(|field| {
+                                    field.get("name").and_then(Value::as_str) == Some(item)
+                                })
+                            });
+                    let Some(matched) = matched else {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.path[{}]", instr_path, index),
+                            format!("field {:?} does not exist in the record value type", item),
+                        );
+                        ok = false;
+                        break;
+                    };
+                    current = matched.get("type").cloned().unwrap_or(Value::Null);
+                }
+                if ok {
+                    if let Some(t) = t {
+                        if !types_equal(t, &current) {
+                            issue(
+                                errors,
+                                DiagnosticCode::Tir22,
+                                &format!("{}.type", instr_path),
+                                "does not match the type of the field selected by path",
+                            );
+                        }
                     }
                 }
             }
@@ -3910,7 +4384,7 @@ fn validate_function(
                     ),
                 }
                 if let Some(t) = t {
-                    if t != &unit_type {
+                    if !types_equal(t, &unit_type) {
                         issue(
                             errors,
                             DiagnosticCode::Tir22,
@@ -4130,6 +4604,7 @@ fn validate_function(
                             &["pattern_kind", "variant", "payload_count", "target", "args"]
                         }
                         "wildcard" => &["pattern_kind", "target", "args"],
+                        "record" => &["pattern_kind", "record_name", "fields", "target", "args"],
                         _ => &["pattern_kind", "value", "target", "args"],
                     };
                     if !check_keys(arm, expected_keys, &apath, errors) {
@@ -4328,6 +4803,145 @@ fn validate_function(
                             }
                             catch_all = true;
                         }
+                        "record" => {
+                            let record_name = arm.get("record_name").and_then(Value::as_str);
+                            if !record_name.map(is_ident).unwrap_or(false) {
+                                issue(
+                                    errors,
+                                    DiagnosticCode::Tir22,
+                                    &format!("{}.record_name", apath),
+                                    "expected identifier",
+                                );
+                            } else if let Some(name) = record_name {
+                                if !context.records_by_name.contains_key(name) {
+                                    issue(
+                                        errors,
+                                        DiagnosticCode::Tir22,
+                                        &format!("{}.record_name", apath),
+                                        format!("unresolved record declaration {:?}", name),
+                                    );
+                                }
+                            }
+                            let mut scrutinee_record: Option<&Value> = None;
+                            if let Some(scrutinee_type) = scrutinee_type.as_ref() {
+                                if scrutinee_type.get("kind").and_then(Value::as_str)
+                                    != Some("record")
+                                {
+                                    issue(
+                                        errors,
+                                        DiagnosticCode::Tir22,
+                                        &apath,
+                                        "record pattern requires a record scrutinee",
+                                    );
+                                } else {
+                                    scrutinee_record = Some(scrutinee_type);
+                                }
+                            }
+                            let mut record_irrefutable = true;
+                            match arm.get("fields").and_then(Value::as_array) {
+                                Some(arm_fields) if !arm_fields.is_empty() => {
+                                    let mut seen_fields = BTreeSet::new();
+                                    for (field_index, field) in arm_fields.iter().enumerate() {
+                                        let fpath = format!("{}.fields[{}]", apath, field_index);
+                                        if !check_keys(field, &["name", "pattern"], &fpath, errors)
+                                        {
+                                            record_irrefutable = false;
+                                            continue;
+                                        }
+                                        let field_name = field.get("name").and_then(Value::as_str);
+                                        let Some(field_name) =
+                                            field_name.filter(|name| is_ident(name))
+                                        else {
+                                            issue(
+                                                errors,
+                                                DiagnosticCode::Tir21,
+                                                &format!("{}.name", fpath),
+                                                "expected identifier",
+                                            );
+                                            record_irrefutable = false;
+                                            continue;
+                                        };
+                                        if !seen_fields.insert(field_name.to_string()) {
+                                            issue(
+                                                errors,
+                                                DiagnosticCode::Tir21,
+                                                &format!("{}.name", fpath),
+                                                format!("duplicate field pattern {}", field_name),
+                                            );
+                                            record_irrefutable = false;
+                                            continue;
+                                        }
+                                        let mut field_type: Option<Value> = None;
+                                        if let Some(record) = scrutinee_record {
+                                            let matched = record
+                                                .get("fields")
+                                                .and_then(Value::as_array)
+                                                .and_then(|fields| {
+                                                    fields.iter().find(|candidate| {
+                                                        candidate
+                                                            .get("name")
+                                                            .and_then(Value::as_str)
+                                                            == Some(field_name)
+                                                    })
+                                                });
+                                            match matched
+                                                .and_then(|candidate| candidate.get("type"))
+                                            {
+                                                Some(t) => field_type = Some(t.clone()),
+                                                None => issue(
+                                                    errors,
+                                                    DiagnosticCode::Tir22,
+                                                    &format!("{}.name", fpath),
+                                                    format!(
+                                                        "field {:?} does not exist in the scrutinee record type",
+                                                        field_name
+                                                    ),
+                                                ),
+                                            }
+                                        }
+                                        let sub = validate_pattern(
+                                            field.get("pattern").unwrap_or(&Value::Null),
+                                            field_type.as_ref(),
+                                            &format!("{}.pattern", fpath),
+                                            errors,
+                                            &context.records_by_name,
+                                            &context.enums_by_name,
+                                        );
+                                        if sub != Some(true) {
+                                            record_irrefutable = false;
+                                        }
+                                    }
+                                }
+                                _ => {
+                                    issue(
+                                        errors,
+                                        DiagnosticCode::Tir21,
+                                        &format!("{}.fields", apath),
+                                        "expected non-empty array",
+                                    );
+                                    record_irrefutable = false;
+                                }
+                            }
+                            if record_irrefutable {
+                                if catch_all {
+                                    issue(
+                                        errors,
+                                        DiagnosticCode::Tir22,
+                                        &apath,
+                                        "at most one catch-all arm is allowed",
+                                    );
+                                }
+                                if arms.len() > 1 {
+                                    issue(
+                                        errors,
+                                        DiagnosticCode::Tir22,
+                                        &apath,
+                                        "an irrefutable record arm must be the only arm",
+                                    );
+                                }
+                                catch_all = true;
+                            }
+                        }
                         _ => {
                             if catch_all {
                                 issue(
@@ -4423,6 +5037,367 @@ fn validate_function(
             _ => {
                 check_keys(terminator, &["kind"], &tpath, errors);
             }
+        }
+    }
+}
+
+fn validate_pattern(
+    pattern: &Value,
+    expected_type: Option<&Value>,
+    path: &str,
+    errors: &mut Vec<ValidationError>,
+    records: &BTreeMap<String, &Value>,
+    enums_by_name: &BTreeMap<String, &Value>,
+) -> Option<bool> {
+    let Some(map) = pattern.as_object() else {
+        issue(
+            errors,
+            DiagnosticCode::Tir21,
+            path,
+            "pattern must be an object",
+        );
+        return None;
+    };
+    let kind = map.get("kind").and_then(Value::as_str);
+    let Some(kind) = kind.filter(|kind| NESTED_PATTERN_KINDS.contains(kind)) else {
+        issue(
+            errors,
+            DiagnosticCode::Tir21,
+            &format!("{}.kind", path),
+            format!("nested pattern kind {:?} is not in the closed set", kind),
+        );
+        return None;
+    };
+    match kind {
+        "wildcard" => {
+            if !check_keys(pattern, &["kind"], path, errors) {
+                return None;
+            }
+            Some(true)
+        }
+        "ident" => {
+            if !check_keys(pattern, &["kind", "name"], path, errors) {
+                return None;
+            }
+            if !map
+                .get("name")
+                .and_then(Value::as_str)
+                .map(is_ident)
+                .unwrap_or(false)
+            {
+                issue(
+                    errors,
+                    DiagnosticCode::Tir21,
+                    &format!("{}.name", path),
+                    "expected identifier",
+                );
+                return None;
+            }
+            Some(true)
+        }
+        "int" | "text" | "bool" => {
+            if !check_keys(pattern, &["kind", "value"], path, errors) {
+                return None;
+            }
+            let value = map.get("value");
+            if kind == "int" {
+                if !matches!(value, Some(Value::Int(_))) {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.value", path),
+                        "expected i64 integer",
+                    );
+                }
+                if let Some(expected) = expected_type {
+                    if expected.get("kind").and_then(Value::as_str) != Some("i64") {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            path,
+                            "int pattern requires an i64 value type",
+                        );
+                    }
+                }
+            } else if kind == "text" {
+                if !matches!(value, Some(Value::String(_))) {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.value", path),
+                        "expected text string",
+                    );
+                }
+                if let Some(expected) = expected_type {
+                    if expected.get("kind").and_then(Value::as_str) != Some("text") {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            path,
+                            "text pattern requires a text value type",
+                        );
+                    }
+                }
+            } else {
+                if !matches!(value, Some(Value::Bool(_))) {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.value", path),
+                        "expected bool",
+                    );
+                }
+                if let Some(expected) = expected_type {
+                    if expected.get("kind").and_then(Value::as_str) != Some("bool") {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            path,
+                            "bool pattern requires a bool value type",
+                        );
+                    }
+                }
+            }
+            Some(false)
+        }
+        "variant" => {
+            if !check_keys(
+                pattern,
+                &["kind", "variant", "payload_count", "payload"],
+                path,
+                errors,
+            ) {
+                return None;
+            }
+            let variant_name = map.get("variant").and_then(Value::as_str);
+            let Some(variant_name) = variant_name.filter(|name| is_ident(name)) else {
+                issue(
+                    errors,
+                    DiagnosticCode::Tir21,
+                    &format!("{}.variant", path),
+                    "expected identifier",
+                );
+                return None;
+            };
+            let payload_count = map.get("payload_count").and_then(Value::as_i64);
+            if payload_count.map(|count| count < 0).unwrap_or(true) {
+                issue(
+                    errors,
+                    DiagnosticCode::Tir22,
+                    &format!("{}.payload_count", path),
+                    "expected non-negative integer",
+                );
+            }
+            let payload: &[Value] = match map.get("payload").and_then(Value::as_array) {
+                Some(items) => items,
+                None => {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.payload", path),
+                        "expected array",
+                    );
+                    &[]
+                }
+            };
+            if let Some(expected) = expected_type {
+                if expected.get("kind").and_then(Value::as_str) != Some("enum") {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        path,
+                        "variant pattern requires an enum value type",
+                    );
+                    return Some(false);
+                }
+                let enum_name = expected.get("name").and_then(Value::as_str);
+                let decl = enum_name.and_then(|name| enums_by_name.get(name));
+                let Some(decl) = decl else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        path,
+                        format!("unresolved enum {:?}", enum_name),
+                    );
+                    return Some(false);
+                };
+                let Some(variant) = find_variant(decl, Some(variant_name)) else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.variant", path),
+                        format!("unresolved variant {:?}", variant_name),
+                    );
+                    return Some(false);
+                };
+                let variant_payload: Vec<Value> = variant
+                    .get("payload")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                if let Some(count) = payload_count {
+                    if count != variant_payload.len() as i64 {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.payload_count", path),
+                            "does not match variant payload arity",
+                        );
+                    }
+                }
+                if payload.len() != variant_payload.len() {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.payload", path),
+                        "count does not match variant payload",
+                    );
+                }
+                let generic_names = enum_generic_names(decl);
+                let type_args = expected
+                    .get("args")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                if generic_names.len() != type_args.len() {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        path,
+                        "enum type argument count does not match enum generic parameters",
+                    );
+                } else {
+                    let mut mapping = BTreeMap::new();
+                    for (name, arg) in generic_names.iter().zip(type_args.iter()) {
+                        mapping.insert(name.clone(), arg.clone());
+                    }
+                    for (index, item) in payload.iter().enumerate() {
+                        let item_type = variant_payload
+                            .get(index)
+                            .map(|item_type| substitute_type(item_type, &mapping));
+                        validate_pattern(
+                            item,
+                            item_type.as_ref(),
+                            &format!("{}.payload[{}]", path, index),
+                            errors,
+                            records,
+                            enums_by_name,
+                        );
+                    }
+                }
+            }
+            Some(false)
+        }
+        _ => {
+            if !check_keys(pattern, &["kind", "record_name", "fields"], path, errors) {
+                return None;
+            }
+            let record_name = map.get("record_name").and_then(Value::as_str);
+            if !record_name.map(is_ident).unwrap_or(false) {
+                issue(
+                    errors,
+                    DiagnosticCode::Tir21,
+                    &format!("{}.record_name", path),
+                    "expected identifier",
+                );
+            } else if let Some(name) = record_name {
+                if !records.contains_key(name) {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir22,
+                        &format!("{}.record_name", path),
+                        format!("unresolved record declaration {:?}", name),
+                    );
+                }
+            }
+            let fields: &[Value] = match map.get("fields").and_then(Value::as_array) {
+                Some(items) if !items.is_empty() => items,
+                _ => {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.fields", path),
+                        "expected non-empty array",
+                    );
+                    return None;
+                }
+            };
+            let mut irrefutable = true;
+            let mut seen = BTreeSet::new();
+            for (index, field) in fields.iter().enumerate() {
+                let fpath = format!("{}.fields[{}]", path, index);
+                if !check_keys(field, &["name", "pattern"], &fpath, errors) {
+                    irrefutable = false;
+                    continue;
+                }
+                let field_name = field.get("name").and_then(Value::as_str);
+                let Some(field_name) = field_name.filter(|name| is_ident(name)) else {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.name", fpath),
+                        "expected identifier",
+                    );
+                    irrefutable = false;
+                    continue;
+                };
+                if !seen.insert(field_name.to_string()) {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.name", fpath),
+                        format!("duplicate field pattern {}", field_name),
+                    );
+                    irrefutable = false;
+                    continue;
+                }
+                let mut field_type: Option<Value> = None;
+                if let Some(expected) = expected_type {
+                    if expected.get("kind").and_then(Value::as_str) != Some("record") {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            path,
+                            "record pattern requires a record value type",
+                        );
+                    } else {
+                        let matched =
+                            expected
+                                .get("fields")
+                                .and_then(Value::as_array)
+                                .and_then(|fields| {
+                                    fields.iter().find(|candidate| {
+                                        candidate.get("name").and_then(Value::as_str)
+                                            == Some(field_name)
+                                    })
+                                });
+                        match matched.and_then(|candidate| candidate.get("type")) {
+                            Some(t) => field_type = Some(t.clone()),
+                            None => issue(
+                                errors,
+                                DiagnosticCode::Tir22,
+                                &format!("{}.name", fpath),
+                                format!(
+                                    "field {:?} does not exist in the record value type",
+                                    field_name
+                                ),
+                            ),
+                        }
+                    }
+                }
+                let sub = validate_pattern(
+                    field.get("pattern").unwrap_or(&Value::Null),
+                    field_type.as_ref(),
+                    &format!("{}.pattern", fpath),
+                    errors,
+                    records,
+                    enums_by_name,
+                );
+                if sub != Some(true) {
+                    irrefutable = false;
+                }
+            }
+            Some(irrefutable)
         }
     }
 }

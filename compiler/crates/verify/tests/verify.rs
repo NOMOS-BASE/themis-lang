@@ -16,7 +16,7 @@ fn read_fixture(name: &str) -> Vec<u8> {
 
 #[test]
 fn positive_fixtures_pass_and_agree() {
-    for index in 1..=28 {
+    for index in 1..=32 {
         let name = format!("TIR-{:02}.json", index);
         let bytes = read_fixture(&name);
         let report = verify_bytes(&bytes);
@@ -50,6 +50,12 @@ fn negative_fixtures_reject_with_stable_codes_and_agree() {
         ("TIR-N12.json", "TIR-22"),
         ("TIR-N13.json", "TIR-22"),
         ("TIR-N14.json", "TIR-22"),
+        ("TIR-N15.json", "TIR-22"),
+        ("TIR-N16.json", "TIR-21"),
+        ("TIR-N17.json", "TIR-21"),
+        ("TIR-N18.json", "TIR-22"),
+        ("TIR-N19.json", "TIR-22"),
+        ("TIR-N20.json", "TIR-22"),
     ] {
         let bytes = read_fixture(name);
         let report = verify_bytes(&bytes);
@@ -100,7 +106,7 @@ fn four_cell_vocabulary_semantics() {
 
 #[test]
 fn verifier_never_reports_absent_for_out_of_fragment_obligations() {
-    for index in 1..=28 {
+    for index in 1..=32 {
         let name = format!("TIR-{:02}.json", index);
         let bytes = read_fixture(&name);
         let report = verify_bytes(&bytes);
@@ -135,7 +141,7 @@ fn differential_record_is_deterministic_and_canonical() {
     ));
     assert!(first.contains("\"ruleset\":\"themis-verify.obligations.v1\""));
     assert!(first.contains("\"ruleset_version\":\"0.0.1\""));
-    assert!(first.contains("\"schema_version\":\"0.0.2\""));
+    assert!(first.contains("\"schema_version\":\"0.0.3\""));
     assert!(first.contains("\"verifier\":\"pass\"}"));
     assert!(!first.contains('\n'));
     assert!(!first.contains("\"absent\""));
@@ -164,5 +170,5 @@ fn cli_output_is_deterministic_and_exits_zero() {
     let stdout = String::from_utf8(first.stdout).expect("utf8 stdout");
     assert!(stdout.contains("\"VR-OWN\":\"unsupported\""));
     assert!(!stdout.contains("\"absent\""));
-    assert_eq!(stdout.lines().count(), 42);
+    assert_eq!(stdout.lines().count(), 52);
 }

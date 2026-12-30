@@ -22,7 +22,7 @@ fn cli_verifies_fixtures_from_compiler_dir_and_any_cwd() {
         String::from_utf8_lossy(&output.stderr)
     );
     let stdout = String::from_utf8(output.stdout).expect("utf8 stdout");
-    for number in 1..=28 {
+    for number in 1..=32 {
         let name = format!("TIR-{:02}.json", number);
         assert!(
             stdout.contains(&format!("OK {} sha-256 ", name)),
@@ -46,6 +46,12 @@ fn cli_verifies_fixtures_from_compiler_dir_and_any_cwd() {
         ("TIR-N12.json", "TIR-22"),
         ("TIR-N13.json", "TIR-22"),
         ("TIR-N14.json", "TIR-22"),
+        ("TIR-N15.json", "TIR-22"),
+        ("TIR-N16.json", "TIR-21"),
+        ("TIR-N17.json", "TIR-21"),
+        ("TIR-N18.json", "TIR-22"),
+        ("TIR-N19.json", "TIR-22"),
+        ("TIR-N20.json", "TIR-22"),
     ] {
         assert!(
             stdout.contains(&format!("REJECTED {} {}", name, code)),
@@ -55,7 +61,7 @@ fn cli_verifies_fixtures_from_compiler_dir_and_any_cwd() {
         );
     }
     assert!(stdout
-        .contains("tir-check: 28 fixtures verified, 14 negative fixtures rejected, 0 failures"));
+        .contains("tir-check: 32 fixtures verified, 20 negative fixtures rejected, 0 failures"));
 
     let output = Command::new(env!("CARGO_BIN_EXE_tir-check"))
         .current_dir(std::env::temp_dir())
