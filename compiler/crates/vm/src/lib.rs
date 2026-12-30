@@ -10,6 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+pub mod e9;
 pub mod interp;
 pub use interp::{execute_container, run_bytes, ExecError};
 
