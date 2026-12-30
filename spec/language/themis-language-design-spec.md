@@ -1,7 +1,7 @@
 # Themis Language Design Specification
 
 **Document ID:** THEMIS-LANG-LDS-001  
-**Version:** 0.0.23  
+**Version:** 0.0.24  
 **Status:** Normative design baseline for prototype implementation  
 **Date:** 29 December 2026  
 **Authority:** Source language and language semantics
@@ -175,7 +175,7 @@ The grammar MUST:
 - Define language-version compatibility.
 - Include positive, negative, ambiguity and round-trip conformance suites.
 
-The V1 grammar artifact required by this section is published under `spec/grammar/` as [THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md) (version 0.0.23). It publishes the selected candidate C2 `kw-record-delimited` (Family 1) from the Stage 0 grammar experiment recorded in [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md) and closes O-01 and L-05; version 0.0.23 refines the `IDENT` and `STRING` terminals with the canonical identifier naming policy ([DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md)) and the text literal escape form ([DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)) without changing the grammar family, the punctuation allowlist, the ranking or the selection. The selection is provisional on syntax-surface metrics and the semantic verification obligation carries to O-15 (Stage D).
+The V1 grammar artifact required by this section is published under `spec/grammar/` as [THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md) (version 0.0.24). It publishes the selected candidate C2 `kw-record-delimited` (Family 1) from the Stage 0 grammar experiment recorded in [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md) and closes O-01 and L-05; version 0.0.23 refines the `IDENT` and `STRING` terminals with the canonical identifier naming policy ([DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md)) and the text literal escape form ([DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)) without changing the grammar family, the punctuation allowlist, the ranking or the selection; version 0.0.24 adds the SYN-NESTING-DEPTH diagnostic template for the parser nesting depth guard of 128 to the additive diagnostics registry. The selection is provisional on syntax-surface metrics and the semantic verification obligation carries to O-15 (Stage D).
 
 The parser MUST NOT infer intent from incomplete syntax or probabilistic context.
 
@@ -771,3 +771,4 @@ The governing principle is:
 | 0.0.12 | 29 December 2026 | PATCH: closed O-13 (record DR-LDS-O13); §8.2 fixes capabilities as linear values passed explicitly with no ambient authority, attenuation as a new capability recording the parent link and a rights subset (seL4-style derivation record traceable to the origin grant), lexical revocation in V1 with runtime revocation post-V1, process control, FFI and devices as non-attenuable root grants with an audit marker, the O-09 interaction (a panic site with a live capability is a compile-time error), and explicit effect sets with call-site inclusion and no handler; §19.1 records the closure. | THEMIS-LANG-LDS-001 |
 | 0.0.22 | 30 December 2026 | PATCH: closed L-05 and O-01 (record DR-LDS-O01); §3.2 fixes the 13-token ASCII punctuation allowlist and §3.4 publishes the V1 grammar artifact THEMIS-GRAMMAR-001 (selected candidate C2 kw-record-delimited, provisional Stage 0 syntax-only selection pending semantic verification under O-15); §18, §19.1 and §20 AC-01 updated; §6.4, §7.2 and §10 token-spelling pointers updated to the grammar decision. | THEMIS-LANG-LDS-001 |
 | 0.0.23 | 30 December 2026 | PATCH: closed O-02 and O-03 (records DR-LDS-O02 and DR-LDS-O03); §3.3 fixes the canonical identifier naming policy and the u{HEX} text literal escape form; §3.4 and §19.1 updated for the grammar artifact version 0.0.23; no DECIDED value reopened. | THEMIS-LANG-LDS-001 |
+| 0.0.24 | 30 December 2026 | PATCH: recorded the additive SYN-NESTING-DEPTH diagnostic template (parser nesting depth guard of 128) and the grammar artifact version 0.0.24 in §3.4; no DECIDED value changed. | THEMIS-LANG-LDS-001 |

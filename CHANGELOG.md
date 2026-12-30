@@ -25,6 +25,41 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.24] - 2026-12-30
+
+Additive diagnostic registry release for the parser nesting depth guard. The V1 grammar artifact gains one diagnostic template, `SYN-NESTING-DEPTH`, and no grammar production, terminal, keyword, punctuation token or decision row changed.
+
+### Added
+
+- Diagnostic template `SYN-NESTING-DEPTH` in `spec/grammar/diagnostics.md` (registry row 19; trigger: expression, type, pattern or block nesting exceeds the parser's declared maximum nesting depth of 128; expected: nesting depth at most 128; actual: the depth reached and the offending token spelling; remediation applicability: Unspecified; fix: reduce nesting below the limit, split into a helper declaration or a named record or const). The addition was prompted by a parser fuzz finding in which a source of 996 nested parentheses exhausted the stack; the parser maximum nesting depth is 128 and exceeding it is reported with the new template instead of exhausting the stack.
+
+### Changed
+
+- `spec/grammar/` at version 0.0.24: `diagnostics.md` adds the `SYN-NESTING-DEPTH` row, a variant note for the nesting depth guard and the 19-template coverage count; `grammar-reference.md` lists the new template id and records the new size (3,473 bytes, proxy 869 tokens, below the 2,500-token limit); `conformance.md` and `conformance.json` carry the 0.0.24 version with the suite definitions unchanged; `themis-grammar-v1.md` records the new template in §7 and notes that no production, terminal, keyword or punctuation token changed; `canonical-format.md` carries the version header only.
+- `spec/language/themis-language-design-spec.md` §3.4 records the additive `SYN-NESTING-DEPTH` diagnostic template and the grammar artifact version 0.0.24; revision history adds 0.0.24.
+- `spec/documentation-index.md` §1 inventory, §1.1 and §1.2 align the grammar artifact to version 0.0.24; §10 and §11 record the change; version header and release-set line updated to 0.0.24.
+- `spec/compatibility/versioning-policy.md` §0 and §4 record the grammar artifact version 0.0.24; no bump rule changed; revision history adds 0.0.24.
+- `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` aligned to release set 0.0.24; `README.md` release-set version references aligned to 0.0.24. The decision register is unchanged: 75 DECIDED and 1 OPEN rows.
+- The `Version` headers of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.24 with no content change except the Architecture and Translation revision-history rows.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.24 |
+| Date | 2026-12-30 |
+| Change class | PATCH (compatible addition) |
+| Approval | maintainer |
+
+- Release-set version: 0.0.24. Date: 2026-12-30.
+- Change class: PATCH (compatible addition: one additive entry in the diagnostics template registry).
+- Incompatible changes: none. The diagnostic template registry is additive-only, so adding `SYN-NESTING-DEPTH` removes or redefines no existing code; the 19 templates include the 18 templates of 0.0.23 unchanged. No grammar production, terminal, keyword, punctuation allowlist, range, typing rule, decision value or decision status changed; the decision register remains 75 DECIDED and 1 OPEN rows.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/grammar/diagnostics.md` (THEMIS-GRAMMAR-DIAG-001), `spec/grammar/grammar-reference.md` (THEMIS-GRAMMAR-REF-001), `spec/grammar/conformance.md` (THEMIS-GRAMMAR-CONF-001), `spec/grammar/conformance.json`, `spec/grammar/themis-grammar-v1.md` (THEMIS-GRAMMAR-001), `spec/grammar/canonical-format.md` (THEMIS-GRAMMAR-CANON-001), `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001), `spec/documentation-index.md` (THEMIS-INDEX-001) and `spec/compatibility/versioning-policy.md` (THEMIS-VERSION-001). The `Version` headers of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.24.
+- Conformance test IDs and acceptance criteria: the Stage 0 suites `GX-CON-POS-01`, `GX-CON-NEG-01`, `GX-CON-AMB-01`, `GX-CON-RT-01` and `GX-CON-CAN-01`, and the 0.0.23 local re-check fixtures `GX-CON-ID-01` and `GX-CON-STR-01`, are unchanged; the `tests/grammar/` suites required by AC-01 of THEMIS-LANG-LDS-001 §20 remain Stage A work. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: none; no row opened, closed or changed.
+- Approval: approver role `maintainer`.
+
 ## [0.0.23] - 2026-12-30
 
 Decision-closure release for the canonical identifier naming policy and the text literal escape form, and artifact refinement of the V1 grammar terminals under `spec/grammar/`. No implementation exists in this release; no previously DECIDED value changed.

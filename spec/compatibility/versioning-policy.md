@@ -1,7 +1,7 @@
 # Themis Lang Versioning and Compatibility Policy
 
 **Document ID:** THEMIS-VERSION-001  
-**Version:** 0.0.23  
+**Version:** 0.0.24  
 **Status:** Normative compatibility and release policy  
 **Date:** 29 December 2026  
 **Authority:** Versioning and release policy for all Themis Lang artifacts
@@ -14,7 +14,7 @@ This document does not redefine the authority of the Documentation Index, the La
 
 The normative terms MUST, MUST NOT, SHOULD, SHOULD NOT and MAY have the meanings defined in [THEMIS-LANG-LDS-001 §0.1]. This document is written in English and follows Google developer documentation style where that style does not conflict with the normative terms.
 
-This document does not change the status or the value of any decision recorded in [THEMIS-INDEX-001 §3]. In this version, the version of every document in the release set is `0.0.23`. The decision D-26 (version-bump and compatibility-record convention) is DECIDED and recorded as DR-IDX-D26 in [THEMIS-INDEX-001 §3]; the decision D-18 (machine-readable format and storage location of decision records) is DECIDED and recorded as DR-IDX-D18. The language decisions L-05 (exact punctuation allowlist) and O-01 (complete source grammar) are DECIDED by record [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md) in [THEMIS-INDEX-001 §3] and [THEMIS-LANG-LDS-001 §18], and the V1 grammar artifact is published under `spec/grammar/`. The language decisions O-02 (canonical identifier naming policy) and O-03 (text literal escape form) are DECIDED by records [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md) and [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md) and refined in the grammar artifact version 0.0.23.
+This document does not change the status or the value of any decision recorded in [THEMIS-INDEX-001 §3]. In this version, the version of every document in the release set is `0.0.24`. The decision D-26 (version-bump and compatibility-record convention) is DECIDED and recorded as DR-IDX-D26 in [THEMIS-INDEX-001 §3]; the decision D-18 (machine-readable format and storage location of decision records) is DECIDED and recorded as DR-IDX-D18. The language decisions L-05 (exact punctuation allowlist) and O-01 (complete source grammar) are DECIDED by record [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md) in [THEMIS-INDEX-001 §3] and [THEMIS-LANG-LDS-001 §18], and the V1 grammar artifact is published under `spec/grammar/`. The language decisions O-02 (canonical identifier naming policy) and O-03 (text literal escape form) are DECIDED by records [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md) and [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md) and refined in the grammar artifact version 0.0.23.
 
 ## 1. Normative terms
 
@@ -65,7 +65,7 @@ The following artifacts are versioned. The `Source of truth` column names where 
 | Specification set (release set) | Yes | [THEMIS-INDEX-001 §1]; release tag `v<version>` | Single shared version for the six specification documents; an annotated tag marks the release baseline (§6). |
 | Each specification document | Yes | `Version` field in the document header; revision-history table in the document | The version of a document in a released specification set MUST equal the release-set version. |
 | Language implementation (compiler and runtime) | Yes | Release record of the implementation; `CHANGELOG.md` | No implementation exists in the `0.0.1` documentation baseline. |
-| V1 grammar artifact | Yes | Artifact header under `spec/grammar/`, required by [THEMIS-LANG-LDS-001 §3.4] | The grammar artifact MUST declare the language-version compatibility it covers. Published as `spec/grammar/themis-grammar-v1.md` (THEMIS-GRAMMAR-001, version 0.0.23); DR-LDS-O01 records the closure of L-05 and O-01, and DR-LDS-O02 and DR-LDS-O03 record the identifier naming policy and string literal escape form. |
+| V1 grammar artifact | Yes | Artifact header under `spec/grammar/`, required by [THEMIS-LANG-LDS-001 §3.4] | The grammar artifact MUST declare the language-version compatibility it covers. Published as `spec/grammar/themis-grammar-v1.md` (THEMIS-GRAMMAR-001, version 0.0.24); DR-LDS-O01 records the closure of L-05 and O-01, and DR-LDS-O02 and DR-LDS-O03 record the identifier naming policy and string literal escape form. |
 | TIR schema companion artifact | Yes | `spec/tir/` artifact; schema version and canonical form version carried in TIR per [THEMIS-ARCH-LANG-001 §7.1; §7.2] | TIR schema changes require versioning and compatibility tests; the publication and bump procedure is OPEN (OD-08). |
 | Themis VM bytecode format | Yes | [THEMIS-ARCH-LANG-001 §8.2] | The format is OPEN in the Architecture Specification; when the format is defined, a bytecode module MUST record the bytecode format version that it requires. |
 | ABI (calling convention and binary interface) | Yes | [THEMIS-ARCH-LANG-001 §6.1; §18] and the implementation release record | Host language, bootstrap and ABI details are OPEN (D-11); a release record MUST name the ABI version it implements. |
@@ -225,3 +225,4 @@ The following items are not resolved in version `0.0.2` of this document:
 | 0.0.21 | 29 December 2026 | PATCH: recorded the closure of D-20 in §4 (TCTL terminology registry path, owner and `schema_version` bump rule under §5.1); no bump rule changed. | THEMIS-VERSION-001 |
 | 0.0.22 | 30 December 2026 | PATCH: recorded the closure of L-05 and O-01 (record DR-LDS-O01) in §0, §4 and §10 and the published grammar artifact under `spec/grammar/`; no bump rule changed. | THEMIS-VERSION-001 |
 | 0.0.23 | 30 December 2026 | PATCH: recorded the closure of O-02 and O-03 (records DR-LDS-O02 and DR-LDS-O03) and the refined grammar artifact (version 0.0.23) in §0 and §4; no bump rule changed. | THEMIS-VERSION-001 |
+| 0.0.24 | 30 December 2026 | PATCH: recorded the grammar artifact version 0.0.24 (additive SYN-NESTING-DEPTH diagnostic template) in §0 and §4; no bump rule changed. | THEMIS-VERSION-001 |

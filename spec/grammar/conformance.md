@@ -1,7 +1,7 @@
 # Conformance suites — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-CONF-001  
-**Version:** 0.0.23  
+**Version:** 0.0.24  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4; §20 AC-01](../language/themis-language-design-spec.md))  
@@ -92,3 +92,4 @@ Stage A and O-15 work.
 |---|---|---|---|
 | 0.0.22 | 30 December 2026 | Initial publication of the conformance suite definitions and C2 Stage 0 results as part of THEMIS-GRAMMAR-001. | THEMIS-GRAMMAR-CONF-001 |
 | 0.0.23 | 30 December 2026 | Added the local re-check of the revised `IDENT`/`STRING` terminals (DR-LDS-O02, DR-LDS-O03) and the O-03 round-trip result; suite definitions unchanged. | THEMIS-GRAMMAR-CONF-001 |
+| 0.0.24 | 30 December 2026 | Added the SYN-NESTING-DEPTH template to the diagnostics registry (19 templates) and to the grammar reference id list; no grammar production, terminal or suite definition changed; the 0.0.23 local re-check remains the recorded local observation. | THEMIS-GRAMMAR-CONF-001 |

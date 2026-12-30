@@ -1,7 +1,7 @@
 # Diagnostic templates — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-DIAG-001  
-**Version:** 0.0.23  
+**Version:** 0.0.24  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
@@ -87,6 +87,7 @@ Example envelope for one C2 diagnostic:
 | SYN-DUPLICATE-FIELD | A record declaration or record literal repeats a field name. | unique field names inside one record | the repeated field name and its first span in related | Unspecified | none; related diagnostic points at the first field |
 | SYN-ATOMIC-TIER-INVALID | An atomic load, store or cas names an ordering other than the two-tier closed set. | [seq, relaxed] | the identifier written in tier position | MaybeIncorrect | replace the tier with seq or relaxed |
 | SYN-DISALLOWED-TOKEN | A character or token outside this variant's punctuation allowlist or outside its legal position appears. | the 13-token allowlist ( ) { } , : = -> . [ ] < >; angle brackets only in type position | the disallowed token | Unspecified | none |
+| SYN-NESTING-DEPTH | Expression, type, pattern or block nesting exceeds the parser's declared maximum nesting depth. | nesting depth at most 128 | the depth reached and the offending token spelling | Unspecified | reduce nesting below the limit; split into a helper declaration or a named record/const |
 
 ## 4. Variant-specific notes
 
@@ -108,13 +109,18 @@ Example envelope for one C2 diagnostic:
   u{ is written u{75}{. There is no backslash escape; backslash is an ordinary printable
   ASCII content byte. A malformed u{...} sequence or a raw u{ is reported with
   SYN-INVALID-ESCAPE.
+- Nesting depth guard: the parser declares a maximum nesting depth of 128 for expressions,
+  types, patterns and blocks. A source that nests deeper than 128 is rejected with
+  SYN-NESTING-DEPTH; the diagnostic records the depth reached and the spelling of the
+  offending token. The template is an additive registry entry; no existing code changed.
 
 ## 5. Coverage cross-check
 
-18 templates are defined. All templates are reachable from the C2 grammar except
+19 templates are defined. All templates are reachable from the C2 grammar except
 SYN-DUPLICATE-FIELD and SYN-ATOMIC-TIER-INVALID which are parse-tree checks at a single
-production point, and SYN-INVALID-ESCAPE and SYN-EXCLUDED-CONSTRUCT which are lexer checks
-(string escapes and reserved excluded words).
+production point, SYN-NESTING-DEPTH which is a parser nesting guard, and SYN-INVALID-ESCAPE
+and SYN-EXCLUDED-CONSTRUCT which are lexer checks (string escapes and reserved excluded
+words).
 
 ## 6. Revision history
 
@@ -122,3 +128,4 @@ production point, and SYN-INVALID-ESCAPE and SYN-EXCLUDED-CONSTRUCT which are le
 |---|---|---|---|
 | 0.0.22 | 30 December 2026 | Initial publication as part of THEMIS-GRAMMAR-001 (candidate C2 `kw-record-delimited`, 18 syntax templates). | THEMIS-GRAMMAR-DIAG-001 |
 | 0.0.23 | 30 December 2026 | SYN-INVALID-ESCAPE reconciled with the u{HEX} string literal escape form (DR-LDS-O03); the backslash escape list is removed; 18 templates unchanged. | THEMIS-GRAMMAR-DIAG-001 |
+| 0.0.24 | 30 December 2026 | Added SYN-NESTING-DEPTH for the parser nesting depth guard of 128 as an additive registry entry (19 templates); no existing template changed. | THEMIS-GRAMMAR-DIAG-001 |

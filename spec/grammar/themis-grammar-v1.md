@@ -1,11 +1,11 @@
 # Themis V1 Grammar Artifact
 
 **Document ID:** THEMIS-GRAMMAR-001  
-**Version:** 0.0.23  
-**Release set:** 0.0.23  
+**Version:** 0.0.24  
+**Release set:** 0.0.24  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
-**Language version:** Themis V1 supported subset, release set 0.0.23 (provisional Stage 0 syntax-only selection)  
+**Language version:** Themis V1 supported subset, release set 0.0.24 (provisional Stage 0 syntax-only selection)  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.2; §3.4](../language/themis-language-design-spec.md))  
 **Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md); identifier naming policy [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md); string literal escape form [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)
 
@@ -35,7 +35,7 @@ incomplete syntax or probabilistic context.
 
 - **Language version covered:** the Themis V1 supported subset fixed by
   [DR-LDS-O14](../../docs/decisions/DR-LDS-O14.md), as specified by
-  [THEMIS-LANG-LDS-001](../language/themis-language-design-spec.md), at release set 0.0.23.
+  [THEMIS-LANG-LDS-001](../language/themis-language-design-spec.md), at release set 0.0.24.
 - **Selection status:** provisional Stage 0 selection. The Stage 0 experiment measured
   syntax-surface metrics only; final grammar selection carries to the semantic verification
   obligation under decision O-15 (Stage D). A change to the selected grammar opens a new
@@ -57,7 +57,7 @@ incomplete syntax or probabilistic context.
 | `themis-grammar-v1.ebnf` | Complete V1 EBNF grammar for candidate C2 `kw-record-delimited`. |
 | `lexer-allowlist.json` | Keyword list, reserved excluded words, the 13-token punctuation allowlist and token classes. |
 | `canonical-format.md` | Canonical serialization and formatting rules and the canonical form per construct. |
-| `diagnostics.md` | Diagnostic envelope, span semantics and the 18 reference syntax diagnostic templates. |
+| `diagnostics.md` | Diagnostic envelope, span semantics and the 19 reference syntax diagnostic templates. |
 | `grammar-reference.md` | Deterministic grammar reference extract, at most 2,500 tokens. |
 | `conformance.md` | Conformance suite IDs, results and fixture provenance for positive, negative, ambiguity and round-trip suites. |
 | `conformance.json` | Machine-readable conformance summary for candidate C2. |
@@ -128,6 +128,11 @@ implemented in Stage A and are not part of this publication.
 
 ## 7. Changes in this version
 
+Version 0.0.24 adds the `SYN-NESTING-DEPTH` diagnostic template to the additive diagnostics
+registry (`diagnostics.md`, 19 templates) for the parser nesting depth guard of 128 and
+lists it in `grammar-reference.md`; no grammar production, terminal, keyword or punctuation
+token changed.
+
 Version 0.0.23 refines the `IDENT` and `STRING` terminals of the published V1 grammar
 artifact: the canonical identifier naming policy is fixed by
 [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md), and the text literal escape form is fixed by
@@ -145,3 +150,4 @@ Version 0.0.22 publishes the initial V1 grammar artifact for candidate C2
 |---|---|---|---|
 | 0.0.22 | 30 December 2026 | Initial publication of the V1 grammar artifact (candidate C2 `kw-record-delimited`, 13-token punctuation allowlist, canonical format, diagnostic templates, conformance suites and grammar reference); closes L-05 and O-01. | THEMIS-GRAMMAR-001 |
 | 0.0.23 | 30 December 2026 | Refined the `IDENT` and `STRING` terminals: canonical identifier naming policy lower_snake_case (DR-LDS-O02) and the `u{HEX}` string literal escape form (DR-LDS-O03); SYN-INVALID-ESCAPE reconciled; grammar family C2, punctuation allowlist, ranking and selection unchanged. | THEMIS-GRAMMAR-001 |
+| 0.0.24 | 30 December 2026 | Added the `SYN-NESTING-DEPTH` diagnostic template (19 templates) for the parser nesting depth guard of 128 and listed it in the grammar reference; no grammar production, terminal, keyword, punctuation token or selection changed. | THEMIS-GRAMMAR-001 |
