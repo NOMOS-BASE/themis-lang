@@ -1,9 +1,9 @@
 # Canonical format — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-CANON-001  
-**Version:** 0.0.36  
+**Version:** 0.0.37  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
-**Date:** 30 December 2026  
+**Date:** 31 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
 **Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md); identifier naming policy [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md); string literal escape form [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)
 
@@ -55,10 +55,17 @@ SYN-MISSING-TYPE-ANNOTATION), not repaired by the printer.
 - Export: one line "export version N" followed by the exported declaration; fn keeps its end on its own line.
 - Statements: let, assignment, ret, load, unload, expression; each on one line; expressions never span lines.
 - Scope and region: header line ending in do, body indented, end on its own line.
+- Lifetime and region parameters: the lifetime list follows `generic_params` with one space before `[` and one space between the two lists: `fn NAME [T: Bound] [region r, region s] (p: borrow r T) -> borrow r T effects none do`. Inside the brackets there is no space after `[` or before `]`; entries are separated by `, ` and each entry is `region NAME` in the declared order (the printer preserves the declared order and never reorders parameters). The list is omitted when empty. Lifetime/region references keep the named form: "borrow r T", "borrow r mut T", "borrow static T"; the canonical printer never abbreviates a named lifetime and never inserts an elided lifetime (elision expands to the named form before printing canonical TIR, and canonical source written from a fully named tree is the named form).
+- Region and arena blocks: header line "region NAME alloc ALLOCATOR do" or "arena NAME alloc ALLOCATOR do" ending in do, body statements indented one level, end on its own line; the handle NAME is written as declared and the allocator argument is the mandatory explicit identifier.
+- Allocating expression: "alloc ALLOCATOR Type" with single spaces; the allocator identifier comes before the type, and a generic type argument keeps the existing one-space-before-< rule ("alloc a Map <Text, Int>").
+- Structured scope: header line "scope NAME POLICY timeout N UNIT cancel TOKEN do", where POLICY is exactly "fail_fast" or "collect_all" and UNIT is exactly "milliseconds" or "seconds"; the clause order in the header is fixed as scope, NAME, POLICY, timeout, INT, UNIT, cancel, TOKEN, do. The body is indented one level: statements and child task blocks appear in source order; a child task block is "task NAME do" on its header line, its statements indented one more level, and "end" on its own line at the task indent. The scope body ends with "join" alone on its own line at the body indent level, followed by "end" alone on its own line at the scope indent level. The printer never moves, adds or removes a policy, timeout, cancel token or join marker.
+- Cancellation: "checkpoint TOKEN" is one line with one space between the keyword and the token name; an effect set that contains cancellation writes the reserved effect value "cancel" inside the existing effects list ("effects cancel, io"), and a cancel-token parameter carries the modifier "cancel" ("cancel tok: CancelToken"); a region-handle parameter carries the modifier "region" ("region r: Region"); parameter modifiers keep the existing order rules and the declared parameter order.
+- Two-tier atomic operations: "atomic seq load place", "atomic relaxed store place = atom" and "atomic seq cas place atom atom" with single spaces, "=" spaced on both sides, and exactly the tier "seq" or "relaxed"; no other ordering word is printed.
+- Low-level marker: module-level block header "low_level do" at module item indent, its items indented one level using the normal item rules, "end" on its own line at the module item indent.
 - If expression and match expression are single line; match arms use ", " and "p -> e".
 - Generics: declaration parameters use "[T: Bound]" with one space before "[" after the declared name; type application uses "Name <A, B>" with one space before "<" only in type position.
 - Captures and borrows: "move x", "borrow r x" and "borrow r mut x" with single spaces.
-- Atomic operations: "load seq place", "store relaxed place expr", "cas seq place expr expr".
+- Atomic operations: "atomic seq load place", "atomic relaxed store place = atom", "atomic seq cas place atom atom".
 - Dispatch: "dispatch f(args)" with no space before the opening paren.
 
 ## 4. Canonical sample
@@ -102,3 +109,4 @@ A rejected sample must produce a structured diagnostic with a template id from
 | 0.0.34 | 30 December 2026 | Version header aligned to the 0.0.34 release set; no canonical rule changed (the Architecture Specification §8.2 links the published bytecode companion artifact THEMIS-BYTECODE-001 under `spec/bytecode/`). | THEMIS-GRAMMAR-CANON-001 |
 | 0.0.35 | 30 December 2026 | Version header aligned to the 0.0.35 release set; no canonical rule changed (diagnostics schema 1.1 and diagnostics code registry version 0.0.2 are published under `spec/diagnostics/`). | THEMIS-GRAMMAR-CANON-001 |
 | 0.0.36 | 30 December 2026 | Version header aligned to the 0.0.36 release set; no canonical rule changed (the owning specifications replace the remaining OPEN wording for decided items; no decision value or status changed). | THEMIS-GRAMMAR-CANON-001 |
+| 0.0.37 | 31 December 2026 | Added canonical rules for grammar v1.1 part 1: lifetime/region parameter order and named lifetime references (DR-LDS-O05), region and arena blocks and the `alloc` expression (DR-LDS-O06), the structured scope header order, child task block and `join` marker (DR-LDS-O10), the two-tier `atomic` operation forms (DR-LDS-D04), the `low_level` block and the `cancel`/`region` parameter modifiers and `cancel` effect value; the atomic operations bullet replaced the previous `load`/`store`/`cas` forms. | THEMIS-GRAMMAR-CANON-001 |

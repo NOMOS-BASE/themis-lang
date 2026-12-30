@@ -1,9 +1,9 @@
 # Diagnostic templates — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-DIAG-001  
-**Version:** 0.0.36  
+**Version:** 0.0.37  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
-**Date:** 30 December 2026  
+**Date:** 31 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
 **Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md); string literal escape form [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)
 
@@ -79,8 +79,8 @@ Example envelope for one C2 diagnostic:
 | SYN-UNEXPECTED-TOKEN | A token is syntactically valid but no production accepts it in the current context. | the legal continuation set after the previous token | spelling of the offending token | Unspecified | none |
 | SYN-UNEXPECTED-EOF | Input ends inside a construct that still requires tokens. | closing token or continuation set | end of input | HasPlaceholders | append the missing closing token |
 | SYN-EXPECTED-IDENT | A non-keyword token appears where an identifier is required (for example an INT or STRING). | [IDENT] | spelling of the offending token | Unspecified | none |
-| SYN-EXPECTED-TYPE | A token that cannot start a type appears in a type position. | Int, Float, Bool, Text, Bytes, Unit, Allocator, IDENT, "(", "record", "array", "slice", "linear", "atomic", "borrow", or "fn" | spelling of the offending token | Unspecified | none |
-| SYN-EXPECTED-EXPR | An expression is required but the next token cannot start one, including end of line or terminator. | INT, FLOAT, STRING, true, false, unit, IDENT, "(", "{", "array", "if", "match", "atomic", "load", "store", "cas", "dispatch", "not", "move", or "borrow" | spelling of the offending token or newline | MaybeIncorrect | supply a placeholder expression |
+| SYN-EXPECTED-TYPE | A token that cannot start a type appears in a type position. | Int, Float, Bool, Text, Bytes, Unit, Allocator, Region, IDENT, "(", "record", "array", "slice", "linear", "atomic", "borrow", or "fn" | spelling of the offending token | Unspecified | none |
+| SYN-EXPECTED-EXPR | An expression is required but the next token cannot start one, including end of line or terminator. | INT, FLOAT, STRING, true, false, unit, IDENT, "(", "{", "array", "if", "match", "atomic", "alloc", "dispatch", "not", "move", or "borrow" | spelling of the offending token or newline | MaybeIncorrect | supply a placeholder expression |
 | SYN-EXPECTED-KEYWORD | A mandatory structural keyword is missing at the point the production requires it. | the one required keyword | spelling of the offending token or end of input | MachineApplicable when the keyword is fixed by the production; else Unspecified | insert the required keyword |
 | SYN-UNTERMINATED-BLOCK | Input ends with a block still open: its closing delimiter was never seen. | the keyword "end" on its own line | EOF | MachineApplicable | append the closing delimiter at end of input |
 | SYN-UNTERMINATED-STRING | A string literal starts with double quote and reaches end of line without the closing quote. | closing double quote before end of line | end of line inside string | MaybeIncorrect | close the string with a double quote |
@@ -94,6 +94,19 @@ Example envelope for one C2 diagnostic:
 | SYN-ATOMIC-TIER-INVALID | An atomic load, store or cas names an ordering other than the two-tier closed set. | [seq, relaxed] | the identifier written in tier position | MaybeIncorrect | replace the tier with seq or relaxed |
 | SYN-DISALLOWED-TOKEN | A character or token outside this variant's punctuation allowlist or outside its legal position appears. | the 13-token allowlist ( ) { } , : = -> . [ ] < >; angle brackets only in type position | the disallowed token | Unspecified | none |
 | SYN-NESTING-DEPTH | Expression, type, pattern or block nesting exceeds the parser's declared maximum nesting depth. | nesting depth at most 128 | the depth reached and the offending token spelling | Unspecified | reduce nesting below the limit; split into a helper declaration or a named record/const |
+| SYN-MISSING-LIFETIME-PARAM | A reference type in a declaration signature has no lifetime name and no restricted elision case of DR-LDS-O05 applies: the declaration has no input reference lifetime (or the output reference is not tied to a single total input lifetime) and the reference is not in the module/static region. | a declared lifetime parameter name from the declaration's lifetime list, or "static" | the type as written without a lifetime name | HasPlaceholders | add a named lifetime parameter to the declaration's lifetime list and write "borrow NAME T" |
+| SYN-AMBIGUOUS-LIFETIME | An output reference lifetime would be elided while the signature has two or more input reference lifetimes, so no single total elision case applies. | an explicit named lifetime parameter on the output reference | the elided output reference type | Unspecified | none; name the output lifetime explicitly |
+| SYN-LIFETIME-UNDECLARED | A borrow type or borrow expression names a lifetime/region that is not a declared lifetime parameter of the enclosing declaration and is not "static". | a declared lifetime parameter of the enclosing declaration, or "static" | the lifetime identifier written in lifetime position | Unspecified | none; declare the lifetime parameter or use a declared name |
+| SYN-MISSING-ALLOCATOR | An allocating operation is written without its explicit allocator argument (DR-LDS-O06: no implicit default allocator). | "alloc" followed by an allocator value and a type: alloc ALLOCATOR Type | the token found where the allocator argument is required | HasPlaceholders | insert an explicit allocator value before the allocated type |
+| SYN-REGION-HANDLE-OUT-OF-SCOPE | A region or arena handle name is used outside the block that introduces it or outside a declared "region NAME: Region" parameter position. | a region handle in scope: the handle of the enclosing region/arena block or a declared region parameter | the out-of-scope handle name | Unspecified | none; the handle is local to its block or must be declared as a region parameter |
+| SYN-MISSING-SCOPE-POLICY | A scope header omits the failure policy (DR-LDS-O10: no default failure policy). | "fail_fast" or "collect_all" | the token found after the scope name | MachineApplicable when the token is "timeout" and a policy is the only missing element; else HasPlaceholders | insert "fail_fast" before the timeout clause |
+| SYN-MISSING-SCOPE-TIMEOUT | A scope header omits the timeout clause (DR-LDS-O10: no unbounded timeout). | "timeout" followed by a positive decimal integer and "milliseconds" or "seconds" | the token found after the failure policy | HasPlaceholders | insert "timeout N UNIT" with a positive integer and a closed unit |
+| SYN-SCOPE-TIMEOUT-INVALID | A scope timeout clause names a time unit outside the closed set or a duration that is not a positive decimal integer. | "milliseconds" or "seconds"; a positive decimal integer duration | the unit or duration token as written | MaybeIncorrect | replace with a positive integer and milliseconds or seconds |
+| SYN-MISSING-SCOPE-JOIN | A scope block has no join marker before its closing "end" (DR-LDS-O10: scope exit joins every child). | the keyword "join" on its own line before "end" | the token found where "join" is required, typically "end" | MachineApplicable | insert "join" on its own line before "end" |
+| SYN-TASK-OUTSIDE-SCOPE | A task block appears outside any scope block (DR-LDS-O10: the scope is the only task-creation form; no detached task exists). | a "scope ... do ... join ... end" block enclosing the task | the keyword "task" at the offending position | Unspecified | none; move the task into a scope block |
+| SYN-CHILD-HANDLE-ESCAPE | A child task handle name is used outside the scope block that owns it. | a child handle inside the scope block that spawned it | the child handle name used outside the scope | Unspecified | none; the child handle is owned by the scope and cannot escape it |
+| SYN-LOW-LEVEL-MISPLACED | The "low_level" marker appears anywhere other than module top level (inside a function body, nested inside another low_level block, or in a declaration position). | "low_level do ... end" as a module item at module top level | the keyword "low_level" at the offending position | Unspecified | none; place the low_level block at module top level |
+| SYN-CANCEL-TOKEN-UNDECLARED | A checkpoint names a cancel token that is neither the enclosing scope's declared token nor a parameter with the "cancel" modifier in scope. | the enclosing scope's declared cancel token name or a "cancel" parameter name in scope | the token identifier written at the checkpoint | Unspecified | none; name the declared cancel token |
 
 ## 4. Variant-specific notes
 
@@ -119,14 +132,34 @@ Example envelope for one C2 diagnostic:
   types, patterns and blocks. A source that nests deeper than 128 is rejected with
   SYN-NESTING-DEPTH; the diagnostic records the depth reached and the spelling of the
   offending token. The template is an additive registry entry; no existing code changed.
+- Grammar v1.1 part 1 templates (release set 0.0.37): the 13 templates from
+  SYN-MISSING-LIFETIME-PARAM to SYN-CANCEL-TOKEN-UNDECLARED cover the new productions.
+  SYN-MISSING-LIFETIME-PARAM, SYN-AMBIGUOUS-LIFETIME and SYN-LIFETIME-UNDECLARED are
+  signature checks over the declared lifetime parameter list (DR-LDS-O05).
+  SYN-MISSING-ALLOCATOR and SYN-REGION-HANDLE-OUT-OF-SCOPE are region/arena checks
+  (DR-LDS-O06). SYN-MISSING-SCOPE-POLICY, SYN-MISSING-SCOPE-TIMEOUT,
+  SYN-SCOPE-TIMEOUT-INVALID, SYN-MISSING-SCOPE-JOIN, SYN-TASK-OUTSIDE-SCOPE,
+  SYN-CHILD-HANDLE-ESCAPE and SYN-CANCEL-TOKEN-UNDECLARED are structured-scope checks
+  (DR-LDS-O10). SYN-LOW-LEVEL-MISPLACED guards the module-level marker (THEMIS-LANG-LDS-001
+  section 6.3). SYN-ATOMIC-TIER-INVALID keeps its meaning and now applies to the
+  "atomic seq|relaxed load|store|cas" forms; the non-atomic conflicting access rule of
+  DR-LDS-D04 is a data-race rejection with a compiler diagnostic and does not add a syntax
+  template.
+- Missing scope policy example: `scope s timeout 5 seconds cancel tok do ... join ... end`;
+  expected [fail_fast, collect_all]. Missing lifetime example: `fn f (b: borrow Image) -> borrow Image`
+  with no lifetime parameter and one input reference expands by the restricted elision case
+  and is accepted; `fn g (a: borrow r1 Image, b: borrow r2 Image) -> borrow Image` is rejected
+  with SYN-AMBIGUOUS-LIFETIME. Undeclared lifetime example: `fn h (x: Item) -> borrow q Item`
+  without a `[region q]` list is rejected with SYN-LIFETIME-UNDECLARED.
 
 ## 5. Coverage cross-check
 
-19 templates are defined. All templates are reachable from the C2 grammar except
+32 templates are defined. All templates are reachable from the C2 grammar except
 SYN-DUPLICATE-FIELD and SYN-ATOMIC-TIER-INVALID which are parse-tree checks at a single
 production point, SYN-NESTING-DEPTH which is a parser nesting guard, and SYN-INVALID-ESCAPE
 and SYN-EXCLUDED-CONSTRUCT which are lexer checks (string escapes and reserved excluded
-words).
+words). The 13 templates added in release set 0.0.37 are parse-tree or signature checks
+over the grammar v1.1 part 1 productions.
 
 ## 6. Revision history
 
@@ -147,3 +180,4 @@ words).
 | 0.0.34 | 30 December 2026 | Version header aligned to the 0.0.34 release set; no template changed (the Architecture Specification §8.2 links the published bytecode companion artifact THEMIS-BYTECODE-001 under `spec/bytecode/`). | THEMIS-GRAMMAR-DIAG-001 |
 | 0.0.35 | 30 December 2026 | Version header aligned to the 0.0.35 release set; §1 aligns the envelope to diagnostics schema 1.1 (adds the `subject` string-or-null field and the `rendered` formula of THEMIS-DIAG-REG-001 §1.4 with the code segment); no template of §3 changed. | THEMIS-GRAMMAR-DIAG-001 |
 | 0.0.36 | 30 December 2026 | Version header aligned to the 0.0.36 release set; no template changed (the owning specifications replace the remaining OPEN wording for decided items; no decision value or status changed). | THEMIS-GRAMMAR-DIAG-001 |
+| 0.0.37 | 31 December 2026 | Added the 13 grammar v1.1 part 1 syntax templates (SYN-MISSING-LIFETIME-PARAM, SYN-AMBIGUOUS-LIFETIME, SYN-LIFETIME-UNDECLARED, SYN-MISSING-ALLOCATOR, SYN-REGION-HANDLE-OUT-OF-SCOPE, SYN-MISSING-SCOPE-POLICY, SYN-MISSING-SCOPE-TIMEOUT, SYN-SCOPE-TIMEOUT-INVALID, SYN-MISSING-SCOPE-JOIN, SYN-TASK-OUTSIDE-SCOPE, SYN-CHILD-HANDLE-ESCAPE, SYN-LOW-LEVEL-MISPLACED, SYN-CANCEL-TOKEN-UNDECLARED), 19 to 32 templates; extended the SYN-EXPECTED-TYPE and SYN-EXPECTED-EXPR expected sets for the new type and expression forms; no existing template id changed. | THEMIS-GRAMMAR-DIAG-001 |

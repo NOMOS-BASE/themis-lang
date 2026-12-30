@@ -1,9 +1,9 @@
 # Conformance suites — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-CONF-001  
-**Version:** 0.0.36  
+**Version:** 0.0.37  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
-**Date:** 30 December 2026  
+**Date:** 31 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4; §20 AC-01](../language/themis-language-design-spec.md))  
 **Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md); identifier naming policy [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md); string literal escape form [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)
 
@@ -86,7 +86,32 @@ Stage A and O-15 work.
   fixtures; it is test observation, not a proof, and it does not establish semantic
   correctness.
 
-## 5. Revision history
+## 5. Fixture plan for grammar v1.1 part 1 (release set 0.0.37)
+
+The grammar v1.1 part 1 productions publish the syntax families fixed by DR-LDS-O05,
+DR-LDS-O06, DR-LDS-O10 and DR-LDS-D04 and the `low_level` marker of
+THEMIS-LANG-LDS-001 §6.3. The fixture files for these features are created by the
+implementation and QA work that follows; this section fixes the planned fixture
+inventory, one positive, one negative and one round-trip fixture per family. The
+fixtures run under the existing suites `GX-CON-POS-01`, `GX-CON-NEG-01` and
+`GX-CON-RT-01`; no new suite id is added.
+
+| Feature | Positive fixture | Negative fixture | Round-trip fixture |
+|---|---|---|---|
+| Named lifetime/region parameters and references (DR-LDS-O05) | `LIF-NAMED-01`: declaration with `[region r]`, `borrow r T`, `borrow r mut T`, `borrow static T`, and each restricted elision case | `LIF-ELIDE-02`: output reference with two input lifetimes (SYN-AMBIGUOUS-LIFETIME); undeclared lifetime name (SYN-LIFETIME-UNDECLARED); missing lifetime with no elision case (SYN-MISSING-LIFETIME-PARAM) | Canonical named form is printed unchanged and re-parses to the same tree; `LIF-EXPAND-01` records the elided form expanding to the same named TIR obligation |
+| Region and arena blocks, region parameter, `alloc` expression (DR-LDS-O06) | `REG-BLOCK-01`: `region r alloc a do ... end`, `arena ar alloc a do ... end`, a callee with `region r: Region`, and `alloc a T` | `REG-ALLOC-01`: allocating operation without an allocator argument (SYN-MISSING-ALLOCATOR); handle used outside its block (SYN-REGION-HANDLE-OUT-OF-SCOPE) | Region/arena blocks and the `alloc` expression print and re-parse identically |
+| Structured scope, failure policy, timeout, task, join, cancel token, checkpoint (DR-LDS-O10) | `TASK-SCOPE-01`, `TASK-POLICY-01`, `TASK-CANCEL-01`: scope with each policy value, both time units, two child tasks, `checkpoint` and `join` | `TASK-POLICY-01`: missing policy (SYN-MISSING-SCOPE-POLICY), missing timeout (SYN-MISSING-SCOPE-TIMEOUT), invalid unit or non-positive duration (SYN-SCOPE-TIMEOUT-INVALID), missing join (SYN-MISSING-SCOPE-JOIN); `TASK-SCOPE-01`: task outside a scope (SYN-TASK-OUTSIDE-SCOPE); `TASK-JOIN-01`: child handle escaping its scope (SYN-CHILD-HANDLE-ESCAPE); checkpoint naming an undeclared token (SYN-CANCEL-TOKEN-UNDECLARED) | Scope header clause order, task blocks and the `join` marker print and re-parse identically |
+| Two-tier atomic operations (DR-LDS-D04) | `MM-TIER-01`: `atomic seq load`, `atomic relaxed store ... = ...`, `atomic seq cas` and `atomic relaxed cas` | `MM-TIER-01`: tier other than seq or relaxed (SYN-ATOMIC-TIER-INVALID) | The three atomic operation forms print and re-parse identically |
+| `low_level` marker (THEMIS-LANG-LDS-001 §6.3) | Module-level `low_level do ... end` block holding a function | `low_level` inside a function body or nested (`SYN-LOW-LEVEL-MISPLACED`) | The `low_level` block prints and re-parses identically |
+
+The stated negative fixtures assert the registered template id from
+`spec/grammar/diagnostics.md` §3 and the registry `spec/diagnostics/registry.json`
+version 0.0.3. The semantic obligations that are not syntax (region escape, child
+handle escape semantics, the non-atomic conflicting access data race, cancellation
+cooperativity) carry the compiler and verifier codes added in the later Stage B
+work and are not asserted by these grammar fixtures.
+
+## 6. Revision history
 
 | Version | Date | Change | Authority |
 |---|---|---|---|
@@ -105,3 +130,4 @@ Stage A and O-15 work.
 | 0.0.34 | 30 December 2026 | Version header aligned to the 0.0.34 release set; no suite definition changed (the Architecture Specification §8.2 links the published bytecode companion artifact THEMIS-BYTECODE-001 under `spec/bytecode/`). | THEMIS-GRAMMAR-CONF-001 |
 | 0.0.35 | 30 December 2026 | Version header aligned to the 0.0.35 release set; no suite definition changed (diagnostics schema 1.1 and diagnostics code registry version 0.0.2 are published under `spec/diagnostics/`). | THEMIS-GRAMMAR-CONF-001 |
 | 0.0.36 | 30 December 2026 | Version header aligned to the 0.0.36 release set; no suite definition changed (the owning specifications replace the remaining OPEN wording for decided items; no decision value or status changed). | THEMIS-GRAMMAR-CONF-001 |
+| 0.0.37 | 31 December 2026 | Added the fixture plan for grammar v1.1 part 1 (§5): positive, negative and round-trip fixtures for lifetime/region parameters and references (DR-LDS-O05), region and arena blocks with explicit allocator argument (DR-LDS-O06), structured scope with policy, timeout, cancel token, task and join (DR-LDS-O10), two-tier atomic operations (DR-LDS-D04) and the `low_level` marker; suite definitions and recorded Stage 0 results unchanged. | THEMIS-GRAMMAR-CONF-001 |

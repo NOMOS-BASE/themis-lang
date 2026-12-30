@@ -67,7 +67,22 @@
     },
     {
       "category": "syntax",
+      "code": "SYN-AMBIGUOUS-LIFETIME",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
       "code": "SYN-ATOMIC-TIER-INVALID",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-CANCEL-TOKEN-UNDECLARED",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-CHILD-HANDLE-ESCAPE",
       "severity": "error"
     },
     {
@@ -117,7 +132,42 @@
     },
     {
       "category": "syntax",
+      "code": "SYN-LIFETIME-UNDECLARED",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-LOW-LEVEL-MISPLACED",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-MISSING-ALLOCATOR",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
       "code": "SYN-MISSING-EFFECTS",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-MISSING-LIFETIME-PARAM",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-MISSING-SCOPE-JOIN",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-MISSING-SCOPE-POLICY",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-MISSING-SCOPE-TIMEOUT",
       "severity": "error"
     },
     {
@@ -137,7 +187,22 @@
     },
     {
       "category": "syntax",
+      "code": "SYN-REGION-HANDLE-OUT-OF-SCOPE",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
       "code": "SYN-RESERVED-KEYWORD",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-SCOPE-TIMEOUT-INVALID",
+      "severity": "error"
+    },
+    {
+      "category": "syntax",
+      "code": "SYN-TASK-OUTSIDE-SCOPE",
       "severity": "error"
     },
     {
@@ -301,6 +366,6 @@
       "severity": "error"
     }
   ],
-  "registry_version": "0.0.2",
+  "registry_version": "0.0.3",
   "schema_version": "1.1"
 }

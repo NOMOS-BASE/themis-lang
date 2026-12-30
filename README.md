@@ -2,22 +2,22 @@
 
 Themis Lang is an agent-native programming language. Themis source is Agent-Native Source: first-class, verifiable artifacts that AI agents author, compose and check. The primary author, reader and maintainer of Themis source is an AI agent; human readability of source is not a requirement.
 
-**Status:** early design. The specification set is at version 0.0.36. Stage A is complete: GATE-03 passed on 30 December 2026 with a gate record in [`docs/plan/build-plan.md`](docs/plan/build-plan.md), and no later stage gate has passed. The Stage A front end is implemented under `compiler/crates/`: lexer, parser, type checker, TIR round trip and diagnostics. The TIR schema companion artifact is at version 0.0.5 under `spec/tir/` (`ALL 46 FIXTURES PASS` in `tests/tir/`); the diagnostics schema is at version 1.1 and the code registry at version 0.0.2 (60 codes) under `spec/diagnostics/`, with schema 1.1 emitters in `compiler/crates/diag/` and lossless LSP 3.17 and SARIF 2.1.0 adapters in `compiler/crates/diag-adapt/` (`ALL 84 CASES PASS` in `tests/diagnostics/`). There is no backend and no complete virtual machine or runtime yet.
+**Status:** early design. The specification set is at version 0.0.37. Stage A is complete: GATE-03 passed on 30 December 2026 with a gate record in [`docs/plan/build-plan.md`](docs/plan/build-plan.md), and no later stage gate has passed. The Stage A front end is implemented under `compiler/crates/`: lexer, parser, type checker, TIR round trip and diagnostics. The V1 grammar artifact is at version 0.0.37 under `spec/grammar/` (grammar v1.1 part 1: 84 keywords, 13 punctuation tokens, 32 syntax diagnostic templates). The TIR schema companion artifact is at version 0.0.5 under `spec/tir/` (`ALL 46 FIXTURES PASS` in `tests/tir/`); the diagnostics schema is at version 1.1 and the code registry at version 0.0.3 (73 codes) under `spec/diagnostics/`, with schema 1.1 emitters in `compiler/crates/diag/` and lossless LSP 3.17 and SARIF 2.1.0 adapters in `compiler/crates/diag-adapt/`. The tracked suites under `tests/` record their runs at the 0.0.36 release-set baseline. There is no backend and no complete virtual machine or runtime yet.
 
 Start with the [Documentation Index](spec/documentation-index.md). It is the entry point to the specification set: document inventory, specification relationships and the consolidated decision register.
 
 ## Specification set
 
-The normative specification set consists of the six documents below. All six are at version 0.0.36.
+The normative specification set consists of the six documents below. All six are at version 0.0.37.
 
 | Document | Version | Path |
 |---|---|---|
-| Themis Language Design Specification | 0.0.36 | [`spec/language/themis-language-design-spec.md`](spec/language/themis-language-design-spec.md) |
-| Themis Language and AI-Native Systems Architecture | 0.0.36 | [`spec/architecture/themis-architecture-spec.md`](spec/architecture/themis-architecture-spec.md) |
-| Themis Assurance Specification | 0.0.36 | [`spec/assurance/themis-assurance-spec.md`](spec/assurance/themis-assurance-spec.md) |
-| Themis Translation Specification | 0.0.36 | [`spec/translation/themis-translation-spec.md`](spec/translation/themis-translation-spec.md) |
-| Themis Lang Documentation Index | 0.0.36 | [`spec/documentation-index.md`](spec/documentation-index.md) |
-| Themis Versioning Policy | 0.0.36 | [`spec/compatibility/versioning-policy.md`](spec/compatibility/versioning-policy.md) |
+| Themis Language Design Specification | 0.0.37 | [`spec/language/themis-language-design-spec.md`](spec/language/themis-language-design-spec.md) |
+| Themis Language and AI-Native Systems Architecture | 0.0.37 | [`spec/architecture/themis-architecture-spec.md`](spec/architecture/themis-architecture-spec.md) |
+| Themis Assurance Specification | 0.0.37 | [`spec/assurance/themis-assurance-spec.md`](spec/assurance/themis-assurance-spec.md) |
+| Themis Translation Specification | 0.0.37 | [`spec/translation/themis-translation-spec.md`](spec/translation/themis-translation-spec.md) |
+| Themis Lang Documentation Index | 0.0.37 | [`spec/documentation-index.md`](spec/documentation-index.md) |
+| Themis Versioning Policy | 0.0.37 | [`spec/compatibility/versioning-policy.md`](spec/compatibility/versioning-policy.md) |
 
 Read the Documentation Index first. It records which document is authoritative for each domain and which decisions are DECIDED or OPEN.
 

@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.0.36",
+  "schema_version": "0.0.37",
   "document_id": "THEMIS-GRAMMAR-CONF-001",
   "candidate": "C2",
   "variant_name": "kw-record-delimited",
@@ -60,6 +60,59 @@
       "experiments/grammar-v1/tools/samples.json",
       "experiments/grammar-v1/tools/rejects.json",
       "experiments/grammar-v1/o02-o03/corpus_o03.jsonl"
+    ]
+  },
+  "grammar_v1_1_part1_plan": {
+    "release_set": "0.0.37",
+    "decisions": ["DR-LDS-O05", "DR-LDS-O06", "DR-LDS-O10", "DR-LDS-D04"],
+    "keywords": 84,
+    "punctuation": 13,
+    "reserved_excluded_keywords": 18,
+    "diagnostic_templates": 32,
+    "registry_version": "0.0.3",
+    "registry_codes": 73,
+    "status": "fixture plan only; fixture files are created by the implementation and QA work that follows",
+    "fixtures": [
+      {
+        "family": "lifetime_region_params_and_references",
+        "decision": "DR-LDS-O05",
+        "positive": ["LIF-NAMED-01", "LIF-ELIDE-01"],
+        "negative": ["LIF-ELIDE-02"],
+        "round_trip": ["GX-CON-RT-01 named form, LIF-EXPAND-01 elided to named"],
+        "diagnostic_codes": ["SYN-MISSING-LIFETIME-PARAM", "SYN-AMBIGUOUS-LIFETIME", "SYN-LIFETIME-UNDECLARED"]
+      },
+      {
+        "family": "region_arena_blocks_and_alloc",
+        "decision": "DR-LDS-O06",
+        "positive": ["REG-BLOCK-01"],
+        "negative": ["REG-ALLOC-01"],
+        "round_trip": ["GX-CON-RT-01 region and arena blocks, alloc expression"],
+        "diagnostic_codes": ["SYN-MISSING-ALLOCATOR", "SYN-REGION-HANDLE-OUT-OF-SCOPE"]
+      },
+      {
+        "family": "structured_scope_policy_timeout_task_join_cancel",
+        "decision": "DR-LDS-O10",
+        "positive": ["TASK-SCOPE-01", "TASK-POLICY-01", "TASK-CANCEL-01"],
+        "negative": ["TASK-POLICY-01", "TASK-SCOPE-01", "TASK-JOIN-01"],
+        "round_trip": ["GX-CON-RT-01 scope header, task blocks and join marker"],
+        "diagnostic_codes": ["SYN-MISSING-SCOPE-POLICY", "SYN-MISSING-SCOPE-TIMEOUT", "SYN-SCOPE-TIMEOUT-INVALID", "SYN-MISSING-SCOPE-JOIN", "SYN-TASK-OUTSIDE-SCOPE", "SYN-CHILD-HANDLE-ESCAPE", "SYN-CANCEL-TOKEN-UNDECLARED"]
+      },
+      {
+        "family": "two_tier_atomic_operations",
+        "decision": "DR-LDS-D04",
+        "positive": ["MM-TIER-01"],
+        "negative": ["MM-TIER-01"],
+        "round_trip": ["GX-CON-RT-01 atomic load, store and cas forms"],
+        "diagnostic_codes": ["SYN-ATOMIC-TIER-INVALID"]
+      },
+      {
+        "family": "low_level_marker",
+        "decision": "THEMIS-LANG-LDS-001 section 6.3",
+        "positive": ["module-level low_level block"],
+        "negative": ["misplaced low_level"],
+        "round_trip": ["GX-CON-RT-01 low_level block"],
+        "diagnostic_codes": ["SYN-LOW-LEVEL-MISPLACED"]
+      }
     ]
   },
   "evidence": [

@@ -1,11 +1,11 @@
 # Themis V1 Grammar Artifact
 
 **Document ID:** THEMIS-GRAMMAR-001  
-**Version:** 0.0.36  
-**Release set:** 0.0.36  
+**Version:** 0.0.37  
+**Release set:** 0.0.37  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
-**Date:** 30 December 2026  
-**Language version:** Themis V1 supported subset, release set 0.0.36 (provisional Stage 0 syntax-only selection)  
+**Date:** 31 December 2026  
+**Language version:** Themis V1 supported subset, release set 0.0.37 (provisional Stage 0 syntax-only selection; grammar v1.1 part 1)  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.2; §3.4](../language/themis-language-design-spec.md))  
 **Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md); identifier naming policy [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md); string literal escape form [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)
 
@@ -35,7 +35,7 @@ incomplete syntax or probabilistic context.
 
 - **Language version covered:** the Themis V1 supported subset fixed by
   [DR-LDS-O14](../../docs/decisions/DR-LDS-O14.md), as specified by
-  [THEMIS-LANG-LDS-001](../language/themis-language-design-spec.md), at release set 0.0.36.
+  [THEMIS-LANG-LDS-001](../language/themis-language-design-spec.md), at release set 0.0.37.
 - **Selection status:** provisional Stage 0 selection. The Stage 0 experiment measured
   syntax-surface metrics only; final grammar selection carries to the semantic verification
   obligation under decision O-15 (Stage D). A change to the selected grammar opens a new
@@ -57,7 +57,7 @@ incomplete syntax or probabilistic context.
 | `themis-grammar-v1.ebnf` | Complete V1 EBNF grammar for candidate C2 `kw-record-delimited`. |
 | `lexer-allowlist.json` | Keyword list, reserved excluded words, the 13-token punctuation allowlist and token classes. |
 | `canonical-format.md` | Canonical serialization and formatting rules and the canonical form per construct. |
-| `diagnostics.md` | Diagnostic envelope, span semantics and the 19 reference syntax diagnostic templates. |
+| `diagnostics.md` | Diagnostic envelope, span semantics and the 32 reference syntax diagnostic templates. |
 | `grammar-reference.md` | Deterministic grammar reference extract, at most 2,500 tokens. |
 | `conformance.md` | Conformance suite IDs, results and fixture provenance for positive, negative, ambiguity and round-trip suites. |
 | `conformance.json` | Machine-readable conformance summary for candidate C2. |
@@ -82,6 +82,12 @@ Rules:
   block closes with `end` on its own line.
 - Any other ASCII punctuation character, and every non-ASCII byte, is rejected. The source is
   ASCII-only in V1 ([THEMIS-LANG-LDS-001 §3.2](../language/themis-language-design-spec.md)).
+- Grammar v1.1 part 1 adds no punctuation token: the allowlist stays at 13. The new constructs
+  are keyword-form: lifetime/region parameters use a separate bracketed list with the `region`
+  keyword inside the brackets (`[region r]`, disjoint from the generic parameter list
+  `[T: Bound]`); region/arena/scope/task/low-level blocks use the `do`/`end` delimiters; the
+  atomic operations reuse the existing `=`, `(` and `)` tokens; and the `alloc` form is
+  keyword and space separated.
 
 ## 4. Identifier naming policy and string literal escape form
 
@@ -106,6 +112,64 @@ scalar value in `0` to `10FFFF` excluding surrogates. The literal trigger `u{` i
 valid escape, and a raw `u{` sequence, are rejected; there is no backslash escape (backslash
 is an ordinary printable ASCII content byte). There is no silent repair or replacement.
 
+## 4.1 Grammar v1.1 part 1 construct summary
+
+The Stage B grammar extension (v1.1 part 1) adds the productions below; the
+EBNF in `themis-grammar-v1.ebnf` is normative and the canonical spelling of each
+form is fixed in `canonical-format.md` §3.
+
+- **Lifetime and region parameters (DR-LDS-O05, DR-LDS-O06).** Every function,
+  record, enum, trait and impl declaration accepts an optional lifetime parameter
+  list `[region r, region s]` after `generic_params`. The list is disjoint from
+  the generic parameter list because each entry starts with the `region` keyword.
+  A reference type is `borrow r T`, `borrow r mut T`, or `borrow static T`; `r` is
+  a declared lifetime/region parameter of the enclosing declaration and `static`
+  is the module-region lifetime that needs no parameter. Named parameters are the
+  baseline. Mechanical elision is admitted only in the three total cases of
+  DR-LDS-O05 (one input reference lifetime and at most one output reference; the
+  receiver-only input lifetime; the `static`/module region); any other missing
+  output lifetime is rejected (`SYN-MISSING-LIFETIME-PARAM`), an output lifetime
+  with two candidate input lifetimes is rejected (`SYN-AMBIGUOUS-LIFETIME`), and
+  an undeclared lifetime name is rejected (`SYN-LIFETIME-UNDECLARED`). Elision is
+  expanded to the named form before checking; TIR records the named form.
+- **Region and arena blocks (DR-LDS-O06).** `region r alloc a do ... end` and
+  `arena r alloc a do ... end` introduce a region/arena handle `r` local to the
+  block; a signature that borrows from or allocates into a region declares a
+  region parameter `region r: Region`. An allocating operation is
+  `alloc a T`, with the allocator value `a` as a mandatory explicit argument
+  before the allocated type (`SYN-MISSING-ALLOCATOR` when omitted). A handle used
+  outside its block or without a declaration is rejected
+  (`SYN-REGION-HANDLE-OUT-OF-SCOPE`); region escape is a semantic obligation
+  recorded for TIR and the verifier.
+- **Structured scope (DR-LDS-O10).** One task-creation form:
+  `scope NAME fail_fast|collect_all timeout N milliseconds|seconds cancel TOKEN do`
+  ... `join` ... `end`. The failure policy is the closed keyword set
+  `{fail_fast, collect_all}`, the timeout is a positive decimal integer and the
+  closed time unit `{milliseconds, seconds}`, and `cancel TOKEN` names the scope's
+  cancellation token. The body holds statements and child task blocks
+  `task NAME do ... end`; the `join` marker on its own line before `end` is the
+  declared join point at scope exit. A missing policy, timeout or join marker is
+  rejected (`SYN-MISSING-SCOPE-POLICY`, `SYN-MISSING-SCOPE-TIMEOUT`,
+  `SYN-MISSING-SCOPE-JOIN`); an invalid unit or non-positive duration is rejected
+  (`SYN-SCOPE-TIMEOUT-INVALID`); a task outside a scope is rejected
+  (`SYN-TASK-OUTSIDE-SCOPE`); a child handle named outside its scope is rejected
+  (`SYN-CHILD-HANDLE-ESCAPE`); a checkpoint naming a token that is neither the
+  enclosing scope's token nor a `cancel` parameter is rejected
+  (`SYN-CANCEL-TOKEN-UNDECLARED`). Cancellation is declared through the `cancel`
+  effect value in `effects_list` and a `cancel` parameter modifier; there is no
+  implicit cancellation and no detached task (`spawn` stays a reserved excluded
+  word).
+- **Two-tier atomic operations (DR-LDS-D04).** The operation forms are
+  `atomic seq load place`, `atomic relaxed store place = atom` and
+  `atomic seq cas place atom atom`. The tier is exactly `seq` or `relaxed`; any
+  other ordering word is rejected (`SYN-ATOMIC-TIER-INVALID`). A conflicting pair
+  of non-atomic evaluations with at least one write is a data race and is
+  rejected with a semantic diagnostic (owned by the compiler and verifier; the
+  grammar fixes only the two-tier surface).
+- **Low-level marker (THEMIS-LANG-LDS-001 §6.3).** A module-level block
+  `low_level do ... end` declares items that cross the checked-code boundary.
+  `low_level` anywhere else is rejected (`SYN-LOW-LEVEL-MISPLACED`).
+
 ## 5. Canonical form and diagnostics
 
 The canonical serialization and formatting rule is published in `canonical-format.md`: one
@@ -127,6 +191,8 @@ The suites under `tests/grammar/` required by
 implemented in Stage A and are not part of this publication.
 
 ## 7. Changes in this version
+
+Version 0.0.37 publishes grammar v1.1 part 1: it adds productions for named lifetime/region parameters and lifetime references (DR-LDS-O05), lexical region and arena blocks with the explicit allocator argument form (DR-LDS-O06), the structured scope with failure policy, timeout, cancel token, child task and join marker (DR-LDS-O10), the two-tier atomic operations with the `atomic` keyword prefix (DR-LDS-D04) and the module-level `low_level` marker (THEMIS-LANG-LDS-001 §6.3). The 13 new keywords are `low_level`, `arena`, `task`, `join`, `cancel`, `checkpoint`, `timeout`, `milliseconds`, `seconds`, `fail_fast`, `collect_all`, `static` and `Region` (keyword count 71 to 84); the punctuation allowlist stays at 13 tokens and the 18 reserved excluded words are unchanged. The diagnostic templates in `diagnostics.md` grow from 19 to 32 with 13 new SYN templates, and `spec/diagnostics/registry.json` moves to registry version 0.0.3 with 73 codes (schema version 1.1 unchanged). Canonical rules for every new production are added in `canonical-format.md` §3 and the conformance fixture plan for the new features is added in `conformance.md` §5 and `conformance.json`.
 
 Version 0.0.36 publishes no grammar change: the version header and release-set lines are aligned to the 0.0.36 release set and the owning specifications replace the remaining OPEN wording for decided items. No grammar production, terminal, keyword, punctuation token, canonical rule or conformance suite changed.
 
@@ -198,3 +264,4 @@ Version 0.0.22 publishes the initial V1 grammar artifact for candidate C2
 | 0.0.34 | 30 December 2026 | Version header and release-set lines aligned to the 0.0.34 release set; no grammar production, terminal, keyword, punctuation token or canonical rule changed (the Architecture Specification §8.2 links the published bytecode companion artifact THEMIS-BYTECODE-001 under `spec/bytecode/`). | THEMIS-GRAMMAR-001 |
 | 0.0.35 | 30 December 2026 | Version header and release-set lines aligned to the 0.0.35 release set; no grammar production, terminal, keyword, punctuation token or canonical rule changed (diagnostics schema 1.1 and diagnostics code registry version 0.0.2 are published under `spec/diagnostics/`). | THEMIS-GRAMMAR-001 |
 | 0.0.36 | 30 December 2026 | Version header and release-set lines aligned to the 0.0.36 release set; no grammar production, terminal, keyword, punctuation token or canonical rule changed (the owning specifications replace the remaining OPEN wording for decided items; no decision value or status changed). | THEMIS-GRAMMAR-001 |
+| 0.0.37 | 31 December 2026 | Grammar v1.1 part 1: named lifetime/region parameters and lifetime references (DR-LDS-O05), region and arena blocks with explicit allocator argument (DR-LDS-O06), structured scope with failure policy, timeout, cancel token, child task and join marker (DR-LDS-O10), two-tier atomic operations with the `atomic` prefix (DR-LDS-D04) and the module-level `low_level` marker; 13 keywords added (84 total), 13 punctuation tokens unchanged, 18 excluded words unchanged, diagnostic templates 19 to 32, registry 0.0.3 with 73 codes. | THEMIS-GRAMMAR-001 |

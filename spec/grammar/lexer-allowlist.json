@@ -5,19 +5,21 @@
   "variant_name": "kw-record-delimited",
   "grammar_file": "grammar.ebnf",
   "keywords": [
-    "module", "id", "generation", "aliasing", "tree_borrows",
+    "module", "id", "generation", "aliasing", "tree_borrows", "low_level",
     "end", "export", "version",
     "fn", "record", "enum", "trait", "impl", "for",
     "capability", "grant", "at", "boundary",
-    "const", "budget", "region", "alloc", "allocator",
+    "const", "budget", "region", "arena", "alloc", "allocator",
     "let", "mut", "if", "then", "else", "match", "ret",
-    "scope", "move", "borrow", "linear", "atomic", "seq", "relaxed",
+    "scope", "task", "join", "cancel", "checkpoint", "timeout",
+    "milliseconds", "seconds", "fail_fast", "collect_all",
+    "move", "borrow", "static", "linear", "atomic", "seq", "relaxed",
     "load", "store", "cas", "dispatch", "unload", "effects", "none", "do",
     "true", "false", "unit",
     "not", "and", "or", "add", "sub", "mul", "div", "rem",
     "eq", "ne", "lt", "le", "gt", "ge",
     "array", "slice",
-    "Int", "Float", "Bool", "Text", "Bytes", "Unit", "Allocator"
+    "Int", "Float", "Bool", "Text", "Bytes", "Unit", "Allocator", "Region"
   ],
   "reserved_excluded_keywords": [
     "macro", "handler", "detached", "implicit", "operator", "overload",
@@ -37,17 +39,17 @@
     "decision": "DR-LDS-O03",
     "form": "u{HEX}",
     "rules": "A character is written literally only when it is printable ASCII 0x20..0x7E, is not the double quote, and is not the letter u immediately followed by {; every other character is written u{HEX} with uppercase hex, 1-6 digits, no leading zeros and a Unicode scalar value (0..10FFFF, non-surrogate). Literal u{ is written u{75}{; literal double quote is written u{22}. No backslash escape exists.",
-    "lexical_terminal": "STRING, regex /\"(?:u\\{(?:0|[1-9A-F][0-9A-F]{0,5})\\}|(?!u\\{)[ !#-~])*\"/"
+    "lexical_terminal": "STRING, regex /\\\"(?:u\\\\{(?:0|[1-9A-F][0-9A-F]{0,5})\\\\}|(?!u\\\\{)[ !#-~])*\\\"/"
   },
   "token_classes": {
     "IDENT": "ASCII identifier, lexical regex [A-Za-z][A-Za-z0-9_]*, case-sensitive, excludes every keyword above and every reserved excluded keyword; canonical identifier naming policy (DR-LDS-O02): every canonical identifier is lower_snake_case, regex [a-z][a-z0-9]*(_[a-z0-9]+)*, for every identifier kind",
     "WILDCARD": "underscore token used only in patterns",
     "INT": "decimal integer literal, digits with optional underscore separators, regex [0-9][0-9_]*",
-    "FLOAT": "decimal fraction literal, digits '.' digits, regex [0-9][0-9_]*\\.[0-9][0-9_]*",
-    "STRING": "ASCII text literal, double quoted, no newline inside; string literal escape form (DR-LDS-O03): printable ASCII 0x20..0x7E except the double quote is written literally, and every other character is written u{HEX} with uppercase hex, 1-6 digits, no leading zeros (literal u{ is written u{75}{); no backslash escape exists; regex /\"(?:u\\{(?:0|[1-9A-F][0-9A-F]{0,5})\\}|(?!u\\{)[ !#-~])*\"/",
-    "COMMENT": "line comment, regex //[^\\n]*",
+    "FLOAT": "decimal fraction literal, digits '.' digits, regex [0-9][0-9_]*\\\\.[0-9][0-9_]*",
+    "STRING": "ASCII text literal, double quoted, no newline inside; string literal escape form (DR-LDS-O03): printable ASCII 0x20..0x7E except the double quote is written literally, and every other character is written u{HEX} with uppercase hex, 1-6 digits, no leading zeros (literal u{ is written u{75}{); no backslash escape exists; regex /\\\"(?:u\\\\{(?:0|[1-9A-F][0-9A-F]{0,5})\\\\}|(?!u\\\\{)[ !#-~])*\\\"/",
+    "COMMENT": "line comment, regex //[^\\\\n]*",
     "EXCLUDED_KW": "not a terminal: reserved excluded-V1 words are excluded from IDENT and from every keyword; no production or terminal accepts them, so the lexer reports SYN-EXCLUDED-CONSTRUCT",
-    "LINE_END": "NL token, regex \\r?\\n, significant: terminates statements and declarations"
+    "LINE_END": "NL token, regex \\\\r?\\\\n, significant: terminates statements and declarations"
   },
   "whitespace": {
     "ignored": "space and tab inside a line; form feed ignored",
@@ -61,13 +63,16 @@
     "block": "none"
   },
   "notes": [
-    "Punctuation set matches the plan: C1 set plus [ ] for generic parameters and < > only in type positions for generic type application.",
-    "Every block header ends with mandatory \"do\" and every block closes with \"end\" (module, fn, trait, impl, scope, region).",
+    "Punctuation set matches the plan: C1 set plus [ ] for generic parameters and < > only in type positions for generic type application. The allowlist stays at 13 tokens in grammar v1.1.",
+    "Every block header ends with mandatory \"do\" and every block closes with \"end\" (module, fn, trait, impl, scope, task, region, arena, low_level).",
     "Operators are reserved words (not, and, or, add, sub, mul, div, rem, eq, ne, lt, le, gt, ge); no symbolic arithmetic or comparison characters exist.",
     "Generic parameters use [T: Bound]; generic type application is NAME<A, B> and is accepted only in type position; a < or > in expression position is rejected with SYN-DISALLOWED-TOKEN.",
-    "Effect sets are written after \"effects\": \"effects none\" for the empty set or \"effects io, heap\".",
-    "Record literals are brace-delimited bare records { f: e }; record declarations are \"record Name { f: T }\".",
-    "Atomic ordering tokens are exactly seq and relaxed; any other ordering word is an identifier and fails SYN-ATOMIC-TIER-INVALID at an atomic operation.",
+    "Lifetime and region parameters (DR-LDS-O05, DR-LDS-O06) use a separate bracketed list after generic_params with the region keyword inside the brackets: [region r, region s]. The list is disjoint from generic_params ([T: Bound]) because generic parameters start with an identifier and the lifetime list starts with the region keyword. The lifetime name static is the module-region lifetime and needs no parameter.",
+    "Lifetime/region references in types and borrow expressions use the named form borrow r T, borrow r mut T, or borrow static T; the lifetime name must be a declared lifetime parameter of the declaration or static (SYN-LIFETIME-UNDECLARED).",
+    "Region and arena blocks (DR-LDS-O06) are region NAME alloc ALLOCATOR do ... end and arena NAME alloc ALLOCATOR do ... end; the handle is local to the block. An allocating operation is alloc ALLOCATOR Type with the allocator value as a mandatory explicit argument (SYN-MISSING-ALLOCATOR when omitted).",
+    "Structured scope (DR-LDS-O10) is the only task-creation form: scope NAME fail_fast|collect_all timeout INT milliseconds|seconds cancel TOKEN do ... end. The body holds statements and task NAME do ... end blocks; the block ends with the join marker on its own line before end. Detached tasks do not exist; spawn remains a reserved excluded word.",
+    "Two-tier atomics (DR-LDS-D04) use the atomic keyword prefix: atomic seq|relaxed load place, atomic tier store place = atom, atomic tier cas place atom atom. The tier is exactly seq or relaxed; any other ordering word is rejected with SYN-ATOMIC-TIER-INVALID.",
+    "The low_level marker (THEMIS-LANG-LDS-001 section 6.3) is a module-level block: low_level do ... end at module top level declares code that crosses the checked-code boundary; low_level anywhere else is rejected with SYN-LOW-LEVEL-MISPLACED.",
     "Words in reserved_excluded_keywords are reserved, not keywords: they are excluded from IDENT and no production uses them; a program using one is rejected with SYN-EXCLUDED-CONSTRUCT rather than accepted as an identifier.",
     "Identifier naming policy (DR-LDS-O02): canonical V1 source uses lower_snake_case for every identifier kind; the lexical IDENT terminal keeps the case-sensitive regex [A-Za-z][A-Za-z0-9_]* so existing source still parses, and conforming source uses only the canonical spelling.",
     "String escape form (DR-LDS-O03): the STRING terminal accepts the u{HEX} escape only; backslash is an ordinary printable ASCII content byte and is never an escape, and SYN-INVALID-ESCAPE reports a malformed u{...} sequence."

@@ -1,9 +1,9 @@
 # Themis Diagnostics Schema and Code Registry
 
 **Document ID:** THEMIS-DIAG-REG-001  
-**Version:** 0.0.2  
+**Version:** 0.0.3  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §13  
-**Date:** 30 December 2026  
+**Date:** 31 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §13](../language/themis-language-design-spec.md))  
 **Decision record:** [DR-LDS-D12](../../docs/decisions/DR-LDS-D12.md)
 
@@ -23,8 +23,8 @@ registry for all six categories, the runtime-check diagnostic record shape, the
 golden snapshot scheme and the lossless LSP 3.17 and SARIF 2.1.0 adapter mapping,
 and the conformance-ID to code map.
 
-This registry version publishes schema_version `1.1` and registry_version `0.0.2`:
-60 codes across six categories (syntax 19, type 20, coherence 3, budget 5,
+This registry version publishes schema_version `1.1` and registry_version `0.0.3`:
+73 codes across six categories (syntax 32, type 20, coherence 3, budget 5,
 monomorphization 5, tir 8). Two fixtures under `spec/diagnostics/fixtures/` carry
 schema_version `1.1` as well; the third fixture is the runtime-check record of §5.
 
@@ -193,19 +193,22 @@ removed or renamed, no code is removed or renamed and no meaning changes.
 
 ## 2. Diagnostic code registry
 
-The table below is the full registry for this version: 60 codes across the six
-categories (syntax 19, type 20, coherence 3, budget 5, monomorphization 5, tir 8).
-Every code has severity `error`. The syntax rows summarize the 19 templates owned
+The table below is the full registry for this version: 73 codes across the six
+categories (syntax 32, type 20, coherence 3, budget 5, monomorphization 5, tir 8).
+Every code has severity `error`. The syntax rows summarize the 32 templates owned
 by [spec/grammar/diagnostics.md §3](../grammar/diagnostics.md); the remaining rows
-name codes used by the later stages. Registry version `0.0.2` is additive over
-`0.0.1`: it adds the `tir` category and the eight `TIR-*` codes; no existing row
-changed. The machine-readable copy [`registry.json`](registry.json) carries
-`registry_version` `0.0.2` and `schema_version` `1.1` and lists the same 60 codes
-sorted by code.
+name codes used by the later stages. Registry version `0.0.3` is additive over
+`0.0.2`: it adds 13 `syntax` codes for the grammar v1.1 part 1 productions; no
+existing row changed. The machine-readable copy [`registry.json`](registry.json)
+carries `registry_version` `0.0.3` and `schema_version` `1.1` and lists the same 73
+codes sorted by code.
 
 | Code | Category | Severity | Title | Emitted by |
 |---|---|---|---|---|
+| `SYN-AMBIGUOUS-LIFETIME` | syntax | error | Output reference lifetime is ambiguous under elision | parser (signature check) |
 | `SYN-ATOMIC-TIER-INVALID` | syntax | error | Atomic ordering is not seq or relaxed | parser (parse-tree check) |
+| `SYN-CANCEL-TOKEN-UNDECLARED` | syntax | error | Checkpoint names an undeclared cancel token | parser (scope check) |
+| `SYN-CHILD-HANDLE-ESCAPE` | syntax | error | Child task handle is used outside its scope | parser (scope check) |
 | `SYN-DISALLOWED-TOKEN` | syntax | error | Token is not allowed by the punctuation allowlist or its position | parser |
 | `SYN-DUPLICATE-FIELD` | syntax | error | Record declaration or literal repeats a field name | parser (parse-tree check) |
 | `SYN-EXCLUDED-CONSTRUCT` | syntax | error | Reserved excluded-V1 word appears in source | lexer |
@@ -215,11 +218,21 @@ sorted by code.
 | `SYN-EXPECTED-TOKEN` | syntax | error | Expected a token from the allowed set | parser |
 | `SYN-EXPECTED-TYPE` | syntax | error | Expected a type | parser |
 | `SYN-INVALID-ESCAPE` | syntax | error | String escape sequence is malformed | lexer |
+| `SYN-LIFETIME-UNDECLARED` | syntax | error | Lifetime/region name is not a declared lifetime parameter | parser (signature check) |
+| `SYN-LOW-LEVEL-MISPLACED` | syntax | error | low_level marker appears outside module top level | parser (placement check) |
+| `SYN-MISSING-ALLOCATOR` | syntax | error | Allocating operation omits the explicit allocator argument | parser (region check) |
 | `SYN-MISSING-EFFECTS` | syntax | error | Function signature omits the effects clause | parser |
+| `SYN-MISSING-LIFETIME-PARAM` | syntax | error | Reference signature omits a lifetime parameter and no elision case applies | parser (signature check) |
+| `SYN-MISSING-SCOPE-JOIN` | syntax | error | Scope block has no join marker before end | parser (scope check) |
+| `SYN-MISSING-SCOPE-POLICY` | syntax | error | Scope header omits the failure policy | parser (scope check) |
+| `SYN-MISSING-SCOPE-TIMEOUT` | syntax | error | Scope header omits the timeout clause | parser (scope check) |
 | `SYN-MISSING-TYPE-ANNOTATION` | syntax | error | Missing type annotation at a signature boundary | parser |
 | `SYN-NESTING-DEPTH` | syntax | error | Nesting exceeds the parser depth limit | parser (nesting guard) |
 | `SYN-NON-ASCII-CHARACTER` | syntax | error | Non-ASCII byte appears in source text | parser |
+| `SYN-REGION-HANDLE-OUT-OF-SCOPE` | syntax | error | Region or arena handle is used outside its block | parser (region check) |
 | `SYN-RESERVED-KEYWORD` | syntax | error | Keyword used where an identifier is required | parser |
+| `SYN-SCOPE-TIMEOUT-INVALID` | syntax | error | Scope timeout unit or duration is invalid | parser (scope check) |
+| `SYN-TASK-OUTSIDE-SCOPE` | syntax | error | Task block appears outside any scope block | parser (scope check) |
 | `SYN-UNEXPECTED-EOF` | syntax | error | Input ends inside an unfinished construct | parser |
 | `SYN-UNEXPECTED-TOKEN` | syntax | error | Token is not accepted in this context | parser |
 | `SYN-UNTERMINATED-BLOCK` | syntax | error | Block is not closed with end | parser |
@@ -324,7 +337,7 @@ Source: [DR-LDS-D12](../../docs/decisions/DR-LDS-D12.md).
 | Conformance test ID | Schema element |
 |---|---|
 | `DIAG-SCHEMA-01` | Every diagnostic validates against schema `1.1` and every diagnostics document carries `schema_version` (§1, §1.5, §4) |
-| `DIAG-REG-01` | Every `code` is a member of `registry.json` (60 codes, §2); an unregistered code is rejected |
+| `DIAG-REG-01` | Every `code` is a member of `registry.json` (73 codes, §2); an unregistered code is rejected |
 | `DIAG-ENUM-01` | `severity` and `category` are the closed enumerations of §1.1 (six categories including `tir`) |
 | `DIAG-REMED-01` | `remediation` uses `{span, replacement, applicability}` with the four grades of §1.2; only `MachineApplicable` is auto-applied |
 | `DIAG-SNAP-01` | Golden snapshots keyed by stable `code` match across repeated runs (§6.1) |
@@ -360,13 +373,33 @@ validator and the verifier schema check. Source:
 | `TIR-CBOR-01` | Deterministic CBOR encoding and decoding | [THEMIS-TIR-SCHEMA-001 §3.1](../tir/themis-tir-schema.md) |
 | `TIR-HASH-01` | Computed digest equals the expected digest record | [THEMIS-TIR-SCHEMA-001 §3.3](../tir/themis-tir-schema.md) |
 
+### 3.7 Grammar v1.1 part 1 (DR-LDS-O05, DR-LDS-O06, DR-LDS-O10, DR-LDS-D04)
+
+Source: [spec/grammar/diagnostics.md §3](../grammar/diagnostics.md). The 13 syntax
+codes added in registry version `0.0.3` cover the grammar v1.1 part 1 productions.
+
+| Conformance test ID | Registry code or outcome |
+|---|---|
+| `LIF-NAMED-01` | `SYN-LIFETIME-UNDECLARED` for an undeclared lifetime name; `SYN-MISSING-LIFETIME-PARAM` for a missing lifetime with no elision case |
+| `LIF-ELIDE-01` | No diagnostic; the restricted elision cases expand to the named form |
+| `LIF-ELIDE-02` | `SYN-AMBIGUOUS-LIFETIME` |
+| `REG-BLOCK-01` | `SYN-REGION-HANDLE-OUT-OF-SCOPE` for a handle used outside its block |
+| `REG-ALLOC-01` | `SYN-MISSING-ALLOCATOR` |
+| `TASK-SCOPE-01` | `SYN-TASK-OUTSIDE-SCOPE` |
+| `TASK-JOIN-01` | `SYN-MISSING-SCOPE-JOIN`; `SYN-CHILD-HANDLE-ESCAPE` |
+| `TASK-POLICY-01` | `SYN-MISSING-SCOPE-POLICY`; `SYN-MISSING-SCOPE-TIMEOUT`; `SYN-SCOPE-TIMEOUT-INVALID` |
+| `TASK-CANCEL-01` | `SYN-CANCEL-TOKEN-UNDECLARED` |
+| `TASK-NO-DETACH-01` | Parse-level `SYN-EXCLUDED-CONSTRUCT` (`spawn` remains a reserved excluded word) |
+| `MM-TIER-01` | `SYN-ATOMIC-TIER-INVALID` |
+| `low_level` placement | `SYN-LOW-LEVEL-MISPLACED` |
+
 ## 4. Diagnostics documents and fixtures
 
 Every diagnostics document MUST carry `schema_version` `1.1` in its JSON: a
 diagnostic envelope, a runtime-check record (§5) and a golden snapshot (§6.1). A
 document without `schema_version` or with another value is rejected
 (`DIAG-SCHEMA-01`). The registry file [`registry.json`](registry.json) carries
-`registry_version` `0.0.2` and `schema_version` `1.1`.
+`registry_version` `0.0.3` and `schema_version` `1.1`.
 
 The fixtures under `spec/diagnostics/fixtures/` are normative examples. Each file
 parses as JSON and validates by hand against the section named below; the files
@@ -765,7 +798,7 @@ internal field that the target can express
 | Conformance test ID | Fixed by this artifact |
 |---|---|
 | `DIAG-SCHEMA-01` | `schema_version` `1.1` required in every diagnostics document (fields table, §1.5, §4) |
-| `DIAG-REG-01` | Every `code` is a row of `registry.json`: 60 codes (§2) |
+| `DIAG-REG-01` | Every `code` is a row of `registry.json`: 73 codes (§2) |
 | `DIAG-ENUM-01` | Closed `severity` and `category` enumerations of §1.1 (six categories including `tir`) |
 | `DIAG-REMED-01` | Remediation shape and four grades of §1.2; only `MachineApplicable` auto-applied |
 | `DIAG-TEXT-01` | Rendered formula of §1.4 |
@@ -779,3 +812,4 @@ internal field that the target can express
 |---|---|---|---|
 | 0.0.1 | 30 December 2026 | Initial publication of the diagnostics schema (schema_version 1.0), closed severity and category enumerations, four-grade remediation applicability, additive-only registry rule, 52-code registry (syntax 19, type 20, coherence 3, budget 5, monomorphization 5) and the conformance-ID to code map for DR-LDS-O04, DR-LDS-O11, DR-LDS-O12, DR-LDS-D12 and DR-LDS-O14. | THEMIS-DIAG-REG-001 |
 | 0.0.2 | 30 December 2026 | Schema version 1.1 (MINOR additive from 1.0): mandatory `subject` key of type string or null, `category` gains `tir`, and the rendered formula of §1.4 is fixed. Registry version 0.0.2 adds the `tir` category and eight codes (TIR-18, TIR-19, TIR-20, TIR-21, TIR-22, TIR-23, TIR-CBOR-01, TIR-HASH-01), 60 codes in total (syntax 19, type 20, coherence 3, budget 5, monomorphization 5, tir 8), sorted by code. Adds the runtime-check diagnostic record shape (§5), the golden snapshot scheme, the lossless LSP 3.17 and SARIF 2.1.0 adapter mapping and round-trip rule (§6) and the fixtures under `spec/diagnostics/fixtures/` (§4). | THEMIS-DIAG-REG-001 |
+| 0.0.3 | 31 December 2026 | Additive registry change for grammar v1.1 part 1 (release set 0.0.37): adds 13 `syntax` codes (SYN-AMBIGUOUS-LIFETIME, SYN-CANCEL-TOKEN-UNDECLARED, SYN-CHILD-HANDLE-ESCAPE, SYN-LIFETIME-UNDECLARED, SYN-LOW-LEVEL-MISPLACED, SYN-MISSING-ALLOCATOR, SYN-MISSING-LIFETIME-PARAM, SYN-MISSING-SCOPE-JOIN, SYN-MISSING-SCOPE-POLICY, SYN-MISSING-SCOPE-TIMEOUT, SYN-REGION-HANDLE-OUT-OF-SCOPE, SYN-SCOPE-TIMEOUT-INVALID, SYN-TASK-OUTSIDE-SCOPE), 73 codes in total (syntax 32, type 20, coherence 3, budget 5, monomorphization 5, tir 8), sorted by code; adds §3.7 conformance-ID map; schema_version stays `1.1`, no existing code changed. | THEMIS-DIAG-REG-001 |

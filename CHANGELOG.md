@@ -25,6 +25,40 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.37] - 2026-12-31
+
+Grammar v1.1 part 1 release. The V1 grammar artifact (THEMIS-GRAMMAR-001, version 0.0.37) publishes the syntax families fixed by DR-LDS-O05 (named lifetime/region parameters, named lifetime references and restricted elision), DR-LDS-O06 (lexical region and arena blocks with an explicit allocator argument), DR-LDS-O10 (the structured scope with failure policy, timeout, cancel token, child task and join marker) and DR-LDS-D04 (two-tier atomic operations), plus the module-level `low_level` marker of THEMIS-LANG-LDS-001 section 6.3. The diagnostics schema and code registry companion artifact is republished at version 0.0.3 with 73 codes (schema_version 1.1 unchanged). No decision value or status changed: the register stays at 77 DECIDED and 1 OPEN (O-15).
+
+### Added
+
+- `spec/grammar/themis-grammar-v1.ebnf`: grammar v1.1 part 1 productions: lifetime/region parameter list `[region r, region s]` on fn, record, enum, trait, trait signature and impl declarations and `borrow r T` / `borrow r mut T` / `borrow static T` references; `arena r alloc a do ... end`; `alloc a T`; keyword-form scope `scope NAME fail_fast|collect_all timeout N milliseconds|seconds cancel TOKEN do ... task NAME do ... end ... join ... end`; `checkpoint TOKEN`; the `region` and `cancel` parameter modifiers and the `cancel` effect value; two-tier atomic operations `atomic seq|relaxed load place`, `atomic tier store place = atom` and `atomic tier cas place atom atom`; module-level `low_level do ... end`. The 13 new keywords are `low_level`, `arena`, `task`, `join`, `cancel`, `checkpoint`, `timeout`, `milliseconds`, `seconds`, `fail_fast`, `collect_all`, `static` and `Region` (84 keywords in total); the punctuation allowlist stays at 13 tokens and the 18 reserved excluded words are unchanged.
+- `spec/grammar/lexer-allowlist.json`: keyword list updated to 84 entries with the updated IDENT exclusion list and notes for the lifetime/region, allocator, scope, atomic and low-level forms.
+- `spec/grammar/canonical-format.md`: canonical rules for every new production (lifetime and region parameter order, named lifetime references, region and arena blocks, alloc expression, scope header clause order, task block, join marker, checkpoint, parameter modifiers, two-tier atomic forms, low-level block); the atomic operations bullet replaces the former `load`/`store`/`cas` forms; section 3 canonical rules added and section 6 revision row.
+- `spec/grammar/diagnostics.md`: 13 new syntax templates, 19 to 32 templates in total (SYN-MISSING-LIFETIME-PARAM, SYN-AMBIGUOUS-LIFETIME, SYN-LIFETIME-UNDECLARED, SYN-MISSING-ALLOCATOR, SYN-REGION-HANDLE-OUT-OF-SCOPE, SYN-MISSING-SCOPE-POLICY, SYN-MISSING-SCOPE-TIMEOUT, SYN-SCOPE-TIMEOUT-INVALID, SYN-MISSING-SCOPE-JOIN, SYN-TASK-OUTSIDE-SCOPE, SYN-CHILD-HANDLE-ESCAPE, SYN-LOW-LEVEL-MISPLACED, SYN-CANCEL-TOKEN-UNDECLARED); the expected sets of SYN-EXPECTED-TYPE and SYN-EXPECTED-EXPR are extended for the new type and expression forms.
+- `spec/grammar/themis-grammar-v1.md`: section 4.1 construct summary for grammar v1.1 part 1; published files table updated to 32 diagnostic templates.
+- `spec/grammar/conformance.md` section 5 and `spec/grammar/conformance.json` `grammar_v1_1_part1_plan`: positive, negative and round-trip fixture plan for the five new feature families; `conformance.json` `schema_version` 0.0.37.
+- `spec/grammar/grammar-reference.md`: updated quick reference and diagnostic template id list for the new productions and templates.
+- `spec/diagnostics/registry.json` and `spec/diagnostics/themis-diagnostics-registry.md` version 0.0.3: 13 new syntax codes, 73 codes in total (syntax 32, type 20, coherence 3, budget 5, monomorphization 5, tir 8), sorted by code, with the section 3.7 conformance-ID map for the grammar v1.1 part 1 codes; schema_version stays 1.1.
+
+### Changed
+
+- Release set 0.0.37: headers of the six specification documents, the five V1 grammar artifact documents and `conformance.json` aligned; `spec/documentation-index.md` section 1.1 and section 1.2 companion-artifact rows (grammar artifact version 0.0.37, diagnostics registry version 0.0.3), section 10 and revision history updated; public pages and `README.md` aligned.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.37 |
+| Date | 2026-12-31 |
+| Change class | PATCH (compatible, additive grammar extension) |
+| Approval | maintainer |
+
+- Release-set version: 0.0.37. Date: 2026-12-31.
+- Change class: PATCH (compatible, additive). The grammar gains new productions and 13 keywords; every previously valid program that does not use one of the new keywords as an identifier keeps its parse. The 13 punctuation tokens and 18 reserved excluded words are unchanged. The diagnostics registry adds 13 syntax codes; schema_version 1.1 is unchanged and no existing code changed.
+- Incompatible changes: none at the specification level. Implementation note: the tracked grammar conformance fixtures and the Stage A lexer/parser still target the 0.0.36 grammar; fixtures that use `arena` or the former `load`/`store`/`cas` forms as identifiers or operations are expected to be updated with the compiler work that follows this publication.
+- Deprecated or removed elements: the former atomic operation forms `load tier place`, `store tier place expr` and `cas tier place expr expr` are replaced by the `atomic` keyword prefix forms; no code in the diagnostics registry was removed or renamed.
+- Affected specification documents: `spec/grammar/themis-grammar-v1.md` (THEMIS-GRAMMAR-001), `spec/grammar/themis-grammar-v1.ebnf`, `spec/grammar/lexer-allowlist.json`, `spec/grammar/canonical-format.md` (THEMIS-GRAMMAR-CANON-001), `spec/grammar/diagnostics.md` (THEMIS-GRAMMAR-DIAG-001), `spec/grammar/conformance.md` (THEMIS-GRAMMAR-CONF-001), `spec/grammar/conformance.json`, `spec/grammar/grammar-reference.md` (THEMIS-GRAMMAR-REF-001), `spec/diagnostics/themis-diagnostics-registry.md` (THEMIS-DIAG-REG-001), `spec/diagnostics/registry.json`, `spec/documentation-index.md` (THEMIS-INDEX-001); the `Version` headers of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.37.
+
 ## [0.0.36] - 2026-12-30
 
 Documentation consistency release. The remaining `OPEN` wording for decisions that are DECIDED is replaced by the decision record and the artifact publication status across the Architecture Specification, the Versioning Policy, the Documentation Index, the Language Design Specification, the build plan, the open-decisions plan, the repository organization document and the TIR schema design draft; the decision-gate counts and the open-decisions register are refreshed for D-29 and D-30. No decision value or status changed: the register stays at 77 DECIDED and 1 OPEN (O-15).
