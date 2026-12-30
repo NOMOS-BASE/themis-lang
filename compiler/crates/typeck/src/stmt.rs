@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use themis_parser::{
-    Exportable, Expr, ExprKind, FnDecl, GenericParam, Item, LValue, Module, Place, Stmt,
-};
+use themis_parser::{Exportable, FnDecl, GenericParam, Item, LValue, Module, Place, Stmt};
 
 use crate::check::{Checker, Genv, LocalKind};
 use crate::diag;
@@ -10,41 +8,6 @@ use crate::resolve::{Lookup, ValueDef};
 use crate::ty::Ty;
 
 impl Checker {
-    pub(crate) fn check_consts(&mut self, module: &Module) {
-        for (item_idx, item) in module.items.iter().enumerate() {
-            let c = match item {
-                Item::Const(c) => c,
-                Item::Export(e) => match &e.declaration {
-                    Exportable::Const(c) => c,
-                    _ => continue,
-                },
-                _ => continue,
-            };
-            if self.local().value_owner.get(&c.name.name) != Some(&item_idx) {
-                continue;
-            }
-            let t = match self.local().values.get(&c.name.name) {
-                Some(ValueDef::Const { ty, .. }) => ty.clone(),
-                _ => Ty::Error,
-            };
-            if t != Ty::Error {
-                self.check_expr(&c.value, Some(&t), diag::C_MISMATCH);
-            } else {
-                self.check_expr(&c.value, None, diag::C_MISMATCH);
-            }
-            if !self.is_constant_expr(&c.value) {
-                self.emit(
-                    diag::C_NOT_CONSTANT,
-                    &c.value.span,
-                    vec!["literal, const reference, enum constructor, tuple/record/array of constants, or operator/if/match over constants".to_string()],
-                    Self::describe_expr(&c.value).to_string(),
-                    vec!["const initializer must be a compile-time constant expression; constant evaluation runs in a later compiler step".to_string()],
-                    vec![],
-                );
-            }
-        }
-    }
-
     pub(crate) fn check_fn_bodies(&mut self, module: &Module) {
         for (item_idx, item) in module.items.iter().enumerate() {
             let f = match item {
@@ -251,95 +214,5 @@ impl Checker {
             };
         }
         Some(self.resolve_ty(&ty))
-    }
-
-    pub(crate) fn is_constant_expr(&mut self, expr: &Expr) -> bool {
-        match &expr.kind {
-            ExprKind::Int { .. }
-            | ExprKind::Float { .. }
-            | ExprKind::String { .. }
-            | ExprKind::Bool(_)
-            | ExprKind::Unit => true,
-            ExprKind::Ident(id) => {
-                if self.lookup_local(&id.name).is_some() {
-                    return false;
-                }
-                match self.lookup_value(&id.name, &id.span) {
-                    Lookup::Found(ValueDef::Const { .. }) => true,
-                    Lookup::Found(ValueDef::Variant { payload, .. }) if payload.is_empty() => true,
-                    _ => false,
-                }
-            }
-            ExprKind::BinOp { lhs, rhs, .. } => {
-                self.is_constant_expr(lhs) && self.is_constant_expr(rhs)
-            }
-            ExprKind::Not { expr } => self.is_constant_expr(expr),
-            ExprKind::Paren { inner } => self.is_constant_expr(inner),
-            ExprKind::Tuple(elems) | ExprKind::ArrayLit(elems) => {
-                let elems = elems.clone();
-                elems.iter().all(|e| self.is_constant_expr(e))
-            }
-            ExprKind::RecordLit(fields) => {
-                let values: Vec<Expr> = fields.iter().map(|f| f.value.clone()).collect();
-                values.iter().all(|e| self.is_constant_expr(e))
-            }
-            ExprKind::If {
-                cond,
-                then_branch,
-                else_branch,
-            } => {
-                let cond = (**cond).clone();
-                let then_branch = (**then_branch).clone();
-                let else_branch = (**else_branch).clone();
-                self.is_constant_expr(&cond)
-                    && self.is_constant_expr(&then_branch)
-                    && self.is_constant_expr(&else_branch)
-            }
-            ExprKind::Match { scrutinee, arms } => {
-                let scrutinee = (**scrutinee).clone();
-                let bodies: Vec<Expr> = arms.iter().map(|a| a.body.clone()).collect();
-                self.is_constant_expr(&scrutinee) && bodies.iter().all(|b| self.is_constant_expr(b))
-            }
-            ExprKind::Call { callee, args } => {
-                let is_payload_variant = match &callee.kind {
-                    ExprKind::Ident(id) => matches!(
-                        self.lookup_value(&id.name, &id.span),
-                        Lookup::Found(ValueDef::Variant { payload, .. }) if !payload.is_empty()
-                    ),
-                    _ => false,
-                };
-                let args = args.clone();
-                is_payload_variant && args.iter().all(|a| self.is_constant_expr(a))
-            }
-            _ => false,
-        }
-    }
-
-    fn describe_expr(expr: &Expr) -> &'static str {
-        match &expr.kind {
-            ExprKind::Int { .. } => "int literal",
-            ExprKind::Float { .. } => "float literal",
-            ExprKind::String { .. } => "string literal",
-            ExprKind::Bool(_) => "bool literal",
-            ExprKind::Unit => "unit",
-            ExprKind::Ident(_) => "identifier",
-            ExprKind::BinOp { .. } => "binary operator",
-            ExprKind::Not { .. } => "not",
-            ExprKind::Move { .. } => "move",
-            ExprKind::Borrow { .. } => "borrow",
-            ExprKind::Paren { .. } => "parenthesised expression",
-            ExprKind::Tuple(_) => "tuple",
-            ExprKind::RecordLit(_) => "record literal",
-            ExprKind::ArrayLit(_) => "array literal",
-            ExprKind::If { .. } => "if expression",
-            ExprKind::Match { .. } => "match expression",
-            ExprKind::Atomic { .. } => "atomic expression",
-            ExprKind::Load { .. } => "load",
-            ExprKind::Store { .. } => "store",
-            ExprKind::Cas { .. } => "cas",
-            ExprKind::Dispatch { .. } => "dispatch",
-            ExprKind::Field { .. } => "field access",
-            ExprKind::Call { .. } => "call",
-        }
     }
 }

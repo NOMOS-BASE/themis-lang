@@ -140,6 +140,10 @@ impl Checker {
                     }
                     let genv = self.build_genv(&r.generic_params);
                     let infos = generic_param_infos(&r.generic_params);
+                    self.start_type_measurement();
+                    let _ = self.charge_type_node(&r.span);
+                    self.expansion_stack
+                        .push((r.name.name.clone(), r.span.clone()));
                     let mut fields: Vec<(String, Ty)> = Vec::new();
                     let mut first_spans: Vec<(String, Span)> = Vec::new();
                     for field in r.fields.iter() {
@@ -158,9 +162,10 @@ impl Checker {
                             continue;
                         }
                         first_spans.push((field.name.name.clone(), field.name.span.clone()));
-                        let ty = self.resolve_type(&field.ty, &genv);
+                        let ty = self.resolve_type_inner(&field.ty, &genv);
                         fields.push((field.name.name.clone(), ty));
                     }
+                    self.expansion_stack.pop();
                     self.local_mut().types.insert(
                         r.name.name.clone(),
                         TypeDef::Record(RecordDef {
@@ -178,12 +183,16 @@ impl Checker {
                     }
                     let genv = self.build_genv(&e.generic_params);
                     let infos = generic_param_infos(&e.generic_params);
+                    self.start_type_measurement();
+                    let _ = self.charge_type_node(&e.span);
+                    self.expansion_stack
+                        .push((e.name.name.clone(), e.span.clone()));
                     let mut variants: Vec<(String, Vec<Ty>, Span)> = Vec::new();
                     for v in e.variants.iter() {
                         let payload: Vec<Ty> = v
                             .payload
                             .iter()
-                            .map(|t| self.resolve_type(t, &genv))
+                            .map(|t| self.resolve_type_inner(t, &genv))
                             .collect();
                         if self.local().value_owner.get(&v.name.name) == Some(&item_idx) {
                             if let Some(ValueDef::Variant {
@@ -201,6 +210,7 @@ impl Checker {
                         }
                         variants.push((v.name.name.clone(), payload, v.span.clone()));
                     }
+                    self.expansion_stack.pop();
                     self.local_mut().types.insert(
                         e.name.name.clone(),
                         TypeDef::Enum(EnumDef {

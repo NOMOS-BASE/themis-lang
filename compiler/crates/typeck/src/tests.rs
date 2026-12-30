@@ -308,7 +308,7 @@ fn determinism_json_byte_identical() {
     let b = check(&ok_src);
     let json = document_json(&a);
     assert_eq!(json, document_json(&b));
-    assert!(json.starts_with("{\"diagnostic_codes\":["));
+    assert!(json.starts_with("{\"compile_time_budgets\":{"));
     assert!(json.contains(
         "\"modules\":[{\"generation_id\":\"1\",\"module_id\":\"themis.test.m\",\"module_name\":\"t\"}]"
     ));
@@ -323,12 +323,13 @@ fn document_json_has_alphabetical_keys() {
   end",
     );
     let json = document_json(&check(&src));
+    let idx_budgets = json.find("\"compile_time_budgets\"").unwrap();
     let idx0 = json.find("\"diagnostic_codes\"").unwrap();
     let idx1 = json.find("\"diagnostics\"").unwrap();
     let idx2 = json.find("\"modules\"").unwrap();
     let idx3 = json.find("\"ok\"").unwrap();
     let idx4 = json.find("\"schema_version\"").unwrap();
-    assert!(idx0 < idx1 && idx1 < idx2 && idx2 < idx3 && idx3 < idx4);
+    assert!(idx_budgets < idx0 && idx0 < idx1 && idx1 < idx2 && idx2 < idx3 && idx3 < idx4);
 }
 
 #[test]

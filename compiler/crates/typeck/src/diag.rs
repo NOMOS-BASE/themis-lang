@@ -29,6 +29,13 @@ pub(crate) const C_ORPHAN: &str = "COH-ORPHAN";
 pub(crate) const C_OVERLAP: &str = "COH-OVERLAP";
 pub(crate) const C_GEN_OVERLAP: &str = "COH-GEN-OVERLAP";
 
+pub(crate) const C_BUDGET_CYCLE: &str = "BUDGET-CYCLE";
+pub(crate) const C_BUDGET_DEPTH_LIMIT: &str = "BUDGET-DEPTH-LIMIT";
+pub(crate) const C_BUDGET_TYPE_LENGTH_LIMIT: &str = "BUDGET-TYPE-LENGTH-LIMIT";
+pub(crate) const C_BUDGET_FUEL_LIMIT: &str = "BUDGET-FUEL-LIMIT";
+pub(crate) const C_BUDGET_OVERRIDE_UNBOUNDED: &str = "BUDGET-OVERRIDE-UNBOUNDED";
+pub(crate) const C_MONO_OVERRIDE_UNBOUNDED: &str = "MONO-OVERRIDE-UNBOUNDED";
+
 pub(crate) const ALL_CODES: [&str; 20] = [
     C_UNKNOWN_NAME,
     C_UNKNOWN_TYPE,

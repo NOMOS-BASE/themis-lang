@@ -4,7 +4,7 @@ use crate::check::{Checker, Genv};
 use crate::diag::*;
 use crate::resolve::{Lookup, TypeDef};
 use crate::ty::{Prim, Ty};
-use themis_parser::{GenericParam, Type};
+use themis_parser::{GenericParam, Span, Type};
 
 impl Checker {
     pub(crate) fn build_genv(&mut self, params: &[GenericParam]) -> Genv {
@@ -46,7 +46,122 @@ impl Checker {
         genv
     }
 
+    /// Begins one type-expansion measurement. The recursion depth of the first
+    /// named type expanded in the measurement is 0 (stack length before push);
+    /// nested named expansions increment depth by one. Each record/enum
+    /// declaration and each type occurrence (signature, field, variant payload,
+    /// annotation) is one measurement; a record/enum declaration roots its
+    /// measurement at the declared name.
+    pub(crate) fn start_type_measurement(&mut self) {
+        self.type_len = 0;
+        self.type_halted = false;
+        self.expansion_stack.clear();
+    }
+
+    /// Deterministic type-length formula for one measurement:
+    /// - +1 for every AST type node resolved by `resolve_type_inner`
+    ///   (primitives, named types, generic argument nodes, tuple/record/array/
+    ///   slice/linear/atomic/borrow/fn nodes, and expanded record fields),
+    /// - +1 per generic parameter bound (substitution) when expanding a named
+    ///   record usage (`def.generic_params.len()`),
+    /// - +1 for the declared root named node of a record/enum declaration.
+    /// When the running count exceeds the effective `type_length` limit, emit
+    /// BUDGET-TYPE-LENGTH-LIMIT once at the node that crosses the limit and
+    /// halt the current measurement (later nodes return `Ty::Error`).
+    pub(crate) fn charge_type_node(&mut self, span: &Span) -> bool {
+        if self.type_halted {
+            return false;
+        }
+        self.type_len += 1;
+        let limit = self.budgets.type_length.value;
+        if self.type_len > limit {
+            self.emit_in(
+                "budget",
+                C_BUDGET_TYPE_LENGTH_LIMIT,
+                span,
+                vec![format!("type length within limit {}", limit)],
+                format!("type length {} exceeds limit {}", self.type_len, limit),
+                vec![
+                    "budget_kind=type_length".to_string(),
+                    format!("limit={}", limit),
+                    format!("count={}", self.type_len),
+                ],
+                Vec::new(),
+            );
+            self.type_halted = true;
+            return false;
+        }
+        true
+    }
+
+    fn check_named_cycle_and_depth(&mut self, name: &str, span: &Span) -> bool {
+        let limit = self.budgets.recursion_depth.value;
+        if let Some(first_idx) = self
+            .expansion_stack
+            .iter()
+            .position(|(stack_name, _)| stack_name == name)
+        {
+            let mut names: Vec<String> = self.expansion_stack[first_idx..]
+                .iter()
+                .map(|(stack_name, _)| stack_name.clone())
+                .collect();
+            names.push(name.to_string());
+            let cycle = names.join(" -> ");
+            let related: Vec<Span> = self.expansion_stack[first_idx..]
+                .iter()
+                .map(|(_, decl_span)| decl_span.clone())
+                .collect();
+            let count = self.expansion_stack.len() as u64;
+            self.emit_in(
+                "budget",
+                C_BUDGET_CYCLE,
+                span,
+                vec!["acyclic type expansion".to_string()],
+                format!("cycle {}", cycle),
+                vec![
+                    format!("cycle={}", cycle),
+                    "budget_kind=recursion_depth".to_string(),
+                    format!("limit={}", limit),
+                    format!("count={}", count),
+                ],
+                related,
+            );
+            return false;
+        }
+        let depth = self.expansion_stack.len() as u64;
+        if depth > limit {
+            self.emit_in(
+                "budget",
+                C_BUDGET_DEPTH_LIMIT,
+                span,
+                vec![format!("type expansion depth within limit {}", limit)],
+                format!("type expansion depth {} exceeds limit {}", depth, limit),
+                vec![
+                    "budget_kind=recursion_depth".to_string(),
+                    format!("limit={}", limit),
+                    format!("count={}", depth),
+                ],
+                Vec::new(),
+            );
+            self.type_halted = true;
+            return false;
+        }
+        true
+    }
+
     pub(crate) fn resolve_type(&mut self, ty: &Type, genv: &Genv) -> Ty {
+        self.start_type_measurement();
+        self.resolve_type_inner(ty, genv)
+    }
+
+    pub(crate) fn resolve_type_inner(&mut self, ty: &Type, genv: &Genv) -> Ty {
+        let node_span = ty.span().clone();
+        if !self.charge_type_node(&node_span) {
+            return Ty::Error;
+        }
+        if self.type_halted {
+            return Ty::Error;
+        }
         match ty {
             Type::Prim { kind, .. } => Ty::Prim(match kind {
                 themis_parser::Prim::Int => Prim::Int,
@@ -103,20 +218,24 @@ impl Checker {
                             );
                             return Ty::Error;
                         }
+                        if !self.check_named_cycle_and_depth(&name.name, &name.span) {
+                            return Ty::Error;
+                        }
+                        self.expansion_stack
+                            .push((name.name.clone(), def.span.clone()));
                         let arg_tys: Vec<Ty> = args
                             .iter()
-                            .map(|arg| self.resolve_type(arg, genv))
+                            .map(|arg| self.resolve_type_inner(arg, genv))
                             .collect();
-                        if self.expanding_records.contains(&name.name) {
-                            self.emit_one(
-                                C_UNKNOWN_TYPE,
-                                &name.span,
-                                vec!["non-recursive record type".to_string()],
-                                name.name.clone(),
-                                "recursive record types are not supported by structural record normalisation in V1",
-                                vec![],
-                            );
+                        if self.type_halted {
+                            self.expansion_stack.pop();
                             return Ty::Error;
+                        }
+                        for _ in 0..def.generic_params.len() {
+                            if !self.charge_type_node(span) {
+                                self.expansion_stack.pop();
+                                return Ty::Error;
+                            }
                         }
                         let ext = genv.extend(
                             def.generic_params.iter().map(|p| p.name.clone()).collect(),
@@ -126,7 +245,6 @@ impl Checker {
                                 .map(|(p, t)| (p.name.clone(), t))
                                 .collect(),
                         );
-                        self.expanding_records.push(name.name.clone());
                         let mut fields: Vec<(String, Ty)> = Vec::new();
                         if def.fields_ast.is_empty() {
                             fields = def.fields.clone();
@@ -148,12 +266,16 @@ impl Checker {
                                 }
                                 first_spans
                                     .push((field.name.name.clone(), field.name.span.clone()));
-                                let fty = self.resolve_type(&field.ty, &ext);
+                                let fty = self.resolve_type_inner(&field.ty, &ext);
                                 fields.push((field.name.name.clone(), fty));
                             }
                         }
-                        self.expanding_records.pop();
-                        Ty::Record(fields)
+                        self.expansion_stack.pop();
+                        if self.type_halted {
+                            Ty::Error
+                        } else {
+                            Ty::Record(fields)
+                        }
                     }
                     TypeDef::Enum(def) => {
                         if args.len() != def.generic_params.len() {
@@ -167,10 +289,19 @@ impl Checker {
                             );
                             return Ty::Error;
                         }
+                        if !self.check_named_cycle_and_depth(&name.name, &name.span) {
+                            return Ty::Error;
+                        }
+                        self.expansion_stack
+                            .push((name.name.clone(), def.span.clone()));
                         let arg_tys: Vec<Ty> = args
                             .iter()
-                            .map(|arg| self.resolve_type(arg, genv))
+                            .map(|arg| self.resolve_type_inner(arg, genv))
                             .collect();
+                        self.expansion_stack.pop();
+                        if self.type_halted {
+                            return Ty::Error;
+                        }
                         Ty::Enum {
                             name: name.name.clone(),
                             args: arg_tys,
@@ -192,7 +323,7 @@ impl Checker {
             Type::Tuple { elems, .. } => Ty::Tuple(
                 elems
                     .iter()
-                    .map(|elem| self.resolve_type(elem, genv))
+                    .map(|elem| self.resolve_type_inner(elem, genv))
                     .collect(),
             ),
             Type::Record { fields, .. } => {
@@ -213,7 +344,7 @@ impl Checker {
                         continue;
                     }
                     first_spans.push((field.name.name.clone(), field.name.span.clone()));
-                    let fty = self.resolve_type(&field.ty, genv);
+                    let fty = self.resolve_type_inner(&field.ty, genv);
                     resolved.push((field.name.name.clone(), fty));
                 }
                 Ty::Record(resolved)
@@ -237,12 +368,16 @@ impl Checker {
                     );
                     return Ty::Array(Box::new(Ty::Error), 0);
                 };
-                let elem_ty = self.resolve_type(elem, genv);
+                let elem_ty = self.resolve_type_inner(elem, genv);
                 Ty::Array(Box::new(elem_ty), n)
             }
-            Type::Slice { elem, .. } => Ty::Slice(Box::new(self.resolve_type(elem, genv))),
-            Type::Linear { inner, .. } => Ty::Linear(Box::new(self.resolve_type(inner, genv))),
-            Type::Atomic { inner, .. } => Ty::Atomic(Box::new(self.resolve_type(inner, genv))),
+            Type::Slice { elem, .. } => Ty::Slice(Box::new(self.resolve_type_inner(elem, genv))),
+            Type::Linear { inner, .. } => {
+                Ty::Linear(Box::new(self.resolve_type_inner(inner, genv)))
+            }
+            Type::Atomic { inner, .. } => {
+                Ty::Atomic(Box::new(self.resolve_type_inner(inner, genv)))
+            }
             Type::Borrow {
                 region,
                 mutable,
@@ -251,11 +386,14 @@ impl Checker {
             } => Ty::Borrow {
                 region: region.name.clone(),
                 mutable: *mutable,
-                target: Box::new(self.resolve_type(target, genv)),
+                target: Box::new(self.resolve_type_inner(target, genv)),
             },
             Type::Fn { params, ret, .. } => Ty::Fn {
-                params: params.iter().map(|p| self.resolve_type(p, genv)).collect(),
-                ret: Box::new(self.resolve_type(ret, genv)),
+                params: params
+                    .iter()
+                    .map(|p| self.resolve_type_inner(p, genv))
+                    .collect(),
+                ret: Box::new(self.resolve_type_inner(ret, genv)),
             },
         }
     }

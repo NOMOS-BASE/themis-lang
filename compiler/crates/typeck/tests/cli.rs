@@ -39,7 +39,7 @@ fn cli_json_positive_exit_zero() {
     let trimmed = stdout.trim_end();
     assert!(output.status.success());
     assert_eq!(stdout.lines().count(), 1);
-    assert!(trimmed.starts_with("{\"diagnostic_codes\":[]"));
+    assert!(trimmed.starts_with("{\"compile_time_budgets\":{"));
     assert!(trimmed.contains("\"ok\":true"));
     assert!(trimmed.contains(
         "\"modules\":[{\"generation_id\":\"1\",\"module_id\":\"themis.test.cli\",\"module_name\":\"cli\"}]"
@@ -170,4 +170,107 @@ fn cli_plain_output_on_error() {
     assert!(combined.contains("TYP-RETURN-MISMATCH"));
     assert!(combined.contains("error"));
     fs::remove_file(path).ok();
+}
+
+const CONST_CYCLE: &str = "module cli id \"themis.test.cli\" generation 1 aliasing tree_borrows do\n  const a: Int = b budget 100\n  const b: Int = a budget 100\nend\n";
+
+const NESTED_TYPES: &str = "module cli id \"themis.test.cli\" generation 1 aliasing tree_borrows do\n  record r0 { next: r1 }\n  record r1 { next: r2 }\n  record r2 { next: r3 }\n  record r3 { value: Int }\n  fn f (p: r0) -> Int effects none do\n    ret 1\n  end\nend\n";
+
+#[test]
+fn cli_const_cycle_json_reports_budget_cycle() {
+    let path = write_temp("const-cycle", CONST_CYCLE);
+    let output = run(&["--json", "--check", path.to_str().unwrap()]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(stdout.contains("\"ok\":false"));
+    assert!(stdout.contains("BUDGET-CYCLE"));
+    assert!(stdout.contains("cycle=a -> b -> a"));
+    assert!(stdout.contains("\"category\":\"budget\""));
+    fs::remove_file(path).ok();
+}
+
+#[test]
+fn cli_profile_depth_limit_json() {
+    let source = write_temp("nested-depth", NESTED_TYPES);
+    let profile = write_temp(
+        "profile-depth",
+        "{\"compile_time_budgets\":{\"recursion_depth\":2}}",
+    );
+    let output = run(&[
+        "--json",
+        "--check",
+        "--profile",
+        profile.to_str().unwrap(),
+        source.to_str().unwrap(),
+    ]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(stdout.contains("BUDGET-DEPTH-LIMIT"));
+    assert!(stdout.contains("budget_kind=recursion_depth"));
+    assert!(stdout.contains("limit=2"));
+    assert!(stdout.contains("count=3"));
+    fs::remove_file(source).ok();
+    fs::remove_file(profile).ok();
+}
+
+#[test]
+fn cli_profile_raise_recursion_ok_and_metadata() {
+    let source = write_temp("nested-raise", NESTED_TYPES);
+    let profile = write_temp(
+        "profile-raise",
+        "{\"compile_time_budgets\":{\"recursion_depth\":256}}",
+    );
+    let output = run(&[
+        "--json",
+        "--check",
+        "--profile",
+        profile.to_str().unwrap(),
+        source.to_str().unwrap(),
+    ]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success());
+    assert!(stdout.contains("\"ok\":true"));
+    assert!(stdout.contains("\"source\":\"build_profile\""));
+    assert!(stdout.contains("\"recursion_depth\":{\"limit\":256,\"source\":\"build_profile\"}"));
+    fs::remove_file(source).ok();
+    fs::remove_file(profile).ok();
+}
+
+#[test]
+fn cli_profile_null_override_rejected() {
+    let source = write_temp("profile-null-source", VALID);
+    let profile = write_temp(
+        "profile-null",
+        "{\"compile_time_budgets\":{\"recursion_depth\":null}}",
+    );
+    let output = run(&[
+        "--json",
+        "--check",
+        "--profile",
+        profile.to_str().unwrap(),
+        source.to_str().unwrap(),
+    ]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(stdout.contains("\"ok\":false"));
+    assert!(stdout.contains("BUDGET-OVERRIDE-UNBOUNDED"));
+    assert!(stdout.contains("\"modules\":[]"));
+    fs::remove_file(source).ok();
+    fs::remove_file(profile).ok();
+}
+
+#[test]
+fn cli_profile_missing_or_unreadable_exit_two() {
+    let missing_arg = run(&["--profile"]);
+    assert_eq!(missing_arg.status.code(), Some(2));
+
+    let source = write_temp("profile-unreadable-source", VALID);
+    let missing_profile = temp_path("does-not-exist-profile");
+    let unreadable = run(&[
+        "--profile",
+        missing_profile.to_str().unwrap(),
+        source.to_str().unwrap(),
+    ]);
+    assert_eq!(unreadable.status.code(), Some(2));
+    fs::remove_file(source).ok();
 }

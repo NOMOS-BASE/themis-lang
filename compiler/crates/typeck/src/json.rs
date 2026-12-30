@@ -2,15 +2,37 @@
 
 use themis_parser::json::{stringify as stringify_json, Json};
 
+use crate::budget::{CompileTimeBudgets, Limit};
 use crate::CheckResult;
 
 fn quote(value: &str) -> String {
     stringify_json(&Json::Str(value.to_string()))
 }
 
+fn push_limit(out: &mut String, name: &str, limit: &Limit) {
+    out.push('"');
+    out.push_str(name);
+    out.push_str("\":{\"limit\":");
+    out.push_str(&limit.value.to_string());
+    out.push_str(",\"source\":");
+    out.push_str(&quote(limit.source.as_str()));
+    out.push('}');
+}
+
+fn push_budgets(out: &mut String, budgets: &CompileTimeBudgets) {
+    out.push_str("{\"compile_time_budgets\":{");
+    push_limit(out, "const_eval_fuel", &budgets.const_eval_fuel);
+    out.push(',');
+    push_limit(out, "recursion_depth", &budgets.recursion_depth);
+    out.push(',');
+    push_limit(out, "type_length", &budgets.type_length);
+    out.push('}');
+}
+
 pub fn document_json(result: &CheckResult) -> String {
     let mut out = String::new();
-    out.push_str("{\"diagnostic_codes\":[");
+    push_budgets(&mut out, &result.compile_time_budgets);
+    out.push_str(",\"diagnostic_codes\":[");
     for (index, code) in result.diagnostic_codes.iter().enumerate() {
         if index > 0 {
             out.push(',');

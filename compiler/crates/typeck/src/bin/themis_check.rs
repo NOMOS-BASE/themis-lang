@@ -1,27 +1,36 @@
 // SPDX-License-Identifier: Apache-2.0
 #![forbid(unsafe_code)]
 
-//! `themis-check [--json] [--check] FILE...`.
+//! `themis-check [--json] [--check] [--profile FILE] FILE...`.
 
 use std::env;
 use std::fs;
 use std::io::{self, Read};
 use std::process::exit;
 
-use themis_typeck::{check_sources, document_json};
+use themis_typeck::{check_sources_with_profile, document_json};
 
-const HELP: &str = "usage: themis-check [--json] [--check] FILE...
-       themis-check [--json] [--check] -";
+const HELP: &str = "usage: themis-check [--json] [--check] [--profile FILE] FILE...
+       themis-check [--json] [--check] [--profile FILE] -";
 
 fn main() {
     let mut json_mode = false;
     let mut check = false;
+    let mut profile_path: Option<String> = None;
     let mut paths: Vec<String> = Vec::new();
     let mut args = env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--json" => json_mode = true,
             "--check" => check = true,
+            "--profile" => match args.next() {
+                Some(path) => profile_path = Some(path),
+                None => {
+                    eprintln!("themis-check: --profile requires a file argument");
+                    eprintln!("{}", HELP);
+                    exit(2);
+                }
+            },
             "-h" | "--help" => {
                 println!("{}", HELP);
                 return;
@@ -57,7 +66,22 @@ fn main() {
         }
     }
 
-    let result = check_sources(&sources);
+    let profile: Option<(String, String)> = match profile_path {
+        Some(path) => match fs::read_to_string(&path) {
+            Ok(text) => Some((path, text)),
+            Err(error) => {
+                eprintln!("themis-check: cannot read {}: {}", path, error);
+                exit(2);
+            }
+        },
+        None => None,
+    };
+    let result = check_sources_with_profile(
+        &sources,
+        profile
+            .as_ref()
+            .map(|(file, text)| (file.as_str(), text.as_str())),
+    );
 
     if json_mode {
         println!("{}", document_json(&result));

@@ -1,13 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use themis_parser::{Diagnostic, Ident, Module, Span};
+use std::collections::HashMap;
 
+use themis_parser::{Diagnostic, Exportable, Ident, Item, Module, Span};
+
+use crate::budget::{CompileTimeBudgets, ConstValue};
 use crate::coherence::ImplEntry;
 use crate::diag;
 use crate::infer::{Infer, UnifyError};
 use crate::resolve::{Lookup, ModuleNs, TypeDef, ValueDef};
 use crate::ty::{type_text, Ty};
 use crate::ImplSelectionEntry;
+
+#[derive(Debug, Clone)]
+pub(crate) struct ConstInfo {
+    pub value: themis_parser::Expr,
+    pub budget: String,
+    pub decl_span: Span,
+}
 
 #[derive(Debug, Clone)]
 pub(crate) struct LocalBinding {
@@ -76,11 +86,20 @@ pub(crate) struct Checker {
     pub infer: Infer,
     pub scopes: Vec<Vec<(String, LocalBinding)>>,
     pub return_ty: Option<Ty>,
-    pub expanding_records: Vec<String>,
+    pub budgets: CompileTimeBudgets,
+    pub expansion_stack: Vec<(String, Span)>,
+    pub type_len: u64,
+    pub type_halted: bool,
+    pub const_infos: Vec<HashMap<String, ConstInfo>>,
+    pub const_values: HashMap<(usize, String), Option<ConstValue>>,
+    pub const_stack: Vec<(usize, String, Span)>,
     pub current_genv: Genv,
 }
 
-pub(crate) fn check_build_impl(input: &[(String, Module)]) -> crate::CheckResult {
+pub(crate) fn check_build_impl(
+    input: &[(String, Module)],
+    budgets: CompileTimeBudgets,
+) -> crate::CheckResult {
     let mut modules: Vec<(String, Module)> = input.to_vec();
     modules.sort_by(|left, right| {
         (
@@ -104,7 +123,7 @@ pub(crate) fn check_build_impl(input: &[(String, Module)]) -> crate::CheckResult
             module_name: module.name.name.clone(),
         })
         .collect();
-    let mut checker = Checker::new(&modules);
+    let mut checker = Checker::new(&modules, budgets);
     let count = modules.len();
 
     // Known limitation: a cross-module reference to a record placeholder that
@@ -133,17 +152,45 @@ pub(crate) fn check_build_impl(input: &[(String, Module)]) -> crate::CheckResult
     );
     for index in 0..count {
         checker.begin_module(index);
-        checker.check_consts(&modules[index].1);
+        checker.check_const_exprs(&modules[index].1);
+    }
+    for index in 0..count {
+        checker.begin_module(index);
+        checker.evaluate_consts(&modules[index].1);
     }
     for index in 0..count {
         checker.begin_module(index);
         checker.check_fn_bodies(&modules[index].1);
     }
-    crate::finalize(checker.diags, module_infos, checker.selection)
+    crate::finalize(checker.diags, module_infos, checker.selection, budgets)
 }
 
 impl Checker {
-    pub(crate) fn new(modules: &[(String, Module)]) -> Checker {
+    pub(crate) fn new(modules: &[(String, Module)], budgets: CompileTimeBudgets) -> Checker {
+        let const_infos: Vec<HashMap<String, ConstInfo>> = modules
+            .iter()
+            .map(|(_, module)| {
+                let mut map: HashMap<String, ConstInfo> = HashMap::new();
+                for item in module.items.iter() {
+                    let c = match item {
+                        Item::Const(c) => Some(c),
+                        Item::Export(export) => match &export.declaration {
+                            Exportable::Const(c) => Some(c),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    if let Some(c) = c {
+                        map.entry(c.name.name.clone()).or_insert_with(|| ConstInfo {
+                            value: c.value.clone(),
+                            budget: c.budget.name.clone(),
+                            decl_span: c.span.clone(),
+                        });
+                    }
+                }
+                map
+            })
+            .collect();
         let ns: Vec<ModuleNs> = modules
             .iter()
             .map(|(_, module)| ModuleNs {
@@ -162,7 +209,13 @@ impl Checker {
             infer: Infer::new(),
             scopes: Vec::new(),
             return_ty: None,
-            expanding_records: Vec::new(),
+            budgets,
+            expansion_stack: Vec::new(),
+            type_len: 0,
+            type_halted: false,
+            const_infos,
+            const_values: HashMap::new(),
+            const_stack: Vec::new(),
             current_genv: Genv::default(),
         }
     }
@@ -171,7 +224,9 @@ impl Checker {
         self.module_idx = index;
         self.scopes.clear();
         self.return_ty = None;
-        self.expanding_records.clear();
+        self.expansion_stack.clear();
+        self.type_len = 0;
+        self.type_halted = false;
         self.current_genv = Genv::default();
     }
 

@@ -7,9 +7,11 @@ use std::collections::BTreeSet;
 
 use themis_parser::{Diagnostic, Module};
 
+pub mod budget;
 mod call;
 mod check;
 pub mod coherence;
+mod consteval;
 mod diag;
 mod expr;
 mod infer;
@@ -24,10 +26,16 @@ mod tyresolve;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_budget;
+#[cfg(test)]
 mod tests_coherence;
 #[cfg(test)]
 mod tests_positive;
 
+pub use budget::{
+    parse_build_profile, BuildProfile, CompileTimeBudgets, ConstValue, Limit, LimitSource,
+    MonomorphizationCaps,
+};
 pub use coherence::{check_generation_coherence, ImplHead};
 pub use json::document_json;
 pub use ty::{type_text, Prim, Ty};
@@ -55,13 +63,35 @@ pub struct CheckResult {
     pub diagnostic_codes: Vec<String>,
     pub modules: Vec<ModuleInfo>,
     pub impl_selection: Vec<ImplSelectionEntry>,
+    pub compile_time_budgets: CompileTimeBudgets,
 }
 
 pub fn check_build(modules: &[(String, Module)]) -> CheckResult {
-    check::check_build_impl(modules)
+    check::check_build_impl(modules, CompileTimeBudgets::default())
 }
 
 pub fn check_sources(sources: &[(String, String)]) -> CheckResult {
+    check_sources_with_profile(sources, None)
+}
+
+pub fn check_sources_with_profile(
+    sources: &[(String, String)],
+    profile: Option<(&str, &str)>,
+) -> CheckResult {
+    let budgets = match profile {
+        Some((file, text)) => match parse_build_profile(file, text) {
+            Ok(profile) => profile.budgets,
+            Err(diagnostics) => {
+                return finalize(
+                    diagnostics,
+                    Vec::new(),
+                    Vec::new(),
+                    CompileTimeBudgets::default(),
+                );
+            }
+        },
+        None => CompileTimeBudgets::default(),
+    };
     let mut diagnostics: Vec<Diagnostic> = Vec::new();
     let mut parsed_pairs: Vec<(String, Module)> = Vec::new();
     let mut failed = false;
@@ -76,13 +106,21 @@ pub fn check_sources(sources: &[(String, String)]) -> CheckResult {
         }
     }
     if failed || !diagnostics.is_empty() {
-        return finalize(diagnostics, Vec::new(), Vec::new());
+        return finalize(diagnostics, Vec::new(), Vec::new(), budgets);
     }
-    check_build(&parsed_pairs)
+    check::check_build_impl(&parsed_pairs, budgets)
 }
 
 pub fn check_source(file: &str, source: &str) -> CheckResult {
-    check_sources(&[(file.to_string(), source.to_string())])
+    check_source_with_profile(file, source, None)
+}
+
+pub fn check_source_with_profile(
+    file: &str,
+    source: &str,
+    profile: Option<(&str, &str)>,
+) -> CheckResult {
+    check_sources_with_profile(&[(file.to_string(), source.to_string())], profile)
 }
 
 pub fn check_module(module: &Module) -> CheckResult {
@@ -93,6 +131,7 @@ pub(crate) fn finalize(
     mut diagnostics: Vec<Diagnostic>,
     mut modules: Vec<ModuleInfo>,
     mut impl_selection: Vec<ImplSelectionEntry>,
+    compile_time_budgets: CompileTimeBudgets,
 ) -> CheckResult {
     diagnostics.sort_by(|left, right| {
         (
@@ -134,5 +173,6 @@ pub(crate) fn finalize(
         diagnostics,
         modules,
         impl_selection,
+        compile_time_budgets,
     }
 }
