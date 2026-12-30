@@ -1,0 +1,6 @@
+module m id "themis.ty.positive.tuple_types" generation 1 aliasing tree_borrows do
+  fn f (p: (Int, Bool)) -> (Int, Bool) effects none do
+    let q: (Int, Bool) = (1, true)
+    ret q
+  end
+end

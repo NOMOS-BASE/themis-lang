@@ -1,0 +1,8 @@
+module m id "themis.ty.mono.cycle_self_expanding" generation 1 aliasing tree_borrows do
+  fn again[t] (x: t) -> t effects none do
+    ret again(x)
+  end
+  fn start () -> Int effects none do
+    ret again(1)
+  end
+end

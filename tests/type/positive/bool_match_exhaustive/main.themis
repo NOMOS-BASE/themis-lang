@@ -1,0 +1,5 @@
+module m id "themis.ty.positive.bool_match_exhaustive" generation 1 aliasing tree_borrows do
+  fn f (b: Bool) -> Int effects none do
+    ret match b { true -> 1, false -> 0 }
+  end
+end

@@ -1,0 +1,5 @@
+module a id "themis.ty.coherence.orphan_a" generation 1 aliasing tree_borrows do
+  trait stamp do
+  end
+  record card { n: Int }
+end

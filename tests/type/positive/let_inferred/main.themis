@@ -1,0 +1,8 @@
+module m id "themis.ty.positive.let_inferred" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let a = 1
+    let b = a add 1
+    let xs = array(1, 2, 3)
+    ret b
+  end
+end

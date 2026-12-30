@@ -1,0 +1,10 @@
+module m id "themis.ty.mono.two" generation 1 aliasing tree_borrows do
+  fn echo[t] (x: t) -> t effects none do
+    ret x
+  end
+  fn start () -> Int effects none do
+    let a: Int = echo(1)
+    let b: Bool = echo(true)
+    ret a
+  end
+end

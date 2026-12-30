@@ -1,0 +1,7 @@
+{
+  "codes": [],
+  "ok": true,
+  "selection": {
+    "stamp record { n: Int }": "themis.ty.coherence.local_type_b/impl#0@2"
+  }
+}

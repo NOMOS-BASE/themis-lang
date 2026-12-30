@@ -1,0 +1,9 @@
+module m id "themis.ty.budget.override_raise_ok" generation 1 aliasing tree_borrows do
+  record r0 { next: r1 }
+  record r1 { next: r2 }
+  record r2 { next: r3 }
+  record r3 { value: Int }
+  fn f (p: r0) -> Int effects none do
+    ret 1
+  end
+end

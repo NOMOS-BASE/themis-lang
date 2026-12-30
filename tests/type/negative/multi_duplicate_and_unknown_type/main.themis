@@ -1,0 +1,11 @@
+module m id "themis.ty.negative.multi_duplicate_and_unknown_type" generation 1 aliasing tree_borrows do
+  fn same () -> Int effects none do
+    ret 1
+  end
+  fn same () -> Int effects none do
+    ret 2
+  end
+  fn g (x: ghost) -> Int effects none do
+    ret 3
+  end
+end

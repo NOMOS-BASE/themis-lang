@@ -1,0 +1,5 @@
+module m id "themis.ty.negative.typ_unknown_type" generation 1 aliasing tree_borrows do
+  fn f (x: ghost) -> Int effects none do
+    ret 1
+  end
+end

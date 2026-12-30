@@ -1,0 +1,8 @@
+module m id "themis.ty.negative.typ_arity_mismatch" generation 1 aliasing tree_borrows do
+  fn g (a: Int) -> Int effects none do
+    ret a
+  end
+  fn f () -> Int effects none do
+    ret g(1, 2)
+  end
+end

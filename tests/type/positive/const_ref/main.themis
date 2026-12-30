@@ -1,0 +1,7 @@
+module m id "themis.ty.positive.const_ref" generation 1 aliasing tree_borrows do
+  const base: Int = 10 budget 20
+  const total: Int = base add 1 budget 20
+  fn f (n: Int) -> Int effects none do
+    ret n add total
+  end
+end

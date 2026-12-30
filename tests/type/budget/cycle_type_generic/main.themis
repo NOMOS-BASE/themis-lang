@@ -1,0 +1,4 @@
+module m id "themis.ty.budget.cycle_type_generic" generation 1 aliasing tree_borrows do
+  record box[t] { item: t }
+  record wrap { inner: box<wrap> }
+end

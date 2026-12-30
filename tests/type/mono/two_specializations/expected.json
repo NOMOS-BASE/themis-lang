@@ -1,0 +1,8 @@
+{
+  "codes": [],
+  "ok": true,
+  "specializations": [
+    "themis.ty.mono.two/fn#0[Bool]",
+    "themis.ty.mono.two/fn#0[Int]"
+  ]
+}

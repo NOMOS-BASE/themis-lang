@@ -1,0 +1,5 @@
+module m id "themis.ty.negative.typ_export_invalid" generation 1 aliasing tree_borrows do
+  export version 0 fn f () -> Int effects none do
+    ret 1
+  end
+end

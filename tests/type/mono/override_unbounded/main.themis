@@ -1,0 +1,5 @@
+module m id "themis.ty.mono.override_unbounded" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    ret 1
+  end
+end

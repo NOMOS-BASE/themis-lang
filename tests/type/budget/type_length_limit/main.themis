@@ -1,0 +1,6 @@
+module m id "themis.ty.budget.type_length_limit" generation 1 aliasing tree_borrows do
+  record pair { a: Int, b: Int }
+  fn f (p: pair) -> Int effects none do
+    ret p.a
+  end
+end

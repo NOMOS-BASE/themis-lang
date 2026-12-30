@@ -1,0 +1,3 @@
+module m id "themis.ty.negative.typ_const_overflow" generation 1 aliasing tree_borrows do
+  const c: Int = 9223372036854775807 add 1 budget 100
+end

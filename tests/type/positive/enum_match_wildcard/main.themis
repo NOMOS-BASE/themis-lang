@@ -1,0 +1,6 @@
+module m id "themis.ty.positive.enum_match_wildcard" generation 1 aliasing tree_borrows do
+  enum mode { on, off, auto }
+  fn f (m: mode) -> Int effects none do
+    ret match m { on -> 1, _ -> 0 }
+  end
+end

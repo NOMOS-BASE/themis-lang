@@ -1,0 +1,4 @@
+module b id "themis.ty.coherence.orphan_bl_b" generation 1 aliasing tree_borrows do
+  impl [t] stamp for t do
+  end
+end

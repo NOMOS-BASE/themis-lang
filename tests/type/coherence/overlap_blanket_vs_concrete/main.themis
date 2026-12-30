@@ -1,0 +1,9 @@
+module m id "themis.ty.coherence.overlap_blanket_vs_concrete" generation 1 aliasing tree_borrows do
+  trait stamp do
+  end
+  record card { n: Int }
+  impl [t] stamp for t do
+  end
+  impl stamp for card do
+  end
+end

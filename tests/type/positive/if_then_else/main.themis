@@ -1,0 +1,5 @@
+module m id "themis.ty.positive.if_then_else" generation 1 aliasing tree_borrows do
+  fn f (n: Int) -> Int effects none do
+    ret if n lt 0 then 0 sub n else n
+  end
+end

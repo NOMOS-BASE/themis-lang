@@ -1,0 +1,7 @@
+module m id "themis.ty.negative.multi_operator_and_not_callable" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let x: Int = 1
+    let y: Int = x(1)
+    ret true add 1
+  end
+end

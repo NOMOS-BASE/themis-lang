@@ -1,0 +1,4 @@
+module m id "themis.ty.budget.cycle_const" generation 1 aliasing tree_borrows do
+  const a: Int = b budget 100
+  const b: Int = a budget 100
+end

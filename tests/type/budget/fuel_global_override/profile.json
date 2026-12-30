@@ -1,0 +1,5 @@
+{
+  "compile_time_budgets": {
+    "const_eval_fuel": 3
+  }
+}

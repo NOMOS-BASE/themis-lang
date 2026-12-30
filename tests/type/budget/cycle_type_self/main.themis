@@ -1,0 +1,3 @@
+module m id "themis.ty.budget.cycle_type_self" generation 1 aliasing tree_borrows do
+  record node { next: node }
+end

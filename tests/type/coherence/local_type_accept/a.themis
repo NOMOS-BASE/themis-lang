@@ -1,0 +1,4 @@
+module a id "themis.ty.coherence.local_type_a" generation 1 aliasing tree_borrows do
+  trait stamp do
+  end
+end

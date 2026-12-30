@@ -1,0 +1,8 @@
+module m id "themis.ty.positive.capability_grant" generation 1 aliasing tree_borrows do
+  capability cap_a
+  capability cap_b
+  grant cap_a at boundary edge
+  fn f () -> Int effects none do
+    ret 1
+  end
+end

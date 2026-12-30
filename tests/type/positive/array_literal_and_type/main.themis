@@ -1,0 +1,7 @@
+module m id "themis.ty.positive.array_literal_and_type" generation 1 aliasing tree_borrows do
+  fn f (xs: array Int 3) -> Int effects none do
+    let ys: array Int 3 = array(1, 2, 3)
+    let zs = array(4, 5)
+    ret 1
+  end
+end

@@ -1,0 +1,6 @@
+module m id "themis.ty.negative.typ_unresolved_inference" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let ys = array()
+    ret 1
+  end
+end

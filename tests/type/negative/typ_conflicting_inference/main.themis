@@ -1,0 +1,8 @@
+module m id "themis.ty.negative.typ_conflicting_inference" generation 1 aliasing tree_borrows do
+  fn pair[t] (a: t, b: t) -> t effects none do
+    ret a
+  end
+  fn f () -> Int effects none do
+    ret pair(1, true)
+  end
+end

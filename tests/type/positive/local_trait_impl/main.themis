@@ -1,0 +1,10 @@
+module m id "themis.ty.positive.local_trait_impl" generation 1 aliasing tree_borrows do
+  trait stamp do
+  end
+  record card { n: Int }
+  impl stamp for card do
+  end
+  fn f (c: card) -> Int effects none do
+    ret c.n
+  end
+end

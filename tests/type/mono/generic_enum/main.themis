@@ -1,0 +1,6 @@
+module m id "themis.ty.mono.enum" generation 1 aliasing tree_borrows do
+  enum opt[t] { nil, just(t) }
+  fn make () -> opt<Int> effects none do
+    ret just(1)
+  end
+end

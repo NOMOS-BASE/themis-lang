@@ -1,0 +1,6 @@
+module m id "themis.ty.negative.typ_implicit_int_to_float" generation 1 aliasing tree_borrows do
+  fn f () -> Float effects none do
+    let x: Float = 1
+    ret x
+  end
+end

@@ -1,0 +1,7 @@
+module m id "themis.ty.negative.multi_unknown_name_and_field" generation 1 aliasing tree_borrows do
+  record r { a: Int }
+  fn f (x: r) -> Int effects none do
+    let y: Int = x.b
+    ret missing
+  end
+end

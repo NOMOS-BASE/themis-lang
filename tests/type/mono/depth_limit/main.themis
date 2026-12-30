@@ -1,0 +1,14 @@
+module m id "themis.ty.mono.depth_limit" generation 1 aliasing tree_borrows do
+  fn f[t] (x: t) -> t effects none do
+    ret g(x)
+  end
+  fn g[t] (x: t) -> t effects none do
+    ret h(x)
+  end
+  fn h[t] (x: t) -> t effects none do
+    ret x
+  end
+  fn start () -> Int effects none do
+    ret f(1)
+  end
+end

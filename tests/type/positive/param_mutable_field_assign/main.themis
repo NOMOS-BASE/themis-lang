@@ -1,0 +1,7 @@
+module m id "themis.ty.positive.param_mutable_field_assign" generation 1 aliasing tree_borrows do
+  record pt { x: Int }
+  fn bump (p: pt) -> Int effects none do
+    p.x = p.x add 1
+    ret p.x
+  end
+end

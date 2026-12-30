@@ -1,0 +1,10 @@
+module m id "themis.ty.positive.scope_nested_shadowing" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let a: Int = 1
+    scope s do
+      let a: Bool = true
+      let b: Int = 2
+    end
+    ret a
+  end
+end

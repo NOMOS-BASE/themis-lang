@@ -1,0 +1,7 @@
+module m id "themis.ty.positive.generic_record" generation 1 aliasing tree_borrows do
+  record box[t] { v: t, tag: Text }
+  fn f (b: box<Int>) -> Int effects none do
+    let c: box<Int> = { v: b.v add 1, tag: "x" }
+    ret c.v
+  end
+end

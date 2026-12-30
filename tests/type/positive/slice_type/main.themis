@@ -1,0 +1,5 @@
+module m id "themis.ty.positive.slice_type" generation 1 aliasing tree_borrows do
+  fn f (s: slice Int) -> Int effects none do
+    ret 1
+  end
+end

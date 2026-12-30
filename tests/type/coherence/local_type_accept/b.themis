@@ -1,0 +1,5 @@
+module b id "themis.ty.coherence.local_type_b" generation 2 aliasing tree_borrows do
+  record card { n: Int }
+  impl stamp for card do
+  end
+end

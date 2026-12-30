@@ -1,0 +1,6 @@
+module m id "themis.ty.mono.record" generation 1 aliasing tree_borrows do
+  record box[t] { v: t }
+  fn get (b: box<Int>) -> Int effects none do
+    ret b.v
+  end
+end

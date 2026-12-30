@@ -1,0 +1,11 @@
+module m id "themis.ty.positive.fn_type_value_arg" generation 1 aliasing tree_borrows do
+  fn inc (n: Int) -> Int effects none do
+    ret n add 1
+  end
+  fn apply (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    ret f(x)
+  end
+  fn g () -> Int effects none do
+    ret apply(inc, 5)
+  end
+end

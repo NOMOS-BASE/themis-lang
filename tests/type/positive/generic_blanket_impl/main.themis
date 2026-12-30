@@ -1,0 +1,15 @@
+module m id "themis.ty.positive.generic_blanket_impl" generation 1 aliasing tree_borrows do
+  record card { n: Int }
+  trait stamp [t] do
+    fn stamp (item: t) -> Int effects none
+    fn describe () -> Text effects none
+  end
+  impl [t] stamp for t do
+    fn stamp (item: t) -> Int effects none do
+      ret 1
+    end
+    fn describe () -> Text effects none do
+      ret "x"
+    end
+  end
+end

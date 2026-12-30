@@ -1,0 +1,12 @@
+module m id "themis.ty.positive.generic_bound_blanket" generation 1 aliasing tree_borrows do
+  trait stamp do
+  end
+  impl [t] stamp for t do
+  end
+  fn mark[x: stamp] (v: x) -> Int effects none do
+    ret 1
+  end
+  fn use_it () -> Int effects none do
+    ret mark(1)
+  end
+end

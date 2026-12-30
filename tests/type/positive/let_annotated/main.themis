@@ -1,0 +1,6 @@
+module m id "themis.ty.positive.let_annotated" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let x: Int = 1
+    ret x
+  end
+end

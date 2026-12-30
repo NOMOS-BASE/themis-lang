@@ -1,0 +1,15 @@
+module m id "themis.ty.positive.prims_and_binops" generation 1 aliasing tree_borrows do
+  fn f (a: Int, b: Float, c: Bool, t: Text, raw: Bytes) -> Bool effects none do
+    let x: Int = a add 2
+    let y: Int = x mul 3
+    let z: Int = y div 4
+    let r: Int = z sub 1
+    let m: Int = r rem 2
+    let fl: Float = b add 1.5
+    let ok: Bool = c and (a lt m)
+    let same: Bool = t eq "x"
+    let bs: Bool = raw ne raw
+    let u: Bool = unit eq unit
+    ret ok and (fl gt 0.5) and same and bs and u and not false
+  end
+end

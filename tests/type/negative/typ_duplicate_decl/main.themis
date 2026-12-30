@@ -1,0 +1,8 @@
+module m id "themis.ty.negative.typ_duplicate_decl" generation 1 aliasing tree_borrows do
+  fn same () -> Int effects none do
+    ret 1
+  end
+  fn same () -> Int effects none do
+    ret 2
+  end
+end

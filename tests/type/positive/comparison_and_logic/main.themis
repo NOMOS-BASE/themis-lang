@@ -1,0 +1,12 @@
+module m id "themis.ty.positive.comparison_and_logic" generation 1 aliasing tree_borrows do
+  fn f (a: Int, b: Float, c: Bool) -> Bool effects none do
+    let c1: Bool = a lt 3
+    let c2: Bool = a le 3
+    let c3: Bool = a gt 3
+    let c4: Bool = a ge 3
+    let c5: Bool = b eq 1.5
+    let c6: Bool = b ne 2.5
+    let mix: Bool = c1 or c2 or c3 or c4 or c5 or c6
+    ret not mix and c
+  end
+end

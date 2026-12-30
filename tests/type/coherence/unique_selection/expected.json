@@ -1,0 +1,8 @@
+{
+  "codes": [],
+  "ok": true,
+  "selection": {
+    "stamp Bool": "themis.ty.coherence.unique/impl#1@1",
+    "stamp Int": "themis.ty.coherence.unique/impl#0@1"
+  }
+}

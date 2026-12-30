@@ -1,0 +1,6 @@
+module m id "themis.ty.negative.typ_not_constant" generation 1 aliasing tree_borrows do
+  fn mk () -> Int effects none do
+    ret 1
+  end
+  const c: Int = mk() budget 10
+end
