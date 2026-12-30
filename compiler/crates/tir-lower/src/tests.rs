@@ -333,7 +333,7 @@ fn trait_and_impl_declarations_lower() {
 fn borrow_atomic_linear_types_lower() {
     let outcome = assert_ok(
         r#"  record pt { x: Int, y: Int }
-  fn f [region rr] (cell: atomic Int, tok: linear Int, allocator heap: Allocator) -> Int effects memory_mutate do
+  fn f [region rr] (cell: atomic Int, tok: linear Int, allocator heap: Allocator) -> linear Int effects memory_mutate do
     store seq cell 1
     let old: Int = load seq cell
     let ok: Bool = cas seq cell old 2
@@ -342,7 +342,7 @@ fn borrow_atomic_linear_types_lower() {
       let p: pt = { x: 1, y: 2 }
       let b: borrow rr pt = borrow rr p
       let bm: borrow rr mut pt = borrow rr mut p
-      ret 1
+      ret tok
     end
   end"#,
     );
@@ -910,7 +910,7 @@ fn printer_round_trip_load_unload() {
 #[test]
 fn printer_round_trip_atomics_and_borrow() {
     let printed = assert_round_trip(
-        r#"  fn f [region rr] (cell: atomic Int, tok: linear Int, allocator heap: Allocator) -> Int effects memory_mutate do
+        r#"  fn f [region rr] (cell: atomic Int, tok: linear Int, allocator heap: Allocator) -> linear Int effects memory_mutate do
     store seq cell 1
     let old: Int = load seq cell
     let ok: Bool = cas seq cell old 2
@@ -918,7 +918,7 @@ fn printer_round_trip_atomics_and_borrow() {
     region rr alloc heap do
       let p: Int = 2
       let b: borrow rr Int = borrow rr p
-      ret 1
+      ret tok
     end
   end"#,
     );
@@ -1966,8 +1966,8 @@ fn canonical_round_trip_impl_method_own_generic() {
 #[test]
 fn arguments_carry_modifiers() {
     let outcome = assert_ok(
-        r#"  fn take (move v: linear Int, allocator a: Allocator, grant p: Text, n: Int) -> Int effects memory_mutate do
-    ret n
+        r#"  fn take (move v: linear Int, allocator a: Allocator, grant p: Text, n: Int) -> linear Int effects memory_mutate do
+    ret v
   end"#,
     );
     let document = outcome.tir.as_ref().expect("tir");
@@ -1998,8 +1998,8 @@ fn arguments_carry_modifiers() {
 #[test]
 fn canonical_round_trip_argument_modifiers() {
     let printed = assert_lossless_items(
-        r#"  fn take (move v: linear Int, allocator a: Allocator, grant p: Text, n: Int) -> Int effects memory_mutate do
-    ret n
+        r#"  fn take (move v: linear Int, allocator a: Allocator, grant p: Text, n: Int) -> linear Int effects memory_mutate do
+    ret v
   end"#,
     );
     assert!(printed.contains("move v: linear Int"));
@@ -2021,9 +2021,9 @@ fn re_lower_preserves_specializations_for_generic_fn_and_impl() {
   fn identity[t] (x: t) -> t effects none do
     ret x
   end
-  fn take (move v: linear Int, allocator heap: Allocator) -> Int effects memory_mutate do
+  fn take (move v: linear Int, allocator heap: Allocator) -> linear Int effects memory_mutate do
     let a: Int = identity(1)
-    ret a
+    ret v
   end"#,
     );
     let first = lower_source("test.themis", &source, Some("test:spec"));

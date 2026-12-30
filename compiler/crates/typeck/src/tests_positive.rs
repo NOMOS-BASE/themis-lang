@@ -145,7 +145,7 @@ fn positive_const_reference() {
 fn positive_borrow_atomic_linear() {
     assert_ok(&module(
         r#"  record pt { x: Int, y: Int }
-  fn f (cell: atomic Int, mut_tok: linear Int, allocator heap: Allocator) -> Int effects state do
+  fn f (cell: atomic Int, allocator heap: Allocator) -> Int effects state do
     store seq cell 1
     let old: Int = load seq cell
     let ok: Bool = cas seq cell old 2
@@ -156,6 +156,9 @@ fn positive_borrow_atomic_linear() {
       let bm: borrow rr mut pt = borrow rr mut p
       ret 1
     end
+  end
+  fn consume (mut_tok: linear Int) -> linear Int effects none do
+    ret mut_tok
   end"#,
     ));
 }

@@ -183,6 +183,14 @@ pub(crate) fn check_build_internal(
         checker.begin_module(index);
         checker.check_fn_bodies(&modules[index].1);
     }
+    // Stage B WP-07a: ownership/move/linear and borrow/lifetime checks run
+    // after ordinary type checking (diagnostic categories `ownership` and
+    // `borrow`); they do not alter the budget, coherence or mono passes.
+    for index in 0..count {
+        checker.begin_module(index);
+        let owned = crate::ownership::check_module(&modules[index].1);
+        checker.diags.extend(owned);
+    }
     let mut typed = if typed_enabled && count == 1 {
         Some(checker.build_typed_module(&modules[0].1, 0))
     } else {

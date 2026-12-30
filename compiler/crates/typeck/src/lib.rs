@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 
 use themis_parser::Module;
 
+mod borrow;
 pub mod budget;
 mod call;
 mod check;
@@ -17,6 +18,7 @@ mod expr;
 mod infer;
 mod json;
 mod mono;
+mod ownership;
 mod pattern;
 mod resolve;
 mod sig;
@@ -33,6 +35,8 @@ mod tests_budget;
 mod tests_coherence;
 #[cfg(test)]
 mod tests_mono;
+#[cfg(test)]
+mod tests_ownership;
 #[cfg(test)]
 mod tests_positive;
 #[cfg(test)]

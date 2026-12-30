@@ -25,6 +25,15 @@ pub(crate) const C_ARRAY_SIZE: &str = "TYP-ARRAY-SIZE";
 pub(crate) const C_IMPL_SIGNATURE_MISMATCH: &str = "TYP-IMPL-SIGNATURE-MISMATCH";
 pub(crate) const C_NOT_CONSTANT: &str = "TYP-NOT-CONSTANT";
 
+/// Stage B ownership codes (registry version 0.0.4, category `ownership`).
+/// Kept out of `ALL_CODES`, which is asserted to list exactly the 20 `TYP-*`
+/// type-category codes.
+pub(crate) const C_OWN_USE_AFTER_MOVE: &str = "OWN-USE-AFTER-MOVE";
+pub(crate) const C_OWN_MOVE_OF_BORROWED: &str = "OWN-MOVE-OF-BORROWED";
+pub(crate) const C_OWN_LINEAR_DUPLICATE: &str = "OWN-LINEAR-DUPLICATE";
+pub(crate) const C_OWN_LINEAR_LEAK: &str = "OWN-LINEAR-LEAK";
+pub(crate) const C_OWN_UNINITIALIZED_USE: &str = "OWN-UNINITIALIZED-USE";
+
 pub(crate) const C_ORPHAN: &str = "COH-ORPHAN";
 pub(crate) const C_OVERLAP: &str = "COH-OVERLAP";
 pub(crate) const C_GEN_OVERLAP: &str = "COH-GEN-OVERLAP";
