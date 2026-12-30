@@ -1,0 +1,209 @@
+// Themis V1 grammar candidate C2 kw-record-delimited (Family 1).
+// Lark-style EBNF. ASCII-only. Closed keyword and operator set.
+// No macro, no abbreviation, no sugar, no user-defined operator, no implicit conversion.
+// Excluded V1 constructs have no production; their reserved words are excluded
+// from IDENT and are rejected with SYN-EXCLUDED-CONSTRUCT.
+// Same keyword-and-record structure as C1 with mandatory block delimiters:
+// every block header ends with "do" and every block closes with "end".
+// Punctuation adds "[" "]" for generic parameters and "<" ">" only in type
+// positions, where they apply generic arguments to a type name.
+// No semicolons and no block brackets. Line comment is "// ... LF".
+
+start: module_decl
+
+module_decl: "module" IDENT "id" STRING "generation" INT "aliasing" "tree_borrows" "do" _sep module_item* "end" _sep?
+
+module_item: fn_decl _sep
+           | record_decl _sep
+           | enum_decl _sep
+           | trait_decl _sep
+           | impl_decl _sep
+           | capability_decl _sep
+           | grant_decl _sep
+           | const_decl _sep
+           | export_decl _sep
+
+export_decl: "export" "version" INT exportable
+exportable: fn_decl
+          | capability_decl
+          | const_decl
+
+fn_decl: "fn" IDENT generic_params? "(" params? ")" "->" type effects_clause "do" _sep stmt* "end"
+effects_clause: "effects" effects_list
+effects_list: "none"
+            | effect_ref ("," effect_ref)*
+effect_ref: IDENT
+generic_params: "[" generic_param ("," generic_param)* "]"
+generic_param: IDENT (":" IDENT)?
+generic_args: "<" type ("," type)* ">"
+params: param ("," param)*
+param: param_mod? IDENT ":" type
+param_mod: "move"
+         | "allocator"
+         | "grant"
+
+fn_item: fn_decl _sep
+
+record_decl: "record" IDENT generic_params? "{" field_decls? "}"
+field_decls: field_decl ("," field_decl)*
+field_decl: IDENT ":" type
+enum_decl: "enum" IDENT generic_params? "{" variants? "}"
+variants: variant ("," variant)*
+variant: IDENT ("(" type_list? ")")?
+type_list: type ("," type)*
+
+trait_decl: "trait" IDENT generic_params? "do" _sep trait_sig* "end"
+trait_sig: "fn" IDENT "(" params? ")" "->" type effects_clause _sep
+impl_decl: "impl" generic_params? IDENT "for" type "do" _sep fn_item* "end"
+
+capability_decl: "capability" IDENT
+grant_decl: "grant" IDENT "at" "boundary" IDENT
+const_decl: "const" IDENT ":" type "=" expr "budget" INT
+
+type: base_type
+    | "linear" base_type
+    | "atomic" base_type
+    | "borrow" IDENT "mut"? type
+    | "fn" "(" type_list? ")" "->" type
+base_type: "Int"
+         | "Float"
+         | "Bool"
+         | "Text"
+         | "Bytes"
+         | "Unit"
+         | "Allocator"
+         | IDENT generic_args?
+         | tuple_type
+         | record_type
+         | array_type
+         | slice_type
+tuple_type: "(" type "," type ("," type)* ")"
+record_type: "record" "{" field_decls? "}"
+array_type: "array" type INT
+slice_type: "slice" type
+
+stmt: let_stmt _sep
+    | assign_stmt _sep
+    | ret_stmt _sep
+    | scope_stmt _sep
+    | region_stmt _sep
+    | load_stmt _sep
+    | unload_stmt _sep
+    | expr_stmt _sep
+
+let_stmt: "let" "mut"? IDENT (":" type)? "=" expr
+assign_stmt: lvalue "=" expr
+lvalue: IDENT ("." IDENT)*
+ret_stmt: "ret" expr
+scope_stmt: "scope" IDENT "do" _sep stmt* "end"
+region_stmt: "region" IDENT "alloc" IDENT "do" _sep stmt* "end"
+load_stmt: "load" STRING
+unload_stmt: "unload" IDENT
+expr_stmt: expr
+
+expr: or_expr
+or_expr: and_expr ("or" and_expr)*
+and_expr: cmp_expr ("and" cmp_expr)*
+cmp_expr: add_expr (cmp_op add_expr)?
+cmp_op: "eq" | "ne" | "lt" | "le" | "gt" | "ge"
+add_expr: mul_expr (add_op mul_expr)*
+add_op: "add" | "sub"
+mul_expr: unary (mul_op unary)*
+mul_op: "mul" | "div" | "rem"
+unary: "not" unary
+     | "move" unary
+     | "borrow" IDENT "mut"? unary
+     | postfix
+postfix: atom postfix_op*
+postfix_op: "." IDENT
+          | "(" args? ")"
+args: expr ("," expr)*
+
+atom: INT
+    | FLOAT
+    | STRING
+    | "true"
+    | "false"
+    | "unit"
+    | IDENT
+    | "(" expr ")"
+    | tuple_expr
+    | record_expr
+    | array_expr
+    | if_expr
+    | match_expr
+    | atomic_expr
+    | load_expr
+    | store_expr
+    | cas_expr
+    | dispatch_expr
+
+tuple_expr: "(" expr "," expr ("," expr)* ")"
+record_expr: "{" field_inits? "}"
+field_inits: field_init ("," field_init)*
+field_init: IDENT ":" expr
+array_expr: "array" "(" expr_list? ")"
+expr_list: expr ("," expr)*
+if_expr: "if" expr "then" expr "else" expr
+match_expr: "match" expr "{" arm ("," arm)* "}"
+arm: pattern "->" expr
+pattern: WILDCARD
+       | IDENT
+       | INT
+       | STRING
+       | "true"
+       | "false"
+       | IDENT "(" pattern_list? ")"
+       | IDENT "{" field_patterns "}"
+pattern_list: pattern ("," pattern)*
+field_patterns: field_pattern ("," field_pattern)*
+field_pattern: IDENT ":" pattern
+atomic_expr: "atomic" "(" expr ")"
+tier: "seq" | "relaxed"
+place: IDENT ("." IDENT)*
+load_expr: "load" tier place
+store_expr: "store" tier place atom
+cas_expr: "cas" tier place atom atom
+dispatch_expr: "dispatch" IDENT "(" args? ")"
+
+// --- lexer terminals ---
+IDENT: /(?!(?:module|id|generation|aliasing|tree_borrows|end|export|version|fn|record|enum|trait|impl|for|capability|grant|at|boundary|const|budget|region|alloc|allocator|let|mut|if|then|else|match|ret|scope|move|borrow|linear|atomic|seq|relaxed|load|store|cas|dispatch|unload|effects|none|do|true|false|unit|not|and|or|add|sub|mul|div|rem|eq|ne|lt|le|gt|ge|array|slice|Int|Float|Bool|Text|Bytes|Unit|Allocator|macro|handler|detached|implicit|operator|overload|special|negative|refine|dependent|where|typelevel|label|secret|taint|spawn|convert|abbrev)\b)[A-Za-z][A-Za-z0-9_]*/
+WILDCARD: "_"
+INT: /[0-9][0-9_]*/
+FLOAT: /[0-9][0-9_]*\.[0-9][0-9_]*/
+STRING: /"[^"\n]*"/
+COMMENT: /\/\/[^\n]*/
+NL: /\r?\n/
+_sep: NL+
+%ignore /[ \t\f]+/
+%ignore COMMENT
+
+// REF-BEGIN
+// C2 kw-record-delimited quick reference (generated from this grammar and diagnostics.md).
+// Module:  module NAME id "stable.id" generation N aliasing tree_borrows do
+//              <items> end
+// Items:   fn | record | enum | trait | impl | capability | grant | const |
+//          export version N <fn|capability|const>
+// Fn:      fn NAME[T: Bound] (move?|allocator?|grant? p: Type, ...) -> Type
+//              effects none | effects e, ... do
+//              <statements>
+//          end
+// Types:   Int Float Bool Text Bytes Unit Allocator | Name | Name<A, B> |
+//          (T, U) | record { f: T } | array T N | slice T |
+//          linear T | atomic T | borrow r T | borrow r mut T | fn (T) -> T
+// Expr:    x or y, x and y, x eq|ne|lt|le|gt|ge y, x add|sub y,
+//          x mul|div|rem y, not x; call f(a, b), field a.b;
+//          record literal { f: e }; array(e, ...); tuple (a, b);
+//          if c then a else b; match e { p -> e, ... };
+//          move x; borrow r x; atomic(e);
+//          load seq|relaxed place; store tier place expr; cas tier place expr expr;
+//          dispatch f(args)
+// Stmt:    let mut? x (: T)? = e | lvalue = e | ret e |
+//          scope NAME do <stmts> end | region r alloc allocator do <stmts> end |
+//          load "path" | unload NAME | expr
+// Pattern: _ x 1 "s" true false Variant(p,..) Variant { f: p }
+// Tiers:   seq | relaxed (no other atomic ordering exists)
+// Excluded (reserved, rejected SYN-EXCLUDED-CONSTRUCT):
+//          macro handler detached implicit operator overload special negative
+//          refine dependent where typelevel label secret taint spawn convert abbrev
+// REF-END

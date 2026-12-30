@@ -1,0 +1,61 @@
+# Conformance suites — Themis V1 grammar (C2 kw-record-delimited)
+
+**Document ID:** THEMIS-GRAMMAR-CONF-001  
+**Version:** 0.0.22  
+**Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
+**Date:** 30 December 2026  
+**Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4; §20 AC-01](../language/themis-language-design-spec.md))  
+**Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md)
+
+Reference artifact for the selected V1 grammar (Stage 0 candidate C2 `kw-record-delimited`).
+English, ASCII-only. This file defines the positive, negative, ambiguity and round-trip
+conformance suites for the grammar and records the Stage 0 results for candidate C2 from the
+frozen experiment bundle under `experiments/grammar-v1/runs/main/aggregates/`. The suites
+under `tests/grammar/` required by [THEMIS-LANG-LDS-001 §20 AC-01](../language/themis-language-design-spec.md)
+remain to be implemented in Stage A.
+
+## 1. Suite definitions
+
+| Suite ID | Class | Fixture set | Pass condition |
+|---|---|---|---|
+| `GX-CON-POS-01` | Positive | 120 module inputs from the 96-task corpus (T4 tasks contribute a main and a lib module) plus the 4 C2 samples of `experiments/grammar-v1/tools/samples.json`. | Every input parses with zero syntax diagnostics and yields one parse tree. |
+| `GX-CON-NEG-01` | Negative and malformed | 96 malformed mutation inputs derived from the corpus plus the 7 rejection cases for C2 in `experiments/grammar-v1/tools/rejects.json`; 20 module pairs from the 16 diagnostic-repair tasks carry a seeded defect. | Every malformed input is rejected with a structured diagnostic whose code is a template in `diagnostics.md`; no silent recovery or normalisation; every seeded defect is rejected. |
+| `GX-CON-AMB-01` | Ambiguity | Earley ambiguity probes for the store and cas operand forms; LALR conflict check over the full grammar. | Zero ambiguity reports (`_ambig` absent) and zero LALR conflicts. |
+| `GX-CON-RT-01` | Round-trip | 120 module inputs parsed, printed by the canonical printer and re-parsed. | Round-trip parse equal, canonical text equal, canonical hash equal. |
+| `GX-CON-CAN-01` | Canonical determinism | Two parses of the same input and the idempotence check of `canonical-format.md` section 5. | Identical parse tree, identical canonical text, text idempotent, ASCII-only, one trailing LF, no trailing space. |
+
+## 2. Stage 0 results for candidate C2
+
+Source: `experiments/grammar-v1/runs/main/aggregates/conformance_local.json`
+(`per_candidate.C2.local_conformance`) and `metrics.md` sections 3 and 6; grammar check log
+in the same bundle.
+
+| Check | Result |
+|---|---|
+| Positive parse rate | 1.000 (120 of 120 module inputs) |
+| Parse tree determinism | 120 of 120 |
+| Canonical match | 120 of 120 |
+| Round-trip rate | 1.000 (120 of 120) |
+| Canonical hash match | 96 of 96 tasks |
+| Malformed rejection | 96 of 96 |
+| Seeded defect rejection | 16 of 16 diagnostic-repair tasks (16 of 20 module pairs; the T4 lib module is a valid baseline) |
+| Ambiguity clean | true; 2 store and cas Earley probes clean; LALR clean |
+| Grammar checker line | `OK C2: 71 keywords, 13 punctuation, 18 templates, ref 2416 bytes, 4 samples passed, 7 rejections confirmed, earley+lalr clean` |
+
+Command used in Stage 0: `python3 experiments/grammar-v1/tools/check_grammars.py` and the
+local conformance harness `experiments/grammar-v1/runs/main/aggregates/run_local_conformance.py`.
+Both are tracked in this repository.
+
+## 3. Limits
+
+- The Stage 0 results are syntax-surface results only. Semantic verification, TIR identity
+  and the TIR hash round-trip are N/A — requires Stage A compiler, and carry to O-15.
+- The suites above are external experiment fixtures under `experiments/grammar-v1/`; the
+  tracked `tests/grammar/` suite required by AC-01 is implemented in Stage A and is not
+  claimed by this artifact.
+
+## 4. Revision history
+
+| Version | Date | Change | Authority |
+|---|---|---|---|
+| 0.0.22 | 30 December 2026 | Initial publication of the conformance suite definitions and C2 Stage 0 results as part of THEMIS-GRAMMAR-001. | THEMIS-GRAMMAR-CONF-001 |

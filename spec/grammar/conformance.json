@@ -1,0 +1,38 @@
+{
+  "schema_version": "0.0.22",
+  "document_id": "THEMIS-GRAMMAR-CONF-001",
+  "candidate": "C2",
+  "variant_name": "kw-record-delimited",
+  "family": "Family 1: keyword-and-record oriented syntax with minimal punctuation",
+  "suites": {
+    "positive": "GX-CON-POS-01",
+    "negative": "GX-CON-NEG-01",
+    "ambiguity": "GX-CON-AMB-01",
+    "round_trip": "GX-CON-RT-01",
+    "canonical_determinism": "GX-CON-CAN-01"
+  },
+  "results_stage0_C2": {
+    "positive_parse_rate": 1.0,
+    "positive_inputs": 120,
+    "tree_determinism": 120,
+    "canonical_match": 120,
+    "roundtrip_rate": 1.0,
+    "roundtrip_inputs": 120,
+    "canonical_hash_match_tasks": 96,
+    "malformed_pairs": 96,
+    "malformed_rejected": 96,
+    "seeded_defect_tasks": 16,
+    "seeded_defect_pairs": 20,
+    "seeded_defect_rejected": 16,
+    "ambiguity_clean": true,
+    "earley_store_cas_probes": 2,
+    "lalr_clean": true
+  },
+  "evidence": [
+    "experiments/grammar-v1/runs/main/aggregates/conformance_local.json",
+    "experiments/grammar-v1/runs/main/aggregates/metrics.md",
+    "experiments/grammar-v1/tools/samples.json",
+    "experiments/grammar-v1/tools/rejects.json"
+  ],
+  "limits": "Stage 0 syntax-surface results only; semantic verification and TIR hash round-trip are N/A - requires Stage A compiler and carry to O-15."
+}

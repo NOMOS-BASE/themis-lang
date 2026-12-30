@@ -1,0 +1,88 @@
+# Canonical format — Themis V1 grammar (C2 kw-record-delimited)
+
+**Document ID:** THEMIS-GRAMMAR-CANON-001  
+**Version:** 0.0.22  
+**Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
+**Date:** 30 December 2026  
+**Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
+**Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md)
+
+Reference artifact for the selected V1 grammar (Stage 0 candidate C2 `kw-record-delimited`).
+English, ASCII-only.
+
+## 1. Canonical form rule
+
+One construct has exactly one canonical form. Let `parse` be the deterministic parser for
+this variant and `print` the canonical printer defined below. For every accepted source
+text `t`:
+
+1. `t2 = print(parse(t))` is accepted by the same grammar.
+2. `tree(parse(t2))` equals `tree(parse(t))` as an abstract syntax tree, including token
+   spellings and literal values.
+3. `parse` is total on the canonical output of every accepted tree, and `print(parse(t2))`
+   equals `t2` byte for byte (text to parse to canonical text is idempotent).
+4. The canonical text is ASCII-only, uses LF line endings and ends with exactly one LF.
+
+The canonical printer never reorders constructs, never inserts implicit conversions,
+never expands a macro or abbreviation, and never drops a construct; it is a total
+function from the parse tree to text. A construct that has no canonical form is rejected
+by the parser (SYN-EXCLUDED-CONSTRUCT, SYN-DISALLOWED-TOKEN, SYN-MISSING-EFFECTS,
+SYN-MISSING-TYPE-ANNOTATION), not repaired by the printer.
+
+## 2. Fixed whitespace and layout
+
+- Indentation: two spaces per nesting level.
+- Line endings and trailing whitespace: no trailing spaces; single LF ends every line; file ends with exactly one LF.
+- One space between tokens unless a line start, line end or closing "end" attaches directly.
+- No space after "(", "[" or "<"; no space before ")", "]" or ">"; comma is followed by one space inside brackets and braces.
+- Function header: "fn NAME[params] (params) -> Type effects ... do"; generic arguments attach to the type name as "Map<Text, Int>".
+- Parameter list: "name: Type" with ": " and ", " separators.
+- Operators are words and always take one space on both sides: "a add b", "not x".
+- Field access and call keep no space before "." or "(": "a.b", "f(x)".
+- Record literal: "{ f: e, g: e }"; empty record is "{ }".
+- Every block header line ends with " do"; "end" is alone on its own line at the block indent level.
+- Exactly one blank line separates top-level items.
+
+## 3. Canonical form per construct
+
+- Module header and module close: module keyword, id string, decimal generation, aliasing tree_borrows, do, newline, items, end.
+- Function: header line ending in do, body statements each on one line, end on its own line.
+- Record and enum declarations: one line inside { } with ", " separators; field as "name: Type".
+- Trait and impl: header line ending in do, member signatures or functions indented one level, end on its own line.
+- Const: one line "const NAME: Type = expr budget N".
+- Export: one line "export version N" followed by the exported declaration; fn keeps its end on its own line.
+- Statements: let, assignment, ret, load, unload, expression; each on one line; expressions never span lines.
+- Scope and region: header line ending in do, body indented, end on its own line.
+- If expression and match expression are single line; match arms use ", " and "p -> e".
+- Generics: declaration parameters use "[T: Bound]"; type application uses "Name<A, B>" only in type position.
+- Captures and borrows: "move x", "borrow r x" and "borrow r mut x" with single spaces.
+- Atomic operations: "load seq place", "store relaxed place expr", "cas seq place expr expr".
+- Dispatch: "dispatch f(args)" with no space before the opening paren.
+
+## 4. Canonical sample
+
+```text
+module M id "pkg.demo" generation 2 aliasing tree_borrows do
+  fn sum (a: Int, b: Int) -> Int effects none do
+    ret a add b
+  end
+end
+```
+
+## 5. Idempotence check procedure
+
+The GX-10 corpus and the round-trip conformance suite check, for each accepted sample:
+
+1. `parse(t)` succeeds and produces tree A with zero syntax diagnostics.
+2. `t2 = print(A)`; `parse(t2)` succeeds and produces tree A' equal to A.
+3. `print(A')` equals `t2` byte for byte.
+4. `t2` contains no non-ASCII byte and no trailing space; it ends with one LF.
+
+A rejected sample must produce a structured diagnostic with a template id from
+`diagnostics.md` and must not be silently normalized or recovered.
+
+## 6. Revision history
+
+| Version | Date | Change | Authority |
+|---|---|---|---|
+| 0.0.22 | 30 December 2026 | Initial publication as part of THEMIS-GRAMMAR-001 (candidate C2 `kw-record-delimited`). | THEMIS-GRAMMAR-CANON-001 |

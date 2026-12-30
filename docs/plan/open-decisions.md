@@ -47,12 +47,12 @@ this plan for documentation-only decisions that no architecture stage covers.
 ## 1. Open decision register
 
 Columns: `ID`; `Decision`; `Owner spec`; `Research input`; `Experiment or analysis needed`;
-`Blocks`; `Target gate`; `Status`. Of the 44 rows, 5 are `OPEN` and D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-10, D-11, D-12, D-13, D-14, D-15, D-16, D-17, D-18, D-19, D-20, D-21, D-22, D-23, D-24, D-25, D-26, D-27, D-28, O-04, O-05, O-06, O-07, O-08, O-09, O-10, O-11, O-12, O-13 and O-14 are `DECIDED`; every row keeps the owner specification of [THEMIS-INDEX-001 §3].
+`Blocks`; `Target gate`; `Status`. Of the 44 rows, 3 are `OPEN` and D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-10, D-11, D-12, D-13, D-14, D-15, D-16, D-17, D-18, D-19, D-20, D-21, D-22, D-23, D-24, D-25, D-26, D-27, D-28, L-05, O-01, O-04, O-05, O-06, O-07, O-08, O-09, O-10, O-11, O-12, O-13 and O-14 are `DECIDED`; every row keeps the owner specification of [THEMIS-INDEX-001 §3].
 
 | ID | Decision | Owner spec | Research input | Experiment or analysis needed | Blocks | Target gate | Status |
 |---|---|---|---|---|---|---|---|
-| L-05 | Exact punctuation allowlist: measure parser and agent performance | THEMIS-LANG-LDS-001 | LLM code generation; prior-art languages | Stage 0 grammar experiment: compare candidate punctuation sets on first-pass parse rate, verification rate, token cost, repair iterations, patch locality, regression rate and diagnostic recovery | Stage 0 exit; Stage A start; O-01; AC-01; AC-12 | GATE-00 | OPEN |
-| O-01 | Complete source grammar | THEMIS-LANG-LDS-001 | LLM code generation; prior-art languages | Prototype grammar candidates; run positive, negative, ambiguity and round-trip parse corpora from the Stage 0 experiment | Stage A; AC-01; O-02; O-03 | GATE-00 | OPEN |
+| L-05 | Exact punctuation allowlist: 13-token ASCII set `( ) { } , : = -> . [ ] < >` — record DR-LDS-O01 | THEMIS-LANG-LDS-001 | LLM code generation; prior-art languages | Stage 0 grammar experiment: compare candidate punctuation sets on first-pass parse rate, verification rate, token cost, repair iterations, patch locality, regression rate and diagnostic recovery | Stage 0 exit; Stage A start; O-01; AC-01; AC-12 | GATE-00 | DECIDED |
+| O-01 | Complete source grammar: candidate C2 `kw-record-delimited`, published under `spec/grammar/` — record DR-LDS-O01 | THEMIS-LANG-LDS-001 | LLM code generation; prior-art languages | Prototype grammar candidates; run positive, negative, ambiguity and round-trip parse corpora from the Stage 0 experiment | Stage A; AC-01; O-02; O-03 | GATE-00 | DECIDED |
 | O-02 | Canonical identifier naming policy | THEMIS-LANG-LDS-001 | LLM code generation; prior-art languages | Token-cost and repair experiment on naming conventions; measure rename stability in semantic diff | Stage A lexer and parser; AC-01; AC-12 | GATE-00 | OPEN |
 | O-03 | Text literal escape form for non-ASCII content under the ASCII-only source policy | THEMIS-LANG-LDS-001 | LLM code generation; prior-art languages | Round-trip encoding corpus over non-ASCII text literals; token-cost comparison of candidate escape forms | Stage A lexer; AC-01 | GATE-00 | OPEN |
 | O-04 | Trait/interface and coherence model — record DR-LDS-O04 | THEMIS-LANG-LDS-001 | Type systems and generics; prior-art languages | Coherence and overlap analysis; corpus of conflicting implementations; cost estimate for selection and specialization | Stage A type checker; O-08; O-11; O-12; AC-02; AC-05 | GATE-A | DECIDED |
@@ -103,14 +103,14 @@ from [THEMIS-INDEX-001 §3] and the language-domain register in [THEMIS-LANG-LDS
 
 | Register | Rows | DECIDED | OPEN | Note |
 |---|---|---|---|---|
-| Language-domain decisions L-01 to L-20 | 20 | 19 | 1 | The single open row is L-05 |
+| Language-domain decisions L-01 to L-20 | 20 | 20 | 0 | All decided; L-05 closed by record DR-LDS-O01 |
 | Cross-domain decisions X-01 to X-13 | 13 | 13 | 0 | All decided; X-13 records the versioning policy (Semantic Versioning 2.0.0 and the 1.0.0 approval gate) |
-| Open decisions O-01 to O-15 | 15 | 11 | 4 | Language domain, owned by [THEMIS-LANG-LDS-001]; O-04, O-05, O-06, O-07, O-08, O-09, O-10, O-11, O-12, O-13 and O-14 are DECIDED |
+| Open decisions O-01 to O-15 | 15 | 12 | 3 | Language domain, owned by [THEMIS-LANG-LDS-001]; O-01, O-04, O-05, O-06, O-07, O-08, O-09, O-10, O-11, O-12, O-13 and O-14 are DECIDED; O-02, O-03 and O-15 remain OPEN |
 | Open decisions D-01 to D-28 | 28 | 28 | 0 | Architecture, assurance, translation and cross-document; all 28 are DECIDED including D-20 (record DR-TRL-D20) |
-| Total decision register | 76 | 71 | 5 | 5 open rows tracked in Section 1 |
+| Total decision register | 76 | 73 | 3 | 3 open rows tracked in Section 1 |
 
 Closed groups that MUST NOT be reopened by an open decision without a new specification version:
-the locked direction in [THEMIS-INDEX-001 §2] and the `DECIDED` rows L-01 to L-04, L-06 to L-20
+the locked direction in [THEMIS-INDEX-001 §2] and the `DECIDED` rows L-01 to L-20
 and X-01 to X-13.
 
 ## 3. Decision record process
@@ -175,16 +175,17 @@ The grouping follows the owner specification of each row in [THEMIS-INDEX-001 §
 
 | Domain | Owner spec | Open IDs | Count |
 |---|---|---|---|
-| Language | THEMIS-LANG-LDS-001 | L-05, O-01 to O-03, O-15 | 5 |
+| Language | THEMIS-LANG-LDS-001 | O-02, O-03, O-15 | 3 |
 | Architecture | THEMIS-ARCH-LANG-001 | none (D-05 closed by record DR-ARCH-D05) | 0 |
 | Assurance | THEMIS-ASSURANCE-SPEC-001 | none (D-14 closed by record DR-ASR-D14; D-15 closed by record DR-ASR-D15) | 0 |
 | Translation | THEMIS-TRANSLATION-SPEC-001 | none (D-20 closed by record DR-TRL-D20) | 0 |
 | Cross-document | THEMIS-INDEX-001 | none | 0 |
-| Total | All five documents | 5 | 5 |
+| Total | All five documents | 3 | 3 |
 
 Notes by domain:
 
-- Language owns all 5 open rows and the only `GATE-00` rows. O-04, O-05, O-06, O-07,
+- Language owns all 3 open rows and the only `GATE-00` rows. L-05 and O-01 are DECIDED
+  by record DR-LDS-O01; O-04, O-05, O-06, O-07,
   O-08, O-09, O-10, O-11, O-12, O-13, O-14, D-04 and
   D-12 are `DECIDED` and recorded in [docs/decisions/](../decisions/README.md), as is D-16
   (record DR-ASR-D16).
@@ -206,7 +207,7 @@ Gate codes are proposed references as stated in Section 0.1.
 
 | Phase | Gate | Stage of [THEMIS-ARCH-LANG-001 §19] | Open decisions | Count |
 |---|---|---|---|---|
-| Early | GATE-00 | Stage 0: grammar selection experiment | L-05, O-01, O-02, O-03 | 4 |
+| Early | GATE-00 | Stage 0: grammar selection experiment | L-05 and O-01 closed by record DR-LDS-O01; O-02, O-03 | 2 |
 | Early | GATE-A | Stage A: semantic foundation | none (O-04, O-11 and O-12 closed by records DR-LDS-O04, DR-LDS-O11 and DR-LDS-O12) | 0 |
 | Early | GATE-B | Stage B: safety foundation | none (D-17 closed by record DR-ASR-D17; D-03 closed by record DR-ASR-D03; O-13 closed by record DR-LDS-O13) | 0 |
 | Late | GATE-C | Stage C: native compiler | none (D-05 closed by record DR-ARCH-D05; D-02 closed by record DR-ARCH-D02) | 0 |
@@ -214,13 +215,14 @@ Gate codes are proposed references as stated in Section 0.1.
 | Late | GATE-E | Stage E: assurance and translation | none (D-20 closed by record DR-TRL-D20) | 0 |
 | Late | GATE-F | Stage F: runtime evolution | none (D-13 moved to the early batch and closed by record DR-ARCH-D13) | 0 |
 | Late | GATE-DOC | Documentation release gate (proposed) | none (D-28 closed by record DR-IDX-D28) | 0 |
-| Early total | - | - | 4 rows | 4 |
+| Early total | - | - | 2 rows | 2 |
 | Late total | - | - | 1 row | 1 |
 
 Sequencing rules:
 
-- Stage 0 cannot start in earnest and Stage A cannot exit until the four `GATE-00` rows close;
-  L-05 and O-01 are the same experiment and close together.
+- Stage A cannot exit until the remaining `GATE-00` rows O-02 and O-03 close; L-05 and O-01
+  were the same experiment and closed together by record DR-LDS-O01 (provisional Stage 0
+  syntax-only selection; the semantic verification obligation remains with O-15).
 - O-14 (V1 supported subset) blocked both the Stage A exit and the Stage B exit; it is
   listed at `GATE-A` and closed by record DR-LDS-O14 before the Stage B boundary is
   claimed. D-12 (diagnostics schema, registry and enumerations) closed at `GATE-A` by

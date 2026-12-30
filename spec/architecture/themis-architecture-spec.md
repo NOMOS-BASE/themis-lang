@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.0.21  
+**Version:** 0.0.22  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -68,7 +68,7 @@ No actor receives authority outside its declared responsibility. The authority o
 
 ANS is the canonical textual authoring interface. It is ASCII-only in V1 and optimized for agent generation, reading, patching and repair. Human readability is not required.
 
-The exact grammar and punctuation allowlist remain OPEN in THEMIS-LANG-LDS-001 §19, pending measured experiments. The source must be deterministic and strict; machine-oriented does not mean ambiguous or probabilistic.
+The grammar and punctuation allowlist are DECIDED by record [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md) and published as the V1 grammar artifact [THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md) under `spec/grammar/`; the selection is provisional on Stage 0 syntax-surface metrics and final selection carries to O-15 semantic verification. The source must be deterministic and strict; machine-oriented does not mean ambiguous or probabilistic.
 
 ### 3.2 Canonical TIR
 
@@ -618,7 +618,7 @@ Each stage exit criterion MUST be verified by the named check or artifact. Where
 
 - Run the competing syntax candidate families defined in THEMIS-LANG-LDS-001 §3.4.
 - Measure first-pass parse rate, first-pass semantic verification rate, token cost, repair iterations, patch locality, regression rate and diagnostic recovery quality.
-- Record the grammar and punctuation decision with evidence.
+- Record the grammar and punctuation decision with evidence (record [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md); grammar artifact [THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md) under `spec/grammar/`).
 
 Exit criteria: a recorded decision record selects one grammar and punctuation allowlist; Stage A cannot start without it.
 
@@ -795,3 +795,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | 0.0.4 | 29 December 2026 | PATCH: closed D-01, D-10 and D-09 (records DR-ARCH-D01, DR-ARCH-D10 and DR-ARCH-D09). §7.1 fixes canonical TIR as CFG with typed SSA values and explicit regions and blocks, separate from optimizer normal forms, reserves the generation ID and versioned export fields from the first schema version, and records the `spec/tir/` publication and bump procedure. §7.2 fixes deterministic CBOR as the hashed form, JCS as review projection only, the hash-input formula and the `{canonicalization_version, hash_algorithm, digest}` record with SHA-256 default and BLAKE3 allowed. §13 fixes the versioned manifest and lock record, separate `schema_version`, MVS resolver with the resolved build list pinned in the lock, content-addressed immutable store, yank without deletion, SLSA-style build provenance with a reserved attestation field, and one shared source-revision identifier. | THEMIS-ARCH-LANG-001 |
 | 0.0.13 | 29 December 2026 | PATCH: closed D-02 and D-03 (records DR-ARCH-D02 and DR-ASR-D03). §8.2 fixes the typed stack-based bytecode validated at load time, structured control flow, versioned container sections/chunks with strippable debug chunks, generation identity, decoder and validator in the TCB and the VM dual role as candidate sandbox and differential oracle; §8.3 binds JIT to load-time-validated bytecode; §5.5 and §23.1 record the closure of D-03. | THEMIS-ARCH-LANG-001 |
 | 0.0.14 | 29 December 2026 | PATCH: closed D-05 and D-06 (records DR-ARCH-D05 and DR-ASR-D06). §6.3 fixes the per-pass preservation contract for critical TIR-to-TIR passes: mandatory differential execution against the reference TIR evaluator, bounded SMT translation validation where a validator exists, TIR-to-LLVM lowering and LLVM passes as explicit TCB members, alive-tv in CI as an evidence kind distinct from proof, every uncovered pass named in the TCB manifest and no fully verified compiler in V1; §19 Stage C and §23.1 OD-04 record the closure. | THEMIS-ARCH-LANG-001 |
+| 0.0.22 | 30 December 2026 | PATCH: §3.1 records the grammar and punctuation decision (record DR-LDS-O01, grammar artifact THEMIS-GRAMMAR-001 under `spec/grammar/`); §19 Stage 0 points to the record and artifact; version header aligned to the 0.0.22 release set. | THEMIS-ARCH-LANG-001 |

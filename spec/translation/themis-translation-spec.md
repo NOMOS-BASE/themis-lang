@@ -1,7 +1,7 @@
 # Themis Translation Specification
 
 **Document ID:** THEMIS-TRANSLATION-SPEC-001
-**Version:** 0.0.21
+**Version:** 0.0.22
 **Status:** Normative translator and human-review baseline
 **Date:** 29 December 2026
 **Authority:** Human-facing semantic projections and review reports
@@ -521,3 +521,4 @@ The following items remain OPEN and do not alter the normative rules above:
 - 0.0.18 — 29 December 2026: PATCH: closed D-19 (canonical JSON profile, §5.2) and D-23 (three-state evidence retrieval, §5.3); updated §5, §7, §12 and §15; aligned the version to the 0.0.18 release set.
 - 0.0.20 — 29 December 2026: PATCH: closed D-21 (claim-level review unit, §13), D-22 (summary-first report, §5.1) and D-24 (deterministic renderer and mechanical TCTL, §3, §8.3, §12, §14); updated §14 items 7, 8 and 11; updated §15; aligned the version to the 0.0.20 release set.
 - 0.0.21 — 29 December 2026: PATCH: closed D-20 (TCTL terminology registry path, owner, versioning, changelog, deprecation and validator test, §8.2); updated §12 provenance and §15; aligned the version to the 0.0.21 release set.
+- 0.0.22 — 30 December 2026: PATCH: version header aligned to the 0.0.22 release set; no content change (grammar decision O-01/L-05 recorded in the Language Design Specification).

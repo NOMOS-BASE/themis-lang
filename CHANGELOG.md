@@ -25,6 +25,43 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.22] - 2026-12-30
+
+Decision-closure release for the V1 source grammar and exact punctuation allowlist, and publication of the V1 grammar artifact under `spec/grammar/`. No implementation exists in this release; no previously DECIDED value changed.
+
+### Added
+
+- Decision record `docs/decisions/DR-LDS-O01.md` (closes O-01 complete source grammar and L-05 exact punctuation allowlist; selects candidate C2 `kw-record-delimited` of Family 1 from the Stage 0 grammar experiment, provisional Stage 0 syntax-only selection pending semantic verification under O-15; one global 13-token ASCII punctuation allowlist `( ) { } , : = -> . [ ] < >` with angle brackets only in type position and word operators; ranking, rubric, conformance and limitations evidence; tie-break rule 2 against C1 at a 3.505 percent cost gap; alternatives C1, C3, C4, C5, C6 and a no-decision alternative; residual open items, limitations, blocked acceptance criteria and owner approval recorded).
+- Published V1 grammar artifact under `spec/grammar/` (Document ID `THEMIS-GRAMMAR-001`, version 0.0.22, language version Themis V1 supported subset): `themis-grammar-v1.md`, `themis-grammar-v1.ebnf`, `lexer-allowlist.json`, `canonical-format.md`, `diagnostics.md`, `grammar-reference.md`, `conformance.md` and `conformance.json` (positive, negative, ambiguity, round-trip and canonical determinism suites `GX-CON-POS-01` to `GX-CON-CAN-01`).
+
+### Changed
+
+- `spec/language/themis-language-design-spec.md` §3.2 fixes the 13-token ASCII punctuation allowlist and §3.4 publishes the V1 grammar artifact and records the closure of L-05 and O-01; §18 row L-05 is DECIDED; §19.1 and §20 AC-01 updated; §6.4, §7.2 and §10 token-spelling pointers updated to the grammar decision; revision history adds 0.0.22.
+- `spec/architecture/themis-architecture-spec.md` §3.1 records the grammar and punctuation decision and the published grammar artifact; §19 Stage 0 points to the record and artifact; revision history adds 0.0.22.
+- `spec/compatibility/versioning-policy.md` §0, §4 and §10 record the closure of L-05 and O-01 and the published grammar artifact; no bump rule changed; revision history adds 0.0.22.
+- `spec/documentation-index.md` §3 rows L-05 and O-01 are DECIDED with record DR-LDS-O01; §1.1, §1.2, §2, §7 and §10 updated; version header, release-set line and §1 inventory aligned to 0.0.22; §11 revision history adds 0.0.22.
+- `docs/plan/open-decisions.md` rows L-05 and O-01 are DECIDED and the count, domain and gate tables reflect 3 open rows (O-02, O-03 and O-15); `docs/decisions/README.md` records table extended.
+- `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` aligned to release set 0.0.22 and 73 DECIDED and 3 OPEN rows; the feature roadmap records the grammar closure; `README.md` release-set version references aligned to 0.0.22.
+- `spec/assurance/themis-assurance-spec.md` and `spec/translation/themis-translation-spec.md` version headers aligned to 0.0.22; the Translation Specification revision history adds 0.0.22.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.22 |
+| Date | 2026-12-30 |
+| Change class | PATCH (compatible documentation change) |
+| Approval | maintainer |
+
+- Release-set version: 0.0.22. Date: 2026-12-30.
+- Change class: PATCH (compatible documentation change: closure of two OPEN decisions, publication of the grammar artifact, recorded in a decision record).
+- Incompatible changes: none. No specification clause, decision value, public syntax, schema, status or diagnostic was removed or redefined; L-05 and O-01 were OPEN and are now fixed. The selection is provisional on Stage 0 syntax-surface metrics and the semantic verification obligation carries to O-15. No DECIDED row (including L-03) was reopened.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001, §3.2, §3.4, §6.4, §7.2, §10, §18, §19.1, §20, revision history and header); `spec/architecture/themis-architecture-spec.md` (THEMIS-ARCH-LANG-001, §3.1, §19, revision history and header); `spec/compatibility/versioning-policy.md` (THEMIS-VERSION-001, §0, §4, §10, revision history and header); `spec/documentation-index.md` (THEMIS-INDEX-001, §1, §1.1, §1.2, §2, §3, §7, §10, §11, header and release-set line); `spec/grammar/` (THEMIS-GRAMMAR-001, version 0.0.22). The `Version` headers of THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.22 with no content change except the Translation revision-history row.
+- Conformance test IDs and acceptance criteria: `GX-CON-POS-01`, `GX-CON-NEG-01`, `GX-CON-AMB-01`, `GX-CON-RT-01`, `GX-CON-CAN-01`; AC-01 of THEMIS-LANG-LDS-001 §20 is unblocked for the published grammar artifact and grammar determinism evidence (the `tests/grammar/` suites remain Stage A work); AC-12 thresholds remain OPEN under O-15. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: L-05 and O-01 closed as DECIDED (record DR-LDS-O01); no other decision status changed and no DECIDED row reopened.
+- Approval: approver role `maintainer`.
+
 ## [0.0.21] - 2026-12-29
 
 Decision-closure release for the TCTL terminology registry path, owner, versioning, changelog, deprecation and validator test. No implementation exists in this release; no previously DECIDED value changed.

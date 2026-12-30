@@ -1,7 +1,7 @@
 # Themis Lang Technical Roadmap
 
-**Release set:** 0.0.21
-**Updated:** 29 December 2026
+**Release set:** 0.0.22
+**Updated:** 30 December 2026
 
 This page is the public technical roadmap of the V1 implementation program. It summarizes the stage gates, the decision gates and the planning documents that own them. It is non-normative and it changes no status. Where this page and the [build plan](plan/build-plan.md) or a normative specification differ, the owning document governs ([Documentation Index](../spec/documentation-index.md) §0 and §5).
 
@@ -30,15 +30,15 @@ The gates GATE-09 to GATE-12 are cumulative: every earlier stage gate must pass 
 
 ## Decision gates
 
-The authoritative decision register is [Documentation Index §3](../spec/documentation-index.md). The counts below are measured from that register at the commit that contains this page on 29 December 2026 with a parser that selects the table rows whose first cell is a register identifier (`L-nn`, `X-nn`, `O-nn` or `D-nn`) and whose status cell is `DECIDED` or `OPEN`; header and separator rows are excluded.
+The authoritative decision register is [Documentation Index §3](../spec/documentation-index.md). The counts below are measured from that register at the commit that contains this page on 30 December 2026 with a parser that selects the table rows whose first cell is a register identifier (`L-nn`, `X-nn`, `O-nn` or `D-nn`) and whose status cell is `DECIDED` or `OPEN`; header and separator rows are excluded.
 
 | Measure | Count |
 |---|---:|
 | Register rows, total | 76 |
-| Rows with status `DECIDED` | 71 |
-| Rows with status `OPEN` | 5 |
+| Rows with status `DECIDED` | 73 |
+| Rows with status `OPEN` | 3 |
 
-The 5 `OPEN` rows are L-05, O-01, O-02, O-03 and O-15. Each `DECIDED` row outside the language-domain register has a decision record under [`docs/decisions/`](decisions/README.md); the documentation check verifies that pairing ([Documentation style standard](documentation-style.md) §7).
+The 3 `OPEN` rows are O-02, O-03 and O-15. Each `DECIDED` row outside the language-domain register has a decision record under [`docs/decisions/`](decisions/README.md); the documentation check verifies that pairing ([Documentation style standard](documentation-style.md) §7).
 
 The [build plan §Decision gates](plan/build-plan.md) maps each decision to the work packages and gates it blocks. That section names the original open set of 44 rows; the register counts above are the live values. A row stays `OPEN` until a decision record closes it and both the owning specification and the register are updated in the same change.
 
