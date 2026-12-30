@@ -61,6 +61,10 @@ fn golden_fixtures_validate_canonical_hash_and_negative_codes() {
                 "TIR-N22.json" => "TIR-21",
                 "TIR-N23.json" => "TIR-21",
                 "TIR-N24.json" => "TIR-21",
+                "TIR-N25.json" => "TIR-21",
+                "TIR-N26.json" => "TIR-21",
+                "TIR-N27.json" => "TIR-21",
+                "TIR-N28.json" => "TIR-21",
                 other => panic!("unexpected negative fixture {}", other),
             };
             let diagnostic = check_bytes(name, &bytes)
@@ -102,8 +106,8 @@ fn golden_fixtures_validate_canonical_hash_and_negative_codes() {
         positives += 1;
     }
 
-    assert_eq!(positives, 36);
-    assert_eq!(negatives, 24);
+    assert_eq!(positives, 44);
+    assert_eq!(negatives, 28);
     let listed: BTreeSet<&str> = fixtures.keys().map(|key| key.as_str()).collect();
     let on_disk: BTreeSet<&str> = names.iter().map(|name| name.as_str()).collect();
     assert!(listed.is_subset(&on_disk));

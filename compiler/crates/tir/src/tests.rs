@@ -4,9 +4,9 @@ use themis_diag::DiagnosticCode;
 
 use super::*;
 
-const SAMPLE: &str = r#"{"canonical_form_version":"0.0.5","module":{"aliasing":"tree_borrows","declarations":[{"function_id":"f0","kind":"fn","name":"main","symbol_id":"sym.hello.main"}],"export_table":{"exports":[],"schema_version":"0.0.5"},"functions":[{"arguments":[{"id":"v0","name":"p0","type":{"kind":"i64"}}],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"main","effects":[],"entry_block":"b0","generic_params":[],"id":"f0","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"const","type":{"kind":"i64"},"value":1},{"id":"v2","kind":"binop","op":"add","operands":["v0","v1"],"type":{"kind":"i64"}},{"id":"v3","kind":"let","name":"x","type":{"kind":"i64"},"value":"v2"}],"terminator":{"kind":"return","value":"v3"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[{"kind":"i64"}],"result":{"kind":"i64"}},"symbol_id":"sym.hello.main","visibility":"public"}],"generation_id":"gen-0001","metadata":{"compile_time_budgets":{"const_eval_fuel":{"limit":1000000,"source":"default"},"recursion_depth":{"limit":128,"source":"default"},"type_length":{"limit":1048576,"source":"default"}},"monomorphization_caps":{"build_time_seconds":{"limit":300,"source":"default"},"code_size_bytes":{"limit":67108864,"source":"default"},"instantiation_depth":{"limit":128,"source":"default"},"specializations_per_item":{"limit":1024,"source":"default"}},"specializations":[]},"module_id":"m.themis.fixture.hello","module_name":"hello"},"source_revision":"fixture:tir-01","tir_schema_version":"0.0.5"}"#;
+const SAMPLE: &str = r#"{"canonical_form_version":"0.0.6","module":{"aliasing":"tree_borrows","declarations":[{"function_id":"f0","kind":"fn","name":"main","symbol_id":"sym.hello.main"}],"export_table":{"exports":[],"schema_version":"0.0.6"},"functions":[{"arguments":[{"id":"v0","name":"p0","type":{"kind":"i64"}}],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"main","effects":[],"entry_block":"b0","generic_params":[],"id":"f0","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"const","type":{"kind":"i64"},"value":1},{"id":"v2","kind":"binop","op":"add","operands":["v0","v1"],"type":{"kind":"i64"}},{"id":"v3","kind":"let","name":"x","type":{"kind":"i64"},"value":"v2"}],"terminator":{"kind":"return","value":"v3"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[{"kind":"i64"}],"result":{"kind":"i64"}},"symbol_id":"sym.hello.main","visibility":"public"}],"generation_id":"gen-0001","metadata":{"compile_time_budgets":{"const_eval_fuel":{"limit":1000000,"source":"default"},"recursion_depth":{"limit":128,"source":"default"},"type_length":{"limit":1048576,"source":"default"}},"monomorphization_caps":{"build_time_seconds":{"limit":300,"source":"default"},"code_size_bytes":{"limit":67108864,"source":"default"},"instantiation_depth":{"limit":128,"source":"default"},"specializations_per_item":{"limit":1024,"source":"default"}},"specializations":[]},"module_id":"m.themis.fixture.hello","module_name":"hello"},"source_revision":"fixture:tir-01","tir_schema_version":"0.0.6"}"#;
 
-const ENUM_SAMPLE: &str = r#"{"canonical_form_version":"0.0.5","module":{"aliasing":"tree_borrows","declarations":[{"generic_params":[],"kind":"enum","name":"color","symbol_id":"sym.enum.color","variants":[{"name":"red","payload":[]},{"name":"green","payload":[{"kind":"i64"}]}]},{"function_id":"f0","kind":"fn","name":"describe","symbol_id":"sym.enum.describe"}],"export_table":{"exports":[],"schema_version":"0.0.5"},"functions":[{"arguments":[],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"describe","effects":[],"entry_block":"b0","generic_params":[],"id":"f0","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"const","type":{"kind":"i64"},"value":5},{"enum":"color","id":"v2","kind":"variant","payload":["v1"],"type":{"args":[],"kind":"enum","name":"color"},"variant":"green"}],"terminator":{"arms":[{"args":[],"pattern_kind":"variant","payload_count":0,"target":"b1","variant":"red"},{"args":[],"pattern_kind":"variant","payload_count":1,"target":"b2","variant":"green"}],"kind":"switch","scrutinee":"v2"}},{"id":"b1","instructions":[{"id":"v3","kind":"const","type":{"kind":"i64"},"value":0}],"terminator":{"kind":"return","value":"v3"}},{"id":"b2","instructions":[{"id":"v4","index":0,"kind":"variant_payload","scrutinee":"v2","type":{"kind":"i64"},"variant":"green"}],"terminator":{"kind":"return","value":"v4"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[],"result":{"kind":"i64"}},"symbol_id":"sym.enum.describe","visibility":"public"}],"generation_id":"gen-0001","metadata":{"compile_time_budgets":{"const_eval_fuel":{"limit":1000000,"source":"default"},"recursion_depth":{"limit":128,"source":"default"},"type_length":{"limit":1048576,"source":"default"}},"monomorphization_caps":{"build_time_seconds":{"limit":300,"source":"default"},"code_size_bytes":{"limit":67108864,"source":"default"},"instantiation_depth":{"limit":128,"source":"default"},"specializations_per_item":{"limit":1024,"source":"default"}},"specializations":[]},"module_id":"m.themis.fixture.enum","module_name":"enums"},"source_revision":"fixture:tir-08","tir_schema_version":"0.0.5"}"#;
+const ENUM_SAMPLE: &str = r#"{"canonical_form_version":"0.0.6","module":{"aliasing":"tree_borrows","declarations":[{"generic_params":[],"kind":"enum","name":"color","symbol_id":"sym.enum.color","variants":[{"name":"red","payload":[]},{"name":"green","payload":[{"kind":"i64"}]}]},{"function_id":"f0","kind":"fn","name":"describe","symbol_id":"sym.enum.describe"}],"export_table":{"exports":[],"schema_version":"0.0.6"},"functions":[{"arguments":[],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"describe","effects":[],"entry_block":"b0","generic_params":[],"id":"f0","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"const","type":{"kind":"i64"},"value":5},{"enum":"color","id":"v2","kind":"variant","payload":["v1"],"type":{"args":[],"kind":"enum","name":"color"},"variant":"green"}],"terminator":{"arms":[{"args":[],"pattern_kind":"variant","payload_count":0,"target":"b1","variant":"red"},{"args":[],"pattern_kind":"variant","payload_count":1,"target":"b2","variant":"green"}],"kind":"switch","scrutinee":"v2"}},{"id":"b1","instructions":[{"id":"v3","kind":"const","type":{"kind":"i64"},"value":0}],"terminator":{"kind":"return","value":"v3"}},{"id":"b2","instructions":[{"id":"v4","index":0,"kind":"variant_payload","scrutinee":"v2","type":{"kind":"i64"},"variant":"green"}],"terminator":{"kind":"return","value":"v4"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[],"result":{"kind":"i64"}},"symbol_id":"sym.enum.describe","visibility":"public"}],"generation_id":"gen-0001","metadata":{"compile_time_budgets":{"const_eval_fuel":{"limit":1000000,"source":"default"},"recursion_depth":{"limit":128,"source":"default"},"type_length":{"limit":1048576,"source":"default"}},"monomorphization_caps":{"build_time_seconds":{"limit":300,"source":"default"},"code_size_bytes":{"limit":67108864,"source":"default"},"instantiation_depth":{"limit":128,"source":"default"},"specializations_per_item":{"limit":1024,"source":"default"}},"specializations":[]},"module_id":"m.themis.fixture.enum","module_name":"enums"},"source_revision":"fixture:tir-08","tir_schema_version":"0.0.6"}"#;
 
 fn sample_document() -> Value {
     parse_json_strict(SAMPLE.as_bytes()).unwrap()
@@ -354,8 +354,8 @@ fn hash_input_layout_and_version_binding() {
     let preimage = tir_hash_preimage(&document).unwrap();
     let mut manual = Vec::new();
     manual.extend_from_slice(b"themis-tir-hash-v0");
-    manual.extend_from_slice(b"\x00\x00\x00\x050.0.5");
-    manual.extend_from_slice(b"\x00\x00\x00\x050.0.5");
+    manual.extend_from_slice(b"\x00\x00\x00\x050.0.6");
+    manual.extend_from_slice(b"\x00\x00\x00\x050.0.6");
     manual.extend_from_slice(b"\x00\x00\x00\x0efixture:tir-01");
     manual.extend_from_slice(&cbor_encode(&document).unwrap());
     assert_eq!(preimage, manual);
@@ -363,7 +363,7 @@ fn hash_input_layout_and_version_binding() {
     assert_eq!(length_prefix("ab").unwrap(), b"\x00\x00\x00\x02ab");
 
     let record = tir_hash_record(&document).unwrap();
-    assert_eq!(record.canonicalization_version, "0.0.5");
+    assert_eq!(record.canonicalization_version, "0.0.6");
     assert_eq!(record.hash_algorithm, HashAlgorithm::Sha256);
     assert_eq!(record.hash_algorithm.as_str(), "sha-256");
     assert_eq!(record.digest.len(), 64);
@@ -381,7 +381,7 @@ fn hash_input_layout_and_version_binding() {
     );
     assert_eq!(
         map.get("canonicalization_version").and_then(Value::as_str),
-        Some("0.0.5")
+        Some("0.0.6")
     );
 
     let mut changed_version = document.clone();
@@ -441,7 +441,7 @@ fn check_bytes_accepts_canonical_and_rejects_non_canonical() {
     assert_eq!(error.span.end_byte, with_newline.len() as u64);
 }
 
-// ---- schema 0.0.5 validation rules ---------------------------------------
+// ---- schema 0.0.6 validation rules ---------------------------------------
 
 #[test]
 fn version_fields_must_be_003() {
@@ -607,8 +607,10 @@ fn generic_params_reject_duplicates() {
 #[test]
 fn effects_reject_duplicates() {
     let mut document = sample_document();
-    object_mut(first_function_mut(&mut document))
-        .insert("effects".to_string(), parse_fragment(r#"["io","io"]"#));
+    object_mut(first_function_mut(&mut document)).insert(
+        "effects".to_string(),
+        parse_fragment(r#"["filesystem","filesystem"]"#),
+    );
     let errors = validate_document(&document);
     assert!(has_message(
         &errors,
@@ -1043,7 +1045,7 @@ fn region_alloc_fields_only_on_region_alloc_kind() {
     assert!(has_message(
         &errors,
         DiagnosticCode::Tir21,
-        "allowed only when region kind is region_alloc"
+        "allowed only for region_alloc"
     ));
 }
 
@@ -1070,6 +1072,14 @@ fn scope_region_requires_scope_name_on_first_block() {
             .unwrap(),
     );
     object_mut(&mut regions[0]).insert("kind".to_string(), Value::String("scope".to_string()));
+    object_mut(&mut regions[0])
+        .insert("policy".to_string(), Value::String("fail_fast".to_string()));
+    object_mut(&mut regions[0]).insert(
+        "timeout".to_string(),
+        parse_fragment(r#"{"unit":"milliseconds","value":100}"#),
+    );
+    object_mut(&mut regions[0])
+        .insert("cancel_token".to_string(), Value::String("tok".to_string()));
     let blocks = array_mut(object_mut(&mut regions[0]).get_mut("blocks").unwrap());
     object_mut(&mut blocks[0]).insert(
         "scope_name".to_string(),
@@ -1554,7 +1564,7 @@ fn borrow_instruction_matches_borrow_type_fields() {
     ));
 }
 
-// ---- schema 0.0.5 record and match rules ---------------------------------
+// ---- schema 0.0.6 record and match rules ---------------------------------
 
 fn record_switch_document(arms: &str, field_instruction: &str) -> Value {
     let mut document = sample_document();
@@ -1886,7 +1896,7 @@ fn match_0_0_3_record_alias_substitution_and_structural_equality() {
     assert!(validate_document(&document).is_empty());
 }
 
-// ---- schema 0.0.5 trait, impl and modifier rules -------------------------
+// ---- schema 0.0.6 trait, impl and modifier rules -------------------------
 
 fn trait_impl_document() -> Value {
     let mut document = sample_document();
