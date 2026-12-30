@@ -25,6 +25,7 @@ dependencies = [
 name = "themis-runtime"
 version = "0.0.1"
 dependencies = [
+ "themis-bytecode",
  "themis-vm",
 ]
 

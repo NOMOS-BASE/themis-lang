@@ -1,3 +1,7 @@
+use themis_bytecode::{
+    encode, Container, Header, Provenance, Section, TirHash, CODE_TAG, FORMAT_VERSION, MAGIC,
+    REQUIRED_BIT, REQUIRED_TAG, SCHEMA_VERSION,
+};
 use themis_runtime::{ExportKind, ExportSpec, HandleKind, ModuleId, Runtime, RuntimeErrorCode};
 use themis_vm::{Block, Function, Instr, Module, Param, Terminator, Value, ValueType};
 
@@ -32,6 +36,75 @@ fn run_export(function_id: &str) -> Vec<ExportSpec> {
 fn load_generation(rt: &mut Runtime, module_id: &str, result: i64) -> themis_runtime::GenerationId {
     rt.load(const_module(module_id, "f0", result), &run_export("f0"))
         .expect("load should succeed")
+}
+
+fn container_facts(function_id: &str) -> Vec<String> {
+    ["ownership", "lifetime", "effect", "capability"]
+        .iter()
+        .map(|obligation| {
+            format!(
+                "{{\"analysis\":\"complete\",\"coverage\":\"absent\",\"fragment\":\"in\",\"obligation\":\"{obligation}\",\"subject\":\"{function_id}\"}}"
+            )
+        })
+        .collect()
+}
+
+fn container_with_facts(
+    module_id: &str,
+    generation_id: &str,
+    function_id: &str,
+    result: i64,
+    facts: &[String],
+) -> Container {
+    let module_payload = format!(
+        "{{\"exports\":[{{\"function_id\":\"{function_id}\",\"symbol\":\"run\"}}],\"facts\":[{}],\"functions\":[{{\"function_id\":\"{function_id}\",\"params\":[],\"result\":\"i64\"}}],\"generation_id\":\"{generation_id}\",\"kind\":\"module\",\"module_id\":\"{module_id}\"}}",
+        facts.join(",")
+    )
+    .into_bytes();
+    let code_payload = format!(
+        "{{\"functions\":[{{\"body\":{{\"items\":[{{\"id\":\"v0\",\"literal\":{result},\"op\":\"const\",\"type\":\"i64\"}}],\"term\":{{\"op\":\"return\",\"value\":\"v0\"}}}},\"function_id\":\"{function_id}\"}}],\"kind\":\"code\"}}"
+    )
+    .into_bytes();
+    Container {
+        magic: MAGIC.to_string(),
+        format_version: FORMAT_VERSION.to_string(),
+        schema_version: SCHEMA_VERSION.to_string(),
+        header: Header {
+            module_id: module_id.to_string(),
+            generation_id: generation_id.to_string(),
+            tir_hash: TirHash {
+                canonicalization_version: "0.0.5".to_string(),
+                hash_algorithm: "sha-256".to_string(),
+                digest: "a".repeat(64),
+            },
+            provenance: Provenance {
+                compiler_version: "0.0.1".to_string(),
+                toolchain_pin: None,
+            },
+        },
+        sections: vec![
+            Section {
+                tag: REQUIRED_TAG,
+                flags: REQUIRED_BIT,
+                payload: module_payload,
+            },
+            Section {
+                tag: CODE_TAG,
+                flags: 0,
+                payload: code_payload,
+            },
+        ],
+    }
+}
+
+fn valid_container(
+    module_id: &str,
+    generation_id: &str,
+    function_id: &str,
+    result: i64,
+) -> Container {
+    let facts = container_facts(function_id);
+    container_with_facts(module_id, generation_id, function_id, result, &facts)
 }
 
 #[test]
@@ -422,7 +495,184 @@ fn stage_a1_runtime_error_codes_cover_remaining_variants() {
         codes,
         vec![
             "RT-01", "RT-02", "RT-03", "RT-04", "RT-05", "RT-06", "RT-07", "RT-08", "RT-09",
-            "RT-10"
+            "RT-10", "RT-11", "RT-12"
         ]
     );
+}
+
+#[test]
+fn stage_a1_container_generation_id_from_header_and_dispatch() {
+    let mut rt = Runtime::new();
+    let module_id = ModuleId::new("m.runtime.container").expect("valid module id");
+
+    let bytes = encode(&valid_container(
+        "m.runtime.container",
+        "gen-0001",
+        "f.main",
+        7,
+    ));
+    let gen1 = rt
+        .load(&bytes[..], &run_export("f.main"))
+        .expect("load gen-0001 container bytes");
+    assert_eq!(gen1.as_u64(), 1);
+    assert_eq!(format!("{}", gen1), "gen-0001");
+    assert_eq!(rt.call(&module_id, "run", &[]), Ok(Value::I64(7)));
+
+    let frame = rt.enter(&module_id, "run").expect("enter frame on gen1");
+    assert_eq!(frame.generation(), gen1);
+    assert_eq!(frame.invoke(&[]), Ok(Value::I64(7)));
+
+    let gen2 = rt
+        .load(
+            valid_container("m.runtime.container", "gen-0002", "f.main", 8),
+            &run_export("f.main"),
+        )
+        .expect("load gen-0002 container");
+    assert_eq!(gen2.as_u64(), 2);
+    assert_eq!(rt.current_generation(&module_id), Some(gen2));
+    assert_eq!(rt.old_generation(&module_id), Some(gen1));
+    assert_eq!(rt.call(&module_id, "run", &[]), Ok(Value::I64(8)));
+    assert_eq!(frame.invoke(&[]), Ok(Value::I64(7)));
+
+    rt.release_handle(frame.handle_id())
+        .expect("release frame handle");
+    drop(frame);
+}
+
+#[test]
+fn stage_a1_container_generation_conflict_rejected_fail_closed() {
+    let mut rt = Runtime::new();
+    let module_id = ModuleId::new("m.runtime.conflict").expect("valid module id");
+    let bytes = encode(&valid_container(
+        "m.runtime.conflict",
+        "gen-0001",
+        "f.main",
+        7,
+    ));
+
+    let gen1 = rt
+        .load(&bytes[..], &run_export("f.main"))
+        .expect("first gen-0001 load");
+    let error = rt
+        .load(&bytes[..], &run_export("f.main"))
+        .expect_err("replay gen-0001 must fail closed");
+    assert_eq!(error.code, RuntimeErrorCode::GenerationMismatch);
+    assert_eq!(error.code.as_str(), "RT-12");
+    assert_eq!(rt.current_generation(&module_id), Some(gen1));
+    assert_eq!(rt.old_generation(&module_id), None);
+    assert_eq!(rt.call(&module_id, "run", &[]), Ok(Value::I64(7)));
+
+    let gen2 = rt
+        .load(
+            valid_container("m.runtime.conflict", "gen-0002", "f.main", 8),
+            &run_export("f.main"),
+        )
+        .expect("load gen-0002");
+    assert_eq!(gen2.as_u64(), 2);
+    let error = rt
+        .load(&bytes[..], &run_export("f.main"))
+        .expect_err("gen-0001 after gen-0002 must fail closed");
+    assert_eq!(error.code, RuntimeErrorCode::GenerationMismatch);
+    assert_eq!(rt.current_generation(&module_id), Some(gen2));
+    assert_eq!(rt.old_generation(&module_id), Some(gen1));
+
+    let opaque_id = ModuleId::new("m.runtime.opaque").expect("valid module id");
+    let error = rt
+        .load(
+            valid_container("m.runtime.opaque", "gen.fixture.0001", "f.main", 9),
+            &run_export("f.main"),
+        )
+        .expect_err("non-canonical container generation must fail closed");
+    assert_eq!(error.code, RuntimeErrorCode::GenerationMismatch);
+    assert_eq!(error.code.as_str(), "RT-12");
+    assert_eq!(rt.current_generation(&opaque_id), None);
+}
+
+#[test]
+fn stage_a1_entry_stale_reclaimed_generation_rejected() {
+    let mut rt = Runtime::new();
+    let module_id = ModuleId::new("m.runtime.stale").expect("valid module id");
+
+    let gen1 = rt
+        .load(
+            valid_container("m.runtime.stale", "gen-0001", "f.main", 7),
+            &run_export("f.main"),
+        )
+        .expect("load gen1");
+    let frame = rt
+        .enter_generation(&module_id, gen1, "run")
+        .expect("enter frame on gen1");
+    assert_eq!(frame.invoke(&[]), Ok(Value::I64(7)));
+
+    let gen2 = rt
+        .load(
+            valid_container("m.runtime.stale", "gen-0002", "f.main", 8),
+            &run_export("f.main"),
+        )
+        .expect("load gen2");
+    rt.release_handle(frame.handle_id())
+        .expect("release frame handle");
+    drop(frame);
+    assert_eq!(rt.reclaim_old(&module_id), Ok(gen1));
+    assert_eq!(rt.old_generation(&module_id), None);
+
+    let error = rt
+        .enter_generation(&module_id, gen1, "run")
+        .expect_err("stale generation must fail closed");
+    assert_eq!(error.code, RuntimeErrorCode::GenerationMismatch);
+    assert_eq!(error.code.as_str(), "RT-12");
+    assert!(error.message.contains("stale") || error.message.contains("reclaimed"));
+    assert!(!rt.is_reachable(&module_id, gen1));
+
+    let error = rt
+        .call_generation(&module_id, gen1, "run", &[])
+        .expect_err("stale generation dispatch must fail closed");
+    assert_eq!(error.code, RuntimeErrorCode::GenerationMismatch);
+    assert_eq!(error.code.as_str(), "RT-12");
+
+    assert_eq!(rt.current_generation(&module_id), Some(gen2));
+    assert_eq!(rt.call(&module_id, "run", &[]), Ok(Value::I64(8)));
+    assert_eq!(
+        rt.call_generation(&module_id, gen2, "run", &[]),
+        Ok(Value::I64(8))
+    );
+}
+
+#[test]
+fn stage_a1_unvalidated_container_rejected_at_runtime_load() {
+    let mut rt = Runtime::new();
+    let module_id = ModuleId::new("m.runtime.invalid").expect("valid module id");
+
+    let facts = container_facts("f.main");
+    let missing_fact =
+        container_with_facts("m.runtime.invalid", "gen-0001", "f.main", 7, &facts[..3]);
+    let error = rt
+        .load(missing_fact, &run_export("f.main"))
+        .expect_err("invalid payload must fail closed");
+    assert_eq!(error.code, RuntimeErrorCode::InvalidContainer);
+    assert_eq!(error.code.as_str(), "RT-11");
+    assert!(error.message.contains("BV-"));
+    assert_eq!(rt.current_generation(&module_id), None);
+
+    let valid_bytes = encode(&valid_container(
+        "m.runtime.invalid",
+        "gen-0001",
+        "f.main",
+        7,
+    ));
+    let truncated = &valid_bytes[..valid_bytes.len() / 2];
+    let error = rt
+        .load(truncated, &run_export("f.main"))
+        .expect_err("truncated bytes must fail closed");
+    assert_eq!(error.code, RuntimeErrorCode::InvalidContainer);
+    assert_eq!(error.code.as_str(), "RT-11");
+    assert!(error.message.contains("BC-"));
+    assert_eq!(rt.current_generation(&module_id), None);
+
+    let error = rt
+        .load(&b"not-json"[..], &run_export("f.main"))
+        .expect_err("malformed bytes must fail closed");
+    assert_eq!(error.code, RuntimeErrorCode::InvalidContainer);
+    assert!(error.message.contains("BC-"));
+    assert_eq!(rt.current_generation(&module_id), None);
 }

@@ -8,4 +8,5 @@ publish = false
 path = "src/lib.rs"
 
 [dependencies]
+themis-bytecode = { path = "../bytecode" }
 themis-vm = { path = "../vm" }
