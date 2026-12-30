@@ -1,7 +1,7 @@
 # Diagnostic templates — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-DIAG-001  
-**Version:** 0.0.24  
+**Version:** 0.0.25  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
@@ -129,3 +129,4 @@ words).
 | 0.0.22 | 30 December 2026 | Initial publication as part of THEMIS-GRAMMAR-001 (candidate C2 `kw-record-delimited`, 18 syntax templates). | THEMIS-GRAMMAR-DIAG-001 |
 | 0.0.23 | 30 December 2026 | SYN-INVALID-ESCAPE reconciled with the u{HEX} string literal escape form (DR-LDS-O03); the backslash escape list is removed; 18 templates unchanged. | THEMIS-GRAMMAR-DIAG-001 |
 | 0.0.24 | 30 December 2026 | Added SYN-NESTING-DEPTH for the parser nesting depth guard of 128 as an additive registry entry (19 templates); no existing template changed. | THEMIS-GRAMMAR-DIAG-001 |
+| 0.0.25 | 30 December 2026 | Version header aligned to the 0.0.25 release set; no content change (canonical-format.md errata for generic spacing and top-level item layout; no template changed). | THEMIS-GRAMMAR-DIAG-001 |

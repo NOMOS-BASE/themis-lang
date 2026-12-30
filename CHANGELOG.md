@@ -25,6 +25,44 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.25] - 2026-12-30
+
+Errata release for the canonical format description. The prose of `spec/grammar/canonical-format.md` section 2 contradicted the canonical printer and the golden corpus on two whitespace and layout rules; the prose is corrected to match the accepted canonical text. No canonical rule, grammar production, terminal, keyword, punctuation token, diagnostic template, conformance suite, golden corpus text or hash changed, and no decision row changed.
+
+### Fixed
+
+- `spec/grammar/canonical-format.md` section 2 token spacing bullet: a generic parameter list or generic argument list attaches to the preceding name with one space before `[` or `<`; the existing no-space-after `(`/`[`/`<` and no-space-before `)`/`]`/`>` rule is kept.
+- `spec/grammar/canonical-format.md` section 2 function header bullet: the header is `fn NAME (params) -> Type effects ... do`; with generic parameters the list follows NAME with one space before `[` (`fn NAME [T] (params) -> Type effects ... do`, `record NAME [T]`, `trait NAME [T]`, `impl [T] NAME for T`); generic arguments attach to the type name with one space before `<` (`Map <Text, Int>`-style, measured `duo <t>`, `holder <t>`, `couple <t>`); inside brackets no space after `[` or `<` and no space before `]` or `>` (`[t]`, `<t, u>`).
+- `spec/grammar/canonical-format.md` section 2 top-level layout bullet: no blank line separates top-level items; each top-level item ends with its own end-of-line and the next item starts on the very next line.
+- `spec/grammar/canonical-format.md` section 3 generics bullet: declaration parameters use `[T: Bound]` with one space before `[` after the declared name and type application uses `Name <A, B>` with one space before `<` only in type position.
+
+### Changed
+
+- `spec/grammar/` at version 0.0.25: `canonical-format.md` carries the errata and two revision-history rows (0.0.24 alignment and 0.0.25 errata); `themis-grammar-v1.md` records the errata in §7 and its revision history; `conformance.md`, `diagnostics.md` and `grammar-reference.md` carry the 0.0.25 version header with no content change beyond revision-history rows in `conformance.md` and `diagnostics.md`; `conformance.json` carries `schema_version` 0.0.25 with the suite definitions unchanged.
+- `spec/language/themis-language-design-spec.md` §3.4 records the canonical format prose errata and the grammar artifact version 0.0.25; revision history adds 0.0.25.
+- `spec/documentation-index.md` §1 inventory, §1.1 and §1.2 align the grammar artifact to version 0.0.25; §10 and §11 record the change; version header and release-set line updated to 0.0.25.
+- `spec/compatibility/versioning-policy.md` §0 and §4 record the grammar artifact version 0.0.25; no bump rule changed; revision history adds 0.0.25.
+- `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` aligned to release set 0.0.25; `README.md` release-set version references aligned to 0.0.25. The decision register is unchanged: 75 DECIDED and 1 OPEN rows.
+- The `Version` headers of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.25 with no content change except the Architecture and Translation revision-history rows.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.25 |
+| Date | 2026-12-30 |
+| Change class | PATCH (compatible errata) |
+| Approval | maintainer |
+
+- Release-set version: 0.0.25. Date: 2026-12-30.
+- Change class: PATCH (compatible errata: descriptive prose corrected against the canonical printer and the golden corpus; the accepted canonical text is unchanged).
+- Incompatible changes: none. Section 1 of `canonical-format.md` makes the accepted canonical text the oracle and the golden corpus is the byte-level oracle; the corrected prose describes what the canonical printer and the 96 full and 12 pilot golden canonical texts already emit. No canonical rule, grammar production, terminal, keyword, punctuation allowlist, typing rule, diagnostic template, conformance suite, corpus text or hash changed; no decision value or decision status changed; the decision register remains 75 DECIDED and 1 OPEN rows.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/grammar/canonical-format.md` (THEMIS-GRAMMAR-CANON-001), `spec/grammar/themis-grammar-v1.md` (THEMIS-GRAMMAR-001), `spec/grammar/conformance.md` (THEMIS-GRAMMAR-CONF-001), `spec/grammar/conformance.json`, `spec/grammar/diagnostics.md` (THEMIS-GRAMMAR-DIAG-001), `spec/grammar/grammar-reference.md` (THEMIS-GRAMMAR-REF-001), `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001), `spec/documentation-index.md` (THEMIS-INDEX-001) and `spec/compatibility/versioning-policy.md` (THEMIS-VERSION-001). The `Version` headers of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.25.
+- Conformance test IDs and acceptance criteria: the Stage 0 suites `GX-CON-POS-01`, `GX-CON-NEG-01`, `GX-CON-AMB-01`, `GX-CON-RT-01` and `GX-CON-CAN-01`, and the 0.0.23 local re-check fixtures `GX-CON-ID-01` and `GX-CON-STR-01`, are unchanged; the `tests/grammar/` suites required by AC-01 of THEMIS-LANG-LDS-001 §20 remain Stage A work. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: none; no row opened, closed or changed.
+- Approval: approver role `maintainer`.
+
 ## [0.0.24] - 2026-12-30
 
 Additive diagnostic registry release for the parser nesting depth guard. The V1 grammar artifact gains one diagnostic template, `SYN-NESTING-DEPTH`, and no grammar production, terminal, keyword, punctuation token or decision row changed.

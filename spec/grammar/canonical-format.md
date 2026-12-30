@@ -1,7 +1,7 @@
 # Canonical format — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-CANON-001  
-**Version:** 0.0.24  
+**Version:** 0.0.25  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
@@ -34,14 +34,14 @@ SYN-MISSING-TYPE-ANNOTATION), not repaired by the printer.
 - Indentation: two spaces per nesting level.
 - Line endings and trailing whitespace: no trailing spaces; single LF ends every line; file ends with exactly one LF.
 - One space between tokens unless a line start, line end or closing "end" attaches directly.
-- No space after "(", "[" or "<"; no space before ")", "]" or ">"; comma is followed by one space inside brackets and braces.
-- Function header: "fn NAME[params] (params) -> Type effects ... do"; generic arguments attach to the type name as "Map<Text, Int>".
+- No space after "(", "[" or "<"; no space before ")", "]" or ">"; comma is followed by one space inside brackets and braces. A generic parameter list or generic argument list keeps one space before "[" or "<".
+- Function header: "fn NAME (params) -> Type effects ... do"; when the declaration has generic parameters, the list follows NAME with one space before "[": "fn NAME [T] (params) -> Type effects ... do" (measured: "fn musm_score_run [t] (p: duo <t>) -> t effects none do"). Record, enum, trait and impl declarations use the same one-space rule before "[": "record NAME [T] { ... }", "trait NAME [T] do", "impl [T] NAME for T do". Generic arguments attach to the type name with one space before "<": "Map <Text, Int>"-style (measured: "duo <t>", "holder <t>", "couple <t>"). Inside brackets there is no space after "[" or "<" and no space before "]" or ">": "[t]", "<t, u>".
 - Parameter list: "name: Type" with ": " and ", " separators.
 - Operators are words and always take one space on both sides: "a add b", "not x".
 - Field access and call keep no space before "." or "(": "a.b", "f(x)".
 - Record literal: "{ f: e, g: e }"; empty record is "{ }".
 - Every block header line ends with " do"; "end" is alone on its own line at the block indent level.
-- Exactly one blank line separates top-level items.
+- No blank line separates top-level items; each top-level item ends with its own end-of-line and the next item starts on the very next line.
 
 ## 3. Canonical form per construct
 
@@ -56,7 +56,7 @@ SYN-MISSING-TYPE-ANNOTATION), not repaired by the printer.
 - Statements: let, assignment, ret, load, unload, expression; each on one line; expressions never span lines.
 - Scope and region: header line ending in do, body indented, end on its own line.
 - If expression and match expression are single line; match arms use ", " and "p -> e".
-- Generics: declaration parameters use "[T: Bound]"; type application uses "Name<A, B>" only in type position.
+- Generics: declaration parameters use "[T: Bound]" with one space before "[" after the declared name; type application uses "Name <A, B>" with one space before "<" only in type position.
 - Captures and borrows: "move x", "borrow r x" and "borrow r mut x" with single spaces.
 - Atomic operations: "load seq place", "store relaxed place expr", "cas seq place expr expr".
 - Dispatch: "dispatch f(args)" with no space before the opening paren.
@@ -89,3 +89,5 @@ A rejected sample must produce a structured diagnostic with a template id from
 |---|---|---|---|
 | 0.0.22 | 30 December 2026 | Initial publication as part of THEMIS-GRAMMAR-001 (candidate C2 `kw-record-delimited`). | THEMIS-GRAMMAR-CANON-001 |
 | 0.0.23 | 30 December 2026 | Added the canonical identifier spelling (lower_snake_case, DR-LDS-O02) and the canonical string literal escape form u{HEX} (DR-LDS-O03); no other canonical rule changed. | THEMIS-GRAMMAR-CANON-001 |
+| 0.0.24 | 30 December 2026 | Version header aligned to the 0.0.24 release set; no content change (SYN-NESTING-DEPTH diagnostic template recorded in the grammar artifact diagnostics registry). | THEMIS-GRAMMAR-CANON-001 |
+| 0.0.25 | 30 December 2026 | Errata: corrected the whitespace and layout prose in section 2 to match the canonical printer and the golden corpus (one space before "[" after a declared name and before "<" for a generic argument; no blank line between top-level items), aligned the section 3 generics bullet, and noted the space-before rule in the token spacing bullet; no canonical rule changed. | THEMIS-GRAMMAR-CANON-001 |
