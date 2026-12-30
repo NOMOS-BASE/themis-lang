@@ -25,6 +25,41 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.34] - 2026-12-30
+
+Documentation wiring release. The published VM bytecode format companion artifact (THEMIS-BYTECODE-001, version 0.0.1, `spec/bytecode/`, parts 1 and 2, fixed by D-02 and recorded in DR-ARCH-D02) is wired into the build plan, the Architecture Specification §8.2 link, the Documentation Index inventory and the site navigation. No decision changed.
+
+### Added
+
+- `docs/plan/build-plan.md`: the companion normative artifacts table gains the Themis VM bytecode format row (required by D-02, record DR-ARCH-D02; location `spec/bytecode/`; published v0.0.1; work package WP-12).
+- `spec/documentation-index.md` §1.1 and §1.2: the VM bytecode format companion artifact rows (Document ID THEMIS-BYTECODE-001, version 0.0.1, format version 0.0.1, schema version 0.0.1; records DR-ARCH-D02 and DR-ARCH-D29).
+- `mkdocs.yml`: the VM Bytecode Format navigation entry under Specification, after TIR Schema.
+- `README.md`: the VM bytecode format companion artifact row in the artifact table and the `spec/bytecode/` entry in the repository layout.
+
+### Changed
+
+- `docs/plan/build-plan.md`: WP-12 deliverables name the published artifact THEMIS-BYTECODE-001, the decoder and the load-time validator, the interpreter as execution tier 0 of the dynamic tier L4 and bytecode as the carrier of hot-load, hot-reload and hot-swap (D-29, D-02); plan revision 0.0.4; the specification-set version reference in Purpose and status aligned to 0.0.34.
+- `spec/architecture/themis-architecture-spec.md`: §8.2 links the normative companion artifact THEMIS-BYTECODE-001 under `spec/bytecode/` (version 0.0.1) for the VM bytecode format fixed by D-02; §24 and §25 record the change.
+- `spec/compatibility/versioning-policy.md`: §4 records the published bytecode artifact and its version in place of the format marked OPEN; §0 and §4 record the grammar artifact version 0.0.34; a 0.0.34 revision row is added.
+- `spec/grammar/` at version 0.0.34: the five grammar artifact headers aligned to the 0.0.34 release set and `conformance.json` carries `schema_version` 0.0.34 with the suite definitions unchanged.
+- `spec/language/themis-language-design-spec.md`, `spec/assurance/themis-assurance-spec.md`, `spec/translation/themis-translation-spec.md` and `spec/documentation-index.md`: version headers aligned to 0.0.34; revision rows and the §10 change record added where the document carries them.
+- `docs/landing.md`, `docs/technical-roadmap.md`, `docs/feature-roadmap.md` and `README.md` aligned to release set 0.0.34.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.34 |
+| Date | 2026-12-30 |
+| Change class | PATCH (compatible, documentation wiring) |
+| Approval | maintainer |
+
+- Release-set version: 0.0.34. Date: 2026-12-30.
+- Change class: PATCH (compatible). The change wires an already published companion artifact into the plan, the index and the navigation; no specification rule, decision value or decision status changed.
+- Incompatible changes: none. D-02, D-13, D-11, D-04, D-29 and D-30 keep their value and status; no grammar production, terminal, keyword, punctuation allowlist, typing rule, canonical rule, diagnostic template or conformance suite changed; the TIR schema and canonical form versions remain 0.0.5; the bytecode format version remains 0.0.1.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/architecture/themis-architecture-spec.md` (THEMIS-ARCH-LANG-001), `spec/grammar/themis-grammar-v1.md` (THEMIS-GRAMMAR-001), `spec/grammar/canonical-format.md` (THEMIS-GRAMMAR-CANON-001), `spec/grammar/conformance.md` (THEMIS-GRAMMAR-CONF-001), `spec/grammar/conformance.json`, `spec/grammar/diagnostics.md` (THEMIS-GRAMMAR-DIAG-001), `spec/grammar/grammar-reference.md` (THEMIS-GRAMMAR-REF-001), `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001), `spec/documentation-index.md` (THEMIS-INDEX-001), `spec/compatibility/versioning-policy.md` (THEMIS-VERSION-001); the `Version` headers of THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.34.
+
 ## [0.0.33] - 2026-12-30
 
 Decision closure release. D-30 (record DR-ARCH-D30) fixes the lifetime rule of a module generation's arena: the arena has the lifetime of its generation, the reachability registry of D-13 is the only release gate, a swap that would change the lifetime of an existing value across a generation boundary is rejected fail-closed, and runtime ownership or lifetime promotion is prohibited. Reference counting and shared ownership are not part of V1. D-02, D-13, D-11 and D-04 keep their status and value; no language rule, grammar production, TIR schema version, canonical rule, diagnostic template or conformance suite changed.

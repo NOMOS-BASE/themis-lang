@@ -1,7 +1,7 @@
 # Themis Lang Build Plan
 
-**Status:** Draft — 0.0.3
-**Version:** 0.0.3
+**Status:** Draft — 0.0.4
+**Version:** 0.0.4
 **Date:** 30 December 2026
 **Scope:** V1 implementation program for Themis Lang: work packages, stage gates, decision gates, agent operating model, Definition of Ready, risks and change control.
 **Normative owners:** [THEMIS-LANG-LDS-001](../../spec/language/themis-language-design-spec.md) §3, §19, §20, §21; [THEMIS-ARCH-LANG-001](../../spec/architecture/themis-architecture-spec.md) §18, §19, §20, §23; [THEMIS-ASSURANCE-SPEC-001](../../spec/assurance/themis-assurance-spec.md) §20; [THEMIS-TRANSLATION-SPEC-001](../../spec/translation/themis-translation-spec.md) §14; [THEMIS-INDEX-001](../../spec/documentation-index.md) §3, §6, §8.
@@ -10,13 +10,13 @@ This plan is non-normative. Where it conflicts with a normative specification, t
 
 ## Purpose and status
 
-This plan turns the specification set at version 0.0.2 into an ordered, completion-driven implementation program. It states what the V1 program delivers, in which order, what makes each step complete and how a completion claim is checked. It is a planning companion to the specification set and is not normative.
+This plan turns the specification set at version 0.0.34 into an ordered, completion-driven implementation program. It states what the V1 program delivers, in which order, what makes each step complete and how a completion claim is checked. It is a planning companion to the specification set and is not normative.
 
 - [THEMIS-ARCH-LANG-001 §19] is the authoritative technical implementation order. Where this plan and that section differ in stage order or stage exit criteria, [THEMIS-ARCH-LANG-001 §19] governs ([THEMIS-INDEX-001 §8]).
 - [THEMIS-LANG-LDS-001 §20], [THEMIS-ARCH-LANG-001 §20], [THEMIS-ASSURANCE-SPEC-001 §20] and [THEMIS-TRANSLATION-SPEC-001 §14] own the acceptance criteria that the gates in this plan require.
 - The authoritative decision register remains [THEMIS-INDEX-001 §3]. This plan references OPEN rows and changes none of them.
 
-Status is Draft — 0.0.2. No stage is declared complete by this document. A stage completes only when the gate that closes it passes with its evidence attached (see Stage gates).
+Status is Draft — 0.0.4. No stage is declared complete by this document. A stage completes only when the gate that closes it passes with its evidence attached (see Stage gates).
 
 Companion plans, all non-normative and at version 0.0.1:
 
@@ -108,6 +108,7 @@ Companion normative artifacts required by the specifications ([THEMIS-INDEX-001 
 |---|---|---|---|
 | V1 grammar artifact | [THEMIS-LANG-LDS-001 §3.4] | `spec/grammar/` | Not yet published; work package WP-02 |
 | TIR schema companion artifact | [THEMIS-ARCH-LANG-001 §7.1] | draft `docs/design/tir-schema-draft.md` | Draft design input; publication and version-bump procedure OPEN (D-10); work package WP-05 |
+| Themis VM bytecode format companion artifact | [THEMIS-ARCH-LANG-001 §8.2]; D-02 (record [DR-ARCH-D02](../../docs/decisions/DR-ARCH-D02.md)) | `spec/bytecode/` | Published (THEMIS-BYTECODE-001, version 0.0.1, format version 0.0.1, schema version 0.0.1, parts 1 and 2); work package WP-12 |
 | TCTL terminology registry | [THEMIS-TRANSLATION-SPEC-001 §8.2] | `spec/tctl/terminology-registry.json` | Published (`schema_version` 0.0.1); work package WP-17 |
 | Claim and evidence schema draft | [THEMIS-ASSURANCE-SPEC-001 §7; §8] | `docs/design/claim-evidence-schema-draft.md` | Draft design input; D-08/D-17/D-19 OPEN |
 | V1 package manifest and lock record schema | [THEMIS-ARCH-LANG-001 §13] | OPEN (D-09) | Schema OPEN; work package WP-20 |
@@ -267,7 +268,7 @@ The plan has 21 work packages, WP-01 to WP-21, across Stage 0 to Stage F and the
 
 - **Stage:** Stage C.
 - **Goal:** Provide a validated VM path and a reference evaluator that preserves the same language semantics as native execution.
-- **Deliverables:** reference TIR evaluator with a stated well-defined subset in which behaviour is total and deterministic; Themis VM bytecode format (D-02) with a decoder and validator; VM execution path whose interpreter is execution tier 0 of the dynamic tier L4, with bytecode as the carrier of hot-load, hot-reload and hot-swap for L4 under the two generations of D-13 (D-29, record DR-ARCH-D29); a shared corpus for differential execution. The bytecode container, load-time validator and interpreter MAY proceed before or in parallel with WP-11 without changing this work package's dependencies or GATE-05.
+- **Deliverables:** reference TIR evaluator with a stated well-defined subset in which behaviour is total and deterministic; Themis VM bytecode format (D-02, record [DR-ARCH-D02](../../docs/decisions/DR-ARCH-D02.md)), published as the normative companion artifact [THEMIS-BYTECODE-001](../../spec/bytecode/themis-bytecode.md) under `spec/bytecode/`, with a decoder and a load-time validator; VM execution path whose interpreter is execution tier 0 of the dynamic tier L4, with bytecode as the carrier of hot-load, hot-reload and hot-swap for L4 under the two generations of D-13 (D-29, record DR-ARCH-D29); a shared corpus for differential execution. The bytecode container, load-time validator and interpreter MAY proceed before or in parallel with WP-11 without changing this work package's dependencies or GATE-05.
 - **Depends on:** WP-05, WP-10.
 - **Exit criteria (measurable):** the same corpus on the reference evaluator and on the VM yields equal results; malformed or unvalidated bytecode is rejected before execution; differential execution of the shared corpus passes; unsupported bytecode constructs are reported rather than approximated.
 - **Evidence:** differential report; bytecode validation report; shared corpus definition.
@@ -569,3 +570,4 @@ The following items need an owner decision before the affected part of this plan
 | 0.0.1 | Draft | Initial build plan: goals and scope, planning principles, baseline and versioning, 21 work packages, 12 stage gates, decision gates for the 44 open decisions, agent operating model, Definition of Ready, risks and change control. | This document; non-normative |
 | 0.0.2 | Draft | D-11 and D-13 closed by records DR-ARCH-D11 and DR-ARCH-D13: V1 target runtime-evolution row places hot-load, hot-reload and hot-swap in V1; non-goals define self-evolve in V1 and require the TCB manifest to name every pass without a declared preservation check; Definition of Ready items 13 to 16 added (reloadable module boundary, live hot-load and hot-reload, reachability-guarded unload, rollback by generation switch); WP-19 re-mapped with unchanged content. | This document; non-normative |
 | 0.0.3 | Draft | D-29 closed by record DR-ARCH-D29: the V1 target Execution row states the two execution modes at the change-frequency tiers L0–L4 (AOT native for L0–L3 and performance-critical code; validated bytecode on the verified VM, interpreter tier 0, for the dynamic tier L4, hot-load and hot-swap, no JIT in V1); WP-12 names the interpreter as tier 0 and bytecode as the carrier of L4 hot-load, hot-reload and hot-swap and may proceed before or in parallel with WP-11 without changing its dependencies or GATE-05. | This document; non-normative |
+| 0.0.4 | Draft | Wired the published bytecode companion artifact into the plan: the companion normative artifacts table gains the Themis VM bytecode format row (required by D-02, record DR-ARCH-D02; location `spec/bytecode/`; published v0.0.1; work package WP-12); WP-12 names the published artifact THEMIS-BYTECODE-001, the decoder, the load-time validator and the interpreter as execution tier 0 of the dynamic tier L4, with bytecode as the carrier of hot-load, hot-reload and hot-swap (D-29, D-02); the specification-set version in Purpose and status is aligned to 0.0.34. No decision changed. | This document; non-normative |

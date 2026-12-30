@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.0.33  
+**Version:** 0.0.34  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -421,7 +421,7 @@ Bytecode is the carrier of hot-load, hot-reload and hot-swap for the dynamic tie
 
 The VM also serves as the candidate sandbox for agent-generated code and as the differential oracle that cross-checks the reference evaluator.
 
-The VM bytecode format is fixed by decision D-02 (record [DR-ARCH-D02](../../docs/decisions/DR-ARCH-D02.md)) and specified in a normative companion artifact owned independently of the native backend:
+The VM bytecode format is fixed by decision D-02 (record [DR-ARCH-D02](../../docs/decisions/DR-ARCH-D02.md)) and specified in the normative companion artifact [THEMIS-BYTECODE-001](../../spec/bytecode/themis-bytecode.md) (`spec/bytecode/themis-bytecode.md`, version 0.0.1), owned independently of the native backend:
 - Typed bytecode with structured control flow and deterministic semantics. The V1 instruction set is typed and stack-based and is validated on the WebAssembly validation model; register allocation is internal to the VM and is not part of the format. Unstructured jumps are not part of the format.
 - Validated at load time. The decoder and the validator run before any instruction executes and are members of the trusted computing base ([THEMIS-ASSURANCE-SPEC-001 §11](../../spec/assurance/themis-assurance-spec.md)); a container that fails decoding or validation is rejected with a stable error code.
 - Versioned container sections and chunks. A container carries a format version and is divided into length-delimited sections; unknown required sections are rejected; debug chunks (source spans, names, TIR mapping) are optional and strippable without changing validation or semantics.
@@ -803,6 +803,7 @@ No decision recorded in the architecture baseline is changed by this revision. P
 - §23.1 OD-11 records the closure of D-12 by record DR-LDS-D12: the versioned diagnostics schema and the additive-only diagnostic code registry are published under `spec/diagnostics/`.
 - §9 and §11.3 record D-30 by record DR-ARCH-D30: the lifetime of a module generation's arena is bound to the generation (lexical region and arena blocks keep THEMIS-LANG-LDS-001 §6.4); the reachability registry of D-13 is the single release gate for a generation arena and static escape analysis alone must not be used to free it; a swap that would change the lifetime of an existing value across a generation boundary is rejected fail-closed and runtime ownership or lifetime promotion is prohibited; reference counting and shared ownership are not part of V1 and a later need is a language abstraction with a verifier obligation, never a runtime-only behaviour, with no implicit resource acquisition.
 - §8.1, §8.2, §8.3, §18 and §19 record D-29 by record DR-ARCH-D29: the execution model is two-tier at the change-frequency boundary (AOT native for L0–L3 and performance-critical code, validated bytecode on the verified VM interpreter, tier 0, for the dynamic tier L4); bytecode is the carrier of hot-load, hot-reload and hot-swap for L4; the interpreter is the V1 dynamic-tier engine and JIT remains "MAY be added after verification"; the hot-swap contract of D-13 is unchanged and no JIT, deoptimization or in-place swap is in V1; the WP-12 bytecode container, validator and interpreter may proceed before or in parallel with WP-11 without changing the Stage C gate.
+- §8.2 links the published normative companion artifact of the VM bytecode format, [THEMIS-BYTECODE-001](../../spec/bytecode/themis-bytecode.md) (`spec/bytecode/themis-bytecode.md`, version 0.0.1), as the concrete v0.0.1 container, instruction set, validation algorithm and obligation facts; the owning specification remains the single normative definition of the format and D-02 keeps its value and status.
 
 ## 25. Revision history
 
@@ -826,3 +827,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | 0.0.31 | 30 December 2026 | PATCH: closed OD-03, OD-05, OD-09, OD-10 and OD-11 in §23.1 to match the decision records DR-LDS-D04 (D-04), DR-LDS-O14 (O-14), DR-ARCH-D11 (D-11), DR-LDS-O13 (O-13) and DR-LDS-D12 (D-12); §10, §19 and §23.1 record the closure of D-04 and O-14, and §23.2 A-01 states the Rust memory-safe non-self-hosted host of D-11. No decision value changed. | THEMIS-ARCH-LANG-001 |
 | 0.0.32 | 30 December 2026 | PATCH: closed D-29 (record DR-ARCH-D29). §8.1 and §8.2 fix the two-tier execution model at the change-frequency boundary L0–L4, bytecode as the carrier of the dynamic tier L4 and the interpreter of the verified VM as tier 0; §8.3 keeps JIT "MAY be added after verification" and out of V1; §18 states the Execution line as the two modes at the L0–L4 tiers; §19 lets the WP-12 bytecode container, validator and interpreter proceed before or in parallel with WP-11 without changing the Stage C gate. No earlier decision reopened. | THEMIS-ARCH-LANG-001 |
 | 0.0.33 | 30 December 2026 | PATCH: closed D-30 (record DR-ARCH-D30). §9 binds arena lifetime to the module generation, keeps lexical region and arena blocks under THEMIS-LANG-LDS-001 §6.4 and prohibits runtime ownership or lifetime promotion and reference counting or shared ownership in V1; §9 and §11.3 make the reachability registry of D-13 the single release gate for a generation arena and prohibit static escape analysis alone as the release reason; a swap that would change the lifetime of an existing value across a generation boundary is rejected fail-closed. No earlier decision reopened. | THEMIS-ARCH-LANG-001 |
+| 0.0.34 | 30 December 2026 | PATCH: §8.2 links the published normative companion artifact [THEMIS-BYTECODE-001](../../spec/bytecode/themis-bytecode.md) (`spec/bytecode/`, version 0.0.1) for the VM bytecode format fixed by D-02; §24 records the change; no decision value, status or normative rule changed; version header aligned to 0.0.34. | THEMIS-ARCH-LANG-001 |

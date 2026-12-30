@@ -20,6 +20,7 @@ nav:
       - Assurance Specification: spec/assurance/themis-assurance-spec.md
       - Translation Specification: spec/translation/themis-translation-spec.md
       - TIR Schema: spec/tir/themis-tir-schema.md
+      - VM Bytecode Format: spec/bytecode/themis-bytecode.md
       - Versioning Policy: spec/compatibility/versioning-policy.md
   - Policies:
       - Policy index: policy/README.md
