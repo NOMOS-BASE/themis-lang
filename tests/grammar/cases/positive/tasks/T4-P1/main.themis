@@ -2,7 +2,7 @@ module irrigmain id "themis.irrig.cycle" generation 6 aliasing tree_borrows do
   capability irrig_cycle_cap
   grant irrig_cycle_cap at boundary irrig_schedule_bnd
   record irrig_job { zone: Int, minutes: Int, done: Bool }
-  export version 3 fn irrig_boot (seed: Int) -> Int effects io, state do
+  export version 3 fn irrig_boot (seed: Int) -> Int effects filesystem, memory_mutate do
     load "themis.irrig.field"
     scope irrig_boot_s do
       seed = seed add 2
@@ -12,7 +12,7 @@ module irrigmain id "themis.irrig.cycle" generation 6 aliasing tree_borrows do
     seed = seed add irrig_gate
     ret dispatch irrig_pick(seed)
   end
-  export version 2 fn irrig_run (move units: linear Int, grant permit: irrig_pump_cap) -> irrig_job effects io, state do
+  export version 2 fn irrig_run (move units: linear Int, grant permit: irrig_pump_cap) -> irrig_job effects filesystem, memory_mutate do
     load "themis.irrig.field"
     scope irrig_run_s do
       units = units add 3

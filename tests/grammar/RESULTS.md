@@ -41,8 +41,10 @@ Two consecutive runs produced identical output and exit code 0.
 
 ## Stage B grammar v1.1 fixture additions
 
-The legacy golden corpus is unchanged. 27 new fixtures were added through
-`make_cases.py`:
+The legacy golden corpus was kept as-is in this run and its legacy effect
+keywords (`io`, `state`, `heap`) were later normalized to the closed grammar v1.1
+set (`io` to `filesystem`, `state` and `heap` to `memory_mutate`) in F13. 27 new
+fixtures were added through `make_cases.py`:
 
 - 10 positive samples (`cases/positive/samples/stage_b_*.themis`): named
   lifetime/region parameter borrow, region block, arena block, structured

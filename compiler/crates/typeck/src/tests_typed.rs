@@ -234,7 +234,7 @@ fn typed_rich_module_all_nodes_typed() {
   fn echo[t] (x: t) -> t effects none do
     ret x
   end
-  fn rich (cell: atomic Int, allocator heap: Allocator, e: err) -> Int effects state, io do
+  fn rich (cell: atomic Int, allocator heap: Allocator, e: err) -> Int effects memory_mutate do
     let mut m: Int = 1
     m = m add 1
     let a: Int = echo(2)
@@ -694,13 +694,13 @@ fn typed_variant_constructor_and_pattern() {
 fn typed_atomic_places() {
     let (_, typed) = typed_ok(
         r#"  record cell { v: atomic Int }
-  fn f (cell: atomic Int) -> Int effects state do
+  fn f (cell: atomic Int) -> Int effects memory_mutate do
     store seq cell 1
     let old: Int = load seq cell
     let cas_ok: Bool = cas seq cell old 2
     ret old
   end
-  fn g (c: cell) -> Int effects state do
+  fn g (c: cell) -> Int effects memory_mutate do
     store seq c.v 1
     let old: Int = load seq c.v
     let cas_ok: Bool = cas seq c.v old 2
@@ -835,7 +835,7 @@ fn typed_atomic_places() {
 fn typed_region_scope_borrow() {
     let (_, typed) = typed_ok(
         r#"  record pt { x: Int, y: Int }
-  fn f (allocator heap: Allocator) -> Int effects state do
+  fn f (allocator heap: Allocator) -> Int effects memory_mutate do
     scope s do
       let z: Int = 0
     end

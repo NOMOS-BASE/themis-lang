@@ -26,8 +26,8 @@ const MISSING_RETURN_EXPECTED: &str = "return type annotation after -> at a sign
 const LEGACY_KEYWORD_IDENTS: [&str; 5] = ["arena", "task", "timeout", "seconds", "audit"];
 
 /// Closed effect keyword set of grammar v1.1 part 2 (accepted here because the
-/// lexer allowlist already carries all 111 keywords; unknown identifier effect
-/// names stay accepted for the pre-v1.1 golden corpus `effects io` / `state`).
+/// lexer allowlist already carries all 111 keywords; any other effect name is
+/// rejected with SYN-UNKNOWN-EFFECT).
 const EFFECT_KEYWORDS: [&str; 11] = [
     "memory_mutate",
     "filesystem",
@@ -41,11 +41,6 @@ const EFFECT_KEYWORDS: [&str; 11] = [
     "task_control",
     "cancel",
 ];
-
-/// Pre-v1.1 golden corpus compatibility shim (same pattern as
-/// `LEGACY_KEYWORD_IDENTS`): the old corpus spells effects `io`, `state` and
-/// `heap`. Every other unknown effect name is rejected.
-const LEGACY_EFFECT_NAMES: [&str; 3] = ["io", "state", "heap"];
 
 const CAPABILITY_CLASSES: [&str; 5] = ["filesystem", "network", "process_control", "ffi", "device"];
 
@@ -931,12 +926,6 @@ impl Parser {
     fn parse_effect_name(&mut self) -> PResult<Ident> {
         match self.peek_token_cloned() {
             Some((TokenKind::Keyword, text, span)) if EFFECT_KEYWORDS.contains(&text.as_str()) => {
-                self.advance();
-                Ok(Ident { name: text, span })
-            }
-            Some((TokenKind::Ident, text, span))
-                if LEGACY_EFFECT_NAMES.contains(&text.as_str()) =>
-            {
                 self.advance();
                 Ok(Ident { name: text, span })
             }

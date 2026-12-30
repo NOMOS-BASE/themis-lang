@@ -2,7 +2,7 @@ module loommain id "themis.textile.loom.main" generation 5 aliasing tree_borrows
   record weave { mass: Int, threads: Int, warped: Bool, fiber: Text }
   capability hall_cap
   grant hall_cap at boundary gate_bnd
-  export version 3 fn boot_hall (h: borrow boot_hall_br mut Int, a: Int) -> Int effects state do
+  export version 3 fn boot_hall (h: borrow boot_hall_br mut Int, a: Int) -> Int effects memory_mutate do
     region boot_hall_br alloc arena do
       scope boot_hall_bs do
         load relaxed h
@@ -16,7 +16,7 @@ module loommain id "themis.textile.loom.main" generation 5 aliasing tree_borrows
     ret (a, "prime")
   end
   const plan_min: Int = 40 budget 6
-  fn loomm_hall_scan (h: borrow loomm_hall_scan_br mut Int, a: Int) -> Int effects state do
+  fn loomm_hall_scan (h: borrow loomm_hall_scan_br mut Int, a: Int) -> Int effects memory_mutate do
     a = a add 2
     region loomm_hall_scan_br alloc heap do
       scope loomm_hall_scan_bs do
@@ -27,7 +27,7 @@ module loommain id "themis.textile.loom.main" generation 5 aliasing tree_borrows
       ret h add 1
     end
   end
-  fn loomm_gate_bind (a: Int) -> Unit effects heap do
+  fn loomm_gate_bind (a: Int) -> Unit effects memory_mutate do
     a = a sub 3
     load "themis.textile.loom.lib"
     unload shuttle_cap
@@ -48,7 +48,7 @@ module loommain id "themis.textile.loom.main" generation 5 aliasing tree_borrows
     let t0: Int = a add n
     ret max_heft
   end
-  fn loomm_plan_fold (a: Int, cell: borrow loomm_plan_fold_rg mut Int) -> Int effects state do
+  fn loomm_plan_fold (a: Int, cell: borrow loomm_plan_fold_rg mut Int) -> Int effects memory_mutate do
     scope loomm_plan_fold_pre do
       a = a add 1
       a = a add 4
@@ -63,7 +63,7 @@ module loommain id "themis.textile.loom.main" generation 5 aliasing tree_borrows
     end
     ret 9 mul a
   end
-  fn loomm_log_node (h: borrow loomm_log_node_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn loomm_log_node (h: borrow loomm_log_node_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     scope loomm_log_node_pre do
       nv = nv add 3
       nv = nv add 4
@@ -84,7 +84,7 @@ module loommain id "themis.textile.loom.main" generation 5 aliasing tree_borrows
   fn loomm_drop_edge (a: Int, k: loom_state) -> (Int, Text) effects none do
     ret (2, "waiting")
   end
-  fn loomm_trim_deck (a: Int, n: Int) -> Int effects state do
+  fn loomm_trim_deck (a: Int, n: Int) -> Int effects memory_mutate do
     a = a add 1
     region loomm_trim_deck_rg alloc heap do
       scope loomm_trim_deck_sc do
@@ -100,7 +100,7 @@ module loommain id "themis.textile.loom.main" generation 5 aliasing tree_borrows
     a = a mul 5
     ret false and false
   end
-  fn loomm_bind_band (move data: linear Int, a: Int) -> Unit effects state do
+  fn loomm_bind_band (move data: linear Int, a: Int) -> Unit effects memory_mutate do
     a = a add 2
     region loomm_bind_band_lr alloc arena do
       load relaxed data
@@ -122,7 +122,7 @@ module loommain id "themis.textile.loom.main" generation 5 aliasing tree_borrows
     let t0: Int = n sub n
     ret n sub a
   end
-  fn loomm_pack_step (a: Int, cell: borrow loomm_pack_step_rg mut Int) -> Int effects state, heap do
+  fn loomm_pack_step (a: Int, cell: borrow loomm_pack_step_rg mut Int) -> Int effects memory_mutate do
     scope loomm_pack_step_pre do
       a = a add 5
       a = a add 7

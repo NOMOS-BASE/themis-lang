@@ -13,12 +13,12 @@ module energy id "themis.energy.bill" generation 3 aliasing tree_borrows do
     let f: Int = tariff_factor(t)
     ret u mul unit_rate mul f
   end
-  fn settle (cell: atomic Int) -> Int effects state do
+  fn settle (cell: atomic Int) -> Int effects memory_mutate do
     store seq cell 1
     cas seq cell 3 4
     ret cell
   end
-  fn scratch_reserve () -> Int effects heap do
+  fn scratch_reserve () -> Int effects memory_mutate do
     region b5 alloc arena do
       let a: Int = 4
       let b: Int = 7

@@ -40,26 +40,26 @@ module museum id "themis.museum.gallery" generation 3 aliasing tree_borrows do
   fn is_retryable (e: visit_fault) -> Bool effects none do
     ret match e { scan_failed(p) -> false, vault_failed(s) -> true, internal(n) -> n lt retry_limit }
   end
-  fn alloc_arena (allocator arena: Allocator) -> case_slot effects io do
+  fn alloc_arena (allocator arena: Allocator) -> case_slot effects filesystem do
     region scratch alloc arena do
       let p: case_slot = { row: 1, col: 2 }
       let b: borrow scratch case_slot = borrow scratch p
       ret p
     end
   end
-  fn alloc_heap (allocator heap: Allocator) -> case_slot effects heap do
+  fn alloc_heap (allocator heap: Allocator) -> case_slot effects memory_mutate do
     region buffer alloc heap do
       let p: case_slot = { row: 3, col: 4 }
       let b: borrow buffer mut case_slot = borrow buffer mut p
       ret p
     end
   end
-  fn update_case (slot: atomic Int) -> Int effects state do
+  fn update_case (slot: atomic Int) -> Int effects memory_mutate do
     store seq slot 1
     cas seq slot 3 4
     ret slot
   end
-  fn consume_ticket (move ticket: linear Int) -> Unit effects io do
+  fn consume_ticket (move ticket: linear Int) -> Unit effects filesystem do
     let h: linear Int = move ticket
     ret unit
   end
@@ -67,11 +67,11 @@ module museum id "themis.museum.gallery" generation 3 aliasing tree_borrows do
   fn apply_rule (rule: fn (Int) -> Int, value: Int) -> Int effects none do
     ret rule(value)
   end
-  export version 2 fn route (code: Int) -> visit_fault effects io do
+  export version 2 fn route (code: Int) -> visit_fault effects filesystem do
     load "themis.museum.ext"
     ret dispatch code_to_visit(code)
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload museum_ext
     ret unit
   end

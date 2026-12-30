@@ -2,7 +2,7 @@ module telescopemain id "themis.tel.slew" generation 6 aliasing tree_borrows do
   capability tel_run_cap
   grant tel_run_cap at boundary tel_slew_bnd
   record tel_plan { track: Int, target: Int, ready: Bool }
-  export version 3 fn tel_boot (seed: Int) -> Int effects io, state, heap do
+  export version 3 fn tel_boot (seed: Int) -> Int effects filesystem, memory_mutate do
     load "themis.tel.store"
     region tel_boot_arena alloc heap do
       scope tel_boot_scope do
@@ -15,7 +15,7 @@ module telescopemain id "themis.tel.slew" generation 6 aliasing tree_borrows do
     seed = seed rem tel_ticks_limit
     ret dispatch tel_const_step(seed)
   end
-  export version 2 fn tel_scan_batch (move data: linear Int, grant permit: tel_scope_cap) -> tel_plan effects io, state, heap do
+  export version 2 fn tel_scan_batch (move data: linear Int, grant permit: tel_scope_cap) -> tel_plan effects filesystem, memory_mutate do
     load "themis.tel.store"
     region tel_scan_arena alloc arena do
       scope tel_scan_scope do
@@ -50,7 +50,7 @@ module telescopemain id "themis.tel.slew" generation 6 aliasing tree_borrows do
     plan.ready = plan.target gt plan.track
     ret if plan.ready then "slew" else "hold"
   end
-  fn tel_enter_region (a: Int, b: Int) -> Int effects heap do
+  fn tel_enter_region (a: Int, b: Int) -> Int effects memory_mutate do
     region tel_er alloc heap do
       scope tel_er_s do
         a = a add b
@@ -60,7 +60,7 @@ module telescopemain id "themis.tel.slew" generation 6 aliasing tree_borrows do
     end
     ret a add b
   end
-  fn tel_probe (h: borrow tel_r_m mut Int, n: Int) -> Int effects state do
+  fn tel_probe (h: borrow tel_r_m mut Int, n: Int) -> Int effects memory_mutate do
     region tel_r_m alloc heap do
       scope tel_probe_s do
         load seq h
@@ -85,7 +85,7 @@ module telescopemain id "themis.tel.slew" generation 6 aliasing tree_borrows do
     n = n rem 8
     ret dispatch tel_tick(slot, n)
   end
-  fn tel_dispatch_pulse (h: borrow tel_r_k mut Int, n: Int) -> Int effects state, heap do
+  fn tel_dispatch_pulse (h: borrow tel_r_k mut Int, n: Int) -> Int effects memory_mutate do
     n = n add 2
     ret dispatch tel_pulse(h, n)
   end
@@ -119,7 +119,7 @@ module telescopemain id "themis.tel.slew" generation 6 aliasing tree_borrows do
     end
     ret x
   end
-  fn tel_region_depth (a: Int, b: Int) -> Int effects heap do
+  fn tel_region_depth (a: Int, b: Int) -> Int effects memory_mutate do
     region tel_rd alloc arena do
       scope tel_rd_s do
         a = a add b
@@ -131,7 +131,7 @@ module telescopemain id "themis.tel.slew" generation 6 aliasing tree_borrows do
     end
     ret a sub b
   end
-  fn tel_atomic_scoped (h: borrow tel_r_z mut Int, v: Int) -> Unit effects state, heap do
+  fn tel_atomic_scoped (h: borrow tel_r_z mut Int, v: Int) -> Unit effects memory_mutate do
     region tel_r_z alloc heap do
       scope tel_z1 do
         load relaxed h
@@ -141,7 +141,7 @@ module telescopemain id "themis.tel.slew" generation 6 aliasing tree_borrows do
     end
     ret unit
   end
-  fn tel_atomic_seq (x: Int) -> Int effects state do
+  fn tel_atomic_seq (x: Int) -> Int effects memory_mutate do
     scope tel_sx do
       load seq x
       store seq x 1
@@ -150,7 +150,7 @@ module telescopemain id "themis.tel.slew" generation 6 aliasing tree_borrows do
     x = x add 2
     ret x
   end
-  fn tel_seed_roll (n: Int) -> Int effects state do
+  fn tel_seed_roll (n: Int) -> Int effects memory_mutate do
     n = n mul 5
     n = n add 3
     n = n rem tel_ticks_limit

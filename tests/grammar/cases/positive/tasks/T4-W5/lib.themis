@@ -3,7 +3,7 @@ module radarlib id "themis.radar.sweep" generation 4 aliasing tree_borrows do
   capability radar_emit_cap
   grant radar_emit_cap at boundary radar_antenna_bnd
   const radar_gain: Int = 16 budget 20
-  export version 2 fn radar_emit (track: Int, range: Int) -> radar_blip effects io, state do
+  export version 2 fn radar_emit (track: Int, range: Int) -> radar_blip effects filesystem, memory_mutate do
     load "themis.radar.sweep"
     region radar_r_emit alloc heap do
       scope radar_s_emit do
@@ -16,7 +16,7 @@ module radarlib id "themis.radar.sweep" generation 4 aliasing tree_borrows do
     range = if range gt 200 then 200 else range
     ret { track: track, range: range, bearing: range rem 36, locked: track gt 0 }
   end
-  export version 2 fn radar_scan (b: radar_blip, n: Int) -> radar_blip effects state, heap do
+  export version 2 fn radar_scan (b: radar_blip, n: Int) -> radar_blip effects memory_mutate do
     region radar_r_scan alloc arena do
       scope radar_s_scan do
         load seq b.range
@@ -29,7 +29,7 @@ module radarlib id "themis.radar.sweep" generation 4 aliasing tree_borrows do
     b.bearing = (b.bearing add n) rem 36
     ret b
   end
-  export version 1 fn radar_calibrate (h: borrow radar_r_cal mut Int, gain: Int) -> Int effects state, heap do
+  export version 1 fn radar_calibrate (h: borrow radar_r_cal mut Int, gain: Int) -> Int effects memory_mutate do
     region radar_r_cal alloc heap do
       scope radar_s_cal do
         load seq h
@@ -41,7 +41,7 @@ module radarlib id "themis.radar.sweep" generation 4 aliasing tree_borrows do
     end
     ret h add gain
   end
-  export version 1 fn radar_fold (items: array radar_blip 4, seed: Int) -> Int effects heap do
+  export version 1 fn radar_fold (items: array radar_blip 4, seed: Int) -> Int effects memory_mutate do
     region radar_r_fold alloc arena do
       scope radar_s_fold do
         seed = seed add 4
@@ -135,7 +135,7 @@ module radarlib id "themis.radar.sweep" generation 4 aliasing tree_borrows do
     range = range sub 1
     ret dispatch radar_emit(track, range)
   end
-  fn radar_echo (h: borrow radar_r_e1 mut Int, n: Int) -> Int effects state, heap do
+  fn radar_echo (h: borrow radar_r_e1 mut Int, n: Int) -> Int effects memory_mutate do
     region radar_r_e1 alloc heap do
       scope radar_r_e1_s do
         load seq h
@@ -146,7 +146,7 @@ module radarlib id "themis.radar.sweep" generation 4 aliasing tree_borrows do
     end
     ret h add 1
   end
-  fn radar_ping (h: borrow radar_r_e2 mut Int, n: Int) -> Int effects state, heap do
+  fn radar_ping (h: borrow radar_r_e2 mut Int, n: Int) -> Int effects memory_mutate do
     region radar_r_e2 alloc arena do
       scope radar_r_e2_s do
         load seq h
@@ -157,7 +157,7 @@ module radarlib id "themis.radar.sweep" generation 4 aliasing tree_borrows do
     end
     ret h add 1
   end
-  fn radar_clear (h: borrow radar_r_c1 mut Int, v: Int) -> Unit effects state, heap do
+  fn radar_clear (h: borrow radar_r_c1 mut Int, v: Int) -> Unit effects memory_mutate do
     region radar_r_c1 alloc heap do
       scope radar_r_c1_u do
         load relaxed h
@@ -167,7 +167,7 @@ module radarlib id "themis.radar.sweep" generation 4 aliasing tree_borrows do
     end
     ret unit
   end
-  fn radar_reset (h: borrow radar_r_c2 mut Int, v: Int) -> Unit effects state, heap do
+  fn radar_reset (h: borrow radar_r_c2 mut Int, v: Int) -> Unit effects memory_mutate do
     region radar_r_c2 alloc heap do
       scope radar_r_c2_u do
         load relaxed h

@@ -18,7 +18,7 @@ module clinic id "themis.clinic.schedule" generation 1 aliasing tree_borrows do
   fn slot_minutes (s: slot) -> Int effects none do
     ret match s { slot { room: _, minutes: m, urgent: u } -> if u then m add 10 else m }
   end
-  fn prep (allocator al: Allocator) -> Int effects io do
+  fn prep (allocator al: Allocator) -> Int effects filesystem do
     region r6 alloc arena do
       let x: Int = 1
       let b: borrow r6 Int = borrow r6 x

@@ -40,37 +40,37 @@ module orchard id "themis.orchard.harvest" generation 1 aliasing tree_borrows do
   fn is_retryable (e: harvest_fault) -> Bool effects none do
     ret match e { pick_failed(p) -> false, bin_failed(s) -> true, internal(n) -> n lt retry_limit }
   end
-  fn alloc_arena (allocator arena: Allocator) -> plot effects io do
+  fn alloc_arena (allocator arena: Allocator) -> plot effects filesystem do
     region scratch alloc arena do
       let p: plot = { first: 1, last: 4 }
       let b: borrow scratch plot = borrow scratch p
       ret p
     end
   end
-  fn alloc_heap (allocator heap: Allocator) -> plot effects heap do
+  fn alloc_heap (allocator heap: Allocator) -> plot effects memory_mutate do
     region buffer alloc heap do
       let p: plot = { first: 2, last: 5 }
       let b: borrow buffer mut plot = borrow buffer mut p
       ret p
     end
   end
-  fn update_count (count: atomic Int) -> Int effects state do
+  fn update_count (count: atomic Int) -> Int effects memory_mutate do
     store seq count 1
     cas seq count 3 4
     ret count
   end
-  fn consume_lot (move lot: linear Int) -> Unit effects io do
+  fn consume_lot (move lot: linear Int) -> Unit effects filesystem do
     let h: linear Int = move lot
     ret unit
   end
   fn arm_code (e: harvest_fault) -> Int effects none do
     ret match e { pick_failed(p) -> match p { empty -> 0, bad_stem(c) -> c, too_deep(a, b) -> a add b }, bin_failed(b) -> 2, internal(n) -> n }
   end
-  export version 1 fn route (code: Int) -> harvest_fault effects io do
+  export version 1 fn route (code: Int) -> harvest_fault effects filesystem do
     load "themis.orchard.ext"
     ret dispatch code_to_harvest(code)
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload orchard_ext
     ret unit
   end

@@ -29,7 +29,7 @@ module shipping id "themis.shipping.parcel" generation 1 aliasing tree_borrows d
     let capped: Int = if total gt max_weight then 40 else total
     ret capped
   end
-  fn scratch (r: route) -> Int effects io, state do
+  fn scratch (r: route) -> Int effects filesystem, memory_mutate do
     load "pkg/shipping"
     unload route
     ret 0

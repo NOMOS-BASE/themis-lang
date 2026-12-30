@@ -40,26 +40,26 @@ module mosaic id "themis.mosaic.tile" generation 2 aliasing tree_borrows do
   fn is_retryable (e: tile_fault) -> Bool effects none do
     ret match e { cut_failed(p) -> false, stock_failed(s) -> true, internal(n) -> n lt retry_limit }
   end
-  fn alloc_arena (allocator arena: Allocator) -> cell effects io do
+  fn alloc_arena (allocator arena: Allocator) -> cell effects filesystem do
     region scratch alloc arena do
       let p: cell = { row: 1, col: 2 }
       let b: borrow scratch cell = borrow scratch p
       ret p
     end
   end
-  fn alloc_heap (allocator heap: Allocator) -> cell effects heap do
+  fn alloc_heap (allocator heap: Allocator) -> cell effects memory_mutate do
     region buffer alloc heap do
       let p: cell = { row: 3, col: 4 }
       let b: borrow buffer mut cell = borrow buffer mut p
       ret p
     end
   end
-  fn update_slab (slab: atomic Int) -> Int effects state do
+  fn update_slab (slab: atomic Int) -> Int effects memory_mutate do
     store seq slab 1
     cas seq slab 3 4
     ret slab
   end
-  fn consume_shard (move shard: linear Int) -> Unit effects io do
+  fn consume_shard (move shard: linear Int) -> Unit effects filesystem do
     let h: linear Int = move shard
     ret unit
   end
@@ -69,7 +69,7 @@ module mosaic id "themis.mosaic.tile" generation 2 aliasing tree_borrows do
   fn free_count (c: Int, r: Int) -> Int effects none do
     ret c sub r
   end
-  export version 2 fn pick (code: Int, seed: Int) -> Int effects io do
+  export version 2 fn pick (code: Int, seed: Int) -> Int effects filesystem do
     load "themis.mosaic.ext"
     let seed_adj: Int = seed add 1
     let bonus: Int = tile_class(code_to_tile(code))
@@ -77,7 +77,7 @@ module mosaic id "themis.mosaic.tile" generation 2 aliasing tree_borrows do
     let rank: Int = merge(base, bonus)
     ret base add rank
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload mosaic_ext
     ret unit
   end

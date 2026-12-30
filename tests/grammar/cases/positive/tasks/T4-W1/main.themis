@@ -2,7 +2,7 @@ module dyemain id "themis.dye.batch" generation 5 aliasing tree_borrows do
   capability dye_run_cap
   grant dye_run_cap at boundary dye_batch_bnd
   record dye_batch { lot: Int, level: Int, ok: Bool }
-  export version 3 fn dye_boot (seed: Int) -> Int effects io, state do
+  export version 3 fn dye_boot (seed: Int) -> Int effects filesystem, memory_mutate do
     load "themis.dye.store"
     scope dye_boot_s do
       seed = seed add 1
@@ -12,7 +12,7 @@ module dyemain id "themis.dye.batch" generation 5 aliasing tree_borrows do
     seed = if seed lt 0 then 0 else seed
     ret dispatch dye_limit_pick(seed)
   end
-  export version 2 fn dye_run_batch (move data: linear Int, grant permit: dye_store_cap) -> dye_batch effects io, state do
+  export version 2 fn dye_run_batch (move data: linear Int, grant permit: dye_store_cap) -> dye_batch effects filesystem, memory_mutate do
     load "themis.dye.store"
     scope dye_batch_s do
       data = data add 4
@@ -142,7 +142,7 @@ module dyemain id "themis.dye.batch" generation 5 aliasing tree_borrows do
     c = a mul 2
     ret a sub (c rem 9)
   end
-  fn dye_boot_probe (seed: Int) -> Int effects state do
+  fn dye_boot_probe (seed: Int) -> Int effects memory_mutate do
     seed = seed add 2
     ret dispatch dye_limit_pick(seed)
   end
@@ -168,7 +168,7 @@ module dyemain id "themis.dye.batch" generation 5 aliasing tree_borrows do
     a.level = a.level sub 1
     ret (a.lot, a.ok)
   end
-  fn dye_run_probe (n: Int, m: Int) -> Int effects state do
+  fn dye_run_probe (n: Int, m: Int) -> Int effects memory_mutate do
     scope dye_run_s do
       n = n add m
       m = m mul 4

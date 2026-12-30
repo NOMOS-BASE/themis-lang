@@ -1,5 +1,5 @@
 module m id "themis.ty.positive.atomic_type" generation 1 aliasing tree_borrows do
-  fn f () -> Int effects state do
+  fn f () -> Int effects memory_mutate do
     let a: atomic Int = atomic(7)
     let v: Int = load seq a
     let ok: Bool = cas seq a v 8

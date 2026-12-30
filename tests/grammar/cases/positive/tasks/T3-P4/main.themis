@@ -43,40 +43,40 @@ module prism id "themis.prism.lens" generation 3 aliasing tree_borrows do
   fn is_retryable (e: lens_fault) -> Bool effects none do
     ret match e { optic_failed(p) -> false, stage_failed(s) -> true, internal(n) -> n lt retry_limit }
   end
-  fn alloc_arena (allocator arena: Allocator) -> focus effects io do
+  fn alloc_arena (allocator arena: Allocator) -> focus effects filesystem do
     region scratch alloc arena do
       let p: focus = { depth: 2, span: 4, zoom: 1 }
       let b: borrow scratch focus = borrow scratch p
       ret p
     end
   end
-  fn alloc_heap (allocator heap: Allocator) -> focus effects heap do
+  fn alloc_heap (allocator heap: Allocator) -> focus effects memory_mutate do
     region buffer alloc heap do
       let p: focus = { depth: 3, span: 5, zoom: 2 }
       let b: borrow buffer mut focus = borrow buffer mut p
       ret p
     end
   end
-  fn update_frame (frame: atomic Int) -> Int effects state do
+  fn update_frame (frame: atomic Int) -> Int effects memory_mutate do
     store seq frame 1
     cas seq frame 3 4
     ret frame
   end
-  fn consume_slide (move slide: linear Int) -> Unit effects io do
+  fn consume_slide (move slide: linear Int) -> Unit effects filesystem do
     let h: linear Int = move slide
     ret unit
   end
   fn zoom_fee (z: Int) -> Int effects none do
     ret z mul 3
   end
-  export version 1 fn measure (code: Int, seed: Int) -> Int effects io do
+  export version 1 fn measure (code: Int, seed: Int) -> Int effects filesystem do
     load "themis.prism.ext"
     let base: Int = seed add 1
     let bonus: Int = lens_class(code_to_lens(code))
     let extra: Int = zoom_fee(2)
     ret base add bonus add extra
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload prism_ext
     ret unit
   end

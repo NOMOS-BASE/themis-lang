@@ -43,34 +43,34 @@ module meter id "themis.meter.usage" generation 1 aliasing tree_borrows do
   fn is_retryable (e: meter_failure) -> Bool effects none do
     ret match e { meter_failed(p) -> false, clock_failed(s) -> true, internal(n) -> n lt limit }
   end
-  fn allocate_reading (allocator arena: Allocator) -> reading effects io do
+  fn allocate_reading (allocator arena: Allocator) -> reading effects filesystem do
     region frame alloc arena do
       let p: reading = { first: 71, second: 72 }
       let b: borrow frame reading = borrow frame p
       ret p
     end
   end
-  fn allocate_buffer (allocator heap: Allocator) -> reading effects heap do
+  fn allocate_buffer (allocator heap: Allocator) -> reading effects memory_mutate do
     region buffer alloc heap do
       let p: reading = { first: 73, second: 74 }
       let b: borrow buffer mut reading = borrow buffer mut p
       ret p
     end
   end
-  fn bump_reading (cell: atomic Int) -> Int effects state do
+  fn bump_reading (cell: atomic Int) -> Int effects memory_mutate do
     store seq cell 1
     cas seq cell 2 3
     ret cell
   end
-  fn drop_reading (move tok: linear Int) -> Unit effects io do
+  fn drop_reading (move tok: linear Int) -> Unit effects filesystem do
     let h: linear Int = move tok
     ret unit
   end
-  export version 1 fn sample_usage (code: Int) -> meter_failure effects io do
+  export version 1 fn sample_usage (code: Int) -> meter_failure effects filesystem do
     load "themis.meter.ext"
     ret dispatch code_to_app(code)
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload meter_ext
     ret unit
   end

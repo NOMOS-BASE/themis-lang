@@ -31,7 +31,7 @@ module scheduler id "themis.scheduler.queue" generation 2 aliasing tree_borrows 
     end
     ret target
   end
-  fn scratch (n: Int) -> Int effects heap do
+  fn scratch (n: Int) -> Int effects memory_mutate do
     region r2 alloc heap do
       let limit: Int = n add 4
       let p: borrow r2 Int = borrow r2 limit

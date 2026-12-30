@@ -4,7 +4,7 @@ module kilnmain id "themis.pottery.kiln.main" generation 3 aliasing tree_borrows
   capability log_cap
   grant log_cap at boundary office_bnd
   const cool_hours: Int = 8 budget 3
-  export version 3 fn boot_kiln (a: Int, n: Int) -> Int effects state do
+  export version 3 fn boot_kiln (a: Int, n: Int) -> Int effects memory_mutate do
     scope boot_kiln_out do
       a = max_weight
       scope boot_kiln_in do
@@ -40,14 +40,14 @@ module kilnmain id "themis.pottery.kiln.main" generation 3 aliasing tree_borrows
     let l2: Int = l1 rem l1
     ret n
   end
-  fn kilnm_kiln_fold (a: Int, n: Int) -> Int effects io do
+  fn kilnm_kiln_fold (a: Int, n: Int) -> Int effects filesystem do
     scope kilnm_kiln_fold_pre do
       n = n add 1
       n = n add 2
     end
     ret dispatch boot_kiln(3, max_weight)
   end
-  fn kilnm_sort_tick (h: borrow kilnm_sort_tick_br mut Int, a: Int) -> Int effects state do
+  fn kilnm_sort_tick (h: borrow kilnm_sort_tick_br mut Int, a: Int) -> Int effects memory_mutate do
     a = a add 1
     region kilnm_sort_tick_br alloc arena do
       scope kilnm_sort_tick_bs do
@@ -100,7 +100,7 @@ module kilnmain id "themis.pottery.kiln.main" generation 3 aliasing tree_borrows
     let t1: Int = a
     ret a sub n
   end
-  fn kilnm_scan_item (a: Int, cell: borrow kilnm_scan_item_rg mut Int) -> Int effects state do
+  fn kilnm_scan_item (a: Int, cell: borrow kilnm_scan_item_rg mut Int) -> Int effects memory_mutate do
     scope kilnm_scan_item_pre do
       a = a sub 1
       a = a add 4

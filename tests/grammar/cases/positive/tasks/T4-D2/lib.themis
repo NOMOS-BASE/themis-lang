@@ -16,7 +16,7 @@ module kilnlib id "themis.kiln.brick" generation 4 aliasing tree_borrows do
       ret x.width add x.heat
     end
   end
-  export version 2 fn kiln_fire (batch: Int, heat: Int) -> kiln_slab effects state do
+  export version 2 fn kiln_fire (batch: Int, heat: Int) -> kiln_slab effects memory_mutate do
     batch = if batch lt 0 then 0 else batch
     heat = if heat gt kiln_peak then kiln_peak else heat
     heat = if heat lt kiln_low then kiln_low else heat

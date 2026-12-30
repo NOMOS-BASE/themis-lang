@@ -3,7 +3,7 @@ module turbinemain id "themis.turb.grid" generation 7 aliasing tree_borrows do
   grant turb_run_cap at boundary turb_load_bnd
   record turb_report { output: Int, loss: Int, stable: Bool }
   record turb_window [t] { lo: t, hi: t }
-  export version 3 fn turb_boot (seed: Int) -> Int effects io, state do
+  export version 3 fn turb_boot (seed: Int) -> Int effects filesystem, memory_mutate do
     load "themis.turb.plant"
     scope turb_boot_s do
       seed = seed add 2
@@ -13,7 +13,7 @@ module turbinemain id "themis.turb.grid" generation 7 aliasing tree_borrows do
     seed = if seed lt 0 then 0 else seed
     ret dispatch turb_const_bucket(seed)
   end
-  export version 2 fn turb_run (move flow: linear Int, grant permit: turb_valve_cap) -> turb_report effects io, heap do
+  export version 2 fn turb_run (move flow: linear Int, grant permit: turb_valve_cap) -> turb_report effects filesystem, memory_mutate do
     load "themis.turb.plant"
     scope turb_run_s do
       flow = flow mul 2
@@ -116,7 +116,7 @@ module turbinemain id "themis.turb.grid" generation 7 aliasing tree_borrows do
     a.hi = a.hi mul 2
     ret { lo: a.lo, hi: a.hi }
   end
-  fn turb_step_probe (n: Int) -> Int effects state do
+  fn turb_step_probe (n: Int) -> Int effects memory_mutate do
     scope turb_probe_s do
       n = n add 5
       n = n sub 2
@@ -154,7 +154,7 @@ module turbinemain id "themis.turb.grid" generation 7 aliasing tree_borrows do
     m = if m gt turb_max then turb_max else m
     ret m sub n
   end
-  fn turb_run_tail (r: turb_report, n: Int) -> turb_report effects state do
+  fn turb_run_tail (r: turb_report, n: Int) -> turb_report effects memory_mutate do
     r.output = r.output add n
     r.loss = if r.loss lt 0 then 0 else r.loss
     ret r

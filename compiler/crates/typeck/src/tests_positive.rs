@@ -145,7 +145,7 @@ fn positive_const_reference() {
 fn positive_borrow_atomic_linear() {
     assert_ok(&module(
         r#"  record pt { x: Int, y: Int }
-  fn f (cell: atomic Int, allocator heap: Allocator) -> Int effects state do
+  fn f (cell: atomic Int, allocator heap: Allocator) -> Int effects memory_mutate do
     store seq cell 1
     let old: Int = load seq cell
     let ok: Bool = cas seq cell old 2
@@ -166,7 +166,7 @@ fn positive_borrow_atomic_linear() {
 #[test]
 fn positive_scope_region_load_unload() {
     assert_ok(&module(
-        r#"  fn f () -> Unit effects io do
+        r#"  fn f () -> Unit effects filesystem do
     scope s do
       let x: Int = 1
     end

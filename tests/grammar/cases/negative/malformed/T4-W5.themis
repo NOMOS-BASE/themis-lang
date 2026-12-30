@@ -3,7 +3,7 @@ module radarmain id "themis.radar.watch" generation 8 aliasing tree_borrows do
   grant radar_watch_cap at boundary radar_console_bnd
   record radar_watch { sector: Int, dwell: Int, alert: Bool }
   enum radar_band { close(Int), mid(Int, Int), far }
-  export version 3 fn radar_boot (seed: Int) -> Int effects io, state do
+  export version 3 fn radar_boot (seed: Int) -> Int effects filesystem, memory_mutate do
     load "themis.radar.sweep"
     region radar_r_boot alloc heap do
       scope radar_s_boot do
@@ -16,7 +16,7 @@ module radarmain id "themis.radar.watch" generation 8 aliasing tree_borrows do
     seed = seed rem 41
     ret dispatch radar_gain_use(seed)
   end
-  export version 2 fn radar_cycle (move sweep: linear Int, grant permit: radar_emit_cap) -> radar_watch effects io, state, heap do
+  export version 2 fn radar_cycle (move sweep: linear Int, grant permit: radar_emit_cap) -> radar_watch effects filesystem, memory_mutate do
     load "themis.radar.sweep"
     region radar_r_cycle alloc arena do
       scope radar_s_cycle do
@@ -111,7 +111,7 @@ module radarmain id "themis.radar.watch" generation 8 aliasing tree_borrows do
     end
     ret a add b
   end
-  fn radar_watch_pulse (h: borrow radar_r_w1 mut Int, n: Int) -> Int effects state, heap do
+  fn radar_watch_pulse (h: borrow radar_r_w1 mut Int, n: Int) -> Int effects memory_mutate do
     region radar_r_w1 alloc heap do
       scope radar_r_w1_s do
         load seq h
@@ -122,7 +122,7 @@ module radarmain id "themis.radar.watch" generation 8 aliasing tree_borrows do
     end
     ret h add 1
   end
-  fn radar_watch_clear (h: borrow radar_r_w2 mut Int, v: Int) -> Unit effects state, heap do
+  fn radar_watch_clear (h: borrow radar_r_w2 mut Int, v: Int) -> Unit effects memory_mutate do
     region radar_r_w2 alloc heap do
       scope radar_r_w2_u do
         load relaxed h

@@ -14,19 +14,19 @@
     "applicability": "MaybeIncorrect",
     "replacement": "relaxed",
     "span": {
-      "end_byte": 126,
-      "start_byte": 119
+      "end_byte": 134,
+      "start_byte": 127
     }
   },
   "rendered": "line 3:18: SYN-ATOMIC-TIER-INVALID: expected seq or relaxed, found acquire",
   "schema_version": "1.2",
   "severity": "error",
   "span": {
-    "end_byte": 126,
+    "end_byte": 134,
     "end_col": 25,
     "end_line": 3,
     "file": "main",
-    "start_byte": 119,
+    "start_byte": 127,
     "start_col": 18,
     "start_line": 3
   },

@@ -5,7 +5,7 @@ module wxmain id "themis.weather.station.main" generation 2 aliasing tree_borrow
   capability beacon_cap
   grant beacon_cap at boundary peak_bnd
   const log_min: Int = 30 budget 5
-  export version 3 fn boot_mast (h: borrow boot_mast_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  export version 3 fn boot_mast (h: borrow boot_mast_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     region boot_mast_ar alloc arena do
       region boot_mast_ar_in alloc arena do
         scope boot_mast_as do
@@ -46,7 +46,7 @@ module wxmain id "themis.weather.station.main" generation 2 aliasing tree_borrow
     n = 9
     ret if f then n else 2
   end
-  fn wxm_clamp_tray (h: borrow wxm_clamp_tray_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn wxm_clamp_tray (h: borrow wxm_clamp_tray_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     scope wxm_clamp_tray_pre do
       nv = nv add 1
       nv = nv add 4
@@ -78,7 +78,7 @@ module wxmain id "themis.weather.station.main" generation 2 aliasing tree_borrow
     end
     ret (max_gust, "clear")
   end
-  fn wxm_log_gate (a: Int, n: Int) -> Int effects state do
+  fn wxm_log_gate (a: Int, n: Int) -> Int effects memory_mutate do
     scope wxm_log_gate_pre do
       n = n add 2
       n = n add 4
@@ -164,7 +164,7 @@ module wxmain id "themis.weather.station.main" generation 2 aliasing tree_borrow
   fn wxm_carry_edge (a: Int, n: Int) -> Int effects none do
     ret if max_gust ge n then if n ge n then max_gust else max_gust else max_gust
   end
-  fn wxm_route_row (allocator sp: Allocator, a: Int) -> Unit effects heap do
+  fn wxm_route_row (allocator sp: Allocator, a: Int) -> Unit effects memory_mutate do
     a = a sub 3
     region wxm_route_row_lr alloc heap do
       scope wxm_route_row_ls do

@@ -3,7 +3,7 @@ module kilnmain id "themis.kiln.run" generation 9 aliasing tree_borrows do
   grant kiln_run_cap at boundary kiln_trolley_bnd
   record kiln_batch { lot: Int, count: Int, ok: Bool }
   record kiln_stack [t] { lo: t, hi: t }
-  export version 3 fn kiln_boot (seed: Int) -> Int effects io, state do
+  export version 3 fn kiln_boot (seed: Int) -> Int effects filesystem, memory_mutate do
     load "themis.kiln.brick"
     scope kiln_boot_s do
       seed = seed add 2
@@ -12,7 +12,7 @@ module kilnmain id "themis.kiln.run" generation 9 aliasing tree_borrows do
     seed = seed rem 41
     ret dispatch kiln_peak_use(seed)
   end
-  export version 2 fn kiln_run (move charge: linear Int, grant permit: kiln_vent_cap) -> kiln_batch effects io, state do
+  export version 2 fn kiln_run (move charge: linear Int, grant permit: kiln_vent_cap) -> kiln_batch effects filesystem, memory_mutate do
     load "themis.kiln.brick"
     scope kiln_run_s do
       charge = charge add 4

@@ -1,6 +1,6 @@
 module m id "themis.ty.positive.move_and_borrow" generation 1 aliasing tree_borrows do
   record pt { x: Int, y: Int }
-  fn f (p: pt, allocator heap: Allocator) -> Int effects state do
+  fn f (p: pt, allocator heap: Allocator) -> Int effects memory_mutate do
     let q: pt = move p
     region rr alloc heap do
       let b: borrow rr pt = borrow rr q

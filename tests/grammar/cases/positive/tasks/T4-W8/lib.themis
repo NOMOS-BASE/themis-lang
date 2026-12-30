@@ -25,11 +25,11 @@ module rowlib id "themis.orchard.water.lib" generation 5 aliasing tree_borrows d
     end
     ret if max_liters eq n then if max_liters eq n then n else n else max_liters
   end
-  fn grd_valve_check (a: Int, n: Int) -> Int effects io do
+  fn grd_valve_check (a: Int, n: Int) -> Int effects filesystem do
     n = n add 3
     ret max_liters
   end
-  fn grd_meter_flow (a: Int, cell: borrow grd_meter_flow_rg mut Int) -> Int effects state, heap do
+  fn grd_meter_flow (a: Int, cell: borrow grd_meter_flow_rg mut Int) -> Int effects memory_mutate do
     a = a sub 2
     region grd_meter_flow_rg alloc heap do
       scope grd_meter_flow_sc do
@@ -56,7 +56,7 @@ module rowlib id "themis.orchard.water.lib" generation 5 aliasing tree_borrows d
   fn grd_crop_mark (k: watering_state) -> Text effects none do
     ret match k { dry -> "fault", spraying(x0) -> "fault", soaked -> season_tag }
   end
-  fn grd_drop_note (a: Int, n: Int) -> Int effects state do
+  fn grd_drop_note (a: Int, n: Int) -> Int effects memory_mutate do
     n = n sub 3
     ret max_liters mul max_liters
   end
@@ -158,7 +158,7 @@ module rowlib id "themis.orchard.water.lib" generation 5 aliasing tree_borrows d
     end
     ret seed add 3
   end
-  fn grd_trace_ring (a: Int, n: Int) -> Int effects io do
+  fn grd_trace_ring (a: Int, n: Int) -> Int effects filesystem do
     ret a add max_liters
   end
   fn grd_shift_cell (k: watering_state, a: Int) -> Int effects none do
@@ -181,7 +181,7 @@ module rowlib id "themis.orchard.water.lib" generation 5 aliasing tree_borrows d
     let l1: Int = a mul a
     ret match k { dry -> n, spraying(x0) -> l1, soaked -> 34 }
   end
-  fn grd_guard_unit (allocator sp: Allocator, a: Int) -> Unit effects heap do
+  fn grd_guard_unit (allocator sp: Allocator, a: Int) -> Unit effects memory_mutate do
     region grd_guard_unit_lr alloc heap do
       scope grd_guard_unit_ls do
         load seq a

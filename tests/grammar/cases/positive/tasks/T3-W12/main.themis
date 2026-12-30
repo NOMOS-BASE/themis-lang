@@ -40,26 +40,26 @@ module beacon id "themis.beacon.signal" generation 3 aliasing tree_borrows do
   fn is_retryable (e: signal_fault) -> Bool effects none do
     ret match e { scan_failed(p) -> false, relay_failed(s) -> true, internal(n) -> n lt retry_limit }
   end
-  fn alloc_arena (allocator arena: Allocator) -> edge effects io do
+  fn alloc_arena (allocator arena: Allocator) -> edge effects filesystem do
     region scratch alloc arena do
       let p: edge = { start: 5, stop: 6 }
       let b: borrow scratch edge = borrow scratch p
       ret p
     end
   end
-  fn alloc_heap (allocator heap: Allocator) -> edge effects heap do
+  fn alloc_heap (allocator heap: Allocator) -> edge effects memory_mutate do
     region buffer alloc heap do
       let p: edge = { start: 7, stop: 8 }
       let b: borrow buffer mut edge = borrow buffer mut p
       ret p
     end
   end
-  fn update_epoch (epoch: atomic Int) -> Int effects state do
+  fn update_epoch (epoch: atomic Int) -> Int effects memory_mutate do
     store seq epoch 1
     cas seq epoch 3 4
     ret epoch
   end
-  fn consume_frame (move frame: linear Int) -> Unit effects io do
+  fn consume_frame (move frame: linear Int) -> Unit effects filesystem do
     let h: linear Int = move frame
     ret unit
   end
@@ -69,11 +69,11 @@ module beacon id "themis.beacon.signal" generation 3 aliasing tree_borrows do
   fn clamp_signal (n: Int) -> Int effects none do
     ret if n gt burst_size then burst_size else n
   end
-  export version 3 fn route (code: Int) -> signal_fault effects io do
+  export version 3 fn route (code: Int) -> signal_fault effects filesystem do
     load "themis.beacon.ext"
     ret dispatch code_to_signal(code)
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload beacon_ext
     ret unit
   end

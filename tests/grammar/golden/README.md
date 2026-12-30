@@ -31,6 +31,12 @@ This reads `experiments/grammar-v1/tasks/{full,pilot}` and
 `experiments/grammar-v1/tools/` when present, rewrites `tasks/`, `tools/` and
 `MANIFEST.json` (idempotent), then verifies the manifest.
 
+F13 note: the tracked corpus effect names were mechanically normalized to the
+closed grammar v1.1 set (`io` to `filesystem`, `state` and `heap` to
+`memory_mutate`, duplicates collapsed) while the untracked experiment source
+stays legacy. Re-running regeneration against that legacy source would restore
+the old names; use `--verify` unless the experiment source is updated too.
+
 ## Verify
 
 ```

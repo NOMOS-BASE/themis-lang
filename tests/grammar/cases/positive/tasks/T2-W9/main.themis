@@ -24,7 +24,7 @@ module telemetry id "themis.sensor.telemetry" generation 1 aliasing tree_borrows
     let o: Int = channel_offset(c)
     ret n add o
   end
-  fn scratch_window () -> Int effects heap do
+  fn scratch_window () -> Int effects memory_mutate do
     region b3 alloc arena do
       let seed: Int = 2
       let bump: Int = 5

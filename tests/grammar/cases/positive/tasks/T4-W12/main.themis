@@ -22,7 +22,7 @@ module gripmain id "themis.gym.route.main" generation 7 aliasing tree_borrows do
     let l2: Int = 3
     ret n
   end
-  fn cragm_night_check (a: Int, b: Int, n: Int) -> Int effects state do
+  fn cragm_night_check (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     a = a add 2
     b = a
     b = 1 mul a
@@ -37,7 +37,7 @@ module gripmain id "themis.gym.route.main" generation 7 aliasing tree_borrows do
     let m1: Int = m0 add a
     ret max_bolts rem a
   end
-  fn cragm_count_step (h: borrow cragm_count_step_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn cragm_count_step (h: borrow cragm_count_step_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     scope cragm_count_step_pre do
       nv = nv add 1
       nv = nv add 2
@@ -65,7 +65,7 @@ module gripmain id "themis.gym.route.main" generation 7 aliasing tree_borrows do
     r.wall = "waiting"
     ret r.grade
   end
-  fn cragm_audit_slot (h: borrow cragm_audit_slot_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn cragm_audit_slot (h: borrow cragm_audit_slot_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     scope cragm_audit_slot_pre do
       nv = nv mul 3
       nv = nv add 4
@@ -102,7 +102,7 @@ module gripmain id "themis.gym.route.main" generation 7 aliasing tree_borrows do
     let t0: Int = 7 rem max_bolts
     ret match k { offset -> 11, jammed(x0, x1) -> n, clipped(x0) -> t0 }
   end
-  fn cragm_shift_tick (a: Int, n: Int) -> Int effects state do
+  fn cragm_shift_tick (a: Int, n: Int) -> Int effects memory_mutate do
     n = n add 2
     scope cragm_shift_tick_out do
       a = a
@@ -126,7 +126,7 @@ module gripmain id "themis.gym.route.main" generation 7 aliasing tree_borrows do
     let t1: Int = t0 add t0
     ret match k { offset -> 11, jammed(x0, x1) -> t1, clipped(x0) -> n }
   end
-  fn cragm_carry_node (move data: linear Int, a: Int) -> Unit effects state do
+  fn cragm_carry_node (move data: linear Int, a: Int) -> Unit effects memory_mutate do
     a = a add 2
     region cragm_carry_node_lr alloc arena do
       load relaxed data
@@ -142,7 +142,7 @@ module gripmain id "themis.gym.route.main" generation 7 aliasing tree_borrows do
     b = n mul max_bolts
     ret a add b
   end
-  fn cragm_test_tag (allocator sp: Allocator, a: Int) -> Unit effects heap do
+  fn cragm_test_tag (allocator sp: Allocator, a: Int) -> Unit effects memory_mutate do
     a = a sub 1
     region cragm_test_tag_lr alloc heap do
       scope cragm_test_tag_ls do
@@ -152,7 +152,7 @@ module gripmain id "themis.gym.route.main" generation 7 aliasing tree_borrows do
     end
     ret unit
   end
-  export version 3 fn boot_gym (h: borrow boot_gym_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  export version 3 fn boot_gym (h: borrow boot_gym_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     region boot_gym_ar alloc arena do
       region boot_gym_ar_in alloc arena do
         scope boot_gym_as do

@@ -21,19 +21,19 @@ module wxlib id "themis.weather.station.lib" generation 4 aliasing tree_borrows 
   export version 2 fn sky_flow (k: sky_state, a: Int) -> Int effects none do
     ret match k { calm -> if false then max_gust else max_gust, gusting(x0) -> 17, snowing(x0, x1) -> a add x0 }
   end
-  export version 1 fn station_total (a: Int, b: Int, n: Int) -> Int effects state do
+  export version 1 fn station_total (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     a = n
     a = b
     b = 55
     a = a add 13
     ret match k { calm -> max_gust, gusting(x0) -> a, snowing(x0, x1) -> max_gust }
   end
-  fn wx_ridge_scan (a: Int) -> Unit effects io do
+  fn wx_ridge_scan (a: Int) -> Unit effects filesystem do
     load "themis.weather.station.lib"
     unload mast_cap
     ret unit
   end
-  fn wx_gust_clamp (a: Int, b: Int, n: Int) -> Int effects state do
+  fn wx_gust_clamp (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     b = b add 5
     a = n
     a = match k { calm -> 13, gusting(x0) -> max_gust, snowing(x0, x1) -> b }
@@ -44,7 +44,7 @@ module wxlib id "themis.weather.station.lib" generation 4 aliasing tree_borrows 
   fn wx_band_mark (k: sky_state) -> Text effects none do
     ret match k { calm -> "fault", gusting(x0) -> "shifted", snowing(x0, x1) -> "sealed" }
   end
-  fn wx_freeze_test (a: Int, n: Int) -> Int effects io do
+  fn wx_freeze_test (a: Int, n: Int) -> Int effects filesystem do
     a = a mul 2
     ret if true then a else 11
   end
@@ -76,7 +76,7 @@ module wxlib id "themis.weather.station.lib" generation 4 aliasing tree_borrows 
     let m1: Int = m0 add a
     ret match k { calm -> 3, gusting(x0) -> 34, snowing(x0, x1) -> x0 }
   end
-  fn wx_scan_pair (a: Int, b: Int, n: Int) -> Int effects state do
+  fn wx_scan_pair (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     a = a add 1
     a = max_gust
     a = b add a
@@ -97,7 +97,7 @@ module wxlib id "themis.weather.station.lib" generation 4 aliasing tree_borrows 
   fn wx_drop_row (a: Int, n: Int) -> Int effects none do
     ret n
   end
-  fn wx_merge_tick (a: Int, n: Int) -> Int effects state do
+  fn wx_merge_tick (a: Int, n: Int) -> Int effects memory_mutate do
     n = n add 3
     scope wx_merge_tick_out do
       a = a
@@ -111,7 +111,7 @@ module wxlib id "themis.weather.station.lib" generation 4 aliasing tree_borrows 
     end
     ret a add max_gust
   end
-  fn wx_hold_deck (h: borrow wx_hold_deck_br mut Int, a: Int) -> Int effects state do
+  fn wx_hold_deck (h: borrow wx_hold_deck_br mut Int, a: Int) -> Int effects memory_mutate do
     scope wx_hold_deck_pre do
       a = a mul 3
       a = a add 4
@@ -128,7 +128,7 @@ module wxlib id "themis.weather.station.lib" generation 4 aliasing tree_borrows 
   fn wx_peek_mark (k: sky_state) -> Text effects none do
     ret match k { calm -> "clear", gusting(x0) -> "open", snowing(x0, x1) -> "prime" }
   end
-  fn wx_trace_ring (a: Int, n: Int) -> Int effects io do
+  fn wx_trace_ring (a: Int, n: Int) -> Int effects filesystem do
     a = a add 1
     ret max_gust mul 55
   end
@@ -145,7 +145,7 @@ module wxlib id "themis.weather.station.lib" generation 4 aliasing tree_borrows 
   fn wx_stage_lane (k: sky_state) -> Text effects none do
     ret if true then "clear" else "sealed"
   end
-  fn wx_split_band (h: borrow wx_split_band_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn wx_split_band (h: borrow wx_split_band_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     scope wx_split_band_pre do
       nv = nv mul 3
       nv = nv add 4
@@ -163,7 +163,7 @@ module wxlib id "themis.weather.station.lib" generation 4 aliasing tree_borrows 
       ret match k { calm -> old, gusting(x0) -> nv, snowing(x0, x1) -> nv }
     end
   end
-  fn wx_pack_ring (a: Int) -> Unit effects io do
+  fn wx_pack_ring (a: Int) -> Unit effects filesystem do
     scope wx_pack_ring_pre do
       a = a add 2
       a = a add 7
@@ -176,7 +176,7 @@ module wxlib id "themis.weather.station.lib" generation 4 aliasing tree_borrows 
     a = a add 3
     ret (a add 3, not f)
   end
-  fn wx_weigh_tray (a: Int) -> Unit effects io do
+  fn wx_weigh_tray (a: Int) -> Unit effects filesystem do
     a = a mul 1
     load "themis.weather.station.lib"
     unload mast_cap
@@ -217,7 +217,7 @@ module wxlib id "themis.weather.station.lib" generation 4 aliasing tree_borrows 
     end
     ret if 9 lt 5 then if a ge max_gust then n else n else n add n
   end
-  fn wx_bind_node (a: Int) -> Unit effects heap do
+  fn wx_bind_node (a: Int) -> Unit effects memory_mutate do
     load "themis.weather.station.lib"
     unload reader
     ret unit

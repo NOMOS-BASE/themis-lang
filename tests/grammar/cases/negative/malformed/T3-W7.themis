@@ -40,26 +40,26 @@ module fleet id "themis.fleet.dispatch" generation 2 aliasing tree_borrows do
   fn is_retryable (e: app_fault) -> Bool effects none do
     ret match e { decode_failed(p) -> false, table_failed(s) -> true, internal(n) -> n lt retry_limit }
   end
-  fn alloc_arena (allocator arena: Allocator) -> span effects io do
+  fn alloc_arena (allocator arena: Allocator) -> span effects filesystem do
     region scratch alloc arena do
       let p: span = { low: 1, high: 2 }
       let b: borrow scratch span = borrow scratch p
       ret p
     end
   end
-  fn alloc_heap (allocator heap: Allocator) -> span effects heap do
+  fn alloc_heap (allocator heap: Allocator) -> span effects memory_mutate do
     region buffer alloc heap do
       let p: span = { low: 3, high: 4 }
       let b: borrow buffer mut span = borrow buffer mut p
       ret p
     end
   end
-  fn update_counter (cell: atomic Int) -> Int effects state do
+  fn update_counter (cell: atomic Int) -> Int effects memory_mutate do
     store seq cell 1
     cas seq cell 3 4
     ret cell
   end
-  fn consume_lease (move lease: linear Int) -> Unit effects io do
+  fn consume_lease (move lease: linear Int) -> Unit effects filesystem do
     let h: linear Int = move lease
     ret unit
   end
@@ -74,11 +74,11 @@ module fleet id "themis.fleet.dispatch" generation 2 aliasing tree_borrows do
   fn bounds () -> (Int, Int) effects none do
     ret (1, 100)
   end
-  export version 2 fn route (code: Int) -> app_fault effects io do
+  export version 2 fn route (code: Int) -> app_fault effects filesystem do
     load "themis.fleet.ext"
     ret dispatch code_to_app(code)
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload fleet_ext
     ret unit
   end

@@ -31,7 +31,7 @@ module payroll id "themis.hr.payroll" generation 2 aliasing tree_borrows do
     let bonus: Int = band_bonus(b)
     ret base add extra add bonus
   end
-  fn scratch_pool () -> Int effects heap do
+  fn scratch_pool () -> Int effects memory_mutate do
     region b4 alloc arena do
       let a: Int = 6
       let b: Int = 9

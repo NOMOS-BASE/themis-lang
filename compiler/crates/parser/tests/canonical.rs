@@ -325,7 +325,7 @@ fn canonical_samples_roundtrip_and_normalize_whitespace() {
         "  trait Show [T] do\n    fn show (self: T) -> Text effects none\n  end\n",
         "  impl Show for Point do\n",
         "  const LIMIT: Int = 1024 budget 100\n",
-        "  fn use [T: Show] (grant g: T, move owned: Point, allocator al: Allocator) -> Int effects io, heap do\n",
+        "  fn use [T: Show] (grant g: T, move owned: Point, allocator al: Allocator) -> Int effects filesystem, memory_mutate do\n",
         "      let mut x: linear Point = { x: 1, y: 2 }\n",
         "    let m: Map <Text, Int> = dispatch make()\n",
         "    let xs = array (1, 2, 3)\n",

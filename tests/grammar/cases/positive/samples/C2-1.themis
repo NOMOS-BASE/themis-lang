@@ -12,7 +12,7 @@ module M id "pkg.demo" generation 2 aliasing tree_borrows do
     end
   end
   const LIMIT: Int = 1024 budget 100
-  fn use[T: Show](grant g: T, move owned: Point, allocator al: Allocator) -> Int effects io, heap do
+  fn use[T: Show](grant g: T, move owned: Point, allocator al: Allocator) -> Int effects filesystem, memory_mutate do
     region r alloc al do
       let mut x: linear Point = { x: 1, y: 2 }
       x = move owned
@@ -29,7 +29,7 @@ module M id "pkg.demo" generation 2 aliasing tree_borrows do
     end
     ret o
   end
-  export version 1 fn main () -> Int effects io do
+  export version 1 fn main () -> Int effects filesystem do
     let xs = array(1, 2, 3)
     unload M
     load "pkg.demo"

@@ -1,5 +1,5 @@
 {
-  "actual": "file is not in canonical JCS form (3362 bytes, expected 1568 canonical bytes)",
+  "actual": "file is not in canonical JCS form (3394 bytes, expected 1587 canonical bytes)",
   "category": "tir",
   "code": "TIR-18",
   "constraints": [
@@ -12,13 +12,13 @@
   ],
   "related": [],
   "remediation": null,
-  "rendered": "line 1:1: TIR-18: expected canonical JCS bytes, found file is not in canonical JCS form (3362 bytes, expected 1568 canonical bytes)",
+  "rendered": "line 1:1: TIR-18: expected canonical JCS bytes, found file is not in canonical JCS form (3394 bytes, expected 1587 canonical bytes)",
   "schema_version": "1.2",
   "severity": "error",
   "span": {
-    "end_byte": 3362,
-    "end_col": 2,
-    "end_line": 142,
+    "end_byte": 3394,
+    "end_col": 1,
+    "end_line": 144,
     "file": "spec/tir/fixtures/TIR-N02.json",
     "start_byte": 0,
     "start_col": 1,

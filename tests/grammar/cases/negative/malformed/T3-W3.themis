@@ -40,34 +40,34 @@ module billing id "themis.billing.engine" generation 3 aliasing tree_borrows do
   fn is_waivable (e: billing_error) -> Bool effects none do
     ret match e { fee_failed(p) -> true, tax_failed(s) -> false, system(n) -> n lt tax_limit }
   end
-  fn allocate_quote (allocator arena: Allocator) -> total effects io do
+  fn allocate_quote (allocator arena: Allocator) -> total effects filesystem do
     region quote alloc arena do
       let p: total = { net: 11, tax: 12 }
       let b: borrow quote total = borrow quote p
       ret p
     end
   end
-  fn allocate_ledger (allocator heap: Allocator) -> total effects heap do
+  fn allocate_ledger (allocator heap: Allocator) -> total effects memory_mutate do
     region ledger alloc heap do
       let p: total = { net: 13, tax: 14 }
       let b: borrow ledger mut total = borrow ledger mut p
       ret p
     end
   end
-  fn advance_epoch (cell: atomic Int) -> Int effects state do
+  fn advance_epoch (cell: atomic Int) -> Int effects memory_mutate do
     store seq cell 1
     cas seq cell 2 3
     ret cell
   end
-  fn burn_voucher (move tok: linear Int) -> Unit effects io do
+  fn burn_voucher (move tok: linear Int) -> Unit effects filesystem do
     let h: linear Int = move tok
     ret unit
   end
-  export version 1 fn issue (code: Int) -> billing_error effects io do
+  export version 1 fn issue (code: Int) -> billing_error effects filesystem do
     load "themis.billing.ext"
     ret dispatch code_to_billing(code)
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload billing_ext
     ret unit
   end

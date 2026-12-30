@@ -13,7 +13,7 @@ module bindlib id "themis.bookbind.job.lib" generation 4 aliasing tree_borrows d
   export version 2 fn bind_flow (k: bind_stage, a: Int) -> Int effects none do
     ret match k { folded -> 5, glued(x0) -> 11, cased -> a mul max_folios }
   end
-  export version 1 fn job_total (a: Int, n: Int) -> Int effects io do
+  export version 1 fn job_total (a: Int, n: Int) -> Int effects filesystem do
     ret if true then 7 else 5 add 5
   end
   fn bind_folio_scan (k: bind_stage, a: Int) -> Text effects none do
@@ -30,7 +30,7 @@ module bindlib id "themis.bookbind.job.lib" generation 4 aliasing tree_borrows d
   fn bind_glue_probe (a: Int, f: Bool) -> Bool effects none do
     ret 21 ge a
   end
-  fn bind_signature_fold (move data: linear Int, a: Int) -> Unit effects state do
+  fn bind_signature_fold (move data: linear Int, a: Int) -> Unit effects memory_mutate do
     scope bind_signature_fold_pre do
       a = a sub 3
       a = a add 7
@@ -67,7 +67,7 @@ module bindlib id "themis.bookbind.job.lib" generation 4 aliasing tree_borrows d
     end
     ret if n ge max_folios then if n ge 9 then n else max_folios else max_folios
   end
-  fn bind_trim_edge (a: Int, b: Int, n: Int) -> Int effects state do
+  fn bind_trim_edge (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     scope bind_trim_edge_pre do
       b = b mul 2
       b = b add 4
@@ -78,7 +78,7 @@ module bindlib id "themis.bookbind.job.lib" generation 4 aliasing tree_borrows d
     n = a mul 13
     ret 17
   end
-  fn bind_hold_unit (a: Int, n: Int) -> Int effects state, heap do
+  fn bind_hold_unit (a: Int, n: Int) -> Int effects memory_mutate do
     a = a add 5
     region bind_hold_unit_rg alloc heap do
       scope bind_hold_unit_sc do
@@ -103,7 +103,7 @@ module bindlib id "themis.bookbind.job.lib" generation 4 aliasing tree_borrows d
     let t1: Int = max_folios sub t0
     ret n
   end
-  fn bind_count_step (a: Int, n: Int) -> Int effects state do
+  fn bind_count_step (a: Int, n: Int) -> Int effects memory_mutate do
     a = a add 1
     ret n add a
   end
@@ -111,7 +111,7 @@ module bindlib id "themis.bookbind.job.lib" generation 4 aliasing tree_borrows d
     a = a mul 1
     ret max_folios lt max_folios
   end
-  fn bind_audit_node (a: Int, n: Int) -> Int effects io do
+  fn bind_audit_node (a: Int, n: Int) -> Int effects filesystem do
     a = a sub 2
     ret dispatch press_cycle(34, a)
   end
@@ -136,7 +136,7 @@ module bindlib id "themis.bookbind.job.lib" generation 4 aliasing tree_borrows d
     a = a add 1
     ret if true then "sealed" else "open"
   end
-  fn bind_pack_gate (a: Int, n: Int) -> Int effects state do
+  fn bind_pack_gate (a: Int, n: Int) -> Int effects memory_mutate do
     a = a add 2
     scope bind_pack_gate_out do
       a = a
@@ -147,7 +147,7 @@ module bindlib id "themis.bookbind.job.lib" generation 4 aliasing tree_borrows d
     end
     ret a
   end
-  fn bind_merge_edge (a: Int, cell: borrow bind_merge_edge_rg mut Int) -> Int effects state do
+  fn bind_merge_edge (a: Int, cell: borrow bind_merge_edge_rg mut Int) -> Int effects memory_mutate do
     region bind_merge_edge_rg alloc heap do
       scope bind_merge_edge_sc do
         load seq cell
@@ -164,7 +164,7 @@ module bindlib id "themis.bookbind.job.lib" generation 4 aliasing tree_borrows d
     r.sewn = false
     ret r.folios
   end
-  fn bind_lift_sheet (a: Int, n: Int) -> Int effects state do
+  fn bind_lift_sheet (a: Int, n: Int) -> Int effects memory_mutate do
     a = a mul 3
     region bind_lift_sheet_rg alloc heap do
       scope bind_lift_sheet_sc do
@@ -176,7 +176,7 @@ module bindlib id "themis.bookbind.job.lib" generation 4 aliasing tree_borrows d
     end
     ret n rem a
   end
-  fn bind_bind_gate (h: borrow bind_bind_gate_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn bind_bind_gate (h: borrow bind_bind_gate_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     scope bind_bind_gate_pre do
       nv = nv sub 3
       nv = nv add 2
@@ -208,7 +208,7 @@ module bindlib id "themis.bookbind.job.lib" generation 4 aliasing tree_borrows d
     end
     ret n
   end
-  fn bind_merge_ring (a: Int, n: Int) -> Int effects io do
+  fn bind_merge_ring (a: Int, n: Int) -> Int effects filesystem do
     scope bind_merge_ring_pre do
       a = a mul 3
       a = a add 4
@@ -233,7 +233,7 @@ module bindlib id "themis.bookbind.job.lib" generation 4 aliasing tree_borrows d
     r.sewn = true
     ret r.folios
   end
-  fn bind_audit_pair (a: Int, b: Int, n: Int) -> Int effects state do
+  fn bind_audit_pair (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     n = n sub 2
     a = b sub a
     b = a
@@ -242,7 +242,7 @@ module bindlib id "themis.bookbind.job.lib" generation 4 aliasing tree_borrows d
   fn bind_lift_node (k: bind_stage, a: Int) -> Text effects none do
     ret if false then if false then "done" else "shifted" else "hold"
   end
-  fn bind_guard_band (a: Int, n: Int) -> Int effects state do
+  fn bind_guard_band (a: Int, n: Int) -> Int effects memory_mutate do
     ret a rem a
   end
   fn bind_carry_band (r: job, n: Int) -> Int effects none do
@@ -251,7 +251,7 @@ module bindlib id "themis.bookbind.job.lib" generation 4 aliasing tree_borrows d
     r.sewn = true
     ret r.signature_count
   end
-  fn bind_log_cell (a: Int, n: Int) -> Int effects state, heap do
+  fn bind_log_cell (a: Int, n: Int) -> Int effects memory_mutate do
     scope bind_log_cell_pre do
       a = a add 5
       a = a add 4

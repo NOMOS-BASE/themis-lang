@@ -197,7 +197,7 @@ module orchardlib id "themis.orchard.grove" generation 2 aliasing tree_borrows d
     c.full = c.count gt 5
     ret c.full or (c.size lt 0)
   end
-  fn orchard_pump_tick (h: borrow orchard_pr1 mut Int, n: Int) -> Int effects state, heap do
+  fn orchard_pump_tick (h: borrow orchard_pr1 mut Int, n: Int) -> Int effects memory_mutate do
     region orchard_pr1 alloc heap do
       scope orchard_ps1 do
         load seq h
@@ -208,7 +208,7 @@ module orchardlib id "themis.orchard.grove" generation 2 aliasing tree_borrows d
     end
     ret h add n
   end
-  fn orchard_pump_store (h: borrow orchard_pr2 mut Int, v: Int) -> Unit effects state, heap do
+  fn orchard_pump_store (h: borrow orchard_pr2 mut Int, v: Int) -> Unit effects memory_mutate do
     region orchard_pr2 alloc arena do
       scope orchard_ps2 do
         load relaxed h
@@ -218,7 +218,7 @@ module orchardlib id "themis.orchard.grove" generation 2 aliasing tree_borrows d
     end
     ret unit
   end
-  fn orchard_pump_cas (h: borrow orchard_pr3 mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn orchard_pump_cas (h: borrow orchard_pr3 mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     region orchard_pr3 alloc heap do
       scope orchard_ps3 do
         load seq h
@@ -229,7 +229,7 @@ module orchardlib id "themis.orchard.grove" generation 2 aliasing tree_borrows d
     end
     ret old
   end
-  fn orchard_pump_hold (n: Int, m: Int) -> Int effects heap do
+  fn orchard_pump_hold (n: Int, m: Int) -> Int effects memory_mutate do
     region orchard_pr4 alloc arena do
       scope orchard_ps4 do
         n = n add m
@@ -241,7 +241,7 @@ module orchardlib id "themis.orchard.grove" generation 2 aliasing tree_borrows d
     end
     ret n add m
   end
-  fn orchard_pump_flush (n: Int, ok: Bool) -> Bool effects state do
+  fn orchard_pump_flush (n: Int, ok: Bool) -> Bool effects memory_mutate do
     region orchard_pr5 alloc heap do
       scope orchard_ps6 do
         n = n rem 17

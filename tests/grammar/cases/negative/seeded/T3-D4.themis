@@ -40,26 +40,26 @@ module terrain id "themis.terrain.mesh" generation 1 aliasing tree_borrows do
   fn is_retryable (e: mesh_fault) -> Bool effects none do
     ret match e { survey_failed(p) -> false, layer_failed(s) -> true, internal(n) -> n lt retry_limit }
   end
-  fn alloc_arena (allocator arena: Allocator) -> tile effects io do
+  fn alloc_arena (allocator arena: Allocator) -> tile effects filesystem do
     region scratch alloc arena do
       let p: tile = { row: 1, col: 2 }
       let b: borrow scratch tile = borrow scratch p
       ret p
     end
   end
-  fn alloc_heap (allocator heap: Allocator) -> tile effects heap do
+  fn alloc_heap (allocator heap: Allocator) -> tile effects memory_mutate do
     region buffer alloc heap do
       let p: tile = { row: 3, col: 4 }
       let b: borrow buffer mut tile = borrow buffer mut p
       ret p
     end
   end
-  fn update_marker (marker: atomic Int) -> Int effects state do
+  fn update_marker (marker: atomic Int) -> Int effects memory_mutate do
     store seq marker 1
     cas seq marker 3 4
     ret marker
   end
-  fn consume_chunk (move chunk: linear Int) -> Unit effects io do
+  fn consume_chunk (move chunk: linear Int) -> Unit effects filesystem do
     let h: linear Int = move chunk
     ret unit
   end
@@ -70,13 +70,13 @@ module terrain id "themis.terrain.mesh" generation 1 aliasing tree_borrows do
     let span: Int = left mul scale
     ret span add left
   end
-  export version 1 fn route (code: Int, seed: Int) -> Int effects io do
+  export version 1 fn route (code: Int, seed: Int) -> Int effects filesystem do
     load "themis.terrain.ext"
     let base: Int = seed add 1
     let bonus: Int = mesh_class(code_to_mesh(code))
     ret base add bonus
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload terrain_ext
     ret unit
   end

@@ -1,6 +1,6 @@
 module m id "themis.ty.positive.atomic_relaxed_ops" generation 1 aliasing tree_borrows do
   record cell { v: atomic Int }
-  fn f (c: cell) -> Int effects state do
+  fn f (c: cell) -> Int effects memory_mutate do
     store relaxed c.v 1
     let old: Int = load relaxed c.v
     let ok: Bool = cas relaxed c.v old 2

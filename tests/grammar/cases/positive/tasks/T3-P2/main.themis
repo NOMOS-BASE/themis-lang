@@ -40,34 +40,34 @@ module quota id "themis.quota.lease" generation 2 aliasing tree_borrows do
   fn is_renewable (e: quota_error) -> Bool effects none do
     ret match e { lease_failed(p) -> true, tenant_failed(s) -> false, internal(n) -> n lt lease_cap }
   end
-  fn allocate_window (allocator arena: Allocator) -> window effects io do
+  fn allocate_window (allocator arena: Allocator) -> window effects filesystem do
     region window alloc arena do
       let p: window = { used: 61, free: 62 }
       let b: borrow window window = borrow window p
       ret p
     end
   end
-  fn allocate_lease (allocator heap: Allocator) -> window effects heap do
+  fn allocate_lease (allocator heap: Allocator) -> window effects memory_mutate do
     region leases alloc heap do
       let p: window = { used: 63, free: 64 }
       let b: borrow leases mut window = borrow leases mut p
       ret p
     end
   end
-  fn advance_lease (cell: atomic Int) -> Int effects state do
+  fn advance_lease (cell: atomic Int) -> Int effects memory_mutate do
     store seq cell 1
     cas seq cell 7 8
     ret cell
   end
-  fn close_lease (move tok: linear Int) -> Unit effects io do
+  fn close_lease (move tok: linear Int) -> Unit effects filesystem do
     let h: linear Int = move tok
     ret unit
   end
-  export version 1 fn reserve (code: Int) -> quota_error effects io do
+  export version 1 fn reserve (code: Int) -> quota_error effects filesystem do
     load "themis.quota.ext"
     ret dispatch code_to_quota(code)
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload quota_ext
     ret unit
   end

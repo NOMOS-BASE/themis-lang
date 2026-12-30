@@ -43,37 +43,37 @@ module quorum id "themis.quorum.vote" generation 2 aliasing tree_borrows do
   fn is_retryable (e: vote_fault) -> Bool effects none do
     ret match e { ballot_failed(p) -> false, seat_failed(s) -> true, internal(n) -> n lt quorum_grace }
   end
-  fn alloc_arena (allocator arena: Allocator) -> quorum effects io do
+  fn alloc_arena (allocator arena: Allocator) -> quorum effects filesystem do
     region scratch alloc arena do
       let p: quorum = { low: 2, high: 3 }
       let b: borrow scratch quorum = borrow scratch p
       ret p
     end
   end
-  fn alloc_heap (allocator heap: Allocator) -> quorum effects heap do
+  fn alloc_heap (allocator heap: Allocator) -> quorum effects memory_mutate do
     region buffer alloc heap do
       let p: quorum = { low: 4, high: 5 }
       let b: borrow buffer mut quorum = borrow buffer mut p
       ret p
     end
   end
-  fn update_tally (tally: atomic Int) -> Int effects state do
+  fn update_tally (tally: atomic Int) -> Int effects memory_mutate do
     store seq tally 1
     cas seq tally 3 4
     ret tally
   end
-  fn consume_slip (move slip: linear Int) -> Unit effects io do
+  fn consume_slip (move slip: linear Int) -> Unit effects filesystem do
     let h: linear Int = move slip
     ret unit
   end
-  export version 2 fn submit (code: Int, seed: Int) -> Int effects io do
+  export version 2 fn submit (code: Int, seed: Int) -> Int effects filesystem do
     load "themis.quorum.ext"
     let base: Int = seed add 1
     let bonus: Int = vote_class(code_to_vote(code))
     let extra: Int = grace_boost(1)
     ret base add bonus add extra
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload quorum_ext
     ret unit
   end

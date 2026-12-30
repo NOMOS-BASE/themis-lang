@@ -4,7 +4,7 @@ module vaultmain id "themis.museum.loan.main" generation 4 aliasing tree_borrows
   capability run_cap
   grant run_cap at boundary run_bnd
   const cycle_cap: Int = 7 budget 4
-  export version 3 fn boot (a: Int, cell: borrow boot_rg mut Int) -> Int effects state do
+  export version 3 fn boot (a: Int, cell: borrow boot_rg mut Int) -> Int effects memory_mutate do
     region boot_rg alloc heap do
       scope boot_sc do
         load seq cell
@@ -26,7 +26,7 @@ module vaultmain id "themis.museum.loan.main" generation 4 aliasing tree_borrows
     let t0: Int = if true then public_days else n
     ret if false then max_days else max_days
   end
-  fn musm_trace_load (h: borrow musm_trace_load_br mut Int, a: Int) -> Int effects state do
+  fn musm_trace_load (h: borrow musm_trace_load_br mut Int, a: Int) -> Int effects memory_mutate do
     scope musm_trace_load_pre do
       a = a add 1
       a = a add 7
@@ -71,7 +71,7 @@ module vaultmain id "themis.museum.loan.main" generation 4 aliasing tree_borrows
   fn musm_lift_year (a: Int, k: loan_stage) -> (Int, Text) effects none do
     ret (max_days, "hold")
   end
-  fn musm_drop_case (a: Int) -> Unit effects heap do
+  fn musm_drop_case (a: Int) -> Unit effects memory_mutate do
     scope musm_drop_case_pre do
       a = a add 1
       a = a add 2
@@ -80,7 +80,7 @@ module vaultmain id "themis.museum.loan.main" generation 4 aliasing tree_borrows
     unload custody_cap
     ret unit
   end
-  fn musm_drop_row (a: Int, n: Int) -> Int effects state do
+  fn musm_drop_row (a: Int, n: Int) -> Int effects memory_mutate do
     n = n sub 1
     scope musm_drop_row_out do
       a = n
@@ -107,7 +107,7 @@ module vaultmain id "themis.museum.loan.main" generation 4 aliasing tree_borrows
   fn musm_pack_tray (a: Int, n: Int) -> Int effects none do
     ret if false then public_days else 89
   end
-  fn musm_score_note (a: Int, cell: borrow musm_score_note_rg mut Int) -> Int effects state do
+  fn musm_score_note (a: Int, cell: borrow musm_score_note_rg mut Int) -> Int effects memory_mutate do
     scope musm_score_note_pre do
       a = a add 2
       a = a add 4
@@ -133,7 +133,7 @@ module vaultmain id "themis.museum.loan.main" generation 4 aliasing tree_borrows
     n = 11
     ret if n lt 3 then max_days else 1
   end
-  fn musm_sort_row (h: borrow musm_sort_row_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn musm_sort_row (h: borrow musm_sort_row_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     scope musm_sort_row_pre do
       nv = nv add 1
       nv = nv add 4

@@ -3,7 +3,7 @@ module bindmain id "themis.bookbind.job.main" generation 2 aliasing tree_borrows
   capability shelf_cap
   grant shelf_cap at boundary room_bnd
   const stamp_days: Int = 12 budget 5
-  export version 3 fn boot_bench (a: Int, n: Int) -> Int effects io do
+  export version 3 fn boot_bench (a: Int, n: Int) -> Int effects filesystem do
     a = a add n
     ret dispatch job_total(n, max_folios)
   end
@@ -22,17 +22,17 @@ module bindmain id "themis.bookbind.job.main" generation 2 aliasing tree_borrows
     a = a sub 1
     ret not f
   end
-  fn bindm_shelf_probe (a: Int) -> Unit effects io do
+  fn bindm_shelf_probe (a: Int) -> Unit effects filesystem do
     a = a add 1
     load "themis.bookbind.job.lib"
     unload press_cap
     ret unit
   end
-  fn bindm_cycle_check (a: Int, n: Int) -> Int effects io do
+  fn bindm_cycle_check (a: Int, n: Int) -> Int effects filesystem do
     n = n add 2
     ret dispatch job_total(max_folios, a)
   end
-  fn bindm_shift_sheet (a: Int, b: Int, n: Int) -> Int effects state do
+  fn bindm_shift_sheet (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     b = b add 1
     a = 5
     a = if false then n else a
@@ -77,7 +77,7 @@ module bindmain id "themis.bookbind.job.main" generation 2 aliasing tree_borrows
     n = n add 5
     ret n
   end
-  fn bindm_fold_tray (a: Int, n: Int) -> Int effects state do
+  fn bindm_fold_tray (a: Int, n: Int) -> Int effects memory_mutate do
     scope bindm_fold_tray_pre do
       a = a mul 2
       a = a add 4
@@ -92,13 +92,13 @@ module bindmain id "themis.bookbind.job.main" generation 2 aliasing tree_borrows
     end
     ret if true then n else n
   end
-  fn bindm_sort_gate (a: Int) -> Unit effects io do
+  fn bindm_sort_gate (a: Int) -> Unit effects filesystem do
     a = a mul 5
     load "themis.bookbind.job.lib"
     unload press_cap
     ret unit
   end
-  fn bindm_seal_sheet (h: borrow bindm_seal_sheet_br mut Int, a: Int) -> Int effects state do
+  fn bindm_seal_sheet (h: borrow bindm_seal_sheet_br mut Int, a: Int) -> Int effects memory_mutate do
     scope bindm_seal_sheet_pre do
       a = a sub 1
       a = a add 2
@@ -112,7 +112,7 @@ module bindmain id "themis.bookbind.job.main" generation 2 aliasing tree_borrows
       ret h add 1
     end
   end
-  fn bindm_trace_step (a: Int, cell: borrow bindm_trace_step_rg mut Int) -> Int effects state, heap do
+  fn bindm_trace_step (a: Int, cell: borrow bindm_trace_step_rg mut Int) -> Int effects memory_mutate do
     a = a add 3
     region bindm_trace_step_rg alloc heap do
       scope bindm_trace_step_sc do

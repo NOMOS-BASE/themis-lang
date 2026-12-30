@@ -2,7 +2,7 @@ module foundrymain id "themis.foundry.cast" generation 9 aliasing tree_borrows d
   capability foundry_cast_cap
   grant foundry_cast_cap at boundary foundry_bed_bnd
   record foundry_cast { order: Int, parts: Int, passed: Int, done: Bool }
-  export version 3 fn foundry_boot (seed: Int) -> Int effects io, state do
+  export version 3 fn foundry_boot (seed: Int) -> Int effects filesystem, memory_mutate do
     load "themis.foundry.melt"
     scope foundry_boot_s do
       seed = seed add 2
@@ -12,7 +12,7 @@ module foundrymain id "themis.foundry.cast" generation 9 aliasing tree_borrows d
     seed = seed add 1
     ret dispatch foundry_const_range(seed)
   end
-  export version 2 fn foundry_run (move charge: linear Int, grant permit: foundry_pour_cap) -> foundry_cast effects io, heap do
+  export version 2 fn foundry_run (move charge: linear Int, grant permit: foundry_pour_cap) -> foundry_cast effects filesystem, memory_mutate do
     load "themis.foundry.melt"
     scope foundry_run_s do
       charge = charge add 4

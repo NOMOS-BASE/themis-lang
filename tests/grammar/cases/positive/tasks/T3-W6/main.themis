@@ -40,34 +40,34 @@ module registry id "themis.registry.catalog" generation 2 aliasing tree_borrows 
   fn is_retryable (e: catalog_error) -> Bool effects none do
     ret match e { lookup_failed(p) -> false, write_failed(s) -> false, internal_code(n) -> n lt ttl_rounds }
   end
-  fn allocate_scratch (allocator arena: Allocator) -> pair effects io do
+  fn allocate_scratch (allocator arena: Allocator) -> pair effects filesystem do
     region scratch alloc arena do
       let p: pair = { first: 41, second: 42 }
       let b: borrow scratch pair = borrow scratch p
       ret p
     end
   end
-  fn allocate_arena (allocator heap: Allocator) -> pair effects heap do
+  fn allocate_arena (allocator heap: Allocator) -> pair effects memory_mutate do
     region arena alloc heap do
       let p: pair = { first: 43, second: 44 }
       let b: borrow arena mut pair = borrow arena mut p
       ret p
     end
   end
-  fn mark_version (cell: atomic Int) -> Int effects state do
+  fn mark_version (cell: atomic Int) -> Int effects memory_mutate do
     store seq cell 1
     cas seq cell 8 9
     ret cell
   end
-  fn retire_token (move tok: linear Int) -> Unit effects io do
+  fn retire_token (move tok: linear Int) -> Unit effects filesystem do
     let h: linear Int = move tok
     ret unit
   end
-  export version 3 fn resolve_key (code: Int) -> catalog_error effects io do
+  export version 3 fn resolve_key (code: Int) -> catalog_error effects filesystem do
     load "themis.catalog.ext"
     ret dispatch code_to_catalog(code)
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload catalog_ext
     ret unit
   end

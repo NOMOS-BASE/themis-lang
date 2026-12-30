@@ -15,7 +15,7 @@ module presslib id "themis.press.type" generation 5 aliasing tree_borrows do
     ink = ink add width
     ret { width: width, height: height, ink: ink, plates: 1, ready: ink gt 0 }
   end
-  export version 2 fn press_ink (form: press_form, grant permit: press_ink_cap, n: Int) -> press_form effects io do
+  export version 2 fn press_ink (form: press_form, grant permit: press_ink_cap, n: Int) -> press_form effects filesystem do
     n = if n lt 0 then 0 else n
     form.ink = form.ink add n
     form.width = form.width sub 1
@@ -96,13 +96,13 @@ module presslib id "themis.press.type" generation 5 aliasing tree_borrows do
     n = n rem 29
     ret dispatch press_feed_code(f, n)
   end
-  fn press_cap_use (form: press_form, grant permit: press_plate_cap, n: Int) -> Int effects io do
+  fn press_cap_use (form: press_form, grant permit: press_plate_cap, n: Int) -> Int effects filesystem do
     form.plates = form.plates add n
     form.ink = form.ink sub 1
     n = n rem 17
     ret form.plates add n
   end
-  fn press_cap_read (form: press_form, grant permit: press_ink_cap) -> Int effects io do
+  fn press_cap_read (form: press_form, grant permit: press_ink_cap) -> Int effects filesystem do
     form.ready = form.ready or (form.ink gt 2)
     form.ink = form.ink rem 31
     ret form.width add form.ink

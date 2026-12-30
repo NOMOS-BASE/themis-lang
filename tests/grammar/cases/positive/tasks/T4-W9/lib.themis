@@ -48,7 +48,7 @@ module ovenlib id "themis.bakery.tray.lib" generation 3 aliasing tree_borrows do
     end
     ret n
   end
-  fn bak_temp_clamp (a: Int, n: Int) -> Int effects io do
+  fn bak_temp_clamp (a: Int, n: Int) -> Int effects filesystem do
     scope bak_temp_clamp_pre do
       a = a add 3
       a = a add 4
@@ -96,7 +96,7 @@ module ovenlib id "themis.bakery.tray.lib" generation 3 aliasing tree_borrows do
     let l1: Int = a rem l0
     ret a add l1
   end
-  fn bak_hand_check (a: Int, b: Int, n: Int) -> Int effects state do
+  fn bak_hand_check (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     scope bak_hand_check_pre do
       a = a add 1
       a = a add 2
@@ -107,7 +107,7 @@ module ovenlib id "themis.bakery.tray.lib" generation 3 aliasing tree_borrows do
     b = n
     ret if true then max_temp else b
   end
-  fn bak_trim_edge (h: borrow bak_trim_edge_br mut Int, a: Int) -> Int effects state do
+  fn bak_trim_edge (h: borrow bak_trim_edge_br mut Int, a: Int) -> Int effects memory_mutate do
     a = a sub 2
     region bak_trim_edge_br alloc arena do
       scope bak_trim_edge_bs do
@@ -138,7 +138,7 @@ module ovenlib id "themis.bakery.tray.lib" generation 3 aliasing tree_borrows do
     end
     ret match r { tray { loaf: 0, temp: 0, proofed: true, crust: "sealed" } -> max_temp, tray { loaf: _, temp: _, proofed: _, crust: _ } -> a }
   end
-  fn bak_log_cell (a: Int, n: Int) -> Int effects state, heap do
+  fn bak_log_cell (a: Int, n: Int) -> Int effects memory_mutate do
     scope bak_log_cell_pre do
       n = n mul 2
       n = n add 4
@@ -157,7 +157,7 @@ module ovenlib id "themis.bakery.tray.lib" generation 3 aliasing tree_borrows do
     a = a mul 5
     ret if true then "shifted" else "sealed"
   end
-  fn bak_hold_gate (a: Int, n: Int) -> Int effects state do
+  fn bak_hold_gate (a: Int, n: Int) -> Int effects memory_mutate do
     ret a
   end
   fn bak_probe_slot (k: bake_stage, a: Int) -> Int effects none do
@@ -169,14 +169,14 @@ module ovenlib id "themis.bakery.tray.lib" generation 3 aliasing tree_borrows do
     let m1: Int = m0 add a
     ret m1 add m1
   end
-  fn bak_lift_tray (move data: linear Int, a: Int) -> Unit effects state do
+  fn bak_lift_tray (move data: linear Int, a: Int) -> Unit effects memory_mutate do
     a = a add 2
     region bak_lift_tray_lr alloc arena do
       load relaxed data
       ret unit
     end
   end
-  fn bak_log_line (a: Int, n: Int) -> Int effects state do
+  fn bak_log_line (a: Int, n: Int) -> Int effects memory_mutate do
     scope bak_log_line_pre do
       a = a sub 2
       a = a add 4
@@ -217,14 +217,14 @@ module ovenlib id "themis.bakery.tray.lib" generation 3 aliasing tree_borrows do
     a = a
     ret match k { queued -> n, baking(x0) -> b, cooling(x0, x1) -> n }
   end
-  fn bak_sort_sheet (a: Int, n: Int) -> Int effects io do
+  fn bak_sort_sheet (a: Int, n: Int) -> Int effects filesystem do
     a = a add 2
     ret 7 rem a
   end
   fn bak_sort_mark (k: bake_stage, a: Int) -> Int effects none do
     ret match k { queued -> max_temp, baking(x0) -> 55, cooling(x0, x1) -> a }
   end
-  fn bak_shift_row (a: Int, n: Int) -> Int effects state, heap do
+  fn bak_shift_row (a: Int, n: Int) -> Int effects memory_mutate do
     scope bak_shift_row_pre do
       n = n mul 1
       n = n add 2

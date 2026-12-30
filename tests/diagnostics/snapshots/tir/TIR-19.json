@@ -12,8 +12,8 @@
   "schema_version": "1.2",
   "severity": "error",
   "span": {
-    "end_byte": 1553,
-    "end_col": 1554,
+    "end_byte": 1572,
+    "end_col": 1573,
     "end_line": 1,
     "file": "tests/diagnostics/fixtures/tir_19_document.json",
     "start_byte": 0,

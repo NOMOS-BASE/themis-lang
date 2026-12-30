@@ -40,34 +40,34 @@ module settlement id "themis.settlement.entry" generation 3 aliasing tree_borrow
   fn is_retryable (e: settle_error) -> Bool effects none do
     ret match e { check_failed(p) -> true, bank_failed(s) -> true, internal(n) -> n lt grace_days }
   end
-  fn allocate_entry (allocator arena: Allocator) -> total effects io do
+  fn allocate_entry (allocator arena: Allocator) -> total effects filesystem do
     region entry alloc arena do
       let p: total = { gross: 101, fee: 102 }
       let b: borrow entry total = borrow entry p
       ret p
     end
   end
-  fn allocate_batch (allocator heap: Allocator) -> total effects heap do
+  fn allocate_batch (allocator heap: Allocator) -> total effects memory_mutate do
     region batch alloc heap do
       let p: total = { gross: 103, fee: 104 }
       let b: borrow batch mut total = borrow batch mut p
       ret p
     end
   end
-  fn bump_entry (cell: atomic Int) -> Int effects state do
+  fn bump_entry (cell: atomic Int) -> Int effects memory_mutate do
     store seq cell 2
     cas seq cell 3 4
     ret cell
   end
-  fn burn_receipt (move tok: linear Int) -> Unit effects io do
+  fn burn_receipt (move tok: linear Int) -> Unit effects filesystem do
     let h: linear Int = move tok
     ret unit
   end
-  export version 3 fn post_entry (code: Int) -> settle_error effects io do
+  export version 3 fn post_entry (code: Int) -> settle_error effects filesystem do
     load "themis.settlement.ext"
     ret dispatch code_to_settle(code)
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload settlement_ext
     ret unit
   end

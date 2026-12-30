@@ -2,7 +2,7 @@ module ferrymain id "themis.ferry.slip" generation 8 aliasing tree_borrows do
   capability ferry_run_cap
   grant ferry_run_cap at boundary ferry_ramp_bnd
   record ferry_queue { pier: Int, waiting: Int, open: Bool }
-  export version 3 fn ferry_boot (seed: Int) -> Int effects io, state do
+  export version 3 fn ferry_boot (seed: Int) -> Int effects filesystem, memory_mutate do
     load "themis.ferry.pier"
     scope ferry_boot_s do
       seed = seed add 2
@@ -11,7 +11,7 @@ module ferrymain id "themis.ferry.slip" generation 8 aliasing tree_borrows do
     seed = seed rem 41
     ret dispatch ferry_base_use(seed)
   end
-  export version 2 fn ferry_load (move count: linear Int, grant permit: ferry_slip_cap) -> ferry_queue effects io, state do
+  export version 2 fn ferry_load (move count: linear Int, grant permit: ferry_slip_cap) -> ferry_queue effects filesystem, memory_mutate do
     load "themis.ferry.pier"
     scope ferry_load_s do
       count = count add 5

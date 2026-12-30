@@ -184,7 +184,7 @@ fn positive_legacy_scope_compat() {
 #[test]
 fn positive_atomic_seq_load_store_cas() {
     assert_ok(&module(
-        r#"  fn f (cell: atomic Int) -> Int effects state do
+        r#"  fn f (cell: atomic Int) -> Int effects memory_mutate do
     atomic seq store cell = 1
     let old: Int = atomic seq load cell
     let ok: Bool = atomic seq cas cell old 2
@@ -197,7 +197,7 @@ fn positive_atomic_seq_load_store_cas() {
 fn positive_atomic_relaxed_load_store_cas() {
     assert_ok(&module(
         r#"  record slot { n: atomic Int }
-  fn f (s: slot) -> Int effects state do
+  fn f (s: slot) -> Int effects memory_mutate do
     atomic relaxed store s.n = 9
     let old: Int = atomic relaxed load s.n
     let ok: Bool = atomic relaxed cas s.n old 9
@@ -245,7 +245,7 @@ fn positive_data_race_free_siblings_reading_shared_param() {
 #[test]
 fn positive_data_race_free_siblings_atomic_stores() {
     assert_ok(&module(
-        r#"  fn run (cell: atomic Int, cancel tok: CancelToken) -> Unit effects cancel, state do
+        r#"  fn run (cell: atomic Int, cancel tok: CancelToken) -> Unit effects cancel, memory_mutate do
     scope s fail_fast timeout 10 milliseconds cancel tok do
       task t1 do
         atomic seq store cell = 1
@@ -824,7 +824,7 @@ fn negative_data_race_write_read_shared() {
 #[test]
 fn negative_data_race_atomic_store_vs_nonatomic_read() {
     assert_code_in(
-        r#"  fn run (cell: atomic Int, cancel tok: CancelToken) -> Unit effects cancel, state do
+        r#"  fn run (cell: atomic Int, cancel tok: CancelToken) -> Unit effects cancel, memory_mutate do
     scope s fail_fast timeout 1 seconds cancel tok do
       task t1 do
         atomic seq store cell = 1

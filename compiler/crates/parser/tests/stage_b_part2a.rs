@@ -112,6 +112,25 @@ fn negative_unknown_effect_name() {
 }
 
 #[test]
+fn negative_legacy_effect_names_rejected() {
+    for legacy in ["io", "state", "heap"] {
+        let diags = parse_err(
+            &wrapped(&format!(
+                "  fn f () -> Int effects {legacy} do\n    ret 1\n  end\n"
+            )),
+            "SYN-UNKNOWN-EFFECT",
+        );
+        let diag = diags
+            .iter()
+            .find(|d| d.code == "SYN-UNKNOWN-EFFECT")
+            .expect("diagnostic");
+        assert_eq!(diag.actual, legacy);
+        assert!(diag.expected.join(", ").contains("memory_mutate"));
+        assert!(!diag.expected.iter().any(|name| name == legacy));
+    }
+}
+
+#[test]
 fn negative_duplicate_effect_name() {
     let diags = parse_err(
         &wrapped("  fn f () -> Int effects clock, clock do\n    ret 1\n  end\n"),

@@ -40,34 +40,34 @@ module telemetry id "themis.telemetry.sink" generation 5 aliasing tree_borrows d
   fn is_retryable (e: sink_error) -> Bool effects none do
     ret match e { ingest_failed(p) -> true, export_failed(s) -> false, fault(n) -> n lt batch_cap }
   end
-  fn allocate_ring (allocator arena: Allocator) -> batch effects io do
+  fn allocate_ring (allocator arena: Allocator) -> batch effects filesystem do
     region ring alloc arena do
       let p: batch = { first: 21, second: 22 }
       let b: borrow ring batch = borrow ring p
       ret p
     end
   end
-  fn allocate_spool (allocator heap: Allocator) -> batch effects heap do
+  fn allocate_spool (allocator heap: Allocator) -> batch effects memory_mutate do
     region spool alloc heap do
       let p: batch = { first: 23, second: 24 }
       let b: borrow spool mut batch = borrow spool mut p
       ret p
     end
   end
-  fn record_tick (cell: atomic Int) -> Int effects state do
+  fn record_tick (cell: atomic Int) -> Int effects memory_mutate do
     store seq cell 3
     cas seq cell 4 5
     ret cell
   end
-  fn consume_frame (move tok: linear Int) -> Unit effects io do
+  fn consume_frame (move tok: linear Int) -> Unit effects filesystem do
     let h: linear Int = move tok
     ret unit
   end
-  export version 4 fn emit (code: Int) -> sink_error effects io do
+  export version 4 fn emit (code: Int) -> sink_error effects filesystem do
     load "themis.sink.ext"
     ret dispatch code_to_sink(code)
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload sink_ext
     ret unit
   end

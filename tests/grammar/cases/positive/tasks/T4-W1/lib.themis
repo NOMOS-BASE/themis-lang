@@ -134,7 +134,7 @@ module dyelib id "themis.dye.store" generation 2 aliasing tree_borrows do
     r.code = r.code sub n
     ret r
   end
-  fn dye_store_probe (v: dye_vial) -> dye_vial effects io do
+  fn dye_store_probe (v: dye_vial) -> dye_vial effects filesystem do
     load "themis.dye.store"
     v.drops = v.drops add 4
     v.tag = "loaded"
@@ -188,7 +188,7 @@ module dyelib id "themis.dye.store" generation 2 aliasing tree_borrows do
     limit = limit sub v.drops
     ret limit gt 0
   end
-  fn dye_wash (r: dye_recipe) -> dye_recipe effects io do
+  fn dye_wash (r: dye_recipe) -> dye_recipe effects filesystem do
     load "themis.dye.store"
     r.tone = 0
     r.hue = r.hue div 2

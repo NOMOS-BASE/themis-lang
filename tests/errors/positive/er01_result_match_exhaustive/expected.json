@@ -1,8 +1,6 @@
 {
   "codes": [],
-  "lower": "reject",
-  "lower_contains": "Result/Option switch pattern",
-  "lower_rc": 2,
-  "note": "both Result branches are handled in source and check passes; lowering rejects Result match (WP-09 TIR gap)",
+  "lower": "ok",
+  "note": "exhaustive Result match now lowers under TIR 0.0.7 (F12 closed the WP-09 switch-pattern gap)",
   "ok": true
 }

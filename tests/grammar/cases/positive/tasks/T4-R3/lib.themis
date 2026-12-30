@@ -68,7 +68,7 @@ module kilnlib id "themis.pottery.kiln.lib" generation 5 aliasing tree_borrows d
     let l1: Int = max_weight
     ret n
   end
-  fn kiln_piece_fold (a: Int, cell: borrow kiln_piece_fold_rg mut Int) -> Int effects state, heap do
+  fn kiln_piece_fold (a: Int, cell: borrow kiln_piece_fold_rg mut Int) -> Int effects memory_mutate do
     a = a add 3
     region kiln_piece_fold_rg alloc heap do
       scope kiln_piece_fold_sc do
@@ -151,7 +151,7 @@ module kilnlib id "themis.pottery.kiln.lib" generation 5 aliasing tree_borrows d
     r.glaze = glaze_tag
     ret r.weight
   end
-  fn kiln_trace_tick (a: Int, cell: borrow kiln_trace_tick_rg mut Int) -> Int effects state do
+  fn kiln_trace_tick (a: Int, cell: borrow kiln_trace_tick_rg mut Int) -> Int effects memory_mutate do
     scope kiln_trace_tick_pre do
       a = a sub 5
       a = a add 4
@@ -166,7 +166,7 @@ module kilnlib id "themis.pottery.kiln.lib" generation 5 aliasing tree_borrows d
     end
     ret max_weight
   end
-  fn kiln_trim_tick (allocator sp: Allocator, a: Int) -> Unit effects heap do
+  fn kiln_trim_tick (allocator sp: Allocator, a: Int) -> Unit effects memory_mutate do
     region kiln_trim_tick_lr alloc heap do
       scope kiln_trim_tick_ls do
         load seq a
@@ -175,7 +175,7 @@ module kilnlib id "themis.pottery.kiln.lib" generation 5 aliasing tree_borrows d
     end
     ret unit
   end
-  fn kiln_pack_tag (h: borrow kiln_pack_tag_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn kiln_pack_tag (h: borrow kiln_pack_tag_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     old = old add 3
     region kiln_pack_tag_ar alloc heap do
       region kiln_pack_tag_ar_in alloc arena do
@@ -190,7 +190,7 @@ module kilnlib id "themis.pottery.kiln.lib" generation 5 aliasing tree_borrows d
       ret old
     end
   end
-  fn kiln_count_node (a: Int, n: Int) -> Int effects io do
+  fn kiln_count_node (a: Int, n: Int) -> Int effects filesystem do
     a = a add 3
     ret a add a
   end
@@ -201,7 +201,7 @@ module kilnlib id "themis.pottery.kiln.lib" generation 5 aliasing tree_borrows d
     n = n add 1
     ret if 21 ge a then if 9 le 9 then max_weight else n else 1
   end
-  fn kiln_lift_ring (h: borrow kiln_lift_ring_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn kiln_lift_ring (h: borrow kiln_lift_ring_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     nv = nv mul 5
     region kiln_lift_ring_ar alloc heap do
       region kiln_lift_ring_ar_in alloc arena do
@@ -245,7 +245,7 @@ module kilnlib id "themis.pottery.kiln.lib" generation 5 aliasing tree_borrows d
     let t0: Int = match k { collapsed -> a, tilting(x0) -> x0, bent(x0) -> a }
     ret t0
   end
-  fn kiln_clamp_band (a: Int, n: Int) -> Int effects state, heap do
+  fn kiln_clamp_band (a: Int, n: Int) -> Int effects memory_mutate do
     scope kiln_clamp_band_pre do
       a = a add 2
       a = a add 4
@@ -260,7 +260,7 @@ module kilnlib id "themis.pottery.kiln.lib" generation 5 aliasing tree_borrows d
     end
     ret if true then n else n
   end
-  fn kiln_drop_gate (a: Int, n: Int) -> Int effects state do
+  fn kiln_drop_gate (a: Int, n: Int) -> Int effects memory_mutate do
     a = a add 2
     scope kiln_drop_gate_out do
       a = max_weight

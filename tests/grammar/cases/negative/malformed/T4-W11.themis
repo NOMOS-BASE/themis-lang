@@ -4,7 +4,7 @@ module germmain id "themis.seedbank.accession.main" generation 5 aliasing tree_b
   capability desk_cap
   grant desk_cap at boundary counter_bnd
   const audit_day: Int = 90 budget 6
-  export version 3 fn boot_desk (a: Int, n: Int) -> Int effects state do
+  export version 3 fn boot_desk (a: Int, n: Int) -> Int effects memory_mutate do
     scope boot_desk_out do
       a = n
       scope boot_desk_in do
@@ -53,11 +53,11 @@ module germmain id "themis.seedbank.accession.main" generation 5 aliasing tree_b
     a = a sub 5
     ret match r { accession { lot: 1, species: "clear", viable: true } -> max_lot, accession { lot: _, species: _, viable: _ } -> 21 }
   end
-  fn seedm_fold_cell (a: Int, n: Int) -> Int effects state do
+  fn seedm_fold_cell (a: Int, n: Int) -> Int effects memory_mutate do
     n = n mul 3
     ret n add n
   end
-  fn seedm_score_sheet (a: Int, b: Int, n: Int) -> Int effects state do
+  fn seedm_score_sheet (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     scope seedm_score_sheet_pre do
       n = n add 3
       n = n add 2
@@ -69,7 +69,7 @@ module germmain id "themis.seedbank.accession.main" generation 5 aliasing tree_b
   fn seedm_hold_mark (k: germination) -> Text effects none do
     ret cold_tag
   end
-  fn seedm_test_batch (a: Int, cell: borrow seedm_test_batch_rg mut Int) -> Int effects state do
+  fn seedm_test_batch (a: Int, cell: borrow seedm_test_batch_rg mut Int) -> Int effects memory_mutate do
     a = a sub 1
     region seedm_test_batch_rg alloc heap do
       scope seedm_test_batch_sc do
@@ -84,7 +84,7 @@ module germmain id "themis.seedbank.accession.main" generation 5 aliasing tree_b
   fn seedm_mark_tag (k: germination, a: Int) -> Int effects none do
     ret match k { stored -> a rem 17, testing(x0) -> x0, sprouted(x0, x1) -> x1, spent -> a mul 1 }
   end
-  fn seedm_peek_lane (a: Int, n: Int) -> Int effects state do
+  fn seedm_peek_lane (a: Int, n: Int) -> Int effects memory_mutate do
     scope seedm_peek_lane_pre do
       n = n sub 3
       n = n add 4
@@ -105,7 +105,7 @@ module germmain id "themis.seedbank.accession.main" generation 5 aliasing tree_b
     a = a mul 2
     ret match k { stored -> if true then 3 else 9, testing(x0) -> x0 sub x0, sprouted(x0, x1) -> x1 rem 7, spent -> a mul max_lot }
   end
-  fn seedm_seal_node (a: Int, b: Int, n: Int) -> Int effects state do
+  fn seedm_seal_node (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     scope seedm_seal_node_pre do
       n = n mul 1
       n = n add 2
@@ -120,7 +120,7 @@ module germmain id "themis.seedbank.accession.main" generation 5 aliasing tree_b
     a = a sub 2
     ret dispatch lot_total(n, a)
   end
-  fn seedm_split_tray (a: Int, n: Int) -> Int effects state do
+  fn seedm_split_tray (a: Int, n: Int) -> Int effects memory_mutate do
     scope seedm_split_tray_out do
       a = max_lot
       scope seedm_split_tray_in do
@@ -133,7 +133,7 @@ module germmain id "themis.seedbank.accession.main" generation 5 aliasing tree_b
     end
     ret max_lot
   end
-  fn seedm_count_item (a: Int, n: Int) -> Int effects io do
+  fn seedm_count_item (a: Int, n: Int) -> Int effects filesystem do
     n = n add 2
     ret dispatch boot_desk(max_lot, max_lot)
   end

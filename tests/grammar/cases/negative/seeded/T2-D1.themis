@@ -27,7 +27,7 @@ module sensor id "themis.sensor.reading" generation 1 aliasing tree_borrows do
     let level: Int = calibrate(r)
     ret level
   end
-  fn scratch (n: Int) -> Int effects heap do
+  fn scratch (n: Int) -> Int effects memory_mutate do
     region r5 alloc arena do
       let a: Int = n add 1
       let p: borrow r5 Int = borrow r5 a

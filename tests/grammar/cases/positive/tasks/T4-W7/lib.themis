@@ -26,7 +26,7 @@ module vaultlib id "themis.museum.loan.lib" generation 2 aliasing tree_borrows d
   export version 2 fn stage_flow (k: loan_stage, a: Int) -> Int effects none do
     ret match k { requested -> a add 3, approved(x0) -> max_days rem 9, released(x0, x1) -> x0 sub x0 }
   end
-  export version 1 fn loan_total (a: Int, b: Int, n: Int) -> Int effects state do
+  export version 1 fn loan_total (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     b = a
     n = max_days
     a = max_days mul max_days
@@ -65,22 +65,22 @@ module vaultlib id "themis.museum.loan.lib" generation 2 aliasing tree_borrows d
     let m1: Int = m0 add a
     ret if false then m1 else max_days
   end
-  fn mus_mark_year (a: Int, n: Int) -> Int effects state do
+  fn mus_mark_year (a: Int, n: Int) -> Int effects memory_mutate do
     a = a sub 3
     ret a
   end
-  fn mus_seal_span (a: Int, n: Int) -> Int effects io do
+  fn mus_seal_span (a: Int, n: Int) -> Int effects filesystem do
     scope mus_seal_span_pre do
       n = n add 3
       n = n add 4
     end
     ret dispatch loan_total(n, max_days)
   end
-  fn mus_weigh_art (a: Int, n: Int) -> Int effects io do
+  fn mus_weigh_art (a: Int, n: Int) -> Int effects filesystem do
     n = n mul 3
     ret public_days
   end
-  fn mus_bind_pair (move data: linear Int, a: Int) -> Unit effects state do
+  fn mus_bind_pair (move data: linear Int, a: Int) -> Unit effects memory_mutate do
     a = a add 1
     region mus_bind_pair_lr alloc arena do
       load relaxed data
@@ -91,7 +91,7 @@ module vaultlib id "themis.museum.loan.lib" generation 2 aliasing tree_borrows d
     seed = seed mul 5
     ret seed add 5
   end
-  fn mus_scan_tag (h: borrow mus_scan_tag_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn mus_scan_tag (h: borrow mus_scan_tag_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     region mus_scan_tag_ar alloc heap do
       region mus_scan_tag_ar_in alloc arena do
         scope mus_scan_tag_as do
@@ -105,7 +105,7 @@ module vaultlib id "themis.museum.loan.lib" generation 2 aliasing tree_borrows d
       ret 17
     end
   end
-  fn mus_count_room (a: Int, cell: borrow mus_count_room_rg mut Int) -> Int effects state, heap do
+  fn mus_count_room (a: Int, cell: borrow mus_count_room_rg mut Int) -> Int effects memory_mutate do
     a = a add 5
     region mus_count_room_rg alloc heap do
       scope mus_count_room_sc do
@@ -124,7 +124,7 @@ module vaultlib id "themis.museum.loan.lib" generation 2 aliasing tree_borrows d
     end
     ret if true then "fault" else "open"
   end
-  fn mus_sort_tray (a: Int) -> Unit effects heap do
+  fn mus_sort_tray (a: Int) -> Unit effects memory_mutate do
     a = a add 1
     load "themis.museum.loan.lib"
     unload custody_cap
@@ -144,7 +144,7 @@ module vaultlib id "themis.museum.loan.lib" generation 2 aliasing tree_borrows d
     end
     ret n rem public_days
   end
-  fn mus_sort_lane (h: borrow mus_sort_lane_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn mus_sort_lane (h: borrow mus_sort_lane_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     scope mus_sort_lane_pre do
       old = old mul 5
       old = old add 4
@@ -162,7 +162,7 @@ module vaultlib id "themis.museum.loan.lib" generation 2 aliasing tree_borrows d
       ret public_days sub nv
     end
   end
-  fn mus_shift_tag (move data: linear Int, a: Int) -> Unit effects state do
+  fn mus_shift_tag (move data: linear Int, a: Int) -> Unit effects memory_mutate do
     a = a add 1
     region mus_shift_tag_lr alloc arena do
       load relaxed data
@@ -187,7 +187,7 @@ module vaultlib id "themis.museum.loan.lib" generation 2 aliasing tree_borrows d
   fn mus_test_sheet (k: loan_stage) -> Text effects none do
     ret match k { requested -> "open", approved(x0) -> "shifted", released(x0, x1) -> "prime" }
   end
-  fn mus_scan_card (h: borrow mus_scan_card_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn mus_scan_card (h: borrow mus_scan_card_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     scope mus_scan_card_pre do
       old = old mul 1
       old = old add 2
@@ -213,7 +213,7 @@ module vaultlib id "themis.museum.loan.lib" generation 2 aliasing tree_borrows d
     a = a sub 3
     ret match k { requested -> max_days add a, approved(x0) -> x0 add x0, released(x0, x1) -> a }
   end
-  fn mus_probe_batch (a: Int, n: Int) -> Int effects state do
+  fn mus_probe_batch (a: Int, n: Int) -> Int effects memory_mutate do
     n = n sub 3
     region mus_probe_batch_rg alloc arena do
       scope mus_probe_batch_sc do
@@ -239,7 +239,7 @@ module vaultlib id "themis.museum.loan.lib" generation 2 aliasing tree_borrows d
   fn mus_peek_sheet (k: loan_stage) -> Text effects none do
     ret match k { requested -> "ready", approved(x0) -> "waiting", released(x0, x1) -> "shifted" }
   end
-  fn mus_peek_tick (move data: linear Int, a: Int) -> Unit effects state do
+  fn mus_peek_tick (move data: linear Int, a: Int) -> Unit effects memory_mutate do
     a = a add 5
     region mus_peek_tick_lr alloc arena do
       load relaxed data

@@ -18,7 +18,7 @@ module telemetry id "themis.telemetry.metrics" generation 3 aliasing tree_borrow
   fn read_cost (r: reading) -> Int effects none do
     ret match r { gauge(n) -> n, counter(n) -> n mul 2, state(name) -> 1 }
   end
-  fn emit_one (n: Int) -> Int effects io do
+  fn emit_one (n: Int) -> Int effects filesystem do
     let a: Int = n add 1
     ret dispatch read_cost(gauge(a))
   end

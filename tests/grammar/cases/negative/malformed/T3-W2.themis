@@ -40,34 +40,34 @@ module storage id "themis.storage.vault" generation 2 aliasing tree_borrows do
   fn is_transient (e: vault_error) -> Bool effects none do
     ret match e { write_failed(p) -> true, open_failed(s) -> false, io_fault(n) -> n lt slot_count }
   end
-  fn allocate_layout (allocator arena: Allocator) -> page effects io do
+  fn allocate_layout (allocator arena: Allocator) -> page effects filesystem do
     region layout alloc arena do
       let p: page = { page_id: 5, bytes: 6 }
       let b: borrow layout page = borrow layout p
       ret p
     end
   end
-  fn allocate_index (allocator heap: Allocator) -> page effects heap do
+  fn allocate_index (allocator heap: Allocator) -> page effects memory_mutate do
     region idx alloc heap do
       let p: page = { page_id: 7, bytes: 8 }
       let b: borrow idx mut page = borrow idx mut p
       ret p
     end
   end
-  fn touch_state (cell: atomic Int) -> Int effects state do
+  fn touch_state (cell: atomic Int) -> Int effects memory_mutate do
     store seq cell 2
     cas seq cell 5 6
     ret cell
   end
-  fn seal_block (move tok: linear Int) -> Unit effects io do
+  fn seal_block (move tok: linear Int) -> Unit effects filesystem do
     let h: linear Int = move tok
     ret unit
   end
-  export version 2 fn open_block (code: Int) -> vault_error effects io do
+  export version 2 fn open_block (code: Int) -> vault_error effects filesystem do
     load "themis.vault.ext"
     ret dispatch code_to_vault(code)
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload vault_ext
     ret unit
   end

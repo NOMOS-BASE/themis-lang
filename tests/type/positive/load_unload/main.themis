@@ -1,5 +1,5 @@
 module m id "themis.ty.positive.load_unload" generation 1 aliasing tree_borrows do
-  fn f () -> Unit effects io do
+  fn f () -> Unit effects filesystem do
     scope s do
       let x: Int = 1
     end

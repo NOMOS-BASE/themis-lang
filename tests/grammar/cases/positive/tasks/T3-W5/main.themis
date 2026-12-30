@@ -40,34 +40,34 @@ module scheduler id "themis.scheduler.queue" generation 1 aliasing tree_borrows 
   fn can_retry (e: queue_error) -> Bool effects none do
     ret match e { pick_failed(p) -> false, run_failed(s) -> true, halt(n) -> n lt max_lanes }
   end
-  fn allocate_plan (allocator arena: Allocator) -> ticket effects io do
+  fn allocate_plan (allocator arena: Allocator) -> ticket effects filesystem do
     region plan alloc arena do
       let p: ticket = { first: 31, second: 32 }
       let b: borrow plan ticket = borrow plan p
       ret p
     end
   end
-  fn allocate_slot (allocator heap: Allocator) -> ticket effects heap do
+  fn allocate_slot (allocator heap: Allocator) -> ticket effects memory_mutate do
     region slots alloc heap do
       let p: ticket = { first: 33, second: 34 }
       let b: borrow slots mut ticket = borrow slots mut p
       ret p
     end
   end
-  fn note_completion (cell: atomic Int) -> Int effects state do
+  fn note_completion (cell: atomic Int) -> Int effects memory_mutate do
     store seq cell 2
     cas seq cell 6 7
     ret cell
   end
-  fn finish_job (move tok: linear Int) -> Unit effects io do
+  fn finish_job (move tok: linear Int) -> Unit effects filesystem do
     let h: linear Int = move tok
     ret unit
   end
-  export version 2 fn admit (code: Int) -> queue_error effects io do
+  export version 2 fn admit (code: Int) -> queue_error effects filesystem do
     load "themis.queue.ext"
     ret dispatch code_to_queue(code)
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload queue_ext
     ret unit
   end

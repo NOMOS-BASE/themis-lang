@@ -80,7 +80,7 @@ module loomlib id "themis.textile.loom.lib" generation 2 aliasing tree_borrows d
   fn loom_plan_note (k: loom_state, a: Int) -> Text effects none do
     ret if false then "prime" else "waiting"
   end
-  fn loom_lift_mark (a: Int) -> Unit effects heap do
+  fn loom_lift_mark (a: Int) -> Unit effects memory_mutate do
     a = a mul 3
     load "themis.textile.loom.lib"
     unload shuttle_cap
@@ -110,14 +110,14 @@ module loomlib id "themis.textile.loom.lib" generation 2 aliasing tree_borrows d
     end
     ret (a, "done")
   end
-  fn loom_lift_slot (a: Int, n: Int) -> Int effects io do
+  fn loom_lift_slot (a: Int, n: Int) -> Int effects filesystem do
     scope loom_lift_slot_pre do
       n = n add 3
       n = n add 4
     end
     ret a sub n
   end
-  fn loom_guard_sheet (a: Int, cell: borrow loom_guard_sheet_rg mut Int) -> Int effects state, heap do
+  fn loom_guard_sheet (a: Int, cell: borrow loom_guard_sheet_rg mut Int) -> Int effects memory_mutate do
     a = a sub 3
     region loom_guard_sheet_rg alloc heap do
       scope loom_guard_sheet_sc do
@@ -129,7 +129,7 @@ module loomlib id "themis.textile.loom.lib" generation 2 aliasing tree_borrows d
     end
     ret 13
   end
-  fn loom_peek_item (h: borrow loom_peek_item_br mut Int, a: Int) -> Int effects state do
+  fn loom_peek_item (h: borrow loom_peek_item_br mut Int, a: Int) -> Int effects memory_mutate do
     region loom_peek_item_br alloc arena do
       scope loom_peek_item_bs do
         load relaxed h
@@ -165,7 +165,7 @@ module loomlib id "themis.textile.loom.lib" generation 2 aliasing tree_borrows d
     let t1: Int = t0 rem n
     ret n mul t1
   end
-  fn loom_route_tick (a: Int, cell: borrow loom_route_tick_rg mut Int) -> Int effects state, heap do
+  fn loom_route_tick (a: Int, cell: borrow loom_route_tick_rg mut Int) -> Int effects memory_mutate do
     a = a add 5
     region loom_route_tick_rg alloc heap do
       scope loom_route_tick_sc do
@@ -207,7 +207,7 @@ module loomlib id "themis.textile.loom.lib" generation 2 aliasing tree_borrows d
     let t1: Int = t0
     ret n
   end
-  fn loom_trace_ring (a: Int, n: Int) -> Int effects io do
+  fn loom_trace_ring (a: Int, n: Int) -> Int effects filesystem do
     a = a sub 2
     ret max_heft
   end

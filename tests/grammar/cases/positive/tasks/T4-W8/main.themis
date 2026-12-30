@@ -38,7 +38,7 @@ module rowmain id "themis.orchard.water.main" generation 3 aliasing tree_borrows
     end
     ret dispatch boot_cycle(max_liters, max_liters)
   end
-  fn grdm_day_bind (a: Int, b: Int, n: Int) -> Int effects state do
+  fn grdm_day_bind (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     n = n mul 5
     n = a
     b = b
@@ -60,7 +60,7 @@ module rowmain id "themis.orchard.water.main" generation 3 aliasing tree_borrows
     let t0: Int = 2
     ret 7 mul t0
   end
-  fn grdm_weigh_note (a: Int, n: Int) -> Int effects state do
+  fn grdm_weigh_note (a: Int, n: Int) -> Int effects memory_mutate do
     scope grdm_weigh_note_out do
       a = 11
       scope grdm_weigh_note_in do
@@ -123,7 +123,7 @@ module rowmain id "themis.orchard.water.main" generation 3 aliasing tree_borrows
     a = if false then n else b
     ret a rem 34
   end
-  fn grdm_scan_deck (a: Int, n: Int) -> Int effects state do
+  fn grdm_scan_deck (a: Int, n: Int) -> Int effects memory_mutate do
     scope grdm_scan_deck_pre do
       n = n sub 5
       n = n add 2

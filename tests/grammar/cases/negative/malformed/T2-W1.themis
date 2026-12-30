@@ -27,7 +27,7 @@ module billing id "themis.billing.invoice" generation 1 aliasing tree_borrows do
     let bump: Int = if total gt 1000 then 25 else 0
     ret total add bump
   end
-  fn scratch (b: Int) -> Int effects heap do
+  fn scratch (b: Int) -> Int effects memory_mutate do
     region r1 alloc arena do
       let a: Int = 3
       let c: Int = b add 1

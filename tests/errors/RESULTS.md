@@ -82,6 +82,10 @@ listed in the function `runtime_check_ids`, and a unique `p.panic.*` path id.
 
 ## Gaps found while building this suite
 
+F12/F13 addendum: `er01`-`er03` and `g01` now lower successfully under TIR
+0.0.7 (their expected.json records `lower: ok`). The rejection notes below
+record the pre-F12 state and are kept for history.
+
 - **Result/Option match cannot be lowered to TIR 0.0.6.**
   `compiler/crates/tir-lower/src/lower.rs:2462-2471` rejects `match` on
   `Result`/`Option`; the TIR switch `variant` arm requires an enum scrutinee
@@ -106,10 +110,10 @@ listed in the function `runtime_check_ids`, and a unique `p.panic.*` path id.
   `spec/tir/themis-tir-schema.md:386` both requires the return type to equal
   the operand type and requires relation `from`/`to` to equal the operand and
   return error types, which is contradictory when they differ.
-- **Legacy effect keywords** (`io`, `state`, `heap`) are accepted by the
-  parser (`compiler/crates/parser/src/parser.rs:48,938`) and rejected by the
-  TIR closed effect set (`compiler/crates/tir/src/validate.rs:132-143`); this
-  suite uses only closed keywords.
+- **Legacy effect keywords** (`io`, `state`, `heap`) were accepted by the
+  parser before F13 and are now rejected with `SYN-UNKNOWN-EFFECT`; the
+  closed effect keyword set is the only accepted spelling. This suite uses
+  only closed keywords.
 
 Every tracked file in this suite is ASCII and free of repository-internal
 markers.

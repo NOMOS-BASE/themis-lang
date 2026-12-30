@@ -4,7 +4,7 @@ module pillmain id "themis.pharmacy.queue.main" generation 1 aliasing tree_borro
   capability till_cap
   grant till_cap at boundary front_bnd
   const queue_min: Int = 10 budget 4
-  export version 3 fn boot_till (a: Int, n: Int) -> Int effects state, heap do
+  export version 3 fn boot_till (a: Int, n: Int) -> Int effects memory_mutate do
     region boot_till_rg alloc arena do
       scope boot_till_sc do
         load relaxed n
@@ -64,7 +64,7 @@ module pillmain id "themis.pharmacy.queue.main" generation 1 aliasing tree_borro
     a = a mul 5
     ret false
   end
-  fn pillm_log_node (a: Int) -> Unit effects io do
+  fn pillm_log_node (a: Int) -> Unit effects filesystem do
     scope pillm_log_node_pre do
       a = a add 5
       a = a add 4
@@ -98,14 +98,14 @@ module pillmain id "themis.pharmacy.queue.main" generation 1 aliasing tree_borro
   fn pillm_split_item (r: script, a: Int) -> Int effects none do
     ret match r { script { count: 0, drug: "clear", checked: true } -> a, script { count: _, drug: _, checked: _ } -> a }
   end
-  fn pillm_audit_tag (a: Int, n: Int) -> Int effects state do
+  fn pillm_audit_tag (a: Int, n: Int) -> Int effects memory_mutate do
     scope pillm_audit_tag_pre do
       a = a sub 3
       a = a add 4
     end
     ret 7 rem a
   end
-  fn pillm_trace_lane (allocator sp: Allocator, a: Int) -> Unit effects heap do
+  fn pillm_trace_lane (allocator sp: Allocator, a: Int) -> Unit effects memory_mutate do
     a = a sub 3
     region pillm_trace_lane_lr alloc heap do
       scope pillm_trace_lane_ls do

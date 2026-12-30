@@ -3,7 +3,7 @@ module museummain id "themis.mus.hall" generation 6 aliasing tree_borrows do
   grant mus_floor_cap at boundary mus_hall_bnd
   record mus_exhibit { hall: Int, spot: Int, open: Bool }
   enum mus_grade { prime, second(Int), salvage(Text, Int) }
-  export version 3 fn mus_boot (seed: Int) -> Int effects io, state do
+  export version 3 fn mus_boot (seed: Int) -> Int effects filesystem, memory_mutate do
     load "themis.mus.catalog"
     scope mus_boot_s do
       seed = seed add 2
@@ -12,7 +12,7 @@ module museummain id "themis.mus.hall" generation 6 aliasing tree_borrows do
     seed = seed rem 53
     ret dispatch mus_era_clamp(seed, 4)
   end
-  export version 2 fn mus_curate (move tray: linear Int, grant permit: mus_archive_cap) -> mus_exhibit effects io, heap do
+  export version 2 fn mus_curate (move tray: linear Int, grant permit: mus_archive_cap) -> mus_exhibit effects filesystem, memory_mutate do
     load "themis.mus.catalog"
     scope mus_curate_s do
       tray = tray add 3
@@ -120,7 +120,7 @@ module museummain id "themis.mus.hall" generation 6 aliasing tree_borrows do
     n = if n lt m then m else n
     ret n add k
   end
-  fn mus_floor_step (e: mus_exhibit, n: Int) -> mus_exhibit effects state do
+  fn mus_floor_step (e: mus_exhibit, n: Int) -> mus_exhibit effects memory_mutate do
     scope mus_step_s do
       n = n add 4
       e.spot = e.spot add n

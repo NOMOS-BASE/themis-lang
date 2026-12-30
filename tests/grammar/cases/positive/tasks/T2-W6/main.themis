@@ -21,7 +21,7 @@ module payroll id "themis.payroll.run" generation 2 aliasing tree_borrows do
   fn check_access (grant permit: Text) -> Int effects none do
     ret 1
   end
-  fn open_arena (allocator mem: Allocator) -> Int effects heap do
+  fn open_arena (allocator mem: Allocator) -> Int effects memory_mutate do
     ret 0
   end
   export version 1 fn run (move e: employee) -> Int effects none do

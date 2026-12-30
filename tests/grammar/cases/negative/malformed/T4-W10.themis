@@ -6,7 +6,7 @@ module reelmain id "themis.cinema.reel.main" generation 2 aliasing tree_borrows 
   grant lobby_cap at boundary door_bnd
   capability ticket_cap
   grant ticket_cap at boundary counter_bnd
-  export version 3 fn boot_house (h: borrow boot_house_br mut Int, a: Int) -> Int effects state do
+  export version 3 fn boot_house (h: borrow boot_house_br mut Int, a: Int) -> Int effects memory_mutate do
     region boot_house_br alloc heap do
       scope boot_house_bs do
         load seq h
@@ -50,7 +50,7 @@ module reelmain id "themis.cinema.reel.main" generation 2 aliasing tree_borrows 
     let l2: Int = a
     ret max_session
   end
-  fn cinm_fold_gate (h: borrow cinm_fold_gate_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn cinm_fold_gate (h: borrow cinm_fold_gate_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     nv = nv add 1
     region cinm_fold_gate_ar alloc heap do
       region cinm_fold_gate_ar_in alloc arena do
@@ -65,7 +65,7 @@ module reelmain id "themis.cinema.reel.main" generation 2 aliasing tree_borrows 
       ret if false then old else nv
     end
   end
-  fn cinm_split_cell (allocator sp: Allocator, a: Int) -> Unit effects heap do
+  fn cinm_split_cell (allocator sp: Allocator, a: Int) -> Unit effects memory_mutate do
     a = a mul 1
     region cinm_split_cell_lr alloc heap do
       scope cinm_split_cell_ls do
@@ -85,7 +85,7 @@ module reelmain id "themis.cinema.reel.main" generation 2 aliasing tree_borrows 
     n = max_session
     ret if 7 ge 21 then n else 1
   end
-  fn cinm_clamp_line (a: Int, cell: borrow cinm_clamp_line_rg mut Int) -> Int effects state do
+  fn cinm_clamp_line (a: Int, cell: borrow cinm_clamp_line_rg mut Int) -> Int effects memory_mutate do
     a = a add 2
     region cinm_clamp_line_rg alloc arena do
       scope cinm_clamp_line_sc do
@@ -123,7 +123,7 @@ module reelmain id "themis.cinema.reel.main" generation 2 aliasing tree_borrows 
     let t0: Int = 89 rem a
     ret if true then max_session else max_session
   end
-  fn cinm_log_slot (a: Int) -> Unit effects io do
+  fn cinm_log_slot (a: Int) -> Unit effects filesystem do
     scope cinm_log_slot_pre do
       a = a mul 2
       a = a add 7
@@ -132,7 +132,7 @@ module reelmain id "themis.cinema.reel.main" generation 2 aliasing tree_borrows 
     unload projector_cap
     ret unit
   end
-  fn cinm_carry_tag (h: borrow cinm_carry_tag_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn cinm_carry_tag (h: borrow cinm_carry_tag_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     nv = nv mul 3
     region cinm_carry_tag_ar alloc arena do
       region cinm_carry_tag_ar_in alloc arena do
@@ -151,7 +151,7 @@ module reelmain id "themis.cinema.reel.main" generation 2 aliasing tree_borrows 
     seed = seed mul 5
     ret seed add 11
   end
-  fn cinm_seal_item (a: Int) -> Unit effects heap do
+  fn cinm_seal_item (a: Int) -> Unit effects memory_mutate do
     a = a add 2
     load "themis.cinema.reel.lib"
     unload projector_cap

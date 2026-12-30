@@ -24,7 +24,7 @@ module museumlib id "themis.mus.catalog" generation 2 aliasing tree_borrows do
     n = n add 1
     ret match g { prime -> "prime", second(v) -> if v gt n then "fine-second" else "low-second", salvage(why, _) -> "salvage" }
   end
-  export version 1 fn mus_shelf_count (items: slice mus_item, seed: Int) -> Int effects state do
+  export version 1 fn mus_shelf_count (items: slice mus_item, seed: Int) -> Int effects memory_mutate do
     scope mus_count_s do
       seed = seed add 3
       seed = seed mul 2

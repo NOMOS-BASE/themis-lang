@@ -40,34 +40,34 @@ module shipping id "themis.shipping.dispatch" generation 3 aliasing tree_borrows
   fn is_retryable (e: ship_error) -> Bool effects none do
     ret match e { zone_failed(p) -> true, leg_failed(s) -> false, internal(n) -> n lt max_legs }
   end
-  fn allocate_load (allocator arena: Allocator) -> parcel effects io do
+  fn allocate_load (allocator arena: Allocator) -> parcel effects filesystem do
     region cargo alloc arena do
       let p: parcel = { weight: 51, zone: 52 }
       let b: borrow cargo parcel = borrow cargo p
       ret p
     end
   end
-  fn allocate_route (allocator heap: Allocator) -> parcel effects heap do
+  fn allocate_route (allocator heap: Allocator) -> parcel effects memory_mutate do
     region route alloc heap do
       let p: parcel = { weight: 53, zone: 54 }
       let b: borrow route mut parcel = borrow route mut p
       ret p
     end
   end
-  fn tick_leg (cell: atomic Int) -> Int effects state do
+  fn tick_leg (cell: atomic Int) -> Int effects memory_mutate do
     store seq cell 1
     cas seq cell 5 6
     ret cell
   end
-  fn seal_parcel (move tok: linear Int) -> Unit effects io do
+  fn seal_parcel (move tok: linear Int) -> Unit effects filesystem do
     let h: linear Int = move tok
     ret unit
   end
-  export version 2 fn dispatch_order (code: Int) -> ship_error effects io do
+  export version 2 fn dispatch_order (code: Int) -> ship_error effects filesystem do
     load "themis.shipping.ext"
     ret dispatch code_to_ship(code)
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload shipping_ext
     ret unit
   end

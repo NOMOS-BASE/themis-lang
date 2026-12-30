@@ -19,7 +19,7 @@ module reellib id "themis.cinema.reel.lib" generation 4 aliasing tree_borrows do
     n = n
     ret if 2 lt max_session then n else 1
   end
-  fn cin_house_open (a: Int, n: Int) -> Int effects state do
+  fn cin_house_open (a: Int, n: Int) -> Int effects memory_mutate do
     scope cin_house_open_pre do
       n = n sub 5
       n = n add 7
@@ -41,7 +41,7 @@ module reellib id "themis.cinema.reel.lib" generation 4 aliasing tree_borrows do
     seed = seed mul 2
     ret seed add 3
   end
-  fn cin_runtime_clamp (h: borrow cin_runtime_clamp_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn cin_runtime_clamp (h: borrow cin_runtime_clamp_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     old = old sub 3
     region cin_runtime_clamp_ar alloc arena do
       region cin_runtime_clamp_ar_in alloc arena do
@@ -66,11 +66,11 @@ module reellib id "themis.cinema.reel.lib" generation 4 aliasing tree_borrows do
     end
     ret a add n
   end
-  fn cin_film_mark (a: Int, n: Int) -> Int effects state do
+  fn cin_film_mark (a: Int, n: Int) -> Int effects memory_mutate do
     n = n sub 1
     ret 1
   end
-  fn cin_door_scan (h: borrow cin_door_scan_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn cin_door_scan (h: borrow cin_door_scan_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     nv = nv mul 1
     region cin_door_scan_ar alloc heap do
       region cin_door_scan_ar_in alloc arena do
@@ -97,7 +97,7 @@ module reellib id "themis.cinema.reel.lib" generation 4 aliasing tree_borrows do
     let t0: Int = match k { loaded -> max_session, playing(x0) -> x0, rewound -> n }
     ret max_session
   end
-  fn cin_scan_row (allocator sp: Allocator, a: Int) -> Unit effects heap do
+  fn cin_scan_row (allocator sp: Allocator, a: Int) -> Unit effects memory_mutate do
     a = a sub 1
     region cin_scan_row_lr alloc heap do
       scope cin_scan_row_ls do
@@ -107,7 +107,7 @@ module reellib id "themis.cinema.reel.lib" generation 4 aliasing tree_borrows do
     end
     ret unit
   end
-  fn cin_split_item (a: Int, n: Int) -> Int effects state do
+  fn cin_split_item (a: Int, n: Int) -> Int effects memory_mutate do
     scope cin_split_item_pre do
       a = a mul 2
       a = a add 4
@@ -190,7 +190,7 @@ module reellib id "themis.cinema.reel.lib" generation 4 aliasing tree_borrows do
     a = max_session rem 13
     ret a
   end
-  fn cin_hold_item (move data: linear Int, a: Int) -> Unit effects state do
+  fn cin_hold_item (move data: linear Int, a: Int) -> Unit effects memory_mutate do
     scope cin_hold_item_pre do
       a = a sub 5
       a = a add 2
@@ -200,7 +200,7 @@ module reellib id "themis.cinema.reel.lib" generation 4 aliasing tree_borrows do
       ret unit
     end
   end
-  fn cin_guard_slot (a: Int, b: Int, n: Int) -> Int effects state do
+  fn cin_guard_slot (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     scope cin_guard_slot_pre do
       a = a mul 5
       a = a add 2
@@ -228,11 +228,11 @@ module reellib id "themis.cinema.reel.lib" generation 4 aliasing tree_borrows do
     a = a mul 3
     ret match k { loaded -> a, playing(x0) -> a, rewound -> if false then max_session else 5 }
   end
-  fn cin_probe_lane (a: Int, n: Int) -> Int effects io do
+  fn cin_probe_lane (a: Int, n: Int) -> Int effects filesystem do
     a = a add 2
     ret n add a
   end
-  fn cin_drop_batch (a: Int, n: Int) -> Int effects state do
+  fn cin_drop_batch (a: Int, n: Int) -> Int effects memory_mutate do
     region cin_drop_batch_rg alloc heap do
       scope cin_drop_batch_sc do
         load seq n
@@ -243,7 +243,7 @@ module reellib id "themis.cinema.reel.lib" generation 4 aliasing tree_borrows do
     end
     ret a
   end
-  fn cin_clamp_seed (h: borrow cin_clamp_seed_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn cin_clamp_seed (h: borrow cin_clamp_seed_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     region cin_clamp_seed_ar alloc arena do
       region cin_clamp_seed_ar_in alloc arena do
         scope cin_clamp_seed_as do

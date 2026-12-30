@@ -3,7 +3,7 @@ module parcelmain id "themis.parcel.route" generation 8 aliasing tree_borrows do
   grant parcel_route_cap at boundary parcel_sort_bnd
   record parcel_journey { cart: Int, stops: Int, done: Bool }
   enum parcel_stage { picked(Int), transit, delivered(Text) }
-  export version 3 fn parcel_boot (seed: Int) -> Int effects io, state do
+  export version 3 fn parcel_boot (seed: Int) -> Int effects filesystem, memory_mutate do
     load "themis.parcel.hub"
     scope parcel_boot_s do
       seed = seed add 2
@@ -12,7 +12,7 @@ module parcelmain id "themis.parcel.route" generation 8 aliasing tree_borrows do
     seed = seed rem 43
     ret dispatch parcel_limit_use(seed)
   end
-  export version 2 fn parcel_dispatch (move batch: linear Int, grant permit: parcel_label_cap) -> parcel_journey effects io, state do
+  export version 2 fn parcel_dispatch (move batch: linear Int, grant permit: parcel_label_cap) -> parcel_journey effects filesystem, memory_mutate do
     load "themis.parcel.hub"
     scope parcel_dispatch_s do
       batch = batch add 4

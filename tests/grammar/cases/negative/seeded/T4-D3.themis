@@ -35,7 +35,7 @@ module pilllib id "themis.pharmacy.queue.lib" generation 3 aliasing tree_borrows
     n = max_count
     ret if f and true then max_count else 1
   end
-  fn pill_drug_mark (a: Int, b: Int, n: Int) -> Int effects state do
+  fn pill_drug_mark (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     a = a add 2
     a = if false then max_count else 89
     n = n
@@ -120,7 +120,7 @@ module pilllib id "themis.pharmacy.queue.lib" generation 3 aliasing tree_borrows
     a = a add 2
     ret match r { script { count: 3, drug: "shifted", checked: false } -> 55, script { count: _, drug: _, checked: _ } -> 1 }
   end
-  fn pill_score_note (a: Int, b: Int, n: Int) -> Int effects state do
+  fn pill_score_note (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     n = if true then 2 else 2
     b = n
     ret 9
@@ -156,7 +156,7 @@ module pilllib id "themis.pharmacy.queue.lib" generation 3 aliasing tree_borrows
     let m1: Int = m0 add a
     ret max_count
   end
-  fn pill_route_tick (a: Int, cell: borrow pill_route_tick_rg mut Int) -> Int effects state, heap do
+  fn pill_route_tick (a: Int, cell: borrow pill_route_tick_rg mut Int) -> Int effects memory_mutate do
     scope pill_route_tick_pre do
       a = a add 2
       a = a add 7
@@ -171,7 +171,7 @@ module pilllib id "themis.pharmacy.queue.lib" generation 3 aliasing tree_borrows
     end
     ret max_count
   end
-  fn pill_clamp_unit (a: Int, n: Int) -> Int effects state do
+  fn pill_clamp_unit (a: Int, n: Int) -> Int effects memory_mutate do
     ret a add a
   end
   fn pill_shift_row (a: Int, n: Int) -> Int effects none do
@@ -199,7 +199,7 @@ module pilllib id "themis.pharmacy.queue.lib" generation 3 aliasing tree_borrows
     a = a sub 1
     ret f
   end
-  fn pill_route_band (a: Int, cell: borrow pill_route_band_rg mut Int) -> Int effects state, heap do
+  fn pill_route_band (a: Int, cell: borrow pill_route_band_rg mut Int) -> Int effects memory_mutate do
     region pill_route_band_rg alloc arena do
       scope pill_route_band_sc do
         load seq cell
@@ -214,7 +214,7 @@ module pilllib id "themis.pharmacy.queue.lib" generation 3 aliasing tree_borrows
     a = a mul 2
     ret if false then match k { waiting -> "open", counting(x0) -> drug_tag, packed(x0, x1) -> drug_tag } else "fault"
   end
-  fn pill_split_unit (a: Int, n: Int) -> Int effects state do
+  fn pill_split_unit (a: Int, n: Int) -> Int effects memory_mutate do
     scope pill_split_unit_pre do
       n = n mul 2
       n = n add 2
@@ -242,7 +242,7 @@ module pilllib id "themis.pharmacy.queue.lib" generation 3 aliasing tree_borrows
     let m1: Int = m0 add a
     ret max_count sub a
   end
-  fn pill_log_item (a: Int) -> Unit effects io do
+  fn pill_log_item (a: Int) -> Unit effects filesystem do
     scope pill_log_item_pre do
       a = a sub 5
       a = a add 4

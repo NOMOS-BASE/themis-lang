@@ -27,7 +27,7 @@ module audit id "themis.audit.trail" generation 3 aliasing tree_borrows do
     let code: Int = state_code(open)
     ret total add code
   end
-  fn scratch (n: Int) -> Int effects state do
+  fn scratch (n: Int) -> Int effects memory_mutate do
     let a: Int = n sub 1
     ret a
   end

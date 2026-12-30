@@ -86,11 +86,9 @@ lowered document was validated by `tir-check --document`.
   `TIR schema requires at least one function in module.functions`
   (`lower.rs:978`). This is a lowerer gap reported in the suite comment
   thread.
-- **Legacy effect keywords.** `io`, `state`, `heap` are accepted by the
-  parser (`compiler/crates/parser/src/parser.rs:48,938`) but are not in the
-  closed TIR effect set (`compiler/crates/tir/src/validate.rs:132-143`), so
-  accepted checked programs using them cannot lower. This suite uses only
-  the closed keywords.
+- **Legacy effect keywords.** `io`, `state`, `heap` are no longer accepted by
+  the parser after F13 (`SYN-UNKNOWN-EFFECT`); the closed effect set is the
+  only accepted spelling. This suite uses only the closed keywords.
 
 Every tracked file in this suite is ASCII and free of repository-internal
 markers.

@@ -12,8 +12,8 @@
   "schema_version": "1.2",
   "severity": "error",
   "span": {
-    "end_byte": 1539,
-    "end_col": 1540,
+    "end_byte": 1558,
+    "end_col": 1559,
     "end_line": 1,
     "file": "spec/tir/fixtures/TIR-N01.json",
     "start_byte": 0,

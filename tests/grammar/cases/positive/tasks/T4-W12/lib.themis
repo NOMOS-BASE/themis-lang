@@ -12,7 +12,7 @@ module gripglib id "themis.gym.route.lib" generation 3 aliasing tree_borrows do
     end
   end
   enum route_grade { offset, jammed(Int, Bool), clipped(Int) }
-  fn crag_wall_probe (a: Int, cell: borrow crag_wall_probe_rg mut Int) -> Int effects state do
+  fn crag_wall_probe (a: Int, cell: borrow crag_wall_probe_rg mut Int) -> Int effects memory_mutate do
     scope crag_wall_probe_pre do
       a = a sub 1
       a = a add 4
@@ -31,7 +31,7 @@ module gripglib id "themis.gym.route.lib" generation 3 aliasing tree_borrows do
     a = a add n
     ret dispatch grade_hint(n, 11)
   end
-  fn crag_grade_clamp (h: borrow crag_grade_clamp_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn crag_grade_clamp (h: borrow crag_grade_clamp_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     region crag_grade_clamp_ar alloc arena do
       region crag_grade_clamp_ar_in alloc arena do
         scope crag_grade_clamp_as do
@@ -45,7 +45,7 @@ module gripglib id "themis.gym.route.lib" generation 3 aliasing tree_borrows do
       ret 55
     end
   end
-  fn crag_jam_check (move data: linear Int, a: Int) -> Unit effects state do
+  fn crag_jam_check (move data: linear Int, a: Int) -> Unit effects memory_mutate do
     scope crag_jam_check_pre do
       a = a add 3
       a = a add 4
@@ -66,7 +66,7 @@ module gripglib id "themis.gym.route.lib" generation 3 aliasing tree_borrows do
     a = max_bolts
     ret 5 mul a
   end
-  fn crag_anchor_mark (a: Int, cell: borrow crag_anchor_mark_rg mut Int) -> Int effects state do
+  fn crag_anchor_mark (a: Int, cell: borrow crag_anchor_mark_rg mut Int) -> Int effects memory_mutate do
     a = a mul 3
     region crag_anchor_mark_rg alloc arena do
       scope crag_anchor_mark_sc do
@@ -108,14 +108,14 @@ module gripglib id "themis.gym.route.lib" generation 3 aliasing tree_borrows do
   fn crag_count_line (a: Int, f: Bool) -> Bool effects none do
     ret max_bolts ne max_bolts
   end
-  fn crag_hold_tag (a: Int, n: Int) -> Int effects io do
+  fn crag_hold_tag (a: Int, n: Int) -> Int effects filesystem do
     scope crag_hold_tag_pre do
       n = n mul 1
       n = n add 7
     end
     ret dispatch grade_hint(max_bolts, 1)
   end
-  fn crag_lift_seed (h: borrow crag_lift_seed_br mut Int, a: Int) -> Int effects state do
+  fn crag_lift_seed (h: borrow crag_lift_seed_br mut Int, a: Int) -> Int effects memory_mutate do
     a = a mul 1
     region crag_lift_seed_br alloc arena do
       scope crag_lift_seed_bs do
@@ -126,12 +126,12 @@ module gripglib id "themis.gym.route.lib" generation 3 aliasing tree_borrows do
       ret h add 1
     end
   end
-  fn crag_bind_edge (a: Int, n: Int) -> Int effects io do
+  fn crag_bind_edge (a: Int, n: Int) -> Int effects filesystem do
     n = n add 1
     a = a add n
     ret dispatch score_night(n, 17)
   end
-  fn crag_route_gate (a: Int, n: Int) -> Int effects state, heap do
+  fn crag_route_gate (a: Int, n: Int) -> Int effects memory_mutate do
     scope crag_route_gate_pre do
       a = a sub 2
       a = a add 7
@@ -158,7 +158,7 @@ module gripglib id "themis.gym.route.lib" generation 3 aliasing tree_borrows do
     a = a sub 3
     ret match k { offset -> max_bolts add max_bolts, jammed(x0, x1) -> 89, clipped(x0) -> max_bolts sub a }
   end
-  fn crag_check_tick (allocator sp: Allocator, a: Int) -> Unit effects heap do
+  fn crag_check_tick (allocator sp: Allocator, a: Int) -> Unit effects memory_mutate do
     a = a sub 5
     region crag_check_tick_lr alloc heap do
       scope crag_check_tick_ls do
@@ -181,7 +181,7 @@ module gripglib id "themis.gym.route.lib" generation 3 aliasing tree_borrows do
     let t1: Int = a
     ret match k { offset -> t1, jammed(x0, x1) -> x0, clipped(x0) -> t1 }
   end
-  fn crag_score_lane (a: Int, n: Int) -> Int effects state do
+  fn crag_score_lane (a: Int, n: Int) -> Int effects memory_mutate do
     scope crag_score_lane_pre do
       n = n add 1
       n = n add 4
@@ -195,7 +195,7 @@ module gripglib id "themis.gym.route.lib" generation 3 aliasing tree_borrows do
     end
     ret seed add 11
   end
-  fn crag_sort_ring (allocator sp: Allocator, a: Int) -> Unit effects heap do
+  fn crag_sort_ring (allocator sp: Allocator, a: Int) -> Unit effects memory_mutate do
     a = a add 2
     region crag_sort_ring_lr alloc heap do
       scope crag_sort_ring_ls do
@@ -205,7 +205,7 @@ module gripglib id "themis.gym.route.lib" generation 3 aliasing tree_borrows do
     end
     ret unit
   end
-  fn crag_fold_edge (a: Int, n: Int) -> Int effects state do
+  fn crag_fold_edge (a: Int, n: Int) -> Int effects memory_mutate do
     n = n add 2
     region crag_fold_edge_rg alloc heap do
       scope crag_fold_edge_sc do
@@ -227,7 +227,7 @@ module gripglib id "themis.gym.route.lib" generation 3 aliasing tree_borrows do
     r.wall = "done"
     ret r.bolts
   end
-  fn crag_clamp_ring (move data: linear Int, a: Int) -> Unit effects state do
+  fn crag_clamp_ring (move data: linear Int, a: Int) -> Unit effects memory_mutate do
     scope crag_clamp_ring_pre do
       a = a sub 3
       a = a add 4

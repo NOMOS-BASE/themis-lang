@@ -40,26 +40,26 @@ module refinery id "themis.refinery.batch" generation 1 aliasing tree_borrows do
   fn can_retry (e: batch_fault) -> Bool effects none do
     ret match e { feed_failed(p) -> false, tank_failed(s) -> true, internal(n) -> n lt retry_limit }
   end
-  fn alloc_arena (allocator arena: Allocator) -> window effects io do
+  fn alloc_arena (allocator arena: Allocator) -> window effects filesystem do
     region scratch alloc arena do
       let p: window = { start: 4, finish: 8 }
       let b: borrow scratch window = borrow scratch p
       ret p
     end
   end
-  fn alloc_heap (allocator heap: Allocator) -> window effects heap do
+  fn alloc_heap (allocator heap: Allocator) -> window effects memory_mutate do
     region buffer alloc heap do
       let p: window = { start: 6, finish: 9 }
       let b: borrow buffer mut window = borrow buffer mut p
       ret p
     end
   end
-  fn advance_meter (meter: atomic Int) -> Int effects state do
+  fn advance_meter (meter: atomic Int) -> Int effects memory_mutate do
     store seq meter 1
     cas seq meter 3 4
     ret meter
   end
-  fn consume_seal (move seal: linear Int) -> Unit effects io do
+  fn consume_seal (move seal: linear Int) -> Unit effects filesystem do
     let h: linear Int = move seal
     ret unit
   end
@@ -69,11 +69,11 @@ module refinery id "themis.refinery.batch" generation 1 aliasing tree_borrows do
   fn window_total (w: window) -> Int effects none do
     ret match w { window { start: a, finish: b } -> a add b }
   end
-  export version 1 fn route (code: Int) -> batch_fault effects io do
+  export version 1 fn route (code: Int) -> batch_fault effects filesystem do
     load "themis.refinery.ext"
     ret dispatch code_to_batch(code)
   end
-  fn shutdown () -> Unit effects io do
+  fn shutdown () -> Unit effects filesystem do
     unload refinery_ext
     ret unit
   end

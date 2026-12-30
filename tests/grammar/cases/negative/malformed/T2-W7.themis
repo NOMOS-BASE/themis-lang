@@ -26,7 +26,7 @@ module loan_plan id "themis.loan.plan" generation 1 aliasing tree_borrows do
     let extra: Int = kind_rate(k)
     ret base add extra
   end
-  fn scratch_totals () -> Int effects heap do
+  fn scratch_totals () -> Int effects memory_mutate do
     region b1 alloc arena do
       let a: Int = 8
       let b: Int = 12

@@ -1,8 +1,6 @@
 {
   "codes": [],
-  "lower": "reject",
-  "lower_contains": "Result/Option switch pattern",
-  "lower_rc": 2,
-  "note": "explicit match failure arm with convert_to passes check; lowering rejects Result match (WP-09 TIR gap)",
+  "lower": "ok",
+  "note": "Result match with convert_to now lowers under TIR 0.0.7 (F12 closed the WP-09 switch-pattern gap)",
   "ok": true
 }

@@ -4,7 +4,7 @@ module scopemain id "themis.observatory.night.main" generation 4 aliasing tree_b
   capability control_cap
   grant control_cap at boundary desk_bnd
   const tile_min: Int = 20 budget 2
-  export version 3 fn boot_dome (a: Int, cell: borrow boot_dome_rg mut Int) -> Int effects state do
+  export version 3 fn boot_dome (a: Int, cell: borrow boot_dome_rg mut Int) -> Int effects memory_mutate do
     region boot_dome_rg alloc arena do
       scope boot_dome_sc do
         load seq cell
@@ -15,7 +15,7 @@ module scopemain id "themis.observatory.night.main" generation 4 aliasing tree_b
     end
     ret a rem 11
   end
-  export version 2 fn run_night (a: Int, n: Int) -> Int effects io do
+  export version 2 fn run_night (a: Int, n: Int) -> Int effects filesystem do
     let calv: Int = dispatch calibrate_obs(a, 2) add 1
     ret dispatch night_total(n, 34)
   end
@@ -30,7 +30,7 @@ module scopemain id "themis.observatory.night.main" generation 4 aliasing tree_b
     end
     ret if false then if true then "done" else "prime" else "waiting"
   end
-  fn obsm_tile_probe (a: Int, n: Int) -> Int effects state do
+  fn obsm_tile_probe (a: Int, n: Int) -> Int effects memory_mutate do
     scope obsm_tile_probe_pre do
       n = n mul 2
       n = n add 2
@@ -44,13 +44,13 @@ module scopemain id "themis.observatory.night.main" generation 4 aliasing tree_b
     end
     ret match k { parked -> n, pointing(x0) -> a, exposed(x0, x1) -> x0 }
   end
-  fn obsm_night_fold (a: Int, b: Int, n: Int) -> Int effects state do
+  fn obsm_night_fold (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     a = a sub 5
     a = n
     b = n add a
     ret b
   end
-  fn obsm_split_sheet (move data: linear Int, a: Int) -> Unit effects state do
+  fn obsm_split_sheet (move data: linear Int, a: Int) -> Unit effects memory_mutate do
     a = a sub 5
     region obsm_split_sheet_lr alloc arena do
       load relaxed data
@@ -89,14 +89,14 @@ module scopemain id "themis.observatory.night.main" generation 4 aliasing tree_b
     end
     ret false
   end
-  fn obsm_count_seed (a: Int, n: Int) -> Int effects io do
+  fn obsm_count_seed (a: Int, n: Int) -> Int effects filesystem do
     a = a add n
     ret dispatch night_total(7, 11)
   end
   fn obsm_trim_node [t] (p: beam <t>, q: beam <t>) -> t effects none do
     ret q.second
   end
-  fn obsm_seal_deck (a: Int, n: Int) -> Int effects state do
+  fn obsm_seal_deck (a: Int, n: Int) -> Int effects memory_mutate do
     n = n sub 2
     scope obsm_seal_deck_out do
       a = 55
@@ -110,11 +110,11 @@ module scopemain id "themis.observatory.night.main" generation 4 aliasing tree_b
     end
     ret match k { parked -> a, pointing(x0) -> n, exposed(x0, x1) -> n }
   end
-  fn obsm_split_row (a: Int, n: Int) -> Int effects io do
+  fn obsm_split_row (a: Int, n: Int) -> Int effects filesystem do
     n = n add 1
     ret n rem max_exposure
   end
-  fn obsm_stage_item (a: Int, b: Int, n: Int) -> Int effects state do
+  fn obsm_stage_item (a: Int, b: Int, n: Int) -> Int effects memory_mutate do
     scope obsm_stage_item_pre do
       a = a sub 3
       a = a add 7

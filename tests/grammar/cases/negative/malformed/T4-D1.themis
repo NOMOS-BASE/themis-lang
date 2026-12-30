@@ -2,7 +2,7 @@ module orchardmain id "themis.orchard.round" generation 7 aliasing tree_borrows 
   capability orchard_round_cap
   grant orchard_round_cap at boundary orchard_hand_bnd
   record orchard_task { row: Int, trees: Int, done: Bool }
-  export version 3 fn orchard_boot (seed: Int) -> Int effects io, state do
+  export version 3 fn orchard_boot (seed: Int) -> Int effects filesystem, memory_mutate do
     load "themis.orchard.grove"
     scope orchard_boot_s do
       seed = seed add 2
@@ -11,7 +11,7 @@ module orchardmain id "themis.orchard.round" generation 7 aliasing tree_borrows 
     seed = seed rem 43
     ret dispatch orchard_quota_use(seed)
   end
-  export version 2 fn orchard_cycle (move loads: linear Int, grant permit: orchard_grove_cap) -> orchard_task effects io, state do
+  export version 2 fn orchard_cycle (move loads: linear Int, grant permit: orchard_grove_cap) -> orchard_task effects filesystem, memory_mutate do
     load "themis.orchard.grove"
     scope orchard_cycle_s do
       loads = loads add 4
@@ -198,7 +198,7 @@ module orchardmain id "themis.orchard.round" generation 7 aliasing tree_borrows 
     k.done = k.trees gt 6
     ret k.done or (k.row lt 0)
   end
-  fn orchard_pump_probe (h: borrow orchard_pm1 mut Int, n: Int) -> Int effects state, heap do
+  fn orchard_pump_probe (h: borrow orchard_pm1 mut Int, n: Int) -> Int effects memory_mutate do
     region orchard_pm1 alloc arena do
       scope orchard_pm_s1 do
         load seq h
@@ -208,7 +208,7 @@ module orchardmain id "themis.orchard.round" generation 7 aliasing tree_borrows 
     end
     ret h add 2
   end
-  fn orchard_pump_pulse (h: borrow orchard_pm2 mut Int, v: Int) -> Unit effects state, heap do
+  fn orchard_pump_pulse (h: borrow orchard_pm2 mut Int, v: Int) -> Unit effects memory_mutate do
     region orchard_pm2 alloc heap do
       scope orchard_pm_s2 do
         load relaxed h
@@ -218,7 +218,7 @@ module orchardmain id "themis.orchard.round" generation 7 aliasing tree_borrows 
     end
     ret unit
   end
-  fn orchard_pump_clear (h: borrow orchard_pm3 mut Int, n: Int) -> Int effects state, heap do
+  fn orchard_pump_clear (h: borrow orchard_pm3 mut Int, n: Int) -> Int effects memory_mutate do
     region orchard_pm3 alloc arena do
       scope orchard_pm_s3 do
         store seq h n

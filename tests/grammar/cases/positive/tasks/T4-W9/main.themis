@@ -32,7 +32,7 @@ module ovenmain id "themis.bakery.tray.main" generation 6 aliasing tree_borrows 
     a = a sub 5
     ret if false then if true then "clear" else "open" else "sealed"
   end
-  fn bakm_merge_edge (a: Int, n: Int) -> Int effects state do
+  fn bakm_merge_edge (a: Int, n: Int) -> Int effects memory_mutate do
     scope bakm_merge_edge_pre do
       n = n add 1
       n = n add 4
@@ -61,7 +61,7 @@ module ovenmain id "themis.bakery.tray.main" generation 6 aliasing tree_borrows 
     let m1: Int = m0 add a
     ret 11 rem a
   end
-  fn bakm_hold_slot (h: borrow bakm_hold_slot_br mut Int, a: Int) -> Int effects state do
+  fn bakm_hold_slot (h: borrow bakm_hold_slot_br mut Int, a: Int) -> Int effects memory_mutate do
     scope bakm_hold_slot_pre do
       a = a sub 5
       a = a add 7
@@ -86,7 +86,7 @@ module ovenmain id "themis.bakery.tray.main" generation 6 aliasing tree_borrows 
     a = a add 2
     ret (a, "sealed")
   end
-  fn bakm_weigh_tick (a: Int, n: Int) -> Int effects state do
+  fn bakm_weigh_tick (a: Int, n: Int) -> Int effects memory_mutate do
     scope bakm_weigh_tick_pre do
       n = n sub 3
       n = n add 7
@@ -98,7 +98,7 @@ module ovenmain id "themis.bakery.tray.main" generation 6 aliasing tree_borrows 
     let m1: Int = m0 add a
     ret a
   end
-  fn bakm_mark_row (a: Int, n: Int) -> Int effects state do
+  fn bakm_mark_row (a: Int, n: Int) -> Int effects memory_mutate do
     scope bakm_mark_row_pre do
       n = n add 3
       n = n add 2
@@ -119,7 +119,7 @@ module ovenmain id "themis.bakery.tray.main" generation 6 aliasing tree_borrows 
     end
     ret match r { tray { loaf: 1, temp: 2, proofed: false, crust: "clear" } -> a, tray { loaf: _, temp: _, proofed: _, crust: _ } -> 11 }
   end
-  fn bakm_test_unit (allocator sp: Allocator, a: Int) -> Unit effects heap do
+  fn bakm_test_unit (allocator sp: Allocator, a: Int) -> Unit effects memory_mutate do
     a = a mul 3
     region bakm_test_unit_lr alloc heap do
       scope bakm_test_unit_ls do
@@ -129,7 +129,7 @@ module ovenmain id "themis.bakery.tray.main" generation 6 aliasing tree_borrows 
     end
     ret unit
   end
-  fn bakm_merge_batch (a: Int, n: Int) -> Int effects state do
+  fn bakm_merge_batch (a: Int, n: Int) -> Int effects memory_mutate do
     n = n sub 2
     region bakm_merge_batch_rg alloc arena do
       scope bakm_merge_batch_sc do
@@ -141,7 +141,7 @@ module ovenmain id "themis.bakery.tray.main" generation 6 aliasing tree_borrows 
     end
     ret max_temp
   end
-  export version 3 fn boot_oven (h: borrow boot_oven_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  export version 3 fn boot_oven (h: borrow boot_oven_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     region boot_oven_ar alloc arena do
       region boot_oven_ar_in alloc arena do
         scope boot_oven_as do

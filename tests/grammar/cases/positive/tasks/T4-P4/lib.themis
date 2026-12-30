@@ -35,7 +35,7 @@ module scopelib id "themis.observatory.night.lib" generation 1 aliasing tree_bor
     r.exposure = r.exposure add bump
     ret r.exposure
   end
-  fn obs_dome_scan (h: borrow obs_dome_scan_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn obs_dome_scan (h: borrow obs_dome_scan_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     old = old mul 1
     region obs_dome_scan_ar alloc heap do
       region obs_dome_scan_ar_in alloc arena do
@@ -50,7 +50,7 @@ module scopelib id "themis.observatory.night.lib" generation 1 aliasing tree_bor
       ret 17 mul nv
     end
   end
-  fn obs_slit_probe (a: Int, n: Int) -> Int effects io do
+  fn obs_slit_probe (a: Int, n: Int) -> Int effects filesystem do
     scope obs_slit_probe_pre do
       a = a sub 1
       a = a add 7
@@ -110,7 +110,7 @@ module scopelib id "themis.observatory.night.lib" generation 1 aliasing tree_bor
   fn obs_weigh_mark (k: telescope_state, a: Int) -> Text effects none do
     ret if true then "sealed" else "sealed"
   end
-  fn obs_log_node (a: Int, n: Int) -> Int effects state, heap do
+  fn obs_log_node (a: Int, n: Int) -> Int effects memory_mutate do
     a = a sub 5
     region obs_log_node_rg alloc arena do
       scope obs_log_node_sc do
@@ -122,7 +122,7 @@ module scopelib id "themis.observatory.night.lib" generation 1 aliasing tree_bor
     end
     ret max_exposure mul n
   end
-  fn obs_lift_line (a: Int, n: Int) -> Int effects state do
+  fn obs_lift_line (a: Int, n: Int) -> Int effects memory_mutate do
     n = n add 5
     region obs_lift_line_rg alloc heap do
       scope obs_lift_line_sc do
@@ -134,7 +134,7 @@ module scopelib id "themis.observatory.night.lib" generation 1 aliasing tree_bor
     end
     ret n
   end
-  fn obs_clamp_mark (a: Int, n: Int) -> Int effects state do
+  fn obs_clamp_mark (a: Int, n: Int) -> Int effects memory_mutate do
     scope obs_clamp_mark_pre do
       a = a sub 3
       a = a add 4
@@ -194,12 +194,12 @@ module scopelib id "themis.observatory.night.lib" generation 1 aliasing tree_bor
     seed = seed mul 2
     ret seed add 11
   end
-  fn obs_route_edge (a: Int, n: Int) -> Int effects io do
+  fn obs_route_edge (a: Int, n: Int) -> Int effects filesystem do
     n = n sub 2
     a = a add n
     ret dispatch night_total(n, max_exposure)
   end
-  fn obs_hold_unit (a: Int, n: Int) -> Int effects state, heap do
+  fn obs_hold_unit (a: Int, n: Int) -> Int effects memory_mutate do
     region obs_hold_unit_rg alloc arena do
       scope obs_hold_unit_sc do
         load relaxed n
@@ -210,7 +210,7 @@ module scopelib id "themis.observatory.night.lib" generation 1 aliasing tree_bor
     end
     ret if false then a else a
   end
-  fn obs_carry_step (move data: linear Int, a: Int) -> Unit effects state do
+  fn obs_carry_step (move data: linear Int, a: Int) -> Unit effects memory_mutate do
     region obs_carry_step_lr alloc arena do
       load relaxed data
       ret unit
@@ -223,7 +223,7 @@ module scopelib id "themis.observatory.night.lib" generation 1 aliasing tree_bor
     end
     ret seed add 5
   end
-  fn obs_probe_node (h: borrow obs_probe_node_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn obs_probe_node (h: borrow obs_probe_node_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     nv = nv mul 2
     region obs_probe_node_ar alloc heap do
       region obs_probe_node_ar_in alloc arena do
@@ -258,7 +258,7 @@ module scopelib id "themis.observatory.night.lib" generation 1 aliasing tree_bor
     end
     ret max_exposure
   end
-  fn obs_split_cell (a: Int, cell: borrow obs_split_cell_rg mut Int) -> Int effects state do
+  fn obs_split_cell (a: Int, cell: borrow obs_split_cell_rg mut Int) -> Int effects memory_mutate do
     a = a sub 3
     region obs_split_cell_rg alloc arena do
       scope obs_split_cell_sc do
@@ -278,7 +278,7 @@ module scopelib id "themis.observatory.night.lib" generation 1 aliasing tree_bor
     n = 1
     ret if f then max_exposure else 2
   end
-  fn obs_stage_item (h: borrow obs_stage_item_br mut Int, a: Int) -> Int effects state do
+  fn obs_stage_item (h: borrow obs_stage_item_br mut Int, a: Int) -> Int effects memory_mutate do
     scope obs_stage_item_pre do
       a = a mul 1
       a = a add 2

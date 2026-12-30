@@ -27,7 +27,7 @@ module freight id "themis.freight.tariff" generation 2 aliasing tree_borrows do
     let m: Int = total_fee(p, z)
     ret if m gt 50 then m sub 5 else m
   end
-  fn scratch_weight () -> Int effects heap do
+  fn scratch_weight () -> Int effects memory_mutate do
     region b2 alloc arena do
       let a: Int = 3
       let b: Int = 4

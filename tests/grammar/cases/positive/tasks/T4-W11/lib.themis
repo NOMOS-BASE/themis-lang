@@ -43,7 +43,7 @@ module germlib id "themis.seedbank.accession.lib" generation 2 aliasing tree_bor
     a = a mul 1
     ret 13 gt 34
   end
-  fn seed_sprout_probe (a: Int, cell: borrow seed_sprout_probe_rg mut Int) -> Int effects state, heap do
+  fn seed_sprout_probe (a: Int, cell: borrow seed_sprout_probe_rg mut Int) -> Int effects memory_mutate do
     scope seed_sprout_probe_pre do
       a = a sub 3
       a = a add 4
@@ -92,7 +92,7 @@ module germlib id "themis.seedbank.accession.lib" generation 2 aliasing tree_bor
   fn seed_row_count (k: germination) -> Text effects none do
     ret match k { stored -> "ready", testing(x0) -> cold_tag, sprouted(x0, x1) -> cold_tag, spent -> cold_tag }
   end
-  fn seed_trace_pair (a: Int) -> Unit effects io do
+  fn seed_trace_pair (a: Int) -> Unit effects filesystem do
     scope seed_trace_pair_pre do
       a = a sub 5
       a = a add 7
@@ -101,7 +101,7 @@ module germlib id "themis.seedbank.accession.lib" generation 2 aliasing tree_bor
     unload tester
     ret unit
   end
-  fn seed_score_node (a: Int, n: Int) -> Int effects io do
+  fn seed_score_node (a: Int, n: Int) -> Int effects filesystem do
     a = a sub 3
     ret dispatch boot_desk(3, n)
   end
@@ -118,7 +118,7 @@ module germlib id "themis.seedbank.accession.lib" generation 2 aliasing tree_bor
     let t1: Int = a sub a
     ret max_lot
   end
-  fn seed_weigh_band (h: borrow seed_weigh_band_br mut Int, a: Int) -> Int effects state do
+  fn seed_weigh_band (h: borrow seed_weigh_band_br mut Int, a: Int) -> Int effects memory_mutate do
     scope seed_weigh_band_pre do
       a = a add 1
       a = a add 4
@@ -132,7 +132,7 @@ module germlib id "themis.seedbank.accession.lib" generation 2 aliasing tree_bor
       ret h add 1
     end
   end
-  fn seed_seal_gate (a: Int, n: Int) -> Int effects state do
+  fn seed_seal_gate (a: Int, n: Int) -> Int effects memory_mutate do
     a = a mul 5
     scope seed_seal_gate_out do
       a = 5
@@ -151,7 +151,7 @@ module germlib id "themis.seedbank.accession.lib" generation 2 aliasing tree_bor
     a = a sub 2
     ret match k { stored -> a rem max_lot, testing(x0) -> 2 add x0, sprouted(x0, x1) -> max_lot, spent -> if true then 55 else max_lot }
   end
-  fn seed_sort_seed (h: borrow seed_sort_seed_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+  fn seed_sort_seed (h: borrow seed_sort_seed_ar mut Int, old: Int, nv: Int) -> Int effects memory_mutate do
     nv = nv sub 5
     region seed_sort_seed_ar alloc heap do
       region seed_sort_seed_ar_in alloc arena do
@@ -174,7 +174,7 @@ module germlib id "themis.seedbank.accession.lib" generation 2 aliasing tree_bor
     a = a mul 3
     ret if 13 ge n then if 1 eq a then 34 else max_lot else if true then a else 3
   end
-  fn seed_scan_edge (a: Int, n: Int) -> Int effects state do
+  fn seed_scan_edge (a: Int, n: Int) -> Int effects memory_mutate do
     scope seed_scan_edge_pre do
       n = n add 2
       n = n add 4
@@ -255,7 +255,7 @@ module germlib id "themis.seedbank.accession.lib" generation 2 aliasing tree_bor
     let t1: Int = max_lot add max_lot
     ret match k { stored -> a, testing(x0) -> max_lot, sprouted(x0, x1) -> 17, spent -> max_lot }
   end
-  fn seed_trim_tick (allocator sp: Allocator, a: Int) -> Unit effects heap do
+  fn seed_trim_tick (allocator sp: Allocator, a: Int) -> Unit effects memory_mutate do
     scope seed_trim_tick_pre do
       a = a add 2
       a = a add 2

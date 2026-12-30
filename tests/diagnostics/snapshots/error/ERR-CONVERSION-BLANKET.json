@@ -1,5 +1,5 @@
 {
-  "actual": "generic impl Convert for Named { name: Ident { name: \"x\", span: Span { file: \"tests/diagnostics/fixtures/diag_err_conversion_blanket.themis\", start_byte: 172, end_byte: 173, start_line: 5, start_col: 24, end_line: 5, end_col: 25 } }, args: [], span: Span { file: \"tests/diagnostics/fixtures/diag_err_conversion_blanket.themis\", start_byte: 172, end_byte: 173, start_line: 5, start_col: 24, end_line: 5, end_col: 25 } }",
+  "actual": "generic impl Convert for x",
   "category": "error",
   "code": "ERR-CONVERSION-BLANKET",
   "constraints": [
@@ -10,7 +10,7 @@
   ],
   "related": [],
   "remediation": null,
-  "rendered": "line 5:3: ERR-CONVERSION-BLANKET: expected concrete source and target error types, found generic impl Convert for Named { name: Ident { name: \"x\", span: Span { file: \"tests/diagnostics/fixtures/diag_err_conversion_blanket.themis\", start_byte: 172, end_byte: 173, start_line: 5, start_col: 24, end_line: 5, end_col: 25 } }, args: [], span: Span { file: \"tests/diagnostics/fixtures/diag_err_conversion_blanket.themis\", start_byte: 172, end_byte: 173, start_line: 5, start_col: 24, end_line: 5, end_col: 25 } }",
+  "rendered": "line 5:3: ERR-CONVERSION-BLANKET: expected concrete source and target error types, found generic impl Convert for x",
   "schema_version": "1.2",
   "severity": "error",
   "span": {

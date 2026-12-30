@@ -52,7 +52,7 @@ python3 scripts/check-docs.py
   tree, or parser-shadowed by another code) plus `SCP-TASK-ESCAPE`; each has a
   reason and a witness in `tests/diagnostics/library-only.json`.
 - `tests/diagnostics/fixtures/tir_19_document.json` was re-baselined from
-  0.0.5 to 0.0.6 so the validator reports TIR-19 instead of TIR-21.
+  0.0.5 to 0.0.7 so the validator reports TIR-19 instead of TIR-21/TIR-20 (F13).
 
 ## Library-only codes
 
