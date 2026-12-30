@@ -1,7 +1,7 @@
 //! Independent TIR verifier for the declared V1 fragment.
 //!
 //! Uses the bounded decoder (`decoder`), the canonical TIR helpers and its own
-//! copy of the v0.0.6 closed-world structural rules (`schema`); it never calls
+//! copy of the v0.0.7 closed-world structural rules (`schema`); it never calls
 //! the compiler validator `themis_tir::validate_document`. Semantic obligations
 //! are evaluated by the closed rule set in `obligations`.
 
@@ -98,7 +98,7 @@ fn reject_report(code: &'static str, bytes: &[u8], with_diagnostic: bool) -> Ver
         rule_id: code,
         verdict: "failed",
         proposition:
-            "The document is canonical TIR schema 0.0.6 and passes all independent structural rules"
+            "The document is canonical TIR schema 0.0.7 and passes all independent structural rules"
                 .to_string(),
         location: Location::default(),
         reason: Some(format!("document rejected with {}", code)),
@@ -125,11 +125,11 @@ fn reject_report(code: &'static str, bytes: &[u8], with_diagnostic: bool) -> Ver
 
 fn structural_claim() -> Claim {
     let proposition =
-        "The document is canonical TIR schema 0.0.6 and passes all independent structural rules"
+        "The document is canonical TIR schema 0.0.7 and passes all independent structural rules"
             .to_string();
     let premises = vec![(
         "$".to_string(),
-        "canonical TIR schema 0.0.6 bytes validated".to_string(),
+        "canonical TIR schema 0.0.7 bytes validated".to_string(),
     )];
     let proof = build_proof(&proposition, "STRUCT-CANONICAL", &premises);
     let (verdict, reason, proof) = match check_proof(&proof, &proposition) {
@@ -321,7 +321,7 @@ pub fn report_to_json(report: &VerificationReport, bytes: &[u8]) -> String {
     let mut map = BTreeMap::new();
     map.insert(
         "canonical_form_version".to_string(),
-        Value::String("0.0.6".to_string()),
+        Value::String("0.0.7".to_string()),
     );
     map.insert("claims".to_string(), Value::Array(claims));
     map.insert("decoder_bounds".to_string(), Value::Object(bounds));
@@ -337,7 +337,7 @@ pub fn report_to_json(report: &VerificationReport, bytes: &[u8]) -> String {
     map.insert("tir_hash".to_string(), Value::String(tir_hash));
     map.insert(
         "tir_schema_version".to_string(),
-        Value::String("0.0.6".to_string()),
+        Value::String("0.0.7".to_string()),
     );
     map.insert(
         "verdict".to_string(),

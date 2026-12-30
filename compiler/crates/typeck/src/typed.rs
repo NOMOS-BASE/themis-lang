@@ -10,7 +10,8 @@
 use std::collections::HashMap;
 
 use themis_parser::{
-    BinOp, Exportable, FnDecl, GenericParam, Item, Module, ParamMod, Pattern, Span, Stmt, Tier,
+    BinOp, Exportable, Expr, ExprKind, FnDecl, GenericParam, Item, Module, ParamMod, Pattern, Span,
+    Stmt, Tier,
 };
 
 use crate::check::{Checker, LocalKind};
@@ -184,6 +185,10 @@ pub enum TypedExprExt {
 pub struct TypedCoverage {
     pub effects: String,
     pub capabilities: String,
+    /// Region-analysis coverage marker (schema 0.0.7 section 1.8): present
+    /// when the function body contains a region, arena, scope or task block,
+    /// absent when the analysis ran and found no region obligation.
+    pub regions: String,
     pub obligations: Option<String>,
 }
 
@@ -307,6 +312,8 @@ pub struct TypedFunction {
     pub params: Vec<TypedParam>,
     pub ret: Ty,
     pub coverage: TypedCoverage,
+    /// True for a function lowered from a `low_level` block.
+    pub low_level: bool,
     pub body: TypedFnBody,
 }
 
@@ -1424,6 +1431,63 @@ impl Checker {
         }
     }
 
+    fn expr_has_dispatch(expr: &Expr) -> bool {
+        match &expr.kind {
+            ExprKind::Dispatch { .. } => true,
+            ExprKind::Paren { inner }
+            | ExprKind::Move { expr: inner }
+            | ExprKind::Not { expr: inner }
+            | ExprKind::Borrow { target: inner, .. }
+            | ExprKind::Atomic { inner }
+            | ExprKind::Field { base: inner, .. } => Self::expr_has_dispatch(inner),
+            ExprKind::BinOp { lhs, rhs, .. } => {
+                Self::expr_has_dispatch(lhs) || Self::expr_has_dispatch(rhs)
+            }
+            ExprKind::Call { callee, args } => {
+                Self::expr_has_dispatch(callee) || args.iter().any(Self::expr_has_dispatch)
+            }
+            ExprKind::If {
+                cond,
+                then_branch,
+                else_branch,
+            } => {
+                Self::expr_has_dispatch(cond)
+                    || Self::expr_has_dispatch(then_branch)
+                    || Self::expr_has_dispatch(else_branch)
+            }
+            ExprKind::Match { scrutinee, arms } => {
+                Self::expr_has_dispatch(scrutinee)
+                    || arms.iter().any(|arm| Self::expr_has_dispatch(&arm.body))
+            }
+            ExprKind::RecordLit(fields) => fields.iter().any(|f| Self::expr_has_dispatch(&f.value)),
+            ExprKind::Tuple(elems) | ExprKind::ArrayLit(elems) => {
+                elems.iter().any(Self::expr_has_dispatch)
+            }
+            _ => false,
+        }
+    }
+
+    fn stmts_have_dispatch(stmts: &[Stmt]) -> bool {
+        stmts.iter().any(|stmt| match stmt {
+            Stmt::Let { value, .. } | Stmt::Ret { value, .. } => Self::expr_has_dispatch(value),
+            Stmt::Assign { value, .. } => Self::expr_has_dispatch(value),
+            Stmt::Expr { expr, .. } => Self::expr_has_dispatch(expr),
+            Stmt::Scope { body, .. } | Stmt::Task { body, .. } | Stmt::Region { body, .. } => {
+                Self::stmts_have_dispatch(body)
+            }
+            _ => false,
+        })
+    }
+
+    fn stmts_have_region(stmts: &[Stmt]) -> bool {
+        stmts.iter().any(|stmt| {
+            matches!(
+                stmt,
+                Stmt::Region { .. } | Stmt::Scope { .. } | Stmt::Task { .. }
+            )
+        })
+    }
+
     fn build_function(
         &self,
         f: &FnDecl,
@@ -1437,19 +1501,31 @@ impl Checker {
         let declared = crate::resolve::effects_to_vec(&f.effects);
         let fx = fx_summary.fn_fx.get(&span_key);
         let capcov = cap_summary.fn_caps.get(&span_key);
+        let has_dispatch = Self::stmts_have_dispatch(&f.body);
         let effects_marker = match fx {
             Some(info) if info.incomplete => "incomplete",
-            _ if !declared.is_empty()
+            _ if has_dispatch
+                || !declared.is_empty()
                 || fx.map(|info| !info.observed.is_empty()).unwrap_or(false) =>
             {
-                "present"
+                if has_dispatch {
+                    "incomplete"
+                } else {
+                    "present"
+                }
             }
             _ => "absent",
         };
         let capabilities_marker = match capcov {
             Some(cov) if cov.partial => "incomplete",
             Some(cov) if cov.present => "present",
+            _ if has_dispatch => "incomplete",
             _ => "absent",
+        };
+        let regions_marker = if Self::stmts_have_region(&f.body) {
+            "present"
+        } else {
+            "absent"
         };
         let obligations = Some(
             if fx.map(|info| info.incomplete).unwrap_or(false)
@@ -1493,8 +1569,10 @@ impl Checker {
             coverage: TypedCoverage {
                 effects: effects_marker.to_string(),
                 capabilities: capabilities_marker.to_string(),
+                regions: regions_marker.to_string(),
                 obligations,
             },
+            low_level: false,
             body: TypedFnBody {
                 stmts: self.build_stmts(&f.body, module_idx),
             },

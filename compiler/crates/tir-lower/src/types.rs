@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Conversion between the type checker `Ty` model and TIR v0.0.6 type objects,
+//! Conversion between the type checker `Ty` model and TIR v0.0.7 type objects,
 //! plus the canonical type-text rendering of TIR schema section 1.10 and a
 //! parser for the `themis-typeck::type_text` grammar used to recover concrete
 //! specialization type arguments from the T4 specialization records.
@@ -82,7 +82,7 @@ pub fn ty_to_tir(ty: &Ty) -> Result<Value, String> {
             ]))
         }
         // Blocker fix for B8: Ty gained Result and Option variants; encode the
-        // TIR 0.0.6 builtin type kinds so the workspace keeps compiling. Full
+        // TIR 0.0.7 builtin type kinds so the workspace keeps compiling. Full
         // lowering of Stage B error expressions stays in and outside this card.
         Ty::Result { ok, error } => Ok(object(vec![
             ("kind", string("result")),

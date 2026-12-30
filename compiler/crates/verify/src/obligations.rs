@@ -1,4 +1,4 @@
-//! WP-10 semantic obligation rules over canonical TIR schema 0.0.6.
+//! WP-10 semantic obligation rules over canonical TIR schema 0.0.7.
 //!
 //! Rules are closed and declared in `docs/design/verifier-release-record.md`.
 //! Structural validity is guaranteed by the caller before `evaluate`.
@@ -881,6 +881,14 @@ fn eval_life(model: &FnModel, module: &ModuleCtx, claims: &mut Vec<Claim>) {
     let mut failed = false;
     let mut declared = model.lifetime_params.clone();
     declared.insert("static".to_string());
+    for region in &model.regions {
+        let kind = str_field(region, "kind");
+        if matches!(kind, Some("region_alloc" | "arena")) {
+            if let Some(name) = str_field(region, "name") {
+                declared.insert(name.to_string());
+            }
+        }
+    }
     let check_borrow_types =
         |value: &Value, location: &Location, claims: &mut Vec<Claim>, failed: &mut bool| {
             let mut regions = Vec::new();
@@ -2072,11 +2080,22 @@ fn eval_err(model: &FnModel, module: &ModuleCtx, claims: &mut Vec<Claim>) {
                             );
                         }
                     }
-                    let return_ok = model
-                        .result_type
-                        .as_ref()
-                        .map(|result| result == operand_type)
-                        .unwrap_or(false);
+                    let return_ok = match operand_kind {
+                        Some("result") => model
+                            .result_type
+                            .as_ref()
+                            .map(|result| {
+                                type_kind(result) == Some("result")
+                                    && result.get("ok") == operand_type.get("ok")
+                            })
+                            .unwrap_or(false),
+                        Some("option") => model
+                            .result_type
+                            .as_ref()
+                            .map(|result| result == operand_type)
+                            .unwrap_or(false),
+                        _ => false,
+                    };
                     if !return_ok {
                         failed = true;
                         push_failed(
@@ -2085,11 +2104,11 @@ fn eval_err(model: &FnModel, module: &ModuleCtx, claims: &mut Vec<Claim>) {
                             "error",
                             "ERR-PROPAGATE-OPERAND",
                             format!(
-                                "Propagate return type of function {} matches the operand type",
+                                "Propagate return type of function {} matches the operand type or conversion relation",
                                 model.id
                             ),
                             instr.loc.clone(),
-                            "function return type does not equal the propagate operand type",
+                            "function return type does not satisfy the propagate return rule",
                         );
                     }
                 }
@@ -2111,10 +2130,8 @@ fn eval_err(model: &FnModel, module: &ModuleCtx, claims: &mut Vec<Claim>) {
                         );
                     }
                     Some(relation) => {
-                        if operand_type
-                            .map(|operand| type_kind(operand) == Some("result"))
-                            .unwrap_or(false)
-                        {
+                        let operand_kind = operand_type.and_then(type_kind);
+                        if operand_kind == Some("result") {
                             let from_ok = operand_type
                                 .and_then(|operand| operand.get("error"))
                                 .map(|error| &relation.from == error)
@@ -2138,6 +2155,29 @@ fn eval_err(model: &FnModel, module: &ModuleCtx, claims: &mut Vec<Claim>) {
                                     ),
                                     instr.loc.clone(),
                                     "relation from/to does not match operand and return error types",
+                                );
+                            }
+                        } else if operand_kind == Some("option") {
+                            let element = operand_type.and_then(|operand| operand.get("element"));
+                            let from_ok = element
+                                .map(|element| &relation.from == element)
+                                .unwrap_or(false);
+                            let to_ok = element
+                                .map(|element| &relation.to == element)
+                                .unwrap_or(false);
+                            if !from_ok || !to_ok {
+                                failed = true;
+                                push_failed(
+                                    claims,
+                                    "VR-ERR",
+                                    "error",
+                                    "ERR-CONVERSION-RELATION",
+                                    format!(
+                                        "Propagate conversion relation of instruction {} in function {} maps the Option element type",
+                                        instr.id, model.id
+                                    ),
+                                    instr.loc.clone(),
+                                    "relation from/to does not match the Option element type",
                                 );
                             }
                         }

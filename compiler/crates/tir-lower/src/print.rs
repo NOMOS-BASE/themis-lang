@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! TIR v0.0.6 to canonical ANS source printer.
+//! TIR v0.0.7 to canonical ANS source printer.
 //!
 //! Inverts the CFG and expression shapes emitted by `lower.rs`. The printed
 //! text is canonicalized with `themis_parser::canonical_text` and parses back
@@ -20,7 +20,7 @@ fn unrecognized(message: String) -> String {
     }
 }
 
-/// Print a TIR v0.0.6 document as canonical ANS source ending in one LF.
+/// Print a TIR v0.0.7 document as canonical ANS source ending in one LF.
 pub fn tir_to_ans(tir: &Value) -> Result<String, String> {
     let document = tir;
     let errors = validate_document(document);
@@ -396,6 +396,7 @@ struct FunctionData {
     generic_params: Vec<Value>,
     lifetime_params: Vec<String>,
     effects: Vec<String>,
+    low_level: bool,
     regions: Vec<RegionData>,
     block_lookup: HashMap<String, (usize, usize)>,
     instrs: HashMap<String, Value>,
@@ -433,7 +434,7 @@ impl ModuleData {
     fn parse(document: &Value) -> Result<Self, String> {
         object_value(document, "document")?;
         let version = str_field(document, "tir_schema_version", "document")?;
-        if version != "0.0.6" {
+        if version != "0.0.7" {
             return Err(format!("unsupported tir_schema_version {:?}", version));
         }
         let module = object_field(document, "module", "document")?;
@@ -592,6 +593,7 @@ impl ModuleData {
         let mut export_order: Vec<(String, String)> = Vec::new();
         let mut fn_decl_order: Vec<String> = Vec::new();
         let mut seen_functions: HashSet<String> = HashSet::new();
+        let mut pending_low_level: Vec<(String, Option<i64>)> = Vec::new();
         let mut index = 0;
         while index < self.declarations.len() {
             let decl = &self.declarations[index];
@@ -761,6 +763,18 @@ impl ModuleData {
                             function_id, function.visibility
                         ));
                     }
+                    if function.low_level {
+                        if !self.low_level {
+                            return Err(format!(
+                                "function {} is marked low_level but module.low_level is false",
+                                function_id
+                            ));
+                        }
+                        pending_low_level
+                            .push((function_id.clone(), export_version.map(|v| v as i64)));
+                        index += 1;
+                        continue;
+                    }
                     lines.extend(self.print_fn_decl(&function_id, export_version)?);
                     index += 1;
                 }
@@ -793,7 +807,12 @@ impl ModuleData {
         }
         if self.low_level {
             lines.push("low_level do".to_string());
+            for (function_id, export_version) in &pending_low_level {
+                lines.extend(self.print_fn_decl(function_id, *export_version)?);
+            }
             lines.push("end".to_string());
+        } else if !pending_low_level.is_empty() {
+            return Err("low_level functions require module.low_level true".to_string());
         }
         lines.push("end".to_string());
         Ok(format!("{}\n", lines.join("\n")))
@@ -1240,6 +1259,11 @@ impl FunctionData {
                 }
             }
         }
+        let low_level = match value.get("low_level") {
+            None => false,
+            Some(Value::Bool(flag)) => *flag,
+            Some(_) => return Err("function low_level must be a boolean".to_string()),
+        };
         Ok(FunctionData {
             id,
             symbol_id,
@@ -1253,6 +1277,7 @@ impl FunctionData {
             generic_params,
             lifetime_params,
             effects,
+            low_level,
             regions,
             block_lookup,
             instrs,
@@ -1374,6 +1399,7 @@ fn instruction_uses(instr: &Value) -> Result<Vec<String>, String> {
             "scrutinee",
             "variant_payload instruction",
         )?),
+        "payload" => out.push(str_field(instr, "scrutinee", "payload instruction")?),
         "scrutinee_field" => out.push(str_field(
             instr,
             "scrutinee",
@@ -1508,6 +1534,11 @@ impl<'a> FunctionPrinter<'a> {
                                 if require_ident(name, "match arm binder").is_ok() {
                                     reserved_names.insert(name.to_string());
                                 }
+                            }
+                        }
+                        if let Some(binding) = arm.get("binding").and_then(Value::as_str) {
+                            if require_ident(binding, "match arm binder").is_ok() {
+                                reserved_names.insert(binding.to_string());
                             }
                         }
                     }
@@ -2415,6 +2446,10 @@ impl<'a> FunctionPrinter<'a> {
                 "variant_payload instruction {} cannot be inlined outside a match arm",
                 id
             )),
+            "payload" => Err(format!(
+                "payload instruction {} cannot be inlined outside a match arm",
+                id
+            )),
             "scrutinee_field" => Err(format!(
                 "scrutinee_field instruction {} cannot be inlined outside a match arm",
                 id
@@ -2807,6 +2842,15 @@ impl<'a> FunctionPrinter<'a> {
                 return Err(format!("match arm block {} is outside its region", target));
             }
             let body = self.expr_from_block(region_idx, &target, &join_id, &mut arm_ctx)?;
+            if let Some(failure_path) = arm.get("failure_path") {
+                if let Some(node) = failure_path.get("node").and_then(Value::as_str) {
+                    if self.use_counts.get(node).copied().unwrap_or(0) == 0
+                        && !self.consumed_instrs.contains(node)
+                    {
+                        self.mark_consumed(node)?;
+                    }
+                }
+            }
             arm_strings.push(format!("{} -> {}", pattern, body));
         }
         if let Some(default) = term.get("default") {
@@ -2978,6 +3022,70 @@ impl<'a> FunctionPrinter<'a> {
                 Ok(name)
             }
             "record" => self.render_record_arm_pattern(arm, scrutinee_id, target_block, ctx),
+            "ok" | "err" | "some" => {
+                let binding = arm.get("binding").and_then(Value::as_str);
+                if let Some(binding) = binding {
+                    require_ident(binding, "match arm binder")?;
+                }
+                let target_snap = self.function.block_snapshot(target_block)?;
+                let mut matched: Option<String> = None;
+                for instruction in &target_snap.instructions {
+                    if kind_of(instruction, "instruction")? != "payload" {
+                        continue;
+                    }
+                    let scrutinee = str_field(instruction, "scrutinee", "payload instruction")?;
+                    let case = str_field(instruction, "case", "payload instruction")?;
+                    if scrutinee != scrutinee_id || case != pattern_kind {
+                        continue;
+                    }
+                    let instruction_name = instruction.get("name").and_then(Value::as_str);
+                    if instruction_name != binding {
+                        continue;
+                    }
+                    if matched.is_some() {
+                        return Err(format!(
+                            "duplicate payload instruction for match arm {:?}",
+                            pattern_kind
+                        ));
+                    }
+                    let id = str_field(instruction, "id", "payload instruction")?;
+                    matched = Some(id);
+                }
+                match (binding, matched) {
+                    (Some(binding), Some(id)) => {
+                        self.mark_consumed(&id)?;
+                        ctx.subs.insert(id, binding.to_string());
+                        Ok(format!("{}({})", pattern_kind, binding))
+                    }
+                    (None, Some(id)) => {
+                        self.mark_consumed(&id)?;
+                        Ok(format!("{}(_)", pattern_kind))
+                    }
+                    (Some(_), None) => Err(format!(
+                        "missing payload instruction for {} binding",
+                        pattern_kind
+                    )),
+                    (None, None) => Ok(format!("{}(_)", pattern_kind)),
+                }
+            }
+            "none" => {
+                let target_snap = self.function.block_snapshot(target_block)?;
+                let mut matched: Option<String> = None;
+                for instruction in &target_snap.instructions {
+                    if kind_of(instruction, "instruction")? != "payload" {
+                        continue;
+                    }
+                    let scrutinee = str_field(instruction, "scrutinee", "payload instruction")?;
+                    let case = str_field(instruction, "case", "payload instruction")?;
+                    if scrutinee == scrutinee_id && case == "none" {
+                        matched = Some(str_field(instruction, "id", "payload instruction")?);
+                    }
+                }
+                if let Some(id) = matched {
+                    self.mark_consumed(&id)?;
+                }
+                Ok("none".to_string())
+            }
             other => Err(format!("unknown switch pattern kind {:?}", other)),
         }
     }

@@ -5,8 +5,8 @@ use themis_diag::DiagnosticCode;
 use crate::error::ValidationError;
 use crate::json::Value;
 
-pub const TIR_SCHEMA_VERSION: &str = "0.0.6";
-pub const CANONICAL_FORM_VERSION: &str = "0.0.6";
+pub const TIR_SCHEMA_VERSION: &str = "0.0.7";
+pub const CANONICAL_FORM_VERSION: &str = "0.0.7";
 pub const I64_MIN: i64 = i64::MIN;
 pub const I64_MAX: i64 = i64::MAX;
 
@@ -50,7 +50,7 @@ const TYPE_KINDS: [&str; 22] = [
     "fn",
     "param",
 ];
-const INSTRUCTION_KINDS: [&str; 37] = [
+const INSTRUCTION_KINDS: [&str; 38] = [
     "const",
     "let",
     "binop",
@@ -72,6 +72,7 @@ const INSTRUCTION_KINDS: [&str; 37] = [
     "region_alloc",
     "variant_payload",
     "scrutinee_field",
+    "payload",
     "unsupported_construct",
     "alloc",
     "task_spawn",
@@ -118,12 +119,14 @@ const CAP_KINDS: [&str; 4] = [
     "code_size_bytes",
     "build_time_seconds",
 ];
-const PATTERN_KINDS: [&str; 7] = [
-    "variant", "int", "text", "bool", "wildcard", "ident", "record",
+const PATTERN_KINDS: [&str; 11] = [
+    "variant", "int", "text", "bool", "wildcard", "ident", "record", "ok", "err", "some", "none",
 ];
-const NESTED_PATTERN_KINDS: [&str; 7] = [
-    "wildcard", "ident", "int", "text", "bool", "variant", "record",
+const NESTED_PATTERN_KINDS: [&str; 11] = [
+    "wildcard", "ident", "int", "text", "bool", "variant", "record", "ok", "err", "some", "none",
 ];
+const PAYLOAD_CASES: [&str; 3] = ["ok", "err", "some"];
+const FAILURE_ARM_PATTERN_KINDS: [&str; 2] = ["err", "none"];
 const TIERS: [&str; 2] = ["seq", "relaxed"];
 const UNSUPPORTED_CONSTRUCTS: [&str; 2] = ["load", "unload"];
 const BINOP_OPS: [&str; 13] = [
@@ -1371,10 +1374,19 @@ fn lifetime_params(value: &Value, path: &str, errors: &mut Vec<ValidationError>)
     names
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PathIdOwner {
+    kind: &'static str,
+    value_id: Option<String>,
+    paired: bool,
+}
+
 fn register_path_id(
-    path_ids: &mut BTreeMap<String, String>,
+    path_ids: &mut BTreeMap<String, PathIdOwner>,
     pid: Option<&Value>,
     path: &str,
+    kind: &'static str,
+    value_id: Option<&str>,
     errors: &mut Vec<ValidationError>,
 ) {
     let ppath = format!("{}.path_id", path);
@@ -1396,11 +1408,18 @@ fn register_path_id(
             format!("duplicate path id {}", id),
         );
     } else {
-        path_ids.insert(id.to_string(), ppath);
+        path_ids.insert(
+            id.to_string(),
+            PathIdOwner {
+                kind,
+                value_id: value_id.map(|id| id.to_string()),
+                paired: false,
+            },
+        );
     }
 }
 
-fn coverage(value: &Value, path: &str, errors: &mut Vec<ValidationError>) {
+fn coverage(value: &Value, path: &str, require_regions: bool, errors: &mut Vec<ValidationError>) {
     let Some(map) = value.as_object() else {
         issue(
             errors,
@@ -1411,8 +1430,13 @@ fn coverage(value: &Value, path: &str, errors: &mut Vec<ValidationError>) {
         return;
     };
     let mut failed = false;
-    for field in ["capabilities", "effects"] {
-        if !map.contains_key(field) {
+    let required: &[&str] = if require_regions {
+        &["capabilities", "effects", "regions"]
+    } else {
+        &["capabilities", "effects"]
+    };
+    for field in required {
+        if !map.contains_key(*field) {
             issue(
                 errors,
                 DiagnosticCode::Tir20,
@@ -1423,7 +1447,11 @@ fn coverage(value: &Value, path: &str, errors: &mut Vec<ValidationError>) {
         }
     }
     for key in map.keys() {
-        if key != "capabilities" && key != "effects" && key != "obligations" {
+        if key != "capabilities"
+            && key != "effects"
+            && key != "obligations"
+            && !(require_regions && key == "regions")
+        {
             issue(
                 errors,
                 DiagnosticCode::Tir21,
@@ -1436,8 +1464,8 @@ fn coverage(value: &Value, path: &str, errors: &mut Vec<ValidationError>) {
     if failed {
         return;
     }
-    for field in ["capabilities", "effects"] {
-        let item = map.get(field).and_then(Value::as_str);
+    for field in required {
+        let item = map.get(*field).and_then(Value::as_str);
         let valid = matches!(item, Some("absent" | "present" | "incomplete"));
         if !valid {
             issue(
@@ -1761,6 +1789,7 @@ struct Context<'a> {
     conversion_relations: BTreeMap<String, ConversionRelation>,
     runtime_checks: BTreeMap<String, &'a Value>,
     termination: String,
+    module_low_level: bool,
 }
 
 fn check_relation<'a>(
@@ -3454,6 +3483,7 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
         conversion_relations,
         runtime_checks,
         termination,
+        module_low_level: module.get("low_level").and_then(Value::as_bool) == Some(true),
     };
     for function in functions {
         if function.as_object().is_none() {
@@ -3464,6 +3494,18 @@ pub fn validate_document(document: &Value) -> Vec<ValidationError> {
                 validate_function(function, id, &context, &mut errors);
             }
         }
+    }
+    if context.module_low_level
+        && !functions
+            .iter()
+            .any(|function| function.get("low_level").and_then(Value::as_bool) == Some(true))
+    {
+        issue(
+            &mut errors,
+            DiagnosticCode::Tir22,
+            "document.module.low_level",
+            "true requires at least one function with low_level true",
+        );
     }
     errors
 }
@@ -3491,12 +3533,33 @@ fn validate_function(
             "effects",
             "generic_params",
         ],
-        &["lifetime_params", "runtime_check_ids"],
+        &["lifetime_params", "runtime_check_ids", "low_level"],
         &path,
         errors,
         Some(("coverage", DiagnosticCode::Tir20)),
     ) {
         return;
+    }
+    let function_low_level = match function.get("low_level") {
+        None => false,
+        Some(Value::Bool(value)) => *value,
+        Some(_) => {
+            issue(
+                errors,
+                DiagnosticCode::Tir21,
+                &format!("{}.low_level", path),
+                "expected boolean",
+            );
+            false
+        }
+    };
+    if function_low_level && !context.module_low_level {
+        issue(
+            errors,
+            DiagnosticCode::Tir22,
+            &format!("{}.low_level", path),
+            "a low_level function requires module.low_level true",
+        );
     }
     match function.get("visibility").and_then(Value::as_str) {
         Some("public" | "private") => {}
@@ -3511,7 +3574,7 @@ fn validate_function(
         effects(effects_value, &format!("{}.effects", path), errors);
     }
     if let Some(coverage_value) = function.get("coverage") {
-        coverage(coverage_value, &format!("{}.coverage", path), errors);
+        coverage(coverage_value, &format!("{}.coverage", path), true, errors);
     }
     let signature = header.signature.as_ref();
     let generic_param_names: BTreeSet<String> = header
@@ -3806,7 +3869,12 @@ fn validate_function(
             continue;
         };
         if let Some(coverage_value) = region.get("coverage") {
-            coverage(coverage_value, &format!("{}.coverage", region_path), errors);
+            coverage(
+                coverage_value,
+                &format!("{}.coverage", region_path),
+                false,
+                errors,
+            );
         }
         match kind {
             "region_alloc" | "arena" => {
@@ -4140,6 +4208,12 @@ fn validate_function(
         }
     }
 
+    // A region_alloc or arena block handle is a permitted borrow region of
+    // the same function (DR-LDS-O06, schema 0.0.7 section 1.3).
+    for (name, _) in region_alloc_regions.keys() {
+        allowed_lifetimes.insert(name.clone());
+    }
+
     let mut task_names: BTreeSet<String> = BTreeSet::new();
     for (region_path, region) in &task_regions {
         if let Some(name) = region
@@ -4174,6 +4248,8 @@ fn validate_function(
 
     // register instruction definitions
     let mut instruction_defs: Vec<(String, &Value)> = Vec::new();
+    let mut has_dispatch = false;
+    let mut named_payloads: BTreeSet<(String, String)> = BTreeSet::new();
     for (block_path, block) in &block_records {
         let instructions = match block.get("instructions") {
             Some(Value::Array(items)) => items,
@@ -4213,6 +4289,17 @@ fn validate_function(
                 continue;
             };
             let _ = kind;
+            if kind == "dispatch" {
+                has_dispatch = true;
+            }
+            if kind == "payload" {
+                if let (Some(name), Some(case)) = (
+                    instruction.get("name").and_then(Value::as_str),
+                    instruction.get("case").and_then(Value::as_str),
+                ) {
+                    named_payloads.insert((name.to_string(), case.to_string()));
+                }
+            }
             let Some(value_id) = instruction
                 .get("id")
                 .and_then(Value::as_str)
@@ -4263,7 +4350,16 @@ fn validate_function(
         Value::Object(map)
     };
     let expected_result = signature.map(|(_, result)| result);
-    let mut path_ids: BTreeMap<String, String> = BTreeMap::new();
+    let mut path_ids: BTreeMap<String, PathIdOwner> = BTreeMap::new();
+    let instructions_by_id: BTreeMap<String, &Value> = instruction_defs
+        .iter()
+        .filter_map(|(_, instruction)| {
+            instruction
+                .get("id")
+                .and_then(Value::as_str)
+                .map(|id| (id.to_string(), *instruction))
+        })
+        .collect();
 
     for (instr_path, instruction) in &instruction_defs {
         let kind = instruction
@@ -5093,7 +5189,19 @@ fn validate_function(
                 }
                 let region = instruction.get("region").and_then(Value::as_str);
                 match region {
-                    Some(region) if is_ident(region) => {}
+                    Some(region) if is_ident(region) => {
+                        if region != "static" && !allowed_lifetimes.contains(region) {
+                            issue(
+                                errors,
+                                DiagnosticCode::Tir22,
+                                &format!("{}.region", instr_path),
+                                format!(
+                                    "borrow region {:?} is not a declared lifetime/region parameter, 'static', or a region/arena handle of the function",
+                                    region
+                                ),
+                            );
+                        }
+                    }
                     _ => issue(
                         errors,
                         DiagnosticCode::Tir21,
@@ -5662,6 +5770,89 @@ fn validate_function(
                     }
                 }
             }
+            "payload" => {
+                if !check_optional_keys(
+                    instruction,
+                    &["kind", "id", "scrutinee", "case", "type"],
+                    &["name"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                if instruction.as_object().unwrap().contains_key("name")
+                    && !instruction
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .map(is_ident)
+                        .unwrap_or(false)
+                {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.name", instr_path),
+                        "expected identifier",
+                    );
+                }
+                let case = instruction.get("case").and_then(Value::as_str);
+                if !case
+                    .map(|case| PAYLOAD_CASES.contains(&case))
+                    .unwrap_or(false)
+                {
+                    issue(
+                        errors,
+                        DiagnosticCode::Tir21,
+                        &format!("{}.case", instr_path),
+                        "value is not in the closed set",
+                    );
+                    continue;
+                }
+                let case = case.unwrap();
+                let Some(scrutinee_type) = get_value(
+                    instruction.get("scrutinee"),
+                    &format!("{}.scrutinee", instr_path),
+                    None,
+                    &value_types,
+                    errors,
+                ) else {
+                    continue;
+                };
+                let payload_type = if case == "ok" || case == "err" {
+                    if scrutinee_type.get("kind").and_then(Value::as_str) != Some("result") {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.scrutinee", instr_path),
+                            format!("payload case {} requires a Result scrutinee", case),
+                        );
+                        continue;
+                    }
+                    scrutinee_type
+                        .get(if case == "ok" { "ok" } else { "error" })
+                        .cloned()
+                } else {
+                    if scrutinee_type.get("kind").and_then(Value::as_str) != Some("option") {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.scrutinee", instr_path),
+                            "payload case some requires an Option scrutinee",
+                        );
+                        continue;
+                    }
+                    scrutinee_type.get("element").cloned()
+                };
+                if let (Some(t), Some(payload_type)) = (t, payload_type.as_ref()) {
+                    if !types_equal(t, payload_type) {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.type", instr_path),
+                            format!("does not match the {} payload type of the scrutinee", case),
+                        );
+                    }
+                }
+            }
             "unsupported_construct" => {
                 if !check_keys(
                     instruction,
@@ -5880,6 +6071,8 @@ fn validate_function(
                         &mut path_ids,
                         instruction.get("path_id"),
                         instr_path,
+                        "record",
+                        instruction.get("id").and_then(Value::as_str),
                         errors,
                     );
                 }
@@ -5887,7 +6080,14 @@ fn validate_function(
             "propagate" => {
                 if !check_keys(
                     instruction,
-                    &["kind", "id", "operand", "conversion_relation_id", "type"],
+                    &[
+                        "kind",
+                        "id",
+                        "operand",
+                        "conversion_relation_id",
+                        "path_id",
+                        "type",
+                    ],
                     instr_path,
                     errors,
                 ) {
@@ -5904,6 +6104,14 @@ fn validate_function(
                     instruction.get("conversion_relation_id"),
                     instr_path,
                     context,
+                    errors,
+                );
+                register_path_id(
+                    &mut path_ids,
+                    instruction.get("path_id"),
+                    instr_path,
+                    "node",
+                    instruction.get("id").and_then(Value::as_str),
                     errors,
                 );
                 let Some(operand_type) = operand_type else {
@@ -5935,12 +6143,24 @@ fn validate_function(
                         }
                     }
                     if let Some(expected_result) = &expected_result {
-                        if !types_equal(expected_result, &operand_type) {
+                        if expected_result.get("kind").and_then(Value::as_str) != Some("result") {
                             issue(
                                 errors,
                                 DiagnosticCode::Tir22,
                                 instr_path,
-                                "propagate return type must match the Result operand type",
+                                "propagate on a Result operand requires a Result return type",
+                            );
+                        } else if expected_result
+                            .get("ok")
+                            .zip(operand_type.get("ok"))
+                            .map(|(left, right)| !types_equal(left, right))
+                            .unwrap_or(true)
+                        {
+                            issue(
+                                errors,
+                                DiagnosticCode::Tir22,
+                                instr_path,
+                                "propagate return ok type must equal the Result operand ok type",
                             );
                         } else if let Some(relation) = relation {
                             let rpath = format!("{}.conversion_relation_id", instr_path);
@@ -6005,6 +6225,43 @@ fn validate_function(
                                 instr_path,
                                 "propagate return type must match the Option operand type",
                             );
+                        } else if let Some(relation) = relation {
+                            let rpath = format!("{}.conversion_relation_id", instr_path);
+                            let element = operand_type.get("element");
+                            let from_ok = relation
+                                .from
+                                .as_ref()
+                                .map(|from| {
+                                    element
+                                        .map(|element| types_equal(from, element))
+                                        .unwrap_or(false)
+                                })
+                                .unwrap_or(false);
+                            if !from_ok {
+                                issue(
+                                    errors,
+                                    DiagnosticCode::Tir22,
+                                    &rpath,
+                                    "relation source does not match the Option element type",
+                                );
+                            }
+                            let to_ok = relation
+                                .to
+                                .as_ref()
+                                .map(|to| {
+                                    element
+                                        .map(|element| types_equal(to, element))
+                                        .unwrap_or(false)
+                                })
+                                .unwrap_or(false);
+                            if !to_ok {
+                                issue(
+                                    errors,
+                                    DiagnosticCode::Tir22,
+                                    &rpath,
+                                    "relation target does not match the Option element type",
+                                );
+                            }
                         }
                     }
                 }
@@ -6012,7 +6269,14 @@ fn validate_function(
             "convert" => {
                 if !check_keys(
                     instruction,
-                    &["kind", "id", "operand", "conversion_relation_id", "type"],
+                    &[
+                        "kind",
+                        "id",
+                        "operand",
+                        "conversion_relation_id",
+                        "path_id",
+                        "type",
+                    ],
                     instr_path,
                     errors,
                 ) {
@@ -6029,6 +6293,14 @@ fn validate_function(
                     instruction.get("conversion_relation_id"),
                     instr_path,
                     context,
+                    errors,
+                );
+                register_path_id(
+                    &mut path_ids,
+                    instruction.get("path_id"),
+                    instr_path,
+                    "node",
+                    instruction.get("id").and_then(Value::as_str),
                     errors,
                 );
                 if let (Some(operand_type), Some(relation)) = (operand_type, relation) {
@@ -6444,6 +6716,8 @@ fn validate_function(
                         &mut path_ids,
                         instruction.get("path_id"),
                         instr_path,
+                        "record",
+                        None,
                         errors,
                     );
                 }
@@ -6686,6 +6960,8 @@ fn validate_function(
                         None
                     }
                 });
+                let mut seen_result_option: BTreeSet<String> = BTreeSet::new();
+                let mut pending_bindings: Vec<(String, String, String)> = Vec::new();
                 for (arm_index, arm) in arms.iter().enumerate() {
                     let apath = format!("{}.arms[{}]", tpath, arm_index);
                     if arm.as_object().is_none() {
@@ -6704,15 +6980,28 @@ fn validate_function(
                         );
                         continue;
                     };
-                    let expected_keys: &[&str] = match pattern_kind {
-                        "variant" => {
-                            &["pattern_kind", "variant", "payload_count", "target", "args"]
-                        }
-                        "wildcard" => &["pattern_kind", "target", "args"],
-                        "record" => &["pattern_kind", "record_name", "fields", "target", "args"],
-                        _ => &["pattern_kind", "value", "target", "args"],
+                    let (expected_keys, optional_arm_keys): (&[&str], &[&str]) = match pattern_kind
+                    {
+                        "variant" => (
+                            &["pattern_kind", "variant", "payload_count", "target", "args"],
+                            &["failure_path"],
+                        ),
+                        "wildcard" => (&["pattern_kind", "target", "args"], &["failure_path"]),
+                        "record" => (
+                            &["pattern_kind", "record_name", "fields", "target", "args"],
+                            &["failure_path"],
+                        ),
+                        "ok" | "err" | "some" => (
+                            &["pattern_kind", "target", "args"],
+                            &["binding", "failure_path"],
+                        ),
+                        "none" => (&["pattern_kind", "target", "args"], &["failure_path"]),
+                        _ => (
+                            &["pattern_kind", "value", "target", "args"],
+                            &["failure_path"],
+                        ),
                     };
-                    if !check_optional_keys(arm, expected_keys, &["failure_path"], &apath, errors) {
+                    if !check_optional_keys(arm, expected_keys, optional_arm_keys, &apath, errors) {
                         continue;
                     }
                     check_edge(
@@ -6723,6 +7012,18 @@ fn validate_function(
                         &block_params,
                         errors,
                     );
+                    let is_failure_arm = FAILURE_ARM_PATTERN_KINDS.contains(&pattern_kind);
+                    if is_failure_arm && !arm.as_object().unwrap().contains_key("failure_path") {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.failure_path", apath),
+                            format!(
+                                "TIR-22 a {} arm requires a failure_path record",
+                                pattern_kind
+                            ),
+                        );
+                    }
                     if let Some(failure_path) = arm.get("failure_path") {
                         let fpath = format!("{}.failure_path", apath);
                         if check_optional_keys(
@@ -6732,12 +7033,49 @@ fn validate_function(
                             &fpath,
                             errors,
                         ) {
-                            register_path_id(
-                                &mut path_ids,
-                                failure_path.get("path_id"),
-                                &fpath,
-                                errors,
-                            );
+                            let fp_id_value = failure_path.get("path_id");
+                            let fp_id = fp_id_value
+                                .and_then(Value::as_str)
+                                .filter(|id| is_path_id(id));
+                            let fp_node = failure_path
+                                .get("node")
+                                .and_then(Value::as_str)
+                                .map(|node| node.to_string());
+                            let fp_id_path = format!("{}.path_id", fpath);
+                            match fp_id {
+                                None => issue(
+                                    errors,
+                                    DiagnosticCode::Tir21,
+                                    &fp_id_path,
+                                    "expected p.<segment>.<segment>...",
+                                ),
+                                Some(fp_id) => {
+                                    if let Some(owner) = path_ids.get_mut(fp_id) {
+                                        if owner.kind == "node"
+                                            && owner.value_id == fp_node
+                                            && !owner.paired
+                                        {
+                                            owner.paired = true;
+                                        } else {
+                                            issue(
+                                                errors,
+                                                DiagnosticCode::Tir21,
+                                                &fp_id_path,
+                                                format!("duplicate path id {}", fp_id),
+                                            );
+                                        }
+                                    } else {
+                                        path_ids.insert(
+                                            fp_id.to_string(),
+                                            PathIdOwner {
+                                                kind: "arm",
+                                                value_id: fp_node.clone(),
+                                                paired: false,
+                                            },
+                                        );
+                                    }
+                                }
+                            }
                             let category = failure_path.get("category").and_then(Value::as_str);
                             if !category
                                 .map(|category| FAILURE_PATH_CATEGORIES.contains(&category))
@@ -6771,6 +7109,60 @@ fn validate_function(
                                     errors,
                                 );
                             }
+                            let node_instruction = fp_node
+                                .as_deref()
+                                .and_then(|node| instructions_by_id.get(node).copied());
+                            if is_failure_arm {
+                                if !failure_path.as_object().unwrap().contains_key("node") {
+                                    issue(
+                                        errors,
+                                        DiagnosticCode::Tir22,
+                                        &format!("{}.node", fpath),
+                                        format!(
+                                            "TIR-22 a {} arm failure_path requires the node of its propagate or convert instruction",
+                                            pattern_kind
+                                        ),
+                                    );
+                                } else if !node_instruction
+                                    .and_then(|instruction| {
+                                        instruction.get("kind").and_then(Value::as_str)
+                                    })
+                                    .map(|kind| kind == "propagate" || kind == "convert")
+                                    .unwrap_or(false)
+                                {
+                                    issue(
+                                        errors,
+                                        DiagnosticCode::Tir22,
+                                        &format!("{}.node", fpath),
+                                        format!(
+                                            "TIR-22 a {} arm failure_path node must be a propagate or convert instruction",
+                                            pattern_kind
+                                        ),
+                                    );
+                                }
+                                if category != Some("result_failure_return") {
+                                    issue(
+                                        errors,
+                                        DiagnosticCode::Tir22,
+                                        &format!("{}.category", fpath),
+                                        format!(
+                                            "TIR-22 a {} arm failure_path requires result_failure_return",
+                                            pattern_kind
+                                        ),
+                                    );
+                                }
+                                if exit_kind != Some("return_error") {
+                                    issue(
+                                        errors,
+                                        DiagnosticCode::Tir22,
+                                        &format!("{}.exit_kind", fpath),
+                                        format!(
+                                            "TIR-22 a {} arm failure_path requires return_error",
+                                            pattern_kind
+                                        ),
+                                    );
+                                }
+                            }
                             if failure_path
                                 .as_object()
                                 .unwrap()
@@ -6789,6 +7181,43 @@ fn validate_function(
                                     &format!("{}.conversion_relation_id", fpath),
                                     "required for a return_error failure path",
                                 );
+                            }
+                            if let Some(node_instruction) = node_instruction {
+                                if matches!(
+                                    node_instruction.get("kind").and_then(Value::as_str),
+                                    Some("propagate" | "convert")
+                                ) {
+                                    if fp_id_value.and_then(Value::as_str)
+                                        != node_instruction.get("path_id").and_then(Value::as_str)
+                                    {
+                                        issue(
+                                            errors,
+                                            DiagnosticCode::Tir22,
+                                            &format!("{}.path_id", fpath),
+                                            format!(
+                                                "must equal the path_id of its propagate/convert node {:?}",
+                                                fp_node
+                                            ),
+                                        );
+                                    }
+                                    if failure_path
+                                        .get("conversion_relation_id")
+                                        .and_then(Value::as_str)
+                                        != node_instruction
+                                            .get("conversion_relation_id")
+                                            .and_then(Value::as_str)
+                                    {
+                                        issue(
+                                            errors,
+                                            DiagnosticCode::Tir22,
+                                            &format!("{}.conversion_relation_id", fpath),
+                                            format!(
+                                                "must equal the conversion_relation_id of its propagate/convert node {:?}",
+                                                fp_node
+                                            ),
+                                        );
+                                    }
+                                }
                             }
                         }
                     }
@@ -6858,6 +7287,54 @@ fn validate_function(
                                     &format!("{}.payload_count", apath),
                                     "expected non-negative integer",
                                 ),
+                            }
+                        }
+                        "ok" | "err" | "some" | "none" => {
+                            if pattern_kind != "none"
+                                && arm.as_object().unwrap().contains_key("binding")
+                            {
+                                match arm.get("binding").and_then(Value::as_str) {
+                                    Some(binding) if is_ident(binding) => pending_bindings.push((
+                                        binding.to_string(),
+                                        pattern_kind.to_string(),
+                                        apath.clone(),
+                                    )),
+                                    _ => issue(
+                                        errors,
+                                        DiagnosticCode::Tir21,
+                                        &format!("{}.binding", apath),
+                                        "expected identifier",
+                                    ),
+                                }
+                            }
+                            if let Some(scrutinee_type) = scrutinee_type.as_ref() {
+                                let required_kind = if pattern_kind == "ok" || pattern_kind == "err"
+                                {
+                                    "result"
+                                } else {
+                                    "option"
+                                };
+                                if scrutinee_type.get("kind").and_then(Value::as_str)
+                                    != Some(required_kind)
+                                {
+                                    issue(
+                                        errors,
+                                        DiagnosticCode::Tir22,
+                                        &apath,
+                                        format!(
+                                            "TIR-22 {} pattern requires a {} scrutinee",
+                                            pattern_kind, required_kind
+                                        ),
+                                    );
+                                }
+                            }
+                            if !seen_result_option.insert(pattern_kind.to_string()) {
+                                issue(
+                                    errors,
+                                    DiagnosticCode::Tir22,
+                                    &format!("{}.pattern_kind", apath),
+                                    format!("duplicate arm for {}", pattern_kind),
+                                );
                             }
                         }
                         "int" => {
@@ -7124,6 +7601,19 @@ fn validate_function(
                         }
                     }
                 }
+                for (binding, payload_case, bpath) in &pending_bindings {
+                    if !named_payloads.contains(&(binding.clone(), payload_case.clone())) {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            &format!("{}.binding", bpath),
+                            format!(
+                                "TIR-22 no payload instruction carries the binding name {:?} for case {}",
+                                binding, payload_case
+                            ),
+                        );
+                    }
+                }
                 let has_default = terminator.as_object().unwrap().contains_key("default");
                 if has_default {
                     if let Some(edge) = terminator.get("default") {
@@ -7176,6 +7666,14 @@ fn validate_function(
                             exhaustive = seen_values.contains("bool:true")
                                 && seen_values.contains("bool:false");
                         }
+                        Some("result") => {
+                            exhaustive = seen_result_option.contains("ok")
+                                && seen_result_option.contains("err");
+                        }
+                        Some("option") => {
+                            exhaustive = seen_result_option.contains("some")
+                                && seen_result_option.contains("none");
+                        }
                         _ => {
                             if catch_all {
                                 exhaustive = true;
@@ -7205,6 +7703,36 @@ fn validate_function(
             }
             _ => {
                 check_keys(terminator, &["kind"], &tpath, errors);
+            }
+        }
+    }
+
+    let coverage_markers = function
+        .get("coverage")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    if function_low_level {
+        for field in ["effects", "capabilities", "regions"] {
+            if coverage_markers.get(field).and_then(Value::as_str) != Some("incomplete") {
+                issue(
+                    errors,
+                    DiagnosticCode::Tir20,
+                    &format!("{}.coverage.{}", path, field),
+                    "a low_level function requires the incomplete coverage marker",
+                );
+            }
+        }
+    }
+    if has_dispatch {
+        for field in ["effects", "capabilities"] {
+            if coverage_markers.get(field).and_then(Value::as_str) != Some("incomplete") {
+                issue(
+                    errors,
+                    DiagnosticCode::Tir20,
+                    &format!("{}.coverage.{}", path, field),
+                    "a function with an indirect dispatch call requires the incomplete coverage marker",
+                );
             }
         }
     }
@@ -7327,6 +7855,67 @@ fn validate_pattern(
                     }
                 }
             }
+            Some(false)
+        }
+        "ok" | "err" | "some" | "none" => {
+            if kind == "none" {
+                if !check_keys(pattern, &["kind"], path, errors) {
+                    return None;
+                }
+                if let Some(expected) = expected_type {
+                    if expected.get("kind").and_then(Value::as_str) != Some("option") {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            path,
+                            "TIR-22 none pattern requires an option value type",
+                        );
+                    }
+                }
+                return Some(false);
+            }
+            if !check_keys(pattern, &["kind", "payload"], path, errors) {
+                return None;
+            }
+            let payload_type = match expected_type {
+                None => None,
+                Some(expected) if kind == "ok" || kind == "err" => {
+                    if expected.get("kind").and_then(Value::as_str) != Some("result") {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            path,
+                            format!("TIR-22 {} pattern requires a result value type", kind),
+                        );
+                        None
+                    } else {
+                        expected
+                            .get(if kind == "ok" { "ok" } else { "error" })
+                            .cloned()
+                    }
+                }
+                Some(expected) => {
+                    if expected.get("kind").and_then(Value::as_str) != Some("option") {
+                        issue(
+                            errors,
+                            DiagnosticCode::Tir22,
+                            path,
+                            "TIR-22 some pattern requires an option value type",
+                        );
+                        None
+                    } else {
+                        expected.get("element").cloned()
+                    }
+                }
+            };
+            validate_pattern(
+                map.get("payload").unwrap_or(&Value::Null),
+                payload_type.as_ref(),
+                &format!("{}.payload", path),
+                errors,
+                records,
+                enums_by_name,
+            );
             Some(false)
         }
         "variant" => {

@@ -16,7 +16,7 @@ fn read_fixture(name: &str) -> Vec<u8> {
 
 #[test]
 fn positive_fixtures_pass_and_agree() {
-    for index in 1..=44 {
+    for index in 1..=49 {
         let name = format!("TIR-{:02}.json", index);
         let bytes = read_fixture(&name);
         let report = verify_bytes(&bytes);
@@ -119,7 +119,7 @@ fn four_cell_vocabulary_semantics() {
 
 #[test]
 fn verifier_never_reports_absent_for_out_of_fragment_obligations() {
-    for index in 1..=44 {
+    for index in 1..=49 {
         let name = format!("TIR-{:02}.json", index);
         let bytes = read_fixture(&name);
         let report = verify_bytes(&bytes);
@@ -140,7 +140,11 @@ fn verifier_never_reports_absent_for_out_of_fragment_obligations() {
         ] {
             let expected = match (name.as_str(), id) {
                 ("TIR-06.json", "VR-EFF") | ("TIR-06.json", "VR-CAP") => "unknown",
-                ("TIR-19.json", "VR-EFF") => "unknown",
+                ("TIR-19.json", "VR-EFF") | ("TIR-19.json", "VR-CAP") => "unknown",
+                ("TIR-49.json", "VR-EFF")
+                | ("TIR-49.json", "VR-CAP")
+                | ("TIR-49.json", "VR-RGN")
+                | ("TIR-49.json", "VR-ERR") => "unknown",
                 ("TIR-23.json", "VR-RGN") | ("TIR-23.json", "VR-ERR") => "unknown",
                 ("TIR-24.json", "VR-RGN") | ("TIR-24.json", "VR-ERR") => "unknown",
                 _ => "pass",
@@ -189,7 +193,7 @@ fn differential_record_is_deterministic_and_canonical() {
     assert!(first.contains("\"ruleset\":\"themis-verify.obligations.v1\""));
     assert!(first.contains("\"ruleset_version\":\"0.0.1\""));
     assert!(first.contains("\"schema_version\":\"1.2\""));
-    assert!(first.contains("\"tir_schema_version\":\"0.0.6\""));
+    assert!(first.contains("\"tir_schema_version\":\"0.0.7\""));
     assert!(first.contains("\"verifier\":\"pass\"}"));
     assert!(!first.contains('\n'));
     assert!(!first.contains("\"absent\""));
@@ -234,7 +238,7 @@ fn failed_report_carries_a_registered_schema_1_1_diagnostic() {
 
 #[test]
 fn passing_report_has_no_diagnostics() {
-    for index in 1..=44 {
+    for index in 1..=49 {
         let name = format!("TIR-{:02}.json", index);
         let report = verify_bytes(&read_fixture(&name));
         assert!(report.diagnostics.is_empty(), "{}", name);
@@ -253,7 +257,7 @@ fn differential_record_fail_json_carries_diagnostics_and_schema_1_1() {
     );
     assert_eq!(
         map.get("tir_schema_version").and_then(|v| v.as_str()),
-        Some("0.0.6")
+        Some("0.0.7")
     );
     let diagnostics = map
         .get("diagnostics")
@@ -320,5 +324,5 @@ fn cli_output_is_deterministic_and_exits_zero() {
     assert!(stdout.contains("\"VR-ABI\":\"unsupported\""));
     assert!(!stdout.contains("\"VR-OWN\":\"unsupported\""));
     assert!(!stdout.contains("\"absent\""));
-    assert_eq!(stdout.lines().count(), 72);
+    assert_eq!(stdout.lines().count(), 81);
 }

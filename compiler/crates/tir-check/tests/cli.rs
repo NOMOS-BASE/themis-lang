@@ -69,7 +69,7 @@ fn cli_verifies_fixtures_from_compiler_dir_and_any_cwd() {
         );
     }
     assert!(stdout
-        .contains("tir-check: 44 fixtures verified, 28 negative fixtures rejected, 0 failures"));
+        .contains("tir-check: 49 fixtures verified, 32 negative fixtures rejected, 0 failures"));
 
     let output = Command::new(env!("CARGO_BIN_EXE_tir-check"))
         .current_dir(std::env::temp_dir())

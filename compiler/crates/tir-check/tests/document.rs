@@ -20,9 +20,9 @@ fn document_mode_prints_digest_record_for_valid_document() {
         .expect("tir-check runs");
     assert!(output.status.success(), "valid document must exit 0");
     let stdout = String::from_utf8(output.stdout).expect("utf8 stdout");
-    assert!(stdout.contains("\"canonicalization_version\":\"0.0.6\""));
+    assert!(stdout.contains("\"canonicalization_version\":\"0.0.7\""));
     assert!(stdout.contains(
-        "\"digest\":\"bfcf00f64c601025f64742e1ae85e8a3cb90d9d07da341072ded770f47ecbd58\""
+        "\"digest\":\"d529f1a2a9d0316dd6a771736332cf6e1e6f834e7af3ba0629f043abc76eb1cd\""
     ));
     assert!(stdout.contains("\"hash_algorithm\":\"sha-256\""));
 }
@@ -51,7 +51,7 @@ fn fixtures_directory_mode_still_verifies_all_fixtures() {
         .expect("tir-check runs");
     assert!(output.status.success(), "fixtures directory must verify");
     let stdout = String::from_utf8(output.stdout).expect("utf8 stdout");
-    assert!(stdout.contains("44 fixtures verified, 28 negative fixtures rejected, 0 failures"));
+    assert!(stdout.contains("49 fixtures verified, 32 negative fixtures rejected, 0 failures"));
 }
 
 fn run_json(name: &str) -> (i32, String) {
@@ -73,7 +73,7 @@ fn document_json_mode_valid_prints_ok_true_empty_diagnostics_and_digest() {
     let trimmed = stdout.trim_end_matches('\n');
     assert_eq!(trimmed.lines().count(), 1, "one line JSON: {}", stdout);
     assert!(
-        trimmed.starts_with("{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.6\","),
+        trimmed.starts_with("{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.7\","),
         "unexpected json: {}",
         trimmed
     );

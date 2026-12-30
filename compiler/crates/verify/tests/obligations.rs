@@ -452,6 +452,7 @@ fn err_fails_failure_path_node() {
             .expect("failure_path"),
     );
     failure_path.insert("node".to_string(), str_value("v2"));
+    failure_path.insert("path_id".to_string(), str_value("p.f0.b0.badnode"));
     assert_fail(&document, "ERR-FAILURE-PATH");
 }
 
@@ -498,6 +499,15 @@ fn unknown_life_aliasing_model() {
 fn unknown_rgn_low_level() {
     let mut document = load_spec_value("TIR-20.json");
     set_field(module_mut(&mut document), "low_level", Value::Bool(true));
+    let function = func_mut(&mut document, 0);
+    set_field(function, "low_level", Value::Bool(true));
+    set_field(
+        function,
+        "coverage",
+        parse_value(
+            r#"{"capabilities":"incomplete","effects":"incomplete","regions":"incomplete"}"#,
+        ),
+    );
     let report = report_for(&document);
     assert_unknown(&report, "VR-RGN", "RGN-LOWLEVEL-UNKNOWN");
     assert_unknown(&report, "VR-ERR", "ERR-LOWLEVEL-UNKNOWN");
@@ -901,10 +911,10 @@ fn report_to_json_is_deterministic_canonical_and_complete() {
         first
     );
     for token in [
-        "\"canonical_form_version\":\"0.0.6\"",
+        "\"canonical_form_version\":\"0.0.7\"",
         "\"ruleset\":\"themis-verify.obligations.v2\"",
         "\"ruleset_version\":\"0.1.0\"",
-        "\"tir_schema_version\":\"0.0.6\"",
+        "\"tir_schema_version\":\"0.0.7\"",
         "\"verdict\":\"pass\"",
         "\"verifier\":\"themis-verify\"",
         "\"verifier_version\":\"0.1.0\"",

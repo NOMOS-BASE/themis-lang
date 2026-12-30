@@ -130,7 +130,7 @@ fn record_literal_and_field_access_lower() {
     assert!(kinds.contains(&"record_literal".to_string()));
     assert!(kinds.contains(&"field".to_string()));
     assert!(kinds.contains(&"binop".to_string()));
-    assert_eq!(schema_version(document), "0.0.6");
+    assert_eq!(schema_version(document), "0.0.7");
 }
 
 fn schema_version(document: &Value) -> &str {
@@ -2949,7 +2949,7 @@ fn effect_set_and_lifetime_params_lower_and_round_trip() {
 
 #[test]
 fn low_level_marker_and_termination_clause_round_trip() {
-    let source = "module t id \"themis.test.lower\" generation 1 aliasing tree_borrows termination abort do\n  fn f () -> Int effects none do\n    ret 1\n  end\n  low_level do\n  end\nend\n";
+    let source = "module t id \"themis.test.lower\" generation 1 aliasing tree_borrows termination abort do\n  fn f () -> Int effects none do\n    ret 1\n  end\n  low_level do\n    fn raw (x: Int) -> Int effects none do\n      ret x\n    end\n  end\nend\n";
     let outcome = lower_source("test.themis", source, Some("test:case"));
     assert!(outcome.ok, "diagnostics: {:?}", outcome.diagnostics);
     let document = outcome.tir.as_ref().expect("tir");
@@ -2965,21 +2965,40 @@ fn low_level_marker_and_termination_clause_round_trip() {
 }
 
 #[test]
-fn match_on_result_is_rejected_as_unrepresentable_lower_error() {
+fn match_on_result_lowers_to_result_switch_with_failure_path() {
     let source = module(
         r#"  fn f (r: Result <Int, Text>) -> Int effects none do
     ret match r { ok(x) -> x, err(e) -> 0 }
   end"#,
     );
-    let outcome = lower_source("test.themis", &source, Some("test:case"));
-    assert!(!outcome.ok);
-    assert!(outcome.tir.is_none());
-    let message = outcome.internal_error.expect("internal error");
-    assert!(
-        message.contains("Result/Option switch pattern"),
-        "{}",
-        message
+    let outcome = assert_ok(
+        r#"  fn f (r: Result <Int, Text>) -> Int effects none do
+    ret match r { ok(x) -> x, err(e) -> 0 }
+  end"#,
     );
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let term = &blocks(region(f, 0))[0]
+        .get("terminator")
+        .expect("terminator");
+    let arms = term.get("arms").and_then(Value::as_array).expect("arms");
+    assert_eq!(
+        arms[0].get("pattern_kind").and_then(Value::as_str),
+        Some("ok")
+    );
+    assert_eq!(arms[0].get("binding").and_then(Value::as_str), Some("x"));
+    assert_eq!(
+        arms[1].get("pattern_kind").and_then(Value::as_str),
+        Some("err")
+    );
+    let failure = arms[1].get("failure_path").expect("failure_path");
+    assert!(failure.get("node").and_then(Value::as_str).is_some());
+    assert!(failure
+        .get("conversion_relation_id")
+        .and_then(Value::as_str)
+        .is_some());
+    assert!(instruction_kinds(f).contains(&"payload".to_string()));
+    let _ = source;
 }
 
 #[test]
@@ -3013,4 +3032,356 @@ fn negative_alloc_outside_region_is_typeck_error() {
         .diagnostics
         .iter()
         .any(|d| d.code == "RGN-ALLOCATOR-MISMATCH"));
+}
+
+// ---- schema 0.0.7 lowering groups ---------------------------------------
+
+#[test]
+fn result_match_lowers_payload_binding_and_failure_path() {
+    let items = r#"  fn f (r: Result <Int, Text>) -> Result <Int, Text> effects none do
+    ret match r { ok(v) -> ok(v), err(e) -> err(e) }
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let term = &blocks(region(f, 0))[0].get("terminator").expect("term");
+    let arms = term.get("arms").and_then(Value::as_array).expect("arms");
+    assert_eq!(
+        arms[0].get("pattern_kind").and_then(Value::as_str),
+        Some("ok")
+    );
+    assert_eq!(arms[0].get("binding").and_then(Value::as_str), Some("v"));
+    assert_eq!(
+        arms[1].get("pattern_kind").and_then(Value::as_str),
+        Some("err")
+    );
+    assert_eq!(arms[1].get("binding").and_then(Value::as_str), Some("e"));
+    let failure = arms[1].get("failure_path").expect("failure_path");
+    assert_eq!(
+        failure.get("category").and_then(Value::as_str),
+        Some("result_failure_return")
+    );
+    assert_eq!(
+        failure.get("exit_kind").and_then(Value::as_str),
+        Some("return_error")
+    );
+    let node = failure.get("node").and_then(Value::as_str).expect("node");
+    let path_id = failure
+        .get("path_id")
+        .and_then(Value::as_str)
+        .expect("path_id");
+    let relation = failure
+        .get("conversion_relation_id")
+        .and_then(Value::as_str)
+        .expect("relation");
+    let node_instr = instructions(&blocks(region(f, 0))[1])
+        .iter()
+        .chain(instructions(&blocks(region(f, 0))[2]).iter())
+        .find(|i| i.get("id").and_then(Value::as_str) == Some(node))
+        .expect("node instruction");
+    assert!(matches!(
+        node_instr.get("kind").and_then(Value::as_str),
+        Some("convert" | "propagate")
+    ));
+    assert_eq!(
+        node_instr.get("path_id").and_then(Value::as_str),
+        Some(path_id)
+    );
+    assert_eq!(
+        node_instr
+            .get("conversion_relation_id")
+            .and_then(Value::as_str),
+        Some(relation)
+    );
+    let payloads: Vec<&Value> = instructions(&blocks(region(f, 0))[1])
+        .iter()
+        .chain(instructions(&blocks(region(f, 0))[2]).iter())
+        .filter(|i| i.get("kind").and_then(Value::as_str) == Some("payload"))
+        .collect();
+    assert_eq!(payloads.len(), 2);
+    assert!(payloads
+        .iter()
+        .any(|p| p.get("name").and_then(Value::as_str) == Some("v")
+            && p.get("case").and_then(Value::as_str) == Some("ok")));
+    assert!(payloads
+        .iter()
+        .any(|p| p.get("name").and_then(Value::as_str) == Some("e")
+            && p.get("case").and_then(Value::as_str) == Some("err")));
+}
+
+#[test]
+fn option_match_lowers_some_and_none_arms_with_failure_path() {
+    let items = r#"  fn f (o: Option <Int>) -> Option <Int> effects none do
+    ret match o { some(x) -> some(x), none -> none }
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let term = &blocks(region(f, 0))[0].get("terminator").expect("term");
+    let arms = term.get("arms").and_then(Value::as_array).expect("arms");
+    assert_eq!(
+        arms[0].get("pattern_kind").and_then(Value::as_str),
+        Some("some")
+    );
+    assert_eq!(
+        arms[1].get("pattern_kind").and_then(Value::as_str),
+        Some("none")
+    );
+    let failure = arms[1].get("failure_path").expect("failure_path");
+    assert!(failure.get("node").and_then(Value::as_str).is_some());
+    assert!(failure
+        .get("conversion_relation_id")
+        .and_then(Value::as_str)
+        .is_some());
+}
+
+#[test]
+fn result_match_with_body_convert_pairs_arm_and_node_path_id() {
+    let items = r#"  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  impl Convert for Text do
+    fn convert_err () -> Int effects none do
+      ret 1
+    end
+  end
+  fn f (r: Result <Int, Text>) -> Result <Int, Int> effects none do
+    ret match r { ok(v) -> ok(v), err(e) -> err(convert_to Int (e)) }
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[1];
+    let term = &blocks(region(f, 0))[0].get("terminator").expect("term");
+    let arms = term.get("arms").and_then(Value::as_array).expect("arms");
+    let failure = arms[1].get("failure_path").expect("failure_path");
+    let node = failure.get("node").and_then(Value::as_str).expect("node");
+    let arm_block = arms[1]
+        .get("target")
+        .and_then(Value::as_str)
+        .expect("target");
+    let converted = instructions(&blocks(region(f, 0))[0])
+        .iter()
+        .chain(
+            blocks(region(f, 0))
+                .iter()
+                .find(|b| b.get("id").and_then(Value::as_str) == Some(arm_block))
+                .map(|b| instructions(b))
+                .expect("arm block")
+                .iter(),
+        )
+        .find(|i| i.get("id").and_then(Value::as_str) == Some(node))
+        .expect("convert node");
+    assert_eq!(
+        converted.get("kind").and_then(Value::as_str),
+        Some("convert")
+    );
+    assert_eq!(
+        converted.get("path_id").and_then(Value::as_str),
+        failure.get("path_id").and_then(Value::as_str)
+    );
+}
+
+#[test]
+fn propagate_with_declared_relation_converting_error_type_lowers_and_validates() {
+    let items = r#"  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  impl Convert for Text do
+    fn convert_err () -> Int effects none do
+      ret 1
+    end
+  end
+  fn f (r: Result <Int, Text>) -> Result <Int, Int> effects none do
+    let v: Int = r propagate
+    ret ok(v)
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[1];
+    let instr = instructions(&blocks(region(f, 0))[0])
+        .iter()
+        .find(|i| i.get("kind").and_then(Value::as_str) == Some("propagate"))
+        .expect("propagate");
+    assert!(instr.get("path_id").and_then(Value::as_str).is_some());
+    assert_eq!(
+        instr.get("conversion_relation_id").and_then(Value::as_str),
+        Some("rel_Text_Int")
+    );
+}
+
+#[test]
+fn region_block_borrow_lowers_and_validates() {
+    let items = r#"  fn f (a: Allocator, x: Int) -> Int effects none do
+    arena rr alloc a do
+      let p: borrow rr Int = borrow rr x
+    end
+    ret 0
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let regions = f.get("regions").and_then(Value::as_array).expect("regions");
+    let borrow = regions
+        .iter()
+        .flat_map(|r| blocks(r))
+        .flat_map(|b| instructions(b))
+        .find(|i| i.get("kind").and_then(Value::as_str) == Some("borrow"))
+        .expect("borrow instruction");
+    assert_eq!(borrow.get("region").and_then(Value::as_str), Some("rr"));
+}
+
+#[test]
+fn function_coverage_carries_effects_capabilities_and_regions_triple() {
+    let items = r#"  fn f (x: Int) -> Int effects none do
+    ret x
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let coverage = functions(document)[0]
+        .get("coverage")
+        .and_then(Value::as_object)
+        .expect("coverage");
+    assert_eq!(
+        coverage.get("effects").and_then(Value::as_str),
+        Some("absent")
+    );
+    assert_eq!(
+        coverage.get("capabilities").and_then(Value::as_str),
+        Some("absent")
+    );
+    assert_eq!(
+        coverage.get("regions").and_then(Value::as_str),
+        Some("absent")
+    );
+}
+
+#[test]
+fn dispatch_function_coverage_is_incomplete() {
+    let items = r#"  export version 1 fn target (n: Int) -> Int effects none do
+    ret n add 1
+  end
+  fn caller () -> Int effects none do
+    ret dispatch target(4)
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let caller = &functions(document)[1];
+    let coverage = caller
+        .get("coverage")
+        .and_then(Value::as_object)
+        .expect("coverage");
+    assert_eq!(
+        coverage.get("effects").and_then(Value::as_str),
+        Some("incomplete")
+    );
+    assert_eq!(
+        coverage.get("capabilities").and_then(Value::as_str),
+        Some("incomplete")
+    );
+}
+
+#[test]
+fn low_level_function_is_lowered_with_marker_and_incomplete_coverage() {
+    let items = r#"  fn top (x: Int) -> Int effects none do
+    ret x add 1
+  end
+  low_level do
+    fn raw (x: Int) -> Int effects none do
+      ret x
+    end
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let raw = functions(document)
+        .iter()
+        .find(|f| f.get("display_name").and_then(Value::as_str) == Some("raw"))
+        .expect("low_level function present in module.functions");
+    assert_eq!(raw.get("low_level").and_then(Value::as_bool), Some(true));
+    let coverage = raw
+        .get("coverage")
+        .and_then(Value::as_object)
+        .expect("coverage");
+    for field in ["effects", "capabilities", "regions"] {
+        assert_eq!(
+            coverage.get(field).and_then(Value::as_str),
+            Some("incomplete")
+        );
+    }
+    let declarations = document
+        .get("module")
+        .and_then(|m| m.get("declarations"))
+        .and_then(Value::as_array)
+        .expect("declarations");
+    let raw_decl = declarations
+        .iter()
+        .find(|d| d.get("name").and_then(Value::as_str) == Some("raw"))
+        .expect("fn declaration for low_level function");
+    assert_eq!(
+        raw_decl.get("function_id").and_then(Value::as_str),
+        raw.get("id").and_then(Value::as_str)
+    );
+    let module = module_value(document);
+    assert_eq!(module.get("low_level").and_then(Value::as_bool), Some(true));
+}
+
+#[test]
+fn low_level_only_module_lowers() {
+    let items = r#"  low_level do
+    fn raw (x: Int) -> Int effects none do
+      ret x
+    end
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    assert_eq!(functions(document).len(), 1);
+    assert_eq!(
+        functions(document)[0]
+            .get("low_level")
+            .and_then(Value::as_bool),
+        Some(true)
+    );
+}
+
+#[test]
+fn result_option_match_print_round_trip_is_byte_identical() {
+    let items = r#"  fn both (r: Result <Int, Text>, o: Option <Int>) -> Int effects none do
+    let a: Int = match r { ok(v) -> v, err(e) -> 0 }
+    ret match o { some(x) -> x, none -> a }
+  end"#;
+    let printed = assert_round_trip(items);
+    assert!(printed.contains("ok(v)"));
+    assert!(printed.contains("err(e)"));
+    assert!(printed.contains("some(x)"));
+    assert!(printed.contains("none"));
+}
+
+#[test]
+fn low_level_block_print_round_trip_is_byte_identical() {
+    let items = r#"  fn top (x: Int) -> Int effects none do
+    ret x
+  end
+  low_level do
+    fn raw (x: Int) -> Int effects none do
+      ret x add 1
+    end
+    export version 1 fn raw_export () -> Int effects none do
+      ret 7
+    end
+  end"#;
+    let printed = assert_round_trip(items);
+    assert!(printed.contains("low_level do"));
+    assert!(printed.contains("fn raw (x: Int) -> Int effects none do"));
+    assert!(printed.contains("export version 1 fn raw_export () -> Int effects none do"));
+}
+
+#[test]
+fn region_block_borrow_print_round_trip_is_byte_identical() {
+    let items = r#"  fn f (a: Allocator, x: Int) -> Int effects none do
+    region rr alloc a do
+      let p: borrow rr Int = borrow rr x
+    end
+    ret 0
+  end"#;
+    let printed = assert_round_trip(items);
+    assert!(printed.contains("borrow rr x"));
 }
