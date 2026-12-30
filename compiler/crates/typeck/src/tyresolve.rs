@@ -251,6 +251,13 @@ impl Checker {
                             self.expansion_stack.pop();
                             return Ty::Error;
                         }
+                        self.record_type_instantiation(
+                            span,
+                            def.symbol_id.clone(),
+                            name.name.clone(),
+                            "record",
+                            arg_tys.clone(),
+                        );
                         if let Some(top) = self.expansion_stack.last_mut() {
                             top.2 = Some(arg_tys.clone());
                         }
@@ -337,6 +344,13 @@ impl Checker {
                             self.expansion_stack.pop();
                             return Ty::Error;
                         }
+                        self.record_type_instantiation(
+                            span,
+                            def.symbol_id.clone(),
+                            name.name.clone(),
+                            "enum",
+                            arg_tys.clone(),
+                        );
                         self.expansion_stack.pop();
                         if self.mono_expansion_depth == 0 && !arg_tys.iter().any(has_var_or_error) {
                             let symbol_id = def.symbol_id.clone();

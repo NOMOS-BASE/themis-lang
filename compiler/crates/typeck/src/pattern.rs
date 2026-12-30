@@ -15,11 +15,34 @@ pub(crate) enum Coverage {
     Other,
 }
 
+fn pattern_span(pattern: &Pattern) -> &Span {
+    match pattern {
+        Pattern::Wildcard { span }
+        | Pattern::Int { span, .. }
+        | Pattern::String { span, .. }
+        | Pattern::Bool { span, .. }
+        | Pattern::Variant { span, .. }
+        | Pattern::Record { span, .. } => span,
+        Pattern::Ident { name } => &name.span,
+    }
+}
+
 impl Checker {
     pub(crate) fn check_pattern(&mut self, pattern: &Pattern, scrutinee: &Ty) -> Coverage {
+        let span = pattern_span(pattern).clone();
+        let ty = self.resolve_ty(scrutinee);
+        let cov = self.check_pattern_inner(pattern, scrutinee);
+        self.record_pattern_ty(&span, ty);
+        cov
+    }
+
+    fn check_pattern_inner(&mut self, pattern: &Pattern, scrutinee: &Ty) -> Coverage {
         let scrutinee = self.resolve_ty(scrutinee);
         match pattern {
-            Pattern::Wildcard { .. } => Coverage::CatchAll,
+            Pattern::Wildcard { span } => {
+                self.record_pattern_kind(span, crate::typed::PatternKindInfo::Wildcard);
+                Coverage::CatchAll
+            }
             Pattern::Ident { name } => {
                 if let Ty::Enum { name: ename, .. } = &scrutinee {
                     if let Some(variants) = self.enum_variants(ename, &name.span) {
@@ -39,6 +62,30 @@ impl Checker {
                                     vec![],
                                 );
                             }
+                            let (enum_symbol_id, variant_symbol_id) =
+                                match self.quiet_enum_def(ename) {
+                                    Some((owner, def)) => (
+                                        def.symbol_id.clone(),
+                                        self.variant_symbol_for(owner, &def, &name.name),
+                                    ),
+                                    None => (String::new(), String::new()),
+                                };
+                            let target = crate::typed::TypedIdentTarget::Variant {
+                                enum_name: ename.clone(),
+                                enum_symbol_id,
+                                variant_symbol_id,
+                                variant_name: name.name.clone(),
+                                payload_types: Vec::new(),
+                            };
+                            self.record_pattern_kind(
+                                &name.span,
+                                crate::typed::PatternKindInfo::Ident {
+                                    target,
+                                    binding_kind: crate::typed::TypedBindingKind::Let {
+                                        mutable: false,
+                                    },
+                                },
+                            );
                             return Coverage::Variant(name.name.clone());
                         }
                     }
@@ -48,6 +95,18 @@ impl Checker {
                     scrutinee.clone(),
                     LocalKind::Let { mutable: false },
                     &name.span,
+                );
+                let target = crate::typed::TypedIdentTarget::Local {
+                    name: name.name.clone(),
+                    ty: scrutinee.clone(),
+                    binding_kind: crate::typed::TypedBindingKind::Let { mutable: false },
+                };
+                self.record_pattern_kind(
+                    &name.span,
+                    crate::typed::PatternKindInfo::Ident {
+                        target,
+                        binding_kind: crate::typed::TypedBindingKind::Let { mutable: false },
+                    },
                 );
                 Coverage::CatchAll
             }
@@ -62,6 +121,7 @@ impl Checker {
                         vec![],
                     );
                 }
+                self.record_pattern_kind(span, crate::typed::PatternKindInfo::Int);
                 Coverage::Other
             }
             Pattern::String { span, .. } => {
@@ -75,6 +135,7 @@ impl Checker {
                         vec![],
                     );
                 }
+                self.record_pattern_kind(span, crate::typed::PatternKindInfo::String);
                 Coverage::Other
             }
             Pattern::Bool { value, span } => {
@@ -88,6 +149,7 @@ impl Checker {
                         vec![],
                     );
                 }
+                self.record_pattern_kind(span, crate::typed::PatternKindInfo::Bool);
                 Coverage::Bool(*value)
             }
             Pattern::Variant {
@@ -177,6 +239,22 @@ impl Checker {
                     for (subpattern, payload_ty) in payload.iter().zip(payload_tys.iter()) {
                         self.check_pattern(subpattern, payload_ty);
                     }
+                    let recorded_payload_types: Vec<Ty> =
+                        payload_tys.iter().map(|ty| self.resolve_ty(ty)).collect();
+                    let owner = self
+                        .quiet_enum_def(ename)
+                        .map(|(owner, _)| owner)
+                        .unwrap_or(self.module_idx);
+                    let variant_symbol_id = self.variant_symbol_for(owner, &def, &name.name);
+                    self.record_pattern_kind(
+                        span,
+                        crate::typed::PatternKindInfo::Variant {
+                            enum_name: ename.clone(),
+                            enum_symbol_id: def.symbol_id.clone(),
+                            variant_symbol_id,
+                            payload_types: recorded_payload_types,
+                        },
+                    );
                     Coverage::Variant(name.name.clone())
                 }
                 other => {
@@ -258,6 +336,18 @@ impl Checker {
                             all_irrefutable = false;
                         }
                     }
+                    let recorded_fields: Vec<(String, Ty)> = sfields
+                        .iter()
+                        .map(|(field_name, field_ty)| {
+                            (field_name.clone(), self.resolve_ty(field_ty))
+                        })
+                        .collect();
+                    self.record_pattern_kind(
+                        span,
+                        crate::typed::PatternKindInfo::Record {
+                            fields: recorded_fields,
+                        },
+                    );
                     if all_irrefutable {
                         Coverage::CatchAll
                     } else {

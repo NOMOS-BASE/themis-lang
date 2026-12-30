@@ -22,6 +22,7 @@ mod resolve;
 mod sig;
 mod stmt;
 pub mod ty;
+pub mod typed;
 mod tyresolve;
 
 #[cfg(test)]
@@ -34,6 +35,8 @@ mod tests_coherence;
 mod tests_mono;
 #[cfg(test)]
 mod tests_positive;
+#[cfg(test)]
+mod tests_typed;
 
 pub use budget::{
     parse_build_profile, BuildProfile, CompileTimeBudgets, ConstValue, Limit, LimitSource,
@@ -43,6 +46,13 @@ pub use coherence::{check_generation_coherence, ImplHead};
 pub use json::document_json;
 pub use mono::SpecializationEntry;
 pub use ty::{type_text, Prim, Ty};
+pub use typed::{
+    check_module_typed, TypedArm, TypedBindingKind, TypedCallTarget, TypedCheck, TypedDeclaration,
+    TypedDeclarationKind, TypedExpr, TypedExprKind, TypedFieldInit, TypedFieldPattern, TypedFnBody,
+    TypedFunction, TypedGenericParam, TypedIdentTarget, TypedModule, TypedParam, TypedPattern,
+    TypedPatternKind, TypedPlace, TypedPlaceBinding, TypedPlaceStep, TypedStmt, TypedStmtKind,
+    TypedTraitMethod, TypedTypeInstantiation,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModuleInfo {

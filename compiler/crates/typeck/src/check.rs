@@ -105,12 +105,22 @@ pub(crate) struct Checker {
     pub const_values: HashMap<(usize, String), Option<ConstValue>>,
     pub const_stack: Vec<(usize, String, Span)>,
     pub current_genv: Genv,
+    pub typed_enabled: bool,
+    pub typed: crate::typed::TypedState,
 }
 
 pub(crate) fn check_build_impl(
     input: &[(String, Module)],
     profile: BuildProfile,
 ) -> crate::CheckResult {
+    check_build_internal(input, profile, false).0
+}
+
+pub(crate) fn check_build_internal(
+    input: &[(String, Module)],
+    profile: BuildProfile,
+    typed_enabled: bool,
+) -> (crate::CheckResult, Option<crate::typed::TypedModule>) {
     let mut modules: Vec<(String, Module)> = input.to_vec();
     modules.sort_by(|left, right| {
         (
@@ -134,7 +144,7 @@ pub(crate) fn check_build_impl(
             module_name: module.name.name.clone(),
         })
         .collect();
-    let mut checker = Checker::new(&modules, profile.budgets, profile.caps);
+    let mut checker = Checker::new(&modules, profile.budgets, profile.caps, typed_enabled);
     let count = modules.len();
 
     // Known limitation: a cross-module reference to a record placeholder that
@@ -173,15 +183,28 @@ pub(crate) fn check_build_impl(
         checker.begin_module(index);
         checker.check_fn_bodies(&modules[index].1);
     }
+    let mut typed = if typed_enabled && count == 1 {
+        Some(checker.build_typed_module(&modules[0].1, 0))
+    } else {
+        None
+    };
     let specializations = checker.collect_monomorphization();
-    crate::finalize(
+    let result = crate::finalize(
         checker.diags,
         module_infos,
         checker.selection,
         profile.budgets,
         profile.caps,
         specializations,
-    )
+    );
+    if let Some(typed_module) = typed.as_mut() {
+        typed_module.compile_time_budgets = result.compile_time_budgets;
+        typed_module.monomorphization_caps = result.monomorphization_caps;
+        typed_module.specializations = result.specializations.clone();
+        typed_module.impl_selection = result.impl_selection.clone();
+    }
+    let typed = if result.ok { typed } else { None };
+    (result, typed)
 }
 
 impl Checker {
@@ -189,6 +212,7 @@ impl Checker {
         modules: &[(String, Module)],
         budgets: CompileTimeBudgets,
         caps: MonomorphizationCaps,
+        typed_enabled: bool,
     ) -> Checker {
         let const_infos: Vec<HashMap<String, ConstInfo>> = modules
             .iter()
@@ -262,6 +286,8 @@ impl Checker {
             const_values: HashMap::new(),
             const_stack: Vec::new(),
             current_genv: Genv::default(),
+            typed_enabled,
+            typed: crate::typed::TypedState::default(),
         }
     }
 

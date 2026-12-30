@@ -88,7 +88,7 @@ impl Checker {
                 name,
                 ty,
                 value,
-                ..
+                span,
             } => {
                 let t = if let Some(ast) = ty {
                     let genv = self.current_genv.clone();
@@ -98,6 +98,8 @@ impl Checker {
                 } else {
                     self.check_expr(value, None, diag::C_MISMATCH)
                 };
+                let resolved = self.resolve_ty(&t);
+                self.record_stmt_let(span, resolved);
                 self.declare_local(
                     &name.name,
                     t,
@@ -129,11 +131,13 @@ impl Checker {
 
     pub(crate) fn resolve_place(&mut self, place: &Place) -> Option<Ty> {
         let first = &place.parts[0];
-        let mut ty = if let Some(b) = self.lookup_local(&first.name) {
-            b.ty
+        let (mut ty, binding_kind) = if let Some(b) = self.lookup_local(&first.name) {
+            (b.ty, crate::typed::map_local_kind(b.kind))
         } else {
             match self.lookup_value(&first.name, &first.span) {
-                Lookup::Found(ValueDef::Const { ty, .. }) => ty,
+                Lookup::Found(ValueDef::Const { ty, .. }) => {
+                    (ty, crate::typed::TypedBindingKind::Let { mutable: false })
+                }
                 Lookup::Found(v) => {
                     let kind = Checker::value_kind_name(&v);
                     self.emit_one(
@@ -160,15 +164,39 @@ impl Checker {
                 }
             }
         };
+        let mut steps: Vec<crate::typed::TypedPlaceStep> = Vec::new();
         for part in &place.parts[1..] {
-            ty = self.field_type(&ty, part)?;
+            let next = self.field_type(&ty, part)?;
+            if self.typed_enabled {
+                let rt = self.resolve_ty(&next);
+                steps.push(crate::typed::TypedPlaceStep {
+                    field: part.name.clone(),
+                    ty: rt,
+                });
+            }
+            ty = next;
         }
-        Some(self.resolve_ty(&ty))
+        let final_ty = self.resolve_ty(&ty);
+        if self.typed_enabled {
+            self.record_place(
+                &place.span,
+                crate::typed::TypedPlace {
+                    binding: crate::typed::TypedPlaceBinding {
+                        name: first.name.clone(),
+                        binding_kind,
+                    },
+                    parts: place.parts.iter().map(|p| p.name.clone()).collect(),
+                    steps,
+                    ty: final_ty.clone(),
+                },
+            );
+        }
+        Some(final_ty)
     }
 
     pub(crate) fn resolve_assign_path(&mut self, target: &LValue) -> Option<Ty> {
         let first = &target.parts[0];
-        let mut ty = if let Some(b) = self.lookup_local(&first.name) {
+        let (mut ty, binding_kind) = if let Some(b) = self.lookup_local(&first.name) {
             if b.kind == (LocalKind::Let { mutable: false }) {
                 self.emit(
                     diag::C_IMMUTABLE_ASSIGN,
@@ -182,10 +210,11 @@ impl Checker {
                     vec![b.span.clone()],
                 );
             }
-            b.ty
+            let kind = crate::typed::map_local_kind(b.kind);
+            (b.ty, kind)
         } else {
             match self.lookup_value(&first.name, &first.span) {
-                Lookup::Found(ValueDef::Const { ty, span }) => {
+                Lookup::Found(ValueDef::Const { ty, span, .. }) => {
                     self.emit(
                         diag::C_IMMUTABLE_ASSIGN,
                         &first.span,
@@ -194,7 +223,7 @@ impl Checker {
                         vec!["const declarations cannot be assigned".to_string()],
                         vec![span],
                     );
-                    ty
+                    (ty, crate::typed::TypedBindingKind::Let { mutable: false })
                 }
                 Lookup::Found(v) => {
                     let kind = Checker::value_kind_name(&v);
@@ -206,7 +235,10 @@ impl Checker {
                         vec!["only local bindings can be assigned".to_string()],
                         vec![],
                     );
-                    Ty::Error
+                    (
+                        Ty::Error,
+                        crate::typed::TypedBindingKind::Let { mutable: false },
+                    )
                 }
                 Lookup::Ambiguous => return None,
                 Lookup::Missing => {
@@ -223,13 +255,36 @@ impl Checker {
                 }
             }
         };
+        let mut steps: Vec<crate::typed::TypedPlaceStep> = Vec::new();
         for part in &target.parts[1..] {
             ty = self.resolve_ty(&ty);
             ty = match self.field_type(&ty, part) {
                 Some(t) => t,
                 None => return None,
             };
+            if self.typed_enabled {
+                let rt = self.resolve_ty(&ty);
+                steps.push(crate::typed::TypedPlaceStep {
+                    field: part.name.clone(),
+                    ty: rt,
+                });
+            }
         }
-        Some(self.resolve_ty(&ty))
+        let final_ty = self.resolve_ty(&ty);
+        if self.typed_enabled {
+            self.record_place(
+                &target.span,
+                crate::typed::TypedPlace {
+                    binding: crate::typed::TypedPlaceBinding {
+                        name: first.name.clone(),
+                        binding_kind,
+                    },
+                    parts: target.parts.iter().map(|p| p.name.clone()).collect(),
+                    steps,
+                    ty: final_ty.clone(),
+                },
+            );
+        }
+        Some(final_ty)
     }
 }

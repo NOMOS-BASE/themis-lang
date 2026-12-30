@@ -49,12 +49,14 @@ impl Checker {
                         );
                     }
                     for v in e.variants.iter() {
+                        let variant_symbol_id = self.item_symbol("variant", &v.name.span);
                         if self.register_value(&v.name, item_idx) {
                             self.local_mut().values.insert(
                                 v.name.name.clone(),
                                 ValueDef::Variant {
                                     enum_name: e.name.name.clone(),
                                     enum_symbol_id: enum_symbol_id.clone(),
+                                    symbol_id: variant_symbol_id,
                                     enum_generic_params: generic_param_infos(&e.generic_params),
                                     payload: vec![],
                                     payload_ast: v.payload.clone(),
@@ -80,12 +82,14 @@ impl Checker {
                 }
                 Item::Fn(f) => self.register_fn_placeholder(f, item_idx),
                 Item::Const(c) => {
+                    let symbol_id = self.item_symbol("const", &c.name.span);
                     if self.register_value(&c.name, item_idx) {
                         self.local_mut().values.insert(
                             c.name.name.clone(),
                             ValueDef::Const {
                                 ty: Ty::Error,
                                 span: c.name.span.clone(),
+                                symbol_id,
                             },
                         );
                     }
@@ -94,12 +98,14 @@ impl Checker {
                 Item::Export(exp) => match &exp.declaration {
                     Exportable::Fn(f) => self.register_fn_placeholder(f, item_idx),
                     Exportable::Const(c) => {
+                        let symbol_id = self.item_symbol("const", &c.name.span);
                         if self.register_value(&c.name, item_idx) {
                             self.local_mut().values.insert(
                                 c.name.name.clone(),
                                 ValueDef::Const {
                                     ty: Ty::Error,
                                     span: c.name.span.clone(),
+                                    symbol_id,
                                 },
                             );
                         }
@@ -118,6 +124,7 @@ impl Checker {
                 f.name.name.clone(),
                 ValueDef::Fn(FnInfo {
                     symbol_id,
+                    name: f.name.name.clone(),
                     generic_params: vec![],
                     params: vec![],
                     ret: Ty::Error,
@@ -403,11 +410,32 @@ impl Checker {
             .collect();
         let ret = self.resolve_type(&f.ret, &genv);
         let effects = crate::resolve::effects_to_vec(&f.effects);
+        self.record_fn_header(
+            &f.name.span,
+            crate::typed::TypedFunctionHeader {
+                symbol_id: symbol_id.clone(),
+                name: f.name.name.clone(),
+                generic_params: crate::typed::generic_params_from_ast(&f.generic_params),
+                effects: effects.clone(),
+                params: f
+                    .params
+                    .iter()
+                    .zip(params.iter())
+                    .map(|(p, ty)| crate::typed::TypedParam {
+                        modifier: crate::typed::param_modifier(&p.modifier),
+                        name: p.name.name.clone(),
+                        ty: ty.clone(),
+                    })
+                    .collect(),
+                ret: ret.clone(),
+            },
+        );
         self.mono.current = previous_mono;
         self.local_mut().values.insert(
             f.name.name.clone(),
             ValueDef::Fn(FnInfo {
                 symbol_id,
+                name: f.name.name.clone(),
                 generic_params: infos,
                 params,
                 ret,
@@ -419,11 +447,13 @@ impl Checker {
 
     fn resolve_const_signature(&mut self, c: &ConstDecl) {
         let ty = self.resolve_type(&c.ty, &Genv::default());
+        let symbol_id = self.item_symbol("const", &c.name.span);
         self.local_mut().values.insert(
             c.name.name.clone(),
             ValueDef::Const {
                 ty,
                 span: c.name.span.clone(),
+                symbol_id,
             },
         );
     }
@@ -460,6 +490,7 @@ impl Checker {
             impl_ordinal += 1;
             let impl_genv = self.build_genv(&decl.generic_params);
             let for_type = self.resolve_type(&decl.for_type, &impl_genv);
+            self.record_impl_for_type(&decl.span, for_type.clone());
             let trait_def: Option<TraitDef> =
                 match self.lookup_type(&decl.trait_name.name, &decl.trait_name.span) {
                     Lookup::Found(TypeDef::Trait(t)) => Some(t),
@@ -498,6 +529,7 @@ impl Checker {
             let mut resolved: Vec<(&FnDecl, Vec<Ty>, Ty, Vec<String>, Genv)> = Vec::new();
             for method in decl.items.iter() {
                 let method_symbol = self.item_symbol("fn", &method.name.span);
+                let header_symbol = method_symbol.clone();
                 let mut method_generics: Vec<String> = decl
                     .generic_params
                     .iter()
@@ -523,6 +555,31 @@ impl Checker {
                     .collect();
                 let ret = self.resolve_type(&method.ret, &method_genv);
                 let effects = crate::resolve::effects_to_vec(&method.effects);
+                let mut method_generic_params =
+                    crate::typed::generic_params_from_ast(&decl.generic_params);
+                method_generic_params.extend(crate::typed::generic_params_from_ast(
+                    &method.generic_params,
+                ));
+                self.record_fn_header(
+                    &method.name.span,
+                    crate::typed::TypedFunctionHeader {
+                        symbol_id: header_symbol,
+                        name: method.name.name.clone(),
+                        generic_params: method_generic_params,
+                        effects: effects.clone(),
+                        params: method
+                            .params
+                            .iter()
+                            .zip(params.iter())
+                            .map(|(p, ty)| crate::typed::TypedParam {
+                                modifier: crate::typed::param_modifier(&p.modifier),
+                                name: p.name.name.clone(),
+                                ty: ty.clone(),
+                            })
+                            .collect(),
+                        ret: ret.clone(),
+                    },
+                );
                 self.mono.current = previous_mono;
                 resolved.push((method, params, ret, effects, method_genv));
             }

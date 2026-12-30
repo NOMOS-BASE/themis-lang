@@ -152,37 +152,55 @@ impl Checker {
             ExprKind::Field { base, field } => self.check_field(base, field, &expr.span),
             ExprKind::Call { callee, args } => self.check_call(callee, args, &expr.span),
         };
-        if let Some(exp) = expected {
+        let result = if let Some(exp) = expected {
             if matches!(ty, Ty::Error) || matches!(exp, Ty::Error) {
-                return ty;
-            }
-            let exp_r = self.resolve_ty(exp);
-            match self.unify_ty(&ty, &exp_r) {
-                Ok(()) => self.resolve_ty(&ty),
-                Err(_) => {
-                    let actual = type_text(&self.resolve_ty(&ty));
-                    self.emit_one(
-                        on_mismatch,
-                        &expr.span,
-                        vec![type_text(&exp_r)],
-                        actual,
-                        "expected type and actual type must unify; V1 has no implicit conversion",
-                        Vec::new(),
-                    );
-                    self.resolve_ty(&ty)
+                ty
+            } else {
+                let exp_r = self.resolve_ty(exp);
+                match self.unify_ty(&ty, &exp_r) {
+                    Ok(()) => self.resolve_ty(&ty),
+                    Err(_) => {
+                        let actual = type_text(&self.resolve_ty(&ty));
+                        self.emit_one(
+                            on_mismatch,
+                            &expr.span,
+                            vec![type_text(&exp_r)],
+                            actual,
+                            "expected type and actual type must unify; V1 has no implicit conversion",
+                            Vec::new(),
+                        );
+                        self.resolve_ty(&ty)
+                    }
                 }
             }
         } else {
             self.resolve_ty(&ty)
-        }
+        };
+        self.record_expr_ty(&expr.span, result.clone());
+        result
     }
 
     fn check_ident_expr(&mut self, id: &Ident) -> Ty {
         if let Some(b) = self.lookup_local(&id.name) {
-            return b.ty;
+            let ty = b.ty.clone();
+            let target = crate::typed::TypedIdentTarget::Local {
+                name: id.name.clone(),
+                ty: ty.clone(),
+                binding_kind: crate::typed::map_local_kind(b.kind),
+            };
+            self.record_ident_target(&id.span, target);
+            return ty;
         }
         match self.lookup_value(&id.name, &id.span) {
-            Lookup::Found(ValueDef::Const { ty, .. }) => ty,
+            Lookup::Found(ValueDef::Const { ty, symbol_id, .. }) => {
+                let target = crate::typed::TypedIdentTarget::Const {
+                    name: id.name.clone(),
+                    symbol_id,
+                    ty: ty.clone(),
+                };
+                self.record_ident_target(&id.span, target);
+                ty
+            }
             Lookup::Found(ValueDef::Capability { .. }) => {
                 self.emit_one(
                     diag::C_UNKNOWN_NAME,
@@ -192,14 +210,26 @@ impl Checker {
                     "capability names are declarations usable only in grant and export, not value expressions",
                     Vec::new(),
                 );
+                self.record_ident_target(&id.span, crate::typed::TypedIdentTarget::Unresolved);
                 Ty::Error
             }
-            Lookup::Found(ValueDef::Fn(info)) => Ty::Fn {
-                params: info.params,
-                ret: Box::new(info.ret),
-            },
+            Lookup::Found(ValueDef::Fn(info)) => {
+                let ty = Ty::Fn {
+                    params: info.params.clone(),
+                    ret: Box::new(info.ret.clone()),
+                };
+                let target = crate::typed::TypedIdentTarget::Fn {
+                    name: id.name.clone(),
+                    symbol_id: info.symbol_id.clone(),
+                    ty: ty.clone(),
+                };
+                self.record_ident_target(&id.span, target);
+                ty
+            }
             Lookup::Found(ValueDef::Variant {
                 enum_name,
+                enum_symbol_id,
+                symbol_id,
                 enum_generic_params,
                 payload,
                 ..
@@ -217,19 +247,31 @@ impl Checker {
                         "a payload-carrying enum variant is constructed by calling it with its payload values",
                         Vec::new(),
                     );
+                    self.record_ident_target(&id.span, crate::typed::TypedIdentTarget::Unresolved);
                     Ty::Error
                 } else {
                     let args: Vec<Ty> = enum_generic_params
                         .iter()
                         .map(|_| self.fresh_var())
                         .collect();
+                    let target = crate::typed::TypedIdentTarget::Variant {
+                        enum_name: enum_name.clone(),
+                        enum_symbol_id,
+                        variant_symbol_id: symbol_id,
+                        variant_name: id.name.clone(),
+                        payload_types: Vec::new(),
+                    };
+                    self.record_ident_target(&id.span, target);
                     Ty::Enum {
                         name: enum_name,
                         args,
                     }
                 }
             }
-            Lookup::Ambiguous => Ty::Error,
+            Lookup::Ambiguous => {
+                self.record_ident_target(&id.span, crate::typed::TypedIdentTarget::Unresolved);
+                Ty::Error
+            }
             Lookup::Missing => {
                 self.emit_one(
                     diag::C_UNKNOWN_NAME,
@@ -239,6 +281,7 @@ impl Checker {
                     "name is not bound in any enclosing scope or the module value namespace",
                     Vec::new(),
                 );
+                self.record_ident_target(&id.span, crate::typed::TypedIdentTarget::Unresolved);
                 Ty::Error
             }
         }

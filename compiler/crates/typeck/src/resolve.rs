@@ -21,6 +21,7 @@ pub(crate) struct GenericParamInfo {
 #[derive(Debug, Clone)]
 pub(crate) struct FnInfo {
     pub symbol_id: String,
+    pub name: String,
     pub generic_params: Vec<GenericParamInfo>,
     pub params: Vec<Ty>,
     pub ret: Ty,
@@ -72,6 +73,7 @@ pub(crate) enum ValueDef {
     Const {
         ty: Ty,
         span: Span,
+        symbol_id: String,
     },
     Capability {
         span: Span,
@@ -79,6 +81,7 @@ pub(crate) enum ValueDef {
     Variant {
         enum_name: String,
         enum_symbol_id: String,
+        symbol_id: String,
         enum_generic_params: Vec<GenericParamInfo>,
         payload: Vec<Ty>,
         payload_ast: Vec<Type>,

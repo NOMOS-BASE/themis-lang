@@ -18,6 +18,7 @@ impl Checker {
                 Lookup::Found(ValueDef::Variant {
                     enum_name,
                     enum_symbol_id,
+                    symbol_id,
                     enum_generic_params,
                     payload,
                     ..
@@ -36,17 +37,80 @@ impl Checker {
                         }
                         return Ty::Error;
                     }
-                    return self.check_variant_call(
+                    let result = self.check_variant_call(
                         &enum_name,
                         &enum_symbol_id,
+                        &symbol_id,
                         &enum_generic_params,
                         &payload,
                         args,
                         span,
+                        &id.name,
                     );
+                    let key = crate::typed::key_for(self.module_idx, span);
+                    let recorded = self.typed.call_targets.get(&key).cloned();
+                    if let Some(crate::typed::TypedCallTarget::Variant {
+                        payload_types, ret, ..
+                    }) = recorded
+                    {
+                        let fn_ty = Ty::Fn {
+                            params: payload_types.clone(),
+                            ret: Box::new(ret),
+                        };
+                        self.record_expr_ty(&callee.span, fn_ty);
+                        self.record_ident_target(
+                            &callee.span,
+                            crate::typed::TypedIdentTarget::Variant {
+                                enum_name: enum_name.clone(),
+                                enum_symbol_id: enum_symbol_id.clone(),
+                                variant_symbol_id: symbol_id.clone(),
+                                variant_name: id.name.clone(),
+                                payload_types,
+                            },
+                        );
+                    } else {
+                        let fallback = self.resolve_ty(&result);
+                        self.record_expr_ty(&callee.span, fallback);
+                    }
+                    return result;
                 }
                 Lookup::Found(ValueDef::Fn(info)) => {
-                    return self.check_named_call(&info, args, span)
+                    let result = self.check_named_call(&info, args, span);
+                    let key = crate::typed::key_for(self.module_idx, span);
+                    let recorded = self.typed.call_targets.get(&key).cloned();
+                    if let Some(crate::typed::TypedCallTarget::Fn {
+                        param_types, ret, ..
+                    }) = recorded
+                    {
+                        let fn_ty = Ty::Fn {
+                            params: param_types,
+                            ret: Box::new(ret),
+                        };
+                        self.record_expr_ty(&callee.span, fn_ty.clone());
+                        self.record_ident_target(
+                            &callee.span,
+                            crate::typed::TypedIdentTarget::Fn {
+                                name: id.name.clone(),
+                                symbol_id: info.symbol_id.clone(),
+                                ty: fn_ty,
+                            },
+                        );
+                    } else {
+                        let fn_ty = Ty::Fn {
+                            params: info.params.clone(),
+                            ret: Box::new(info.ret.clone()),
+                        };
+                        self.record_expr_ty(&callee.span, fn_ty.clone());
+                        self.record_ident_target(
+                            &callee.span,
+                            crate::typed::TypedIdentTarget::Fn {
+                                name: id.name.clone(),
+                                symbol_id: info.symbol_id.clone(),
+                                ty: fn_ty,
+                            },
+                        );
+                    }
+                    return result;
                 }
                 Lookup::Ambiguous => {
                     for a in args {
@@ -201,6 +265,28 @@ impl Checker {
             );
             return Ty::Error;
         }
+        let type_args: Vec<Ty> = info
+            .generic_params
+            .iter()
+            .map(|param| {
+                subst_map
+                    .iter()
+                    .find(|(key, _)| key == &param.name)
+                    .map(|(_, value)| self.resolve_ty(value))
+                    .unwrap_or(Ty::Error)
+            })
+            .collect();
+        let param_types: Vec<Ty> = params.iter().map(|param| self.resolve_ty(param)).collect();
+        self.record_call_target(
+            span,
+            crate::typed::TypedCallTarget::Fn {
+                symbol_id: info.symbol_id.clone(),
+                name: info.name.clone(),
+                type_args,
+                param_types,
+                ret: rr.clone(),
+            },
+        );
         rr
     }
 
@@ -229,7 +315,16 @@ impl Checker {
             let pr = self.resolve_ty(param);
             self.resolve_arg_for_param(arg, &pr);
         }
-        self.resolve_ty(ret)
+        let resolved_ret = self.resolve_ty(ret);
+        let param_types: Vec<Ty> = params.iter().map(|param| self.resolve_ty(param)).collect();
+        self.record_call_target(
+            span,
+            crate::typed::TypedCallTarget::Indirect {
+                param_types,
+                ret: resolved_ret.clone(),
+            },
+        );
+        resolved_ret
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -237,10 +332,12 @@ impl Checker {
         &mut self,
         enum_name: &str,
         enum_symbol_id: &str,
+        variant_symbol_id: &str,
         enum_generic_params: &[GenericParamInfo],
         payload: &[Ty],
         args: &[Expr],
         span: &Span,
+        variant_name: &str,
     ) -> Ty {
         let subst_map: Vec<(String, Ty)> = enum_generic_params
             .iter()
@@ -290,6 +387,25 @@ impl Checker {
         if resolved {
             self.record_mono_edge(enum_symbol_id.to_string(), false, resolved_enum_args, span);
         }
+        let final_enum_args: Vec<Ty> = enum_args.iter().map(|ty| self.resolve_ty(ty)).collect();
+        let final_payload_types: Vec<Ty> =
+            payload_tys.iter().map(|ty| self.resolve_ty(ty)).collect();
+        let ret = Ty::Enum {
+            name: enum_name.to_string(),
+            args: final_enum_args.clone(),
+        };
+        self.record_call_target(
+            span,
+            crate::typed::TypedCallTarget::Variant {
+                enum_symbol_id: enum_symbol_id.to_string(),
+                enum_name: enum_name.to_string(),
+                variant_symbol_id: variant_symbol_id.to_string(),
+                variant_name: variant_name.to_string(),
+                enum_type_args: final_enum_args,
+                payload_types: final_payload_types,
+                ret,
+            },
+        );
         Ty::Enum {
             name: enum_name.to_string(),
             args: enum_args,
