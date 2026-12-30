@@ -4,7 +4,7 @@
 
 Runs every fixture under tests/ownership/<group>/<name>/:
 
-- checks the compact switch first (CDK) output codes;
+- checks the themis-check JSON output codes and schema;
 - checks the schema version and every diagnostic code/category against
   spec/diagnostics/registry.json (DR-LDS-D12);
 - for fixtures that request lowering, runs themis-lower --json twice, checks

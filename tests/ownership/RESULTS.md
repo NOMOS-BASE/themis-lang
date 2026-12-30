@@ -121,7 +121,7 @@ tests/effects; here `region_alloc_borrow`, `scope_checkpoint_join`,
 `run` function coverage `{effects: present, capabilities: absent,
 obligations: proven}`.
 
-## Limitations and compact gaps
+## Limitations and gaps
 
 - `positive/region_alloc_borrow` is checked but not lowered: the lowerer
   emits `borrow rr` with the region block handle `rr`, and the TIR validator
