@@ -10,7 +10,8 @@
 //! is one module named `main`; an object `{"files": {"main": ..., "lib": ...}}`
 //! is a T4 multi-file task and every file is parsed in sorted key order).
 //!
-//! `--json` prints one line `{"ok":..,"diagnostics":[..],"symbols":[..]}`.
+//! `--json` prints one line
+//! `{"ok":..,"schema_version":..,"diagnostics":[..],"symbols":[..]}`.
 //! `--check` makes the exit code 0 when every module parsed and 1 otherwise;
 //! without `--check` the exit code is 0 for any completed parse.
 //!
@@ -28,7 +29,10 @@ use std::io::{self, Read};
 use std::process::exit;
 
 use themis_parser::json::stringify as stringify_json;
-use themis_parser::{canonical_text, parse_json, parse_module, symbols_to_json, Json, ParseResult};
+use themis_parser::{
+    canonical_text, parse_json, parse_module, symbols_to_json, Json, ParseResult,
+    DIAGNOSTIC_SCHEMA_VERSION,
+};
 
 const HELP: &str = "usage: themis-parse [--json] [--check] [--canonical] [FILE|-]";
 
@@ -158,6 +162,10 @@ fn parse_c2(c2: &Json) -> Vec<(String, ParseResult)> {
 fn json_output(ok: bool, results: &[(String, ParseResult)], canonical: bool) -> String {
     let mut out = String::from("{\"ok\":");
     out.push_str(if ok { "true" } else { "false" });
+    out.push_str(",\"schema_version\":");
+    out.push_str(&stringify_json(&Json::Str(
+        DIAGNOSTIC_SCHEMA_VERSION.to_string(),
+    )));
     out.push_str(",\"diagnostics\":[");
     let mut first = true;
     for (_, result) in results {

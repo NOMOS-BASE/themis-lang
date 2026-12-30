@@ -69,6 +69,10 @@ fn cli_canonical_json_field_single_module() {
     let json = parse_json(text.trim()).expect("valid JSON output");
     assert_eq!(json.get("ok").and_then(|value| value.as_bool()), Some(true));
     assert_eq!(
+        json.get("schema_version").and_then(|value| value.as_str()),
+        Some("1.1")
+    );
+    assert_eq!(
         json.get("canonical").and_then(|value| value.as_str()),
         Some(golden[0].source.as_str())
     );
@@ -80,7 +84,40 @@ fn cli_canonical_json_field_single_module() {
         .expect("run themis-parse");
     let text = String::from_utf8(output.stdout).unwrap();
     let json = parse_json(text.trim()).expect("valid JSON output");
+    assert_eq!(
+        json.get("schema_version").and_then(|value| value.as_str()),
+        Some("1.1")
+    );
     assert!(json.get("canonical").is_none());
+}
+
+#[test]
+fn cli_json_invalid_source_reports_schema_version() {
+    let mut child = Command::new(bin())
+        .arg("--json")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn themis-parse");
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(b"module M do fn ( end\n")
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).unwrap();
+    let json = parse_json(text.trim()).expect("valid JSON output");
+    assert_eq!(
+        json.get("ok").and_then(|value| value.as_bool()),
+        Some(false)
+    );
+    assert_eq!(
+        json.get("schema_version").and_then(|value| value.as_str()),
+        Some("1.1")
+    );
 }
 
 #[test]

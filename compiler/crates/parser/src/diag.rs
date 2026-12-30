@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use themis_lexer::{rendered_text, Diagnostic, Remediation, RemediationSpan, Span};
+use themis_lexer::{
+    rendered_text, Diagnostic, Remediation, RemediationSpan, Span, DIAGNOSTIC_SCHEMA_VERSION,
+};
 
 pub(crate) const CONSTRAINT_GRAMMAR: &str = "grammar C2 kw-record-delimited";
 
@@ -60,7 +62,7 @@ pub(crate) fn make_diagnostic(
 ) -> Diagnostic {
     let rendered = rendered_text(code, &span, &expected, &actual);
     Diagnostic {
-        schema_version: "1.1".to_string(),
+        schema_version: DIAGNOSTIC_SCHEMA_VERSION.to_string(),
         code: code.to_string(),
         severity: "error".to_string(),
         category: "syntax".to_string(),
