@@ -171,6 +171,13 @@ pub enum TypedExprExt {
         runtime_check_id: String,
         path_id: String,
     },
+    /// Stage B capability attenuation kept from the AST (DR-LDS-O13):
+    /// `attenuate PARENT { rights }`.
+    Attenuate {
+        parent: String,
+        capability: String,
+        rights: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -927,6 +934,12 @@ impl Checker {
 
         let mut declarations: Vec<TypedDeclaration> = Vec::new();
         for item in &module.items {
+            // Stage B: a `low_level` block is a module-level marker (TIR
+            // `module.low_level: true`); the checker does not type its inner
+            // items, so the typed declaration stream skips the block itself.
+            if matches!(item, Item::LowLevel { .. }) {
+                continue;
+            }
             let (symbol_id, name, span, kind) = match item {
                 Item::Record(r) => {
                     let symbol_id = self.symbol_for(module_idx, "record", &r.name.span);
@@ -1070,12 +1083,7 @@ impl Checker {
                         TypedDeclarationKind::Fn { function_index },
                     )
                 }
-                Item::LowLevel { span, .. } => (
-                    String::new(),
-                    String::new(),
-                    span.clone(),
-                    TypedDeclarationKind::Capability,
-                ),
+                Item::LowLevel { .. } => unreachable!("low_level blocks are skipped above"),
                 Item::Export(exp) => {
                     let (version, kind, symbol_id, name, function_index, inner) =
                         match &exp.declaration {
@@ -1817,7 +1825,17 @@ impl Checker {
                     path_id: format!("p.panic.{}", span.start_byte),
                 })
             }
-            Some(themis_parser::ExprExt::Attenuate { .. }) | None => None,
+            Some(themis_parser::ExprExt::Attenuate { capability, rights }) => {
+                Some(TypedExprExt::Attenuate {
+                    parent: capability.name.clone(),
+                    capability: crate::ty::capability_name_of(&ty).unwrap_or_default(),
+                    rights: rights
+                        .iter()
+                        .map(|right| right.as_str().to_string())
+                        .collect(),
+                })
+            }
+            None => None,
         };
         TypedExpr {
             ty,

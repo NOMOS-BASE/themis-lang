@@ -153,6 +153,22 @@ fn render_type(ty: &Value) -> Result<String, String> {
         "bytes" => Ok("Bytes".to_string()),
         "unit" => Ok("Unit".to_string()),
         "allocator" => Ok("Allocator".to_string()),
+        "region" => Ok("Region".to_string()),
+        "arena" => Ok("Arena".to_string()),
+        "capability" => {
+            let name = str_field(ty, "name", "capability type")?;
+            require_ident(&name, "capability type")?;
+            Ok(format!("capability {}", name))
+        }
+        "result" => Ok(format!(
+            "Result <{}, {}>",
+            render_type(object_field(ty, "ok", "result type")?)?,
+            render_type(object_field(ty, "error", "result type")?)?
+        )),
+        "option" => Ok(format!(
+            "Option <{}>",
+            render_type(object_field(ty, "element", "option type")?)?
+        )),
         "record" => {
             if ty.get("name").is_some() || ty.get("args").is_some() {
                 let name = str_field(ty, "name", "record type")?;
@@ -356,6 +372,8 @@ struct ModuleData {
     module_id: String,
     generation_id: String,
     aliasing: String,
+    termination: Option<String>,
+    low_level: bool,
     declarations: Vec<Value>,
     exports: Vec<ExportInfo>,
     functions: Vec<FunctionData>,
@@ -390,6 +408,7 @@ struct RegionData {
     policy: Option<String>,
     timeout: Option<(i64, String)>,
     cancel_token: Option<String>,
+    parent_scope: Option<String>,
     blocks: Vec<BlockData>,
 }
 
@@ -430,6 +449,23 @@ impl ModuleData {
                 aliasing
             ));
         }
+        let termination = match module.get("termination") {
+            None => None,
+            Some(value) => {
+                let text = value
+                    .as_str()
+                    .ok_or_else(|| "module termination must be a string".to_string())?;
+                if !matches!(text, "abort" | "unwind") {
+                    return Err(format!("unknown module termination {:?}", text));
+                }
+                Some(text.to_string())
+            }
+        };
+        let low_level = match module.get("low_level") {
+            None => false,
+            Some(Value::Bool(flag)) => *flag,
+            Some(_) => return Err("module low_level must be a boolean".to_string()),
+        };
         let declarations = array_field(module, "declarations", "module")?.clone();
         let functions_value = array_field(module, "functions", "module")?;
         let mut functions = Vec::new();
@@ -516,6 +552,8 @@ impl ModuleData {
             module_id,
             generation_id,
             aliasing,
+            termination,
+            low_level,
             declarations,
             exports,
             functions,
@@ -528,12 +566,17 @@ impl ModuleData {
 
     fn print(&self) -> Result<String, String> {
         let mut lines = Vec::new();
+        let termination = match &self.termination {
+            Some(value) => format!(" termination {}", value),
+            None => String::new(),
+        };
         lines.push(format!(
-            "module {} id {} generation {} aliasing {} do",
+            "module {} id {} generation {} aliasing {}{} do",
             self.module_name,
             render_string_literal(&self.module_id),
             self.generation_id,
-            self.aliasing
+            self.aliasing,
+            termination
         ));
         let mut export_map: HashMap<(String, String), &ExportInfo> = HashMap::new();
         for export in &self.exports {
@@ -605,6 +648,15 @@ impl ModuleData {
                     index += 1 + method_ids.len();
                 }
                 "capability" => {
+                    let class = match decl.get("class") {
+                        Some(value) => {
+                            let text = value
+                                .as_str()
+                                .ok_or_else(|| "capability class must be a string".to_string())?;
+                            format!(" {}", text)
+                        }
+                        None => String::new(),
+                    };
                     let key = ("capability".to_string(), symbol_id.clone());
                     if let Some(export) = export_map.get(&key) {
                         if export.export_name != name {
@@ -616,18 +668,26 @@ impl ModuleData {
                         matched_exports.insert(key.clone());
                         export_order.push(key);
                         lines.push(format!(
-                            "export version {} capability {}",
-                            export.version, name
+                            "export version {} capability {}{}",
+                            export.version, name, class
                         ));
                     } else {
-                        lines.push(format!("capability {}", name));
+                        lines.push(format!("capability {}{}", name, class));
                     }
                     index += 1;
                 }
                 "grant" => {
                     let capability = str_field(decl, "capability", "grant declaration")?;
                     let boundary = str_field(decl, "boundary", "grant declaration")?;
-                    lines.push(format!("grant {} at boundary {}", capability, boundary));
+                    let audit = match decl.get("audit") {
+                        Some(Value::Bool(true)) => " audit",
+                        Some(Value::Bool(false)) | None => "",
+                        Some(_) => return Err("grant audit must be a boolean".to_string()),
+                    };
+                    lines.push(format!(
+                        "grant {} at boundary {}{}",
+                        capability, boundary, audit
+                    ));
                     index += 1;
                 }
                 "const" => {
@@ -730,6 +790,10 @@ impl ModuleData {
             .collect();
         if expected_fn_order != fn_decl_order {
             return Err("function order does not match fn declaration order".to_string());
+        }
+        if self.low_level {
+            lines.push("low_level do".to_string());
+            lines.push("end".to_string());
         }
         lines.push("end".to_string());
         Ok(format!("{}\n", lines.join("\n")))
@@ -1076,6 +1140,15 @@ impl FunctionData {
                 ),
                 None => None,
             };
+            let parent_scope = match region_value.get("parent_scope") {
+                Some(value) => Some(
+                    value
+                        .as_str()
+                        .ok_or_else(|| "region parent_scope must be a string".to_string())?
+                        .to_string(),
+                ),
+                None => None,
+            };
             let block_values = array_field(region_value, "blocks", "region")?;
             if block_values.is_empty() {
                 return Err(format!("region {} has no blocks", region_id));
@@ -1133,6 +1206,7 @@ impl FunctionData {
                 policy,
                 timeout,
                 cancel_token,
+                parent_scope,
                 blocks,
             });
         }
@@ -1157,7 +1231,7 @@ impl FunctionData {
         }
         for region in &regions {
             match region.kind.as_str() {
-                "function_body" | "scope" | "region_alloc" => {}
+                "function_body" | "scope" | "region_alloc" | "arena" | "task" => {}
                 other => {
                     return Err(format!(
                         "function {} region kind {:?} cannot be reconstructed",
@@ -1217,7 +1291,25 @@ fn instruction_uses(instr: &Value) -> Result<Vec<String>, String> {
     let kind = kind_of(instr, "instruction")?;
     let mut out = Vec::new();
     match kind.as_str() {
-        "const" | "const_ref" | "region_alloc" | "unsupported_construct" | "scope_join" => {}
+        "const"
+        | "const_ref"
+        | "region_alloc"
+        | "unsupported_construct"
+        | "scope_join"
+        | "task_spawn"
+        | "task_join"
+        | "capability_grant"
+        | "capability_revoke"
+        | "none" => {}
+        "ok" | "err" | "some" => out.push(str_field(instr, "value", "carrier instruction")?),
+        "convert" | "propagate" | "panic" => {
+            out.push(str_field(instr, "operand", "carrier instruction")?)
+        }
+        "capability_derive" => {
+            out.push(str_field(instr, "parent", "capability_derive instruction")?)
+        }
+        "cancel" => {}
+        "alloc" => {}
         "let" => out.push(str_field(instr, "value", "let instruction")?),
         "binop" => {
             for operand in array_field(instr, "operands", "binop instruction")? {
@@ -1626,6 +1718,7 @@ impl<'a> FunctionPrinter<'a> {
                             target_policy,
                             target_timeout,
                             target_cancel,
+                            target_parent_scope,
                         ) = {
                             let region = self.function.region(target_region_idx)?;
                             (
@@ -1636,6 +1729,7 @@ impl<'a> FunctionPrinter<'a> {
                                 region.policy.clone(),
                                 region.timeout.clone(),
                                 region.cancel_token.clone(),
+                                region.parent_scope.clone(),
                             )
                         };
                         if target != target_first {
@@ -1726,16 +1820,21 @@ impl<'a> FunctionPrinter<'a> {
                                 current = continuation_id;
                                 continue;
                             }
-                            "region_alloc" => {
+                            "region_alloc" | "arena" => {
                                 let name = target_name.ok_or_else(|| {
-                                    format!("region_alloc region {} has no name", target_region_idx)
-                                })?;
-                                let allocator = target_allocator.ok_or_else(|| {
                                     format!(
-                                        "region_alloc region {} has no allocator",
-                                        target_region_idx
+                                        "{} region {} has no name",
+                                        target_kind, target_region_idx
                                     )
                                 })?;
+                                require_ident(&name, "region name")?;
+                                let allocator = target_allocator.ok_or_else(|| {
+                                    format!(
+                                        "{} region {} has no allocator",
+                                        target_kind, target_region_idx
+                                    )
+                                })?;
+                                require_ident(&allocator, "region allocator")?;
                                 let mut alloc_ids = Vec::new();
                                 for instruction in &snap.instructions {
                                     if kind_of(instruction, "instruction")? == "region_alloc" {
@@ -1758,16 +1857,56 @@ impl<'a> FunctionPrinter<'a> {
                                         }
                                     }
                                 }
-                                if alloc_ids.len() != 1 {
+                                if target_kind == "region_alloc" {
+                                    if alloc_ids.len() != 1 {
+                                        return Err(format!(
+                                            "block {} has {} matching region_alloc instructions for region {}",
+                                            current,
+                                            alloc_ids.len(),
+                                            name
+                                        ));
+                                    }
+                                    self.mark_consumed(&alloc_ids[0])?;
+                                } else if !alloc_ids.is_empty() {
                                     return Err(format!(
-                                        "block {} has {} matching region_alloc instructions for region {}",
-                                        current,
-                                        alloc_ids.len(),
+                                        "arena region {} has unexpected region_alloc instructions",
                                         name
                                     ));
                                 }
-                                self.mark_consumed(&alloc_ids[0])?;
-                                self.push_line(format!("region {} alloc {} do", name, allocator));
+                                let keyword = if target_kind == "arena" {
+                                    "arena"
+                                } else {
+                                    "region"
+                                };
+                                self.push_line(format!(
+                                    "{} {} alloc {} do",
+                                    keyword, name, allocator
+                                ));
+                                self.depth += 1;
+                                self.scopes.push(HashMap::new());
+                                let mut body_ctx = ctx.clone();
+                                self.emit_body_sequence(
+                                    target_region_idx,
+                                    &target,
+                                    Some(&continuation_id),
+                                    &mut body_ctx,
+                                    region_idx,
+                                )?;
+                                self.scopes.pop();
+                                self.depth -= 1;
+                                self.push_line("end".to_string());
+                                current = continuation_id;
+                                continue;
+                            }
+                            "task" => {
+                                let name = target_name.ok_or_else(|| {
+                                    format!("task region {} has no name", target_region_idx)
+                                })?;
+                                require_ident(&name, "task name")?;
+                                if let Some(parent) = &target_parent_scope {
+                                    require_ident(parent, "task parent_scope")?;
+                                }
+                                self.push_line(format!("task {} do", name));
                                 self.depth += 1;
                                 self.scopes.push(HashMap::new());
                                 let mut body_ctx = ctx.clone();
@@ -1860,7 +1999,15 @@ impl<'a> FunctionPrinter<'a> {
         match kind.as_str() {
             "let" => self.emit_let(instruction, ctx, outer_region),
             "region_alloc" => Ok(()),
-            "scope_join" => {
+            "cancel" => {
+                self.mark_consumed(&id)?;
+                let token = str_field(instruction, "token", "cancel instruction")?;
+                require_ident(&token, "cancel token")?;
+                self.push_line(format!("checkpoint {}", token));
+                Ok(())
+            }
+            "scope_join" | "task_spawn" | "task_join" | "capability_grant"
+            | "capability_revoke" => {
                 if !self.consumed_instrs.contains(&id) {
                     self.mark_consumed(&id)?;
                 }
@@ -1960,18 +2107,27 @@ impl<'a> FunctionPrinter<'a> {
             },
             Some("unary") | Some("move") | Some("borrow") => 6,
             Some("field") => 7,
+            Some("propagate") => 7,
             Some("const")
             | Some("tuple")
             | Some("record_literal")
             | Some("array_literal")
             | Some("variant")
+            | Some("ok")
+            | Some("err")
+            | Some("some")
+            | Some("none")
             | Some("call")
             | Some("const_ref")
             | Some("load_atomic")
             | Some("store_atomic")
             | Some("cas")
             | Some("dispatch")
+            | Some("convert")
+            | Some("capability_derive")
+            | Some("alloc")
             | Some("atomic") => 8,
+            Some("panic") => 6,
             _ => 0,
         }
     }
@@ -2201,6 +2357,55 @@ impl<'a> FunctionPrinter<'a> {
                     parts.push(self.expr_for_value(&argument_id, ctx)?);
                 }
                 Ok(format!("dispatch {}({})", callee, parts.join(", ")))
+            }
+            "ok" | "err" | "some" => {
+                let value = str_field(&instruction, "value", "carrier instruction")?;
+                let payload = self.expr_for_value(&value, ctx)?;
+                Ok(format!("{}({})", kind, payload))
+            }
+            "none" => Ok("none".to_string()),
+            "convert" => {
+                let operand = str_field(&instruction, "operand", "convert instruction")?;
+                let operand_expr = self.expr_for_value(&operand, ctx)?;
+                let target = object_field(&instruction, "type", "convert instruction")?;
+                Ok(format!(
+                    "convert_to {} ({})",
+                    render_type(target)?,
+                    operand_expr
+                ))
+            }
+            "propagate" => {
+                let operand = str_field(&instruction, "operand", "propagate instruction")?;
+                let operand_expr = self.expr_for_value(&operand, ctx)?;
+                let operand_expr = self.parens_for_lower(&operand, ctx, operand_expr, 8);
+                Ok(format!("{} propagate", operand_expr))
+            }
+            "panic" => {
+                let class = str_field(&instruction, "class", "panic instruction")?;
+                let operand = str_field(&instruction, "operand", "panic instruction")?;
+                let operand_expr = self.expr_for_value(&operand, ctx)?;
+                Ok(format!("panic {} {}", class, operand_expr))
+            }
+            "capability_derive" => {
+                let parent = str_field(&instruction, "parent", "capability_derive instruction")?;
+                let rights = string_array_field(&instruction, "rights", "capability_derive")?;
+                let parent_expr = self.expr_for_value(&parent, ctx)?;
+                Ok(format!(
+                    "attenuate {} {{ {} }}",
+                    parent_expr,
+                    rights.join(", ")
+                ))
+            }
+            "alloc" => {
+                let allocator = str_field(&instruction, "allocator", "alloc instruction")?;
+                let ty = object_field(&instruction, "type", "alloc instruction")?;
+                Ok(format!("alloc {} {}", allocator, render_type(ty)?))
+            }
+            "cancel" | "task_spawn" | "task_join" | "capability_grant" | "capability_revoke" => {
+                Err(format!(
+                    "instruction {} of kind {:?} is not an expression",
+                    id, kind
+                ))
             }
             "let" => Err(format!(
                 "let instruction {} was not bound as a statement",

@@ -2499,3 +2499,518 @@ fn tir_to_ans_rejects_negative_int_pattern_as_unrecognized() {
         error
     );
 }
+
+// ---------------------------------------------------------------------------
+// Stage B (B4b): lower/print round trips on the typed Stage B model
+// ---------------------------------------------------------------------------
+
+fn instruction_of_kind<'a>(function: &'a Value, kind: &str) -> &'a Value {
+    for region in function
+        .get("regions")
+        .and_then(Value::as_array)
+        .expect("regions")
+    {
+        for block in blocks(region) {
+            for instruction in instructions(block) {
+                if instruction.get("kind").and_then(Value::as_str) == Some(kind) {
+                    return instruction;
+                }
+            }
+        }
+    }
+    panic!("no instruction of kind {:?}", kind);
+}
+
+fn module_value(document: &Value) -> &Value {
+    document.get("module").expect("module")
+}
+
+#[test]
+fn result_constructors_and_types_lower() {
+    let outcome = assert_ok(
+        r#"  fn f (x: Int) -> Result <Int, Text> effects none do
+    let a: Result <Int, Text> = ok(x)
+    let b: Result <Int, Text> = err("bad")
+    ret a
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let kinds = instruction_kinds(f);
+    assert!(kinds.contains(&"ok".to_string()));
+    assert!(kinds.contains(&"err".to_string()));
+    let sig = f.get("signature").expect("signature");
+    assert_eq!(
+        sig.get("result")
+            .and_then(|r| r.get("kind"))
+            .and_then(Value::as_str),
+        Some("result")
+    );
+}
+
+#[test]
+fn option_constructors_and_none_lower() {
+    let outcome = assert_ok(
+        r#"  fn f (x: Int) -> Option <Int> effects none do
+    let a: Option <Int> = some(x)
+    let b: Option <Int> = none
+    ret a
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let kinds = instruction_kinds(f);
+    assert!(kinds.contains(&"some".to_string()));
+    assert!(kinds.contains(&"none".to_string()));
+}
+
+#[test]
+fn propagate_result_emits_relation_and_round_trips() {
+    let printed = assert_round_trip(
+        r#"  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  impl Convert for Text do
+    fn convert_err () -> Text effects none do
+      ret "e"
+    end
+  end
+  fn forward (res: Result <Int, Text>) -> Result <Int, Text> effects none do
+    ret ok(res propagate)
+  end"#,
+    );
+    assert!(printed.contains("res propagate"));
+    let source = module(
+        r#"  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  impl Convert for Text do
+    fn convert_err () -> Text effects none do
+      ret "e"
+    end
+  end
+  fn forward (res: Result <Int, Text>) -> Result <Int, Text> effects none do
+    ret ok(res propagate)
+  end"#,
+    );
+    let outcome = lower_source("test.themis", &source, Some("test:case"));
+    let document = outcome.tir.as_ref().expect("tir");
+    let forward = functions(document)
+        .iter()
+        .find(|f| f.get("display_name").and_then(Value::as_str) == Some("forward"))
+        .expect("forward");
+    let propagate = instruction_of_kind(forward, "propagate");
+    assert_eq!(
+        propagate
+            .get("conversion_relation_id")
+            .and_then(Value::as_str),
+        Some("rel_Text_Text")
+    );
+    let relations = module_value(document)
+        .get("conversion_relations")
+        .and_then(Value::as_array)
+        .expect("conversion_relations");
+    assert!(relations
+        .iter()
+        .any(|r| r.get("id").and_then(Value::as_str) == Some("rel_Text_Text")));
+}
+
+#[test]
+fn propagate_option_synthesizes_relation_and_round_trips() {
+    let printed = assert_round_trip(
+        r#"  fn opt_forward (opt: Option <Int>) -> Option <Int> effects none do
+    let v: Int = opt propagate
+    ret some(v)
+  end"#,
+    );
+    assert!(printed.contains("opt propagate"));
+    let source = module(
+        r#"  fn opt_forward (opt: Option <Int>) -> Option <Int> effects none do
+    let v: Int = opt propagate
+    ret some(v)
+  end"#,
+    );
+    let outcome = lower_source("test.themis", &source, Some("test:case"));
+    let document = outcome.tir.as_ref().expect("tir");
+    let propagate = instruction_of_kind(&functions(document)[0], "propagate");
+    assert_eq!(
+        propagate
+            .get("conversion_relation_id")
+            .and_then(Value::as_str),
+        Some("rel_option_i64")
+    );
+    let relations = module_value(document)
+        .get("conversion_relations")
+        .and_then(Value::as_array)
+        .expect("conversion_relations");
+    assert!(relations
+        .iter()
+        .any(|r| r.get("id").and_then(Value::as_str) == Some("rel_option_i64")));
+}
+
+#[test]
+fn convert_to_emits_convert_instruction_and_round_trips() {
+    let items = r#"  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  impl Convert for Text do
+    fn convert_err () -> Text effects none do
+      ret "e"
+    end
+  end
+  fn to_text (msg: Text) -> Result <Int, Text> effects none do
+    ret err(convert_to Text (msg))
+  end"#;
+    let printed = assert_round_trip(items);
+    assert!(printed.contains("convert_to Text (msg)"));
+    let source = module(items);
+    let outcome = lower_source("test.themis", &source, Some("test:case"));
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = functions(document)
+        .iter()
+        .find(|f| f.get("display_name").and_then(Value::as_str) == Some("to_text"))
+        .expect("to_text");
+    let convert = instruction_of_kind(f, "convert");
+    assert_eq!(
+        convert
+            .get("conversion_relation_id")
+            .and_then(Value::as_str),
+        Some("rel_Text_Text")
+    );
+}
+
+#[test]
+fn panic_emits_runtime_check_and_termination_and_round_trips() {
+    let items = r#"  fn boom (flag: Bool) -> Unit effects none do
+    ret panic resource_exhaustion flag
+  end"#;
+    let printed = assert_round_trip(items);
+    assert!(printed.contains("panic resource_exhaustion flag"));
+    let source = module(items);
+    let outcome = lower_source("test.themis", &source, Some("test:case"));
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let panic = instruction_of_kind(f, "panic");
+    assert_eq!(
+        panic.get("class").and_then(Value::as_str),
+        Some("resource_exhaustion")
+    );
+    assert_eq!(
+        panic.get("termination").and_then(Value::as_str),
+        Some("abort")
+    );
+    let check_id = panic
+        .get("runtime_check_id")
+        .and_then(Value::as_str)
+        .expect("runtime_check_id");
+    let checks = module_value(document)
+        .get("runtime_checks")
+        .and_then(Value::as_array)
+        .expect("runtime_checks");
+    assert!(checks
+        .iter()
+        .any(|c| c.get("check_id").and_then(Value::as_str) == Some(check_id)));
+    let ids = f
+        .get("runtime_check_ids")
+        .and_then(Value::as_array)
+        .expect("runtime_check_ids");
+    assert!(ids.iter().any(|id| id.as_str() == Some(check_id)));
+}
+
+#[test]
+fn capability_class_grant_audit_and_attenuate_round_trip() {
+    let items = r#"  capability net network
+  grant net at boundary entry_main audit
+  export version 1 fn entry (grant c: capability net) -> capability net effects network do
+    ret c
+  end
+  fn narrow (c: capability net) -> capability net effects network do
+    let local: capability net = attenuate c { read, call }
+    ret local
+  end"#;
+    let printed = assert_round_trip(items);
+    assert!(printed.contains("capability net network"));
+    assert!(printed.contains("grant net at boundary entry_main audit"));
+    assert!(printed.contains("attenuate c { read, call }"));
+    let source = module(items);
+    let outcome = lower_source("test.themis", &source, Some("test:case"));
+    let document = outcome.tir.as_ref().expect("tir");
+    let decls = module_value(document)
+        .get("declarations")
+        .and_then(Value::as_array)
+        .expect("declarations");
+    let capability = decls
+        .iter()
+        .find(|d| d.get("kind").and_then(Value::as_str) == Some("capability"))
+        .expect("capability declaration");
+    assert_eq!(
+        capability.get("class").and_then(Value::as_str),
+        Some("network")
+    );
+    let grant = decls
+        .iter()
+        .find(|d| d.get("kind").and_then(Value::as_str) == Some("grant"))
+        .expect("grant declaration");
+    assert_eq!(grant.get("audit").and_then(Value::as_bool), Some(true));
+    let entry = functions(document)
+        .iter()
+        .find(|f| f.get("display_name").and_then(Value::as_str) == Some("entry"))
+        .expect("entry");
+    let grant_instr = instruction_of_kind(entry, "capability_grant");
+    assert_eq!(
+        grant_instr.get("boundary").and_then(Value::as_str),
+        Some("entry_main")
+    );
+    let narrow = functions(document)
+        .iter()
+        .find(|f| f.get("display_name").and_then(Value::as_str) == Some("narrow"))
+        .expect("narrow");
+    let derive = instruction_of_kind(narrow, "capability_derive");
+    assert_eq!(
+        derive.get("capability").and_then(Value::as_str),
+        Some("net")
+    );
+}
+
+#[test]
+fn region_and_arena_alloc_round_trip() {
+    let items = r#"  fn region_use (heap: Allocator) -> Int effects memory_mutate do
+    region rr alloc heap do
+      let b: Int = alloc heap Int
+      ret 1
+    end
+  end
+  fn arena_use (heap: Allocator) -> Int effects memory_mutate do
+    arena ar alloc heap do
+      let c2: Int = alloc heap Int
+      ret 1
+    end
+  end"#;
+    let printed = assert_round_trip(items);
+    assert!(printed.contains("region rr alloc heap do"));
+    assert!(printed.contains("arena ar alloc heap do"));
+    assert!(printed.contains("alloc heap Int"));
+    let source = module(items);
+    let outcome = lower_source("test.themis", &source, Some("test:case"));
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = functions(document)
+        .iter()
+        .find(|f| f.get("display_name").and_then(Value::as_str) == Some("region_use"))
+        .expect("region_use");
+    let r_alloc = region(f, 1);
+    assert_eq!(
+        r_alloc.get("kind").and_then(Value::as_str),
+        Some("region_alloc")
+    );
+    assert_eq!(r_alloc.get("name").and_then(Value::as_str), Some("rr"));
+    assert_eq!(
+        r_alloc.get("allocator").and_then(Value::as_str),
+        Some("heap")
+    );
+    let alloc = instruction_of_kind(f, "alloc");
+    assert_eq!(alloc.get("allocator").and_then(Value::as_str), Some("heap"));
+    assert_eq!(alloc.get("region").and_then(Value::as_str), Some("rr"));
+    let arena_fn = functions(document)
+        .iter()
+        .find(|f| f.get("display_name").and_then(Value::as_str) == Some("arena_use"))
+        .expect("arena_use");
+    let r_arena = region(arena_fn, 1);
+    assert_eq!(r_arena.get("kind").and_then(Value::as_str), Some("arena"));
+    assert_eq!(r_arena.get("name").and_then(Value::as_str), Some("ar"));
+    assert_eq!(
+        r_arena.get("allocator").and_then(Value::as_str),
+        Some("heap")
+    );
+}
+
+#[test]
+fn structured_scope_task_and_checkpoint_round_trip() {
+    let items = r#"  fn scoped (x: Int, cancel tok: Int) -> Int effects cancel, task_control do
+    scope s0 collect_all timeout 250 milliseconds cancel tok do
+      task t0 do
+        checkpoint tok
+      end
+      join
+    end
+    ret x
+  end"#;
+    let printed = assert_round_trip(items);
+    assert!(printed.contains("scope s0 collect_all timeout 250 milliseconds cancel tok do"));
+    assert!(printed.contains("task t0 do"));
+    assert!(printed.contains("checkpoint tok"));
+    assert!(printed.contains("join"));
+    let source = module(items);
+    let outcome = lower_source("test.themis", &source, Some("test:case"));
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let scope = region(f, 1);
+    assert_eq!(scope.get("kind").and_then(Value::as_str), Some("scope"));
+    assert_eq!(
+        scope.get("policy").and_then(Value::as_str),
+        Some("collect_all")
+    );
+    assert_eq!(
+        scope
+            .get("timeout")
+            .and_then(|t| t.get("value"))
+            .and_then(Value::as_i64),
+        Some(250)
+    );
+    assert_eq!(
+        scope.get("cancel_token").and_then(Value::as_str),
+        Some("tok")
+    );
+    let task = region(f, 2);
+    assert_eq!(task.get("kind").and_then(Value::as_str), Some("task"));
+    assert_eq!(task.get("name").and_then(Value::as_str), Some("t0"));
+    assert_eq!(task.get("parent_scope").and_then(Value::as_str), Some("s0"));
+    let kinds = instruction_kinds(f);
+    for kind in ["task_spawn", "task_join", "scope_join", "cancel"] {
+        assert!(kinds.contains(&kind.to_string()), "missing {}", kind);
+    }
+    let checkpoint = instruction_of_kind(f, "cancel");
+    assert!(checkpoint
+        .get("path_id")
+        .and_then(Value::as_str)
+        .expect("cancel path_id")
+        .starts_with("p.f0."));
+}
+
+#[test]
+fn legacy_scope_round_trip_keeps_legacy_form() {
+    let printed = assert_round_trip(
+        r#"  fn f () -> Int effects none do
+    scope s do
+      let z: Int = 1
+    end
+    ret 2
+  end"#,
+    );
+    assert!(printed.contains("scope s do"));
+}
+
+#[test]
+fn atomic_two_tier_lowering_round_trips() {
+    let items = r#"  fn atom (cell: atomic Int) -> Int effects memory_mutate do
+    store seq cell 1
+    let old: Int = load relaxed cell
+    let okv: Bool = cas seq cell old 2
+    ret old
+  end"#;
+    let printed = assert_round_trip(items);
+    assert!(printed.contains("store seq cell 1"));
+    assert!(printed.contains("load relaxed cell"));
+    assert!(printed.contains("cas seq cell old 2"));
+    let source = module(items);
+    let outcome = lower_source("test.themis", &source, Some("test:case"));
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    assert_eq!(
+        instruction_of_kind(f, "load_atomic")
+            .get("tier")
+            .and_then(Value::as_str),
+        Some("relaxed")
+    );
+    assert_eq!(
+        instruction_of_kind(f, "store_atomic")
+            .get("tier")
+            .and_then(Value::as_str),
+        Some("seq")
+    );
+    assert_eq!(
+        instruction_of_kind(f, "cas")
+            .get("tier")
+            .and_then(Value::as_str),
+        Some("seq")
+    );
+}
+
+#[test]
+fn effect_set_and_lifetime_params_lower_and_round_trip() {
+    let items = r#"  fn keep [region r] (p: borrow r Int) -> borrow r Int effects network, cancel do
+    ret p
+  end"#;
+    let printed = assert_round_trip(items);
+    assert!(printed.contains("fn keep [region r]"));
+    assert!(printed.contains("effects network, cancel"));
+    let source = module(items);
+    let outcome = lower_source("test.themis", &source, Some("test:case"));
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let lifetime = f
+        .get("lifetime_params")
+        .and_then(Value::as_array)
+        .expect("lifetime_params");
+    assert_eq!(lifetime.len(), 1);
+    assert_eq!(lifetime[0].as_str(), Some("r"));
+    let effects = f.get("effects").and_then(Value::as_array).expect("effects");
+    assert!(effects.iter().any(|e| e.as_str() == Some("network")));
+}
+
+#[test]
+fn low_level_marker_and_termination_clause_round_trip() {
+    let source = "module t id \"themis.test.lower\" generation 1 aliasing tree_borrows termination abort do\n  fn f () -> Int effects none do\n    ret 1\n  end\n  low_level do\n  end\nend\n";
+    let outcome = lower_source("test.themis", source, Some("test:case"));
+    assert!(outcome.ok, "diagnostics: {:?}", outcome.diagnostics);
+    let document = outcome.tir.as_ref().expect("tir");
+    let module = module_value(document);
+    assert_eq!(module.get("low_level").and_then(Value::as_bool), Some(true));
+    assert_eq!(
+        module.get("termination").and_then(Value::as_str),
+        Some("abort")
+    );
+    let printed = assert_canonical_round_trip(source);
+    assert!(printed.contains("termination abort"));
+    assert!(printed.contains("low_level do"));
+}
+
+#[test]
+fn match_on_result_is_rejected_as_unrepresentable_lower_error() {
+    let source = module(
+        r#"  fn f (r: Result <Int, Text>) -> Int effects none do
+    ret match r { ok(x) -> x, err(e) -> 0 }
+  end"#,
+    );
+    let outcome = lower_source("test.themis", &source, Some("test:case"));
+    assert!(!outcome.ok);
+    assert!(outcome.tir.is_none());
+    let message = outcome.internal_error.expect("internal error");
+    assert!(
+        message.contains("Result/Option switch pattern"),
+        "{}",
+        message
+    );
+}
+
+#[test]
+fn negative_convert_to_missing_relation_is_typeck_error() {
+    let source = module(
+        r#"  fn to_int (msg: Text) -> Result <Int, Int> effects none do
+    ret err(convert_to Int (msg))
+  end"#,
+    );
+    let outcome = lower_source("test.themis", &source, Some("test:case"));
+    assert!(!outcome.ok);
+    assert!(outcome.tir.is_none());
+    assert!(outcome
+        .diagnostics
+        .iter()
+        .any(|d| d.code == "ERR-CONVERSION-MISSING"));
+}
+
+#[test]
+fn negative_alloc_outside_region_is_typeck_error() {
+    let source = module(
+        r#"  fn f (heap: Allocator) -> Int effects memory_mutate do
+    let a: Int = alloc heap Int
+    ret a
+  end"#,
+    );
+    let outcome = lower_source("test.themis", &source, Some("test:case"));
+    assert!(!outcome.ok);
+    assert!(outcome.tir.is_none());
+    assert!(outcome
+        .diagnostics
+        .iter()
+        .any(|d| d.code == "RGN-ALLOCATOR-MISMATCH"));
+}

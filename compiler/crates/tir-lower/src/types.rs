@@ -55,6 +55,22 @@ pub fn ty_to_tir(ty: &Ty) -> Result<Value, String> {
             ]))
         }
         Ty::Enum { name, args } => {
+            // Stage B encodes three nominal TIR kinds as marker enums in the
+            // type checker model: `Region`, `Arena` and `capability NAME`.
+            if name == "Region" && args.is_empty() {
+                return Ok(object(vec![("kind", string("region"))]));
+            }
+            if name == "Arena" && args.is_empty() {
+                return Ok(object(vec![("kind", string("arena"))]));
+            }
+            if let Some(capability) = name.strip_prefix("capability ") {
+                if args.is_empty() {
+                    return Ok(object(vec![
+                        ("kind", string("capability")),
+                        ("name", string(capability)),
+                    ]));
+                }
+            }
             let mut out = Vec::new();
             for arg in args {
                 out.push(ty_to_tir(arg)?);
@@ -175,6 +191,15 @@ pub fn ty_to_tir_annotated(
                         ]));
                     }
                 }
+                ty_to_tir(ty)
+            }
+            Ty::Enum {
+                name: ty_name,
+                args: ty_args,
+            } if ty_name == "Region"
+                || ty_name == "Arena"
+                || ty_name.starts_with("capability ") =>
+            {
                 ty_to_tir(ty)
             }
             Ty::Enum {
@@ -322,6 +347,11 @@ pub fn render_tir_type(ty: &Ty) -> Result<String, String> {
             Ok(format!("record{{{}}}", parts.join(",")))
         }
         Ty::Enum { name, args } => {
+            if let Some(capability) = name.strip_prefix("capability ") {
+                if args.is_empty() {
+                    return Ok(format!("capability<{}>", capability));
+                }
+            }
             if args.is_empty() {
                 Ok(name.clone())
             } else {

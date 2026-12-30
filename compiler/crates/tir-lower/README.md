@@ -165,10 +165,41 @@ const -> `const_ref`; zero-payload variant -> `variant`; binop -> `binop`;
 (function id for non-generic functions, specialization identity for generic
 functions) or `variant` (variant construction); `dispatch` -> `dispatch`.
 
+## Stage B constructs (schema 0.0.6)
+
+| Source construct | TIR node / field |
+|---|---|
+| `Result <T, E>`, `Option <T>` | type kinds `result {ok,error}` / `option {element}`; `capability NAME` -> `capability {name}`, `Region` -> `region`, `Arena` -> `arena` |
+| `ok(x)`, `err(e)`, `some(x)`, `none` | instructions `ok`/`err`/`some` `{value}` and `none`; type is the carrier type |
+| `e propagate` | `propagate {operand, conversion_relation_id, type}`; Result uses the declared Convert relation; Option has no error payload, so lowering synthesizes the deterministic identity relation `rel_option_<tir-type-text>` in `module.conversion_relations` |
+| `convert_to T (e)` | `convert {operand, conversion_relation_id, type: T}` |
+| `panic CLASS e` | `panic {class, operand, termination, runtime_check_id, path_id}` + one `module.runtime_checks` record (`check_kind` `resource_quota` for `resource_exhaustion`, `external_condition` otherwise) + `functions[].runtime_check_ids` |
+| `capability NAME CLASS`, `grant NAME at boundary B [audit]` | capability declaration `{class}` (optional), grant declaration `{audit: true}` when present |
+| `attenuate PARENT { rights }` | `capability_derive {parent, capability, rights, type}` |
+| `grant`-modifier capability argument | `capability_grant {capability, boundary}` at function entry (boundary from the matching module grant, `entry` fallback) |
+| `region R alloc A do` / `arena R alloc A do` | region kind `region_alloc`/`arena` with `name`/`allocator`; `region_alloc {region, allocator}` instruction only for `region_alloc` |
+| `alloc A T` | `alloc {allocator, region, type}`; allocator must match the enclosing region allocator |
+| `scope S POLICY timeout N UNIT cancel TOK do ... join end` | region kind `scope` with `policy`/`timeout`/`cancel_token` and `scope_name` on its first block; `scope_join {scope}` before the continuation branch |
+| `scope S do ... end` legacy | region kind `scope` with the default `fail_fast`, `timeout 1 milliseconds`, `cancel_token = S` and no `scope_join`, printed back as the legacy form |
+| `task T do ... end` | region kind `task` with `name`/`parent_scope`; `task_spawn {task}` before the branch and `task_join {task}` in the continuation |
+| `checkpoint TOK` | `cancel {token, path_id}` with `path_id` `p.<fn>.<block>.checkpoint<k>` |
+| `atomic seq|relaxed ...` | `load_atomic`/`store_atomic`/`cas` `{tier, ...}`; the printer keeps the legacy `load TIER place` spelling so the existing corpus fixtures round-trip |
+| `effects E, ...`, named lifetimes, modifiers | `functions[].effects`, `lifetime_params`, `arguments[].modifier` (`move`/`allocator`/`grant`/`region`/`cancel`) |
+| `module ... termination abort|unwind` | `module.termination` (absent when the clause is absent) |
+| `low_level do ... end` | `module.low_level: true`; the typed declaration stream skips the block marker and the printer emits an empty `low_level do end` block after the declarations (TIR 0.0.6 carries only the boolean, so inner item positions are not recoverable; the checker does not type inner items either) |
+| `module` coverage | `functions[].coverage` carries the typed `effects`/`capabilities` markers and the optional `obligations` marker; region coverage stays `{effects: "incomplete", capabilities: "incomplete"}` |
+
+`Result`/`Option` match patterns are not representable in TIR 0.0.6 (the switch `variant`
+pattern requires an enum scrutinee and the schema has no result/option pattern kind), so
+lowering a `match` on a `Result`/`Option` fails with an explicit internal error; use
+`propagate` or `convert_to`. `switch` arms carry `failure_path` when the typed arm has a
+D-16 failure record, but the typed model only records failure paths for failure branches of
+Result/Option matches, which this same limitation blocks from lowering.
+
 ## Deliberate limitations (v0.0.6 schema)
 
-- `coverage` is `{effects: "incomplete", capabilities: "incomplete"}` because
-  this lowering performs no effect or capability analysis.
+- Region coverage is `{effects: "incomplete", capabilities: "incomplete"}`; function
+  coverage uses the typed markers. `low_level` inner items are not represented.
 - Field-path assignment (`base.field = e`) is lowered as a `let` rename of the
   base binding name because v0.0.6 has no place-store instruction.
 - First-class function references and indirect calls have no v0.0.6

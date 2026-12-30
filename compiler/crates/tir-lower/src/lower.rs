@@ -12,9 +12,9 @@ use themis_parser::{
 use themis_tir::{Value, CANONICAL_FORM_VERSION, TIR_SCHEMA_VERSION};
 use themis_typeck::{
     CompileTimeBudgets, ConstValue, Limit, MonomorphizationCaps, Prim, SpecializationEntry, Ty,
-    TypedArm, TypedDeclaration, TypedDeclarationKind, TypedExpr, TypedExprKind, TypedFieldPattern,
-    TypedFunction, TypedGenericParam, TypedIdentTarget, TypedModule, TypedPattern,
-    TypedPatternKind, TypedPlace, TypedStmt, TypedStmtKind,
+    TypedArm, TypedDeclaration, TypedDeclarationKind, TypedExpr, TypedExprExt, TypedExprKind,
+    TypedFieldPattern, TypedFunction, TypedGenericParam, TypedIdentTarget, TypedModule,
+    TypedPattern, TypedPatternKind, TypedPlace, TypedStmt, TypedStmtKind,
 };
 
 use crate::types::{
@@ -38,6 +38,58 @@ fn coverage_value() -> Value {
         ("effects", string("incomplete")),
         ("capabilities", string("incomplete")),
     ])
+}
+
+/// Typed coverage markers for a function (schema 0.0.6 section 1.8). The
+/// optional `obligations` marker is emitted only when the typed model records
+/// one.
+fn function_coverage_value(coverage: &themis_typeck::TypedCoverage) -> Value {
+    let mut pairs = vec![
+        ("effects", string(&coverage.effects)),
+        ("capabilities", string(&coverage.capabilities)),
+    ];
+    if let Some(obligations) = &coverage.obligations {
+        pairs.push(("obligations", string(obligations)));
+    }
+    object(pairs)
+}
+
+/// AST items in source order with `low_level` blocks omitted (the typed
+/// declaration stream skips the block marker itself).
+fn aligned_items(module: &Module) -> Vec<&Item> {
+    module
+        .items
+        .iter()
+        .filter(|item| !matches!(item, Item::LowLevel { .. }))
+        .collect()
+}
+
+fn module_has_low_level(module: &Module) -> bool {
+    module
+        .items
+        .iter()
+        .any(|item| matches!(item, Item::LowLevel { .. }))
+}
+
+/// Deterministic conversion-relation id for an Option propagate, which has no
+/// error payload and therefore no declared Convert relation (DR-LDS-O07).
+fn option_relation_id(element: &Ty) -> Result<String, String> {
+    let text = render_tir_type(element)?;
+    let sanitized: String = text
+        .chars()
+        .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '_' })
+        .collect();
+    Ok(format!("rel_option_{}", sanitized))
+}
+
+/// The type checker encodes `capability NAME` as a marker enum.
+fn capability_name_of_ty(ty: &Ty) -> Option<String> {
+    match ty {
+        Ty::Enum { name, args } if args.is_empty() => {
+            name.strip_prefix("capability ").map(str::to_string)
+        }
+        _ => None,
+    }
 }
 
 fn generic_params_value(params: &[TypedGenericParam]) -> Value {
@@ -482,11 +534,12 @@ fn declarations_and_exports(
     fn_ids: &HashMap<String, String>,
     signatures: &HashMap<String, Value>,
 ) -> Result<(Vec<Value>, Vec<Value>), String> {
-    if typed.declarations.len() != module.items.len() {
+    let items = aligned_items(module);
+    if typed.declarations.len() != items.len() {
         return Err(format!(
             "typed model has {} declarations but AST has {} items",
             typed.declarations.len(),
-            module.items.len()
+            items.len()
         ));
     }
     let functions_by_symbol: HashMap<String, &TypedFunction> = typed
@@ -497,7 +550,7 @@ fn declarations_and_exports(
     let mut declarations: Vec<Value> = Vec::new();
     let mut exports: Vec<Value> = Vec::new();
 
-    for (decl, item) in typed.declarations.iter().zip(module.items.iter()) {
+    for (decl, item) in typed.declarations.iter().zip(items.iter()) {
         check_alignment(decl, item, typed)?;
         let symbol_id = decl.symbol_id.clone();
         let name = decl.name.clone();
@@ -685,23 +738,39 @@ fn declarations_and_exports(
                 }
             }
             TypedDeclarationKind::Capability => {
-                declarations.push(object(vec![
+                let class = match item {
+                    Item::Capability(capability) => capability.class,
+                    _ => None,
+                };
+                let mut pairs = vec![
                     ("kind", string("capability")),
                     ("symbol_id", string(&symbol_id)),
                     ("name", string(&name)),
-                ]));
+                ];
+                if let Some(class) = class {
+                    pairs.push(("class", string(class.as_str())));
+                }
+                declarations.push(object(pairs));
             }
             TypedDeclarationKind::Grant {
                 capability,
                 boundary,
             } => {
-                declarations.push(object(vec![
+                let audit = match item {
+                    Item::Grant(grant) => grant.audit,
+                    _ => false,
+                };
+                let mut pairs = vec![
                     ("kind", string("grant")),
                     ("symbol_id", string(&symbol_id)),
                     ("name", string(&name)),
                     ("capability", string(capability)),
                     ("boundary", string(boundary)),
-                ]));
+                ];
+                if audit {
+                    pairs.push(("audit", Value::Bool(true)));
+                }
+                declarations.push(object(pairs));
             }
             TypedDeclarationKind::Const {
                 ty, value, budget, ..
@@ -784,11 +853,27 @@ fn declarations_and_exports(
                                 export_name, kind
                             ));
                         }
-                        declarations.push(object(vec![
+                        let Item::Export(export) = item else {
+                            return Err(format!(
+                                "exported capability {:?} is not an AST export item",
+                                export_name
+                            ));
+                        };
+                        let Exportable::Capability(capability) = &export.declaration else {
+                            return Err(format!(
+                                "exported capability {:?} is not an AST capability",
+                                export_name
+                            ));
+                        };
+                        let mut pairs = vec![
                             ("kind", string("capability")),
                             ("symbol_id", string(export_symbol)),
                             ("name", string(export_name)),
-                        ]));
+                        ];
+                        if let Some(class) = capability.class {
+                            pairs.push(("class", string(class.as_str())));
+                        }
+                        declarations.push(object(pairs));
                         exports.push(object(vec![
                             ("version", version_value),
                             ("kind", string("capability")),
@@ -936,16 +1021,55 @@ pub(crate) fn lower_typed(
     }
 
     let mut functions = Vec::new();
+    let mut runtime_checks: Vec<Value> = Vec::new();
+    let mut capability_boundaries: HashMap<String, String> = HashMap::new();
+    for grant in &typed.capability_grants {
+        if grant.is_param {
+            continue;
+        }
+        capability_boundaries
+            .entry(grant.capability.clone())
+            .or_insert_with(|| grant.boundary.clone());
+    }
     for (index, (function, ast_fn)) in typed.functions.iter().zip(ast_fns.iter()).enumerate() {
         let function_id = format!("f{}", index);
-        functions.push(lower_function(
+        let (function_value, checks) = lower_function(
             function,
             ast_fn,
             &function_id,
             &fn_ids,
             &insts,
             &dispatch_exports,
-        )?);
+            capability_boundaries.clone(),
+        )?;
+        functions.push(function_value);
+        runtime_checks.extend(checks);
+    }
+
+    let mut relation_values: Vec<Value> = Vec::new();
+    let mut relation_ids: HashSet<String> = HashSet::new();
+    for relation in &typed.conversion_relations {
+        relation_ids.insert(relation.id.clone());
+        relation_values.push(object(vec![
+            ("id", string(&relation.id)),
+            ("from", ty_to_tir(&relation.from)?),
+            ("to", ty_to_tir(&relation.to)?),
+        ]));
+    }
+    for propagation in &typed.propagations {
+        if propagation.conversion_relation_id.is_some() {
+            continue;
+        }
+        if let Ty::Option { element } = &propagation.operand_ty {
+            let id = option_relation_id(element)?;
+            if relation_ids.insert(id.clone()) {
+                relation_values.push(object(vec![
+                    ("id", string(&id)),
+                    ("from", ty_to_tir(element)?),
+                    ("to", ty_to_tir(element)?),
+                ]));
+            }
+        }
     }
 
     let (declarations, exports) =
@@ -978,7 +1102,7 @@ pub(crate) fn lower_typed(
         ("specializations", specializations_value(specializations)?),
     ]);
 
-    let module = object(vec![
+    let mut module_pairs = vec![
         ("module_id", string(&typed.module_id)),
         ("generation_id", string(&typed.generation_id)),
         ("module_name", string(&typed.module_name)),
@@ -993,7 +1117,20 @@ pub(crate) fn lower_typed(
         ("declarations", Value::Array(declarations)),
         ("metadata", metadata),
         ("functions", Value::Array(functions)),
-    ]);
+    ];
+    if let Some(termination) = module.termination {
+        module_pairs.push(("termination", string(termination.as_str())));
+    }
+    if module_has_low_level(module) {
+        module_pairs.push(("low_level", Value::Bool(true)));
+    }
+    if !runtime_checks.is_empty() {
+        module_pairs.push(("runtime_checks", Value::Array(runtime_checks)));
+    }
+    if !relation_values.is_empty() {
+        module_pairs.push(("conversion_relations", Value::Array(relation_values)));
+    }
+    let module = object(module_pairs);
 
     Ok(object(vec![
         ("tir_schema_version", string(TIR_SCHEMA_VERSION)),
@@ -1074,9 +1211,11 @@ impl RegionBuild {
 struct Lowerer<'a> {
     function: &'a TypedFunction,
     ast_fn: &'a FnDecl,
+    function_id: String,
     fn_ids: &'a HashMap<String, String>,
     insts: &'a InstIndex,
     dispatch_exports: &'a HashMap<String, String>,
+    capability_boundaries: HashMap<String, String>,
     let_types: HashMap<(u64, u64), &'a AstType>,
     next_value: u64,
     next_block: u64,
@@ -1085,23 +1224,34 @@ struct Lowerer<'a> {
     current: (usize, usize),
     env: Vec<HashMap<String, String>>,
     arguments: Vec<Value>,
+    /// Current enclosing lexical region stack: (kind, name, allocator).
+    region_stack: Vec<(&'static str, String, String)>,
+    /// Current enclosing structured scope name for `task` parent_scope.
+    scope_stack: Vec<String>,
+    runtime_checks: Vec<Value>,
+    runtime_check_ids: Vec<String>,
+    checkpoint_counter: u64,
 }
 
 impl<'a> Lowerer<'a> {
     fn new(
         function: &'a TypedFunction,
         ast_fn: &'a FnDecl,
+        function_id: &str,
         fn_ids: &'a HashMap<String, String>,
         insts: &'a InstIndex,
         dispatch_exports: &'a HashMap<String, String>,
+        capability_boundaries: HashMap<String, String>,
         let_types: HashMap<(u64, u64), &'a AstType>,
     ) -> Self {
         Lowerer {
             function,
             ast_fn,
+            function_id: function_id.to_string(),
             fn_ids,
             insts,
             dispatch_exports,
+            capability_boundaries,
             let_types,
             next_value: 0,
             next_block: 0,
@@ -1110,6 +1260,11 @@ impl<'a> Lowerer<'a> {
             current: (0, 0),
             env: vec![HashMap::new()],
             arguments: Vec::new(),
+            region_stack: Vec::new(),
+            scope_stack: Vec::new(),
+            runtime_checks: Vec::new(),
+            runtime_check_ids: Vec::new(),
+            checkpoint_counter: 0,
         }
     }
 
@@ -1292,12 +1447,29 @@ impl<'a> Lowerer<'a> {
                 ]);
                 self.set_terminator(terminator)
             }
-            TypedStmtKind::Scope { name, body, .. } => self.lower_scope(name, body),
-            TypedStmtKind::Task { name, body } => self.lower_scope(name, body),
-            TypedStmtKind::Checkpoint { token } => self.lower_scope(token, &[]),
+            TypedStmtKind::Scope {
+                name,
+                policy,
+                timeout,
+                cancel_token,
+                body,
+            } => self.lower_scope(
+                name,
+                policy.as_deref(),
+                timeout
+                    .as_ref()
+                    .map(|clause| (clause.value.as_str(), clause.unit.as_str())),
+                cancel_token.as_deref(),
+                body,
+            ),
+            TypedStmtKind::Task { name, body } => self.lower_task(name, body),
+            TypedStmtKind::Checkpoint { token } => self.lower_checkpoint(token),
             TypedStmtKind::Region {
-                name, alloc, body, ..
-            } => self.lower_region(name, alloc, body),
+                name,
+                alloc,
+                arena,
+                body,
+            } => self.lower_region(name, alloc, *arena, body),
             TypedStmtKind::Load { module_id, .. } => {
                 if module_id.is_empty() || module_id.contains('"') || module_id.contains('\n') {
                     return Err(format!(
@@ -1335,21 +1507,68 @@ impl<'a> Lowerer<'a> {
         }
     }
 
-    fn lower_scope(&mut self, name: &str, body: &[TypedStmt]) -> Result<(), String> {
+    fn lower_scope(
+        &mut self,
+        name: &str,
+        policy: Option<&str>,
+        timeout: Option<(&str, &str)>,
+        cancel_token: Option<&str>,
+        body: &[TypedStmt],
+    ) -> Result<(), String> {
         let enclosing = self.current.0;
+        let structured = policy.is_some() || cancel_token.is_some() || timeout.is_some();
+        let (policy_text, timeout_value, timeout_unit, cancel_text) = if structured {
+            let policy_text =
+                policy.ok_or_else(|| format!("structured scope {:?} has no policy", name))?;
+            let (value_text, unit) =
+                timeout.ok_or_else(|| format!("structured scope {:?} has no timeout", name))?;
+            let cleaned: String = value_text.chars().filter(|ch| *ch != '_').collect();
+            let value: i64 = cleaned
+                .parse()
+                .map_err(|_| format!("scope timeout {:?} is not an integer", value_text))?;
+            if value < 1 {
+                return Err(format!("scope timeout {} must be at least 1", value));
+            }
+            let cancel = cancel_token
+                .ok_or_else(|| format!("structured scope {:?} has no cancel token", name))?;
+            (
+                policy_text.to_string(),
+                value,
+                unit.to_string(),
+                cancel.to_string(),
+            )
+        } else {
+            // Legacy `scope NAME do ... end` compatibility form: keep the
+            // historical default marker triple used by the printer.
+            (
+                "fail_fast".to_string(),
+                1,
+                "milliseconds".to_string(),
+                name.to_string(),
+            )
+        };
         let region = self.new_region("scope", None, None);
-        self.regions[region].policy = Some("fail_fast".to_string());
+        self.regions[region].policy = Some(policy_text);
         self.regions[region].timeout = Some(object(vec![
-            ("value", Value::Int(1)),
-            ("unit", string("milliseconds")),
+            ("value", Value::Int(timeout_value)),
+            ("unit", string(&timeout_unit)),
         ]));
-        self.regions[region].cancel_token = Some(name.to_string());
+        self.regions[region].cancel_token = Some(cancel_text);
         let block = self.new_block(region);
         self.regions[region].blocks[block].scope_name = Some(name.to_string());
         let entry_id = self.block_id(region, block);
         self.terminate_br(entry_id, Vec::new())?;
         self.current = (region, block);
+        self.scope_stack.push(name.to_string());
         self.lower_stmts(body)?;
+        self.scope_stack.pop();
+        if structured && !self.block_terminated() {
+            self.emit_instr(
+                "scope_join",
+                vec![("scope", string(name))],
+                Self::unit_type(),
+            );
+        }
         let continuation = self.new_block(enclosing);
         let continuation_id = self.block_id(enclosing, continuation);
         if !self.block_terminated() {
@@ -1359,28 +1578,84 @@ impl<'a> Lowerer<'a> {
         Ok(())
     }
 
-    fn lower_region(
-        &mut self,
-        name: &str,
-        allocator: &str,
-        body: &[TypedStmt],
-    ) -> Result<(), String> {
+    fn lower_task(&mut self, name: &str, body: &[TypedStmt]) -> Result<(), String> {
+        let parent_scope = self
+            .scope_stack
+            .last()
+            .cloned()
+            .ok_or_else(|| format!("task {:?} is outside any structured scope", name))?;
         let enclosing = self.current.0;
-        self.emit_instr(
-            "region_alloc",
-            vec![("region", string(name)), ("allocator", string(allocator))],
+        let spawn_id = self.emit_instr(
+            "task_spawn",
+            vec![("task", string(name))],
             Self::unit_type(),
         );
-        let region = self.new_region(
-            "region_alloc",
-            Some(name.to_string()),
-            Some(allocator.to_string()),
-        );
+        let _ = spawn_id;
+        let region = self.new_region("task", Some(name.to_string()), None);
+        self.regions[region].parent_scope = Some(parent_scope);
         let block = self.new_block(region);
         let entry_id = self.block_id(region, block);
         self.terminate_br(entry_id, Vec::new())?;
         self.current = (region, block);
-        self.lower_stmts(body)?;
+        self.env.push(HashMap::new());
+        for stmt in body {
+            self.lower_stmt(stmt)?;
+        }
+        self.env.pop();
+        let continuation = self.new_block(enclosing);
+        let continuation_id = self.block_id(enclosing, continuation);
+        if !self.block_terminated() {
+            self.terminate_br(continuation_id, Vec::new())?;
+        }
+        self.current = (enclosing, continuation);
+        self.emit_instr("task_join", vec![("task", string(name))], Self::unit_type());
+        Ok(())
+    }
+
+    fn lower_checkpoint(&mut self, token: &str) -> Result<(), String> {
+        let block_id = self.current_block().id.clone();
+        let path_id = format!(
+            "p.{}.{}.checkpoint{}",
+            self.function_id, block_id, self.checkpoint_counter
+        );
+        self.checkpoint_counter += 1;
+        self.emit_instr(
+            "cancel",
+            vec![("token", string(token)), ("path_id", string(&path_id))],
+            Self::unit_type(),
+        );
+        Ok(())
+    }
+
+    fn lower_region(
+        &mut self,
+        name: &str,
+        allocator: &str,
+        arena: bool,
+        body: &[TypedStmt],
+    ) -> Result<(), String> {
+        let enclosing = self.current.0;
+        let kind = if arena { "arena" } else { "region_alloc" };
+        if !arena {
+            self.emit_instr(
+                "region_alloc",
+                vec![("region", string(name)), ("allocator", string(allocator))],
+                Self::unit_type(),
+            );
+        }
+        let region = self.new_region(kind, Some(name.to_string()), Some(allocator.to_string()));
+        let block = self.new_block(region);
+        let entry_id = self.block_id(region, block);
+        self.terminate_br(entry_id, Vec::new())?;
+        self.current = (region, block);
+        self.region_stack
+            .push((kind, name.to_string(), allocator.to_string()));
+        self.env.push(HashMap::new());
+        for stmt in body {
+            self.lower_stmt(stmt)?;
+        }
+        self.env.pop();
+        self.region_stack.pop();
         let continuation = self.new_block(enclosing);
         let continuation_id = self.block_id(enclosing, continuation);
         if !self.block_terminated() {
@@ -1405,6 +1680,9 @@ impl<'a> Lowerer<'a> {
     }
 
     fn lower_expr(&mut self, expr: &TypedExpr) -> Result<String, String> {
+        if let Some(ext) = &expr.ext {
+            return self.lower_ext(expr, ext);
+        }
         match &expr.kind {
             TypedExprKind::Int { text } => {
                 let cleaned: String = text.chars().filter(|ch| *ch != '_').collect();
@@ -1438,8 +1716,41 @@ impl<'a> Lowerer<'a> {
                 vec![("value", Value::Bool(*value))],
                 ty_to_tir(&expr.ty)?,
             )),
-            TypedExprKind::Unit | TypedExprKind::Alloc { .. } => {
+            TypedExprKind::Unit => {
                 Ok(self.emit_instr("const", vec![("value", Value::Null)], ty_to_tir(&expr.ty)?))
+            }
+            TypedExprKind::Alloc {
+                allocator,
+                allocator_target,
+                ..
+            } => {
+                let (_, region_name, region_allocator) =
+                    self.region_stack.last().cloned().ok_or_else(|| {
+                        "alloc expression is not inside a region_alloc or arena block".to_string()
+                    })?;
+                if allocator != &region_allocator {
+                    return Err(format!(
+                        "alloc allocator {:?} does not match enclosing region allocator {:?}",
+                        allocator, region_allocator
+                    ));
+                }
+                match allocator_target {
+                    TypedIdentTarget::Local { .. } | TypedIdentTarget::Unresolved => {}
+                    _ => {
+                        return Err(format!(
+                            "alloc allocator {:?} is not the enclosing region allocator parameter",
+                            allocator
+                        ))
+                    }
+                }
+                Ok(self.emit_instr(
+                    "alloc",
+                    vec![
+                        ("allocator", string(allocator)),
+                        ("region", string(&region_name)),
+                    ],
+                    ty_to_tir(&expr.ty)?,
+                ))
             }
             TypedExprKind::Ident { name, target } => self.lower_ident(name, target, &expr.ty),
             TypedExprKind::BinOp { op, lhs, rhs } => {
@@ -1641,60 +1952,219 @@ impl<'a> Lowerer<'a> {
                     ty_to_tir(&expr.ty)?,
                 ))
             }
-            TypedExprKind::Call { args, target, .. } => match target {
-                themis_typeck::TypedCallTarget::Fn {
-                    symbol_id,
-                    type_args,
-                    ..
-                } => {
-                    let mut arguments = Vec::new();
-                    for arg in args {
-                        arguments.push(string(&self.lower_expr(arg)?));
-                    }
-                    let callee = if type_args.is_empty() {
-                        self.fn_ids.get(symbol_id).cloned().ok_or_else(|| {
-                            format!("call target symbol {:?} has no function", symbol_id)
-                        })?
-                    } else {
-                        let mut rendered = Vec::new();
-                        for ty in type_args {
-                            rendered.push(render_tir_type(ty)?);
+            TypedExprKind::Call {
+                callee,
+                args,
+                target,
+            } => {
+                if let TypedExprKind::Ident { name, .. } = &callee.kind {
+                    if matches!(name.as_str(), "ok" | "err" | "some")
+                        && matches!(target, themis_typeck::TypedCallTarget::Indirect { .. })
+                    {
+                        if args.len() != 1 {
+                            return Err(format!(
+                                "carrier constructor {:?} takes exactly one payload value",
+                                name
+                            ));
                         }
-                        format!("{}[{}]", symbol_id, rendered.join(","))
-                    };
-                    Ok(self.emit_instr(
-                        "call",
-                        vec![
-                            ("callee", string(&callee)),
-                            ("arguments", Value::Array(arguments)),
-                        ],
-                        ty_to_tir(&expr.ty)?,
-                    ))
-                }
-                themis_typeck::TypedCallTarget::Variant {
-                    enum_name,
-                    variant_name,
-                    ..
-                } => {
-                    let mut payload = Vec::new();
-                    for arg in args {
-                        payload.push(string(&self.lower_expr(arg)?));
+                        let payload = self.lower_expr(&args[0])?;
+                        return Ok(self.emit_instr(
+                            name,
+                            vec![("value", string(&payload))],
+                            ty_to_tir(&expr.ty)?,
+                        ));
                     }
-                    Ok(self.emit_instr(
-                        "variant",
-                        vec![
-                            ("enum", string(enum_name)),
-                            ("variant", string(variant_name)),
-                            ("payload", Value::Array(payload)),
-                        ],
-                        ty_to_tir(&expr.ty)?,
-                    ))
                 }
-                themis_typeck::TypedCallTarget::Indirect { .. } => Err(
-                    "indirect call through a function value is not representable in TIR v0.0.6"
-                        .to_string(),
-                ),
-            },
+                match target {
+                    themis_typeck::TypedCallTarget::Fn {
+                        symbol_id,
+                        type_args,
+                        ..
+                    } => {
+                        let mut arguments = Vec::new();
+                        for arg in args {
+                            arguments.push(string(&self.lower_expr(arg)?));
+                        }
+                        let callee = if type_args.is_empty() {
+                            self.fn_ids.get(symbol_id).cloned().ok_or_else(|| {
+                                format!("call target symbol {:?} has no function", symbol_id)
+                            })?
+                        } else {
+                            let mut rendered = Vec::new();
+                            for ty in type_args {
+                                rendered.push(render_tir_type(ty)?);
+                            }
+                            format!("{}[{}]", symbol_id, rendered.join(","))
+                        };
+                        Ok(self.emit_instr(
+                            "call",
+                            vec![
+                                ("callee", string(&callee)),
+                                ("arguments", Value::Array(arguments)),
+                            ],
+                            ty_to_tir(&expr.ty)?,
+                        ))
+                    }
+                    themis_typeck::TypedCallTarget::Variant {
+                        enum_name,
+                        variant_name,
+                        ..
+                    } => {
+                        let mut payload = Vec::new();
+                        for arg in args {
+                            payload.push(string(&self.lower_expr(arg)?));
+                        }
+                        Ok(self.emit_instr(
+                            "variant",
+                            vec![
+                                ("enum", string(enum_name)),
+                                ("variant", string(variant_name)),
+                                ("payload", Value::Array(payload)),
+                            ],
+                            ty_to_tir(&expr.ty)?,
+                        ))
+                    }
+                    themis_typeck::TypedCallTarget::Indirect { .. } => Err(
+                        "indirect call through a function value is not representable in TIR v0.0.6"
+                            .to_string(),
+                    ),
+                }
+            }
+        }
+    }
+
+    fn lower_ext(&mut self, expr: &TypedExpr, ext: &TypedExprExt) -> Result<String, String> {
+        match ext {
+            TypedExprExt::Propagate {
+                operand,
+                conversion_relation_id,
+                ..
+            } => {
+                let operand_id = self.lower_expr(operand)?;
+                let relation_id = match conversion_relation_id {
+                    Some(id) => id.clone(),
+                    None => match &operand.ty {
+                        Ty::Option { element } => option_relation_id(element)?,
+                        other => {
+                            return Err(format!(
+                                "propagate on {:?} has no conversion relation",
+                                other
+                            ))
+                        }
+                    },
+                };
+                Ok(self.emit_instr(
+                    "propagate",
+                    vec![
+                        ("operand", string(&operand_id)),
+                        ("conversion_relation_id", string(&relation_id)),
+                    ],
+                    ty_to_tir(&expr.ty)?,
+                ))
+            }
+            TypedExprExt::ConvertTo {
+                target,
+                operand,
+                conversion_relation_id,
+                ..
+            } => {
+                let operand_id = self.lower_expr(operand)?;
+                let target_ty = ty_to_tir(target)?;
+                Ok(self.emit_instr(
+                    "convert",
+                    vec![
+                        ("operand", string(&operand_id)),
+                        ("conversion_relation_id", string(conversion_relation_id)),
+                    ],
+                    target_ty,
+                ))
+            }
+            TypedExprExt::Panic {
+                class,
+                termination,
+                operand,
+                path_id,
+                ..
+            } => {
+                let operand_id = self.lower_expr(operand)?;
+                let block_id = self.current_block().id.clone();
+                let check_index = self.runtime_checks.len();
+                let runtime_check_id =
+                    format!("rc.{}.{}.{}", self.function_id, block_id, check_index);
+                let instruction_id = self.emit_instr(
+                    "panic",
+                    vec![
+                        ("class", string(class)),
+                        ("operand", string(&operand_id)),
+                        ("termination", string(termination)),
+                        ("runtime_check_id", string(&runtime_check_id)),
+                        ("path_id", string(path_id)),
+                    ],
+                    Self::unit_type(),
+                );
+                let check_kind = if class == "resource_exhaustion" {
+                    "resource_quota"
+                } else {
+                    "external_condition"
+                };
+                self.runtime_check_ids.push(runtime_check_id.clone());
+                self.runtime_checks.push(object(vec![
+                    ("check_id", string(&runtime_check_id)),
+                    ("check_kind", string(check_kind)),
+                    (
+                        "condition",
+                        string(&format!("panic {} at source site", class)),
+                    ),
+                    (
+                        "program_point",
+                        object(vec![
+                            ("function", string(&self.function_id)),
+                            ("block", string(&block_id)),
+                            ("instruction", string(&instruction_id)),
+                        ]),
+                    ),
+                    (
+                        "inputs",
+                        Value::Array(vec![object(vec![
+                            ("value", string(&operand_id)),
+                            ("role", string("operand")),
+                        ])]),
+                    ),
+                    ("failure_behavior", string("panic_record")),
+                    ("mandatory", Value::Bool(true)),
+                    ("policy_selected", Value::Bool(false)),
+                    ("removable_under", Value::Null),
+                    (
+                        "evidence_ref",
+                        object(vec![
+                            ("artifact", string("themis-tir-lower")),
+                            ("section", string(&format!("panic {}", class))),
+                        ]),
+                    ),
+                ]));
+                Ok(instruction_id)
+            }
+            TypedExprExt::Attenuate {
+                parent,
+                capability,
+                rights,
+            } => {
+                let parent_id = self.env_lookup(parent).ok_or_else(|| {
+                    format!("attenuate parent {:?} is not bound during lowering", parent)
+                })?;
+                Ok(self.emit_instr(
+                    "capability_derive",
+                    vec![
+                        ("parent", string(&parent_id)),
+                        ("capability", string(capability)),
+                        (
+                            "rights",
+                            Value::Array(rights.iter().map(|right| string(right)).collect()),
+                        ),
+                    ],
+                    ty_to_tir(&expr.ty)?,
+                ))
+            }
         }
     }
 
@@ -1704,6 +2174,9 @@ impl<'a> Lowerer<'a> {
         target: &TypedIdentTarget,
         ty: &Ty,
     ) -> Result<String, String> {
+        if name == "none" && matches!(ty, Ty::Option { .. }) {
+            return Ok(self.emit_instr("none", Vec::new(), ty_to_tir(ty)?));
+        }
         match target {
             TypedIdentTarget::Local { .. } => self
                 .env_lookup(name)
@@ -1988,6 +2461,15 @@ impl<'a> Lowerer<'a> {
         arms: &[TypedArm],
         result_ty: &Ty,
     ) -> Result<String, String> {
+        match &scrutinee.ty {
+            Ty::Result { .. } | Ty::Option { .. } => {
+                return Err(
+                    "TIR 0.0.6 has no Result/Option switch pattern; match on Result/Option cannot be lowered (use propagate or convert_to)"
+                        .to_string(),
+                );
+            }
+            _ => {}
+        }
         for arm in arms {
             if let TypedPatternKind::Variant { payload, .. } = &arm.pattern.kind {
                 for subpattern in payload {
@@ -2012,7 +2494,25 @@ impl<'a> Lowerer<'a> {
         let mut catch_all = false;
         for (index, arm) in arms.iter().enumerate() {
             let block_id = self.block_id(region, arm_blocks[index]);
-            entries.push(self.switch_pattern_entry(&arm.pattern, &block_id)?);
+            let mut entry = self.switch_pattern_entry(&arm.pattern, &block_id)?;
+            if let Some(failure) = &arm.failure_path {
+                let mut pairs: Vec<(String, Value)> = Vec::new();
+                pairs.push(("path_id".to_string(), string(&failure.path_id)));
+                pairs.push(("category".to_string(), string(&failure.category)));
+                pairs.push(("exit_kind".to_string(), string(&failure.exit_kind)));
+                if let Some(node) = &failure.node {
+                    pairs.push(("node".to_string(), string(node)));
+                }
+                if let Some(relation) = &failure.conversion_relation_id {
+                    pairs.push(("conversion_relation_id".to_string(), string(relation)));
+                }
+                if let Value::Object(map) = &mut entry {
+                    for (key, value) in pairs {
+                        map.insert(key, value);
+                    }
+                }
+            }
+            entries.push(entry);
             match &arm.pattern.kind {
                 TypedPatternKind::Wildcard => catch_all = true,
                 TypedPatternKind::Record { .. } => {
@@ -2063,7 +2563,7 @@ impl<'a> Lowerer<'a> {
         Ok(param_id)
     }
 
-    fn finish(mut self, function_id: &str) -> Result<Value, String> {
+    fn finish(mut self, function_id: &str) -> Result<(Value, Vec<Value>), String> {
         for region in &mut self.regions {
             for block in &mut region.blocks {
                 if block.terminator.is_none() {
@@ -2083,7 +2583,8 @@ impl<'a> Lowerer<'a> {
         let generic_params = ast_generic_params_value(&self.ast_fn.generic_params);
         let lifetime_params = ast_lifetime_params_value(&self.ast_fn.lifetime_params);
         let effects = effects_value(&self.function.effects);
-        Ok(object(vec![
+        let coverage = function_coverage_value(&self.function.coverage);
+        let mut pairs = vec![
             ("id", string(function_id)),
             ("symbol_id", string(&self.function.symbol_id)),
             ("display_name", string(&self.function.name)),
@@ -2092,14 +2593,22 @@ impl<'a> Lowerer<'a> {
             ("arguments", Value::Array(self.arguments)),
             ("entry_block", string("b0")),
             ("regions", Value::Array(regions)),
-            ("coverage", coverage_value()),
+            ("coverage", coverage),
             ("effects", effects),
             ("generic_params", generic_params),
             ("lifetime_params", lifetime_params),
-        ]))
+        ];
+        if !self.runtime_check_ids.is_empty() {
+            pairs.push((
+                "runtime_check_ids",
+                Value::Array(self.runtime_check_ids.iter().map(|id| string(id)).collect()),
+            ));
+        }
+        let checks = std::mem::take(&mut self.runtime_checks);
+        Ok((object(pairs), checks))
     }
 
-    fn run(mut self, function_id: &str) -> Result<Value, String> {
+    fn run(mut self, function_id: &str) -> Result<(Value, Vec<Value>), String> {
         let body_region = self.new_region("function_body", None, None);
         let entry_block = self.new_block(body_region);
         self.current = (body_region, entry_block);
@@ -2130,7 +2639,26 @@ impl<'a> Lowerer<'a> {
                 pairs.push(("modifier", string(modifier)));
             }
             self.arguments.push(object(pairs));
-            self.env_bind(&param.name, value_id);
+            self.env_bind(&param.name, value_id.clone());
+            // Stage B root grant marker: a `grant`-modifier capability
+            // argument records the capability_grant at the declared boundary.
+            if param.modifier.as_deref() == Some("grant") {
+                if let Some(capability) = capability_name_of_ty(&param.ty) {
+                    let boundary = self
+                        .capability_boundaries
+                        .get(&capability)
+                        .cloned()
+                        .unwrap_or_else(|| "entry".to_string());
+                    self.emit_instr(
+                        "capability_grant",
+                        vec![
+                            ("capability", string(&capability)),
+                            ("boundary", string(&boundary)),
+                        ],
+                        ty_to_tir(&param.ty)?,
+                    );
+                }
+            }
         }
         for stmt in &self.function.body.stmts {
             self.lower_stmt(stmt)?;
@@ -2163,10 +2691,21 @@ fn lower_function(
     fn_ids: &HashMap<String, String>,
     insts: &InstIndex,
     dispatch_exports: &HashMap<String, String>,
-) -> Result<Value, String> {
+    capability_boundaries: HashMap<String, String>,
+) -> Result<(Value, Vec<Value>), String> {
     let mut let_types = HashMap::new();
     collect_let_types(&ast_fn.body, &mut let_types);
-    Lowerer::new(function, ast_fn, fn_ids, insts, dispatch_exports, let_types).run(function_id)
+    Lowerer::new(
+        function,
+        ast_fn,
+        function_id,
+        fn_ids,
+        insts,
+        dispatch_exports,
+        capability_boundaries,
+        let_types,
+    )
+    .run(function_id)
 }
 
 fn normalize_float_text(text: &str) -> Result<String, String> {
