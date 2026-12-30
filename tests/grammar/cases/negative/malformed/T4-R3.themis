@@ -1,0 +1,137 @@
+module kilnmain id "themis.pottery.kiln.main" generation 3 aliasing tree_borrows do
+  record piece { glaze: Text, weight: Int, cracked: Bool }
+  record duo [t] { first: t, second: t }
+  capability log_cap
+  grant log_cap at boundary office_bnd
+  const cool_hours: Int = 8 budget 3
+  export version 3 fn boot_kiln (a: Int, n: Int) -> Int effects state do
+    scope boot_kiln_out do
+      a = max_weight
+      scope boot_kiln_in do
+        n = if false then a else n
+        a = a add n
+      end
+      scope boot_kiln_in2 do
+        n = n sub 2
+      end
+    end
+    ret match k { collapsed -> n, tilting(x0) -> n, bent(x0) -> max_weight }
+  end
+  export version 2 fn run_firing (k: firing_state, a: Int) -> Int effects none do
+    let m0: Int = match k { collapsed -> 17, tilting(x0) -> x0, bent(x0) -> a }
+    let m1: Int = m0 add a
+    ret max_weight
+  end
+  fn kilnm_log_scan (k: firing_state, a: Int) -> Text effects none do
+    a = a mul 3
+    ret if false then glaze_tag else "waiting"
+  end
+  fn kilnm_office_bind (a: Int, n: Int) -> Int effects none do
+    ret if 9 le a then if true then 34 else n else 7
+  end
+  fn kilnm_run_probe (a: Int, n: Int) -> Int effects none do
+    scope kilnm_run_probe_pre do
+      a = a sub 2
+      a = a add 4
+    end
+    a = 11 add n
+    let l0: Int = 3 sub max_weight
+    let l1: Int = if false then a else 5
+    let l2: Int = l1 rem l1
+    ret n
+  end
+  fn kilnm_kiln_fold (a: Int, n: Int) -> Int effects io do
+    scope kilnm_kiln_fold_pre do
+      n = n add 1
+      n = n add 2
+    end
+    ret dispatch boot_kiln(3, max_weight)
+  end
+  fn kilnm_sort_tick (h: borrow kilnm_sort_tick_br mut Int, a: Int) -> Int effects state do
+    a = a add 1
+    region kilnm_sort_tick_br alloc arena do
+      scope kilnm_sort_tick_bs do
+        load seq h
+        store seq h a
+        cas relaxed h 0 a
+      end
+      ret h add 1
+    end
+  end
+  fn kilnm_clamp_node (k: firing_state) -> Text effects none do
+    ret match k { collapsed -> glaze_tag, tilting(x0) -> "clear", bent(x0) -> glaze_tag }
+  end
+  fn kilnm_hold_note (k: firing_state, a: Int) -> Int effects none do
+    scope kilnm_hold_note_pre do
+      a = a add 2
+      a = a add 7
+    end
+    let m0: Int = match k { collapsed -> a, tilting(x0) -> a, bent(x0) -> a }
+    let m1: Int = m0 add a
+    ret a mul a
+  end
+  fn kilnm_audit_ring (k: firing_state) -> Text effects none do
+    ret match k { collapsed -> "clear", tilting(x0) -> glaze_tag, bent(x0) -> "hold" }
+  end
+  fn kilnm_hold_line (r: piece, a: Int) -> Int effects none do
+    ret match r { piece { glaze: "sealed", weight: 2, cracked: false } -> 7, piece { glaze: _, weight: _, cracked: _ } -> a }
+  end
+  fn kilnm_audit_node (k: firing_state, a: Int) -> Int effects none do
+    a = a add 3
+    ret match k { collapsed -> a, tilting(x0) -> max_weight add a, bent(x0) -> 1 mul max_weight }
+  end
+  fn kilnm_route_slot (r: piece, a: Int) -> Int effects none do
+    a = a add 2
+    ret match r { piece { glaze: "open", weight: 3, cracked: true } -> a, piece { glaze: _, weight: _, cracked: _ } -> a }
+  end
+  fn kilnm_drop_cell (a: Int, n: Int) -> Int effects none do
+    scope kilnm_drop_cell_pre do
+      a = a add 3
+      a = a add 7
+    end
+    scope kilnm_drop_cell_top do
+      n = match k { collapsed -> a, tilting(x0) -> 9, bent(x0) -> n }
+      scope kilnm_drop_cell_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = n mul n
+    let t1: Int = a
+    ret a sub n
+  end
+  fn kilnm_scan_item (a: Int, cell: borrow kilnm_scan_item_rg mut Int) -> Int effects state do
+    scope kilnm_scan_item_pre do
+      a = a sub 1
+      a = a add 4
+    end
+    region kilnm_scan_item_rg alloc arena do
+      scope kilnm_scan_item_sc do
+        load relaxed cell
+        store seq cell 34
+        cas relaxed cell 0 max_weight
+        a = a add 2
+      end
+    end
+    ret a sub 17
+  end
+  fn kilnm_guard_batch (a: Int, n: Int) -> Int effects none do
+    scope kilnm_guard_batch_pre do
+      a = a mul 5
+      a = a add 4
+    end
+    ret a mul a
+  end
+  fn kilnm_drop_unit (a: Int, n: Int) -> Int effects none do
+    n = n mul 5
+    scope kilnm_drop_unit_top do
+      n = n
+      scope kilnm_drop_unit_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = a sub max_weight
+    let t1: Int = 2 add 3
+    ret t1 mul t1
+  end

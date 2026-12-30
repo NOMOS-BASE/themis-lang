@@ -1,0 +1,201 @@
+module foundrymain id "themis.foundry.cast" generation 9 aliasing tree_borrows do
+  capability foundry_cast_cap
+  grant foundry_cast_cap at boundary foundry_bed_bnd
+  record foundry_cast { order: Int, parts: Int, passed: Int, done: Bool }
+  export version 3 fn foundry_boot (seed: Int) -> Int effects io, state do
+    load "themis.foundry.melt"
+    scope foundry_boot_s do
+      seed = seed add 2
+      seed = seed mul 3
+    end
+    seed = seed rem 43
+    seed = seed add 1
+    ret dispatch foundry_const_range(seed)
+  end
+  export version 2 fn foundry_run (move charge: linear Int, grant permit: foundry_pour_cap) -> foundry_cast effects io, heap do
+    load "themis.foundry.melt"
+    scope foundry_run_s do
+      charge = charge add 4
+      charge = charge mul 2
+    end
+    charge = charge rem 37
+    ret { order: charge, parts: charge div 3, passed: 0, done: charge gt 0 }
+  end
+  fn foundry_cast_zero () -> foundry_cast effects none do
+    ret { order: 0, parts: 0, passed: 0, done: false }
+  end
+  fn foundry_cast_make (order: Int, parts: Int) -> foundry_cast effects none do
+    order = (order add 1) rem 31
+    parts = parts add 2
+    ret { order: order, parts: parts, passed: 0, done: parts gt 4 }
+  end
+  fn foundry_cast_step (c: foundry_cast, n: Int) -> foundry_cast effects none do
+    c.parts = c.parts add n
+    c.passed = c.passed add 1
+    c.order = c.order sub 1
+    c.done = c.passed gt 2
+    n = n rem 13
+    ret c
+  end
+  fn foundry_cast_text (c: foundry_cast, n: Int) -> Text effects none do
+    c.passed = c.passed add n
+    ret if c.done and (c.parts gt 0) then "complete" else "open"
+  end
+  fn foundry_cast_match (c: foundry_cast, n: Int) -> Int effects none do
+    c.parts = c.parts add n
+    ret match c { foundry_cast { order: o, parts: _, passed: _, done: true } -> o add n, foundry_cast { order: _, parts: p, passed: _, done: false } -> p, _ -> 0 }
+  end
+  fn foundry_cast_pair (a: foundry_cast, b: foundry_cast) -> (Int, Bool) effects none do
+    a.parts = a.parts add b.parts
+    b.passed = b.passed add 2
+    a.done = a.done and b.done
+    ret (a.parts, a.done)
+  end
+  fn foundry_cast_merge (a: foundry_cast, b: foundry_cast) -> foundry_cast effects none do
+    a.order = a.order add b.order
+    a.parts = a.parts add b.parts
+    a.passed = a.passed add b.passed
+    b.order = b.order rem 21
+    ret a
+  end
+  fn foundry_cast_guard (c: foundry_cast, n: Int, ok: Bool) -> Bool effects none do
+    c.parts = c.parts sub n
+    n = n add 2
+    ok = ok and (c.parts gt 0)
+    ret ok
+  end
+  fn foundry_cast_dispatch (c: foundry_cast, n: Int) -> Int effects none do
+    c.order = c.order add n
+    n = n rem 9
+    ret dispatch foundry_const_range(c.order) add n
+  end
+  fn foundry_cast_scope (a: Int, b: Int) -> Int effects none do
+    scope foundry_cast_s do
+      a = a add 4
+      b = b mul 2
+    end
+    a = a sub b
+    ret a add b
+  end
+  fn foundry_cast_edge (n: Int) -> Int effects none do
+    n = if n gt 50 then 50 else n
+    n = n add 3
+    ret n sub 1
+  end
+  fn foundry_cast_flag (n: Int, flag: Bool) -> Bool effects none do
+    n = n mul 2
+    n = n rem 15
+    flag = flag and (n gt 2)
+    ret flag
+  end
+  fn foundry_cast_cb (f: fn (Int) -> Int, n: Int) -> Int effects none do
+    n = f(n)
+    n = n add 2
+    ret f(n)
+  end
+  fn foundry_cast_const (n: Int) -> Int effects none do
+    n = n rem foundry_ceiling
+    n = n add 4
+    ret n
+  end
+  fn foundry_cast_tuple (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add b
+    b = b mul 3
+    ret (a, b)
+  end
+  fn foundry_cast_alert (c: foundry_cast) -> Bool effects none do
+    c.passed = c.passed add 1
+    c.done = c.passed gt c.parts
+    ret c.done or (c.parts lt 0)
+  end
+  fn foundry_cast_recount (c: foundry_cast, n: Int) -> foundry_cast effects none do
+    c.parts = c.parts rem 29
+    c.order = c.order add n
+    c.passed = c.parts div 3
+    c.done = c.passed eq 0
+    ret c
+  end
+  fn foundry_ladle_mark (n: Int, m: Int) -> Int effects none do
+    n = n add 4
+    m = m mul 2
+    n = n rem 19
+    ret n add m
+  end
+  fn foundry_ladle_tag (n: Int) -> Text effects none do
+    n = n rem 3
+    ret match n { 0 -> "ladle", 1 -> "mold", _ -> "skimmer" }
+  end
+  fn foundry_ladle_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 2
+    n = n rem 13
+    ok = ok and (n gt 1)
+    ret ok
+  end
+  fn foundry_ladle_scope (a: Int, b: Int) -> Int effects none do
+    scope foundry_ladle_s do
+      a = a add b
+      b = b sub 2
+    end
+    a = a mul 2
+    ret a add b
+  end
+  fn foundry_ladle_pair (n: Int, m: Int) -> (Int, Int) effects none do
+    n = n add 3
+    m = m sub 1
+    ret (n, m)
+  end
+  fn foundry_ladle_edge (n: Int, m: Int) -> Int effects none do
+    n = n rem 11
+    m = m add n
+    ret if m gt 24 then (m sub 24) else m
+  end
+  fn foundry_mill_tally (n: Int, m: Int) -> Int effects none do
+    n = n add 4
+    m = m mul 2
+    n = n sub m
+    m = m rem 17
+    n = n add m
+    ret n div 2
+  end
+  fn foundry_mill_tag (n: Int) -> Text effects none do
+    n = n rem 4
+    ret match n { 0 -> "ingot", 1 -> "billet", _ -> "scrap" }
+  end
+  fn foundry_mill_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 3
+    n = n rem 15
+    ok = ok and (n gt 2)
+    ret ok
+  end
+  fn foundry_mill_scope (a: Int, b: Int) -> Int effects none do
+    scope foundry_mill_s do
+      a = a add b
+      b = b mul 2
+    end
+    a = a sub 1
+    ret a add b
+  end
+  fn foundry_mill_edge (n: Int, m: Int) -> Int effects none do
+    n = n rem 13
+    m = m add n
+    ret if m gt 22 then (m sub 22) else m
+  end
+  fn foundry_mill_pair (a: Int, b: Int) -> (Int, Bool) effects none do
+    a = a add 2
+    b = b sub 1
+    ret (a, a gt b)
+  end
+  fn foundry_mill_cast (order: Int, parts: Int) -> foundry_cast effects none do
+    order = order rem 29
+    parts = parts add 2
+    order = order add parts
+    ret { order: order, parts: parts, passed: 1, done: order gt 0 }
+  end
+  fn foundry_mill_seal (c: foundry_cast, n: Int) -> foundry_cast effects none do
+    c.done = c.done and (n gt 1)
+    c.passed = c.passed rem 7
+    n = n add c.parts
+    c.order = c.order add 2
+    ret c
+  end
+end

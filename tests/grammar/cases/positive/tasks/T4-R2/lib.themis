@@ -1,0 +1,202 @@
+module foundrylib id "themis.foundry.melt" generation 2 aliasing tree_borrows do
+  record foundry_mold { code: Int, span: Int, vents: Int, temp: Int, sound: Bool }
+  record foundry_batch { lot: Int, pieces: Int, ok: Bool }
+  enum foundry_heat { warm(Int), hot(Int, Int), cold }
+  capability foundry_pour_cap
+  grant foundry_pour_cap at boundary foundry_ladle_bnd
+  const foundry_ceiling: Int = 140 budget 24
+  const foundry_floor: Int = 20 budget 24
+  export version 2 fn foundry_form (code: Int, span: Int, temp: Int) -> foundry_mold effects none do
+    code = if code lt 0 then 0 else code
+    span = if span gt 9 then 9 else span
+    temp = if temp gt foundry_ceiling then foundry_ceiling else temp
+    temp = if temp lt foundry_floor then foundry_floor else temp
+    ret { code: code, span: span, vents: 2, temp: temp, sound: temp gt foundry_floor }
+  end
+  export version 2 fn foundry_raise (m: foundry_mold, n: Int) -> foundry_mold effects none do
+    n = if n lt 0 then 0 else n
+    m.temp = m.temp add n
+    m.vents = m.vents add 1
+    m.span = m.span sub 1
+    m.code = m.code rem 37
+    m.sound = m.sound and (m.temp lt foundry_ceiling)
+    ret m
+  end
+  export version 1 fn foundry_heat_code (h: foundry_heat, n: Int) -> Int effects none do
+    n = n add 2
+    ret n add match h { warm(x) -> x, hot(x, y) -> x add y, cold -> 6 }
+  end
+  fn foundry_mold_zero () -> foundry_mold effects none do
+    ret { code: 0, span: 0, vents: 0, temp: 0, sound: false }
+  end
+  fn foundry_mold_chain (m: foundry_mold, n: Int) -> Int effects none do
+    m.temp = m.temp add n
+    m.code = m.code add m.span
+    n = m.temp sub m.code
+    m.vents = m.vents add 1
+    m.sound = m.temp gt m.code
+    ret n add m.vents
+  end
+  fn foundry_mold_match (m: foundry_mold, n: Int) -> Int effects none do
+    m.temp = m.temp add n
+    ret match m { foundry_mold { code: c, span: _, vents: _, temp: _, sound: true } -> c add n, foundry_mold { code: _, span: s, vents: _, temp: _, sound: false } -> s, _ -> 0 }
+  end
+  fn foundry_mold_text (m: foundry_mold, n: Int) -> Text effects none do
+    m.span = m.span add n
+    ret if m.sound then "cast" else "reject"
+  end
+  fn foundry_batch_make (lot: Int, pieces: Int) -> foundry_batch effects none do
+    lot = (lot add 1) rem 43
+    pieces = pieces add 2
+    ret { lot: lot, pieces: pieces, ok: pieces gt 3 }
+  end
+  fn foundry_batch_step (b: foundry_batch, n: Int) -> foundry_batch effects none do
+    b.pieces = b.pieces add n
+    b.lot = b.lot sub 1
+    b.ok = b.ok or (b.pieces gt 6)
+    n = n rem 11
+    ret b
+  end
+  fn foundry_batch_tuple (b: foundry_batch) -> (Int, Bool) effects none do
+    b.pieces = b.pieces mul 2
+    b.lot = b.lot add 2
+    ret (b.pieces, b.ok)
+  end
+  fn foundry_heat_text (h: foundry_heat, n: Int) -> Text effects none do
+    n = n add 3
+    ret match h { warm(x) -> if x gt n then "warm" else "tepid", hot(_, _) -> "molten", cold -> "cold" }
+  end
+  fn foundry_heat_flag (h: foundry_heat, prev: Bool) -> Bool effects none do
+    prev = prev and true
+    ret match h { warm(_) -> prev, hot(_, _) -> true, cold -> false }
+  end
+  fn foundry_heat_dispatch (h: foundry_heat, n: Int) -> Int effects none do
+    n = n add 2
+    n = n rem 23
+    ret dispatch foundry_heat_code(h, n) add n
+  end
+  fn foundry_const_range (n: Int) -> Int effects none do
+    n = n rem foundry_ceiling
+    n = n add foundry_floor
+    ret if n gt foundry_ceiling then foundry_ceiling else n
+  end
+  fn foundry_scope_blend (a: Int, b: Int) -> Int effects none do
+    scope foundry_blend_s do
+      a = a add b
+      b = b mul 3
+      a = a sub b
+    end
+    b = b rem 19
+    ret a add b
+  end
+  fn foundry_tuple_pair (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add b
+    b = b mul 2
+    a = a rem 29
+    ret (a, b)
+  end
+  fn foundry_cb_apply (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    x = f(x)
+    x = x add 4
+    ret f(x)
+  end
+  fn foundry_slice_scan (items: slice foundry_mold, n: Int) -> Int effects none do
+    n = n add 3
+    n = n rem 37
+    ret n
+  end
+  fn foundry_array_scan (items: array foundry_batch 5, n: Int) -> Int effects none do
+    n = n add 5
+    n = n sub 2
+    ret n
+  end
+  fn foundry_settle_a (n: Int) -> Int effects none do
+    ret foundry_settle(3, n)
+  end
+  fn foundry_settle_b (n: Int) -> Int effects none do
+    ret foundry_settle(4, n)
+  end
+  fn foundry_settle_c (n: Int) -> Int effects none do
+    ret foundry_settle(5, n)
+  end
+  fn foundry_trim_a (n: Int) -> Int effects none do
+    ret foundry_trim(2, n)
+  end
+  fn foundry_trim_b (n: Int) -> Int effects none do
+    ret foundry_trim(3, n)
+  end
+  fn foundry_widen_a (n: Int) -> Int effects none do
+    ret foundry_widen(2, 7, n)
+  end
+  fn foundry_widen_b (n: Int) -> Int effects none do
+    ret foundry_widen(2, 9, n)
+  end
+  fn foundry_settle (k: Int, n: Int) -> Int effects none do
+    n = n add k
+    n = n mul 2
+    n = if n gt 40 then 40 else n
+    ret n
+  end
+  fn foundry_trim (k: Int, n: Int) -> Int effects none do
+    n = n sub k
+    n = if n lt 0 then 0 else n
+    ret n
+  end
+  fn foundry_widen (k: Int, b: Int, n: Int) -> Int effects none do
+    n = n mul k
+    n = n add b
+    ret n
+  end
+  fn foundry_mold_cool (m: foundry_mold, n: Int) -> foundry_mold effects none do
+    m.temp = m.temp sub n
+    n = n rem 9
+    m.vents = m.vents add 1
+    m.sound = m.sound and (m.temp gt foundry_floor)
+    m.code = m.code add n
+    ret m
+  end
+  fn foundry_mold_label (n: Int, m: Int) -> Text effects none do
+    n = n add m
+    m = m rem 4
+    ret match m { 0 -> "pour", 1 -> "set", _ -> "strip" }
+  end
+  fn foundry_batch_flag (b: foundry_batch, n: Int) -> Bool effects none do
+    b.pieces = b.pieces add n
+    b.ok = b.ok and (b.pieces gt 1)
+    n = n rem 13
+    ret b.ok or (n lt 2)
+  end
+  fn foundry_batch_merge (a: foundry_batch, b: foundry_batch) -> foundry_batch effects none do
+    a.lot = a.lot add b.lot
+    a.pieces = a.pieces add b.pieces
+    b.lot = b.lot rem 17
+    ret a
+  end
+  fn foundry_heat_gate (h: foundry_heat, n: Int) -> Bool effects none do
+    n = n add 2
+    n = n rem 11
+    ret match h { warm(_) -> n gt 2, hot(_, _) -> true, cold -> n lt 4 }
+  end
+  fn foundry_heat_shift (h: foundry_heat, n: Int) -> Int effects none do
+    n = n mul 2
+    n = n add 1
+    ret match h { warm(x) -> x add n, hot(_, _) -> n, cold -> 4 }
+  end
+  fn foundry_scope_quench (a: Int, b: Int, c: Int) -> Int effects none do
+    scope foundry_quench_s do
+      a = a add b
+      scope foundry_quench_t do
+        b = b mul c
+      end
+      a = a sub b
+    end
+    ret a add c
+  end
+  fn foundry_mold_seal (m: foundry_mold, n: Int) -> foundry_mold effects none do
+    m.sound = m.sound and (n gt 2)
+    m.vents = m.vents rem 9
+    n = n add m.span
+    m.temp = m.temp add 2
+    ret m
+  end
+end

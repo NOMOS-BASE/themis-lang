@@ -1,0 +1,74 @@
+module gateway id "themis.gateway.core" generation 4 aliasing tree_borrows do
+  record response { code: Int, size: Int }
+  record header { method: Text, path: Text }
+  enum route_error { missing, blocked(Int), stale }
+  enum http_error { not_found, forbidden(Int), server(Int) }
+  enum gateway_error { route_failed(route_error), http_failed(http_error), fatal(Int) }
+  capability route_read
+  capability route_write
+  grant route_read at boundary edge
+  grant route_write at boundary edge
+  const max_hops: Int = 5 budget 64
+  const window: Int = 128 budget 128
+  trait encoder [t] do
+    fn encode (item: t) -> Int effects none
+    fn width () -> Int effects none
+  end
+  impl [t] encoder for t do
+    fn encode (item: t) -> Int effects none do
+      ret 0
+    end
+    fn width () -> Int effects none do
+      ret window
+    end
+  end
+  fn route_to_gw (code: route_error) -> gateway_error effects none do
+    ret match code { missing -> route_failed(missing), blocked(n) -> route_failed(blocked(n)), stale -> fatal(max_hops) }
+  end
+  fn http_to_gw (code: http_error) -> gateway_error effects none do
+    ret match code { not_found -> http_failed(not_found), forbidden(n) -> http_failed(forbidden(n)), server(n) -> fatal(window) }
+  end
+  fn wrap_route (code: route_error) -> gateway_error effects none do
+    ret route_to_gw(code)
+  end
+  fn code_to_gw (code: Int) -> gateway_error effects none do
+    ret if code eq 0 then route_failed(missing) else fatal(code)
+  end
+  fn error_class (e: gateway_error) -> Int effects none do
+    ret match e { route_failed(p) -> 1, http_failed(s) -> 2, fatal(n) -> n }
+  end
+  fn is_recoverable (e: gateway_error) -> Bool effects none do
+    ret match e { route_failed(p) -> false, http_failed(s) -> true, fatal(n) -> n lt max_hops }
+  end
+  fn allocate_frame (allocator arena: Allocator) -> response effects io do
+    region frame alloc arena do
+      let p: response = { code: 1, size: 2 }
+      let b: borrow frame response = borrow frame p
+      ret p
+    end
+  end
+  fn allocate_message (allocator heap: Allocator) -> response effects heap do
+    region queue alloc heap do
+      let p: response = { code: 3, size: 4 }
+      let b: borrow queue mut response = borrow queue mut p
+      ret p
+    end
+  end
+  fn bump_hops (cell: atomic Int) -> Int effects state do
+    store seq cell 1
+    cas seq cell 3 4
+    ret cell
+  end
+  fn take_permit (move tok: linear Int) -> Unit effects io do
+    let h: linear Int = move tok
+    ret unit
+  end
+  export version 3 fn entry (code: Int) -> gateway_error effects io do
+    load "themis.gateway.ext"
+    ret dispatch code_to_gw(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload gateway_ext
+    ret unit
+  end
+end

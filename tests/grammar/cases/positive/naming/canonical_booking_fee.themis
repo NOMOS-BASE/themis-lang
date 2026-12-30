@@ -1,0 +1,6 @@
+module naming_fixture id "naming.fixture" generation 1 aliasing tree_borrows do
+  fn use_name (booking_fee: Int) -> Int effects none do
+    let seen = booking_fee
+    ret seen
+  end
+end

@@ -1,0 +1,30 @@
+module warehouse id "themis.warehouse.pick" generation 2 aliasing tree_borrows do
+  record bin { bin_id: Int, count: Int, reserved: Int }
+  enum pick_state { open, packed(Int), blocked(Text) }
+  capability pick_cap
+  grant pick_cap at boundary floor
+  const max_picks: Int = 50 budget 180
+  trait label_of [t] do
+    fn label_of (item: t) -> Text effects none
+  end
+  impl [t] label_of for t do
+    fn label_of (item: t) -> Text effects none do
+      ret "bin"
+    end
+  end
+  fn merge (a: Int, b: Int) -> Int effects none do
+    ret a add b
+  end
+  fn free_count (b: bin) -> Int effects none do
+    ret match b { bin { bin_id: _, count: c, reserved: r } -> c sub r }
+  end
+  fn state_rank (s: pick_state) -> Int effects none do
+    ret match s { open -> 0, packed(n) -> n, blocked(reason) -> 1 }
+  end
+  export version 1 fn pick (b: bin) -> Int effects none do
+    let base: Int = free_count(b)
+    let free: Int = base
+    let rank: Int = state_rank(open)
+    ret free add rank
+  end
+end

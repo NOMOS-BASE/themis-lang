@@ -1,0 +1,165 @@
+module ovenmain id "themis.bakery.tray.main" generation 6 aliasing tree_borrows do
+  record tray { loaf: Int, temp: Int, proofed: Bool, crust: Text }
+  const shift_min: Int = 25 budget 4
+  capability line_cap
+  grant line_cap at boundary shelf_bnd
+  fn bakm_line_bind (a: Int, b: Int, n: Int) -> Int effects none do
+    b = n
+    n = if true then 3 else a
+    a = a sub max_temp
+    ret a
+  end
+  fn bakm_shelf_fold (a: Int, n: Int) -> Int effects none do
+    a = a sub 1
+    scope bakm_shelf_fold_top do
+      n = n
+      scope bakm_shelf_fold_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = n
+    ret n mul max_temp
+  end
+  fn bakm_shift_probe (a: Int, f: Bool) -> Bool effects none do
+    scope bakm_shift_probe_pre do
+      a = a add 5
+      a = a add 4
+    end
+    ret 55 le 9
+  end
+  fn bakm_door_check (k: bake_stage, a: Int) -> Text effects none do
+    a = a sub 5
+    ret if false then if true then "clear" else "open" else "sealed"
+  end
+  fn bakm_merge_edge (a: Int, n: Int) -> Int effects state do
+    scope bakm_merge_edge_pre do
+      n = n add 1
+      n = n add 4
+    end
+    region bakm_merge_edge_rg alloc arena do
+      scope bakm_merge_edge_sc do
+        load seq n
+        store seq n max_temp
+        cas seq n 0 a
+        a = a add 1
+      end
+    end
+    ret n sub 34
+  end
+  fn bakm_weigh_cell (r: tray, f: Bool, n: Int) -> Int effects none do
+    scope bakm_weigh_cell_pre do
+      n = n sub 2
+      n = n add 7
+    end
+    n = max_temp
+    ret if n le 7 then n else 2
+  end
+  fn bakm_merge_line (k: bake_stage, a: Int) -> Int effects none do
+    a = a add 5
+    let m0: Int = match k { queued -> max_temp, baking(x0) -> a, cooling(x0, x1) -> a }
+    let m1: Int = m0 add a
+    ret 11 rem a
+  end
+  fn bakm_hold_slot (h: borrow bakm_hold_slot_br mut Int, a: Int) -> Int effects state do
+    scope bakm_hold_slot_pre do
+      a = a sub 5
+      a = a add 7
+    end
+    region bakm_hold_slot_br alloc arena do
+      scope bakm_hold_slot_bs do
+        load relaxed h
+        store relaxed h a
+        cas relaxed h 0 a
+      end
+      ret h add 1
+    end
+  end
+  fn bakm_drop_note (a: Int, n: Int) -> Int effects none do
+    a = a mul 5
+    a = n add max_temp
+    let l0: Int = a
+    let l1: Int = max_temp
+    ret 21
+  end
+  fn bakm_seal_sheet (a: Int, k: bake_stage) -> (Int, Text) effects none do
+    a = a add 2
+    ret (a, "sealed")
+  end
+  fn bakm_weigh_tick (a: Int, n: Int) -> Int effects state do
+    scope bakm_weigh_tick_pre do
+      n = n sub 3
+      n = n add 7
+    end
+    ret if false then max_temp else a
+  end
+  fn bakm_bind_line (k: bake_stage, a: Int) -> Int effects none do
+    let m0: Int = match k { queued -> a, baking(x0) -> max_temp, cooling(x0, x1) -> x0 }
+    let m1: Int = m0 add a
+    ret a
+  end
+  fn bakm_mark_row (a: Int, n: Int) -> Int effects state do
+    scope bakm_mark_row_pre do
+      n = n add 3
+      n = n add 2
+    end
+    scope bakm_mark_row_out do
+      a = 9
+      scope bakm_mark_row_in do
+        n = 11 add max_temp
+        a = a add n
+      end
+    end
+    ret a
+  end
+  fn bakm_route_sheet (r: tray, a: Int) -> Int effects none do
+    scope bakm_route_sheet_pre do
+      a = a mul 5
+      a = a add 7
+    end
+    ret match r { tray { loaf: 1, temp: 2, proofed: false, crust: "clear" } -> a, tray { loaf: _, temp: _, proofed: _, crust: _ } -> 11 }
+  end
+  fn bakm_test_unit (allocator sp: Allocator, a: Int) -> Unit effects heap do
+    a = a mul 3
+    region bakm_test_unit_lr alloc heap do
+      scope bakm_test_unit_ls do
+        load seq a
+        store relaxed a 4
+      end
+    end
+    ret unit
+  end
+  fn bakm_merge_batch (a: Int, n: Int) -> Int effects state do
+    n = n sub 2
+    region bakm_merge_batch_rg alloc arena do
+      scope bakm_merge_batch_sc do
+        load relaxed n
+        store seq n max_temp
+        cas relaxed n 0 max_temp
+        a = a add 1
+      end
+    end
+    ret max_temp
+  end
+  export version 3 fn boot_oven (h: borrow boot_oven_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    region boot_oven_ar alloc arena do
+      region boot_oven_ar_in alloc arena do
+        scope boot_oven_as do
+          load seq h
+          store relaxed h old
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret max_temp
+    end
+  end
+  export version 2 fn open_shift (a: Int, b: Int, n: Int) -> Int effects none do
+    b = if true then b else n
+    b = b
+    b = b rem a
+    n = n
+    ret a
+  end
+end

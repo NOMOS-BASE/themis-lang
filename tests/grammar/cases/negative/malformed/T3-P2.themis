@@ -1,0 +1,73 @@
+module quota id "themis.quota.lease" generation 2 aliasing tree_borrows do
+  record window { used: Int, free: Int }
+  record lease { tenant: Int, units: Int }
+  enum lease_error { empty, exceeded(Int), expired(Int), warning(Int) }
+  enum tenant_error { banned(Int), unknown }
+  enum quota_error { lease_failed(lease_error), tenant_failed(tenant_error), internal(Int) }
+  capability quota_read
+  capability quota_write
+  grant quota_read at boundary gate
+  grant quota_write at boundary gate
+  const lease_cap: Int = 256 budget 128
+  const window_len: Int = 12 budget 64
+  trait counter [t] do
+    fn count (item: t) -> Int effects none
+    fn step () -> Int effects none
+  end
+  impl [t] counter for t do
+    fn count (item: t) -> Int effects none do
+      ret 0
+    end
+    fn step () -> Int effects none do
+      ret window_len
+    end
+  end
+  fn lease_to_quota (code: lease_error) -> quota_error effects none do
+    ret match code { empty -> lease_failed(empty), exceeded(n) -> lease_failed(exceeded(n)), expired(n) -> internal(n add window_len), warning(n) -> internal(n add window_len) }
+  end
+  fn tenant_to_quota (code: tenant_error) -> quota_error effects none do
+    ret match code { banned(n) -> tenant_failed(banned(n)), unknown -> internal(lease_cap) }
+  end
+  fn wrap_lease (code: lease_error) -> quota_error effects none do
+    ret lease_to_quota(code)
+  end
+  fn code_to_quota (code: Int) -> quota_error effects none do
+    ret if code eq 0 then lease_failed(empty) else internal(code)
+  end
+  fn error_class (e: quota_error) -> Int effects none do
+    ret match e { lease_failed(p) -> 1, tenant_failed(s) -> 2, internal(n) -> n }
+  end
+  fn is_renewable (e: quota_error) -> Bool effects none do
+    ret match e { lease_failed(p) -> true, tenant_failed(s) -> false, internal(n) -> n lt lease_cap }
+  end
+  fn allocate_window (allocator arena: Allocator) -> window effects io do
+    region window alloc arena do
+      let p: window = { used: 61, free: 62 }
+      let b: borrow window window = borrow window p
+      ret p
+    end
+  end
+  fn allocate_lease (allocator heap: Allocator) -> window effects heap do
+    region leases alloc heap do
+      let p: window = { used: 63, free: 64 }
+      let b: borrow leases mut window = borrow leases mut p
+      ret p
+    end
+  end
+  fn advance_lease (cell: atomic Int) -> Int effects state do
+    store seq cell 1
+    cas seq cell 7 8
+    ret cell
+  end
+  fn close_lease (move tok: linear Int) -> Unit effects io do
+    let h: linear Int = move tok
+    ret unit
+  end
+  export version 1 fn reserve (code: Int) -> quota_error effects io do
+    load "themis.quota.ext"
+    ret dispatch code_to_quota(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload quota_ext
+    ret unit
+  end

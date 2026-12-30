@@ -1,0 +1,5 @@
+module M id "p" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let x = a < b
+  end
+end

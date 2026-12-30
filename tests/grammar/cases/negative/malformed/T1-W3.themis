@@ -1,0 +1,10 @@
+module audit id "themis.audit.log" generation 1 aliasing tree_borrows do
+  capability write_log
+  grant write_log at boundary console
+  record note { level: Int, code: Int }
+  fn record_code (n: note) -> Int effects io do
+    ret match n { note { level: _, code: c } -> c }
+  end
+  export version 1 fn flush (code: Int) -> Int effects io, state do
+    ret code add 1
+  end

@@ -1,0 +1,6 @@
+module measure id "themis.measure.dim" generation 1 aliasing tree_borrows do
+  record extent { value: Int }
+  fn stretch (s: extent) -> Int effects none do
+    ret match s { extent { value: v } -> v mul 2 }
+  end
+end

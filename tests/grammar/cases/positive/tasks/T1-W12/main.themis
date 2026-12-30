@@ -1,0 +1,8 @@
+module memory id "themis.memory.cell" generation 1 aliasing tree_borrows do
+  fn bump (cell: atomic Int) -> Int effects none do
+    load seq cell
+    store relaxed cell 7
+    cas seq cell 0 2
+    ret 2
+  end
+end

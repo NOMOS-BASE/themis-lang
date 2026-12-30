@@ -1,0 +1,172 @@
+module loommain id "themis.textile.loom.main" generation 5 aliasing tree_borrows do
+  record weave { mass: Int, threads: Int, warped: Bool, fiber: Text }
+  capability hall_cap
+  grant hall_cap at boundary gate_bnd
+  export version 3 fn boot_hall (h: borrow boot_hall_br mut Int, a: Int) -> Int effects state do
+    region boot_hall_br alloc arena do
+      scope boot_hall_bs do
+        load relaxed h
+        store relaxed h a
+        cas seq h 0 a
+      end
+      ret h add 1
+    end
+  end
+  export version 2 fn run_plan (a: Int, k: loom_state) -> (Int, Text) effects none do
+    ret (a, "prime")
+  end
+  const plan_min: Int = 40 budget 6
+  fn loomm_hall_scan (h: borrow loomm_hall_scan_br mut Int, a: Int) -> Int effects state do
+    a = a add 2
+    region loomm_hall_scan_br alloc heap do
+      scope loomm_hall_scan_bs do
+        load relaxed h
+        store seq h a
+        cas seq h 0 a
+      end
+      ret h add 1
+    end
+  end
+  fn loomm_gate_bind (a: Int) -> Unit effects heap do
+    a = a sub 3
+    load "themis.textile.loom.lib"
+    unload shuttle_cap
+    ret unit
+  end
+  fn loomm_loom_probe (a: Int, n: Int) -> Int effects none do
+    scope loomm_loom_probe_pre do
+      n = n mul 2
+      n = n add 2
+    end
+    scope loomm_loom_probe_top do
+      n = a sub 5
+      scope loomm_loom_probe_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = a add n
+    ret max_heft
+  end
+  fn loomm_plan_fold (a: Int, cell: borrow loomm_plan_fold_rg mut Int) -> Int effects state do
+    scope loomm_plan_fold_pre do
+      a = a add 1
+      a = a add 4
+    end
+    region loomm_plan_fold_rg alloc heap do
+      scope loomm_plan_fold_sc do
+        load relaxed cell
+        store seq cell max_heft
+        cas seq cell 0 max_heft
+        a = a add 3
+      end
+    end
+    ret 9 mul a
+  end
+  fn loomm_log_node (h: borrow loomm_log_node_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    scope loomm_log_node_pre do
+      nv = nv add 3
+      nv = nv add 4
+    end
+    region loomm_log_node_ar alloc heap do
+      region loomm_log_node_ar_in alloc arena do
+        scope loomm_log_node_as do
+          load seq h
+          store relaxed h max_heft
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret if true then nv else old
+    end
+  end
+  fn loomm_drop_edge (a: Int, k: loom_state) -> (Int, Text) effects none do
+    ret (2, "waiting")
+  end
+  fn loomm_trim_deck (a: Int, n: Int) -> Int effects state do
+    a = a add 1
+    region loomm_trim_deck_rg alloc heap do
+      scope loomm_trim_deck_sc do
+        load relaxed n
+        store seq n 89
+        cas relaxed n 0 max_heft
+        a = a add 2
+      end
+    end
+    ret a
+  end
+  fn loomm_trace_band (a: Int, f: Bool) -> Bool effects none do
+    a = a mul 5
+    ret false and false
+  end
+  fn loomm_bind_band (move data: linear Int, a: Int) -> Unit effects state do
+    a = a add 2
+    region loomm_bind_band_lr alloc arena do
+      load relaxed data
+      ret unit
+    end
+  end
+  fn loomm_stage_cell (a: Int, n: Int) -> Int effects none do
+    scope loomm_stage_cell_pre do
+      n = n add 1
+      n = n add 7
+    end
+    scope loomm_stage_cell_top do
+      n = max_heft add 89
+      scope loomm_stage_cell_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = n sub n
+    ret n sub a
+  end
+  fn loomm_pack_step (a: Int, cell: borrow loomm_pack_step_rg mut Int) -> Int effects state, heap do
+    scope loomm_pack_step_pre do
+      a = a add 5
+      a = a add 7
+    end
+    region loomm_pack_step_rg alloc arena do
+      scope loomm_pack_step_sc do
+        load relaxed cell
+        store relaxed cell a
+        cas relaxed cell 0 a
+        a = a add 2
+      end
+    end
+    ret a mul 1
+  end
+  fn loomm_score_tray (a: Int, n: Int) -> Int effects none do
+    scope loomm_score_tray_pre do
+      n = n add 5
+      n = n add 4
+    end
+    scope loomm_score_tray_top do
+      n = a add a
+      scope loomm_score_tray_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = 7 rem a
+    ret a
+  end
+  fn loomm_lift_mark (k: loom_state) -> Text effects none do
+    ret match k { idle_loom -> "clear", threading(x0) -> "hold", woven -> "clear" }
+  end
+  fn loomm_fold_pair (a: Int, k: loom_state) -> (Int, Text) effects none do
+    scope loomm_fold_pair_pre do
+      a = a mul 1
+      a = a add 7
+    end
+    ret (a, "ready")
+  end
+  fn loomm_fold_slot (a: Int, n: Int) -> Int effects none do
+    scope loomm_fold_slot_pre do
+      a = a sub 5
+      a = a add 2
+    end
+    ret if 1 le a then if max_heft le n then a else n else n add n
+  end
+end

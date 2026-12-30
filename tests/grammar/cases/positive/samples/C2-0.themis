@@ -1,0 +1,5 @@
+module M id "pkg.math" generation 1 aliasing tree_borrows do
+  fn sum (a: Int, b: Int) -> Int effects none do
+    ret a add b
+  end
+end

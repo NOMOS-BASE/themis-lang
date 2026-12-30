@@ -1,0 +1,74 @@
+module storage id "themis.storage.vault" generation 2 aliasing tree_borrows do
+  record page { page_id: Int, bytes: Int }
+  record slot { first: Int, next: Int }
+  enum write_error { denied, overflow(Int), closed }
+  enum open_error { absent(Int), corrupt, stale }
+  enum vault_error { write_failed(write_error), open_failed(open_error), io_fault(Int) }
+  capability vault_read
+  capability vault_write
+  grant vault_read at boundary depot
+  grant vault_write at boundary depot
+  const max_page: Int = 256 budget 512
+  const slot_count: Int = 16 budget 64
+  trait checksum [t] do
+    fn digest (item: t) -> Int effects none
+    fn spacing () -> Int effects none
+  end
+  impl [t] checksum for t do
+    fn digest (item: t) -> Int effects none do
+      ret 0
+    end
+    fn spacing () -> Int effects none do
+      ret max_page
+    end
+  end
+  fn write_to_vault (code: write_error) -> vault_error effects none do
+    ret match code { denied -> write_failed(denied), overflow(n) -> write_failed(overflow(n)), closed -> io_fault(max_page) }
+  end
+  fn open_to_vault (code: open_error) -> vault_error effects none do
+    ret match code { absent(n) -> open_failed(absent(n)), corrupt -> open_failed(corrupt), stale -> io_fault(slot_count) }
+  end
+  fn wrap_write (code: write_error) -> vault_error effects none do
+    ret write_to_vault(code)
+  end
+  fn code_to_vault (code: Int) -> vault_error effects none do
+    ret if code eq 0 then write_failed(denied) else io_fault(code)
+  end
+  fn error_class (e: vault_error) -> Int effects none do
+    ret match e { write_failed(p) -> 1, open_failed(s) -> 2, io_fault(n) -> n }
+  end
+  fn is_transient (e: vault_error) -> Bool effects none do
+    ret match e { write_failed(p) -> true, open_failed(s) -> false, io_fault(n) -> n lt slot_count }
+  end
+  fn allocate_layout (allocator arena: Allocator) -> page effects io do
+    region layout alloc arena do
+      let p: page = { page_id: 5, bytes: 6 }
+      let b: borrow layout page = borrow layout p
+      ret p
+    end
+  end
+  fn allocate_index (allocator heap: Allocator) -> page effects heap do
+    region idx alloc heap do
+      let p: page = { page_id: 7, bytes: 8 }
+      let b: borrow idx mut page = borrow idx mut p
+      ret p
+    end
+  end
+  fn touch_state (cell: atomic Int) -> Int effects state do
+    store seq cell 2
+    cas seq cell 5 6
+    ret cell
+  end
+  fn seal_block (move tok: linear Int) -> Unit effects io do
+    let h: linear Int = move tok
+    ret unit
+  end
+  export version 2 fn open_block (code: Int) -> vault_error effects io do
+    load "themis.vault.ext"
+    ret dispatch code_to_vault(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload vault_ext
+    ret unit
+  end
+end

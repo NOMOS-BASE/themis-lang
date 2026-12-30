@@ -1,0 +1,229 @@
+module radarlib id "themis.radar.sweep" generation 4 aliasing tree_borrows do
+  record radar_blip { track: Int, range: Int, bearing: Int, locked: Bool }
+  capability radar_emit_cap
+  grant radar_emit_cap at boundary radar_antenna_bnd
+  const radar_gain: Int = 16 budget 20
+  export version 2 fn radar_emit (track: Int, range: Int) -> radar_blip effects io, state do
+    load "themis.radar.sweep"
+    region radar_r_emit alloc heap do
+      scope radar_s_emit do
+        load seq track
+        store relaxed track 1
+        cas seq track 0 1
+      end
+      track = track add radar_gain
+    end
+    range = if range gt 200 then 200 else range
+    ret { track: track, range: range, bearing: range rem 36, locked: track gt 0 }
+  end
+  export version 2 fn radar_scan (b: radar_blip, n: Int) -> radar_blip effects state, heap do
+    region radar_r_scan alloc arena do
+      scope radar_s_scan do
+        load seq b.range
+        store relaxed b.range n
+        cas seq b.range 0 n
+      end
+      b.range = b.range sub 2
+    end
+    b.locked = b.locked or (b.range gt 120)
+    b.bearing = (b.bearing add n) rem 36
+    ret b
+  end
+  export version 1 fn radar_calibrate (h: borrow radar_r_cal mut Int, gain: Int) -> Int effects state, heap do
+    region radar_r_cal alloc heap do
+      scope radar_s_cal do
+        load seq h
+        store relaxed h gain
+        cas seq h 0 gain
+        gain = gain add radar_gain
+      end
+      gain = gain rem 47
+    end
+    ret h add gain
+  end
+  export version 1 fn radar_fold (items: array radar_blip 4, seed: Int) -> Int effects heap do
+    region radar_r_fold alloc arena do
+      scope radar_s_fold do
+        seed = seed add 4
+        seed = seed mul 3
+      end
+      seed = seed rem 53
+    end
+    ret seed
+  end
+  fn radar_blip_zero () -> radar_blip effects none do
+    ret { track: 0, range: 0, bearing: 0, locked: false }
+  end
+  fn radar_blip_shift (b: radar_blip, n: Int) -> radar_blip effects none do
+    b.track = b.track add n
+    b.range = b.range sub n
+    b.bearing = b.bearing add 1
+    b.locked = b.locked and (b.range gt 0)
+    n = n rem 23
+    ret b
+  end
+  fn radar_blip_text (b: radar_blip, n: Int) -> Text effects none do
+    b.range = b.range add n
+    ret if b.locked then "lock" else "search"
+  end
+  fn radar_blip_mix (a: radar_blip, b: radar_blip) -> Int effects none do
+    a.range = a.range add b.range
+    b.bearing = b.bearing sub a.bearing
+    a.locked = a.locked or b.locked
+    ret a.range add b.bearing
+  end
+  fn radar_blip_guard (b: radar_blip, n: Int) -> Bool effects none do
+    n = n add b.range
+    b.range = b.range sub 5
+    ret (n gt b.bearing) and not b.locked
+  end
+  fn radar_blip_tuple (b: radar_blip) -> (Int, Bool) effects none do
+    b.bearing = b.bearing rem 36
+    b.range = b.range div 2
+    ret (b.range, b.locked)
+  end
+  fn radar_blip_clamp (n: Int, m: Int) -> Int effects none do
+    n = if n lt 0 then 0 else n
+    n = if n gt 180 then 180 else n
+    m = m add n
+    ret m sub 1
+  end
+  fn radar_gain_use (n: Int) -> Int effects none do
+    n = n rem radar_gain
+    n = n add radar_gain
+    ret n div 2
+  end
+  fn radar_blip_match (b: radar_blip, n: Int) -> Int effects none do
+    b.track = b.track add n
+    ret match b { radar_blip { track: t, range: _, bearing: _, locked: true } -> t add b.range, radar_blip { track: _, range: r, bearing: _, locked: false } -> r, _ -> 0 }
+  end
+  fn radar_blip_step (b: radar_blip, n: Int, k: Int) -> radar_blip effects none do
+    b.range = b.range add n
+    b.bearing = b.bearing add k
+    b.track = b.track sub n
+    b.locked = b.range gt 90
+    n = n rem 11
+    ret b
+  end
+  fn radar_blip_scan (items: slice radar_blip, n: Int) -> Int effects none do
+    scope radar_scan_s do
+      n = n add 3
+      n = n rem 17
+    end
+    n = n mul 2
+    ret n add 1
+  end
+  fn radar_blip_scan2 (items: array radar_blip 9, n: Int) -> Int effects none do
+    n = n add 9
+    n = n sub 4
+    n = n rem 31
+    ret n
+  end
+  fn radar_cb_range (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    x = f(x add 3)
+    x = x mul 2
+    x = f(x)
+    ret x add 1
+  end
+  fn radar_blip_flags (b: radar_blip, prev: Bool) -> Bool effects none do
+    b.locked = b.locked and prev
+    b.range = b.range mul 2
+    ret not b.locked or (b.range gt 50)
+  end
+  fn radar_blip_dispatch (track: Int, range: Int) -> radar_blip effects none do
+    track = track add 2
+    range = range sub 1
+    ret dispatch radar_emit(track, range)
+  end
+  fn radar_echo (h: borrow radar_r_e1 mut Int, n: Int) -> Int effects state, heap do
+    region radar_r_e1 alloc heap do
+      scope radar_r_e1_s do
+        load seq h
+        store relaxed h n
+        cas seq h 0 n
+      end
+      n = n add 2
+    end
+    ret h add 1
+  end
+  fn radar_ping (h: borrow radar_r_e2 mut Int, n: Int) -> Int effects state, heap do
+    region radar_r_e2 alloc arena do
+      scope radar_r_e2_s do
+        load seq h
+        store relaxed h n
+        cas seq h 0 n
+      end
+      n = n add 5
+    end
+    ret h add 1
+  end
+  fn radar_clear (h: borrow radar_r_c1 mut Int, v: Int) -> Unit effects state, heap do
+    region radar_r_c1 alloc heap do
+      scope radar_r_c1_u do
+        load relaxed h
+        store seq h v
+        cas relaxed h v 1
+      end
+    end
+    ret unit
+  end
+  fn radar_reset (h: borrow radar_r_c2 mut Int, v: Int) -> Unit effects state, heap do
+    region radar_r_c2 alloc heap do
+      scope radar_r_c2_u do
+        load relaxed h
+        store seq h v
+        cas relaxed h v 3
+      end
+    end
+    ret unit
+  end
+  fn radar_pair_a (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add 3
+    b = b mul 2
+    a = a rem 37
+    b = b sub a
+    ret (a, b)
+  end
+  fn radar_pair_b (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add 5
+    b = b mul 4
+    a = a rem 37
+    b = b sub a
+    ret (a, b)
+  end
+  fn radar_pair_c (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add 7
+    b = b mul 3
+    a = a rem 37
+    b = b sub a
+    ret (a, b)
+  end
+  fn radar_lock_hold (b: radar_blip, n: Int, k: Int) -> radar_blip effects none do
+    b.locked = b.locked and (n gt k)
+    b.range = b.range add n
+    b.track = b.track sub k
+    n = n rem 19
+    b.bearing = b.bearing rem 36
+    ret b
+  end
+  fn radar_lock_label (n: Int, m: Int) -> Text effects none do
+    n = n add m
+    m = m rem 4
+    ret match m { 0 -> "hold", 1 -> "drop", _ -> "flare" }
+  end
+  fn radar_lock_scope (a: Int, b: Int) -> Int effects none do
+    scope radar_lock_s do
+      a = a add 3
+      b = b mul 2
+      a = a sub b
+    end
+    b = b rem 17
+    ret a add b
+  end
+  fn radar_lock_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n mul 3
+    n = n add 2
+    ok = ok and (n gt 4)
+    ret ok or (n lt 0)
+  end
+end

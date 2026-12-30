@@ -1,0 +1,214 @@
+module ferrylib id "themis.ferry.pier" generation 3 aliasing tree_borrows do
+  record ferry_old_ticket { lane: Int, seat: Int, fare: Int, paid: Bool }
+  record ferry_pass { seat: Int, tier: Int, valid: Bool }
+  enum ferry_deck { lower(Int), upper(Int, Text), bridge }
+  capability ferry_slip_cap
+  grant ferry_slip_cap at boundary ferry_gate_bnd
+  const ferry_base: Int = 18 budget 20
+  export version 2 fn ferry_old_price (t: ferry_old_ticket, n: Int) -> Int effects none do
+    t.fare = t.fare add n
+    t.seat = t.seat rem 41
+    t.paid = t.fare gt ferry_base
+    n = n add 2
+    ret if t.paid then t.fare else n
+  end
+  export version 1 fn ferry_old_book (t: ferry_old_ticket, p: ferry_pass) -> ferry_old_ticket effects none do
+    p.seat = p.seat add t.seat
+    t.seat = t.seat sub p.seat
+    t.fare = t.fare add p.tier
+    t.paid = t.paid and p.valid
+    p.valid = p.seat gt 0
+    ret t
+  end
+  export version 2 fn ferry_issue (seat: Int, tier: Int) -> ferry_pass effects none do
+    seat = if seat lt 0 then 0 else seat
+    tier = (tier add 2) rem 5
+    seat = seat add tier
+    ret { seat: seat, tier: tier, valid: tier gt 0 }
+  end
+  export version 1 fn ferry_deck_code (d: ferry_deck, n: Int) -> Int effects none do
+    n = n add 2
+    ret n add match d { lower(x) -> x, upper(x, _) -> x add 3, bridge -> 7 }
+  end
+  fn ferry_ticket_zero () -> ferry_old_ticket effects none do
+    ret { lane: 0, seat: 0, fare: 0, paid: false }
+  end
+  fn ferry_ticket_make (lane: Int, seat: Int, fare: Int) -> ferry_old_ticket effects none do
+    lane = (lane add 3) rem 29
+    seat = seat add 1
+    fare = fare rem 67
+    lane = lane add seat
+    ret { lane: lane, seat: seat, fare: fare, paid: fare gt 0 }
+  end
+  fn ferry_ticket_shift (t: ferry_old_ticket, n: Int) -> ferry_old_ticket effects none do
+    t.lane = t.lane add n
+    t.seat = t.seat sub n
+    t.fare = t.fare mul 2
+    t.paid = t.paid or (n gt 0)
+    n = n rem 13
+    ret t
+  end
+  fn ferry_ticket_text (t: ferry_old_ticket, n: Int) -> Text effects none do
+    t.fare = t.fare add n
+    ret if t.paid and (t.fare gt ferry_base) then "priority" else "waiting"
+  end
+  fn ferry_ticket_match (t: ferry_old_ticket, n: Int) -> Int effects none do
+    t.lane = t.lane add n
+    ret match t { ferry_old_ticket { lane: l, seat: _, fare: _, paid: true } -> l add n, ferry_old_ticket { lane: _, seat: s, fare: _, paid: false } -> s, _ -> 0 }
+  end
+  fn ferry_ticket_guard (t: ferry_old_ticket, n: Int) -> Bool effects none do
+    n = n rem 17
+    t.seat = t.seat add n
+    ret (t.seat gt 0) and not t.paid
+  end
+  fn ferry_pass_make (seat: Int, tier: Int) -> ferry_pass effects none do
+    seat = (seat add 1) rem 23
+    tier = tier add 2
+    ret { seat: seat, tier: tier, valid: tier eq 3 }
+  end
+  fn ferry_pass_step (p: ferry_pass, n: Int) -> ferry_pass effects none do
+    p.seat = p.seat add n
+    p.tier = p.tier sub n
+    p.valid = p.valid and (n gt 0)
+    n = n rem 11
+    ret p
+  end
+  fn ferry_pass_tuple (p: ferry_pass) -> (Int, Bool) effects none do
+    p.seat = p.seat mul 2
+    p.tier = p.tier add 1
+    ret (p.seat, p.valid)
+  end
+  fn ferry_deck_text (d: ferry_deck, n: Int) -> Text effects none do
+    n = n add 3
+    ret match d { lower(x) -> if x gt n then "lower-front" else "lower", upper(_, _) -> "upper", bridge -> "bridge" }
+  end
+  fn ferry_deck_flag (d: ferry_deck, ok: Bool) -> Bool effects none do
+    ok = ok and true
+    ret match d { lower(_) -> ok, upper(_, _) -> true, bridge -> false }
+  end
+  fn ferry_deck_dispatch (d: ferry_deck, n: Int) -> Int effects none do
+    n = n add 2
+    n = n rem 21
+    ret dispatch ferry_deck_code(d, n) sub n
+  end
+  fn ferry_base_clamp (n: Int, m: Int) -> Int effects none do
+    n = if n gt ferry_base then ferry_base else n
+    n = if n lt 0 then 0 else n
+    m = m add n
+    ret m sub 2
+  end
+  fn ferry_base_use (n: Int) -> Int effects none do
+    n = n rem ferry_base
+    n = n add 5
+    ret n div 2
+  end
+  fn ferry_scope_hold (a: Int, b: Int) -> Int effects none do
+    scope ferry_hold_s do
+      a = a add b
+      b = b mul 3
+      a = a sub b
+    end
+    b = b rem 19
+    ret a add b
+  end
+  fn ferry_tuple_pair (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add b
+    b = b mul 2
+    a = a rem 27
+    ret (a, b)
+  end
+  fn ferry_cb_apply (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    x = f(x)
+    x = x add 3
+    ret f(x)
+  end
+  fn ferry_slice_scan (items: slice ferry_old_ticket, n: Int) -> Int effects none do
+    n = n add 3
+    n = n rem 31
+    ret n
+  end
+  fn ferry_array_scan (items: array ferry_pass 7, n: Int) -> Int effects none do
+    n = n add 7
+    n = n sub 3
+    ret n
+  end
+  fn ferry_text_arm (n: Int) -> Text effects none do
+    n = n rem 4
+    ret match n { 0 -> "dock", 1 -> "pier", 2 -> "slip", _ -> "bay" }
+  end
+  fn ferry_hold_tally (n: Int, m: Int) -> Int effects none do
+    n = n add 3
+    m = m mul 2
+    n = n sub m
+    m = m rem 17
+    ret n add m
+  end
+  fn ferry_hold_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 2
+    n = n rem 9
+    ok = ok and (n gt 1)
+    ret ok
+  end
+  fn ferry_hold_label (n: Int) -> Text effects none do
+    n = n rem 3
+    ret match n { 0 -> "east", 1 -> "west", _ -> "north" }
+  end
+  fn ferry_ticket_pair (a: ferry_old_ticket, b: ferry_pass) -> ferry_old_ticket effects none do
+    a.lane = a.lane add b.seat
+    b.tier = b.tier add 2
+    a.paid = a.paid and b.valid
+    ret a
+  end
+  fn ferry_knot_tally (n: Int, m: Int) -> Int effects none do
+    n = n add 3
+    m = m mul 2
+    n = n sub m
+    m = m rem 13
+    n = n add m
+    ret n div 2
+  end
+  fn ferry_knot_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 4
+    n = n rem 17
+    ok = ok and (n gt 2)
+    ret ok
+  end
+  fn ferry_knot_label (n: Int, m: Int) -> Text effects none do
+    n = n add m
+    m = m rem 4
+    ret match m { 0 -> "bow", 1 -> "line", _ -> "rope" }
+  end
+  fn ferry_knot_ticket (t: ferry_old_ticket, n: Int, m: Int) -> ferry_old_ticket effects none do
+    t.seat = t.seat add n
+    t.fare = t.fare sub m
+    n = n rem 9
+    t.paid = t.fare gt 0
+    ret t
+  end
+  fn ferry_knot_pass (p: ferry_pass, n: Int) -> ferry_pass effects none do
+    p.tier = p.tier add n
+    p.seat = p.seat sub 1
+    p.valid = p.valid or (n gt 3)
+    ret p
+  end
+  fn ferry_knot_deck (d: ferry_deck, n: Int) -> Int effects none do
+    n = n add 2
+    ret match d { lower(x) -> x add n, upper(_, _) -> n, bridge -> 5 }
+  end
+  fn ferry_knot_ready (t: ferry_old_ticket, flag: Bool) -> Bool effects none do
+    t.seat = t.seat add 2
+    t.paid = t.paid and flag
+    ret t.paid or (t.seat gt 3)
+  end
+  fn ferry_knot_span (n: Int, m: Int) -> Int effects none do
+    n = n add 3
+    m = m add 2
+    n = n mul m
+    ret n rem 29
+  end
+  fn ferry_knot_end (n: Int) -> Int effects none do
+    n = n add 6
+    n = n rem 23
+    ret n sub 1
+  end
+end

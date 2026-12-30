@@ -1,0 +1,74 @@
+module archive id "themis.archive.bin" generation 2 aliasing tree_borrows do
+  record frame { head: Int, body: Int }
+  record part { part_no: Int, weight: Int }
+  enum pack_error { blank, heavy(Int), split(Int, Int) }
+  enum scan_error { missing(Int), corrupt }
+  enum archive_error { pack_failed(pack_error), scan_failed(scan_error), fault(Int) }
+  capability archive_read
+  capability archive_write
+  grant archive_read at boundary vaultroom
+  grant archive_write at boundary vaultroom
+  const shelf_size: Int = 12 budget 64
+  const frame_cap: Int = 72 budget 128
+  trait packer [t] do
+    fn fit (item: t) -> Int effects none
+    fn margin () -> Int effects none
+  end
+  impl [t] packer for t do
+    fn fit (item: t) -> Int effects none do
+      ret 0
+    end
+    fn margin () -> Int effects none do
+      ret shelf_size
+    end
+  end
+  fn pack_to_archive (code: pack_error) -> archive_error effects none do
+    ret match code { blank -> pack_failed(blank), heavy(n) -> pack_failed(heavy(n)), split(a, b) -> fault(a add b) }
+  end
+  fn scan_to_archive (code: scan_error) -> archive_error effects none do
+    ret match code { missing(n) -> scan_failed(missing(n)), corrupt -> fault(frame_cap) }
+  end
+  fn wrap_pack (code: pack_error) -> archive_error effects none do
+    ret pack_to_archive(code)
+  end
+  fn code_to_archive (code: Int) -> archive_error effects none do
+    ret if code eq 0 then pack_failed(blank) else fault(code)
+  end
+  fn error_class (e: archive_error) -> Int effects none do
+    ret match e { pack_failed(p) -> 1, scan_failed(s) -> 2, fault(n) -> n }
+  end
+  fn is_retryable (e: archive_error) -> Bool effects none do
+    ret match e { pack_failed(p) -> false, scan_failed(s) -> true, fault(n) -> n lt frame_cap }
+  end
+  fn allocate_frame (allocator arena: Allocator) -> frame effects io do
+    region frame alloc arena do
+      let p: frame = { head: 91, body: 92 }
+      let b: borrow frame frame = borrow frame p
+      ret p
+    end
+  end
+  fn allocate_part (allocator heap: Allocator) -> frame effects heap do
+    region parts alloc heap do
+      let p: frame = { head: 93, body: 94 }
+      let b: borrow parts mut frame = borrow parts mut p
+      ret p
+    end
+  end
+  fn mark_frame (cell: atomic Int) -> Int effects state do
+    store seq cell 1
+    cas seq cell 9 10
+    ret cell
+  end
+  fn seal_frame (move tok: linear Int) -> Unit effects io do
+    let h: linear Int = move tok
+    ret unit
+  end
+  export version 2 fn store_archive (code: Int) -> archive_error effects io do
+    load "themis.archive.ext"
+    ret dispatch code_to_archive(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload archive_ext
+    ret unit
+  end
+end

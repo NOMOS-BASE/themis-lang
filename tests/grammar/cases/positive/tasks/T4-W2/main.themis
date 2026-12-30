@@ -1,0 +1,200 @@
+module telescopemain id "themis.tel.slew" generation 6 aliasing tree_borrows do
+  capability tel_run_cap
+  grant tel_run_cap at boundary tel_slew_bnd
+  record tel_plan { track: Int, target: Int, ready: Bool }
+  export version 3 fn tel_boot (seed: Int) -> Int effects io, state, heap do
+    load "themis.tel.store"
+    region tel_boot_arena alloc heap do
+      scope tel_boot_scope do
+        load seq seed
+        store relaxed seed 2
+        cas seq seed 0 2
+      end
+      seed = seed add 5
+    end
+    seed = seed rem tel_ticks_limit
+    ret dispatch tel_const_step(seed)
+  end
+  export version 2 fn tel_scan_batch (move data: linear Int, grant permit: tel_scope_cap) -> tel_plan effects io, state, heap do
+    load "themis.tel.store"
+    region tel_scan_arena alloc arena do
+      scope tel_scan_scope do
+        load seq data
+        store relaxed data 7
+        cas seq data 0 7
+      end
+      data = data mul 2
+    end
+    ret { track: data, target: data div 2, ready: data gt 0 }
+  end
+  fn tel_plan_make (track: Int, target: Int) -> tel_plan effects none do
+    track = track rem 40
+    target = target add 1
+    ret { track: track, target: target, ready: track lt target }
+  end
+  fn tel_plan_ready (plan: tel_plan, n: Int) -> Bool effects none do
+    plan.target = plan.target add n
+    plan.ready = plan.target gt plan.track
+    n = n sub 2
+    ret plan.ready and (n gt 0)
+  end
+  fn tel_plan_shift (plan: tel_plan, n: Int) -> tel_plan effects none do
+    plan.track = plan.track add n
+    plan.target = plan.target sub plan.track
+    plan.ready = false
+    plan.track = if plan.track lt 0 then 0 else plan.track
+    ret plan
+  end
+  fn tel_plan_text (plan: tel_plan, n: Int) -> Text effects none do
+    plan.track = plan.track add n
+    plan.ready = plan.target gt plan.track
+    ret if plan.ready then "slew" else "hold"
+  end
+  fn tel_enter_region (a: Int, b: Int) -> Int effects heap do
+    region tel_er alloc heap do
+      scope tel_er_s do
+        a = a add b
+        b = b mul 3
+      end
+      a = a sub b
+    end
+    ret a add b
+  end
+  fn tel_probe (h: borrow tel_r_m mut Int, n: Int) -> Int effects state do
+    region tel_r_m alloc heap do
+      scope tel_probe_s do
+        load seq h
+        store relaxed h n
+        cas seq h 0 n
+      end
+    end
+    ret n add 1
+  end
+  fn tel_twin (a: Int, b: Int) -> (Int, Bool) effects none do
+    a = a mul b
+    b = b add 1
+    ret (a, b gt 0)
+  end
+  fn tel_dispatch_slot (idx: Int, ticks: Int) -> tel_slot effects none do
+    idx = idx add 3
+    ticks = ticks sub 1
+    ret dispatch tel_open(idx, ticks)
+  end
+  fn tel_dispatch_tick (slot: tel_slot, n: Int) -> tel_slot effects none do
+    slot.idx = slot.idx add n
+    n = n rem 8
+    ret dispatch tel_tick(slot, n)
+  end
+  fn tel_dispatch_pulse (h: borrow tel_r_k mut Int, n: Int) -> Int effects state, heap do
+    n = n add 2
+    ret dispatch tel_pulse(h, n)
+  end
+  fn tel_call_total (items: array tel_slot 4, seed: Int) -> Int effects none do
+    seed = seed add 4
+    seed = seed mul 2
+    ret dispatch tel_total(items, seed)
+  end
+  fn tel_if_guard (n: Int) -> Int effects none do
+    n = if n lt 0 then 0 else (if n gt tel_ticks_limit then tel_ticks_limit else n)
+    n = n add 3
+    ret if n gt 10 then (n sub 10) else n
+  end
+  fn tel_band_text (n: Int) -> Text effects none do
+    n = n rem 64
+    ret if n lt 8 then "low" else (if n gt 40 then "high" else "mid")
+  end
+  fn tel_apply_fn (f: fn (Int) -> Int, g: fn (Int) -> Int, x: Int) -> Int effects none do
+    x = f(x add 1)
+    x = g(x)
+    x = x add 2
+    ret f(x)
+  end
+  fn tel_scope_restore (x: Int) -> Int effects none do
+    scope tel_sr1 do
+      x = x add 4
+      scope tel_sr2 do
+        x = x mul 2
+      end
+      x = x sub 3
+    end
+    ret x
+  end
+  fn tel_region_depth (a: Int, b: Int) -> Int effects heap do
+    region tel_rd alloc arena do
+      scope tel_rd_s do
+        a = a add b
+        a = a mul 2
+      end
+      region tel_rd2 alloc heap do
+        b = b add 1
+      end
+    end
+    ret a sub b
+  end
+  fn tel_atomic_scoped (h: borrow tel_r_z mut Int, v: Int) -> Unit effects state, heap do
+    region tel_r_z alloc heap do
+      scope tel_z1 do
+        load relaxed h
+        store relaxed h v
+        cas seq h v v
+      end
+    end
+    ret unit
+  end
+  fn tel_atomic_seq (x: Int) -> Int effects state do
+    scope tel_sx do
+      load seq x
+      store seq x 1
+      cas relaxed x 0 1
+    end
+    x = x add 2
+    ret x
+  end
+  fn tel_seed_roll (n: Int) -> Int effects state do
+    n = n mul 5
+    n = n add 3
+    n = n rem tel_ticks_limit
+    n = n sub 1
+    ret n
+  end
+  fn tel_fixed_banner () -> Text effects none do
+    ret "slew-ready"
+  end
+  fn tel_size_check (n: Int) -> Bool effects none do
+    n = n add 6
+    ret (n le tel_ticks_limit) and (n ge 0)
+  end
+  fn tel_track_pick (a: Int, b: Int) -> Int effects none do
+    a = a add 1
+    b = b sub 1
+    ret if a gt b then a else b
+  end
+  fn tel_slot_chain (slot: tel_slot, n: Int) -> tel_slot effects none do
+    slot.idx = slot.idx add n
+    slot.ticks = slot.ticks sub slot.idx
+    slot.active = slot.active and (n gt 0)
+    ret slot
+  end
+  fn tel_plan_chain (plan: tel_plan, n: Int) -> tel_plan effects none do
+    plan.track = plan.track add n
+    plan.target = plan.target mul 2
+    plan.ready = plan.target gt plan.track
+    n = n rem 12
+    ret plan
+  end
+  fn tel_scale_check (a: Int, b: Int) -> Int effects none do
+    a = a mul 3
+    b = b rem 20
+    ret if a ge b then (a sub b) else ((b sub a) add 1)
+  end
+  fn tel_arc_span (a: Int, b: Int) -> Int effects none do
+    a = a add b
+    b = b sub 1
+    ret a mul b
+  end
+  fn tel_arc_ready (a: Int, ok: Bool) -> Bool effects none do
+    a = a rem 13
+    ok = ok and (a gt 2)
+    ret ok
+  end
+end

@@ -1,0 +1,74 @@
+module scheduler id "themis.scheduler.queue" generation 1 aliasing tree_borrows do
+  record ticket { first: Int, second: Int }
+  record task { lane: Int, priority: Int }
+  enum pick_error { none_ready, lane_busy(Int), malformed(Int, Int) }
+  enum run_error { cancelled(Int), timeout }
+  enum queue_error { pick_failed(pick_error), run_failed(run_error), halt(Int) }
+  capability queue_read
+  capability queue_write
+  grant queue_read at boundary host
+  grant queue_write at boundary host
+  const max_lanes: Int = 4 budget 64
+  const budget_quota: Int = 48 budget 64
+  trait selector [t] do
+    fn rank (item: t) -> Int effects none
+    fn span () -> Int effects none
+  end
+  impl [t] selector for t do
+    fn rank (item: t) -> Int effects none do
+      ret 0
+    end
+    fn span () -> Int effects none do
+      ret max_lanes
+    end
+  end
+  fn pick_to_queue (code: pick_error) -> queue_error effects none do
+    ret match code { none_ready -> pick_failed(none_ready), lane_busy(n) -> pick_failed(lane_busy(n)), malformed(a, b) -> halt(a add b) }
+  end
+  fn run_to_queue (code: run_error) -> queue_error effects none do
+    ret match code { cancelled(n) -> run_failed(cancelled(n)), timeout -> halt(budget_quota) }
+  end
+  fn wrap_pick (code: pick_error) -> queue_error effects none do
+    ret pick_to_queue(code)
+  end
+  fn code_to_queue (code: Int) -> queue_error effects none do
+    ret if code eq 0 then pick_failed(none_ready) else halt(code)
+  end
+  fn group_of (e: queue_error) -> Int effects none do
+    ret match e { pick_failed(p) -> 1, run_failed(s) -> 2, halt(n) -> n }
+  end
+  fn can_retry (e: queue_error) -> Bool effects none do
+    ret match e { pick_failed(p) -> false, run_failed(s) -> true, halt(n) -> n lt max_lanes }
+  end
+  fn allocate_plan (allocator arena: Allocator) -> ticket effects io do
+    region plan alloc arena do
+      let p: ticket = { first: 31, second: 32 }
+      let b: borrow plan ticket = borrow plan p
+      ret p
+    end
+  end
+  fn allocate_slot (allocator heap: Allocator) -> ticket effects heap do
+    region slots alloc heap do
+      let p: ticket = { first: 33, second: 34 }
+      let b: borrow slots mut ticket = borrow slots mut p
+      ret p
+    end
+  end
+  fn note_completion (cell: atomic Int) -> Int effects state do
+    store seq cell 2
+    cas seq cell 6 7
+    ret cell
+  end
+  fn finish_job (move tok: linear Int) -> Unit effects io do
+    let h: linear Int = move tok
+    ret unit
+  end
+  export version 2 fn admit (code: Int) -> queue_error effects io do
+    load "themis.queue.ext"
+    ret dispatch code_to_queue(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload queue_ext
+    ret unit
+  end
+end

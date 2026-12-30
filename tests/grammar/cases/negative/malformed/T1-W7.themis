@@ -1,0 +1,5 @@
+module geometry id "themis.geometry.area" generation 1 aliasing tree_borrows do
+  record rect { width: Int, height: Int }
+  fn area (e: rect) -> Int effects none do
+    ret e.width mul e.height
+  end

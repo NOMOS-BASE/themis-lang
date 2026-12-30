@@ -1,0 +1,190 @@
+module irriglib id "themis.irrig.field" generation 3 aliasing tree_borrows do
+  record irrig_plot { row: Int, bed: Int, crop: Int, wet: Bool }
+  record irrig_valve { line: Int, flow: Int }
+  enum irrig_state { dry(Int), damp, soaked(Text) }
+  capability irrig_pump_cap
+  grant irrig_pump_cap at boundary irrig_manifold_bnd
+  const irrig_gate: Int = 24 budget 35
+  export version 2 fn irrig_open (row: Int, bed: Int, crop: Int) -> irrig_plot effects none do
+    row = if row lt 0 then 0 else row
+    bed = (bed add 3) rem 29
+    crop = if crop gt 5 then 5 else crop
+    row = row add bed
+    ret { row: row, bed: bed, crop: crop, wet: crop gt 0 }
+  end
+  export version 2 fn irrig_soak (plot: irrig_plot, n: Int) -> irrig_plot effects none do
+    n = if n lt 0 then 0 else n
+    plot.wet = n gt 2
+    plot.crop = plot.crop sub 1
+    plot.bed = plot.bed add n
+    plot.row = plot.row rem 37
+    ret plot
+  end
+  export version 1 fn irrig_state_code (s: irrig_state, n: Int) -> Int effects none do
+    n = n add 1
+    ret n add match s { dry(x) -> x, damp -> 2, soaked(_) -> 4 }
+  end
+  fn irrig_plot_zero () -> irrig_plot effects none do
+    ret { row: 0, bed: 0, crop: 0, wet: false }
+  end
+  fn irrig_plot_wet (plot: irrig_plot, n: Int) -> irrig_plot effects none do
+    plot.bed = plot.bed add n
+    plot.crop = plot.crop mul 2
+    plot.wet = plot.wet or (n gt 1)
+    n = n rem 17
+    ret plot
+  end
+  fn irrig_plot_clamp (n: Int, m: Int) -> Int effects none do
+    n = if n lt 0 then 0 else n
+    n = if n gt irrig_gate then irrig_gate else n
+    m = m add n
+    ret m sub 1
+  end
+  fn irrig_pick (n: Int) -> Int effects none do
+    n = n add 2
+    ret if n gt irrig_gate then irrig_gate else n
+  end
+  fn irrig_state_text (s: irrig_state, n: Int) -> Text effects none do
+    n = n add 3
+    ret match s { dry(x) -> if x gt n then "parched" else "dry", damp -> "damp", soaked(_) -> "soaked" }
+  end
+  fn irrig_valve_make (a: Int, b: Int) -> irrig_valve effects none do
+    a = (a add 2) rem 31
+    b = b add 2
+    ret { line: a, flow: b }
+  end
+  fn irrig_valve_open (v: irrig_valve, n: Int) -> irrig_valve effects none do
+    v.flow = v.flow add n
+    v.line = v.line sub n
+    n = n mul 2
+    v.flow = v.flow rem 43
+    ret v
+  end
+  fn irrig_state_flag (s: irrig_state, n: Int) -> Bool effects none do
+    n = n add 4
+    n = n rem 13
+    ret match s { dry(_) -> n gt 3, damp -> n lt 9, soaked(_) -> true }
+  end
+  fn irrig_guard (a: Int, b: Int) -> Bool effects none do
+    a = a add b
+    b = b sub a
+    a = a rem 23
+    ret (a gt 0) and (b lt 16)
+  end
+  fn irrig_scope_flow (a: Int, b: Int) -> Int effects none do
+    scope irrig_flow_s do
+      a = a add b
+      scope irrig_flow_t do
+        b = b mul 3
+      end
+      a = a sub b
+    end
+    b = b rem 19
+    ret a add b
+  end
+  fn irrig_if_band (n: Int, m: Int) -> Int effects none do
+    n = if n gt m then n else m
+    m = m add 2
+    n = n sub m
+    ret if n lt 0 then 0 else n
+  end
+  fn irrig_pair_sum (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add b
+    b = b sub 3
+    ret (a, b)
+  end
+  fn irrig_cb_apply (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    x = f(x)
+    x = x add 2
+    ret f(x)
+  end
+  fn irrig_dispatch_state (s: irrig_state, n: Int) -> Int effects none do
+    n = n add 2
+    ret dispatch irrig_state_code(s, n) sub n
+  end
+  fn irrig_record_match (plot: irrig_plot, n: Int) -> Int effects none do
+    plot.bed = plot.bed add n
+    ret match plot { irrig_plot { row: r, bed: _, crop: _, wet: true } -> r add n, irrig_plot { row: _, bed: b, crop: _, wet: false } -> b, _ -> 0 }
+  end
+  fn irrig_slice_scan (items: slice irrig_plot, n: Int) -> Int effects none do
+    n = n add 4
+    n = n rem 37
+    ret n
+  end
+  fn irrig_array_scan (items: array irrig_valve 6, n: Int) -> Int effects none do
+    n = n add 6
+    n = n sub 2
+    ret n mul 2
+  end
+  fn irrig_const_use (n: Int) -> Int effects none do
+    n = n rem irrig_gate
+    n = n add 3
+    ret n
+  end
+  fn irrig_tuple_store (n: Int, ok: Bool) -> (Int, Bool) effects none do
+    n = n mul 3
+    ok = ok or (n gt 8)
+    ret (n, ok)
+  end
+  fn irrig_text_arm (n: Int) -> Text effects none do
+    n = n rem 4
+    ret match n { 0 -> "dry", 1 -> "damp", _ -> "wet" }
+  end
+  fn irrig_ditch_cut (plot: irrig_plot, n: Int) -> irrig_plot effects none do
+    plot.bed = plot.bed add n
+    plot.crop = plot.crop sub 1
+    n = n rem 13
+    plot.wet = plot.bed gt 2
+    ret plot
+  end
+  fn irrig_ditch_label (n: Int, m: Int) -> Text effects none do
+    n = n add m
+    m = m rem 4
+    ret match m { 0 -> "furrow", 1 -> "ditch", _ -> "canal" }
+  end
+  fn irrig_ditch_valve (v: irrig_valve, n: Int, k: Int) -> irrig_valve effects none do
+    v.flow = v.flow add n
+    v.line = v.line add k
+    n = n rem 11
+    v.flow = v.flow sub k
+    ret v
+  end
+  fn irrig_ditch_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n mul 4
+    n = n rem 17
+    ok = ok and (n gt 3)
+    ret ok
+  end
+  fn irrig_ditch_scope (a: Int, b: Int) -> Int effects none do
+    scope irrig_ditch_s do
+      a = a add 2
+      scope irrig_ditch_t do
+        b = b mul 3
+      end
+      a = a sub b
+    end
+    ret a add b
+  end
+  fn irrig_ditch_pair (a: Int, b: Int) -> (Int, Bool) effects none do
+    a = a add 3
+    b = b sub 1
+    ret (a, a gt b)
+  end
+  fn irrig_ditch_text (s: irrig_state, n: Int) -> Text effects none do
+    n = n rem 7
+    ret match s { dry(x) -> if x gt n then "thirsty" else "dry", damp -> "damp", soaked(_) -> "flooded" }
+  end
+  fn irrig_ditch_step (n: Int, m: Int, k: Int) -> Int effects none do
+    n = n add m
+    m = m mul 2
+    k = k rem 9
+    n = n sub k
+    ret n add m
+  end
+  fn irrig_ditch_tally (n: Int, m: Int) -> Int effects none do
+    n = n add 2
+    m = m add 3
+    n = n mul m
+    ret n rem 31
+  end
+end

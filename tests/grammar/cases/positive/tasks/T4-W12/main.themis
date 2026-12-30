@@ -1,0 +1,176 @@
+module gripmain id "themis.gym.route.main" generation 7 aliasing tree_borrows do
+  record route { grade: Int, bolts: Int, topped: Bool, wall: Text }
+  record scoresheet { climbs: Int, points: Int }
+  capability desk_cap
+  grant desk_cap at boundary gym_bnd
+  export version 1 capability jam_cap
+  const slab_grade: Int = 12 budget 3
+  fn cragm_desk_fold (xs: array route 16, seed: Int) -> Int effects none do
+    seed = seed mul 5
+    ret seed add 11
+  end
+  fn cragm_floor_probe (r: route, f: Bool, n: Int) -> Int effects none do
+    n = n mul 1
+    n = n
+    ret if 89 eq 1 then 21 else 1
+  end
+  fn cragm_slab_bind (a: Int, n: Int) -> Int effects none do
+    a = a mul 2
+    a = match k { offset -> n, jammed(x0, x1) -> max_bolts, clipped(x0) -> max_bolts }
+    let l0: Int = a
+    let l1: Int = l0
+    let l2: Int = 3
+    ret n
+  end
+  fn cragm_night_check (a: Int, b: Int, n: Int) -> Int effects state do
+    a = a add 2
+    b = a
+    b = 1 mul a
+    ret match k { offset -> n, jammed(x0, x1) -> max_bolts, clipped(x0) -> n }
+  end
+  fn cragm_probe_step (k: route_grade, a: Int) -> Int effects none do
+    scope cragm_probe_step_pre do
+      a = a sub 3
+      a = a add 4
+    end
+    let m0: Int = match k { offset -> 7, jammed(x0, x1) -> 55, clipped(x0) -> x0 }
+    let m1: Int = m0 add a
+    ret max_bolts rem a
+  end
+  fn cragm_count_step (h: borrow cragm_count_step_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    scope cragm_count_step_pre do
+      nv = nv add 1
+      nv = nv add 2
+    end
+    region cragm_count_step_ar alloc arena do
+      region cragm_count_step_ar_in alloc arena do
+        scope cragm_count_step_as do
+          load seq h
+          store relaxed h old
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret 9
+    end
+  end
+  fn cragm_check_sheet (r: route, n: Int) -> Int effects none do
+    scope cragm_check_sheet_pre do
+      n = n add 5
+      n = n add 4
+    end
+    r.grade = r.grade add n
+    r.topped = false
+    r.wall = "waiting"
+    ret r.grade
+  end
+  fn cragm_audit_slot (h: borrow cragm_audit_slot_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    scope cragm_audit_slot_pre do
+      nv = nv mul 3
+      nv = nv add 4
+    end
+    region cragm_audit_slot_ar alloc arena do
+      region cragm_audit_slot_ar_in alloc arena do
+        scope cragm_audit_slot_as do
+          load seq h
+          store relaxed h 2
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret max_bolts
+    end
+  end
+  fn cragm_fold_node (a: Int, f: Bool) -> Bool effects none do
+    a = a sub 2
+    ret f or true
+  end
+  fn cragm_merge_lane (a: Int, n: Int) -> Int effects none do
+    scope cragm_merge_lane_pre do
+      a = a sub 2
+      a = a add 4
+    end
+    scope cragm_merge_lane_top do
+      n = if true then max_bolts else a
+      scope cragm_merge_lane_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = 7 rem max_bolts
+    ret match k { offset -> 11, jammed(x0, x1) -> n, clipped(x0) -> t0 }
+  end
+  fn cragm_shift_tick (a: Int, n: Int) -> Int effects state do
+    n = n add 2
+    scope cragm_shift_tick_out do
+      a = a
+      scope cragm_shift_tick_in do
+        n = n
+        a = a add n
+      end
+    end
+    ret n rem max_bolts
+  end
+  fn cragm_split_cell (a: Int, n: Int) -> Int effects none do
+    n = n mul 5
+    scope cragm_split_cell_top do
+      n = match k { offset -> a, jammed(x0, x1) -> a, clipped(x0) -> max_bolts }
+      scope cragm_split_cell_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = if false then a else n
+    let t1: Int = t0 add t0
+    ret match k { offset -> 11, jammed(x0, x1) -> t1, clipped(x0) -> n }
+  end
+  fn cragm_carry_node (move data: linear Int, a: Int) -> Unit effects state do
+    a = a add 2
+    region cragm_carry_node_lr alloc arena do
+      load relaxed data
+      ret unit
+    end
+  end
+  fn cragm_sort_edge (a: Int, b: Int, n: Int) -> Int effects none do
+    scope cragm_sort_edge_pre do
+      a = a add 3
+      a = a add 7
+    end
+    b = max_bolts
+    b = n mul max_bolts
+    ret a add b
+  end
+  fn cragm_test_tag (allocator sp: Allocator, a: Int) -> Unit effects heap do
+    a = a sub 1
+    region cragm_test_tag_lr alloc heap do
+      scope cragm_test_tag_ls do
+        load seq a
+        store relaxed a 4
+      end
+    end
+    ret unit
+  end
+  export version 3 fn boot_gym (h: borrow boot_gym_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    region boot_gym_ar alloc arena do
+      region boot_gym_ar_in alloc arena do
+        scope boot_gym_as do
+          load seq h
+          store relaxed h 21
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret old
+    end
+  end
+  export version 2 fn score_night (a: Int, b: Int, n: Int) -> Int effects none do
+    a = max_bolts mul b
+    b = n
+    b = max_bolts
+    a = if false then a else b
+    ret a add n
+  end
+end

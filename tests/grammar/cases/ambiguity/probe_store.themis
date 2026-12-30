@@ -1,0 +1,5 @@
+module probe id "probe.store" generation 1 aliasing tree_borrows do
+  fn f (h: Int) -> Int effects none do
+    store seq h 1 add 2
+  end
+end

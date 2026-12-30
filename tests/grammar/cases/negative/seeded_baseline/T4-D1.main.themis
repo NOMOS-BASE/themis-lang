@@ -1,0 +1,233 @@
+module orchardmain id "themis.orchard.round" generation 7 aliasing tree_borrows do
+  capability orchard_round_cap
+  grant orchard_round_cap at boundary orchard_hand_bnd
+  record orchard_task { row: Int, trees: Int, done: Bool }
+  export version 3 fn orchard_boot (seed: Int) -> Int effects io, state do
+    load "themis.orchard.grove"
+    scope orchard_boot_s do
+      seed = seed add 2
+      seed = seed mul 3
+    end
+    seed = seed rem 43
+    ret dispatch orchard_quota_use(seed)
+  end
+  export version 2 fn orchard_cycle (move loads: linear Int, grant permit: orchard_grove_cap) -> orchard_task effects io, state do
+    load "themis.orchard.grove"
+    scope orchard_cycle_s do
+      loads = loads add 4
+      loads = loads mul 2
+    end
+    loads = loads rem 37
+    ret { row: loads, trees: loads div 2, done: loads gt 0 }
+  end
+  fn orchard_task_zero () -> orchard_task effects none do
+    ret { row: 0, trees: 0, done: false }
+  end
+  fn orchard_task_make (row: Int, trees: Int) -> orchard_task effects none do
+    row = (row add 1) rem 33
+    trees = trees add 2
+    ret { row: row, trees: trees, done: trees gt 3 }
+  end
+  fn orchard_task_step (k: orchard_task, n: Int) -> orchard_task effects none do
+    k.trees = k.trees add n
+    k.row = k.row sub 1
+    k.done = k.done or (k.trees gt 5)
+    n = n rem 11
+    ret k
+  end
+  fn orchard_task_text (k: orchard_task, n: Int) -> Text effects none do
+    k.trees = k.trees add n
+    ret if k.done then "picked" else "growing"
+  end
+  fn orchard_task_match (k: orchard_task, n: Int) -> Int effects none do
+    k.row = k.row add n
+    ret match k { orchard_task { row: r, trees: _, done: true } -> r add n, orchard_task { row: _, trees: t, done: false } -> t, _ -> 0 }
+  end
+  fn orchard_task_pair (a: orchard_task, b: orchard_task) -> (Int, Bool) effects none do
+    a.trees = a.trees add b.trees
+    b.row = b.row sub 2
+    a.done = a.done and b.done
+    ret (a.trees, a.done)
+  end
+  fn orchard_task_merge (a: orchard_task, b: orchard_task) -> orchard_task effects none do
+    a.row = a.row add b.row
+    a.trees = a.trees add b.trees
+    b.row = b.row rem 21
+    ret a
+  end
+  fn orchard_task_guard (k: orchard_task, n: Int, ok: Bool) -> Bool effects none do
+    k.trees = k.trees sub n
+    n = n add 2
+    ok = ok and (k.trees gt 0)
+    ret ok
+  end
+  fn orchard_task_dispatch (k: orchard_task, n: Int) -> Int effects none do
+    k.row = k.row add n
+    n = n rem 7
+    ret dispatch orchard_quota_use(k.row) add n
+  end
+  fn orchard_task_scope (a: Int, b: Int) -> Int effects none do
+    scope orchard_task_s do
+      a = a add 4
+      b = b mul 2
+    end
+    a = a sub b
+    ret a add b
+  end
+  fn orchard_task_edge (n: Int) -> Int effects none do
+    n = if n gt 50 then 50 else n
+    n = n add 3
+    ret n sub 1
+  end
+  fn orchard_task_flag (n: Int, flag: Bool) -> Bool effects none do
+    n = n mul 2
+    n = n rem 13
+    flag = flag and (n gt 2)
+    ret flag
+  end
+  fn orchard_task_cb (f: fn (Int) -> Int, n: Int) -> Int effects none do
+    n = f(n)
+    n = n add 1
+    ret f(n)
+  end
+  fn orchard_task_tuple (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add b
+    b = b mul 3
+    ret (a, b)
+  end
+  fn orchard_task_const (n: Int) -> Int effects none do
+    n = n rem orchard_quota
+    n = n add 4
+    ret n
+  end
+  fn orchard_task_alert (k: orchard_task) -> Bool effects none do
+    k.trees = k.trees add 2
+    k.done = k.trees gt 8
+    ret k.done or (k.row lt 0)
+  end
+  fn orchard_hand_mark (n: Int, m: Int) -> Int effects none do
+    n = n add 4
+    m = m mul 2
+    n = n rem 19
+    ret n add m
+  end
+  fn orchard_hand_tag (n: Int) -> Text effects none do
+    n = n rem 3
+    ret match n { 0 -> "ladder", 1 -> "basket", _ -> "shears" }
+  end
+  fn orchard_hand_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 2
+    n = n rem 13
+    ok = ok and (n gt 1)
+    ret ok
+  end
+  fn orchard_hand_scope (a: Int, b: Int) -> Int effects none do
+    scope orchard_hand_s do
+      a = a add b
+      b = b sub 2
+    end
+    a = a mul 2
+    ret a add b
+  end
+  fn orchard_hand_pair (n: Int, m: Int) -> (Int, Int) effects none do
+    n = n add 3
+    m = m sub 1
+    ret (n, m)
+  end
+  fn orchard_hand_edge (n: Int, m: Int) -> Int effects none do
+    n = n rem 11
+    m = m add n
+    ret if m gt 24 then (m sub 24) else m
+  end
+  fn orchard_hand_task (row: Int, trees: Int) -> orchard_task effects none do
+    row = row rem 27
+    trees = trees add 2
+    row = row add trees
+    ret { row: row, trees: trees, done: row gt 0 }
+  end
+  fn orchard_round_tally (n: Int, m: Int) -> Int effects none do
+    n = n add 5
+    m = m mul 2
+    n = n sub m
+    m = m rem 19
+    n = n add m
+    ret n div 2
+  end
+  fn orchard_round_tag (n: Int) -> Text effects none do
+    n = n rem 4
+    ret match n { 0 -> "dawn", 1 -> "noon", _ -> "dusk" }
+  end
+  fn orchard_round_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 3
+    n = n rem 15
+    ok = ok and (n gt 2)
+    ret ok
+  end
+  fn orchard_round_scope (a: Int, b: Int) -> Int effects none do
+    scope orchard_round_s do
+      a = a add b
+      b = b mul 2
+    end
+    a = a sub 1
+    ret a add b
+  end
+  fn orchard_round_edge (n: Int, m: Int) -> Int effects none do
+    n = n rem 13
+    m = m add n
+    ret if m gt 22 then (m sub 22) else m
+  end
+  fn orchard_round_pair (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add 2
+    b = b mul 3
+    ret (a, b)
+  end
+  fn orchard_round_tree (plot: Int, fruit: Int) -> orchard_tree effects none do
+    plot = plot rem 31
+    fruit = fruit add 2
+    plot = plot add fruit
+    ret { plot: plot, age: 2, fruit: fruit, pruned: plot gt 0 }
+  end
+  fn orchard_round_end (n: Int, m: Int) -> Int effects none do
+    n = n add 4
+    m = m rem 13
+    n = n add m
+    ret n sub 1
+  end
+  fn orchard_round_full (k: orchard_task, n: Int) -> Bool effects none do
+    k.trees = k.trees add n
+    k.done = k.trees gt 6
+    ret k.done or (k.row lt 0)
+  end
+  fn orchard_pump_probe (h: borrow orchard_pm1 mut Int, n: Int) -> Int effects state, heap do
+    region orchard_pm1 alloc arena do
+      scope orchard_pm_s1 do
+        load seq h
+        store relaxed h n
+        cas seq h 0 n
+      end
+    end
+    ret h add 2
+  end
+  fn orchard_pump_pulse (h: borrow orchard_pm2 mut Int, v: Int) -> Unit effects state, heap do
+    region orchard_pm2 alloc heap do
+      scope orchard_pm_s2 do
+        load relaxed h
+        store seq h v
+        cas relaxed h v 0
+      end
+    end
+    ret unit
+  end
+  fn orchard_pump_clear (h: borrow orchard_pm3 mut Int, n: Int) -> Int effects state, heap do
+    region orchard_pm3 alloc arena do
+      scope orchard_pm_s3 do
+        store seq h n
+        load seq h
+      end
+      scope orchard_pm_s4 do
+        n = n rem 13
+      end
+    end
+    ret h sub n
+  end
+end

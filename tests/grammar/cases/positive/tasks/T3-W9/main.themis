@@ -1,0 +1,78 @@
+module museum id "themis.museum.gallery" generation 3 aliasing tree_borrows do
+  record exhibit [t] { title: Text, piece: t }
+  record case_slot { row: Int, col: Int }
+  enum scan_fault { eof, bad_glyph(Int), too_long(Int, Int) }
+  enum vault_fault { absent, crowded(Int), sealed }
+  enum visit_fault { scan_failed(scan_fault), vault_failed(vault_fault), internal(Int) }
+  capability view_cap
+  capability edit_cap
+  grant view_cap at boundary gallery
+  grant edit_cap at boundary gallery
+  const retry_limit: Int = 4 budget 64
+  const room_size: Int = 16 budget 64
+  trait formatter [t] do
+    fn weigh (item: t) -> Int effects none
+    fn count () -> Int effects none
+  end
+  impl [t] formatter for t do
+    fn weigh (item: t) -> Int effects none do
+      ret 0
+    end
+    fn count () -> Int effects none do
+      ret room_size
+    end
+  end
+  fn scan_to_visit (code: scan_fault) -> visit_fault effects none do
+    ret match code { eof -> scan_failed(eof), bad_glyph(p) -> scan_failed(bad_glyph(p)), too_long(a, b) -> internal(a sub b) }
+  end
+  fn vault_to_visit (code: vault_fault) -> visit_fault effects none do
+    ret match code { absent -> vault_failed(absent), crowded(n) -> vault_failed(crowded(n)), sealed -> internal(retry_limit) }
+  end
+  fn wrap_vault (code: vault_fault) -> visit_fault effects none do
+    ret vault_to_visit(code)
+  end
+  fn code_to_visit (code: Int) -> visit_fault effects none do
+    ret if code eq 0 then scan_failed(eof) else internal(code)
+  end
+  fn visit_class (e: visit_fault) -> Int effects none do
+    ret match e { scan_failed(p) -> 1, vault_failed(s) -> 2, internal(n) -> n }
+  end
+  fn is_retryable (e: visit_fault) -> Bool effects none do
+    ret match e { scan_failed(p) -> false, vault_failed(s) -> true, internal(n) -> n lt retry_limit }
+  end
+  fn alloc_arena (allocator arena: Allocator) -> case_slot effects io do
+    region scratch alloc arena do
+      let p: case_slot = { row: 1, col: 2 }
+      let b: borrow scratch case_slot = borrow scratch p
+      ret p
+    end
+  end
+  fn alloc_heap (allocator heap: Allocator) -> case_slot effects heap do
+    region buffer alloc heap do
+      let p: case_slot = { row: 3, col: 4 }
+      let b: borrow buffer mut case_slot = borrow buffer mut p
+      ret p
+    end
+  end
+  fn update_case (slot: atomic Int) -> Int effects state do
+    store seq slot 1
+    cas seq slot 3 4
+    ret slot
+  end
+  fn consume_ticket (move ticket: linear Int) -> Unit effects io do
+    let h: linear Int = move ticket
+    ret unit
+  end
+  record tray { marks: array Int 4, notes: slice Text }
+  fn apply_rule (rule: fn (Int) -> Int, value: Int) -> Int effects none do
+    ret rule(value)
+  end
+  export version 2 fn route (code: Int) -> visit_fault effects io do
+    load "themis.museum.ext"
+    ret dispatch code_to_visit(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload museum_ext
+    ret unit
+  end
+end

@@ -1,0 +1,189 @@
+module ferrymain id "themis.ferry.slip" generation 8 aliasing tree_borrows do
+  capability ferry_run_cap
+  grant ferry_run_cap at boundary ferry_ramp_bnd
+  record ferry_queue { pier: Int, waiting: Int, open: Bool }
+  export version 3 fn ferry_boot (seed: Int) -> Int effects io, state do
+    load "themis.ferry.pier"
+    scope ferry_boot_s do
+      seed = seed add 2
+      seed = seed mul 3
+    end
+    seed = seed rem 41
+    ret dispatch ferry_base_use(seed)
+  end
+  export version 2 fn ferry_load (move count: linear Int, grant permit: ferry_slip_cap) -> ferry_queue effects io, state do
+    load "themis.ferry.pier"
+    scope ferry_load_s do
+      count = count add 5
+      count = count mul 2
+    end
+    count = count rem 37
+    ret { pier: count, waiting: count div 2, open: count gt 0 }
+  end
+  fn ferry_queue_zero () -> ferry_queue effects none do
+    ret { pier: 0, waiting: 0, open: false }
+  end
+  fn ferry_queue_make (pier: Int, waiting: Int) -> ferry_queue effects none do
+    pier = (pier add 1) rem 31
+    waiting = waiting add 3
+    ret { pier: pier, waiting: waiting, open: waiting gt 2 }
+  end
+  fn ferry_queue_step (q: ferry_queue, n: Int) -> ferry_queue effects none do
+    q.pier = q.pier add n
+    q.waiting = q.waiting sub n
+    q.open = q.open or (q.pier gt 12)
+    n = n rem 11
+    ret q
+  end
+  fn ferry_queue_text (q: ferry_queue, n: Int) -> Text effects none do
+    q.waiting = q.waiting add n
+    ret if q.open then "boarding" else "closed"
+  end
+  fn ferry_queue_match (q: ferry_queue, n: Int) -> Int effects none do
+    q.pier = q.pier add n
+    ret match q { ferry_queue { pier: p, waiting: _, open: true } -> p add n, ferry_queue { pier: _, waiting: w, open: false } -> w, _ -> 0 }
+  end
+  fn ferry_queue_pair (a: ferry_queue, b: ferry_queue) -> (Int, Bool) effects none do
+    a.pier = a.pier add b.pier
+    b.waiting = b.waiting sub 2
+    a.open = a.open and b.open
+    ret (a.pier, a.open)
+  end
+  fn ferry_queue_merge (a: ferry_queue, b: ferry_queue) -> ferry_queue effects none do
+    a.pier = a.pier add b.pier
+    a.waiting = a.waiting add b.waiting
+    b.pier = b.pier rem 21
+    ret a
+  end
+  fn ferry_queue_guard (q: ferry_queue, n: Int, ok: Bool) -> Bool effects none do
+    q.waiting = q.waiting sub n
+    n = n add 2
+    ok = ok and (q.waiting gt 0)
+    ret ok
+  end
+  fn ferry_queue_dispatch (q: ferry_queue, n: Int) -> Int effects none do
+    q.pier = q.pier add n
+    n = n rem 7
+    ret dispatch ferry_base_use(q.pier) add n
+  end
+  fn ferry_queue_edge (n: Int) -> Int effects none do
+    n = if n gt 40 then 40 else n
+    n = n add 3
+    ret n sub 1
+  end
+  fn ferry_queue_flag (n: Int, flag: Bool) -> Bool effects none do
+    n = n mul 2
+    n = n rem 13
+    flag = flag and (n gt 2)
+    ret flag
+  end
+  fn ferry_queue_cb (f: fn (Int) -> Int, n: Int) -> Int effects none do
+    n = f(n)
+    n = n add 1
+    ret f(n)
+  end
+  fn ferry_queue_tuple (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add b
+    b = b mul 3
+    ret (a, b)
+  end
+  fn ferry_queue_const (n: Int) -> Int effects none do
+    n = n rem ferry_base
+    n = n add 4
+    ret n
+  end
+  fn ferry_queue_step2 (q: ferry_queue, n: Int) -> ferry_queue effects none do
+    q.waiting = q.waiting add n
+    q.pier = q.pier sub 1
+    q.open = q.waiting gt 4
+    ret q
+  end
+  fn ferry_slip_mark (n: Int, m: Int) -> Int effects none do
+    n = n add 4
+    m = m mul 2
+    n = n rem 19
+    ret n add m
+  end
+  fn ferry_slip_tag (n: Int) -> Text effects none do
+    n = n rem 4
+    ret match n { 0 -> "ramp", 1 -> "gate", _ -> "deck" }
+  end
+  fn ferry_slip_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 3
+    n = n rem 15
+    ok = ok and (n gt 2)
+    ret ok
+  end
+  fn ferry_slip_scope (a: Int, b: Int) -> Int effects none do
+    scope ferry_slip_s do
+      a = a add b
+      b = b mul 2
+    end
+    a = a sub 2
+    ret a add b
+  end
+  fn ferry_slip_edge (n: Int, m: Int) -> Int effects none do
+    n = n rem 11
+    m = m add n
+    ret if m gt 20 then (m sub 20) else m
+  end
+  fn ferry_slip_ticket (lane: Int, seat: Int) -> ferry_old_ticket effects none do
+    lane = lane rem 27
+    seat = seat add 2
+    lane = lane add seat
+    ret { lane: lane, seat: seat, fare: 3, paid: lane gt 0 }
+  end
+  fn ferry_slip_pair (n: Int, m: Int) -> (Int, Int) effects none do
+    n = n add 2
+    m = m mul 3
+    ret (n, m)
+  end
+  fn ferry_ramp_tally (n: Int, m: Int) -> Int effects none do
+    n = n add 5
+    m = m mul 3
+    n = n sub m
+    m = m rem 19
+    n = n add m
+    ret n add 1
+  end
+  fn ferry_ramp_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n mul 2
+    n = n rem 11
+    ok = ok and (n gt 3)
+    ret ok
+  end
+  fn ferry_ramp_tag (n: Int) -> Text effects none do
+    n = n rem 3
+    ret match n { 0 -> "line-a", 1 -> "line-b", _ -> "line-c" }
+  end
+  fn ferry_ramp_queue (q: ferry_queue, n: Int, m: Int) -> ferry_queue effects none do
+    q.pier = q.pier add n
+    q.waiting = q.waiting sub m
+    n = n rem 7
+    q.open = q.pier gt 0
+    ret q
+  end
+  fn ferry_ramp_pair (a: Int, b: Int) -> (Int, Bool) effects none do
+    a = a add 2
+    b = b sub 1
+    ret (a, a gt b)
+  end
+  fn ferry_ramp_edge (n: Int, m: Int) -> Int effects none do
+    n = n rem 13
+    m = m add 2
+    n = n add m
+    ret n sub 1
+  end
+  fn ferry_ramp_ready (n: Int, flag: Bool) -> Bool effects none do
+    n = n add 3
+    n = n rem 9
+    flag = flag and (n gt 2)
+    ret flag
+  end
+  fn ferry_ramp_span (n: Int, m: Int) -> Int effects none do
+    n = n add 4
+    m = m add 1
+    n = n mul m
+    ret n sub 2
+  end
+end

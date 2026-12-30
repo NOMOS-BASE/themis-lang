@@ -1,0 +1,38 @@
+module payroll id "themis.payroll.run" generation 2 aliasing tree_borrows do
+  record employee { emp_id: Int, salary: Int, grade: Int }
+  enum pay_state { pending, approved(Int), rejected(Text) }
+  capability approve_cap
+  grant approve_cap at boundary finance
+  const base_transfer: Int = 500 budget 250
+  trait title [t] do
+    fn title (item: t) -> Text effects none
+  end
+  impl [t] title for t do
+    fn title (item: t) -> Text effects none do
+      ret "staff"
+    end
+  end
+  fn gross (e: employee) -> Int effects none do
+    ret match e { employee { emp_id: _, salary: s, grade: g } -> s add g }
+  end
+  fn state_note (s: pay_state) -> Int effects none do
+    ret match s { pending -> 0, approved(day) -> day, rejected(reason) -> 1 }
+  end
+  fn check_access (grant permit: Text) -> Int effects none do
+    ret 1
+  end
+  fn open_arena (allocator mem: Allocator) -> Int effects heap do
+    ret 0
+  end
+  export version 1 fn run (move e: employee) -> Int effects none do
+    let base: Int = gross(e)
+    let note: Int = state_note(pending)
+    ret base add note
+  end
+  fn adjust (s: Int) -> Int effects none do
+    region r3 alloc arena do
+      let bonus: Int = s sub base_transfer
+      let p: borrow r3 Int = borrow r3 bonus
+      ret bonus
+    end
+  end

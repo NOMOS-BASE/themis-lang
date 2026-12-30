@@ -1,0 +1,202 @@
+module dyemain id "themis.dye.batch" generation 5 aliasing tree_borrows do
+  capability dye_run_cap
+  grant dye_run_cap at boundary dye_batch_bnd
+  record dye_batch { lot: Int, level: Int, ok: Bool }
+  export version 3 fn dye_boot (seed: Int) -> Int effects io, state do
+    load "themis.dye.store"
+    scope dye_boot_s do
+      seed = seed add 1
+      seed = seed mul 3
+      seed = seed sub 7
+    end
+    seed = if seed lt 0 then 0 else seed
+    ret dispatch dye_limit_pick(seed)
+  end
+  export version 2 fn dye_run_batch (move data: linear Int, grant permit: dye_store_cap) -> dye_batch effects io, state do
+    load "themis.dye.store"
+    scope dye_batch_s do
+      data = data add 4
+      data = data sub 1
+      data = data mul 2
+    end
+    data = data rem dye_cap
+    ret { lot: data, level: data div 2, ok: data gt 0 }
+  end
+  fn dye_batch_make (lot: Int, level: Int) -> dye_batch effects none do
+    lot = lot add 1
+    level = level rem 64
+    ret { lot: lot, level: level, ok: level gt 0 }
+  end
+  fn dye_batch_flag (b: dye_batch, n: Int) -> Bool effects none do
+    b.level = b.level add n
+    b.ok = b.level lt 100
+    ret b.ok and (b.lot gt 0)
+  end
+  fn dye_batch_raise (b: dye_batch, n: Int) -> dye_batch effects none do
+    b.level = b.level add n
+    b.ok = (b.level gt 3) and b.ok
+    b.lot = b.lot sub 1
+    ret b
+  end
+  fn dye_batch_text (b: dye_batch) -> Text effects none do
+    b.level = b.level add 2
+    ret match b { dye_batch { lot: l, level: _, ok: true } -> "ok", _ -> "hold" }
+  end
+  fn dye_batch_sum (a: dye_batch, b: dye_batch) -> Int effects none do
+    a.lot = a.lot add b.lot
+    b.level = b.level sub 2
+    ret a.lot add b.level
+  end
+  fn dye_choose (x: Int, y: Int) -> Int effects none do
+    x = x add 1
+    y = y sub 1
+    ret if x gt y then x else y
+  end
+  fn dye_pair_swap (a: Int, b: Bool) -> (Bool, Int) effects none do
+    a = a add 3
+    ret (b, a)
+  end
+  fn dye_recipe_join (r: dye_recipe, v: dye_vial) -> dye_recipe effects none do
+    r.hue = r.hue add v.drops
+    r.tone = r.tone sub 1
+    r.fixed = r.fixed or (v.drops gt 2)
+    ret r
+  end
+  fn dye_guard_pair (r: dye_recipe, v: dye_vial, k: Int) -> Bool effects none do
+    k = k add r.hue
+    v.drops = v.drops sub k
+    ret r.fixed or (v.drops gt 0)
+  end
+  fn dye_scope_chain (x: Int, y: Int) -> Int effects none do
+    scope dye_outer do
+      scope dye_inner do
+        x = x add y
+        y = y mul 3
+      end
+      x = x sub y
+      y = y add 2
+    end
+    ret x add y
+  end
+  fn dye_dispatch_grade (g: dye_grade, n: Int) -> Int effects none do
+    n = n add 5
+    n = n rem 17
+    ret dispatch dye_rank(g) add n
+  end
+  fn dye_tint_mix (r: dye_recipe, a: Int) -> Int effects none do
+    r.tone = r.tone add a
+    a = r.hue mul 2
+    r.code = r.code add a
+    ret r.tone
+  end
+  fn dye_apply_twice (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    x = f(x)
+    x = x add 2
+    ret f(x)
+  end
+  fn dye_if_band (n: Int) -> Text effects none do
+    n = n rem 128
+    n = n add 4
+    ret if n lt 10 then "low" else (if n gt 90 then "high" else "mid")
+  end
+  fn dye_vial_ret (v: dye_vial, n: Int) -> dye_vial effects none do
+    n = n add v.drops
+    v.drops = if n lt 0 then 0 else n
+    v.tag = if v.drops gt 8 then "full" else "spare"
+    ret v
+  end
+  fn dye_grade_dispatch (g: dye_grade, n: Int) -> Int effects none do
+    n = n add 1
+    n = n mul 2
+    ret dispatch dye_rank(g) add n
+  end
+  fn dye_batch_zero () -> dye_batch effects none do
+    ret { lot: 0, level: 0, ok: false }
+  end
+  fn dye_batch_describe (b: dye_batch, n: Int) -> Text effects none do
+    b.lot = b.lot add n
+    b.ok = b.level gt b.lot
+    ret match b { dye_batch { lot: _, level: _, ok: false } -> "fail", _ -> "pass" }
+  end
+  fn dye_check_fixed (r: dye_recipe, n: Int) -> Bool effects none do
+    n = n rem 16
+    r.hue = r.hue add n
+    ret r.fixed and (r.hue gt 0)
+  end
+  fn dye_num_text (n: Int) -> Text effects none do
+    n = n rem 3
+    ret match n { 0 -> "zero", 1 -> "one", _ -> "many" }
+  end
+  fn dye_const_mod (n: Int) -> Int effects none do
+    n = n add 13
+    n = n rem dye_cap
+    n = if n eq 0 then 1 else n
+    ret n
+  end
+  fn dye_scope_add (a: Int, b: Int, c: Int) -> Int effects none do
+    scope dye_abc do
+      a = a add b
+      a = a add c
+      b = b sub 1
+    end
+    c = a mul 2
+    ret a sub (c rem 9)
+  end
+  fn dye_boot_probe (seed: Int) -> Int effects state do
+    seed = seed add 2
+    ret dispatch dye_limit_pick(seed)
+  end
+  fn dye_batch_shift (b: dye_batch, k: Int) -> dye_batch effects none do
+    b.lot = b.lot add k
+    b.level = b.level sub k
+    k = k mul 2
+    b.ok = b.lot lt b.level
+    b.lot = if b.lot gt 50 then 50 else b.lot
+    ret b
+  end
+  fn dye_batch_rank (b: dye_batch) -> Int effects none do
+    b.level = b.level add 5
+    b.lot = b.lot rem 40
+    b.ok = b.level gt 2
+    ret b.level add b.lot
+  end
+  fn dye_batch_pair (a: dye_batch, b: dye_batch) -> (Int, Bool) effects none do
+    a.lot = a.lot add b.lot
+    b.level = b.level mul 2
+    a.ok = a.ok and b.ok
+    b.ok = b.level gt a.lot
+    a.level = a.level sub 1
+    ret (a.lot, a.ok)
+  end
+  fn dye_run_probe (n: Int, m: Int) -> Int effects state do
+    scope dye_run_s do
+      n = n add m
+      m = m mul 4
+      n = n sub m
+    end
+    n = (n add 9) rem dye_cap
+    m = m add n
+    ret m sub n
+  end
+  fn dye_dip_apply (f: fn (Int) -> Int, x: Int, y: Int) -> Int effects none do
+    x = f(x)
+    y = y add 3
+    x = x add y
+    y = y rem 19
+    x = f(x)
+    ret x add y
+  end
+  fn dye_grade_pick (g: dye_grade, x: Int, y: Int) -> Int effects none do
+    x = x add 2
+    y = y sub 2
+    ret if x gt y then (x add dispatch dye_rank(g)) else (y sub 1)
+  end
+  fn dye_guard_step (n: Int, flag: Bool) -> Bool effects none do
+    n = n mul 5
+    n = n rem 37
+    flag = flag and (n gt 4)
+    n = n sub 2
+    flag = flag or (n lt 0)
+    ret flag
+  end
+end

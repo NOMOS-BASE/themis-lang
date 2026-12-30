@@ -1,0 +1,186 @@
+module kilnmain id "themis.kiln.run" generation 9 aliasing tree_borrows do
+  capability kiln_run_cap
+  grant kiln_run_cap at boundary kiln_trolley_bnd
+  record kiln_batch { lot: Int, count: Int, ok: Bool }
+  record kiln_stack [t] { lo: t, hi: t }
+  export version 3 fn kiln_boot (seed: Int) -> Int effects io, state do
+    load "themis.kiln.brick"
+    scope kiln_boot_s do
+      seed = seed add 2
+      seed = seed mul 3
+    end
+    seed = seed rem 41
+    ret dispatch kiln_peak_use(seed)
+  end
+  export version 2 fn kiln_run (move charge: linear Int, grant permit: kiln_vent_cap) -> kiln_batch effects io, state do
+    load "themis.kiln.brick"
+    scope kiln_run_s do
+      charge = charge add 4
+      charge = charge mul 2
+    end
+    charge = charge rem 37
+    ret { lot: charge, count: charge div 2, ok: charge gt 0 }
+  end
+  fn kiln_batch_zero () -> kiln_batch effects none do
+    ret { lot: 0, count: 0, ok: false }
+  end
+  fn kiln_batch_make (lot: Int, count: Int) -> kiln_batch effects none do
+    lot = (lot add 1) rem 31
+    count = count add 2
+    ret { lot: lot, count: count, ok: count gt 3 }
+  end
+  fn kiln_batch_step (b: kiln_batch, n: Int) -> kiln_batch effects none do
+    b.count = b.count add n
+    b.lot = b.lot sub 1
+    b.ok = b.ok or (b.count gt 5)
+    n = n rem 11
+    ret b
+  end
+  fn kiln_batch_text (b: kiln_batch, n: Int) -> Text effects none do
+    b.count = b.count add n
+    ret if b.ok then "ready" else "waiting"
+  end
+  fn kiln_batch_match (b: kiln_batch, n: Int) -> Int effects none do
+    b.lot = b.lot add n
+    ret match b { kiln_batch { lot: l, count: _, ok: true } -> l add n, kiln_batch { lot: _, count: c, ok: false } -> c, _ -> 0 }
+  end
+  fn kiln_stack_make (a: Int, b: Int) -> kiln_stack effects none do
+    a = a add 1
+    b = b sub 1
+    ret { lo: a, hi: b }
+  end
+  fn kiln_stack_span (s: kiln_stack, n: Int) -> Int effects none do
+    s.lo = s.lo add n
+    s.hi = s.hi sub n
+    n = n rem 9
+    ret s.hi sub s.lo
+  end
+  fn kiln_stack_swap [t] (s: kiln_stack) -> kiln_stack effects none do
+    s.lo = s.lo add 2
+    s.hi = s.hi add 1
+    ret { lo: s.hi, hi: s.lo }
+  end
+  fn kiln_batch_pair (a: kiln_batch, b: kiln_batch) -> (Int, Bool) effects none do
+    a.count = a.count add b.count
+    b.lot = b.lot sub 2
+    a.ok = a.ok and b.ok
+    ret (a.count, a.ok)
+  end
+  fn kiln_batch_merge (a: kiln_batch, b: kiln_batch) -> kiln_batch effects none do
+    a.lot = a.lot add b.lot
+    a.count = a.count add b.count
+    b.lot = b.lot rem 21
+    ret a
+  end
+  fn kiln_batch_guard (b: kiln_batch, n: Int, ok: Bool) -> Bool effects none do
+    b.count = b.count sub n
+    n = n add 2
+    ok = ok and (b.count gt 0)
+    ret ok
+  end
+  fn kiln_batch_dispatch (b: kiln_batch, n: Int) -> Int effects none do
+    b.lot = b.lot add n
+    n = n rem 7
+    ret dispatch kiln_peak_use(b.lot) add n
+  end
+  fn kiln_batch_scope (a: Int, b: Int) -> Int effects none do
+    scope kiln_batch_s do
+      a = a add 4
+      b = b mul 2
+    end
+    a = a sub b
+    ret a add b
+  end
+  fn kiln_batch_edge (n: Int) -> Int effects none do
+    n = if n gt 50 then 50 else n
+    n = n add 3
+    ret n sub 1
+  end
+  fn kiln_batch_flag (n: Int, flag: Bool) -> Bool effects none do
+    n = n mul 2
+    n = n rem 13
+    flag = flag and (n gt 2)
+    ret flag
+  end
+  fn kiln_batch_cb (f: fn (Int) -> Int, n: Int) -> Int effects none do
+    n = f(n)
+    n = n add 1
+    ret f(n)
+  end
+  fn kiln_batch_tuple (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add b
+    b = b mul 3
+    ret (a, b)
+  end
+  fn kiln_batch_alert (b: kiln_batch) -> Bool effects none do
+    b.count = b.count add 2
+    b.ok = b.count gt 8
+    ret b.ok or (b.lot lt 0)
+  end
+  fn kiln_trolley_mark (n: Int, m: Int) -> Int effects none do
+    n = n add 4
+    n = n mul 2
+    m = m rem 19
+    ret n add m
+  end
+  fn kiln_trolley_tag (n: Int) -> Text effects none do
+    n = n rem 3
+    ret match n { 0 -> "rack", 1 -> "shelf", _ -> "cart" }
+  end
+  fn kiln_trolley_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 2
+    n = n rem 13
+    ok = ok and (n gt 1)
+    ret ok
+  end
+  fn kiln_trolley_scope (a: Int, b: Int) -> Int effects none do
+    scope kiln_trolley_s do
+      a = a add b
+      b = b sub 2
+    end
+    a = a mul 2
+    ret a add b
+  end
+  fn kiln_trolley_edge (n: Int, m: Int) -> Int effects none do
+    n = n rem 11
+    m = m add n
+    ret if m gt 24 then (m sub 24) else m
+  end
+  fn kiln_trolley_stack (a: Int, b: Int) -> kiln_stack effects none do
+    a = a rem 29
+    b = b add 2
+    a = a add b
+    ret { lo: a, hi: b }
+  end
+  fn kiln_trolley_pair (n: Int, m: Int) -> (Int, Int) effects none do
+    n = n add 3
+    m = m sub 1
+    ret (n, m)
+  end
+  fn kiln_trolley_run (n: Int, m: Int) -> Int effects none do
+    n = n add 5
+    m = m mul 2
+    n = n sub m
+    m = m rem 19
+    ret n add m
+  end
+  fn kiln_trolley_scope2 (a: Int, b: Int) -> Int effects none do
+    scope kiln_trolley_s2 do
+      a = a add b
+      b = b mul 2
+    end
+    a = a sub 1
+    ret a add b
+  end
+  fn kiln_trolley_guard2 (n: Int, ok: Bool) -> Bool effects none do
+    n = n mul 3
+    n = n rem 15
+    ok = ok and (n gt 3)
+    ret ok
+  end
+  fn kiln_trolley_batch (lot: Int, count: Int) -> kiln_batch effects none do
+    lot = lot rem 27
+    count = count add 2
+    lot = lot add count
+    ret { lot: lot, count: count, ok: lot gt 0 }
+  end

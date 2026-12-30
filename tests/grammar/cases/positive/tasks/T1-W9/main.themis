@@ -1,0 +1,5 @@
+module numbers id "themis.numbers.clamp" generation 1 aliasing tree_borrows do
+  fn clamp (n: Int, lo: Int, hi: Int) -> Int effects none do
+    ret if n lt lo then lo else if n gt hi then hi else n
+  end
+end

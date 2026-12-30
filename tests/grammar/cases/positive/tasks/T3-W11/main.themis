@@ -1,0 +1,77 @@
+module orchard id "themis.orchard.harvest" generation 1 aliasing tree_borrows do
+  record crate [t] { stamp: Text, bundle: t }
+  record plot { first: Int, last: Int }
+  enum pick_fault { empty, bad_stem(Int), too_deep(Int, Int) }
+  enum bin_fault { missing, overloaded(Int), closed }
+  enum harvest_fault { pick_failed(pick_fault), bin_failed(bin_fault), internal(Int) }
+  capability pick_cap
+  capability pack_cap
+  grant pick_cap at boundary field
+  grant pack_cap at boundary field
+  const retry_limit: Int = 2 budget 64
+  const bin_size: Int = 20 budget 64
+  trait census [t] do
+    fn label_of (item: t) -> Int effects none
+    fn limit () -> Int effects none
+  end
+  impl [t] census for t do
+    fn label_of (item: t) -> Int effects none do
+      ret 0
+    end
+    fn limit () -> Int effects none do
+      ret bin_size
+    end
+  end
+  fn pick_to_harvest (code: pick_fault) -> harvest_fault effects none do
+    ret match code { empty -> pick_failed(empty), bad_stem(p) -> pick_failed(bad_stem(p)), too_deep(a, b) -> internal(a div b) }
+  end
+  fn bin_to_harvest (code: bin_fault) -> harvest_fault effects none do
+    ret match code { missing -> bin_failed(missing), overloaded(n) -> bin_failed(overloaded(n)), closed -> internal(retry_limit) }
+  end
+  fn wrap_bin (code: bin_fault) -> harvest_fault effects none do
+    ret bin_to_harvest(code)
+  end
+  fn code_to_harvest (code: Int) -> harvest_fault effects none do
+    ret if code eq 0 then pick_failed(empty) else internal(code)
+  end
+  fn harvest_class (e: harvest_fault) -> Int effects none do
+    ret match e { pick_failed(p) -> 1, bin_failed(s) -> 2, internal(n) -> n }
+  end
+  fn is_retryable (e: harvest_fault) -> Bool effects none do
+    ret match e { pick_failed(p) -> false, bin_failed(s) -> true, internal(n) -> n lt retry_limit }
+  end
+  fn alloc_arena (allocator arena: Allocator) -> plot effects io do
+    region scratch alloc arena do
+      let p: plot = { first: 1, last: 4 }
+      let b: borrow scratch plot = borrow scratch p
+      ret p
+    end
+  end
+  fn alloc_heap (allocator heap: Allocator) -> plot effects heap do
+    region buffer alloc heap do
+      let p: plot = { first: 2, last: 5 }
+      let b: borrow buffer mut plot = borrow buffer mut p
+      ret p
+    end
+  end
+  fn update_count (count: atomic Int) -> Int effects state do
+    store seq count 1
+    cas seq count 3 4
+    ret count
+  end
+  fn consume_lot (move lot: linear Int) -> Unit effects io do
+    let h: linear Int = move lot
+    ret unit
+  end
+  fn arm_code (e: harvest_fault) -> Int effects none do
+    ret match e { pick_failed(p) -> match p { empty -> 0, bad_stem(c) -> c, too_deep(a, b) -> a add b }, bin_failed(b) -> 2, internal(n) -> n }
+  end
+  export version 1 fn route (code: Int) -> harvest_fault effects io do
+    load "themis.orchard.ext"
+    ret dispatch code_to_harvest(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload orchard_ext
+    ret unit
+  end
+end

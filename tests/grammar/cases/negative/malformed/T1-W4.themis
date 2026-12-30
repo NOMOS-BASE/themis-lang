@@ -1,0 +1,6 @@
+module fees id "themis.fees.tier" generation 1 aliasing tree_borrows do
+  const base_fee: Int = 25 budget 64
+  enum plan { basic, pro(Int), team(Int, Int) }
+  fn fee_for (p: plan) -> Int effects none do
+    ret match p { basic -> base_fee, pro(seats) -> base_fee mul seats, team(seats, extra) -> (base_fee add extra) mul seats }
+  end

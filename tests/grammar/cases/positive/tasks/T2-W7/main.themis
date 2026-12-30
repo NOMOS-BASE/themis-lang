@@ -1,0 +1,37 @@
+module loan_plan id "themis.loan.plan" generation 1 aliasing tree_borrows do
+  record installment { due: Int, principal: Int, interest: Int }
+  enum plan_kind { fixed, variable(Int) }
+  capability pricing_cap
+  grant pricing_cap at boundary desk
+  const max_terms: Int = 24 budget 60
+  trait heading [t] do
+    fn caption (item: t) -> Text effects none
+  end
+  impl [t] heading for t do
+    fn caption (item: t) -> Text effects none do
+      ret "loan"
+    end
+  end
+  fn interest_due (principal: Int, rate: Int) -> Int effects none do
+    ret principal mul rate div 1000
+  end
+  fn installment_for (move item: installment) -> Int effects none do
+    ret match item { installment { due: _, principal: p, interest: i } -> p add i }
+  end
+  fn kind_rate (k: plan_kind) -> Int effects none do
+    ret match k { fixed -> 3, variable(step) -> 5 add step }
+  end
+  export version 1 fn quote (item: installment, k: plan_kind) -> Int effects none do
+    let base: Int = installment_for(item)
+    let extra: Int = kind_rate(k)
+    ret base add extra
+  end
+  fn scratch_totals () -> Int effects heap do
+    region b1 alloc arena do
+      let a: Int = 8
+      let b: Int = 12
+      let p: borrow b1 Int = borrow b1 a
+      ret a add b
+    end
+  end
+end

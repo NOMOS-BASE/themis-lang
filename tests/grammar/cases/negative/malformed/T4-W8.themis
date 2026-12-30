@@ -1,0 +1,162 @@
+module rowmain id "themis.orchard.water.main" generation 3 aliasing tree_borrows do
+  capability panel_cap
+  grant panel_cap at boundary field_bnd
+  capability alarm_cap
+  grant alarm_cap at boundary siren_bnd
+  record plot { soil: Int, crop: Text, wet: Bool }
+  record schedule { rows: Int, minutes: Int }
+  record twin [t] { first: t, second: t }
+  export version 3 fn boot_cycle (a: Int, n: Int) -> Int effects none do
+    scope boot_cycle_out do
+      a = n
+      scope boot_cycle_in do
+        n = 89 sub 2
+        a = a add n
+      end
+      scope boot_cycle_in2 do
+        n = n sub 2
+      end
+    end
+    ret max_liters sub a
+  end
+  export version 2 fn plan_day (a: Int, n: Int) -> Int effects none do
+    let l0: Int = max_liters
+    let l1: Int = 7
+    ret if false then 17 else n
+  end
+  fn grdm_panel_scan (a: Int, k: watering_state) -> (Int, Text) effects none do
+    scope grdm_panel_scan_pre do
+      a = a mul 5
+      a = a add 7
+    end
+    ret (max_liters, season_tag)
+  end
+  fn grdm_field_fold (a: Int, n: Int) -> Int effects none do
+    scope grdm_field_fold_pre do
+      n = n mul 1
+      n = n add 2
+    end
+    ret dispatch boot_cycle(max_liters, max_liters)
+  end
+  fn grdm_day_bind (a: Int, b: Int, n: Int) -> Int effects state do
+    n = n mul 5
+    n = a
+    b = b
+    a = a
+    ret b add max_liters
+  end
+  fn grdm_alarm_test (a: Int, n: Int) -> Int effects none do
+    scope grdm_alarm_test_pre do
+      a = a sub 2
+      a = a add 2
+    end
+    scope grdm_alarm_test_top do
+      n = max_liters mul max_liters
+      scope grdm_alarm_test_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = 2
+    ret 7 mul t0
+  end
+  fn grdm_weigh_note (a: Int, n: Int) -> Int effects state do
+    scope grdm_weigh_note_out do
+      a = 11
+      scope grdm_weigh_note_in do
+        n = n
+        a = a add n
+      end
+    end
+    ret max_liters mul max_liters
+  end
+  fn grdm_probe_batch (a: Int, n: Int) -> Int effects none do
+    a = match k { dry -> max_liters, spraying(x0) -> n, soaked -> n }
+    let l0: Int = a add a
+    let l1: Int = max_liters rem 13
+    ret max_liters
+  end
+  fn grdm_drop_node (k: watering_state, a: Int) -> Int effects none do
+    scope grdm_drop_node_pre do
+      a = a sub 3
+      a = a add 2
+    end
+    let m0: Int = match k { dry -> max_liters, spraying(x0) -> a, soaked -> a }
+    let m1: Int = m0 add a
+    ret 5 add 21
+  end
+  fn grdm_trace_band (a: Int, n: Int) -> Int effects none do
+    n = n add 2
+    let l0: Int = a mul max_liters
+    let l1: Int = a
+    ret max_liters
+  end
+  fn grdm_shift_seed (a: Int, n: Int) -> Int effects none do
+    a = a sub 1
+    ret if true then a else 3
+  end
+  fn grdm_seal_band (a: Int, n: Int) -> Int effects none do
+    scope grdm_seal_band_pre do
+      n = n mul 3
+      n = n add 4
+    end
+    a = n
+    let l0: Int = n add a
+    let l1: Int = if false then 17 else n
+    let l2: Int = match k { dry -> 3, spraying(x0) -> max_liters, soaked -> 7 }
+    ret n
+  end
+  fn grdm_fold_tray (a: Int, f: Bool) -> Bool effects none do
+    ret 21 gt 11
+  end
+  fn grdm_scan_lane (ys: slice plot, seed: Int) -> Int effects none do
+    ret seed add 3
+  end
+  fn grdm_hold_card (k: watering_state, a: Int) -> Text effects none do
+    a = a mul 1
+    ret if true then season_tag else "waiting"
+  end
+  fn grdm_pack_tag (a: Int, b: Int, n: Int) -> Int effects none do
+    a = a mul 2
+    a = max_liters
+    b = max_liters add 89
+    a = if false then n else b
+    ret a rem 34
+  end
+  fn grdm_scan_deck (a: Int, n: Int) -> Int effects state do
+    scope grdm_scan_deck_pre do
+      n = n sub 5
+      n = n add 2
+    end
+    scope grdm_scan_deck_out do
+      a = n
+      scope grdm_scan_deck_in do
+        n = max_liters mul 17
+        a = a add n
+      end
+      scope grdm_scan_deck_in2 do
+        n = n sub 2
+      end
+    end
+    ret max_liters mul 55
+  end
+  fn grdm_peek_line (a: Int, n: Int) -> Int effects none do
+    scope grdm_peek_line_pre do
+      n = n sub 3
+      n = n add 2
+    end
+    ret n sub n
+  end
+  fn grdm_stage_pair (a: Int, b: Int, n: Int) -> Int effects none do
+    scope grdm_stage_pair_pre do
+      n = n mul 3
+      n = n add 4
+    end
+    b = if false then b else a
+    b = max_liters
+    ret n
+  end
+  fn grdm_fold_node (k: watering_state) -> Text effects none do
+    ret match k { dry -> "prime", spraying(x0) -> season_tag, soaked -> season_tag }
+  end
+  const min_gap: Int = 15 budget 2

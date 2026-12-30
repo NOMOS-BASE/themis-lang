@@ -1,0 +1,6 @@
+module naming_fixture id "naming.fixture" generation 1 aliasing tree_borrows do
+  fn use_name (capability_io: Int) -> Int effects none do
+    let seen = capability_io
+    ret seen
+  end
+end

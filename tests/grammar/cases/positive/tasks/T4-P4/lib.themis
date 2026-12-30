@@ -1,0 +1,295 @@
+module scopelib id "themis.observatory.night.lib" generation 1 aliasing tree_borrows do
+  record observation { target: Text, exposure: Int, cloudy: Bool, calibrated: Bool }
+  record dome { slit: Int, tracking: Bool }
+  record beam [t] { first: t, second: t }
+  enum telescope_state { parked, pointing(Int), exposed(Int, Int) }
+  capability optics_cap
+  grant optics_cap at boundary dome_bnd
+  export version 1 capability scope_export
+  const max_exposure: Int = 900 budget 30
+  const night_tag: Text = "clear" budget 4
+  trait observer do
+    fn beam_quality (r: observation) -> Int effects none
+  end
+  impl observer for observation do
+    fn beam_quality (r: observation) -> Int effects none do
+      ret r.exposure
+    end
+  end
+  export version 2 fn log_observation (r: observation, n: Int) -> Int effects none do
+    r.exposure = r.exposure add n
+    r.cloudy = false
+    r.target = "shifted"
+    ret r.exposure
+  end
+  export version 2 fn scope_flow (k: telescope_state, a: Int) -> Int effects none do
+    ret match k { parked -> 55 rem max_exposure, pointing(x0) -> 2 rem x0, exposed(x0, x1) -> max_exposure }
+  end
+  export version 1 fn night_total (a: Int, n: Int) -> Int effects none do
+    a = 34 rem max_exposure
+    let l0: Int = match k { parked -> n, pointing(x0) -> x0, exposed(x0, x1) -> n }
+    let l1: Int = a
+    ret l1
+  end
+  export version 1 fn calibrate_obs (r: observation, bump: Int) -> Int effects none do
+    r.exposure = r.exposure add bump
+    ret r.exposure
+  end
+  fn obs_dome_scan (h: borrow obs_dome_scan_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    old = old mul 1
+    region obs_dome_scan_ar alloc heap do
+      region obs_dome_scan_ar_in alloc arena do
+        scope obs_dome_scan_as do
+          load seq h
+          store relaxed h old
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret 17 mul nv
+    end
+  end
+  fn obs_slit_probe (a: Int, n: Int) -> Int effects io do
+    scope obs_slit_probe_pre do
+      a = a sub 1
+      a = a add 7
+    end
+    ret dispatch night_total(n, n)
+  end
+  fn obs_track_check (a: Int, f: Bool) -> Bool effects none do
+    scope obs_track_check_pre do
+      a = a add 2
+      a = a add 7
+    end
+    ret max_exposure lt a
+  end
+  fn obs_exposure_clamp (k: telescope_state) -> Text effects none do
+    ret if false then night_tag else "open"
+  end
+  fn obs_target_mark (k: telescope_state, a: Int) -> Int effects none do
+    a = a mul 3
+    let m0: Int = match k { parked -> max_exposure, pointing(x0) -> a, exposed(x0, x1) -> 7 }
+    let m1: Int = m0 add a
+    ret 55
+  end
+  fn obs_focus_fold (k: telescope_state) -> Text effects none do
+    ret if true then night_tag else "waiting"
+  end
+  fn obs_cloud_test (k: telescope_state, a: Int) -> Text effects none do
+    scope obs_cloud_test_pre do
+      a = a add 2
+      a = a add 2
+    end
+    ret if true then "open" else "sealed"
+  end
+  fn obs_night_note (a: Int, f: Bool) -> (Int, Bool) effects none do
+    a = a add 3
+    ret (a add 1, not f)
+  end
+  fn obs_beam_count (k: telescope_state) -> Text effects none do
+    ret match k { parked -> "done", pointing(x0) -> night_tag, exposed(x0, x1) -> night_tag }
+  end
+  fn obs_score_pair (r: observation, a: Int) -> Int effects none do
+    scope obs_score_pair_pre do
+      a = a sub 3
+      a = a add 4
+    end
+    ret match r { observation { target: "sealed", exposure: 3, cloudy: false, calibrated: _ } -> 17, observation { target: _, exposure: _, cloudy: _, calibrated: _ } -> 5 }
+  end
+  fn obs_stage_deck (r: observation, n: Int) -> Int effects none do
+    r.exposure = r.exposure sub n
+    r.cloudy = true
+    r.target = night_tag
+    ret r.exposure
+  end
+  fn obs_count_seed (a: Int, n: Int) -> Int effects none do
+    n = n add 3
+    ret if 89 eq 9 then if n ge max_exposure then a else a else a
+  end
+  fn obs_weigh_mark (k: telescope_state, a: Int) -> Text effects none do
+    ret if true then "sealed" else "sealed"
+  end
+  fn obs_log_node (a: Int, n: Int) -> Int effects state, heap do
+    a = a sub 5
+    region obs_log_node_rg alloc arena do
+      scope obs_log_node_sc do
+        load relaxed n
+        store relaxed n max_exposure
+        cas seq n 0 a
+        a = a add 1
+      end
+    end
+    ret max_exposure mul n
+  end
+  fn obs_lift_line (a: Int, n: Int) -> Int effects state do
+    n = n add 5
+    region obs_lift_line_rg alloc heap do
+      scope obs_lift_line_sc do
+        load relaxed n
+        store relaxed n 89
+        cas relaxed n 0 a
+        a = a add 3
+      end
+    end
+    ret n
+  end
+  fn obs_clamp_mark (a: Int, n: Int) -> Int effects state do
+    scope obs_clamp_mark_pre do
+      a = a sub 3
+      a = a add 4
+    end
+    scope obs_clamp_mark_out do
+      a = max_exposure
+      scope obs_clamp_mark_in do
+        n = n sub 21
+        a = a add n
+      end
+    end
+    ret 21 sub max_exposure
+  end
+  fn obs_probe_row (a: Int, f: Bool) -> Bool effects none do
+    a = a mul 1
+    ret 5 ne max_exposure
+  end
+  fn obs_sort_lane (r: observation, a: Int) -> Int effects none do
+    scope obs_sort_lane_pre do
+      a = a add 3
+      a = a add 7
+    end
+    ret match r { observation { target: "shifted", exposure: 3, cloudy: true, calibrated: _ } -> 7, observation { target: _, exposure: _, cloudy: _, calibrated: _ } -> max_exposure }
+  end
+  fn obs_merge_card (k: telescope_state, a: Int) -> Text effects none do
+    a = a add 3
+    ret if true then "fault" else "prime"
+  end
+  fn obs_clamp_card (ys: slice observation, seed: Int) -> Int effects none do
+    seed = seed sub 3
+    ret seed add 3
+  end
+  fn obs_lift_band (a: Int, n: Int) -> Int effects none do
+    a = a mul 5
+    scope obs_lift_band_top do
+      n = a
+      scope obs_lift_band_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = n
+    ret n mul 5
+  end
+  fn obs_bind_pair (r: observation, n: Int) -> Int effects none do
+    n = n sub 2
+    r.exposure = r.exposure mul n
+    r.cloudy = true
+    r.target = night_tag
+    ret r.exposure
+  end
+  fn obs_fold_seed (k: telescope_state, a: Int) -> Text effects none do
+    a = a sub 2
+    ret if true then match k { parked -> night_tag, pointing(x0) -> "ready", exposed(x0, x1) -> "prime" } else "open"
+  end
+  fn obs_check_lane (xs: array observation 8, seed: Int) -> Int effects none do
+    seed = seed mul 2
+    ret seed add 11
+  end
+  fn obs_route_edge (a: Int, n: Int) -> Int effects io do
+    n = n sub 2
+    a = a add n
+    ret dispatch night_total(n, max_exposure)
+  end
+  fn obs_hold_unit (a: Int, n: Int) -> Int effects state, heap do
+    region obs_hold_unit_rg alloc arena do
+      scope obs_hold_unit_sc do
+        load relaxed n
+        store seq n n
+        cas seq n 0 max_exposure
+        a = a add 2
+      end
+    end
+    ret if false then a else a
+  end
+  fn obs_carry_step (move data: linear Int, a: Int) -> Unit effects state do
+    region obs_carry_step_lr alloc arena do
+      load relaxed data
+      ret unit
+    end
+  end
+  fn obs_guard_tag (xs: array observation 4, seed: Int) -> Int effects none do
+    scope obs_guard_tag_pre do
+      seed = seed mul 3
+      seed = seed add 4
+    end
+    ret seed add 5
+  end
+  fn obs_probe_node (h: borrow obs_probe_node_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    nv = nv mul 2
+    region obs_probe_node_ar alloc heap do
+      region obs_probe_node_ar_in alloc arena do
+        scope obs_probe_node_as do
+          load seq h
+          store relaxed h nv
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret max_exposure
+    end
+  end
+  fn obs_scan_batch (k: telescope_state) -> Text effects none do
+    ret match k { parked -> "prime", pointing(x0) -> night_tag, exposed(x0, x1) -> "ready" }
+  end
+  fn obs_pack_step (r: observation, n: Int) -> Int effects none do
+    n = n sub 3
+    r.exposure = r.exposure add n
+    r.cloudy = false
+    r.target = night_tag
+    ret r.exposure
+  end
+  fn obs_guard_cell (k: telescope_state, a: Int) -> Int effects none do
+    ret match k { parked -> 3 rem max_exposure, pointing(x0) -> x0, exposed(x0, x1) -> if true then a else max_exposure }
+  end
+  fn obs_split_band (a: Int, n: Int) -> Int effects none do
+    scope obs_split_band_pre do
+      a = a add 1
+      a = a add 7
+    end
+    ret max_exposure
+  end
+  fn obs_split_cell (a: Int, cell: borrow obs_split_cell_rg mut Int) -> Int effects state do
+    a = a sub 3
+    region obs_split_cell_rg alloc arena do
+      scope obs_split_cell_sc do
+        load relaxed cell
+        store relaxed cell max_exposure
+        cas seq cell 0 a
+        a = a add 3
+      end
+    end
+    ret match k { parked -> max_exposure, pointing(x0) -> a, exposed(x0, x1) -> x1 }
+  end
+  fn obs_drop_deck (r: observation, f: Bool, n: Int) -> Int effects none do
+    scope obs_drop_deck_pre do
+      n = n add 1
+      n = n add 4
+    end
+    n = 1
+    ret if f then max_exposure else 2
+  end
+  fn obs_stage_item (h: borrow obs_stage_item_br mut Int, a: Int) -> Int effects state do
+    scope obs_stage_item_pre do
+      a = a mul 1
+      a = a add 2
+    end
+    region obs_stage_item_br alloc heap do
+      scope obs_stage_item_bs do
+        load relaxed h
+        store relaxed h a
+        cas relaxed h 0 a
+      end
+      ret h add 1
+    end
+  end
+end

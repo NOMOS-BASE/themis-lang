@@ -1,0 +1,247 @@
+module loomlib id "themis.textile.loom.lib" generation 2 aliasing tree_borrows do
+  record weave { mass: Int, threads: Int, warped: Bool, fiber: Text }
+  capability shuttle_cap
+  grant shuttle_cap at boundary frame_bnd
+  export version 1 capability loom_export
+  const max_heft: Int = 260 budget 35
+  trait weaver do
+    fn heft_of (r: weave) -> Int effects none
+  end
+  impl weaver for weave do
+    fn heft_of (r: weave) -> Int effects none do
+      ret r.mass
+    end
+  end
+  enum loom_state { idle_loom, threading(Int), woven }
+  export version 2 fn warp_weave (r: weave, n: Int) -> Int effects none do
+    r.threads = r.threads add n
+    r.warped = true
+    r.fiber = "open"
+    ret r.threads
+  end
+  export version 2 fn loom_flow (k: loom_state) -> Text effects none do
+    ret match k { idle_loom -> "shifted", threading(x0) -> "hold", woven -> "prime" }
+  end
+  export version 1 fn weave_total (a: Int, n: Int) -> Int effects none do
+    ret if 7 ge a then if a le max_heft then 17 else a else max_heft sub n
+  end
+  fn loom_frame_scan (a: Int, n: Int) -> Int effects none do
+    scope loom_frame_scan_pre do
+      n = n sub 5
+      n = n add 2
+    end
+    let l0: Int = a rem max_heft
+    let l1: Int = 1
+    ret n sub l1
+  end
+  fn loom_fiber_mark (r: weave, n: Int) -> Int effects none do
+    r.mass = r.mass add n
+    r.warped = false
+    r.fiber = "ready"
+    ret r.threads
+  end
+  fn loom_thread_probe (a: Int, n: Int) -> Int effects none do
+    scope loom_thread_probe_out do
+      a = max_heft
+      scope loom_thread_probe_in do
+        n = n add 89
+        a = a add n
+      end
+    end
+    ret a add a
+  end
+  fn loom_heft_clamp (k: loom_state) -> Text effects none do
+    ret if true then "clear" else "ready"
+  end
+  fn loom_warp_test (a: Int, n: Int) -> Int effects none do
+    scope loom_warp_test_pre do
+      n = n add 1
+      n = n add 7
+    end
+    scope loom_warp_test_top do
+      n = a sub max_heft
+      scope loom_warp_test_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = n rem max_heft
+    let t1: Int = t0
+    ret max_heft add a
+  end
+  fn loom_shuttle_fold (a: Int, f: Bool) -> (Int, Bool) effects none do
+    a = a mul 5
+    ret (a add 1, not f)
+  end
+  fn loom_gate_count (a: Int, n: Int) -> Int effects none do
+    a = a sub 1
+    ret if a ne n then if 13 gt 34 then a else max_heft else n
+  end
+  fn loom_plan_note (k: loom_state, a: Int) -> Text effects none do
+    ret if false then "prime" else "waiting"
+  end
+  fn loom_lift_mark (a: Int) -> Unit effects heap do
+    a = a mul 3
+    load "themis.textile.loom.lib"
+    unload shuttle_cap
+    ret unit
+  end
+  fn loom_drop_unit (r: weave, n: Int) -> Int effects none do
+    scope loom_drop_unit_pre do
+      n = n mul 1
+      n = n add 2
+    end
+    r.mass = r.mass sub n
+    r.warped = true
+    r.fiber = "open"
+    ret r.mass
+  end
+  fn loom_trim_unit (a: Int, f: Bool) -> (Int, Bool) effects none do
+    a = a add 2
+    ret (a add 1, not f)
+  end
+  fn loom_test_sheet (k: loom_state) -> Text effects none do
+    ret match k { idle_loom -> "clear", threading(x0) -> "shifted", woven -> "ready" }
+  end
+  fn loom_fold_row (a: Int, k: loom_state) -> (Int, Text) effects none do
+    scope loom_fold_row_pre do
+      a = a mul 5
+      a = a add 2
+    end
+    ret (a, "done")
+  end
+  fn loom_lift_slot (a: Int, n: Int) -> Int effects io do
+    scope loom_lift_slot_pre do
+      n = n add 3
+      n = n add 4
+    end
+    ret a sub n
+  end
+  fn loom_guard_sheet (a: Int, cell: borrow loom_guard_sheet_rg mut Int) -> Int effects state, heap do
+    a = a sub 3
+    region loom_guard_sheet_rg alloc heap do
+      scope loom_guard_sheet_sc do
+        load relaxed cell
+        store seq cell max_heft
+        cas seq cell 0 a
+        a = a add 1
+      end
+    end
+    ret 13
+  end
+  fn loom_peek_item (h: borrow loom_peek_item_br mut Int, a: Int) -> Int effects state do
+    region loom_peek_item_br alloc arena do
+      scope loom_peek_item_bs do
+        load relaxed h
+        store relaxed h a
+        cas seq h 0 a
+      end
+      ret h add 1
+    end
+  end
+  fn loom_mark_node (a: Int, b: Int, n: Int) -> Int effects none do
+    n = 34
+    a = a rem b
+    b = 3 add max_heft
+    ret a
+  end
+  fn loom_test_slot (k: loom_state, a: Int) -> Text effects none do
+    a = a mul 5
+    ret if false then match k { idle_loom -> "done", threading(x0) -> "hold", woven -> "open" } else "done"
+  end
+  fn loom_trace_tick (a: Int, n: Int) -> Int effects none do
+    scope loom_trace_tick_pre do
+      a = a add 2
+      a = a add 7
+    end
+    scope loom_trace_tick_top do
+      n = n
+      scope loom_trace_tick_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = n
+    let t1: Int = t0 rem n
+    ret n mul t1
+  end
+  fn loom_route_tick (a: Int, cell: borrow loom_route_tick_rg mut Int) -> Int effects state, heap do
+    a = a add 5
+    region loom_route_tick_rg alloc heap do
+      scope loom_route_tick_sc do
+        load seq cell
+        store relaxed cell max_heft
+        cas seq cell 0 a
+        a = a add 2
+      end
+    end
+    ret max_heft
+  end
+  fn loom_trace_row (a: Int, n: Int) -> Int effects none do
+    scope loom_trace_row_pre do
+      a = a mul 5
+      a = a add 2
+    end
+    scope loom_trace_row_out do
+      a = max_heft
+      scope loom_trace_row_in do
+        n = 21
+        a = a add n
+      end
+    end
+    ret 17
+  end
+  fn loom_check_node (a: Int, n: Int) -> Int effects none do
+    scope loom_check_node_pre do
+      n = n sub 2
+      n = n add 2
+    end
+    scope loom_check_node_top do
+      n = max_heft
+      scope loom_check_node_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = max_heft mul n
+    let t1: Int = t0
+    ret n
+  end
+  fn loom_trace_ring (a: Int, n: Int) -> Int effects io do
+    a = a sub 2
+    ret max_heft
+  end
+  fn loom_pack_edge (a: Int, f: Bool) -> Bool effects none do
+    a = a add 2
+    ret max_heft ne max_heft
+  end
+  fn loom_log_batch (k: loom_state, a: Int) -> Text effects none do
+    scope loom_log_batch_pre do
+      a = a mul 3
+      a = a add 7
+    end
+    ret if true then match k { idle_loom -> "shifted", threading(x0) -> "waiting", woven -> "clear" } else "fault"
+  end
+  fn loom_split_cell (a: Int, f: Bool) -> Bool effects none do
+    scope loom_split_cell_pre do
+      a = a add 2
+      a = a add 4
+    end
+    ret f
+  end
+  fn loom_seal_step (a: Int, n: Int) -> Int effects none do
+    scope loom_seal_step_pre do
+      a = a mul 2
+      a = a add 2
+    end
+    scope loom_seal_step_top do
+      n = 2 mul n
+      scope loom_seal_step_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = n rem 2
+    ret 2 rem n
+  end
+end

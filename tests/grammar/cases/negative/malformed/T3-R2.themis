@@ -1,0 +1,76 @@
+module inventory id "themis.inventory.crate" generation 1 aliasing tree_borrows do
+  record crate_item { sku: Int, on_hand: Int }
+  record bin { row: Int, col_num: Int }
+  enum stock_error { empty, short(Int), frozen }
+  enum bin_error { unknown(Int), locked }
+  enum crate_error { stock_failed(stock_error), bin_failed(bin_error), internal(Int) }
+  capability crate_read
+  capability crate_write
+  grant crate_read at boundary floor
+  grant crate_write at boundary floor
+  const shelf_cap: Int = 24 budget 64
+  const crate_floor: Int = 50 budget 64
+  trait marker [t] do
+    fn mark (item: t) -> Int effects none
+    fn floor () -> Int effects none
+  end
+  impl [t] marker for t do
+    fn mark (item: t) -> Int effects none do
+      ret 0
+    end
+    fn floor () -> Int effects none do
+      ret crate_floor
+    end
+  end
+  fn stock_to_crate (code: stock_error) -> crate_error effects none do
+    ret match code { empty -> stock_failed(empty), short(n) -> stock_failed(short(n)), frozen -> internal(shelf_cap) }
+  end
+  fn bin_to_crate (code: bin_error) -> crate_error effects none do
+    ret match code { unknown(n) -> bin_failed(unknown(n)), locked -> internal(crate_floor) }
+  end
+  fn wrap_stock (code: stock_error) -> crate_error effects none do
+    ret stock_to_crate(code)
+  end
+  fn code_to_crate (code: Int) -> crate_error effects none do
+    ret if code eq 0 then stock_failed(empty) else internal(code)
+  end
+  fn error_class (e: crate_error) -> Int effects none do
+    ret match e { stock_failed(p) -> 1, bin_failed(s) -> 2, internal(n) -> n }
+  end
+  fn is_retryable (e: crate_error) -> Bool effects none do
+    ret match e { stock_failed(p) -> true, bin_failed(s) -> false, internal(n) -> n lt shelf_cap }
+  end
+  fn allocate_crate (allocator arena: Allocator) -> crate_item effects io do
+    region hold alloc arena do
+      let p: crate_item = { sku: 81, on_hand: 82 }
+      let b: borrow hold crate_item = borrow hold p
+      ret p
+    end
+  end
+  fn allocate_bin (allocator heap: Allocator) -> crate_item effects heap do
+    region bins alloc heap do
+      let p: crate_item = { sku: 83, on_hand: 84 }
+      let b: borrow bins mut crate_item = borrow bins mut p
+      ret p
+    end
+  end
+  fn tick_crate (cell: atomic Int) -> Int effects state do
+    store seq cell 1
+    cas seq cell 4 5
+    ret cell
+  end
+  fn consume_sku (move tok: linear Int) -> Unit effects io do
+    let h: linear Int = move tok
+    ret unit
+  end
+  export version 2 fn restock (code: Int) -> crate_error effects io do
+    load "themis.inventory.ext"
+    ret dispatch code_to_crate(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload inventory_ext
+    ret unit
+  end
+  fn restock (it: crate_item) -> crate_item effects none do
+    ret match it { crate_item { sku: s, on_hand: n } -> { sku: s, on_hand: n add 1 } }
+  end

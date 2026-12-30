@@ -1,0 +1,20 @@
+module membership id "themis.membership.plan" generation 2 aliasing tree_borrows do
+  record member { member_id: Int, points: Int, active: Bool }
+  enum member_tier { guest, bronze(Int), gold }
+  const point_rate: Int = 4 budget 70
+  fn eligible (m: member) -> Int effects none do
+    ret match m { member { member_id: _, points: p, active: ok } -> if ok then p div point_rate else 0 }
+  end
+  fn tier_bonus (t: member_tier) -> Int do
+    ret match t { guest -> 0, bronze(n) -> n add 5, gold -> 20 }
+  end
+  fn upgrade (move m: member, t: member_tier) -> Int effects none do
+    let e: Int = eligible(m)
+    let b: Int = tier_bonus(t)
+    ret e add b
+  end
+  export version 1 fn standing (m: member, t: member_tier) -> Int effects none do
+    let u: Int = upgrade(m, t)
+    ret if u gt 30 then u sub 3 else u
+  end
+end

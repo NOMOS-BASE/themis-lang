@@ -1,0 +1,38 @@
+module billing id "themis.billing.invoice" generation 1 aliasing tree_borrows do
+  record invoice_line { sku: Text, qty: Int, price: Int }
+  enum invoice_state { draft, issued, paid(Int) }
+  capability issue_cap
+  grant issue_cap at boundary issue
+  const max_lines: Int = 24 budget 120
+  trait note [t] do
+    fn note (item: t) -> Text effects none
+  end
+  impl [t] note for t do
+    fn note (item: t) -> Text effects none do
+      ret "invoice"
+    end
+  end
+  fn line_amount (item: invoice_line) -> Int effects none do
+    ret match item { invoice_line { qty: q, price: p } -> q mul p }
+  end
+  fn state_code (s: invoice_state) -> Int effects none do
+    ret match s { draft -> 0, issued -> 1, paid(day) -> day add 10 }
+  end
+  fn total (move item: invoice_line, fee: Int) -> Int effects none do
+    let base: Int = line_amount(item)
+    ret base add fee
+  end
+  export version 1 fn preview (item: invoice_line) -> Int effects none do
+    let total: Int = line_amount(item)
+    let bump: Int = if total gt 1000 then 25 else 0
+    ret total add bump
+  end
+  fn scratch (b: Int) -> Int effects heap do
+    region r1 alloc arena do
+      let a: Int = 3
+      let c: Int = b add 1
+      let p: borrow r1 Int = borrow r1 a
+      ret a add c
+    end
+  end
+end

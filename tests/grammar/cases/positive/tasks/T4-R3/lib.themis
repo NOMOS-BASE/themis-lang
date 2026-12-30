@@ -1,0 +1,277 @@
+module kilnlib id "themis.pottery.kiln.lib" generation 5 aliasing tree_borrows do
+  record piece { glaze: Text, weight: Int, cracked: Bool }
+  record shelf { level: Int, used: Bool }
+  record duo [t] { first: t, second: t }
+  enum firing_state { collapsed, tilting(Int), bent(Bool) }
+  capability burner_cap
+  grant burner_cap at boundary chamber_bnd
+  export version 1 capability kiln_export
+  const max_weight: Int = 180 budget 24
+  const glaze_tag: Text = "ash" budget 3
+  export version 2 fn load_piece (r: piece, n: Int) -> Int effects none do
+    r.weight = r.weight mul n
+    r.cracked = true
+    r.glaze = "prime"
+    ret r.weight
+  end
+  export version 2 fn firing_flow (k: firing_state, a: Int) -> Int effects none do
+    ret match k { collapsed -> max_weight, tilting(x0) -> if true then max_weight else 9, bent(x0) -> a }
+  end
+  export version 1 fn kiln_total (a: Int, b: Int, n: Int) -> Int effects none do
+    b = a sub n
+    b = if true then a else max_weight
+    ret a
+  end
+  export version 1 fn duo_read [t] (p: duo <t>, q: duo <t>) -> t effects none do
+    ret q.second
+  end
+  fn kiln_shelf_scan (a: Int, n: Int) -> Int effects none do
+    scope kiln_shelf_scan_pre do
+      n = n mul 5
+      n = n add 4
+    end
+    let l0: Int = max_weight
+    let l1: Int = if true then a else l0
+    let l2: Int = max_weight mul 9
+    ret match k { collapsed -> 5, tilting(x0) -> max_weight, bent(x0) -> 2 }
+  end
+  fn kiln_glaze_mark (r: piece, n: Int) -> Int effects none do
+    scope kiln_glaze_mark_pre do
+      n = n sub 5
+      n = n add 7
+    end
+    r.weight = r.weight add n
+    r.cracked = false
+    r.glaze = "clear"
+    ret r.weight
+  end
+  fn kiln_crack_test (a: Int, n: Int) -> Int effects none do
+    scope kiln_crack_test_pre do
+      n = n add 3
+      n = n add 7
+    end
+    let l0: Int = a add max_weight
+    let l1: Int = n
+    ret l1 sub 7
+  end
+  fn kiln_weight_clamp (a: Int, f: Bool) -> Bool effects none do
+    a = a sub 3
+    ret a le 89
+  end
+  fn kiln_flame_probe (a: Int, n: Int) -> Int effects none do
+    scope kiln_flame_probe_pre do
+      a = a sub 1
+      a = a add 7
+    end
+    a = max_weight mul n
+    let l0: Int = max_weight
+    let l1: Int = max_weight
+    ret n
+  end
+  fn kiln_piece_fold (a: Int, cell: borrow kiln_piece_fold_rg mut Int) -> Int effects state, heap do
+    a = a add 3
+    region kiln_piece_fold_rg alloc heap do
+      scope kiln_piece_fold_sc do
+        load relaxed cell
+        store seq cell 21
+        cas seq cell 0 max_weight
+        a = a add 3
+      end
+    end
+    ret max_weight mul a
+  end
+  fn kiln_cool_count (k: firing_state, a: Int) -> Int effects none do
+    scope kiln_cool_count_pre do
+      a = a add 2
+      a = a add 2
+    end
+    ret match k { collapsed -> a, tilting(x0) -> a, bent(x0) -> a rem 11 }
+  end
+  fn kiln_chamber_note (a: Int, n: Int) -> Int effects none do
+    a = a add 5
+    ret if n le a then if max_weight gt n then a else n else a
+  end
+  fn kiln_seal_pair [t] (p: duo <t>, q: duo <t>) -> t effects none do
+    ret q.second
+  end
+  fn kiln_hold_lane (k: firing_state, a: Int) -> Int effects none do
+    a = a sub 2
+    ret match k { collapsed -> a mul a, tilting(x0) -> 34 add a, bent(x0) -> max_weight sub a }
+  end
+  fn kiln_peek_batch (a: Int, f: Bool) -> Bool effects none do
+    scope kiln_peek_batch_pre do
+      a = a add 3
+      a = a add 7
+    end
+    ret f
+  end
+  fn kiln_audit_ring (xs: array piece 4, seed: Int) -> Int effects none do
+    scope kiln_audit_ring_pre do
+      seed = seed mul 2
+      seed = seed add 4
+    end
+    ret seed add 3
+  end
+  fn kiln_mark_sheet (k: firing_state) -> Text effects none do
+    ret match k { collapsed -> "waiting", tilting(x0) -> "prime", bent(x0) -> glaze_tag }
+  end
+  fn kiln_peek_unit (a: Int, n: Int) -> Int effects none do
+    n = n mul 2
+    scope kiln_peek_unit_top do
+      n = max_weight rem a
+      scope kiln_peek_unit_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = n
+    ret a
+  end
+  fn kiln_audit_deck (a: Int, n: Int) -> Int effects none do
+    scope kiln_audit_deck_pre do
+      n = n add 3
+      n = n add 2
+    end
+    scope kiln_audit_deck_out do
+      a = n
+      scope kiln_audit_deck_in do
+        n = a mul max_weight
+        a = a add n
+      end
+    end
+    ret 13
+  end
+  fn kiln_seal_tick (r: piece, n: Int) -> Int effects none do
+    scope kiln_seal_tick_pre do
+      n = n add 3
+      n = n add 7
+    end
+    r.weight = r.weight add n
+    r.cracked = false
+    r.glaze = glaze_tag
+    ret r.weight
+  end
+  fn kiln_trace_tick (a: Int, cell: borrow kiln_trace_tick_rg mut Int) -> Int effects state do
+    scope kiln_trace_tick_pre do
+      a = a sub 5
+      a = a add 4
+    end
+    region kiln_trace_tick_rg alloc arena do
+      scope kiln_trace_tick_sc do
+        load relaxed cell
+        store relaxed cell max_weight
+        cas seq cell 0 1
+        a = a add 1
+      end
+    end
+    ret max_weight
+  end
+  fn kiln_trim_tick (allocator sp: Allocator, a: Int) -> Unit effects heap do
+    region kiln_trim_tick_lr alloc heap do
+      scope kiln_trim_tick_ls do
+        load seq a
+        store relaxed a 4
+      end
+    end
+    ret unit
+  end
+  fn kiln_pack_tag (h: borrow kiln_pack_tag_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    old = old add 3
+    region kiln_pack_tag_ar alloc heap do
+      region kiln_pack_tag_ar_in alloc arena do
+        scope kiln_pack_tag_as do
+          load seq h
+          store relaxed h max_weight
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret old
+    end
+  end
+  fn kiln_count_node (a: Int, n: Int) -> Int effects io do
+    a = a add 3
+    ret a add a
+  end
+  fn kiln_guard_node (k: firing_state, a: Int) -> Int effects none do
+    ret match k { collapsed -> a, tilting(x0) -> if false then max_weight else max_weight, bent(x0) -> 21 sub 7 }
+  end
+  fn kiln_trim_line (a: Int, n: Int) -> Int effects none do
+    n = n add 1
+    ret if 21 ge a then if 9 le 9 then max_weight else n else 1
+  end
+  fn kiln_lift_ring (h: borrow kiln_lift_ring_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    nv = nv mul 5
+    region kiln_lift_ring_ar alloc heap do
+      region kiln_lift_ring_ar_in alloc arena do
+        scope kiln_lift_ring_as do
+          load seq h
+          store relaxed h old
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret 9 mul max_weight
+    end
+  end
+  fn kiln_clamp_tick (a: Int, n: Int) -> Int effects none do
+    a = a add 2
+    scope kiln_clamp_tick_out do
+      a = n
+      scope kiln_clamp_tick_in do
+        n = match k { collapsed -> 9, tilting(x0) -> n, bent(x0) -> 13 }
+        a = a add n
+      end
+      scope kiln_clamp_tick_in2 do
+        n = n sub 2
+      end
+    end
+    ret match k { collapsed -> max_weight, tilting(x0) -> x0, bent(x0) -> max_weight }
+  end
+  fn kiln_trim_slot (a: Int, n: Int) -> Int effects none do
+    scope kiln_trim_slot_pre do
+      n = n add 1
+      n = n add 2
+    end
+    scope kiln_trim_slot_top do
+      n = 1
+      scope kiln_trim_slot_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = match k { collapsed -> a, tilting(x0) -> x0, bent(x0) -> a }
+    ret t0
+  end
+  fn kiln_clamp_band (a: Int, n: Int) -> Int effects state, heap do
+    scope kiln_clamp_band_pre do
+      a = a add 2
+      a = a add 4
+    end
+    region kiln_clamp_band_rg alloc arena do
+      scope kiln_clamp_band_sc do
+        load relaxed n
+        store relaxed n a
+        cas relaxed n 0 max_weight
+        a = a add 1
+      end
+    end
+    ret if true then n else n
+  end
+  fn kiln_drop_gate (a: Int, n: Int) -> Int effects state do
+    a = a add 2
+    scope kiln_drop_gate_out do
+      a = max_weight
+      scope kiln_drop_gate_in do
+        n = if true then a else 13
+        a = a add n
+      end
+      scope kiln_drop_gate_in2 do
+        n = n sub 2
+      end
+    end
+    ret if true then max_weight else max_weight
+  end
+end

@@ -1,0 +1,17 @@
+module subscription id "themis.subscription.billing" generation 1 aliasing tree_borrows do
+  record plan { plan_id: Int, seats: Int, yearly: Bool }
+  enum term_kind { monthly, annual(Int) }
+  capability billing_cap
+  grant billing_cap at boundary billing
+  const max_seats: Int = 50 budget 100
+  fn plan_cost (p: plan) -> Int effects none do
+    ret match p { plan { plan_id: _, seats: s, yearly: y } -> if y then s mul 12 else s }
+  end
+  fn term_factor (t: term_kind) -> Int effects none do
+    ret match t { monthly -> 1, annual(discount) -> 2 add discount }
+  end
+  export version 1 fn renew (move p: plan, t: term_kind) -> Int effects none do
+    let c: Int = plan_cost(p)
+    let f: Int = term_factor(t)
+    ret c mul f
+  end

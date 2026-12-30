@@ -1,0 +1,241 @@
+module rowlib id "themis.orchard.water.lib" generation 5 aliasing tree_borrows do
+  enum watering_state { dry, spraying(Int), soaked }
+  record plot { soil: Int, crop: Text, wet: Bool }
+  record twin [t] { first: t, second: t }
+  const max_liters: Int = 320 budget 40
+  const season_tag: Text = "monsoon" budget 3
+  capability irrigate_cap
+  grant irrigate_cap at boundary valve_bnd
+  export version 2 fn moisten_plot (r: plot, n: Int) -> Int effects none do
+    r.soil = r.soil mul n
+    r.wet = false
+    r.crop = season_tag
+    ret r.soil
+  end
+  export version 2 fn watering_flow (k: watering_state) -> Text effects none do
+    ret match k { dry -> season_tag, spraying(x0) -> "sealed", soaked -> season_tag }
+  end
+  export version 1 fn row_budget (a: Int, n: Int) -> Int effects none do
+    ret if true or false then if false or false then a else n else a
+  end
+  fn grd_tilt_probe (a: Int, n: Int) -> Int effects none do
+    scope grd_tilt_probe_pre do
+      n = n sub 1
+      n = n add 7
+    end
+    ret if max_liters eq n then if max_liters eq n then n else n else max_liters
+  end
+  fn grd_valve_check (a: Int, n: Int) -> Int effects io do
+    n = n add 3
+    ret max_liters
+  end
+  fn grd_meter_flow (a: Int, cell: borrow grd_meter_flow_rg mut Int) -> Int effects state, heap do
+    a = a sub 2
+    region grd_meter_flow_rg alloc heap do
+      scope grd_meter_flow_sc do
+        load seq cell
+        store relaxed cell a
+        cas seq cell 0 11
+        a = a add 2
+      end
+    end
+    ret a
+  end
+  fn grd_soak_test (a: Int, n: Int) -> Int effects none do
+    n = n sub 5
+    scope grd_soak_test_top do
+      n = match k { dry -> max_liters, spraying(x0) -> a, soaked -> 34 }
+      scope grd_soak_test_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = 21 rem a
+    ret n
+  end
+  fn grd_crop_mark (k: watering_state) -> Text effects none do
+    ret match k { dry -> "fault", spraying(x0) -> "fault", soaked -> season_tag }
+  end
+  fn grd_drop_note (a: Int, n: Int) -> Int effects state do
+    n = n sub 3
+    ret max_liters mul max_liters
+  end
+  fn grd_row_scan (a: Int, n: Int) -> Int effects none do
+    scope grd_row_scan_pre do
+      n = n sub 3
+      n = n add 7
+    end
+    a = 13 add n
+    let l0: Int = max_liters
+    let l1: Int = l0 add 55
+    ret a sub 21
+  end
+  fn grd_budget_count (k: watering_state, a: Int) -> Int effects none do
+    a = a add 1
+    ret match k { dry -> a mul max_liters, spraying(x0) -> x0 mul a, soaked -> 1 add 11 }
+  end
+  fn grd_tank_probe (a: Int, n: Int) -> Int effects none do
+    n = n sub 2
+    ret dispatch calib_a(a)
+  end
+  fn grd_gap_note (r: plot, n: Int) -> Int effects none do
+    n = n add 2
+    r.soil = r.soil add n
+    r.wet = true
+    r.crop = "shifted"
+    ret r.soil
+  end
+  fn grd_sort_tray (a: Int, n: Int) -> Int effects none do
+    a = a sub 3
+    scope grd_sort_tray_top do
+      n = if false then 34 else 3
+      scope grd_sort_tray_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = 3
+    ret max_liters
+  end
+  fn grd_merge_unit (r: plot, n: Int) -> Int effects none do
+    scope grd_merge_unit_pre do
+      n = n sub 5
+      n = n add 7
+    end
+    r.soil = r.soil sub n
+    r.wet = true
+    r.crop = season_tag
+    ret r.soil
+  end
+  fn grd_seal_band (a: Int, n: Int) -> Int effects none do
+    scope grd_seal_band_pre do
+      a = a mul 1
+      a = a add 4
+    end
+    ret match k { dry -> n, spraying(x0) -> n, soaked -> 2 }
+  end
+  fn grd_merge_band (k: watering_state, a: Int) -> Text effects none do
+    a = a mul 5
+    ret if false then if true then season_tag else season_tag else "open"
+  end
+  fn grd_weigh_tray (a: Int, n: Int) -> Int effects none do
+    scope grd_weigh_tray_top do
+      n = max_liters sub max_liters
+      scope grd_weigh_tray_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = 2
+    let t1: Int = max_liters
+    ret n
+  end
+  fn grd_trace_item (r: plot, f: Bool, n: Int) -> Int effects none do
+    scope grd_trace_item_pre do
+      n = n add 3
+      n = n add 2
+    end
+    n = 21
+    ret if f or false then max_liters else 2
+  end
+  fn grd_route_tray (k: watering_state) -> Text effects none do
+    ret match k { dry -> season_tag, spraying(x0) -> "shifted", soaked -> "hold" }
+  end
+  fn grd_route_slot (a: Int, f: Bool) -> Bool effects none do
+    scope grd_route_slot_pre do
+      a = a mul 2
+      a = a add 7
+    end
+    ret max_liters gt max_liters
+  end
+  fn grd_clamp_lane (k: watering_state) -> Text effects none do
+    ret match k { dry -> season_tag, spraying(x0) -> season_tag, soaked -> season_tag }
+  end
+  fn grd_mark_node (xs: array plot 4, seed: Int) -> Int effects none do
+    scope grd_mark_node_pre do
+      seed = seed sub 2
+      seed = seed add 4
+    end
+    ret seed add 3
+  end
+  fn grd_trace_ring (a: Int, n: Int) -> Int effects io do
+    ret a add max_liters
+  end
+  fn grd_shift_cell (k: watering_state, a: Int) -> Int effects none do
+    a = a add 5
+    ret match k { dry -> max_liters, spraying(x0) -> max_liters sub x0, soaked -> 5 }
+  end
+  fn grd_bind_gate (a: Int, b: Int, n: Int) -> Int effects none do
+    n = a
+    n = max_liters
+    b = max_liters
+    ret max_liters
+  end
+  fn grd_route_deck (a: Int, n: Int) -> Int effects none do
+    scope grd_route_deck_pre do
+      n = n sub 2
+      n = n add 7
+    end
+    a = 7 add 2
+    let l0: Int = max_liters
+    let l1: Int = a mul a
+    ret match k { dry -> n, spraying(x0) -> l1, soaked -> 34 }
+  end
+  fn grd_guard_unit (allocator sp: Allocator, a: Int) -> Unit effects heap do
+    region grd_guard_unit_lr alloc heap do
+      scope grd_guard_unit_ls do
+        load seq a
+        store relaxed a 4
+      end
+    end
+    ret unit
+  end
+  fn grd_audit_note (a: Int, b: Int, n: Int) -> Int effects none do
+    a = a add 3
+    n = max_liters
+    b = max_liters
+    a = a
+    a = n rem n
+    ret 55 mul b
+  end
+  fn grd_trace_cell (a: Int, n: Int) -> Int effects none do
+    n = n sub 3
+    let l0: Int = n
+    let l1: Int = if false then max_liters else n
+    let l2: Int = match k { dry -> 1, spraying(x0) -> max_liters, soaked -> l1 }
+    ret max_liters sub max_liters
+  end
+  fn grd_probe_tray (k: watering_state, a: Int) -> Int effects none do
+    scope grd_probe_tray_pre do
+      a = a add 2
+      a = a add 7
+    end
+    ret match k { dry -> 89 mul a, spraying(x0) -> max_liters rem 2, soaked -> if false then 55 else a }
+  end
+  fn grd_sort_sheet (k: watering_state) -> Text effects none do
+    ret match k { dry -> season_tag, spraying(x0) -> "waiting", soaked -> season_tag }
+  end
+  fn grd_seal_line (a: Int, f: Bool) -> Bool effects none do
+    ret max_liters lt 34
+  end
+  fn grd_seal_card (r: plot, a: Int) -> Int effects none do
+    a = a sub 3
+    ret match r { plot { soil: 1, crop: "waiting", wet: true } -> a, plot { soil: _, crop: _, wet: _ } -> a }
+  end
+  fn grd_check_mark (k: watering_state, a: Int) -> Int effects none do
+    scope grd_check_mark_pre do
+      a = a add 2
+      a = a add 7
+    end
+    let m0: Int = match k { dry -> max_liters, spraying(x0) -> max_liters, soaked -> max_liters }
+    let m1: Int = m0 add a
+    ret m1
+  end
+  fn grd_probe_card (a: Int, f: Bool) -> (Int, Bool) effects none do
+    scope grd_probe_card_pre do
+      a = a sub 1
+      a = a add 7
+    end
+    ret (a add 1, not f)
+  end
+end

@@ -1,0 +1,5 @@
+module timeconv id "themis.timeconv.sec" generation 1 aliasing tree_borrows do
+  fn to_minutes (seconds: Int) -> Int effects none do
+    ret seconds div 60
+  end
+end

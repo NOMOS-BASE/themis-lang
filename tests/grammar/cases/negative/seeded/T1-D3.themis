@@ -1,0 +1,6 @@
+module cache id "themis.cache.slot" generation 1 aliasing tree_borrows do
+  record entry { key: Text, hits: Int }
+  fn reset (e: entry) -> entry do
+    ret { key: e.key, hits: 0 }
+  end
+end

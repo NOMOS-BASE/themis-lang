@@ -1,0 +1,28 @@
+module telemetry id "themis.telemetry.metrics" generation 3 aliasing tree_borrows do
+  record sample [t] { key: Text, value: t, group: Text }
+  enum reading { gauge(Int), counter(Int), state(Text) }
+  capability emit_cap
+  grant emit_cap at boundary collector
+  const max_series: Int = 64 budget 300
+  trait encode [t] do
+    fn encode (item: sample <t>) -> Text effects none
+  end
+  impl [t] encode for sample <t> do
+    fn encode (item: sample <t>) -> Text effects none do
+      ret "metric"
+    end
+  end
+  fn value_of (item: sample <Int>) -> Int effects none do
+    ret match item { sample { key: _, value: v, group: _ } -> v }
+  end
+  fn read_cost (r: reading) -> Int effects none do
+    ret match r { gauge(n) -> n, counter(n) -> n mul 2, state(name) -> 1 }
+  end
+  fn emit_one (n: Int) -> Int effects io do
+    let a: Int = n add 1
+    ret dispatch read_cost(gauge(a))
+  end
+  export version 1 fn snapshot (n: Int) -> reading effects none do
+    let r: reading = if n gt 0 then gauge(n) else state("none")
+    ret r
+  end

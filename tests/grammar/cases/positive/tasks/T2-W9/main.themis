@@ -1,0 +1,35 @@
+module telemetry id "themis.sensor.telemetry" generation 1 aliasing tree_borrows do
+  record reading { sensor: Int, value: Int, valid: Bool }
+  enum channel { temp(Int), pressure, humidity }
+  const max_reading: Int = 100 budget 50
+  trait encode [t] do
+    fn tag (item: t) -> Text effects none
+  end
+  impl [t] encode for t do
+    fn tag (item: t) -> Text effects none do
+      ret "sensor"
+    end
+  end
+  fn clamp (v: Int) -> Int effects none do
+    ret if v gt max_reading then max_reading else if v lt 0 then 0 else v
+  end
+  fn channel_offset (c: channel) -> Int effects none do
+    ret match c { temp(deg) -> deg, pressure -> 10, humidity -> 20 }
+  end
+  fn normalize (r: reading) -> Int effects none do
+    ret match r { reading { sensor: _, value: v, valid: ok } -> if ok then clamp(v) else 0 }
+  end
+  export version 1 fn digest (move r: reading, c: channel) -> Int effects none do
+    let n: Int = normalize(r)
+    let o: Int = channel_offset(c)
+    ret n add o
+  end
+  fn scratch_window () -> Int effects heap do
+    region b3 alloc arena do
+      let seed: Int = 2
+      let bump: Int = 5
+      let p: borrow b3 Int = borrow b3 seed
+      ret seed add bump
+    end
+  end
+end

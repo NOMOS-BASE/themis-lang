@@ -1,0 +1,37 @@
+module shipping id "themis.shipping.parcel" generation 1 aliasing tree_borrows do
+  record parcel { code: Text, weight: Int, express: Bool }
+  record route { from_code: Int, to_code: Int }
+  enum service { ground, air(Int), same_day(Int, Text) }
+  capability ship_cap
+  grant ship_cap at boundary warehouse
+  const max_weight: Int = 40 budget 150
+  trait code_of [t] do
+    fn code_of (item: t) -> Int effects none
+  end
+  impl [t] code_of for t do
+    fn code_of (item: t) -> Int effects none do
+      ret 7
+    end
+  end
+  fn base_fee (p: parcel) -> Int effects none do
+    ret match p { parcel { code: _, weight: w, express: flag } -> if flag then w mul 3 else w }
+  end
+  fn service_fee (s: service) -> Int effects none do
+    ret match s { ground -> 10, air(km) -> km div 10, same_day(km, zone) -> km add 25 }
+  end
+  fn route_cost (move p: parcel, r: route) -> Int effects none do
+    let base: Int = base_fee(p)
+    let extra: Int = service_fee(ground)
+    ret base add extra
+  end
+  export version 1 fn quote (p: parcel) -> Int effects none do
+    let total: Int = base_fee(p)
+    let capped: Int = if total gt max_weight then 40 else total
+    ret capped
+  end
+  fn scratch (r: route) -> Int effects io, state do
+    load "pkg/shipping"
+    unload route
+    ret 0
+  end
+end

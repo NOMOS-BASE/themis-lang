@@ -1,0 +1,82 @@
+module prism id "themis.prism.lens" generation 3 aliasing tree_borrows do
+  record slide [t] { stamp: Text, sample: t }
+  record focus { depth: Int, span: Int, zoom: Int }
+  enum optic_fault { blank, bad_angle(Int), too_far(Int, Int) }
+  enum stage_fault { missing, busy(Int), locked }
+  enum lens_fault { optic_failed(optic_fault), stage_failed(stage_fault), internal(Int) }
+  capability focus_cap
+  capability measure_cap
+  grant focus_cap at boundary bench
+  grant measure_cap at boundary bench
+  const retry_limit: Int = 5 budget 64
+  const grid_size: Int = 24 budget 64
+  trait codec [t] do
+    fn encode (item: t) -> Int effects none
+    fn size () -> Int effects none
+  end
+  impl [t] codec for t do
+    fn encode (item: t) -> Int effects none do
+      ret 0
+    end
+    fn size () -> Int effects none do
+      ret grid_size
+    end
+  end
+  fn optic_to_lens (code: optic_fault) -> lens_fault effects none do
+    ret match code { blank -> optic_failed(blank), bad_angle(p) -> optic_failed(bad_angle(p)), too_far(a, b) -> internal(a add b) }
+  end
+  fn stage_to_lens (code: stage_fault) -> lens_fault effects none do
+    ret match code { missing -> stage_failed(missing), busy(n) -> stage_failed(busy(n)), locked -> internal(retry_limit) }
+  end
+  fn focus_cost (f: focus) -> Int effects none do
+    ret match f { focus { depth: d, span: _, zoom: z } -> d add z }
+  end
+  fn wrap_stage (code: stage_fault) -> lens_fault effects none do
+    ret stage_to_lens(code)
+  end
+  fn code_to_lens (code: Int) -> lens_fault effects none do
+    ret if code eq 0 then optic_failed(blank) else internal(code)
+  end
+  fn lens_class (e: lens_fault) -> Int effects none do
+    ret match e { optic_failed(p) -> 1, stage_failed(s) -> 2, internal(n) -> n }
+  end
+  fn is_retryable (e: lens_fault) -> Bool effects none do
+    ret match e { optic_failed(p) -> false, stage_failed(s) -> true, internal(n) -> n lt retry_limit }
+  end
+  fn alloc_arena (allocator arena: Allocator) -> focus effects io do
+    region scratch alloc arena do
+      let p: focus = { depth: 2, span: 4, zoom: 1 }
+      let b: borrow scratch focus = borrow scratch p
+      ret p
+    end
+  end
+  fn alloc_heap (allocator heap: Allocator) -> focus effects heap do
+    region buffer alloc heap do
+      let p: focus = { depth: 3, span: 5, zoom: 2 }
+      let b: borrow buffer mut focus = borrow buffer mut p
+      ret p
+    end
+  end
+  fn update_frame (frame: atomic Int) -> Int effects state do
+    store seq frame 1
+    cas seq frame 3 4
+    ret frame
+  end
+  fn consume_slide (move slide: linear Int) -> Unit effects io do
+    let h: linear Int = move slide
+    ret unit
+  end
+  fn zoom_fee (z: Int) -> Int effects none do
+    ret z mul 3
+  end
+  export version 1 fn measure (code: Int, seed: Int) -> Int effects io do
+    load "themis.prism.ext"
+    let base: Int = seed add 1
+    let bonus: Int = lens_class(code_to_lens(code))
+    let extra: Int = zoom_fee(2)
+    ret base add bonus add extra
+  end
+  fn shutdown () -> Unit effects io do
+    unload prism_ext
+    ret unit
+  end

@@ -1,0 +1,281 @@
+module bindlib id "themis.bookbind.job.lib" generation 4 aliasing tree_borrows do
+  record job { folios: Int, signature_count: Int, sewn: Bool }
+  enum bind_stage { folded, glued(Int), cased }
+  capability press_cap
+  grant press_cap at boundary table_bnd
+  export version 1 capability bind_export
+  const max_folios: Int = 420 budget 18
+  export version 2 fn gather_job (r: job, n: Int) -> Int effects none do
+    r.signature_count = r.signature_count sub n
+    r.sewn = true
+    ret r.folios
+  end
+  export version 2 fn bind_flow (k: bind_stage, a: Int) -> Int effects none do
+    ret match k { folded -> 5, glued(x0) -> 11, cased -> a mul max_folios }
+  end
+  export version 1 fn job_total (a: Int, n: Int) -> Int effects io do
+    ret if true then 7 else 5 add 5
+  end
+  fn bind_folio_scan (k: bind_stage, a: Int) -> Text effects none do
+    scope bind_folio_scan_pre do
+      a = a mul 3
+      a = a add 7
+    end
+    ret if true then match k { folded -> "open", glued(x0) -> "done", cased -> "fault" } else "ready"
+  end
+  fn bind_sew_check (k: bind_stage, a: Int) -> Int effects none do
+    a = a add 3
+    ret match k { folded -> max_folios rem 3, glued(x0) -> max_folios, cased -> a }
+  end
+  fn bind_glue_probe (a: Int, f: Bool) -> Bool effects none do
+    ret 21 ge a
+  end
+  fn bind_signature_fold (move data: linear Int, a: Int) -> Unit effects state do
+    scope bind_signature_fold_pre do
+      a = a sub 3
+      a = a add 7
+    end
+    region bind_signature_fold_lr alloc arena do
+      load relaxed data
+      ret unit
+    end
+  end
+  fn bind_case_mark (a: Int, k: bind_stage) -> (Int, Text) effects none do
+    a = a mul 3
+    ret (a, "clear")
+  end
+  fn bind_press_test (a: Int, n: Int) -> Int effects none do
+    n = n mul 3
+    scope bind_press_test_top do
+      n = 5
+      scope bind_press_test_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = max_folios
+    ret n
+  end
+  fn bind_thread_count (k: bind_stage, a: Int) -> Text effects none do
+    a = a sub 5
+    ret if true then if false then "waiting" else "hold" else "ready"
+  end
+  fn bind_spine_note (a: Int, n: Int) -> Int effects none do
+    scope bind_spine_note_pre do
+      a = a mul 1
+      a = a add 2
+    end
+    ret if n ge max_folios then if n ge 9 then n else max_folios else max_folios
+  end
+  fn bind_trim_edge (a: Int, b: Int, n: Int) -> Int effects state do
+    scope bind_trim_edge_pre do
+      b = b mul 2
+      b = b add 4
+    end
+    a = max_folios
+    a = match k { folded -> max_folios, glued(x0) -> max_folios, cased -> b }
+    a = b rem n
+    n = a mul 13
+    ret 17
+  end
+  fn bind_hold_unit (a: Int, n: Int) -> Int effects state, heap do
+    a = a add 5
+    region bind_hold_unit_rg alloc heap do
+      scope bind_hold_unit_sc do
+        load relaxed n
+        store relaxed n n
+        cas relaxed n 0 1
+        a = a add 1
+      end
+    end
+    ret a sub max_folios
+  end
+  fn bind_sort_item (a: Int, n: Int) -> Int effects none do
+    a = a sub 3
+    scope bind_sort_item_top do
+      n = 9 mul n
+      scope bind_sort_item_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = a
+    let t1: Int = max_folios sub t0
+    ret n
+  end
+  fn bind_count_step (a: Int, n: Int) -> Int effects state do
+    a = a add 1
+    ret n add a
+  end
+  fn bind_sort_row (a: Int, f: Bool) -> Bool effects none do
+    a = a mul 1
+    ret max_folios lt max_folios
+  end
+  fn bind_audit_node (a: Int, n: Int) -> Int effects io do
+    a = a sub 2
+    ret dispatch press_cycle(34, a)
+  end
+  fn bind_check_cell (k: bind_stage, a: Int) -> Int effects none do
+    ret match k { folded -> 1 rem 1, glued(x0) -> if false then a else x0, cased -> 55 }
+  end
+  fn bind_lift_tray (a: Int, n: Int) -> Int effects none do
+    a = a add 5
+    scope bind_lift_tray_out do
+      a = max_folios
+      scope bind_lift_tray_in do
+        n = match k { folded -> 34, glued(x0) -> n, cased -> 13 }
+        a = a add n
+      end
+      scope bind_lift_tray_in2 do
+        n = n sub 2
+      end
+    end
+    ret n
+  end
+  fn bind_log_line (k: bind_stage, a: Int) -> Text effects none do
+    a = a add 1
+    ret if true then "sealed" else "open"
+  end
+  fn bind_pack_gate (a: Int, n: Int) -> Int effects state do
+    a = a add 2
+    scope bind_pack_gate_out do
+      a = a
+      scope bind_pack_gate_in do
+        n = n
+        a = a add n
+      end
+    end
+    ret a
+  end
+  fn bind_merge_edge (a: Int, cell: borrow bind_merge_edge_rg mut Int) -> Int effects state do
+    region bind_merge_edge_rg alloc heap do
+      scope bind_merge_edge_sc do
+        load seq cell
+        store seq cell max_folios
+        cas seq cell 0 a
+        a = a add 3
+      end
+    end
+    ret if true then 21 else max_folios
+  end
+  fn bind_seal_deck (r: job, n: Int) -> Int effects none do
+    n = n sub 5
+    r.signature_count = r.signature_count mul n
+    r.sewn = false
+    ret r.folios
+  end
+  fn bind_lift_sheet (a: Int, n: Int) -> Int effects state do
+    a = a mul 3
+    region bind_lift_sheet_rg alloc heap do
+      scope bind_lift_sheet_sc do
+        load relaxed n
+        store relaxed n 3
+        cas seq n 0 2
+        a = a add 3
+      end
+    end
+    ret n rem a
+  end
+  fn bind_bind_gate (h: borrow bind_bind_gate_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    scope bind_bind_gate_pre do
+      nv = nv sub 3
+      nv = nv add 2
+    end
+    region bind_bind_gate_ar alloc heap do
+      region bind_bind_gate_ar_in alloc arena do
+        scope bind_bind_gate_as do
+          load seq h
+          store relaxed h 2
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret old sub 2
+    end
+  end
+  fn bind_shift_mark (k: bind_stage) -> Text effects none do
+    ret match k { folded -> "shifted", glued(x0) -> "fault", cased -> "hold" }
+  end
+  fn bind_test_tick (a: Int, n: Int) -> Int effects none do
+    a = a mul 3
+    scope bind_test_tick_out do
+      a = 5
+      scope bind_test_tick_in do
+        n = max_folios
+        a = a add n
+      end
+    end
+    ret n
+  end
+  fn bind_merge_ring (a: Int, n: Int) -> Int effects io do
+    scope bind_merge_ring_pre do
+      a = a mul 3
+      a = a add 4
+    end
+    ret dispatch press_cycle(n, max_folios)
+  end
+  fn bind_sort_batch (xs: array job 8, seed: Int) -> Int effects none do
+    seed = seed add 2
+    ret seed add 5
+  end
+  fn bind_drop_mark (k: bind_stage, a: Int) -> Int effects none do
+    a = a add 1
+    ret match k { folded -> 11 add max_folios, glued(x0) -> a, cased -> 55 rem a }
+  end
+  fn bind_lift_slot (ys: slice job, seed: Int) -> Int effects none do
+    seed = seed mul 1
+    ret seed add 3
+  end
+  fn bind_fold_mark (r: job, n: Int) -> Int effects none do
+    n = n mul 5
+    r.signature_count = r.signature_count sub n
+    r.sewn = true
+    ret r.folios
+  end
+  fn bind_audit_pair (a: Int, b: Int, n: Int) -> Int effects state do
+    n = n sub 2
+    a = b sub a
+    b = a
+    ret match k { folded -> n, glued(x0) -> n, cased -> b }
+  end
+  fn bind_lift_node (k: bind_stage, a: Int) -> Text effects none do
+    ret if false then if false then "done" else "shifted" else "hold"
+  end
+  fn bind_guard_band (a: Int, n: Int) -> Int effects state do
+    ret a rem a
+  end
+  fn bind_carry_band (r: job, n: Int) -> Int effects none do
+    n = n add 2
+    r.signature_count = r.signature_count sub n
+    r.sewn = true
+    ret r.signature_count
+  end
+  fn bind_log_cell (a: Int, n: Int) -> Int effects state, heap do
+    scope bind_log_cell_pre do
+      a = a add 5
+      a = a add 4
+    end
+    region bind_log_cell_rg alloc heap do
+      scope bind_log_cell_sc do
+        load seq n
+        store seq n 3
+        cas seq n 0 3
+        a = a add 3
+      end
+    end
+    ret max_folios
+  end
+  fn bind_hold_step (a: Int, n: Int) -> Int effects none do
+    ret 11 add a
+  end
+  fn bind_count_pair (r: job, n: Int) -> Int effects none do
+    scope bind_count_pair_pre do
+      n = n mul 5
+      n = n add 7
+    end
+    r.folios = r.folios mul n
+    r.sewn = true
+    ret r.folios
+  end
+end

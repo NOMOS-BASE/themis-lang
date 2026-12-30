@@ -1,0 +1,10 @@
+module counter id "themis.counter.atomic" generation 1 aliasing tree_borrows do
+  fn bump (cell: atomic Int, delta: Int) -> Int effects none do
+    store seq cell delta
+    ret delta
+  end
+  fn compare_store (cell: atomic Int, expected: Int) -> Int effects none do
+    cas seq cell expected 1
+    ret expected add 1
+  end
+end

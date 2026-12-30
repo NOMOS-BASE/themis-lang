@@ -1,0 +1,271 @@
+module germlib id "themis.seedbank.accession.lib" generation 2 aliasing tree_borrows do
+  record accession { lot: Int, species: Text, viable: Bool }
+  record tray_slot { row: Int, column: Int }
+  record holder [t] { first: t, second: t }
+  enum germination { stored, testing(Int), sprouted(Bool, Int), spent }
+  capability vault_cap
+  grant vault_cap at boundary cold_bnd
+  export version 1 capability germ_export
+  const max_lot: Int = 640 budget 20
+  const cold_tag: Text = "nitrogen" budget 2
+  trait tester do
+    fn viability (r: accession) -> Int effects none
+  end
+  impl tester for accession do
+    fn viability (r: accession) -> Int effects none do
+      ret r.lot
+    end
+  end
+  export version 2 fn store_accession (r: accession, n: Int) -> Int effects none do
+    r.lot = r.lot add n
+    r.viable = true
+    r.species = "sealed"
+    ret r.lot
+  end
+  export version 2 fn germ_check (k: germination, a: Int) -> Int effects none do
+    ret match k { stored -> max_lot rem a, testing(x0) -> x0, sprouted(x0, x1) -> x1, spent -> a }
+  end
+  export version 1 fn lot_total (a: Int, n: Int) -> Int effects none do
+    a = max_lot
+    let l0: Int = if true then a else a
+    let l1: Int = l0
+    let l2: Int = max_lot
+    ret n sub l2
+  end
+  export version 1 fn holder_get [t] (p: holder <t>) -> t effects none do
+    ret p.first
+  end
+  fn seed_lot_scan (a: Int, n: Int) -> Int effects none do
+    a = a sub 5
+    ret 3
+  end
+  fn seed_cold_check (a: Int, f: Bool) -> Bool effects none do
+    a = a mul 1
+    ret 13 gt 34
+  end
+  fn seed_sprout_probe (a: Int, cell: borrow seed_sprout_probe_rg mut Int) -> Int effects state, heap do
+    scope seed_sprout_probe_pre do
+      a = a sub 3
+      a = a add 4
+    end
+    region seed_sprout_probe_rg alloc arena do
+      scope seed_sprout_probe_sc do
+        load seq cell
+        store seq cell a
+        cas relaxed cell 0 a
+        a = a add 3
+      end
+    end
+    ret 21 add 55
+  end
+  fn seed_tray_bind (a: Int, k: germination) -> (Int, Text) effects none do
+    a = a mul 1
+    ret (11, "clear")
+  end
+  fn seed_species_mark (k: germination, a: Int) -> Int effects none do
+    scope seed_species_mark_pre do
+      a = a sub 3
+      a = a add 4
+    end
+    ret match k { stored -> max_lot rem max_lot, testing(x0) -> a rem 5, sprouted(x0, x1) -> x1, spent -> a }
+  end
+  fn seed_viability_fold (a: Int, n: Int) -> Int effects none do
+    a = a mul 1
+    ret a
+  end
+  fn seed_moist_test (k: germination, a: Int) -> Int effects none do
+    scope seed_moist_test_pre do
+      a = a sub 3
+      a = a add 4
+    end
+    let m0: Int = match k { stored -> max_lot, testing(x0) -> max_lot, sprouted(x0, x1) -> max_lot, spent -> a }
+    let m1: Int = m0 add a
+    ret m1
+  end
+  fn seed_seal_note (a: Int, f: Bool) -> Bool effects none do
+    scope seed_seal_note_pre do
+      a = a sub 2
+      a = a add 4
+    end
+    ret max_lot gt 89
+  end
+  fn seed_row_count (k: germination) -> Text effects none do
+    ret match k { stored -> "ready", testing(x0) -> cold_tag, sprouted(x0, x1) -> cold_tag, spent -> cold_tag }
+  end
+  fn seed_trace_pair (a: Int) -> Unit effects io do
+    scope seed_trace_pair_pre do
+      a = a sub 5
+      a = a add 7
+    end
+    load "themis.seedbank.accession.lib"
+    unload tester
+    ret unit
+  end
+  fn seed_score_node (a: Int, n: Int) -> Int effects io do
+    a = a sub 3
+    ret dispatch boot_desk(3, n)
+  end
+  fn seed_fold_tray (a: Int, n: Int) -> Int effects none do
+    n = n add 3
+    scope seed_fold_tray_top do
+      n = max_lot
+      scope seed_fold_tray_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = match k { stored -> 7, testing(x0) -> n, sprouted(x0, x1) -> x1, spent -> n }
+    let t1: Int = a sub a
+    ret max_lot
+  end
+  fn seed_weigh_band (h: borrow seed_weigh_band_br mut Int, a: Int) -> Int effects state do
+    scope seed_weigh_band_pre do
+      a = a add 1
+      a = a add 4
+    end
+    region seed_weigh_band_br alloc heap do
+      scope seed_weigh_band_bs do
+        load seq h
+        store relaxed h a
+        cas relaxed h 0 a
+      end
+      ret h add 1
+    end
+  end
+  fn seed_seal_gate (a: Int, n: Int) -> Int effects state do
+    a = a mul 5
+    scope seed_seal_gate_out do
+      a = 5
+      scope seed_seal_gate_in do
+        n = 7
+        a = a add n
+      end
+    end
+    ret 89
+  end
+  fn seed_guard_mark (a: Int, n: Int) -> Int effects none do
+    a = a sub 3
+    ret if n le n then if max_lot ne max_lot then max_lot else 55 else n
+  end
+  fn seed_audit_seed (k: germination, a: Int) -> Int effects none do
+    a = a sub 2
+    ret match k { stored -> a rem max_lot, testing(x0) -> 2 add x0, sprouted(x0, x1) -> max_lot, spent -> if true then 55 else max_lot }
+  end
+  fn seed_sort_seed (h: borrow seed_sort_seed_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    nv = nv sub 5
+    region seed_sort_seed_ar alloc heap do
+      region seed_sort_seed_ar_in alloc arena do
+        scope seed_sort_seed_as do
+          load seq h
+          store relaxed h max_lot
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret max_lot mul old
+    end
+  end
+  fn seed_log_step (k: germination, a: Int) -> Text effects none do
+    a = a add 1
+    ret if false then match k { stored -> cold_tag, testing(x0) -> "shifted", sprouted(x0, x1) -> cold_tag, spent -> cold_tag } else "sealed"
+  end
+  fn seed_fold_tag (a: Int, n: Int) -> Int effects none do
+    a = a mul 3
+    ret if 13 ge n then if 1 eq a then 34 else max_lot else if true then a else 3
+  end
+  fn seed_scan_edge (a: Int, n: Int) -> Int effects state do
+    scope seed_scan_edge_pre do
+      n = n add 2
+      n = n add 4
+    end
+    scope seed_scan_edge_out do
+      a = a
+      scope seed_scan_edge_in do
+        n = a
+        a = a add n
+      end
+    end
+    ret 7
+  end
+  fn seed_stage_cell (a: Int, n: Int) -> Int effects none do
+    scope seed_stage_cell_pre do
+      n = n mul 3
+      n = n add 7
+    end
+    scope seed_stage_cell_top do
+      n = if true then max_lot else a
+      scope seed_stage_cell_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = n
+    let t1: Int = 1 rem a
+    ret n add t1
+  end
+  fn seed_check_seed (r: accession, n: Int) -> Int effects none do
+    scope seed_check_seed_pre do
+      n = n sub 1
+      n = n add 4
+    end
+    r.lot = r.lot mul n
+    r.viable = true
+    r.species = cold_tag
+    ret r.lot
+  end
+  fn seed_merge_mark (k: germination, a: Int) -> Int effects none do
+    scope seed_merge_mark_pre do
+      a = a mul 2
+      a = a add 2
+    end
+    let m0: Int = match k { stored -> a, testing(x0) -> max_lot, sprouted(x0, x1) -> max_lot, spent -> max_lot }
+    let m1: Int = m0 add a
+    ret if true then max_lot else max_lot
+  end
+  fn seed_guard_deck (r: accession, a: Int) -> Int effects none do
+    ret match r { accession { lot: 2, species: "shifted", viable: true } -> 13, accession { lot: _, species: _, viable: _ } -> 13 }
+  end
+  fn seed_probe_note (k: germination, a: Int) -> Text effects none do
+    scope seed_probe_note_pre do
+      a = a mul 1
+      a = a add 2
+    end
+    ret if true then match k { stored -> "ready", testing(x0) -> "ready", sprouted(x0, x1) -> cold_tag, spent -> "clear" } else "clear"
+  end
+  fn seed_shift_seed (k: germination) -> Text effects none do
+    ret match k { stored -> cold_tag, testing(x0) -> cold_tag, sprouted(x0, x1) -> cold_tag, spent -> "shifted" }
+  end
+  fn seed_hold_row [t] (p: holder <t>, q: holder <t>) -> t effects none do
+    ret q.second
+  end
+  fn seed_shift_ring (a: Int, n: Int) -> Int effects none do
+    scope seed_shift_ring_pre do
+      a = a mul 3
+      a = a add 7
+    end
+    scope seed_shift_ring_top do
+      n = 55 add a
+      scope seed_shift_ring_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = n
+    let t1: Int = max_lot add max_lot
+    ret match k { stored -> a, testing(x0) -> max_lot, sprouted(x0, x1) -> 17, spent -> max_lot }
+  end
+  fn seed_trim_tick (allocator sp: Allocator, a: Int) -> Unit effects heap do
+    scope seed_trim_tick_pre do
+      a = a add 2
+      a = a add 2
+    end
+    region seed_trim_tick_lr alloc heap do
+      scope seed_trim_tick_ls do
+        load seq a
+        store relaxed a 4
+      end
+    end
+    ret unit
+  end
+end

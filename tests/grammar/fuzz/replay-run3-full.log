@@ -1,0 +1,117 @@
+== build ==
+== corpus sha256 (sha256 of the sorted per-file sha256 manifest) ==
+corpus_manifest_sha256=7f02fa46ed1754a5be5d09cf0ffa9dd813ea258dd2a6d265ee25f767d1d5e4ba
+== seed 1337 ==
+corpus full_tasks=96 pilot_tasks=12 samples=4 modules=139 bytes=456190
+progress seed=1337 inputs=5000
+progress seed=1337 inputs=10000
+progress seed=1337 inputs=15000
+progress seed=1337 inputs=20000
+progress seed=1337 inputs=25000
+progress seed=1337 inputs=30000
+progress seed=1337 inputs=35000
+progress seed=1337 inputs=40000
+progress seed=1337 inputs=45000
+progress seed=1337 inputs=50000
+progress seed=1337 inputs=55000
+progress seed=1337 inputs=60000
+progress seed=1337 inputs=65000
+progress seed=1337 inputs=70000
+progress seed=1337 inputs=75000
+progress seed=1337 inputs=80000
+progress seed=1337 inputs=85000
+progress seed=1337 inputs=90000
+progress seed=1337 inputs=95000
+progress seed=1337 inputs=100000
+progress seed=1337 inputs=105000
+progress seed=1337 inputs=110000
+progress seed=1337 inputs=115000
+progress seed=1337 inputs=120000
+progress seed=1337 inputs=125000
+progress seed=1337 inputs=130000
+progress seed=1337 inputs=135000
+progress seed=1337 inputs=140000
+progress seed=1337 inputs=145000
+progress seed=1337 inputs=150000
+progress seed=1337 inputs=155000
+progress seed=1337 inputs=160000
+progress seed=1337 inputs=165000
+progress seed=1337 inputs=170000
+progress seed=1337 inputs=175000
+themis-fuzz summary seed=1337 inputs=176328 parsed_ok=23244 crashes=0 hangs=0 max_latency_us=146127 elapsed_ms=120000
+== seed 4242 ==
+corpus full_tasks=96 pilot_tasks=12 samples=4 modules=139 bytes=456190
+progress seed=4242 inputs=5000
+progress seed=4242 inputs=10000
+progress seed=4242 inputs=15000
+progress seed=4242 inputs=20000
+progress seed=4242 inputs=25000
+progress seed=4242 inputs=30000
+progress seed=4242 inputs=35000
+progress seed=4242 inputs=40000
+progress seed=4242 inputs=45000
+progress seed=4242 inputs=50000
+progress seed=4242 inputs=55000
+progress seed=4242 inputs=60000
+progress seed=4242 inputs=65000
+progress seed=4242 inputs=70000
+progress seed=4242 inputs=75000
+progress seed=4242 inputs=80000
+progress seed=4242 inputs=85000
+progress seed=4242 inputs=90000
+progress seed=4242 inputs=95000
+progress seed=4242 inputs=100000
+progress seed=4242 inputs=105000
+progress seed=4242 inputs=110000
+progress seed=4242 inputs=115000
+progress seed=4242 inputs=120000
+progress seed=4242 inputs=125000
+progress seed=4242 inputs=130000
+progress seed=4242 inputs=135000
+progress seed=4242 inputs=140000
+progress seed=4242 inputs=145000
+progress seed=4242 inputs=150000
+themis-fuzz summary seed=4242 inputs=152987 parsed_ok=20095 crashes=0 hangs=0 max_latency_us=130034 elapsed_ms=120002
+== seed 0 ==
+corpus full_tasks=96 pilot_tasks=12 samples=4 modules=139 bytes=456190
+progress seed=0 inputs=5000
+progress seed=0 inputs=10000
+progress seed=0 inputs=15000
+progress seed=0 inputs=20000
+progress seed=0 inputs=25000
+progress seed=0 inputs=30000
+progress seed=0 inputs=35000
+progress seed=0 inputs=40000
+progress seed=0 inputs=45000
+progress seed=0 inputs=50000
+progress seed=0 inputs=55000
+progress seed=0 inputs=60000
+progress seed=0 inputs=65000
+progress seed=0 inputs=70000
+progress seed=0 inputs=75000
+progress seed=0 inputs=80000
+progress seed=0 inputs=85000
+progress seed=0 inputs=90000
+progress seed=0 inputs=95000
+progress seed=0 inputs=100000
+progress seed=0 inputs=105000
+progress seed=0 inputs=110000
+progress seed=0 inputs=115000
+progress seed=0 inputs=120000
+progress seed=0 inputs=125000
+progress seed=0 inputs=130000
+progress seed=0 inputs=135000
+progress seed=0 inputs=140000
+progress seed=0 inputs=145000
+progress seed=0 inputs=150000
+progress seed=0 inputs=155000
+progress seed=0 inputs=160000
+progress seed=0 inputs=165000
+progress seed=0 inputs=170000
+progress seed=0 inputs=175000
+themis-fuzz summary seed=0 inputs=176346 parsed_ok=23033 crashes=0 hangs=0 max_latency_us=200651 elapsed_ms=120000
+RESULT: PASS (all seeds, crashes=0 hangs=0)
+
+real	6m4.466s
+user	3m53.876s
+sys	1m5.162s

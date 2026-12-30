@@ -1,0 +1,41 @@
+module scheduler id "themis.scheduler.queue" generation 2 aliasing tree_borrows do
+  record job { name: Text, weight: Int, active: Bool }
+  enum job_state { queued, running(Int), done }
+  capability schedule_cap
+  grant schedule_cap at boundary queue
+  const max_jobs: Int = 32 budget 200
+  trait summarize [t] do
+    fn summarize (item: t) -> Int effects none
+  end
+  impl [t] summarize for t do
+    fn summarize (item: t) -> Int effects none do
+      ret 1
+    end
+  end
+  fn weight_of (j: job) -> Int effects none do
+    ret match j { job { name: _, weight: w, active: _ } -> w }
+  end
+  fn state_cost (s: job_state) -> Int effects none do
+    ret match s { queued -> 5, running(slots) -> slots mul 2, done -> 0 }
+  end
+  export version 1 fn plan (j: job) -> Int effects none do
+    let w: Int = weight_of(j)
+    let cost: Int = state_cost(queued)
+    ret w add cost
+  end
+  fn probe (target: Int) -> Int effects none do
+    scope gate do
+      load seq target
+      store relaxed target (target add 1)
+      cas seq target 0 1
+    end
+    ret target
+  end
+  fn scratch (n: Int) -> Int effects heap do
+    region r2 alloc heap do
+      let limit: Int = n add 4
+      let p: borrow r2 Int = borrow r2 limit
+      ret limit
+    end
+  end
+end

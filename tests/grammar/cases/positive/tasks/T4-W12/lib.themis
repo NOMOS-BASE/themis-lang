@@ -1,0 +1,259 @@
+module gripglib id "themis.gym.route.lib" generation 3 aliasing tree_borrows do
+  record route { grade: Int, bolts: Int, topped: Bool, wall: Text }
+  capability seal_cap
+  grant seal_cap at boundary wall_bnd
+  const max_bolts: Int = 48 budget 25
+  trait climber do
+    fn route_grade_of (r: route) -> Int effects none
+  end
+  impl climber for route do
+    fn route_grade_of (r: route) -> Int effects none do
+      ret r.bolts
+    end
+  end
+  enum route_grade { offset, jammed(Int, Bool), clipped(Int) }
+  fn crag_wall_probe (a: Int, cell: borrow crag_wall_probe_rg mut Int) -> Int effects state do
+    scope crag_wall_probe_pre do
+      a = a sub 1
+      a = a add 4
+    end
+    region crag_wall_probe_rg alloc heap do
+      scope crag_wall_probe_sc do
+        load relaxed cell
+        store seq cell max_bolts
+        cas seq cell 0 max_bolts
+        a = a add 1
+      end
+    end
+    ret 89 add 89
+  end
+  fn crag_bolt_count (a: Int, n: Int) -> Int effects none do
+    a = a add n
+    ret dispatch grade_hint(n, 11)
+  end
+  fn crag_grade_clamp (h: borrow crag_grade_clamp_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    region crag_grade_clamp_ar alloc arena do
+      region crag_grade_clamp_ar_in alloc arena do
+        scope crag_grade_clamp_as do
+          load seq h
+          store relaxed h 3
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret 55
+    end
+  end
+  fn crag_jam_check (move data: linear Int, a: Int) -> Unit effects state do
+    scope crag_jam_check_pre do
+      a = a add 3
+      a = a add 4
+    end
+    region crag_jam_check_lr alloc arena do
+      load relaxed data
+      ret unit
+    end
+  end
+  fn crag_rope_test (a: Int, b: Int, n: Int) -> Int effects none do
+    scope crag_rope_test_pre do
+      b = b mul 3
+      b = b add 4
+    end
+    b = match k { offset -> n, jammed(x0, x1) -> a, clipped(x0) -> a }
+    n = 55 rem max_bolts
+    n = if true then a else 55
+    a = max_bolts
+    ret 5 mul a
+  end
+  fn crag_anchor_mark (a: Int, cell: borrow crag_anchor_mark_rg mut Int) -> Int effects state do
+    a = a mul 3
+    region crag_anchor_mark_rg alloc arena do
+      scope crag_anchor_mark_sc do
+        load relaxed cell
+        store seq cell a
+        cas relaxed cell 0 17
+        a = a add 3
+      end
+    end
+    ret a
+  end
+  fn crag_slab_scan (a: Int, n: Int) -> Int effects none do
+    n = n mul 5
+    scope crag_slab_scan_out do
+      a = 11
+      scope crag_slab_scan_in do
+        n = match k { offset -> a, jammed(x0, x1) -> 2, clipped(x0) -> n }
+        a = a add n
+      end
+    end
+    ret a
+  end
+  fn crag_grip_fold (a: Int, b: Int, n: Int) -> Int effects none do
+    n = n sub 1
+    n = b rem 5
+    n = match k { offset -> 5, jammed(x0, x1) -> a, clipped(x0) -> b }
+    ret max_bolts
+  end
+  fn crag_belay_note (r: route, n: Int) -> Int effects none do
+    scope crag_belay_note_pre do
+      n = n mul 5
+      n = n add 4
+    end
+    r.grade = r.grade sub n
+    r.topped = true
+    r.wall = "ready"
+    ret r.grade
+  end
+  fn crag_count_line (a: Int, f: Bool) -> Bool effects none do
+    ret max_bolts ne max_bolts
+  end
+  fn crag_hold_tag (a: Int, n: Int) -> Int effects io do
+    scope crag_hold_tag_pre do
+      n = n mul 1
+      n = n add 7
+    end
+    ret dispatch grade_hint(max_bolts, 1)
+  end
+  fn crag_lift_seed (h: borrow crag_lift_seed_br mut Int, a: Int) -> Int effects state do
+    a = a mul 1
+    region crag_lift_seed_br alloc arena do
+      scope crag_lift_seed_bs do
+        load relaxed h
+        store seq h a
+        cas relaxed h 0 a
+      end
+      ret h add 1
+    end
+  end
+  fn crag_bind_edge (a: Int, n: Int) -> Int effects io do
+    n = n add 1
+    a = a add n
+    ret dispatch score_night(n, 17)
+  end
+  fn crag_route_gate (a: Int, n: Int) -> Int effects state, heap do
+    scope crag_route_gate_pre do
+      a = a sub 2
+      a = a add 7
+    end
+    region crag_route_gate_rg alloc arena do
+      scope crag_route_gate_sc do
+        load relaxed n
+        store seq n max_bolts
+        cas seq n 0 a
+        a = a add 1
+      end
+    end
+    ret n add max_bolts
+  end
+  fn crag_peek_gate (k: route_grade, a: Int) -> Int effects none do
+    a = a sub 2
+    ret match k { offset -> 13, jammed(x0, x1) -> max_bolts, clipped(x0) -> x0 }
+  end
+  fn crag_guard_row (r: route, f: Bool, n: Int) -> Int effects none do
+    n = n
+    ret if true or f then max_bolts else 2
+  end
+  fn crag_peek_cell (k: route_grade, a: Int) -> Int effects none do
+    a = a sub 3
+    ret match k { offset -> max_bolts add max_bolts, jammed(x0, x1) -> 89, clipped(x0) -> max_bolts sub a }
+  end
+  fn crag_check_tick (allocator sp: Allocator, a: Int) -> Unit effects heap do
+    a = a sub 5
+    region crag_check_tick_lr alloc heap do
+      scope crag_check_tick_ls do
+        load seq a
+        store relaxed a 4
+      end
+    end
+    ret unit
+  end
+  fn crag_shift_item (a: Int, n: Int) -> Int effects none do
+    n = n add 2
+    scope crag_shift_item_top do
+      n = 17
+      scope crag_shift_item_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = max_bolts mul n
+    let t1: Int = a
+    ret match k { offset -> t1, jammed(x0, x1) -> x0, clipped(x0) -> t1 }
+  end
+  fn crag_score_lane (a: Int, n: Int) -> Int effects state do
+    scope crag_score_lane_pre do
+      n = n add 1
+      n = n add 4
+    end
+    ret n add n
+  end
+  fn crag_carry_item (ys: slice route, seed: Int) -> Int effects none do
+    scope crag_carry_item_pre do
+      seed = seed add 5
+      seed = seed add 4
+    end
+    ret seed add 11
+  end
+  fn crag_sort_ring (allocator sp: Allocator, a: Int) -> Unit effects heap do
+    a = a add 2
+    region crag_sort_ring_lr alloc heap do
+      scope crag_sort_ring_ls do
+        load seq a
+        store relaxed a 4
+      end
+    end
+    ret unit
+  end
+  fn crag_fold_edge (a: Int, n: Int) -> Int effects state do
+    n = n add 2
+    region crag_fold_edge_rg alloc heap do
+      scope crag_fold_edge_sc do
+        load relaxed n
+        store seq n n
+        cas seq n 0 a
+        a = a add 2
+      end
+    end
+    ret match k { offset -> max_bolts, jammed(x0, x1) -> max_bolts, clipped(x0) -> a }
+  end
+  fn crag_score_row (r: route, n: Int) -> Int effects none do
+    scope crag_score_row_pre do
+      n = n add 3
+      n = n add 4
+    end
+    r.grade = r.grade sub n
+    r.topped = true
+    r.wall = "done"
+    ret r.bolts
+  end
+  fn crag_clamp_ring (move data: linear Int, a: Int) -> Unit effects state do
+    scope crag_clamp_ring_pre do
+      a = a sub 3
+      a = a add 4
+    end
+    region crag_clamp_ring_lr alloc arena do
+      load relaxed data
+      ret unit
+    end
+  end
+  fn crag_drop_unit (r: route, a: Int) -> Int effects none do
+    a = a mul 3
+    ret match r { route { grade: 1, bolts: 1, topped: false, wall: "prime" } -> 7, route { grade: _, bolts: _, topped: _, wall: _ } -> a }
+  end
+  export version 2 fn set_route (r: route, n: Int) -> Int effects none do
+    r.bolts = r.bolts sub n
+    r.topped = true
+    r.wall = "prime"
+    ret r.grade
+  end
+  export version 2 fn clip_route (k: route_grade, a: Int) -> Int effects none do
+    ret match k { offset -> 89, jammed(x0, x1) -> max_bolts, clipped(x0) -> 89 }
+  end
+  export version 1 fn wall_total (a: Int, f: Bool) -> (Int, Bool) effects none do
+    ret (a add 2, not f)
+  end
+  export version 1 fn grade_hint (a: Int, n: Int) -> Int effects none do
+    ret if true then if max_bolts eq n then n else n else n sub a
+  end
+end

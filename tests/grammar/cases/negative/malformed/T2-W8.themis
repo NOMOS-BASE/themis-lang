@@ -1,0 +1,37 @@
+module freight id "themis.freight.tariff" generation 2 aliasing tree_borrows do
+  record parcel { weight: Int, zone: Int, express: Bool }
+  enum zone_class { local, regional(Int), remote }
+  capability freight_cap
+  grant freight_cap at boundary gateway
+  const base_fee: Int = 12 budget 80
+  trait stamp [t] do
+    fn code (item: t) -> Text effects none
+  end
+  impl [t] stamp for t do
+    fn code (item: t) -> Text effects none do
+      ret "freight"
+    end
+  end
+  fn zone_fee (z: zone_class) -> Int effects none do
+    ret match z { local -> 0, regional(km) -> km div 10, remote -> 25 }
+  end
+  fn parcel_fee (p: parcel) -> Int effects none do
+    ret match p { parcel { weight: w, zone: _, express: e } -> if e then w mul 2 else w }
+  end
+  fn total_fee (move p: parcel, z: zone_class) -> Int effects none do
+    let w: Int = parcel_fee(p)
+    let b: Int = zone_fee(z)
+    ret base_fee add w add b
+  end
+  export version 1 fn estimate (p: parcel, z: zone_class) -> Int effects none do
+    let m: Int = total_fee(p, z)
+    ret if m gt 50 then m sub 5 else m
+  end
+  fn scratch_weight () -> Int effects heap do
+    region b2 alloc arena do
+      let a: Int = 3
+      let b: Int = 4
+      let r: borrow b2 Int = borrow b2 a
+      ret a add b
+    end
+  end

@@ -1,0 +1,280 @@
+module pilllib id "themis.pharmacy.queue.lib" generation 3 aliasing tree_borrows do
+  record script { count: Int, drug: Text, checked: Bool }
+  record bin { slot: Int, ready: Bool }
+  record packet [t] { first: t, second: t }
+  enum fill_state { waiting, counting(Int), packed(Int, Bool) }
+  capability counter_cap
+  grant counter_cap at boundary pharm_bnd
+  export version 1 capability pill_export
+  const max_count: Int = 90 budget 16
+  const drug_tag: Text = "oral" budget 2
+  export version 2 fn check_script (r: script, n: Int) -> Int effects none do
+    r.count = r.count mul n
+    r.checked = true
+    r.drug = "open"
+    ret r.count
+  end
+  export version 2 fn fill_flow (k: fill_state, a: Int) -> Int effects none do
+    ret match k { waiting -> max_count, counting(x0) -> x0 sub x0, packed(x0, x1) -> max_count }
+  end
+  export version 1 fn script_total (a: Int, n: Int) -> Int effects none do
+    a = max_count
+    let l0: Int = 89
+    let l1: Int = 5 add 11
+    let l2: Int = a add l1
+    ret a
+  end
+  export version 1 fn packet_join [t] (p: packet <t>, q: packet <t>) -> t effects none do
+    ret q.second
+  end
+  fn pill_bin_scan (r: script, f: Bool, n: Int) effects none do
+    scope pill_bin_scan_pre do
+      n = n mul 2
+      n = n add 7
+    end
+    n = max_count
+    ret if f and true then max_count else 1
+  end
+  fn pill_drug_mark (a: Int, b: Int, n: Int) -> Int effects state do
+    a = a add 2
+    a = if false then max_count else 89
+    n = n
+    a = b
+    ret match k { waiting -> n, counting(x0) -> a, packed(x0, x1) -> 17 }
+  end
+  fn pill_count_clamp (a: Int, n: Int) -> Int effects none do
+    scope pill_count_clamp_pre do
+      a = a mul 3
+      a = a add 7
+    end
+    ret dispatch script_total(89, n)
+  end
+  fn pill_check_probe (a: Int, f: Bool) -> Bool effects none do
+    a = a mul 3
+    ret 11 ge 11
+  end
+  fn pill_fill_test (r: script, n: Int) -> Int effects none do
+    n = n add 3
+    r.count = r.count add n
+    r.checked = false
+    r.drug = drug_tag
+    ret r.count
+  end
+  fn pill_packet_fold (k: fill_state) -> Text effects none do
+    ret match k { waiting -> drug_tag, counting(x0) -> "hold", packed(x0, x1) -> drug_tag }
+  end
+  fn pill_till_note (a: Int, n: Int) -> Int effects none do
+    scope pill_till_note_pre do
+      n = n add 3
+      n = n add 2
+    end
+    scope pill_till_note_top do
+      n = match k { waiting -> max_count, counting(x0) -> x0, packed(x0, x1) -> 5 }
+      scope pill_till_note_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = 3 add a
+    let t1: Int = n
+    ret 13
+  end
+  fn pill_queue_count (r: script, n: Int) -> Int effects none do
+    n = n add 5
+    r.count = r.count add n
+    r.checked = true
+    r.drug = "waiting"
+    ret r.count
+  end
+  fn pill_trace_card (a: Int, n: Int) -> Int effects none do
+    scope pill_trace_card_pre do
+      n = n add 2
+      n = n add 2
+    end
+    ret max_count mul 34
+  end
+  fn pill_bind_sheet (a: Int, k: fill_state) -> (Int, Text) effects none do
+    ret (max_count, drug_tag)
+  end
+  fn pill_drop_row (r: script, a: Int) -> Int effects none do
+    scope pill_drop_row_pre do
+      a = a mul 3
+      a = a add 7
+    end
+    ret match r { script { count: 0, drug: "shifted", checked: true } -> max_count, script { count: _, drug: _, checked: _ } -> max_count }
+  end
+  fn pill_stage_unit (k: fill_state) -> Text effects none do
+    ret if false then "done" else drug_tag
+  end
+  fn pill_peek_lane (a: Int, f: Bool) -> Bool effects none do
+    a = a add 3
+    ret max_count ne max_count
+  end
+  fn pill_weigh_edge (k: fill_state) -> Text effects none do
+    ret if false then "ready" else "done"
+  end
+  fn pill_clamp_item (k: fill_state) -> Text effects none do
+    ret match k { waiting -> "shifted", counting(x0) -> drug_tag, packed(x0, x1) -> drug_tag }
+  end
+  fn pill_sort_band (r: script, a: Int) -> Int effects none do
+    a = a add 2
+    ret match r { script { count: 3, drug: "shifted", checked: false } -> 55, script { count: _, drug: _, checked: _ } -> 1 }
+  end
+  fn pill_score_note (a: Int, b: Int, n: Int) -> Int effects state do
+    n = if true then 2 else 2
+    b = n
+    ret 9
+  end
+  fn pill_check_batch (a: Int, n: Int) -> Int effects none do
+    n = n add 1
+    a = match k { waiting -> max_count, counting(x0) -> n, packed(x0, x1) -> a }
+    let l0: Int = n rem 89
+    let l1: Int = if false then 34 else 2
+    let l2: Int = a
+    ret l2 rem 13
+  end
+  fn pill_weigh_line (a: Int, k: fill_state) -> (Int, Text) effects none do
+    a = a sub 2
+    ret (max_count, drug_tag)
+  end
+  fn pill_score_ring (a: Int, n: Int) -> Int effects none do
+    scope pill_score_ring_pre do
+      n = n add 2
+      n = n add 4
+    end
+    let l0: Int = match k { waiting -> max_count, counting(x0) -> a, packed(x0, x1) -> a }
+    let l1: Int = 7 sub n
+    let l2: Int = a mul n
+    ret n
+  end
+  fn pill_test_line (k: fill_state, a: Int) -> Int effects none do
+    scope pill_test_line_pre do
+      a = a add 1
+      a = a add 7
+    end
+    let m0: Int = match k { waiting -> max_count, counting(x0) -> a, packed(x0, x1) -> x0 }
+    let m1: Int = m0 add a
+    ret max_count
+  end
+  fn pill_route_tick (a: Int, cell: borrow pill_route_tick_rg mut Int) -> Int effects state, heap do
+    scope pill_route_tick_pre do
+      a = a add 2
+      a = a add 7
+    end
+    region pill_route_tick_rg alloc heap do
+      scope pill_route_tick_sc do
+        load relaxed cell
+        store seq cell 21
+        cas relaxed cell 0 5
+        a = a add 1
+      end
+    end
+    ret max_count
+  end
+  fn pill_clamp_unit (a: Int, n: Int) -> Int effects state do
+    ret a add a
+  end
+  fn pill_shift_row (a: Int, n: Int) -> Int effects none do
+    scope pill_shift_row_pre do
+      a = a mul 5
+      a = a add 4
+    end
+    scope pill_shift_row_out do
+      a = n
+      scope pill_shift_row_in do
+        n = max_count add max_count
+        a = a add n
+      end
+    end
+    ret max_count
+  end
+  fn pill_merge_item (r: script, a: Int) -> Int effects none do
+    a = a sub 5
+    ret match r { script { count: 3, drug: "done", checked: false } -> max_count, script { count: _, drug: _, checked: _ } -> max_count }
+  end
+  fn pill_split_mark (k: fill_state) -> Text effects none do
+    ret match k { waiting -> "open", counting(x0) -> "done", packed(x0, x1) -> drug_tag }
+  end
+  fn pill_route_unit (a: Int, f: Bool) -> Bool effects none do
+    a = a sub 1
+    ret f
+  end
+  fn pill_route_band (a: Int, cell: borrow pill_route_band_rg mut Int) -> Int effects state, heap do
+    region pill_route_band_rg alloc arena do
+      scope pill_route_band_sc do
+        load seq cell
+        store seq cell a
+        cas seq cell 0 55
+        a = a add 3
+      end
+    end
+    ret max_count rem max_count
+  end
+  fn pill_merge_batch (k: fill_state, a: Int) -> Text effects none do
+    a = a mul 2
+    ret if false then match k { waiting -> "open", counting(x0) -> drug_tag, packed(x0, x1) -> drug_tag } else "fault"
+  end
+  fn pill_split_unit (a: Int, n: Int) -> Int effects state do
+    scope pill_split_unit_pre do
+      n = n mul 2
+      n = n add 2
+    end
+    region pill_split_unit_rg alloc heap do
+      scope pill_split_unit_sc do
+        load relaxed n
+        store relaxed n a
+        cas relaxed n 0 max_count
+        a = a add 2
+      end
+    end
+    ret a
+  end
+  fn pill_seal_tag (k: fill_state, a: Int) -> Text effects none do
+    a = a mul 5
+    ret if false then "clear" else "hold"
+  end
+  fn pill_bind_card (k: fill_state, a: Int) -> Int effects none do
+    scope pill_bind_card_pre do
+      a = a add 1
+      a = a add 4
+    end
+    let m0: Int = match k { waiting -> 17, counting(x0) -> 21, packed(x0, x1) -> a }
+    let m1: Int = m0 add a
+    ret max_count sub a
+  end
+  fn pill_log_item (a: Int) -> Unit effects io do
+    scope pill_log_item_pre do
+      a = a sub 5
+      a = a add 4
+    end
+    load "themis.pharmacy.queue.lib"
+    unload counter_cap
+    ret unit
+  end
+  fn pill_merge_mark (a: Int, n: Int) -> Int effects none do
+    a = a add 2
+    scope pill_merge_mark_out do
+      a = a
+      scope pill_merge_mark_in do
+        n = 21
+        a = a add n
+      end
+    end
+    ret 2 add max_count
+  end
+  fn pill_drop_seed (a: Int, n: Int) -> Int effects none do
+    scope pill_drop_seed_pre do
+      n = n mul 1
+      n = n add 7
+    end
+    a = if false then a else 13
+    let l0: Int = 17
+    let l1: Int = n add max_count
+    let l2: Int = l1
+    ret a sub 5
+  end
+  fn pill_sort_mark (a: Int, n: Int) -> Int effects none do
+    a = a add n
+    ret dispatch script_total(a, 21)
+  end
+end

@@ -1,0 +1,153 @@
+module vaultmain id "themis.museum.loan.main" generation 4 aliasing tree_borrows do
+  record artwork { title: Text, year: Int, insured: Bool, appraised: Int }
+  record duo [t] { first: t, second: t }
+  capability run_cap
+  grant run_cap at boundary run_bnd
+  const cycle_cap: Int = 7 budget 4
+  export version 3 fn boot (a: Int, cell: borrow boot_rg mut Int) -> Int effects state do
+    region boot_rg alloc heap do
+      scope boot_sc do
+        load seq cell
+        store seq cell a
+        cas seq cell 0 a
+        a = a add 1
+      end
+    end
+    ret 5 sub 55
+  end
+  export version 2 fn close_cycle (a: Int, n: Int) -> Int effects none do
+    scope close_cycle_top do
+      n = a
+      scope close_cycle_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = if true then public_days else n
+    ret if false then max_days else max_days
+  end
+  fn musm_trace_load (h: borrow musm_trace_load_br mut Int, a: Int) -> Int effects state do
+    scope musm_trace_load_pre do
+      a = a add 1
+      a = a add 7
+    end
+    region musm_trace_load_br alloc heap do
+      scope musm_trace_load_bs do
+        load relaxed h
+        store seq h a
+        cas relaxed h 0 a
+      end
+      ret h add 1
+    end
+  end
+  fn musm_score_run [t] (p: duo <t>) -> t effects none do
+    ret p.first
+  end
+  fn musm_pack_report (r: artwork, n: Int) -> Int effects none do
+    scope musm_pack_report_pre do
+      n = n sub 5
+      n = n add 7
+    end
+    r.year = r.year mul n
+    r.insured = false
+    r.title = "ready"
+    ret r.appraised
+  end
+  fn musm_sort_stage (r: artwork, f: Bool, n: Int) -> Int effects none do
+    n = n sub 3
+    n = max_days
+    ret if 17 ne n then public_days else 1
+  end
+  fn musm_trim_note (a: Int, b: Int, n: Int) -> Int effects none do
+    b = b mul 2
+    n = public_days
+    n = n add public_days
+    b = match k { requested -> max_days, approved(x0) -> public_days, released(x0, x1) -> a }
+    ret public_days add 3
+  end
+  fn musm_log_cycle (a: Int, n: Int) -> Int effects none do
+    ret match k { requested -> max_days, approved(x0) -> max_days, released(x0, x1) -> a }
+  end
+  fn musm_lift_year (a: Int, k: loan_stage) -> (Int, Text) effects none do
+    ret (max_days, "hold")
+  end
+  fn musm_drop_case (a: Int) -> Unit effects heap do
+    scope musm_drop_case_pre do
+      a = a add 1
+      a = a add 2
+    end
+    load "themis.museum.loan.lib"
+    unload custody_cap
+    ret unit
+  end
+  fn musm_drop_row (a: Int, n: Int) -> Int effects state do
+    n = n sub 1
+    scope musm_drop_row_out do
+      a = n
+      scope musm_drop_row_in do
+        n = match k { requested -> public_days, approved(x0) -> n, released(x0, x1) -> x0 }
+        a = a add n
+      end
+      scope musm_drop_row_in2 do
+        n = n sub 2
+      end
+    end
+    ret a
+  end
+  fn musm_probe_edge (a: Int, f: Bool) -> Bool effects none do
+    scope musm_probe_edge_pre do
+      a = a mul 5
+      a = a add 4
+    end
+    ret max_days ge max_days
+  end
+  fn musm_test_tag (k: loan_stage, a: Int) -> Int effects none do
+    ret match k { requested -> public_days, approved(x0) -> 55 rem max_days, released(x0, x1) -> max_days add x0 }
+  end
+  fn musm_pack_tray (a: Int, n: Int) -> Int effects none do
+    ret if false then public_days else 89
+  end
+  fn musm_score_note (a: Int, cell: borrow musm_score_note_rg mut Int) -> Int effects state do
+    scope musm_score_note_pre do
+      a = a add 2
+      a = a add 4
+    end
+    region musm_score_note_rg alloc arena do
+      scope musm_score_note_sc do
+        load seq cell
+        store seq cell a
+        cas relaxed cell 0 public_days
+        a = a add 1
+      end
+    end
+    ret a
+  end
+  fn musm_test_edge (k: loan_stage) -> Text effects none do
+    ret "fault"
+  end
+  fn musm_shift_gate (r: artwork, f: Bool, n: Int) -> Int effects none do
+    scope musm_shift_gate_pre do
+      n = n add 2
+      n = n add 2
+    end
+    n = 11
+    ret if n lt 3 then max_days else 1
+  end
+  fn musm_sort_row (h: borrow musm_sort_row_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    scope musm_sort_row_pre do
+      nv = nv add 1
+      nv = nv add 4
+    end
+    region musm_sort_row_ar alloc heap do
+      region musm_sort_row_ar_in alloc arena do
+        scope musm_sort_row_as do
+          load seq h
+          store relaxed h nv
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret match k { requested -> public_days, approved(x0) -> nv, released(x0, x1) -> nv }
+    end
+  end

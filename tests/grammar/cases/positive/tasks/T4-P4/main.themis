@@ -1,0 +1,150 @@
+module scopemain id "themis.observatory.night.main" generation 4 aliasing tree_borrows do
+  record observation { target: Text, exposure: Int, cloudy: Bool, calibrated: Bool }
+  record beam [t] { first: t, second: t }
+  capability control_cap
+  grant control_cap at boundary desk_bnd
+  const tile_min: Int = 20 budget 2
+  export version 3 fn boot_dome (a: Int, cell: borrow boot_dome_rg mut Int) -> Int effects state do
+    region boot_dome_rg alloc arena do
+      scope boot_dome_sc do
+        load seq cell
+        store seq cell 17
+        cas relaxed cell 0 max_exposure
+        a = a add 2
+      end
+    end
+    ret a rem 11
+  end
+  export version 2 fn run_night (a: Int, n: Int) -> Int effects io do
+    let calv: Int = dispatch calibrate_obs(a, 2) add 1
+    ret dispatch night_total(n, 34)
+  end
+  fn obsm_desk_scan (k: telescope_state, a: Int) -> Int effects none do
+    a = a mul 3
+    ret match k { parked -> 34, pointing(x0) -> a, exposed(x0, x1) -> max_exposure }
+  end
+  fn obsm_control_bind (k: telescope_state, a: Int) -> Text effects none do
+    scope obsm_control_bind_pre do
+      a = a add 1
+      a = a add 2
+    end
+    ret if false then if true then "done" else "prime" else "waiting"
+  end
+  fn obsm_tile_probe (a: Int, n: Int) -> Int effects state do
+    scope obsm_tile_probe_pre do
+      n = n mul 2
+      n = n add 2
+    end
+    scope obsm_tile_probe_out do
+      a = a
+      scope obsm_tile_probe_in do
+        n = 2 sub n
+        a = a add n
+      end
+    end
+    ret match k { parked -> n, pointing(x0) -> a, exposed(x0, x1) -> x0 }
+  end
+  fn obsm_night_fold (a: Int, b: Int, n: Int) -> Int effects state do
+    a = a sub 5
+    a = n
+    b = n add a
+    ret b
+  end
+  fn obsm_split_sheet (move data: linear Int, a: Int) -> Unit effects state do
+    a = a sub 5
+    region obsm_split_sheet_lr alloc arena do
+      load relaxed data
+      ret unit
+    end
+  end
+  fn obsm_hold_tag (a: Int, b: Int, n: Int) -> Int effects none do
+    scope obsm_hold_tag_pre do
+      n = n add 3
+      n = n add 7
+    end
+    n = 89 sub a
+    a = 21
+    n = a
+    a = 1 add a
+    ret 11
+  end
+  fn obsm_shift_deck (r: observation, a: Int) -> Int effects none do
+    scope obsm_shift_deck_pre do
+      a = a add 5
+      a = a add 7
+    end
+    ret match r { observation { target: "waiting", exposure: 1, cloudy: false, calibrated: _ } -> 55, observation { target: _, exposure: _, cloudy: _, calibrated: _ } -> a }
+  end
+  fn obsm_probe_deck (a: Int, k: telescope_state) -> (Int, Text) effects none do
+    scope obsm_probe_deck_pre do
+      a = a add 1
+      a = a add 7
+    end
+    ret (max_exposure, night_tag)
+  end
+  fn obsm_guard_card (a: Int, f: Bool) -> Bool effects none do
+    scope obsm_guard_card_pre do
+      a = a sub 2
+      a = a add 2
+    end
+    ret false
+  end
+  fn obsm_count_seed (a: Int, n: Int) -> Int effects io do
+    a = a add n
+    ret dispatch night_total(7, 11)
+  end
+  fn obsm_trim_node [t] (p: beam <t>, q: beam <t>) -> t effects none do
+    ret q.second
+  end
+  fn obsm_seal_deck (a: Int, n: Int) -> Int effects state do
+    n = n sub 2
+    scope obsm_seal_deck_out do
+      a = 55
+      scope obsm_seal_deck_in do
+        n = max_exposure mul n
+        a = a add n
+      end
+      scope obsm_seal_deck_in2 do
+        n = n sub 2
+      end
+    end
+    ret match k { parked -> a, pointing(x0) -> n, exposed(x0, x1) -> n }
+  end
+  fn obsm_split_row (a: Int, n: Int) -> Int effects io do
+    n = n add 1
+    ret n rem max_exposure
+  end
+  fn obsm_stage_item (a: Int, b: Int, n: Int) -> Int effects state do
+    scope obsm_stage_item_pre do
+      a = a sub 3
+      a = a add 7
+    end
+    b = b
+    a = 2
+    n = max_exposure
+    a = a mul b
+    ret if true then a else max_exposure
+  end
+  fn obsm_seal_item (a: Int, f: Bool) -> Bool effects none do
+    a = a sub 3
+    ret not f
+  end
+  fn obsm_pack_row (a: Int, n: Int) -> Int effects none do
+    ret if max_exposure ge max_exposure then if a gt 3 then max_exposure else 17 else a add 17
+  end
+  fn obsm_route_tag (a: Int, f: Bool) -> Bool effects none do
+    scope obsm_route_tag_pre do
+      a = a mul 3
+      a = a add 7
+    end
+    ret max_exposure lt 17
+  end
+  fn obsm_scan_deck (r: observation, f: Bool, n: Int) -> Int effects none do
+    scope obsm_scan_deck_pre do
+      n = n mul 5
+      n = n add 7
+    end
+    n = 13
+    ret if f then 3 else 0
+  end
+end

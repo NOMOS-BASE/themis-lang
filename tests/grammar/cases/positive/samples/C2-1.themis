@@ -1,0 +1,38 @@
+module M id "pkg.demo" generation 2 aliasing tree_borrows do
+  capability Fs
+  grant Fs at boundary stdout
+  record Point { x: Int, y: Int }
+  enum Opt { None, Some(Int) }
+  trait Show[T] do
+    fn show (self: T) -> Text effects none
+  end
+  impl Show for Point do
+    fn show (self: Point) -> Text effects none do
+      ret "point"
+    end
+  end
+  const LIMIT: Int = 1024 budget 100
+  fn use[T: Show](grant g: T, move owned: Point, allocator al: Allocator) -> Int effects io, heap do
+    region r alloc al do
+      let mut x: linear Point = { x: 1, y: 2 }
+      x = move owned
+    end
+    let m: Map<Text, Int> = dispatch make()
+    let y = load seq g
+    store relaxed g x
+    let z = cas seq g y 1
+    let o = match z { None -> 0, Some(v) -> v }
+    let p = borrow r o
+    let q = dispatch f(p)
+    scope s do
+      let r2 = if o eq 0 then 0 else 1
+    end
+    ret o
+  end
+  export version 1 fn main () -> Int effects io do
+    let xs = array(1, 2, 3)
+    unload M
+    load "pkg.demo"
+    ret xs
+  end
+end

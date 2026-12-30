@@ -1,0 +1,18 @@
+module catalog id "themis.catalog.stock" generation 3 aliasing tree_borrows do
+  record stock_item { sku: Text, qty: Int, reorder_at: Int, reserved: Int }
+  const min_qty: Int = 5 budget 80
+  fn reorder_gap (s: stock_item) -> Int effects none do
+    ret match s { stock_item { sku: _, qty: q, reorder_at: f, reserved: r } -> q sub f sub r }
+  end
+  fn floor_clamp (n: Int) -> Int effects none do
+    ret if n lt min_qty then min_qty else n
+  end
+  fn holding_cost (s: stock_item) -> Int effects none do
+    ret match s { stock_item { sku: _, qty: q, reorder_at: _, reserved: _ } -> q div 10 }
+  end
+  export version 1 fn restock (s: stock_item) -> Int effects none do
+    let gap: Int = reorder_gap(s)
+    let clamped: Int = floor_clamp(gap)
+    let hold: Int = holding_cost(s)
+    ret clamped add hold
+  end

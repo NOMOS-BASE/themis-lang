@@ -1,0 +1,29 @@
+module tickets id "themis.support.ticket" generation 4 aliasing tree_borrows do
+  record ticket { ticket_id: Int, priority: Int, tier: Int }
+  enum severity { low, high }
+  capability route_cap
+  grant route_cap at boundary support
+  const response_limit: Int = 30 budget 100
+  trait marker [t] do
+    fn marker (item: t) -> Text effects none
+  end
+  impl [t] marker for t do
+    fn marker (item: t) -> Text effects none do
+      ret "ticket"
+    end
+  end
+  fn severity_fee (s: severity) -> Int effects none do
+    ret match s { low -> 1, high -> 5 }
+  end
+  fn ticket_fee (t: ticket) -> Int effects none do
+    ret match t { ticket { ticket_id: _, priority: p, tier: q } -> p add q }
+  end
+  fn tier_fee (tier: Int) -> Int effects none do
+    ret tier mul 3
+  end
+  export version 1 fn intake (t: ticket) -> Int effects none do
+    let base: Int = ticket_fee(t)
+    let sev: Int = severity_fee(high)
+    let extra: Int = tier_fee(1)
+    ret base add sev add extra
+  end

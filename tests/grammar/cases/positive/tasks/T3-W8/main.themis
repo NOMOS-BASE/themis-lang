@@ -1,0 +1,80 @@
+module refinery id "themis.refinery.batch" generation 1 aliasing tree_borrows do
+  record sample [t] { stamp: Text, token: t }
+  record window { start: Int, finish: Int }
+  enum feed_fault { empty, bad_mix(Int), overrun(Int, Int) }
+  enum tank_fault { missing, full(Int), locked }
+  enum batch_fault { feed_failed(feed_fault), tank_failed(tank_fault), internal(Int) }
+  capability blend_cap
+  capability drain_cap
+  grant blend_cap at boundary plant
+  grant drain_cap at boundary plant
+  const retry_limit: Int = 5 budget 64
+  const batch_size: Int = 32 budget 64
+  trait codec [t] do
+    fn encode (item: t) -> Int effects none
+    fn size () -> Int effects none
+  end
+  impl [t] codec for t do
+    fn encode (item: t) -> Int effects none do
+      ret 0
+    end
+    fn size () -> Int effects none do
+      ret batch_size
+    end
+  end
+  fn feed_to_batch (code: feed_fault) -> batch_fault effects none do
+    ret match code { empty -> feed_failed(empty), bad_mix(p) -> feed_failed(bad_mix(p)), overrun(a, b) -> internal(a mul b) }
+  end
+  fn tank_to_batch (code: tank_fault) -> batch_fault effects none do
+    ret match code { missing -> tank_failed(missing), full(n) -> tank_failed(full(n)), locked -> internal(retry_limit) }
+  end
+  fn wrap_tank (code: tank_fault) -> batch_fault effects none do
+    ret tank_to_batch(code)
+  end
+  fn code_to_batch (code: Int) -> batch_fault effects none do
+    ret if code eq 0 then feed_failed(empty) else internal(code)
+  end
+  fn batch_class (e: batch_fault) -> Int effects none do
+    ret match e { feed_failed(p) -> 1, tank_failed(s) -> 2, internal(n) -> n }
+  end
+  fn can_retry (e: batch_fault) -> Bool effects none do
+    ret match e { feed_failed(p) -> false, tank_failed(s) -> true, internal(n) -> n lt retry_limit }
+  end
+  fn alloc_arena (allocator arena: Allocator) -> window effects io do
+    region scratch alloc arena do
+      let p: window = { start: 4, finish: 8 }
+      let b: borrow scratch window = borrow scratch p
+      ret p
+    end
+  end
+  fn alloc_heap (allocator heap: Allocator) -> window effects heap do
+    region buffer alloc heap do
+      let p: window = { start: 6, finish: 9 }
+      let b: borrow buffer mut window = borrow buffer mut p
+      ret p
+    end
+  end
+  fn advance_meter (meter: atomic Int) -> Int effects state do
+    store seq meter 1
+    cas seq meter 3 4
+    ret meter
+  end
+  fn consume_seal (move seal: linear Int) -> Unit effects io do
+    let h: linear Int = move seal
+    ret unit
+  end
+  fn make_window (start: Int) -> window effects none do
+    ret { start: start, finish: 9 }
+  end
+  fn window_total (w: window) -> Int effects none do
+    ret match w { window { start: a, finish: b } -> a add b }
+  end
+  export version 1 fn route (code: Int) -> batch_fault effects io do
+    load "themis.refinery.ext"
+    ret dispatch code_to_batch(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload refinery_ext
+    ret unit
+  end
+end

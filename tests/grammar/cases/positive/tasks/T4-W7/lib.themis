@@ -1,0 +1,249 @@
+module vaultlib id "themis.museum.loan.lib" generation 2 aliasing tree_borrows do
+  record artwork { title: Text, year: Int, insured: Bool, appraised: Int }
+  record span { start: Int, finish: Int }
+  record duo [t] { first: t, second: t }
+  enum loan_stage { requested, approved(Int), released(Int, Bool) }
+  capability custody_cap
+  grant custody_cap at boundary gallery_bnd
+  export version 1 capability vault_export
+  const max_days: Int = 45 budget 12
+  const open_now: Bool = true budget 5
+  export version 1 const public_days: Int = 45 budget 6
+  trait valuer do
+    fn estimate (r: artwork) -> Int effects none
+  end
+  impl valuer for artwork do
+    fn estimate (r: artwork) -> Int effects none do
+      ret r.appraised
+    end
+  end
+  export version 2 fn register_artwork (r: artwork, n: Int) -> Int effects none do
+    r.appraised = r.appraised sub n
+    r.insured = true
+    r.title = "sealed"
+    ret r.year
+  end
+  export version 2 fn stage_flow (k: loan_stage, a: Int) -> Int effects none do
+    ret match k { requested -> a add 3, approved(x0) -> max_days rem 9, released(x0, x1) -> x0 sub x0 }
+  end
+  export version 1 fn loan_total (a: Int, b: Int, n: Int) -> Int effects state do
+    b = a
+    n = max_days
+    a = max_days mul max_days
+    ret a
+  end
+  export version 1 fn duo_swap [t] (p: duo <t>, q: duo <t>) -> t effects none do
+    ret q.second
+  end
+  fn mus_check_fit (a: Int, n: Int) -> Int effects none do
+    n = n add 1
+    scope mus_check_fit_out do
+      a = a
+      scope mus_check_fit_in do
+        n = max_days
+        a = a add n
+      end
+      scope mus_check_fit_in2 do
+        n = n sub 2
+      end
+    end
+    ret max_days sub 34
+  end
+  fn mus_fold_note (r: artwork, a: Int) -> Int effects none do
+    a = a add 5
+    ret match r { artwork { title: "ready", year: 0, insured: true, appraised: 2 } -> max_days, artwork { title: _, year: _, insured: _, appraised: _ } -> max_days }
+  end
+  fn mus_probe_case (k: loan_stage) -> Text effects none do
+    ret match k { requested -> "fault", approved(x0) -> "done", released(x0, x1) -> "ready" }
+  end
+  fn mus_route_slot (k: loan_stage, a: Int) -> Int effects none do
+    scope mus_route_slot_pre do
+      a = a sub 1
+      a = a add 4
+    end
+    let m0: Int = match k { requested -> 55, approved(x0) -> max_days, released(x0, x1) -> 55 }
+    let m1: Int = m0 add a
+    ret if false then m1 else max_days
+  end
+  fn mus_mark_year (a: Int, n: Int) -> Int effects state do
+    a = a sub 3
+    ret a
+  end
+  fn mus_seal_span (a: Int, n: Int) -> Int effects io do
+    scope mus_seal_span_pre do
+      n = n add 3
+      n = n add 4
+    end
+    ret dispatch loan_total(n, max_days)
+  end
+  fn mus_weigh_art (a: Int, n: Int) -> Int effects io do
+    n = n mul 3
+    ret public_days
+  end
+  fn mus_bind_pair (move data: linear Int, a: Int) -> Unit effects state do
+    a = a add 1
+    region mus_bind_pair_lr alloc arena do
+      load relaxed data
+      ret unit
+    end
+  end
+  fn mus_shift_stage (ys: slice artwork, seed: Int) -> Int effects none do
+    seed = seed mul 5
+    ret seed add 5
+  end
+  fn mus_scan_tag (h: borrow mus_scan_tag_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    region mus_scan_tag_ar alloc heap do
+      region mus_scan_tag_ar_in alloc arena do
+        scope mus_scan_tag_as do
+          load seq h
+          store relaxed h max_days
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret 17
+    end
+  end
+  fn mus_count_room (a: Int, cell: borrow mus_count_room_rg mut Int) -> Int effects state, heap do
+    a = a add 5
+    region mus_count_room_rg alloc heap do
+      scope mus_count_room_sc do
+        load seq cell
+        store seq cell a
+        cas seq cell 0 public_days
+        a = a add 3
+      end
+    end
+    ret public_days sub public_days
+  end
+  fn mus_clamp_year (k: loan_stage, a: Int) -> Text effects none do
+    scope mus_clamp_year_pre do
+      a = a mul 1
+      a = a add 4
+    end
+    ret if true then "fault" else "open"
+  end
+  fn mus_sort_tray (a: Int) -> Unit effects heap do
+    a = a add 1
+    load "themis.museum.loan.lib"
+    unload custody_cap
+    ret unit
+  end
+  fn mus_count_slot (k: loan_stage) -> Text effects none do
+    ret match k { requested -> "ready", approved(x0) -> "ready", released(x0, x1) -> "sealed" }
+  end
+  fn mus_lift_slot (ys: slice artwork, seed: Int) -> Int effects none do
+    seed = seed sub 5
+    ret seed add 5
+  end
+  fn mus_split_row (a: Int, n: Int) -> Int effects none do
+    scope mus_split_row_pre do
+      n = n add 1
+      n = n add 2
+    end
+    ret n rem public_days
+  end
+  fn mus_sort_lane (h: borrow mus_sort_lane_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    scope mus_sort_lane_pre do
+      old = old mul 5
+      old = old add 4
+    end
+    region mus_sort_lane_ar alloc arena do
+      region mus_sort_lane_ar_in alloc arena do
+        scope mus_sort_lane_as do
+          load seq h
+          store relaxed h old
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret public_days sub nv
+    end
+  end
+  fn mus_shift_tag (move data: linear Int, a: Int) -> Unit effects state do
+    a = a add 1
+    region mus_shift_tag_lr alloc arena do
+      load relaxed data
+      ret unit
+    end
+  end
+  fn mus_mark_card (r: artwork, f: Bool, n: Int) -> Int effects none do
+    scope mus_mark_card_pre do
+      n = n sub 1
+      n = n add 7
+    end
+    n = n
+    ret if 89 le n then n else 1
+  end
+  fn mus_lift_band (r: artwork, a: Int) -> Int effects none do
+    a = a add 3
+    ret match r { artwork { title: "waiting", year: 2, insured: false, appraised: 0 } -> max_days, artwork { title: _, year: _, insured: _, appraised: _ } -> public_days }
+  end
+  fn mus_lift_ring (k: loan_stage) -> Text effects none do
+    ret match k { requested -> "ready", approved(x0) -> "fault", released(x0, x1) -> "clear" }
+  end
+  fn mus_test_sheet (k: loan_stage) -> Text effects none do
+    ret match k { requested -> "open", approved(x0) -> "shifted", released(x0, x1) -> "prime" }
+  end
+  fn mus_scan_card (h: borrow mus_scan_card_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    scope mus_scan_card_pre do
+      old = old mul 1
+      old = old add 2
+    end
+    region mus_scan_card_ar alloc arena do
+      region mus_scan_card_ar_in alloc arena do
+        scope mus_scan_card_as do
+          load seq h
+          store relaxed h public_days
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret public_days add old
+    end
+  end
+  fn mus_shift_gate (r: artwork, a: Int) -> Int effects none do
+    a = a sub 1
+    ret match r { artwork { title: "hold", year: 2, insured: true, appraised: 0 } -> public_days, artwork { title: _, year: _, insured: _, appraised: _ } -> max_days }
+  end
+  fn mus_audit_seed (k: loan_stage, a: Int) -> Int effects none do
+    a = a sub 3
+    ret match k { requested -> max_days add a, approved(x0) -> x0 add x0, released(x0, x1) -> a }
+  end
+  fn mus_probe_batch (a: Int, n: Int) -> Int effects state do
+    n = n sub 3
+    region mus_probe_batch_rg alloc arena do
+      scope mus_probe_batch_sc do
+        load seq n
+        store relaxed n a
+        cas relaxed n 0 a
+        a = a add 1
+      end
+    end
+    ret max_days
+  end
+  fn mus_mark_step (a: Int, n: Int) -> Int effects none do
+    a = a mul 2
+    let l0: Int = if false then a else n
+    let l1: Int = a add l0
+    let l2: Int = if true then a else n
+    ret 11 add public_days
+  end
+  fn mus_fold_sheet (r: artwork, a: Int) -> Int effects none do
+    a = a add 3
+    ret match r { artwork { title: "shifted", year: 2, insured: true, appraised: 3 } -> a, artwork { title: _, year: _, insured: _, appraised: _ } -> public_days }
+  end
+  fn mus_peek_sheet (k: loan_stage) -> Text effects none do
+    ret match k { requested -> "ready", approved(x0) -> "waiting", released(x0, x1) -> "shifted" }
+  end
+  fn mus_peek_tick (move data: linear Int, a: Int) -> Unit effects state do
+    a = a add 5
+    region mus_peek_tick_lr alloc arena do
+      load relaxed data
+      ret unit
+    end
+  end
+end

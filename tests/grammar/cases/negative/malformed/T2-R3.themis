@@ -1,0 +1,18 @@
+module library id "themis.library.loan" generation 1 aliasing tree_borrows do
+  record loan_record { member: Int, days: Int }
+  enum loan_state { active, overdue(Int), returned }
+  const loan_limit: Int = 28 budget 40
+  fn extra_fine (d: Int) -> Int effects none do
+    ret if d gt loan_limit then d sub loan_limit else 0
+  end
+  fn borrowing_days (l: loan_record) -> Int effects none do
+    ret match l { loan_record { member: _, days: d } -> d }
+  end
+  fn state_weight (s: loan_state) -> Int effects none do
+    ret match s { active -> 1, overdue(n) -> n add 2, returned -> 0 }
+  end
+  export version 1 fn score (l: loan_record, s: loan_state) -> Int effects none do
+    let d: Int = borrowing_days(l)
+    let w: Int = state_weight(s)
+    ret d mul w
+  end

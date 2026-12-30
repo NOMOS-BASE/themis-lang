@@ -1,0 +1,9 @@
+module geo id "themis.geo.rect" generation 1 aliasing tree_borrows do
+  record rect { width: Int, height: Int }
+  fn area (r: rect) -> Int effects none do
+    ret match r { rect { width: w, height: h } -> w mul h }
+  end
+  fn is_square (r: rect) -> Bool effects none do
+    ret match r { rect { width: w, height: h } -> w eq h }
+  end
+end

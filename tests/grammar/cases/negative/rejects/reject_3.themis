@@ -1,0 +1,4 @@
+module M id "p" generation 1 aliasing tree_borrows do
+  impl !Trait for Point do
+  end
+end

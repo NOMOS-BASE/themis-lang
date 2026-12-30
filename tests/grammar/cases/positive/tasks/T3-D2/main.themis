@@ -1,0 +1,74 @@
+module settlement id "themis.settlement.entry" generation 3 aliasing tree_borrows do
+  record total { gross: Int, fee: Int }
+  record payment { amount: Int, days: Int }
+  enum check_error { unpaid, short(Int, Int), stale }
+  enum bank_error { rejected(Int), offline }
+  enum settle_error { check_failed(check_error), bank_failed(bank_error), internal(Int) }
+  capability settle_read
+  capability settle_write
+  grant settle_read at boundary office
+  grant settle_write at boundary office
+  const grace_days: Int = 5 budget 64
+  const entry_cap: Int = 150 budget 256
+  trait ledger_writer [t] do
+    fn post (item: t) -> Int effects none
+    fn period_len () -> Int effects none
+  end
+  impl [t] ledger_writer for t do
+    fn post (item: t) -> Int effects none do
+      ret 0
+    end
+    fn period_len () -> Int effects none do
+      ret grace_days
+    end
+  end
+  fn check_to_settle (code: check_error) -> settle_error effects none do
+    ret match code { unpaid -> check_failed(unpaid), short(a, b) -> check_failed(short(a, b)), stale -> internal(grace_days) }
+  end
+  fn bank_to_settle (code: bank_error) -> settle_error effects none do
+    ret match code { rejected(n) -> bank_failed(rejected(n)), offline -> internal(entry_cap) }
+  end
+  fn wrap_check (code: check_error) -> settle_error effects none do
+    ret check_to_settle(code)
+  end
+  fn code_to_settle (code: Int) -> settle_error effects none do
+    ret if code eq 0 then check_failed(unpaid) else internal(code)
+  end
+  fn error_class (e: settle_error) -> Int effects none do
+    ret match e { check_failed(p) -> 1, bank_failed(s) -> 2, internal(n) -> n }
+  end
+  fn is_retryable (e: settle_error) -> Bool effects none do
+    ret match e { check_failed(p) -> true, bank_failed(s) -> true, internal(n) -> n lt grace_days }
+  end
+  fn allocate_entry (allocator arena: Allocator) -> total effects io do
+    region entry alloc arena do
+      let p: total = { gross: 101, fee: 102 }
+      let b: borrow entry total = borrow entry p
+      ret p
+    end
+  end
+  fn allocate_batch (allocator heap: Allocator) -> total effects heap do
+    region batch alloc heap do
+      let p: total = { gross: 103, fee: 104 }
+      let b: borrow batch mut total = borrow batch mut p
+      ret p
+    end
+  end
+  fn bump_entry (cell: atomic Int) -> Int effects state do
+    store seq cell 2
+    cas seq cell 3 4
+    ret cell
+  end
+  fn burn_receipt (move tok: linear Int) -> Unit effects io do
+    let h: linear Int = move tok
+    ret unit
+  end
+  export version 3 fn post_entry (code: Int) -> settle_error effects io do
+    load "themis.settlement.ext"
+    ret dispatch code_to_settle(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload settlement_ext
+    ret unit
+  end
+end

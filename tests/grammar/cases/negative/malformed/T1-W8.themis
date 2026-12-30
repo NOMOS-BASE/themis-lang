@@ -1,0 +1,5 @@
+module grades id "themis.grades.scale" generation 2 aliasing tree_borrows do
+  enum band { fail, pass(Int), high(Int) }
+  fn score (b: band) -> Int effects none do
+    ret match b { fail -> 0, pass(n) -> n, high(n) -> n add 10 }
+  end

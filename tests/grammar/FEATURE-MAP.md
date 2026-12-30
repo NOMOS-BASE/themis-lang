@@ -1,0 +1,52 @@
+# FEATURE-MAP -- DR-LDS-O14 closed V1 subset to grammar conformance suites
+
+Source of the closed feature list: `docs/decisions/DR-LDS-O14.md` (DECIDED,
+closed and frozen). Every row maps the feature to its DR-LDS-O14 conformance
+test ID and to the tracked grammar suite/fixture witnesses that exist in
+`tests/grammar/`. Grammar suites prove the surface syntax and rejection of the
+grammar artifact only; semantic checks of the same test IDs are Stage A/B work
+in WP-07, WP-08, WP-09, WP-10 and WP-15.
+
+Suite IDs: GX-CON-POS-01 (positive), GX-CON-NEG-01 (negative), GX-CON-AMB-01
+(ambiguity), GX-CON-RT-01 (round-trip), GX-CON-CAN-01 (canonical determinism),
+GX-CON-ID-01 (naming policy revision check), GX-CON-STR-01 (string escape
+revision check).
+
+## Supported features (12)
+
+| # | Feature (DR-LDS-O14) | DR test id | Grammar suite / test id | Fixture witness |
+|---|---|---|---|---|
+| F01 | Closed keyword and operator set; no macros, abbreviations, user-defined operators or implicit conversions | SUB-KW-01 | GX-CON-POS-01, GX-CON-NEG-01 | cases/positive/samples/C2-1.themis; cases/negative/rejects/reject_0.themis (handler), reject_1.themis (angle in expression), reject_4.themis (semicolon), reject_5.themis (label), reject_6.themis (export as ident) |
+| F02 | Ownership, move and named-region borrowing | SUB-OWN-01 | GX-CON-POS-01, GX-CON-RT-01, GX-CON-CAN-01 | cases/positive/samples/C2-1.themis (`move owned`, `borrow r o`, `let mut x: linear Point`) |
+| F03 | Lexical region and arena with an explicit allocator value | SUB-REG-01 | GX-CON-POS-01, GX-CON-RT-01, GX-CON-CAN-01 | cases/positive/samples/C2-1.themis (`region r alloc al`), cases/positive/tasks/ (region declarations across the 96-task corpus) |
+| F04 | Linear resources: consumed once, leaked linear value rejected | SUB-LIN-01 | GX-CON-POS-01, GX-CON-NEG-01 | cases/positive/samples/C2-1.themis (`linear Point`); semantic rejection is WP-07+ |
+| F05 | One structured task scope, no detached tasks | SUB-SCOPE-01 | GX-CON-POS-01, GX-CON-RT-01, GX-CON-CAN-01 | cases/positive/samples/C2-1.themis (`scope s do`); `detached` is a reserved excluded word (cases/negative/rejects) |
+| F06 | Two-tier atomics: seq and relaxed only | SUB-ATOM-01 | GX-CON-POS-01, GX-CON-AMB-01, GX-CON-NEG-01 | cases/positive/samples/C2-1.themis (`load seq`, `store relaxed`, `cas seq`); cases/ambiguity/probe_store.themis, probe_cas.themis; invalid tier template SYN-ATOMIC-TIER-INVALID (in-crate parser negative test) |
+| F07 | One declared aliasing model (Tree Borrows family) | SUB-ALIAS-01 | GX-CON-POS-01, GX-CON-NEG-01 | every module header `aliasing tree_borrows` in cases/positive/; missing `aliasing tree_borrows` rejected by SYN-EXPECTED-KEYWORD |
+| F08 | Explicit effect sets, linear capabilities and boundary grants | SUB-EFF-01, SUB-CAP-01 | GX-CON-POS-01, GX-CON-NEG-01 | cases/positive/samples/C2-1.themis (`effects io, heap`, `capability Fs`, `grant Fs at boundary stdout`); cases/negative/seeded/ (SYN-MISSING-EFFECTS witness, 7 inputs) |
+| F09 | Bidirectional checking with local HM inference; boundary annotations mandatory | SUB-INF-01 | GX-CON-POS-01, GX-CON-NEG-01 | cases/positive/tasks/ (annotated fn/record/const boundaries, optional local `let` annotation); cases/negative/seeded/ (SYN-MISSING-TYPE-ANNOTATION, 7 inputs) |
+| F10 | Monomorphized generics and traits with Rust-style coherence | SUB-GEN-01 | GX-CON-POS-01, GX-CON-RT-01, GX-CON-CAN-01 | cases/positive/samples/C2-1.themis (`trait Show[T]`, `impl Show for Point`, `fn use[T: Show]`, `Map<Text, Int>`) |
+| F11 | Bounded const evaluation with declared budgets | SUB-CONST-01 | GX-CON-POS-01, GX-CON-RT-01, GX-CON-CAN-01 | cases/positive/samples/C2-1.themis (`const LIMIT: Int = 1024 budget 100`) |
+| F12 | Module, lifecycle and generation constructs (module ID, generation ID, export table, dispatch, unload) | SUB-MOD-01 | GX-CON-POS-01, GX-CON-NEG-01, GX-CON-RT-01 | cases/positive/samples/C2-1.themis (`generation 2`, `export version 1 fn`, `dispatch`, `unload M`, `load "pkg.demo"`) |
+
+## Excluded forms (8), each mapped to SUB-EXCL-01
+
+| # | Excluded form (DR-LDS-O14) | DR test id | Grammar suite / test id | Fixture witness |
+|---|---|---|---|---|
+| X01 | Refinement types and dependent types | SUB-EXCL-01 | GX-CON-NEG-01 | reserved excluded word `refine`/`dependent` (spec/grammar/lexer-allowlist.json); SYN-EXCLUDED-CONSTRUCT witness cases/negative/rejects/reject_0.themis, reject_5.themis |
+| X02 | Type-level programming beyond bounded const evaluation | SUB-EXCL-01 | GX-CON-NEG-01 | reserved excluded word `typelevel`; SYN-EXCLUDED-CONSTRUCT, cases/negative/rejects/reject_0.themis |
+| X03 | Trait specialization and negative impls | SUB-EXCL-01 | GX-CON-NEG-01 | cases/negative/rejects/reject_3.themis (`impl !Trait for Point` rejected, SYN-DISALLOWED-TOKEN); reserved word `special`/`negative` |
+| X04 | User-defined effect handlers | SUB-EXCL-01 | GX-CON-NEG-01 | cases/negative/rejects/reject_0.themis (`handler h = 1` rejected, SYN-EXCLUDED-CONSTRUCT) |
+| X05 | Row-polymorphic or Boolean effect inference | SUB-EXCL-01 | GX-CON-NEG-01 | effects clause mandatory (SYN-MISSING-EFFECTS, 7 cases/negative/seeded/ inputs); reserved word `where` |
+| X06 | Information-flow-control labels | SUB-EXCL-01 | GX-CON-NEG-01 | cases/negative/rejects/reject_5.themis (`let label = 1` rejected, SYN-EXCLUDED-CONSTRUCT) |
+| X07 | Detached tasks | SUB-EXCL-01 | GX-CON-NEG-01 | reserved excluded word `detached` and `spawn` (lexer-allowlist.json), SYN-EXCLUDED-CONSTRUCT; structured scope only witness cases/positive/samples/C2-1.themis |
+| X08 | Implicit conversions, user-defined operators and overload precedence, macros and abbreviations | SUB-EXCL-01 | GX-CON-NEG-01 | reserved excluded words `implicit`, `operator`, `overload`, `convert`, `abbrev`, `macro`; SYN-EXCLUDED-CONSTRUCT/ SYN-DISALLOWED-TOKEN witnesses cases/negative/rejects/reject_1.themis, reject_4.themis |
+
+## Coverage count
+
+Total features in DR-LDS-O14: 12 supported + 8 excluded forms = 20.
+Features mapped in this file: 20 (F01-F12, X01-X08). Unmapped: 0.
+Every row carries at least one DR test id and at least one grammar suite/test
+id; no empty cell. The naming policy (DR-LDS-O02) and string escape form
+(DR-LDS-O03) are cross-cutting syntax rules recorded under GX-CON-ID-01 and
+GX-CON-STR-01 in RESULTS.md, not separate DR-LDS-O14 features.

@@ -1,0 +1,6 @@
+module signal id "themis.signal.edge" generation 1 aliasing tree_borrows do
+  record edge { src: Int, dst: Int }
+  fn connect (src, dst: Int) -> edge effects none do
+    ret { src: src, dst: dst }
+  end
+end

@@ -1,0 +1,90 @@
+module turbine id "themis.turbine.cycle" generation 1 aliasing tree_borrows do
+  record stage [t] { stamp: Text, sample: t }
+  record band { low: Int, high: Int }
+  enum intake_fault { empty, bad_pressure(Int), over_heat(Int, Int) }
+  enum gear_fault { missing, worn(Int), locked }
+  enum cycle_fault { intake_failed(intake_fault), gear_failed(gear_fault), internal(Int) }
+  capability spin_cap
+  capability service_cap
+  grant spin_cap at boundary plant
+  grant service_cap at boundary plant
+  const retry_limit: Int = 3 budget 64
+  const stage_size: Int = 14 budget 64
+  trait codec [t] do
+    fn encode (item: t) -> Int effects none
+    fn size () -> Int effects none
+  end
+  impl [t] codec for t do
+    fn encode (item: t) -> Int effects none do
+      ret 0
+    end
+    fn size () -> Int effects none do
+      ret stage_size
+    end
+  end
+  fn intake_to_cycle (code: intake_fault) -> cycle_fault effects none do
+    ret match code { empty -> intake_failed(empty), bad_pressure(p) -> intake_failed(bad_pressure(p)), over_heat(a, b) -> internal(a add b) }
+  end
+  fn gear_to_cycle (code: gear_fault) -> cycle_fault effects none do
+    ret match code { missing -> gear_failed(missing), worn(n) -> gear_failed(worn(n)), locked -> internal(retry_limit) }
+  end
+  fn wrap_gear (code: gear_fault) -> cycle_fault effects none do
+    ret gear_to_cycle(code)
+  end
+  fn code_to_cycle (code: Int) -> cycle_fault effects none do
+    ret if code eq 0 then intake_failed(empty) else internal(code)
+  end
+  fn cycle_class (e: cycle_fault) -> Int effects none do
+    ret match e { intake_failed(p) -> 1, gear_failed(s) -> 2, internal(n) -> n }
+  end
+  fn is_retryable (e: cycle_fault) -> Bool effects none do
+    ret match e { intake_failed(p) -> false, gear_failed(s) -> true, internal(n) -> n lt retry_limit }
+  end
+  fn alloc_arena (allocator arena: Allocator) -> band effects io do
+    region scratch alloc arena do
+      let p: band = { low: 1, high: 3 }
+      let b: borrow scratch band = borrow scratch p
+      ret p
+    end
+  end
+  fn alloc_heap (allocator heap: Allocator) -> band effects heap do
+    region buffer alloc heap do
+      let p: band = { low: 2, high: 4 }
+      let b: borrow buffer mut band = borrow buffer mut p
+      ret p
+    end
+  end
+  fn update_rpm (rpm: atomic Int) -> Int effects state do
+    store seq rpm 1
+    cas seq rpm 3 4
+    ret rpm
+  end
+  fn consume_part (move part: linear Int) -> Unit effects io do
+    let h: linear Int = move part
+    ret unit
+  end
+  fn with_trim (s: Int) -> Int effects none do
+    ret s add 5
+  end
+  fn path_cost (n: Int) -> Int effects none do
+    let f: Int = n add 2
+    ret with_trim(f)
+  end
+  fn estimate (n: Int) -> Int effects none do
+    let total: Int = n mul 3
+    ret with_trim(total)
+  end
+  fn fallback (s: Int) -> Int effects none do
+    ret s add 5
+  end
+  export version 2 fn drive (code: Int, seed: Int) -> Int effects io do
+    load "themis.turbine.ext"
+    let base: Int = seed add 1
+    let bonus: Int = cycle_class(code_to_cycle(code))
+    ret base add bonus
+  end
+  fn shutdown () -> Unit effects io do
+    unload turbine_ext
+    ret unit
+  end
+end

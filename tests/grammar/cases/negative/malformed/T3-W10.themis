@@ -1,0 +1,83 @@
+module harbor id "themis.harbor.berth" generation 2 aliasing tree_borrows do
+  record cargo [t] { ref: Text, amount: t }
+  record berth { left: Int, right: Int }
+  enum dock_fault { idle, wrong_lane(Int), over_cap(Int, Int) }
+  enum slip_fault { missing, full(Int), locked }
+  enum port_fault { dock_failed(dock_fault), slip_failed(slip_fault), internal(Int) }
+  capability dock_cap
+  capability release_cap
+  grant dock_cap at boundary harbor
+  grant release_cap at boundary harbor
+  const retry_limit: Int = 6 budget 64
+  const quay_size: Int = 48 budget 64
+  trait codec [t] do
+    fn encode (item: t) -> Int effects none
+    fn size () -> Int effects none
+  end
+  impl [t] codec for t do
+    fn encode (item: t) -> Int effects none do
+      ret 0
+    end
+    fn size () -> Int effects none do
+      ret quay_size
+    end
+  end
+  fn dock_to_port (code: dock_fault) -> port_fault effects none do
+    ret match code { idle -> dock_failed(idle), wrong_lane(p) -> dock_failed(wrong_lane(p)), over_cap(a, b) -> internal(a add b) }
+  end
+  fn slip_to_port (code: slip_fault) -> port_fault effects none do
+    ret match code { missing -> slip_failed(missing), full(n) -> slip_failed(full(n)), locked -> internal(retry_limit) }
+  end
+  fn wrap_slip (code: slip_fault) -> port_fault effects none do
+    ret slip_to_port(code)
+  end
+  fn code_to_port (code: Int) -> port_fault effects none do
+    ret if code eq 0 then dock_failed(idle) else internal(code)
+  end
+  fn port_class (e: port_fault) -> Int effects none do
+    ret match e { dock_failed(p) -> 1, slip_failed(s) -> 2, internal(n) -> n }
+  end
+  fn is_retryable (e: port_fault) -> Bool effects none do
+    ret match e { dock_failed(p) -> false, slip_failed(s) -> true, internal(n) -> n lt retry_limit }
+  end
+  fn alloc_arena (allocator arena: Allocator) -> berth effects io do
+    region scratch alloc arena do
+      let p: berth = { left: 2, right: 5 }
+      let b: borrow scratch berth = borrow scratch p
+      ret p
+    end
+  end
+  fn alloc_heap (allocator heap: Allocator) -> berth effects heap do
+    region buffer alloc heap do
+      let p: berth = { left: 4, right: 7 }
+      let b: borrow buffer mut berth = borrow buffer mut p
+      ret p
+    end
+  end
+  fn update_guard (guard: atomic Int) -> Int effects state do
+    store seq guard 1
+    cas seq guard 3 4
+    ret guard
+  end
+  fn consume_pass (move pass: linear Int) -> Unit effects io do
+    let h: linear Int = move pass
+    ret unit
+  end
+  fn check_lock (guard: Int) -> Int effects state do
+    scope lock do
+      load relaxed guard
+      store seq guard guard
+    end
+    ret guard
+  end
+  fn relay (code: dock_fault) -> port_fault effects none do
+    ret dispatch dock_to_port(code)
+  end
+  export version 2 fn route (code: Int) -> port_fault effects io do
+    load "themis.harbor.ext"
+    ret dispatch code_to_port(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload harbor_ext
+    ret unit
+  end

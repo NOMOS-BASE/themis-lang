@@ -1,0 +1,176 @@
+module wxmain id "themis.weather.station.main" generation 2 aliasing tree_borrows do
+  record sounding { altitude: Int, gust: Int, frozen: Bool, band: Text }
+  capability hut_cap
+  grant hut_cap at boundary post_bnd
+  capability beacon_cap
+  grant beacon_cap at boundary peak_bnd
+  const log_min: Int = 30 budget 5
+  export version 3 fn boot_mast (h: borrow boot_mast_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    region boot_mast_ar alloc arena do
+      region boot_mast_ar_in alloc arena do
+        scope boot_mast_as do
+          load seq h
+          store relaxed h max_gust
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret if false then max_gust else 7
+    end
+  end
+  export version 2 fn post_cycle (a: Int, n: Int) -> Int effects none do
+    ret if n eq a then if 11 ge a then max_gust else 17 else match k { calm -> max_gust, gusting(x0) -> x0, snowing(x0, x1) -> a }
+  end
+  fn wxm_hut_scan (k: sky_state, a: Int) -> Int effects none do
+    a = a mul 2
+    let m0: Int = match k { calm -> a, gusting(x0) -> x0, snowing(x0, x1) -> x1 }
+    let m1: Int = m0 add a
+    ret a add a
+  end
+  fn wxm_peak_bind (k: sky_state, a: Int) -> Int effects none do
+    scope wxm_peak_bind_pre do
+      a = a mul 2
+      a = a add 4
+    end
+    ret match k { calm -> max_gust, gusting(x0) -> max_gust sub max_gust, snowing(x0, x1) -> a }
+  end
+  fn wxm_cycle_probe (k: sky_state, a: Int) -> Int effects none do
+    a = a mul 1
+    let m0: Int = match k { calm -> a, gusting(x0) -> 34, snowing(x0, x1) -> max_gust }
+    let m1: Int = m0 add a
+    ret a
+  end
+  fn wxm_log_fold (r: sounding, f: Bool, n: Int) -> Int effects none do
+    n = n mul 2
+    n = 9
+    ret if f then n else 2
+  end
+  fn wxm_clamp_tray (h: borrow wxm_clamp_tray_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    scope wxm_clamp_tray_pre do
+      nv = nv add 1
+      nv = nv add 4
+    end
+    region wxm_clamp_tray_ar alloc arena do
+      region wxm_clamp_tray_ar_in alloc arena do
+        scope wxm_clamp_tray_as do
+          load seq h
+          store relaxed h nv
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret max_gust
+    end
+  end
+  fn wxm_lift_node (k: sky_state, a: Int) -> Int effects none do
+    scope wxm_lift_node_pre do
+      a = a sub 1
+      a = a add 4
+    end
+    ret match k { calm -> a rem max_gust, gusting(x0) -> x0 sub max_gust, snowing(x0, x1) -> a sub x0 }
+  end
+  fn wxm_trace_lane (a: Int, k: sky_state) -> (Int, Text) effects none do
+    scope wxm_trace_lane_pre do
+      a = a mul 1
+      a = a add 2
+    end
+    ret (max_gust, "clear")
+  end
+  fn wxm_log_gate (a: Int, n: Int) -> Int effects state do
+    scope wxm_log_gate_pre do
+      n = n add 2
+      n = n add 4
+    end
+    scope wxm_log_gate_out do
+      a = max_gust
+      scope wxm_log_gate_in do
+        n = a mul n
+        a = a add n
+      end
+    end
+    ret match k { calm -> a, gusting(x0) -> 3, snowing(x0, x1) -> n }
+  end
+  fn wxm_trim_ring (a: Int, k: sky_state) -> (Int, Text) effects none do
+    a = a mul 2
+    ret (1, "done")
+  end
+  fn wxm_weigh_unit (k: sky_state, a: Int) -> Int effects none do
+    scope wxm_weigh_unit_pre do
+      a = a add 1
+      a = a add 2
+    end
+    let m0: Int = match k { calm -> max_gust, gusting(x0) -> x0, snowing(x0, x1) -> max_gust }
+    let m1: Int = m0 add a
+    ret 17
+  end
+  fn wxm_bind_line (ys: slice sounding, seed: Int) -> Int effects none do
+    scope wxm_bind_line_pre do
+      seed = seed add 2
+      seed = seed add 4
+    end
+    ret seed add 5
+  end
+  fn wxm_fold_slot (a: Int, b: Int, n: Int) -> Int effects none do
+    n = n add 2
+    n = if true then max_gust else n
+    a = a
+    a = b
+    ret max_gust
+  end
+  fn wxm_score_note (k: sky_state, a: Int) -> Text effects none do
+    a = a sub 3
+    ret if false then "hold" else "shifted"
+  end
+  fn wxm_count_cell (a: Int, n: Int) -> Int effects none do
+    scope wxm_count_cell_pre do
+      n = n sub 1
+      n = n add 2
+    end
+    scope wxm_count_cell_out do
+      a = a
+      scope wxm_count_cell_in do
+        n = n
+        a = a add n
+      end
+      scope wxm_count_cell_in2 do
+        n = n sub 2
+      end
+    end
+    ret max_gust
+  end
+  fn wxm_bind_pair (r: sounding, n: Int) -> Int effects none do
+    scope wxm_bind_pair_pre do
+      n = n mul 1
+      n = n add 7
+    end
+    r.altitude = r.altitude add n
+    r.frozen = true
+    r.band = "done"
+    ret r.gust
+  end
+  fn wxm_bind_row (a: Int, n: Int) -> Int effects none do
+    scope wxm_bind_row_pre do
+      n = n add 2
+      n = n add 2
+    end
+    a = match k { calm -> a, gusting(x0) -> n, snowing(x0, x1) -> a }
+    let l0: Int = max_gust
+    let l1: Int = if false then 3 else l0
+    let l2: Int = l1
+    ret l2 mul n
+  end
+  fn wxm_carry_edge (a: Int, n: Int) -> Int effects none do
+    ret if max_gust ge n then if n ge n then max_gust else max_gust else max_gust
+  end
+  fn wxm_route_row (allocator sp: Allocator, a: Int) -> Unit effects heap do
+    a = a sub 3
+    region wxm_route_row_lr alloc heap do
+      scope wxm_route_row_ls do
+        load seq a
+        store relaxed a 4
+      end
+    end
+    ret unit
+  end

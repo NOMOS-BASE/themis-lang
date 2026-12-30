@@ -1,0 +1,242 @@
+module turbinelib id "themis.turb.plant" generation 2 aliasing tree_borrows do
+  record turb_rotor { spin: Int, torque: Int, drag: Int, brake: Bool }
+  record turb_pair [t] { lhs: t, rhs: t }
+  enum turb_mode { drive(Int), idle, fault(Text) }
+  capability turb_valve_cap
+  grant turb_valve_cap at boundary turb_gate_bnd
+  const turb_max: Int = 80 budget 30
+  const turb_min: Int = 4 budget 30
+  trait turb_gauge [t] do
+    fn turb_read (x: t) -> Int effects none
+    fn turb_flag (x: t) -> Bool effects none
+  end
+  impl [t] turb_gauge for turb_rotor do
+    fn turb_read (x: turb_rotor) -> Int effects none do
+      x.spin = x.spin add 1
+      ret x.spin add x.torque
+    end
+    fn turb_flag (x: turb_rotor) -> Bool effects none do
+      x.torque = x.torque sub 1
+      ret x.brake or (x.spin gt 0)
+    end
+  end
+  trait turb_tag [t] do
+    fn turb_code (x: t) -> Int effects none
+  end
+  impl [t] turb_tag for turb_pair do
+    fn turb_code (x: turb_pair) -> Int effects none do
+      x.lhs = x.lhs add 1
+      ret 3
+    end
+  end
+  export version 2 fn turb_make (spin: Int, torque: Int, drag: Int) -> turb_rotor effects none do
+    spin = if spin gt turb_max then turb_max else (if spin lt turb_min then turb_min else spin)
+    torque = (torque add 9) rem 37
+    drag = drag sub torque
+    ret { spin: spin, torque: torque, drag: drag, brake: drag eq 0 }
+  end
+  export version 2 fn turb_step (r: turb_rotor, flow: Int) -> turb_rotor effects none do
+    flow = if flow lt 0 then 0 else flow
+    r.spin = r.spin add flow
+    r.torque = r.torque sub (flow div 2)
+    r.drag = r.drag add 1
+    r.brake = r.spin gt turb_max
+    ret r
+  end
+  export version 1 fn turb_mode_code (m: turb_mode, bias: Int) -> Int effects none do
+    bias = bias add 2
+    bias = bias rem 11
+    ret bias add match m { drive(power) -> power add 1, idle -> 0, fault(_) -> 2 }
+  end
+  export version 1 fn turb_pair_swap [t] (p: turb_pair) -> turb_pair effects none do
+    p.lhs = p.lhs add 3
+    p.rhs = p.rhs sub 3
+    ret { lhs: p.rhs, rhs: p.lhs }
+  end
+  fn turb_rotor_zero () -> turb_rotor effects none do
+    ret { spin: 0, torque: 0, drag: 0, brake: false }
+  end
+  fn turb_clamp_spin (n: Int) -> Int effects none do
+    n = if n gt turb_max then turb_max else n
+    n = if n lt turb_min then turb_min else n
+    n = n sub 2
+    ret n add 3
+  end
+  fn turb_rotor_apply (r: turb_rotor, n: Int) -> turb_rotor effects none do
+    r.spin = r.spin add n
+    r.torque = r.torque mul 2
+    r.drag = r.drag sub n
+    n = n rem 15
+    r.brake = r.brake or (r.spin gt turb_max)
+    ret r
+  end
+  fn turb_mode_text (m: turb_mode, n: Int) -> Text effects none do
+    n = n add 3
+    ret match m { drive(x) -> "drive", idle -> "idle", fault(_) -> "fault" }
+  end
+  fn turb_read_all (r: turb_rotor, n: Int) -> Int effects none do
+    n = n add 1
+    r.spin = r.spin add n
+    ret dispatch turb_read(r) add n
+  end
+  fn turb_flag_all (r: turb_rotor, prev: Bool) -> Bool effects none do
+    r.brake = r.brake and prev
+    ret dispatch turb_flag(r) or not prev
+  end
+  fn turb_tag_all (p: turb_pair, n: Int) -> Int effects none do
+    p.rhs = p.rhs add n
+    ret dispatch turb_code(p) add n
+  end
+  fn turb_const_bucket (n: Int) -> Int effects none do
+    n = n rem (turb_max sub turb_min)
+    n = n add turb_min
+    ret if n gt turb_max then turb_max else n
+  end
+  fn turb_tuple_probe (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a mul 2
+    b = (b div 2) add 1
+    ret (a, b)
+  end
+  fn turb_array_head (items: array turb_rotor 7, n: Int) -> Int effects none do
+    n = n add 7
+    n = n rem 31
+    ret n
+  end
+  fn turb_slice_tail (items: slice turb_pair, n: Int) -> Int effects none do
+    scope turb_slice_s do
+      n = n add 2
+      n = n sub 1
+    end
+    n = n mul 2
+    ret n
+  end
+  fn turb_if_band (n: Int, m: Int) -> Int effects none do
+    n = if n lt 0 then 0 else (if n gt 40 then 40 else n)
+    m = m add 2
+    n = n add m
+    m = m rem 9
+    ret if n gt m then (n sub m) else (m add n)
+  end
+  fn turb_if_limit (n: Int, m: Int) -> Int effects none do
+    n = if n lt 4 then 4 else (if n gt 80 then 80 else n)
+    m = m add 3
+    n = n add m
+    m = m rem 13
+    ret if n gt m then (n sub m) else (m add n)
+  end
+  fn turb_if_span (n: Int, m: Int) -> Int effects none do
+    n = if n lt 1 then 1 else (if n gt 64 then 64 else n)
+    m = m add 5
+    n = n add m
+    m = m rem 7
+    ret if n gt m then (n sub m) else (m add n)
+  end
+  fn turb_cb_scale (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    x = x mul 2
+    x = f(x)
+    x = x add 1
+    x = f(x sub 1)
+    ret x add 2
+  end
+  fn turb_cb_shift (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    x = x mul 3
+    x = f(x)
+    x = x add 4
+    x = f(x sub 1)
+    ret x add 2
+  end
+  fn turb_cb_wrap (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    x = x mul 4
+    x = f(x)
+    x = x add 2
+    x = f(x sub 1)
+    ret x add 2
+  end
+  fn turb_pair_add (p: turb_pair, limit: turb_rotor) -> Int effects none do
+    p.lhs = p.lhs add limit.spin
+    p.rhs = p.rhs sub 1
+    limit.drag = limit.drag add 1
+    limit.brake = limit.brake or (p.lhs gt p.rhs)
+    ret p.lhs add p.rhs
+  end
+  fn turb_pair_drop (p: turb_pair, limit: turb_rotor) -> Int effects none do
+    p.lhs = p.lhs add limit.spin
+    p.rhs = p.rhs sub 2
+    limit.drag = limit.drag add 1
+    limit.brake = limit.brake or (p.lhs gt p.rhs)
+    ret p.lhs add p.rhs
+  end
+  fn turb_pair_tune (p: turb_pair, limit: turb_rotor) -> Int effects none do
+    p.lhs = p.lhs add limit.spin
+    p.rhs = p.rhs sub 5
+    limit.drag = limit.drag add 1
+    limit.brake = limit.brake or (p.lhs gt p.rhs)
+    ret p.lhs add p.rhs
+  end
+  fn turb_mode_gate (m: turb_mode, n: Int) -> Bool effects none do
+    n = n add 4
+    n = n rem 21
+    ret (dispatch turb_mode_code(m, n) gt 5) or (n lt turb_min)
+  end
+  fn turb_pair_mix (a: turb_pair, b: turb_pair) -> turb_pair effects none do
+    a.lhs = a.lhs add b.rhs
+    b.rhs = b.rhs sub a.rhs
+    a.rhs = a.rhs mul 2
+    ret { lhs: a.lhs, rhs: a.rhs }
+  end
+  fn turb_guard_window (a: Int, b: Int) -> Bool effects none do
+    a = a add b
+    b = b sub a
+    a = a rem 17
+    ret (a ge turb_min) and (b le turb_max)
+  end
+  fn turb_partial (r: turb_rotor, n: Int) -> turb_rotor effects none do
+    r.spin = r.spin add n
+    r.torque = r.torque sub n
+    r.drag = r.drag mul 2
+    r.brake = false
+    ret r
+  end
+  fn turb_mirror (n: Int, m: Int) -> Int effects none do
+    n = if n gt m then n else m
+    m = if n lt 0 then 0 else n
+    ret n sub m
+  end
+  fn turb_axis_roll (a: Int, b: Int, c: Int) -> Int effects none do
+    a = a add b
+    b = b mul c
+    c = a sub b
+    a = a rem 29
+    b = if b lt 0 then 0 else b
+    ret a add c
+  end
+  fn turb_axis_flag (ok: Bool, n: Int, m: Int) -> Bool effects none do
+    n = n add m
+    m = m rem 13
+    ok = ok and (n gt m)
+    n = n sub 2
+    ret ok or (n eq 0)
+  end
+  fn turb_axis_tuple (n: Int, ok: Bool) -> (Int, Bool) effects none do
+    n = n mul 3
+    ok = ok or (n gt 10)
+    n = n rem 23
+    ret (n, ok)
+  end
+  fn turb_axis_text (n: Int) -> Text effects none do
+    n = n rem 5
+    ret match n { 0 -> "cold", 1 -> "warm", _ -> "hot" }
+  end
+  fn turb_axis_guard (a: Int, b: Int) -> Bool effects none do
+    a = a mul 2
+    b = b add turb_min
+    b = b rem turb_max
+    ret (a gt b) and (a ne 0)
+  end
+  fn turb_axis_dispatch (n: Int, m: Int) -> Int effects none do
+    n = n add 4
+    m = m sub 1
+    n = n rem 31
+    ret dispatch turb_const_bucket(n) sub m
+  end
+end

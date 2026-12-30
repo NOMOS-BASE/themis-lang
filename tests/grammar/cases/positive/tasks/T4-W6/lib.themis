@@ -1,0 +1,206 @@
+module presslib id "themis.press.type" generation 5 aliasing tree_borrows do
+  record press_form { width: Int, height: Int, ink: Int, plates: Int, ready: Bool }
+  enum press_feed { sheet(Int), roll, jam(Int, Text) }
+  capability press_ink_cap
+  grant press_ink_cap at boundary press_tray_bnd
+  capability press_plate_cap
+  grant press_plate_cap at boundary press_bed_bnd
+  const press_width: Int = 24 budget 18
+  const press_height: Int = 36 budget 18
+  export version 2 fn press_setup (width: Int, height: Int, ink: Int) -> press_form effects none do
+    width = if width lt 1 then 1 else width
+    width = if width gt press_width then press_width else width
+    height = if height gt press_height then press_height else height
+    ink = (ink add 5) rem 61
+    ink = ink add width
+    ret { width: width, height: height, ink: ink, plates: 1, ready: ink gt 0 }
+  end
+  export version 2 fn press_ink (form: press_form, grant permit: press_ink_cap, n: Int) -> press_form effects io do
+    n = if n lt 0 then 0 else n
+    form.ink = form.ink add n
+    form.width = form.width sub 1
+    form.height = form.height add 2
+    form.plates = form.plates add 1
+    form.ready = form.ready and (form.ink gt 0)
+    ret form
+  end
+  export version 1 fn press_feed_code (f: press_feed, n: Int) -> Int effects none do
+    n = n add 2
+    n = n rem 37
+    ret n add match f { sheet(x) -> x, roll -> 5, jam(_, _) -> 8 }
+  end
+  fn press_form_blank () -> press_form effects none do
+    ret { width: 0, height: 0, ink: 0, plates: 0, ready: false }
+  end
+  fn press_form_square (w: Int) -> press_form effects none do
+    w = if w gt press_width then press_width else w
+    w = w add 4
+    ret { width: w, height: w, ink: 6, plates: 2, ready: w gt 0 }
+  end
+  fn press_form_scale (form: press_form, n: Int) -> press_form effects none do
+    form.width = form.width mul n
+    form.height = form.height mul n
+    form.ink = form.ink add n
+    form.plates = form.plates sub n
+    form.ready = form.width gt form.height
+    ret form
+  end
+  fn press_form_chain (form: press_form, n: Int) -> Int effects none do
+    form.ink = form.ink add n
+    n = form.width add form.height
+    form.width = form.width rem 29
+    form.plates = form.plates add form.ink
+    ret n sub form.plates
+  end
+  fn press_form_fit (form: press_form, n: Int) -> Bool effects none do
+    form.ink = (form.ink add n) rem 43
+    form.plates = form.plates add 1
+    ret (form.width le form.height) and (form.ink gt 0)
+  end
+  fn press_form_match (form: press_form, n: Int) -> Int effects none do
+    form.ink = form.ink add n
+    ret match form { press_form { width: w, height: _, ink: _, plates: _, ready: true } -> w add n, press_form { width: _, height: h, ink: _, plates: _, ready: false } -> h, _ -> 0 }
+  end
+  fn press_form_text (form: press_form, n: Int) -> Text effects none do
+    form.width = form.width add n
+    ret if form.ready then "inked" else "plain"
+  end
+  fn press_form_pair (a: press_form, b: press_form) -> press_form effects none do
+    a.width = a.width add b.width
+    a.height = a.height sub b.height
+    a.ink = a.ink mul 2
+    a.plates = a.plates add 1
+    a.ready = a.ready or b.ready
+    ret { width: a.width, height: a.height, ink: a.ink, plates: a.plates, ready: a.ready }
+  end
+  fn press_form_tuple (form: press_form) -> (Int, Int) effects none do
+    form.plates = form.plates add 2
+    form.ink = form.ink div 2
+    ret (form.width, form.ink)
+  end
+  fn press_form_const (n: Int) -> press_form effects none do
+    n = n rem (press_width add press_height)
+    n = n add 2
+    ret { width: press_width, height: press_height, ink: n, plates: 3, ready: n lt press_width }
+  end
+  fn press_feed_text (f: press_feed, n: Int) -> Text effects none do
+    n = n add 3
+    ret match f { sheet(x) -> if x gt n then "clean-sheet" else "sheet", roll -> "roll", jam(x, _) -> "jam" }
+  end
+  fn press_feed_flag (f: press_feed, form: press_form) -> Bool effects none do
+    form.plates = form.plates add 1
+    ret match f { sheet(_) -> form.ready, roll -> form.ink gt 0, jam(_, _) -> false }
+  end
+  fn press_feed_dispatch (f: press_feed, n: Int) -> Int effects none do
+    n = n add 4
+    n = n rem 29
+    ret dispatch press_feed_code(f, n)
+  end
+  fn press_cap_use (form: press_form, grant permit: press_plate_cap, n: Int) -> Int effects io do
+    form.plates = form.plates add n
+    form.ink = form.ink sub 1
+    n = n rem 17
+    ret form.plates add n
+  end
+  fn press_cap_read (form: press_form, grant permit: press_ink_cap) -> Int effects io do
+    form.ready = form.ready or (form.ink gt 2)
+    form.ink = form.ink rem 31
+    ret form.width add form.ink
+  end
+  fn press_cb_ink (f: fn (Int) -> Int, form: press_form) -> Int effects none do
+    form.ink = form.ink add 3
+    form.width = form.width sub 1
+    ret f(form.ink add form.width)
+  end
+  fn press_scope_cut (a: Int, b: Int) -> Int effects none do
+    scope press_cut_s do
+      a = a add b
+      b = b mul 2
+      a = a sub b
+    end
+    b = b rem 13
+    ret a add b
+  end
+  fn press_if_edge (n: Int, m: Int) -> Int effects none do
+    n = if n gt 60 then 60 else n
+    m = m add 2
+    n = n sub m
+    ret if n lt 0 then 0 else n
+  end
+  fn press_slice_count (items: slice press_form, n: Int) -> Int effects none do
+    n = n add 6
+    n = n rem 41
+    ret n sub 1
+  end
+  fn press_array_count (items: array press_form 5, n: Int) -> Int effects none do
+    n = n add 5
+    n = n mul 2
+    ret n
+  end
+  fn press_form_tilt (form: press_form, n: Int) -> press_form effects none do
+    form.width = form.width add n
+    form.height = form.height sub n
+    form.ink = form.ink mul 2
+    form.plates = form.plates rem 9
+    form.ready = form.width gt 3
+    ret form
+  end
+  fn press_form_dry (form: press_form, n: Int) -> Int effects none do
+    form.ink = form.ink sub n
+    n = n add form.height
+    form.plates = form.plates add 1
+    form.ready = form.ready and (n gt 0)
+    ret n div 2
+  end
+  fn press_form_label (n: Int, m: Int) -> Text effects none do
+    n = n add m
+    m = m rem 3
+    ret match m { 0 -> "galley", 1 -> "proof", _ -> "press" }
+  end
+  fn press_form_guard (form: press_form, n: Int) -> Bool effects none do
+    n = (n add 2) rem 17
+    form.width = form.width add n
+    form.height = form.height sub n
+    ret (form.width gt 0) and (form.height ge 0)
+  end
+  fn press_feed_roll (f: press_feed, n: Int) -> Int effects none do
+    n = n add 2
+    ret match f { sheet(x) -> x add n, roll -> n, jam(_, _) -> n sub 3 }
+  end
+  fn press_feed_guard (f: press_feed, ok: Bool) -> Bool effects none do
+    ok = ok and true
+    ret match f { sheet(_) -> ok, roll -> true, jam(_, _) -> false }
+  end
+  fn press_scope_fold (a: Int, b: Int, c: Int) -> Int effects none do
+    scope press_fold_s do
+      a = a add b
+      scope press_fold_t do
+        b = b mul c
+      end
+      a = a sub b
+    end
+    c = c rem 11
+    ret a add c
+  end
+  fn press_const_edge (n: Int, m: Int) -> Int effects none do
+    n = n rem press_height
+    m = m add press_width
+    m = if m gt press_height then press_height else m
+    ret m sub n
+  end
+  fn press_form_resize (form: press_form, n: Int, m: Int) -> press_form effects none do
+    form.width = form.width add n
+    form.height = form.height add m
+    n = n rem 13
+    form.ink = form.ink sub n
+    form.ready = form.ready and form.ink
+    ret form
+  end
+  fn press_form_check (form: press_form, n: Int) -> Bool effects none do
+    n = n mul 2
+    form.plates = form.plates add 1
+    n = n rem 21
+    form.ink = form.ink add n
+    ret (form.ink gt 0) and (form.width le form.height)
+  end
+end

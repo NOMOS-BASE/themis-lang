@@ -1,0 +1,84 @@
+module fleet id "themis.fleet.dispatch" generation 2 aliasing tree_borrows do
+  record manifest [t] { tag: Text, payload: t }
+  record span { low: Int, high: Int }
+  enum decode_fault { eof, bad_symbol(Int), overflow(Int, Int) }
+  enum table_fault { missing, capacity(Int), busy }
+  enum app_fault { decode_failed(decode_fault), table_failed(table_fault), internal(Int) }
+  capability read_cap
+  capability write_cap
+  grant read_cap at boundary gateway
+  grant write_cap at boundary gateway
+  const retry_limit: Int = 3 budget 64
+  const page_size: Int = 64 budget 64
+  trait codec [t] do
+    fn encode (item: t) -> Int effects none
+    fn size () -> Int effects none
+  end
+  impl [t] codec for t do
+    fn encode (item: t) -> Int effects none do
+      ret 0
+    end
+    fn size () -> Int effects none do
+      ret page_size
+    end
+  end
+  fn decode_to_app (code: decode_fault) -> app_fault effects none do
+    ret match code { eof -> decode_failed(eof), bad_symbol(p) -> decode_failed(bad_symbol(p)), overflow(a, b) -> internal(a add b) }
+  end
+  fn table_to_app (code: table_fault) -> app_fault effects none do
+    ret match code { missing -> table_failed(missing), capacity(n) -> table_failed(capacity(n)), busy -> internal(retry_limit) }
+  end
+  fn wrap_table (code: table_fault) -> app_fault effects none do
+    ret table_to_app(code)
+  end
+  fn code_to_app (code: Int) -> app_fault effects none do
+    ret if code eq 0 then decode_failed(eof) else internal(code)
+  end
+  fn fault_class (e: app_fault) -> Int effects none do
+    ret match e { decode_failed(p) -> 1, table_failed(s) -> 2, internal(n) -> n }
+  end
+  fn is_retryable (e: app_fault) -> Bool effects none do
+    ret match e { decode_failed(p) -> false, table_failed(s) -> true, internal(n) -> n lt retry_limit }
+  end
+  fn alloc_arena (allocator arena: Allocator) -> span effects io do
+    region scratch alloc arena do
+      let p: span = { low: 1, high: 2 }
+      let b: borrow scratch span = borrow scratch p
+      ret p
+    end
+  end
+  fn alloc_heap (allocator heap: Allocator) -> span effects heap do
+    region buffer alloc heap do
+      let p: span = { low: 3, high: 4 }
+      let b: borrow buffer mut span = borrow buffer mut p
+      ret p
+    end
+  end
+  fn update_counter (cell: atomic Int) -> Int effects state do
+    store seq cell 1
+    cas seq cell 3 4
+    ret cell
+  end
+  fn consume_lease (move lease: linear Int) -> Unit effects io do
+    let h: linear Int = move lease
+    ret unit
+  end
+  fn probe_gate (target: Int) -> Int effects none do
+    scope gate do
+      load seq target
+      store relaxed target (target add 1)
+      cas seq target 0 1
+    end
+    ret target
+  end
+  fn bounds () -> (Int, Int) effects none do
+    ret (1, 100)
+  end
+  export version 2 fn route (code: Int) -> app_fault effects io do
+    load "themis.fleet.ext"
+    ret dispatch code_to_app(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload fleet_ext
+    ret unit
+  end

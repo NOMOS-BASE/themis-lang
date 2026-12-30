@@ -1,0 +1,206 @@
+module dyelib id "themis.dye.store" generation 2 aliasing tree_borrows do
+  record dye_recipe { code: Int, hue: Int, tone: Int, fixed: Bool }
+  record dye_vial { tag: Text, drops: Int }
+  enum dye_grade { fine(Int), plain, ruined(Text) }
+  capability dye_store_cap
+  grant dye_store_cap at boundary dye_vault_bnd
+  const dye_cap: Int = 48 budget 60
+  trait dye_gauge [t] do
+    fn dye_measure (v: t) -> Int effects none
+  end
+  impl [t] dye_gauge for dye_recipe do
+    fn dye_measure (v: dye_recipe) -> Int effects none do
+      v.hue = (v.hue add v.tone) rem dye_cap
+      v.tone = v.tone add 1
+      ret v.hue add v.tone
+    end
+  end
+  export version 2 fn dye_make (code: Int, hue: Int, tone: Int, fixed: Bool) -> dye_recipe effects none do
+    code = if code lt 0 then 0 else code
+    hue = if hue gt dye_cap then dye_cap else hue
+    tone = tone rem 32
+    ret { code: code, hue: hue, tone: tone, fixed: fixed }
+  end
+  export version 2 fn dye_mix (r: dye_recipe, drops: Int) -> dye_recipe effects none do
+    drops = if drops lt 0 then 0 else drops
+    r.hue = r.hue add drops
+    r.tone = r.tone sub (drops div 2)
+    r.fixed = drops lt dye_cap
+    r.code = r.code add 1
+    ret r
+  end
+  export version 1 fn dye_rank (g: dye_grade) -> Int effects none do
+    g = g
+    ret match g { fine(x) -> x add 1, plain -> 0, ruined(_) -> 0 sub 1 }
+  end
+  export version 1 fn dye_total (items: array dye_recipe 6, seed: Int) -> Int effects none do
+    scope fold_dye do
+      seed = seed add 2
+      seed = seed mul 3
+      seed = seed sub 1
+    end
+    seed = seed rem dye_cap
+    ret seed
+  end
+  fn dye_tag (v: dye_vial) -> Text effects none do
+    v.drops = v.drops add 1
+    ret v.tag
+  end
+  fn dye_drops (v: dye_vial, n: Int) -> Int effects none do
+    n = if n lt 0 then 0 else n
+    v.drops = v.drops add n
+    n = v.drops rem dye_cap
+    ret n
+  end
+  fn dye_vial_mix (v: dye_vial, n: Int) -> dye_vial effects none do
+    v.drops = v.drops add n
+    v.drops = v.drops sub 3
+    v.drops = if v.drops gt dye_cap then dye_cap else v.drops
+    ret v
+  end
+  fn dye_recipe_zero () -> dye_recipe effects none do
+    ret { code: 0, hue: 0, tone: 0, fixed: false }
+  end
+  fn dye_recipe_fix (r: dye_recipe) -> dye_recipe effects none do
+    r.fixed = true
+    r.hue = r.hue rem dye_cap
+    r.tone = r.tone add 4
+    r.code = r.code add r.tone
+    ret r
+  end
+  fn dye_limit_pick (n: Int) -> Int effects none do
+    n = if n gt dye_cap then dye_cap else n
+    n = if n lt 0 then 0 else n
+    n = n add 1
+    ret n
+  end
+  fn dye_grade_text (g: dye_grade) -> Text effects none do
+    g = g
+    ret match g { fine(x) -> "fine", plain -> "plain", ruined(m) -> "ruined" }
+  end
+  fn dye_recipe_score (r: dye_recipe, w: Int) -> Int effects none do
+    w = w add r.tone
+    r.hue = r.hue add w
+    w = r.hue mul 2
+    w = w sub r.tone
+    ret w
+  end
+  fn dye_recipe_gate (r: dye_recipe, n: Int) -> Bool effects none do
+    r.fixed = r.fixed and (n gt 0)
+    n = n sub r.hue
+    ret r.fixed or (n gt 5)
+  end
+  fn dye_pair_recipe (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add b
+    b = a sub (b mul 2)
+    ret (a, b)
+  end
+  fn dye_call_mix (r: dye_recipe, n: Int) -> dye_recipe effects none do
+    n = n add 2
+    r.hue = r.hue add n
+    ret dispatch dye_mix(r, n)
+  end
+  fn dye_if_grade (n: Int) -> Int effects none do
+    n = if n lt 0 then 0 else (if n gt dye_cap then dye_cap else n)
+    n = n add 3
+    ret if n gt 20 then (n sub 20) else n
+  end
+  fn dye_cb_apply (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    x = f(x mul 2)
+    x = x add 1
+    ret f(x)
+  end
+  fn dye_fold_scope (a: Int, b: Int) -> Int effects none do
+    scope dye_s1 do
+      a = a add b
+      b = b mul 2
+      a = a sub 1
+    end
+    a = a sub b
+    ret a add b
+  end
+  fn dye_grade_count (g: dye_grade, base: Int) -> Int effects none do
+    base = base add 1
+    ret base add match g { fine(x) -> x, plain -> 0, ruined(_) -> 2 }
+  end
+  fn dye_build_vial (tag: Text, drops: Int) -> dye_vial effects none do
+    drops = (drops add 5) rem dye_cap
+    tag = if drops gt 10 then "big" else "small"
+    ret { tag: tag, drops: drops }
+  end
+  fn dye_recipe_shift (r: dye_recipe, n: Int) -> dye_recipe effects none do
+    r.tone = r.tone add n
+    r.hue = if r.hue gt dye_cap then dye_cap else r.hue
+    r.code = r.code sub n
+    ret r
+  end
+  fn dye_store_probe (v: dye_vial) -> dye_vial effects io do
+    load "themis.dye.store"
+    v.drops = v.drops add 4
+    v.tag = "loaded"
+    unload dye_vial
+    ret v
+  end
+  fn dye_steep (r: dye_recipe, n: Int) -> dye_recipe effects none do
+    r.hue = r.hue add n
+    r.tone = r.tone sub n
+    n = (n add 7) rem dye_cap
+    r.code = r.code add n
+    r.fixed = r.hue gt 4
+    ret r
+  end
+  fn dye_strain (v: dye_vial, k: Int) -> Int effects none do
+    v.drops = v.drops sub k
+    k = k mul 3
+    v.drops = if v.drops lt 0 then 0 else v.drops
+    k = k add v.drops
+    k = k rem 29
+    ret k add 1
+  end
+  fn dye_swatch (a: Int, b: Int, c: Int) -> (Int, Int) effects none do
+    a = a add b
+    b = b mul c
+    c = a sub b
+    a = a rem 23
+    b = if b lt 0 then 0 else b
+    ret (a, c)
+  end
+  fn dye_swatch_grade (g: dye_grade, n: Int) -> Text effects none do
+    n = n add 4
+    n = n rem 11
+    n = n mul 2
+    ret match g { fine(x) -> if x gt n then "deep" else "light", plain -> "flat", ruined(m) -> "bad" }
+  end
+  fn dye_fix_all (r: dye_recipe, v: dye_vial) -> dye_recipe effects none do
+    r.hue = r.hue add v.drops
+    r.tone = r.tone mul 2
+    r.fixed = r.fixed and (r.hue gt 1)
+    v.drops = v.drops rem 13
+    r.code = r.code sub 1
+    r.hue = if r.hue gt dye_cap then dye_cap else r.hue
+    ret r
+  end
+  fn dye_dip_check (v: dye_vial, limit: Int) -> Bool effects none do
+    limit = if limit gt dye_cap then dye_cap else limit
+    v.drops = v.drops add 3
+    v.drops = v.drops sub (limit div 4)
+    v.tag = if v.drops gt limit then "over" else "under"
+    limit = limit sub v.drops
+    ret limit gt 0
+  end
+  fn dye_wash (r: dye_recipe) -> dye_recipe effects io do
+    load "themis.dye.store"
+    r.tone = 0
+    r.hue = r.hue div 2
+    r.fixed = false
+    r.code = r.code add 2
+    unload dye_recipe
+    ret r
+  end
+  fn dye_cap_report (n: Int, ok: Bool) -> dye_recipe effects none do
+    n = n add 6
+    n = n rem dye_cap
+    ok = ok and (n gt 0)
+    ret { code: n, hue: n div 2, tone: 3, fixed: ok }
+  end
+end

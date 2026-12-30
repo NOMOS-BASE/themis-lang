@@ -1,0 +1,29 @@
+module energy id "themis.energy.bill" generation 3 aliasing tree_borrows do
+  record meter { meter_no: Int, start: Int, finish: Int }
+  enum tariff { flat, tiered(Int), peak }
+  const unit_rate: Int = 7 budget 120
+  fn consumed (m: meter) -> Int effects none do
+    ret match m { meter { meter_no: _, start: s, finish: f } -> f sub s }
+  end
+  fn tariff_factor (t: tariff) -> Int effects none do
+    ret match t { flat -> 1, tiered(step) -> 1 add step, peak -> 3 }
+  end
+  export version 1 fn charge (move m: meter, t: tariff) -> Int effects none do
+    let u: Int = consumed(m)
+    let f: Int = tariff_factor(t)
+    ret u mul unit_rate mul f
+  end
+  fn settle (cell: atomic Int) -> Int effects state do
+    store seq cell 1
+    cas seq cell 3 4
+    ret cell
+  end
+  fn scratch_reserve () -> Int effects heap do
+    region b5 alloc arena do
+      let a: Int = 4
+      let b: Int = 7
+      let p: borrow b5 Int = borrow b5 a
+      ret a add b
+    end
+  end
+end

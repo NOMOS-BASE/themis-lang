@@ -1,0 +1,10 @@
+module sale id "themis.sale.order" generation 1 aliasing tree_borrows do
+  const discount: Int = 10 budget 32
+  record order { qty: Int, price: Int }
+  fn subtotal (o: order) -> Int effects none do
+    ret match o { order { qty: q, price: p } -> q mul p }
+  end
+  fn payable (o: order) -> Int effects none do
+    ret if subtotal(o) gt 100 then subtotal(o) sub discount else subtotal(o)
+  end
+end

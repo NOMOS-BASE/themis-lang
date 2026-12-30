@@ -1,0 +1,74 @@
+module billing id "themis.billing.engine" generation 3 aliasing tree_borrows do
+  record total { net: Int, tax: Int }
+  record invoice { qty: Int, price: Int }
+  enum fee_error { empty, invalid(Int), capped(Int, Int) }
+  enum tax_error { unknown(Int), exempt }
+  enum billing_error { fee_failed(fee_error), tax_failed(tax_error), system(Int) }
+  capability billing_read
+  capability billing_write
+  grant billing_read at boundary desk
+  grant billing_write at boundary desk
+  const base_rate: Int = 7 budget 64
+  const tax_limit: Int = 90 budget 128
+  trait formatter [t] do
+    fn render (item: t) -> Int effects none
+    fn basis () -> Int effects none
+  end
+  impl [t] formatter for t do
+    fn render (item: t) -> Int effects none do
+      ret 0
+    end
+    fn basis () -> Int effects none do
+      ret base_rate
+    end
+  end
+  fn fee_to_billing (code: fee_error) -> billing_error effects none do
+    ret match code { empty -> fee_failed(empty), invalid(n) -> fee_failed(invalid(n)), capped(a, b) -> system(a add b) }
+  end
+  fn tax_to_billing (code: tax_error) -> billing_error effects none do
+    ret match code { unknown(n) -> tax_failed(unknown(n)), exempt -> system(tax_limit) }
+  end
+  fn wrap_fee (code: fee_error) -> billing_error effects none do
+    ret fee_to_billing(code)
+  end
+  fn code_to_billing (code: Int) -> billing_error effects none do
+    ret if code eq 0 then fee_failed(empty) else system(code)
+  end
+  fn class_code (e: billing_error) -> Int effects none do
+    ret match e { fee_failed(p) -> 1, tax_failed(s) -> 2, system(n) -> n }
+  end
+  fn is_waivable (e: billing_error) -> Bool effects none do
+    ret match e { fee_failed(p) -> true, tax_failed(s) -> false, system(n) -> n lt tax_limit }
+  end
+  fn allocate_quote (allocator arena: Allocator) -> total effects io do
+    region quote alloc arena do
+      let p: total = { net: 11, tax: 12 }
+      let b: borrow quote total = borrow quote p
+      ret p
+    end
+  end
+  fn allocate_ledger (allocator heap: Allocator) -> total effects heap do
+    region ledger alloc heap do
+      let p: total = { net: 13, tax: 14 }
+      let b: borrow ledger mut total = borrow ledger mut p
+      ret p
+    end
+  end
+  fn advance_epoch (cell: atomic Int) -> Int effects state do
+    store seq cell 1
+    cas seq cell 2 3
+    ret cell
+  end
+  fn burn_voucher (move tok: linear Int) -> Unit effects io do
+    let h: linear Int = move tok
+    ret unit
+  end
+  export version 1 fn issue (code: Int) -> billing_error effects io do
+    load "themis.billing.ext"
+    ret dispatch code_to_billing(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload billing_ext
+    ret unit
+  end
+end

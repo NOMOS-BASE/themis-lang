@@ -1,0 +1,5 @@
+module probe id "probe.cas" generation 1 aliasing tree_borrows do
+  fn f (h: Int) -> Int effects none do
+    cas seq h 0 1 add 2
+  end
+end

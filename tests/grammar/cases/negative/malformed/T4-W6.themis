@@ -1,0 +1,196 @@
+module pressmain id "themis.press.run" generation 9 aliasing tree_borrows do
+  capability press_run_cap
+  grant press_run_cap at boundary press_line_bnd
+  record press_job { order: Int, pages: Int, passed: Int, done: Bool }
+  export version 3 fn press_boot (seed: Int) -> Int effects io, state do
+    load "themis.press.type"
+    scope press_boot_s do
+      seed = seed add press_width
+      seed = seed rem 53
+    end
+    seed = seed add 1
+    seed = seed rem 47
+    ret seed add 2
+  end
+  export version 2 fn press_print (move batch: linear Int, grant permit: press_plate_cap) -> press_job effects io, heap do
+    load "themis.press.type"
+    scope press_print_s do
+      batch = batch add 6
+      batch = batch mul 2
+    end
+    ret { order: batch, pages: batch div 2, passed: 0, done: batch gt 0 }
+  end
+  fn press_job_zero () -> press_job effects none do
+    ret { order: 0, pages: 0, passed: 0, done: false }
+  end
+  fn press_job_make (order: Int, pages: Int) -> press_job effects none do
+    order = (order add 1) rem 47
+    pages = pages add 4
+    ret { order: order, pages: pages, passed: 0, done: pages gt 6 }
+  end
+  fn press_job_step (j: press_job, n: Int) -> press_job effects none do
+    j.pages = j.pages add n
+    j.passed = j.passed add 1
+    j.order = j.order sub 1
+    j.done = j.passed gt 3
+    n = n rem 11
+    ret j
+  end
+  fn press_job_text (j: press_job, n: Int) -> Text effects none do
+    j.passed = j.passed add n
+    ret if j.done and (j.pages gt 0) then "done" else "pending"
+  end
+  fn press_job_match (j: press_job, n: Int) -> Int effects none do
+    j.pages = j.pages add n
+    ret match j { press_job { order: o, pages: _, passed: _, done: true } -> o add n, press_job { order: _, pages: p, passed: _, done: false } -> p, _ -> 0 }
+  end
+  fn press_job_pair (a: press_job, b: press_job) -> (Int, Bool) effects none do
+    a.pages = a.pages add b.pages
+    b.passed = b.passed add 2
+    a.done = a.done and b.done
+    ret (a.pages, a.done)
+  end
+  fn press_job_merge (a: press_job, b: press_job) -> press_job effects none do
+    a.order = a.order add b.order
+    a.pages = a.pages add b.pages
+    a.passed = a.passed add b.passed
+    b.order = b.order rem 19
+    ret a
+  end
+  fn press_job_guard (j: press_job, n: Int, ok: Bool) -> Bool effects none do
+    j.pages = j.pages sub n
+    n = n add 3
+    ok = ok and (j.pages gt 0)
+    ret ok
+  end
+  fn press_job_dispatch (form: press_form, n: Int) -> Int effects none do
+    form.ink = form.ink add n
+    n = n rem 9
+    ret dispatch press_form_chain(form, n) add n
+  end
+  fn press_job_scope (a: Int, b: Int) -> Int effects none do
+    scope press_job_s do
+      a = a add 5
+      scope press_job_t do
+        b = b mul 3
+      end
+      a = a sub b
+    end
+    b = b rem 17
+    ret a add 2
+  end
+  fn press_job_edge (n: Int) -> Int effects none do
+    n = n rem 13
+    n = n add 4
+    n = if n gt 30 then 30 else n
+    ret n sub 1
+  end
+  fn press_job_flag (n: Int, flag: Bool) -> Bool effects none do
+    n = n mul 2
+    n = n rem 7
+    flag = flag and (n gt 1)
+    ret flag or (n eq 0)
+  end
+  fn press_job_cb (f: fn (Int) -> Int, n: Int) -> Int effects none do
+    n = f(n)
+    n = n add 2
+    n = f(n)
+    ret n add 1
+  end
+  fn press_job_const (n: Int) -> Int effects none do
+    n = n rem press_height
+    n = n add press_width
+    ret n sub 2
+  end
+  fn press_job_tuple (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add b
+    b = b mul 2
+    a = a rem 23
+    ret (a, b)
+  end
+  fn press_job_alert (j: press_job) -> Bool effects none do
+    j.passed = j.passed add 1
+    j.done = j.passed gt j.pages
+    ret j.done or (j.pages lt 0)
+  end
+  fn press_job_recount (j: press_job, n: Int) -> press_job effects none do
+    j.pages = j.pages rem 37
+    j.order = j.order add n
+    j.passed = j.pages div 3
+    j.done = j.passed eq 0
+    ret j
+  end
+  fn press_job_loop (n: Int, m: Int) -> Int effects none do
+    n = n add m
+    m = m sub 1
+    n = n rem 29
+    m = m add n
+    ret m sub 2
+  end
+  fn press_line_mark (n: Int, m: Int) -> Int effects none do
+    n = n add 3
+    m = m mul 4
+    n = n rem 19
+    m = m sub n
+    ret n add m
+  end
+  fn press_line_tag (n: Int) -> Text effects none do
+    n = n rem 4
+    ret match n { 0 -> "proof", 1 -> "run", _ -> "stop" }
+  end
+  fn press_line_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 2
+    n = n rem 13
+    ok = ok and (n gt 1)
+    ret ok
+  end
+  fn press_line_scope (a: Int, b: Int) -> Int effects none do
+    scope press_line_s do
+      a = a add b
+      b = b sub 2
+    end
+    a = a mul 2
+    ret a add b
+  end
+  fn press_line_tilt (n: Int, m: Int) -> Int effects none do
+    n = n add 6
+    m = m sub 2
+    n = n rem 23
+    m = m add n
+    ret m sub n
+  end
+  fn press_line_ctrl (n: Int, ok: Bool) -> Bool effects none do
+    n = n mul 3
+    n = n rem 17
+    ok = ok and (n gt 5)
+    ret ok or (n eq 0)
+  end
+  fn press_line_seq (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add b
+    b = b mul 2
+    a = a rem 29
+    ret (a, b)
+  end
+  fn press_line_cap (permit: press_run_cap, n: Int) -> Int effects io do
+    n = n add 3
+    n = n rem 13
+    ret n add press_width
+  end
+  fn press_line_resize (n: Int, m: Int) -> Int effects none do
+    n = n add 4
+    m = m sub 3
+    n = n mul 2
+    m = m rem 19
+    ret n add m
+  end
+  fn press_line_check (n: Int, m: Int) -> Bool effects none do
+    n = n add m
+    m = m rem 13
+    n = n sub 2
+    ret (n gt 0) and (m lt 9)
+  end
+  fn press_line_pick (n: Int, m: Int) -> Int effects none do
+    n = n add 2
+    m = m mul 3
+    ret if n gt m then n else m
+  end

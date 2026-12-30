@@ -1,0 +1,8 @@
+module calc id "themis.calc.core" generation 1 aliasing tree_borrows do
+  record pair { left: Int, right: Int }
+  fn add_pair (p: pair) -> Int effects none do
+    ret match p { pair { left: l, right: r } -> l add r }
+  end
+  fn negate (n: Int) -> Int effects none do
+    ret 0 sub n
+  end

@@ -1,0 +1,13 @@
+== build ==
+== corpus sha256 (sha256 of the sorted per-file sha256 manifest) ==
+corpus_manifest_sha256=7f02fa46ed1754a5be5d09cf0ffa9dd813ea258dd2a6d265ee25f767d1d5e4ba
+== seed 1337 ==
+corpus full_tasks=96 pilot_tasks=12 samples=4 modules=139 bytes=456190
+
+thread '<unknown>' (30118992) has overflowed its stack
+fatal runtime error: stack overflow, aborting
+tests/grammar/fuzz/fuzz.sh: line 37: 27320 Abort trap: 6           timeout "$WALL_TIMEOUT" "$BIN" --seed "$seed" --seconds "$SECONDS_PER_SEED" $extra --fail-dir "$FAIL_DIR"
+seed 1337 FAILED rc=134
+seed=1337 input_index=161 name=1337-160m9 bytes=12691
+trigger saved: /Users/tuanle/codes/themis-lang/tests/grammar/fuzz/failures/current.bin
+RESULT: FAIL (rc=134)

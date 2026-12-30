@@ -1,0 +1,194 @@
+module parcelmain id "themis.parcel.route" generation 8 aliasing tree_borrows do
+  capability parcel_route_cap
+  grant parcel_route_cap at boundary parcel_sort_bnd
+  record parcel_journey { cart: Int, stops: Int, done: Bool }
+  enum parcel_stage { picked(Int), transit, delivered(Text) }
+  export version 3 fn parcel_boot (seed: Int) -> Int effects io, state do
+    load "themis.parcel.hub"
+    scope parcel_boot_s do
+      seed = seed add 2
+      seed = seed mul 3
+    end
+    seed = seed rem 43
+    ret dispatch parcel_limit_use(seed)
+  end
+  export version 2 fn parcel_dispatch (move batch: linear Int, grant permit: parcel_label_cap) -> parcel_journey effects io, state do
+    load "themis.parcel.hub"
+    scope parcel_dispatch_s do
+      batch = batch add 4
+      batch = batch mul 2
+    end
+    batch = batch rem 37
+    ret { cart: batch, stops: batch div 3, done: batch gt 0 }
+  end
+  fn parcel_score (weight: Int, zone: Int) -> Int effects none do
+    weight = weight mul 3
+    zone = zone add 7
+    weight = weight add zone
+    ret weight add zone
+  end
+  fn parcel_zone_label (n: Int) -> Text effects none do
+    ret if n gt 60 then "far" else (if n gt 20 then "mid" else "near")
+  end
+  fn parcel_fee (n: Int) -> Int effects none do
+    n = n add 9
+    ret n mul 2
+  end
+  fn parcel_journey_zero () -> parcel_journey effects none do
+    ret { cart: 0, stops: 0, done: false }
+  end
+  fn parcel_journey_make (cart: Int, stops: Int) -> parcel_journey effects none do
+    cart = (cart add 1) rem 29
+    stops = stops add 2
+    ret { cart: cart, stops: stops, done: stops gt 3 }
+  end
+  fn parcel_journey_step (j: parcel_journey, n: Int) -> parcel_journey effects none do
+    j.cart = j.cart add n
+    j.stops = j.stops sub n
+    j.done = j.done or (j.cart gt 15)
+    n = n rem 9
+    ret j
+  end
+  fn parcel_journey_text (j: parcel_journey, n: Int) -> Text effects none do
+    j.stops = j.stops add n
+    ret if j.done then "arrived" else "moving"
+  end
+  fn parcel_stage_text (st: parcel_stage, n: Int) -> Text effects none do
+    n = n add 2
+    ret match st { picked(x) -> if x gt n then "picked-now" else "picked", transit -> "transit", delivered(_) -> "delivered" }
+  end
+  fn parcel_stage_code (st: parcel_stage, n: Int) -> Int effects none do
+    n = n add 3
+    ret n add match st { picked(x) -> x, transit -> 4, delivered(_) -> 8 }
+  end
+  fn parcel_journey_match (j: parcel_journey, n: Int) -> Int effects none do
+    j.cart = j.cart add n
+    ret match j { parcel_journey { cart: c, stops: _, done: true } -> c add n, parcel_journey { cart: _, stops: s, done: false } -> s, _ -> 0 }
+  end
+  fn parcel_journey_pair (a: parcel_journey, b: parcel_journey) -> (Int, Bool) effects none do
+    a.cart = a.cart add b.cart
+    b.stops = b.stops sub 2
+    a.done = a.done and b.done
+    ret (a.cart, a.done)
+  end
+  fn parcel_journey_merge (a: parcel_journey, b: parcel_journey) -> parcel_journey effects none do
+    a.cart = a.cart add b.cart
+    a.stops = a.stops add b.stops
+    b.cart = b.cart rem 19
+    ret a
+  end
+  fn parcel_journey_guard (j: parcel_journey, n: Int, ok: Bool) -> Bool effects none do
+    j.stops = j.stops sub n
+    n = n add 2
+    ok = ok and (j.stops gt 0)
+    ret ok
+  end
+  fn parcel_journey_dispatch (j: parcel_journey, n: Int) -> Int effects none do
+    j.cart = j.cart add n
+    n = n rem 7
+    ret dispatch parcel_limit_use(j.cart) add n
+  end
+  fn parcel_journey_edge (n: Int) -> Int effects none do
+    n = if n gt 40 then 40 else n
+    n = n add 3
+    ret n sub 1
+  end
+  fn parcel_journey_flag (n: Int, flag: Bool) -> Bool effects none do
+    n = n mul 2
+    n = n rem 11
+    flag = flag and (n gt 2)
+    ret flag
+  end
+  fn parcel_journey_cb (f: fn (Int) -> Int, n: Int) -> Int effects none do
+    n = f(n)
+    n = n add 2
+    ret f(n)
+  end
+  fn parcel_journey_const (n: Int) -> Int effects none do
+    n = n rem parcel_limit
+    n = n add 6
+    ret n
+  end
+  fn parcel_journey_tuple (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add b
+    b = b mul 3
+    ret (a, b)
+  end
+  fn parcel_journey_alert (j: parcel_journey) -> Bool effects none do
+    j.stops = j.stops add 2
+    j.done = j.stops gt 5
+    ret j.done or (j.cart lt 0)
+  end
+  fn parcel_journey_recount (j: parcel_journey, n: Int) -> parcel_journey effects none do
+    j.stops = j.stops rem 23
+    j.cart = j.cart add n
+    j.done = j.stops eq 0
+    ret j
+  end
+  fn parcel_route_tag (n: Int, m: Int) -> Int effects none do
+    n = n add 3
+    m = m mul 2
+    n = n rem 17
+    ret n add m
+  end
+  fn parcel_route_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 2
+    n = n rem 13
+    ok = ok and (n gt 1)
+    ret ok
+  end
+  fn parcel_cart_load (j: parcel_journey, n: Int) -> parcel_journey effects none do
+    j.cart = j.cart add n
+    j.stops = j.stops add 2
+    j.done = j.cart gt 9
+    n = n rem 7
+    ret j
+  end
+  fn parcel_cart_label (n: Int) -> Text effects none do
+    n = n rem 4
+    ret match n { 0 -> "pick", 1 -> "move", _ -> "drop" }
+  end
+  fn parcel_cart_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 3
+    n = n rem 13
+    ok = ok and (n gt 2)
+    ret ok
+  end
+  fn parcel_cart_scope (a: Int, b: Int) -> Int effects none do
+    scope parcel_cart_s do
+      a = a add 3
+      b = b mul 2
+    end
+    a = a sub b
+    ret a add b
+  end
+  fn parcel_cart_tuple (a: Int, b: Int) -> (Int, Bool) effects none do
+    a = a add 2
+    b = b sub 1
+    ret (a, a gt b)
+  end
+  fn parcel_cart_merge (a: parcel_journey, b: parcel_journey) -> parcel_journey effects none do
+    a.cart = a.cart add b.cart
+    a.stops = a.stops add b.stops
+    b.stops = b.stops rem 11
+    ret a
+  end
+  fn parcel_cart_stage (st: parcel_stage, n: Int) -> Int effects none do
+    n = n mul 3
+    n = n add 2
+    ret match st { picked(x) -> x add n, transit -> n, delivered(_) -> 3 }
+  end
+  fn parcel_cart_tally (n: Int, m: Int) -> Int effects none do
+    n = n add 4
+    m = m mul 3
+    n = n sub m
+    m = m rem 19
+    n = n add m
+    ret n add 1
+  end
+  fn parcel_cart_spare (n: Int, flag: Bool) -> Bool effects none do
+    n = n add 2
+    n = n rem 9
+    flag = flag and (n gt 1)
+    ret flag
+  end

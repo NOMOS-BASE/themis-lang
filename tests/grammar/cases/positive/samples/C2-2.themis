@@ -1,0 +1,10 @@
+module A id "a" generation 1 aliasing tree_borrows do
+  fn f () -> Unit effects none do
+    let r = { x: 1 }
+    let a = atomic(0)
+    let v = load seq a
+    let t = (1, 2)
+    let b = not true and false or true
+    ret unit
+  end
+end

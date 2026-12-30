@@ -1,0 +1,77 @@
+module meter id "themis.meter.usage" generation 1 aliasing tree_borrows do
+  record reading { first: Int, second: Int }
+  record sample { tick: Int, value: Int }
+  enum meter_error { zero, spike(Int), stale }
+  enum clock_error { drift(Int), frozen }
+  enum meter_failure { meter_failed(meter_error), clock_failed(clock_error), internal(Int) }
+  capability meter_read
+  capability meter_write
+  grant meter_read at boundary probe
+  grant meter_write at boundary probe
+  const limit: Int = 18 budget 64
+  const period: Int = 30 budget 64
+  trait gauge [t] do
+    fn scale (item: t) -> Int effects none
+    fn span () -> Int effects none
+  end
+  impl [t] gauge for t do
+    fn scale (item: t) -> Int effects none do
+      ret 0
+    end
+    fn span () -> Int effects none do
+      ret period
+    end
+  end
+  fn fault_error (n: Int) -> meter_failure effects none do
+    ret internal(n)
+  end
+  fn read_error_to_app (code: meter_error) -> meter_failure effects none do
+    ret match code { zero -> meter_failed(zero), spike(n) -> fault_error(n add 1), stale -> fault_error(limit) }
+  end
+  fn clock_to_app (code: clock_error) -> meter_failure effects none do
+    ret match code { drift(n) -> clock_failed(drift(n)), frozen -> internal(period) }
+  end
+  fn wrap_read (code: meter_error) -> meter_failure effects none do
+    ret read_error_to_app(code)
+  end
+  fn code_to_app (code: Int) -> meter_failure effects none do
+    ret if code eq 0 then meter_failed(zero) else internal(code)
+  end
+  fn error_class (e: meter_failure) -> Int effects none do
+    ret match e { meter_failed(p) -> 1, clock_failed(s) -> 2, internal(n) -> n }
+  end
+  fn is_retryable (e: meter_failure) -> Bool effects none do
+    ret match e { meter_failed(p) -> false, clock_failed(s) -> true, internal(n) -> n lt limit }
+  end
+  fn allocate_reading (allocator arena: Allocator) -> reading effects io do
+    region frame alloc arena do
+      let p: reading = { first: 71, second: 72 }
+      let b: borrow frame reading = borrow frame p
+      ret p
+    end
+  end
+  fn allocate_buffer (allocator heap: Allocator) -> reading effects heap do
+    region buffer alloc heap do
+      let p: reading = { first: 73, second: 74 }
+      let b: borrow buffer mut reading = borrow buffer mut p
+      ret p
+    end
+  end
+  fn bump_reading (cell: atomic Int) -> Int effects state do
+    store seq cell 1
+    cas seq cell 2 3
+    ret cell
+  end
+  fn drop_reading (move tok: linear Int) -> Unit effects io do
+    let h: linear Int = move tok
+    ret unit
+  end
+  export version 1 fn sample_usage (code: Int) -> meter_failure effects io do
+    load "themis.meter.ext"
+    ret dispatch code_to_app(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload meter_ext
+    ret unit
+  end
+end

@@ -1,0 +1,42 @@
+module payroll id "themis.hr.payroll" generation 2 aliasing tree_borrows do
+  record payslip { employee: Int, hours: Int, rate: Int }
+  enum band { junior, senior, principal(Int) }
+  capability payroll_cap
+  grant payroll_cap at boundary payroll
+  const overtime_limit: Int = 40 budget 100
+  trait pays [t] do
+    fn summary (item: t) -> Text effects none
+  end
+  impl [t] pays for t do
+    fn summary (item: t) -> Text effects none do
+      ret "payslip"
+    end
+  end
+  fn shift_hours (p: payslip) -> Int effects none do
+    ret match p { payslip { employee: _, hours: h, rate: _ } -> h }
+  end
+  fn gross (p: payslip) -> Int effects none do
+    ret match p { payslip { employee: _, hours: h, rate: r } -> h mul r }
+  end
+  fn band_bonus (b: band) -> Int effects none do
+    ret match b { junior -> 0, senior -> 50, principal(level) -> 100 add level }
+  end
+  fn overtime (hours: Int) -> Int effects none do
+    ret if hours gt overtime_limit then hours sub overtime_limit else 0
+  end
+  export version 1 fn net (move p: payslip, b: band) -> Int effects none do
+    let hours: Int = shift_hours(p)
+    let base: Int = gross(p)
+    let extra: Int = overtime(hours)
+    let bonus: Int = band_bonus(b)
+    ret base add extra add bonus
+  end
+  fn scratch_pool () -> Int effects heap do
+    region b4 alloc arena do
+      let a: Int = 6
+      let b: Int = 9
+      let p: borrow b4 Int = borrow b4 a
+      ret a add b
+    end
+  end
+end

@@ -1,0 +1,6 @@
+module bag id "themis.bag.count" generation 1 aliasing tree_borrows do
+  record bag { count, title: Text }
+  fn bag_size (b: bag) -> Int effects none do
+    ret match b { bag { count: n, title: _ } -> n }
+  end
+end

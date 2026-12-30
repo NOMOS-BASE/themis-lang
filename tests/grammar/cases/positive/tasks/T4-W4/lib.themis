@@ -1,0 +1,197 @@
+module museumlib id "themis.mus.catalog" generation 2 aliasing tree_borrows do
+  record mus_item { catalog: Int, era: Int, price: Int, fragile: Bool }
+  record mus_shelf { row: Int, depth: Int }
+  enum mus_cond { mint(Int), worn(Text), lost(Text), stored }
+  enum mus_grade { prime, second(Int), salvage(Text, Int) }
+  capability mus_archive_cap
+  grant mus_archive_cap at boundary mus_vault_bnd
+  const mus_era_max: Int = 1900 budget 25
+  export version 2 fn mus_register (catalog: Int, era: Int, price: Int, fragile: Bool) -> mus_item effects none do
+    catalog = if catalog lt 0 then 0 else catalog
+    era = if era gt mus_era_max then mus_era_max else era
+    price = (price add 7) rem 97
+    fragile = fragile or (era lt 1800)
+    ret { catalog: catalog, era: era, price: price, fragile: fragile }
+  end
+  export version 2 fn mus_appraise (it: mus_item, factor: Int) -> mus_item effects none do
+    factor = if factor lt 1 then 1 else factor
+    it.price = it.price mul factor
+    it.era = it.era sub 3
+    it.fragile = it.fragile or (factor gt 4)
+    ret it
+  end
+  export version 1 fn mus_grade_text (g: mus_grade, n: Int) -> Text effects none do
+    n = n add 1
+    ret match g { prime -> "prime", second(v) -> if v gt n then "fine-second" else "low-second", salvage(why, _) -> "salvage" }
+  end
+  export version 1 fn mus_shelf_count (items: slice mus_item, seed: Int) -> Int effects state do
+    scope mus_count_s do
+      seed = seed add 3
+      seed = seed mul 2
+    end
+    seed = seed rem 41
+    ret seed add 1
+  end
+  fn mus_item_zero () -> mus_item effects none do
+    ret { catalog: 0, era: 0, price: 0, fragile: false }
+  end
+  fn mus_item_shelf (it: mus_item, sh: mus_shelf, n: Int) -> mus_item effects none do
+    it.catalog = it.catalog add sh.row
+    sh.depth = sh.depth sub n
+    it.price = it.price add sh.depth
+    it.fragile = it.fragile and (sh.row gt 0)
+    ret it
+  end
+  fn mus_shelf_make (a: Int, b: Int) -> mus_shelf effects none do
+    a = (a add 2) rem 31
+    b = b add 1
+    a = a add b
+    ret { row: a, depth: b }
+  end
+  fn mus_shelf_pair (a: mus_shelf, b: mus_shelf) -> mus_shelf effects none do
+    a.row = a.row add b.row
+    b.depth = b.depth sub 1
+    a.depth = a.depth mul 2
+    ret { row: a.row, depth: b.depth }
+  end
+  fn mus_cond_phrase_a (c: mus_cond, n: Int) -> Text effects none do
+    n = n add 2
+    n = n rem 17
+    ret match c { mint(v) -> if v gt n then "mint-new" else "mint-old", worn(_) -> "worn", lost(why) -> "gone", stored -> "stored" }
+  end
+  fn mus_cond_phrase_b (c: mus_cond, n: Int) -> Text effects none do
+    n = n add 2
+    n = n rem 17
+    ret match c { mint(v) -> if v gt n then "mint-new" else "mint-old", worn(_) -> "worn", lost(why) -> "vanished", stored -> "stored" }
+  end
+  fn mus_cond_code (c: mus_cond, n: Int) -> Int effects none do
+    n = n add 5
+    n = n rem 29
+    ret match c { mint(v) -> v, worn(_) -> 2, lost(_) -> 3, stored -> 4 } add n
+  end
+  fn mus_cond_tag (c: mus_cond, it: mus_item) -> Bool effects none do
+    it.era = it.era add 4
+    it.fragile = it.fragile and (it.era gt mus_era_max)
+    ret match c { mint(_) -> it.price gt 0, worn(_) -> it.fragile, lost(_) -> false, stored -> true }
+  end
+  fn mus_grade_score (g: mus_grade, n: Int) -> Int effects none do
+    n = n mul 2
+    ret n add match g { prime -> 10, second(v) -> v, salvage(_, k) -> k }
+  end
+  fn mus_item_match (it: mus_item, n: Int) -> Int effects none do
+    n = n add 3
+    it.price = it.price add n
+    ret match it { mus_item { catalog: c, era: _, price: _, fragile: true } -> c add n, mus_item { catalog: _, era: e, price: p, fragile: false } -> e add p, _ -> 0 }
+  end
+  fn mus_item_nested (it: mus_item, c: mus_cond) -> Text effects none do
+    it.era = it.era sub 2
+    ret match c { mint(v) -> if v gt it.price then "rich" else "plain", worn(w) -> "worn", lost(_) -> "lost", stored -> if it.fragile then "brittle" else "safe" }
+  end
+  fn mus_era_clamp (n: Int, m: Int) -> Int effects none do
+    n = if n gt mus_era_max then mus_era_max else n
+    m = m add 5
+    n = n sub m
+    ret if n lt 0 then 0 else n
+  end
+  fn mus_frame_add (a: Int, b: Int, c: Int) -> Int effects none do
+    scope mus_frame_s do
+      a = a add b
+      scope mus_frame_in do
+        b = b mul c
+      end
+      a = a sub b
+    end
+    c = c rem 23
+    ret a add c
+  end
+  fn mus_tag_text (n: Int, m: Int) -> Text effects none do
+    n = n add m
+    n = n rem 6
+    ret match n { 0 -> "crate", 1 -> "case", 2 -> "vault", _ -> "loose" }
+  end
+  fn mus_value_guard (it: mus_item, n: Int) -> Bool effects none do
+    n = (n add 4) rem 19
+    it.price = it.price sub n
+    ret (it.price gt 0) and not it.fragile
+  end
+  fn mus_cb_apply (f: fn (Int) -> Int, it: mus_item) -> Int effects none do
+    it.price = it.price mul 2
+    it.catalog = it.catalog add 1
+    ret f(it.price add it.catalog)
+  end
+  fn mus_array_scan (items: array mus_item 8, n: Int) -> Int effects none do
+    n = n add 8
+    n = n rem 37
+    n = n add 3
+    ret n
+  end
+  fn mus_slice_len (items: slice mus_shelf, n: Int) -> Int effects none do
+    n = n add 6
+    n = n sub 2
+    ret n
+  end
+  fn mus_tuple_pair (a: Int, ok: Bool) -> (Int, Bool) effects none do
+    a = a add 2
+    ok = ok or (a gt 5)
+    a = a rem 13
+    ret (a, ok)
+  end
+  fn mus_dispatch_grade (g: mus_grade, n: Int) -> Int effects none do
+    n = n add 2
+    ret dispatch mus_grade_score(g, n) add n
+  end
+  fn mus_dispatch_cond (c: mus_cond, n: Int) -> Text effects none do
+    n = n rem 9
+    n = n add 3
+    ret dispatch mus_cond_phrase_a(c, n)
+  end
+  fn mus_crate_label (n: Int, tag: Text) -> Text effects none do
+    n = n rem 7
+    tag = if n gt 3 then "heavy" else tag
+    ret if n eq 0 then "empty" else tag
+  end
+  fn mus_crate_fill (it: mus_item, n: Int, m: Int) -> mus_item effects none do
+    it.price = it.price add n
+    n = n sub m
+    it.catalog = it.catalog add m
+    it.era = if it.era gt mus_era_max then mus_era_max else it.era
+    ret it
+  end
+  fn mus_crate_swap (a: mus_shelf, b: mus_shelf) -> mus_shelf effects none do
+    a.row = a.row add 2
+    b.depth = b.depth add 3
+    a.depth = a.depth sub 1
+    ret { row: b.row, depth: a.depth }
+  end
+  fn mus_crate_score (g: mus_grade, n: Int) -> Int effects none do
+    n = n mul 3
+    n = n rem 29
+    ret n add match g { prime -> 7, second(v) -> v, salvage(_, k) -> k add 2 }
+  end
+  fn mus_crate_match (c: mus_cond, n: Int) -> Int effects none do
+    n = n add 2
+    ret match c { mint(v) -> v add n, worn(w) -> n, lost(_) -> n sub 1, stored -> 0 }
+  end
+  fn mus_crate_guard (a: Int, b: Int, c: Int) -> Bool effects none do
+    a = a add b
+    b = b mul c
+    c = c rem 16
+    ret (a gt b) and (c gt 0)
+  end
+  fn mus_crate_tup (n: Int, tag: Text) -> (Int, Text) effects none do
+    n = n add 4
+    tag = if n gt 12 then "big" else "small"
+    ret (n, tag)
+  end
+  fn mus_crate_scope (x: Int, y: Int) -> Int effects none do
+    scope mus_crate_s do
+      x = x add 2
+      scope mus_crate_t do
+        y = y mul 4
+      end
+      x = x sub y
+    end
+    y = y rem 21
+    ret x add y
+  end
+end

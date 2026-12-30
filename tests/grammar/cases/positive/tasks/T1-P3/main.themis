@@ -1,0 +1,5 @@
+module pricing id "themis.pricing.tax" generation 1 aliasing tree_borrows do
+  fn total (price: Int) -> Int effects none do
+    ret price add price div 20
+  end
+end

@@ -1,0 +1,260 @@
+module reellib id "themis.cinema.reel.lib" generation 4 aliasing tree_borrows do
+  record screening { seats: Int, runtime: Int, soldout: Bool }
+  record couple [t] { first: t, second: t }
+  enum reel_state { loaded, playing(Int), rewound }
+  const max_session: Int = 180 budget 55
+  const house_open: Bool = false budget 3
+  capability projector_cap
+  grant projector_cap at boundary booth_bnd
+  export version 1 capability reel_export
+  export version 2 fn seat_screening (r: screening, n: Int) -> Int effects none do
+    r.runtime = r.runtime add n
+    r.soldout = false
+    ret r.seats
+  end
+  export version 2 fn reel_switch (k: reel_state) -> Text effects none do
+    ret match k { loaded -> "open", playing(x0) -> "hold", rewound -> "ready" }
+  end
+  export version 1 fn house_check (r: screening, f: Bool, n: Int) -> Int effects none do
+    n = n
+    ret if 2 lt max_session then n else 1
+  end
+  fn cin_house_open (a: Int, n: Int) -> Int effects state do
+    scope cin_house_open_pre do
+      n = n sub 5
+      n = n add 7
+    end
+    ret a mul max_session
+  end
+  fn cin_seat_count (r: screening, a: Int) -> Int effects none do
+    scope cin_seat_count_pre do
+      a = a add 3
+      a = a add 2
+    end
+    ret match r { screening { seats: 1, runtime: 1, soldout: false } -> a, screening { seats: _, runtime: _, soldout: _ } -> a }
+  end
+  fn cin_reel_trace (a: Int, n: Int) -> Int effects none do
+    a = a add 3
+    ret if max_session lt max_session then if max_session eq a then a else n else 2 sub n
+  end
+  fn cin_lamp_check (ys: slice screening, seed: Int) -> Int effects none do
+    seed = seed mul 2
+    ret seed add 3
+  end
+  fn cin_runtime_clamp (h: borrow cin_runtime_clamp_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    old = old sub 3
+    region cin_runtime_clamp_ar alloc arena do
+      region cin_runtime_clamp_ar_in alloc arena do
+        scope cin_runtime_clamp_as do
+          load seq h
+          store relaxed h max_session
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret if true then 5 else old
+    end
+  end
+  fn cin_booth_probe (a: Int, n: Int) -> Int effects none do
+    scope cin_booth_probe_out do
+      a = max_session
+      scope cin_booth_probe_in do
+        n = a mul n
+        a = a add n
+      end
+    end
+    ret a add n
+  end
+  fn cin_film_mark (a: Int, n: Int) -> Int effects state do
+    n = n sub 1
+    ret 1
+  end
+  fn cin_door_scan (h: borrow cin_door_scan_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    nv = nv mul 1
+    region cin_door_scan_ar alloc heap do
+      region cin_door_scan_ar_in alloc arena do
+        scope cin_door_scan_as do
+          load seq h
+          store relaxed h old
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret 17
+    end
+  end
+  fn cin_screen_test (a: Int, n: Int) -> Int effects none do
+    n = n sub 2
+    scope cin_screen_test_top do
+      n = a add max_session
+      scope cin_screen_test_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = match k { loaded -> max_session, playing(x0) -> x0, rewound -> n }
+    ret max_session
+  end
+  fn cin_scan_row (allocator sp: Allocator, a: Int) -> Unit effects heap do
+    a = a sub 1
+    region cin_scan_row_lr alloc heap do
+      scope cin_scan_row_ls do
+        load seq a
+        store relaxed a 4
+      end
+    end
+    ret unit
+  end
+  fn cin_split_item (a: Int, n: Int) -> Int effects state do
+    scope cin_split_item_pre do
+      a = a mul 2
+      a = a add 4
+    end
+    scope cin_split_item_out do
+      a = 34
+      scope cin_split_item_in do
+        n = match k { loaded -> 2, playing(x0) -> n, rewound -> n }
+        a = a add n
+      end
+      scope cin_split_item_in2 do
+        n = n sub 2
+      end
+    end
+    ret a
+  end
+  fn cin_peek_mark (r: screening, a: Int) -> Int effects none do
+    scope cin_peek_mark_pre do
+      a = a add 3
+      a = a add 7
+    end
+    ret match r { screening { seats: 1, runtime: 3, soldout: false } -> max_session, screening { seats: _, runtime: _, soldout: _ } -> 7 }
+  end
+  fn cin_bind_tick (ys: slice screening, seed: Int) -> Int effects none do
+    scope cin_bind_tick_pre do
+      seed = seed mul 2
+      seed = seed add 7
+    end
+    ret seed add 11
+  end
+  fn cin_check_lane (a: Int, n: Int) -> Int effects none do
+    a = a sub 3
+    let l0: Int = n sub a
+    let l1: Int = max_session
+    ret 9
+  end
+  fn cin_drop_node (a: Int, n: Int) -> Int effects none do
+    a = a mul 5
+    ret if a lt 21 then if false or false then max_session else 1 else max_session
+  end
+  fn cin_shift_deck (k: reel_state) -> Text effects none do
+    ret match k { loaded -> "done", playing(x0) -> "shifted", rewound -> "fault" }
+  end
+  fn cin_seal_ring (a: Int, n: Int) -> Int effects none do
+    scope cin_seal_ring_pre do
+      a = a sub 1
+      a = a add 7
+    end
+    scope cin_seal_ring_top do
+      n = n rem a
+      scope cin_seal_ring_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = n
+    let t1: Int = max_session sub 11
+    ret match k { loaded -> a, playing(x0) -> x0, rewound -> t1 }
+  end
+  fn cin_count_seed (k: reel_state) -> Text effects none do
+    ret match k { loaded -> "waiting", playing(x0) -> "sealed", rewound -> "clear" }
+  end
+  fn cin_sort_item (a: Int, b: Int, n: Int) -> Int effects none do
+    b = 9 add max_session
+    n = b add 2
+    n = 21 sub max_session
+    b = b
+    ret max_session sub a
+  end
+  fn cin_score_band (r: screening, a: Int) -> Int effects none do
+    scope cin_score_band_pre do
+      a = a mul 1
+      a = a add 2
+    end
+    ret match r { screening { seats: 0, runtime: 1, soldout: true } -> 7, screening { seats: _, runtime: _, soldout: _ } -> 55 }
+  end
+  fn cin_trim_mark (a: Int, b: Int, n: Int) -> Int effects none do
+    a = a sub 5
+    b = 89
+    a = max_session rem 13
+    ret a
+  end
+  fn cin_hold_item (move data: linear Int, a: Int) -> Unit effects state do
+    scope cin_hold_item_pre do
+      a = a sub 5
+      a = a add 2
+    end
+    region cin_hold_item_lr alloc arena do
+      load relaxed data
+      ret unit
+    end
+  end
+  fn cin_guard_slot (a: Int, b: Int, n: Int) -> Int effects state do
+    scope cin_guard_slot_pre do
+      a = a mul 5
+      a = a add 2
+    end
+    a = n sub a
+    b = 55
+    b = max_session sub n
+    ret if false then n else max_session
+  end
+  fn cin_drop_item (r: screening, a: Int) -> Int effects none do
+    a = a add 5
+    ret match r { screening { seats: 2, runtime: 2, soldout: true } -> a, screening { seats: _, runtime: _, soldout: _ } -> 11 }
+  end
+  fn cin_log_lane (k: reel_state, a: Int) -> Text effects none do
+    scope cin_log_lane_pre do
+      a = a add 3
+      a = a add 7
+    end
+    ret if true then "sealed" else "shifted"
+  end
+  fn cin_weigh_slot [t] (p: couple <t>) -> t effects none do
+    ret p.first
+  end
+  fn cin_bind_ring (k: reel_state, a: Int) -> Int effects none do
+    a = a mul 3
+    ret match k { loaded -> a, playing(x0) -> a, rewound -> if false then max_session else 5 }
+  end
+  fn cin_probe_lane (a: Int, n: Int) -> Int effects io do
+    a = a add 2
+    ret n add a
+  end
+  fn cin_drop_batch (a: Int, n: Int) -> Int effects state do
+    region cin_drop_batch_rg alloc heap do
+      scope cin_drop_batch_sc do
+        load seq n
+        store relaxed n n
+        cas seq n 0 a
+        a = a add 1
+      end
+    end
+    ret a
+  end
+  fn cin_clamp_seed (h: borrow cin_clamp_seed_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    region cin_clamp_seed_ar alloc arena do
+      region cin_clamp_seed_ar_in alloc arena do
+        scope cin_clamp_seed_as do
+          load seq h
+          store relaxed h max_session
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret old
+    end
+  end
+end

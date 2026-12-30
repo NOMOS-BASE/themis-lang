@@ -1,0 +1,37 @@
+module catalog id "themis.catalog.product" generation 1 aliasing tree_borrows do
+  record price_tag { amount: Int, currency: Text }
+  record product { code: Text, base: Int, active: Bool }
+  enum category { staple, seasonal(Int), imported(Int, Text) }
+  capability price_cap
+  grant price_cap at boundary pricing
+  const max_discount: Int = 30 budget 100
+  trait tag_of [t] do
+    fn tag_of (item: t) -> Text effects none
+  end
+  impl [t] tag_of for t do
+    fn tag_of (item: t) -> Text effects none do
+      ret "product"
+    end
+  end
+  fn discount_for (c: category) -> Int effects none do
+    ret match c { staple -> 0, seasonal(week) -> week add 5, imported(week, origin) -> week add 10 }
+  end
+  fn net_price (item: product) -> Int effects none do
+    let cut: Int = discount_for(staple)
+    let raw: Int = match item { product { code: _, base: b, active: _ } -> b }
+    ret raw sub cut
+  end
+  fn make_tag (amount: Int) -> price_tag effects none do
+    ret { amount: amount, currency: "VND" }
+  end
+  fn amount_of (t: price_tag) -> Int effects none do
+    ret match t { price_tag { amount: a, currency: _ } -> a }
+  end
+  export version 1 fn quote (item: product) -> price_tag effects none do
+    let base: Int = net_price(item)
+    let tag: price_tag = make_tag(base)
+    ret tag
+  end
+  fn bounds () -> (Int, Int) effects none do
+    ret (1, 100)
+  end

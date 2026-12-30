@@ -1,0 +1,9 @@
+module stats id "themis.stats.pair" generation 1 aliasing tree_borrows do
+  record pair { first: Int, second: Int }
+  fn doubled_sum (a: Int, b: Int) -> Int effects none do
+    ret (a add b) mul 2
+  end
+  fn score (p: pair) -> Int effects none do
+    ret match p { pair { first: f, second: s } -> doubled_sum(f, s) add f }
+  end
+end

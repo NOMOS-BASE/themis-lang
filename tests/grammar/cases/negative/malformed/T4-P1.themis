@@ -1,0 +1,210 @@
+module irrigmain id "themis.irrig.cycle" generation 6 aliasing tree_borrows do
+  capability irrig_cycle_cap
+  grant irrig_cycle_cap at boundary irrig_schedule_bnd
+  record irrig_job { zone: Int, minutes: Int, done: Bool }
+  export version 3 fn irrig_boot (seed: Int) -> Int effects io, state do
+    load "themis.irrig.field"
+    scope irrig_boot_s do
+      seed = seed add 2
+      seed = seed mul 4
+    end
+    seed = seed rem 47
+    seed = seed add irrig_gate
+    ret dispatch irrig_pick(seed)
+  end
+  export version 2 fn irrig_run (move units: linear Int, grant permit: irrig_pump_cap) -> irrig_job effects io, state do
+    load "themis.irrig.field"
+    scope irrig_run_s do
+      units = units add 3
+      units = units mul 2
+      units = units sub 1
+    end
+    units = units rem 41
+    ret { zone: units, minutes: units div 2, done: units gt 0 }
+  end
+  fn irrig_job_zero () -> irrig_job effects none do
+    ret { zone: 0, minutes: 0, done: false }
+  end
+  fn irrig_job_make (zone: Int, minutes: Int) -> irrig_job effects none do
+    zone = (zone add 1) rem 41
+    minutes = minutes add 3
+    ret { zone: zone, minutes: minutes, done: minutes gt 4 }
+  end
+  fn irrig_job_step (j: irrig_job, n: Int) -> irrig_job effects none do
+    j.zone = j.zone add n
+    j.minutes = j.minutes sub n
+    j.done = j.done or (j.zone gt 20)
+    n = n rem 11
+    ret j
+  end
+  fn irrig_job_text (j: irrig_job, n: Int) -> Text effects none do
+    j.minutes = j.minutes add n
+    ret if j.done then "finished" else "active"
+  end
+  fn irrig_job_match (j: irrig_job, n: Int) -> Int effects none do
+    j.zone = j.zone add n
+    ret match j { irrig_job { zone: z, minutes: _, done: true } -> z add n, irrig_job { zone: _, minutes: m, done: false } -> m, _ -> 0 }
+  end
+  fn irrig_job_pair (a: irrig_job, b: irrig_job) -> (Int, Bool) effects none do
+    a.zone = a.zone add b.zone
+    b.minutes = b.minutes sub 2
+    a.done = a.done and b.done
+    ret (a.zone, a.done)
+  end
+  fn irrig_job_merge (a: irrig_job, b: irrig_job) -> irrig_job effects none do
+    a.zone = a.zone add b.zone
+    a.minutes = a.minutes add b.minutes
+    b.zone = b.zone rem 23
+    ret a
+  end
+  fn irrig_job_guard (j: irrig_job, n: Int, ok: Bool) -> Bool effects none do
+    j.minutes = j.minutes sub n
+    n = n add 2
+    ok = ok and (j.minutes gt 0)
+    ret ok
+  end
+  fn irrig_job_dispatch (j: irrig_job, n: Int) -> Int effects none do
+    j.zone = j.zone add n
+    n = n rem 7
+    ret dispatch irrig_const_use(j.zone) add n
+  end
+  fn irrig_job_scope (a: Int, b: Int) -> Int effects none do
+    scope irrig_job_s do
+      a = a add 4
+      b = b mul 2
+      a = a sub b
+    end
+    b = b rem 21
+    ret a add b
+  end
+  fn irrig_job_edge (n: Int) -> Int effects none do
+    n = if n gt 50 then 50 else n
+    n = n add 3
+    ret n sub 1
+  end
+  fn irrig_job_flag (n: Int, flag: Bool) -> Bool effects none do
+    n = n mul 2
+    n = n rem 13
+    flag = flag and (n gt 2)
+    ret flag
+  end
+  fn irrig_job_cb (f: fn (Int) -> Int, n: Int) -> Int effects none do
+    n = f(n)
+    n = n add 1
+    ret f(n)
+  end
+  fn irrig_job_const (n: Int) -> Int effects none do
+    n = n rem irrig_gate
+    n = n add 5
+    ret n
+  end
+  fn irrig_job_tuple (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add b
+    b = b mul 2
+    ret (a, b)
+  end
+  fn irrig_job_alert (j: irrig_job) -> Bool effects none do
+    j.minutes = j.minutes add 2
+    j.done = j.minutes gt 8
+    ret j.done or (j.zone lt 0)
+  end
+  fn irrig_job_recount (j: irrig_job, n: Int) -> irrig_job effects none do
+    j.minutes = j.minutes rem 31
+    j.zone = j.zone add n
+    j.done = j.minutes eq 0
+    ret j
+  end
+  fn irrig_cycle_mark (n: Int, m: Int) -> Int effects none do
+    n = n add 3
+    m = m mul 2
+    n = n rem 19
+    ret n add m
+  end
+  fn irrig_cycle_tag (n: Int) -> Text effects none do
+    n = n rem 3
+    ret match n { 0 -> "valve", 1 -> "pump", _ -> "line" }
+  end
+  fn irrig_cycle_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 2
+    n = n rem 11
+    ok = ok and (n gt 1)
+    ret ok
+  end
+  fn irrig_cycle_scope (a: Int, b: Int) -> Int effects none do
+    scope irrig_cycle_s do
+      a = a add b
+      b = b sub 3
+    end
+    a = a mul 2
+    ret a add b
+  end
+  fn irrig_cycle_pair (n: Int, m: Int) -> (Int, Int) effects none do
+    n = n add 5
+    m = m sub 2
+    ret (n, m)
+  end
+  fn irrig_cycle_text (j: irrig_job, n: Int) -> Text effects none do
+    j.zone = j.zone add n
+    ret if j.zone gt 10 then "long" else "short"
+  end
+  fn irrig_cycle_zero () -> irrig_job effects none do
+    ret { zone: 1, minutes: 1, done: true }
+  end
+  fn irrig_cycle_edge (n: Int, m: Int) -> Int effects none do
+    n = n rem 9
+    m = m add n
+    m = if m gt 30 then 30 else m
+    ret m sub 1
+  end
+  fn irrig_schedule_cut (n: Int, m: Int) -> Int effects none do
+    n = n add 4
+    m = m sub 2
+    n = n mul 2
+    m = m rem 17
+    ret n add m
+  end
+  fn irrig_schedule_tag (n: Int) -> Text effects none do
+    n = n rem 4
+    ret match n { 0 -> "dawn", 1 -> "noon", _ -> "dusk" }
+  end
+  fn irrig_schedule_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 3
+    n = n rem 15
+    ok = ok and (n gt 2)
+    ret ok
+  end
+  fn irrig_schedule_scope (a: Int, b: Int) -> Int effects none do
+    scope irrig_sched_s do
+      a = a add b
+      b = b mul 2
+    end
+    a = a sub 1
+    ret a add b
+  end
+  fn irrig_schedule_edge (n: Int, m: Int) -> Int effects none do
+    n = n rem 11
+    m = m add n
+    ret if m gt 20 then (m sub 20) else m
+  end
+  fn irrig_schedule_pair (n: Int, m: Int) -> (Int, Int) effects none do
+    n = n add 2
+    m = m mul 3
+    ret (n, m)
+  end
+  fn irrig_schedule_cb (f: fn (Int) -> Int, n: Int) -> Int effects none do
+    n = f(n add 2)
+    n = n sub 1
+    ret f(n)
+  end
+  fn irrig_schedule_step (j: irrig_job, n: Int) -> irrig_job effects none do
+    j.minutes = j.minutes add n
+    j.zone = j.zone sub 2
+    j.done = j.minutes gt 10
+    ret j
+  end
+  fn irrig_schedule_tally (n: Int, m: Int) -> Int effects none do
+    n = n add 5
+    m = m add 1
+    n = n mul m
+    ret n sub 3
+  end

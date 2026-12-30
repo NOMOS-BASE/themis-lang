@@ -1,0 +1,5 @@
+module sequence id "themis.sequence.step" generation 1 aliasing tree_borrows do
+  record cursor { slot: Int }
+  fn shift (p: Int, delta: Int) -> cursor effects none do
+    ret { slot: p add delta }
+  end

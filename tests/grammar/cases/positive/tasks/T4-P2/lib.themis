@@ -1,0 +1,206 @@
+module parcellib id "themis.parcel.hub" generation 2 aliasing tree_borrows do
+  record parcel_pack { weight: Int, zone: Int, size: Int, sealed: Bool }
+  record parcel_route { from: Int, to: Int, hops: Int }
+  enum parcel_sort { express(Int), standard, hold(Text, Int) }
+  capability parcel_label_cap
+  grant parcel_label_cap at boundary parcel_dock_bnd
+  const parcel_limit: Int = 64 budget 22
+  export version 2 fn parcel_pack_make (weight: Int, zone: Int, size: Int) -> parcel_pack effects none do
+    weight = if weight lt 0 then 0 else weight
+    zone = (zone add 2) rem 41
+    size = if size gt 5 then 5 else size
+    weight = weight add size
+    ret { weight: weight, zone: zone, size: size, sealed: size gt 0 }
+  end
+  export version 2 fn parcel_pack_seal (p: parcel_pack, n: Int) -> parcel_pack effects none do
+    n = if n lt 0 then 0 else n
+    p.sealed = n gt 0
+    p.size = p.size add 1
+    p.weight = p.weight sub n
+    p.zone = p.zone rem 37
+    ret p
+  end
+  export version 1 fn parcel_sort_code (s: parcel_sort, n: Int) -> Int effects none do
+    n = n add 2
+    ret n add match s { express(x) -> x, standard -> 3, hold(_, _) -> 7 }
+  end
+  fn parcel_pack_zero () -> parcel_pack effects none do
+    ret { weight: 0, zone: 0, size: 0, sealed: false }
+  end
+  fn parcel_pack_shift (p: parcel_pack, n: Int) -> parcel_pack effects none do
+    p.weight = p.weight add n
+    p.zone = p.zone sub n
+    p.size = p.size add 1
+    p.sealed = p.sealed or (n gt 2)
+    n = n rem 17
+    ret p
+  end
+  fn parcel_pack_match (p: parcel_pack, n: Int) -> Int effects none do
+    p.weight = p.weight add n
+    ret match p { parcel_pack { weight: w, zone: _, size: _, sealed: true } -> w add n, parcel_pack { weight: _, zone: z, size: _, sealed: false } -> z, _ -> 0 }
+  end
+  fn parcel_pack_text (p: parcel_pack, n: Int) -> Text effects none do
+    p.size = p.size add n
+    ret if p.sealed then "sealed" else "open"
+  end
+  fn parcel_pack_guard (p: parcel_pack, n: Int) -> Bool effects none do
+    n = n rem parcel_limit
+    p.weight = p.weight sub n
+    ret (p.weight gt 0) and not p.sealed
+  end
+  fn parcel_route_make (a: Int, b: Int) -> parcel_route effects none do
+    a = a rem 29
+    b = b add 2
+    a = a add b
+    ret { from: a, to: b, hops: 1 }
+  end
+  fn parcel_route_step (r: parcel_route, n: Int) -> parcel_route effects none do
+    r.from = r.from add n
+    r.to = r.to sub n
+    r.hops = r.hops add 1
+    n = n rem 13
+    ret r
+  end
+  fn parcel_route_tuple (r: parcel_route) -> (Int, Int) effects none do
+    r.hops = r.hops add 2
+    r.from = r.from div 2
+    ret (r.from, r.to)
+  end
+  fn parcel_sort_text (s: parcel_sort, n: Int) -> Text effects none do
+    n = n add 3
+    ret match s { express(x) -> if x gt n then "fast" else "rush", standard -> "normal", hold(_, _) -> "wait" }
+  end
+  fn parcel_sort_flag (s: parcel_sort, n: Int) -> Bool effects none do
+    n = (n add 4) rem 19
+    ret match s { express(_) -> n gt 2, standard -> n lt 8, hold(_, _) -> false }
+  end
+  fn parcel_sort_dispatch (s: parcel_sort, n: Int) -> Int effects none do
+    n = n add 2
+    ret dispatch parcel_sort_code(s, n) add n
+  end
+  fn parcel_limit_clamp (n: Int, m: Int) -> Int effects none do
+    n = if n gt parcel_limit then parcel_limit else n
+    n = if n lt 0 then 0 else n
+    m = m add n
+    ret m sub 1
+  end
+  fn parcel_limit_use (n: Int) -> Int effects none do
+    n = n rem parcel_limit
+    n = n add 4
+    ret n div 2
+  end
+  fn parcel_scope_wrap (a: Int, b: Int) -> Int effects none do
+    scope parcel_wrap_s do
+      a = a add b
+      b = b mul 2
+      a = a sub b
+    end
+    b = b rem 21
+    ret a add b
+  end
+  fn parcel_tuple_pair (a: Int, ok: Bool) -> (Int, Bool) effects none do
+    a = a mul 2
+    ok = ok or (a gt 6)
+    ret (a, ok)
+  end
+  fn parcel_cb_apply (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    x = f(x)
+    x = x add 3
+    ret f(x)
+  end
+  fn parcel_slice_scan (items: slice parcel_pack, n: Int) -> Int effects none do
+    n = n add 5
+    n = n rem 31
+    ret n
+  end
+  fn parcel_array_scan (items: array parcel_pack 6, n: Int) -> Int effects none do
+    n = n add 6
+    n = n sub 2
+    ret n
+  end
+  fn parcel_tag_text (n: Int) -> Text effects none do
+    n = n rem 4
+    ret match n { 0 -> "box", 1 -> "bag", 2 -> "tube", _ -> "crate" }
+  end
+  fn parcel_sort_guard (s: parcel_sort, n: Int, ok: Bool) -> Bool effects none do
+    n = n add 3
+    n = n rem 11
+    ok = ok and (n gt 2)
+    ret ok
+  end
+  fn parcel_sort_text2 (s: parcel_sort, n: Int) -> Int effects none do
+    n = n mul 2
+    n = n add 1
+    ret match s { express(x) -> x add n, standard -> n, hold(_, _) -> 2 }
+  end
+  fn parcel_pack_pair (a: parcel_pack, b: parcel_pack) -> parcel_pack effects none do
+    a.weight = a.weight add b.weight
+    a.zone = a.zone add b.zone
+    b.size = b.size add 1
+    ret { weight: a.weight, zone: a.zone, size: b.size, sealed: true }
+  end
+  fn parcel_route_chain (r: parcel_route, n: Int) -> parcel_route effects none do
+    r.from = r.from add n
+    r.to = r.to add n
+    n = n rem 7
+    r.hops = r.hops sub 1
+    ret r
+  end
+  fn parcel_pack_flag (p: parcel_pack, prev: Bool) -> Bool effects none do
+    p.sealed = p.sealed and prev
+    p.weight = p.weight mul 2
+    ret (p.weight gt 20) or not prev
+  end
+  fn parcel_route_guard (r: parcel_route, n: Int) -> Bool effects none do
+    r.hops = r.hops add n
+    r.to = r.to sub 3
+    ret (r.hops gt 0) and (r.to lt 40)
+  end
+  fn parcel_truck_load (p: parcel_pack, n: Int) -> parcel_pack effects none do
+    p.weight = p.weight add n
+    n = n rem 13
+    p.zone = p.zone add n
+    p.sealed = p.weight gt 5
+    p.size = p.size sub 1
+    ret p
+  end
+  fn parcel_truck_label (n: Int, m: Int) -> Text effects none do
+    n = n add m
+    m = m rem 4
+    ret match m { 0 -> "dock-a", 1 -> "dock-b", _ -> "dock-c" }
+  end
+  fn parcel_truck_route (r: parcel_route, n: Int) -> parcel_route effects none do
+    r.from = r.from add n
+    r.hops = r.hops add 2
+    n = n rem 17
+    r.to = r.to sub n
+    ret r
+  end
+  fn parcel_truck_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n mul 3
+    n = n rem 19
+    ok = ok and (n gt 4)
+    ret ok
+  end
+  fn parcel_truck_scope (a: Int, b: Int) -> Int effects none do
+    scope parcel_truck_s do
+      a = a add b
+      b = b mul 3
+      a = a sub 2
+    end
+    b = b rem 23
+    ret a add b
+  end
+  fn parcel_truck_text (s: parcel_sort, n: Int) -> Text effects none do
+    n = n rem 6
+    ret match s { express(x) -> if x gt n then "hot" else "due", standard -> "normal", hold(_, _) -> "held" }
+  end
+  fn parcel_truck_tally (n: Int, m: Int) -> Int effects none do
+    n = n add 3
+    m = m mul 2
+    n = n sub m
+    m = m rem 21
+    n = n add m
+    ret n div 2
+  end
+end

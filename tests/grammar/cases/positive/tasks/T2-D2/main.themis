@@ -1,0 +1,34 @@
+module audit id "themis.audit.trail" generation 3 aliasing tree_borrows do
+  record entry { seq_no: Int, actor: Text, change: Int }
+  enum trail_state { open, sealed(Int), revoked }
+  capability audit_cap
+  grant audit_cap at boundary compliance
+  const max_entries: Int = 500 budget 200
+  trait describe [t] do
+    fn describe (item: t) -> Text effects none
+  end
+  impl [t] describe for t do
+    fn describe (item: t) -> Text effects none do
+      ret "entry"
+    end
+  end
+  fn change_of (e: entry) -> Int effects none do
+    ret match e { entry { seq_no: _, actor: _, change: c } -> c }
+  end
+  fn state_code (s: trail_state) -> Int effects none do
+    ret match s { open -> 0, sealed(day) -> day, revoked -> 9 }
+  end
+  fn record_entry (event: entry, marker: Int) -> Int effects none do
+    let delta: Int = change_of(event)
+    ret delta add marker
+  end
+  export version 1 fn summary (event: entry) -> Int effects none do
+    let total: Int = record_entry(event, 1)
+    let code: Int = state_code(open)
+    ret total add code
+  end
+  fn scratch (n: Int) -> Int effects state do
+    let a: Int = n sub 1
+    ret a
+  end
+end

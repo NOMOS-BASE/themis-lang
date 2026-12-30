@@ -1,0 +1,34 @@
+module bookings id "themis.booking.slot" generation 2 aliasing tree_borrows do
+  record booking { ref: Int, room: Int, guests: Int }
+  enum slot_state { held, confirmed, cancelled, rescheduled(Int) }
+  enum channel { desk, web }
+  capability book_cap
+  grant book_cap at boundary bookings
+  const hold_fee: Int = 20 budget 100
+  trait stamp [t] do
+    fn stamp (item: t) -> Text effects none
+  end
+  impl [t] stamp for t do
+    fn stamp (item: t) -> Text effects none do
+      ret "booking"
+    end
+  end
+  fn channel_fee (c: channel) -> Int effects none do
+    ret match c { desk -> 5, web -> 0 }
+  end
+  fn state_fee (s: slot_state) -> Int effects none do
+    ret match s { held -> 0, confirmed -> 10, cancelled -> 4, rescheduled(days) -> 15 add days }
+  end
+  fn booking_fee (b: booking) -> Int effects none do
+    ret match b { booking { ref: _, room: room, guests: _ } -> room div 10 }
+  end
+  fn net_fee (b: booking) -> Int effects none do
+    ret booking_fee(b) sub 1
+  end
+  export version 1 fn submit (b: booking) -> Int effects none do
+    let fee: Int = net_fee(b)
+    let hold: Int = hold_fee
+    let chan: Int = channel_fee(web)
+    ret fee add hold add chan
+  end
+end

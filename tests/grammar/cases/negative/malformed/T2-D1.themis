@@ -1,0 +1,36 @@
+module sensor id "themis.sensor.reading" generation 1 aliasing tree_borrows do
+  record reading { sensor_id: Int, value: Int, valid: Bool }
+  enum sensor_state { idle, sampling(Int), failed(Text) }
+  capability sample_cap
+  grant sample_cap at boundary edge
+  const max_reading: Int = 1024 budget 100
+  trait note [t] do
+    fn note (item: t) -> Text effects none
+  end
+  impl [t] note for t do
+    fn note (item: t) -> Text effects none do
+      ret "sensor"
+    end
+  end
+  fn scaled (r: reading) -> Int effects none do
+    ret match r { reading { sensor_id: _, value: v, valid: flag } -> if flag then v else 0 }
+  end
+  fn state_level (s: sensor_state) -> Int effects none do
+    ret match s { idle -> 0, sampling(n) -> n, failed(reason) -> 1 }
+  end
+  fn calibrate (r: reading) -> Int effects none do
+    let base: Int = scaled(r)
+    let bonus: Int = 5
+    ret base add bonus
+  end
+  export version 1 fn report (r: reading) -> Int effects none do
+    let level: Int = calibrate(r)
+    ret level
+  end
+  fn scratch (n: Int) -> Int effects heap do
+    region r5 alloc arena do
+      let a: Int = n add 1
+      let p: borrow r5 Int = borrow r5 a
+      ret a
+    end
+  end

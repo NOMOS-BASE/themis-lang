@@ -1,0 +1,7 @@
+module bounds id "themis.bounds.span" generation 1 aliasing tree_borrows do
+  record box { min: Int, max: Int }
+  fn span (b: box) -> Int effects none do
+    let d: Int = match b { box { min: m, max: x } -> x sub m }
+    ret d add 1
+  end
+end

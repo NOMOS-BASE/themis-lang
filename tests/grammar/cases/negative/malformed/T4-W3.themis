@@ -1,0 +1,196 @@
+module turbinemain id "themis.turb.grid" generation 7 aliasing tree_borrows do
+  capability turb_run_cap
+  grant turb_run_cap at boundary turb_load_bnd
+  record turb_report { output: Int, loss: Int, stable: Bool }
+  record turb_window [t] { lo: t, hi: t }
+  export version 3 fn turb_boot (seed: Int) -> Int effects io, state do
+    load "themis.turb.plant"
+    scope turb_boot_s do
+      seed = seed add 2
+      seed = seed mul 3
+      seed = seed sub 5
+    end
+    seed = if seed lt 0 then 0 else seed
+    ret dispatch turb_const_bucket(seed)
+  end
+  export version 2 fn turb_run (move flow: linear Int, grant permit: turb_valve_cap) -> turb_report effects io, heap do
+    load "themis.turb.plant"
+    scope turb_run_s do
+      flow = flow mul 2
+      flow = flow add 1
+      flow = flow rem turb_max
+    end
+    ret { output: flow, loss: flow div 4, stable: flow lt turb_max }
+  end
+  fn turb_report_zero () -> turb_report effects none do
+    ret { output: 0, loss: 0, stable: true }
+  end
+  fn turb_report_make (out: Int, loss: Int) -> turb_report effects none do
+    out = if out lt 0 then 0 else out
+    loss = loss sub 2
+    ret { output: out, loss: loss, stable: loss eq 0 }
+  end
+  fn turb_report_update (r: turb_report, n: Int) -> turb_report effects none do
+    r.output = r.output add n
+    r.loss = r.loss sub n
+    r.stable = r.output gt r.loss
+    n = n rem 12
+    ret r
+  end
+  fn turb_report_text (r: turb_report, n: Int) -> Text effects none do
+    r.output = r.output add n
+    ret if r.stable and (r.output gt 0) then "steady" else "trim"
+  end
+  fn turb_window_make (a: Int, b: Int) -> turb_window effects none do
+    a = a add 1
+    b = b sub 1
+    ret { lo: a, hi: b }
+  end
+  fn turb_window_span (w: turb_window, n: Int) -> Int effects none do
+    w.lo = w.lo add n
+    w.hi = w.hi sub w.lo
+    n = n rem 9
+    ret w.hi sub w.lo
+  end
+  fn turb_window_swap [t] (w: turb_window) -> turb_window effects none do
+    w.lo = w.lo add 2
+    ret { lo: w.hi, hi: w.lo }
+  end
+  fn turb_dispatch_step (r: turb_rotor, n: Int) -> turb_rotor effects none do
+    r.drag = r.drag add n
+    n = n rem turb_max
+    ret dispatch turb_step(r, n)
+  end
+  fn turb_dispatch_read (r: turb_rotor, n: Int) -> Int effects none do
+    r.torque = r.torque add n
+    ret dispatch turb_read(r) add n
+  end
+  fn turb_dispatch_mode (m: turb_mode, n: Int) -> Int effects none do
+    n = n add 1
+    n = n mul 2
+    ret dispatch turb_mode_code(m, n)
+  end
+  fn turb_final_guard (n: Int, m: Int) -> Int effects none do
+    n = if n gt turb_max then turb_max else n
+    m = m add turb_min
+    ret if n lt m then m else n
+  end
+  fn turb_main_band (n: Int, m: Int) -> Int effects none do
+    n = if n lt 2 then 2 else (if n gt 64 then 64 else n)
+    m = m add 4
+    n = n add m
+    m = m rem 11
+    ret if n gt m then (n sub m) else (m add n)
+  end
+  fn turb_main_clamp (n: Int, m: Int) -> Int effects none do
+    n = if n lt 0 then 0 else (if n gt 90 then 90 else n)
+    m = m add 6
+    n = n add m
+    m = m rem 17
+    ret if n gt m then (n sub m) else (m add n)
+  end
+  fn turb_main_span (n: Int, m: Int) -> Int effects none do
+    n = if n lt 3 then 3 else (if n gt 48 then 48 else n)
+    m = m add 1
+    n = n add m
+    m = m rem 5
+    ret if n gt m then (n sub m) else (m add n)
+  end
+  fn turb_main_cb1 (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    x = x mul 2
+    x = f(x)
+    x = x add 3
+    x = f(x sub 1)
+    ret x add 2
+  end
+  fn turb_main_cb2 (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    x = x mul 5
+    x = f(x)
+    x = x add 1
+    x = f(x sub 1)
+    ret x add 2
+  end
+  fn turb_window_pair (a: turb_window, b: turb_window) -> turb_window effects none do
+    a.lo = a.lo add b.hi
+    b.hi = b.hi sub 1
+    a.hi = a.hi mul 2
+    ret { lo: a.lo, hi: a.hi }
+  end
+  fn turb_step_probe (n: Int) -> Int effects state do
+    scope turb_probe_s do
+      n = n add 5
+      n = n sub 2
+    end
+    n = n rem 19
+    ret n
+  end
+  fn turb_flag_pair (a: Bool, b: Bool, n: Int) -> Bool effects none do
+    n = n rem 7
+    a = a and (n gt 2)
+    b = b or not a
+    ret a or b
+  end
+  fn turb_loss_metric (r: turb_report, n: Int) -> Int effects none do
+    r.loss = r.loss add n
+    r.output = r.output sub n
+    ret r.output div (r.loss add 1)
+  end
+  fn turb_report_merge (a: turb_report, b: turb_report) -> turb_report effects none do
+    a.output = a.output add b.output
+    a.loss = a.loss add b.loss
+    a.stable = a.stable and b.stable
+    b.output = b.output rem 23
+    ret a
+  end
+  fn turb_pair_rotate (p: turb_pair, n: Int) -> turb_pair effects none do
+    p.lhs = p.lhs add n
+    p.rhs = p.rhs sub n
+    n = n mul 3
+    ret { lhs: p.rhs, rhs: p.lhs }
+  end
+  fn turb_const_span (n: Int, m: Int) -> Int effects none do
+    n = n rem (turb_max add turb_min)
+    m = m add turb_min
+    m = if m gt turb_max then turb_max else m
+    ret m sub n
+  end
+  fn turb_run_tail (r: turb_report, n: Int) -> turb_report effects state do
+    r.output = r.output add n
+    r.loss = if r.loss lt 0 then 0 else r.loss
+    ret r
+  end
+  fn turb_main_axis (a: Int, b: Int) -> Int effects none do
+    a = a add 5
+    b = b mul 2
+    a = a sub b
+    b = b rem 11
+    ret a add 3
+  end
+  fn turb_main_flag (b: Bool, n: Int) -> Bool effects none do
+    n = n mul 4
+    n = n rem 19
+    b = b and (n gt 3)
+    n = n sub 2
+    ret b or (n lt 0)
+  end
+  fn turb_main_tuple (n: Int, m: Int) -> (Int, Int) effects none do
+    n = n add m
+    m = m sub 1
+    n = n rem 17
+    ret (n, m)
+  end
+  fn turb_main_text (n: Int) -> Text effects none do
+    n = n rem 4
+    ret match n { 0 -> "idle", 1 -> "run", _ -> "trip" }
+  end
+  fn turb_main_dispatch (r: turb_rotor, n: Int) -> turb_report effects none do
+    r.spin = r.spin add n
+    n = n rem 10
+    ret { output: dispatch turb_read(r), loss: n, stable: r.spin gt turb_min }
+  end
+  fn turb_main_guard (n: Int, ok: Bool) -> Bool effects none do
+    n = if n gt turb_max then turb_max else n
+    n = n add 2
+    ok = ok and (n lt turb_max)
+    ret ok
+  end

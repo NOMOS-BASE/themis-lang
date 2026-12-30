@@ -1,0 +1,6 @@
+module naming_fixture id "naming.fixture" generation 1 aliasing tree_borrows do
+  fn use_name (sum_all: Int) -> Int effects none do
+    let seen = sum_all
+    ret seen
+  end
+end

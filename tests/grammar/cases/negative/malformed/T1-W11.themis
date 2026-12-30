@@ -1,0 +1,8 @@
+module labels id "themis.labels.tag" generation 1 aliasing tree_borrows do
+  record tag { name: Text, weight: Int }
+  fn tag_of (name: Text, weight: Int) -> tag effects none do
+    ret { name: name, weight: weight }
+  end
+  fn tag_name (t: tag) -> Text effects none do
+    ret t.name
+  end

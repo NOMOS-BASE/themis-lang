@@ -1,0 +1,5 @@
+module esc id "escape.fixture" generation 1 aliasing tree_borrows do
+  fn f () -> Text effects none do
+    ret "u{}"
+  end
+end

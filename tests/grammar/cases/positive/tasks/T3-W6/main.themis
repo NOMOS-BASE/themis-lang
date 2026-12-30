@@ -1,0 +1,74 @@
+module registry id "themis.registry.catalog" generation 2 aliasing tree_borrows do
+  record pair { first: Int, second: Int }
+  record entry { key: Text, rev: Int }
+  enum lookup_error { blank, unknown(Int), ambiguous(Int, Int) }
+  enum write_error { readonly(Int), conflict }
+  enum catalog_error { lookup_failed(lookup_error), write_failed(write_error), internal_code(Int) }
+  capability catalog_read
+  capability catalog_write
+  grant catalog_read at boundary api
+  grant catalog_write at boundary api
+  const ttl_rounds: Int = 6 budget 64
+  const max_entries: Int = 200 budget 256
+  trait resolver [t] do
+    fn resolve (item: t) -> Int effects none
+    fn depth () -> Int effects none
+  end
+  impl [t] resolver for t do
+    fn resolve (item: t) -> Int effects none do
+      ret 0
+    end
+    fn depth () -> Int effects none do
+      ret ttl_rounds
+    end
+  end
+  fn lookup_to_catalog (code: lookup_error) -> catalog_error effects none do
+    ret match code { blank -> lookup_failed(blank), unknown(n) -> lookup_failed(unknown(n)), ambiguous(a, b) -> internal_code(a add b) }
+  end
+  fn write_to_catalog (code: write_error) -> catalog_error effects none do
+    ret match code { readonly(n) -> write_failed(readonly(n)), conflict -> internal_code(max_entries) }
+  end
+  fn wrap_lookup (code: lookup_error) -> catalog_error effects none do
+    ret lookup_to_catalog(code)
+  end
+  fn code_to_catalog (code: Int) -> catalog_error effects none do
+    ret if code eq 0 then lookup_failed(blank) else internal_code(code)
+  end
+  fn band_of (e: catalog_error) -> Int effects none do
+    ret match e { lookup_failed(p) -> 1, write_failed(s) -> 2, internal_code(n) -> n }
+  end
+  fn is_retryable (e: catalog_error) -> Bool effects none do
+    ret match e { lookup_failed(p) -> false, write_failed(s) -> false, internal_code(n) -> n lt ttl_rounds }
+  end
+  fn allocate_scratch (allocator arena: Allocator) -> pair effects io do
+    region scratch alloc arena do
+      let p: pair = { first: 41, second: 42 }
+      let b: borrow scratch pair = borrow scratch p
+      ret p
+    end
+  end
+  fn allocate_arena (allocator heap: Allocator) -> pair effects heap do
+    region arena alloc heap do
+      let p: pair = { first: 43, second: 44 }
+      let b: borrow arena mut pair = borrow arena mut p
+      ret p
+    end
+  end
+  fn mark_version (cell: atomic Int) -> Int effects state do
+    store seq cell 1
+    cas seq cell 8 9
+    ret cell
+  end
+  fn retire_token (move tok: linear Int) -> Unit effects io do
+    let h: linear Int = move tok
+    ret unit
+  end
+  export version 3 fn resolve_key (code: Int) -> catalog_error effects io do
+    load "themis.catalog.ext"
+    ret dispatch code_to_catalog(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload catalog_ext
+    ret unit
+  end
+end

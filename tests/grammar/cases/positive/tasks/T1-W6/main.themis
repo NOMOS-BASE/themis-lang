@@ -1,0 +1,10 @@
+module pool id "themis.pool.token" generation 1 aliasing tree_borrows do
+  record ticket { serial: Int }
+  fn issue (n: Int) -> linear ticket effects none do
+    let t: linear ticket = { serial: n }
+    ret t
+  end
+  fn ticket_id (t: linear ticket) -> Int effects none do
+    ret match t { ticket { serial: s } -> s }
+  end
+end

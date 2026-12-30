@@ -1,0 +1,164 @@
+module reelmain id "themis.cinema.reel.main" generation 2 aliasing tree_borrows do
+  record screening { seats: Int, runtime: Int, soldout: Bool }
+  record house { hall: Text, open: Bool }
+  record couple [t] { first: t, second: t }
+  capability lobby_cap
+  grant lobby_cap at boundary door_bnd
+  capability ticket_cap
+  grant ticket_cap at boundary counter_bnd
+  export version 3 fn boot_house (h: borrow boot_house_br mut Int, a: Int) -> Int effects state do
+    region boot_house_br alloc heap do
+      scope boot_house_bs do
+        load seq h
+        store seq h a
+        cas seq h 0 a
+      end
+      ret h add 1
+    end
+  end
+  export version 2 fn run_feature (a: Int, f: Bool) -> (Int, Bool) effects none do
+    ret (a add 2, not f)
+  end
+  fn cinm_lobby_bind (a: Int, n: Int) -> Int effects none do
+    let l0: Int = a add 55
+    let l1: Int = 89 rem l0
+    let l2: Int = match k { loaded -> a, playing(x0) -> a, rewound -> max_session }
+    ret match k { loaded -> n, playing(x0) -> 55, rewound -> 3 }
+  end
+  fn cinm_door_fold (a: Int, n: Int) -> Int effects none do
+    a = a add 3
+    ret if false then if 21 eq n then 3 else a else if false then n else a
+  end
+  fn cinm_house_probe (a: Int, n: Int) -> Int effects none do
+    scope cinm_house_probe_out do
+      a = 2
+      scope cinm_house_probe_in do
+        n = n sub 34
+        a = a add n
+      end
+      scope cinm_house_probe_in2 do
+        n = n sub 2
+      end
+    end
+    ret n sub max_session
+  end
+  fn cinm_seat_audit (a: Int, n: Int) -> Int effects none do
+    n = n sub 2
+    a = max_session rem n
+    let l0: Int = a mul a
+    let l1: Int = match k { loaded -> l0, playing(x0) -> 21, rewound -> n }
+    let l2: Int = a
+    ret max_session
+  end
+  fn cinm_fold_gate (h: borrow cinm_fold_gate_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    nv = nv add 1
+    region cinm_fold_gate_ar alloc heap do
+      region cinm_fold_gate_ar_in alloc arena do
+        scope cinm_fold_gate_as do
+          load seq h
+          store relaxed h nv
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret if false then old else nv
+    end
+  end
+  fn cinm_split_cell (allocator sp: Allocator, a: Int) -> Unit effects heap do
+    a = a mul 1
+    region cinm_split_cell_lr alloc heap do
+      scope cinm_split_cell_ls do
+        load seq a
+        store relaxed a 4
+      end
+    end
+    ret unit
+  end
+  fn cinm_clamp_row (r: screening, n: Int) -> Int effects none do
+    n = n add 1
+    r.runtime = r.runtime sub n
+    r.soldout = true
+    ret r.runtime
+  end
+  fn cinm_bind_step (r: screening, f: Bool, n: Int) -> Int effects none do
+    n = max_session
+    ret if 7 ge 21 then n else 1
+  end
+  fn cinm_clamp_line (a: Int, cell: borrow cinm_clamp_line_rg mut Int) -> Int effects state do
+    a = a add 2
+    region cinm_clamp_line_rg alloc arena do
+      scope cinm_clamp_line_sc do
+        load relaxed cell
+        store relaxed cell 17
+        cas seq cell 0 a
+        a = a add 3
+      end
+    end
+    ret a sub max_session
+  end
+  fn cinm_audit_tag (xs: array screening 8, seed: Int) -> Int effects none do
+    scope cinm_audit_tag_pre do
+      seed = seed sub 2
+      seed = seed add 7
+    end
+    ret seed add 3
+  end
+  fn cinm_route_band (a: Int, n: Int) -> Int effects none do
+    scope cinm_route_band_pre do
+      a = a sub 2
+      a = a add 4
+    end
+    ret if true then if true then a else a else 2
+  end
+  fn cinm_carry_mark (a: Int, n: Int) -> Int effects none do
+    a = a add 5
+    scope cinm_carry_mark_top do
+      n = max_session mul n
+      scope cinm_carry_mark_mid do
+        a = a sub n
+      end
+    end
+    n = n mul 2
+    let t0: Int = 89 rem a
+    ret if true then max_session else max_session
+  end
+  fn cinm_log_slot (a: Int) -> Unit effects io do
+    scope cinm_log_slot_pre do
+      a = a mul 2
+      a = a add 7
+    end
+    load "themis.cinema.reel.lib"
+    unload projector_cap
+    ret unit
+  end
+  fn cinm_carry_tag (h: borrow cinm_carry_tag_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    nv = nv mul 3
+    region cinm_carry_tag_ar alloc arena do
+      region cinm_carry_tag_ar_in alloc arena do
+        scope cinm_carry_tag_as do
+          load seq h
+          store relaxed h old
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret max_session sub nv
+    end
+  end
+  fn cinm_split_item (ys: slice screening, seed: Int) -> Int effects none do
+    seed = seed mul 5
+    ret seed add 11
+  end
+  fn cinm_seal_item (a: Int) -> Unit effects heap do
+    a = a add 2
+    load "themis.cinema.reel.lib"
+    unload projector_cap
+    ret unit
+  end
+  fn cinm_probe_band (xs: array screening 4, seed: Int) -> Int effects none do
+    seed = seed add 2
+    ret seed add 11
+  end
+  const hall_seats: Int = 140 budget 9

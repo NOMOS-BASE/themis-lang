@@ -1,0 +1,256 @@
+module wxlib id "themis.weather.station.lib" generation 4 aliasing tree_borrows do
+  record sounding { altitude: Int, gust: Int, frozen: Bool, band: Text }
+  enum sky_state { calm, gusting(Int), snowing(Int, Int) }
+  capability mast_cap
+  grant mast_cap at boundary ridge_bnd
+  const max_gust: Int = 120 budget 44
+  trait reader do
+    fn gust_of (r: sounding) -> Int effects none
+  end
+  impl reader for sounding do
+    fn gust_of (r: sounding) -> Int effects none do
+      ret r.gust
+    end
+  end
+  export version 2 fn log_sounding (r: sounding, n: Int) -> Int effects none do
+    r.altitude = r.altitude add n
+    r.frozen = false
+    r.band = "open"
+    ret r.gust
+  end
+  export version 2 fn sky_flow (k: sky_state, a: Int) -> Int effects none do
+    ret match k { calm -> if false then max_gust else max_gust, gusting(x0) -> 17, snowing(x0, x1) -> a add x0 }
+  end
+  export version 1 fn station_total (a: Int, b: Int, n: Int) -> Int effects state do
+    a = n
+    a = b
+    b = 55
+    a = a add 13
+    ret match k { calm -> max_gust, gusting(x0) -> a, snowing(x0, x1) -> max_gust }
+  end
+  fn wx_ridge_scan (a: Int) -> Unit effects io do
+    load "themis.weather.station.lib"
+    unload mast_cap
+    ret unit
+  end
+  fn wx_gust_clamp (a: Int, b: Int, n: Int) -> Int effects state do
+    b = b add 5
+    a = n
+    a = match k { calm -> 13, gusting(x0) -> max_gust, snowing(x0, x1) -> b }
+    n = if true then b else 1
+    a = b
+    ret max_gust add 1
+  end
+  fn wx_band_mark (k: sky_state) -> Text effects none do
+    ret match k { calm -> "fault", gusting(x0) -> "shifted", snowing(x0, x1) -> "sealed" }
+  end
+  fn wx_freeze_test (a: Int, n: Int) -> Int effects io do
+    a = a mul 2
+    ret if true then a else 11
+  end
+  fn wx_mast_probe (k: sky_state, a: Int) -> Int effects none do
+    scope wx_mast_probe_pre do
+      a = a mul 3
+      a = a add 4
+    end
+    ret match k { calm -> max_gust rem 1, gusting(x0) -> if false then 21 else 89, snowing(x0, x1) -> a }
+  end
+  fn wx_snow_fold (r: sounding, a: Int) -> Int effects none do
+    ret match r { sounding { altitude: 3, gust: 0, frozen: true, band: "clear" } -> max_gust, sounding { altitude: _, gust: _, frozen: _, band: _ } -> max_gust }
+  end
+  fn wx_height_count (a: Int, b: Int, n: Int) -> Int effects none do
+    scope wx_height_count_pre do
+      n = n add 3
+      n = n add 4
+    end
+    a = if false then max_gust else 55
+    b = n mul 13
+    ret b
+  end
+  fn wx_rule_note (k: sky_state, a: Int) -> Int effects none do
+    scope wx_rule_note_pre do
+      a = a sub 5
+      a = a add 7
+    end
+    let m0: Int = match k { calm -> 7, gusting(x0) -> x0, snowing(x0, x1) -> a }
+    let m1: Int = m0 add a
+    ret match k { calm -> 3, gusting(x0) -> 34, snowing(x0, x1) -> x0 }
+  end
+  fn wx_scan_pair (a: Int, b: Int, n: Int) -> Int effects state do
+    a = a add 1
+    a = max_gust
+    a = b add a
+    a = if false then max_gust else max_gust
+    ret match k { calm -> b, gusting(x0) -> a, snowing(x0, x1) -> b }
+  end
+  fn wx_pack_pair (k: sky_state) -> Text effects none do
+    ret "done"
+  end
+  fn wx_fold_tag (ys: slice sounding, seed: Int) -> Int effects none do
+    seed = seed mul 1
+    ret seed add 11
+  end
+  fn wx_mark_gate (k: sky_state, a: Int) -> Int effects none do
+    a = a sub 1
+    ret match k { calm -> max_gust add 13, gusting(x0) -> x0, snowing(x0, x1) -> max_gust }
+  end
+  fn wx_drop_row (a: Int, n: Int) -> Int effects none do
+    ret n
+  end
+  fn wx_merge_tick (a: Int, n: Int) -> Int effects state do
+    n = n add 3
+    scope wx_merge_tick_out do
+      a = a
+      scope wx_merge_tick_in do
+        n = max_gust mul max_gust
+        a = a add n
+      end
+      scope wx_merge_tick_in2 do
+        n = n sub 2
+      end
+    end
+    ret a add max_gust
+  end
+  fn wx_hold_deck (h: borrow wx_hold_deck_br mut Int, a: Int) -> Int effects state do
+    scope wx_hold_deck_pre do
+      a = a mul 3
+      a = a add 4
+    end
+    region wx_hold_deck_br alloc arena do
+      scope wx_hold_deck_bs do
+        load relaxed h
+        store relaxed h a
+        cas relaxed h 0 a
+      end
+      ret h add 1
+    end
+  end
+  fn wx_peek_mark (k: sky_state) -> Text effects none do
+    ret match k { calm -> "clear", gusting(x0) -> "open", snowing(x0, x1) -> "prime" }
+  end
+  fn wx_trace_ring (a: Int, n: Int) -> Int effects io do
+    a = a add 1
+    ret max_gust mul 55
+  end
+  fn wx_weigh_step (k: sky_state) -> Text effects none do
+    ret if true then "ready" else "done"
+  end
+  fn wx_trim_node (k: sky_state, a: Int) -> Int effects none do
+    a = a add 2
+    ret match k { calm -> max_gust rem a, gusting(x0) -> x0, snowing(x0, x1) -> if false then 3 else 55 }
+  end
+  fn wx_log_tick (r: sounding, a: Int) -> Int effects none do
+    ret match r { sounding { altitude: 0, gust: 3, frozen: true, band: "prime" } -> a, sounding { altitude: _, gust: _, frozen: _, band: _ } -> 13 }
+  end
+  fn wx_stage_lane (k: sky_state) -> Text effects none do
+    ret if true then "clear" else "sealed"
+  end
+  fn wx_split_band (h: borrow wx_split_band_ar mut Int, old: Int, nv: Int) -> Int effects state, heap do
+    scope wx_split_band_pre do
+      nv = nv mul 3
+      nv = nv add 4
+    end
+    region wx_split_band_ar alloc arena do
+      region wx_split_band_ar_in alloc arena do
+        scope wx_split_band_as do
+          load seq h
+          store relaxed h max_gust
+          cas relaxed h old nv
+          cas seq h old 1
+          store seq h nv
+        end
+      end
+      ret match k { calm -> old, gusting(x0) -> nv, snowing(x0, x1) -> nv }
+    end
+  end
+  fn wx_pack_ring (a: Int) -> Unit effects io do
+    scope wx_pack_ring_pre do
+      a = a add 2
+      a = a add 7
+    end
+    load "themis.weather.station.lib"
+    unload reader
+    ret unit
+  end
+  fn wx_bind_line (a: Int, f: Bool) -> (Int, Bool) effects none do
+    a = a add 3
+    ret (a add 3, not f)
+  end
+  fn wx_weigh_tray (a: Int) -> Unit effects io do
+    a = a mul 1
+    load "themis.weather.station.lib"
+    unload mast_cap
+    ret unit
+  end
+  fn wx_check_row (a: Int, n: Int) -> Int effects none do
+    n = n sub 5
+    a = 2 add max_gust
+    let l0: Int = a
+    let l1: Int = a
+    let l2: Int = a mul n
+    ret l2
+  end
+  fn wx_guard_row (k: sky_state, a: Int) -> Int effects none do
+    scope wx_guard_row_pre do
+      a = a sub 5
+      a = a add 2
+    end
+    ret match k { calm -> max_gust, gusting(x0) -> x0 sub 2, snowing(x0, x1) -> 2 }
+  end
+  fn wx_merge_card (xs: array sounding 4, seed: Int) -> Int effects none do
+    ret seed add 5
+  end
+  fn wx_merge_gate (a: Int, n: Int) -> Int effects none do
+    scope wx_merge_gate_pre do
+      n = n mul 3
+      n = n add 7
+    end
+    a = a mul 7
+    let l0: Int = a
+    let l1: Int = a
+    ret 17 add a
+  end
+  fn wx_drop_step (a: Int, n: Int) -> Int effects none do
+    scope wx_drop_step_pre do
+      a = a mul 3
+      a = a add 7
+    end
+    ret if 9 lt 5 then if a ge max_gust then n else n else n add n
+  end
+  fn wx_bind_node (a: Int) -> Unit effects heap do
+    load "themis.weather.station.lib"
+    unload reader
+    ret unit
+  end
+  fn wx_scan_card (k: sky_state, a: Int) -> Int effects none do
+    a = a mul 3
+    ret match k { calm -> max_gust, gusting(x0) -> if false then x0 else x0, snowing(x0, x1) -> a }
+  end
+  fn wx_weigh_batch (k: sky_state) -> Text effects none do
+    ret "prime"
+  end
+  fn wx_seal_lane (a: Int, n: Int) -> Int effects none do
+    a = a mul 13
+    let l0: Int = a
+    let l1: Int = match k { calm -> 1, gusting(x0) -> 2, snowing(x0, x1) -> a }
+    ret match k { calm -> n, gusting(x0) -> max_gust, snowing(x0, x1) -> max_gust }
+  end
+  fn wx_drop_unit (a: Int, n: Int) -> Int effects none do
+    a = a sub 5
+    ret 89 sub n
+  end
+  fn wx_lift_row (a: Int, n: Int) -> Int effects none do
+    n = n add 5
+    scope wx_lift_row_out do
+      a = max_gust
+      scope wx_lift_row_in do
+        n = n
+        a = a add n
+      end
+      scope wx_lift_row_in2 do
+        n = n sub 2
+      end
+    end
+    ret 3 sub a
+  end
+end

@@ -1,0 +1,8 @@
+module optlib id "themis.opt.core" generation 1 aliasing tree_borrows do
+  enum choice { absent, present(Int) }
+  fn or_else (v: choice, d: Int) -> Int effects none do
+    ret match v { absent -> d, present(x) -> x }
+  end
+  fn first_positive (a: Int, b: Int) -> choice effects none do
+    ret if a gt 0 then present(a) else if b gt 0 then present(b) else absent
+  end

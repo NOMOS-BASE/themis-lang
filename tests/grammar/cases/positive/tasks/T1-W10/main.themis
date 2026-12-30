@@ -1,0 +1,8 @@
+module logic id "themis.logic.toggle" generation 1 aliasing tree_borrows do
+  fn pick (flag: Bool, a: Int, b: Int) -> Int effects none do
+    ret if flag then a else b
+  end
+  fn invert (flag: Bool) -> Bool effects none do
+    ret not flag
+  end
+end

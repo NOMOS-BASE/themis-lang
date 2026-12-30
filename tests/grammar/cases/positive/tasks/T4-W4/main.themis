@@ -1,0 +1,203 @@
+module museummain id "themis.mus.hall" generation 6 aliasing tree_borrows do
+  capability mus_floor_cap
+  grant mus_floor_cap at boundary mus_hall_bnd
+  record mus_exhibit { hall: Int, spot: Int, open: Bool }
+  enum mus_grade { prime, second(Int), salvage(Text, Int) }
+  export version 3 fn mus_boot (seed: Int) -> Int effects io, state do
+    load "themis.mus.catalog"
+    scope mus_boot_s do
+      seed = seed add 2
+      seed = seed mul 5
+    end
+    seed = seed rem 53
+    ret dispatch mus_era_clamp(seed, 4)
+  end
+  export version 2 fn mus_curate (move tray: linear Int, grant permit: mus_archive_cap) -> mus_exhibit effects io, heap do
+    load "themis.mus.catalog"
+    scope mus_curate_s do
+      tray = tray add 3
+      tray = tray mul 2
+      tray = tray sub 1
+    end
+    ret { hall: tray, spot: tray div 3, open: tray gt 0 }
+  end
+  fn mus_exhibit_zero () -> mus_exhibit effects none do
+    ret { hall: 0, spot: 0, open: false }
+  end
+  fn mus_exhibit_make (hall: Int, spot: Int) -> mus_exhibit effects none do
+    hall = (hall add 1) rem 41
+    spot = spot add 2
+    ret { hall: hall, spot: spot, open: spot lt hall }
+  end
+  fn mus_exhibit_text (e: mus_exhibit, n: Int) -> Text effects none do
+    e.spot = e.spot add n
+    e.open = e.spot gt 0
+    ret match e { mus_exhibit { hall: h, spot: _, open: true } -> if h gt 30 then "main-hall" else "side-hall", mus_exhibit { hall: _, spot: s, open: false } -> "shut", _ -> "other" }
+  end
+  fn mus_exhibit_move (e: mus_exhibit, n: Int) -> mus_exhibit effects none do
+    e.hall = e.hall add n
+    e.spot = e.spot sub n
+    e.open = e.open or (e.spot gt 4)
+    n = n rem 11
+    ret e
+  end
+  fn mus_exhibit_merge (a: mus_exhibit, b: mus_exhibit) -> mus_exhibit effects none do
+    a.hall = a.hall add b.hall
+    a.spot = a.spot add b.spot
+    a.open = a.open and b.open
+    b.hall = b.hall rem 23
+    ret a
+  end
+  fn mus_exhibit_span (e: mus_exhibit, n: Int) -> Int effects none do
+    e.hall = e.hall mul 2
+    n = n add e.spot
+    e.spot = e.spot sub n
+    ret e.hall add n
+  end
+  fn mus_grade_code (g: mus_grade, n: Int) -> Int effects none do
+    n = n add 4
+    n = n rem 27
+    ret n add match g { prime -> 1, second(v) -> v, salvage(_, k) -> k }
+  end
+  fn mus_grade_choose (g: mus_grade, c: mus_cond, n: Int) -> Text effects none do
+    n = n add 2
+    ret match g { prime -> dispatch mus_cond_phrase_b(c, n), second(v) -> if v gt n then "second-hi" else "second-lo", salvage(_, _) -> "salvage" }
+  end
+  fn mus_floor_scan (a: Int, b: Int) -> Int effects none do
+    scope mus_floor_s do
+      a = a add b
+      b = b mul 3
+      a = a sub 2
+    end
+    b = b rem 19
+    ret a add b
+  end
+  fn mus_floor_guard (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 3
+    n = n rem 14
+    ok = ok and (n gt 2)
+    ret ok or (n eq 0)
+  end
+  fn mus_floor_tuple (n: Int, m: Int) -> (Int, Int) effects none do
+    n = n add m
+    m = m sub 2
+    n = n rem 21
+    ret (n, m)
+  end
+  fn mus_floor_apply (f: fn (Int) -> Int, x: Int, y: Int) -> Int effects none do
+    x = f(x)
+    y = y add 2
+    x = x add y
+    ret f(x)
+  end
+  fn mus_floor_dispatch (e: mus_exhibit, n: Int) -> Int effects none do
+    e.hall = e.hall add n
+    n = n rem 10
+    ret dispatch mus_era_clamp(e.hall, n) add n
+  end
+  fn mus_floor_text (n: Int) -> Text effects none do
+    n = n rem 5
+    ret match n { 0 -> "quiet", 1 -> "busy", 2 -> "tour", _ -> "shut" }
+  end
+  fn mus_floor_const (n: Int) -> Int effects none do
+    n = n rem mus_era_max
+    n = mus_era_max sub n
+    ret if n lt 0 then 0 else n
+  end
+  fn mus_floor_zero () -> mus_exhibit effects none do
+    ret { hall: 1, spot: 1, open: true }
+  end
+  fn mus_floor_open (e: mus_exhibit, n: Int) -> Bool effects none do
+    e.spot = e.spot add n
+    e.open = e.spot gt e.hall
+    n = n sub 1
+    ret e.open and (n gt 0)
+  end
+  fn mus_floor_mix (n: Int, m: Int, k: Int) -> Int effects none do
+    n = (n mul 2) add m
+    m = m sub k
+    k = k rem 9
+    n = if n lt m then m else n
+    ret n add k
+  end
+  fn mus_floor_step (e: mus_exhibit, n: Int) -> mus_exhibit effects state do
+    scope mus_step_s do
+      n = n add 4
+      e.spot = e.spot add n
+    end
+    e.open = e.open or (n gt 6)
+    ret e
+  end
+  fn mus_floor_edge (n: Int) -> Int effects none do
+    n = if n gt 40 then 40 else n
+    n = if n lt 0 then 0 else n
+    n = n add 5
+    ret n sub 1
+  end
+  fn mus_floor_pair (a: Int, b: Int) -> (Bool, Int) effects none do
+    a = a mul 3
+    b = b add 1
+    ret (a gt b, a)
+  end
+  fn mus_hall_label (n: Int) -> Text effects none do
+    n = n rem 6
+    ret match n { 0 -> "east", 1 -> "west", 2 -> "north", _ -> "south" }
+  end
+  fn mus_hall_fill (e: mus_exhibit, n: Int) -> mus_exhibit effects none do
+    e.hall = e.hall add n
+    e.spot = e.spot mul 2
+    e.open = e.spot gt 5
+    n = n rem 18
+    ret e
+  end
+  fn mus_hall_pair (a: mus_exhibit, b: mus_exhibit) -> (Int, Int) effects none do
+    a.hall = a.hall add b.spot
+    b.spot = b.spot sub 2
+    ret (a.hall, b.spot)
+  end
+  fn mus_hall_score (g: mus_grade, n: Int) -> Int effects none do
+    n = n add 3
+    n = n rem 31
+    ret dispatch mus_grade_code(g, n) sub n
+  end
+  fn mus_hall_guard (n: Int, ok: Bool) -> Bool effects none do
+    n = n mul 4
+    ok = ok and (n lt 60)
+    n = n sub 3
+    ret ok or (n eq 0)
+  end
+  fn mus_hall_scope (a: Int, b: Int, c: Int) -> Int effects none do
+    scope mus_hall_s do
+      a = a add 1
+      b = b add a
+      scope mus_hall_t do
+        c = c mul 2
+      end
+    end
+    c = c rem 15
+    ret b add c
+  end
+  fn mus_hall_const (n: Int) -> Int effects none do
+    n = n rem 9
+    n = n add 2
+    ret if n gt 6 then (n sub 6) else n
+  end
+  fn mus_hall_text (e: mus_exhibit, n: Int) -> Text effects none do
+    e.spot = e.spot add n
+    ret if e.spot gt e.hall then "front" else "back"
+  end
+  fn mus_hall_edge (n: Int, m: Int) -> Int effects none do
+    n = if n gt m then n else m
+    m = m add 4
+    n = n sub m
+    ret if n lt 0 then 0 else n
+  end
+  fn mus_hall_zero () -> mus_exhibit effects none do
+    ret { hall: 2, spot: 2, open: true }
+  end
+  fn mus_hall_flag (n: Int, flag: Bool) -> Bool effects none do
+    n = n add 5
+    flag = flag and (n gt 4)
+    ret flag
+  end
+end

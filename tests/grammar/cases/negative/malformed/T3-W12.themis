@@ -1,0 +1,79 @@
+module beacon id "themis.beacon.signal" generation 3 aliasing tree_borrows do
+  record pulse [t] { name: Text, body: t }
+  record edge { start: Int, stop: Int }
+  enum scan_fault { empty, bad_band(Int), too_wide(Int, Int) }
+  enum relay_fault { missing, full(Int), locked }
+  enum signal_fault { scan_failed(scan_fault), relay_failed(relay_fault), internal(Int) }
+  capability emit_cap
+  capability ack_cap
+  grant emit_cap at boundary tower
+  grant ack_cap at boundary tower
+  const retry_limit: Int = 7 budget 64
+  const burst_size: Int = 128 budget 64
+  trait codec [t] do
+    fn encode (item: t) -> Int effects none
+    fn size () -> Int effects none
+  end
+  impl [t] codec for t do
+    fn encode (item: t) -> Int effects none do
+      ret 0
+    end
+    fn size () -> Int effects none do
+      ret burst_size
+    end
+  end
+  fn scan_to_signal (code: scan_fault) -> signal_fault effects none do
+    ret match code { empty -> scan_failed(empty), bad_band(p) -> scan_failed(bad_band(p)), too_wide(a, b) -> internal(a add b) }
+  end
+  fn relay_to_signal (code: relay_fault) -> signal_fault effects none do
+    ret match code { missing -> relay_failed(missing), full(n) -> relay_failed(full(n)), locked -> internal(retry_limit) }
+  end
+  fn wrap_relay (code: relay_fault) -> signal_fault effects none do
+    ret relay_to_signal(code)
+  end
+  fn code_to_signal (code: Int) -> signal_fault effects none do
+    ret if code eq 0 then scan_failed(empty) else internal(code)
+  end
+  fn signal_class (e: signal_fault) -> Int effects none do
+    ret match e { scan_failed(p) -> 1, relay_failed(s) -> 2, internal(n) -> n }
+  end
+  fn is_retryable (e: signal_fault) -> Bool effects none do
+    ret match e { scan_failed(p) -> false, relay_failed(s) -> true, internal(n) -> n lt retry_limit }
+  end
+  fn alloc_arena (allocator arena: Allocator) -> edge effects io do
+    region scratch alloc arena do
+      let p: edge = { start: 5, stop: 6 }
+      let b: borrow scratch edge = borrow scratch p
+      ret p
+    end
+  end
+  fn alloc_heap (allocator heap: Allocator) -> edge effects heap do
+    region buffer alloc heap do
+      let p: edge = { start: 7, stop: 8 }
+      let b: borrow buffer mut edge = borrow buffer mut p
+      ret p
+    end
+  end
+  fn update_epoch (epoch: atomic Int) -> Int effects state do
+    store seq epoch 1
+    cas seq epoch 3 4
+    ret epoch
+  end
+  fn consume_frame (move frame: linear Int) -> Unit effects io do
+    let h: linear Int = move frame
+    ret unit
+  end
+  fn double_band (n: Int) -> Int effects none do
+    ret n mul 2
+  end
+  fn clamp_signal (n: Int) -> Int effects none do
+    ret if n gt burst_size then burst_size else n
+  end
+  export version 3 fn route (code: Int) -> signal_fault effects io do
+    load "themis.beacon.ext"
+    ret dispatch code_to_signal(code)
+  end
+  fn shutdown () -> Unit effects io do
+    unload beacon_ext
+    ret unit
+  end

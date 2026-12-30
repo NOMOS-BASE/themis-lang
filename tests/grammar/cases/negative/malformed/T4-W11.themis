@@ -1,0 +1,139 @@
+module germmain id "themis.seedbank.accession.main" generation 5 aliasing tree_borrows do
+  record accession { lot: Int, species: Text, viable: Bool }
+  record holder [t] { first: t, second: t }
+  capability desk_cap
+  grant desk_cap at boundary counter_bnd
+  const audit_day: Int = 90 budget 6
+  export version 3 fn boot_desk (a: Int, n: Int) -> Int effects state do
+    scope boot_desk_out do
+      a = n
+      scope boot_desk_in do
+        n = if true then n else a
+        a = a add n
+      end
+      scope boot_desk_in2 do
+        n = n sub 2
+      end
+    end
+    ret a
+  end
+  export version 2 fn audit_cycle (k: germination, a: Int) -> Int effects none do
+    let m0: Int = match k { stored -> max_lot, testing(x0) -> max_lot, sprouted(x0, x1) -> 5, spent -> a }
+    let m1: Int = m0 add a
+    ret a
+  end
+  fn seedm_desk_scan (a: Int, n: Int) -> Int effects none do
+    scope seedm_desk_scan_pre do
+      a = a sub 3
+      a = a add 4
+    end
+    ret if n eq max_lot then if max_lot le 5 then a else n else max_lot add max_lot
+  end
+  fn seedm_audit_bind (xs: array accession 16, seed: Int) -> Int effects none do
+    seed = seed add 2
+    ret seed add 5
+  end
+  fn seedm_counter_probe (k: germination) -> Text effects none do
+    ret match k { stored -> "hold", testing(x0) -> "hold", sprouted(x0, x1) -> cold_tag, spent -> "sealed" }
+  end
+  fn seedm_cycle_fold (r: accession, a: Int) -> Int effects none do
+    a = a sub 3
+    ret match r { accession { lot: 3, species: "clear", viable: true } -> 17, accession { lot: _, species: _, viable: _ } -> max_lot }
+  end
+  fn seedm_guard_pair (a: Int, n: Int) -> Int effects none do
+    scope seedm_guard_pair_pre do
+      n = n mul 3
+      n = n add 4
+    end
+    let l0: Int = a mul a
+    let l1: Int = if false then 21 else l0
+    ret n
+  end
+  fn seedm_clamp_line (r: accession, a: Int) -> Int effects none do
+    a = a sub 5
+    ret match r { accession { lot: 1, species: "clear", viable: true } -> max_lot, accession { lot: _, species: _, viable: _ } -> 21 }
+  end
+  fn seedm_fold_cell (a: Int, n: Int) -> Int effects state do
+    n = n mul 3
+    ret n add n
+  end
+  fn seedm_score_sheet (a: Int, b: Int, n: Int) -> Int effects state do
+    scope seedm_score_sheet_pre do
+      n = n add 3
+      n = n add 2
+    end
+    n = a
+    b = max_lot sub 34
+    ret match k { stored -> max_lot, testing(x0) -> a, sprouted(x0, x1) -> x1, spent -> max_lot }
+  end
+  fn seedm_hold_mark (k: germination) -> Text effects none do
+    ret cold_tag
+  end
+  fn seedm_test_batch (a: Int, cell: borrow seedm_test_batch_rg mut Int) -> Int effects state do
+    a = a sub 1
+    region seedm_test_batch_rg alloc heap do
+      scope seedm_test_batch_sc do
+        load relaxed cell
+        store relaxed cell max_lot
+        cas seq cell 0 max_lot
+        a = a add 2
+      end
+    end
+    ret 34 mul max_lot
+  end
+  fn seedm_mark_tag (k: germination, a: Int) -> Int effects none do
+    ret match k { stored -> a rem 17, testing(x0) -> x0, sprouted(x0, x1) -> x1, spent -> a mul 1 }
+  end
+  fn seedm_peek_lane (a: Int, n: Int) -> Int effects state do
+    scope seedm_peek_lane_pre do
+      n = n sub 3
+      n = n add 4
+    end
+    scope seedm_peek_lane_out do
+      a = max_lot
+      scope seedm_peek_lane_in do
+        n = max_lot
+        a = a add n
+      end
+      scope seedm_peek_lane_in2 do
+        n = n sub 2
+      end
+    end
+    ret max_lot
+  end
+  fn seedm_stage_row (k: germination, a: Int) -> Int effects none do
+    a = a mul 2
+    ret match k { stored -> if true then 3 else 9, testing(x0) -> x0 sub x0, sprouted(x0, x1) -> x1 rem 7, spent -> a mul max_lot }
+  end
+  fn seedm_seal_node (a: Int, b: Int, n: Int) -> Int effects state do
+    scope seedm_seal_node_pre do
+      n = n mul 1
+      n = n add 2
+    end
+    b = n add b
+    b = 11 add 2
+    n = max_lot
+    b = b
+    ret a
+  end
+  fn seedm_probe_sheet (a: Int, n: Int) -> Int effects none do
+    a = a sub 2
+    ret dispatch lot_total(n, a)
+  end
+  fn seedm_split_tray (a: Int, n: Int) -> Int effects state do
+    scope seedm_split_tray_out do
+      a = max_lot
+      scope seedm_split_tray_in do
+        n = 89
+        a = a add n
+      end
+      scope seedm_split_tray_in2 do
+        n = n sub 2
+      end
+    end
+    ret max_lot
+  end
+  fn seedm_count_item (a: Int, n: Int) -> Int effects io do
+    n = n add 2
+    ret dispatch boot_desk(max_lot, max_lot)
+  end

@@ -1,0 +1,79 @@
+module quorum id "themis.quorum.vote" generation 2 aliasing tree_borrows do
+  record roster [t] { chair: Text, entry: t }
+  record quorum { low: Int, high: Int }
+  enum ballot_fault { empty, bad_mark(Int), too_many(Int, Int) }
+  enum seat_fault { missing, crowded(Int), sealed, postponed(Int) }
+  enum vote_fault { ballot_failed(ballot_fault), seat_failed(seat_fault), internal(Int) }
+  capability tally_cap
+  capability audit_cap
+  grant tally_cap at boundary chamber
+  grant audit_cap at boundary chamber
+  const quorum_grace: Int = 4 budget 64
+  const seat_size: Int = 12 budget 64
+  trait codec [t] do
+    fn encode (item: t) -> Int effects none
+    fn size () -> Int effects none
+  end
+  impl [t] codec for t do
+    fn encode (item: t) -> Int effects none do
+      ret 0
+    end
+    fn size () -> Int effects none do
+      ret seat_size
+    end
+  end
+  fn ballot_to_vote (code: ballot_fault) -> vote_fault effects none do
+    ret match code { empty -> ballot_failed(empty), bad_mark(p) -> ballot_failed(bad_mark(p)), too_many(a, b) -> internal(a add b) }
+  end
+  fn seat_to_vote (code: seat_fault) -> vote_fault effects none do
+    ret match code { missing -> seat_failed(missing), crowded(n) -> seat_failed(crowded(n)), sealed -> internal(quorum_grace), postponed(d) -> internal(d add seat_size) }
+  end
+  fn grace_boost (n: Int) -> Int effects none do
+    ret n add quorum_grace
+  end
+  fn wrap_seat (code: seat_fault) -> vote_fault effects none do
+    ret seat_to_vote(code)
+  end
+  fn code_to_vote (code: Int) -> vote_fault effects none do
+    ret if code eq 0 then ballot_failed(empty) else internal(code)
+  end
+  fn vote_class (e: vote_fault) -> Int effects none do
+    ret match e { ballot_failed(p) -> 1, seat_failed(s) -> 2, internal(n) -> n }
+  end
+  fn is_retryable (e: vote_fault) -> Bool effects none do
+    ret match e { ballot_failed(p) -> false, seat_failed(s) -> true, internal(n) -> n lt quorum_grace }
+  end
+  fn alloc_arena (allocator arena: Allocator) -> quorum effects io do
+    region scratch alloc arena do
+      let p: quorum = { low: 2, high: 3 }
+      let b: borrow scratch quorum = borrow scratch p
+      ret p
+    end
+  end
+  fn alloc_heap (allocator heap: Allocator) -> quorum effects heap do
+    region buffer alloc heap do
+      let p: quorum = { low: 4, high: 5 }
+      let b: borrow buffer mut quorum = borrow buffer mut p
+      ret p
+    end
+  end
+  fn update_tally (tally: atomic Int) -> Int effects state do
+    store seq tally 1
+    cas seq tally 3 4
+    ret tally
+  end
+  fn consume_slip (move slip: linear Int) -> Unit effects io do
+    let h: linear Int = move slip
+    ret unit
+  end
+  export version 2 fn submit (code: Int, seed: Int) -> Int effects io do
+    load "themis.quorum.ext"
+    let base: Int = seed add 1
+    let bonus: Int = vote_class(code_to_vote(code))
+    let extra: Int = grace_boost(1)
+    ret base add bonus add extra
+  end
+  fn shutdown () -> Unit effects io do
+    unload quorum_ext
+    ret unit
+  end

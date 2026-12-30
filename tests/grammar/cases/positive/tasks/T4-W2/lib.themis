@@ -1,0 +1,209 @@
+module telescopelib id "themis.tel.store" generation 3 aliasing tree_borrows do
+  record tel_slot { idx: Int, ticks: Int, active: Bool }
+  capability tel_scope_cap
+  grant tel_scope_cap at boundary tel_dome_bnd
+  const tel_ticks_limit: Int = 32 budget 40
+  export version 2 fn tel_open (idx: Int, ticks: Int) -> tel_slot effects io, state do
+    load "themis.tel.dome"
+    region tel_r_open alloc arena do
+      scope tel_s_open do
+        load seq idx
+        store relaxed idx 1
+        cas seq idx 0 1
+        ticks = ticks add 2
+      end
+      ticks = if ticks gt tel_ticks_limit then tel_ticks_limit else ticks
+    end
+    idx = idx add 0
+    ret { idx: idx, ticks: ticks, active: ticks gt 0 }
+  end
+  export version 2 fn tel_tick (slot: tel_slot, n: Int) -> tel_slot effects state, heap do
+    region tel_r_tick alloc heap do
+      scope tel_s_tick do
+        load seq slot.ticks
+        store relaxed slot.ticks n
+        cas seq slot.ticks 0 n
+        n = n add 3
+      end
+      slot.ticks = slot.ticks add n
+    end
+    slot.active = (slot.ticks gt 0) and slot.active
+    ret slot
+  end
+  export version 1 fn tel_pulse (h: borrow tel_r_p mut Int, step: Int) -> Int effects state, heap do
+    region tel_r_p alloc arena do
+      scope tel_s_p do
+        load seq h
+        store relaxed h step
+        cas seq h 0 step
+      end
+      step = step sub 1
+      ret h add step
+    end
+  end
+  export version 1 fn tel_total (items: slice tel_slot, seed: Int) -> Int effects heap do
+    region tel_r_tot alloc heap do
+      scope tel_s_tot do
+        seed = seed add 4
+        seed = seed mul 2
+      end
+      seed = seed rem tel_ticks_limit
+    end
+    ret seed
+  end
+  fn tel_slot_zero () -> tel_slot effects none do
+    ret { idx: 0, ticks: 0, active: false }
+  end
+  fn tel_slot_bump (slot: tel_slot, n: Int) -> tel_slot effects none do
+    slot.ticks = slot.ticks add n
+    slot.idx = slot.idx sub 1
+    slot.active = slot.active or (n gt 2)
+    n = n rem 9
+    ret slot
+  end
+  fn tel_slot_text (slot: tel_slot, n: Int) -> Text effects none do
+    slot.ticks = slot.ticks add n
+    ret if slot.active then "on" else "off"
+  end
+  fn tel_atomic_pair (h: borrow tel_r1 mut Int, old: Int, nv: Int) -> Int effects state do
+    region tel_r1 alloc heap do
+      scope tel_s1 do
+        load seq h
+        store relaxed h nv
+        cas seq h old nv
+        cas seq h 0 1
+      end
+      nv = nv add 2
+    end
+    ret old
+  end
+  fn tel_region_chain (x: Int, y: Int) -> Int effects heap do
+    region tel_r_a alloc arena do
+      region tel_r_b alloc heap do
+        x = x add y
+        y = y mul 2
+      end
+      x = x sub 1
+    end
+    ret x add y
+  end
+  fn tel_scope_only (a: Int, b: Int) -> Int effects none do
+    scope tel_t1 do
+      a = a add b
+      scope tel_t2 do
+        b = b mul 3
+        a = a sub 2
+      end
+      a = a add 5
+    end
+    ret a add b
+  end
+  fn tel_borrow_store (h: borrow tel_r2 mut Int, v: Int) -> Unit effects state do
+    region tel_r2 alloc heap do
+      scope tel_s2 do
+        load seq h
+        store seq h v
+        cas relaxed h 0 v
+      end
+    end
+    ret unit
+  end
+  fn tel_borrow_sum (h: borrow tel_r3 mut Int, k: Int) -> Int effects state, heap do
+    region tel_r3 alloc arena do
+      scope tel_s3 do
+        store relaxed h k
+        load seq h
+        cas seq h k 0
+        k = k add 4
+      end
+      k = k sub 1
+    end
+    ret k
+  end
+  fn tel_nested_region3 (a: Int) -> Int effects heap do
+    region tel_o alloc arena do
+      region tel_i alloc heap do
+        a = a add 3
+      end
+      region tel_j alloc arena do
+        a = a mul 2
+      end
+      a = a sub 1
+    end
+    ret a
+  end
+  fn tel_atomic_triple (h: borrow tel_r4 mut Int, a: Int, b: Int) -> Int effects state do
+    region tel_r4 alloc heap do
+      scope tel_s4 do
+        load seq h
+        store relaxed h b
+        cas seq h a b
+        store seq h a
+        cas relaxed h b a
+      end
+    end
+    ret a sub b
+  end
+  fn tel_guard_band (n: Int, m: Int) -> Bool effects none do
+    n = n add m
+    m = m sub 1
+    ret (n gt 0) and (m lt tel_ticks_limit)
+  end
+  fn tel_clamp_tick (n: Int) -> Int effects none do
+    n = if n gt tel_ticks_limit then tel_ticks_limit else n
+    n = if n lt 0 then 0 else n
+    n = n add 1
+    ret n
+  end
+  fn tel_pick_last (slot: tel_slot) -> Int effects none do
+    slot.ticks = if slot.ticks gt tel_ticks_limit then tel_ticks_limit else slot.ticks
+    slot.idx = slot.idx add 1
+    slot.active = slot.ticks gt 0
+    ret slot.ticks
+  end
+  fn tel_make_pair (a: Int, b: Int) -> (Int, Int) effects none do
+    a = a add b
+    b = b mul 2
+    ret (a, b)
+  end
+  fn tel_first_item (items: array tel_slot 5, seed: Int) -> Int effects none do
+    seed = seed add 5
+    seed = seed rem 17
+    seed = seed mul 2
+    ret seed
+  end
+  fn tel_array_scan (items: slice tel_slot, n: Int) -> Int effects none do
+    scope tel_scan_s do
+      n = n add 2
+      n = n sub 1
+    end
+    n = n rem 23
+    ret n
+  end
+  fn tel_fn_apply (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    x = f(x)
+    x = x add 2
+    x = f(x)
+    ret x add 1
+  end
+  fn tel_mark_text (n: Int) -> Text effects none do
+    n = n rem 4
+    ret match n { 0 -> "dark", 1 -> "dim", _ -> "lit" }
+  end
+  fn tel_const_step (n: Int) -> Int effects none do
+    n = (n add 7) rem tel_ticks_limit
+    n = n add 1
+    ret n
+  end
+  fn tel_flag_restore (b: Bool, n: Int) -> Bool effects none do
+    n = n rem 6
+    b = b or (n gt 2)
+    n = n sub 1
+    ret b and (n ge 0)
+  end
+  fn tel_open_guard (idx: Int, ticks: Int) -> Bool effects none do
+    idx = idx add 2
+    ticks = ticks sub 1
+    ret (idx gt 0) and (ticks gt 0)
+  end
+end

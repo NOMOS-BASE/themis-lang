@@ -1,0 +1,6 @@
+module M id "p" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let label = 1
+    ret label
+  end
+end

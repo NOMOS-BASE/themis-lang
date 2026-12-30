@@ -1,0 +1,144 @@
+module bindmain id "themis.bookbind.job.main" generation 2 aliasing tree_borrows do
+  record job { folios: Int, signature_count: Int, sewn: Bool }
+  capability shelf_cap
+  grant shelf_cap at boundary room_bnd
+  const stamp_days: Int = 12 budget 5
+  export version 3 fn boot_bench (a: Int, n: Int) -> Int effects io do
+    a = a add n
+    ret dispatch job_total(n, max_folios)
+  end
+  export version 2 fn press_cycle (a: Int, b: Int, n: Int) -> Int effects none do
+    n = if true then a else a
+    a = b
+    n = if true then 13 else a
+    ret max_folios
+  end
+  fn bindm_bench_scan (a: Int, n: Int) -> Int effects none do
+    let l0: Int = a
+    let l1: Int = l0 rem l0
+    ret a sub max_folios
+  end
+  fn bindm_room_bind (a: Int, f: Bool) -> Bool effects none do
+    a = a sub 1
+    ret not f
+  end
+  fn bindm_shelf_probe (a: Int) -> Unit effects io do
+    a = a add 1
+    load "themis.bookbind.job.lib"
+    unload press_cap
+    ret unit
+  end
+  fn bindm_cycle_check (a: Int, n: Int) -> Int effects io do
+    n = n add 2
+    ret dispatch job_total(max_folios, a)
+  end
+  fn bindm_shift_sheet (a: Int, b: Int, n: Int) -> Int effects state do
+    b = b add 1
+    a = 5
+    a = if false then n else a
+    b = if false then b else b
+    ret if true then 3 else a
+  end
+  fn bindm_audit_pair (k: bind_stage, a: Int) -> Int effects none do
+    a = a sub 1
+    let m0: Int = match k { folded -> a, glued(x0) -> max_folios, cased -> 1 }
+    let m1: Int = m0 add a
+    ret m1 mul 7
+  end
+  fn bindm_test_slot (k: bind_stage, a: Int) -> Text effects none do
+    a = a sub 5
+    ret if true then if true then "ready" else "fault" else "ready"
+  end
+  fn bindm_mark_row (a: Int, k: bind_stage) -> (Int, Text) effects none do
+    scope bindm_mark_row_pre do
+      a = a sub 2
+      a = a add 7
+    end
+    ret (max_folios, "hold")
+  end
+  fn bindm_hold_card (a: Int, n: Int) -> Int effects none do
+    scope bindm_hold_card_pre do
+      n = n add 3
+      n = n add 7
+    end
+    ret if 21 lt a then if max_folios ne a then a else 3 else max_folios sub max_folios
+  end
+  fn bindm_merge_unit (xs: array job 8, seed: Int) -> Int effects none do
+    seed = seed add 2
+    ret seed add 5
+  end
+  fn bindm_trace_lane (r: job, n: Int) -> Int effects none do
+    n = n add 3
+    r.signature_count = r.signature_count add n
+    r.sewn = false
+    ret r.folios
+  end
+  fn bindm_count_mark (a: Int, n: Int) -> Int effects none do
+    n = n add 5
+    ret n
+  end
+  fn bindm_fold_tray (a: Int, n: Int) -> Int effects state do
+    scope bindm_fold_tray_pre do
+      a = a mul 2
+      a = a add 4
+    end
+    region bindm_fold_tray_rg alloc arena do
+      scope bindm_fold_tray_sc do
+        load relaxed n
+        store relaxed n max_folios
+        cas seq n 0 a
+        a = a add 3
+      end
+    end
+    ret if true then n else n
+  end
+  fn bindm_sort_gate (a: Int) -> Unit effects io do
+    a = a mul 5
+    load "themis.bookbind.job.lib"
+    unload press_cap
+    ret unit
+  end
+  fn bindm_seal_sheet (h: borrow bindm_seal_sheet_br mut Int, a: Int) -> Int effects state do
+    scope bindm_seal_sheet_pre do
+      a = a sub 1
+      a = a add 2
+    end
+    region bindm_seal_sheet_br alloc heap do
+      scope bindm_seal_sheet_bs do
+        load relaxed h
+        store relaxed h a
+        cas relaxed h 0 a
+      end
+      ret h add 1
+    end
+  end
+  fn bindm_trace_step (a: Int, cell: borrow bindm_trace_step_rg mut Int) -> Int effects state, heap do
+    a = a add 3
+    region bindm_trace_step_rg alloc heap do
+      scope bindm_trace_step_sc do
+        load seq cell
+        store relaxed cell a
+        cas seq cell 0 max_folios
+        a = a add 3
+      end
+    end
+    ret max_folios
+  end
+  fn bindm_check_edge (k: bind_stage) -> Text effects none do
+    ret match k { folded -> "open", glued(x0) -> "sealed", cased -> "fault" }
+  end
+  fn bindm_carry_node (a: Int, n: Int) -> Int effects none do
+    n = n sub 1
+    scope bindm_carry_node_out do
+      a = n
+      scope bindm_carry_node_in do
+        n = if true then 9 else a
+        a = a add n
+      end
+      scope bindm_carry_node_in2 do
+        n = n sub 2
+      end
+    end
+    ret n
+  end
+end

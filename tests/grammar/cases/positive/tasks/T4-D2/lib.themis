@@ -1,0 +1,217 @@
+module kilnlib id "themis.kiln.brick" generation 4 aliasing tree_borrows do
+  record kiln_slab { code: Int, width: Int, heat: Int, hard: Bool }
+  record kiln_pair [t] { left: t, right: t }
+  enum kiln_stage { fired(Int), green, cracked(Text, Int) }
+  capability kiln_vent_cap
+  grant kiln_vent_cap at boundary kiln_flue_bnd
+  const kiln_peak: Int = 120 budget 30
+  const kiln_low: Int = 15 budget 30
+  trait kiln_probe [t] do
+    fn kiln_measure (x: t) -> Int effects none
+  end
+  impl [t] kiln_probe for kiln_slab do
+    fn kiln_measure (x: kiln_slab) -> Int effects none do
+      x.width = x.width add 1
+      x.heat = (x.heat add 2) rem kiln_peak
+      ret x.width add x.heat
+    end
+  end
+  export version 2 fn kiln_fire (batch: Int, heat: Int) -> kiln_slab effects state do
+    batch = if batch lt 0 then 0 else batch
+    heat = if heat gt kiln_peak then kiln_peak else heat
+    heat = if heat lt kiln_low then kiln_low else heat
+    batch = (batch add 3) rem 37
+    ret { code: batch, width: 2, heat: heat, hard: heat eq kiln_peak }
+  end
+  export version 2 fn kiln_load (s: kiln_slab, n: Int) -> kiln_slab effects none do
+    s.heat = s.heat add n
+    s.width = s.width sub 1
+    s.hard = s.hard or (n gt 2)
+    n = n rem 11
+    s.code = s.code add n
+    ret s
+  end
+  export version 1 fn kiln_stage_code (st: kiln_stage, n: Int) -> Int effects none do
+    n = n add 2
+    ret n add match st { fired(x) -> x, green -> 4, cracked(_, _) -> 9 }
+  end
+  export version 1 fn kiln_pair_turn [t] (p: kiln_pair) -> kiln_pair effects none do
+    p.left = p.left add 1
+    p.right = p.right sub 1
+    ret { left: p.right, right: p.left }
+  end
+  fn kiln_slab_zero () -> kiln_slab effects none do
+    ret { code: 0, width: 0, heat: 0, hard: false }
+  end
+  fn kiln_slab_shift (s: kiln_slab, n: Int) -> kiln_slab effects none do
+    s.heat = s.heat add n
+    s.width = s.width add 1
+    s.hard = s.hard and (s.heat lt kiln_peak)
+    n = n rem 13
+    s.code = s.code rem 29
+    ret s
+  end
+  fn kiln_slab_text (s: kiln_slab, n: Int) -> Text effects none do
+    s.heat = s.heat add n
+    ret if s.hard then "hard" else "soft"
+  end
+  fn kiln_slab_match (s: kiln_slab, n: Int) -> Int effects none do
+    s.heat = s.heat add n
+    ret match s { kiln_slab { code: c, width: _, heat: _, hard: true } -> c add n, kiln_slab { code: _, width: w, heat: _, hard: false } -> w, _ -> 0 }
+  end
+  fn kiln_slab_guard (s: kiln_slab, n: Int) -> Bool effects none do
+    n = n rem 17
+    s.width = s.width add n
+    ret (s.width gt 0) and not s.hard
+  end
+  fn kiln_slab_measure (s: kiln_slab, n: Int) -> Int effects none do
+    s.heat = s.heat add n
+    n = n rem 9
+    ret dispatch kiln_measure(s) add n
+  end
+  fn kiln_pair_make (a: Int, b: Int) -> kiln_pair effects none do
+    a = a add b
+    b = b sub a
+    a = a rem 31
+    ret { left: a, right: b }
+  end
+  fn kiln_pair_mix (p: kiln_pair, n: Int) -> kiln_pair effects none do
+    p.left = p.left add n
+    p.right = p.right sub n
+    n = n mul 2
+    ret { left: p.right, right: p.left }
+  end
+  fn kiln_pair_text (p: kiln_pair, n: Int) -> Text effects none do
+    p.left = p.left add n
+    ret if p.left gt p.right then "left-heavy" else "right-heavy"
+  end
+  fn kiln_pair_swap2 [t] (p: kiln_pair, n: Int) -> kiln_pair effects none do
+    p.left = p.left mul 2
+    p.right = p.right add n
+    n = n rem 19
+    ret { left: p.right, right: p.left }
+  end
+  fn kiln_stage_text (st: kiln_stage, n: Int) -> Text effects none do
+    n = n add 3
+    ret match st { fired(x) -> if x gt n then "vitrified" else "fired", green -> "green", cracked(_, _) -> "cracked" }
+  end
+  fn kiln_stage_flag (st: kiln_stage, prev: Bool) -> Bool effects none do
+    prev = prev and true
+    ret match st { fired(_) -> true, green -> prev, cracked(_, _) -> false }
+  end
+  fn kiln_stage_dispatch (st: kiln_stage, n: Int) -> Int effects none do
+    n = n add 2
+    n = n rem 21
+    ret dispatch kiln_stage_code(st, n) sub n
+  end
+  fn kiln_peak_clamp (n: Int, m: Int) -> Int effects none do
+    n = if n gt kiln_peak then kiln_peak else n
+    n = if n lt kiln_low then kiln_low else n
+    m = m add n
+    ret m sub 2
+  end
+  fn kiln_peak_use (n: Int) -> Int effects none do
+    n = n rem kiln_peak
+    n = n add kiln_low
+    ret n div 2
+  end
+  fn kiln_scope_stack (a: Int, b: Int) -> Int effects none do
+    scope kiln_stack_s do
+      a = a add b
+      b = b mul 2
+      a = a sub b
+    end
+    b = b rem 17
+    ret a add b
+  end
+  fn kiln_tuple_pair (a: Int, ok: Bool) -> (Int, Bool) effects none do
+    a = a add 2
+    ok = ok or (a gt 5)
+    ret (a, ok)
+  end
+  fn kiln_cb_apply (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    x = f(x)
+    x = x add 3
+    ret f(x)
+  end
+  fn kiln_slice_scan (items: slice kiln_slab, n: Int) -> Int effects none do
+    n = n add 3
+    n = n rem 37
+    ret n
+  end
+  fn kiln_array_scan (items: array kiln_slab 7, n: Int) -> Int effects none do
+    n = n add 7
+    n = n sub 2
+    ret n
+  end
+  fn kiln_text_arm (n: Int) -> Text effects none do
+    n = n rem 4
+    ret match n { 0 -> "raw", 1 -> "dry", 2 -> "bake", _ -> "cool" }
+  end
+  fn kiln_flue_tally (n: Int, m: Int) -> Int effects none do
+    n = n add 3
+    m = m mul 2
+    n = n sub m
+    m = m rem 13
+    ret n add m
+  end
+  fn kiln_flue_flag (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 3
+    n = n rem 11
+    ok = ok and (n gt 2)
+    ret ok
+  end
+  fn kiln_flue_slab (s: kiln_slab, n: Int, m: Int) -> kiln_slab effects none do
+    s.heat = s.heat add n
+    s.width = s.width sub m
+    n = n rem 7
+    s.hard = s.heat gt kiln_low
+    ret s
+  end
+  fn kiln_flue_pair (p: kiln_pair, n: Int) -> kiln_pair effects none do
+    p.left = p.left add n
+    p.right = p.right mul 2
+    n = n rem 15
+    ret { left: p.left, right: p.right }
+  end
+  fn kiln_flue_stage (st: kiln_stage, n: Int) -> Int effects none do
+    n = n mul 2
+    n = n add 1
+    ret match st { fired(x) -> x add n, green -> n, cracked(_, _) -> 3 }
+  end
+  fn kiln_flue_slab2 (s: kiln_slab, n: Int) -> kiln_slab effects none do
+    s.heat = s.heat sub n
+    s.code = s.code add 2
+    n = n rem 9
+    s.hard = s.heat gt kiln_low
+    ret s
+  end
+  fn kiln_flue_label (n: Int, m: Int) -> Text effects none do
+    n = n add m
+    m = m rem 4
+    ret match m { 0 -> "clay", 1 -> "glaze", _ -> "burn" }
+  end
+  fn kiln_flue_scope (a: Int, b: Int) -> Int effects none do
+    scope kiln_flue_s do
+      a = a add b
+      scope kiln_flue_t do
+        b = b mul 3
+      end
+      a = a sub b
+    end
+    ret a add b
+  end
+  fn kiln_flue_guard (n: Int, ok: Bool) -> Bool effects none do
+    n = n add 4
+    n = n rem 17
+    ok = ok and (n gt 2)
+    ret ok
+  end
+  fn kiln_flue_end (n: Int, m: Int) -> Int effects none do
+    n = n add 2
+    m = m rem 11
+    n = n add m
+    m = m sub 1
+    ret n add m
+  end
+end

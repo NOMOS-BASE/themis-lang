@@ -1,0 +1,26 @@
+module taxcalc id "themis.tax.calc" generation 1 aliasing tree_borrows do
+  record invoice { net: Int, rate: Int }
+  enum tax_kind { standard, reduced }
+  const base_tax: Int = 10 budget 60
+  capability tax_cap
+  grant tax_cap at boundary desk
+  trait receipt [t] do
+    fn stamp (item: t) -> Text effects none
+  end
+  impl [t] receipt for t do
+    fn stamp (item: t) -> Text effects none do
+      ret "tax"
+    end
+  end
+  fn tax_of (k: tax_kind) -> Int effects none do
+    ret match k { standard -> base_tax, reduced -> 5 }
+  end
+  fn invoice_base (net: Int, rate: Int) -> Int effects none do
+    ret net mul rate div 100
+  end
+  export version 1 fn total (net: Int, rate: Int, k: tax_kind) -> Int effects none do
+    let base: Int = invoice_base(net, rate)
+    let tax: Int = tax_of(k)
+    ret base add tax
+  end
+end

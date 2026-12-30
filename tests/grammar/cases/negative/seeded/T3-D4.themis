@@ -1,0 +1,83 @@
+module terrain id "themis.terrain.mesh" generation 1 aliasing tree_borrows do
+  record patch[t] { stamp: Text, sample: t }
+  record tile { row: Int, col: Int }
+  enum survey_fault { empty, bad_cell(Int), too_rough(Int, Int) }
+  enum layer_fault { missing, crowded(Int), locked }
+  enum mesh_fault { survey_failed(survey_fault), layer_failed(layer_fault), internal(Int) }
+  capability trace_cap
+  capability weld_cap
+  grant trace_cap at boundary site
+  grant weld_cap at boundary site
+  const retry_limit: Int = 3 budget 64
+  const mesh_size: Int = 26 budget 64
+  trait codec[t] do
+    fn encode (item: t) -> Int effects none
+    fn size () -> Int effects none
+  end
+  impl [t] codec for t do
+    fn encode (item: t) -> Int effects none do
+      ret 0
+    end
+    fn size () -> Int effects none do
+      ret mesh_size
+    end
+  end
+  fn survey_to_mesh (code: survey_fault) -> mesh_fault effects none do
+    ret match code { empty -> survey_failed(empty), bad_cell(p) -> survey_failed(bad_cell(p)), too_rough(a, b) -> internal(a add b) }
+  end
+  fn layer_to_mesh (code: layer_fault) -> mesh_fault effects none do
+    ret match code { missing -> layer_failed(missing), crowded(n) -> layer_failed(crowded(n)), locked -> internal(retry_limit) }
+  end
+  fn wrap_layer (code: layer_fault) -> mesh_fault effects none do
+    ret layer_to_mesh(code)
+  end
+  fn code_to_mesh (code: Int) -> mesh_fault effects none do
+    ret if code eq 0 then survey_failed(empty) else internal(code)
+  end
+  fn mesh_class (e: mesh_fault) -> Int effects none do
+    ret match e { survey_failed(p) -> 1, layer_failed(s) -> 2, internal(n) -> n }
+  end
+  fn is_retryable (e: mesh_fault) -> Bool effects none do
+    ret match e { survey_failed(p) -> false, layer_failed(s) -> true, internal(n) -> n lt retry_limit }
+  end
+  fn alloc_arena (allocator arena: Allocator) -> tile effects io do
+    region scratch alloc arena do
+      let p: tile = { row: 1, col: 2 }
+      let b: borrow scratch tile = borrow scratch p
+      ret p
+    end
+  end
+  fn alloc_heap (allocator heap: Allocator) -> tile effects heap do
+    region buffer alloc heap do
+      let p: tile = { row: 3, col: 4 }
+      let b: borrow buffer mut tile = borrow buffer mut p
+      ret p
+    end
+  end
+  fn update_marker (marker: atomic Int) -> Int effects state do
+    store seq marker 1
+    cas seq marker 3 4
+    ret marker
+  end
+  fn consume_chunk (move chunk: linear Int) -> Unit effects io do
+    let h: linear Int = move chunk
+    ret unit
+  end
+  fn span_of (t: tile) -> Int effects none do
+    ret match t { tile { row: a, col: b } -> a add b }
+  end
+  fn stitch (left: Int, scale) -> Int effects none do
+    let span: Int = left mul scale
+    ret span add left
+  end
+  export version 1 fn route (code: Int, seed: Int) -> Int effects io do
+    load "themis.terrain.ext"
+    let base: Int = seed add 1
+    let bonus: Int = mesh_class(code_to_mesh(code))
+    ret base add bonus
+  end
+  fn shutdown () -> Unit effects io do
+    unload terrain_ext
+    ret unit
+  end
+end

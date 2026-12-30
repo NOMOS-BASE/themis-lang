@@ -1,0 +1,242 @@
+module ovenlib id "themis.bakery.tray.lib" generation 3 aliasing tree_borrows do
+  record tray { loaf: Int, temp: Int, proofed: Bool, crust: Text }
+  capability oven_cap
+  grant oven_cap at boundary deck_bnd
+  export version 1 capability tray_export
+  trait baker do
+    fn rise_score (r: tray) -> Int effects none
+  end
+  impl baker for tray do
+    fn rise_score (r: tray) -> Int effects none do
+      ret r.loaf
+    end
+  end
+  const max_temp: Int = 240 budget 30
+  enum bake_stage { queued, baking(Int), cooling(Int, Int) }
+  export version 2 fn shape_tray (k: bake_stage, a: Int) -> Int effects none do
+    let m0: Int = match k { queued -> 34, baking(x0) -> 7, cooling(x0, x1) -> x1 }
+    let m1: Int = m0 add a
+    ret a
+  end
+  export version 2 fn bake_flow (k: bake_stage, a: Int) -> Int effects none do
+    ret match k { queued -> 11 add a, baking(x0) -> a, cooling(x0, x1) -> if false then x1 else x0 }
+  end
+  export version 1 fn tray_score (a: Int, n: Int) -> Int effects none do
+    a = a add n
+    ret dispatch open_shift(9, max_temp)
+  end
+  fn bak_proof_scan (k: bake_stage, a: Int) -> Int effects none do
+    a = a mul 5
+    let m0: Int = match k { queued -> 17, baking(x0) -> 34, cooling(x0, x1) -> a }
+    let m1: Int = m0 add a
+    ret a rem 11
+  end
+  fn bak_crust_mark (a: Int, n: Int) -> Int effects none do
+    scope bak_crust_mark_pre do
+      a = a add 3
+      a = a add 2
+    end
+    scope bak_crust_mark_out do
+      a = a
+      scope bak_crust_mark_in do
+        n = match k { queued -> max_temp, baking(x0) -> a, cooling(x0, x1) -> x1 }
+        a = a add n
+      end
+      scope bak_crust_mark_in2 do
+        n = n sub 2
+      end
+    end
+    ret n
+  end
+  fn bak_temp_clamp (a: Int, n: Int) -> Int effects io do
+    scope bak_temp_clamp_pre do
+      a = a add 3
+      a = a add 4
+    end
+    a = a add n
+    ret dispatch open_shift(3, a)
+  end
+  fn bak_tray_sort (k: bake_stage, a: Int) -> Int effects none do
+    a = a sub 3
+    ret match k { queued -> a sub a, baking(x0) -> 89 sub 9, cooling(x0, x1) -> x1 }
+  end
+  fn bak_deck_probe (a: Int, n: Int) -> Int effects none do
+    let l0: Int = a rem 1
+    let l1: Int = n rem n
+    ret max_temp
+  end
+  fn bak_loaf_count (r: tray, n: Int) -> Int effects none do
+    scope bak_loaf_count_pre do
+      n = n mul 2
+      n = n add 7
+    end
+    r.temp = r.temp add n
+    r.proofed = true
+    r.crust = "hold"
+    ret r.temp
+  end
+  fn bak_heat_trace (r: tray, n: Int) -> Int effects none do
+    n = n add 1
+    r.temp = r.temp add n
+    r.proofed = true
+    r.crust = "fault"
+    ret r.loaf
+  end
+  fn bak_steam_note (k: bake_stage, a: Int) -> Int effects none do
+    scope bak_steam_note_pre do
+      a = a add 3
+      a = a add 7
+    end
+    ret match k { queued -> max_temp, baking(x0) -> max_temp, cooling(x0, x1) -> if true then max_temp else a }
+  end
+  fn bak_cool_test (a: Int, n: Int) -> Int effects none do
+    a = a mul 1
+    a = n
+    let l0: Int = a sub a
+    let l1: Int = a rem l0
+    ret a add l1
+  end
+  fn bak_hand_check (a: Int, b: Int, n: Int) -> Int effects state do
+    scope bak_hand_check_pre do
+      a = a add 1
+      a = a add 2
+    end
+    a = max_temp sub a
+    b = b sub max_temp
+    b = 13
+    b = n
+    ret if true then max_temp else b
+  end
+  fn bak_trim_edge (h: borrow bak_trim_edge_br mut Int, a: Int) -> Int effects state do
+    a = a sub 2
+    region bak_trim_edge_br alloc arena do
+      scope bak_trim_edge_bs do
+        load seq h
+        store relaxed h a
+        cas relaxed h 0 a
+      end
+      ret h add 1
+    end
+  end
+  fn bak_test_tag (ys: slice tray, seed: Int) -> Int effects none do
+    seed = seed sub 2
+    ret seed add 7
+  end
+  fn bak_hold_seed (k: bake_stage) -> Text effects none do
+    ret match k { queued -> "sealed", baking(x0) -> "clear", cooling(x0, x1) -> "clear" }
+  end
+  fn bak_scan_gate (k: bake_stage, a: Int) -> Int effects none do
+    a = a sub 5
+    let m0: Int = match k { queued -> 89, baking(x0) -> 13, cooling(x0, x1) -> 55 }
+    let m1: Int = m0 add a
+    ret a
+  end
+  fn bak_score_tag (r: tray, a: Int) -> Int effects none do
+    scope bak_score_tag_pre do
+      a = a mul 2
+      a = a add 7
+    end
+    ret match r { tray { loaf: 0, temp: 0, proofed: true, crust: "sealed" } -> max_temp, tray { loaf: _, temp: _, proofed: _, crust: _ } -> a }
+  end
+  fn bak_log_cell (a: Int, n: Int) -> Int effects state, heap do
+    scope bak_log_cell_pre do
+      n = n mul 2
+      n = n add 4
+    end
+    region bak_log_cell_rg alloc heap do
+      scope bak_log_cell_sc do
+        load relaxed n
+        store seq n 1
+        cas seq n 0 3
+        a = a add 2
+      end
+    end
+    ret 2
+  end
+  fn bak_test_item (k: bake_stage, a: Int) -> Text effects none do
+    a = a mul 5
+    ret if true then "shifted" else "sealed"
+  end
+  fn bak_hold_gate (a: Int, n: Int) -> Int effects state do
+    ret a
+  end
+  fn bak_probe_slot (k: bake_stage, a: Int) -> Int effects none do
+    scope bak_probe_slot_pre do
+      a = a add 2
+      a = a add 7
+    end
+    let m0: Int = match k { queued -> 5, baking(x0) -> max_temp, cooling(x0, x1) -> a }
+    let m1: Int = m0 add a
+    ret m1 add m1
+  end
+  fn bak_lift_tray (move data: linear Int, a: Int) -> Unit effects state do
+    a = a add 2
+    region bak_lift_tray_lr alloc arena do
+      load relaxed data
+      ret unit
+    end
+  end
+  fn bak_log_line (a: Int, n: Int) -> Int effects state do
+    scope bak_log_line_pre do
+      a = a sub 2
+      a = a add 4
+    end
+    scope bak_log_line_out do
+      a = max_temp
+      scope bak_log_line_in do
+        n = a mul max_temp
+        a = a add n
+      end
+      scope bak_log_line_in2 do
+        n = n sub 2
+      end
+    end
+    ret 21 sub a
+  end
+  fn bak_mark_deck (r: tray, a: Int) -> Int effects none do
+    scope bak_mark_deck_pre do
+      a = a sub 3
+      a = a add 2
+    end
+    ret match r { tray { loaf: 1, temp: 2, proofed: true, crust: "shifted" } -> max_temp, tray { loaf: _, temp: _, proofed: _, crust: _ } -> a }
+  end
+  fn bak_score_note (r: tray, f: Bool, n: Int) -> Int effects none do
+    scope bak_score_note_pre do
+      n = n sub 1
+      n = n add 4
+    end
+    n = max_temp
+    ret if false then max_temp else 2
+  end
+  fn bak_stage_batch (k: bake_stage) -> Text effects none do
+    ret if true then "prime" else "shifted"
+  end
+  fn bak_merge_sheet (a: Int, b: Int, n: Int) -> Int effects none do
+    b = b mul 1
+    n = b
+    a = a
+    ret match k { queued -> n, baking(x0) -> b, cooling(x0, x1) -> n }
+  end
+  fn bak_sort_sheet (a: Int, n: Int) -> Int effects io do
+    a = a add 2
+    ret 7 rem a
+  end
+  fn bak_sort_mark (k: bake_stage, a: Int) -> Int effects none do
+    ret match k { queued -> max_temp, baking(x0) -> 55, cooling(x0, x1) -> a }
+  end
+  fn bak_shift_row (a: Int, n: Int) -> Int effects state, heap do
+    scope bak_shift_row_pre do
+      n = n mul 1
+      n = n add 2
+    end
+    region bak_shift_row_rg alloc arena do
+      scope bak_shift_row_sc do
+        load relaxed n
+        store relaxed n max_temp
+        cas relaxed n 0 max_temp
+        a = a add 1
+      end
+    end
+    ret n mul n
+  end
+end

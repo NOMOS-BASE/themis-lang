@@ -1,0 +1,3 @@
+module M id "p" generation 1 aliasing tree_borrows do
+  handler h = 1
+end

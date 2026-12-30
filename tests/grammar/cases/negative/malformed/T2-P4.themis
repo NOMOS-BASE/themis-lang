@@ -1,0 +1,29 @@
+module rental id "themis.rental.order" generation 1 aliasing tree_borrows do
+  record rental { item: Int, days: Int, daily: Int }
+  enum rental_tier { basic, pro, enterprise(Int) }
+  capability rental_cap
+  grant rental_cap at boundary rental
+  const grace_days: Int = 2 budget 50
+  trait note [t] do
+    fn caption (item: t) -> Text effects none
+  end
+  impl [t] note for t do
+    fn caption (item: t) -> Text effects none do
+      ret "rental"
+    end
+  end
+  fn rental_fee (r: rental) -> Int effects none do
+    ret match r { rental { item: _, days: d, daily: rate } -> d mul rate }
+  end
+  fn tier_discount (t: rental_tier) -> Int effects none do
+    ret match t { basic -> 0, pro -> 5, enterprise(seats) -> 10 add seats }
+  end
+  fn late_fee (r: rental) -> Int effects none do
+    ret match r { rental { item: _, days: d, daily: _ } -> if d gt grace_days then d sub grace_days else 0 }
+  end
+  export version 1 fn total (r: rental, t: rental_tier) -> Int effects none do
+    let base: Int = rental_fee(r)
+    let disc: Int = tier_discount(t)
+    let late: Int = late_fee(r)
+    ret base sub disc add late
+  end

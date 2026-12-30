@@ -1,0 +1,31 @@
+module routing id "themis.routing.path" generation 1 aliasing tree_borrows do
+  record hop { cost: Int, weight: Int }
+  enum link_state { up, down }
+  capability route_cap
+  grant route_cap at boundary router
+  const max_hops: Int = 16 budget 100
+  trait name_of [t] do
+    fn name_of (item: t) -> Text effects none
+  end
+  impl [t] name_of for t do
+    fn name_of (item: t) -> Text effects none do
+      ret "hop"
+    end
+  end
+  fn hop_fee (h: hop, base: Int) -> Int effects none do
+    ret match h { hop { cost: c, weight: w } -> (c add base) mul w }
+  end
+  fn fallback (s: Int) -> Int effects none do
+    ret s add 2
+  end
+  fn with_overhead (s: Int) -> Int effects none do
+    ret s add 2
+  end
+  fn path_cost (h: hop) -> Int effects none do
+    let f: Int = hop_fee(h, 1)
+    ret with_overhead(f)
+  end
+  export version 1 fn estimate (h: hop) -> Int effects none do
+    let total: Int = hop_fee(h, 4)
+    ret with_overhead(total)
+  end
