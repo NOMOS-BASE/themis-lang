@@ -8,6 +8,8 @@
 //! no trailing newline), exactly as the fixtures under `spec/bytecode/fixtures/`.
 
 mod json;
+pub mod validate;
+pub use validate::*;
 
 use std::collections::BTreeMap;
 use std::fmt;
