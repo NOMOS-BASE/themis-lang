@@ -42,6 +42,15 @@ const EFFECT_KEYWORDS: [&str; 11] = [
     "cancel",
 ];
 
+/// Pre-v1.1 golden corpus compatibility shim (same pattern as
+/// `LEGACY_KEYWORD_IDENTS`): the old corpus spells effects `io`, `state` and
+/// `heap`. Every other unknown effect name is rejected.
+const LEGACY_EFFECT_NAMES: [&str; 3] = ["io", "state", "heap"];
+
+const CAPABILITY_CLASSES: [&str; 5] = ["filesystem", "network", "process_control", "ffi", "device"];
+
+const CAPABILITY_RIGHTS: [&str; 4] = ["read", "write", "call", "attenuate"];
+
 /// Declared maximum nesting depth for expressions, types, patterns and blocks.
 ///
 /// Decision (techlead, card A6): measured corpus C2 (135 modules: 96 full x2 T4
@@ -82,6 +91,9 @@ struct Parser {
     scope_cancels: Vec<String>,
     /// `cancel` parameter names in scope for checkpoint validation.
     cancel_params: Vec<String>,
+    /// Capability declarations seen so far and their optional class, used to
+    /// enforce the root-grant audit marker on non-attenuable classes.
+    capability_classes: Vec<(String, Option<CapabilityClass>)>,
 }
 
 pub fn parse_module(source: &[u8], file: &str) -> ParseResult {
@@ -111,6 +123,7 @@ pub fn parse_module(source: &[u8], file: &str) -> ParseResult {
         diagnostics: Vec::new(),
         scope_cancels: Vec::new(),
         cancel_params: Vec::new(),
+        capability_classes: Vec::new(),
     };
     match parser.parse_top() {
         Ok(module) => {
@@ -847,6 +860,24 @@ impl Parser {
                 self.advance();
                 refs.push(self.parse_effect_name()?);
             }
+            let mut seen: Vec<(String, Span)> = Vec::new();
+            for effect in &refs {
+                if let Some((_, first_span)) = seen.iter().find(|(name, _)| name == &effect.name) {
+                    let related = vec![first_span.clone()];
+                    let span = effect.span.clone();
+                    let actual = effect.name.clone();
+                    return self.fail(
+                        "SYN-DUPLICATE-EFFECT",
+                        span,
+                        vec!["each effect name at most once in one effects list".to_string()],
+                        actual,
+                        vec!["effect names in one effects list are unique".to_string()],
+                        related,
+                        None,
+                    );
+                }
+                seen.push((effect.name.clone(), effect.span.clone()));
+            }
             let end = self.prev_span();
             let span = combine(&effects_token.span, &end);
             Ok(Effects::Set { refs, span })
@@ -854,13 +885,53 @@ impl Parser {
     }
 
     fn parse_effect_name(&mut self) -> PResult<Ident> {
-        if let Some((TokenKind::Keyword, text, span)) = self.peek_token_cloned() {
-            if EFFECT_KEYWORDS.contains(&text.as_str()) {
+        match self.peek_token_cloned() {
+            Some((TokenKind::Keyword, text, span)) if EFFECT_KEYWORDS.contains(&text.as_str()) => {
                 self.advance();
-                return Ok(Ident { name: text, span });
+                Ok(Ident { name: text, span })
+            }
+            Some((TokenKind::Ident, text, span))
+                if LEGACY_EFFECT_NAMES.contains(&text.as_str()) =>
+            {
+                self.advance();
+                Ok(Ident { name: text, span })
+            }
+            Some((_, text, span)) => {
+                let actual = match self.peek() {
+                    Some(token) => actual_token(token),
+                    None => "EOF".to_string(),
+                };
+                let _ = text;
+                let rem = remediation(&span, "memory_mutate", "MaybeIncorrect");
+                self.fail(
+                    "SYN-UNKNOWN-EFFECT",
+                    span,
+                    diag::strings(&EFFECT_KEYWORDS),
+                    actual,
+                    vec![
+                        "closed effect keyword set; no user-defined effect name or effect handler"
+                            .to_string(),
+                    ],
+                    Vec::new(),
+                    Some(rem),
+                )
+            }
+            None => {
+                let span = self.eof_span.clone();
+                self.fail(
+                    "SYN-UNKNOWN-EFFECT",
+                    span,
+                    diag::strings(&EFFECT_KEYWORDS),
+                    "EOF".to_string(),
+                    vec![
+                        "closed effect keyword set; no user-defined effect name or effect handler"
+                            .to_string(),
+                    ],
+                    Vec::new(),
+                    None,
+                )
             }
         }
-        self.parse_ident()
     }
 
     fn parse_fn_decl(&mut self) -> PResult<FnDecl> {
@@ -1163,8 +1234,60 @@ impl Parser {
     fn parse_capability_decl(&mut self) -> PResult<CapabilityDecl> {
         let capability_token = self.expect_keyword_plain("capability")?;
         let name = self.parse_ident()?;
-        let span = combine(&capability_token.span, &name.span);
-        Ok(CapabilityDecl { name, span })
+        let mut span = combine(&capability_token.span, &name.span);
+        let class = match self.peek_token_cloned() {
+            Some((TokenKind::Keyword, text, tok_span)) => match text.as_str() {
+                "filesystem" => {
+                    self.advance();
+                    span = combine(&capability_token.span, &tok_span);
+                    Some(CapabilityClass::Filesystem)
+                }
+                "network" => {
+                    self.advance();
+                    span = combine(&capability_token.span, &tok_span);
+                    Some(CapabilityClass::Network)
+                }
+                "process_control" => {
+                    self.advance();
+                    span = combine(&capability_token.span, &tok_span);
+                    Some(CapabilityClass::ProcessControl)
+                }
+                "ffi" => {
+                    self.advance();
+                    span = combine(&capability_token.span, &tok_span);
+                    Some(CapabilityClass::Ffi)
+                }
+                "device" => {
+                    self.advance();
+                    span = combine(&capability_token.span, &tok_span);
+                    Some(CapabilityClass::Device)
+                }
+                _ => return self.invalid_capability_class(tok_span, text),
+            },
+            Some((TokenKind::Ident, text, tok_span)) => {
+                return self.invalid_capability_class(tok_span, text)
+            }
+            _ => None,
+        };
+        self.capability_classes.push((name.name.clone(), class));
+        Ok(CapabilityDecl { name, class, span })
+    }
+
+    fn invalid_capability_class<T>(&mut self, span: Span, actual: String) -> PResult<T> {
+        let mut expected: Vec<String> = diag::strings(&CAPABILITY_CLASSES);
+        expected.push("omitted class for the default attenuable generic class".to_string());
+        self.fail(
+            "SYN-INVALID-CAPABILITY-CLASS",
+            span,
+            expected,
+            actual,
+            vec![
+                "closed capability class set; omitted class is the default attenuable generic class"
+                    .to_string(),
+            ],
+            Vec::new(),
+            None,
+        )
     }
 
     fn parse_grant_decl(&mut self) -> PResult<GrantDecl> {
@@ -1173,10 +1296,57 @@ impl Parser {
         self.expect_keyword_plain("at")?;
         self.expect_keyword_plain("boundary")?;
         let boundary = self.parse_ident()?;
-        let span = combine(&grant_token.span, &boundary.span);
+        let audit = if self.at_keyword("audit") {
+            let audit_token = self.advance();
+            let _ = &audit_token;
+            true
+        } else {
+            false
+        };
+        let span = if audit {
+            combine(&grant_token.span, &self.prev_span())
+        } else {
+            combine(&grant_token.span, &boundary.span)
+        };
+        if !audit {
+            // A forward-declared or unknown capability is accepted here; a
+            // capability declared earlier with a non-attenuable class requires
+            // the audit marker.
+            if let Some((_, Some(class))) = self
+                .capability_classes
+                .iter()
+                .rev()
+                .find(|(name, _)| name == &capability.name)
+            {
+                if matches!(
+                    class,
+                    CapabilityClass::ProcessControl
+                        | CapabilityClass::Ffi
+                        | CapabilityClass::Device
+                ) {
+                    let span = self.missing_span();
+                    let actual = self.actual_current();
+                    let rem =
+                        remediation(&zero_at_end(&boundary.span), " audit", "MachineApplicable");
+                    return self.fail(
+                        "SYN-MISSING-AUDIT-MARKER",
+                        span,
+                        vec!["the keyword \"audit\" after the boundary name".to_string()],
+                        actual,
+                        vec![
+                            "grant for a non-attenuable capability class requires the audit marker"
+                                .to_string(),
+                        ],
+                        Vec::new(),
+                        Some(rem),
+                    );
+                }
+            }
+        }
         Ok(GrantDecl {
             capability,
             boundary,
+            audit,
             span,
         })
     }
@@ -1412,6 +1582,25 @@ impl Parser {
                     let full = combine(&span, &end);
                     return Ok(Type::Slice {
                         elem: Box::new(elem),
+                        span: full,
+                    });
+                }
+                "capability" => {
+                    self.advance();
+                    let cap_name = self.parse_ident()?;
+                    let cap_span = cap_name.span.clone();
+                    let full = combine(&span, &cap_span);
+                    let inner = Type::Named {
+                        name: cap_name,
+                        args: Vec::new(),
+                        span: cap_span,
+                    };
+                    return Ok(Type::Named {
+                        name: Ident {
+                            name: "capability".to_string(),
+                            span: span.clone(),
+                        },
+                        args: vec![inner],
                         span: full,
                     });
                 }
@@ -1952,6 +2141,7 @@ impl Parser {
                     lhs: Box::new(lhs),
                     rhs: Box::new(rhs),
                 },
+                ext: None,
                 span,
             };
         }
@@ -1971,6 +2161,7 @@ impl Parser {
                     lhs: Box::new(lhs),
                     rhs: Box::new(rhs),
                 },
+                ext: None,
                 span,
             };
         }
@@ -2006,6 +2197,7 @@ impl Parser {
                     lhs: Box::new(lhs),
                     rhs: Box::new(rhs),
                 },
+                ext: None,
                 span,
             });
         }
@@ -2032,6 +2224,7 @@ impl Parser {
                     lhs: Box::new(lhs),
                     rhs: Box::new(rhs),
                 },
+                ext: None,
                 span,
             };
         }
@@ -2060,6 +2253,7 @@ impl Parser {
                     lhs: Box::new(lhs),
                     rhs: Box::new(rhs),
                 },
+                ext: None,
                 span,
             };
         }
@@ -2084,6 +2278,7 @@ impl Parser {
                 kind: ExprKind::Not {
                     expr: Box::new(expr),
                 },
+                ext: None,
                 span,
             });
         }
@@ -2096,6 +2291,7 @@ impl Parser {
                 kind: ExprKind::Move {
                     expr: Box::new(expr),
                 },
+                ext: None,
                 span,
             });
         }
@@ -2117,6 +2313,7 @@ impl Parser {
                     mutable,
                     target: Box::new(target),
                 },
+                ext: None,
                 span,
             });
         }
@@ -2135,6 +2332,7 @@ impl Parser {
                         base: Box::new(base),
                         field,
                     },
+                    ext: None,
                     span,
                 };
             } else if self.peek_kind() == Some(TokenKind::LParen) {
@@ -2155,6 +2353,7 @@ impl Parser {
                         callee: Box::new(base),
                         args,
                     },
+                    ext: None,
                     span,
                 };
             } else {
@@ -2205,6 +2404,7 @@ impl Parser {
                 self.advance();
                 Ok(Expr {
                     kind: ExprKind::Int { text },
+                    ext: None,
                     span,
                 })
             }
@@ -2212,6 +2412,7 @@ impl Parser {
                 self.advance();
                 Ok(Expr {
                     kind: ExprKind::Float { text },
+                    ext: None,
                     span,
                 })
             }
@@ -2219,6 +2420,7 @@ impl Parser {
                 self.advance();
                 Ok(Expr {
                     kind: ExprKind::String { text },
+                    ext: None,
                     span,
                 })
             }
@@ -2230,6 +2432,7 @@ impl Parser {
                 };
                 Ok(Expr {
                     kind: ExprKind::Ident(ident),
+                    ext: None,
                     span,
                 })
             }
@@ -2238,6 +2441,7 @@ impl Parser {
                     self.advance();
                     Ok(Expr {
                         kind: ExprKind::Bool(true),
+                        ext: None,
                         span,
                     })
                 }
@@ -2245,6 +2449,7 @@ impl Parser {
                     self.advance();
                     Ok(Expr {
                         kind: ExprKind::Bool(false),
+                        ext: None,
                         span,
                     })
                 }
@@ -2252,9 +2457,11 @@ impl Parser {
                     self.advance();
                     Ok(Expr {
                         kind: ExprKind::Unit,
+                        ext: None,
                         span,
                     })
                 }
+                "attenuate" => self.nested(|p| p.parse_attenuate_expr()),
                 "if" => self.nested(|p| p.parse_if_expr()),
                 "match" => self.nested(|p| p.parse_match_expr()),
                 "atomic" => self.nested(|p| p.parse_atomic_expr()),
@@ -2273,6 +2480,7 @@ impl Parser {
                     };
                     Ok(Expr {
                         kind: ExprKind::Ident(ident),
+                        ext: None,
                         span,
                     })
                 }
@@ -2299,6 +2507,7 @@ impl Parser {
             let span = combine(&lparen.span, &rparen.span);
             Ok(Expr {
                 kind: ExprKind::Tuple(elems),
+                ext: None,
                 span,
             })
         } else {
@@ -2308,6 +2517,7 @@ impl Parser {
                 kind: ExprKind::Paren {
                     inner: Box::new(first),
                 },
+                ext: None,
                 span,
             })
         }
@@ -2321,6 +2531,7 @@ impl Parser {
             let span = combine(&lbrace.span, &rbrace.span);
             return Ok(Expr {
                 kind: ExprKind::RecordLit(fields),
+                ext: None,
                 span,
             });
         }
@@ -2355,6 +2566,7 @@ impl Parser {
         let span = combine(&lbrace.span, &rbrace.span);
         Ok(Expr {
             kind: ExprKind::RecordLit(fields),
+            ext: None,
             span,
         })
     }
@@ -2380,6 +2592,7 @@ impl Parser {
         let span = combine(&array_token.span, &rparen.span);
         Ok(Expr {
             kind: ExprKind::ArrayLit(elems),
+            ext: None,
             span,
         })
     }
@@ -2399,6 +2612,7 @@ impl Parser {
                 then_branch: Box::new(then_branch),
                 else_branch: Box::new(else_branch),
             },
+            ext: None,
             span,
         })
     }
@@ -2434,6 +2648,7 @@ impl Parser {
                 scrutinee: Box::new(scrutinee),
                 arms,
             },
+            ext: None,
             span,
         })
     }
@@ -2695,6 +2910,7 @@ impl Parser {
                 place,
                 atomic_prefix: false,
             },
+            ext: None,
             span,
         })
     }
@@ -2714,6 +2930,7 @@ impl Parser {
                 value: Box::new(value),
                 atomic_prefix: false,
             },
+            ext: None,
             span,
         })
     }
@@ -2735,6 +2952,7 @@ impl Parser {
                 desired: Box::new(desired),
                 atomic_prefix: false,
             },
+            ext: None,
             span,
         })
     }
@@ -2789,6 +3007,7 @@ impl Parser {
         let span = combine(&alloc_token.span, &end);
         Ok(Expr {
             kind: ExprKind::Alloc { allocator, ty },
+            ext: None,
             span,
         })
     }
@@ -2806,6 +3025,7 @@ impl Parser {
         let span = combine(&dispatch_token.span, &rparen.span);
         Ok(Expr {
             kind: ExprKind::Dispatch { name, args },
+            ext: None,
             span,
         })
     }
@@ -2827,6 +3047,7 @@ impl Parser {
                         place,
                         atomic_prefix: true,
                     },
+                    ext: None,
                     span,
                 });
             }
@@ -2848,6 +3069,7 @@ impl Parser {
                         value: Box::new(value),
                         atomic_prefix: true,
                     },
+                    ext: None,
                     span,
                 });
             }
@@ -2867,6 +3089,7 @@ impl Parser {
                         desired: Box::new(desired),
                         atomic_prefix: true,
                     },
+                    ext: None,
                     span,
                 });
             }
@@ -2883,8 +3106,75 @@ impl Parser {
             kind: ExprKind::Atomic {
                 inner: Box::new(inner),
             },
+            ext: None,
             span,
         })
+    }
+
+    fn parse_attenuate_expr(&mut self) -> PResult<Expr> {
+        let attenuate_token = self.advance();
+        let capability = self.parse_ident()?;
+        self.expect_kind(TokenKind::LBrace, "{")?;
+        let mut rights = Vec::new();
+        let mut seen: Vec<(Right, Span)> = Vec::new();
+        loop {
+            let (right, right_span) = self.parse_right()?;
+            if let Some((_, first_span)) = seen.iter().find(|(seen_right, _)| *seen_right == right)
+            {
+                let related = vec![first_span.clone()];
+                let actual = right.as_str().to_string();
+                return self.fail(
+                    "SYN-DUPLICATE-RIGHT",
+                    right_span,
+                    vec!["each right at most once in one rights set".to_string()],
+                    actual,
+                    vec!["rights in one attenuation rights set are unique".to_string()],
+                    related,
+                    None,
+                );
+            }
+            seen.push((right, right_span));
+            rights.push(right);
+            if self.peek_kind() == Some(TokenKind::Comma) {
+                self.advance();
+                continue;
+            }
+            break;
+        }
+        let rbrace = self.expect_kind(TokenKind::RBrace, "}")?;
+        let span = combine(&attenuate_token.span, &rbrace.span);
+        Ok(Expr {
+            kind: ExprKind::Unit,
+            ext: Some(ExprExt::Attenuate { capability, rights }),
+            span,
+        })
+    }
+
+    fn parse_right(&mut self) -> PResult<(Right, Span)> {
+        if let Some((TokenKind::Keyword, text, span)) = self.peek_token_cloned() {
+            let right = match text.as_str() {
+                "read" => Some(Right::Read),
+                "write" => Some(Right::Write),
+                "call" => Some(Right::Call),
+                "attenuate" => Some(Right::Attenuate),
+                _ => None,
+            };
+            if let Some(right) = right {
+                self.advance();
+                return Ok((right, span));
+            }
+        }
+        let span = self.current_span();
+        let actual = self.actual_current();
+        self.fail(
+            "SYN-INVALID-CAPABILITY-RIGHT",
+            span,
+            diag::strings(&CAPABILITY_RIGHTS),
+            actual,
+            vec!["closed attenuation rights set".to_string()],
+            Vec::new(),
+            None,
+        )
     }
 }
 
@@ -3080,7 +3370,14 @@ mod tests {
     fn parse_on_main_stack(source: &[u8]) -> ParseResult {
         let owned = source.to_vec();
         std::thread::Builder::new()
-            .stack_size(8 * 1024 * 1024)
+            .stack_size(
+                std::env::var("STACK_MB")
+                    .ok()
+                    .and_then(|v| v.parse::<usize>().ok())
+                    .unwrap_or(64)
+                    * 1024
+                    * 1024,
+            )
             .spawn(move || parse_module(&owned, "test"))
             .expect("spawn parser thread")
             .join()

@@ -17,6 +17,46 @@ pub struct Module {
     pub span: Span,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CapabilityClass {
+    Filesystem,
+    Network,
+    ProcessControl,
+    Ffi,
+    Device,
+}
+
+impl CapabilityClass {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            CapabilityClass::Filesystem => "filesystem",
+            CapabilityClass::Network => "network",
+            CapabilityClass::ProcessControl => "process_control",
+            CapabilityClass::Ffi => "ffi",
+            CapabilityClass::Device => "device",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Right {
+    Read,
+    Write,
+    Call,
+    Attenuate,
+}
+
+impl Right {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Right::Read => "read",
+            Right::Write => "write",
+            Right::Call => "call",
+            Right::Attenuate => "attenuate",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Item {
     Fn(FnDecl),
@@ -171,6 +211,7 @@ pub struct ImplDecl {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CapabilityDecl {
     pub name: Ident,
+    pub class: Option<CapabilityClass>,
     pub span: Span,
 }
 
@@ -178,6 +219,7 @@ pub struct CapabilityDecl {
 pub struct GrantDecl {
     pub capability: Ident,
     pub boundary: Ident,
+    pub audit: bool,
     pub span: Span,
 }
 
@@ -410,10 +452,27 @@ pub struct LValue {
     pub span: Span,
 }
 
+/// Grammar v1.1 part 2 expression forms kept out of `ExprKind` so existing
+/// exhaustive `ExprKind` matches in downstream crates stay unchanged. Deliberate
+/// ponytail choice: downstream semantic cards will give these first-class AST
+/// kinds; these expressions carry `ExprKind::Unit` plus `ext`.
+///
+/// Encoding of the part 2 capability type that reuses existing AST nodes:
+/// `capability NAME` type: `Type::Named` named `"capability"` with one arg
+/// `Type::Named` for `NAME`; `capability` is a keyword so unambiguous.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Expr {
     pub kind: ExprKind,
+    pub ext: Option<ExprExt>,
     pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExprExt {
+    Attenuate {
+        capability: Ident,
+        rights: Vec<Right>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

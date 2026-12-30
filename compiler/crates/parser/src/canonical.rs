@@ -91,6 +91,7 @@ fn is_keyword(token: &str) -> bool {
             | "generation"
             | "aliasing"
             | "tree_borrows"
+            | "low_level"
             | "end"
             | "export"
             | "version"
@@ -104,9 +105,16 @@ fn is_keyword(token: &str) -> bool {
             | "grant"
             | "at"
             | "boundary"
+            | "attenuate"
+            | "audit"
+            | "read"
+            | "write"
+            | "call"
+            | "ffi"
             | "const"
             | "budget"
             | "region"
+            | "arena"
             | "alloc"
             | "allocator"
             | "let"
@@ -117,8 +125,18 @@ fn is_keyword(token: &str) -> bool {
             | "match"
             | "ret"
             | "scope"
+            | "task"
+            | "join"
+            | "cancel"
+            | "checkpoint"
+            | "timeout"
+            | "milliseconds"
+            | "seconds"
+            | "fail_fast"
+            | "collect_all"
             | "move"
             | "borrow"
+            | "static"
             | "linear"
             | "atomic"
             | "seq"
@@ -130,6 +148,16 @@ fn is_keyword(token: &str) -> bool {
             | "unload"
             | "effects"
             | "none"
+            | "memory_mutate"
+            | "filesystem"
+            | "network"
+            | "process_control"
+            | "clock"
+            | "random"
+            | "logging"
+            | "device"
+            | "environment"
+            | "task_control"
             | "do"
             | "true"
             | "false"
@@ -157,6 +185,7 @@ fn is_keyword(token: &str) -> bool {
             | "Bytes"
             | "Unit"
             | "Allocator"
+            | "Region"
     )
 }
 
@@ -189,7 +218,8 @@ fn space_between(prev: &str, tok: &str, prev2: Option<&str>) -> bool {
             return true;
         }
         if let Some(p2) = prev2 {
-            if p2 == "fn" || p2 == "borrow" || p2 == "seq" || p2 == "relaxed" {
+            if p2 == "fn" || p2 == "borrow" || p2 == "seq" || p2 == "relaxed" || p2 == "capability"
+            {
                 return true;
             }
         }
@@ -254,7 +284,7 @@ impl Printer {
             }
             Item::Capability(capability) => {
                 let mut line = Line::new();
-                line.tok("capability").ident(&capability.name);
+                self.capability_decl(&mut line, capability);
                 self.emit(depth, &line);
             }
             Item::Grant(grant) => {
@@ -264,6 +294,9 @@ impl Printer {
                     .tok("at")
                     .tok("boundary")
                     .ident(&grant.boundary);
+                if grant.audit {
+                    line.tok("audit");
+                }
                 self.emit(depth, &line);
             }
             Item::Const(konst) => self.const_decl(depth, konst),
@@ -272,7 +305,7 @@ impl Printer {
                 line.tok("export").tok("version").ident(&export.version);
                 match &export.declaration {
                     Exportable::Capability(capability) => {
-                        line.tok("capability").ident(&capability.name);
+                        self.capability_decl(&mut line, capability);
                     }
                     Exportable::Const(konst) => self.const_body(&mut line, konst),
                     Exportable::Fn(function) => {
@@ -284,6 +317,13 @@ impl Printer {
                 }
                 self.emit(depth, &line);
             }
+        }
+    }
+
+    fn capability_decl(&self, line: &mut Line, capability: &CapabilityDecl) {
+        line.tok("capability").ident(&capability.name);
+        if let Some(class) = &capability.class {
+            line.tok(class.as_str());
         }
     }
 
@@ -501,16 +541,21 @@ impl Printer {
                 });
             }
             Type::Named { name, args, .. } => {
-                line.ident(name);
-                if !args.is_empty() {
-                    line.tok("<");
-                    for (index, arg) in args.iter().enumerate() {
-                        if index > 0 {
-                            line.tok(",");
+                if name.name == "capability" && args.len() == 1 {
+                    line.tok("capability");
+                    self.ty(line, &args[0]);
+                } else {
+                    line.ident(name);
+                    if !args.is_empty() {
+                        line.tok("<");
+                        for (index, arg) in args.iter().enumerate() {
+                            if index > 0 {
+                                line.tok(",");
+                            }
+                            self.ty(line, arg);
                         }
-                        self.ty(line, arg);
+                        line.tok(">");
                     }
-                    line.tok(">");
                 }
             }
             Type::Tuple { elems, .. } => {
@@ -711,6 +756,21 @@ impl Printer {
     }
 
     fn expr(&self, line: &mut Line, expr: &Expr) {
+        if let Some(ext) = &expr.ext {
+            match ext {
+                ExprExt::Attenuate { capability, rights } => {
+                    line.tok("attenuate").ident(capability).tok("{");
+                    for (index, right) in rights.iter().enumerate() {
+                        if index > 0 {
+                            line.tok(",");
+                        }
+                        line.tok(right.as_str());
+                    }
+                    line.tok("}");
+                }
+            }
+            return;
+        }
         match &expr.kind {
             ExprKind::Int { text } | ExprKind::Float { text } | ExprKind::String { text } => {
                 line.tok(text);
