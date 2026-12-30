@@ -1,0 +1,12 @@
+{
+  "code": "SYN-DISALLOWED-TOKEN",
+  "tool": "themis-parse",
+  "argv": [
+    "--json",
+    "tests/grammar/cases/negative/rejects/reject_1.themis"
+  ],
+  "files": [
+    "tests/grammar/cases/negative/rejects/reject_1.themis"
+  ],
+  "note": "Reused grammar reject fixture."
+}

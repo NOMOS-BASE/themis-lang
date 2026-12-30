@@ -1,0 +1,16 @@
+{
+  "code": "MONO-SIZE-LIMIT",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "--profile",
+    "tests/type/mono/size_limit/profile.json",
+    "tests/type/mono/size_limit/main.themis"
+  ],
+  "files": [
+    "tests/type/mono/size_limit/profile.json",
+    "tests/type/mono/size_limit/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

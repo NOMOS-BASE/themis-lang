@@ -1,0 +1,26 @@
+{
+  "actual": "ghost",
+  "category": "type",
+  "code": "TYP-UNKNOWN-TYPE",
+  "constraints": [
+    "type name must be a declared record, enum, trait or in-scope generic parameter"
+  ],
+  "expected": [
+    "declared type name"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 2:12: TYP-UNKNOWN-TYPE: expected declared type name, found ghost",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 104,
+    "end_col": 17,
+    "end_line": 2,
+    "file": "tests/type/negative/typ_unknown_type/main.themis",
+    "start_byte": 99,
+    "start_col": 12,
+    "start_line": 2
+  },
+  "subject": null
+}

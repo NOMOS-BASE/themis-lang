@@ -1,0 +1,24 @@
+{
+  "actual": "missing required field tir_schema_version",
+  "category": "tir",
+  "code": "TIR-21",
+  "constraints": [],
+  "expected": [
+    "document"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 1:1: TIR-21: expected document, found missing required field tir_schema_version",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 1539,
+    "end_col": 1540,
+    "end_line": 1,
+    "file": "spec/tir/fixtures/TIR-N01.json",
+    "start_byte": 0,
+    "start_col": 1,
+    "start_line": 1
+  },
+  "subject": null
+}

@@ -1,0 +1,26 @@
+{
+  "actual": "2 arguments",
+  "category": "type",
+  "code": "TYP-ARITY-MISMATCH",
+  "constraints": [
+    "call argument count must equal the declared parameter count"
+  ],
+  "expected": [
+    "1 arguments"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 6:9: TYP-ARITY-MISMATCH: expected 1 arguments, found 2 arguments",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 193,
+    "end_col": 16,
+    "end_line": 6,
+    "file": "tests/type/negative/typ_arity_mismatch/main.themis",
+    "start_byte": 186,
+    "start_col": 9,
+    "start_line": 6
+  },
+  "subject": null
+}

@@ -1,0 +1,12 @@
+{
+  "code": "SYN-MISSING-EFFECTS",
+  "tool": "themis-parse",
+  "argv": [
+    "--json",
+    "tests/grammar/cases/negative/seeded/T1-D1.themis"
+  ],
+  "files": [
+    "tests/grammar/cases/negative/seeded/T1-D1.themis"
+  ],
+  "note": "Reused grammar seeded fixture."
+}

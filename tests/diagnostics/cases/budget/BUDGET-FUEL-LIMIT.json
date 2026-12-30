@@ -1,0 +1,13 @@
+{
+  "code": "BUDGET-FUEL-LIMIT",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/budget/fuel_declared_limit/main.themis"
+  ],
+  "files": [
+    "tests/type/budget/fuel_declared_limit/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

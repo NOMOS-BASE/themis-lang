@@ -1,0 +1,36 @@
+{
+  "actual": "immutable binding x",
+  "category": "type",
+  "code": "TYP-IMMUTABLE-ASSIGN",
+  "constraints": [
+    "let without mut is immutable; function parameters are mutable bindings"
+  ],
+  "expected": [
+    "a mutable binding (let mut) or function parameter"
+  ],
+  "related": [
+    {
+      "end_byte": 134,
+      "end_col": 10,
+      "end_line": 3,
+      "file": "tests/type/negative/typ_immutable_assign/main.themis",
+      "start_byte": 133,
+      "start_col": 9,
+      "start_line": 3
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 4:5: TYP-IMMUTABLE-ASSIGN: expected a mutable binding (let mut) or function parameter, found immutable binding x",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 144,
+    "end_col": 6,
+    "end_line": 4,
+    "file": "tests/type/negative/typ_immutable_assign/main.themis",
+    "start_byte": 143,
+    "start_col": 5,
+    "start_line": 4
+  },
+  "subject": null
+}

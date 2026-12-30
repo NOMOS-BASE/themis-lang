@@ -1,0 +1,16 @@
+{
+  "code": "BUDGET-DEPTH-LIMIT",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "--profile",
+    "tests/type/budget/depth_limit/profile.json",
+    "tests/type/budget/depth_limit/main.themis"
+  ],
+  "files": [
+    "tests/type/budget/depth_limit/profile.json",
+    "tests/type/budget/depth_limit/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

@@ -1,0 +1,28 @@
+{
+  "actual": "type length 3 exceeds limit 2",
+  "category": "budget",
+  "code": "BUDGET-TYPE-LENGTH-LIMIT",
+  "constraints": [
+    "budget_kind=type_length",
+    "limit=2",
+    "count=3"
+  ],
+  "expected": [
+    "type length within limit 2"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 2:28: BUDGET-TYPE-LENGTH-LIMIT: expected type length within limit 2, found type length 3 exceeds limit 2",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 117,
+    "end_col": 31,
+    "end_line": 2,
+    "file": "tests/type/budget/type_length_limit/main.themis",
+    "start_byte": 114,
+    "start_col": 28,
+    "start_line": 2
+  },
+  "subject": null
+}

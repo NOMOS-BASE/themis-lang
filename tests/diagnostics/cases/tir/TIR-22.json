@@ -1,0 +1,13 @@
+{
+  "code": "TIR-22",
+  "tool": "tir-check",
+  "argv": [
+    "--document",
+    "spec/tir/fixtures/TIR-N06.json",
+    "--json"
+  ],
+  "files": [
+    "spec/tir/fixtures/TIR-N06.json"
+  ],
+  "note": "Reused TIR negative fixture: match needs default."
+}

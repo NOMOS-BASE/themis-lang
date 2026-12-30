@@ -1,0 +1,13 @@
+{
+  "code": "MONO-CYCLE",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/mono/cycle_self_expanding/main.themis"
+  ],
+  "files": [
+    "tests/type/mono/cycle_self_expanding/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

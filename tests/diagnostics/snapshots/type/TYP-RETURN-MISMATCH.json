@@ -1,0 +1,26 @@
+{
+  "actual": "Bool",
+  "category": "type",
+  "code": "TYP-RETURN-MISMATCH",
+  "constraints": [
+    "expected type and actual type must unify; V1 has no implicit conversion"
+  ],
+  "expected": [
+    "Int"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:9: TYP-RETURN-MISMATCH: expected Int, found Bool",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 136,
+    "end_col": 13,
+    "end_line": 3,
+    "file": "tests/type/negative/typ_return_mismatch/main.themis",
+    "start_byte": 132,
+    "start_col": 9,
+    "start_line": 3
+  },
+  "subject": null
+}

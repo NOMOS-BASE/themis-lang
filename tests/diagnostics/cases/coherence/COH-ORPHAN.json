@@ -1,0 +1,15 @@
+{
+  "code": "COH-ORPHAN",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/coherence/orphan_blanket_foreign_trait/a.themis",
+    "tests/type/coherence/orphan_blanket_foreign_trait/b.themis"
+  ],
+  "files": [
+    "tests/type/coherence/orphan_blanket_foreign_trait/a.themis",
+    "tests/type/coherence/orphan_blanket_foreign_trait/b.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

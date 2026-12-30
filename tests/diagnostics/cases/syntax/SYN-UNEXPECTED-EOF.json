@@ -1,0 +1,12 @@
+{
+  "code": "SYN-UNEXPECTED-EOF",
+  "tool": "themis-parse",
+  "argv": [
+    "--json",
+    "tests/diagnostics/fixtures/syntax_unexpected_eof.themis"
+  ],
+  "files": [
+    "tests/diagnostics/fixtures/syntax_unexpected_eof.themis"
+  ],
+  "note": "Parser fixture: input ends inside a let expression."
+}

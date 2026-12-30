@@ -1,0 +1,12 @@
+{
+  "code": "SYN-RESERVED-KEYWORD",
+  "tool": "themis-parse",
+  "argv": [
+    "--json",
+    "tests/grammar/cases/negative/rejects/reject_6.themis"
+  ],
+  "files": [
+    "tests/grammar/cases/negative/rejects/reject_6.themis"
+  ],
+  "note": "Reused grammar reject fixture."
+}

@@ -1,0 +1,13 @@
+{
+  "code": "TYP-UNKNOWN-TYPE",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/negative/typ_unknown_type/main.themis"
+  ],
+  "files": [
+    "tests/type/negative/typ_unknown_type/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

@@ -1,0 +1,13 @@
+{
+  "code": "TYP-MISSING-FIELD",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/negative/typ_missing_field/main.themis"
+  ],
+  "files": [
+    "tests/type/negative/typ_missing_field/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

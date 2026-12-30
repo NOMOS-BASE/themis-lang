@@ -1,0 +1,12 @@
+{
+  "code": "SYN-EXCLUDED-CONSTRUCT",
+  "tool": "themis-parse",
+  "argv": [
+    "--json",
+    "tests/grammar/cases/negative/rejects/reject_0.themis"
+  ],
+  "files": [
+    "tests/grammar/cases/negative/rejects/reject_0.themis"
+  ],
+  "note": "Reused grammar reject fixture."
+}

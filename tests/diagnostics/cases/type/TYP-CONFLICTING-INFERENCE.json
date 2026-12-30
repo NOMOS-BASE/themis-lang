@@ -1,0 +1,13 @@
+{
+  "code": "TYP-CONFLICTING-INFERENCE",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/negative/typ_conflicting_inference/main.themis"
+  ],
+  "files": [
+    "tests/type/negative/typ_conflicting_inference/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

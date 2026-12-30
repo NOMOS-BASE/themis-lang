@@ -1,0 +1,13 @@
+{
+  "code": "COH-OVERLAP",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/coherence/overlap_blanket_vs_concrete/main.themis"
+  ],
+  "files": [
+    "tests/type/coherence/overlap_blanket_vs_concrete/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

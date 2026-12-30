@@ -1,0 +1,28 @@
+{
+  "actual": "monomorphized code size 144 exceeds limit 100",
+  "category": "monomorphization",
+  "code": "MONO-SIZE-LIMIT",
+  "constraints": [
+    "cap_kind=code_size_bytes",
+    "limit=100",
+    "count=144"
+  ],
+  "expected": [
+    "monomorphized code size within limit 100"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 6:18: MONO-SIZE-LIMIT: expected monomorphized code size within limit 100, found monomorphized code size 144 exceeds limit 100",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 196,
+    "end_col": 25,
+    "end_line": 6,
+    "file": "tests/type/mono/size_limit/main.themis",
+    "start_byte": 189,
+    "start_col": 18,
+    "start_line": 6
+  },
+  "subject": null
+}

@@ -1,0 +1,26 @@
+{
+  "actual": "no impl of trait stamp for Int",
+  "category": "type",
+  "code": "TYP-TRAIT-BOUND-NOT-SATISFIED",
+  "constraints": [
+    "generic parameter bound must be satisfied by a coherent impl in the build"
+  ],
+  "expected": [
+    "an impl of trait stamp for Int"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 4:14: TYP-TRAIT-BOUND-NOT-SATISFIED: expected an impl of trait stamp for Int, found no impl of trait stamp for Int",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 139,
+    "end_col": 19,
+    "end_line": 4,
+    "file": "tests/type/coherence/trait_bound_not_satisfied/main.themis",
+    "start_byte": 134,
+    "start_col": 14,
+    "start_line": 4
+  },
+  "subject": null
+}

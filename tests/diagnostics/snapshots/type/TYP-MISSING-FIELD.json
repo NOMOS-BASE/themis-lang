@@ -1,0 +1,26 @@
+{
+  "actual": "record literal missing field b",
+  "category": "type",
+  "code": "TYP-MISSING-FIELD",
+  "constraints": [
+    "record literal must initialise every field of the expected record type"
+  ],
+  "expected": [
+    "field b: Int"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 4:16: TYP-MISSING-FIELD: expected field b: Int, found record literal missing field b",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 175,
+    "end_col": 24,
+    "end_line": 4,
+    "file": "tests/type/negative/typ_missing_field/main.themis",
+    "start_byte": 167,
+    "start_col": 16,
+    "start_line": 4
+  },
+  "subject": null
+}

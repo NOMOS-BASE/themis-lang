@@ -1,0 +1,26 @@
+{
+  "actual": "missing variants: b",
+  "category": "type",
+  "code": "TYP-NON-EXHAUSTIVE-MATCH",
+  "constraints": [
+    "match on an enum must cover every variant or provide a catch-all wildcard"
+  ],
+  "expected": [
+    "arms covering every variant of enum e"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 4:9: TYP-NON-EXHAUSTIVE-MATCH: expected arms covering every variant of enum e, found missing variants: b",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 177,
+    "end_col": 27,
+    "end_line": 4,
+    "file": "tests/type/negative/typ_non_exhaustive_match/main.themis",
+    "start_byte": 159,
+    "start_col": 9,
+    "start_line": 4
+  },
+  "subject": null
+}

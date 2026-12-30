@@ -1,0 +1,3 @@
+module M id "diag.fixture" generation 1 aliasing tree_borrows do
+  fn f (x: Int) -> Int effects none do
+    let x =

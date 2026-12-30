@@ -1,0 +1,13 @@
+{
+  "code": "TIR-18",
+  "tool": "tir-check",
+  "argv": [
+    "--document",
+    "spec/tir/fixtures/TIR-N02.json",
+    "--json"
+  ],
+  "files": [
+    "spec/tir/fixtures/TIR-N02.json"
+  ],
+  "note": "Reused TIR negative fixture: non-canonical JSON."
+}

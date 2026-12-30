@@ -1,0 +1,13 @@
+{
+  "code": "TYP-IMMUTABLE-ASSIGN",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/negative/typ_immutable_assign/main.themis"
+  ],
+  "files": [
+    "tests/type/negative/typ_immutable_assign/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

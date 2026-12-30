@@ -1,0 +1,13 @@
+{
+  "code": "TYP-IMPL-SIGNATURE-MISMATCH",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/negative/typ_impl_signature_mismatch/main.themis"
+  ],
+  "files": [
+    "tests/type/negative/typ_impl_signature_mismatch/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

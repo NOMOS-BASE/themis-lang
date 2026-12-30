@@ -1,0 +1,26 @@
+{
+  "actual": "recursion_depth=null",
+  "category": "budget",
+  "code": "BUDGET-OVERRIDE-UNBOUNDED",
+  "constraints": [
+    "valid keys: recursion_depth, type_length, const_eval_fuel"
+  ],
+  "expected": [
+    "declared finite integer budget override >= 1"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 1:1: BUDGET-OVERRIDE-UNBOUNDED: expected declared finite integer budget override >= 1, found recursion_depth=null",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 0,
+    "end_col": 1,
+    "end_line": 1,
+    "file": "tests/type/budget/override_unbounded/profile.json",
+    "start_byte": 0,
+    "start_col": 1,
+    "start_line": 1
+  },
+  "subject": null
+}

@@ -1,0 +1,13 @@
+{
+  "code": "TYP-DUPLICATE-DECL",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/negative/typ_duplicate_decl/main.themis"
+  ],
+  "files": [
+    "tests/type/negative/typ_duplicate_decl/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

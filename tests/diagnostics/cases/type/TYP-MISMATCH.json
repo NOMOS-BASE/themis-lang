@@ -1,0 +1,13 @@
+{
+  "code": "TYP-MISMATCH",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/negative/typ_implicit_float_to_int/main.themis"
+  ],
+  "files": [
+    "tests/type/negative/typ_implicit_float_to_int/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

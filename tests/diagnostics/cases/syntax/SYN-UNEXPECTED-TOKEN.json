@@ -1,0 +1,12 @@
+{
+  "code": "SYN-UNEXPECTED-TOKEN",
+  "tool": "themis-parse",
+  "argv": [
+    "--json",
+    "tests/diagnostics/fixtures/syntax_unexpected_token.themis"
+  ],
+  "files": [
+    "tests/diagnostics/fixtures/syntax_unexpected_token.themis"
+  ],
+  "note": "Parser fixture: let appears at module item position."
+}

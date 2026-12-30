@@ -1,0 +1,26 @@
+{
+  "actual": "nesting depth 129 at (",
+  "category": "syntax",
+  "code": "SYN-NESTING-DEPTH",
+  "constraints": [
+    "Expression, type, pattern or block nesting exceeds the parser's declared maximum nesting depth."
+  ],
+  "expected": [
+    "nesting depth at most 128"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:137: SYN-NESTING-DEPTH: expected nesting depth at most 128, found nesting depth 129 at (",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 235,
+    "end_col": 138,
+    "end_line": 3,
+    "file": "main",
+    "start_byte": 234,
+    "start_col": 137,
+    "start_line": 3
+  },
+  "subject": null
+}

@@ -1,0 +1,13 @@
+{
+  "code": "TIR-21",
+  "tool": "tir-check",
+  "argv": [
+    "--document",
+    "spec/tir/fixtures/TIR-N01.json",
+    "--json"
+  ],
+  "files": [
+    "spec/tir/fixtures/TIR-N01.json"
+  ],
+  "note": "Reused TIR negative fixture: schema version field missing."
+}

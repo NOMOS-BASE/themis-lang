@@ -1,0 +1,37 @@
+{
+  "actual": "impl stamp for t",
+  "category": "coherence",
+  "code": "COH-ORPHAN",
+  "constraints": [
+    "orphan rule: trait locality or type locality must hold in the module that owns the impl",
+    "fundamental-type list is empty in V1: no wrapper makes a foreign type local"
+  ],
+  "expected": [
+    "an impl whose trait or at least one record/enum type is declared in the module that owns the impl"
+  ],
+  "related": [
+    {
+      "end_byte": 115,
+      "end_col": 6,
+      "end_line": 3,
+      "file": "tests/type/coherence/orphan_blanket_foreign_trait/b.themis",
+      "start_byte": 86,
+      "start_col": 3,
+      "start_line": 2
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 2:3: COH-ORPHAN: expected an impl whose trait or at least one record/enum type is declared in the module that owns the impl, found impl stamp for t",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 115,
+    "end_col": 6,
+    "end_line": 3,
+    "file": "tests/type/coherence/orphan_blanket_foreign_trait/b.themis",
+    "start_byte": 86,
+    "start_col": 3,
+    "start_line": 2
+  },
+  "subject": null
+}

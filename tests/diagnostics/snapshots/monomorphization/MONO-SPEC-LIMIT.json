@@ -1,0 +1,29 @@
+{
+  "actual": "specializations for themis.ty.mono.spec_limit/fn#0 3 exceeds limit 2",
+  "category": "monomorphization",
+  "code": "MONO-SPEC-LIMIT",
+  "constraints": [
+    "cap_kind=specializations_per_item",
+    "limit=2",
+    "count=3",
+    "item=themis.ty.mono.spec_limit/fn#0"
+  ],
+  "expected": [
+    "specializations per item within limit 2"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 8:19: MONO-SPEC-LIMIT: expected specializations per item within limit 2, found specializations for themis.ty.mono.spec_limit/fn#0 3 exceeds limit 2",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 257,
+    "end_col": 32,
+    "end_line": 8,
+    "file": "tests/type/mono/spec_limit/main.themis",
+    "start_byte": 244,
+    "start_col": 19,
+    "start_line": 8
+  },
+  "subject": null
+}

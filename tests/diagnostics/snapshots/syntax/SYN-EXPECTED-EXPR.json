@@ -1,0 +1,52 @@
+{
+  "actual": ")",
+  "category": "syntax",
+  "code": "SYN-EXPECTED-EXPR",
+  "constraints": [
+    "grammar C2 kw-record-delimited"
+  ],
+  "expected": [
+    "INT",
+    "FLOAT",
+    "STRING",
+    "true",
+    "false",
+    "unit",
+    "IDENT",
+    "(",
+    "{",
+    "array",
+    "if",
+    "match",
+    "atomic",
+    "load",
+    "store",
+    "cas",
+    "dispatch",
+    "not",
+    "move",
+    "borrow"
+  ],
+  "related": [],
+  "remediation": {
+    "applicability": "MaybeIncorrect",
+    "replacement": "<expr>",
+    "span": {
+      "end_byte": 110,
+      "start_byte": 110
+    }
+  },
+  "rendered": "line 3:13: SYN-EXPECTED-EXPR: expected INT or FLOAT or STRING or true or false or unit or IDENT or ( or { or array or if or match or atomic or load or store or cas or dispatch or not or move or borrow, found )",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 110,
+    "end_col": 13,
+    "end_line": 3,
+    "file": "main",
+    "start_byte": 110,
+    "start_col": 13,
+    "start_line": 3
+  },
+  "subject": null
+}

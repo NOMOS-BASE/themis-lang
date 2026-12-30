@@ -1,0 +1,29 @@
+{
+  "actual": "const evaluation steps 6 exceed limit 5",
+  "category": "budget",
+  "code": "BUDGET-FUEL-LIMIT",
+  "constraints": [
+    "budget_kind=const_eval_fuel",
+    "limit=5",
+    "count=6",
+    "declared=5"
+  ],
+  "expected": [
+    "const evaluation within 5 steps"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 2:30: BUDGET-FUEL-LIMIT: expected const evaluation within 5 steps, found const evaluation steps 6 exceed limit 5",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 119,
+    "end_col": 31,
+    "end_line": 2,
+    "file": "tests/type/budget/fuel_declared_limit/main.themis",
+    "start_byte": 118,
+    "start_col": 30,
+    "start_line": 2
+  },
+  "subject": null
+}

@@ -1,0 +1,33 @@
+{
+  "actual": "newline",
+  "category": "syntax",
+  "code": "SYN-EXPECTED-TOKEN",
+  "constraints": [
+    "grammar C2 kw-record-delimited"
+  ],
+  "expected": [
+    "budget"
+  ],
+  "related": [],
+  "remediation": {
+    "applicability": "MachineApplicable",
+    "replacement": "budget",
+    "span": {
+      "end_byte": 282,
+      "start_byte": 282
+    }
+  },
+  "rendered": "line 6:28: SYN-EXPECTED-TOKEN: expected budget, found newline",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 282,
+    "end_col": 28,
+    "end_line": 6,
+    "file": "main",
+    "start_byte": 282,
+    "start_col": 28,
+    "start_line": 6
+  },
+  "subject": null
+}

@@ -1,0 +1,26 @@
+{
+  "actual": "Float",
+  "category": "type",
+  "code": "TYP-MISMATCH",
+  "constraints": [
+    "expected type and actual type must unify; V1 has no implicit conversion"
+  ],
+  "expected": [
+    "Int"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:18: TYP-MISMATCH: expected Int, found Float",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 150,
+    "end_col": 21,
+    "end_line": 3,
+    "file": "tests/type/negative/typ_implicit_float_to_int/main.themis",
+    "start_byte": 147,
+    "start_col": 18,
+    "start_line": 3
+  },
+  "subject": null
+}

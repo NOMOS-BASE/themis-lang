@@ -1,0 +1,36 @@
+{
+  "actual": "fn go with signature (t) -> Text effects none",
+  "category": "type",
+  "code": "TYP-IMPL-SIGNATURE-MISMATCH",
+  "constraints": [
+    "impl method signature must match the trait signature after substituting the trait generic parameter with the impl for type"
+  ],
+  "expected": [
+    "fn go with trait signature (t) -> Int effects none"
+  ],
+  "related": [
+    {
+      "end_byte": 152,
+      "end_col": 37,
+      "end_line": 3,
+      "file": "tests/type/negative/typ_impl_signature_mismatch/main.themis",
+      "start_byte": 120,
+      "start_col": 5,
+      "start_line": 3
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 6:8: TYP-IMPL-SIGNATURE-MISMATCH: expected fn go with trait signature (t) -> Int effects none, found fn go with signature (t) -> Text effects none",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 190,
+    "end_col": 10,
+    "end_line": 6,
+    "file": "tests/type/negative/typ_impl_signature_mismatch/main.themis",
+    "start_byte": 188,
+    "start_col": 8,
+    "start_line": 6
+  },
+  "subject": null
+}

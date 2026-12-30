@@ -1,0 +1,28 @@
+{
+  "actual": "type expansion depth 3 exceeds limit 2",
+  "category": "budget",
+  "code": "BUDGET-DEPTH-LIMIT",
+  "constraints": [
+    "budget_kind=recursion_depth",
+    "limit=2",
+    "count=3"
+  ],
+  "expected": [
+    "type expansion depth within limit 2"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 4:21: BUDGET-DEPTH-LIMIT: expected type expansion depth within limit 2, found type expansion depth 3 exceeds limit 2",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 153,
+    "end_col": 23,
+    "end_line": 4,
+    "file": "tests/type/budget/depth_limit/main.themis",
+    "start_byte": 151,
+    "start_col": 21,
+    "start_line": 4
+  },
+  "subject": null
+}

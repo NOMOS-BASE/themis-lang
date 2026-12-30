@@ -1,0 +1,26 @@
+{
+  "actual": "handler",
+  "category": "syntax",
+  "code": "SYN-EXCLUDED-CONSTRUCT",
+  "constraints": [
+    "reserved excluded-V1 word; excluded from IDENT and every keyword"
+  ],
+  "expected": [
+    "no production accepts this word; identifiers cannot use it"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 2:3: SYN-EXCLUDED-CONSTRUCT: expected no production accepts this word; identifiers cannot use it, found handler",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 63,
+    "end_col": 10,
+    "end_line": 2,
+    "file": "main",
+    "start_byte": 56,
+    "start_col": 3,
+    "start_line": 2
+  },
+  "subject": null
+}

@@ -1,0 +1,13 @@
+{
+  "code": "TYP-NON-EXHAUSTIVE-MATCH",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/negative/typ_non_exhaustive_match/main.themis"
+  ],
+  "files": [
+    "tests/type/negative/typ_non_exhaustive_match/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

@@ -1,0 +1,13 @@
+{
+  "code": "TIR-19",
+  "tool": "tir-check",
+  "argv": [
+    "--document",
+    "tests/diagnostics/fixtures/tir_19_document.json",
+    "--json"
+  ],
+  "files": [
+    "tests/diagnostics/fixtures/tir_19_document.json"
+  ],
+  "note": "TIR-01 document with a non-object block terminator."
+}

@@ -1,0 +1,26 @@
+{
+  "actual": "Int",
+  "category": "type",
+  "code": "TYP-PATTERN-MISMATCH",
+  "constraints": [
+    "boolean pattern requires a Bool scrutinee"
+  ],
+  "expected": [
+    "Bool"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:19: TYP-PATTERN-MISMATCH: expected Bool, found Int",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 153,
+    "end_col": 23,
+    "end_line": 3,
+    "file": "tests/type/negative/typ_pattern_mismatch/main.themis",
+    "start_byte": 149,
+    "start_col": 19,
+    "start_line": 3
+  },
+  "subject": null
+}

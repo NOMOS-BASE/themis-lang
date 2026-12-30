@@ -1,0 +1,13 @@
+{
+  "code": "TYP-ARRAY-SIZE",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/negative/typ_array_size/main.themis"
+  ],
+  "files": [
+    "tests/type/negative/typ_array_size/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

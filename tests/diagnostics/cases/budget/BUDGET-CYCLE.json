@@ -1,0 +1,13 @@
+{
+  "code": "BUDGET-CYCLE",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/budget/cycle_const/main.themis"
+  ],
+  "files": [
+    "tests/type/budget/cycle_const/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

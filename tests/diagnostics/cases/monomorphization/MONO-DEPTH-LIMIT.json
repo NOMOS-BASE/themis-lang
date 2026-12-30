@@ -1,0 +1,16 @@
+{
+  "code": "MONO-DEPTH-LIMIT",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "--profile",
+    "tests/type/mono/depth_limit/profile.json",
+    "tests/type/mono/depth_limit/main.themis"
+  ],
+  "files": [
+    "tests/type/mono/depth_limit/profile.json",
+    "tests/type/mono/depth_limit/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

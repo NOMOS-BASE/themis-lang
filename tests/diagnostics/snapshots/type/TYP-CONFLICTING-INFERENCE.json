@@ -1,0 +1,26 @@
+{
+  "actual": "Bool",
+  "category": "type",
+  "code": "TYP-CONFLICTING-INFERENCE",
+  "constraints": [
+    "local type inference bound a generic type variable to two incompatible types"
+  ],
+  "expected": [
+    "?v0"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 6:17: TYP-CONFLICTING-INFERENCE: expected ?v0, found Bool",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 213,
+    "end_col": 21,
+    "end_line": 6,
+    "file": "tests/type/negative/typ_conflicting_inference/main.themis",
+    "start_byte": 209,
+    "start_col": 17,
+    "start_line": 6
+  },
+  "subject": null
+}

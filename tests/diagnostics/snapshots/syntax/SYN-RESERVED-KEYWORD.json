@@ -1,0 +1,26 @@
+{
+  "actual": "export",
+  "category": "syntax",
+  "code": "SYN-RESERVED-KEYWORD",
+  "constraints": [
+    "language keyword is reserved and cannot be an identifier"
+  ],
+  "expected": [
+    "IDENT"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:9: SYN-RESERVED-KEYWORD: expected IDENT, found export",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 101,
+    "end_col": 15,
+    "end_line": 3,
+    "file": "main",
+    "start_byte": 95,
+    "start_col": 9,
+    "start_line": 3
+  },
+  "subject": null
+}

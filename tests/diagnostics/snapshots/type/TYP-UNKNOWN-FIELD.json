@@ -1,0 +1,26 @@
+{
+  "actual": "unknown field `b`",
+  "category": "type",
+  "code": "TYP-UNKNOWN-FIELD",
+  "constraints": [
+    "field must exist on the record type"
+  ],
+  "expected": [
+    "known record field"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 4:11: TYP-UNKNOWN-FIELD: expected known record field, found unknown field `b`",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 159,
+    "end_col": 12,
+    "end_line": 4,
+    "file": "tests/type/negative/typ_unknown_field/main.themis",
+    "start_byte": 158,
+    "start_col": 11,
+    "start_line": 4
+  },
+  "subject": null
+}

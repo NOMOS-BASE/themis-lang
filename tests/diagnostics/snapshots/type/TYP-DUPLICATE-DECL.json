@@ -1,0 +1,36 @@
+{
+  "actual": "same",
+  "category": "type",
+  "code": "TYP-DUPLICATE-DECL",
+  "constraints": [
+    "value namespace name is declared once per module"
+  ],
+  "expected": [
+    "unique value name per module"
+  ],
+  "related": [
+    {
+      "end_byte": 99,
+      "end_col": 10,
+      "end_line": 2,
+      "file": "tests/type/negative/typ_duplicate_decl/main.themis",
+      "start_byte": 95,
+      "start_col": 6,
+      "start_line": 2
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 5:6: TYP-DUPLICATE-DECL: expected unique value name per module, found same",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 151,
+    "end_col": 10,
+    "end_line": 5,
+    "file": "tests/type/negative/typ_duplicate_decl/main.themis",
+    "start_byte": 147,
+    "start_col": 6,
+    "start_line": 5
+  },
+  "subject": null
+}

@@ -1,0 +1,13 @@
+{
+  "code": "TYP-EXPORT-INVALID",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/negative/typ_export_invalid/main.themis"
+  ],
+  "files": [
+    "tests/type/negative/typ_export_invalid/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

@@ -1,0 +1,13 @@
+{
+  "code": "TIR-20",
+  "tool": "tir-check",
+  "argv": [
+    "--document",
+    "spec/tir/fixtures/TIR-N03.json",
+    "--json"
+  ],
+  "files": [
+    "spec/tir/fixtures/TIR-N03.json"
+  ],
+  "note": "Reused TIR negative fixture: coverage marker missing."
+}

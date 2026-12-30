@@ -1,0 +1,33 @@
+{
+  "actual": "EOF",
+  "category": "syntax",
+  "code": "SYN-UNTERMINATED-BLOCK",
+  "constraints": [
+    "block opened with do is never closed by end"
+  ],
+  "expected": [
+    "the keyword \"end\" on its own line"
+  ],
+  "related": [],
+  "remediation": {
+    "applicability": "MachineApplicable",
+    "replacement": "end",
+    "span": {
+      "end_byte": 161,
+      "start_byte": 161
+    }
+  },
+  "rendered": "line 1:77: SYN-UNTERMINATED-BLOCK: expected the keyword \"end\" on its own line, found EOF",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 161,
+    "end_col": 6,
+    "end_line": 4,
+    "file": "main",
+    "start_byte": 76,
+    "start_col": 77,
+    "start_line": 1
+  },
+  "subject": null
+}

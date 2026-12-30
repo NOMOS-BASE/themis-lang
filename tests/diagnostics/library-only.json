@@ -1,0 +1,38 @@
+{
+  "COH-GEN-OVERLAP": {
+    "category": "coherence",
+    "reason": "Load-time generation reload check. themis-check has no reload or generation-coherence entry point; the code is emitted only by the typeck library check generation_coherence().",
+    "witness": {
+      "file": "compiler/crates/typeck/src/tests_coherence.rs",
+      "package": "themis-typeck",
+      "test": "tests_coherence::generation_coherence_direct_calls"
+    }
+  },
+  "TIR-23": {
+    "category": "tir",
+    "reason": "Hash digest record error branch (compiler/crates/tir/src/pipeline.rs:118). The closed-world document schema rejects every input that reaches this branch before the digest record is built, so no CLI invocation emits the diagnostic.",
+    "witness": {
+      "file": "compiler/crates/tir/src/tests.rs",
+      "package": "themis-tir",
+      "test": "tests::hash_input_layout_and_version_binding"
+    }
+  },
+  "TIR-CBOR-01": {
+    "category": "tir",
+    "reason": "CBOR encode and decode defect branches (compiler/crates/tir/src/pipeline.rs:85-110). validate_document runs first and rejects malformed documents; the decoder is only fed encoder output, so no CLI invocation emits the diagnostic.",
+    "witness": {
+      "file": "compiler/crates/tir/src/tests.rs",
+      "package": "themis-tir",
+      "test": "tests::strict_cbor_decode_rejects_defects"
+    }
+  },
+  "TIR-HASH-01": {
+    "category": "tir",
+    "reason": "Expected digest mismatch branch (compiler/crates/tir/src/pipeline.rs:148) is only reached in tir-check fixture-directory mode, which prints a text FAIL line instead of a schema 1.1 diagnostic. No CLI invocation emits the diagnostic.",
+    "witness": {
+      "file": "compiler/crates/diag/src/lib.rs",
+      "package": "themis-diag",
+      "test": "tests::registry_lookup_and_unknown_code_rejection"
+    }
+  }
+}

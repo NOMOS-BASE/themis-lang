@@ -1,0 +1,26 @@
+{
+  "actual": "call",
+  "category": "type",
+  "code": "TYP-NOT-CONSTANT",
+  "constraints": [
+    "const expression form"
+  ],
+  "expected": [
+    "const expression form"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 5:18: TYP-NOT-CONSTANT: expected const expression form, found call",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 159,
+    "end_col": 22,
+    "end_line": 5,
+    "file": "tests/type/negative/typ_not_constant/main.themis",
+    "start_byte": 155,
+    "start_col": 18,
+    "start_line": 5
+  },
+  "subject": null
+}

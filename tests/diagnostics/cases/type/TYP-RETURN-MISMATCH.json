@@ -1,0 +1,13 @@
+{
+  "code": "TYP-RETURN-MISMATCH",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/negative/typ_return_mismatch/main.themis"
+  ],
+  "files": [
+    "tests/type/negative/typ_return_mismatch/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

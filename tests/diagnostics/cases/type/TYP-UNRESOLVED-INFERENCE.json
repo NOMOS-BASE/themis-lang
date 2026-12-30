@@ -1,0 +1,13 @@
+{
+  "code": "TYP-UNRESOLVED-INFERENCE",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/negative/typ_unresolved_inference/main.themis"
+  ],
+  "files": [
+    "tests/type/negative/typ_unresolved_inference/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

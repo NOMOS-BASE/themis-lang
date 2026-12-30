@@ -1,0 +1,16 @@
+{
+  "code": "BUDGET-OVERRIDE-UNBOUNDED",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "--profile",
+    "tests/type/budget/override_unbounded/profile.json",
+    "tests/type/budget/override_unbounded/main.themis"
+  ],
+  "files": [
+    "tests/type/budget/override_unbounded/profile.json",
+    "tests/type/budget/override_unbounded/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

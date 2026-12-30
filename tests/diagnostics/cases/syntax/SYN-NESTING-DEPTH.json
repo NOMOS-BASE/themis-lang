@@ -1,0 +1,12 @@
+{
+  "code": "SYN-NESTING-DEPTH",
+  "tool": "themis-parse",
+  "argv": [
+    "--json",
+    "tests/diagnostics/fixtures/syntax_nesting_depth.themis"
+  ],
+  "files": [
+    "tests/diagnostics/fixtures/syntax_nesting_depth.themis"
+  ],
+  "note": "Parser fixture: 300 nested parentheses exceed the depth guard."
+}

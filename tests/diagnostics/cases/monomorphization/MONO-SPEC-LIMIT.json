@@ -1,0 +1,16 @@
+{
+  "code": "MONO-SPEC-LIMIT",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "--profile",
+    "tests/type/mono/spec_limit/profile.json",
+    "tests/type/mono/spec_limit/main.themis"
+  ],
+  "files": [
+    "tests/type/mono/spec_limit/profile.json",
+    "tests/type/mono/spec_limit/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

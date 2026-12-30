@@ -1,0 +1,48 @@
+{
+  "actual": "cycle a -> b -> a",
+  "category": "budget",
+  "code": "BUDGET-CYCLE",
+  "constraints": [
+    "cycle=a -> b -> a",
+    "budget_kind=const_eval_fuel",
+    "limit=100",
+    "count=2"
+  ],
+  "expected": [
+    "acyclic const evaluation"
+  ],
+  "related": [
+    {
+      "end_byte": 110,
+      "end_col": 30,
+      "end_line": 2,
+      "file": "tests/type/budget/cycle_const/main.themis",
+      "start_byte": 83,
+      "start_col": 3,
+      "start_line": 2
+    },
+    {
+      "end_byte": 140,
+      "end_col": 30,
+      "end_line": 3,
+      "file": "tests/type/budget/cycle_const/main.themis",
+      "start_byte": 113,
+      "start_col": 3,
+      "start_line": 3
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 3:18: BUDGET-CYCLE: expected acyclic const evaluation, found cycle a -> b -> a",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 129,
+    "end_col": 19,
+    "end_line": 3,
+    "file": "tests/type/budget/cycle_const/main.themis",
+    "start_byte": 128,
+    "start_col": 18,
+    "start_line": 3
+  },
+  "subject": null
+}

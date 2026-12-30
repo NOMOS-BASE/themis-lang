@@ -1,0 +1,16 @@
+{
+  "code": "BUDGET-TYPE-LENGTH-LIMIT",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "--profile",
+    "tests/type/budget/type_length_limit/profile.json",
+    "tests/type/budget/type_length_limit/main.themis"
+  ],
+  "files": [
+    "tests/type/budget/type_length_limit/profile.json",
+    "tests/type/budget/type_length_limit/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

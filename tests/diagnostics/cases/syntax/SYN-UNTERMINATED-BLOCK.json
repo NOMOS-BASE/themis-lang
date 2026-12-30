@@ -1,0 +1,12 @@
+{
+  "code": "SYN-UNTERMINATED-BLOCK",
+  "tool": "themis-parse",
+  "argv": [
+    "--json",
+    "tests/grammar/cases/negative/malformed/T1-D1.themis"
+  ],
+  "files": [
+    "tests/grammar/cases/negative/malformed/T1-D1.themis"
+  ],
+  "note": "Reused grammar malformed fixture."
+}

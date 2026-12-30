@@ -1,0 +1,41 @@
+{
+  "actual": ")",
+  "category": "syntax",
+  "code": "SYN-EXPECTED-TYPE",
+  "constraints": [
+    "grammar C2 kw-record-delimited"
+  ],
+  "expected": [
+    "Int",
+    "Float",
+    "Bool",
+    "Text",
+    "Bytes",
+    "Unit",
+    "Allocator",
+    "IDENT",
+    "(",
+    "record",
+    "array",
+    "slice",
+    "linear",
+    "atomic",
+    "borrow",
+    "fn"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 2:12: SYN-EXPECTED-TYPE: expected Int or Float or Bool or Text or Bytes or Unit or Allocator or IDENT or ( or record or array or slice or linear or atomic or borrow or fn, found )",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 76,
+    "end_col": 12,
+    "end_line": 2,
+    "file": "main",
+    "start_byte": 76,
+    "start_col": 12,
+    "start_line": 2
+  },
+  "subject": null
+}

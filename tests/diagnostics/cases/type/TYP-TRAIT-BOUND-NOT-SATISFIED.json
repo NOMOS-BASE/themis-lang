@@ -1,0 +1,13 @@
+{
+  "code": "TYP-TRAIT-BOUND-NOT-SATISFIED",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/coherence/trait_bound_not_satisfied/main.themis"
+  ],
+  "files": [
+    "tests/type/coherence/trait_bound_not_satisfied/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

@@ -1,0 +1,29 @@
+{
+  "actual": "instantiation depth 3 exceeds limit 2",
+  "category": "monomorphization",
+  "code": "MONO-DEPTH-LIMIT",
+  "constraints": [
+    "cap_kind=instantiation_depth",
+    "limit=2",
+    "count=3",
+    "item=themis.ty.mono.depth_limit/fn#2"
+  ],
+  "expected": [
+    "instantiation depth within limit 2"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 6:9: MONO-DEPTH-LIMIT: expected instantiation depth within limit 2, found instantiation depth 3 exceeds limit 2",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 186,
+    "end_col": 13,
+    "end_line": 6,
+    "file": "tests/type/mono/depth_limit/main.themis",
+    "start_byte": 182,
+    "start_col": 9,
+    "start_line": 6
+  },
+  "subject": null
+}

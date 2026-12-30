@@ -1,0 +1,12 @@
+{
+  "code": "SYN-ATOMIC-TIER-INVALID",
+  "tool": "themis-parse",
+  "argv": [
+    "--json",
+    "tests/diagnostics/fixtures/syntax_atomic_tier_invalid.themis"
+  ],
+  "files": [
+    "tests/diagnostics/fixtures/syntax_atomic_tier_invalid.themis"
+  ],
+  "note": "Parser fixture: load with acquire tier."
+}

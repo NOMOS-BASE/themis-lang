@@ -1,0 +1,16 @@
+{
+  "code": "MONO-OVERRIDE-UNBOUNDED",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "--profile",
+    "tests/type/mono/override_unbounded/profile.json",
+    "tests/type/mono/override_unbounded/main.themis"
+  ],
+  "files": [
+    "tests/type/mono/override_unbounded/profile.json",
+    "tests/type/mono/override_unbounded/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

@@ -1,0 +1,26 @@
+{
+  "actual": "Int",
+  "category": "type",
+  "code": "TYP-NOT-CALLABLE",
+  "constraints": [
+    "callee must have a function type"
+  ],
+  "expected": [
+    "a function type fn (...) -> ..."
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 4:9: TYP-NOT-CALLABLE: expected a function type fn (...) -> ..., found Int",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 149,
+    "end_col": 10,
+    "end_line": 4,
+    "file": "tests/type/negative/typ_not_callable/main.themis",
+    "start_byte": 148,
+    "start_col": 9,
+    "start_line": 4
+  },
+  "subject": null
+}

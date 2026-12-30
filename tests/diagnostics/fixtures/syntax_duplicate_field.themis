@@ -1,0 +1,3 @@
+module M id "diag.fixture" generation 1 aliasing tree_borrows do
+  record Point { x: Int, x: Int }
+end

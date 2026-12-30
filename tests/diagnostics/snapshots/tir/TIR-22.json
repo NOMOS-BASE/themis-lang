@@ -1,0 +1,24 @@
+{
+  "actual": "default is required when the match is not exhaustive",
+  "category": "tir",
+  "code": "TIR-22",
+  "constraints": [],
+  "expected": [
+    "document.module.functions[0].regions[0].blocks[0].terminator.default"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 1:1: TIR-22: expected document.module.functions[0].regions[0].blocks[0].terminator.default, found default is required when the match is not exhaustive",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 2069,
+    "end_col": 2070,
+    "end_line": 1,
+    "file": "spec/tir/fixtures/TIR-N06.json",
+    "start_byte": 0,
+    "start_col": 1,
+    "start_line": 1
+  },
+  "subject": null
+}

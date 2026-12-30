@@ -1,0 +1,13 @@
+{
+  "code": "TYP-NOT-CALLABLE",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/negative/typ_not_callable/main.themis"
+  ],
+  "files": [
+    "tests/type/negative/typ_not_callable/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

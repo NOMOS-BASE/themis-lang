@@ -1,0 +1,12 @@
+{
+  "code": "SYN-MISSING-TYPE-ANNOTATION",
+  "tool": "themis-parse",
+  "argv": [
+    "--json",
+    "tests/grammar/cases/negative/seeded/T1-D2.themis"
+  ],
+  "files": [
+    "tests/grammar/cases/negative/seeded/T1-D2.themis"
+  ],
+  "note": "Reused grammar seeded fixture."
+}

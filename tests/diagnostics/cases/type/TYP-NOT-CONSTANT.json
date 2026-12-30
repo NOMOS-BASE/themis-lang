@@ -1,0 +1,13 @@
+{
+  "code": "TYP-NOT-CONSTANT",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/negative/typ_not_constant/main.themis"
+  ],
+  "files": [
+    "tests/type/negative/typ_not_constant/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

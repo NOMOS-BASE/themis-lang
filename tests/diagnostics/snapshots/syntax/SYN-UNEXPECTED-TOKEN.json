@@ -1,0 +1,35 @@
+{
+  "actual": "let",
+  "category": "syntax",
+  "code": "SYN-UNEXPECTED-TOKEN",
+  "constraints": [
+    "grammar C2 kw-record-delimited"
+  ],
+  "expected": [
+    "fn",
+    "record",
+    "enum",
+    "trait",
+    "impl",
+    "capability",
+    "grant",
+    "const",
+    "export",
+    "end"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 2:3: SYN-UNEXPECTED-TOKEN: expected fn or record or enum or trait or impl or capability or grant or const or export or end, found let",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 70,
+    "end_col": 6,
+    "end_line": 2,
+    "file": "main",
+    "start_byte": 67,
+    "start_col": 3,
+    "start_line": 2
+  },
+  "subject": null
+}

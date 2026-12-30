@@ -1,0 +1,13 @@
+{
+  "code": "TYP-OPERATOR-MISMATCH",
+  "tool": "themis-check",
+  "argv": [
+    "--json",
+    "--check",
+    "tests/type/negative/typ_const_overflow/main.themis"
+  ],
+  "files": [
+    "tests/type/negative/typ_const_overflow/main.themis"
+  ],
+  "note": "Reused type checker fixture."
+}

@@ -1,0 +1,26 @@
+{
+  "actual": "9223372036854775807 add 1",
+  "category": "type",
+  "code": "TYP-OPERATOR-MISMATCH",
+  "constraints": [
+    "integer overflow in const evaluation"
+  ],
+  "expected": [
+    "valid i64 const arithmetic"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 2:18: TYP-OPERATOR-MISMATCH: expected valid i64 const arithmetic, found 9223372036854775807 add 1",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 132,
+    "end_col": 43,
+    "end_line": 2,
+    "file": "tests/type/negative/typ_const_overflow/main.themis",
+    "start_byte": 107,
+    "start_col": 18,
+    "start_line": 2
+  },
+  "subject": null
+}

@@ -1,0 +1,26 @@
+{
+  "actual": "0",
+  "category": "type",
+  "code": "TYP-EXPORT-INVALID",
+  "constraints": [
+    "export version must be a positive integer"
+  ],
+  "expected": [
+    "export version integer >= 1"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 2:18: TYP-EXPORT-INVALID: expected export version integer >= 1, found 0",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 108,
+    "end_col": 19,
+    "end_line": 2,
+    "file": "tests/type/negative/typ_export_invalid/main.themis",
+    "start_byte": 107,
+    "start_col": 18,
+    "start_line": 2
+  },
+  "subject": null
+}

@@ -1,0 +1,37 @@
+{
+  "actual": "overlapping impls stamp for t and record { n: Int }",
+  "category": "coherence",
+  "code": "COH-OVERLAP",
+  "constraints": [
+    "two impl heads unify for some (type, trait) pair, in one module or across build modules",
+    "V1 has no partial order, no specialization and no negative impls"
+  ],
+  "expected": [
+    "at most one impl for each (type, trait) pair"
+  ],
+  "related": [
+    {
+      "end_byte": 210,
+      "end_col": 6,
+      "end_line": 8,
+      "file": "tests/type/coherence/overlap_blanket_vs_concrete/main.themis",
+      "start_byte": 182,
+      "start_col": 3,
+      "start_line": 7
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 5:3: COH-OVERLAP: expected at most one impl for each (type, trait) pair, found overlapping impls stamp for t and record { n: Int }",
+  "schema_version": "1.1",
+  "severity": "error",
+  "span": {
+    "end_byte": 179,
+    "end_col": 6,
+    "end_line": 6,
+    "file": "tests/type/coherence/overlap_blanket_vs_concrete/main.themis",
+    "start_byte": 150,
+    "start_col": 3,
+    "start_line": 5
+  },
+  "subject": null
+}

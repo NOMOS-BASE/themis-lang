@@ -1,0 +1,12 @@
+{
+  "code": "SYN-EXPECTED-TOKEN",
+  "tool": "themis-parse",
+  "argv": [
+    "--json",
+    "tests/grammar/cases/negative/seeded/T2-D4.themis"
+  ],
+  "files": [
+    "tests/grammar/cases/negative/seeded/T2-D4.themis"
+  ],
+  "note": "Reused grammar seeded fixture."
+}
