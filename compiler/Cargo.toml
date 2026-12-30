@@ -1,3 +1,3 @@
 [workspace]
 resolver = "2"
-members = ["crates/bytecode", "crates/diag", "crates/lexer", "crates/parser", "crates/typeck", "crates/tir", "crates/tir-check", "crates/tir-lower", "crates/verify", "crates/vm", "crates/runtime"]
+members = ["crates/bytecode", "crates/diag", "crates/diag-adapt", "crates/lexer", "crates/parser", "crates/typeck", "crates/tir", "crates/tir-check", "crates/tir-lower", "crates/verify", "crates/vm", "crates/runtime"]

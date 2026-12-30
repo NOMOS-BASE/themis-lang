@@ -1,0 +1,16 @@
+[package]
+name = "themis-diag-adapt"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "themis-diag"
+path = "src/bin/themis_diag.rs"
+
+[dependencies]
+themis-diag = { path = "../diag" }
+themis-tir = { path = "../tir" }

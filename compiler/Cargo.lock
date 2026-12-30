@@ -11,6 +11,14 @@ name = "themis-diag"
 version = "0.0.1"
 
 [[package]]
+name = "themis-diag-adapt"
+version = "0.0.1"
+dependencies = [
+ "themis-diag",
+ "themis-tir",
+]
+
+[[package]]
 name = "themis-lexer"
 version = "0.0.1"
 
