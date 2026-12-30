@@ -4,10 +4,11 @@ use std::collections::HashMap;
 
 use themis_parser::{Diagnostic, Exportable, Ident, Item, Module, Span};
 
-use crate::budget::{CompileTimeBudgets, ConstValue};
+use crate::budget::{BuildProfile, CompileTimeBudgets, ConstValue, MonomorphizationCaps};
 use crate::coherence::ImplEntry;
 use crate::diag;
 use crate::infer::{Infer, UnifyError};
+use crate::mono::MonoState;
 use crate::resolve::{Lookup, ModuleNs, TypeDef, ValueDef};
 use crate::ty::{type_text, Ty};
 use crate::ImplSelectionEntry;
@@ -87,6 +88,9 @@ pub(crate) struct Checker {
     pub scopes: Vec<Vec<(String, LocalBinding)>>,
     pub return_ty: Option<Ty>,
     pub budgets: CompileTimeBudgets,
+    pub caps: MonomorphizationCaps,
+    pub mono: MonoState,
+    pub symbol_indexes: Vec<HashMap<(String, u64, u64), String>>,
     pub expansion_stack: Vec<(String, Span)>,
     pub type_len: u64,
     pub type_halted: bool,
@@ -98,7 +102,7 @@ pub(crate) struct Checker {
 
 pub(crate) fn check_build_impl(
     input: &[(String, Module)],
-    budgets: CompileTimeBudgets,
+    profile: BuildProfile,
 ) -> crate::CheckResult {
     let mut modules: Vec<(String, Module)> = input.to_vec();
     modules.sort_by(|left, right| {
@@ -123,7 +127,7 @@ pub(crate) fn check_build_impl(
             module_name: module.name.name.clone(),
         })
         .collect();
-    let mut checker = Checker::new(&modules, budgets);
+    let mut checker = Checker::new(&modules, profile.budgets, profile.caps);
     let count = modules.len();
 
     // Known limitation: a cross-module reference to a record placeholder that
@@ -162,11 +166,23 @@ pub(crate) fn check_build_impl(
         checker.begin_module(index);
         checker.check_fn_bodies(&modules[index].1);
     }
-    crate::finalize(checker.diags, module_infos, checker.selection, budgets)
+    let specializations = checker.collect_monomorphization();
+    crate::finalize(
+        checker.diags,
+        module_infos,
+        checker.selection,
+        profile.budgets,
+        profile.caps,
+        specializations,
+    )
 }
 
 impl Checker {
-    pub(crate) fn new(modules: &[(String, Module)], budgets: CompileTimeBudgets) -> Checker {
+    pub(crate) fn new(
+        modules: &[(String, Module)],
+        budgets: CompileTimeBudgets,
+        caps: MonomorphizationCaps,
+    ) -> Checker {
         let const_infos: Vec<HashMap<String, ConstInfo>> = modules
             .iter()
             .map(|(_, module)| {
@@ -200,6 +216,24 @@ impl Checker {
                 ..ModuleNs::default()
             })
             .collect();
+        let symbol_indexes: Vec<HashMap<(String, u64, u64), String>> = modules
+            .iter()
+            .map(|(_, module)| {
+                themis_parser::collect_symbols(module)
+                    .into_iter()
+                    .map(|symbol| {
+                        (
+                            (
+                                symbol.kind.as_str().to_string(),
+                                symbol.span.start_byte,
+                                symbol.span.end_byte,
+                            ),
+                            symbol.id,
+                        )
+                    })
+                    .collect()
+            })
+            .collect();
         Checker {
             ns,
             module_idx: 0,
@@ -210,6 +244,9 @@ impl Checker {
             scopes: Vec::new(),
             return_ty: None,
             budgets,
+            caps,
+            mono: MonoState::default(),
+            symbol_indexes,
             expansion_stack: Vec::new(),
             type_len: 0,
             type_halted: false,
@@ -228,6 +265,7 @@ impl Checker {
         self.type_len = 0;
         self.type_halted = false;
         self.current_genv = Genv::default();
+        self.mono.current = None;
     }
 
     pub(crate) fn local(&self) -> &ModuleNs {

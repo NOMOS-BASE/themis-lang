@@ -2,7 +2,7 @@
 
 use themis_parser::json::{stringify as stringify_json, Json};
 
-use crate::budget::{CompileTimeBudgets, Limit};
+use crate::budget::{CompileTimeBudgets, Limit, MonomorphizationCaps};
 use crate::CheckResult;
 
 fn quote(value: &str) -> String {
@@ -16,6 +16,22 @@ fn push_limit(out: &mut String, name: &str, limit: &Limit) {
     out.push_str(&limit.value.to_string());
     out.push_str(",\"source\":");
     out.push_str(&quote(limit.source.as_str()));
+    out.push('}');
+}
+
+fn push_caps(out: &mut String, caps: &MonomorphizationCaps) {
+    out.push_str("\"monomorphization_caps\":{");
+    push_limit(out, "build_time_seconds", &caps.build_time_seconds);
+    out.push(',');
+    push_limit(out, "code_size_bytes", &caps.code_size_bytes);
+    out.push(',');
+    push_limit(out, "instantiation_depth", &caps.instantiation_depth);
+    out.push(',');
+    push_limit(
+        out,
+        "specializations_per_item",
+        &caps.specializations_per_item,
+    );
     out.push('}');
 }
 
@@ -76,8 +92,28 @@ pub fn document_json(result: &CheckResult) -> String {
         out.push_str(&quote(&module.module_name));
         out.push('}');
     }
-    out.push_str("],\"ok\":");
+    out.push_str("],");
+    push_caps(&mut out, &result.monomorphization_caps);
+    out.push_str(",\"ok\":");
     out.push_str(if result.ok { "true" } else { "false" });
-    out.push_str(",\"schema_version\":\"1.0\"}");
+    out.push_str(",\"schema_version\":\"1.0\",\"specializations\":[");
+    for (index, entry) in result.specializations.iter().enumerate() {
+        if index > 0 {
+            out.push(',');
+        }
+        out.push_str("{\"identity\":");
+        out.push_str(&quote(&entry.identity));
+        out.push_str(",\"symbol\":");
+        out.push_str(&quote(&entry.symbol));
+        out.push_str(",\"type_args\":[");
+        for (arg_index, arg) in entry.type_args.iter().enumerate() {
+            if arg_index > 0 {
+                out.push(',');
+            }
+            out.push_str(&quote(arg));
+        }
+        out.push_str("]}");
+    }
+    out.push_str("]}");
     out
 }

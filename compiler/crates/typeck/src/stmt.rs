@@ -4,6 +4,7 @@ use themis_parser::{Exportable, FnDecl, GenericParam, Item, LValue, Module, Plac
 
 use crate::check::{Checker, Genv, LocalKind};
 use crate::diag;
+use crate::mono::MonoKind;
 use crate::resolve::{Lookup, ValueDef};
 use crate::ty::Ty;
 
@@ -25,7 +26,23 @@ impl Checker {
                 Some(ValueDef::Fn(info)) => info.clone(),
                 _ => continue,
             };
+            let symbol_id = info.symbol_id.clone();
+            let generic_names: Vec<String> = f
+                .generic_params
+                .iter()
+                .map(|p| p.name.name.clone())
+                .collect();
+            self.mono.register(
+                &symbol_id,
+                MonoKind::Fn,
+                generic_names.clone(),
+                &f.span,
+                generic_names.is_empty(),
+            );
+            let previous_mono = self.mono.current.clone();
+            self.mono.current = Some(symbol_id);
             self.check_fn_body(f, info.params, info.ret);
+            self.mono.current = previous_mono;
         }
     }
 

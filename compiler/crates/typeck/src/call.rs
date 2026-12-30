@@ -6,6 +6,7 @@ use crate::check::Checker;
 use crate::coherence::{contains_unresolved, select_impl, select_overlap_diag, ImplSelect};
 use crate::diag;
 use crate::infer::UnifyError;
+use crate::mono::has_var_or_error;
 use crate::resolve::{FnInfo, GenericParamInfo, Lookup, ValueDef};
 use crate::ty::{contains_var, subst, type_text, Ty};
 use crate::ImplSelectionEntry;
@@ -16,6 +17,7 @@ impl Checker {
             match self.lookup_value(&id.name, &id.span) {
                 Lookup::Found(ValueDef::Variant {
                     enum_name,
+                    enum_symbol_id,
                     enum_generic_params,
                     payload,
                     ..
@@ -36,6 +38,7 @@ impl Checker {
                     }
                     return self.check_variant_call(
                         &enum_name,
+                        &enum_symbol_id,
                         &enum_generic_params,
                         &payload,
                         args,
@@ -108,6 +111,26 @@ impl Checker {
         }
         for (arg, pt) in args.iter().zip(params.iter()) {
             self.resolve_arg_for_param(arg, pt);
+        }
+        if !info.generic_params.is_empty() {
+            let mut type_args: Vec<Ty> = Vec::new();
+            let mut resolved = true;
+            for param in info.generic_params.iter() {
+                let var_ty = subst_map
+                    .iter()
+                    .find(|(key, _)| key == &param.name)
+                    .map(|(_, value)| value.clone())
+                    .unwrap_or(Ty::Error);
+                let resolved_ty = self.resolve_ty(&var_ty);
+                if has_var_or_error(&resolved_ty) {
+                    resolved = false;
+                    break;
+                }
+                type_args.push(resolved_ty);
+            }
+            if resolved {
+                self.record_mono_edge(info.symbol_id.clone(), true, type_args, span);
+            }
         }
         for param in info.generic_params.iter() {
             let Some(trait_name) = &param.bound else {
@@ -209,9 +232,11 @@ impl Checker {
         self.resolve_ty(ret)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn check_variant_call(
         &mut self,
         enum_name: &str,
+        enum_symbol_id: &str,
         enum_generic_params: &[GenericParamInfo],
         payload: &[Ty],
         args: &[Expr],
@@ -251,6 +276,19 @@ impl Checker {
         }
         for (arg, pt) in args.iter().zip(payload_tys.iter()) {
             self.resolve_arg_for_param(arg, pt);
+        }
+        let mut resolved_enum_args: Vec<Ty> = Vec::new();
+        let mut resolved = true;
+        for ty in enum_args.iter() {
+            let resolved_ty = self.resolve_ty(ty);
+            if has_var_or_error(&resolved_ty) {
+                resolved = false;
+                break;
+            }
+            resolved_enum_args.push(resolved_ty);
+        }
+        if resolved {
+            self.record_mono_edge(enum_symbol_id.to_string(), false, resolved_enum_args, span);
         }
         Ty::Enum {
             name: enum_name.to_string(),

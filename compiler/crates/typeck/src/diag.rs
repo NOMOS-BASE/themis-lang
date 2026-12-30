@@ -35,6 +35,10 @@ pub(crate) const C_BUDGET_TYPE_LENGTH_LIMIT: &str = "BUDGET-TYPE-LENGTH-LIMIT";
 pub(crate) const C_BUDGET_FUEL_LIMIT: &str = "BUDGET-FUEL-LIMIT";
 pub(crate) const C_BUDGET_OVERRIDE_UNBOUNDED: &str = "BUDGET-OVERRIDE-UNBOUNDED";
 pub(crate) const C_MONO_OVERRIDE_UNBOUNDED: &str = "MONO-OVERRIDE-UNBOUNDED";
+pub(crate) const C_MONO_DEPTH_LIMIT: &str = "MONO-DEPTH-LIMIT";
+pub(crate) const C_MONO_SPEC_LIMIT: &str = "MONO-SPEC-LIMIT";
+pub(crate) const C_MONO_SIZE_LIMIT: &str = "MONO-SIZE-LIMIT";
+pub(crate) const C_MONO_CYCLE: &str = "MONO-CYCLE";
 
 pub(crate) const ALL_CODES: [&str; 20] = [
     C_UNKNOWN_NAME,

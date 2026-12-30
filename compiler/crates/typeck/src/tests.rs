@@ -312,7 +312,7 @@ fn determinism_json_byte_identical() {
     assert!(json.contains(
         "\"modules\":[{\"generation_id\":\"1\",\"module_id\":\"themis.test.m\",\"module_name\":\"t\"}]"
     ));
-    assert!(json.ends_with("\"ok\":true,\"schema_version\":\"1.0\"}"));
+    assert!(json.ends_with("\"ok\":true,\"schema_version\":\"1.0\",\"specializations\":[]}"));
 }
 
 #[test]
@@ -327,9 +327,19 @@ fn document_json_has_alphabetical_keys() {
     let idx0 = json.find("\"diagnostic_codes\"").unwrap();
     let idx1 = json.find("\"diagnostics\"").unwrap();
     let idx2 = json.find("\"modules\"").unwrap();
+    let idx_caps = json.find("\"monomorphization_caps\"").unwrap();
     let idx3 = json.find("\"ok\"").unwrap();
     let idx4 = json.find("\"schema_version\"").unwrap();
-    assert!(idx_budgets < idx0 && idx0 < idx1 && idx1 < idx2 && idx2 < idx3 && idx3 < idx4);
+    let idx_specs = json.find("\"specializations\"").unwrap();
+    assert!(
+        idx_budgets < idx0
+            && idx0 < idx1
+            && idx1 < idx2
+            && idx2 < idx_caps
+            && idx_caps < idx3
+            && idx3 < idx4
+            && idx4 < idx_specs
+    );
 }
 
 #[test]

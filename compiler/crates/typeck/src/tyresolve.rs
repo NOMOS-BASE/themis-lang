@@ -2,6 +2,7 @@
 
 use crate::check::{Checker, Genv};
 use crate::diag::*;
+use crate::mono::has_var_or_error;
 use crate::resolve::{Lookup, TypeDef};
 use crate::ty::{Prim, Ty};
 use themis_parser::{GenericParam, Span, Type};
@@ -231,6 +232,10 @@ impl Checker {
                             self.expansion_stack.pop();
                             return Ty::Error;
                         }
+                        if !arg_tys.iter().any(has_var_or_error) {
+                            let symbol_id = def.symbol_id.clone();
+                            self.record_mono_edge(symbol_id, false, arg_tys.clone(), span);
+                        }
                         for _ in 0..def.generic_params.len() {
                             if !self.charge_type_node(span) {
                                 self.expansion_stack.pop();
@@ -301,6 +306,10 @@ impl Checker {
                         self.expansion_stack.pop();
                         if self.type_halted {
                             return Ty::Error;
+                        }
+                        if !arg_tys.iter().any(has_var_or_error) {
+                            let symbol_id = def.symbol_id.clone();
+                            self.record_mono_edge(symbol_id, false, arg_tys.clone(), span);
                         }
                         Ty::Enum {
                             name: name.name.clone(),

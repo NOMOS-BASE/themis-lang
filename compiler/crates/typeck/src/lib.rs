@@ -16,6 +16,7 @@ mod diag;
 mod expr;
 mod infer;
 mod json;
+mod mono;
 mod pattern;
 mod resolve;
 mod sig;
@@ -30,6 +31,8 @@ mod tests_budget;
 #[cfg(test)]
 mod tests_coherence;
 #[cfg(test)]
+mod tests_mono;
+#[cfg(test)]
 mod tests_positive;
 
 pub use budget::{
@@ -38,6 +41,7 @@ pub use budget::{
 };
 pub use coherence::{check_generation_coherence, ImplHead};
 pub use json::document_json;
+pub use mono::SpecializationEntry;
 pub use ty::{type_text, Prim, Ty};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,10 +68,12 @@ pub struct CheckResult {
     pub modules: Vec<ModuleInfo>,
     pub impl_selection: Vec<ImplSelectionEntry>,
     pub compile_time_budgets: CompileTimeBudgets,
+    pub monomorphization_caps: MonomorphizationCaps,
+    pub specializations: Vec<SpecializationEntry>,
 }
 
 pub fn check_build(modules: &[(String, Module)]) -> CheckResult {
-    check::check_build_impl(modules, CompileTimeBudgets::default())
+    check::check_build_impl(modules, BuildProfile::default())
 }
 
 pub fn check_sources(sources: &[(String, String)]) -> CheckResult {
@@ -78,19 +84,21 @@ pub fn check_sources_with_profile(
     sources: &[(String, String)],
     profile: Option<(&str, &str)>,
 ) -> CheckResult {
-    let budgets = match profile {
+    let build_profile = match profile {
         Some((file, text)) => match parse_build_profile(file, text) {
-            Ok(profile) => profile.budgets,
+            Ok(profile) => profile,
             Err(diagnostics) => {
                 return finalize(
                     diagnostics,
                     Vec::new(),
                     Vec::new(),
                     CompileTimeBudgets::default(),
+                    MonomorphizationCaps::default(),
+                    Vec::new(),
                 );
             }
         },
-        None => CompileTimeBudgets::default(),
+        None => BuildProfile::default(),
     };
     let mut diagnostics: Vec<Diagnostic> = Vec::new();
     let mut parsed_pairs: Vec<(String, Module)> = Vec::new();
@@ -106,9 +114,16 @@ pub fn check_sources_with_profile(
         }
     }
     if failed || !diagnostics.is_empty() {
-        return finalize(diagnostics, Vec::new(), Vec::new(), budgets);
+        return finalize(
+            diagnostics,
+            Vec::new(),
+            Vec::new(),
+            build_profile.budgets,
+            build_profile.caps,
+            Vec::new(),
+        );
     }
-    check::check_build_impl(&parsed_pairs, budgets)
+    check::check_build_impl(&parsed_pairs, build_profile)
 }
 
 pub fn check_source(file: &str, source: &str) -> CheckResult {
@@ -127,11 +142,14 @@ pub fn check_module(module: &Module) -> CheckResult {
     check_build(&[(String::new(), module.clone())])
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn finalize(
     mut diagnostics: Vec<Diagnostic>,
     mut modules: Vec<ModuleInfo>,
     mut impl_selection: Vec<ImplSelectionEntry>,
     compile_time_budgets: CompileTimeBudgets,
+    monomorphization_caps: MonomorphizationCaps,
+    mut specializations: Vec<SpecializationEntry>,
 ) -> CheckResult {
     diagnostics.sort_by(|left, right| {
         (
@@ -163,6 +181,8 @@ pub(crate) fn finalize(
         ))
     });
     impl_selection.dedup();
+    specializations.sort_by(|left, right| left.identity.cmp(&right.identity));
+    specializations.dedup_by(|left, right| left.identity == right.identity);
     let codes: BTreeSet<String> = diagnostics
         .iter()
         .map(|diagnostic| diagnostic.code.clone())
@@ -174,5 +194,7 @@ pub(crate) fn finalize(
         modules,
         impl_selection,
         compile_time_budgets,
+        monomorphization_caps,
+        specializations,
     }
 }

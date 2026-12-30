@@ -20,6 +20,7 @@ pub(crate) struct GenericParamInfo {
 
 #[derive(Debug, Clone)]
 pub(crate) struct FnInfo {
+    pub symbol_id: String,
     pub generic_params: Vec<GenericParamInfo>,
     pub params: Vec<Ty>,
     pub ret: Ty,
@@ -30,6 +31,7 @@ pub(crate) struct FnInfo {
 #[derive(Debug, Clone)]
 pub(crate) struct RecordDef {
     pub name: String,
+    pub symbol_id: String,
     pub generic_params: Vec<GenericParamInfo>,
     pub fields_ast: Vec<FieldDecl>,
     pub fields: Vec<(String, Ty)>,
@@ -39,6 +41,7 @@ pub(crate) struct RecordDef {
 #[derive(Debug, Clone)]
 pub(crate) struct EnumDef {
     pub name: String,
+    pub symbol_id: String,
     pub generic_params: Vec<GenericParamInfo>,
     pub variants: Vec<(String, Vec<Ty>, Span)>,
     pub variants_ast: Vec<Variant>,
@@ -75,6 +78,7 @@ pub(crate) enum ValueDef {
     },
     Variant {
         enum_name: String,
+        enum_symbol_id: String,
         enum_generic_params: Vec<GenericParamInfo>,
         payload: Vec<Ty>,
         payload_ast: Vec<Type>,

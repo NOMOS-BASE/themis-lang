@@ -9,6 +9,7 @@ use crate::check::{Checker, Genv};
 use crate::coherence::{contains_error, ImplEntry};
 use crate::diag::*;
 use crate::infer::types_equal;
+use crate::mono::MonoKind;
 use crate::resolve::*;
 use crate::ty::{subst, type_text, Ty};
 
@@ -17,11 +18,13 @@ impl Checker {
         for (item_idx, item) in module.items.iter().enumerate() {
             match item {
                 Item::Record(r) => {
+                    let symbol_id = self.item_symbol("record", &r.name.span);
                     if self.register_type(&r.name, item_idx) {
                         self.local_mut().types.insert(
                             r.name.name.clone(),
                             TypeDef::Record(RecordDef {
                                 name: r.name.name.clone(),
+                                symbol_id,
                                 generic_params: generic_param_infos(&r.generic_params),
                                 fields_ast: r.fields.clone(),
                                 fields: vec![],
@@ -31,11 +34,13 @@ impl Checker {
                     }
                 }
                 Item::Enum(e) => {
+                    let enum_symbol_id = self.item_symbol("enum", &e.name.span);
                     if self.register_type(&e.name, item_idx) {
                         self.local_mut().types.insert(
                             e.name.name.clone(),
                             TypeDef::Enum(EnumDef {
                                 name: e.name.name.clone(),
+                                symbol_id: enum_symbol_id.clone(),
                                 generic_params: generic_param_infos(&e.generic_params),
                                 variants: vec![],
                                 variants_ast: e.variants.clone(),
@@ -49,6 +54,7 @@ impl Checker {
                                 v.name.name.clone(),
                                 ValueDef::Variant {
                                     enum_name: e.name.name.clone(),
+                                    enum_symbol_id: enum_symbol_id.clone(),
                                     enum_generic_params: generic_param_infos(&e.generic_params),
                                     payload: vec![],
                                     payload_ast: v.payload.clone(),
@@ -106,10 +112,12 @@ impl Checker {
     }
 
     fn register_fn_placeholder(&mut self, f: &FnDecl, item_idx: usize) {
+        let symbol_id = self.item_symbol("fn", &f.name.span);
         if self.register_value(&f.name, item_idx) {
             self.local_mut().values.insert(
                 f.name.name.clone(),
                 ValueDef::Fn(FnInfo {
+                    symbol_id,
                     generic_params: vec![],
                     params: vec![],
                     ret: Ty::Error,
@@ -140,6 +148,16 @@ impl Checker {
                     }
                     let genv = self.build_genv(&r.generic_params);
                     let infos = generic_param_infos(&r.generic_params);
+                    let symbol_id = self.item_symbol("record", &r.name.span);
+                    let generic_names: Vec<String> = r
+                        .generic_params
+                        .iter()
+                        .map(|p| p.name.name.clone())
+                        .collect();
+                    let previous_mono = self.mono.current.clone();
+                    self.mono
+                        .register(&symbol_id, MonoKind::Record, generic_names, &r.span, false);
+                    self.mono.current = Some(symbol_id.clone());
                     self.start_type_measurement();
                     let _ = self.charge_type_node(&r.span);
                     self.expansion_stack
@@ -166,10 +184,12 @@ impl Checker {
                         fields.push((field.name.name.clone(), ty));
                     }
                     self.expansion_stack.pop();
+                    self.mono.current = previous_mono;
                     self.local_mut().types.insert(
                         r.name.name.clone(),
                         TypeDef::Record(RecordDef {
                             name: r.name.name.clone(),
+                            symbol_id,
                             generic_params: infos,
                             fields_ast: r.fields.clone(),
                             fields,
@@ -183,6 +203,21 @@ impl Checker {
                     }
                     let genv = self.build_genv(&e.generic_params);
                     let infos = generic_param_infos(&e.generic_params);
+                    let enum_symbol_id = self.item_symbol("enum", &e.name.span);
+                    let generic_names: Vec<String> = e
+                        .generic_params
+                        .iter()
+                        .map(|p| p.name.name.clone())
+                        .collect();
+                    let previous_mono = self.mono.current.clone();
+                    self.mono.register(
+                        &enum_symbol_id,
+                        MonoKind::Enum,
+                        generic_names,
+                        &e.span,
+                        false,
+                    );
+                    self.mono.current = Some(enum_symbol_id.clone());
                     self.start_type_measurement();
                     let _ = self.charge_type_node(&e.span);
                     self.expansion_stack
@@ -197,12 +232,14 @@ impl Checker {
                         if self.local().value_owner.get(&v.name.name) == Some(&item_idx) {
                             if let Some(ValueDef::Variant {
                                 enum_name,
+                                enum_symbol_id: stored_enum_symbol,
                                 enum_generic_params,
                                 payload: stored_payload,
                                 ..
                             }) = self.local_mut().values.get_mut(&v.name.name)
                             {
                                 if enum_name == &e.name.name {
+                                    *stored_enum_symbol = enum_symbol_id.clone();
                                     *enum_generic_params = infos.clone();
                                     *stored_payload = payload.clone();
                                 }
@@ -211,10 +248,12 @@ impl Checker {
                         variants.push((v.name.name.clone(), payload, v.span.clone()));
                     }
                     self.expansion_stack.pop();
+                    self.mono.current = previous_mono;
                     self.local_mut().types.insert(
                         e.name.name.clone(),
                         TypeDef::Enum(EnumDef {
                             name: e.name.name.clone(),
+                            symbol_id: enum_symbol_id,
                             generic_params: infos,
                             variants,
                             variants_ast: e.variants.clone(),
@@ -328,6 +367,21 @@ impl Checker {
     }
 
     fn resolve_fn_signature(&mut self, f: &FnDecl) {
+        let symbol_id = self.item_symbol("fn", &f.name.span);
+        let generic_names: Vec<String> = f
+            .generic_params
+            .iter()
+            .map(|p| p.name.name.clone())
+            .collect();
+        let previous_mono = self.mono.current.clone();
+        self.mono.register(
+            &symbol_id,
+            MonoKind::Fn,
+            generic_names.clone(),
+            &f.span,
+            generic_names.is_empty(),
+        );
+        self.mono.current = Some(symbol_id.clone());
         let genv = self.build_genv(&f.generic_params);
         let infos = generic_param_infos(&f.generic_params);
         let params: Vec<Ty> = f
@@ -337,9 +391,11 @@ impl Checker {
             .collect();
         let ret = self.resolve_type(&f.ret, &genv);
         let effects = crate::resolve::effects_to_vec(&f.effects);
+        self.mono.current = previous_mono;
         self.local_mut().values.insert(
             f.name.name.clone(),
             ValueDef::Fn(FnInfo {
+                symbol_id,
                 generic_params: infos,
                 params,
                 ret,
@@ -429,6 +485,22 @@ impl Checker {
             let save = self.current_genv.clone();
             let mut resolved: Vec<(&FnDecl, Vec<Ty>, Ty, Vec<String>, Genv)> = Vec::new();
             for method in decl.items.iter() {
+                let method_symbol = self.item_symbol("fn", &method.name.span);
+                let mut method_generics: Vec<String> = decl
+                    .generic_params
+                    .iter()
+                    .map(|p| p.name.name.clone())
+                    .collect();
+                method_generics.extend(method.generic_params.iter().map(|p| p.name.name.clone()));
+                let previous_mono = self.mono.current.clone();
+                self.mono.register(
+                    &method_symbol,
+                    MonoKind::Fn,
+                    method_generics.clone(),
+                    &method.span,
+                    method_generics.is_empty(),
+                );
+                self.mono.current = Some(method_symbol);
                 let mgenv = self.build_genv(&method.generic_params);
                 let method_genv = impl_genv.extend(mgenv.names, mgenv.map);
                 self.current_genv = method_genv.clone();
@@ -439,6 +511,7 @@ impl Checker {
                     .collect();
                 let ret = self.resolve_type(&method.ret, &method_genv);
                 let effects = crate::resolve::effects_to_vec(&method.effects);
+                self.mono.current = previous_mono;
                 resolved.push((method, params, ret, effects, method_genv));
             }
 
@@ -535,8 +608,25 @@ impl Checker {
             }
 
             for (method, params, ret, _effects, method_genv) in resolved.iter() {
+                let method_symbol = self.item_symbol("fn", &method.name.span);
+                let mut method_generics: Vec<String> = decl
+                    .generic_params
+                    .iter()
+                    .map(|p| p.name.name.clone())
+                    .collect();
+                method_generics.extend(method.generic_params.iter().map(|p| p.name.name.clone()));
+                self.mono.register(
+                    &method_symbol,
+                    MonoKind::Fn,
+                    method_generics.clone(),
+                    &method.span,
+                    method_generics.is_empty(),
+                );
                 self.current_genv = method_genv.clone();
+                let previous_mono = self.mono.current.clone();
+                self.mono.current = Some(method_symbol);
                 self.check_fn_body(method, params.clone(), ret.clone());
+                self.mono.current = previous_mono;
             }
             self.current_genv = save;
 
