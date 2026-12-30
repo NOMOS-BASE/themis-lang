@@ -12,7 +12,7 @@ use crate::verify::{verify_bytes, Obligation};
 
 pub const RULESET: &str = "themis-verify.obligations.v1";
 pub const RULESET_VERSION: &str = "0.0.1";
-pub const SCHEMA_VERSION: &str = "0.0.1";
+pub const SCHEMA_VERSION: &str = "0.0.2";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DifferentialRecord {

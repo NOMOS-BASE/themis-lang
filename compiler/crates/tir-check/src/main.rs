@@ -6,7 +6,8 @@ use std::fs;
 use std::path::Path;
 
 use themis_tir::{
-    check_bytes, is_negative_fixture_name, parse_json_strict, verify_expected_record, Value,
+    canonical_json, check_bytes, is_negative_fixture_name, parse_json_strict,
+    verify_expected_record, Value, TIR_SCHEMA_VERSION,
 };
 
 fn main() {
@@ -19,10 +20,41 @@ fn expected_failure(message: &str) -> i32 {
     1
 }
 
+fn check_document(path: &str) -> i32 {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            println!("ERROR {}: cannot read document: {}", path, error);
+            return 1;
+        }
+    };
+    match check_bytes(path, &bytes) {
+        Ok(checked) => {
+            match canonical_json(&checked.digest_record.to_value()) {
+                Ok(canonical) => {
+                    println!("{}", String::from_utf8_lossy(&canonical));
+                }
+                Err(error) => {
+                    println!("ERROR {}: cannot render digest record: {}", path, error);
+                    return 1;
+                }
+            }
+            0
+        }
+        Err(diagnostic) => {
+            println!("{} {}", diagnostic.code.as_str(), diagnostic.message());
+            1
+        }
+    }
+}
+
 fn run() -> i32 {
     let args: Vec<String> = env::args().skip(1).collect();
+    if args.len() == 2 && args[0] == "--document" {
+        return check_document(&args[1]);
+    }
     if args.len() != 1 {
-        eprintln!("usage: tir-check <fixtures-dir>");
+        eprintln!("usage: tir-check <fixtures-dir> | tir-check --document <file>");
         return 2;
     }
     let dir = Path::new(&args[0]);
@@ -42,7 +74,7 @@ fn run() -> i32 {
     if expected_map
         .get("tir_schema_version")
         .and_then(Value::as_str)
-        != Some("0.0.1")
+        != Some(TIR_SCHEMA_VERSION)
     {
         return expected_failure("unsupported schema version");
     }

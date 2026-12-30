@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod differential;
+pub mod schema;
 pub mod verify;
 pub mod vocab;
 
