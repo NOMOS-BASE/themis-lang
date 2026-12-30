@@ -51,6 +51,12 @@ const CAPABILITY_CLASSES: [&str; 5] = ["filesystem", "network", "process_control
 
 const CAPABILITY_RIGHTS: [&str; 4] = ["read", "write", "call", "attenuate"];
 
+const PANIC_CLASSES: [&str; 3] = [
+    "invariant_violation",
+    "resource_exhaustion",
+    "explicit_abort",
+];
+
 /// Declared maximum nesting depth for expressions, types, patterns and blocks.
 ///
 /// Decision (techlead, card A6): measured corpus C2 (135 modules: 96 full x2 T4
@@ -516,6 +522,23 @@ impl Parser {
         };
         self.expect_special_keyword("aliasing")?;
         self.expect_special_keyword("tree_borrows")?;
+        let termination = if self.at_keyword("termination") {
+            self.advance();
+            if self.at_keyword("abort") {
+                self.advance();
+                Some(Termination::Abort)
+            } else if self.at_keyword("unwind") {
+                self.advance();
+                Some(Termination::Unwind)
+            } else {
+                return self.fail_expected_token(
+                    vec!["abort".to_string(), "unwind".to_string()],
+                    &[CONSTRAINT_GRAMMAR],
+                );
+            }
+        } else {
+            None
+        };
         let do_token = self.expect_special_keyword("do")?;
         self.require_sep(&do_token.span, false)?;
         let mut items = Vec::new();
@@ -539,6 +562,7 @@ impl Parser {
             name,
             id,
             generation,
+            termination,
             items,
             span,
         })
@@ -566,6 +590,7 @@ impl Parser {
                     }
                     return self.low_level_misplaced();
                 }
+                "unwind" => return self.unwind_misplaced(),
                 _ => {}
             }
         }
@@ -591,6 +616,24 @@ impl Parser {
             vec!["\"low_level do ... end\" as a module item at module top level".to_string()],
             actual,
             vec!["low_level marker is module-level only; nested low_level is rejected".to_string()],
+            Vec::new(),
+            None,
+        )
+    }
+
+    fn unwind_misplaced<T>(&mut self) -> PResult<T> {
+        let span = self.current_span();
+        self.fail(
+            "SYN-UNWIND-MISPLACED",
+            span,
+            vec![
+                "\"termination unwind\" in the module header after \"aliasing tree_borrows\" and before \"do\""
+                    .to_string(),
+            ],
+            "unwind".to_string(),
+            vec![
+                "unwind is only an explicit opt-in module boundary termination clause".to_string(),
+            ],
             Vec::new(),
             None,
         )
@@ -629,6 +672,7 @@ impl Parser {
                 self.advance();
                 Ok(Ident { name: text, span })
             }
+            TokenKind::Keyword if text == "unwind" => self.unwind_misplaced(),
             TokenKind::Keyword if LEGACY_KEYWORD_IDENTS.contains(&text.as_str()) => {
                 self.advance();
                 Ok(Ident { name: text, span })
@@ -1504,6 +1548,7 @@ impl Parser {
                         span: full,
                     });
                 }
+                "unwind" => return self.unwind_misplaced(),
                 _ => {}
             }
         }
@@ -1604,6 +1649,25 @@ impl Parser {
                         span: full,
                     });
                 }
+                "Result" | "Option" => {
+                    self.advance();
+                    if self.peek_kind() != Some(TokenKind::Lt) {
+                        return self
+                            .fail_expected_token(vec!["<".to_string()], &[CONSTRAINT_GRAMMAR]);
+                    }
+                    let args = self.parse_generic_args()?;
+                    let end = self.prev_span();
+                    let full = combine(&span, &end);
+                    return Ok(Type::Named {
+                        name: Ident {
+                            name: text.to_string(),
+                            span: span.clone(),
+                        },
+                        args,
+                        span: full,
+                    });
+                }
+                "unwind" => return self.unwind_misplaced(),
                 _ => {}
             }
             return self.fail(
@@ -2356,6 +2420,16 @@ impl Parser {
                     ext: None,
                     span,
                 };
+            } else if self.at_keyword("propagate") {
+                let token = self.advance();
+                let span = combine(&base.span, &token.span);
+                base = Expr {
+                    kind: ExprKind::Unit,
+                    ext: Some(ExprExt::Propagate {
+                        operand: Box::new(base),
+                    }),
+                    span,
+                };
             } else {
                 break;
             }
@@ -2461,7 +2535,37 @@ impl Parser {
                         span,
                     })
                 }
+                "none" => {
+                    self.advance();
+                    let ident = Ident {
+                        name: "none".to_string(),
+                        span: span.clone(),
+                    };
+                    Ok(Expr {
+                        kind: ExprKind::Ident(ident),
+                        ext: None,
+                        span,
+                    })
+                }
+                "propagate" => {
+                    let rem = vec!["expr propagate".to_string()];
+                    self.fail(
+                        "SYN-PROPAGATE-MISPLACED",
+                        span,
+                        rem,
+                        "propagate".to_string(),
+                        vec![
+                            "propagation is postfix only; write the propagated operand before propagate"
+                                .to_string(),
+                        ],
+                        Vec::new(),
+                        None,
+                    )
+                }
                 "attenuate" => self.nested(|p| p.parse_attenuate_expr()),
+                "convert_to" => self.nested(|p| p.parse_convert_expr()),
+                "panic" => self.nested(|p| p.parse_panic_expr()),
+                "unwind" => self.unwind_misplaced(),
                 "if" => self.nested(|p| p.parse_if_expr()),
                 "match" => self.nested(|p| p.parse_match_expr()),
                 "atomic" => self.nested(|p| p.parse_atomic_expr()),
@@ -2695,6 +2799,16 @@ impl Parser {
                 self.advance();
                 Ok(Pattern::Bool { value: false, span })
             }
+            TokenKind::Keyword if text == "none" => {
+                self.advance();
+                Ok(Pattern::Ident {
+                    name: Ident {
+                        name: "none".to_string(),
+                        span,
+                    },
+                })
+            }
+            TokenKind::Keyword if text == "unwind" => self.unwind_misplaced(),
             TokenKind::Keyword if LEGACY_KEYWORD_IDENTS.contains(&text.as_str()) => {
                 self.advance();
                 let name = Ident {
@@ -3172,6 +3286,70 @@ impl Parser {
             diag::strings(&CAPABILITY_RIGHTS),
             actual,
             vec!["closed attenuation rights set".to_string()],
+            Vec::new(),
+            None,
+        )
+    }
+
+    fn parse_convert_expr(&mut self) -> PResult<Expr> {
+        let convert_token = self.advance();
+        let target = self.parse_type()?;
+        self.expect_kind(TokenKind::LParen, "(")?;
+        let operand = self.parse_expr()?;
+        let rparen = self.expect_kind(TokenKind::RParen, ")")?;
+        let span = combine(&convert_token.span, &rparen.span);
+        Ok(Expr {
+            kind: ExprKind::Unit,
+            ext: Some(ExprExt::ConvertTo {
+                target,
+                operand: Box::new(operand),
+            }),
+            span,
+        })
+    }
+
+    fn parse_panic_expr(&mut self) -> PResult<Expr> {
+        let panic_token = self.advance();
+        let class = match self.peek_token_cloned() {
+            Some((TokenKind::Keyword, text, _)) => match text.as_str() {
+                "invariant_violation" => {
+                    self.advance();
+                    PanicClass::InvariantViolation
+                }
+                "resource_exhaustion" => {
+                    self.advance();
+                    PanicClass::ResourceExhaustion
+                }
+                "explicit_abort" => {
+                    self.advance();
+                    PanicClass::ExplicitAbort
+                }
+                _ => return self.invalid_panic_class(),
+            },
+            _ => return self.invalid_panic_class(),
+        };
+        let operand = self.parse_expr()?;
+        let end = self.prev_span();
+        let span = combine(&panic_token.span, &end);
+        Ok(Expr {
+            kind: ExprKind::Unit,
+            ext: Some(ExprExt::Panic {
+                class,
+                operand: Box::new(operand),
+            }),
+            span,
+        })
+    }
+
+    fn invalid_panic_class<T>(&mut self) -> PResult<T> {
+        let span = self.current_span();
+        let actual = self.actual_current();
+        self.fail(
+            "SYN-INVALID-PANIC-CLASS",
+            span,
+            diag::strings(&PANIC_CLASSES),
+            actual,
+            vec!["closed three-member panic classification".to_string()],
             Vec::new(),
             None,
         )

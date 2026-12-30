@@ -13,8 +13,24 @@ pub struct Module {
     pub name: Ident,
     pub id: Ident,
     pub generation: Ident,
+    pub termination: Option<Termination>,
     pub items: Vec<Item>,
     pub span: Span,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Termination {
+    Abort,
+    Unwind,
+}
+
+impl Termination {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Termination::Abort => "abort",
+            Termination::Unwind => "unwind",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,6 +69,23 @@ impl Right {
             Right::Write => "write",
             Right::Call => "call",
             Right::Attenuate => "attenuate",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanicClass {
+    InvariantViolation,
+    ResourceExhaustion,
+    ExplicitAbort,
+}
+
+impl PanicClass {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            PanicClass::InvariantViolation => "invariant_violation",
+            PanicClass::ResourceExhaustion => "resource_exhaustion",
+            PanicClass::ExplicitAbort => "explicit_abort",
         }
     }
 }
@@ -457,9 +490,12 @@ pub struct LValue {
 /// ponytail choice: downstream semantic cards will give these first-class AST
 /// kinds; these expressions carry `ExprKind::Unit` plus `ext`.
 ///
-/// Encoding of the part 2 capability type that reuses existing AST nodes:
-/// `capability NAME` type: `Type::Named` named `"capability"` with one arg
-/// `Type::Named` for `NAME`; `capability` is a keyword so unambiguous.
+/// Encodings of the part 2 atoms/types that reuse existing AST nodes:
+/// - `none` atom: `ExprKind::Ident(Ident { name: "none", .. })`.
+/// - `none` pattern: `Pattern::Ident { name: Ident { name: "none", .. } }`.
+/// - `Result <T, E>` / `Option <T>`: `Type::Named` named `"Result"`/`"Option"`.
+/// - `capability NAME` type: `Type::Named` named `"capability"` with one arg
+///   `Type::Named` for `NAME`; `capability` is a keyword so unambiguous.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Expr {
     pub kind: ExprKind,
@@ -469,9 +505,20 @@ pub struct Expr {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExprExt {
+    Propagate {
+        operand: Box<Expr>,
+    },
     Attenuate {
         capability: Ident,
         rights: Vec<Right>,
+    },
+    ConvertTo {
+        target: Type,
+        operand: Box<Expr>,
+    },
+    Panic {
+        class: PanicClass,
+        operand: Box<Expr>,
     },
 }
 

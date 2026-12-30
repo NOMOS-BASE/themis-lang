@@ -146,6 +146,15 @@ fn is_keyword(token: &str) -> bool {
             | "cas"
             | "dispatch"
             | "unload"
+            | "propagate"
+            | "convert_to"
+            | "panic"
+            | "invariant_violation"
+            | "resource_exhaustion"
+            | "explicit_abort"
+            | "termination"
+            | "abort"
+            | "unwind"
             | "effects"
             | "none"
             | "memory_mutate"
@@ -186,6 +195,8 @@ fn is_keyword(token: &str) -> bool {
             | "Unit"
             | "Allocator"
             | "Region"
+            | "Result"
+            | "Option"
     )
 }
 
@@ -218,7 +229,12 @@ fn space_between(prev: &str, tok: &str, prev2: Option<&str>) -> bool {
             return true;
         }
         if let Some(p2) = prev2 {
-            if p2 == "fn" || p2 == "borrow" || p2 == "seq" || p2 == "relaxed" || p2 == "capability"
+            if p2 == "fn"
+                || p2 == "borrow"
+                || p2 == "seq"
+                || p2 == "relaxed"
+                || p2 == "convert_to"
+                || p2 == "capability"
             {
                 return true;
             }
@@ -253,8 +269,11 @@ impl Printer {
             .tok("generation")
             .ident(&module.generation)
             .tok("aliasing")
-            .tok("tree_borrows")
-            .tok("do");
+            .tok("tree_borrows");
+        if let Some(termination) = &module.termination {
+            line.tok("termination").tok(termination.as_str());
+        }
+        line.tok("do");
         self.emit(0, &line);
         for item in &module.items {
             self.item(1, item);
@@ -758,6 +777,10 @@ impl Printer {
     fn expr(&self, line: &mut Line, expr: &Expr) {
         if let Some(ext) = &expr.ext {
             match ext {
+                ExprExt::Propagate { operand } => {
+                    self.expr(line, operand);
+                    line.tok("propagate");
+                }
                 ExprExt::Attenuate { capability, rights } => {
                     line.tok("attenuate").ident(capability).tok("{");
                     for (index, right) in rights.iter().enumerate() {
@@ -767,6 +790,18 @@ impl Printer {
                         line.tok(right.as_str());
                     }
                     line.tok("}");
+                }
+                ExprExt::ConvertTo { target, operand } => {
+                    line.tok("convert_to");
+                    self.ty(line, target);
+                    line.tok("(");
+                    self.expr(line, operand);
+                    line.tok(")");
+                }
+                ExprExt::Panic { class, operand } => {
+                    line.tok("panic");
+                    line.tok(class.as_str());
+                    self.expr(line, operand);
                 }
             }
             return;
