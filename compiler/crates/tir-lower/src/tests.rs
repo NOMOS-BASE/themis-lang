@@ -130,7 +130,7 @@ fn record_literal_and_field_access_lower() {
     assert!(kinds.contains(&"record_literal".to_string()));
     assert!(kinds.contains(&"field".to_string()));
     assert!(kinds.contains(&"binop".to_string()));
-    assert_eq!(schema_version(document), "0.0.3");
+    assert_eq!(schema_version(document), "0.0.5");
 }
 
 fn schema_version(document: &Value) -> &str {
@@ -1795,25 +1795,275 @@ fn variant_payload_binder_name_present_for_binder_absent_for_wildcard() {
 }
 
 #[test]
-fn irrefutable_record_arm_with_extra_arm_is_internal_error() {
+fn irrefutable_record_arm_with_trailing_arm_lowers_and_round_trips() {
+    let items = r#"  record card { num: Int, tag: Bool }
+  fn f (c: card) -> Int effects none do
+    ret match c { card { num: k, tag: _ } -> k, _ -> 0 }
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let switch = blocks(region(f, 0))[0]
+        .get("terminator")
+        .expect("switch terminator");
+    assert_eq!(switch.get("kind").and_then(Value::as_str), Some("switch"));
+    let arms = switch.get("arms").and_then(Value::as_array).expect("arms");
+    assert_eq!(arms.len(), 2);
+    assert_eq!(
+        arms[0].get("pattern_kind").and_then(Value::as_str),
+        Some("record")
+    );
+    let fields = arms[0]
+        .get("fields")
+        .and_then(Value::as_array)
+        .expect("record fields");
+    assert_eq!(fields[0].get("name").and_then(Value::as_str), Some("num"));
+    assert_eq!(fields[1].get("name").and_then(Value::as_str), Some("tag"));
+    assert_eq!(
+        arms[1].get("pattern_kind").and_then(Value::as_str),
+        Some("wildcard")
+    );
+    let printed = assert_lossless_items(items);
+    assert!(printed.contains("card { num: k, tag: _ } -> k, _ -> 0"));
+}
+
+#[test]
+fn trait_signature_params_carry_names_and_types() {
+    let outcome = assert_ok(
+        r#"  trait stamp [t] do
+    fn stamp (item: t) -> Text effects none
+  end
+  fn dummy () -> Unit effects none do
+    ret unit
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let trait_decl = document
+        .get("module")
+        .and_then(|m| m.get("declarations"))
+        .and_then(Value::as_array)
+        .expect("declarations")
+        .iter()
+        .find(|d| d.get("kind").and_then(Value::as_str) == Some("trait"))
+        .expect("trait declaration");
+    let method = &trait_decl
+        .get("methods")
+        .and_then(Value::as_array)
+        .expect("trait methods")[0];
+    let params = method
+        .get("signature")
+        .and_then(|s| s.get("params"))
+        .and_then(Value::as_array)
+        .expect("signature params");
+    assert_eq!(params.len(), 1);
+    assert_eq!(params[0].get("name").and_then(Value::as_str), Some("item"));
+    let ty = params[0].get("type").expect("param type");
+    assert_eq!(ty.get("kind").and_then(Value::as_str), Some("param"));
+    assert_eq!(ty.get("name").and_then(Value::as_str), Some("t"));
+    let printed = tir_to_ans(document).expect("print");
+    assert!(printed.contains("(item: t)"));
+    assert!(!printed.contains("p0"));
+}
+
+#[test]
+fn canonical_round_trip_trait_and_impl_param_names() {
+    let printed = assert_lossless_items(
+        r#"  trait stamp [t] do
+    fn stamp (item: t) -> Text effects none
+  end
+  impl [t] stamp for t do
+    fn stamp (item: t) -> Text effects none do
+      ret "x"
+    end
+  end"#,
+    );
+    assert!(printed.contains("impl [t] stamp for t do"));
+    assert!(printed.contains("fn stamp (item: t)"));
+    assert!(!printed.contains("fn stamp [t]"));
+}
+
+#[test]
+fn impl_method_generic_params_are_own_only() {
+    let outcome = assert_ok(
+        r#"  trait stamp [t] do
+    fn plain (item: t) -> Text effects none
+    fn generic (item: t) -> Text effects none
+  end
+  impl [t] stamp for t do
+    fn plain (item: t) -> Text effects none do
+      ret "x"
+    end
+    fn generic [u] (item: t) -> Text effects none do
+      ret "x"
+    end
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let decls = document
+        .get("module")
+        .and_then(|m| m.get("declarations"))
+        .and_then(Value::as_array)
+        .expect("declarations");
+    let impl_decl = decls
+        .iter()
+        .find(|d| d.get("kind").and_then(Value::as_str) == Some("impl"))
+        .expect("impl declaration");
+    let impl_generics = impl_decl
+        .get("generic_params")
+        .and_then(Value::as_array)
+        .expect("impl generic params");
+    assert_eq!(impl_generics.len(), 1);
+    assert_eq!(
+        impl_generics[0].get("name").and_then(Value::as_str),
+        Some("t")
+    );
+    let plain = &functions(document)[0];
+    let plain_generics = plain
+        .get("generic_params")
+        .and_then(Value::as_array)
+        .expect("plain generic params");
+    assert!(plain_generics.is_empty());
+    let generic = &functions(document)[1];
+    let own = generic
+        .get("generic_params")
+        .and_then(Value::as_array)
+        .expect("generic params");
+    assert_eq!(own.len(), 1);
+    assert_eq!(own[0].get("name").and_then(Value::as_str), Some("u"));
+}
+
+#[test]
+fn canonical_round_trip_impl_method_own_generic() {
+    let printed = assert_lossless_items(
+        r#"  trait stamp [t] do
+    fn stamp (item: t) -> Text effects none
+  end
+  impl [t] stamp for t do
+    fn stamp [u] (item: t) -> Text effects none do
+      ret "x"
+    end
+  end"#,
+    );
+    assert!(printed.contains("impl [t] stamp for t do"));
+    assert!(printed.contains("fn stamp [u] (item: t)"));
+    assert!(!printed.contains("fn stamp [t]"));
+}
+
+#[test]
+fn arguments_carry_modifiers() {
+    let outcome = assert_ok(
+        r#"  fn take (move v: linear Int, allocator a: Allocator, grant p: Text, n: Int) -> Int effects state do
+    ret n
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let args = functions(document)[0]
+        .get("arguments")
+        .and_then(Value::as_array)
+        .expect("arguments");
+    assert_eq!(args.len(), 4);
+    assert_eq!(
+        args[0].get("modifier").and_then(Value::as_str),
+        Some("move")
+    );
+    assert_eq!(args[0].get("name").and_then(Value::as_str), Some("v"));
+    assert_eq!(
+        args[1].get("modifier").and_then(Value::as_str),
+        Some("allocator")
+    );
+    assert_eq!(args[1].get("name").and_then(Value::as_str), Some("a"));
+    assert_eq!(
+        args[2].get("modifier").and_then(Value::as_str),
+        Some("grant")
+    );
+    assert_eq!(args[2].get("name").and_then(Value::as_str), Some("p"));
+    assert!(args[3].get("modifier").is_none());
+    assert_eq!(args[3].get("name").and_then(Value::as_str), Some("n"));
+}
+
+#[test]
+fn canonical_round_trip_argument_modifiers() {
+    let printed = assert_lossless_items(
+        r#"  fn take (move v: linear Int, allocator a: Allocator, grant p: Text, n: Int) -> Int effects state do
+    ret n
+  end"#,
+    );
+    assert!(printed.contains("move v: linear Int"));
+    assert!(printed.contains("allocator a: Allocator"));
+    assert!(printed.contains("grant p: Text"));
+}
+
+#[test]
+fn re_lower_preserves_specializations_for_generic_fn_and_impl() {
     let source = module(
-        r#"  record card { num: Int, tag: Bool }
+        r#"  trait stamp [t] do
+    fn stamp (item: t) -> Text effects none
+  end
+  impl [t] stamp for t do
+    fn stamp [u] (item: t) -> Text effects none do
+      ret "x"
+    end
+  end
+  fn identity[t] (x: t) -> t effects none do
+    ret x
+  end
+  fn take (move v: linear Int, allocator heap: Allocator) -> Int effects state do
+    let a: Int = identity(1)
+    ret a
+  end"#,
+    );
+    let first = lower_source("test.themis", &source, Some("test:spec"));
+    assert!(
+        first.ok,
+        "first lowering failed: {:?}",
+        first.internal_error
+    );
+    let printed = tir_to_ans(first.tir.as_ref().expect("tir")).expect("print");
+    let second = lower_source("printed.themis", &printed, Some("test:spec"));
+    assert!(
+        second.ok,
+        "re-lowering failed: {:?} {:?}",
+        second.internal_error, second.diagnostics
+    );
+    assert_eq!(first.tir_json, second.tir_json);
+    assert_eq!(first.digest, second.digest);
+    let specializations = |outcome: &LowerOutcome| -> Value {
+        outcome
+            .tir
+            .as_ref()
+            .and_then(|d| d.get("module"))
+            .and_then(|m| m.get("metadata"))
+            .and_then(|m| m.get("specializations"))
+            .cloned()
+            .expect("specializations")
+    };
+    let before = specializations(&first);
+    assert!(!before.as_array().expect("specs array").is_empty());
+    assert_eq!(before, specializations(&second));
+}
+
+#[test]
+fn canonical_round_trip_irrefutable_record_arm_with_trailing_arm() {
+    let printed = assert_lossless_items(
+        r#"  record card { num: Int, tag: Text }
   fn f (c: card) -> Int effects none do
     ret match c { card { num: k, tag: _ } -> k, _ -> 0 }
   end"#,
     );
-    let outcome = lower_source("test.themis", &source, Some("test:irrefutable"));
-    assert!(!outcome.ok);
-    assert!(outcome.tir.is_none());
-    let message = outcome
-        .internal_error
-        .expect("internal error for irrefutable record arm with extra arm");
-    assert!(message.contains("TIR 0.0.3"), "{}", message);
-    assert!(message.contains("irrefutable record arm"), "{}", message);
+    assert!(printed.contains("card { num: k, tag: _ } -> k, _ -> 0"));
+}
+
+#[test]
+fn canonical_round_trip_nested_record_pattern_with_trailing_arm() {
+    let printed = assert_lossless_items(
+        r#"  record inner { flag: Bool }
+  record card { inner: inner, num: Int }
+  fn f (c: card) -> Int effects none do
+    ret match c { card { inner: inner { flag: b }, num: k } -> if b then k else 0, _ -> 0 }
+  end"#,
+    );
     assert!(
-        !message.contains("failed themis-tir validation"),
-        "must fail in lowering, not validation: {}",
-        message
+        printed.contains("card { inner: inner { flag: b }, num: k } -> if b then k else 0, _ -> 0")
     );
 }
 
@@ -2160,7 +2410,7 @@ fn record_alias_in_enum_variant_payload_and_impl_for_type() {
 
 #[test]
 fn tir_29_to_32_are_documented_unprintable_public_fn_without_export() {
-    // TIR-29..TIR-32 are valid 0.0.3 documents, but each declares a function
+    // TIR-29..TIR-32 are valid 0.0.5 documents, but each declares a function
     // with visibility "public" while module.export_table.exports is empty.
     // tir_to_ans keeps the printer invariant that public functions require an
     // export entry instead of inventing source, so all four fail with the

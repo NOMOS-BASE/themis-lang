@@ -1,7 +1,7 @@
 # themis-tir-lower
 
 `themis-tir-lower` lowers a checked THEMIS module (source -> parser -> type
-checker typed model) to a TIR v0.0.3 document. It never re-checks types and
+checker typed model) to a TIR v0.0.5 document. It never re-checks types and
 never re-parses the typed model; all lowering reads public fields of the
 `themis_typeck` typed model. The document is validated with
 `themis_tir::validate_document` and hashed with `themis_tir::tir_hash_record`.
@@ -35,16 +35,16 @@ declarations. A profile parse error is reported as a usage error (exit 2).
 
 | Field | Value |
 |---|---|
-| `tir_schema_version` | `"0.0.3"` |
-| `canonical_form_version` | `"0.0.3"` |
+| `tir_schema_version` | `"0.0.5"` |
+| `canonical_form_version` | `"0.0.5"` |
 | `source_revision` | `--source-revision S` when given (non-empty), otherwise `sha256:` + sha256 hex of the source bytes |
-| `module` | schema 0.0.3 module object |
+| `module` | schema 0.0.5 module object |
 
 ## Module
 
 - `module_id`, `generation_id`, `module_name`, `aliasing` come from the typed
   module (`module_id` is the decoded string literal).
-- `export_table.schema_version` is `"0.0.3"`; `export_table.exports` entries come
+- `export_table.schema_version` is `"0.0.5"`; `export_table.exports` entries come
   from source-order `export` declarations (`version` parsed as an integer).
   `fn` exports carry the function signature.
 - `declarations` are emitted in source order. An `export` declaration emits the
@@ -97,7 +97,7 @@ of their inner declaration.
 `Bytes` -> `bytes`, `Unit` -> `unit`, `Allocator` -> `allocator`, structural
 `record` -> record type, nominal `enum` -> enum type, `tuple`, `array`,
 `slice`, `linear`, `atomic`, `borrow`, `fn`, `param` map one-to-one to the
-v0.0.3 type objects. Unresolved fresh variables or error types fail lowering.
+v0.0.5 type objects. Unresolved fresh variables or error types fail lowering.
 
 Record alias rule: when an AST type annotation is a named record type and the
 type checker recorded a concrete record instantiation at that span, the emitted
@@ -112,17 +112,28 @@ annotated `let` instruction types. Inferred positions stay structural (no alias)
 and generic record aliases whose arguments still contain a `Ty::Param` have no
 recorded instantiation, so they fall back to structural `fields`.
 
-`arguments[]` entries are `{id, name, type}` with the source parameter name from
-the typed model; duplicate parameter names are an internal lowering error.
-Structural declaration/function/AST alignment is checked before lowering and any
-count, span or name mismatch is an internal error rather than a guess.
+`arguments[]` entries are `{id, name, type}` plus an optional `modifier` when
+the parameter carries one: `move`, `allocator` or `grant` (plain parameters
+omit the key). `name` is the source parameter name from the typed model;
+duplicate parameter names are an internal lowering error. Structural
+declaration/function/AST alignment is checked before lowering and any count,
+span or name mismatch is an internal error rather than a guess.
+
+Trait method signatures carry named parameters: `signature.params` is an array
+of `{name, type}` objects in source order (the name comes from the typed trait
+method). Impl method `functions[].generic_params` contains the method's own
+generic parameters only (empty for a plain impl method); the impl generic
+parameters live on the `impl` declaration and are in scope for the referenced
+methods per schema section 1.4.1. One `impl` declaration emits its
+`generic_params`, its method fn declarations, and then the matching functions
+with their own `generic_params` only.
 
 ## CFG shapes
 
 | Construct | Lowering shape |
 |---|---|
 | `let x: T = e` | lower `e`, then `let` instruction `{name: x, type: T, value}`; `T` uses the AST annotation when present, otherwise structural; binding map `x -> result` |
-| assignment `x = e` | lower `e`, then `let` instruction with name `x` (SSA rename of the display name; schema 0.0.3 has no assign instruction) |
+| assignment `x = e` | lower `e`, then `let` instruction with name `x` (SSA rename of the display name; schema 0.0.5 has no assign instruction) |
 | statement expression | lower the expression; the value is discarded; bare local references emit no instruction |
 | `ret e` | lower `e`; current block terminator `return {value}` |
 | `if c then a else b` | lower `c`; current block terminator `cond_br` to two fresh blocks; each branch lowers into its block and ends with `br join [value]`; one join block with one parameter receiving the branch result; result value is the join parameter |
@@ -139,9 +150,8 @@ Nested payload patterns inside a `record` arm bind recursively; literal
 subpatterns are checked by the type checker and are not re-tested at runtime.
 Top-level variant arms only carry `payload_count`, so a record subpattern or
 nested variant subpattern inside a top-level variant arm is rejected with an
-internal error (see limitations). An irrefutable record arm must be the only
-arm; if extra arms follow it, lowering returns an internal error instead of
-dropping them.
+internal error (see limitations). An irrefutable record arm may be followed by
+trailing arms; schema 0.0.5 allows them and lowering emits every arm as written.
 
 ## Expression shapes
 
@@ -155,13 +165,13 @@ const -> `const_ref`; zero-payload variant -> `variant`; binop -> `binop`;
 (function id for non-generic functions, specialization identity for generic
 functions) or `variant` (variant construction); `dispatch` -> `dispatch`.
 
-## Deliberate limitations (v0.0.3 schema)
+## Deliberate limitations (v0.0.5 schema)
 
 - `coverage` is `{effects: "incomplete", capabilities: "incomplete"}` because
   this lowering performs no effect or capability analysis.
 - Field-path assignment (`base.field = e`) is lowered as a `let` rename of the
-  base binding name because v0.0.3 has no place-store instruction.
-- First-class function references and indirect calls have no v0.0.3
+  base binding name because v0.0.5 has no place-store instruction.
+- First-class function references and indirect calls have no v0.0.5
   instruction and fail with an internal lowering error.
 - `dispatch` requires the callee to be an exported non-generic function, as
   required by the TIR validator.
@@ -170,21 +180,18 @@ functions) or `variant` (variant construction); `dispatch` -> `dispatch`.
 - A module without any function cannot satisfy `module.functions` non-empty.
 - Inferred types (including `let` without an annotation and record literal
   expression types) are structural and carry no record alias.
-- An irrefutable record arm together with any other arm is rejected with an
-  internal error; TIR 0.0.3 cannot express extra arms after an irrefutable
-  record arm and lowering does not drop them.
 - A record subpattern or nested variant subpattern inside a top-level variant
   arm is rejected with an internal error because a top-level variant arm only
   carries `payload_count`, not recursive payload patterns.
 - `switch` `default` edges are not emitted by lowering; the printer renders an
   existing `default` as `_`, which cannot reproduce the original default edge.
-- Const declarations can only carry scalar types per TIR 0.0.3, so a record
+- Const declarations can only carry scalar types per TIR 0.0.5, so a record
   alias annotation on a `const` fails validation even though the annotation is
   threaded into the lowered const type.
 
 ## Printer (TIR -> ANS)
 
-`themis-print [FILE|-]` reads a canonical TIR v0.0.3 JSON document from `FILE`
+`themis-print [FILE|-]` reads a canonical TIR v0.0.5 JSON document from `FILE`
 or stdin (`-`), parses it with `themis_tir::parse_json_strict`, validates it
 with `themis_tir::validate_document`, and prints canonical ANS source to stdout.
 
@@ -211,8 +218,15 @@ Reconstruction inverts the shapes documented above:
   `grant`, `const`, `fn`. Export table entries wrap the matching `fn`,
   `capability`, or `const` declaration as `export version N ...`; export table
   order must match declaration order.
+- Declarations: trait method signatures print each named parameter as
+  `name: type` in source order (the name is validated as an identifier and
+  duplicates within one method are rejected); an `impl` header prints the impl
+  `generic_params`, while each method function header prints only the method's
+  own `generic_params` (no duplicated impl parameters).
 - Functions: parameters come from `arguments[].name` (validated identifiers;
-  duplicate or missing names are hard errors); `let` instructions become
+  duplicate or missing names are hard errors); a present `arguments[].modifier`
+  must be `move`, `allocator` or `grant` and is printed before the parameter
+  name; `let` instructions become
   `let name: T = expr` statements (or
   `let mut name: T = expr` when the same name is bound more than once in the
   function, i.e. reassigned; a repeated binding of the same name in the same
@@ -238,12 +252,11 @@ Reconstruction inverts the shapes documented above:
   `or` < `and` < comparison < `add`/`sub` < `mul`/`div`/`rem` < unary <
   field/call < atom), so a canonical input without redundant parentheses
   round-trips byte-identically.
-- Synthesized names: only trait method signature parameters are synthesized as
-  `p0..` (the schema carries no trait method parameter names). Function
-  parameters come from `arguments[].name`; record and variant payload binders
-  come from the pattern binder names and `variant_payload.name`. Let names come
-  from the TIR `let` instruction names; match `ident` binder names come from
-  the switch arm value.
+- Synthesized names: none. Trait method parameter names come from
+  `signature.params[].name`, function parameters come from `arguments[].name`,
+  and record and variant payload binders come from the pattern binder names and
+  `variant_payload.name`. Let names come from the TIR `let` instruction names;
+  match `ident` binder names come from the switch arm value.
 
 Round-trip guarantee: for a document produced by `themis-tir-lower`, printing
 it and re-lowering the printed source with the same `source_revision` yields
@@ -251,19 +264,17 @@ byte-identical `tir_json`, the same `tir_hash` digest and the same declaration
 and function symbol ids. The type checker accepts the printed source.
 Build-profile budget/cap metadata is not present in ANS source, so a document
 lowered with a non-default profile must be re-lowered with the same profile.
-For a canonical source that already uses the synthesized names below and no
-redundant parentheses or unnecessary `let mut`, `tir_to_ans` is the identity
-on canonical text.
+For a canonical source with no redundant parentheses or unnecessary
+`let mut`, `tir_to_ans` is the identity on canonical text.
 
 Deliberate limitations:
 
 - Record alias printing depends on the `name`/`args` fields; a structural record
   type without them prints as `record { ... }`, and inferred types are
   structural.
-- An irrefutable record arm together with another arm, a record subpattern or
-  nested variant subpattern inside a top-level variant arm, and missing or
-  duplicate binding instructions in a record/variant arm are rejected with an
-  error rather than guessed.
+- A record subpattern or nested variant subpattern inside a top-level variant
+  arm, and missing or duplicate binding instructions in a record/variant arm,
+  are rejected with an error rather than guessed.
 - Blocks ending in `unreachable` that carry instructions, dead/unvisited blocks,
   reports of `loop_body`/`branch` regions, and `control-flow` shapes not listed
   above are rejected with an error; an empty trailing continuation block after a
@@ -273,9 +284,9 @@ Deliberate limitations:
   shape.
 - Matches containing a `default` edge are printed with `_`, which cannot
   reproduce the original `default` edge; lowering never emits `default`.
-- Function parameter modifiers (`move`, `allocator`, `grant`), trait method
-  parameter names, and comments are not stored in TIR and are not preserved.
-  Function parameter names, `let mut` and match binder names are preserved.
+- Comments are not stored in TIR and are not preserved. Function parameter
+  names and modifiers, trait method parameter names, `let mut` and match binder
+  names are preserved.
 - A document without any functions, with non-`tree_borrows` aliasing, or with
   export table ordering inconsistent with declarations is rejected.
 - Public functions without a matching export entry are rejected (including

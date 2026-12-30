@@ -2,7 +2,7 @@
 #![forbid(unsafe_code)]
 
 //! `themis-tir-lower`: deterministic lowering of a checked THEMIS module (the
-//! typed ANS model) to a TIR v0.0.3 document, validated by `themis-tir` and
+//! typed ANS model) to a TIR v0.0.5 document, validated by `themis-tir` and
 //! hashed with the `tir_hash` pipeline.
 //!
 //! Lowering rules and the CFG-shape table are documented in README.md.

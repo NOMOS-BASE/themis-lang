@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Deterministic ANS (typed model) to TIR v0.0.3 lowering.
+//! Deterministic ANS (typed model) to TIR v0.0.5 lowering.
 //!
 //! See README.md for the full lowering contract and the CFG-shape table.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use themis_parser::{Exportable, FnDecl, Item, Module, Stmt as AstStmt, Type as AstType};
-use themis_tir::Value;
+use themis_parser::{
+    Exportable, FnDecl, GenericParam, Item, Module, Stmt as AstStmt, Type as AstType,
+};
+use themis_tir::{Value, CANONICAL_FORM_VERSION, TIR_SCHEMA_VERSION};
 use themis_typeck::{
     CompileTimeBudgets, ConstValue, Limit, MonomorphizationCaps, Prim, SpecializationEntry, Ty,
     TypedArm, TypedDeclaration, TypedDeclarationKind, TypedExpr, TypedExprKind, TypedFieldPattern,
@@ -44,6 +46,18 @@ fn generic_params_value(params: &[TypedGenericParam]) -> Value {
         let mut pairs = vec![("name", string(&param.name))];
         if let Some(bound) = &param.bound {
             pairs.push(("bound", string(bound)));
+        }
+        out.push(object(pairs));
+    }
+    Value::Array(out)
+}
+
+fn ast_generic_params_value(params: &[GenericParam]) -> Value {
+    let mut out = Vec::new();
+    for param in params {
+        let mut pairs = vec![("name", string(&param.name.name))];
+        if let Some(bound) = &param.bound {
+            pairs.push(("bound", string(&bound.name)));
         }
         out.push(object(pairs));
     }
@@ -543,7 +557,13 @@ fn declarations_and_exports(
                 for (method, sig) in methods.iter().zip(trait_decl.sigs.iter()) {
                     let mut params = Vec::new();
                     for (param, ast_param) in method.params.iter().zip(sig.params.iter()) {
-                        params.push(ty_to_tir_annotated(&param.ty, &ast_param.ty, insts)?);
+                        params.push(object(vec![
+                            ("name", string(&param.name)),
+                            (
+                                "type",
+                                ty_to_tir_annotated(&param.ty, &ast_param.ty, insts)?,
+                            ),
+                        ]));
                     }
                     out_methods.push(object(vec![
                         ("name", string(&method.name)),
@@ -910,7 +930,7 @@ pub(crate) fn lower_typed(
         (
             "export_table",
             object(vec![
-                ("schema_version", string("0.0.3")),
+                ("schema_version", string(TIR_SCHEMA_VERSION)),
                 ("exports", Value::Array(exports)),
             ]),
         ),
@@ -920,8 +940,8 @@ pub(crate) fn lower_typed(
     ]);
 
     Ok(object(vec![
-        ("tir_schema_version", string("0.0.3")),
-        ("canonical_form_version", string("0.0.3")),
+        ("tir_schema_version", string(TIR_SCHEMA_VERSION)),
+        ("canonical_form_version", string(CANONICAL_FORM_VERSION)),
         ("source_revision", string(source_revision)),
         ("module", module),
     ]))
@@ -1585,7 +1605,7 @@ impl<'a> Lowerer<'a> {
                     ))
                 }
                 themis_typeck::TypedCallTarget::Indirect { .. } => Err(
-                    "indirect call through a function value is not representable in TIR v0.0.3"
+                    "indirect call through a function value is not representable in TIR v0.0.5"
                         .to_string(),
                 ),
             },
@@ -1608,7 +1628,7 @@ impl<'a> Lowerer<'a> {
                 ty_to_tir(ty)?,
             )),
             TypedIdentTarget::Fn { symbol_id, .. } => Err(format!(
-                "first-class reference to function {:?} ({}) is not representable in TIR v0.0.3",
+                "first-class reference to function {:?} ({}) is not representable in TIR v0.0.5",
                 name, symbol_id
             )),
             TypedIdentTarget::Variant {
@@ -1882,22 +1902,12 @@ impl<'a> Lowerer<'a> {
         arms: &[TypedArm],
         result_ty: &Ty,
     ) -> Result<String, String> {
-        for (index, arm) in arms.iter().enumerate() {
-            if matches!(arm.pattern.kind, TypedPatternKind::Record { .. })
-                && pattern_is_irrefutable(&arm.pattern)
-                && arms.len() > 1
-            {
-                return Err(format!(
-                    "TIR 0.0.3 cannot represent an irrefutable record arm together with {} other arm(s) (arm {})",
-                    arms.len() - 1,
-                    index
-                ));
-            }
+        for arm in arms {
             if let TypedPatternKind::Variant { payload, .. } = &arm.pattern.kind {
                 for subpattern in payload {
                     if nested_variant_unrepresentable(subpattern) {
                         return Err(
-                            "TIR 0.0.3 cannot represent a record or nested variant subpattern inside a top-level variant switch arm".to_string()
+                            "TIR 0.0.5 cannot represent a record or nested variant subpattern inside a top-level variant switch arm".to_string()
                         );
                     }
                 }
@@ -1981,7 +1991,10 @@ impl<'a> Lowerer<'a> {
             .map(RegionBuild::to_value)
             .collect();
         let signature = signature_value(self.function, self.ast_fn, self.insts)?;
-        let generic_params = generic_params_value(&self.function.generic_params);
+        // AST is the authority: for impl methods it carries the method's own
+        // generic params only (impl params live on the impl declaration and
+        // are in scope per schema 1.4.1); typeck merges them instead.
+        let generic_params = ast_generic_params_value(&self.ast_fn.generic_params);
         let effects = effects_value(&self.function.effects);
         Ok(object(vec![
             ("id", string(function_id)),
@@ -2020,11 +2033,15 @@ impl<'a> Lowerer<'a> {
             }
             let value_id = self.new_value();
             let ty = ty_to_tir_annotated(&param.ty, &self.ast_fn.params[index].ty, self.insts)?;
-            self.arguments.push(object(vec![
+            let mut pairs = vec![
                 ("id", string(&value_id)),
                 ("name", string(&param.name)),
                 ("type", ty),
-            ]));
+            ];
+            if let Some(modifier) = &param.modifier {
+                pairs.push(("modifier", string(modifier)));
+            }
+            self.arguments.push(object(pairs));
             self.env_bind(&param.name, value_id);
         }
         for stmt in &self.function.body.stmts {

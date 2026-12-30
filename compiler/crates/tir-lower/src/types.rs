@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Conversion between the type checker `Ty` model and TIR v0.0.3 type objects,
+//! Conversion between the type checker `Ty` model and TIR v0.0.5 type objects,
 //! plus the canonical type-text rendering of TIR schema section 1.10 and a
 //! parser for the `themis-typeck::type_text` grammar used to recover concrete
 //! specialization type arguments from the T4 specialization records.

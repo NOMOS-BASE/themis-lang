@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! TIR v0.0.3 to canonical ANS source printer.
+//! TIR v0.0.5 to canonical ANS source printer.
 //!
 //! Inverts the CFG and expression shapes emitted by `lower.rs`. The printed
 //! text is canonicalized with `themis_parser::canonical_text` and parses back
@@ -20,7 +20,7 @@ fn unrecognized(message: String) -> String {
     }
 }
 
-/// Print a TIR v0.0.3 document as canonical ANS source ending in one LF.
+/// Print a TIR v0.0.5 document as canonical ANS source ending in one LF.
 pub fn tir_to_ans(tir: &Value) -> Result<String, String> {
     let document = tir;
     let errors = validate_document(document);
@@ -349,6 +349,7 @@ struct FunctionData {
     argument_ids: Vec<String>,
     argument_names: Vec<String>,
     argument_types: Vec<Value>,
+    argument_modifiers: Vec<Option<String>>,
     generic_params: Vec<Value>,
     effects: Vec<String>,
     regions: Vec<RegionData>,
@@ -384,7 +385,7 @@ impl ModuleData {
     fn parse(document: &Value) -> Result<Self, String> {
         object_value(document, "document")?;
         let version = str_field(document, "tir_schema_version", "document")?;
-        if version != "0.0.3" {
+        if version != "0.0.5" {
             return Err(format!("unsupported tir_schema_version {:?}", version));
         }
         let module = object_field(document, "module", "document")?;
@@ -769,12 +770,6 @@ impl ModuleData {
         let mut lines = Vec::new();
         lines.push(format!("trait {}{} do", name, generic));
         let methods = array_field(decl, "methods", "trait declaration")?;
-        let mut trait_generic_names = HashSet::new();
-        for param in array_field(decl, "generic_params", "trait declaration")? {
-            if let Some(name) = param.get("name").and_then(Value::as_str) {
-                trait_generic_names.insert(name.to_string());
-            }
-        }
         for method in methods {
             let method_name = str_field(method, "name", "trait method")?;
             let signature = object_field(method, "signature", "trait method")?;
@@ -782,14 +777,19 @@ impl ModuleData {
             let result = object_field(signature, "result", "trait method signature")?;
             let effects = string_array_field(method, "effects", "trait method")?;
             let mut param_parts = Vec::new();
-            for (index, ty) in params.iter().enumerate() {
-                let mut candidate = format!("p{}", index);
-                let mut next = index;
-                while trait_generic_names.contains(&candidate) {
-                    next += 1;
-                    candidate = format!("p{}", next);
+            let mut seen_params = HashSet::new();
+            for param in params {
+                object_value(param, "trait parameter")?;
+                let param_name = str_field(param, "name", "trait parameter")?;
+                require_ident(&param_name, "trait parameter")?;
+                if !seen_params.insert(param_name.clone()) {
+                    return Err(format!(
+                        "trait method {} has duplicate parameter name {:?}",
+                        method_name, param_name
+                    ));
                 }
-                param_parts.push(format!("{}: {}", candidate, render_type(ty)?));
+                let ty = object_field(param, "type", "trait parameter")?;
+                param_parts.push(format!("{}: {}", param_name, render_type(ty)?));
             }
             lines.push(format!(
                 "  fn {} ({}) -> {} effects {}",
@@ -932,6 +932,7 @@ impl FunctionData {
         let mut argument_ids = Vec::new();
         let mut argument_names = Vec::new();
         let mut argument_types = Vec::new();
+        let mut argument_modifiers = Vec::new();
         for (index, argument) in arg_values.iter().enumerate() {
             object_value(argument, "function argument")?;
             let arg_id = str_field(argument, "id", "function argument")?;
@@ -951,9 +952,28 @@ impl FunctionData {
                     id, index
                 ));
             }
+            let modifier = match argument.get("modifier") {
+                None => None,
+                Some(value) => {
+                    let modifier = value.as_str().ok_or_else(|| {
+                        format!(
+                            "function {} argument {} modifier must be a string",
+                            id, index
+                        )
+                    })?;
+                    if !matches!(modifier, "move" | "allocator" | "grant") {
+                        return Err(format!(
+                            "function {} argument {} modifier {:?} is invalid",
+                            id, index, modifier
+                        ));
+                    }
+                    Some(modifier.to_string())
+                }
+            };
             argument_ids.push(arg_id);
             argument_names.push(arg_name);
             argument_types.push(arg_ty);
+            argument_modifiers.push(modifier);
         }
         let generic_params = array_field(value, "generic_params", "function")?.clone();
         let effects = string_array_field(value, "effects", "function")?;
@@ -1082,6 +1102,7 @@ impl FunctionData {
             argument_ids,
             argument_names,
             argument_types,
+            argument_modifiers,
             generic_params,
             effects,
             regions,
@@ -1370,7 +1391,11 @@ impl<'a> FunctionPrinter<'a> {
         let mut params = Vec::new();
         for (index, name) in self.param_names.iter().enumerate() {
             let ty = render_type(&self.function.argument_types[index])?;
-            params.push(format!("{}: {}", name, ty));
+            let modifier = match &self.function.argument_modifiers[index] {
+                Some(modifier) => format!("{} ", modifier),
+                None => String::new(),
+            };
+            params.push(format!("{}{}: {}", modifier, name, ty));
         }
         let result = object_field(&self.function.signature, "result", "function signature")?;
         let ret = render_type(result)?;
