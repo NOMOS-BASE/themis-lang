@@ -10,6 +10,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+pub mod interp;
+pub use interp::{execute_container, run_bytes, ExecError};
+
 pub const MAX_CALL_DEPTH: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
