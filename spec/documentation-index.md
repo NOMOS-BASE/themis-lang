@@ -1,8 +1,8 @@
 # Themis Lang Documentation Index
 
 **Document ID:** THEMIS-INDEX-001  
-**Version:** 0.0.26  
-**Release set:** Language 0.0.26, Architecture 0.0.26, Assurance 0.0.26, Translation 0.0.26  
+**Version:** 0.0.27  
+**Release set:** Language 0.0.27, Architecture 0.0.27, Assurance 0.0.27, Translation 0.0.27  
 **Date:** 29 December 2026  
 **Status:** Documentation authority and compatibility index  
 **Authority:** Document authority mapping, consolidated decision register, specification relationships, compatibility records and change-management rules
@@ -21,12 +21,12 @@ The normative specification set consists of the six documents below. The reposit
 
 | Document | Version | Document ID | Repository path | Authority |
 |---|---:|---|---|---|
-| Themis Language Design Specification | 0.0.26 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
-| Themis Language and AI-Native Systems Architecture | 0.0.26 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
-| Themis Assurance Specification | 0.0.26 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
-| Themis Translation Specification | 0.0.26 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
+| Themis Language Design Specification | 0.0.27 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
+| Themis Language and AI-Native Systems Architecture | 0.0.27 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
+| Themis Assurance Specification | 0.0.27 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
+| Themis Translation Specification | 0.0.27 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
 | Themis Lang Documentation Index | 0.0.26 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
-| Themis Versioning Policy | 0.0.26 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
+| Themis Versioning Policy | 0.0.27 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
 
 Notes on the inventory:
 
@@ -41,9 +41,9 @@ Companion artifacts are not part of the six-document inventory. Each is owned by
 
 | Artifact | Required by | Owner | Location / status |
 |---|---|---|---|
-| V1 grammar artifact | [THEMIS-LANG-LDS-001 §3.4] | Language Design | `spec/grammar/` (published normative companion artifact: `spec/grammar/themis-grammar-v1.md`, EBNF `spec/grammar/themis-grammar-v1.ebnf`, lexer allowlist `spec/grammar/lexer-allowlist.json`, and the canonical format, diagnostics, conformance and grammar-reference files; Document ID THEMIS-GRAMMAR-001, version 0.0.26, selected candidate C2 `kw-record-delimited`; identifier naming policy and string escape form fixed by DR-LDS-O02 and DR-LDS-O03; DR-LDS-O01) |
+| V1 grammar artifact | [THEMIS-LANG-LDS-001 §3.4] | Language Design | `spec/grammar/` (published normative companion artifact: `spec/grammar/themis-grammar-v1.md`, EBNF `spec/grammar/themis-grammar-v1.ebnf`, lexer allowlist `spec/grammar/lexer-allowlist.json`, and the canonical format, diagnostics, conformance and grammar-reference files; Document ID THEMIS-GRAMMAR-001, version 0.0.27, selected candidate C2 `kw-record-delimited`; identifier naming policy and string escape form fixed by DR-LDS-O02 and DR-LDS-O03; DR-LDS-O01) |
 | Diagnostics schema and code registry | [THEMIS-LANG-LDS-001 §13] | Language Design | `spec/diagnostics/` (published normative companion artifact: `spec/diagnostics/themis-diagnostics-registry.md` and machine-readable `spec/diagnostics/registry.json`; Document ID THEMIS-DIAG-REG-001, version 0.0.1, diagnostics `schema_version` 1.0, 52 codes across syntax, type, coherence, budget and monomorphization; DR-LDS-D12) |
-| TIR schema companion artifact | [THEMIS-ARCH-LANG-001 §7.1] | Architecture | `spec/tir/` (published normative artifact: `spec/tir/themis-tir-schema.md`, `spec/tir/themis-tir-schema.schema.json`, fixtures `spec/tir/fixtures/`, reference tool `scripts/tir_ref.py`; Document ID THEMIS-TIR-SCHEMA-001, schema version 0.0.1, canonical form version 0.0.1; DR-ARCH-D01 and DR-ARCH-D10) |
+| TIR schema companion artifact | [THEMIS-ARCH-LANG-001 §7.1] | Architecture | `spec/tir/` (published normative artifact: `spec/tir/themis-tir-schema.md`, `spec/tir/themis-tir-schema.schema.json`, fixtures `spec/tir/fixtures/`, reference tool `scripts/tir_ref.py`; Document ID THEMIS-TIR-SCHEMA-001, schema version 0.0.2, canonical form version 0.0.2, 17 type kinds, 21 instruction kinds, 5 terminator kinds, fixtures TIR-01 to TIR-28 and negative TIR-N01 to TIR-N14; DR-ARCH-D01 and DR-ARCH-D10) |
 | TCTL terminology registry | [THEMIS-TRANSLATION-SPEC-001 §8.2] | Translation | `spec/tctl/terminology-registry.json` (published, `schema_version` 0.0.2; path, owner, versioning, changelog and deprecation fixed by record DR-TRL-D20) |
 | Claim and evidence schema draft | [THEMIS-ASSURANCE-SPEC-001 §7; §8; §17.1] | Assurance | `docs/design/claim-evidence-schema-draft.md` (draft; not normative; canonical JSON serialization profile DECIDED (records DR-TRL-D19 and DR-TRL-D23); proof-carrying `status_basis` proof fields fixed by record DR-ASR-D17) |
 | V1 package manifest and lock record schema | [THEMIS-ARCH-LANG-001 §13] | Architecture | schema OPEN (OD-06) |
@@ -69,8 +69,8 @@ The files below are supporting documentation. They are guidance, roadmap or desi
 - `docs/design/claim-evidence-schema-draft.md` — claim and evidence schema design draft.
 - `docs/design/language-design-brief.md` — language design brief.
 - `docs/decisions/` — decision record registry. `docs/decisions/README.md` defines the record identifier, the machine-readable header, the record body and the closing procedure; `docs/decisions/DR-IDX-D18.md`, `DR-IDX-D25.md`, `DR-IDX-D26.md` and `DR-IDX-D27.md` are the records referenced by §3 (decision D-18, record DR-IDX-D18).
-- `spec/grammar/` — published V1 grammar artifact (Document ID THEMIS-GRAMMAR-001, version 0.0.26): normative companion artifact for [THEMIS-LANG-LDS-001 §3.4], publishing the selected grammar candidate C2 `kw-record-delimited`, the 13-token punctuation allowlist, the canonical identifier naming policy, the string literal escape form, the canonical format, the diagnostic template list, the conformance suites and the grammar reference; closes L-05 and O-01 (record [DR-LDS-O01](../docs/decisions/DR-LDS-O01.md)) and fixes O-02 and O-03 (records [DR-LDS-O02](../docs/decisions/DR-LDS-O02.md) and [DR-LDS-O03](../docs/decisions/DR-LDS-O03.md)).
-- `spec/tir/` — published TIR schema companion artifact (Document ID THEMIS-TIR-SCHEMA-001, schema version 0.0.1): normative artifact for [THEMIS-ARCH-LANG-001 §7.1], recorded as a normative companion artifact row in §1.1, with its JSON Schema, golden fixtures and reference tool.
+- `spec/grammar/` — published V1 grammar artifact (Document ID THEMIS-GRAMMAR-001, version 0.0.27): normative companion artifact for [THEMIS-LANG-LDS-001 §3.4], publishing the selected grammar candidate C2 `kw-record-delimited`, the 13-token punctuation allowlist, the canonical identifier naming policy, the string literal escape form, the canonical format, the diagnostic template list, the conformance suites and the grammar reference; closes L-05 and O-01 (record [DR-LDS-O01](../docs/decisions/DR-LDS-O01.md)) and fixes O-02 and O-03 (records [DR-LDS-O02](../docs/decisions/DR-LDS-O02.md) and [DR-LDS-O03](../docs/decisions/DR-LDS-O03.md)).
+- `spec/tir/` — published TIR schema companion artifact (Document ID THEMIS-TIR-SCHEMA-001, schema version 0.0.2, canonical form version 0.0.2): normative artifact for [THEMIS-ARCH-LANG-001 §7.1], recorded as a normative companion artifact row in §1.1, with its closed-world JSON Schema (17 type kinds, 21 instruction kinds, 5 terminator kinds), golden fixtures TIR-01 to TIR-28, negative fixtures TIR-N01 to TIR-N14, re-baselined expected digests and reference tool.
 - `spec/diagnostics/` — published diagnostics schema and code registry companion artifact (Document ID THEMIS-DIAG-REG-001, version 0.0.1): normative artifact for [THEMIS-LANG-LDS-001 §13], recorded as a normative companion artifact row in §1.1, with the versioned diagnostics schema (schema_version 1.0), the closed severity and category enumerations, the additive-only 52-code registry and the conformance-ID to code map (record [DR-LDS-D12](../docs/decisions/DR-LDS-D12.md)).
 
 ## 2. Locked direction
@@ -325,6 +325,12 @@ Humans do not need to read source, but they must be able to inspect what is know
 
 ## 10. Changes in this version
 
+Changes in version 0.0.27 (PATCH, compatible):
+
+- Published the TIR schema companion artifact at schema version 0.0.2 and canonical form version 0.0.2 under `spec/tir/` (Document ID THEMIS-TIR-SCHEMA-001, records DR-ARCH-D01, DR-ARCH-D10, DR-LDS-O11, DR-LDS-O12 and DR-LDS-O14): closed-world model of 17 type kinds, 8 declaration kinds, required `metadata` (`compile_time_budgets`, `monomorphization_caps`, sorted `specializations` with canonical identities), 21 instruction kinds, 5 terminator kinds including `switch` for `match`, 5 region kinds including `region_alloc`, block parameters for value-producing `if` and `match` joins, `scope_name` on blocks, and `unsupported_construct` for `load` and `unload` only; goldens TIR-01 to TIR-28, negatives TIR-N01 to TIR-N14, JSON Schema, reference tool and digest re-baseline.
+- Updated the §1.1 companion artifact row and the §1.2 entry for `spec/tir/` to schema version 0.0.2 and canonical form version 0.0.2.
+- Updated the version header, the release-set line and §1 inventory versions to 0.0.27; aligned the headers of the six specification documents and the five V1 grammar artifact documents and `conformance.json` to 0.0.27.
+
 Changes in version 0.0.26 (PATCH, compatible):
 
 - Published the diagnostics schema and code registry companion artifact under `spec/diagnostics/` (Document ID THEMIS-DIAG-REG-001, version 0.0.1, record DR-LDS-D12): the versioned diagnostics schema (`schema_version` 1.0), the closed `severity` enumeration `{error, warning, info, hint}`, the closed `category` enumeration `{syntax, type, coherence, budget, monomorphization}`, the four-grade remediation applicability, the additive-only registry rule, the machine-readable `registry.json` with 52 codes (syntax 19, type 20, coherence 3, budget 5, monomorphization 5) and the conformance-ID to code map for DR-LDS-O04, DR-LDS-O11, DR-LDS-O12, DR-LDS-D12 and DR-LDS-O14.
@@ -519,3 +525,4 @@ Changes in version 0.0.1:
 | 0.0.24 | 30 December 2026 | PATCH: added the SYN-NESTING-DEPTH diagnostic template to the V1 grammar artifact additive registry (THEMIS-GRAMMAR-001, version 0.0.24) and to the grammar reference; updated §10; aligned the version header, release set and §1 inventory to 0.0.24. | THEMIS-INDEX-001 |
 | 0.0.25 | 30 December 2026 | PATCH: errata in the V1 grammar artifact canonical format prose (THEMIS-GRAMMAR-CANON-001, version 0.0.25): one space before `[` for generic parameters and before `<` for generic arguments, and no blank line between top-level items; updated §10; aligned the version header, release set and §1 inventory to 0.0.25. | THEMIS-INDEX-001 |
 | 0.0.26 | 30 December 2026 | PATCH: published the diagnostics schema and code registry companion artifact under `spec/diagnostics/` (THEMIS-DIAG-REG-001, version 0.0.1, 52 codes, record DR-LDS-D12); updated §1.1, §1.2 and §10; aligned the version header, release set and §1 inventory to 0.0.26. | THEMIS-INDEX-001 |
+| 0.0.27 | 30 December 2026 | PATCH: published the TIR schema companion artifact at schema version 0.0.2 and canonical form version 0.0.2 under `spec/tir/` (THEMIS-TIR-SCHEMA-001, fixtures TIR-01 to TIR-28 and TIR-N01 to TIR-N14, hash re-baseline); updated §1.1, §1.2 and §10; aligned the version header, release set and §1 inventory to 0.0.27. | THEMIS-INDEX-001 |

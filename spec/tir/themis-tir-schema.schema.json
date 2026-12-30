@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:themis:tir-schema:0.0.1",
-  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.1",
-  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (Document ID THEMIS-TIR-SCHEMA-001, schema_version 0.0.1, canonical_form_version 0.0.1). The review projection is formatted with RFC 8785 JCS and is never hashed and never accepted as canonical TIR. The hashed form is deterministic CBOR under RFC 8949 section 4.2.1. Floats are absent from v0.0.1: the only scalar types are i64, bool and unit.",
+  "$id": "urn:themis:tir-schema:0.0.2",
+  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.2",
+  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (schema_version 0.0.2, canonical_form_version 0.0.2). Every object rejects unknown fields. The model has 17 type kinds, 21 instruction kinds, 5 terminator kinds, 5 region kinds, 8 declaration kinds and 3 export kinds. Float values are canonical decimal strings, never JSON numbers. The review projection is formatted with RFC 8785 JCS and is never hashed; the hashed form is deterministic CBOR under RFC 8949 section 4.2.1.",
   "type": "object",
   "required": [
     "tir_schema_version",
@@ -13,44 +13,26 @@
   "additionalProperties": false,
   "properties": {
     "tir_schema_version": {
-      "const": "0.0.1"
+      "const": "0.0.2"
     },
     "canonical_form_version": {
-      "const": "0.0.1"
+      "const": "0.0.2"
     },
     "source_revision": {
-      "type": "string",
-      "minLength": 1,
-      "description": "Shared source-revision identifier also used by the package manifest and lock record (DR-ARCH-D09)."
+      "$ref": "#/$defs/non_empty_string"
     },
     "module": {
       "$ref": "#/$defs/module"
     }
   },
   "$defs": {
-    "type": {
-      "type": "object",
-      "required": ["kind"],
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "enum": ["i64", "bool", "unit"]
-        }
-      }
+    "ident": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
     },
-    "coverage": {
-      "type": "object",
-      "description": "Analysis coverage marker pair; a missing marker is rejected and is never defaulted to absent.",
-      "required": ["effects", "capabilities"],
-      "additionalProperties": false,
-      "properties": {
-        "effects": {
-          "enum": ["absent", "present", "incomplete"]
-        },
-        "capabilities": {
-          "enum": ["absent", "present", "incomplete"]
-        }
-      }
+    "non_empty_string": {
+      "type": "string",
+      "minLength": 1
     },
     "value_id": {
       "type": "string",
@@ -60,13 +42,429 @@
       "type": "string",
       "pattern": "^b[0-9]+$"
     },
+    "region_id": {
+      "type": "string",
+      "pattern": "^r[0-9]+$"
+    },
     "function_id": {
       "type": "string",
       "pattern": "^f[0-9]+$"
     },
+    "u64": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "type_i64": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "i64"
+        }
+      },
+      "$comment": "Scalar type kind i64."
+    },
+    "type_bool": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "bool"
+        }
+      },
+      "$comment": "Scalar type kind bool."
+    },
+    "type_unit": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "unit"
+        }
+      },
+      "$comment": "Scalar type kind unit."
+    },
+    "type_f64": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "f64"
+        }
+      },
+      "$comment": "Scalar type kind f64."
+    },
+    "type_text": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "text"
+        }
+      },
+      "$comment": "Scalar type kind text."
+    },
+    "type_bytes": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "bytes"
+        }
+      },
+      "$comment": "Scalar type kind bytes."
+    },
+    "type_allocator": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "allocator"
+        }
+      },
+      "$comment": "Scalar type kind allocator."
+    },
+    "type_record": {
+      "type": "object",
+      "required": [
+        "kind",
+        "fields"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "record"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "type"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/ident"
+              },
+              "type": {
+                "$ref": "#/$defs/type"
+              }
+            }
+          }
+        }
+      },
+      "$comment": "Structural record type with ordered named fields; record types are not nominal."
+    },
+    "type_enum": {
+      "type": "object",
+      "required": [
+        "kind",
+        "name",
+        "args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "enum"
+        },
+        "name": {
+          "$ref": "#/$defs/ident"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/type"
+          }
+        }
+      },
+      "$comment": "Nominal enum type application; args are empty for a non-generic enum."
+    },
+    "type_tuple": {
+      "type": "object",
+      "required": [
+        "kind",
+        "elements"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "tuple"
+        },
+        "elements": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/type"
+          }
+        }
+      }
+    },
+    "type_slice": {
+      "type": "object",
+      "required": [
+        "kind",
+        "element"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "slice"
+        },
+        "element": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
+    "type_linear": {
+      "type": "object",
+      "required": [
+        "kind",
+        "element"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "linear"
+        },
+        "element": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
+    "type_atomic": {
+      "type": "object",
+      "required": [
+        "kind",
+        "element"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "atomic"
+        },
+        "element": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
+    "type_array": {
+      "type": "object",
+      "required": [
+        "kind",
+        "element",
+        "size"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "array"
+        },
+        "element": {
+          "$ref": "#/$defs/type"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        }
+      }
+    },
+    "type_borrow": {
+      "type": "object",
+      "required": [
+        "kind",
+        "region",
+        "mutable",
+        "target"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "borrow"
+        },
+        "region": {
+          "$ref": "#/$defs/ident"
+        },
+        "mutable": {
+          "type": "boolean"
+        },
+        "target": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
+    "type_fn": {
+      "type": "object",
+      "required": [
+        "kind",
+        "params",
+        "result"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "fn"
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/type"
+          }
+        },
+        "result": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
+    "type_param": {
+      "type": "object",
+      "required": [
+        "kind",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "param"
+        },
+        "name": {
+          "$ref": "#/$defs/ident"
+        }
+      }
+    },
+    "type": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/type_i64"
+        },
+        {
+          "$ref": "#/$defs/type_bool"
+        },
+        {
+          "$ref": "#/$defs/type_unit"
+        },
+        {
+          "$ref": "#/$defs/type_f64"
+        },
+        {
+          "$ref": "#/$defs/type_text"
+        },
+        {
+          "$ref": "#/$defs/type_bytes"
+        },
+        {
+          "$ref": "#/$defs/type_allocator"
+        },
+        {
+          "$ref": "#/$defs/type_record"
+        },
+        {
+          "$ref": "#/$defs/type_enum"
+        },
+        {
+          "$ref": "#/$defs/type_tuple"
+        },
+        {
+          "$ref": "#/$defs/type_array"
+        },
+        {
+          "$ref": "#/$defs/type_slice"
+        },
+        {
+          "$ref": "#/$defs/type_linear"
+        },
+        {
+          "$ref": "#/$defs/type_atomic"
+        },
+        {
+          "$ref": "#/$defs/type_borrow"
+        },
+        {
+          "$ref": "#/$defs/type_fn"
+        },
+        {
+          "$ref": "#/$defs/type_param"
+        }
+      ]
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "effects",
+        "capabilities"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "effects": {
+          "enum": [
+            "absent",
+            "present",
+            "incomplete"
+          ]
+        },
+        "capabilities": {
+          "enum": [
+            "absent",
+            "present",
+            "incomplete"
+          ]
+        }
+      },
+      "description": "Analysis coverage marker pair; a missing marker is rejected and is never defaulted to absent."
+    },
+    "generic_param": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/ident"
+        },
+        "bound": {
+          "$ref": "#/$defs/ident"
+        }
+      },
+      "$comment": "Generic parameter with optional trait bound; bound is optional."
+    },
+    "generic_params": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/generic_param"
+      }
+    },
     "signature": {
       "type": "object",
-      "required": ["params", "result"],
+      "required": [
+        "params",
+        "result"
+      ],
       "additionalProperties": false,
       "properties": {
         "params": {
@@ -82,7 +480,10 @@
     },
     "argument": {
       "type": "object",
-      "required": ["id", "type"],
+      "required": [
+        "id",
+        "type"
+      ],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -93,9 +494,41 @@
         }
       }
     },
+    "const_value": {
+      "description": "Const literal value typed by the sibling type: i64 integer, bool, null for unit, canonical decimal string for f64 (never a JSON number), text string, or lowercase hex string for bytes.",
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{2})*$"
+        }
+      ]
+    },
     "const_instruction": {
       "type": "object",
-      "required": ["kind", "id", "type", "value"],
+      "required": [
+        "kind",
+        "id",
+        "type",
+        "value"
+      ],
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -108,10 +541,10 @@
           "$ref": "#/$defs/type"
         },
         "value": {
-          "description": "i64 integer in [-9223372036854775808, 9223372036854775807], bool, or null for unit; floats are rejected.",
-          "type": ["integer", "boolean", "null"]
+          "$ref": "#/$defs/const_value"
         }
       },
+      "$comment": "Typed literal const; f64 values are canonical decimal strings, never JSON numbers.",
       "allOf": [
         {
           "if": {
@@ -121,7 +554,10 @@
                   "kind": {
                     "const": "i64"
                   }
-                }
+                },
+                "required": [
+                  "kind"
+                ]
               }
             }
           },
@@ -143,7 +579,10 @@
                   "kind": {
                     "const": "bool"
                   }
-                }
+                },
+                "required": [
+                  "kind"
+                ]
               }
             }
           },
@@ -163,7 +602,10 @@
                   "kind": {
                     "const": "unit"
                   }
-                }
+                },
+                "required": [
+                  "kind"
+                ]
               }
             }
           },
@@ -174,12 +616,66 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "const": "f64"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "properties": {
+                  "kind": {
+                    "const": "bytes"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^(?:[0-9a-f]{2})*$"
+              }
+            }
+          }
         }
       ]
     },
     "let_instruction": {
       "type": "object",
-      "required": ["kind", "id", "name", "type", "value"],
+      "required": [
+        "kind",
+        "id",
+        "name",
+        "type",
+        "value"
+      ],
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -189,8 +685,7 @@
           "$ref": "#/$defs/value_id"
         },
         "name": {
-          "type": "string",
-          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          "$ref": "#/$defs/ident"
         },
         "type": {
           "$ref": "#/$defs/type"
@@ -202,7 +697,13 @@
     },
     "binop_instruction": {
       "type": "object",
-      "required": ["kind", "id", "op", "operands", "type"],
+      "required": [
+        "kind",
+        "id",
+        "op",
+        "operands",
+        "type"
+      ],
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -212,8 +713,21 @@
           "$ref": "#/$defs/value_id"
         },
         "op": {
-          "description": "add, sub and mul take two i64 operands and yield i64; eq and lt take two i64 operands and yield bool.",
-          "enum": ["add", "sub", "mul", "eq", "lt"]
+          "enum": [
+            "add",
+            "sub",
+            "mul",
+            "div",
+            "rem",
+            "eq",
+            "ne",
+            "lt",
+            "le",
+            "gt",
+            "ge",
+            "and",
+            "or"
+          ]
         },
         "operands": {
           "type": "array",
@@ -226,11 +740,18 @@
         "type": {
           "$ref": "#/$defs/type"
         }
-      }
+      },
+      "$comment": "add, sub, mul and div take two equal i64 or f64 operands and yield that type; rem takes two i64 and yields i64; eq and ne take two equal i64, f64, bool or text operands and yield bool; lt, le, gt and ge take two equal i64 or f64 operands and yield bool; and, or take two bool operands and yield bool."
     },
     "call_instruction": {
       "type": "object",
-      "required": ["kind", "id", "callee", "arguments", "type"],
+      "required": [
+        "kind",
+        "id",
+        "callee",
+        "arguments",
+        "type"
+      ],
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -240,7 +761,9 @@
           "$ref": "#/$defs/value_id"
         },
         "callee": {
-          "$ref": "#/$defs/function_id"
+          "type": "string",
+          "minLength": 1,
+          "description": "Function id f<n> for a non-generic function or a specialization identity symbol[args] recorded in metadata.specializations."
         },
         "arguments": {
           "type": "array",
@@ -252,6 +775,592 @@
           "$ref": "#/$defs/type"
         }
       }
+    },
+    "const_ref_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "symbol",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "const_ref"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "symbol": {
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Reference to a const declaration by symbol_id."
+    },
+    "unary_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "op",
+        "operand",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "unary"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "op": {
+          "enum": [
+            "not"
+          ]
+        },
+        "operand": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "not takes a bool operand and yields bool."
+    },
+    "tuple_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "elements",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "tuple"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "elements": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
+    "record_literal_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "fields",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "record_literal"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/ident"
+              },
+              "value": {
+                "$ref": "#/$defs/value_id"
+              }
+            }
+          }
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Ordered fields matching the fields of the record type in order."
+    },
+    "variant_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "enum",
+        "variant",
+        "payload",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "variant"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "enum": {
+          "$ref": "#/$defs/ident"
+        },
+        "variant": {
+          "$ref": "#/$defs/ident"
+        },
+        "payload": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Constructs a nominal enum variant value."
+    },
+    "field_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "base",
+        "field",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "field"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "base": {
+          "$ref": "#/$defs/value_id"
+        },
+        "field": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
+    "array_literal_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "elements",
+        "element_type",
+        "size",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "array_literal"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "elements": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        },
+        "element_type": {
+          "$ref": "#/$defs/type"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "size equals len(elements) and the size of the array type."
+    },
+    "borrow_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "region",
+        "mutable",
+        "value",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "borrow"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "region": {
+          "$ref": "#/$defs/ident"
+        },
+        "mutable": {
+          "type": "boolean"
+        },
+        "value": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
+    "atomic_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "value",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "atomic"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "value": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
+    "move_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "value",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "move"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "value": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
+    "load_atomic_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "tier",
+        "place",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "load_atomic"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "tier": {
+          "enum": [
+            "seq",
+            "relaxed"
+          ]
+        },
+        "place": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "place is a value id of atomic type; the result is the atomic element type."
+    },
+    "store_atomic_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "tier",
+        "place",
+        "value",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "store_atomic"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "tier": {
+          "enum": [
+            "seq",
+            "relaxed"
+          ]
+        },
+        "place": {
+          "$ref": "#/$defs/value_id"
+        },
+        "value": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "place is a value id of atomic type; value has the element type; the result type is unit."
+    },
+    "cas_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "tier",
+        "place",
+        "expected",
+        "desired",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "cas"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "tier": {
+          "enum": [
+            "seq",
+            "relaxed"
+          ]
+        },
+        "place": {
+          "$ref": "#/$defs/value_id"
+        },
+        "expected": {
+          "$ref": "#/$defs/value_id"
+        },
+        "desired": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "place is a value id of atomic type; expected and desired have the element type; the result type is bool."
+    },
+    "dispatch_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "callee",
+        "arguments",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "dispatch"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "callee": {
+          "$ref": "#/$defs/ident"
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "callee is an export name resolved to a fn export_table entry."
+    },
+    "region_alloc_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "region",
+        "allocator",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "region_alloc"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "region": {
+          "$ref": "#/$defs/ident"
+        },
+        "allocator": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Matches a region of kind region_alloc with the same name and allocator; the result type is unit."
+    },
+    "variant_payload_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "scrutinee",
+        "variant",
+        "index",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "variant_payload"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "scrutinee": {
+          "$ref": "#/$defs/value_id"
+        },
+        "variant": {
+          "$ref": "#/$defs/ident"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Reads payload index of a variant from an enum scrutinee value."
+    },
+    "unsupported_construct_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "construct",
+        "source_text",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "unsupported_construct"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "construct": {
+          "enum": [
+            "load",
+            "unload"
+          ]
+        },
+        "source_text": {
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Marker permitted only for module-level load \"path\" and unload NAME; the result type is unit.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "construct": {
+                "const": "load"
+              }
+            },
+            "required": [
+              "construct"
+            ]
+          },
+          "then": {
+            "properties": {
+              "source_text": {
+                "type": "string",
+                "pattern": "^load \"[^\"\\n]+\"$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "construct": {
+                "const": "unload"
+              }
+            },
+            "required": [
+              "construct"
+            ]
+          },
+          "then": {
+            "properties": {
+              "source_text": {
+                "type": "string",
+                "pattern": "^unload [A-Za-z_][A-Za-z0-9_]*$"
+              }
+            }
+          }
+        }
+      ]
     },
     "instruction": {
       "oneOf": [
@@ -266,12 +1375,85 @@
         },
         {
           "$ref": "#/$defs/call_instruction"
+        },
+        {
+          "$ref": "#/$defs/const_ref_instruction"
+        },
+        {
+          "$ref": "#/$defs/unary_instruction"
+        },
+        {
+          "$ref": "#/$defs/tuple_instruction"
+        },
+        {
+          "$ref": "#/$defs/record_literal_instruction"
+        },
+        {
+          "$ref": "#/$defs/variant_instruction"
+        },
+        {
+          "$ref": "#/$defs/field_instruction"
+        },
+        {
+          "$ref": "#/$defs/array_literal_instruction"
+        },
+        {
+          "$ref": "#/$defs/borrow_instruction"
+        },
+        {
+          "$ref": "#/$defs/atomic_instruction"
+        },
+        {
+          "$ref": "#/$defs/move_instruction"
+        },
+        {
+          "$ref": "#/$defs/load_atomic_instruction"
+        },
+        {
+          "$ref": "#/$defs/store_atomic_instruction"
+        },
+        {
+          "$ref": "#/$defs/cas_instruction"
+        },
+        {
+          "$ref": "#/$defs/dispatch_instruction"
+        },
+        {
+          "$ref": "#/$defs/region_alloc_instruction"
+        },
+        {
+          "$ref": "#/$defs/variant_payload_instruction"
+        },
+        {
+          "$ref": "#/$defs/unsupported_construct_instruction"
         }
       ]
     },
+    "edge": {
+      "type": "object",
+      "required": [
+        "target",
+        "args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/block_id"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        }
+      }
+    },
     "return_terminator": {
       "type": "object",
-      "required": ["kind", "value"],
+      "required": [
+        "kind",
+        "value"
+      ],
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -284,7 +1466,11 @@
     },
     "br_terminator": {
       "type": "object",
-      "required": ["kind", "target"],
+      "required": [
+        "kind",
+        "target",
+        "args"
+      ],
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -292,12 +1478,24 @@
         },
         "target": {
           "$ref": "#/$defs/block_id"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
         }
-      }
+      },
+      "$comment": "len(args) equals the target block parameter count and the types agree."
     },
     "cond_br_terminator": {
       "type": "object",
-      "required": ["kind", "cond", "then_block", "else_block"],
+      "required": [
+        "kind",
+        "cond",
+        "then",
+        "else"
+      ],
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -306,17 +1504,234 @@
         "cond": {
           "$ref": "#/$defs/value_id"
         },
-        "then_block": {
-          "$ref": "#/$defs/block_id"
+        "then": {
+          "$ref": "#/$defs/edge"
         },
-        "else_block": {
-          "$ref": "#/$defs/block_id"
+        "else": {
+          "$ref": "#/$defs/edge"
         }
       }
     },
+    "switch_arm_variant": {
+      "type": "object",
+      "required": [
+        "pattern_kind",
+        "variant",
+        "payload_count",
+        "target",
+        "args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pattern_kind": {
+          "const": "variant"
+        },
+        "variant": {
+          "$ref": "#/$defs/ident"
+        },
+        "payload_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "target": {
+          "$ref": "#/$defs/block_id"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        }
+      }
+    },
+    "switch_arm_int": {
+      "type": "object",
+      "required": [
+        "pattern_kind",
+        "value",
+        "target",
+        "args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pattern_kind": {
+          "const": "int"
+        },
+        "value": {
+          "type": "integer",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "target": {
+          "$ref": "#/$defs/block_id"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        }
+      }
+    },
+    "switch_arm_text": {
+      "type": "object",
+      "required": [
+        "pattern_kind",
+        "value",
+        "target",
+        "args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pattern_kind": {
+          "const": "text"
+        },
+        "value": {
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/block_id"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        }
+      }
+    },
+    "switch_arm_bool": {
+      "type": "object",
+      "required": [
+        "pattern_kind",
+        "value",
+        "target",
+        "args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pattern_kind": {
+          "const": "bool"
+        },
+        "value": {
+          "type": "boolean"
+        },
+        "target": {
+          "$ref": "#/$defs/block_id"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        }
+      }
+    },
+    "switch_arm_wildcard": {
+      "type": "object",
+      "required": [
+        "pattern_kind",
+        "target",
+        "args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pattern_kind": {
+          "const": "wildcard"
+        },
+        "target": {
+          "$ref": "#/$defs/block_id"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        }
+      }
+    },
+    "switch_arm_ident": {
+      "type": "object",
+      "required": [
+        "pattern_kind",
+        "value",
+        "target",
+        "args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pattern_kind": {
+          "const": "ident"
+        },
+        "value": {
+          "$ref": "#/$defs/ident"
+        },
+        "target": {
+          "$ref": "#/$defs/block_id"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        }
+      }
+    },
+    "switch_arm": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/switch_arm_variant"
+        },
+        {
+          "$ref": "#/$defs/switch_arm_int"
+        },
+        {
+          "$ref": "#/$defs/switch_arm_text"
+        },
+        {
+          "$ref": "#/$defs/switch_arm_bool"
+        },
+        {
+          "$ref": "#/$defs/switch_arm_wildcard"
+        },
+        {
+          "$ref": "#/$defs/switch_arm_ident"
+        }
+      ]
+    },
+    "switch_terminator": {
+      "type": "object",
+      "required": [
+        "kind",
+        "scrutinee",
+        "arms"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "switch"
+        },
+        "scrutinee": {
+          "$ref": "#/$defs/value_id"
+        },
+        "arms": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/switch_arm"
+          }
+        },
+        "default": {
+          "$ref": "#/$defs/edge"
+        }
+      },
+      "$comment": "Match terminator: default is required when the arms are not exhaustive and must be absent when the arms are exhaustive or a catch-all ident/wildcard arm is present."
+    },
     "unreachable_terminator": {
       "type": "object",
-      "required": ["kind"],
+      "required": [
+        "kind"
+      ],
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -336,17 +1751,49 @@
           "$ref": "#/$defs/cond_br_terminator"
         },
         {
+          "$ref": "#/$defs/switch_terminator"
+        },
+        {
           "$ref": "#/$defs/unreachable_terminator"
         }
       ]
     },
+    "block_param": {
+      "type": "object",
+      "required": [
+        "id",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      }
+    },
     "block": {
       "type": "object",
-      "required": ["id", "instructions", "terminator"],
+      "required": [
+        "id",
+        "instructions",
+        "terminator"
+      ],
       "additionalProperties": false,
       "properties": {
         "id": {
           "$ref": "#/$defs/block_id"
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block_param"
+          }
+        },
+        "scope_name": {
+          "$ref": "#/$defs/ident"
         },
         "instructions": {
           "type": "array",
@@ -357,22 +1804,40 @@
         "terminator": {
           "$ref": "#/$defs/terminator"
         }
-      }
+      },
+      "$comment": "params defaults to [] when absent; scope_name is allowed only on the first block of a scope region."
     },
     "region": {
       "type": "object",
-      "required": ["id", "kind", "blocks", "coverage"],
+      "required": [
+        "id",
+        "kind",
+        "blocks",
+        "coverage"
+      ],
       "additionalProperties": false,
       "properties": {
         "id": {
-          "type": "string",
-          "pattern": "^r[0-9]+$"
+          "$ref": "#/$defs/region_id"
         },
         "kind": {
-          "enum": ["function_body", "loop_body", "branch", "scope"]
+          "enum": [
+            "function_body",
+            "loop_body",
+            "branch",
+            "scope",
+            "region_alloc"
+          ]
+        },
+        "name": {
+          "$ref": "#/$defs/ident"
+        },
+        "allocator": {
+          "$ref": "#/$defs/ident"
         },
         "blocks": {
           "type": "array",
+          "minItems": 1,
           "items": {
             "$ref": "#/$defs/block"
           }
@@ -380,7 +1845,34 @@
         "coverage": {
           "$ref": "#/$defs/coverage"
         }
-      }
+      },
+      "$comment": "name and allocator are required exactly when kind is region_alloc.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "region_alloc"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "name",
+              "allocator"
+            ]
+          },
+          "else": {
+            "properties": {
+              "name": false,
+              "allocator": false
+            }
+          }
+        }
+      ]
     },
     "function": {
       "type": "object",
@@ -393,7 +1885,9 @@
         "arguments",
         "entry_block",
         "regions",
-        "coverage"
+        "coverage",
+        "effects",
+        "generic_params"
       ],
       "additionalProperties": false,
       "properties": {
@@ -401,15 +1895,16 @@
           "$ref": "#/$defs/function_id"
         },
         "symbol_id": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/non_empty_string"
         },
         "display_name": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/non_empty_string"
         },
         "visibility": {
-          "enum": ["public", "private"]
+          "enum": [
+            "public",
+            "private"
+          ]
         },
         "signature": {
           "$ref": "#/$defs/signature"
@@ -432,35 +1927,521 @@
         },
         "coverage": {
           "$ref": "#/$defs/coverage"
+        },
+        "effects": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ident"
+          }
+        },
+        "generic_params": {
+          "$ref": "#/$defs/generic_params"
+        }
+      },
+      "$comment": "Entry block must declare params []; block params are the join values of if and match expressions."
+    },
+    "decl_record": {
+      "type": "object",
+      "required": [
+        "kind",
+        "symbol_id",
+        "name",
+        "generic_params",
+        "fields"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "record"
+        },
+        "symbol_id": {
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "name": {
+          "$ref": "#/$defs/ident"
+        },
+        "generic_params": {
+          "$ref": "#/$defs/generic_params"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "type"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/ident"
+              },
+              "type": {
+                "$ref": "#/$defs/type"
+              }
+            }
+          }
+        }
+      },
+      "$comment": "Record declarations are structural type definitions; record types are structural."
+    },
+    "decl_enum": {
+      "type": "object",
+      "required": [
+        "kind",
+        "symbol_id",
+        "name",
+        "generic_params",
+        "variants"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "enum"
+        },
+        "symbol_id": {
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "name": {
+          "$ref": "#/$defs/ident"
+        },
+        "generic_params": {
+          "$ref": "#/$defs/generic_params"
+        },
+        "variants": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "payload"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/ident"
+              },
+              "payload": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/type"
+                }
+              }
+            }
+          }
         }
       }
     },
-    "export_entry": {
+    "decl_trait": {
       "type": "object",
-      "required": ["symbol_id", "export_name", "signature"],
+      "required": [
+        "kind",
+        "symbol_id",
+        "name",
+        "generic_params",
+        "methods"
+      ],
       "additionalProperties": false,
       "properties": {
+        "kind": {
+          "const": "trait"
+        },
         "symbol_id": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "name": {
+          "$ref": "#/$defs/ident"
+        },
+        "generic_params": {
+          "$ref": "#/$defs/generic_params"
+        },
+        "methods": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "signature",
+              "effects"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/ident"
+              },
+              "signature": {
+                "$ref": "#/$defs/signature"
+              },
+              "effects": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/ident"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "decl_impl": {
+      "type": "object",
+      "required": [
+        "kind",
+        "symbol_id",
+        "name",
+        "generic_params",
+        "trait_name",
+        "for_type",
+        "methods"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "impl"
+        },
+        "symbol_id": {
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "name": {
+          "$ref": "#/$defs/ident"
+        },
+        "generic_params": {
+          "$ref": "#/$defs/generic_params"
+        },
+        "trait_name": {
+          "$ref": "#/$defs/ident"
+        },
+        "for_type": {
+          "$ref": "#/$defs/type"
+        },
+        "methods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/function_id"
+          }
+        }
+      },
+      "$comment": "methods are function ids referencing functions in the same module."
+    },
+    "decl_capability": {
+      "type": "object",
+      "required": [
+        "kind",
+        "symbol_id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "capability"
+        },
+        "symbol_id": {
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "name": {
+          "$ref": "#/$defs/ident"
+        }
+      }
+    },
+    "decl_grant": {
+      "type": "object",
+      "required": [
+        "kind",
+        "symbol_id",
+        "name",
+        "capability",
+        "boundary"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "grant"
+        },
+        "symbol_id": {
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "name": {
+          "$ref": "#/$defs/ident"
+        },
+        "capability": {
+          "$ref": "#/$defs/ident"
+        },
+        "boundary": {
+          "$ref": "#/$defs/ident"
+        }
+      }
+    },
+    "decl_const": {
+      "type": "object",
+      "required": [
+        "kind",
+        "symbol_id",
+        "name",
+        "type",
+        "value",
+        "budget"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "const"
+        },
+        "symbol_id": {
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "name": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        },
+        "value": {
+          "$ref": "#/$defs/const_value"
+        },
+        "budget": {
+          "$ref": "#/$defs/u64"
+        }
+      },
+      "$comment": "budget is the declared per-const step budget; the effective fuel is min(budget, compile_time_budgets.const_eval_fuel)."
+    },
+    "decl_fn": {
+      "type": "object",
+      "required": [
+        "kind",
+        "symbol_id",
+        "name",
+        "function_id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "fn"
+        },
+        "symbol_id": {
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "name": {
+          "$ref": "#/$defs/ident"
+        },
+        "function_id": {
+          "$ref": "#/$defs/function_id"
+        }
+      }
+    },
+    "declaration": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/decl_record"
+        },
+        {
+          "$ref": "#/$defs/decl_enum"
+        },
+        {
+          "$ref": "#/$defs/decl_trait"
+        },
+        {
+          "$ref": "#/$defs/decl_impl"
+        },
+        {
+          "$ref": "#/$defs/decl_capability"
+        },
+        {
+          "$ref": "#/$defs/decl_grant"
+        },
+        {
+          "$ref": "#/$defs/decl_const"
+        },
+        {
+          "$ref": "#/$defs/decl_fn"
+        }
+      ]
+    },
+    "budget_entry": {
+      "type": "object",
+      "required": [
+        "limit",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "$ref": "#/$defs/u64"
+        },
+        "source": {
+          "enum": [
+            "default",
+            "build_profile"
+          ]
+        }
+      },
+      "$comment": "Recorded limit in force and whether it is the provisional default or a build-profile override."
+    },
+    "compile_time_budgets": {
+      "type": "object",
+      "required": [
+        "recursion_depth",
+        "type_length",
+        "const_eval_fuel"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "recursion_depth": {
+          "$ref": "#/$defs/budget_entry"
+        },
+        "type_length": {
+          "$ref": "#/$defs/budget_entry"
+        },
+        "const_eval_fuel": {
+          "$ref": "#/$defs/budget_entry"
+        }
+      },
+      "$comment": "Compile-time evaluation budgets of DR-LDS-O11; effective const-eval fuel is min(declared const budget, const_eval_fuel)."
+    },
+    "monomorphization_caps": {
+      "type": "object",
+      "required": [
+        "instantiation_depth",
+        "specializations_per_item",
+        "code_size_bytes",
+        "build_time_seconds"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "instantiation_depth": {
+          "$ref": "#/$defs/budget_entry"
+        },
+        "specializations_per_item": {
+          "$ref": "#/$defs/budget_entry"
+        },
+        "code_size_bytes": {
+          "$ref": "#/$defs/budget_entry"
+        },
+        "build_time_seconds": {
+          "$ref": "#/$defs/budget_entry"
+        }
+      },
+      "$comment": "Monomorphization caps of DR-LDS-O12. build_time_seconds is recorded only and is never enforced, keeping the accepted build deterministic."
+    },
+    "specialization": {
+      "type": "object",
+      "required": [
+        "identity",
+        "symbol_id",
+        "type_args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "identity": {
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "symbol_id": {
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "type_args": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/type"
+          }
+        }
+      },
+      "$comment": "identity is symbol_id[arg1,arg2,...] rendered with the canonical type text form; the array is in strict ascending identity order."
+    },
+    "metadata": {
+      "type": "object",
+      "required": [
+        "compile_time_budgets",
+        "monomorphization_caps",
+        "specializations"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "compile_time_budgets": {
+          "$ref": "#/$defs/compile_time_budgets"
+        },
+        "monomorphization_caps": {
+          "$ref": "#/$defs/monomorphization_caps"
+        },
+        "specializations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/specialization"
+          }
+        }
+      },
+      "$comment": "Required module metadata: compile-time budgets, monomorphization caps and sorted specialization identities."
+    },
+    "export_entry": {
+      "type": "object",
+      "required": [
+        "version",
+        "kind",
+        "symbol_id",
+        "export_name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "kind": {
+          "enum": [
+            "fn",
+            "capability",
+            "const"
+          ]
+        },
+        "symbol_id": {
+          "$ref": "#/$defs/non_empty_string"
         },
         "export_name": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/non_empty_string"
         },
         "signature": {
           "$ref": "#/$defs/signature"
         }
-      }
+      },
+      "$comment": "signature is required for fn exports, equals the function signature, and must be absent for capability and const exports.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "fn"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "signature"
+            ]
+          },
+          "else": {
+            "properties": {
+              "signature": false
+            }
+          }
+        }
+      ]
     },
     "export_table": {
       "type": "object",
-      "description": "Reserved versioned export table placeholder of D-01, D-11 and D-13; additive extension point under D-10.",
-      "required": ["schema_version", "exports"],
+      "required": [
+        "schema_version",
+        "exports"
+      ],
       "additionalProperties": false,
       "properties": {
         "schema_version": {
-          "const": "0.0.1"
+          "const": "0.0.2"
         },
         "exports": {
           "type": "array",
@@ -468,24 +2449,46 @@
             "$ref": "#/$defs/export_entry"
           }
         }
-      }
+      },
+      "$comment": "Versioned export table of D-01, D-11 and D-13."
     },
     "module": {
       "type": "object",
-      "required": ["module_id", "generation_id", "export_table", "functions"],
+      "required": [
+        "module_id",
+        "generation_id",
+        "module_name",
+        "aliasing",
+        "export_table",
+        "declarations",
+        "metadata",
+        "functions"
+      ],
       "additionalProperties": false,
       "properties": {
         "module_id": {
-          "type": "string",
-          "minLength": 1
+          "$ref": "#/$defs/non_empty_string"
         },
         "generation_id": {
-          "type": "string",
-          "minLength": 1,
-          "description": "Reserved generation ID placeholder of D-01 and D-13; carried opaquely in v0.0.1."
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "module_name": {
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "aliasing": {
+          "$ref": "#/$defs/non_empty_string"
         },
         "export_table": {
           "$ref": "#/$defs/export_table"
+        },
+        "declarations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/declaration"
+          }
+        },
+        "metadata": {
+          "$ref": "#/$defs/metadata"
         },
         "functions": {
           "type": "array",
@@ -494,7 +2497,8 @@
             "$ref": "#/$defs/function"
           }
         }
-      }
+      },
+      "$comment": "aliasing is the single declared aliasing model name (V1: tree_borrows)."
     }
   }
 }

@@ -1,6 +1,6 @@
 # Themis Lang Technical Roadmap
 
-**Release set:** 0.0.26
+**Release set:** 0.0.27
 **Updated:** 30 December 2026
 
 This page is the public technical roadmap of the V1 implementation program. It summarizes the stage gates, the Stage A work package status, the decision gates and the planning documents that own them. It is non-normative and it changes no status. Where this page and the [build plan](plan/build-plan.md) or a normative specification differ, the owning document governs ([Documentation Index](../spec/documentation-index.md) §0 and §5).
@@ -37,7 +37,7 @@ The status of a work package is read from its deliverables and exit criteria in 
 | WP-02 | Stage A | Complete | V1 grammar artifact under [`spec/grammar/`](../spec/grammar/themis-grammar-v1.md) and the grammar conformance suites in [`tests/grammar/`](../tests/grammar/RESULTS.md) (`ALL 5 SUITES PASS`, 30 December 2026). |
 | WP-03 | Stage A | Complete | Lexer, parser and canonical formatter in `compiler/crates/lexer/` and `compiler/crates/parser/`; the grammar suites in [`tests/grammar/RESULTS.md`](../tests/grammar/RESULTS.md) replay determinism, round trip and canonical form. |
 | WP-04 | Stage A | Complete | Type checker in `compiler/crates/typeck/`; the type conformance suites in [`tests/type/`](../tests/type/RESULTS.md) (`ALL 99 FIXTURES PASS`, 30 December 2026). |
-| WP-05 | Stage A | Not complete | TIR schema companion artifact published under [`spec/tir/`](../spec/tir/themis-tir-schema.md); the work package is not recorded complete. |
+| WP-05 | Stage A | Not complete | TIR schema companion artifact published under [`spec/tir/`](../spec/tir/themis-tir-schema.md) at schema version 0.0.2 and canonical form version 0.0.2 (fixtures TIR-01 to TIR-28, negative TIR-N01 to TIR-N14); the work package is not recorded complete. |
 | WP-06 | Stage A | Not complete | Diagnostics schema and code registry published under [`spec/diagnostics/`](../spec/diagnostics/themis-diagnostics-registry.md); the work package is not recorded complete. |
 
 GATE-03 is the gate of WP-02, WP-03, WP-04, WP-05 and WP-06 together, so it stays `Not passed` while WP-05 and WP-06 are not complete. No stage gate has passed.

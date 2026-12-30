@@ -1,7 +1,7 @@
 # Canonical format — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-CANON-001  
-**Version:** 0.0.26  
+**Version:** 0.0.27  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
@@ -92,3 +92,4 @@ A rejected sample must produce a structured diagnostic with a template id from
 | 0.0.24 | 30 December 2026 | Version header aligned to the 0.0.24 release set; no content change (SYN-NESTING-DEPTH diagnostic template recorded in the grammar artifact diagnostics registry). | THEMIS-GRAMMAR-CANON-001 |
 | 0.0.25 | 30 December 2026 | Errata: corrected the whitespace and layout prose in section 2 to match the canonical printer and the golden corpus (one space before "[" after a declared name and before "<" for a generic argument; no blank line between top-level items), aligned the section 3 generics bullet, and noted the space-before rule in the token spacing bullet; no canonical rule changed. | THEMIS-GRAMMAR-CANON-001 |
 | 0.0.26 | 30 December 2026 | Version header aligned to the 0.0.26 release set; no content change (diagnostics schema and code registry companion artifact published under `spec/diagnostics/`, record DR-LDS-D12). | THEMIS-GRAMMAR-CANON-001 |
+| 0.0.27 | 30 December 2026 | Version header aligned to the 0.0.27 release set; no content change (TIR schema companion artifact published at schema version 0.0.2 and canonical form version 0.0.2 under `spec/tir/`). | THEMIS-GRAMMAR-CANON-001 |

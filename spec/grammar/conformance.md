@@ -1,7 +1,7 @@
 # Conformance suites — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-CONF-001  
-**Version:** 0.0.26  
+**Version:** 0.0.27  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4; §20 AC-01](../language/themis-language-design-spec.md))  
@@ -94,4 +94,5 @@ Stage A and O-15 work.
 | 0.0.23 | 30 December 2026 | Added the local re-check of the revised `IDENT`/`STRING` terminals (DR-LDS-O02, DR-LDS-O03) and the O-03 round-trip result; suite definitions unchanged. | THEMIS-GRAMMAR-CONF-001 |
 | 0.0.24 | 30 December 2026 | Added the SYN-NESTING-DEPTH template to the diagnostics registry (19 templates) and to the grammar reference id list; no grammar production, terminal or suite definition changed; the 0.0.23 local re-check remains the recorded local observation. | THEMIS-GRAMMAR-CONF-001 |
 | 0.0.25 | 30 December 2026 | Version header aligned to the 0.0.25 release set; no content change (canonical-format.md errata for generic spacing and top-level item layout; no grammar production, terminal or suite definition changed). | THEMIS-GRAMMAR-CONF-001 |
+| 0.0.27 | 30 December 2026 | Version header aligned to the 0.0.27 release set; no content change (TIR schema companion artifact published at schema version 0.0.2 and canonical form version 0.0.2 under `spec/tir/`; no grammar production, terminal or suite definition changed). | THEMIS-GRAMMAR-CONF-001 |
 | 0.0.26 | 30 December 2026 | Version header aligned to the 0.0.26 release set; no content change (diagnostics schema and code registry companion artifact published under `spec/diagnostics/`, record DR-LDS-D12; no grammar production, terminal or suite definition changed). | THEMIS-GRAMMAR-CONF-001 |

@@ -25,6 +25,42 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.27] - 2026-12-30
+
+TIR companion artifact release. `spec/tir/` moves from the minimal v0.0.1 core to schema version 0.0.2 and canonical form version 0.0.2, covering the V1 closed subset of DR-LDS-O14 so that ANS to TIR to ANS round trip over the subset is representable; every positive fixture digest is re-baselined under the 0.0.2 version tuple. No grammar production, terminal, keyword, punctuation token, canonical rule, diagnostic template, conformance suite, decision row or language rule changed.
+
+### Added
+
+- `spec/tir/themis-tir-schema.md` (THEMIS-TIR-SCHEMA-001, schema version 0.0.2, canonical form version 0.0.2): closed-world model with 17 type kinds (`i64`, `bool`, `unit`, `f64` with canonical decimal string values, `text`, `bytes`, `allocator`, structural `record`, nominal `enum`, `tuple`, `array`, `slice`, `linear`, `atomic`, `borrow`, `fn`, `param`); 8 declaration kinds (record, enum, trait, impl, capability, grant, const, fn) in source order with reconstructable module header (`module_name`, `aliasing`); required `metadata` (`compile_time_budgets` with 128/1048576/1000000 defaults and `source`, `monomorphization_caps` with 128/1024/67108864/300 defaults where `build_time_seconds` is recorded only and never enforced, sorted `specializations` with canonical identities); `effects` and `generic_params` on functions; 21 instruction kinds (adding `const_ref`, `unary`, `tuple`, `record_literal`, `variant`, `field`, `array_literal`, `borrow`, `atomic`, `move`, `load_atomic`, `store_atomic`, `cas`, `dispatch`, `region_alloc`, `variant_payload` and `unsupported_construct` permitted only for `load "path"` and `unload NAME`, with the 13-operator `binop` closed set and typing rules); 5 terminator kinds including `switch` for `match` with variant/literal/catch-all arms and the exhaustive/default rule; 5 region kinds including `region_alloc` with `name` and `allocator`; block parameters for value-producing `if` and `match` joins with matching edge `args`; optional `scope_name` on the first block of a `scope` region.
+- `spec/tir/themis-tir-schema.schema.json` updated to JSON Schema draft 2020-12 (`$id` `urn:themis:tir-schema:0.0.2`), closed-world with `additionalProperties: false` at every object, required fields and short comments.
+- Golden fixtures `spec/tir/fixtures/TIR-01.json` to `TIR-28.json` (28 positive: record, enum/switch/payload, tuple, array, slice, borrow, linear/atomic, fn type, generic specialization, const/const_ref and Float/Text/Bytes literals, seq and relaxed atomics, dispatch, region_alloc, scope, full declaration module, load/unload markers, if-expression join, match-expression join, loop block parameter and all `binop` operators) and negative fixtures `TIR-N01.json` to `TIR-N14.json`, with `expected-tir-hashes.json` re-computed for the 0.0.2 version tuple.
+
+### Changed
+
+- `scripts/tir_ref.py`: schema version 0.0.2 validation for every new node, type, declaration, metadata, instruction, `switch` rule, block parameter edge rule, `scope_name` rule and specialization sort/identity; float values are accepted only as canonical decimal strings; `--self-test` extended (76 checks).
+- `spec/documentation-index.md`: §1.1 TIR row and §1.2 entry updated to schema version 0.0.2 and canonical form version 0.0.2, fixtures TIR-01 to TIR-28 and TIR-N01 to TIR-N14; §10 and §11 record the change; version header, release-set line and §1 inventory aligned to 0.0.27.
+- `spec/grammar/` at version 0.0.27: the five grammar artifact headers aligned to the 0.0.27 release set and `conformance.json` carries `schema_version` 0.0.27 with the suite definitions unchanged.
+- `spec/architecture/themis-architecture-spec.md` §7.1 records the TIR companion artifact publication at schema version 0.0.2 and canonical form version 0.0.2; `spec/language/themis-language-design-spec.md` §3.4 aligns the grammar artifact version reference and records the TIR companion artifact; `spec/compatibility/versioning-policy.md` §0 and §4 record the grammar artifact version 0.0.27 and the TIR companion artifact.
+- `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` aligned to release set 0.0.27; `README.md` specification-set versions aligned to 0.0.27. The decision register is unchanged: 75 DECIDED and 1 OPEN rows.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.27 |
+| Date | 2026-12-30 |
+| Change class | PATCH (compatible, additive companion artifact) |
+| Approval | maintainer |
+
+- Release-set version: 0.0.27. Date: 2026-12-30.
+- Change class: PATCH (compatible). The TIR schema companion artifact publishes schema version 0.0.2 as an additive MINOR bump under DR-ARCH-D10; the canonical form version moves to 0.0.2 in the same release and all fixture digests are re-baselined. A document declaring schema or canonical form version 0.0.1 is rejected (TIR-21).
+- Incompatible changes: none. No grammar production, terminal, keyword, punctuation allowlist, typing rule of the language, canonical ANS rule, diagnostic template, conformance suite, decision value or decision status changed; the decision register remains 75 DECIDED and 1 OPEN rows.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/tir/themis-tir-schema.md` (THEMIS-TIR-SCHEMA-001, version 0.0.2), `spec/tir/themis-tir-schema.schema.json`, `spec/tir/fixtures/`, `scripts/tir_ref.py`, `spec/grammar/themis-grammar-v1.md` (THEMIS-GRAMMAR-001), `spec/grammar/canonical-format.md` (THEMIS-GRAMMAR-CANON-001), `spec/grammar/conformance.md` (THEMIS-GRAMMAR-CONF-001), `spec/grammar/conformance.json`, `spec/grammar/diagnostics.md` (THEMIS-GRAMMAR-DIAG-001), `spec/grammar/grammar-reference.md` (THEMIS-GRAMMAR-REF-001), `spec/architecture/themis-architecture-spec.md` (THEMIS-ARCH-LANG-001), `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001), `spec/documentation-index.md` (THEMIS-INDEX-001) and `spec/compatibility/versioning-policy.md` (THEMIS-VERSION-001). The `Version` headers of THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.27.
+- Conformance test IDs and acceptance criteria: the TIR fixture set exercises `TIR-HASH-01`, `TIR-HASH-02`, `TIR-CBOR-01`, `TIR-JCS-01`, `TIR-SCHEMA-01`, `TIR-SCHEMA-02`, `TIR-18` to `TIR-21`, `TIR-23`, `LOAD-01`, `BUDGET-META-01`, `MONO-CAP-META-01` and the V1 subset IDs `SUB-KW-01`, `SUB-OWN-01`, `SUB-REG-01`, `SUB-LIN-01`, `SUB-SCOPE-01`, `SUB-ATOM-01`, `SUB-EFF-01`, `SUB-CAP-01`, `SUB-GEN-01`, `SUB-CONST-01`, `SUB-MOD-01` and `SUB-EXCL-01`; `python3 scripts/tir_ref.py verify-dir spec/tir/fixtures` and `python3 scripts/check-docs.py` pass.
+- Decisions touched: none; no row opened, closed or changed.
+- Approval: approver role `maintainer`.
+
 ## [0.0.26] - 2026-12-30
 
 Companion artifact release for the diagnostics schema and the diagnostic code registry. `spec/diagnostics/` publishes the versioned JSON diagnostics schema and the additive-only code registry decided by DR-LDS-D12, covering 52 codes across the five categories; no grammar production, terminal, keyword, punctuation token, canonical rule, conformance suite, golden corpus text or hash changed, and no decision row changed.

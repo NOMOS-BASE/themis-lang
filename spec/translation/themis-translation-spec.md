@@ -1,7 +1,7 @@
 # Themis Translation Specification
 
 **Document ID:** THEMIS-TRANSLATION-SPEC-001
-**Version:** 0.0.26
+**Version:** 0.0.27
 **Status:** Normative translator and human-review baseline
 **Date:** 29 December 2026
 **Authority:** Human-facing semantic projections and review reports
@@ -526,3 +526,4 @@ The following items remain OPEN and do not alter the normative rules above:
 - 0.0.24 — 30 December 2026: PATCH: version header aligned to the 0.0.24 release set; no content change (SYN-NESTING-DEPTH diagnostic template recorded in the grammar artifact diagnostics registry).
 - 0.0.25 — 30 December 2026: PATCH: version header aligned to the 0.0.25 release set; no content change (canonical format prose errata in the grammar artifact).
 - 0.0.26 — 30 December 2026: PATCH: version header aligned to the 0.0.26 release set; no content change (diagnostics schema and code registry companion artifact published under `spec/diagnostics/`, record DR-LDS-D12).
+- 0.0.27 — 30 December 2026: PATCH: version header aligned to the 0.0.27 release set; no content change (TIR schema companion artifact published under `spec/tir/` at schema version 0.0.2 and canonical form version 0.0.2, THEMIS-TIR-SCHEMA-001).

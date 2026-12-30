@@ -1,10 +1,58 @@
 {
+  "tir_schema_version": "0.0.2",
+  "canonical_form_version": "0.0.2",
+  "source_revision": "fixture:tir-01",
   "module": {
     "module_id": "m.themis.fixture.hello",
     "generation_id": "gen-0001",
+    "module_name": "hello",
+    "aliasing": "tree_borrows",
     "export_table": {
-      "schema_version": "0.0.1",
+      "schema_version": "0.0.2",
       "exports": []
+    },
+    "declarations": [
+      {
+        "kind": "fn",
+        "symbol_id": "sym.hello.main",
+        "name": "main",
+        "function_id": "f0"
+      }
+    ],
+    "metadata": {
+      "compile_time_budgets": {
+        "recursion_depth": {
+          "limit": 128,
+          "source": "default"
+        },
+        "type_length": {
+          "limit": 1048576,
+          "source": "default"
+        },
+        "const_eval_fuel": {
+          "limit": 1000000,
+          "source": "default"
+        }
+      },
+      "monomorphization_caps": {
+        "instantiation_depth": {
+          "limit": 128,
+          "source": "default"
+        },
+        "specializations_per_item": {
+          "limit": 1024,
+          "source": "default"
+        },
+        "code_size_bytes": {
+          "limit": 67108864,
+          "source": "default"
+        },
+        "build_time_seconds": {
+          "limit": 300,
+          "source": "default"
+        }
+      },
+      "specializations": []
     },
     "functions": [
       {
@@ -84,11 +132,10 @@
         "coverage": {
           "effects": "absent",
           "capabilities": "absent"
-        }
+        },
+        "effects": [],
+        "generic_params": []
       }
     ]
-  },
-  "tir_schema_version": "0.0.1",
-  "source_revision": "fixture:tir-01",
-  "canonical_form_version": "0.0.1"
+  }
 }
