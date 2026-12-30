@@ -77,7 +77,7 @@ fn document_json_mode_valid_prints_ok_true_empty_diagnostics_and_digest() {
         "unexpected json: {}",
         trimmed
     );
-    assert!(trimmed.contains("\"ok\":true,\"schema_version\":\"1.1\"}"));
+    assert!(trimmed.contains("\"ok\":true,\"schema_version\":\"1.2\"}"));
     let parsed = themis_tir::parse_json_strict(trimmed.as_bytes()).expect("JSON parses");
     let map = parsed.as_object().expect("object");
     assert_eq!(
@@ -95,7 +95,7 @@ fn document_json_mode_valid_prints_ok_true_empty_diagnostics_and_digest() {
     assert_eq!(map.get("ok").and_then(|v| v.as_bool()), Some(true));
     assert_eq!(
         map.get("schema_version").and_then(|v| v.as_str()),
-        Some("1.1")
+        Some("1.2")
     );
     assert!(map.get("digest").and_then(|v| v.as_object()).is_some());
 }
@@ -123,10 +123,10 @@ fn document_json_mode_negative_prints_schema_1_1_tir_diagnostic() {
         );
         assert!(trimmed.contains("\"category\":\"tir\",\"code\":\""));
         assert!(trimmed.contains(&format!("\"code\":\"{}\"", code)));
-        assert!(trimmed.contains("\"schema_version\":\"1.1\""));
+        assert!(trimmed.contains("\"schema_version\":\"1.2\""));
         assert!(trimmed.contains("\"severity\":\"error\""));
         assert!(trimmed.contains("\"rendered\":\"line 1:1: "));
-        assert!(trimmed.ends_with("\"ok\":false,\"schema_version\":\"1.1\"}"));
+        assert!(trimmed.ends_with("\"ok\":false,\"schema_version\":\"1.2\"}"));
         assert!(!trimmed.contains("\"digest\""));
         let parsed = themis_tir::parse_json_strict(trimmed.as_bytes()).expect("JSON parses");
         let map = parsed.as_object().expect("object");
@@ -150,7 +150,7 @@ fn document_json_mode_negative_prints_schema_1_1_tir_diagnostic() {
         );
         assert_eq!(
             diagnostic.get("schema_version").and_then(|v| v.as_str()),
-            Some("1.1")
+            Some("1.2")
         );
         assert_eq!(
             diagnostic.get("severity").and_then(|v| v.as_str()),

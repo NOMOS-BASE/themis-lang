@@ -145,7 +145,7 @@ fn differential_record_is_deterministic_and_canonical() {
     ));
     assert!(first.contains("\"ruleset\":\"themis-verify.obligations.v1\""));
     assert!(first.contains("\"ruleset_version\":\"0.0.1\""));
-    assert!(first.contains("\"schema_version\":\"1.1\""));
+    assert!(first.contains("\"schema_version\":\"1.2\""));
     assert!(first.contains("\"tir_schema_version\":\"0.0.5\""));
     assert!(first.contains("\"verifier\":\"pass\"}"));
     assert!(!first.contains('\n'));
@@ -165,7 +165,7 @@ fn failed_report_carries_a_registered_schema_1_1_diagnostic() {
         assert_eq!(report.diagnostics.len(), 1, "{}", name);
         let diagnostic = &report.diagnostics[0];
         assert_eq!(diagnostic.code.as_str(), code, "{}", name);
-        assert_eq!(diagnostic.schema_version, "1.1");
+        assert_eq!(diagnostic.schema_version, "1.2");
         assert_eq!(diagnostic.category, themis_diag::Category::Tir);
         assert_eq!(diagnostic.severity, themis_diag::Severity::Error);
         assert_eq!(diagnostic.span.file, "");
@@ -206,7 +206,7 @@ fn differential_record_fail_json_carries_diagnostics_and_schema_1_1() {
     let map = parsed.as_object().expect("record object");
     assert_eq!(
         map.get("schema_version").and_then(|v| v.as_str()),
-        Some("1.1")
+        Some("1.2")
     );
     assert_eq!(
         map.get("tir_schema_version").and_then(|v| v.as_str()),
@@ -232,7 +232,7 @@ fn differential_record_fail_json_carries_diagnostics_and_schema_1_1() {
     );
     assert_eq!(
         diagnostic.get("schema_version").and_then(|v| v.as_str()),
-        Some("1.1")
+        Some("1.2")
     );
     let span = diagnostic
         .get("span")
