@@ -11,6 +11,10 @@ path = "src/lib.rs"
 name = "themis-lower"
 path = "src/bin/themis_lower.rs"
 
+[[bin]]
+name = "themis-print"
+path = "src/bin/themis_print.rs"
+
 [dependencies]
 themis-parser = { path = "../parser" }
 themis-tir = { path = "../tir" }

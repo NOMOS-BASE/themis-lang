@@ -8,7 +8,10 @@
 //! Lowering rules and the CFG-shape table are documented in README.md.
 
 mod lower;
+pub mod print;
 mod types;
+
+pub use print::tir_to_ans;
 
 use themis_parser::{canonical_text, parse_module, Diagnostic, Module};
 use themis_tir::{

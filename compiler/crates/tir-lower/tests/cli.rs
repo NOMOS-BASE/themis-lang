@@ -139,3 +139,113 @@ fn cli_usage_errors_exit_two() {
     let output = run_lower(&["/nonexistent/themis/file.themis"]);
     assert_eq!(output.status.code(), Some(2));
 }
+
+fn run_print(args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_themis-print"))
+        .args(args)
+        .output()
+        .expect("themis-print runs")
+}
+
+#[test]
+fn cli_print_round_trips_to_same_tir_digest() {
+    let input = temp_file("print-sample.themis");
+    fs::write(&input, source(SAMPLE)).expect("write input");
+    let source_path = input.to_str().unwrap();
+    let lowered = run_lower(&["--json", "--source-revision", "cli:print", source_path]);
+    assert_eq!(lowered.status.code(), Some(0));
+    let tir_path = temp_file("print-sample.tir.json");
+    fs::write(&tir_path, &lowered.stdout).expect("write tir");
+
+    let printed = run_print(&[tir_path.to_str().unwrap()]);
+    assert_eq!(printed.status.code(), Some(0));
+    assert!(printed.stderr.is_empty());
+    let printed_text = String::from_utf8(printed.stdout).expect("utf8");
+    assert!(printed_text.ends_with('\n'));
+    let parsed = themis_parser::parse_module(printed_text.as_bytes(), "printed.themis");
+    assert!(parsed.ok, "diagnostics: {:?}", parsed.diagnostics);
+    let module = parsed.module.expect("module");
+    assert_eq!(themis_parser::canonical_text(&module), printed_text);
+
+    let printed_path = temp_file("print-sample.printed.themis");
+    fs::write(&printed_path, &printed_text).expect("write printed");
+    let original_hash = run_lower(&["--hash", "--source-revision", "cli:print", source_path]);
+    let printed_hash = run_lower(&[
+        "--hash",
+        "--source-revision",
+        "cli:print",
+        printed_path.to_str().unwrap(),
+    ]);
+    assert_eq!(original_hash.status.code(), Some(0));
+    assert_eq!(printed_hash.status.code(), Some(0));
+    assert_eq!(original_hash.stdout, printed_hash.stdout);
+
+    let stdin_output = Command::new(env!("CARGO_BIN_EXE_themis-print"))
+        .arg("-")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .and_then(|mut child| {
+            use std::io::Write;
+            child
+                .stdin
+                .take()
+                .expect("stdin")
+                .write_all(&lowered.stdout)?;
+            child.wait_with_output()
+        })
+        .expect("stdin print");
+    assert_eq!(stdin_output.status.code(), Some(0));
+    assert_eq!(stdin_output.stdout, printed_text.as_bytes());
+
+    let _ = fs::remove_file(&input);
+    let _ = fs::remove_file(&tir_path);
+    let _ = fs::remove_file(&printed_path);
+}
+
+#[test]
+fn cli_print_rejects_bad_json_and_invalid_tir() {
+    let bad_json = temp_file("print-bad-json.json");
+    fs::write(&bad_json, b"{").expect("write bad json");
+    let output = run_print(&[bad_json.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8(output.stderr).expect("utf8");
+    assert!(
+        stderr.starts_with("themis-print: "),
+        "stderr was: {}",
+        stderr
+    );
+
+    let bad_tir = temp_file("print-bad-tir.json");
+    fs::write(&bad_tir, b"{}").expect("write bad tir");
+    let output = run_print(&[bad_tir.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8(output.stderr).expect("utf8");
+    assert!(
+        stderr.starts_with("themis-print: "),
+        "stderr was: {}",
+        stderr
+    );
+
+    let _ = fs::remove_file(&bad_json);
+    let _ = fs::remove_file(&bad_tir);
+}
+
+#[test]
+fn cli_print_usage_errors_exit_two() {
+    let output = run_print(&[]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stdout.is_empty());
+    let output = run_print(&["--definitely-not-a-flag"]);
+    assert_eq!(output.status.code(), Some(2));
+    let output = run_print(&["/nonexistent/themis/document.json"]);
+    assert_eq!(output.status.code(), Some(2));
+    let help = run_print(&["--help"]);
+    assert_eq!(help.status.code(), Some(0));
+    assert!(String::from_utf8(help.stdout)
+        .expect("utf8")
+        .contains("usage: themis-print"));
+}

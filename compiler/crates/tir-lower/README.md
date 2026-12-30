@@ -145,3 +145,88 @@ functions) or `variant` (variant construction); `dispatch` -> `dispatch`.
 - Equality `binop` on `Bytes`/`Unit` is accepted by the type checker but absent
   from the TIR `binop` closed set, so it fails with an internal lowering error.
 - A module without any function cannot satisfy `module.functions` non-empty.
+
+## Printer (TIR -> ANS)
+
+`themis-print [FILE|-]` reads a canonical TIR v0.0.2 JSON document from `FILE`
+or stdin (`-`), parses it with `themis_tir::parse_json_strict`, validates it
+with `themis_tir::validate_document`, and prints canonical ANS source to stdout.
+
+- Exit 0: the document is valid and printable; stdout is canonical ANS source
+  ending with exactly one LF.
+- Exit 1: invalid JSON, invalid TIR document, or an unprintable/unreconstructable
+  document; stderr is `themis-print: <message>` and stdout is empty.
+- Exit 2: usage error (missing/extra argument, unknown option) or unreadable
+  input file; stderr has the message and the usage line.
+- `-h` / `--help` prints `usage: themis-print [FILE|-]` and exits 0.
+
+The library API is `themis_tir_lower::tir_to_ans(&Value) -> Result<String, String>`.
+It validates the document, reconstructs the source, checks that the result
+parses, and returns `themis_parser::canonical_text` of the parsed module (so
+`canonical_text(&parse_module(printed)) == printed`). Every reconstruction
+failure after validation starts with `unrecognized TIR shape: `; invalid
+documents return an `invalid TIR document ...` error from validation first.
+
+Reconstruction inverts the shapes documented above:
+
+- Module header from `module_name`, `module_id`, `generation_id`, `aliasing`.
+- Declarations in document order: `record`, `enum`, `trait`, `impl` (with the
+  following method `fn` declarations grouped into its body), `capability`,
+  `grant`, `const`, `fn`. Export table entries wrap the matching `fn`,
+  `capability`, or `const` declaration as `export version N ...`; export table
+  order must match declaration order.
+- Functions: `let` instructions become `let name: T = expr` statements (or
+  `let mut name: T = expr` when the same name is bound more than once in the
+  function, i.e. reassigned; a repeated binding of the same name in the same
+  scope, or a type-preserving binding used by the enclosing region, becomes
+  `name = expr`); `const`,
+  `binop`, `unary`, `call`, `dispatch`, `field`, `tuple`, `record_literal`,
+  `array_literal`, `variant`, `const_ref`, `borrow`, `atomic`, `move`,
+  `load_atomic`, `store_atomic`, and `cas` become expressions inlined at their
+  use sites; `cond_br` becomes `if cond then a else b`; `switch` becomes
+  `match scrutinee { pat -> body, ... }` (variant arms print their
+  `payload_count` positions, literal arms print literals, `wildcard` prints
+  `_`, `ident` prints its name, and `default` prints `_` only when no catch-all
+  arm exists); `scope` and `region_alloc` regions become `scope NAME do ... end`
+  and `region NAME alloc ALLOC do ... end`; `unsupported_construct` emits its
+  `source_text` as a statement. The join block parameter of an `if`/`match` is
+  replaced by the structured expression at its use site. Parentheses are
+  emitted only where precedence requires them (binary operator precedence
+  `or` < `and` < comparison < `add`/`sub` < `mul`/`div`/`rem` < unary <
+  field/call < atom), so a canonical input without redundant parentheses
+  round-trips byte-identically.
+- Synthesized names: function parameters are `p0..p{n-1}` (skipping any name
+  already present in the module); variant payload binders are `w0..` per arm
+  (skipping existing names). Let names come from the TIR `let` instruction
+  names; match `ident` binder names come from the switch arm value.
+
+Round-trip guarantee: for a document produced by `themis-tir-lower`, printing
+it and re-lowering the printed source with the same `source_revision` yields
+byte-identical `tir_json`, the same `tir_hash` digest and the same declaration
+and function symbol ids. The type checker accepts the printed source.
+Build-profile budget/cap metadata is not present in ANS source, so a document
+lowered with a non-default profile must be re-lowered with the same profile.
+For a canonical source that already uses the synthesized names below and no
+redundant parentheses or unnecessary `let mut`, `tir_to_ans` is the identity
+on canonical text.
+
+Deliberate limitations:
+
+- Named record types are structural in TIR: a `record NAME { ... }` annotation
+  is printed as its structural type `record { ... }`, which is type-equal and
+  re-lowers to the same TIR.
+- Blocks ending in `unreachable` that carry instructions, dead/unvisited blocks,
+  reports of `loop_body`/`branch` regions, and `control-flow` shapes not listed
+  above are rejected with an error; an empty trailing continuation block after a
+  `scope`/`region` whose body already returned is printed as an empty tail.
+- Field-path assignment (`base.field = e`) lowers to a type-changing `let`; the
+  printer rejects it because no valid canonical ANS assignment reproduces that
+  shape.
+- Record patterns lower to a wildcard arm plus field instructions; nested
+  variant payload patterns are rejected. Matches containing a `default` arm are
+  printed with `_`, which cannot reproduce the original `default` edge.
+- Function parameter names, parameter modifiers (`move`, `allocator`, `grant`),
+  match payload binder names, `let mut`, and comments are not stored in TIR and
+  are not preserved.
+- A document without any functions, with non-`tree_borrows` aliasing, or with
+  export table ordering inconsistent with declarations is rejected.

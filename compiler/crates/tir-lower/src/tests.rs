@@ -2,10 +2,10 @@
 
 use std::collections::HashSet;
 
-use themis_parser::{collect_symbols, parse_module, SymbolKind};
+use themis_parser::{canonical_text, collect_symbols, parse_module, SymbolKind};
 use themis_tir::{parse_json_strict, validate_document, Value};
 
-use crate::{lower_source, LowerOutcome};
+use crate::{lower_source, tir_to_ans, LowerOutcome};
 
 fn module(items: &str) -> String {
     format!(
@@ -692,4 +692,428 @@ fn check_failure_passes_diagnostics_through_without_tir() {
         .diagnostics
         .iter()
         .any(|d| d.code.starts_with("TYP-")));
+}
+
+fn assert_round_trip(items: &str) -> String {
+    let source = module(items);
+    let original = lower_source("test.themis", &source, Some("test:roundtrip"));
+    assert!(
+        original.ok,
+        "original lowering failed: internal={:?} diagnostics={:?}",
+        original.internal_error,
+        original
+            .diagnostics
+            .iter()
+            .map(|d| d.rendered.clone())
+            .collect::<Vec<_>>()
+    );
+    let document = original.tir.as_ref().expect("tir document");
+    let printed = match tir_to_ans(document) {
+        Ok(text) => text,
+        Err(message) => panic!("print failed: {}", message),
+    };
+    assert!(printed.ends_with('\n'));
+    assert!(!printed.ends_with("\n\n"));
+    let parsed = parse_module(printed.as_bytes(), "printed.themis");
+    assert!(
+        parsed.ok,
+        "printed source did not parse: {:?}\nsource:\n{}",
+        parsed
+            .diagnostics
+            .iter()
+            .map(|d| d.rendered.clone())
+            .collect::<Vec<_>>(),
+        printed
+    );
+    let parsed_module = parsed.module.expect("parsed module");
+    assert_eq!(canonical_text(&parsed_module), printed);
+
+    let again = lower_source("printed.themis", &printed, Some("test:roundtrip"));
+    assert!(
+        again.ok,
+        "re-lowering printed source failed: internal={:?} diagnostics={:?}\nprinted:\n{}",
+        again.internal_error,
+        again
+            .diagnostics
+            .iter()
+            .map(|d| d.rendered.clone())
+            .collect::<Vec<_>>(),
+        printed
+    );
+    assert_eq!(original.tir_json, again.tir_json, "printed:\n{}", printed);
+    assert_eq!(original.digest, again.digest, "printed:\n{}", printed);
+    let symbol_ids = |outcome: &LowerOutcome| -> Vec<String> {
+        let document = outcome.tir.as_ref().expect("tir document");
+        let mut ids = Vec::new();
+        for decl in document
+            .get("module")
+            .and_then(|m| m.get("declarations"))
+            .and_then(Value::as_array)
+            .expect("declarations")
+        {
+            ids.push(
+                decl.get("symbol_id")
+                    .and_then(Value::as_str)
+                    .expect("declaration symbol_id")
+                    .to_string(),
+            );
+        }
+        for function in functions(document) {
+            ids.push(
+                function
+                    .get("symbol_id")
+                    .and_then(Value::as_str)
+                    .expect("function symbol_id")
+                    .to_string(),
+            );
+        }
+        ids
+    };
+    assert_eq!(symbol_ids(&original), symbol_ids(&again));
+    printed
+}
+
+fn assert_canonical_round_trip(source: &str) -> String {
+    let original = lower_source("test.themis", source, Some("test:roundtrip"));
+    assert!(
+        original.ok,
+        "lowering failed: internal={:?} diagnostics={:?}",
+        original.internal_error,
+        original
+            .diagnostics
+            .iter()
+            .map(|d| d.rendered.clone())
+            .collect::<Vec<_>>()
+    );
+    let printed = tir_to_ans(original.tir.as_ref().expect("tir"))
+        .unwrap_or_else(|message| panic!("print failed: {}", message));
+    assert_eq!(
+        printed, source,
+        "printed source drifted from canonical input"
+    );
+    let again = lower_source("printed.themis", &printed, Some("test:roundtrip"));
+    assert!(
+        again.ok,
+        "re-lowering printed source failed: {:?}",
+        again.diagnostics
+    );
+    assert_eq!(original.tir_json, again.tir_json);
+    assert_eq!(original.digest, again.digest);
+    printed
+}
+
+#[test]
+fn printer_round_trip_records_and_fields() {
+    let printed = assert_round_trip(
+        r#"  record point { x: Int, y: Int }
+  fn f (p: point) -> Int effects none do
+    let q: point = { x: 1, y: 2 }
+    let a: Int = q.x
+    ret a add p.y
+  end"#,
+    );
+    assert!(printed.contains("record point"));
+    assert!(printed.contains("record { x: Int, y: Int }"));
+    assert!(!printed.contains("let mut"));
+}
+
+#[test]
+fn printer_round_trip_enum_match_payload_and_literal_arms() {
+    let printed = assert_round_trip(
+        r#"  enum opt { empty, full(Int) }
+  fn choose (o: opt) -> Int effects none do
+    ret match o { empty -> 0, full(v) -> v add 1 }
+  end
+  fn classify (n: Int) -> Int effects none do
+    ret match n { 0 -> 10, 1 -> 20, other -> other }
+  end"#,
+    );
+    assert!(printed.contains("match"));
+    assert!(printed.contains("full(w0)"));
+}
+
+#[test]
+fn printer_round_trip_if_and_assignment() {
+    let printed = assert_round_trip(
+        r#"  fn f (x: Int) -> Int effects none do
+    let mut y: Int = if x lt 0 then 0 else x
+    y = y add 1
+    ret y
+  end"#,
+    );
+    assert!(printed.contains("let mut y: Int = if p0 lt 0 then 0 else p0"));
+    assert!(printed.contains("y = y add 1"));
+}
+
+#[test]
+fn printer_round_trip_const_and_generic_call() {
+    let printed = assert_round_trip(
+        r#"  const k: Int = 21 budget 100
+  fn identity[t] (x: t) -> t effects none do
+    ret x
+  end
+  fn main () -> Int effects none do
+    let a: Int = identity(k add k)
+    ret a add k
+  end"#,
+    );
+    assert!(printed.contains("const k: Int = 21 budget 100"));
+    assert!(printed.contains("identity("));
+}
+
+#[test]
+fn printer_round_trip_scope_and_region_alloc() {
+    let printed = assert_round_trip(
+        r#"  fn f (allocator heap: Allocator) -> Int effects state do
+    scope s do
+      let z: Int = 1
+    end
+    region rr alloc heap do
+      let q: Int = 2
+    end
+    ret 3
+  end"#,
+    );
+    assert!(printed.contains("scope s do"));
+    assert!(printed.contains("region rr alloc heap do"));
+}
+
+#[test]
+fn printer_round_trip_load_unload() {
+    let printed = assert_round_trip(
+        r#"  fn f () -> Unit effects io do
+    load "themis.ext.mod"
+    unload ext_mod
+    ret unit
+  end"#,
+    );
+    assert!(printed.contains("load \"themis.ext.mod\""));
+    assert!(printed.contains("unload ext_mod"));
+}
+
+#[test]
+fn printer_round_trip_atomics_and_borrow() {
+    let printed = assert_round_trip(
+        r#"  fn f (cell: atomic Int, tok: linear Int, allocator heap: Allocator) -> Int effects state do
+    store seq cell 1
+    let old: Int = load seq cell
+    let ok: Bool = cas seq cell old 2
+    let a: atomic Int = atomic(old add 1)
+    region rr alloc heap do
+      let p: Int = 2
+      let b: borrow rr Int = borrow rr p
+      ret 1
+    end
+  end"#,
+    );
+    assert!(printed.contains("store seq"));
+    assert!(printed.contains("cas seq"));
+}
+
+#[test]
+fn printer_round_trip_tuple_and_array() {
+    let printed = assert_round_trip(
+        r#"  fn f () -> (Int, Bool) effects none do
+    let t: (Int, Bool) = (1, true)
+    let xs: array Int 3 = array(1, 2, 3)
+    ret t
+  end"#,
+    );
+    assert!(printed.contains("array (1, 2, 3)"));
+}
+
+#[test]
+fn printer_round_trip_declarations_and_export_dispatch() {
+    let printed = assert_round_trip(
+        r#"  record boxed { v: Int }
+  enum kind { a, b }
+  capability cap_a
+  grant cap_a at boundary edge
+  const lim: Int = 5 budget 10
+  trait show do
+    fn render (x: Int) -> Int effects none
+  end
+  impl show for Int do
+    fn render (x: Int) -> Int effects none do
+      ret x
+    end
+  end
+  export version 2 fn pub_fn (n: Int) -> Int effects none do
+    ret n add lim
+  end
+  export version 1 capability cap_c
+  export version 3 const k: Int = 7 budget 10
+  fn caller () -> Int effects none do
+    ret dispatch pub_fn(4)
+  end"#,
+    );
+    assert!(printed.contains("export version 2 fn pub_fn"));
+    assert!(printed.contains("export version 1 capability cap_c"));
+    assert!(printed.contains("dispatch pub_fn(4)"));
+    assert!(printed.contains("impl show for Int do"));
+}
+
+#[test]
+fn printer_round_trip_primitives_binops_not_and_move() {
+    let printed = assert_round_trip(
+        r#"  fn f (p0: Int, p1: Float, p2: Bool, p3: Text) -> Bool effects none do
+    let sum: Int = p0 add p0 mul 2
+    let diff: Int = p0 add 1 sub p0
+    let ratio: Float = p1 add 1.5
+    let flag: Bool = not (p0 lt 5)
+    let moved: Int = move sum
+    let txt: Bool = p3 eq "hi"
+    ret flag and txt and p2
+  end"#,
+    );
+    assert!(printed.contains("not (p0 lt 5)"));
+    assert!(printed.contains("p0 add p0 mul 2"));
+    assert!(printed.contains("p0 add 1 sub p0"));
+    assert!(printed.contains("move sum"));
+}
+
+#[test]
+fn printer_round_trip_canonical_text_identity() {
+    let source = r#"module t id "themis.test.lower" generation 1 aliasing tree_borrows do
+  enum opt { empty, full(Int) }
+  fn identity [t] (p0: t) -> t effects none do
+    ret p0
+  end
+  fn pick (p0: opt, p1: Int) -> Int effects none do
+    let a: Int = if p1 lt 0 then 0 else p1
+    let b: Int = identity(a)
+    let mut c: Int = b
+    c = c add 1
+    ret match p0 { empty -> c, full(w0) -> w0 add c }
+  end
+end
+"#;
+    assert_canonical_round_trip(source);
+}
+
+#[test]
+fn printer_round_trip_canonical_text_bool_text_and_wildcard() {
+    let source = r#"module t id "themis.test.lower" generation 1 aliasing tree_borrows do
+  fn classify (p0: Bool, p1: Text) -> Int effects none do
+    let a: Int = match p0 { true -> 1, false -> 2 }
+    ret match p1 { "x" -> a, "y" -> 0, _ -> 3 }
+  end
+end
+"#;
+    assert_canonical_round_trip(source);
+}
+
+fn find_cond_br_then_target(value: &Value) -> Option<String> {
+    match value {
+        Value::Object(map) => {
+            if map.get("kind").and_then(Value::as_str) == Some("cond_br") {
+                return map
+                    .get("then")
+                    .and_then(|edge| edge.get("target"))
+                    .and_then(Value::as_str)
+                    .map(str::to_string);
+            }
+            for child in map.values() {
+                if let Some(found) = find_cond_br_then_target(child) {
+                    return Some(found);
+                }
+            }
+            None
+        }
+        Value::Array(items) => {
+            for child in items {
+                if let Some(found) = find_cond_br_then_target(child) {
+                    return Some(found);
+                }
+            }
+            None
+        }
+        _ => None,
+    }
+}
+
+fn replace_block_terminator_with_return(value: &mut Value, block_id: &str) -> bool {
+    match value {
+        Value::Object(map) => {
+            if map.get("id").and_then(Value::as_str) == Some(block_id) {
+                if let Some(terminator) = map.get("terminator").cloned() {
+                    if terminator.get("kind").and_then(Value::as_str) == Some("br") {
+                        let argument = terminator
+                            .get("args")
+                            .and_then(Value::as_array)
+                            .and_then(|args| args.first())
+                            .cloned()
+                            .expect("branch result argument");
+                        let mut replacement = std::collections::BTreeMap::new();
+                        replacement.insert("kind".to_string(), Value::String("return".to_string()));
+                        replacement.insert("value".to_string(), argument);
+                        map.insert("terminator".to_string(), Value::Object(replacement));
+                        return true;
+                    }
+                }
+            }
+            for child in map.values_mut() {
+                if replace_block_terminator_with_return(child, block_id) {
+                    return true;
+                }
+            }
+            false
+        }
+        Value::Array(items) => {
+            for child in items {
+                if replace_block_terminator_with_return(child, block_id) {
+                    return true;
+                }
+            }
+            false
+        }
+        _ => false,
+    }
+}
+
+#[test]
+fn tir_to_ans_rejects_unrecognized_valid_tir_shape() {
+    let outcome = assert_ok(
+        r#"  fn f (p0: Int) -> Int effects none do
+    ret if p0 lt 0 then 10 else 20
+  end"#,
+    );
+    let mut document = outcome.tir.expect("tir document");
+    let then_target = find_cond_br_then_target(&document).expect("cond_br then target");
+    assert!(
+        replace_block_terminator_with_return(&mut document, &then_target),
+        "mutated branch block"
+    );
+    let errors = validate_document(&document);
+    assert!(
+        errors.is_empty(),
+        "mutated document must stay valid: {:?}",
+        errors
+    );
+    let error = tir_to_ans(&document).expect_err("foreign CFG shape must be rejected");
+    assert!(
+        error.starts_with("unrecognized TIR shape: "),
+        "unexpected error: {}",
+        error
+    );
+}
+
+#[test]
+fn canonical_text_does_not_depend_on_spans() {
+    let source = "module m id \"m\" generation 1 aliasing tree_borrows do\n  fn f () -> Int effects none do\n    ret 1\n  end\nend\n";
+    let parsed = parse_module(source.as_bytes(), "a.themis");
+    assert!(parsed.ok, "parse diagnostics: {:?}", parsed.diagnostics);
+    let mut module = parsed.module.expect("module");
+    let expected = canonical_text(&module);
+    module.span.file = "<tir>".to_string();
+    module.span.start_byte = 0;
+    module.span.start_line = 0;
+    module.name.span.file = "<other>".to_string();
+    module.id.span.end_col = 99;
+    if let themis_parser::Item::Fn(function) = &mut module.items[0] {
+        function.span.file = "<tir>".to_string();
+        function.span.end_byte = 77;
+        function.name.span.start_col = 5;
+    }
+    assert_eq!(canonical_text(&module), expected);
 }
