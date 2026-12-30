@@ -1,14 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Conversion between the type checker `Ty` model and TIR v0.0.2 type objects,
+//! Conversion between the type checker `Ty` model and TIR v0.0.3 type objects,
 //! plus the canonical type-text rendering of TIR schema section 1.10 and a
 //! parser for the `themis-typeck::type_text` grammar used to recover concrete
 //! specialization type arguments from the T4 specialization records.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use themis_tir::Value;
 use themis_typeck::{Prim, Ty};
+
+/// Record type alias recorded by the type checker at a source type span.
+#[derive(Debug, Clone)]
+pub struct RecordAlias {
+    pub name: String,
+    pub type_args: Vec<Ty>,
+}
+
+/// Source-span index of concrete record alias instantiations.
+pub type InstIndex = HashMap<(u64, u64), RecordAlias>;
 
 fn object(pairs: Vec<(&str, Value)>) -> Value {
     let mut map = BTreeMap::new();
@@ -113,6 +123,170 @@ pub fn ty_to_tir(ty: &Ty) -> Result<Value, String> {
         ])),
         Ty::Var(_) => Err("unresolved fresh type variable reached TIR lowering".to_string()),
         Ty::Error => Err("type-checker error type reached TIR lowering".to_string()),
+    }
+}
+
+/// Convert `ty` to a TIR type object, preserving record aliases (and nested
+/// aliases) from the paired AST type annotation. Inferred or unpaired
+/// positions fall back to the structural `ty_to_tir`.
+pub fn ty_to_tir_annotated(
+    ty: &Ty,
+    ast: &themis_parser::Type,
+    insts: &InstIndex,
+) -> Result<Value, String> {
+    use themis_parser::Type as Ast;
+    match ast {
+        Ast::Named { name, args, span } => match ty {
+            Ty::Record(fields) => {
+                if let Some(alias) = insts.get(&(span.start_byte, span.end_byte)) {
+                    if alias.name == name.name {
+                        let mut out_args = Vec::new();
+                        for (index, arg_ty) in alias.type_args.iter().enumerate() {
+                            let converted = match args.get(index) {
+                                Some(ast_arg) => ty_to_tir_annotated(arg_ty, ast_arg, insts)?,
+                                None => ty_to_tir(arg_ty)?,
+                            };
+                            out_args.push(converted);
+                        }
+                        let mut out_fields = Vec::new();
+                        for (field_name, field_ty) in fields {
+                            out_fields.push(object(vec![
+                                ("name", string(field_name)),
+                                ("type", ty_to_tir(field_ty)?),
+                            ]));
+                        }
+                        return Ok(object(vec![
+                            ("kind", string("record")),
+                            ("name", string(&name.name)),
+                            ("args", Value::Array(out_args)),
+                            ("fields", Value::Array(out_fields)),
+                        ]));
+                    }
+                }
+                ty_to_tir(ty)
+            }
+            Ty::Enum {
+                name: ty_name,
+                args: ty_args,
+            } if ty_name == &name.name => {
+                let mut out_args = Vec::new();
+                for (index, ty_arg) in ty_args.iter().enumerate() {
+                    let converted = match args.get(index) {
+                        Some(ast_arg) => ty_to_tir_annotated(ty_arg, ast_arg, insts)?,
+                        None => ty_to_tir(ty_arg)?,
+                    };
+                    out_args.push(converted);
+                }
+                Ok(object(vec![
+                    ("kind", string("enum")),
+                    ("name", string(ty_name)),
+                    ("args", Value::Array(out_args)),
+                ]))
+            }
+            _ => ty_to_tir(ty),
+        },
+        Ast::Record {
+            fields: ast_fields, ..
+        } => match ty {
+            Ty::Record(fields) => {
+                let mut out_fields = Vec::new();
+                for (field_name, field_ty) in fields {
+                    let converted = match ast_fields
+                        .iter()
+                        .find(|candidate| candidate.name.name == *field_name)
+                    {
+                        Some(ast_field) => ty_to_tir_annotated(field_ty, &ast_field.ty, insts)?,
+                        None => ty_to_tir(field_ty)?,
+                    };
+                    out_fields.push(object(vec![
+                        ("name", string(field_name)),
+                        ("type", converted),
+                    ]));
+                }
+                Ok(object(vec![
+                    ("kind", string("record")),
+                    ("fields", Value::Array(out_fields)),
+                ]))
+            }
+            _ => ty_to_tir(ty),
+        },
+        Ast::Tuple { elems, .. } => match ty {
+            Ty::Tuple(elements) if elements.len() == elems.len() => {
+                let mut out = Vec::new();
+                for (element, ast_element) in elements.iter().zip(elems.iter()) {
+                    out.push(ty_to_tir_annotated(element, ast_element, insts)?);
+                }
+                Ok(object(vec![
+                    ("kind", string("tuple")),
+                    ("elements", Value::Array(out)),
+                ]))
+            }
+            _ => ty_to_tir(ty),
+        },
+        Ast::Array { elem, .. } => match ty {
+            Ty::Array(element, size) => {
+                let size = i64::try_from(*size)
+                    .map_err(|_| "array size exceeds the TIR i64 range".to_string())?;
+                Ok(object(vec![
+                    ("kind", string("array")),
+                    ("element", ty_to_tir_annotated(element, elem, insts)?),
+                    ("size", Value::Int(size)),
+                ]))
+            }
+            _ => ty_to_tir(ty),
+        },
+        Ast::Slice { elem, .. } => match ty {
+            Ty::Slice(element) => Ok(object(vec![
+                ("kind", string("slice")),
+                ("element", ty_to_tir_annotated(element, elem, insts)?),
+            ])),
+            _ => ty_to_tir(ty),
+        },
+        Ast::Linear { inner, .. } => match ty {
+            Ty::Linear(element) => Ok(object(vec![
+                ("kind", string("linear")),
+                ("element", ty_to_tir_annotated(element, inner, insts)?),
+            ])),
+            _ => ty_to_tir(ty),
+        },
+        Ast::Atomic { inner, .. } => match ty {
+            Ty::Atomic(element) => Ok(object(vec![
+                ("kind", string("atomic")),
+                ("element", ty_to_tir_annotated(element, inner, insts)?),
+            ])),
+            _ => ty_to_tir(ty),
+        },
+        Ast::Borrow { target, .. } => match ty {
+            Ty::Borrow {
+                region,
+                mutable,
+                target: ty_target,
+            } => Ok(object(vec![
+                ("kind", string("borrow")),
+                ("region", string(region)),
+                ("mutable", Value::Bool(*mutable)),
+                ("target", ty_to_tir_annotated(ty_target, target, insts)?),
+            ])),
+            _ => ty_to_tir(ty),
+        },
+        Ast::Fn { params, ret, .. } => match ty {
+            Ty::Fn {
+                params: ty_params,
+                ret: ty_ret,
+            } if ty_params.len() == params.len() => {
+                let mut out = Vec::new();
+                for (param, ast_param) in ty_params.iter().zip(params.iter()) {
+                    out.push(ty_to_tir_annotated(param, ast_param, insts)?);
+                }
+                Ok(object(vec![
+                    ("kind", string("fn")),
+                    ("params", Value::Array(out)),
+                    ("result", ty_to_tir_annotated(ty_ret, ret, insts)?),
+                ]))
+            }
+            _ => ty_to_tir(ty),
+        },
+        Ast::Prim { .. } => ty_to_tir(ty),
     }
 }
 

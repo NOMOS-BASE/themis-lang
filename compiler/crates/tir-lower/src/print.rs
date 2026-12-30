@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! TIR v0.0.2 to canonical ANS source printer.
+//! TIR v0.0.3 to canonical ANS source printer.
 //!
 //! Inverts the CFG and expression shapes emitted by `lower.rs`. The printed
 //! text is canonicalized with `themis_parser::canonical_text` and parses back
@@ -20,7 +20,7 @@ fn unrecognized(message: String) -> String {
     }
 }
 
-/// Print a TIR v0.0.2 document as canonical ANS source ending in one LF.
+/// Print a TIR v0.0.3 document as canonical ANS source ending in one LF.
 pub fn tir_to_ans(tir: &Value) -> Result<String, String> {
     let document = tir;
     let errors = validate_document(document);
@@ -154,6 +154,19 @@ fn render_type(ty: &Value) -> Result<String, String> {
         "unit" => Ok("Unit".to_string()),
         "allocator" => Ok("Allocator".to_string()),
         "record" => {
+            if ty.get("name").is_some() || ty.get("args").is_some() {
+                let name = str_field(ty, "name", "record type")?;
+                require_ident(&name, "record type alias")?;
+                let args = array_field(ty, "args", "record type")?;
+                if args.is_empty() {
+                    return Ok(name);
+                }
+                let mut parts = Vec::new();
+                for arg in args {
+                    parts.push(render_type(arg)?);
+                }
+                return Ok(format!("{}<{}>", name, parts.join(", ")));
+            }
             let fields = array_field(ty, "fields", "record type")?;
             let mut parts = Vec::new();
             for field in fields {
@@ -334,6 +347,7 @@ struct FunctionData {
     visibility: String,
     signature: Value,
     argument_ids: Vec<String>,
+    argument_names: Vec<String>,
     argument_types: Vec<Value>,
     generic_params: Vec<Value>,
     effects: Vec<String>,
@@ -370,7 +384,7 @@ impl ModuleData {
     fn parse(document: &Value) -> Result<Self, String> {
         object_value(document, "document")?;
         let version = str_field(document, "tir_schema_version", "document")?;
-        if version != "0.0.2" {
+        if version != "0.0.3" {
             return Err(format!("unsupported tir_schema_version {:?}", version));
         }
         let module = object_field(document, "module", "document")?;
@@ -916,9 +930,19 @@ impl FunctionData {
             ));
         }
         let mut argument_ids = Vec::new();
+        let mut argument_names = Vec::new();
         let mut argument_types = Vec::new();
         for (index, argument) in arg_values.iter().enumerate() {
+            object_value(argument, "function argument")?;
             let arg_id = str_field(argument, "id", "function argument")?;
+            let arg_name = str_field(argument, "name", "function argument")?;
+            require_ident(&arg_name, "function argument name")?;
+            if argument_names.iter().any(|name| name == &arg_name) {
+                return Err(format!(
+                    "function {} has duplicate argument name {:?}",
+                    id, arg_name
+                ));
+            }
             let arg_ty = object_field(argument, "type", "function argument")?.clone();
             let param_ty = &sig_params[index];
             if &arg_ty != param_ty {
@@ -928,6 +952,7 @@ impl FunctionData {
                 ));
             }
             argument_ids.push(arg_id);
+            argument_names.push(arg_name);
             argument_types.push(arg_ty);
         }
         let generic_params = array_field(value, "generic_params", "function")?.clone();
@@ -1055,6 +1080,7 @@ impl FunctionData {
             visibility,
             signature,
             argument_ids,
+            argument_names,
             argument_types,
             generic_params,
             effects,
@@ -1161,6 +1187,11 @@ fn instruction_uses(instr: &Value) -> Result<Vec<String>, String> {
             "scrutinee",
             "variant_payload instruction",
         )?),
+        "scrutinee_field" => out.push(str_field(
+            instr,
+            "scrutinee",
+            "scrutinee_field instruction",
+        )?),
         other => return Err(format!("unknown instruction kind {:?}", other)),
     }
     Ok(out)
@@ -1242,6 +1273,7 @@ struct FunctionPrinter<'a> {
     use_regions: HashMap<String, HashSet<usize>>,
     consumed_instrs: HashSet<String>,
     visited_blocks: HashSet<String>,
+    #[allow(dead_code)]
     reserved_names: HashSet<String>,
     mut_names: HashSet<String>,
     lines: Vec<String>,
@@ -1252,17 +1284,9 @@ impl<'a> FunctionPrinter<'a> {
     fn new(module: &'a ModuleData, function: &'a FunctionData) -> Result<Self, String> {
         let mut reserved_names = module.reserved_names.clone();
         let mut param_names = Vec::new();
-        let mut next_param = 0usize;
-        for _ in 0..function.argument_ids.len() {
-            loop {
-                let candidate = format!("p{}", next_param);
-                next_param += 1;
-                if !reserved_names.contains(&candidate) {
-                    reserved_names.insert(candidate.clone());
-                    param_names.push(candidate);
-                    break;
-                }
-            }
+        for name in &function.argument_names {
+            reserved_names.insert(name.clone());
+            param_names.push(name.clone());
         }
         let mut var_names = HashMap::new();
         let mut param_scope = HashMap::new();
@@ -2011,6 +2035,10 @@ impl<'a> FunctionPrinter<'a> {
                 "variant_payload instruction {} cannot be inlined outside a match arm",
                 id
             )),
+            "scrutinee_field" => Err(format!(
+                "scrutinee_field instruction {} cannot be inlined outside a match arm",
+                id
+            )),
             "region_alloc" | "unsupported_construct" => Err(format!(
                 "instruction {} of kind {:?} is not an expression",
                 id, kind
@@ -2359,7 +2387,23 @@ impl<'a> FunctionPrinter<'a> {
                 }
             }
             let pattern_kind = str_field(arm, "pattern_kind", "switch arm")?;
-            if pattern_kind == "wildcard" || pattern_kind == "ident" {
+            let catch = match pattern_kind.as_str() {
+                "wildcard" | "ident" => true,
+                "record" => {
+                    let fields = array_field(arm, "fields", "record arm")?;
+                    let mut irrefutable = true;
+                    for field in fields {
+                        let sub = object_field(field, "pattern", "record pattern field")?;
+                        if !nested_pattern_irrefutable(sub)? {
+                            irrefutable = false;
+                            break;
+                        }
+                    }
+                    irrefutable
+                }
+                _ => false,
+            };
+            if catch {
                 catch_all = true;
             }
         }
@@ -2442,6 +2486,7 @@ impl<'a> FunctionPrinter<'a> {
         match pattern_kind.as_str() {
             "variant" => {
                 let variant = str_field(arm, "variant", "variant arm")?;
+                require_ident(&variant, "variant arm")?;
                 let payload_count = int_field(arm, "payload_count", "variant arm")?;
                 if payload_count < 0 {
                     return Err(format!(
@@ -2450,9 +2495,16 @@ impl<'a> FunctionPrinter<'a> {
                     ));
                 }
                 let target_snap = self.function.block_snapshot(target_block)?;
-                let mut bindings: HashMap<i64, String> = HashMap::new();
+                let mut payloads: HashMap<i64, Value> = HashMap::new();
                 for instruction in &target_snap.instructions {
-                    if kind_of(instruction, "instruction")? != "variant_payload" {
+                    let kind = kind_of(instruction, "instruction")?;
+                    if kind == "scrutinee_field" {
+                        return Err(format!(
+                            "nested record pattern in variant arm {:?} cannot be reconstructed",
+                            variant
+                        ));
+                    }
+                    if kind != "variant_payload" {
                         continue;
                     }
                     let instruction_id = str_field(instruction, "id", "variant_payload")?;
@@ -2479,21 +2531,38 @@ impl<'a> FunctionPrinter<'a> {
                             index, variant
                         ));
                     }
-                    if bindings.insert(index, instruction_id).is_some() {
+                    if payloads.insert(index, instruction.clone()).is_some() {
                         return Err(format!(
                             "duplicate variant_payload index {} in arm {:?}",
                             index, variant
                         ));
                     }
+                    let _ = instruction_id;
                 }
                 let mut parts = Vec::new();
-                let mut next_binder = 0usize;
+                let mut seen_names: HashSet<String> = HashSet::new();
                 for index in 0..payload_count {
-                    if let Some(instruction_id) = bindings.get(&index) {
-                        let binder = self.alloc_binder(&mut next_binder);
-                        self.mark_consumed(instruction_id)?;
-                        ctx.subs.insert(instruction_id.clone(), binder.clone());
-                        parts.push(binder);
+                    if let Some(instruction) = payloads.remove(&index) {
+                        let id = str_field(&instruction, "id", "variant_payload")?;
+                        if let Some(name_value) = instruction.get("name") {
+                            let binder = name_value
+                                .as_str()
+                                .ok_or_else(|| "variant_payload name must be a string".to_string())?
+                                .to_string();
+                            require_ident(&binder, "variant_payload binder")?;
+                            if !seen_names.insert(binder.clone()) {
+                                return Err(format!(
+                                    "duplicate variant payload binder {:?} in arm {:?}",
+                                    binder, variant
+                                ));
+                            }
+                            self.mark_consumed(&id)?;
+                            ctx.subs.insert(id, binder.clone());
+                            parts.push(binder);
+                        } else {
+                            self.mark_consumed(&id)?;
+                            parts.push("_".to_string());
+                        }
                     } else {
                         parts.push("_".to_string());
                     }
@@ -2528,18 +2597,370 @@ impl<'a> FunctionPrinter<'a> {
                 ctx.subs.insert(scrutinee_id.to_string(), name.clone());
                 Ok(name)
             }
+            "record" => self.render_record_arm_pattern(arm, scrutinee_id, target_block, ctx),
             other => Err(format!("unknown switch pattern kind {:?}", other)),
         }
     }
 
-    fn alloc_binder(&self, next: &mut usize) -> String {
-        loop {
-            let candidate = format!("w{}", *next);
-            *next += 1;
-            if !self.reserved_names.contains(&candidate) {
-                return candidate;
+    fn render_record_arm_pattern(
+        &mut self,
+        arm: &Value,
+        scrutinee_id: &str,
+        target_block: &str,
+        ctx: &mut ExprCtx,
+    ) -> Result<String, String> {
+        let record_name = str_field(arm, "record_name", "record arm")?;
+        require_ident(&record_name, "record arm")?;
+        let fields = array_field(arm, "fields", "record arm")?;
+        if fields.is_empty() {
+            return Err("record arm has no fields".to_string());
+        }
+        let target_snap = self.function.block_snapshot(target_block)?;
+        let mut pool = BindingPool::from_block(&target_snap.instructions)?;
+        let mut parts = Vec::new();
+        for field in fields {
+            let field_name = str_field(field, "name", "record pattern field")?;
+            require_ident(&field_name, "record pattern field")?;
+            let sub = object_field(field, "pattern", "record pattern field")?;
+            let site = PatternSite::Field {
+                root: scrutinee_id.to_string(),
+                path: vec![field_name.clone()],
+            };
+            let text = self.render_nested_pattern(sub, &site, &mut pool, ctx)?;
+            parts.push(format!("{}: {}", field_name, text));
+        }
+        pool.ensure_empty(target_block)?;
+        Ok(format!("{} {{ {} }}", record_name, parts.join(", ")))
+    }
+
+    fn render_nested_pattern(
+        &mut self,
+        pattern: &Value,
+        site: &PatternSite,
+        pool: &mut BindingPool,
+        ctx: &mut ExprCtx,
+    ) -> Result<String, String> {
+        object_value(pattern, "nested pattern")?;
+        let kind = str_field(pattern, "kind", "nested pattern")?;
+        match kind.as_str() {
+            "wildcard" => {
+                self.consume_payload_instruction(site, pool)?;
+                Ok("_".to_string())
+            }
+            "ident" => {
+                let name = str_field(pattern, "name", "ident pattern")?;
+                require_ident(&name, "match arm binder")?;
+                let instruction = match site {
+                    PatternSite::Field { root, path } => pool.take_scrutinee_field(root, path)?,
+                    PatternSite::Payload {
+                        enum_value,
+                        variant,
+                        index,
+                    } => pool.take_variant_payload(enum_value, variant, *index)?,
+                }
+                .ok_or_else(|| {
+                    format!("missing binding instruction for pattern binder {:?}", name)
+                })?;
+                let id = str_field(&instruction, "id", "binding instruction")?;
+                if let Some(name_value) = instruction.get("name") {
+                    let instruction_name = name_value
+                        .as_str()
+                        .ok_or_else(|| "variant_payload name must be a string".to_string())?;
+                    if instruction_name != name {
+                        return Err(format!(
+                            "binding instruction {} name {:?} does not match pattern binder {:?}",
+                            id, instruction_name, name
+                        ));
+                    }
+                }
+                self.mark_consumed(&id)?;
+                ctx.subs.insert(id, name.clone());
+                Ok(name)
+            }
+            "int" => {
+                let value = int_field(pattern, "value", "int pattern")?;
+                if value < 0 {
+                    return Err(
+                        "negative integer match pattern has no ANS literal spelling".to_string()
+                    );
+                }
+                self.consume_payload_instruction(site, pool)?;
+                Ok(value.to_string())
+            }
+            "text" => {
+                let value = str_field(pattern, "value", "text pattern")?;
+                self.consume_payload_instruction(site, pool)?;
+                Ok(render_string_literal(&value))
+            }
+            "bool" => {
+                let value = bool_field(pattern, "value", "bool pattern")?;
+                self.consume_payload_instruction(site, pool)?;
+                Ok(if value { "true" } else { "false" }.to_string())
+            }
+            "variant" => {
+                let variant = str_field(pattern, "variant", "variant pattern")?;
+                require_ident(&variant, "variant pattern")?;
+                let payload_count = int_field(pattern, "payload_count", "variant pattern")?;
+                if payload_count < 0 {
+                    return Err(format!(
+                        "variant pattern {:?} has negative payload_count",
+                        variant
+                    ));
+                }
+                let payload = array_field(pattern, "payload", "variant pattern")?;
+                if payload.len() as i64 != payload_count {
+                    return Err(format!(
+                        "variant pattern {:?} payload length {} does not match payload_count {}",
+                        variant,
+                        payload.len(),
+                        payload_count
+                    ));
+                }
+                if payload_count == 0 {
+                    self.consume_payload_instruction(site, pool)?;
+                    return Ok(variant);
+                }
+                let enum_value = match site {
+                    PatternSite::Field { root, path } => {
+                        let instruction =
+                            pool.take_scrutinee_field(root, path)?.ok_or_else(|| {
+                                format!(
+                                    "missing scrutinee_field instruction for variant pattern {:?}",
+                                    variant
+                                )
+                            })?;
+                        let id = str_field(&instruction, "id", "scrutinee_field")?;
+                        self.mark_consumed(&id)?;
+                        id
+                    }
+                    PatternSite::Payload {
+                        enum_value,
+                        variant: outer_variant,
+                        index,
+                    } => {
+                        let instruction = pool
+                            .take_variant_payload(enum_value, outer_variant, *index)?
+                            .ok_or_else(|| {
+                                format!(
+                                    "missing variant_payload instruction for nested variant pattern {:?}",
+                                    variant
+                                )
+                            })?;
+                        let id = str_field(&instruction, "id", "variant_payload")?;
+                        self.mark_consumed(&id)?;
+                        id
+                    }
+                };
+                let mut parts = Vec::new();
+                for (index, sub) in payload.iter().enumerate() {
+                    let child_site = PatternSite::Payload {
+                        enum_value: enum_value.clone(),
+                        variant: variant.clone(),
+                        index: index as i64,
+                    };
+                    parts.push(self.render_nested_pattern(sub, &child_site, pool, ctx)?);
+                }
+                Ok(format!("{}({})", variant, parts.join(", ")))
+            }
+            "record" => {
+                let record_name = str_field(pattern, "record_name", "record pattern")?;
+                require_ident(&record_name, "record pattern")?;
+                let fields = array_field(pattern, "fields", "record pattern")?;
+                if fields.is_empty() {
+                    return Err("record pattern has no fields".to_string());
+                }
+                let (root, base_path) = match site {
+                    PatternSite::Field { root, path } => (root.clone(), path.clone()),
+                    PatternSite::Payload {
+                        enum_value,
+                        variant,
+                        index,
+                    } => {
+                        let instruction = pool
+                            .take_variant_payload(enum_value, variant, *index)?
+                            .ok_or_else(|| {
+                            "missing variant_payload instruction for nested record pattern"
+                                .to_string()
+                        })?;
+                        let id = str_field(&instruction, "id", "variant_payload")?;
+                        self.mark_consumed(&id)?;
+                        (id, Vec::new())
+                    }
+                };
+                let mut parts = Vec::new();
+                for field in fields {
+                    let field_name = str_field(field, "name", "record pattern field")?;
+                    require_ident(&field_name, "record pattern field")?;
+                    let sub = object_field(field, "pattern", "record pattern field")?;
+                    let mut path = base_path.clone();
+                    path.push(field_name.clone());
+                    let child_site = PatternSite::Field {
+                        root: root.clone(),
+                        path,
+                    };
+                    let text = self.render_nested_pattern(sub, &child_site, pool, ctx)?;
+                    parts.push(format!("{}: {}", field_name, text));
+                }
+                Ok(format!("{} {{ {} }}", record_name, parts.join(", ")))
+            }
+            other => Err(format!("unknown nested pattern kind {:?}", other)),
+        }
+    }
+
+    fn consume_payload_instruction(
+        &mut self,
+        site: &PatternSite,
+        pool: &mut BindingPool,
+    ) -> Result<(), String> {
+        if let PatternSite::Payload {
+            enum_value,
+            variant,
+            index,
+        } = site
+        {
+            if let Some(instruction) = pool.take_variant_payload(enum_value, variant, *index)? {
+                let id = str_field(&instruction, "id", "variant_payload")?;
+                self.mark_consumed(&id)?;
             }
         }
+        Ok(())
+    }
+}
+
+enum PatternSite {
+    Field {
+        root: String,
+        path: Vec<String>,
+    },
+    Payload {
+        enum_value: String,
+        variant: String,
+        index: i64,
+    },
+}
+
+struct BindingPool {
+    entries: Vec<Value>,
+    used: HashSet<String>,
+}
+
+impl BindingPool {
+    fn from_block(instructions: &[Value]) -> Result<Self, String> {
+        let mut entries = Vec::new();
+        for instruction in instructions {
+            let kind = kind_of(instruction, "instruction")?;
+            if kind == "scrutinee_field" || kind == "variant_payload" {
+                entries.push(instruction.clone());
+            }
+        }
+        Ok(BindingPool {
+            entries,
+            used: HashSet::new(),
+        })
+    }
+
+    fn take_matching<F>(&mut self, mut predicate: F) -> Result<Option<Value>, String>
+    where
+        F: FnMut(&Value) -> Result<bool, String>,
+    {
+        let mut matches: Vec<usize> = Vec::new();
+        for (index, instruction) in self.entries.iter().enumerate() {
+            let id = str_field(instruction, "id", "binding instruction")?;
+            if self.used.contains(&id) {
+                continue;
+            }
+            if predicate(instruction)? {
+                matches.push(index);
+            }
+        }
+        if matches.len() > 1 {
+            let first = str_field(&self.entries[matches[0]], "id", "binding instruction")?;
+            return Err(format!(
+                "duplicate binding instructions match one pattern position (first {})",
+                first
+            ));
+        }
+        if let Some(index) = matches.first() {
+            let instruction = self.entries[*index].clone();
+            let id = str_field(&instruction, "id", "binding instruction")?;
+            self.used.insert(id);
+            Ok(Some(instruction))
+        } else {
+            Ok(None)
+        }
+    }
+
+    fn take_scrutinee_field(
+        &mut self,
+        scrutinee: &str,
+        path: &[String],
+    ) -> Result<Option<Value>, String> {
+        self.take_matching(|instruction| {
+            if kind_of(instruction, "instruction")? != "scrutinee_field" {
+                return Ok(false);
+            }
+            if str_field(instruction, "scrutinee", "scrutinee_field")? != scrutinee {
+                return Ok(false);
+            }
+            let instruction_path = string_array_field(instruction, "path", "scrutinee_field")?;
+            Ok(instruction_path.as_slice() == path)
+        })
+    }
+
+    fn take_variant_payload(
+        &mut self,
+        scrutinee: &str,
+        variant: &str,
+        index: i64,
+    ) -> Result<Option<Value>, String> {
+        self.take_matching(|instruction| {
+            if kind_of(instruction, "instruction")? != "variant_payload" {
+                return Ok(false);
+            }
+            if str_field(instruction, "scrutinee", "variant_payload")? != scrutinee {
+                return Ok(false);
+            }
+            if str_field(instruction, "variant", "variant_payload")? != variant {
+                return Ok(false);
+            }
+            Ok(int_field(instruction, "index", "variant_payload")? == index)
+        })
+    }
+
+    fn ensure_empty(&self, target: &str) -> Result<(), String> {
+        for instruction in &self.entries {
+            let id = str_field(instruction, "id", "binding instruction")?;
+            if !self.used.contains(&id) {
+                return Err(format!(
+                    "leftover binding instruction {} in match arm block {}",
+                    id, target
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn nested_pattern_irrefutable(pattern: &Value) -> Result<bool, String> {
+    let kind = str_field(
+        object_value(pattern, "nested pattern")?,
+        "kind",
+        "nested pattern",
+    )?;
+    match kind.as_str() {
+        "wildcard" | "ident" => Ok(true),
+        "int" | "text" | "bool" | "variant" => Ok(false),
+        "record" => {
+            let fields = array_field(pattern, "fields", "record pattern")?;
+            for field in fields {
+                let sub = object_field(field, "pattern", "record pattern field")?;
+                if !nested_pattern_irrefutable(sub)? {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
+        other => Err(format!("unknown nested pattern kind {:?}", other)),
     }
 }
 

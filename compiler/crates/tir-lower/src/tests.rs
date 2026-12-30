@@ -130,7 +130,7 @@ fn record_literal_and_field_access_lower() {
     assert!(kinds.contains(&"record_literal".to_string()));
     assert!(kinds.contains(&"field".to_string()));
     assert!(kinds.contains(&"binop".to_string()));
-    assert_eq!(schema_version(document), "0.0.2");
+    assert_eq!(schema_version(document), "0.0.3");
 }
 
 fn schema_version(document: &Value) -> &str {
@@ -286,7 +286,7 @@ fn const_declaration_and_const_ref_lower() {
 fn trait_and_impl_declarations_lower() {
     let outcome = assert_ok(
         r#"  trait show do
-    fn render (x: Int) -> Int effects none
+    fn render (p0: Int) -> Int effects none
   end
   impl show for Int do
     fn render (x: Int) -> Int effects none do
@@ -466,7 +466,7 @@ fn dispatch_to_exported_fn_lowers() {
 #[test]
 fn region_alloc_and_scope_shapes_lower() {
     let outcome = assert_ok(
-        r#"  fn f (allocator heap: Allocator) -> Int effects state do
+        r#"  fn f (heap: Allocator) -> Int effects state do
     scope s do
       let z: Int = 1
     end
@@ -585,7 +585,7 @@ fn declaration_and_function_symbol_ids_match_collect_symbols() {
   grant cap_a at boundary edge
   const lim: Int = 5 budget 10
   trait show do
-    fn render (x: Int) -> Int effects none
+    fn render (p0: Int) -> Int effects none
   end
   impl show for Int do
     fn render (x: Int) -> Int effects none do
@@ -813,7 +813,9 @@ fn printer_round_trip_records_and_fields() {
   end"#,
     );
     assert!(printed.contains("record point"));
-    assert!(printed.contains("record { x: Int, y: Int }"));
+    assert!(printed.contains("record point { x: Int, y: Int }"));
+    assert!(printed.contains("p: point"));
+    assert!(printed.contains("let q: point"));
     assert!(!printed.contains("let mut"));
 }
 
@@ -829,7 +831,7 @@ fn printer_round_trip_enum_match_payload_and_literal_arms() {
   end"#,
     );
     assert!(printed.contains("match"));
-    assert!(printed.contains("full(w0)"));
+    assert!(printed.contains("full(v)"));
 }
 
 #[test]
@@ -841,7 +843,7 @@ fn printer_round_trip_if_and_assignment() {
     ret y
   end"#,
     );
-    assert!(printed.contains("let mut y: Int = if p0 lt 0 then 0 else p0"));
+    assert!(printed.contains("let mut y: Int = if x lt 0 then 0 else x"));
     assert!(printed.contains("y = y add 1"));
 }
 
@@ -864,7 +866,7 @@ fn printer_round_trip_const_and_generic_call() {
 #[test]
 fn printer_round_trip_scope_and_region_alloc() {
     let printed = assert_round_trip(
-        r#"  fn f (allocator heap: Allocator) -> Int effects state do
+        r#"  fn f (heap: Allocator) -> Int effects state do
     scope s do
       let z: Int = 1
     end
@@ -931,7 +933,7 @@ fn printer_round_trip_declarations_and_export_dispatch() {
   grant cap_a at boundary edge
   const lim: Int = 5 budget 10
   trait show do
-    fn render (x: Int) -> Int effects none
+    fn render (p0: Int) -> Int effects none
   end
   impl show for Int do
     fn render (x: Int) -> Int effects none do
@@ -1116,4 +1118,1120 @@ fn canonical_text_does_not_depend_on_spans() {
         function.name.span.start_col = 5;
     }
     assert_eq!(canonical_text(&module), expected);
+}
+
+fn declare_type<'a>(ty: &'a Value, what: &str) -> &'a Value {
+    ty.get("type")
+        .unwrap_or_else(|| panic!("{} type field", what))
+}
+
+fn find_let_instruction<'a>(function: &'a Value, name: &str) -> &'a Value {
+    for region in function
+        .get("regions")
+        .and_then(Value::as_array)
+        .expect("regions")
+    {
+        for block in blocks(region) {
+            for instruction in instructions(block) {
+                if instruction.get("kind").and_then(Value::as_str) == Some("let")
+                    && instruction.get("name").and_then(Value::as_str) == Some(name)
+                {
+                    return instruction;
+                }
+            }
+        }
+    }
+    panic!("missing let instruction {:?}", name);
+}
+
+fn assert_lossless_items(items: &str) -> String {
+    let source = module(items);
+    let parsed = parse_module(source.as_bytes(), "test.themis");
+    assert!(
+        parsed.ok,
+        "source parse diagnostics: {:?}",
+        parsed
+            .diagnostics
+            .iter()
+            .map(|d| d.rendered.clone())
+            .collect::<Vec<_>>()
+    );
+    let source_module = parsed.module.expect("source module");
+    let canonical_source = canonical_text(&source_module);
+    let original = lower_source("test.themis", &source, Some("test:lossless"));
+    assert!(
+        original.ok,
+        "original lowering failed: internal={:?} diagnostics={:?}",
+        original.internal_error,
+        original
+            .diagnostics
+            .iter()
+            .map(|d| d.rendered.clone())
+            .collect::<Vec<_>>()
+    );
+    let printed = tir_to_ans(original.tir.as_ref().expect("tir"))
+        .unwrap_or_else(|message| panic!("print failed: {}", message));
+    assert_eq!(
+        printed, canonical_source,
+        "printed source must equal canonical input"
+    );
+    let printed_parsed = parse_module(printed.as_bytes(), "printed.themis");
+    assert!(
+        printed_parsed.ok,
+        "printed source did not parse: {:?}",
+        printed_parsed.diagnostics
+    );
+    let printed_module = printed_parsed.module.expect("printed module");
+    assert_eq!(canonical_text(&printed_module), printed);
+    let again = lower_source("printed.themis", &printed, Some("test:lossless"));
+    assert!(
+        again.ok,
+        "re-lowering printed source failed: internal={:?} diagnostics={:?}\nprinted:\n{}",
+        again.internal_error,
+        again
+            .diagnostics
+            .iter()
+            .map(|d| d.rendered.clone())
+            .collect::<Vec<_>>(),
+        printed
+    );
+    assert_eq!(original.tir_json, again.tir_json, "printed:\n{}", printed);
+    assert_eq!(original.digest, again.digest, "printed:\n{}", printed);
+    let spec_before = original
+        .tir
+        .as_ref()
+        .and_then(|d| d.get("module"))
+        .and_then(|m| m.get("metadata"))
+        .and_then(|m| m.get("specializations"))
+        .cloned();
+    let spec_after = again
+        .tir
+        .as_ref()
+        .and_then(|d| d.get("module"))
+        .and_then(|m| m.get("metadata"))
+        .and_then(|m| m.get("specializations"))
+        .cloned();
+    assert_eq!(spec_before, spec_after);
+    let ids_before: Vec<String> = collect_symbols(&source_module)
+        .iter()
+        .map(|symbol| symbol.id.clone())
+        .collect();
+    let ids_after: Vec<String> = collect_symbols(&printed_module)
+        .iter()
+        .map(|symbol| symbol.id.clone())
+        .collect();
+    assert_eq!(ids_before, ids_after);
+    let doc_before = original.tir.as_ref().expect("tir");
+    let doc_after = again.tir.as_ref().expect("tir");
+    let decl_ids = |document: &Value| -> Vec<String> {
+        document
+            .get("module")
+            .and_then(|m| m.get("declarations"))
+            .and_then(Value::as_array)
+            .expect("declarations")
+            .iter()
+            .map(|decl| {
+                decl.get("symbol_id")
+                    .and_then(Value::as_str)
+                    .expect("symbol id")
+                    .to_string()
+            })
+            .collect()
+    };
+    assert_eq!(decl_ids(doc_before), decl_ids(doc_after));
+    printed
+}
+
+#[test]
+fn arguments_carry_source_parameter_names() {
+    let outcome = assert_ok(
+        r#"  fn f (x: Int, flag: Bool) -> Int effects none do
+    ret x
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let args = f
+        .get("arguments")
+        .and_then(Value::as_array)
+        .expect("arguments");
+    assert_eq!(args.len(), 2);
+    assert_eq!(args[0].get("id").and_then(Value::as_str), Some("v0"));
+    assert_eq!(args[0].get("name").and_then(Value::as_str), Some("x"));
+    assert_eq!(
+        args[0]
+            .get("type")
+            .and_then(|t| t.get("kind"))
+            .and_then(Value::as_str),
+        Some("i64")
+    );
+    assert_eq!(args[1].get("id").and_then(Value::as_str), Some("v1"));
+    assert_eq!(args[1].get("name").and_then(Value::as_str), Some("flag"));
+    assert_eq!(
+        args[1]
+            .get("type")
+            .and_then(|t| t.get("kind"))
+            .and_then(Value::as_str),
+        Some("bool")
+    );
+}
+
+#[test]
+fn record_alias_generic_and_nongeneric_types_json() {
+    let outcome = assert_ok(
+        r#"  record card { num: Int, tag: Bool }
+  record box[t] { item: t }
+  record wrapper { b: box<Int>, c: card }
+  fn f (b: box<Int>, p: card) -> box<Int> effects none do
+    let x: card = p
+    let y: box<Int> = b
+    ret y
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let decls = document
+        .get("module")
+        .and_then(|m| m.get("declarations"))
+        .and_then(Value::as_array)
+        .expect("declarations");
+    let wrapper = decls
+        .iter()
+        .find(|d| d.get("name").and_then(Value::as_str) == Some("wrapper"))
+        .expect("wrapper declaration");
+    let fields = wrapper
+        .get("fields")
+        .and_then(Value::as_array)
+        .expect("wrapper fields");
+    let b_ty = declare_type(&fields[0], "wrapper.b");
+    assert_eq!(b_ty.get("kind").and_then(Value::as_str), Some("record"));
+    assert_eq!(b_ty.get("name").and_then(Value::as_str), Some("box"));
+    assert_eq!(
+        b_ty.get("args").and_then(Value::as_array).map(Vec::len),
+        Some(1)
+    );
+    assert_eq!(
+        b_ty.get("args")
+            .and_then(Value::as_array)
+            .map(|args| args[0].get("kind").and_then(Value::as_str)),
+        Some(Some("i64"))
+    );
+    let c_ty = declare_type(&fields[1], "wrapper.c");
+    assert_eq!(c_ty.get("kind").and_then(Value::as_str), Some("record"));
+    assert_eq!(c_ty.get("name").and_then(Value::as_str), Some("card"));
+    assert_eq!(
+        c_ty.get("args").and_then(Value::as_array).map(Vec::len),
+        Some(0)
+    );
+
+    let f = &functions(document)[0];
+    let signature = f.get("signature").expect("signature");
+    let params = signature
+        .get("params")
+        .and_then(Value::as_array)
+        .expect("params");
+    assert_eq!(params[0].get("name").and_then(Value::as_str), Some("box"));
+    assert_eq!(params[1].get("name").and_then(Value::as_str), Some("card"));
+    assert_eq!(
+        signature
+            .get("result")
+            .and_then(|t| t.get("name"))
+            .and_then(Value::as_str),
+        Some("box")
+    );
+    let args = f
+        .get("arguments")
+        .and_then(Value::as_array)
+        .expect("arguments");
+    assert_eq!(
+        args[0]
+            .get("type")
+            .and_then(|t| t.get("name"))
+            .and_then(Value::as_str),
+        Some("box")
+    );
+    assert_eq!(
+        args[1]
+            .get("type")
+            .and_then(|t| t.get("name"))
+            .and_then(Value::as_str),
+        Some("card")
+    );
+    let x_let = find_let_instruction(f, "x");
+    assert_eq!(
+        x_let
+            .get("type")
+            .and_then(|t| t.get("name"))
+            .and_then(Value::as_str),
+        Some("card")
+    );
+    let y_let = find_let_instruction(f, "y");
+    assert_eq!(
+        y_let
+            .get("type")
+            .and_then(|t| t.get("name"))
+            .and_then(Value::as_str),
+        Some("box")
+    );
+}
+
+#[test]
+fn record_alias_nested_in_container_types() {
+    let outcome = assert_ok(
+        r#"  record card { num: Int, tag: Bool }
+  record box[t] { item: t }
+  fn f (tup: (box<Int>, card), cb: fn (box<Int>) -> card) -> Unit effects none do
+    ret unit
+  end
+  fn g (allocator heap: Allocator, b: box<Int>) -> Int effects state do
+    region rr alloc heap do
+      let r: borrow rr box<Int> = borrow rr b
+      ret 1
+    end
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let tup = &f
+        .get("arguments")
+        .and_then(Value::as_array)
+        .expect("arguments")[0]
+        .get("type")
+        .expect("tup type");
+    let elems = tup
+        .get("elements")
+        .and_then(Value::as_array)
+        .expect("tuple elements");
+    assert_eq!(elems[0].get("name").and_then(Value::as_str), Some("box"));
+    assert_eq!(
+        elems[0]
+            .get("args")
+            .and_then(Value::as_array)
+            .map(|a| a[0].get("kind").and_then(Value::as_str)),
+        Some(Some("i64"))
+    );
+    assert_eq!(elems[1].get("name").and_then(Value::as_str), Some("card"));
+    let cb = &f
+        .get("arguments")
+        .and_then(Value::as_array)
+        .expect("arguments")[1]
+        .get("type")
+        .expect("cb type");
+    let fn_params = cb
+        .get("params")
+        .and_then(Value::as_array)
+        .expect("fn params");
+    assert_eq!(
+        fn_params[0].get("name").and_then(Value::as_str),
+        Some("box")
+    );
+    assert_eq!(
+        cb.get("result")
+            .and_then(|t| t.get("name"))
+            .and_then(Value::as_str),
+        Some("card")
+    );
+    let g = &functions(document)[1];
+    let borrow_let = find_let_instruction(g, "r");
+    let borrow_ty = borrow_let.get("type").expect("borrow type");
+    assert_eq!(
+        borrow_ty.get("kind").and_then(Value::as_str),
+        Some("borrow")
+    );
+    assert_eq!(
+        borrow_ty
+            .get("target")
+            .and_then(|t| t.get("name"))
+            .and_then(Value::as_str),
+        Some("box")
+    );
+    assert_eq!(
+        borrow_ty
+            .get("target")
+            .and_then(|t| t.get("args"))
+            .and_then(Value::as_array)
+            .map(|a| a[0].get("kind").and_then(Value::as_str)),
+        Some(Some("i64"))
+    );
+}
+
+#[test]
+fn inferred_types_and_inline_records_stay_structural() {
+    let outcome = assert_ok(
+        r#"  record card { num: Int, tag: Bool }
+  fn f (p: card) -> Int effects none do
+    let q = p
+    let r: record { num: Int, tag: Bool } = { num: 1, tag: true }
+    ret q.num add r.num
+  end
+  fn g (r: record { num: Int, tag: Bool }) -> Int effects none do
+    ret r.num
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let q_let = find_let_instruction(f, "q");
+    let q_ty = q_let.get("type").expect("q type");
+    assert_eq!(q_ty.get("kind").and_then(Value::as_str), Some("record"));
+    assert!(q_ty.get("name").is_none());
+    assert!(q_ty.get("args").is_none());
+    let r_lit = instructions(&blocks(region(f, 0))[0])
+        .iter()
+        .find(|i| i.get("kind").and_then(Value::as_str) == Some("record_literal"))
+        .expect("record_literal");
+    let r_ty = r_lit.get("type").expect("record_literal type");
+    assert_eq!(r_ty.get("kind").and_then(Value::as_str), Some("record"));
+    assert!(r_ty.get("name").is_none());
+    assert!(r_ty.get("args").is_none());
+    let g = &functions(document)[1];
+    let g_arg_ty = g
+        .get("arguments")
+        .and_then(Value::as_array)
+        .expect("arguments")[0]
+        .get("type")
+        .expect("arg type");
+    assert_eq!(g_arg_ty.get("kind").and_then(Value::as_str), Some("record"));
+    assert!(g_arg_ty.get("name").is_none());
+    assert!(g_arg_ty.get("args").is_none());
+}
+
+#[test]
+fn record_pattern_switch_arm_json_and_scrutinee_field() {
+    let outcome = assert_ok(
+        r#"  record card { num: Int, tag: Bool }
+  fn num_field (c: card) -> Int effects none do
+    ret match c { card { num: k, tag: _ } -> k }
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let entry_block = &blocks(region(f, 0))[0];
+    let switch = entry_block.get("terminator").expect("switch");
+    let arms = switch.get("arms").and_then(Value::as_array).expect("arms");
+    assert_eq!(arms.len(), 1);
+    let arm = &arms[0];
+    assert_eq!(
+        arm.get("pattern_kind").and_then(Value::as_str),
+        Some("record")
+    );
+    assert_eq!(arm.get("record_name").and_then(Value::as_str), Some("card"));
+    let fields = arm.get("fields").and_then(Value::as_array).expect("fields");
+    assert_eq!(fields[0].get("name").and_then(Value::as_str), Some("num"));
+    let num_pat = fields[0].get("pattern").expect("num pattern");
+    assert_eq!(num_pat.get("kind").and_then(Value::as_str), Some("ident"));
+    assert_eq!(num_pat.get("name").and_then(Value::as_str), Some("k"));
+    assert_eq!(fields[1].get("name").and_then(Value::as_str), Some("tag"));
+    assert_eq!(
+        fields[1]
+            .get("pattern")
+            .and_then(|p| p.get("kind"))
+            .and_then(Value::as_str),
+        Some("wildcard")
+    );
+    let arm_block = &blocks(region(f, 0))[1];
+    let arm_instrs = instructions(arm_block);
+    let field_instr = arm_instrs
+        .iter()
+        .find(|i| i.get("kind").and_then(Value::as_str) == Some("scrutinee_field"))
+        .expect("scrutinee_field");
+    assert_eq!(
+        field_instr.get("scrutinee").and_then(Value::as_str),
+        Some("v0")
+    );
+    let path: Vec<&str> = field_instr
+        .get("path")
+        .and_then(Value::as_array)
+        .expect("path")
+        .iter()
+        .map(|v| v.as_str().expect("path step"))
+        .collect();
+    assert_eq!(path, vec!["num"]);
+    assert_eq!(
+        field_instr
+            .get("type")
+            .and_then(|t| t.get("kind"))
+            .and_then(Value::as_str),
+        Some("i64")
+    );
+    assert!(!instruction_kinds(f).contains(&"field".to_string()));
+}
+
+#[test]
+fn nested_record_pattern_binder_paths_accumulate() {
+    let outcome = assert_ok(
+        r#"  record inner { flag: Bool }
+  record outer { inner: inner }
+  fn pick (o: outer) -> Bool effects none do
+    ret match o { outer { inner: inner { flag: b } } -> b }
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let mut fields: Vec<(Vec<String>, String)> = Vec::new();
+    for region in f.get("regions").and_then(Value::as_array).expect("regions") {
+        for block in blocks(region) {
+            for instruction in instructions(block) {
+                if instruction.get("kind").and_then(Value::as_str) == Some("scrutinee_field") {
+                    let path = instruction
+                        .get("path")
+                        .and_then(Value::as_array)
+                        .expect("path")
+                        .iter()
+                        .map(|step| step.as_str().expect("step").to_string())
+                        .collect();
+                    let ty = instruction
+                        .get("type")
+                        .and_then(|t| t.get("kind"))
+                        .and_then(Value::as_str)
+                        .expect("type kind")
+                        .to_string();
+                    fields.push((path, ty));
+                }
+            }
+        }
+    }
+    assert_eq!(
+        fields,
+        vec![(
+            vec!["inner".to_string(), "flag".to_string()],
+            "bool".to_string()
+        )]
+    );
+}
+
+#[test]
+fn record_pattern_inside_variant_payload_resets_scrutinee() {
+    let outcome = assert_ok(
+        r#"  record inner { flag: Bool }
+  enum holder { some(inner), absent }
+  record outer { choice: holder, num: Int }
+  fn pick (o: outer) -> Bool effects none do
+    ret match o { outer { choice: some(inner { flag: b }), num: _ } -> b, _ -> false }
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let mut fields: Vec<(Vec<String>, String, String)> = Vec::new();
+    for region in f.get("regions").and_then(Value::as_array).expect("regions") {
+        for block in blocks(region) {
+            for instruction in instructions(block) {
+                if instruction.get("kind").and_then(Value::as_str) == Some("scrutinee_field") {
+                    fields.push((
+                        string_array(instruction, "path"),
+                        instruction
+                            .get("scrutinee")
+                            .and_then(Value::as_str)
+                            .expect("scrutinee")
+                            .to_string(),
+                        instruction
+                            .get("type")
+                            .and_then(|t| t.get("kind"))
+                            .and_then(Value::as_str)
+                            .expect("type kind")
+                            .to_string(),
+                    ));
+                }
+            }
+        }
+    }
+    assert_eq!(fields.len(), 2);
+    assert_eq!(fields[0].0, vec!["choice".to_string()]);
+    assert_eq!(fields[0].2, "enum");
+    let payload = f
+        .get("regions")
+        .and_then(Value::as_array)
+        .expect("regions")
+        .iter()
+        .flat_map(blocks)
+        .flat_map(instructions)
+        .find(|i| i.get("kind").and_then(Value::as_str) == Some("variant_payload"))
+        .expect("variant_payload");
+    let payload_id = payload.get("id").and_then(Value::as_str).expect("id");
+    assert_eq!(payload.get("scrutinee").and_then(Value::as_str), Some("v1"));
+    assert!(payload.get("name").is_none());
+    assert_eq!(fields[1].0, vec!["flag".to_string()]);
+    assert_eq!(fields[1].1, payload_id);
+    assert_eq!(fields[1].2, "bool");
+    let printed = assert_lossless_items(
+        r#"  record inner { flag: Bool }
+  enum holder { some(inner), absent }
+  record outer { choice: holder, num: Int }
+  fn pick (o: outer) -> Bool effects none do
+    ret match o { outer { choice: some(inner { flag: b }), num: _ } -> b, _ -> false }
+  end"#,
+    );
+    assert!(printed.contains("some(inner { flag: b })"));
+}
+
+fn string_array(value: &Value, key: &str) -> Vec<String> {
+    value
+        .get(key)
+        .and_then(Value::as_array)
+        .expect("string array")
+        .iter()
+        .map(|item| item.as_str().expect("string item").to_string())
+        .collect()
+}
+
+#[test]
+fn refutable_record_arm_with_variant_subpattern_and_catchall() {
+    let outcome = assert_ok(
+        r#"  enum option { absent, some(Int) }
+  record outer { choice: option, flag: Bool }
+  fn inspect (o: outer) -> Int effects none do
+    ret match o { outer { choice: some(n), flag: _ } -> n, _ -> 0 }
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let entry_block = &blocks(region(f, 0))[0];
+    let switch = entry_block.get("terminator").expect("switch");
+    assert!(switch.get("default").is_none());
+    let arms = switch.get("arms").and_then(Value::as_array).expect("arms");
+    assert_eq!(arms.len(), 2);
+    let record_arm = &arms[0];
+    assert_eq!(
+        record_arm.get("pattern_kind").and_then(Value::as_str),
+        Some("record")
+    );
+    let fields = record_arm
+        .get("fields")
+        .and_then(Value::as_array)
+        .expect("fields");
+    assert_eq!(fields.len(), 2);
+    let choice_pat = fields[0].get("pattern").expect("choice pattern");
+    assert_eq!(
+        choice_pat.get("kind").and_then(Value::as_str),
+        Some("variant")
+    );
+    assert_eq!(
+        choice_pat.get("variant").and_then(Value::as_str),
+        Some("some")
+    );
+    assert_eq!(
+        choice_pat.get("payload_count").and_then(Value::as_i64),
+        Some(1)
+    );
+    let payload = choice_pat
+        .get("payload")
+        .and_then(Value::as_array)
+        .expect("payload");
+    assert_eq!(payload.len(), 1);
+    assert_eq!(
+        payload[0].get("kind").and_then(Value::as_str),
+        Some("ident")
+    );
+    assert_eq!(payload[0].get("name").and_then(Value::as_str), Some("n"));
+    assert_eq!(
+        arms[1].get("pattern_kind").and_then(Value::as_str),
+        Some("wildcard")
+    );
+    let arm_block = &blocks(region(f, 0))[1];
+    let arm_instrs = instructions(arm_block);
+    let field_instr = arm_instrs
+        .iter()
+        .find(|i| i.get("kind").and_then(Value::as_str) == Some("scrutinee_field"))
+        .expect("scrutinee_field");
+    let field_path: Vec<&str> = field_instr
+        .get("path")
+        .and_then(Value::as_array)
+        .expect("path")
+        .iter()
+        .map(|step| step.as_str().expect("step"))
+        .collect();
+    assert_eq!(field_path, vec!["choice"]);
+    assert_eq!(
+        field_instr
+            .get("type")
+            .and_then(|t| t.get("kind"))
+            .and_then(Value::as_str),
+        Some("enum")
+    );
+    let payload_instr = arm_instrs
+        .iter()
+        .find(|i| i.get("kind").and_then(Value::as_str) == Some("variant_payload"))
+        .expect("variant_payload");
+    assert_eq!(
+        payload_instr.get("scrutinee").and_then(Value::as_str),
+        field_instr.get("id").and_then(Value::as_str)
+    );
+    assert_eq!(payload_instr.get("name").and_then(Value::as_str), Some("n"));
+}
+
+#[test]
+fn variant_payload_binder_name_present_for_binder_absent_for_wildcard() {
+    let outcome = assert_ok(
+        r#"  enum action { stop(Int), go }
+  fn stop_value (a: action) -> Int effects none do
+    ret match a { stop(n) -> n, go -> 0 }
+  end
+  fn stop_wild (a: action) -> Int effects none do
+    ret match a { stop(_) -> 0, go -> 0 }
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let collect_payloads = |function: &Value| -> Vec<Value> {
+        let mut out = Vec::new();
+        for region in function
+            .get("regions")
+            .and_then(Value::as_array)
+            .expect("regions")
+        {
+            for block in blocks(region) {
+                for instruction in instructions(block) {
+                    if instruction.get("kind").and_then(Value::as_str) == Some("variant_payload") {
+                        out.push(instruction.clone());
+                    }
+                }
+            }
+        }
+        out
+    };
+    let named = collect_payloads(&functions(document)[0]);
+    assert_eq!(named.len(), 1);
+    assert_eq!(named[0].get("name").and_then(Value::as_str), Some("n"));
+    let unnamed = collect_payloads(&functions(document)[1]);
+    assert_eq!(unnamed.len(), 1);
+    assert!(unnamed[0].get("name").is_none());
+}
+
+#[test]
+fn irrefutable_record_arm_with_extra_arm_is_internal_error() {
+    let source = module(
+        r#"  record card { num: Int, tag: Bool }
+  fn f (c: card) -> Int effects none do
+    ret match c { card { num: k, tag: _ } -> k, _ -> 0 }
+  end"#,
+    );
+    let outcome = lower_source("test.themis", &source, Some("test:irrefutable"));
+    assert!(!outcome.ok);
+    assert!(outcome.tir.is_none());
+    let message = outcome
+        .internal_error
+        .expect("internal error for irrefutable record arm with extra arm");
+    assert!(message.contains("TIR 0.0.3"), "{}", message);
+    assert!(message.contains("irrefutable record arm"), "{}", message);
+    assert!(
+        !message.contains("failed themis-tir validation"),
+        "must fail in lowering, not validation: {}",
+        message
+    );
+}
+
+#[test]
+fn dispatch_callee_resolves_to_export_name() {
+    let outcome = assert_ok(
+        r#"  export version 1 fn target (n: Int) -> Int effects none do
+    ret n
+  end
+  export version 2 fn other (n: Int) -> Int effects none do
+    ret n add 1
+  end
+  fn caller (n: Int) -> Int effects none do
+    ret dispatch other(n) add dispatch target(n)
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let exports = document
+        .get("module")
+        .and_then(|m| m.get("export_table"))
+        .and_then(|t| t.get("exports"))
+        .and_then(Value::as_array)
+        .expect("exports");
+    let export_names: HashSet<&str> = exports
+        .iter()
+        .filter_map(|e| e.get("export_name").and_then(Value::as_str))
+        .collect();
+    let caller = &functions(document)[2];
+    let mut callees = Vec::new();
+    for region in caller
+        .get("regions")
+        .and_then(Value::as_array)
+        .expect("regions")
+    {
+        for block in blocks(region) {
+            for instruction in instructions(block) {
+                if instruction.get("kind").and_then(Value::as_str) == Some("dispatch") {
+                    callees.push(
+                        instruction
+                            .get("callee")
+                            .and_then(Value::as_str)
+                            .expect("callee")
+                            .to_string(),
+                    );
+                }
+            }
+        }
+    }
+    assert_eq!(callees.len(), 2);
+    for callee in &callees {
+        assert!(
+            export_names.contains(callee.as_str()),
+            "callee {:?}",
+            callee
+        );
+    }
+    assert!(callees.contains(&"target".to_string()));
+    assert!(callees.contains(&"other".to_string()));
+}
+
+#[test]
+fn canonical_round_trip_named_record_aliases() {
+    let printed = assert_lossless_items(
+        r#"  record card { num: Int, tag: Bool }
+  record box[t] { item: t }
+  record wrapper { b: box<Int>, c: card }
+  fn f (b: box<Int>, p: card) -> box<Int> effects none do
+    let x: card = p
+    let y: box<Int> = b
+    let z: box<Int> = { item: y.item add x.num }
+    ret z
+  end"#,
+    );
+    assert!(printed.contains("wrapper { b: box <Int>, c: card }"));
+    assert!(printed.contains("p: card"));
+    assert!(printed.contains("-> box <Int>"));
+}
+
+#[test]
+fn canonical_round_trip_generic_record_specialization() {
+    let printed = assert_lossless_items(
+        r#"  record box[t] { item: t }
+  fn identity[t] (x: t) -> t effects none do
+    ret x
+  end
+  fn main () -> Int effects none do
+    let b: box<Int> = { item: 1 }
+    let c: box<Int> = identity(b)
+    ret c.item
+  end"#,
+    );
+    assert!(printed.contains("record box [t]"));
+    let source = module(
+        r#"  record box[t] { item: t }
+  fn identity[t] (x: t) -> t effects none do
+    ret x
+  end
+  fn main () -> Int effects none do
+    let b: box<Int> = { item: 1 }
+    let c: box<Int> = identity(b)
+    ret c.item
+  end"#,
+    );
+    let outcome = lower_source("test.themis", &source, Some("test:lossless"));
+    assert!(outcome.ok, "{:?}", outcome.internal_error);
+    let document = outcome.tir.as_ref().expect("tir");
+    let specs = document
+        .get("module")
+        .and_then(|m| m.get("metadata"))
+        .and_then(|m| m.get("specializations"))
+        .and_then(Value::as_array)
+        .expect("specializations");
+    let record_spec = specs
+        .iter()
+        .find(|s| {
+            s.get("identity")
+                .and_then(Value::as_str)
+                .map(|id| id.ends_with("record#0[i64]"))
+                .unwrap_or(false)
+        })
+        .expect("record#0[i64] specialization");
+    let type_args = record_spec
+        .get("type_args")
+        .and_then(Value::as_array)
+        .expect("type_args");
+    assert_eq!(type_args.len(), 1);
+    assert_eq!(
+        type_args[0].get("kind").and_then(Value::as_str),
+        Some("i64")
+    );
+}
+
+#[test]
+fn canonical_round_trip_record_patterns() {
+    let printed = assert_lossless_items(
+        r#"  record inner { flag: Bool }
+  record card { num: Int, tag: Bool, inner: inner }
+  fn pick (c: card) -> Int effects none do
+    ret match c { card { num: k, tag: _, inner: inner { flag: b } } -> if b then k else 0 }
+  end"#,
+    );
+    assert!(printed.contains("card { num: k, tag: _, inner: inner { flag: b } }"));
+}
+
+#[test]
+fn canonical_round_trip_refutable_record_arm_variant_subpattern() {
+    let printed = assert_lossless_items(
+        r#"  enum option { absent, some(Int) }
+  record outer { choice: option, flag: Bool }
+  fn inspect (o: outer) -> Int effects none do
+    ret match o { outer { choice: some(n), flag: _ } -> n, _ -> 0 }
+  end"#,
+    );
+    assert!(printed.contains("outer { choice: some(n), flag: _ }"));
+}
+
+#[test]
+fn canonical_round_trip_variant_payload_binders() {
+    let printed = assert_lossless_items(
+        r#"  enum action { stop(Int), go }
+  fn stop_value (a: action) -> Int effects none do
+    ret match a { stop(n) -> n, go -> 0 }
+  end
+  fn stop_wild (a: action) -> Int effects none do
+    ret match a { stop(_) -> 0, go -> 0 }
+  end"#,
+    );
+    assert!(printed.contains("stop(n)"));
+    assert!(printed.contains("stop(_)"));
+}
+
+#[test]
+fn canonical_round_trip_if_match_let_mut_assign() {
+    let printed = assert_lossless_items(
+        r#"  enum opt { empty, full(Int) }
+  fn choose (o: opt, x: Int) -> Int effects none do
+    let mut y: Int = if x lt 0 then 0 else x
+    y = y add 1
+    ret match o { empty -> y, full(v) -> v add y }
+  end"#,
+    );
+    assert!(printed.contains("let mut y: Int = if x lt 0 then 0 else x"));
+    assert!(printed.contains("y = y add 1"));
+    assert!(printed.contains("full(v)"));
+}
+
+#[test]
+fn canonical_round_trip_scope_and_region() {
+    let printed = assert_lossless_items(
+        r#"  fn f (heap: Allocator) -> Int effects state do
+    scope s do
+      let z: Int = 1
+    end
+    region rr alloc heap do
+      let q: Int = 2
+    end
+    ret 3
+  end"#,
+    );
+    assert!(printed.contains("scope s do"));
+    assert!(printed.contains("region rr alloc heap do"));
+}
+
+#[test]
+fn canonical_round_trip_export_dispatch_and_generic_fn() {
+    let printed = assert_lossless_items(
+        r#"  record box[t] { item: t }
+  fn identity[t] (x: t) -> t effects none do
+    ret x
+  end
+  export version 1 fn target (n: Int) -> Int effects none do
+    ret n add 1
+  end
+  fn caller () -> Int effects none do
+    let a: Int = target(4)
+    let v: Int = identity(a)
+    let b: box<Int> = { item: v }
+    ret dispatch target(b.item)
+  end"#,
+    );
+    assert!(printed.contains("export version 1 fn target"));
+    assert!(printed.contains("dispatch target(b.item)"));
+}
+
+#[test]
+fn canonical_round_trip_atomic_borrow_trait_const_and_literals() {
+    let printed = assert_lossless_items(
+        r#"  trait show do
+    fn render (p0: Int) -> Int effects none
+  end
+  impl show for Int do
+    fn render (x: Int) -> Int effects none do
+      ret x
+    end
+  end
+  capability cap_a
+  grant cap_a at boundary edge
+  const k: Int = 21 budget 100
+  const greeting: Text = "hi" budget 100
+  fn literals (raw: Bytes) -> Bool effects none do
+    let f: Float = 1.5
+    let s: Text = greeting
+    ret s eq "hi"
+  end
+  fn atomics (cell: atomic Int, heap: Allocator) -> Int effects state do
+    let old: Int = load seq cell
+    let ok: Bool = cas seq cell old k
+    let wrapped: atomic Int = atomic(old add 1)
+    store seq cell k
+    region rr alloc heap do
+      let p: Int = load seq wrapped
+      let b: borrow rr Int = borrow rr p
+      ret if ok then k else old
+    end
+  end"#,
+    );
+    assert!(printed.contains("trait show do"));
+    assert!(printed.contains("impl show for Int do"));
+    assert!(printed.contains("const greeting: Text = \"hi\" budget 100"));
+    assert!(printed.contains("let f: Float = 1.5"));
+    assert!(printed.contains("let ok: Bool = cas seq cell old k"));
+    assert!(printed.contains("let wrapped: atomic Int = atomic (old add 1)"));
+    assert!(printed.contains("store seq cell k"));
+    assert!(printed.contains("load seq wrapped"));
+    assert!(printed.contains("borrow rr p"));
+}
+
+#[test]
+fn record_alias_in_enum_variant_payload_and_impl_for_type() {
+    let source_items = r#"  record box[t] { item: t }
+  enum holder { empty, some(box<Int>) }
+  trait show do
+    fn render (p0: Int) -> Int effects none
+  end
+  impl show for box<Int> do
+    fn render (x: Int) -> Int effects none do
+      ret x
+    end
+  end
+  fn id_holder (h: holder) -> holder effects none do
+    ret h
+  end"#;
+    let outcome = assert_ok(source_items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let decls = document
+        .get("module")
+        .and_then(|m| m.get("declarations"))
+        .and_then(Value::as_array)
+        .expect("declarations");
+    let enum_decl = decls
+        .iter()
+        .find(|d| d.get("kind").and_then(Value::as_str) == Some("enum"))
+        .expect("enum declaration");
+    let variants = enum_decl
+        .get("variants")
+        .and_then(Value::as_array)
+        .expect("variants");
+    let some = variants
+        .iter()
+        .find(|v| v.get("name").and_then(Value::as_str) == Some("some"))
+        .expect("some variant");
+    let payload = some
+        .get("payload")
+        .and_then(Value::as_array)
+        .expect("payload");
+    assert_eq!(payload.len(), 1);
+    let payload_ty = &payload[0];
+    assert_eq!(
+        payload_ty.get("kind").and_then(Value::as_str),
+        Some("record")
+    );
+    assert_eq!(payload_ty.get("name").and_then(Value::as_str), Some("box"));
+    let args = payload_ty
+        .get("args")
+        .and_then(Value::as_array)
+        .expect("alias args");
+    assert_eq!(args.len(), 1);
+    assert_eq!(args[0].get("kind").and_then(Value::as_str), Some("i64"));
+    let fields = payload_ty
+        .get("fields")
+        .and_then(Value::as_array)
+        .expect("alias fields");
+    assert_eq!(fields.len(), 1);
+    assert_eq!(fields[0].get("name").and_then(Value::as_str), Some("item"));
+
+    let impl_decl = decls
+        .iter()
+        .find(|d| d.get("kind").and_then(Value::as_str) == Some("impl"))
+        .expect("impl declaration");
+    let for_type = impl_decl.get("for_type").expect("for_type");
+    assert_eq!(for_type.get("kind").and_then(Value::as_str), Some("record"));
+    assert_eq!(for_type.get("name").and_then(Value::as_str), Some("box"));
+    let for_args = for_type
+        .get("args")
+        .and_then(Value::as_array)
+        .expect("for_type args");
+    assert_eq!(for_args.len(), 1);
+    assert_eq!(for_args[0].get("kind").and_then(Value::as_str), Some("i64"));
+
+    let printed = assert_lossless_items(source_items);
+    assert!(printed.contains("some(box <Int>)"));
+    assert!(printed.contains("impl show for box <Int> do"));
+}
+
+#[test]
+fn tir_29_to_32_are_documented_unprintable_public_fn_without_export() {
+    // TIR-29..TIR-32 are valid 0.0.3 documents, but each declares a function
+    // with visibility "public" while module.export_table.exports is empty.
+    // tir_to_ans keeps the printer invariant that public functions require an
+    // export entry instead of inventing source, so all four fail with the
+    // same documented error.
+    let manifest = env!("CARGO_MANIFEST_DIR");
+    for name in ["TIR-29.json", "TIR-30.json", "TIR-31.json", "TIR-32.json"] {
+        let path = format!("{}/../../../spec/tir/fixtures/{}", manifest, name);
+        let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("read {}: {}", path, e));
+        let document = parse_json_strict(&bytes).unwrap_or_else(|e| panic!("{} json: {}", name, e));
+        let errors = validate_document(&document);
+        assert!(errors.is_empty(), "{} invalid: {:?}", name, errors);
+        let error = tir_to_ans(&document).expect_err("fixture has no printable export table");
+        assert_eq!(
+            error,
+            "unrecognized TIR shape: function f0 has visibility \"public\" but no export entry",
+            "{}",
+            name
+        );
+    }
+}
+
+fn mutate_first_int_arm_value(value: &mut Value, new_value: i64) -> bool {
+    match value {
+        Value::Object(map) => {
+            if map.get("pattern_kind").and_then(Value::as_str) == Some("int") {
+                map.insert("value".to_string(), Value::Int(new_value));
+                return true;
+            }
+            for child in map.values_mut() {
+                if mutate_first_int_arm_value(child, new_value) {
+                    return true;
+                }
+            }
+            false
+        }
+        Value::Array(items) => {
+            for child in items {
+                if mutate_first_int_arm_value(child, new_value) {
+                    return true;
+                }
+            }
+            false
+        }
+        _ => false,
+    }
+}
+
+#[test]
+fn tir_to_ans_rejects_negative_int_pattern_as_unrecognized() {
+    let outcome = assert_ok(
+        r#"  fn f (n: Int) -> Int effects none do
+    ret match n { 0 -> 1, _ -> 2 }
+  end"#,
+    );
+    let mut document = outcome.tir.expect("tir document");
+    assert!(mutate_first_int_arm_value(&mut document, -1));
+    let errors = validate_document(&document);
+    assert!(
+        errors.is_empty(),
+        "mutated document must be valid: {:?}",
+        errors
+    );
+    let error = tir_to_ans(&document).expect_err("negative int pattern is unprintable");
+    assert!(
+        error.starts_with("unrecognized TIR shape: "),
+        "unexpected error: {}",
+        error
+    );
+    assert!(
+        error.contains("negative integer"),
+        "unexpected error: {}",
+        error
+    );
 }

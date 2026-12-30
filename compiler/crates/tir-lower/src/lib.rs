@@ -2,7 +2,7 @@
 #![forbid(unsafe_code)]
 
 //! `themis-tir-lower`: deterministic lowering of a checked THEMIS module (the
-//! typed ANS model) to a TIR v0.0.2 document, validated by `themis-tir` and
+//! typed ANS model) to a TIR v0.0.3 document, validated by `themis-tir` and
 //! hashed with the `tir_hash` pipeline.
 //!
 //! Lowering rules and the CFG-shape table are documented in README.md.
@@ -98,6 +98,7 @@ pub fn lower_module_with_revision(module: &Module, source_revision: &str) -> Low
     };
     finish_lowering(
         &typed,
+        module,
         source_revision,
         checked.result.compile_time_budgets,
         checked.result.monomorphization_caps,
@@ -154,6 +155,7 @@ pub fn lower_source_with_profile(
         };
         return finish_lowering(
             &typed,
+            &module,
             &revision,
             checked.result.compile_time_budgets,
             checked.result.monomorphization_caps,
@@ -190,6 +192,7 @@ pub fn lower_source_with_profile(
     };
     finish_lowering(
         &typed,
+        &module,
         &revision,
         profiled.compile_time_budgets,
         profiled.monomorphization_caps,
@@ -199,13 +202,20 @@ pub fn lower_source_with_profile(
 
 fn finish_lowering(
     typed: &TypedModule,
+    module: &Module,
     source_revision: &str,
     budgets: themis_typeck::CompileTimeBudgets,
     caps: themis_typeck::MonomorphizationCaps,
     specializations: &[SpecializationEntry],
 ) -> LowerOutcome {
-    let document = match lower::lower_typed(typed, source_revision, budgets, caps, specializations)
-    {
+    let document = match lower::lower_typed(
+        typed,
+        module,
+        source_revision,
+        budgets,
+        caps,
+        specializations,
+    ) {
         Ok(document) => document,
         Err(message) => return LowerOutcome::internal(message),
     };

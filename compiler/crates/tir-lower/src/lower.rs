@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Deterministic ANS (typed model) to TIR v0.0.2 lowering.
+//! Deterministic ANS (typed model) to TIR v0.0.3 lowering.
 //!
 //! See README.md for the full lowering contract and the CFG-shape table.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
+use themis_parser::{Exportable, FnDecl, Item, Module, Stmt as AstStmt, Type as AstType};
 use themis_tir::Value;
 use themis_typeck::{
     CompileTimeBudgets, ConstValue, Limit, MonomorphizationCaps, Prim, SpecializationEntry, Ty,
-    TypedArm, TypedDeclarationKind, TypedExpr, TypedExprKind, TypedFunction, TypedGenericParam,
-    TypedIdentTarget, TypedModule, TypedPattern, TypedPatternKind, TypedPlace, TypedStmt,
-    TypedStmtKind,
+    TypedArm, TypedDeclaration, TypedDeclarationKind, TypedExpr, TypedExprKind, TypedFieldPattern,
+    TypedFunction, TypedGenericParam, TypedIdentTarget, TypedModule, TypedPattern,
+    TypedPatternKind, TypedPlace, TypedStmt, TypedStmtKind,
 };
 
-use crate::types::{parse_type_text, render_tir_type, ty_to_tir};
+use crate::types::{
+    parse_type_text, render_tir_type, ty_to_tir, ty_to_tir_annotated, InstIndex, RecordAlias,
+};
 
 fn object(pairs: Vec<(&str, Value)>) -> Value {
     let mut map = BTreeMap::new();
@@ -51,15 +54,363 @@ fn effects_value(effects: &[String]) -> Value {
     Value::Array(effects.iter().map(|effect| string(effect)).collect())
 }
 
-fn signature_value(function: &TypedFunction) -> Result<Value, String> {
+fn signature_value(
+    function: &TypedFunction,
+    ast_fn: &FnDecl,
+    insts: &InstIndex,
+) -> Result<Value, String> {
+    if function.params.len() != ast_fn.params.len() {
+        return Err(format!(
+            "function {:?} has {} typed parameters but {} AST parameters",
+            function.name,
+            function.params.len(),
+            ast_fn.params.len()
+        ));
+    }
     let mut params = Vec::new();
-    for param in &function.params {
-        params.push(ty_to_tir(&param.ty)?);
+    for (param, ast_param) in function.params.iter().zip(ast_fn.params.iter()) {
+        params.push(ty_to_tir_annotated(&param.ty, &ast_param.ty, insts)?);
     }
     Ok(object(vec![
         ("params", Value::Array(params)),
-        ("result", ty_to_tir(&function.ret)?),
+        (
+            "result",
+            ty_to_tir_annotated(&function.ret, &ast_fn.ret, insts)?,
+        ),
     ]))
+}
+
+fn ast_fn_decls(module: &Module) -> Vec<&FnDecl> {
+    let mut out = Vec::new();
+    for item in &module.items {
+        match item {
+            Item::Fn(function) => out.push(function),
+            Item::Export(export) => {
+                if let Exportable::Fn(function) = &export.declaration {
+                    out.push(function);
+                }
+            }
+            Item::Impl(decl) => {
+                for method in &decl.items {
+                    out.push(method);
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn build_inst_index(typed: &TypedModule) -> InstIndex {
+    let mut index = InstIndex::new();
+    for inst in &typed.type_instantiations {
+        if inst.kind != "record" {
+            continue;
+        }
+        let key = (inst.span.start_byte, inst.span.end_byte);
+        index.entry(key).or_insert_with(|| RecordAlias {
+            name: inst.name.clone(),
+            type_args: inst.type_args.clone(),
+        });
+    }
+    index
+}
+
+fn check_alignment(
+    decl: &TypedDeclaration,
+    item: &Item,
+    typed: &TypedModule,
+) -> Result<(), String> {
+    let span = item.span();
+    if decl.span.start_byte != span.start_byte || decl.span.end_byte != span.end_byte {
+        return Err(format!(
+            "typed declaration {:?} span {}..{} does not match AST item span {}..{}",
+            decl.name, decl.span.start_byte, decl.span.end_byte, span.start_byte, span.end_byte
+        ));
+    }
+    match (&decl.kind, item) {
+        (TypedDeclarationKind::Record { fields, .. }, Item::Record(record)) => {
+            if decl.name != record.name.name {
+                return Err(format!(
+                    "typed record name {:?} does not match AST record {:?}",
+                    decl.name, record.name.name
+                ));
+            }
+            if fields.len() != record.fields.len() {
+                return Err(format!(
+                    "record {:?} has {} typed fields but {} AST fields",
+                    decl.name,
+                    fields.len(),
+                    record.fields.len()
+                ));
+            }
+            for ((field_name, _), ast_field) in fields.iter().zip(record.fields.iter()) {
+                if field_name != &ast_field.name.name {
+                    return Err(format!(
+                        "record {:?} typed field {:?} does not match AST field {:?}",
+                        decl.name, field_name, ast_field.name.name
+                    ));
+                }
+            }
+        }
+        (TypedDeclarationKind::Enum { variants, .. }, Item::Enum(enumeration)) => {
+            if decl.name != enumeration.name.name {
+                return Err(format!(
+                    "typed enum name {:?} does not match AST enum {:?}",
+                    decl.name, enumeration.name.name
+                ));
+            }
+            if variants.len() != enumeration.variants.len() {
+                return Err(format!(
+                    "enum {:?} has {} typed variants but {} AST variants",
+                    decl.name,
+                    variants.len(),
+                    enumeration.variants.len()
+                ));
+            }
+            for ((variant_name, payload), ast_variant) in
+                variants.iter().zip(enumeration.variants.iter())
+            {
+                if variant_name != &ast_variant.name.name {
+                    return Err(format!(
+                        "enum {:?} typed variant {:?} does not match AST variant {:?}",
+                        decl.name, variant_name, ast_variant.name.name
+                    ));
+                }
+                if payload.len() != ast_variant.payload.len() {
+                    return Err(format!(
+                        "enum {:?} variant {:?} has {} typed payload types but {} AST types",
+                        decl.name,
+                        variant_name,
+                        payload.len(),
+                        ast_variant.payload.len()
+                    ));
+                }
+            }
+        }
+        (TypedDeclarationKind::Trait { methods, .. }, Item::Trait(trait_decl)) => {
+            if decl.name != trait_decl.name.name {
+                return Err(format!(
+                    "typed trait name {:?} does not match AST trait {:?}",
+                    decl.name, trait_decl.name.name
+                ));
+            }
+            if methods.len() != trait_decl.sigs.len() {
+                return Err(format!(
+                    "trait {:?} has {} typed methods but {} AST signatures",
+                    decl.name,
+                    methods.len(),
+                    trait_decl.sigs.len()
+                ));
+            }
+            for (method, sig) in methods.iter().zip(trait_decl.sigs.iter()) {
+                if method.name != sig.name.name {
+                    return Err(format!(
+                        "trait {:?} typed method {:?} does not match AST method {:?}",
+                        decl.name, method.name, sig.name.name
+                    ));
+                }
+                if method.params.len() != sig.params.len() {
+                    return Err(format!(
+                        "trait {:?} method {:?} has {} typed params but {} AST params",
+                        decl.name,
+                        method.name,
+                        method.params.len(),
+                        sig.params.len()
+                    ));
+                }
+            }
+        }
+        (TypedDeclarationKind::Impl { method_fn_ids, .. }, Item::Impl(impl_decl)) => {
+            if method_fn_ids.len() != impl_decl.items.len() {
+                return Err(format!(
+                    "impl declaration has {} typed methods but {} AST methods",
+                    method_fn_ids.len(),
+                    impl_decl.items.len()
+                ));
+            }
+            for (symbol, method) in method_fn_ids.iter().zip(impl_decl.items.iter()) {
+                let function = typed
+                    .functions
+                    .iter()
+                    .find(|function| &function.symbol_id == symbol)
+                    .ok_or_else(|| format!("impl method symbol {:?} has no function", symbol))?;
+                if function.name != method.name.name {
+                    return Err(format!(
+                        "impl method symbol {:?} name {:?} does not match AST method {:?}",
+                        symbol, function.name, method.name.name
+                    ));
+                }
+            }
+        }
+        (TypedDeclarationKind::Capability, Item::Capability(capability)) => {
+            if decl.name != capability.name.name {
+                return Err(format!(
+                    "typed capability name {:?} does not match AST capability {:?}",
+                    decl.name, capability.name.name
+                ));
+            }
+        }
+        (TypedDeclarationKind::Grant { .. }, Item::Grant(grant)) => {
+            if decl.name != grant.capability.name {
+                return Err(format!(
+                    "typed grant name {:?} does not match AST grant {:?}",
+                    decl.name, grant.capability.name
+                ));
+            }
+        }
+        (TypedDeclarationKind::Const { .. }, Item::Const(konst)) => {
+            if decl.name != konst.name.name {
+                return Err(format!(
+                    "typed const name {:?} does not match AST const {:?}",
+                    decl.name, konst.name.name
+                ));
+            }
+        }
+        (TypedDeclarationKind::Fn { .. }, Item::Fn(function)) => {
+            if decl.name != function.name.name {
+                return Err(format!(
+                    "typed fn declaration {:?} does not match AST fn {:?}",
+                    decl.name, function.name.name
+                ));
+            }
+        }
+        (TypedDeclarationKind::Export { name, inner, .. }, Item::Export(export)) => {
+            if decl.name != export_name_of(&export.declaration) {
+                return Err(format!(
+                    "typed export name {:?} does not match AST export {:?}",
+                    decl.name,
+                    export_name_of(&export.declaration)
+                ));
+            }
+            let matches = match (inner.as_ref(), &export.declaration) {
+                (TypedDeclarationKind::Fn { .. }, Exportable::Fn(_)) => true,
+                (TypedDeclarationKind::Capability, Exportable::Capability(_)) => true,
+                (TypedDeclarationKind::Const { .. }, Exportable::Const(_)) => true,
+                _ => false,
+            };
+            if !matches {
+                return Err(format!(
+                    "typed export {:?} inner declaration does not match AST export kind",
+                    name
+                ));
+            }
+        }
+        _ => {
+            return Err(format!(
+                "typed declaration {:?} kind does not match AST item at {}..{}",
+                decl.name, span.start_byte, span.end_byte
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn export_name_of(exportable: &Exportable) -> &str {
+    match exportable {
+        Exportable::Fn(function) => &function.name.name,
+        Exportable::Capability(capability) => &capability.name.name,
+        Exportable::Const(konst) => &konst.name.name,
+    }
+}
+
+fn nested_pattern_value(pattern: &TypedPattern) -> Result<Value, String> {
+    match &pattern.kind {
+        TypedPatternKind::Wildcard => Ok(object(vec![("kind", string("wildcard"))])),
+        TypedPatternKind::Ident { name, target, .. } => match target {
+            TypedIdentTarget::Variant { variant_name, .. } => Ok(object(vec![
+                ("kind", string("variant")),
+                ("variant", string(variant_name)),
+                ("payload_count", Value::Int(0)),
+                ("payload", Value::Array(Vec::new())),
+            ])),
+            _ => Ok(object(vec![
+                ("kind", string("ident")),
+                ("name", string(name)),
+            ])),
+        },
+        TypedPatternKind::Int { text } => {
+            let cleaned: String = text.chars().filter(|ch| *ch != '_').collect();
+            let value: i64 = cleaned
+                .parse()
+                .map_err(|_| format!("integer pattern {:?} is out of i64 range", text))?;
+            Ok(object(vec![
+                ("kind", string("int")),
+                ("value", Value::Int(value)),
+            ]))
+        }
+        TypedPatternKind::String { text } => Ok(object(vec![
+            ("kind", string("text")),
+            ("value", string(&themis_parser::string_literal_value(text))),
+        ])),
+        TypedPatternKind::Bool(value) => Ok(object(vec![
+            ("kind", string("bool")),
+            ("value", Value::Bool(*value)),
+        ])),
+        TypedPatternKind::Variant {
+            name,
+            payload,
+            payload_types,
+            ..
+        } => {
+            if payload_types.len() != payload.len() {
+                return Err(format!(
+                    "variant pattern {:?} has {} payload types but {} subpatterns",
+                    name,
+                    payload_types.len(),
+                    payload.len()
+                ));
+            }
+            let mut out_payload = Vec::new();
+            for subpattern in payload {
+                out_payload.push(nested_pattern_value(subpattern)?);
+            }
+            Ok(object(vec![
+                ("kind", string("variant")),
+                ("variant", string(name)),
+                ("payload_count", Value::Int(payload_types.len() as i64)),
+                ("payload", Value::Array(out_payload)),
+            ]))
+        }
+        TypedPatternKind::Record { name, fields } => {
+            let mut out_fields = Vec::new();
+            for field in fields {
+                out_fields.push(object(vec![
+                    ("name", string(&field.name)),
+                    ("pattern", nested_pattern_value(&field.pattern)?),
+                ]));
+            }
+            Ok(object(vec![
+                ("kind", string("record")),
+                ("record_name", string(name)),
+                ("fields", Value::Array(out_fields)),
+            ]))
+        }
+    }
+}
+
+fn pattern_is_irrefutable(pattern: &TypedPattern) -> bool {
+    match &pattern.kind {
+        TypedPatternKind::Wildcard => true,
+        TypedPatternKind::Ident { target, .. } => {
+            !matches!(target, TypedIdentTarget::Variant { .. })
+        }
+        TypedPatternKind::Record { fields, .. } => fields
+            .iter()
+            .all(|field| pattern_is_irrefutable(&field.pattern)),
+        _ => false,
+    }
+}
+
+fn nested_variant_unrepresentable(pattern: &TypedPattern) -> bool {
+    match &pattern.kind {
+        TypedPatternKind::Record { .. } => true,
+        TypedPatternKind::Variant { .. } => true,
+        TypedPatternKind::Ident { target, .. } => {
+            matches!(target, TypedIdentTarget::Variant { .. })
+        }
+        _ => false,
+    }
 }
 
 fn limit_value(limit: Limit) -> Result<Value, String> {
@@ -103,9 +454,18 @@ fn parse_version(text: &str) -> Result<Value, String> {
 
 fn declarations_and_exports(
     typed: &TypedModule,
+    module: &Module,
+    insts: &InstIndex,
     fn_ids: &HashMap<String, String>,
     signatures: &HashMap<String, Value>,
 ) -> Result<(Vec<Value>, Vec<Value>), String> {
+    if typed.declarations.len() != module.items.len() {
+        return Err(format!(
+            "typed model has {} declarations but AST has {} items",
+            typed.declarations.len(),
+            module.items.len()
+        ));
+    }
     let functions_by_symbol: HashMap<String, &TypedFunction> = typed
         .functions
         .iter()
@@ -114,7 +474,8 @@ fn declarations_and_exports(
     let mut declarations: Vec<Value> = Vec::new();
     let mut exports: Vec<Value> = Vec::new();
 
-    for decl in &typed.declarations {
+    for (decl, item) in typed.declarations.iter().zip(module.items.iter()) {
+        check_alignment(decl, item, typed)?;
         let symbol_id = decl.symbol_id.clone();
         let name = decl.name.clone();
         match &decl.kind {
@@ -122,11 +483,17 @@ fn declarations_and_exports(
                 generic_params,
                 fields,
             } => {
+                let Item::Record(record) = item else {
+                    return Err(format!(
+                        "record declaration {:?} is not an AST record",
+                        name
+                    ));
+                };
                 let mut out_fields = Vec::new();
-                for (field_name, field_ty) in fields {
+                for ((field_name, field_ty), ast_field) in fields.iter().zip(record.fields.iter()) {
                     out_fields.push(object(vec![
                         ("name", string(field_name)),
-                        ("type", ty_to_tir(field_ty)?),
+                        ("type", ty_to_tir_annotated(field_ty, &ast_field.ty, insts)?),
                     ]));
                 }
                 declarations.push(object(vec![
@@ -141,11 +508,16 @@ fn declarations_and_exports(
                 generic_params,
                 variants,
             } => {
+                let Item::Enum(enumeration) = item else {
+                    return Err(format!("enum declaration {:?} is not an AST enum", name));
+                };
                 let mut out_variants = Vec::new();
-                for (variant_name, payload) in variants {
+                for ((variant_name, payload), ast_variant) in
+                    variants.iter().zip(enumeration.variants.iter())
+                {
                     let mut payload_values = Vec::new();
-                    for payload_ty in payload {
-                        payload_values.push(ty_to_tir(payload_ty)?);
+                    for (payload_ty, ast_ty) in payload.iter().zip(ast_variant.payload.iter()) {
+                        payload_values.push(ty_to_tir_annotated(payload_ty, ast_ty, insts)?);
                     }
                     out_variants.push(object(vec![
                         ("name", string(variant_name)),
@@ -164,11 +536,14 @@ fn declarations_and_exports(
                 generic_params,
                 methods,
             } => {
+                let Item::Trait(trait_decl) = item else {
+                    return Err(format!("trait declaration {:?} is not an AST trait", name));
+                };
                 let mut out_methods = Vec::new();
-                for method in methods {
+                for (method, sig) in methods.iter().zip(trait_decl.sigs.iter()) {
                     let mut params = Vec::new();
-                    for param in &method.params {
-                        params.push(ty_to_tir(&param.ty)?);
+                    for (param, ast_param) in method.params.iter().zip(sig.params.iter()) {
+                        params.push(ty_to_tir_annotated(&param.ty, &ast_param.ty, insts)?);
                     }
                     out_methods.push(object(vec![
                         ("name", string(&method.name)),
@@ -176,7 +551,7 @@ fn declarations_and_exports(
                             "signature",
                             object(vec![
                                 ("params", Value::Array(params)),
-                                ("result", ty_to_tir(&method.ret)?),
+                                ("result", ty_to_tir_annotated(&method.ret, &sig.ret, insts)?),
                             ]),
                         ),
                         ("effects", effects_value(&method.effects)),
@@ -203,13 +578,19 @@ fn declarations_and_exports(
                     })?;
                     method_ids.push(string(function_id));
                 }
+                let Item::Impl(impl_decl) = item else {
+                    return Err(format!("impl declaration {:?} is not an AST impl", name));
+                };
                 declarations.push(object(vec![
                     ("kind", string("impl")),
                     ("symbol_id", string(&symbol_id)),
                     ("name", string(&name)),
                     ("generic_params", generic_params_value(generic_params)),
                     ("trait_name", string(trait_name)),
-                    ("for_type", ty_to_tir(for_type)?),
+                    (
+                        "for_type",
+                        ty_to_tir_annotated(for_type, &impl_decl.for_type, insts)?,
+                    ),
                     ("methods", Value::Array(method_ids)),
                 ]));
                 for method_symbol in method_fn_ids {
@@ -249,11 +630,14 @@ fn declarations_and_exports(
             TypedDeclarationKind::Const {
                 ty, value, budget, ..
             } => {
+                let Item::Const(konst) = item else {
+                    return Err(format!("const declaration {:?} is not an AST const", name));
+                };
                 declarations.push(object(vec![
                     ("kind", string("const")),
                     ("symbol_id", string(&symbol_id)),
                     ("name", string(&name)),
-                    ("type", ty_to_tir(ty)?),
+                    ("type", ty_to_tir_annotated(ty, &konst.ty, insts)?),
                     ("value", const_value(value)?),
                     ("budget", parse_budget(budget)?),
                 ]));
@@ -345,11 +729,23 @@ fn declarations_and_exports(
                                 export_name, kind
                             ));
                         }
+                        let Item::Export(export) = item else {
+                            return Err(format!(
+                                "exported const {:?} is not an AST export item",
+                                export_name
+                            ));
+                        };
+                        let Exportable::Const(konst) = &export.declaration else {
+                            return Err(format!(
+                                "exported const {:?} is not an AST const",
+                                export_name
+                            ));
+                        };
                         declarations.push(object(vec![
                             ("kind", string("const")),
                             ("symbol_id", string(export_symbol)),
                             ("name", string(export_name)),
-                            ("type", ty_to_tir(ty)?),
+                            ("type", ty_to_tir_annotated(ty, &konst.ty, insts)?),
                             ("value", const_value(value)?),
                             ("budget", parse_budget(budget)?),
                         ]));
@@ -407,6 +803,7 @@ fn specializations_value(entries: &[SpecializationEntry]) -> Result<Value, Strin
 
 pub(crate) fn lower_typed(
     typed: &TypedModule,
+    module: &Module,
     source_revision: &str,
     budgets: CompileTimeBudgets,
     caps: MonomorphizationCaps,
@@ -419,19 +816,64 @@ pub(crate) fn lower_typed(
     if typed.functions.is_empty() {
         return Err("TIR schema requires at least one function in module.functions".to_string());
     }
+    let ast_fns = ast_fn_decls(module);
+    if ast_fns.len() != typed.functions.len() {
+        return Err(format!(
+            "typed model has {} functions but AST has {} function declarations",
+            typed.functions.len(),
+            ast_fns.len()
+        ));
+    }
+    for (index, (function, ast_fn)) in typed.functions.iter().zip(ast_fns.iter()).enumerate() {
+        if function.name != ast_fn.name.name {
+            return Err(format!(
+                "typed function f{} name {:?} does not match AST function {:?}",
+                index, function.name, ast_fn.name.name
+            ));
+        }
+        if function.params.len() != ast_fn.params.len() {
+            return Err(format!(
+                "function {:?} has {} typed parameters but {} AST parameters",
+                function.name,
+                function.params.len(),
+                ast_fn.params.len()
+            ));
+        }
+    }
+    let insts = build_inst_index(typed);
 
     let mut signatures: HashMap<String, Value> = HashMap::new();
-    for function in &typed.functions {
-        signatures.insert(function.symbol_id.clone(), signature_value(function)?);
+    for (function, ast_fn) in typed.functions.iter().zip(ast_fns.iter()) {
+        signatures.insert(
+            function.symbol_id.clone(),
+            signature_value(function, ast_fn, &insts)?,
+        );
+    }
+
+    let mut dispatch_exports: HashMap<String, String> = HashMap::new();
+    for decl in &typed.declarations {
+        if let TypedDeclarationKind::Export { kind, name, .. } = &decl.kind {
+            if kind == "fn" {
+                dispatch_exports.insert(name.clone(), name.clone());
+            }
+        }
     }
 
     let mut functions = Vec::new();
-    for (index, function) in typed.functions.iter().enumerate() {
+    for (index, (function, ast_fn)) in typed.functions.iter().zip(ast_fns.iter()).enumerate() {
         let function_id = format!("f{}", index);
-        functions.push(lower_function(function, &function_id, &fn_ids)?);
+        functions.push(lower_function(
+            function,
+            ast_fn,
+            &function_id,
+            &fn_ids,
+            &insts,
+            &dispatch_exports,
+        )?);
     }
 
-    let (declarations, exports) = declarations_and_exports(typed, &fn_ids, &signatures)?;
+    let (declarations, exports) =
+        declarations_and_exports(typed, module, &insts, &fn_ids, &signatures)?;
 
     let metadata = object(vec![
         (
@@ -468,7 +910,7 @@ pub(crate) fn lower_typed(
         (
             "export_table",
             object(vec![
-                ("schema_version", string("0.0.2")),
+                ("schema_version", string("0.0.3")),
                 ("exports", Value::Array(exports)),
             ]),
         ),
@@ -478,8 +920,8 @@ pub(crate) fn lower_typed(
     ]);
 
     Ok(object(vec![
-        ("tir_schema_version", string("0.0.2")),
-        ("canonical_form_version", string("0.0.2")),
+        ("tir_schema_version", string("0.0.3")),
+        ("canonical_form_version", string("0.0.3")),
         ("source_revision", string(source_revision)),
         ("module", module),
     ]))
@@ -539,7 +981,11 @@ impl RegionBuild {
 
 struct Lowerer<'a> {
     function: &'a TypedFunction,
+    ast_fn: &'a FnDecl,
     fn_ids: &'a HashMap<String, String>,
+    insts: &'a InstIndex,
+    dispatch_exports: &'a HashMap<String, String>,
+    let_types: HashMap<(u64, u64), &'a AstType>,
     next_value: u64,
     next_block: u64,
     next_region: u64,
@@ -550,10 +996,21 @@ struct Lowerer<'a> {
 }
 
 impl<'a> Lowerer<'a> {
-    fn new(function: &'a TypedFunction, fn_ids: &'a HashMap<String, String>) -> Self {
+    fn new(
+        function: &'a TypedFunction,
+        ast_fn: &'a FnDecl,
+        fn_ids: &'a HashMap<String, String>,
+        insts: &'a InstIndex,
+        dispatch_exports: &'a HashMap<String, String>,
+        let_types: HashMap<(u64, u64), &'a AstType>,
+    ) -> Self {
         Lowerer {
             function,
+            ast_fn,
             fn_ids,
+            insts,
+            dispatch_exports,
+            let_types,
             next_value: 0,
             next_block: 0,
             next_region: 0,
@@ -702,10 +1159,17 @@ impl<'a> Lowerer<'a> {
                 name, ty, value, ..
             } => {
                 let value_id = self.lower_expr(value)?;
+                let let_ty = match self
+                    .let_types
+                    .get(&(stmt.span.start_byte, stmt.span.end_byte))
+                {
+                    Some(ast_ty) => ty_to_tir_annotated(ty, ast_ty, self.insts)?,
+                    None => ty_to_tir(ty)?,
+                };
                 let instruction_id = self.emit_instr(
                     "let",
                     vec![("name", string(name)), ("value", string(&value_id))],
-                    ty_to_tir(ty)?,
+                    let_ty,
                 );
                 self.env_bind(name, instruction_id);
                 Ok(())
@@ -1044,6 +1508,12 @@ impl<'a> Lowerer<'a> {
                 ))
             }
             TypedExprKind::Dispatch { name, args, .. } => {
+                let callee = self.dispatch_exports.get(name).cloned().ok_or_else(|| {
+                    format!(
+                        "dispatch target {:?} is not an exported fn declaration",
+                        name
+                    )
+                })?;
                 let mut arguments = Vec::new();
                 for arg in args {
                     arguments.push(string(&self.lower_expr(arg)?));
@@ -1051,7 +1521,7 @@ impl<'a> Lowerer<'a> {
                 Ok(self.emit_instr(
                     "dispatch",
                     vec![
-                        ("callee", string(name)),
+                        ("callee", string(&callee)),
                         ("arguments", Value::Array(arguments)),
                     ],
                     ty_to_tir(&expr.ty)?,
@@ -1115,7 +1585,7 @@ impl<'a> Lowerer<'a> {
                     ))
                 }
                 themis_typeck::TypedCallTarget::Indirect { .. } => Err(
-                    "indirect call through a function value is not representable in TIR v0.0.2"
+                    "indirect call through a function value is not representable in TIR v0.0.3"
                         .to_string(),
                 ),
             },
@@ -1138,7 +1608,7 @@ impl<'a> Lowerer<'a> {
                 ty_to_tir(ty)?,
             )),
             TypedIdentTarget::Fn { symbol_id, .. } => Err(format!(
-                "first-class reference to function {:?} ({}) is not representable in TIR v0.0.2",
+                "first-class reference to function {:?} ({}) is not representable in TIR v0.0.3",
                 name, symbol_id
             )),
             TypedIdentTarget::Variant {
@@ -1273,11 +1743,22 @@ impl<'a> Lowerer<'a> {
                 ("target", edge_target),
                 ("args", Value::Array(Vec::new())),
             ])),
-            TypedPatternKind::Record { .. } => Ok(object(vec![
-                ("pattern_kind", string("wildcard")),
-                ("target", edge_target),
-                ("args", Value::Array(Vec::new())),
-            ])),
+            TypedPatternKind::Record { name, fields } => {
+                let mut out_fields = Vec::new();
+                for field in fields {
+                    out_fields.push(object(vec![
+                        ("name", string(&field.name)),
+                        ("pattern", nested_pattern_value(&field.pattern)?),
+                    ]));
+                }
+                Ok(object(vec![
+                    ("pattern_kind", string("record")),
+                    ("record_name", string(name)),
+                    ("fields", Value::Array(out_fields)),
+                    ("target", edge_target),
+                    ("args", Value::Array(Vec::new())),
+                ]))
+            }
         }
     }
 
@@ -1295,44 +1776,104 @@ impl<'a> Lowerer<'a> {
             TypedPatternKind::Int { .. }
             | TypedPatternKind::String { .. }
             | TypedPatternKind::Bool(_) => Ok(()),
-            TypedPatternKind::Variant {
-                name,
-                payload,
-                payload_types,
-                ..
-            } => {
-                for (index, subpattern) in payload.iter().enumerate() {
-                    let payload_ty = payload_types.get(index).ok_or_else(|| {
-                        format!(
-                            "variant pattern {:?} payload index {} has no recorded type",
-                            name, index
-                        )
-                    })?;
-                    let payload_id = self.emit_instr(
-                        "variant_payload",
-                        vec![
-                            ("scrutinee", string(value_id)),
-                            ("variant", string(name)),
-                            ("index", Value::Int(index as i64)),
-                        ],
-                        ty_to_tir(payload_ty)?,
-                    );
-                    self.bind_pattern(subpattern, &payload_id)?;
-                }
-                Ok(())
-            }
+            TypedPatternKind::Variant { .. } => self.bind_variant_pattern(pattern, value_id),
             TypedPatternKind::Record { fields, .. } => {
-                for field in fields {
-                    let field_id = self.emit_instr(
-                        "field",
-                        vec![("base", string(value_id)), ("field", string(&field.name))],
-                        ty_to_tir(&field.ty)?,
-                    );
-                    self.bind_pattern(&field.pattern, &field_id)?;
-                }
-                Ok(())
+                self.bind_record_fields(fields, value_id, &[])
             }
         }
+    }
+
+    fn bind_variant_pattern(
+        &mut self,
+        pattern: &TypedPattern,
+        value_id: &str,
+    ) -> Result<(), String> {
+        let TypedPatternKind::Variant {
+            name,
+            payload,
+            payload_types,
+            ..
+        } = &pattern.kind
+        else {
+            return Err("internal lowering error: expected a variant pattern".to_string());
+        };
+        for (index, subpattern) in payload.iter().enumerate() {
+            let payload_ty = payload_types.get(index).ok_or_else(|| {
+                format!(
+                    "variant pattern {:?} payload index {} has no recorded type",
+                    name, index
+                )
+            })?;
+            let mut extra = vec![
+                ("scrutinee", string(value_id)),
+                ("variant", string(name)),
+                ("index", Value::Int(index as i64)),
+            ];
+            if let TypedPatternKind::Ident {
+                name: binder,
+                target: TypedIdentTarget::Local { .. },
+                ..
+            } = &subpattern.kind
+            {
+                extra.push(("name", string(binder)));
+            }
+            let payload_id = self.emit_instr("variant_payload", extra, ty_to_tir(payload_ty)?);
+            self.bind_pattern(subpattern, &payload_id)?;
+        }
+        Ok(())
+    }
+
+    fn bind_record_fields(
+        &mut self,
+        fields: &[TypedFieldPattern],
+        root_id: &str,
+        base_path: &[String],
+    ) -> Result<(), String> {
+        for field in fields {
+            let mut path = base_path.to_vec();
+            path.push(field.name.clone());
+            match &field.pattern.kind {
+                TypedPatternKind::Ident {
+                    name,
+                    target: TypedIdentTarget::Local { .. },
+                    ..
+                } => {
+                    let field_id = self.emit_scrutinee_field(root_id, &path, &field.ty)?;
+                    self.env_bind(name, field_id);
+                }
+                TypedPatternKind::Record {
+                    fields: subfields, ..
+                } => {
+                    self.bind_record_fields(subfields, root_id, &path)?;
+                }
+                TypedPatternKind::Variant {
+                    payload,
+                    payload_types,
+                    ..
+                } => {
+                    if !payload.is_empty() || !payload_types.is_empty() {
+                        let field_id = self.emit_scrutinee_field(root_id, &path, &field.ty)?;
+                        self.bind_variant_pattern(&field.pattern, &field_id)?;
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn emit_scrutinee_field(
+        &mut self,
+        scrutinee: &str,
+        path: &[String],
+        ty: &Ty,
+    ) -> Result<String, String> {
+        let path_value = Value::Array(path.iter().map(|step| string(step)).collect());
+        Ok(self.emit_instr(
+            "scrutinee_field",
+            vec![("scrutinee", string(scrutinee)), ("path", path_value)],
+            ty_to_tir(ty)?,
+        ))
     }
 
     fn lower_match(
@@ -1341,6 +1882,27 @@ impl<'a> Lowerer<'a> {
         arms: &[TypedArm],
         result_ty: &Ty,
     ) -> Result<String, String> {
+        for (index, arm) in arms.iter().enumerate() {
+            if matches!(arm.pattern.kind, TypedPatternKind::Record { .. })
+                && pattern_is_irrefutable(&arm.pattern)
+                && arms.len() > 1
+            {
+                return Err(format!(
+                    "TIR 0.0.3 cannot represent an irrefutable record arm together with {} other arm(s) (arm {})",
+                    arms.len() - 1,
+                    index
+                ));
+            }
+            if let TypedPatternKind::Variant { payload, .. } = &arm.pattern.kind {
+                for subpattern in payload {
+                    if nested_variant_unrepresentable(subpattern) {
+                        return Err(
+                            "TIR 0.0.3 cannot represent a record or nested variant subpattern inside a top-level variant switch arm".to_string()
+                        );
+                    }
+                }
+            }
+        }
         let scrutinee_id = self.lower_expr(scrutinee)?;
         let region = self.current.0;
         let mut arm_blocks = Vec::new();
@@ -1356,7 +1918,12 @@ impl<'a> Lowerer<'a> {
             let block_id = self.block_id(region, arm_blocks[index]);
             entries.push(self.switch_pattern_entry(&arm.pattern, &block_id)?);
             match &arm.pattern.kind {
-                TypedPatternKind::Wildcard | TypedPatternKind::Record { .. } => catch_all = true,
+                TypedPatternKind::Wildcard => catch_all = true,
+                TypedPatternKind::Record { .. } => {
+                    if pattern_is_irrefutable(&arm.pattern) {
+                        catch_all = true;
+                    }
+                }
                 TypedPatternKind::Ident { target, .. } => {
                     if !matches!(target, TypedIdentTarget::Variant { .. }) {
                         catch_all = true;
@@ -1413,7 +1980,7 @@ impl<'a> Lowerer<'a> {
             .into_iter()
             .map(RegionBuild::to_value)
             .collect();
-        let signature = signature_value(self.function)?;
+        let signature = signature_value(self.function, self.ast_fn, self.insts)?;
         let generic_params = generic_params_value(&self.function.generic_params);
         let effects = effects_value(&self.function.effects);
         Ok(object(vec![
@@ -1435,11 +2002,28 @@ impl<'a> Lowerer<'a> {
         let body_region = self.new_region("function_body", None, None);
         let entry_block = self.new_block(body_region);
         self.current = (body_region, entry_block);
-        for param in &self.function.params {
+        let mut seen_names: HashSet<String> = HashSet::new();
+        if self.function.params.len() != self.ast_fn.params.len() {
+            return Err(format!(
+                "function {:?} has {} typed parameters but {} AST parameters",
+                self.function.name,
+                self.function.params.len(),
+                self.ast_fn.params.len()
+            ));
+        }
+        for (index, param) in self.function.params.iter().enumerate() {
+            if !seen_names.insert(param.name.clone()) {
+                return Err(format!(
+                    "duplicate parameter name {:?} in function {:?}",
+                    param.name, self.function.name
+                ));
+            }
             let value_id = self.new_value();
+            let ty = ty_to_tir_annotated(&param.ty, &self.ast_fn.params[index].ty, self.insts)?;
             self.arguments.push(object(vec![
                 ("id", string(&value_id)),
-                ("type", ty_to_tir(&param.ty)?),
+                ("name", string(&param.name)),
+                ("type", ty),
             ]));
             self.env_bind(&param.name, value_id);
         }
@@ -1450,12 +2034,34 @@ impl<'a> Lowerer<'a> {
     }
 }
 
+fn collect_let_types<'a>(stmts: &'a [AstStmt], out: &mut HashMap<(u64, u64), &'a AstType>) {
+    for stmt in stmts {
+        match stmt {
+            AstStmt::Let {
+                ty: Some(ty), span, ..
+            } => {
+                out.insert((span.start_byte, span.end_byte), ty);
+            }
+            AstStmt::Let { .. } => {}
+            AstStmt::Scope { body, .. } | AstStmt::Region { body, .. } => {
+                collect_let_types(body, out);
+            }
+            _ => {}
+        }
+    }
+}
+
 fn lower_function(
     function: &TypedFunction,
+    ast_fn: &FnDecl,
     function_id: &str,
     fn_ids: &HashMap<String, String>,
+    insts: &InstIndex,
+    dispatch_exports: &HashMap<String, String>,
 ) -> Result<Value, String> {
-    Lowerer::new(function, fn_ids).run(function_id)
+    let mut let_types = HashMap::new();
+    collect_let_types(&ast_fn.body, &mut let_types);
+    Lowerer::new(function, ast_fn, fn_ids, insts, dispatch_exports, let_types).run(function_id)
 }
 
 fn normalize_float_text(text: &str) -> Result<String, String> {
