@@ -43,7 +43,7 @@ Each statement below names the document that owns it. Where the specification an
 
 ## Status and scope
 
-- **Phase:** Stage A implementation. All five Stage A work packages (WP-02 to WP-06) are complete with tracked evidence; GATE-03 stays `Not passed` until a gate record is written. No stage gate has passed, and the [build plan](plan/build-plan.md) declares no stage complete. The [technical roadmap](technical-roadmap.md) records the work package and gate status.
+- **Phase:** Stage A complete at gate GATE-03 — the Stage A front end (WP-02 to WP-06) is complete with tracked evidence, and the gate record in the [build plan](plan/build-plan.md) records GATE-03 as `Passed` at revision `9e90d495532c7cba83bec16cb3bb5704cc46d6e7` (30 December 2026). GATE-01 (Readiness) and GATE-02 (Stage 0) are recorded as `Not passed` with their reasons, and no later stage gate has passed. The [technical roadmap](technical-roadmap.md) records the work package and gate status.
 - **Release set:** version 0.0.36. All six normative documents share this version; the release history is in [CHANGELOG.md](../CHANGELOG.md).
 - **Decision register:** 77 DECIDED rows and 1 OPEN rows at this release, counted from [Documentation Index §3](../spec/documentation-index.md). The count and its method are recorded in the [technical roadmap](technical-roadmap.md).
 - **Capability status:** a capability marked Specified (V1) in the [feature roadmap](feature-roadmap.md) has normative text and, where an open decision governed it, a decision record. It is not running software.

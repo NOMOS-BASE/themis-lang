@@ -1,7 +1,7 @@
 # Themis Lang Build Plan
 
-**Status:** Draft — 0.0.5
-**Version:** 0.0.5
+**Status:** Draft — 0.0.6
+**Version:** 0.0.6
 **Date:** 30 December 2026
 **Scope:** V1 implementation program for Themis Lang: work packages, stage gates, decision gates, agent operating model, Definition of Ready, risks and change control.
 **Normative owners:** [THEMIS-LANG-LDS-001](../../spec/language/themis-language-design-spec.md) §3, §19, §20, §21; [THEMIS-ARCH-LANG-001](../../spec/architecture/themis-architecture-spec.md) §18, §19, §20, §23; [THEMIS-ASSURANCE-SPEC-001](../../spec/assurance/themis-assurance-spec.md) §20; [THEMIS-TRANSLATION-SPEC-001](../../spec/translation/themis-translation-spec.md) §14; [THEMIS-INDEX-001](../../spec/documentation-index.md) §3, §6, §8.
@@ -16,7 +16,7 @@ This plan turns the specification set at version 0.0.36 into an ordered, complet
 - [THEMIS-LANG-LDS-001 §20], [THEMIS-ARCH-LANG-001 §20], [THEMIS-ASSURANCE-SPEC-001 §20] and [THEMIS-TRANSLATION-SPEC-001 §14] own the acceptance criteria that the gates in this plan require.
 - The authoritative decision register remains [THEMIS-INDEX-001 §3]. This plan references OPEN rows and changes none of them.
 
-Status is Draft — 0.0.5. No stage is declared complete by this document. A stage completes only when the gate that closes it passes with its evidence attached (see Stage gates).
+Status is Draft — 0.0.6. A stage completes only when the gate that closes it passes with its evidence attached (see Stage gates). The gate records in Gate records state the current status: GATE-03 (Stage A) is `Passed` at revision `9e90d495532c7cba83bec16cb3bb5704cc46d6e7`; GATE-01 (Readiness) and GATE-02 (Stage 0) are `Not passed` with their reasons; no later stage gate has passed.
 
 Companion plans, all non-normative and at version 0.0.1:
 
@@ -401,6 +401,79 @@ Gate rules:
 - A gate at V1 acceptance (GATE-09 to GATE-12) is cumulative: all earlier stage gates GATE-01 to GATE-08 must pass first.
 - A gate record names the artifact, the revision identity, the check output and any limitation declared by the verification plan.
 
+## Gate records
+
+A gate record is the conformance record of a gate result: it names the evidence artifact, the revision identity, the check output and any declared limitation (Stage gates, gate rules; [THEMIS-INDEX-001 §8]). The three records below were measured on revision `9e90d495532c7cba83bec16cb3bb5704cc46d6e7` (30 December 2026). Every listed command was re-run on that revision and the numbers below are its output. A gate re-run after a fix is a new record on a new revision; an existing record is not edited.
+
+### GATE-03 — Stage A — Passed
+
+- **Revision identity:** `9e90d495532c7cba83bec16cb3bb5704cc46d6e7`, 30 December 2026.
+- **Evidence artifacts:** grammar artifact [THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md) version 0.0.36, `tests/grammar/RESULTS.md`, `tests/grammar/FEATURE-MAP.md`, `tests/grammar/fuzz/REPORT.md`; TIR schema companion artifact [THEMIS-TIR-SCHEMA-001](../../spec/tir/themis-tir-schema.md) schema version 0.0.5 and canonical form version 0.0.5, fixtures `spec/tir/fixtures/`, `tests/tir/RESULTS.md`, `tests/tir/FEATURE-MAP.md`; `tests/type/RESULTS.md`, `tests/type/FEATURE-MAP.md`; diagnostics registry [THEMIS-DIAGNOSTICS-REGISTRY](../../spec/diagnostics/themis-diagnostics-registry.md) schema version 1.1, registry version 0.0.2, 60 codes, `tests/diagnostics/RESULTS.md`, `tests/diagnostics/FEATURE-MAP.md`, `tests/diagnostics/library-only.json`; decision records DR-LDS-O01, DR-LDS-O02, DR-LDS-O03, DR-LDS-O04, DR-LDS-O11, DR-LDS-O12, DR-LDS-O14 (closed and frozen V1 supported subset), DR-ARCH-D01, DR-ARCH-D10, DR-ARCH-D11 and DR-LDS-D12, all DECIDED; the only OPEN register row is O-15, which blocks GATE-06 and does not block GATE-03.
+- **Check output at the revision:**
+  - `cd compiler && cargo test --quiet`: 574 tests passed, 0 failed (exit 0).
+  - `cargo run -q -p themis-tir-check -- ../spec/tir/fixtures`: 36 fixtures verified, 24 negative fixtures rejected, 0 failures.
+  - `python3 tests/grammar/run_conformance.py`: `ALL 5 SUITES PASS` (GX-CON-POS-01 130/130, GX-CON-NEG-01 124/124, GX-CON-AMB-01 2/2 probes, GX-CON-RT-01 130/130, GX-CON-CAN-01 130/130).
+  - `python3 tests/type/run_type_suite.py`: `ALL 100 FIXTURES PASS` (positive 39, negative 32, coherence 11, budget 9, mono 9; each fixture run twice, identical stdout and exit code).
+  - `python3 tests/tir/run_tir_suite.py`: `ALL 46 FIXTURES PASS` (28 roundtrip, 2 unsupported, 16 negative; schema 0.0.5, canonical form 0.0.5).
+  - `python3 tests/diagnostics/run_diagnostics_suite.py`: `ALL 84 CASES PASS` (60 registry codes = 56 golden snapshots plus 4 library-only codes; 5 validation negatives, 1 remediation fixture, 10 LSP and 10 SARIF project/unproject round trips, 2 runtime-check record cases).
+  - `python3 scripts/tir_ref.py verify-dir spec/tir/fixtures`: 36 fixtures verified, 24 negative fixtures rejected, 0 failures.
+  - `python3 scripts/check-docs.py`: 11/11 rules passed, 0 failed, 0 warnings; `python3 scripts/check-docs.py --self-test`: 33/33 passed.
+  - Continuous integration at the measured revision, before this record: `rust` run 52798363264 success; `docs-check` run 52798363215 success.
+
+Pass condition, clause by clause:
+
+| Clause of the GATE-03 pass condition | Result at the measured revision |
+|---|---|
+| Parse twice on the same input yields identical output | GX-CON-CAN-01 130/130: two parses identical in canonical bytes and symbol list; parser determinism tests pass in the 574-test workspace run. |
+| Positive, negative, ambiguity and round-trip grammar suites pass | `ALL 5 SUITES PASS`: positive 130/130, negative 124/124, ambiguity 2/2 probes, round trip 130/130, canonical determinism 130/130. |
+| TIR canonicalization round-trip corpus passes | 28 roundtrip fixtures: `--json` lowering twice byte-identical, `themis-print` output canonical and equal to the parser canonical text, re-lowering the printed ANS byte-identical with the same digest; spec fixtures 36 verified, 24 negative rejected, 0 failures. |
+| Same input yields the same TIR hash twice | 28 roundtrip fixtures: `--hash` twice identical; the hash input carries the schema version 0.0.5 and the canonicalization version 0.0.5. |
+| Every diagnostic validates against the versioned schema with a registered code | 56 snapshot codes validated with `themis-diag validate` (schema 1.1, registry 0.0.2); the 4 library-only codes each have a registry entry and a library witness test; 56 + 4 = 60 = registry count. |
+| Supported subset list closed and every feature maps to at least one suite | DR-LDS-O14 DECIDED (closed and frozen): 12 supported features (F01 to F12) and 8 excluded forms (X01 to X08) mapped in `tests/grammar/FEATURE-MAP.md`, `tests/type/FEATURE-MAP.md`, `tests/tir/FEATURE-MAP.md` and `tests/diagnostics/FEATURE-MAP.md`, each row naming the DR-LDS-O14 conformance ID (`SUB-KW-01` to `SUB-MOD-01`, `SUB-EXCL-01`). |
+
+Work package exit criteria, WP-02 to WP-06: all met at the measured revision.
+
+- **WP-02:** grammar artifact carries version 0.0.36; all five grammar suites pass; malformed input is rejected with a structured registered diagnostic; the closed supported subset list exists with a per-feature suite and fixture mapping.
+- **WP-03:** two parses of the same input are identical including symbol IDs; non-ASCII source and undeclared punctuation are rejected with registered codes (`SYN-NON-ASCII-CHARACTER`, `SYN-DISALLOWED-TOKEN`); bounded parser fuzz report records 0 crashes and 0 hangs; round trip preserves symbol identity and canonical bytes.
+- **WP-04:** 100 type fixtures pass across positive, negative, coherence, budget and monomorphization groups; runs are deterministic; non-terminating or over-limit instantiation is rejected with `BUDGET-*` and `MONO-*` diagnostics; specialization identities are deterministic; negative fixtures show no implicit conversion.
+- **WP-05:** TIR schema 0.0.5 with canonical serialization and hash inputs carrying both versions; 46 conformance fixtures and 36 spec fixtures pass; unsupported `load` and `unload` carry `unsupported_construct` markers instead of an approximation.
+- **WP-06:** diagnostics schema 1.1 and registry 0.0.2 with 60 codes; golden snapshots are stable across repeated runs; every CLI-emitted diagnostic validates against schema 1.1 and carries `schema_version`; severity, category and registry negatives are rejected; LSP 3.17 and SARIF 2.1.0 adapters round-trip losslessly; the runtime-check record shape is covered.
+
+Declared limitations:
+
+- `build_time_seconds` is recorded in TIR monomorphization metadata with a limit and a source and is never enforced ([THEMIS-TIR-SCHEMA-001](../../spec/tir/themis-tir-schema.md); DR-LDS-O12). No GATE-03 clause depends on it.
+- Four registry codes are library-only and have no CLI golden snapshot: `COH-GEN-OVERLAP` (load-time generation-coherence check emitted only by the `themis-typeck` library; `themis-check` has no reload or generation entry point), and `TIR-23`, `TIR-CBOR-01`, `TIR-HASH-01` (branches not reachable through the closed-world document schema or the fixture-directory CLI). Each has a registry entry and a library witness test named in `tests/diagnostics/library-only.json`; the other 56 codes have golden snapshots. Schema validation of emitted diagnostics is therefore evidenced by snapshot validation for 56 codes and by witness tests for the 4.
+- The coherence conformance checks `COH-SPEC-NEG-01` and `COH-NEGIMPL-01` are demonstrated at parse level with `SYN-EXCLUDED-CONSTRUCT`: specialization and negative impls are excluded-V1 reserved words, so no separate coherence diagnostic code exists for them (the coherence registry codes are `COH-ORPHAN`, `COH-OVERLAP`, `COH-GEN-OVERLAP`).
+- Round-trip token identity: `themis-parse --json` exposes no token stream and no expression tree; token identity is approximated by canonical byte equality, canonical idempotence and equality of the symbol list projected to `(kind, name, parent)`. Recorded as a CLI gap in `tests/grammar/RESULTS.md`.
+- Ambiguity: the CLI exposes no parse-tree shape and no `_ambig` report; the two ambiguity probes assert parse ok, zero diagnostics and byte-identical double parses; the Earley/LALR ambiguity evidence is the Stage 0 Lark evidence in `spec/grammar/conformance.md`, and the expression-shape assertion lives in `compiler/crates/parser/tests/determinism.rs`.
+- The tracked grammar negative fixtures emit 9 of the 19 SYN templates; the other 10 are exercised by `compiler/crates/parser/tests/negative.rs` (26 tests) and not by a tracked `tests/grammar/` fixture.
+- The bounded parser fuzz (`tests/grammar/fuzz/REPORT.md`) was last run on 30 December 2026 after the parser nesting-depth guard (seeds 1337, 4242, 0; 120 s per seed; 505,661 and 491,709 inputs; 0 crashes, 0 hangs). It was not re-run in this gate-record pass; the report is tracked evidence at this revision.
+- `spec/grammar/canonical-format.md` is at version 0.0.25 while the `spec/grammar/conformance.md` header is 0.0.24; the difference is prose errata only and changes no canonical rule.
+- The Stage 0 grammar selection in DR-LDS-O01 is provisional on syntax-surface metrics; semantic verification of the grammar carries to O-15 (Stage D). This does not reopen GATE-03.
+
+**Status: Passed.** Every measurable clause of the GATE-03 pass condition is demonstrated at revision `9e90d495532c7cba83bec16cb3bb5704cc46d6e7`, every WP-02 to WP-06 exit criterion is met with tracked evidence, and the limitations above are declared with the record. Stage A is complete at this revision.
+
+### GATE-01 — Readiness, before Stage 0 — Not passed
+
+- **Revision identity:** `9e90d495532c7cba83bec16cb3bb5704cc46d6e7`, 30 December 2026.
+- **Evidence artifacts:** the Definition of Ready table in this document; `scripts/check-docs.py` and its self-test output; `.github/workflows/docs-check.yml` and `.github/workflows/rust.yml`; `LICENSE`; `docs/repo-organization.md`; `compiler/crates/runtime/tests/stage_a1.rs`.
+- **Check output at the revision:**
+  - `python3 scripts/check-docs.py`: 11/11 rules passed, 0 failed, 0 warnings; `--self-test`: 33/33 passed.
+  - `.github/workflows/docs-check.yml` runs `python3 scripts/check-docs.py --self-test` and `python3 scripts/check-docs.py` on `push` and `pull_request`; `.github/workflows/rust.yml` runs `cargo fmt --check` and `cargo test --quiet` on `push` and `pull_request`.
+  - Continuous integration at the revision: `rust` run 52798363264 success; `docs-check` run 52798363215 success.
+  - `LICENSE` is present; the SPDX header convention for source files is recorded in `docs/repo-organization.md` (section on license and headers); Definition of Ready items 13 to 16 are exercised by `compiler/crates/runtime/tests/stage_a1.rs`, which passes inside the 574-test workspace run.
+- **Item check:** items 1, 2, 3 and 5 to 16 are true with the evidence above; item 4 is false. Item 4 requires the directories `parser/`, `semantic/`, `verifier/`, `backends/llvm/`, `runtime/`, `std/`, `tools/agent-api/`, `tools/translator/`, `tools/diagnostics/`, `tests/semantics/`, `tests/ownership/`, `tests/effects/`, `tests/concurrency/`, `tests/assurance/`, `tests/translation/`, `tests/agent-benchmarks/` and `examples/` to exist. At this revision only `spec/grammar/`, `spec/tir/`, `spec/tctl/`, `spec/compatibility/` and `tests/grammar/` of the item 4 list exist; the other named directories do not. Item 4 also names a path check in the documentation check as its automatic method, and `scripts/check-docs.py` has no rule for that directory list (its `documentation-index` rule checks the [THEMIS-INDEX-001 §1] inventory paths only).
+- **Baseline version note:** item 1 and item 8 name version 0.0.1 for the normative documents and companion plans. Those versions were the readiness baseline; the documents are now at release set 0.0.36 and the companion plans at 0.0.1 to 0.0.4 through change records. Presence, Document IDs, headers and inventory paths are measured true.
+- **Status: Not passed.** Fail reason: Definition of Ready item 4 is false and its named automatic check is not implemented; a false or unverified Definition of Ready item fails GATE-01.
+
+### GATE-02 — Stage 0 — Not passed
+
+- **Revision identity:** `9e90d495532c7cba83bec16cb3bb5704cc46d6e7`, 30 December 2026.
+- **Evidence artifacts:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md) (DECIDED, 30 December 2026); published grammar artifact [THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md) version 0.0.36; [THEMIS-INDEX-001 §3](../../spec/documentation-index.md) register row O-15 (OPEN); `docs/plan/grammar-experiment-plan.md` §9.5; `tests/grammar/RESULTS.md`.
+- **Check output at the revision:** the register section counts the decision rows as 78 total, 77 DECIDED and 1 OPEN (O-15); DR-LDS-O01 header is `Status: DECIDED`, `Approver: maintainer`, `Gate: GATE-00`, and its Decision selects candidate C2 `kw-record-delimited` and the 13-token punctuation allowlist `(`, `)`, `{`, `}`, `,`, `:`, `=`, `->`, `.`, `[`, `]`, `<`, `>`; the eight items of [THEMIS-LANG-LDS-001 §19.3] are present: record ID, alternatives A1 to A7, test corpus (frozen 96-task corpus, content hash `36443791535e75424e6c7390a8cc895c56c7a884f9771972ecbec47d9b71d55c`), agent task benchmark (6,912 cells, two flash-class model configurations, seeds 101/202/303, repeats 0 and 1), implementation cost (346 core and 485 extended definition lines for C2), correctness and safety analysis (a test observation with stated scope), evidence link and conformance test IDs (`GX-CON-POS-01` to `GX-CON-CAN-01`), and the owning specification with blocked acceptance criteria.
+- **Metric check:** per candidate family, DR-LDS-O01 records the syntax-proxy cost per verified task (USD), first-pass parse rate, verified rate, repair mean, rubric total, core definition lines and allowlist token count for all six candidates. It records no measured value for first-pass semantic verification rate, behavioural regression, semantic verification cost or end-to-end verified task cost (N/A, because they require the Stage A compiler); generation tokens were dropped from the main run; patch locality and regression rate are syntax-level proxies only. The selection is recorded as provisional on Stage 0 syntax-surface metrics and the semantic verification obligation carries to O-15, which remains OPEN with unfixed thresholds.
+- **Status: Not passed.** Fail reason: the pass condition requires every metric of [THEMIS-LANG-LDS-001 §3.4] to have a measured value per candidate family; required metrics have no measured value at Stage 0, which is the recorded fail condition "a required metric without a measured value". The decision record, the selection and the eight items of §19.3 are in place; the gate stays `Not passed` until the semantic metrics are measured under O-15.
+
 ## Decision gates
 
 Every decision row of [THEMIS-INDEX-001 §3] is tracked here: L-05, O-01 to O-15 and D-01 to D-30, 46 rows in total. The authoritative decision register is [THEMIS-INDEX-001 §3]; at this release the 46 rows are 45 DECIDED and 1 OPEN (O-15). The decision register, the decision record process and the proposed closure order live in `docs/plan/open-decisions.md`. This section states which work package and which gate each decision blocks. It changes no status: a row stays `OPEN` until a decision record closes it and the owning specification and [THEMIS-INDEX-001 §3] are updated together.
@@ -574,3 +647,4 @@ The following items need an owner decision before the affected part of this plan
 | 0.0.3 | Draft | D-29 closed by record DR-ARCH-D29: the V1 target Execution row states the two execution modes at the change-frequency tiers L0–L4 (AOT native for L0–L3 and performance-critical code; validated bytecode on the verified VM, interpreter tier 0, for the dynamic tier L4, hot-load and hot-swap, no JIT in V1); WP-12 names the interpreter as tier 0 and bytecode as the carrier of L4 hot-load, hot-reload and hot-swap and may proceed before or in parallel with WP-11 without changing its dependencies or GATE-05. | This document; non-normative |
 | 0.0.4 | Draft | Wired the published bytecode companion artifact into the plan: the companion normative artifacts table gains the Themis VM bytecode format row (required by D-02, record DR-ARCH-D02; location `spec/bytecode/`; published v0.0.1; work package WP-12); WP-12 names the published artifact THEMIS-BYTECODE-001, the decoder, the load-time validator and the interpreter as execution tier 0 of the dynamic tier L4, with bytecode as the carrier of hot-load, hot-reload and hot-swap (D-29, D-02); the specification-set version in Purpose and status is aligned to 0.0.34. No decision changed. | This document; non-normative |
 | 0.0.5 | Draft | Replaced the remaining OPEN wording for decided items in the companion normative artifacts table (TIR schema row updated to the published `spec/tir/` artifact THEMIS-TIR-SCHEMA-001, schema version 0.0.5, WP-05 complete; D-08, D-17 and D-19 declared DECIDED with their records and unpublished artifacts; D-09, D-08 and D-06 declared DECIDED with their records and unpublished artifacts); the Decision gates intro now counts 46 rows (L-05, O-01 to O-15, D-01 to D-30) with the authoritative register at [THEMIS-INDEX-001 §3] (45 DECIDED, 1 OPEN: O-15); added the D-29 row (WP-12, GATE-05) and the D-30 row (WP-07 Stage B and WP-19 Stage F, GATE-04 and GATE-08) to the Decision gates table; aligned the specification-set version in Purpose and status to 0.0.36. No decision value or status changed. | This document; non-normative |
+| 0.0.6 | Draft | Recorded gate conformance records on revision `9e90d495532c7cba83bec16cb3bb5704cc46d6e7` (30 December 2026) in a new Gate records section: GATE-03 (Stage A) Passed with evidence artifacts, check output, supported subset mapping and declared limitations; GATE-01 (Readiness) Not passed because Definition of Ready item 4 is false and its automatic path check is not implemented; GATE-02 (Stage 0) Not passed because required metrics have no measured value at Stage 0 and the selection is provisional pending O-15. Status line updated to state the current gate status. No gate condition, work package or decision value changed. | This document; non-normative |
