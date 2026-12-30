@@ -1,0 +1,6 @@
+module m id "themis.tir.roundtrip.const_ref" generation 1 aliasing tree_borrows do
+  const base: Int = 10 budget 20
+  fn f (n: Int) -> Int effects none do
+    ret n add base
+  end
+end

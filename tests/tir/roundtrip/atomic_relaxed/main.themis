@@ -1,0 +1,9 @@
+module m id "themis.tir.roundtrip.atomic_relaxed" generation 1 aliasing tree_borrows do
+  record cell { v: atomic Int }
+  fn f (c: cell) -> Int effects state do
+    store relaxed c.v 1
+    let old: Int = load relaxed c.v
+    let ok: Bool = cas relaxed c.v old 2
+    ret old
+  end
+end

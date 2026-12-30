@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "roundtrip": true,
+  "symbols": [
+    "themis.tir.roundtrip.borrow_immutable",
+    "themis.tir.roundtrip.borrow_immutable/fn#0",
+    "themis.tir.roundtrip.borrow_immutable/record#0"
+  ],
+  "unsupported": false
+}

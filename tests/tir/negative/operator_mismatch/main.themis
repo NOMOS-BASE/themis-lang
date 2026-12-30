@@ -1,0 +1,5 @@
+module m id "themis.tir.negative.operator_mismatch" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    ret true add 1
+  end
+end

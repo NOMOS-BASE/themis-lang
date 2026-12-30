@@ -1,0 +1,10 @@
+module m id "themis.tir.roundtrip.scope_region_alloc" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  fn f (heap: Allocator) -> Int effects state do
+    region rr alloc heap do
+      let p: pt = { x: 1, y: 2 }
+      let b: borrow rr pt = borrow rr p
+      ret 1
+    end
+  end
+end

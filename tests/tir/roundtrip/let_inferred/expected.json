@@ -1,0 +1,10 @@
+{
+  "canonical_text": false,
+  "ok": true,
+  "roundtrip": true,
+  "symbols": [
+    "themis.tir.roundtrip.let_inferred",
+    "themis.tir.roundtrip.let_inferred/fn#0"
+  ],
+  "unsupported": false
+}

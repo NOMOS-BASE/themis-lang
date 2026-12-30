@@ -1,0 +1,9 @@
+module m id "themis.tir.roundtrip.export_version" generation 1 aliasing tree_borrows do
+  capability cap_a
+  const lim: Int = 5 budget 10
+  export version 2 fn f (n: Int) -> Int effects none do
+    ret n add lim
+  end
+  export version 1 capability cap_c
+  export version 3 const k: Int = 7 budget 10
+end

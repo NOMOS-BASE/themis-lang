@@ -1,0 +1,7 @@
+module m id "themis.tir.roundtrip.record_literal_field" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  fn f (p: pt) -> Int effects none do
+    let q: pt = { x: 1, y: p.y }
+    ret q.x add p.x
+  end
+end

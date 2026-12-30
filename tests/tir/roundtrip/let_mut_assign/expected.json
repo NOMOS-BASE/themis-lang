@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "roundtrip": true,
+  "symbols": [
+    "themis.tir.roundtrip.let_mut_assign",
+    "themis.tir.roundtrip.let_mut_assign/fn#0"
+  ],
+  "unsupported": false
+}

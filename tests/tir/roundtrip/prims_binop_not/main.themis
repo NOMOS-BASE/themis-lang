@@ -1,0 +1,13 @@
+module m id "themis.tir.roundtrip.prims_binop_not" generation 1 aliasing tree_borrows do
+  fn f (a: Int, b: Float, c: Bool) -> Bool effects none do
+    let x: Int = a add 2
+    let y: Int = x mul 3
+    let z: Int = y div 4
+    let r: Int = z sub 1
+    let m: Int = r rem 2
+    let fl: Float = b add 1.5
+    let ok: Bool = c and x lt m
+    let neg: Bool = not false
+    ret ok and fl gt 0.5 and neg and x ne m and fl le 10.5 and x ge 0 and x eq 2
+  end
+end

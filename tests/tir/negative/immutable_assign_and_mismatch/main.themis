@@ -1,0 +1,7 @@
+module m id "themis.tir.negative.immutable_assign_and_mismatch" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let x = 1
+    x = true
+    ret x
+  end
+end

@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "roundtrip": true,
+  "symbols": [
+    "themis.tir.roundtrip.scope_shadow",
+    "themis.tir.roundtrip.scope_shadow/fn#0"
+  ],
+  "unsupported": false
+}

@@ -1,0 +1,7 @@
+module m id "themis.tir.roundtrip.generic_record" generation 1 aliasing tree_borrows do
+  record box [t] { item: t }
+  fn f (b: box <Int>) -> Int effects none do
+    let c: box <Int> = { item: b.item add 1 }
+    ret c.item
+  end
+end

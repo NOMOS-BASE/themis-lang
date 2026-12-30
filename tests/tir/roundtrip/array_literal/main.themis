@@ -1,0 +1,6 @@
+module m id "themis.tir.roundtrip.array_literal" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let xs: array Int 3 = array (1, 2, 3)
+    ret 1
+  end
+end

@@ -1,0 +1,7 @@
+module m id "themis.tir.roundtrip.let_mut_assign" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let mut x: Int = 1
+    x = x add 2
+    ret x
+  end
+end

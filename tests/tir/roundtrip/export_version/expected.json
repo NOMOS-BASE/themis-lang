@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "roundtrip": true,
+  "symbols": [
+    "themis.tir.roundtrip.export_version",
+    "themis.tir.roundtrip.export_version/capability#0",
+    "themis.tir.roundtrip.export_version/capability#1",
+    "themis.tir.roundtrip.export_version/const#0",
+    "themis.tir.roundtrip.export_version/const#1",
+    "themis.tir.roundtrip.export_version/fn#0"
+  ],
+  "unsupported": false
+}

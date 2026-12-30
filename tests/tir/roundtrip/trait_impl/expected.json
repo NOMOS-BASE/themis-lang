@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "roundtrip": true,
+  "symbols": [
+    "themis.tir.roundtrip.trait_impl",
+    "themis.tir.roundtrip.trait_impl/fn#0",
+    "themis.tir.roundtrip.trait_impl/impl#0",
+    "themis.tir.roundtrip.trait_impl/impl#0/fn#0",
+    "themis.tir.roundtrip.trait_impl/record#0",
+    "themis.tir.roundtrip.trait_impl/trait#0"
+  ],
+  "unsupported": false
+}

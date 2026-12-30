@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "roundtrip": true,
+  "symbols": [
+    "themis.tir.roundtrip.record_literal_field",
+    "themis.tir.roundtrip.record_literal_field/fn#0",
+    "themis.tir.roundtrip.record_literal_field/record#0"
+  ],
+  "unsupported": false
+}

@@ -1,0 +1,5 @@
+{
+  "compile_time_budgets": {
+    "recursion_depth": 2
+  }
+}

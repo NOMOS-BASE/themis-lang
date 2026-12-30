@@ -1,0 +1,8 @@
+module m id "themis.tir.roundtrip.dispatch_export" generation 1 aliasing tree_borrows do
+  export version 1 fn target (n: Int) -> Int effects none do
+    ret n add 1
+  end
+  fn f () -> Int effects none do
+    ret dispatch target(1)
+  end
+end

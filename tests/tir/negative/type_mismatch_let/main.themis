@@ -1,0 +1,6 @@
+module m id "themis.tir.negative.type_mismatch_let" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let x: Bool = 1
+    ret 1
+  end
+end

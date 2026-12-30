@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "roundtrip": true,
+  "symbols": [
+    "themis.tir.roundtrip.enum_payload_match",
+    "themis.tir.roundtrip.enum_payload_match/enum#0",
+    "themis.tir.roundtrip.enum_payload_match/fn#0"
+  ],
+  "unsupported": false
+}

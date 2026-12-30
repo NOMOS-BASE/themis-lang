@@ -1,0 +1,9 @@
+module m id "themis.tir.roundtrip.scope_shadow" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let a: Int = 1
+    scope s do
+      let b: Int = 2
+    end
+    ret a
+  end
+end

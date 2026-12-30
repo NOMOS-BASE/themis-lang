@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "roundtrip": true,
+  "source_texts": [
+    "load \"themis.ext.mod\""
+  ],
+  "symbols": [
+    "themis.tir.unsupported.load_ext",
+    "themis.tir.unsupported.load_ext/fn#0"
+  ],
+  "unsupported": true
+}

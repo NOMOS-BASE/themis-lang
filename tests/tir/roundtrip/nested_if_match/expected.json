@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "roundtrip": true,
+  "symbols": [
+    "themis.tir.roundtrip.nested_if_match",
+    "themis.tir.roundtrip.nested_if_match/enum#0",
+    "themis.tir.roundtrip.nested_if_match/fn#0",
+    "themis.tir.roundtrip.nested_if_match/fn#1"
+  ],
+  "unsupported": false
+}

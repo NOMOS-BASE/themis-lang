@@ -1,0 +1,10 @@
+module m id "themis.tir.roundtrip.generic_fn_specializations" generation 1 aliasing tree_borrows do
+  fn same [t] (x: t) -> t effects none do
+    ret x
+  end
+  fn f () -> Int effects none do
+    let a: Int = same(1)
+    let b: Bool = same(true)
+    ret a
+  end
+end

@@ -1,0 +1,9 @@
+module m id "themis.tir.roundtrip.literals_float_text_bytes" generation 1 aliasing tree_borrows do
+  fn f (raw: Bytes) -> Bytes effects none do
+    let b: Bytes = raw
+    let fl: Float = 1.5
+    let t: Text = "hello themis"
+    let u: Unit = unit
+    ret b
+  end
+end

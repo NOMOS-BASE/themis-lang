@@ -1,0 +1,9 @@
+module m id "themis.tir.roundtrip.nested_if_match" generation 1 aliasing tree_borrows do
+  enum sign { pos, neg, zero }
+  fn f (n: Int) -> sign effects none do
+    ret if n lt 0 then neg else if n gt 0 then pos else zero
+  end
+  fn g (s: sign) -> Int effects none do
+    ret match s { pos -> if true then 1 else 2, neg -> 0, zero -> 3 }
+  end
+end

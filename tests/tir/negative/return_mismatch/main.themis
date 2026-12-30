@@ -1,0 +1,5 @@
+module m id "themis.tir.negative.return_mismatch" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    ret true
+  end
+end

@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "roundtrip": true,
+  "symbols": [
+    "themis.tir.roundtrip.prims_binop_not",
+    "themis.tir.roundtrip.prims_binop_not/fn#0"
+  ],
+  "unsupported": false
+}

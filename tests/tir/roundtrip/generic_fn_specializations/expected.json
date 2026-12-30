@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "roundtrip": true,
+  "specializations": [
+    "themis.tir.roundtrip.generic_fn_specializations/fn#0[bool]",
+    "themis.tir.roundtrip.generic_fn_specializations/fn#0[i64]"
+  ],
+  "symbols": [
+    "themis.tir.roundtrip.generic_fn_specializations",
+    "themis.tir.roundtrip.generic_fn_specializations/fn#0",
+    "themis.tir.roundtrip.generic_fn_specializations/fn#1"
+  ],
+  "unsupported": false
+}

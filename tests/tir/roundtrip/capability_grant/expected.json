@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "roundtrip": true,
+  "symbols": [
+    "themis.tir.roundtrip.capability_grant",
+    "themis.tir.roundtrip.capability_grant/capability#0",
+    "themis.tir.roundtrip.capability_grant/capability#1",
+    "themis.tir.roundtrip.capability_grant/fn#0",
+    "themis.tir.roundtrip.capability_grant/grant#0"
+  ],
+  "unsupported": false
+}

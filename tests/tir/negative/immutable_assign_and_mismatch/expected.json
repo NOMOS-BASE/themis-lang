@@ -1,0 +1,9 @@
+{
+  "codes": [
+    "TYP-IMMUTABLE-ASSIGN",
+    "TYP-MISMATCH"
+  ],
+  "ok": false,
+  "roundtrip": false,
+  "unsupported": false
+}

@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "roundtrip": true,
+  "symbols": [
+    "themis.tir.roundtrip.tuple",
+    "themis.tir.roundtrip.tuple/fn#0"
+  ],
+  "unsupported": false
+}

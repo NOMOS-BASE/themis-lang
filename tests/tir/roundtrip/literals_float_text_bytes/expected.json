@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "roundtrip": true,
+  "symbols": [
+    "themis.tir.roundtrip.literals_float_text_bytes",
+    "themis.tir.roundtrip.literals_float_text_bytes/fn#0"
+  ],
+  "unsupported": false
+}

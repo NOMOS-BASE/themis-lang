@@ -1,0 +1,94 @@
+# TIR conformance suite (WP-05)
+
+Tracked conformance fixtures and the runner for the TIR work package: ANS to
+TIR to ANS round trip, hash determinism, symbol ID preservation, the
+unsupported-construct marker and check-fail no-TIR behaviour.
+
+The suite reads the release binaries only (`themis-lower`, `themis-print`,
+`themis-parse` and the TIR validator `tir-check`); it never modifies compiler
+sources.
+
+## Layout
+
+```
+tests/tir/<group>/<name>/main.themis       ANS source
+tests/tir/<group>/<name>/expected.json     fixture expectations
+tests/tir/<group>/<name>/profile.json      optional build profile
+tests/tir/<group>/<name>/document.json     negative TIR document (negative only)
+tests/tir/run_tir_suite.py                 runner (python3 stdlib)
+tests/tir/RESULTS.md                       recorded run results
+tests/tir/FEATURE-MAP.md                   construct and exit-criteria map
+```
+
+Groups:
+
+- `roundtrip/`: lowering succeeds and the round trip is lossless under the
+  target TIR schema 0.0.3 (function argument names, named record aliases with
+  type arguments, variant payload binder names and record-pattern switches).
+- `unsupported/`: module-level `load "path"` and `unload NAME` lower to the
+  declared `unsupported_construct` marker with the exact `source_text`.
+- `negative/`: ANS programs that fail the type checker or budget checks (exit
+  1, no TIR on stdout, expected diagnostic codes) plus hand-written invalid TIR
+  documents rejected by `tir-check --document` with the expected TIR code.
+
+## expected.json
+
+Required keys: `ok`, `roundtrip`, `unsupported` (booleans). Optional keys:
+
+- `symbols`: sorted TIR symbol IDs (module, declarations, functions).
+- `specializations`: sorted `metadata.specializations[].identity` values.
+- `source_texts`: sorted `unsupported_construct.source_text` values.
+- `canonical_text` (default true): when false, printer canonical text
+  equality is not asserted for that fixture (only the TIR byte, digest and
+  symbol identity assertions apply). Used by `roundtrip/let_inferred`.
+- `codes`: sorted diagnostic codes for check-fail fixtures.
+- `document` and `mutation`: negative TIR document file and the schema-neutral
+  mutation that reproduces it. If the tracked `document.json` uses a different
+  TIR schema version than the current lowering output, the runner applies the
+  mutation to the current output instead of reading the tracked file.
+
+## Runner checks
+
+`python3 tests/tir/run_tir_suite.py` builds the release packages
+`themis-tir-lower`, `themis-tir`, `themis-tir-check` and `themis-parser` with
+`cargo build --release`, then for every fixture:
+
+1. `themis-lower --json --source-revision <fixed> main.themis` twice is
+   byte-identical, and `themis-lower --hash` twice is identical; the digest
+   record names `sha-256`, the document version tuple and a 64-character hex
+   digest.
+2. `tir-check --document <tir>` exits 0.
+3. `themis-print <tir>` exits 0 and its canonical ANS equals
+   `themis-parse --canonical main.themis` (when `canonical_text` is true), and
+   the printed text is itself canonical text.
+4. Re-lowering the printed ANS with the same `--source-revision` (and
+   `--profile` when present) produces byte-identical TIR and the identical
+   digest record.
+5. TIR symbol IDs (module, declarations, functions) equal the declaration
+   level symbols of `themis-parse --json` (count and list), every TIR symbol
+   exists in the parser symbol table and function symbols match `fn`
+   declarations; `expected.json` `symbols` and `specializations` are compared
+   when present.
+6. For `ok: true` fixtures the `unsupported_construct` marker is present
+   exactly when `unsupported` is true, carries a `load`/`unload` construct and
+   a unit type, and its `source_text` values equal `source_texts`. For
+   `ok: false` ANS fixtures `themis-lower` exits 1 twice with identical output,
+   stdout is empty and contains no `"tir_schema_version"`, and the extracted
+   diagnostic codes equal `codes`. For negative TIR document fixtures
+   `tir-check --document` exits 1 twice with identical output and the TIR code
+   equals `codes`.
+
+The runner prints a per-group table and exits 0 only when every fixture passes,
+printing `ALL <N> FIXTURES PASS`.
+
+## Replay
+
+```
+export PATH="$HOME/.cargo/bin:$PATH"
+python3 tests/tir/run_tir_suite.py
+python3 scripts/tir_ref.py verify-dir spec/tir/fixtures
+python3 scripts/check-docs.py
+```
+
+The runner resolves the repository root from its own file location, so it can
+be invoked from any current directory.

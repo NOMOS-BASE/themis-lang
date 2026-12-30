@@ -1,0 +1,10 @@
+{
+  "codes": [
+    "TIR-20"
+  ],
+  "document": "document.json",
+  "mutation": "coverage_missing",
+  "ok": false,
+  "roundtrip": false,
+  "unsupported": false
+}

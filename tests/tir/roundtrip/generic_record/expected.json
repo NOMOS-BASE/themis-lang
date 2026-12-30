@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "roundtrip": true,
+  "specializations": [
+    "themis.tir.roundtrip.generic_record/record#0[i64]"
+  ],
+  "symbols": [
+    "themis.tir.roundtrip.generic_record",
+    "themis.tir.roundtrip.generic_record/fn#0",
+    "themis.tir.roundtrip.generic_record/record#0"
+  ],
+  "unsupported": false
+}

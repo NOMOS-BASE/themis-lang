@@ -1,0 +1,14 @@
+module m id "themis.tir.roundtrip.trait_impl" generation 1 aliasing tree_borrows do
+  trait stamp do
+    fn stamp (p0: Int) -> Int effects none
+  end
+  impl stamp for card do
+    fn stamp (n: Int) -> Int effects none do
+      ret n add 1
+    end
+  end
+  record card { n: Int }
+  fn f (c: card) -> Int effects none do
+    ret c.n
+  end
+end
