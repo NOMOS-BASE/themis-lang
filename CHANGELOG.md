@@ -25,6 +25,36 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.39] - 2026-12-31
+
+TIR schema 0.0.6 release (Stage B). The TIR schema companion artifact (THEMIS-TIR-SCHEMA-001, version 0.0.6, schema version 0.0.6, canonical form version 0.0.6) publishes the Stage B constructs of grammar v1.1 so that lowering and an independent verifier can re-check the Stage B obligations (WP-07 to WP-10): named lifetime/region parameter lists and named-region borrows (DR-LDS-O05), region/arena regions with the explicit allocator and the `alloc` instruction (DR-LDS-O06), the structured scope region with failure policy, timeout and cancel token plus task regions and task spawn/join/cancel instructions (DR-LDS-O10), the two-tier atomic surface (DR-LDS-D04), the closed effect keyword set (DR-LDS-O14), capability classes, grant audit marker and capability instructions (DR-LDS-O13), `Result`/`Option` constructors and `propagate`/`convert` with `conversion_relation_id` (DR-LDS-O07, DR-LDS-O08), the closed panic classes with termination behavior and runtime-check identities (DR-LDS-O09), per-branch `failure_path` path-id records (DR-ASR-D16) and obligation coverage markers (DR-ASR-D17). No decision value or status changed: the register stays at 77 DECIDED and 1 OPEN (O-15).
+
+### Added
+
+- `spec/tir/themis-tir-schema.md` and `spec/tir/themis-tir-schema.schema.json` version 0.0.6: five new type kinds (`region`, `arena`, `capability`, `result`, `option`; 22 type kinds total); optional `lifetime_params` on function, record, enum, trait, trait method and impl declarations; optional module `termination`, `low_level`, `runtime_checks` and `conversion_relations`; optional capability `class` and grant `audit` with the non-attenuable class audit rule; optional function `runtime_check_ids`; optional coverage `obligations` marker (`proven`, `absent`, `partial`); optional switch-arm `failure_path` record (`path_id`, `category`, `exit_kind`, optional `node` and `conversion_relation_id`) with module-unique path ids; optional `path_id` on `cancel` and `panic`; `arena` and `task` region kinds (7 region kinds) with required scope `policy`, `timeout` and `cancel_token`; argument modifiers `region` and `cancel`; fifteen new instruction kinds (`alloc`, `task_spawn`, `task_join`, `scope_join`, `cancel`, `propagate`, `convert`, `ok`, `err`, `some`, `none`, `capability_grant`, `capability_derive`, `capability_revoke`, `panic`; 37 instruction kinds); the closed effect keyword set on function and trait method effect lists; the JSON Schema `const_value` disjunction corrected from an overlapping `oneOf` to `anyOf`.
+- `spec/tir/fixtures/`: positive fixtures TIR-37 to TIR-44 (named lifetime reference, region/arena with allocator, scope/task/cancel/timeout, atomic seq/relaxed, Result propagate/convert, capability attenuation, panic site and runtime check, failure_path branch) and negative fixtures TIR-N25 to TIR-N28 (effect outside the closed set, `convert` missing `conversion_relation_id`, atomic tier outside `seq`/`relaxed`, scope missing `timeout` and `policy`); all 44 positive fixtures and 28 negative fixtures re-baselined under the 0.0.6 version tuple with `expected-tir-hashes.json`.
+- `scripts/tir_ref.py`: schema 0.0.6 validation rules for the Stage B types, declarations, regions, instructions, failure_path records, runtime-check identities, conversion relations and coverage obligations, plus the extended `--self-test` (118 checks).
+- TIR revision row 0.0.6, entity coverage matrix updates (TIR-05, TIR-06, TIR-07, TIR-09, TIR-10, TIR-11, TIR-14, TIR-16) and the migration record from 0.0.5 to 0.0.6 with four documented rule tightenings.
+
+### Changed
+
+- Release set 0.0.39: headers of the six specification documents and the release-set lines aligned; `spec/documentation-index.md` section 1.1 and section 1.2 companion-artifact rows (TIR schema version 0.0.6, 22 type kinds, 37 instruction kinds, fixtures TIR-01 to TIR-44 and TIR-N01 to TIR-N28), section 10 and revision history updated; public pages and `README.md` aligned.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.39 |
+| Date | 2026-12-31 |
+| Change class | PATCH (compatible, additive TIR schema extension); TIR schema MINOR additive 0.0.5 to 0.0.6 |
+| Approval | maintainer |
+
+- Release-set version: 0.0.39. Date: 2026-12-31.
+- Change class: PATCH (compatible) for the specification set; the TIR schema moves MINOR 0.0.5 to 0.0.6 under THEMIS-VERSION-001 section 5 and DR-ARCH-D10, and the canonical form version moves to 0.0.6 with a full fixture hash re-baseline.
+- Incompatible changes: none at the specification level. Four rule tightenings follow the grammar v1.1 closed sets: the function and trait method effect list accepts only the eleven closed effect names; a borrow region must be `static` or a declared lifetime parameter; a scope region requires `policy`, `timeout` and `cancel_token`; and the JSON Schema `const_value` uses `anyOf`. Implementation note: the tracked compiler crates and the TIR round-trip suite under `tests/tir/` still target schema 0.0.5 / release set 0.0.36 and are expected to fail until the implementation work syncs to schema 0.0.6 and grammar v1.1; fixtures were re-baselined to 0.0.6 and the compiler crates are untouched by this publication.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/tir/themis-tir-schema.md` (THEMIS-TIR-SCHEMA-001), `spec/tir/themis-tir-schema.schema.json`, `spec/tir/fixtures/`, `scripts/tir_ref.py`, `spec/documentation-index.md` (THEMIS-INDEX-001); the `Version` headers of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.39.
+
 ## [0.0.38] - 2026-12-31
 
 Grammar v1.1 part 2 release. The V1 grammar artifact (THEMIS-GRAMMAR-001, version 0.0.38) publishes the syntax families fixed by DR-LDS-O14 and DR-LDS-O13 (explicit effect sets over a closed effect keyword set, the capability type, capability classes, the root-grant audit marker and capability attenuation, lexical revocation), DR-LDS-O07 (the `Result` and `Option` builtin types and the postfix `propagate` keyword), DR-LDS-O08 (the `convert_to` conversion expression) and DR-LDS-O09 (the three closed panic classes and the module boundary `termination abort` / `termination unwind` clause). The diagnostics schema and code registry companion artifact is republished at version 0.0.4 with schema_version 1.2 (MINOR additive) and 120 codes across 13 categories. No decision value or status changed: the register stays at 77 DECIDED and 1 OPEN (O-15).

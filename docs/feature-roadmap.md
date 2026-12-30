@@ -1,11 +1,11 @@
 # Themis Lang Feature Roadmap
 
-**Release set:** 0.0.38
+**Release set:** 0.0.39
 **Updated:** 31 December 2026
 
 This page describes the capabilities of Themis Lang in plain language and names the specification or decision record that states each one. It is non-normative. Where this page and a normative specification differ, the specification governs ([Documentation Index](../spec/documentation-index.md) §0 and §5).
 
-The Stage A front end — lexer, parser, type checker, TIR (Themis Intermediate Representation) round trip and diagnostics — is implemented under `compiler/crates/`. The TIR (Themis Intermediate Representation) schema companion artifact is published under [`spec/tir/`](../spec/tir/themis-tir-schema.md) at schema version 0.0.5, and the diagnostics schema and code registry are published under [`spec/diagnostics/`](../spec/diagnostics/themis-diagnostics-registry.md) at diagnostics schema version 1.2 and registry version 0.0.4 (120 codes across 13 categories). The tracked schema `1.1` emitters under `compiler/crates/diag/` and the lossless LSP 3.17 and SARIF 2.1.0 adapters under `compiler/crates/diag-adapt/` are due to be synced to schema 1.2 by the next implementation work. There is no backend and no complete virtual machine or runtime yet. A capability marked **Specified (V1)** has normative text and, where an open decision governed it, a DECIDED decision record. The mark describes specification state, not running software.
+The Stage A front end — lexer, parser, type checker, TIR (Themis Intermediate Representation) round trip and diagnostics — is implemented under `compiler/crates/`. The TIR (Themis Intermediate Representation) schema companion artifact is published under [`spec/tir/`](../spec/tir/themis-tir-schema.md) at schema version 0.0.6, and the diagnostics schema and code registry are published under [`spec/diagnostics/`](../spec/diagnostics/themis-diagnostics-registry.md) at diagnostics schema version 1.2 and registry version 0.0.4 (120 codes across 13 categories). The tracked schema `1.1` emitters under `compiler/crates/diag/` and the lossless LSP 3.17 and SARIF 2.1.0 adapters under `compiler/crates/diag-adapt/` are due to be synced to schema 1.2 by the next implementation work. There is no backend and no complete virtual machine or runtime yet. A capability marked **Specified (V1)** has normative text and, where an open decision governed it, a DECIDED decision record. The mark describes specification state, not running software.
 
 ## Status values
 

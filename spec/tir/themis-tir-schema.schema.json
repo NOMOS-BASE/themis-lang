@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:themis:tir-schema:0.0.5",
-  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.5",
-  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (schema_version 0.0.5, canonical_form_version 0.0.5). Every object rejects unknown fields. The model has 17 type kinds, 22 instruction kinds, 7 switch pattern kinds, 5 terminator kinds, 5 region kinds, 8 declaration kinds and 3 export kinds. Record type aliases carry optional name and args; function arguments carry required source argument names and an optional modifier from move, allocator and grant; trait method signatures carry named parameters (name and type); impl methods share the impl generic parameter scope without redeclaring it; variant_payload carries an optional payload binder name; switch record patterns are recursive and scrutinee_field reads a record field path. A switch arm is irrefutable when it is wildcard, ident, or a record arm whose every sub-pattern is irrefutable; an irrefutable record arm may be followed by other (unreachable but well-formed) arms, and at most one catch-all wildcard/ident arm and at most one irrefutable record arm are allowed per switch. Float values are canonical decimal strings, never JSON numbers. The review projection is formatted with RFC 8785 JCS and is never hashed; the hashed form is deterministic CBOR under RFC 8949 section 4.2.1.",
+  "$id": "urn:themis:tir-schema:0.0.6",
+  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.6",
+  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (schema_version 0.0.6, canonical_form_version 0.0.6). Every object rejects unknown fields. The model has 22 type kinds, 37 instruction kinds, 7 switch pattern kinds, 5 terminator kinds, 7 region kinds, 8 declaration kinds and 3 export kinds. Stage B constructs of grammar v1.1 are represented: named lifetime/region parameter lists and named-region borrow types (region handle type and arena handle type), the region_alloc and arena region kinds with an explicit allocator and the alloc instruction, the structured scope region with failure policy, timeout and cancel token plus task regions, task_spawn, task_join, scope_join and cancel instructions, the two-tier atomic load/store/cas instructions over the seq and relaxed tiers, the Result and Option type kinds with the ok, err, some and none instructions and the propagate and convert instructions carrying conversion_relation_id, capability types and the capability_grant, capability_derive and capability_revoke instructions, capability classes, the grant audit marker, the closed effect keyword set, the panic instruction with the three closed panic classes and the module termination boundary, per-branch failure_path path-id records with unique path ids, runtime_check_ids linking functions and panic sites to module runtime_checks records, coverage obligations markers (proven, absent, partial), and module runtime_checks and conversion_relations tables. Record type aliases carry optional name and args; function arguments carry required source argument names and an optional modifier from move, allocator, grant, region and cancel; trait method signatures carry named parameters (name and type); impl methods share the impl generic parameter scope without redeclaring it; variant_payload carries an optional payload binder name; switch record patterns are recursive and scrutinee_field reads a record field path. A switch arm is irrefutable when it is wildcard, ident, or a record arm whose every sub-pattern is irrefutable; an irrefutable record arm may be followed by other (unreachable but well-formed) arms, and at most one catch-all wildcard/ident arm and at most one irrefutable record arm are allowed per switch. Float values are canonical decimal strings, never JSON numbers. The review projection is formatted with RFC 8785 JCS and is never hashed; the hashed form is deterministic CBOR under RFC 8949 section 4.2.1.",
   "type": "object",
   "required": [
     "tir_schema_version",
@@ -13,10 +13,10 @@
   "additionalProperties": false,
   "properties": {
     "tir_schema_version": {
-      "const": "0.0.5"
+      "const": "0.0.6"
     },
     "canonical_form_version": {
-      "const": "0.0.5"
+      "const": "0.0.6"
     },
     "source_revision": {
       "$ref": "#/$defs/non_empty_string"
@@ -398,6 +398,21 @@
           "$ref": "#/$defs/type_allocator"
         },
         {
+          "$ref": "#/$defs/type_region"
+        },
+        {
+          "$ref": "#/$defs/type_arena"
+        },
+        {
+          "$ref": "#/$defs/type_capability"
+        },
+        {
+          "$ref": "#/$defs/type_result"
+        },
+        {
+          "$ref": "#/$defs/type_option"
+        },
+        {
           "$ref": "#/$defs/type_record"
         },
         {
@@ -450,9 +465,17 @@
             "present",
             "incomplete"
           ]
+        },
+        "obligations": {
+          "enum": [
+            "proven",
+            "absent",
+            "partial"
+          ],
+          "$comment": "Verifier-relevant obligation coverage marker: proven, absent or partial."
         }
       },
-      "description": "Analysis coverage marker pair; a missing marker is rejected and is never defaulted to absent."
+      "description": "Analysis coverage marker pair plus optional obligation coverage marker (proven, absent, partial); a missing effects or capabilities marker is rejected and is never defaulted to absent."
     },
     "generic_param": {
       "type": "object",
@@ -550,15 +573,17 @@
           "enum": [
             "move",
             "allocator",
-            "grant"
+            "grant",
+            "region",
+            "cancel"
           ]
         }
       },
-      "$comment": "Entry SSA argument with its source parameter name; names are unique within the arguments array. The optional modifier is a closed set value: absent for a plain parameter."
+      "$comment": "Entry SSA argument with its source parameter name; names are unique within the arguments array. The optional modifier is a closed set value: move, allocator, grant, region or cancel."
     },
     "const_value": {
-      "description": "Const literal value typed by the sibling type: i64 integer, bool, null for unit, canonical decimal string for f64 (never a JSON number), text string, or lowercase hex string for bytes.",
-      "oneOf": [
+      "description": "Const literal value typed by the sibling type: i64 integer, bool, null for unit, canonical decimal string for f64 (never a JSON number), text string, or lowercase hex string for bytes. The per-type form is enforced by the structural validator.",
+      "anyOf": [
         {
           "type": "integer",
           "minimum": -9223372036854775808,
@@ -571,15 +596,7 @@
           "type": "null"
         },
         {
-          "type": "string",
-          "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$"
-        },
-        {
           "type": "string"
-        },
-        {
-          "type": "string",
-          "pattern": "^(?:[0-9a-f]{2})*$"
         }
       ]
     },
@@ -1527,6 +1544,51 @@
         },
         {
           "$ref": "#/$defs/unsupported_construct_instruction"
+        },
+        {
+          "$ref": "#/$defs/alloc_instruction"
+        },
+        {
+          "$ref": "#/$defs/task_spawn_instruction"
+        },
+        {
+          "$ref": "#/$defs/task_join_instruction"
+        },
+        {
+          "$ref": "#/$defs/scope_join_instruction"
+        },
+        {
+          "$ref": "#/$defs/cancel_instruction"
+        },
+        {
+          "$ref": "#/$defs/propagate_instruction"
+        },
+        {
+          "$ref": "#/$defs/convert_instruction"
+        },
+        {
+          "$ref": "#/$defs/capability_grant_instruction"
+        },
+        {
+          "$ref": "#/$defs/capability_derive_instruction"
+        },
+        {
+          "$ref": "#/$defs/capability_revoke_instruction"
+        },
+        {
+          "$ref": "#/$defs/panic_instruction"
+        },
+        {
+          "$ref": "#/$defs/ok_instruction"
+        },
+        {
+          "$ref": "#/$defs/err_instruction"
+        },
+        {
+          "$ref": "#/$defs/some_instruction"
+        },
+        {
+          "$ref": "#/$defs/none_instruction"
         }
       ]
     },
@@ -1642,6 +1704,9 @@
           "items": {
             "$ref": "#/$defs/value_id"
           }
+        },
+        "failure_path": {
+          "$ref": "#/$defs/failure_path"
         }
       }
     },
@@ -1671,6 +1736,9 @@
           "items": {
             "$ref": "#/$defs/value_id"
           }
+        },
+        "failure_path": {
+          "$ref": "#/$defs/failure_path"
         }
       }
     },
@@ -1698,6 +1766,9 @@
           "items": {
             "$ref": "#/$defs/value_id"
           }
+        },
+        "failure_path": {
+          "$ref": "#/$defs/failure_path"
         }
       }
     },
@@ -1725,6 +1796,9 @@
           "items": {
             "$ref": "#/$defs/value_id"
           }
+        },
+        "failure_path": {
+          "$ref": "#/$defs/failure_path"
         }
       }
     },
@@ -1748,6 +1822,9 @@
           "items": {
             "$ref": "#/$defs/value_id"
           }
+        },
+        "failure_path": {
+          "$ref": "#/$defs/failure_path"
         }
       }
     },
@@ -1775,6 +1852,9 @@
           "items": {
             "$ref": "#/$defs/value_id"
           }
+        },
+        "failure_path": {
+          "$ref": "#/$defs/failure_path"
         }
       }
     },
@@ -1981,6 +2061,9 @@
           "items": {
             "$ref": "#/$defs/value_id"
           }
+        },
+        "failure_path": {
+          "$ref": "#/$defs/failure_path"
         }
       },
       "$comment": "Record pattern arm: record_name resolves a declared record; every fields[].name must be a field of the scrutinee record type and sub-patterns are checked against those field types. A record arm is irrefutable when every sub-pattern is irrefutable; an irrefutable record arm may be followed by other well-formed arms, and at most one irrefutable record arm is allowed. A refutable record arm requires default or a catch-all arm."
@@ -2137,7 +2220,9 @@
             "loop_body",
             "branch",
             "scope",
-            "region_alloc"
+            "region_alloc",
+            "arena",
+            "task"
           ]
         },
         "name": {
@@ -2155,15 +2240,51 @@
         },
         "coverage": {
           "$ref": "#/$defs/coverage"
+        },
+        "policy": {
+          "enum": [
+            "fail_fast",
+            "collect_all"
+          ]
+        },
+        "timeout": {
+          "type": "object",
+          "required": [
+            "value",
+            "unit"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "value": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 18446744073709551615
+            },
+            "unit": {
+              "enum": [
+                "milliseconds",
+                "seconds"
+              ]
+            }
+          }
+        },
+        "cancel_token": {
+          "$ref": "#/$defs/ident"
+        },
+        "parent_scope": {
+          "$ref": "#/$defs/ident"
         }
       },
-      "$comment": "name and allocator are required exactly when kind is region_alloc.",
+      "$comment": "name and allocator are required exactly when kind is region_alloc or arena; scope regions require policy, timeout and cancel_token; task regions require name and parent_scope. scope_name is required on the first block of a scope region.",
       "allOf": [
         {
           "if": {
             "properties": {
               "kind": {
-                "const": "region_alloc"
+                "enum": [
+                  "region_alloc",
+                  "arena"
+                ]
               }
             },
             "required": [
@@ -2178,8 +2299,78 @@
           },
           "else": {
             "properties": {
-              "name": false,
               "allocator": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "region_alloc",
+                  "arena",
+                  "task"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {},
+          "else": {
+            "properties": {
+              "name": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "scope"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "policy",
+              "timeout",
+              "cancel_token"
+            ]
+          },
+          "else": {
+            "properties": {
+              "policy": false,
+              "timeout": false,
+              "cancel_token": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "task"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "name",
+              "parent_scope"
+            ]
+          },
+          "else": {
+            "properties": {
+              "parent_scope": false
             }
           }
         }
@@ -2243,14 +2434,36 @@
           "type": "array",
           "uniqueItems": true,
           "items": {
-            "$ref": "#/$defs/ident"
+            "enum": [
+              "memory_mutate",
+              "filesystem",
+              "network",
+              "process_control",
+              "clock",
+              "random",
+              "logging",
+              "device",
+              "environment",
+              "task_control",
+              "cancel"
+            ]
           }
         },
         "generic_params": {
           "$ref": "#/$defs/generic_params"
+        },
+        "lifetime_params": {
+          "$ref": "#/$defs/lifetime_params"
+        },
+        "runtime_check_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/runtime_check_id"
+          }
         }
       },
-      "$comment": "Entry block must declare params []; block params are the join values of if and match expressions."
+      "$comment": "Entry block must declare params []; block params are the join values of if and match expressions. lifetime_params lists the named lifetime/region parameters in declared order; runtime_check_ids lists the module runtime_checks check ids attributed to this function."
     },
     "decl_record": {
       "type": "object",
@@ -2294,6 +2507,9 @@
               }
             }
           }
+        },
+        "lifetime_params": {
+          "$ref": "#/$defs/lifetime_params"
         }
       },
       "$comment": "Record declarations are structural type definitions; record types are structural."
@@ -2343,6 +2559,9 @@
               }
             }
           }
+        },
+        "lifetime_params": {
+          "$ref": "#/$defs/lifetime_params"
         }
       }
     },
@@ -2387,14 +2606,16 @@
                 "$ref": "#/$defs/trait_signature"
               },
               "effects": {
-                "type": "array",
-                "uniqueItems": true,
-                "items": {
-                  "$ref": "#/$defs/ident"
-                }
+                "$ref": "#/$defs/effect_list"
+              },
+              "lifetime_params": {
+                "$ref": "#/$defs/lifetime_params"
               }
             }
           }
+        },
+        "lifetime_params": {
+          "$ref": "#/$defs/lifetime_params"
         }
       }
     },
@@ -2434,6 +2655,9 @@
           "items": {
             "$ref": "#/$defs/function_id"
           }
+        },
+        "lifetime_params": {
+          "$ref": "#/$defs/lifetime_params"
         }
       },
       "$comment": "methods are function ids referencing functions in the same module."
@@ -2455,8 +2679,18 @@
         },
         "name": {
           "$ref": "#/$defs/ident"
+        },
+        "class": {
+          "enum": [
+            "filesystem",
+            "network",
+            "process_control",
+            "ffi",
+            "device"
+          ]
         }
-      }
+      },
+      "$comment": "Optional capability class from the closed set; an omitted class is the default attenuable generic class. process_control, ffi and device are non-attenuable root-grant classes."
     },
     "decl_grant": {
       "type": "object",
@@ -2483,8 +2717,12 @@
         },
         "boundary": {
           "$ref": "#/$defs/ident"
+        },
+        "audit": {
+          "type": "boolean"
         }
-      }
+      },
+      "$comment": "Root grant at a declared boundary; audit must be true for the non-attenuable capability classes process_control, ffi and device."
     },
     "decl_const": {
       "type": "object",
@@ -2752,7 +2990,7 @@
       "additionalProperties": false,
       "properties": {
         "schema_version": {
-          "const": "0.0.5"
+          "const": "0.0.6"
         },
         "exports": {
           "type": "array",
@@ -2807,9 +3045,762 @@
           "items": {
             "$ref": "#/$defs/function"
           }
+        },
+        "termination": {
+          "enum": [
+            "abort",
+            "unwind"
+          ],
+          "$comment": "Optional module boundary termination clause; omitted means abort (default)."
+        },
+        "low_level": {
+          "type": "boolean",
+          "$comment": "Present and true when the module declares a low_level block that crosses the checked-code boundary."
+        },
+        "runtime_checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/runtime_check"
+          }
+        },
+        "conversion_relations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/conversion_relation"
+          }
         }
       },
       "$comment": "aliasing is the single declared aliasing model name (V1: tree_borrows)."
+    },
+    "type_region": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "region"
+        }
+      },
+      "$comment": "Region handle type (grammar keyword Region); a region or arena block handle has this type."
+    },
+    "type_arena": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "arena"
+        }
+      },
+      "$comment": "Arena handle type of an arena block."
+    },
+    "type_capability": {
+      "type": "object",
+      "required": [
+        "kind",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "capability"
+        },
+        "name": {
+          "$ref": "#/$defs/ident"
+        }
+      },
+      "$comment": "Capability type capability NAME; NAME resolves a capability declaration; a capability value is linear by construction."
+    },
+    "type_result": {
+      "type": "object",
+      "required": [
+        "kind",
+        "ok",
+        "error"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "result"
+        },
+        "ok": {
+          "$ref": "#/$defs/type"
+        },
+        "error": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Builtin Result <T, E> nominal type."
+    },
+    "type_option": {
+      "type": "object",
+      "required": [
+        "kind",
+        "element"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "option"
+        },
+        "element": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Builtin Option <T> nominal type."
+    },
+    "lifetime_params": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/ident"
+      },
+      "$comment": "Named lifetime/region parameter list in declared order; omitted when empty."
+    },
+    "effect_list": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "memory_mutate",
+          "filesystem",
+          "network",
+          "process_control",
+          "clock",
+          "random",
+          "logging",
+          "device",
+          "environment",
+          "task_control",
+          "cancel"
+        ]
+      },
+      "$comment": "Explicit effect set over the closed effect keyword set; empty for effects none."
+    },
+    "runtime_check_id": {
+      "type": "string",
+      "pattern": "^rc\\.[A-Za-z0-9_]+\\.[A-Za-z0-9_]+\\.[0-9]+$"
+    },
+    "path_id": {
+      "type": "string",
+      "pattern": "^p\\.[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+$"
+    },
+    "failure_path": {
+      "type": "object",
+      "required": [
+        "path_id",
+        "category",
+        "exit_kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path_id": {
+          "$ref": "#/$defs/path_id"
+        },
+        "category": {
+          "enum": [
+            "result_failure_return",
+            "cancellation_checkpoint",
+            "sibling_cancellation",
+            "timeout_failure",
+            "cleanup_failure",
+            "abnormal_termination"
+          ]
+        },
+        "exit_kind": {
+          "enum": [
+            "return_error",
+            "cancel_return",
+            "cleanup_failure",
+            "panic_abort",
+            "panic_unwind"
+          ]
+        },
+        "node": {
+          "$ref": "#/$defs/value_id"
+        },
+        "conversion_relation_id": {
+          "$ref": "#/$defs/ident"
+        }
+      },
+      "$comment": "Per-branch failure-path record of the D-16 domain 9 path-ID universe; path_id is unique in the function and conversion_relation_id is required for a return_error exit."
+    },
+    "runtime_check": {
+      "type": "object",
+      "required": [
+        "check_id",
+        "check_kind",
+        "condition",
+        "program_point",
+        "inputs",
+        "failure_behavior",
+        "mandatory",
+        "policy_selected",
+        "removable_under",
+        "evidence_ref"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "check_id": {
+          "$ref": "#/$defs/runtime_check_id"
+        },
+        "check_kind": {
+          "enum": [
+            "bounds",
+            "range",
+            "divide_by_zero",
+            "overflow",
+            "atomic_alignment",
+            "region_escape",
+            "generation_reachability",
+            "capability_rights",
+            "external_condition",
+            "resource_quota"
+          ]
+        },
+        "condition": {
+          "$ref": "#/$defs/non_empty_string"
+        },
+        "program_point": {
+          "type": "object",
+          "required": [
+            "function",
+            "block"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "function": {
+              "$ref": "#/$defs/function_id"
+            },
+            "block": {
+              "$ref": "#/$defs/block_id"
+            },
+            "instruction": {
+              "$ref": "#/$defs/value_id"
+            }
+          }
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "value",
+              "role"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/value_id"
+              },
+              "role": {
+                "enum": [
+                  "operand",
+                  "index",
+                  "extent",
+                  "divisor",
+                  "base",
+                  "capacity",
+                  "generation",
+                  "handle"
+                ]
+              }
+            }
+          }
+        },
+        "failure_behavior": {
+          "enum": [
+            "trap",
+            "panic_record",
+            "return_error",
+            "abort"
+          ]
+        },
+        "mandatory": {
+          "type": "boolean"
+        },
+        "policy_selected": {
+          "type": "boolean"
+        },
+        "removable_under": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence_ref": {
+          "type": "object",
+          "required": [
+            "artifact",
+            "section"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "artifact": {
+              "$ref": "#/$defs/non_empty_string"
+            },
+            "section": {
+              "$ref": "#/$defs/non_empty_string"
+            }
+          }
+        }
+      },
+      "$comment": "Runtime-check record unified with the diagnostics registry schema 1.2 section 5 record fields (the check identity, kind, condition, point, inputs, failure behavior, mandatory/policy-selected pair, removable_under and evidence_ref); the embedded failure diagnostic and the record envelope fields stay in the diagnostics registry record."
+    },
+    "conversion_relation": {
+      "type": "object",
+      "required": [
+        "id",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ident"
+        },
+        "from": {
+          "$ref": "#/$defs/type"
+        },
+        "to": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "One declared error-conversion relation between an exact source and target error type; there is no blanket conversion and no implicit transitive chain."
+    },
+    "alloc_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "allocator",
+        "region",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "alloc"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "allocator": {
+          "$ref": "#/$defs/ident"
+        },
+        "region": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Allocating operation alloc ALLOCATOR Type into the named region_alloc or arena region handle; type is the allocated value type."
+    },
+    "task_spawn_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "task",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "task_spawn"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "task": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Spawn a child task region by name; yields unit."
+    },
+    "task_join_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "task",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "task_join"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "task": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Join a child task region by name; yields unit."
+    },
+    "scope_join_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "scope",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "scope_join"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "scope": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Declared join marker at scope exit for the named scope; yields unit."
+    },
+    "cancel_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "token",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "cancel"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "token": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        },
+        "path_id": {
+          "$ref": "#/$defs/path_id"
+        }
+      },
+      "$comment": "Cooperative cancellation checkpoint checkpoint TOKEN at the enclosing scope cancel token or a cancel-token argument; yields unit; optional path_id is the D-16 cancellation_checkpoint path id."
+    },
+    "propagate_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "operand",
+        "conversion_relation_id",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "propagate"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "operand": {
+          "$ref": "#/$defs/value_id"
+        },
+        "conversion_relation_id": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Postfix propagate on a Result or Option operand: yields the ok or element type; the function return type must equal the operand type; conversion_relation_id names the single declared conversion relation on the failure path."
+    },
+    "convert_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "operand",
+        "conversion_relation_id",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "convert"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "operand": {
+          "$ref": "#/$defs/value_id"
+        },
+        "conversion_relation_id": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Explicit error conversion convert_to TARGET (expr); conversion_relation_id names the single declared conversion relation whose source is the operand type and whose target is type."
+    },
+    "capability_grant_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "capability",
+        "boundary",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "capability_grant"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "capability": {
+          "$ref": "#/$defs/ident"
+        },
+        "boundary": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Root capability grant at a declared boundary; type is capability NAME."
+    },
+    "capability_derive_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "parent",
+        "capability",
+        "rights",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "capability_derive"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "parent": {
+          "$ref": "#/$defs/value_id"
+        },
+        "capability": {
+          "$ref": "#/$defs/ident"
+        },
+        "rights": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "read",
+              "write",
+              "call",
+              "attenuate"
+            ]
+          }
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Capability attenuation; parent is a capability value of the same declaration, rights is a non-empty subset of read, write, call and attenuate, type is the derived capability type."
+    },
+    "capability_revoke_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "value",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "capability_revoke"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "value": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Lexical revocation marker emitted at region or scope exit for a capability value; yields unit; there is no source revoke operator."
+    },
+    "panic_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "class",
+        "operand",
+        "termination",
+        "runtime_check_id",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "panic"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "class": {
+          "enum": [
+            "invariant_violation",
+            "resource_exhaustion",
+            "explicit_abort"
+          ]
+        },
+        "operand": {
+          "$ref": "#/$defs/value_id"
+        },
+        "termination": {
+          "enum": [
+            "abort",
+            "unwind"
+          ]
+        },
+        "runtime_check_id": {
+          "$ref": "#/$defs/runtime_check_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        },
+        "path_id": {
+          "$ref": "#/$defs/path_id"
+        }
+      },
+      "$comment": "Panic site with a closed panic class, the operand value, the declared termination behavior (equal to the module termination clause, abort when absent), the traceable runtime_check_id and an optional D-16 abnormal_termination path_id; yields unit."
+    },
+    "ok_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "value",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "ok"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "value": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Result ok constructor; yields a Result type and the value must have the Result ok type."
+    },
+    "err_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "value",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "err"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "value": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Result err constructor; yields a Result type and the value must have the Result error type."
+    },
+    "some_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "value",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "some"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "value": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Option some constructor; yields an Option type and the value must have the Option element type."
+    },
+    "none_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "none"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Option none constructor; yields an Option type."
     }
   }
 }

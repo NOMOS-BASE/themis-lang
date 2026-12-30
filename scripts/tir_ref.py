@@ -33,8 +33,8 @@ import os
 import re
 import sys
 
-TIR_SCHEMA_VERSION = "0.0.5"
-CANONICAL_FORM_VERSION = "0.0.5"
+TIR_SCHEMA_VERSION = "0.0.6"
+CANONICAL_FORM_VERSION = "0.0.6"
 DEFAULT_HASH_ALGORITHM = "sha-256"
 ALLOWED_HASH_ALGORITHMS = ("sha-256", "blake3")
 DOMAIN_TAG = b"themis-tir-hash-v0"
@@ -50,6 +50,8 @@ FUNCTION_ID_RE = re.compile(r"^f[0-9]+$")
 IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 F64_RE = re.compile(r"^-?(0|[1-9][0-9]*)(\.[0-9]+)?$")
 HEX_RE = re.compile(r"^(?:[0-9a-f]{2})*$")
+CHECK_ID_RE = re.compile(r"^rc\.[A-Za-z0-9_]+\.[A-Za-z0-9_]+\.[0-9]+$")
+PATH_ID_RE = re.compile(r"^p\.[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+$")
 
 TYPE_KINDS = frozenset(
     {
@@ -60,6 +62,11 @@ TYPE_KINDS = frozenset(
         "text",
         "bytes",
         "allocator",
+        "region",
+        "arena",
+        "capability",
+        "result",
+        "option",
         "record",
         "enum",
         "tuple",
@@ -72,11 +79,73 @@ TYPE_KINDS = frozenset(
         "param",
     }
 )
-SCALAR_TYPE_KINDS = frozenset({"i64", "bool", "unit", "f64", "text", "bytes", "allocator"})
+SCALAR_TYPE_KINDS = frozenset(
+    {"i64", "bool", "unit", "f64", "text", "bytes", "allocator", "region", "arena"}
+)
 CONST_VALUE_TYPE_KINDS = frozenset({"i64", "bool", "unit", "f64", "text", "bytes"})
 COVERAGE_VALUES = frozenset({"absent", "present", "incomplete"})
+COVERAGE_OBLIGATIONS = frozenset({"proven", "absent", "partial"})
 VISIBILITIES = frozenset({"public", "private"})
-REGION_KINDS = frozenset({"function_body", "loop_body", "branch", "scope", "region_alloc"})
+REGION_KINDS = frozenset(
+    {"function_body", "loop_body", "branch", "scope", "region_alloc", "arena", "task"}
+)
+EFFECT_NAMES = frozenset(
+    {
+        "memory_mutate",
+        "filesystem",
+        "network",
+        "process_control",
+        "clock",
+        "random",
+        "logging",
+        "device",
+        "environment",
+        "task_control",
+        "cancel",
+    }
+)
+CAPABILITY_CLASSES = frozenset(
+    {"filesystem", "network", "process_control", "ffi", "device"}
+)
+NON_ATTENUABLE_CLASSES = frozenset({"process_control", "ffi", "device"})
+CAPABILITY_RIGHTS = frozenset({"read", "write", "call", "attenuate"})
+PANIC_CLASSES = frozenset(
+    {"invariant_violation", "resource_exhaustion", "explicit_abort"}
+)
+TERMINATION_BEHAVIORS = frozenset({"abort", "unwind"})
+SCOPE_POLICIES = frozenset({"fail_fast", "collect_all"})
+TIMEOUT_UNITS = frozenset({"milliseconds", "seconds"})
+FAILURE_PATH_CATEGORIES = frozenset(
+    {
+        "result_failure_return",
+        "cancellation_checkpoint",
+        "sibling_cancellation",
+        "timeout_failure",
+        "cleanup_failure",
+        "abnormal_termination",
+    }
+)
+FAILURE_PATH_EXIT_KINDS = frozenset(
+    {"return_error", "cancel_return", "cleanup_failure", "panic_abort", "panic_unwind"}
+)
+CHECK_KINDS = frozenset(
+    {
+        "bounds",
+        "range",
+        "divide_by_zero",
+        "overflow",
+        "atomic_alignment",
+        "region_escape",
+        "generation_reachability",
+        "capability_rights",
+        "external_condition",
+        "resource_quota",
+    }
+)
+CHECK_INPUT_ROLES = frozenset(
+    {"operand", "index", "extent", "divisor", "base", "capacity", "generation", "handle"}
+)
+CHECK_FAILURE_BEHAVIORS = frozenset({"trap", "panic_record", "return_error", "abort"})
 DECLARATION_KINDS = frozenset(
     {"record", "enum", "trait", "impl", "capability", "grant", "const", "fn"}
 )
@@ -90,7 +159,7 @@ CAP_KINDS = (
     "build_time_seconds",
 )
 TIERS = frozenset({"seq", "relaxed"})
-ARGUMENT_MODIFIERS = frozenset({"move", "allocator", "grant"})
+ARGUMENT_MODIFIERS = frozenset({"move", "allocator", "grant", "region", "cancel"})
 PATTERN_KINDS = frozenset({"variant", "int", "text", "bool", "wildcard", "ident", "record"})
 NESTED_PATTERN_KINDS = frozenset(
     {"wildcard", "ident", "int", "text", "bool", "variant", "record"}
@@ -142,6 +211,21 @@ INSTRUCTION_KINDS = frozenset(
         "variant_payload",
         "scrutinee_field",
         "unsupported_construct",
+        "alloc",
+        "task_spawn",
+        "task_join",
+        "scope_join",
+        "cancel",
+        "propagate",
+        "convert",
+        "capability_grant",
+        "capability_derive",
+        "capability_revoke",
+        "panic",
+        "ok",
+        "err",
+        "some",
+        "none",
     }
 )
 
@@ -151,7 +235,7 @@ class CanonicalizationError(Exception):
 
 
 class ValidationError(Exception):
-    """A document violates the closed-world schema of v0.0.5."""
+    """A document violates the closed-world schema of v0.0.6."""
 
 
 class CborError(Exception):
@@ -163,7 +247,7 @@ def _is_int(value) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Canonical JSON (RFC 8785 JCS) for TIR schema v0.0.2
+# Canonical JSON (RFC 8785 JCS) for the TIR review projection
 # ---------------------------------------------------------------------------
 
 
@@ -626,6 +710,26 @@ def validate_type(value, path, errors, records=None):
         if not _is_ident(value["name"]):
             errors.append("%s.name: expected identifier" % path)
         return value
+    if kind in ("region", "arena"):
+        _check_keys(value, ("kind",), path, errors)
+        return value
+    if kind == "capability":
+        if not _check_keys(value, ("kind", "name"), path, errors):
+            return value
+        if not _is_ident(value["name"]):
+            errors.append("%s.name: expected identifier" % path)
+        return value
+    if kind == "result":
+        if not _check_keys(value, ("kind", "ok", "error"), path, errors):
+            return value
+        validate_type(value["ok"], path + ".ok", errors, records)
+        validate_type(value["error"], path + ".error", errors, records)
+        return value
+    if kind == "option":
+        if not _check_keys(value, ("kind", "element"), path, errors):
+            return value
+        validate_type(value["element"], path + ".element", errors, records)
+        return value
     errors.append("%s: unhandled type kind %r" % (path, kind))
     return None
 
@@ -897,6 +1001,17 @@ def substitute_type(value, mapping):
             "params": [substitute_type(p, mapping) for p in value.get("params", [])],
             "result": substitute_type(value.get("result"), mapping),
         }
+    if kind == "result":
+        return {
+            "kind": "result",
+            "ok": substitute_type(value.get("ok"), mapping),
+            "error": substitute_type(value.get("error"), mapping),
+        }
+    if kind == "option":
+        return {
+            "kind": "option",
+            "element": substitute_type(value.get("element"), mapping),
+        }
     return value
 
 
@@ -904,7 +1019,23 @@ def render_type(value) -> str:
     """Deterministic textual type form used in specialization identities."""
     kind = value["kind"]
     if kind in SCALAR_TYPE_KINDS:
+        if kind == "region":
+            return "Region"
+        if kind == "arena":
+            return "Arena"
         return kind
+    if kind == "capability":
+        return "capability<" + value["name"] + ">"
+    if kind == "result":
+        return (
+            "Result<"
+            + render_type(value["ok"])
+            + ","
+            + render_type(value["error"])
+            + ">"
+        )
+    if kind == "option":
+        return "Option<" + render_type(value["element"]) + ">"
     if kind == "record":
         if "name" in value and "args" in value:
             args = value.get("args", [])
@@ -954,7 +1085,9 @@ def collect_param_names(value, out):
 
 
 def _coverage(value, path, errors):
-    if not _check_keys(value, ("capabilities", "effects"), path, errors):
+    if not _check_optional_keys(
+        value, ("capabilities", "effects"), ("obligations",), path, errors
+    ):
         return
     for field in ("capabilities", "effects"):
         item = value[field]
@@ -962,6 +1095,70 @@ def _coverage(value, path, errors):
             errors.append(
                 "%s.%s: coverage value %r is not in the closed set" % (path, field, item)
             )
+    if "obligations" in value and value["obligations"] not in COVERAGE_OBLIGATIONS:
+        errors.append(
+            "%s.obligations: coverage value %r is not in the closed set"
+            % (path, value["obligations"])
+        )
+
+
+def _lifetime_params(value, path, errors):
+    """Validate a lifetime/region parameter name list; return the names."""
+    if not isinstance(value, list):
+        errors.append("%s: expected array" % path)
+        return []
+    names = []
+    for index, item in enumerate(value):
+        if not _is_ident(item):
+            errors.append("%s[%d]: expected identifier" % (path, index))
+        elif item in names:
+            errors.append("%s[%d]: duplicate lifetime parameter %s" % (path, index, item))
+        else:
+            names.append(item)
+    return names
+
+
+def _walk_types(value, visit):
+    """Visit every dict that looks like a type object inside a value."""
+    if isinstance(value, dict):
+        if isinstance(value.get("kind"), str) and "kind" in value:
+            visit(value)
+        for item in value.values():
+            _walk_types(item, visit)
+    elif isinstance(value, list):
+        for item in value:
+            _walk_types(item, visit)
+
+
+def check_lifetimes(value, allowed, path, errors):
+    """Every borrow region in value must be 'static' or a declared lifetime."""
+    seen = set()
+
+    def visit(node):
+        if (
+            node.get("kind") == "borrow"
+            and "target" in node
+            and isinstance(node.get("region"), str)
+        ):
+            region = node["region"]
+            if region != "static" and region not in allowed:
+                seen.add(region)
+
+    _walk_types(value, visit)
+    for region in sorted(seen):
+        errors.append(
+            "%s: borrow region %r is not a declared lifetime parameter" % (path, region)
+        )
+
+
+def collect_capability_type_names(value, out):
+    """Collect capability declaration names referenced by capability types."""
+
+    def visit(node):
+        if node.get("kind") == "capability" and isinstance(node.get("name"), str):
+            out.add(node["name"])
+
+    _walk_types(value, visit)
 
 
 def _generic_params(value, path, errors):
@@ -1084,6 +1281,11 @@ def _effects(value, path, errors):
     for index, item in enumerate(value):
         if not _is_ident(item):
             errors.append("%s[%d]: expected identifier" % (path, index))
+        elif item not in EFFECT_NAMES:
+            errors.append(
+                "%s[%d]: effect %r is not in the closed effect keyword set"
+                % (path, index, item)
+            )
         elif item in seen:
             errors.append("%s[%d]: duplicate effect %s" % (path, index, item))
         else:
@@ -1091,7 +1293,7 @@ def _effects(value, path, errors):
 
 
 # ---------------------------------------------------------------------------
-# Structural validation of schema v0.0.2
+# Structural validation of schema v0.0.6
 # ---------------------------------------------------------------------------
 
 
@@ -1121,7 +1323,7 @@ def validate_document(document) -> list:
     if not isinstance(source_revision, str) or not source_revision:
         errors.append("document.source_revision: expected non-empty string")
     module = document["module"]
-    if not _check_keys(
+    if not _check_optional_keys(
         module,
         (
             "module_id",
@@ -1133,6 +1335,7 @@ def validate_document(document) -> list:
             "metadata",
             "functions",
         ),
+        ("termination", "low_level", "runtime_checks", "conversion_relations"),
         "document.module",
         errors,
     ):
@@ -1140,6 +1343,123 @@ def validate_document(document) -> list:
     for field in ("module_id", "generation_id", "module_name", "aliasing"):
         if not isinstance(module[field], str) or not module[field]:
             errors.append("document.module.%s: expected non-empty string" % field)
+
+    # -- Stage B module metadata: boundary termination, low-level marker,
+    # runtime-check identities and conversion relations --------------------
+    termination = module.get("termination", "abort")
+    if termination not in TERMINATION_BEHAVIORS:
+        errors.append(
+            "document.module.termination: value %r is not in the closed set" % termination
+        )
+    if "low_level" in module and not isinstance(module["low_level"], bool):
+        errors.append("document.module.low_level: expected boolean")
+
+    conversion_relations = {}
+    if "conversion_relations" in module:
+        entries = module["conversion_relations"]
+        if not isinstance(entries, list):
+            errors.append("document.module.conversion_relations: expected array")
+        else:
+            for index, entry in enumerate(entries):
+                cpath = "document.module.conversion_relations[%d]" % index
+                if not _check_keys(entry, ("id", "from", "to"), cpath, errors):
+                    continue
+                rel_id = entry["id"]
+                if not _is_ident(rel_id):
+                    errors.append("%s.id: expected identifier" % cpath)
+                elif rel_id in conversion_relations:
+                    errors.append("%s.id: duplicate conversion relation %s" % (cpath, rel_id))
+                from_type = validate_type(entry["from"], cpath + ".from", errors, None)
+                to_type = validate_type(entry["to"], cpath + ".to", errors, None)
+                if _is_ident(rel_id) and rel_id not in conversion_relations:
+                    conversion_relations[rel_id] = {"from": from_type, "to": to_type}
+
+    runtime_checks = {}
+    if "runtime_checks" in module:
+        entries = module["runtime_checks"]
+        if not isinstance(entries, list):
+            errors.append("document.module.runtime_checks: expected array")
+        else:
+            for index, entry in enumerate(entries):
+                rpath = "document.module.runtime_checks[%d]" % index
+                if not _check_keys(
+                    entry,
+                    (
+                        "check_id",
+                        "check_kind",
+                        "condition",
+                        "program_point",
+                        "inputs",
+                        "failure_behavior",
+                        "mandatory",
+                        "policy_selected",
+                        "removable_under",
+                        "evidence_ref",
+                    ),
+                    rpath,
+                    errors,
+                ):
+                    continue
+                check_id = entry["check_id"]
+                if not isinstance(check_id, str) or not CHECK_ID_RE.match(check_id):
+                    errors.append("%s.check_id: expected rc.<function>.<block>.<ordinal>" % rpath)
+                elif check_id in runtime_checks:
+                    errors.append("%s.check_id: duplicate runtime check %s" % (rpath, check_id))
+                else:
+                    runtime_checks[check_id] = entry
+                if entry["check_kind"] not in CHECK_KINDS:
+                    errors.append("%s.check_kind: value is not in the closed set" % rpath)
+                if not isinstance(entry["condition"], str) or not entry["condition"]:
+                    errors.append("%s.condition: expected non-empty string" % rpath)
+                point = entry["program_point"]
+                if _check_optional_keys(
+                    point, ("function", "block"), ("instruction",), rpath + ".program_point", errors
+                ):
+                    if not isinstance(point["function"], str) or not FUNCTION_ID_RE.match(
+                        point["function"]
+                    ):
+                        errors.append("%s.program_point.function: expected f<digits>" % rpath)
+                    if not isinstance(point["block"], str) or not BLOCK_ID_RE.match(point["block"]):
+                        errors.append("%s.program_point.block: expected b<digits>" % rpath)
+                    if "instruction" in point and (
+                        not isinstance(point["instruction"], str)
+                        or not VALUE_ID_RE.match(point["instruction"])
+                    ):
+                        errors.append("%s.program_point.instruction: expected v<digits>" % rpath)
+                inputs = entry["inputs"]
+                if not isinstance(inputs, list):
+                    errors.append("%s.inputs: expected array" % rpath)
+                else:
+                    for i_index, item in enumerate(inputs):
+                        ipath = "%s.inputs[%d]" % (rpath, i_index)
+                        if not _check_keys(item, ("value", "role"), ipath, errors):
+                            continue
+                        if not isinstance(item["value"], str) or not VALUE_ID_RE.match(
+                            item["value"]
+                        ):
+                            errors.append("%s.value: expected v<digits>" % ipath)
+                        if item["role"] not in CHECK_INPUT_ROLES:
+                            errors.append("%s.role: value is not in the closed set" % ipath)
+                if entry["failure_behavior"] not in CHECK_FAILURE_BEHAVIORS:
+                    errors.append("%s.failure_behavior: value is not in the closed set" % rpath)
+                mandatory = entry["mandatory"]
+                policy_selected = entry["policy_selected"]
+                if not isinstance(mandatory, bool) or not isinstance(policy_selected, bool):
+                    errors.append("%s.mandatory/policy_selected: expected booleans" % rpath)
+                elif bool(mandatory) == bool(policy_selected):
+                    errors.append(
+                        "%s: exactly one of mandatory and policy_selected must be true" % rpath
+                    )
+                removable = entry["removable_under"]
+                if removable is not None and (not isinstance(removable, str) or not removable):
+                    errors.append("%s.removable_under: expected null or non-empty string" % rpath)
+                evidence = entry["evidence_ref"]
+                if _check_keys(evidence, ("artifact", "section"), rpath + ".evidence_ref", errors):
+                    for field in ("artifact", "section"):
+                        if not isinstance(evidence[field], str) or not evidence[field]:
+                            errors.append(
+                                "%s.evidence_ref.%s: expected non-empty string" % (rpath, field)
+                            )
 
     # record declarations are resolved by name for record type aliases and
     # record patterns; build the map before any type object is validated.
@@ -1225,12 +1545,16 @@ def validate_document(document) -> list:
             )
         else:
             errors.append("%s: missing required field(s) ['generic_params']" % path)
+        function_lifetimes = _lifetime_params(
+            function.get("lifetime_params", []), path + ".lifetime_params", errors
+        )
         header = {
             "id": function_id,
             "symbol_id": symbol_id,
             "display_name": display_name,
             "signature": signature,
             "generic_params": generic_param_names,
+            "lifetime_params": function_lifetimes,
             "function": function,
             "path": path,
         }
@@ -1247,6 +1571,7 @@ def validate_document(document) -> list:
     capabilities_by_name = {}
     fn_decl_function_ids = {}
     impl_generic_params = {}
+    impl_lifetime_params = {}
     if not isinstance(declarations, list):
         errors.append("document.module.declarations: expected array")
         declarations = []
@@ -1271,9 +1596,12 @@ def validate_document(document) -> list:
             errors.append("%s.name: expected identifier" % path)
         if kind == "record":
             keys = decl_common + ("generic_params", "fields")
-            if not _check_keys(decl, keys, path, errors):
+            if not _check_optional_keys(decl, keys, ("lifetime_params",), path, errors):
                 continue
             _generic_params(decl["generic_params"], path + ".generic_params", errors)
+            lifetimes = _lifetime_params(
+                decl.get("lifetime_params", []), path + ".lifetime_params", errors
+            )
             fields = decl["fields"]
             if not isinstance(fields, list) or not fields:
                 errors.append("%s.fields: expected non-empty array" % path)
@@ -1290,11 +1618,17 @@ def validate_document(document) -> list:
                     else:
                         names.add(field["name"])
                     validate_type(field["type"], fpath + ".type", errors, records_by_name)
+                    check_lifetimes(
+                        field["type"], set(lifetimes) | {"static"}, fpath + ".type", errors
+                    )
         elif kind == "enum":
             keys = decl_common + ("generic_params", "variants")
-            if not _check_keys(decl, keys, path, errors):
+            if not _check_optional_keys(decl, keys, ("lifetime_params",), path, errors):
                 continue
             _generic_params(decl["generic_params"], path + ".generic_params", errors)
+            lifetimes = _lifetime_params(
+                decl.get("lifetime_params", []), path + ".lifetime_params", errors
+            )
             variants = decl["variants"]
             if not isinstance(variants, list) or not variants:
                 errors.append("%s.variants: expected non-empty array" % path)
@@ -1318,13 +1652,22 @@ def validate_document(document) -> list:
                             validate_type(
                                 p_type, "%s.payload[%d]" % (vpath, p_index), errors, records_by_name
                             )
+                            check_lifetimes(
+                                p_type,
+                                set(lifetimes) | {"static"},
+                                "%s.payload[%d]" % (vpath, p_index),
+                                errors,
+                            )
                 if isinstance(name, str) and name and name not in enums_by_name:
                     enums_by_name[name] = decl
         elif kind == "trait":
             keys = decl_common + ("generic_params", "methods")
-            if not _check_keys(decl, keys, path, errors):
+            if not _check_optional_keys(decl, keys, ("lifetime_params",), path, errors):
                 continue
             _generic_params(decl["generic_params"], path + ".generic_params", errors)
+            trait_lifetimes = _lifetime_params(
+                decl.get("lifetime_params", []), path + ".lifetime_params", errors
+            )
             methods = decl["methods"]
             if not isinstance(methods, list):
                 errors.append("%s.methods: expected array" % path)
@@ -1332,7 +1675,13 @@ def validate_document(document) -> list:
                 names = set()
                 for m_index, method in enumerate(methods):
                     mpath = "%s.methods[%d]" % (path, m_index)
-                    if not _check_keys(method, ("name", "signature", "effects"), mpath, errors):
+                    if not _check_optional_keys(
+                        method,
+                        ("name", "signature", "effects"),
+                        ("lifetime_params",),
+                        mpath,
+                        errors,
+                    ):
                         continue
                     if not _is_ident(method["name"]):
                         errors.append("%s.name: expected identifier" % mpath)
@@ -1340,18 +1689,30 @@ def validate_document(document) -> list:
                         errors.append("%s.name: duplicate method name" % mpath)
                     else:
                         names.add(method["name"])
+                    method_lifetimes = _lifetime_params(
+                        method.get("lifetime_params", []), mpath + ".lifetime_params", errors
+                    )
                     _trait_signature(
                         method["signature"], mpath + ".signature", errors, records_by_name
+                    )
+                    check_lifetimes(
+                        method["signature"],
+                        set(trait_lifetimes) | set(method_lifetimes) | {"static"},
+                        mpath + ".signature",
+                        errors,
                     )
                     _effects(method["effects"], mpath + ".effects", errors)
                 if isinstance(name, str) and name and name not in traits_by_name:
                     traits_by_name[name] = decl
         elif kind == "impl":
             keys = decl_common + ("generic_params", "trait_name", "for_type", "methods")
-            if not _check_keys(decl, keys, path, errors):
+            if not _check_optional_keys(decl, keys, ("lifetime_params",), path, errors):
                 continue
             impl_param_names = _generic_params(
                 decl["generic_params"], path + ".generic_params", errors
+            )
+            impl_lifetimes = _lifetime_params(
+                decl.get("lifetime_params", []), path + ".lifetime_params", errors
             )
             if not _is_ident(decl["trait_name"]):
                 errors.append("%s.trait_name: expected identifier" % path)
@@ -1371,6 +1732,10 @@ def validate_document(document) -> list:
                         for param_name in impl_param_names:
                             if param_name not in scope:
                                 scope.append(param_name)
+                        lifetime_scope = impl_lifetime_params.setdefault(method_id, [])
+                        for lifetime_name in impl_lifetimes:
+                            if lifetime_name not in lifetime_scope:
+                                lifetime_scope.append(lifetime_name)
                         header = headers[method_id]
                         for own in header["generic_params"]:
                             if own in impl_param_names:
@@ -1380,17 +1745,21 @@ def validate_document(document) -> list:
                                     % (mpath, own, method_id)
                                 )
         elif kind == "capability":
-            if _check_keys(decl, decl_common, path, errors):
+            if _check_optional_keys(decl, decl_common, ("class",), path, errors):
+                if "class" in decl and decl["class"] not in CAPABILITY_CLASSES:
+                    errors.append("%s.class: value is not in the closed set" % path)
                 if isinstance(name, str) and name and name not in capabilities_by_name:
                     capabilities_by_name[name] = decl
         elif kind == "grant":
             keys = decl_common + ("capability", "boundary")
-            if not _check_keys(decl, keys, path, errors):
+            if not _check_optional_keys(decl, keys, ("audit",), path, errors):
                 continue
             if not _is_ident(decl["capability"]):
                 errors.append("%s.capability: expected identifier" % path)
             if not _is_ident(decl["boundary"]):
                 errors.append("%s.boundary: expected identifier" % path)
+            if "audit" in decl and not isinstance(decl["audit"], bool):
+                errors.append("%s.audit: expected boolean" % path)
         elif kind == "const":
             keys = decl_common + ("type", "value", "budget")
             if not _check_keys(decl, keys, path, errors):
@@ -1429,6 +1798,7 @@ def validate_document(document) -> list:
         )
 
     # grant capability resolution and trait names for impl
+    declared_capability_types = set()
     for index, decl in enumerate(declarations):
         if not isinstance(decl, dict):
             continue
@@ -1436,9 +1806,21 @@ def validate_document(document) -> list:
         if decl.get("kind") == "grant" and _is_ident(decl.get("capability")):
             if decl["capability"] not in capabilities_by_name:
                 errors.append("%s.capability: unresolved capability %s" % (path, decl["capability"]))
+            else:
+                capability_class = capabilities_by_name[decl["capability"]].get("class")
+                if capability_class in NON_ATTENUABLE_CLASSES and decl.get("audit") is not True:
+                    errors.append(
+                        "%s.audit: required marker is missing for a non-attenuable capability class"
+                        % path
+                    )
         if decl.get("kind") == "impl" and _is_ident(decl.get("trait_name")):
             if decl["trait_name"] not in traits_by_name:
                 errors.append("%s.trait_name: unresolved trait %s" % (path, decl["trait_name"]))
+        collect_capability_type_names(decl, declared_capability_types)
+    for name in sorted(declared_capability_types - set(capabilities_by_name)):
+        errors.append(
+            "document.module.declarations: capability type names unresolved declaration %s" % name
+        )
 
     # -- specializations ----------------------------------------------------
     specialization_map = {}
@@ -1575,7 +1957,20 @@ def validate_document(document) -> list:
         "specializations": specialization_map,
         "exports_by_name": exports_by_name,
         "impl_generic_params": impl_generic_params,
+        "impl_lifetime_params": impl_lifetime_params,
+        "capabilities_by_name": capabilities_by_name,
+        "conversion_relations": conversion_relations,
+        "runtime_checks": runtime_checks,
+        "termination": termination,
     }
+    for check_id, entry in runtime_checks.items():
+        point = entry.get("program_point")
+        if isinstance(point, dict) and isinstance(point.get("function"), str):
+            if point["function"] not in headers:
+                errors.append(
+                    "document.module.runtime_checks: check %s names unresolved function %s"
+                    % (check_id, point["function"])
+                )
     for function in functions:
         if isinstance(function, dict) and isinstance(function.get("id"), str):
             _validate_function(function, context, errors)
@@ -1595,7 +1990,7 @@ def _validate_function(function, context, errors):
     function_id = function.get("id")
     path = context["headers"][function_id]["path"]
     header = context["headers"][function_id]
-    if not _check_keys(
+    if not _check_optional_keys(
         function,
         (
             "id",
@@ -1610,6 +2005,7 @@ def _validate_function(function, context, errors):
             "effects",
             "generic_params",
         ),
+        ("lifetime_params", "runtime_check_ids"),
         path,
         errors,
     ):
@@ -1623,7 +2019,36 @@ def _validate_function(function, context, errors):
     generic_param_names |= set(
         context.get("impl_generic_params", {}).get(function_id, [])
     )
+    lifetime_param_names = set(header.get("lifetime_params", []))
+    lifetime_param_names |= set(
+        context.get("impl_lifetime_params", {}).get(function_id, [])
+    )
+    allowed_lifetimes = lifetime_param_names | {"static"}
     records = context.get("records_by_name", {})
+    runtime_check_ids = function.get("runtime_check_ids", [])
+    if not isinstance(runtime_check_ids, list):
+        errors.append("%s.runtime_check_ids: expected array" % path)
+        runtime_check_ids = []
+    else:
+        seen_checks = set()
+        for index, check_id in enumerate(runtime_check_ids):
+            cpath = "%s.runtime_check_ids[%d]" % (path, index)
+            if not isinstance(check_id, str) or not CHECK_ID_RE.match(check_id):
+                errors.append("%s: expected rc.<function>.<block>.<ordinal>" % cpath)
+            elif check_id in seen_checks:
+                errors.append("%s: duplicate runtime check id %s" % (cpath, check_id))
+            else:
+                seen_checks.add(check_id)
+                entry = context.get("runtime_checks", {}).get(check_id)
+                if entry is None:
+                    errors.append("%s: unresolved runtime check %s" % (cpath, check_id))
+                else:
+                    point = entry.get("program_point", {})
+                    if point.get("function") != function_id:
+                        errors.append(
+                            "%s: runtime check %s is not attributed to function %s"
+                            % (cpath, check_id, function_id)
+                        )
 
     value_types = {}
 
@@ -1683,12 +2108,15 @@ def _validate_function(function, context, errors):
     block_params = {}
     blocks_by_id = {}
     region_alloc_regions = {}
+    arena_names = set()
+    task_regions = []
+    scope_tokens = set()
     for region_index, region in enumerate(regions):
         region_path = "%s.regions[%d]" % (path, region_index)
         if not _check_optional_keys(
             region,
             ("id", "kind", "blocks", "coverage"),
-            ("name", "allocator"),
+            ("name", "allocator", "policy", "timeout", "cancel_token", "parent_scope"),
             region_path,
             errors,
         ):
@@ -1717,11 +2145,81 @@ def _validate_function(function, context, errors):
                     region_alloc_regions[(region["name"], region["allocator"])] = region
                 if not _is_ident(region["allocator"]):
                     errors.append("%s.allocator: expected identifier" % region_path)
-        else:
-            for field in ("name", "allocator"):
+            for field in ("policy", "timeout", "cancel_token", "parent_scope"):
                 if field in region:
                     errors.append(
-                        "%s.%s: allowed only when region kind is region_alloc"
+                        "%s.%s: allowed only for scope or task regions" % (region_path, field)
+                    )
+        elif kind == "arena":
+            if "name" not in region or "allocator" not in region:
+                errors.append(
+                    "%s: region kind arena requires name and allocator" % region_path
+                )
+            else:
+                if not _is_ident(region["name"]):
+                    errors.append("%s.name: expected identifier" % region_path)
+                else:
+                    arena_names.add(region["name"])
+                    region_alloc_regions[(region["name"], region["allocator"])] = region
+                if not _is_ident(region["allocator"]):
+                    errors.append("%s.allocator: expected identifier" % region_path)
+            for field in ("policy", "timeout", "cancel_token", "parent_scope"):
+                if field in region:
+                    errors.append(
+                        "%s.%s: allowed only for scope or task regions" % (region_path, field)
+                    )
+        elif kind == "scope":
+            for field in ("name", "allocator", "parent_scope"):
+                if field in region:
+                    errors.append(
+                        "%s.%s: allowed only for region_alloc, arena or task regions"
+                        % (region_path, field)
+                    )
+            for field in ("policy", "timeout", "cancel_token"):
+                if field not in region:
+                    errors.append(
+                        "%s: region kind scope requires %s" % (region_path, field)
+                    )
+            if "policy" in region and region["policy"] not in SCOPE_POLICIES:
+                errors.append("%s.policy: value is not in the closed set" % region_path)
+            if "timeout" in region:
+                timeout = region["timeout"]
+                tpath = region_path + ".timeout"
+                if _check_keys(timeout, ("value", "unit"), tpath, errors):
+                    if not _is_int(timeout["value"]) or timeout["value"] < 1:
+                        errors.append("%s.value: expected positive integer" % tpath)
+                    if timeout["unit"] not in TIMEOUT_UNITS:
+                        errors.append("%s.unit: value is not in the closed set" % tpath)
+            if "cancel_token" in region:
+                token = region["cancel_token"]
+                if not _is_ident(token):
+                    errors.append("%s.cancel_token: expected identifier" % region_path)
+                elif token in scope_tokens:
+                    errors.append(
+                        "%s.cancel_token: duplicate cancel token %s" % (region_path, token)
+                    )
+                else:
+                    scope_tokens.add(token)
+        elif kind == "task":
+            for field in ("allocator", "policy", "timeout", "cancel_token"):
+                if field in region:
+                    errors.append(
+                        "%s.%s: allowed only for region_alloc, arena or scope regions"
+                        % (region_path, field)
+                    )
+            for field in ("name", "parent_scope"):
+                if field not in region:
+                    errors.append("%s: region kind task requires %s" % (region_path, field))
+            if "name" in region and not _is_ident(region["name"]):
+                errors.append("%s.name: expected identifier" % region_path)
+            if "parent_scope" in region and not _is_ident(region["parent_scope"]):
+                errors.append("%s.parent_scope: expected identifier" % region_path)
+            task_regions.append((region_path, region))
+        else:
+            for field in ("name", "allocator", "policy", "timeout", "cancel_token", "parent_scope"):
+                if field in region:
+                    errors.append(
+                        "%s.%s: allowed only for region_alloc, arena, scope or task regions"
                         % (region_path, field)
                     )
         blocks = region["blocks"]
@@ -1778,6 +2276,26 @@ def _validate_function(function, context, errors):
                     elif t is not None:
                         value_types[value_id] = t
             block_records.append((block_path, block))
+
+    scope_names = set()
+    for block_id, (block_path, region, block_index) in blocks_by_id.items():
+        if region.get("kind") == "scope" and block_index == 0:
+            block = region.get("blocks", [])[0]
+            if isinstance(block, dict) and _is_ident(block.get("scope_name")):
+                scope_names.add(block["scope_name"])
+    task_names = set()
+    for region_path, region in task_regions:
+        name = region.get("name")
+        if _is_ident(name):
+            if name in task_names:
+                errors.append("%s.name: duplicate task region name %s" % (region_path, name))
+            else:
+                task_names.add(name)
+        parent_scope = region.get("parent_scope")
+        if _is_ident(parent_scope) and parent_scope not in scope_names:
+            errors.append(
+                "%s.parent_scope: unresolved scope name %s" % (region_path, parent_scope)
+            )
 
     # register instruction definitions
     instruction_defs = []
@@ -1848,6 +2366,30 @@ def _validate_function(function, context, errors):
             get_value(arg, "%s.args[%d]" % (edge_path, index), param_type)
 
     type_unit = {"kind": "unit"}
+    expected_result = signature[1] if signature is not None else None
+    path_ids = {}
+
+    def register_path_id(pid, ppath):
+        if not isinstance(pid, str) or not PATH_ID_RE.match(pid):
+            errors.append("%s.path_id: expected p.<segment>.<segment>..." % ppath)
+            return
+        if pid in path_ids:
+            errors.append("%s.path_id: duplicate path id %s" % (ppath, pid))
+        else:
+            path_ids[pid] = ppath
+
+    def check_relation(rel_id, ipath):
+        relation = context.get("conversion_relations", {}).get(rel_id)
+        if not isinstance(rel_id, str) or not _is_ident(rel_id):
+            errors.append("%s.conversion_relation_id: expected identifier" % ipath)
+            return None
+        if relation is None:
+            errors.append(
+                "%s.conversion_relation_id: unresolved conversion relation %s"
+                % (ipath, rel_id)
+            )
+            return None
+        return relation
 
     for instr_path, instruction in instruction_defs:
         kind = instruction["kind"]
@@ -2353,15 +2895,327 @@ def _validate_function(function, context, errors):
                     errors.append("%s.source_text: expected canonical text unload NAME" % instr_path)
             if t is not None and t != type_unit:
                 errors.append("%s.type: unsupported_construct yields unit" % instr_path)
+        elif kind == "alloc":
+            if not _check_keys(
+                instruction, ("kind", "id", "allocator", "region", "type"), instr_path, errors
+            ):
+                continue
+            if not _is_ident(instruction["allocator"]):
+                errors.append("%s.allocator: expected identifier" % instr_path)
+            region = instruction["region"]
+            if not _is_ident(region):
+                errors.append("%s.region: expected identifier" % instr_path)
+            elif region not in {name for name, _ in region_alloc_regions}:
+                errors.append(
+                    "%s.region: no region_alloc or arena region named %r" % (instr_path, region)
+                )
+        elif kind in ("task_spawn", "task_join"):
+            if not _check_keys(instruction, ("kind", "id", "task", "type"), instr_path, errors):
+                continue
+            task = instruction["task"]
+            if not _is_ident(task):
+                errors.append("%s.task: expected identifier" % instr_path)
+            elif task not in task_names:
+                errors.append("%s.task: unresolved task region %r" % (instr_path, task))
+            if t is not None and t != type_unit:
+                errors.append("%s.type: %s yields unit" % (instr_path, kind))
+        elif kind == "scope_join":
+            if not _check_keys(instruction, ("kind", "id", "scope", "type"), instr_path, errors):
+                continue
+            scope_name = instruction["scope"]
+            if not _is_ident(scope_name):
+                errors.append("%s.scope: expected identifier" % instr_path)
+            elif scope_name not in scope_names:
+                errors.append("%s.scope: unresolved scope name %r" % (instr_path, scope_name))
+            if t is not None and t != type_unit:
+                errors.append("%s.type: scope_join yields unit" % instr_path)
+        elif kind == "cancel":
+            if not _check_optional_keys(
+                instruction, ("kind", "id", "token", "type"), ("path_id",), instr_path, errors
+            ):
+                continue
+            token = instruction["token"]
+            cancel_args = {
+                arg.get("name")
+                for arg in arguments
+                if isinstance(arg, dict) and arg.get("modifier") == "cancel"
+            }
+            if not _is_ident(token):
+                errors.append("%s.token: expected identifier" % instr_path)
+            elif token not in scope_tokens and token not in cancel_args:
+                errors.append("%s.token: unresolved cancel token %r" % (instr_path, token))
+            if t is not None and t != type_unit:
+                errors.append("%s.type: cancel yields unit" % instr_path)
+            if "path_id" in instruction:
+                register_path_id(instruction["path_id"], instr_path)
+        elif kind == "propagate":
+            if not _check_keys(
+                instruction,
+                ("kind", "id", "operand", "conversion_relation_id", "type"),
+                instr_path,
+                errors,
+            ):
+                continue
+            operand_type = get_value(instruction["operand"], instr_path + ".operand")
+            relation = check_relation(instruction["conversion_relation_id"], instr_path)
+            if operand_type is None:
+                continue
+            operand_kind = operand_type.get("kind")
+            if operand_kind not in ("result", "option"):
+                errors.append(
+                    "%s.operand: propagate requires a Result or Option operand" % instr_path
+                )
+                continue
+            if operand_kind == "result":
+                if t is not None and not types_equal(t, operand_type.get("ok")):
+                    errors.append("%s.type: propagate yields the Result ok type" % instr_path)
+                if expected_result is not None:
+                    if not types_equal(expected_result, operand_type):
+                        errors.append(
+                            "%s: propagate return type must match the Result operand type"
+                            % instr_path
+                        )
+                    elif relation is not None:
+                        if relation.get("from") is None or not types_equal(
+                            relation["from"], operand_type.get("error")
+                        ):
+                            errors.append(
+                                "%s.conversion_relation_id: relation source does not match the operand error type"
+                                % instr_path
+                            )
+                        if relation.get("to") is None or not types_equal(
+                            relation["to"], expected_result.get("error")
+                        ):
+                            errors.append(
+                                "%s.conversion_relation_id: relation target does not match the return error type"
+                                % instr_path
+                            )
+            else:
+                if t is not None and not types_equal(t, operand_type.get("element")):
+                    errors.append("%s.type: propagate yields the Option element type" % instr_path)
+                if expected_result is not None and not types_equal(expected_result, operand_type):
+                    errors.append(
+                        "%s: propagate return type must match the Option operand type" % instr_path
+                    )
+        elif kind == "convert":
+            if not _check_keys(
+                instruction,
+                ("kind", "id", "operand", "conversion_relation_id", "type"),
+                instr_path,
+                errors,
+            ):
+                continue
+            operand_type = get_value(instruction["operand"], instr_path + ".operand")
+            relation = check_relation(instruction["conversion_relation_id"], instr_path)
+            if operand_type is not None and relation is not None:
+                if relation.get("from") is None or not types_equal(
+                    relation["from"], operand_type
+                ):
+                    errors.append(
+                        "%s.conversion_relation_id: relation source does not match the operand type"
+                        % instr_path
+                    )
+                if t is not None and (
+                    relation.get("to") is None or not types_equal(relation["to"], t)
+                ):
+                    errors.append(
+                        "%s.type: does not match the conversion relation target type"
+                        % instr_path
+                    )
+        elif kind == "ok":
+            if not _check_keys(instruction, ("kind", "id", "value", "type"), instr_path, errors):
+                continue
+            if not isinstance(t, dict) or t.get("kind") != "result":
+                errors.append("%s.type: ok requires a Result type" % instr_path)
+                continue
+            get_value(instruction["value"], instr_path + ".value", t.get("ok"))
+        elif kind == "err":
+            if not _check_keys(instruction, ("kind", "id", "value", "type"), instr_path, errors):
+                continue
+            if not isinstance(t, dict) or t.get("kind") != "result":
+                errors.append("%s.type: err requires a Result type" % instr_path)
+                continue
+            get_value(instruction["value"], instr_path + ".value", t.get("error"))
+        elif kind == "some":
+            if not _check_keys(instruction, ("kind", "id", "value", "type"), instr_path, errors):
+                continue
+            if not isinstance(t, dict) or t.get("kind") != "option":
+                errors.append("%s.type: some requires an Option type" % instr_path)
+                continue
+            get_value(instruction["value"], instr_path + ".value", t.get("element"))
+        elif kind == "none":
+            if not _check_keys(instruction, ("kind", "id", "type"), instr_path, errors):
+                continue
+            if not isinstance(t, dict) or t.get("kind") != "option":
+                errors.append("%s.type: none requires an Option type" % instr_path)
+        elif kind == "capability_grant":
+            if not _check_keys(
+                instruction,
+                ("kind", "id", "capability", "boundary", "type"),
+                instr_path,
+                errors,
+            ):
+                continue
+            capability = instruction["capability"]
+            if not _is_ident(capability):
+                errors.append("%s.capability: expected identifier" % instr_path)
+            elif capability not in context.get("capabilities_by_name", {}):
+                errors.append(
+                    "%s.capability: unresolved capability declaration %r" % (instr_path, capability)
+                )
+            if not _is_ident(instruction["boundary"]):
+                errors.append("%s.boundary: expected identifier" % instr_path)
+            if (
+                not isinstance(t, dict)
+                or t.get("kind") != "capability"
+                or t.get("name") != capability
+            ):
+                errors.append(
+                    "%s.type: capability_grant requires the matching capability type" % instr_path
+                )
+        elif kind == "capability_derive":
+            if not _check_keys(
+                instruction,
+                ("kind", "id", "parent", "capability", "rights", "type"),
+                instr_path,
+                errors,
+            ):
+                continue
+            capability = instruction["capability"]
+            if not _is_ident(capability):
+                errors.append("%s.capability: expected identifier" % instr_path)
+            elif capability not in context.get("capabilities_by_name", {}):
+                errors.append(
+                    "%s.capability: unresolved capability declaration %r" % (instr_path, capability)
+                )
+            rights = instruction["rights"]
+            if not isinstance(rights, list) or not rights:
+                errors.append("%s.rights: expected non-empty array" % instr_path)
+            else:
+                seen_rights = set()
+                for index, right in enumerate(rights):
+                    rpath = "%s.rights[%d]" % (instr_path, index)
+                    if right not in CAPABILITY_RIGHTS:
+                        errors.append("%s: value is not in the closed rights set" % rpath)
+                    elif right in seen_rights:
+                        errors.append("%s: duplicate right %s" % (rpath, right))
+                    else:
+                        seen_rights.add(right)
+            parent_type = get_value(instruction["parent"], instr_path + ".parent")
+            if parent_type is not None:
+                if (
+                    not isinstance(parent_type, dict)
+                    or parent_type.get("kind") != "capability"
+                ):
+                    errors.append(
+                        "%s.parent: capability_derive requires a capability parent value"
+                        % instr_path
+                    )
+                elif parent_type.get("name") != capability:
+                    errors.append(
+                        "%s.capability: does not match the parent capability type" % instr_path
+                    )
+            if (
+                not isinstance(t, dict)
+                or t.get("kind") != "capability"
+                or t.get("name") != capability
+            ):
+                errors.append(
+                    "%s.type: capability_derive requires the matching capability type"
+                    % instr_path
+                )
+        elif kind == "capability_revoke":
+            if not _check_keys(instruction, ("kind", "id", "value", "type"), instr_path, errors):
+                continue
+            value_type = get_value(instruction["value"], instr_path + ".value")
+            if value_type is not None and (
+                not isinstance(value_type, dict) or value_type.get("kind") != "capability"
+            ):
+                errors.append(
+                    "%s.value: capability_revoke requires a capability value" % instr_path
+                )
+            if t is not None and t != type_unit:
+                errors.append("%s.type: capability_revoke yields unit" % instr_path)
+        elif kind == "panic":
+            if not _check_optional_keys(
+                instruction,
+                (
+                    "kind",
+                    "id",
+                    "class",
+                    "operand",
+                    "termination",
+                    "runtime_check_id",
+                    "type",
+                ),
+                ("path_id",),
+                instr_path,
+                errors,
+            ):
+                continue
+            if instruction["class"] not in PANIC_CLASSES:
+                errors.append("%s.class: value is not in the closed set" % instr_path)
+            get_value(instruction["operand"], instr_path + ".operand")
+            termination_value = instruction["termination"]
+            if termination_value not in TERMINATION_BEHAVIORS:
+                errors.append("%s.termination: value is not in the closed set" % instr_path)
+            elif termination_value != context.get("termination", "abort"):
+                errors.append(
+                    "%s.termination: does not match the module termination clause" % instr_path
+                )
+            check_id = instruction["runtime_check_id"]
+            if not isinstance(check_id, str) or not CHECK_ID_RE.match(check_id):
+                errors.append(
+                    "%s.runtime_check_id: expected rc.<function>.<block>.<ordinal>" % instr_path
+                )
+            else:
+                entry = context.get("runtime_checks", {}).get(check_id)
+                if entry is None:
+                    errors.append(
+                        "%s.runtime_check_id: unresolved runtime check %s" % (instr_path, check_id)
+                    )
+                elif entry.get("program_point", {}).get("function") != function_id:
+                    errors.append(
+                        "%s.runtime_check_id: runtime check %s is not attributed to function %s"
+                        % (instr_path, check_id, function_id)
+                    )
+                elif check_id not in runtime_check_ids:
+                    errors.append(
+                        "%s.runtime_check_id: runtime check %s is not listed in the function runtime_check_ids"
+                        % (instr_path, check_id)
+                    )
+            if t is not None and t != type_unit:
+                errors.append("%s.type: panic yields unit" % instr_path)
+            if "path_id" in instruction:
+                register_path_id(instruction["path_id"], instr_path)
 
     # generic param binding rule for function types
     allowed_params = generic_param_names
+    allowed_capabilities = set(context.get("capabilities_by_name", {}))
     for value_id, value_type in value_types.items():
         used = set()
         collect_param_names(value_type, used)
         for name in sorted(used - allowed_params):
             errors.append(
                 "%s: type references undeclared generic parameter %s" % (path, name)
+            )
+        check_lifetimes(value_type, allowed_lifetimes, "%s[%s]" % (path, value_id), errors)
+        used_caps = set()
+        collect_capability_type_names(value_type, used_caps)
+        for name in sorted(used_caps - allowed_capabilities):
+            errors.append(
+                "%s: capability type references unresolved capability declaration %s"
+                % (path, name)
+            )
+    if signature is not None:
+        check_lifetimes(signature[0], allowed_lifetimes, path + ".signature.params", errors)
+        check_lifetimes(signature[1], allowed_lifetimes, path + ".signature.result", errors)
+        sig_caps = set()
+        collect_capability_type_names(signature, sig_caps)
+        for name in sorted(sig_caps - allowed_capabilities):
+            errors.append(
+                "%s: capability type references unresolved capability declaration %s"
+                % (path, name)
             )
 
     # terminators
@@ -2373,7 +3227,6 @@ def _validate_function(function, context, errors):
     elif block_params.get(entry_block):
         errors.append("%s.entry_block: entry block must not declare parameters" % path)
 
-    expected_result = signature[1] if signature is not None else None
     for block_path, block in block_records:
         terminator = block["terminator"]
         tpath = block_path + ".terminator"
@@ -2436,10 +3289,36 @@ def _validate_function(function, context, errors):
                     expected_keys = ("pattern_kind", "record_name", "fields", "target", "args")
                 else:
                     expected_keys = ("pattern_kind", "value", "target", "args")
-                if not _check_keys(arm, expected_keys, apath, errors):
+                if not _check_optional_keys(
+                    arm, expected_keys, ("failure_path",), apath, errors
+                ):
                     continue
                 edge = {"target": arm["target"], "args": arm["args"]}
                 check_edge(edge, apath, None)
+                if "failure_path" in arm:
+                    fpath = apath + ".failure_path"
+                    failure_path = arm["failure_path"]
+                    if _check_optional_keys(
+                        failure_path,
+                        ("path_id", "category", "exit_kind"),
+                        ("node", "conversion_relation_id"),
+                        fpath,
+                        errors,
+                    ):
+                        register_path_id(failure_path["path_id"], fpath)
+                        if failure_path["category"] not in FAILURE_PATH_CATEGORIES:
+                            errors.append("%s.category: value is not in the closed set" % fpath)
+                        if failure_path["exit_kind"] not in FAILURE_PATH_EXIT_KINDS:
+                            errors.append("%s.exit_kind: value is not in the closed set" % fpath)
+                        if "node" in failure_path:
+                            get_value(failure_path["node"], fpath + ".node")
+                        if "conversion_relation_id" in failure_path:
+                            check_relation(failure_path["conversion_relation_id"], fpath)
+                        elif failure_path.get("exit_kind") == "return_error":
+                            errors.append(
+                                "%s.conversion_relation_id: required for a return_error failure path"
+                                % fpath
+                            )
                 if pattern_kind == "variant":
                     if scrutinee_type is None:
                         continue
@@ -2835,6 +3714,11 @@ def _sample_types():
         "text": {"kind": "text"},
         "bytes": {"kind": "bytes"},
         "allocator": {"kind": "allocator"},
+        "region": {"kind": "region"},
+        "arena": {"kind": "arena"},
+        "capability": {"kind": "capability", "name": "net"},
+        "result": {"kind": "result", "ok": {"kind": "i64"}, "error": {"kind": "text"}},
+        "option": {"kind": "option", "element": {"kind": "i64"}},
         "record": {
             "kind": "record",
             "fields": [{"name": "x", "type": {"kind": "i64"}}],
@@ -3063,8 +3947,8 @@ def run_self_test() -> int:
     preimage = tir_hash_preimage(sample)
     manual = (
         b"themis-tir-hash-v0"
-        + b"\x00\x00\x00\x050.0.5"
-        + b"\x00\x00\x00\x050.0.5"
+        + b"\x00\x00\x00\x050.0.6"
+        + b"\x00\x00\x00\x050.0.6"
         + b"\x00\x00\x00\x11fixture:self-test"
         + cbor_encode(sample)
     )
@@ -3631,6 +4515,337 @@ def run_self_test() -> int:
         return validate_document(d)
 
     expect("validate-impl-method-generic-scope-not-leaked", bool(impl_scope_not_leaked()))
+
+    # Case 5d: schema 0.0.6 Stage B additions.
+    def stage_b_document():
+        d = _sample_document()
+        t = _sample_types()
+        result_type = t["result"]
+        cap_type = t["capability"]
+        module = d["module"]
+        module["conversion_relations"] = [
+            {"id": "rel_text_text", "from": t["text"], "to": t["text"]}
+        ]
+        module["runtime_checks"] = [
+            {
+                "check_id": "rc.f0.b0.0",
+                "check_kind": "range",
+                "condition": "operand v11 is non-negative",
+                "program_point": {"function": "f0", "block": "b0", "instruction": "v14"},
+                "inputs": [{"value": "v11", "role": "operand"}],
+                "failure_behavior": "panic_record",
+                "mandatory": True,
+                "policy_selected": False,
+                "removable_under": None,
+                "evidence_ref": {
+                    "artifact": "artifact:self.test.tir",
+                    "section": "function f0 block b0 instruction v14",
+                },
+            }
+        ]
+        module["declarations"] = [
+            {
+                "kind": "capability",
+                "symbol_id": "sym.cap.net",
+                "name": "net",
+                "class": "network",
+            },
+            {
+                "kind": "grant",
+                "symbol_id": "sym.grant.net",
+                "name": "grant_net",
+                "capability": "net",
+                "boundary": "api_entry",
+            },
+            {
+                "kind": "fn",
+                "symbol_id": "sym.self.main",
+                "name": "main",
+                "function_id": "f0",
+            },
+        ]
+        fn = module["functions"][0]
+        fn["lifetime_params"] = ["r"]
+        fn["runtime_check_ids"] = ["rc.f0.b0.0"]
+        fn["coverage"]["obligations"] = "proven"
+        fn["signature"] = {
+            "params": [cap_type, t["region"], {"kind": "region"}],
+            "result": result_type,
+        }
+        fn["arguments"] = [
+            {"id": "v0", "name": "c", "type": cap_type},
+            {"id": "v1", "name": "rg", "type": t["region"]},
+            {"id": "v2", "name": "tok_s", "type": {"kind": "region"}, "modifier": "cancel"},
+        ]
+        unit = t["unit"]
+        cov = {"effects": "present", "capabilities": "present"}
+        fn["regions"] = [
+            {
+                "id": "r0",
+                "kind": "function_body",
+                "coverage": cov,
+                "blocks": [
+                    {
+                        "id": "b0",
+                        "params": [],
+                        "instructions": [
+                            {
+                                "kind": "capability_grant",
+                                "id": "v3",
+                                "capability": "net",
+                                "boundary": "api_entry",
+                                "type": cap_type,
+                            },
+                            {
+                                "kind": "capability_derive",
+                                "id": "v4",
+                                "parent": "v0",
+                                "capability": "net",
+                                "rights": ["read"],
+                                "type": cap_type,
+                            },
+                            {
+                                "kind": "capability_revoke",
+                                "id": "v5",
+                                "value": "v4",
+                                "type": unit,
+                            },
+                            {
+                                "kind": "alloc",
+                                "id": "v6",
+                                "allocator": "al0",
+                                "region": "a0",
+                                "type": t["i64"],
+                            },
+                            {"kind": "task_spawn", "id": "v7", "task": "t0", "type": unit},
+                            {"kind": "task_join", "id": "v8", "task": "t0", "type": unit},
+                            {"kind": "scope_join", "id": "v9", "scope": "s0", "type": unit},
+                            {
+                                "kind": "cancel",
+                                "id": "v10",
+                                "token": "tok_s",
+                                "type": unit,
+                                "path_id": "p.f0.b0.checkpoint0",
+                            },
+                            {"kind": "const", "id": "v11", "type": t["i64"], "value": 7},
+                            {"kind": "ok", "id": "v12", "value": "v11", "type": result_type},
+                            {
+                                "kind": "propagate",
+                                "id": "v13",
+                                "operand": "v12",
+                                "conversion_relation_id": "rel_text_text",
+                                "type": t["i64"],
+                            },
+                            {
+                                "kind": "panic",
+                                "id": "v14",
+                                "class": "invariant_violation",
+                                "operand": "v11",
+                                "termination": "abort",
+                                "runtime_check_id": "rc.f0.b0.0",
+                                "type": unit,
+                                "path_id": "p.f0.b0.abnormal0",
+                            },
+                            {"kind": "const", "id": "v15", "type": t["bool"], "value": True},
+                        ],
+                        "terminator": {
+                            "kind": "switch",
+                            "scrutinee": "v15",
+                            "arms": [
+                                {
+                                    "pattern_kind": "bool",
+                                    "value": True,
+                                    "target": "b1",
+                                    "args": [],
+                                    "failure_path": {
+                                        "path_id": "p.f0.b0.arm0",
+                                        "category": "result_failure_return",
+                                        "exit_kind": "return_error",
+                                        "node": "v13",
+                                        "conversion_relation_id": "rel_text_text",
+                                    },
+                                },
+                                {
+                                    "pattern_kind": "bool",
+                                    "value": False,
+                                    "target": "b2",
+                                    "args": [],
+                                },
+                            ],
+                        },
+                    },
+                    {
+                        "id": "b1",
+                        "params": [],
+                        "instructions": [],
+                        "terminator": {"kind": "unreachable"},
+                    },
+                    {
+                        "id": "b2",
+                        "params": [],
+                        "instructions": [],
+                        "terminator": {"kind": "unreachable"},
+                    },
+                ],
+            },
+            {
+                "id": "r1",
+                "kind": "arena",
+                "name": "a0",
+                "allocator": "al0",
+                "coverage": cov,
+                "blocks": [
+                    {
+                        "id": "b3",
+                        "params": [],
+                        "instructions": [],
+                        "terminator": {"kind": "unreachable"},
+                    }
+                ],
+            },
+            {
+                "id": "r2",
+                "kind": "scope",
+                "policy": "fail_fast",
+                "timeout": {"value": 10, "unit": "milliseconds"},
+                "cancel_token": "tok_s",
+                "coverage": cov,
+                "blocks": [
+                    {
+                        "id": "b4",
+                        "params": [],
+                        "scope_name": "s0",
+                        "instructions": [],
+                        "terminator": {"kind": "unreachable"},
+                    }
+                ],
+            },
+            {
+                "id": "r3",
+                "kind": "task",
+                "name": "t0",
+                "parent_scope": "s0",
+                "coverage": cov,
+                "blocks": [
+                    {
+                        "id": "b5",
+                        "params": [],
+                        "instructions": [],
+                        "terminator": {"kind": "unreachable"},
+                    }
+                ],
+            },
+        ]
+        return d
+
+    expect("validate-stage-b-sample-ok", validate_document(stage_b_document()) == [])
+
+    def stage_b_mutation(name, mutate, expect_rejected=True):
+        doc = stage_b_document()
+        mutate(doc)
+        rejected = bool(validate_document(doc))
+        expect(name, rejected if expect_rejected else not rejected)
+
+    def sb_fn(doc):
+        return doc["module"]["functions"][0]
+
+    def sb_instr(doc, value_id):
+        for region in sb_fn(doc)["regions"]:
+            for block in region["blocks"]:
+                for instruction in block["instructions"]:
+                    if instruction["id"] == value_id:
+                        return instruction
+        raise AssertionError("instruction %s not found" % value_id)
+
+    stage_b_mutation(
+        "validate-effect-closed-set",
+        lambda d: sb_fn(d).__setitem__("effects", ["io"]),
+    )
+    stage_b_mutation(
+        "validate-effect-closed-set-accepts-memory-mutate",
+        lambda d: sb_fn(d).__setitem__("effects", ["memory_mutate", "cancel"]),
+        expect_rejected=False,
+    )
+    stage_b_mutation(
+        "validate-lifetime-param-required",
+        lambda d: sb_fn(d).__setitem__("arguments", [
+            {"id": "v0", "name": "c", "type": _sample_types()["capability"]},
+            {
+                "id": "v1",
+                "name": "rg",
+                "type": {"kind": "borrow", "region": "r_x", "mutable": False,
+                         "target": {"kind": "i64"}},
+            },
+            {"id": "v2", "name": "tok_s", "type": {"kind": "region"}, "modifier": "cancel"},
+        ]),
+    )
+    stage_b_mutation(
+        "validate-scope-requires-timeout",
+        lambda d: sb_fn(d)["regions"][2].pop("timeout"),
+    )
+    stage_b_mutation(
+        "validate-scope-requires-policy",
+        lambda d: sb_fn(d)["regions"][2].pop("policy"),
+    )
+    stage_b_mutation(
+        "validate-atomic-tier-closed-set",
+        lambda d: sb_fn(d)["regions"][0]["blocks"][0]["instructions"].append(
+            {
+                "kind": "load_atomic",
+                "id": "v20",
+                "tier": "acquire",
+                "place": "v16",
+                "type": _sample_types()["i64"],
+            }
+        ),
+    )
+    stage_b_mutation(
+        "validate-propagate-requires-conversion-relation-id",
+        lambda d: sb_instr(d, "v13").pop("conversion_relation_id"),
+    )
+    stage_b_mutation(
+        "validate-conversion-relation-resolves",
+        lambda d: sb_instr(d, "v13").__setitem__("conversion_relation_id", "rel_missing"),
+    )
+    stage_b_mutation(
+        "validate-capability-derive-rights-closed-set",
+        lambda d: sb_instr(d, "v4").__setitem__("rights", ["read", "admin"]),
+    )
+    stage_b_mutation(
+        "validate-panic-termination-matches-module",
+        lambda d: sb_instr(d, "v14").__setitem__("termination", "unwind"),
+    )
+    stage_b_mutation(
+        "validate-panic-requires-runtime-check-id",
+        lambda d: sb_instr(d, "v14").pop("runtime_check_id"),
+    )
+    stage_b_mutation(
+        "validate-coverage-obligations-closed-set",
+        lambda d: sb_fn(d)["coverage"].__setitem__("obligations", "maybe"),
+    )
+    stage_b_mutation(
+        "validate-failure-path-id-unique",
+        lambda d: sb_fn(d)["regions"][0]["blocks"][0]["terminator"]["arms"][0][
+            "failure_path"
+        ].__setitem__("path_id", "p.f0.b0.checkpoint0"),
+    )
+    stage_b_mutation(
+        "validate-alloc-region-resolves",
+        lambda d: sb_instr(d, "v6").__setitem__("region", "zz"),
+    )
+    stage_b_mutation(
+        "validate-grant-audit-required-for-non-attenuable-class",
+        lambda d: d["module"]["declarations"][0].__setitem__("class", "ffi"),
+    )
+    t_new = _sample_types()
+    expect(
+        "render-type-stage-b",
+        render_type(t_new["region"]) == "Region"
+        and render_type(t_new["arena"]) == "Arena"
+        and render_type(t_new["capability"]) == "capability<net>"
+        and render_type(t_new["result"]) == "Result<i64,text>"
+        and render_type(t_new["option"]) == "Option<i64>",
+    )
 
     # Case 6: type substitution and specialization identity rendering.
     t = _sample_types()
