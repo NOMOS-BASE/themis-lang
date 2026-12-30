@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use themis_diag::Span;
+use themis_diag::{Span, DIAGNOSTIC_SCHEMA_VERSION};
 use themis_tir::Value;
 
 pub const ENVELOPE_KEYS: [&str; 12] = [
@@ -79,10 +79,10 @@ impl Diagnostic {
         let map = expect_object(value, "diagnostic")?;
         check_exact_keys(map, &ENVELOPE_KEYS, "diagnostic")?;
         let schema_version = get_str(map, "schema_version", "diagnostic")?.to_string();
-        if schema_version != "1.1" {
+        if schema_version != DIAGNOSTIC_SCHEMA_VERSION {
             return Err(format!(
-                "diagnostic schema_version must be \"1.1\", got \"{}\"",
-                schema_version
+                "diagnostic schema_version must be \"{}\", got \"{}\"",
+                DIAGNOSTIC_SCHEMA_VERSION, schema_version
             ));
         }
         let code = get_str(map, "code", "diagnostic")?.to_string();

@@ -70,7 +70,7 @@ fn cli_canonical_json_field_single_module() {
     assert_eq!(json.get("ok").and_then(|value| value.as_bool()), Some(true));
     assert_eq!(
         json.get("schema_version").and_then(|value| value.as_str()),
-        Some("1.1")
+        Some("1.2")
     );
     assert_eq!(
         json.get("canonical").and_then(|value| value.as_str()),
@@ -86,7 +86,7 @@ fn cli_canonical_json_field_single_module() {
     let json = parse_json(text.trim()).expect("valid JSON output");
     assert_eq!(
         json.get("schema_version").and_then(|value| value.as_str()),
-        Some("1.1")
+        Some("1.2")
     );
     assert!(json.get("canonical").is_none());
 }
@@ -116,7 +116,7 @@ fn cli_json_invalid_source_reports_schema_version() {
     );
     assert_eq!(
         json.get("schema_version").and_then(|value| value.as_str()),
-        Some("1.1")
+        Some("1.2")
     );
 }
 

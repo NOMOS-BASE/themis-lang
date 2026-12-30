@@ -2,12 +2,13 @@
 
 use themis_lexer::{lex, LexOutput, TokenKind};
 
-const KEYWORDS: [&str; 71] = [
+const KEYWORDS: [&str; 111] = [
     "module",
     "id",
     "generation",
     "aliasing",
     "tree_borrows",
+    "low_level",
     "end",
     "export",
     "version",
@@ -21,9 +22,16 @@ const KEYWORDS: [&str; 71] = [
     "grant",
     "at",
     "boundary",
+    "attenuate",
+    "audit",
+    "read",
+    "write",
+    "call",
+    "ffi",
     "const",
     "budget",
     "region",
+    "arena",
     "alloc",
     "allocator",
     "let",
@@ -34,8 +42,18 @@ const KEYWORDS: [&str; 71] = [
     "match",
     "ret",
     "scope",
+    "task",
+    "join",
+    "cancel",
+    "checkpoint",
+    "timeout",
+    "milliseconds",
+    "seconds",
+    "fail_fast",
+    "collect_all",
     "move",
     "borrow",
+    "static",
     "linear",
     "atomic",
     "seq",
@@ -45,8 +63,27 @@ const KEYWORDS: [&str; 71] = [
     "cas",
     "dispatch",
     "unload",
+    "propagate",
+    "convert_to",
+    "panic",
+    "invariant_violation",
+    "resource_exhaustion",
+    "explicit_abort",
+    "termination",
+    "abort",
+    "unwind",
     "effects",
     "none",
+    "memory_mutate",
+    "filesystem",
+    "network",
+    "process_control",
+    "clock",
+    "random",
+    "logging",
+    "device",
+    "environment",
+    "task_control",
     "do",
     "true",
     "false",
@@ -74,6 +111,9 @@ const KEYWORDS: [&str; 71] = [
     "Bytes",
     "Unit",
     "Allocator",
+    "Region",
+    "Result",
+    "Option",
 ];
 
 const EXCLUDED: [&str; 18] = [
@@ -107,7 +147,7 @@ fn kinds(source: &str) -> Vec<TokenKind> {
 
 #[test]
 fn all_keywords_are_keyword() {
-    assert_eq!(KEYWORDS.len(), 71);
+    assert_eq!(KEYWORDS.len(), 111);
     for word in KEYWORDS {
         let result = out(word);
         assert!(
@@ -592,7 +632,7 @@ fn invalid_escape_raw_u_open_at_eof() {
 fn invalid_escape_payload_fields() {
     let result = out("\"u{12a}\"");
     let diag = &result.diagnostics[0];
-    assert_eq!(diag.schema_version, "1.1");
+    assert_eq!(diag.schema_version, "1.2");
     assert_eq!(diag.severity, "error");
     assert_eq!(diag.category, "syntax");
     assert_eq!(
@@ -776,7 +816,7 @@ fn diagnostic_to_json_fields_and_no_newline() {
     let result = out("\"u{12a}\"\n");
     let diag = &result.diagnostics[0];
     let json = diag.to_json();
-    assert!(json.contains("\"schema_version\":\"1.1\""));
+    assert!(json.contains("\"schema_version\":\"1.2\""));
     assert!(json.contains("\"code\":\"SYN-INVALID-ESCAPE\""));
     assert!(json.contains("\"severity\":\"error\""));
     assert!(json.contains("\"category\":\"syntax\""));

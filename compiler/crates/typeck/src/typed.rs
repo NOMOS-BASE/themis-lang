@@ -497,6 +497,8 @@ pub(crate) fn param_modifier(modifier: &Option<ParamMod>) -> Option<String> {
         ParamMod::Move => "move".to_string(),
         ParamMod::Allocator => "allocator".to_string(),
         ParamMod::Grant => "grant".to_string(),
+        ParamMod::Region => "region".to_string(),
+        ParamMod::Cancel => "cancel".to_string(),
     })
 }
 
@@ -825,6 +827,12 @@ impl Checker {
                         TypedDeclarationKind::Fn { function_index },
                     )
                 }
+                Item::LowLevel { span, .. } => (
+                    String::new(),
+                    String::new(),
+                    span.clone(),
+                    TypedDeclarationKind::Capability,
+                ),
                 Item::Export(exp) => {
                     let (version, kind, symbol_id, name, function_index, inner) =
                         match &exp.declaration {
@@ -1017,6 +1025,14 @@ impl Checker {
                 name: name.name.clone(),
                 body: self.build_stmts(body, module_idx),
             },
+            Stmt::Task { name, body, .. } => TypedStmtKind::Scope {
+                name: name.name.clone(),
+                body: self.build_stmts(body, module_idx),
+            },
+            Stmt::Checkpoint { token, .. } => TypedStmtKind::Scope {
+                name: token.name.clone(),
+                body: Vec::new(),
+            },
             Stmt::Region {
                 name, alloc, body, ..
             } => TypedStmtKind::Region {
@@ -1194,6 +1210,7 @@ impl Checker {
                     .map(|a| self.build_expr(a, module_idx))
                     .collect(),
             },
+            themis_parser::ExprKind::Alloc { .. } => TypedExprKind::Unit,
             themis_parser::ExprKind::Field { base, field } => TypedExprKind::Field {
                 base: Box::new(self.build_expr(base, module_idx)),
                 field: field.name.clone(),

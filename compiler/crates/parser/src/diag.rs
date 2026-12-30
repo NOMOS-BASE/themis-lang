@@ -6,7 +6,7 @@ use themis_lexer::{
 
 pub(crate) const CONSTRAINT_GRAMMAR: &str = "grammar C2 kw-record-delimited";
 
-pub(crate) const EXPECTED_TYPE: [&str; 16] = [
+pub(crate) const EXPECTED_TYPE: [&str; 21] = [
     "Int",
     "Float",
     "Bool",
@@ -14,6 +14,9 @@ pub(crate) const EXPECTED_TYPE: [&str; 16] = [
     "Bytes",
     "Unit",
     "Allocator",
+    "Region",
+    "Result",
+    "Option",
     "IDENT",
     "(",
     "record",
@@ -22,15 +25,43 @@ pub(crate) const EXPECTED_TYPE: [&str; 16] = [
     "linear",
     "atomic",
     "borrow",
+    "capability",
     "fn",
+    "static",
 ];
 
-pub(crate) const EXPECTED_EXPR: [&str; 20] = [
-    "INT", "FLOAT", "STRING", "true", "false", "unit", "IDENT", "(", "{", "array", "if", "match",
-    "atomic", "load", "store", "cas", "dispatch", "not", "move", "borrow",
+pub(crate) const EXPECTED_EXPR: [&str; 28] = [
+    "INT",
+    "FLOAT",
+    "STRING",
+    "true",
+    "false",
+    "unit",
+    "none",
+    "IDENT",
+    "(",
+    "{",
+    "array",
+    "if",
+    "match",
+    "atomic",
+    "load",
+    "store",
+    "cas",
+    "alloc",
+    "dispatch",
+    "attenuate",
+    "convert_to",
+    "panic",
+    "not",
+    "move",
+    "borrow",
+    "propagate",
+    "termination",
+    "static",
 ];
 
-pub(crate) const EXPECTED_ITEM: [&str; 10] = [
+pub(crate) const EXPECTED_ITEM: [&str; 11] = [
     "fn",
     "record",
     "enum",
@@ -40,6 +71,7 @@ pub(crate) const EXPECTED_ITEM: [&str; 10] = [
     "grant",
     "const",
     "export",
+    "low_level",
     "end",
 ];
 

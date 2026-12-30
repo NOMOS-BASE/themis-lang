@@ -29,7 +29,7 @@ fn read_fixture(rel: &str) -> Value {
 }
 
 fn fixture_diag_value() -> Value {
-    read_fixture("fixtures/diagnostic-1.1.json")
+    read_fixture("fixtures/diagnostic-1.2.json")
 }
 
 fn fixture_diag() -> Diagnostic {
@@ -77,7 +77,7 @@ fn make_diag(
     let actual = "acquire".to_string();
     let rendered = themis_diag::rendered_text(code, &span, &expected, &actual);
     Diagnostic {
-        schema_version: "1.1".to_string(),
+        schema_version: "1.2".to_string(),
         code: code.to_string(),
         severity: severity.to_string(),
         category: category.to_string(),
@@ -1001,7 +1001,7 @@ fn cleanup(path: &Path) {
 
 #[test]
 fn cli_project_and_unproject_lsp_round_trip() {
-    let fixture = spec_path("fixtures/diagnostic-1.1.json")
+    let fixture = spec_path("fixtures/diagnostic-1.2.json")
         .to_string_lossy()
         .to_string();
     let registry = registry_arg();
@@ -1031,7 +1031,7 @@ fn cli_project_and_unproject_lsp_round_trip() {
     let document = parse_json_strict(&unproject.stdout).unwrap();
     assert_eq!(
         document.get("schema_version").unwrap().as_str(),
-        Some("1.1")
+        Some("1.2")
     );
     let diagnostics = document.get("diagnostics").unwrap().as_array().unwrap();
     assert_eq!(diagnostics.len(), 1);
@@ -1041,7 +1041,7 @@ fn cli_project_and_unproject_lsp_round_trip() {
 
 #[test]
 fn cli_project_and_unproject_sarif_round_trip() {
-    let fixture = spec_path("fixtures/diagnostic-1.1.json")
+    let fixture = spec_path("fixtures/diagnostic-1.2.json")
         .to_string_lossy()
         .to_string();
     let registry = registry_arg();
@@ -1071,7 +1071,7 @@ fn cli_project_and_unproject_sarif_round_trip() {
     let document = parse_json_strict(&unproject.stdout).unwrap();
     assert_eq!(
         document.get("schema_version").unwrap().as_str(),
-        Some("1.1")
+        Some("1.2")
     );
     let diagnostics = document.get("diagnostics").unwrap().as_array().unwrap();
     assert_eq!(diagnostics.len(), 1);
@@ -1083,7 +1083,7 @@ fn cli_project_and_unproject_sarif_round_trip() {
 
 #[test]
 fn cli_validate_fixture_ok() {
-    let fixture = spec_path("fixtures/diagnostic-1.1.json")
+    let fixture = spec_path("fixtures/diagnostic-1.2.json")
         .to_string_lossy()
         .to_string();
     let registry = registry_arg();
@@ -1152,7 +1152,7 @@ fn cli_runtime_check_fixture_ok() {
 
 #[test]
 fn cli_project_is_deterministic() {
-    let fixture = spec_path("fixtures/diagnostic-1.1.json")
+    let fixture = spec_path("fixtures/diagnostic-1.2.json")
         .to_string_lossy()
         .to_string();
     let registry = registry_arg();
@@ -1183,7 +1183,7 @@ fn cli_project_is_deterministic() {
 #[test]
 fn registry_titles_and_fallback() {
     let registry = load_registry();
-    assert_eq!(registry.codes.len(), 60);
+    assert_eq!(registry.codes.len(), 120);
     assert_eq!(
         registry.title("SYN-ATOMIC-TIER-INVALID"),
         "Atomic ordering is not seq or relaxed"

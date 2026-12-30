@@ -115,7 +115,7 @@ impl Checker {
                     }
                     Exportable::Capability(c) => self.register_capability(c, item_idx),
                 },
-                Item::Impl(_) | Item::Grant(_) => {}
+                Item::Impl(_) | Item::Grant(_) | Item::LowLevel { .. } => {}
             }
         }
     }

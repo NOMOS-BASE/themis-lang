@@ -85,7 +85,7 @@ pub(crate) fn make_in(
 ) -> Diagnostic {
     let rendered = themis_parser::rendered_text(code, span, &expected, &actual);
     Diagnostic {
-        schema_version: "1.1".to_string(),
+        schema_version: themis_parser::DIAGNOSTIC_SCHEMA_VERSION.to_string(),
         code: code.to_string(),
         severity: "error".to_string(),
         category: category.to_string(),

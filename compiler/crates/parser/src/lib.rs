@@ -5,8 +5,8 @@
 //! (candidate C2 `kw-record-delimited`).
 //!
 //! Diagnostics use the D-12 JSON diagnostic shape of
-//! `spec/grammar/diagnostics.md` section 1 (schema_version "1.1", category
-//! "syntax", `span` with start_col/end_col, mandatory `subject` key, `expected`
+//! `spec/grammar/diagnostics.md` section 1 (schema_version from
+//! `DIAGNOSTIC_SCHEMA_VERSION`, category "syntax", `span` with start_col/end_col, mandatory `subject` key, `expected`
 //! as a list, derived `rendered` by the shared TCTL `rendered_text` helper),
 //! built from the same `Diagnostic` struct as `themis-lexer`.
 //! The `themis-diag` crate remains the TIR-pipeline envelope; both emit

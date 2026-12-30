@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use themis_diag::DIAGNOSTIC_SCHEMA_VERSION;
 use themis_tir::Value;
 
 use crate::registry::Registry;
@@ -89,7 +90,7 @@ pub fn runtime_check_record_json(record: &RuntimeCheckRecord) -> Value {
     let mut object = BTreeMap::new();
     object.insert(
         "schema_version".to_string(),
-        Value::String("1.1".to_string()),
+        Value::String(DIAGNOSTIC_SCHEMA_VERSION.to_string()),
     );
     object.insert(
         "record_kind".to_string(),
@@ -183,10 +184,10 @@ pub fn validate_runtime_check_record(value: &Value, registry: &Registry) -> Vec<
 
     match map.get("schema_version") {
         Some(Value::String(version)) => {
-            if version != "1.1" {
+            if version != DIAGNOSTIC_SCHEMA_VERSION {
                 errors.push(format!(
-                    "schema_version must be \"1.1\", got \"{}\"",
-                    version
+                    "schema_version must be \"{}\", got \"{}\"",
+                    DIAGNOSTIC_SCHEMA_VERSION, version
                 ));
             }
         }

@@ -149,6 +149,7 @@ impl Checker {
                 }
             },
             ExprKind::Dispatch { name, args } => self.check_dispatch(name, args, &expr.span),
+            ExprKind::Alloc { .. } => Ty::Error,
             ExprKind::Field { base, field } => self.check_field(base, field, &expr.span),
             ExprKind::Call { callee, args } => self.check_call(callee, args, &expr.span),
         };

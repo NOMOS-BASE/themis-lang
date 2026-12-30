@@ -2152,7 +2152,7 @@ fn switch_irrefutable_record_arm_followed_by_wildcard_accepted() {
 fn pipeline_diagnostic_renders_schema_1_1_envelope() {
     let bytes = b"{";
     let error = check_bytes("sample.json", bytes).unwrap_err();
-    assert_eq!(error.schema_version, "1.1");
+    assert_eq!(error.schema_version, "1.2");
     assert_eq!(error.code, DiagnosticCode::Tir18);
     assert_eq!(error.category, themis_diag::Category::Tir);
     assert_eq!(error.severity, themis_diag::Severity::Error);
@@ -2174,7 +2174,7 @@ fn pipeline_diagnostic_renders_schema_1_1_envelope() {
         .rendered
         .starts_with("line 1:1: TIR-18: expected canonical JCS bytes, found "));
     let json = error.to_json();
-    assert!(json.contains("\"schema_version\":\"1.1\""));
+    assert!(json.contains("\"schema_version\":\"1.2\""));
     assert!(json.contains("\"category\":\"tir\""));
     assert!(json.contains("\"subject\":null"));
     assert!(json.contains("\"rendered\":\"line 1:1: TIR-18: expected canonical JCS bytes, found "));

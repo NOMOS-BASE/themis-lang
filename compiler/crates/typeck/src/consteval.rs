@@ -321,6 +321,7 @@ impl Checker {
             ExprKind::Store { .. } => self.not_constant(&expr.span, "store"),
             ExprKind::Cas { .. } => self.not_constant(&expr.span, "cas"),
             ExprKind::Dispatch { .. } => self.not_constant(&expr.span, "dispatch"),
+            ExprKind::Alloc { .. } => self.not_constant(&expr.span, "alloc"),
             ExprKind::Field { .. } => self.not_constant(&expr.span, "field"),
             ExprKind::Call { .. } => self.not_constant(&expr.span, "call"),
         }

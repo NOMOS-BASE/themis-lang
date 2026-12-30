@@ -13,7 +13,7 @@ use crate::verify::{verify_bytes, Obligation};
 pub const RULESET: &str = "themis-verify.obligations.v1";
 pub const RULESET_VERSION: &str = "0.0.1";
 /// Diagnostics schema version carried in `schema_version` of the record.
-pub const SCHEMA_VERSION: &str = "1.1";
+pub const SCHEMA_VERSION: &str = themis_diag::DIAGNOSTIC_SCHEMA_VERSION;
 /// TIR document schema version of the verified fixtures, kept alongside the
 /// diagnostics schema version in `tir_schema_version`.
 pub const TIR_DOCUMENT_SCHEMA_VERSION: &str = "0.0.5";

@@ -15,7 +15,7 @@ pub struct Remediation {
     pub applicability: String,
 }
 
-pub const DIAGNOSTIC_SCHEMA_VERSION: &str = "1.1";
+pub const DIAGNOSTIC_SCHEMA_VERSION: &str = "1.2";
 
 /// The single TCTL rendered-text formula of diagnostics schema 1.1 (W0 section 1.4).
 ///

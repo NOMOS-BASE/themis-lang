@@ -96,7 +96,9 @@ pub fn document_json(result: &CheckResult) -> String {
     push_caps(&mut out, &result.monomorphization_caps);
     out.push_str(",\"ok\":");
     out.push_str(if result.ok { "true" } else { "false" });
-    out.push_str(",\"schema_version\":\"1.1\",\"specializations\":[");
+    out.push_str(",\"schema_version\":\"");
+    out.push_str(themis_parser::DIAGNOSTIC_SCHEMA_VERSION);
+    out.push_str("\",\"specializations\":[");
     for (index, entry) in result.specializations.iter().enumerate() {
         if index > 0 {
             out.push(',');

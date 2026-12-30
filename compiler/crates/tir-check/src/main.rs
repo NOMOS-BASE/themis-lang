@@ -39,7 +39,7 @@ fn check_document(path: &str, json_mode: bool) -> i32 {
                     let digest = String::from_utf8_lossy(&canonical);
                     if json_mode {
                         println!(
-                            "{{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{},\"ok\":true,\"schema_version\":\"1.1\"}}",
+                            "{{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{},\"ok\":true,\"schema_version\":\"1.2\"}}",
                             digest
                         );
                     } else {
@@ -56,7 +56,7 @@ fn check_document(path: &str, json_mode: bool) -> i32 {
         Err(diagnostic) => {
             if json_mode {
                 println!(
-                    "{{\"diagnostic_codes\":[\"{}\"],\"diagnostics\":[{}],\"ok\":false,\"schema_version\":\"1.1\"}}",
+                    "{{\"diagnostic_codes\":[\"{}\"],\"diagnostics\":[{}],\"ok\":false,\"schema_version\":\"1.2\"}}",
                     diagnostic.code.as_str(),
                     diagnostic.to_json()
                 );

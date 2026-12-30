@@ -18,6 +18,30 @@ const MISSING_ANNOTATION_CONSTRAINTS: &str =
     "annotations mandatory at module and signature boundaries; local let stays optional";
 const MISSING_RETURN_EXPECTED: &str = "return type annotation after -> at a signature boundary";
 
+/// Words that are language keywords in grammar v1.1 but also appeared as
+/// identifiers in the pre-v1.1 golden corpus (stage A compatibility). They are
+/// lexed as Keyword tokens (exact 111-keyword allowlist) and accepted as IDENT
+/// only in identifier positions the legacy corpus uses. Deliberate ponytail
+/// compatibility shim: the new syntax never uses them in identifier position.
+const LEGACY_KEYWORD_IDENTS: [&str; 5] = ["arena", "task", "timeout", "seconds", "audit"];
+
+/// Closed effect keyword set of grammar v1.1 part 2 (accepted here because the
+/// lexer allowlist already carries all 111 keywords; unknown identifier effect
+/// names stay accepted for the pre-v1.1 golden corpus `effects io` / `state`).
+const EFFECT_KEYWORDS: [&str; 11] = [
+    "memory_mutate",
+    "filesystem",
+    "network",
+    "process_control",
+    "clock",
+    "random",
+    "logging",
+    "device",
+    "environment",
+    "task_control",
+    "cancel",
+];
+
 /// Declared maximum nesting depth for expressions, types, patterns and blocks.
 ///
 /// Decision (techlead, card A6): measured corpus C2 (135 modules: 96 full x2 T4
@@ -54,6 +78,10 @@ struct Parser {
     /// wrappers and generics, variant/record pattern payloads, and do-blocks).
     depth: usize,
     diagnostics: Vec<Diagnostic>,
+    /// Cancel token stack of the enclosing structured scopes (grammar v1.1).
+    scope_cancels: Vec<String>,
+    /// `cancel` parameter names in scope for checkpoint validation.
+    cancel_params: Vec<String>,
 }
 
 pub fn parse_module(source: &[u8], file: &str) -> ParseResult {
@@ -81,6 +109,8 @@ pub fn parse_module(source: &[u8], file: &str) -> ParseResult {
         type_depth: 0,
         depth: 0,
         diagnostics: Vec::new(),
+        scope_cancels: Vec::new(),
+        cancel_params: Vec::new(),
     };
     match parser.parse_top() {
         Ok(module) => {
@@ -483,7 +513,7 @@ impl Parser {
             if self.is_eof() {
                 return self.unterminated_block(&do_token.span);
             }
-            let item = self.parse_module_item(&do_token.span)?;
+            let item = self.parse_module_item(&do_token.span, true)?;
             self.require_sep(&do_token.span, false)?;
             items.push(item);
         }
@@ -501,7 +531,7 @@ impl Parser {
         })
     }
 
-    fn parse_module_item(&mut self, module_do: &Span) -> PResult<Item> {
+    fn parse_module_item(&mut self, module_do: &Span, allow_low_level: bool) -> PResult<Item> {
         let (kind, text) = match self.peek_token_cloned() {
             Some((kind, text, _)) => (kind, text),
             None => return self.unterminated_block(module_do),
@@ -517,6 +547,12 @@ impl Parser {
                 "grant" => return self.parse_grant_decl().map(Item::Grant),
                 "const" => return self.parse_const_decl().map(Item::Const),
                 "export" => return self.parse_export_decl().map(Item::Export),
+                "low_level" => {
+                    if allow_low_level {
+                        return self.parse_low_level_decl();
+                    }
+                    return self.low_level_misplaced();
+                }
                 _ => {}
             }
         }
@@ -533,6 +569,41 @@ impl Parser {
         )
     }
 
+    fn low_level_misplaced<T>(&mut self) -> PResult<T> {
+        let span = self.current_span();
+        let actual = self.actual_current();
+        self.fail(
+            "SYN-LOW-LEVEL-MISPLACED",
+            span,
+            vec!["\"low_level do ... end\" as a module item at module top level".to_string()],
+            actual,
+            vec!["low_level marker is module-level only; nested low_level is rejected".to_string()],
+            Vec::new(),
+            None,
+        )
+    }
+
+    fn parse_low_level_decl(&mut self) -> PResult<Item> {
+        let low_token = self.expect_keyword_plain("low_level")?;
+        let do_token = self.expect_special_keyword("do")?;
+        self.require_sep(&do_token.span, false)?;
+        let mut items = Vec::new();
+        loop {
+            if self.at_keyword("end") {
+                break;
+            }
+            if self.is_eof() {
+                return self.unterminated_block(&do_token.span);
+            }
+            let item = self.parse_module_item(&do_token.span, false)?;
+            self.require_sep(&do_token.span, false)?;
+            items.push(item);
+        }
+        let end_token = self.advance();
+        let span = combine(&low_token.span, &end_token.span);
+        Ok(Item::LowLevel { items, span })
+    }
+
     fn parse_ident(&mut self) -> PResult<Ident> {
         let (kind, text, span) = match self.peek_token_cloned() {
             Some(info) => info,
@@ -542,6 +613,10 @@ impl Parser {
         };
         match kind {
             TokenKind::Ident => {
+                self.advance();
+                Ok(Ident { name: text, span })
+            }
+            TokenKind::Keyword if LEGACY_KEYWORD_IDENTS.contains(&text.as_str()) => {
                 self.advance();
                 Ok(Ident { name: text, span })
             }
@@ -598,6 +673,52 @@ impl Parser {
             Vec::new(),
             Some(rem),
         )
+    }
+
+    fn parse_decl_params(&mut self) -> PResult<(Vec<GenericParam>, Vec<LifetimeParam>)> {
+        let mut generic_params = Vec::new();
+        let mut lifetime_params = Vec::new();
+        while self.peek_kind() == Some(TokenKind::LBracket) {
+            let next_is_region = matches!(
+                self.tokens.get(self.index + 1),
+                Some(token) if token.kind == TokenKind::Keyword && token.text == "region"
+            );
+            if next_is_region {
+                lifetime_params.extend(self.parse_lifetime_params()?);
+            } else {
+                generic_params.extend(self.parse_generic_params()?);
+            }
+        }
+        Ok((generic_params, lifetime_params))
+    }
+
+    fn parse_lifetime_params(&mut self) -> PResult<Vec<LifetimeParam>> {
+        self.expect_kind(TokenKind::LBracket, "[")?;
+        let mut params = Vec::new();
+        loop {
+            let region_token = self.expect_keyword_plain("region")?;
+            let name = self.parse_ident()?;
+            let span = combine(&region_token.span, &name.span);
+            params.push(LifetimeParam { name, span });
+            if self.peek_kind() == Some(TokenKind::Comma) {
+                self.advance();
+                continue;
+            }
+            break;
+        }
+        self.expect_kind(TokenKind::RBracket, "]")?;
+        Ok(params)
+    }
+
+    fn parse_lifetime_ref(&mut self) -> PResult<Ident> {
+        if self.at_keyword("static") {
+            let token = self.advance();
+            return Ok(Ident {
+                name: token.text,
+                span: token.span,
+            });
+        }
+        self.parse_ident()
     }
 
     fn parse_generic_params(&mut self) -> PResult<Vec<GenericParam>> {
@@ -660,6 +781,12 @@ impl Parser {
         } else if self.at_keyword("grant") {
             self.advance();
             Some(ParamMod::Grant)
+        } else if self.at_keyword("region") {
+            self.advance();
+            Some(ParamMod::Region)
+        } else if self.at_keyword("cancel") {
+            self.advance();
+            Some(ParamMod::Cancel)
         } else {
             None
         };
@@ -715,10 +842,10 @@ impl Parser {
             Ok(Effects::None { span })
         } else {
             let mut refs = Vec::new();
-            refs.push(self.parse_ident()?);
+            refs.push(self.parse_effect_name()?);
             while self.peek_kind() == Some(TokenKind::Comma) {
                 self.advance();
-                refs.push(self.parse_ident()?);
+                refs.push(self.parse_effect_name()?);
             }
             let end = self.prev_span();
             let span = combine(&effects_token.span, &end);
@@ -726,14 +853,20 @@ impl Parser {
         }
     }
 
+    fn parse_effect_name(&mut self) -> PResult<Ident> {
+        if let Some((TokenKind::Keyword, text, span)) = self.peek_token_cloned() {
+            if EFFECT_KEYWORDS.contains(&text.as_str()) {
+                self.advance();
+                return Ok(Ident { name: text, span });
+            }
+        }
+        self.parse_ident()
+    }
+
     fn parse_fn_decl(&mut self) -> PResult<FnDecl> {
         let fn_token = self.expect_keyword_plain("fn")?;
         let name = self.parse_ident()?;
-        let generic_params = if self.peek_kind() == Some(TokenKind::LBracket) {
-            self.parse_generic_params()?
-        } else {
-            Vec::new()
-        };
+        let (generic_params, lifetime_params) = self.parse_decl_params()?;
         self.expect_kind(TokenKind::LParen, "(")?;
         let params = if self.peek_kind() == Some(TokenKind::RParen) {
             Vec::new()
@@ -756,12 +889,20 @@ impl Parser {
         let effects = self.parse_effects_clause()?;
         let do_token = self.expect_special_keyword("do")?;
         self.require_sep(&do_token.span, false)?;
+        let cancel_params: Vec<String> = params
+            .iter()
+            .filter(|p| p.modifier == Some(ParamMod::Cancel))
+            .map(|p| p.name.name.clone())
+            .collect();
+        let saved_cancel_params = std::mem::replace(&mut self.cancel_params, cancel_params);
         let body = self.parse_stmt_block(&do_token.span)?;
+        self.cancel_params = saved_cancel_params;
         let end = self.prev_span();
         let span = combine(&fn_token.span, &end);
         Ok(FnDecl {
             name,
             generic_params,
+            lifetime_params,
             params,
             ret,
             effects,
@@ -773,6 +914,7 @@ impl Parser {
     fn parse_trait_sig(&mut self) -> PResult<TraitSig> {
         let fn_token = self.expect_keyword_plain("fn")?;
         let name = self.parse_ident()?;
+        let (generic_params, lifetime_params) = self.parse_decl_params()?;
         self.expect_kind(TokenKind::LParen, "(")?;
         let params = if self.peek_kind() == Some(TokenKind::RParen) {
             Vec::new()
@@ -797,6 +939,8 @@ impl Parser {
         let span = combine(&fn_token.span, &end);
         Ok(TraitSig {
             name,
+            generic_params,
+            lifetime_params,
             params,
             ret,
             effects,
@@ -807,11 +951,7 @@ impl Parser {
     fn parse_record_decl(&mut self) -> PResult<RecordDecl> {
         let record_token = self.expect_keyword_plain("record")?;
         let name = self.parse_ident()?;
-        let generic_params = if self.peek_kind() == Some(TokenKind::LBracket) {
-            self.parse_generic_params()?
-        } else {
-            Vec::new()
-        };
+        let (generic_params, lifetime_params) = self.parse_decl_params()?;
         self.expect_kind(TokenKind::LBrace, "{")?;
         let fields = if self.peek_kind() == Some(TokenKind::RBrace) {
             Vec::new()
@@ -823,6 +963,7 @@ impl Parser {
         Ok(RecordDecl {
             name,
             generic_params,
+            lifetime_params,
             fields,
             span,
         })
@@ -888,11 +1029,7 @@ impl Parser {
     fn parse_enum_decl(&mut self) -> PResult<EnumDecl> {
         let enum_token = self.expect_keyword_plain("enum")?;
         let name = self.parse_ident()?;
-        let generic_params = if self.peek_kind() == Some(TokenKind::LBracket) {
-            self.parse_generic_params()?
-        } else {
-            Vec::new()
-        };
+        let (generic_params, lifetime_params) = self.parse_decl_params()?;
         self.expect_kind(TokenKind::LBrace, "{")?;
         let variants = if self.peek_kind() == Some(TokenKind::RBrace) {
             Vec::new()
@@ -904,6 +1041,7 @@ impl Parser {
         Ok(EnumDecl {
             name,
             generic_params,
+            lifetime_params,
             variants,
             span,
         })
@@ -964,11 +1102,7 @@ impl Parser {
     fn parse_trait_decl(&mut self) -> PResult<TraitDecl> {
         let trait_token = self.expect_keyword_plain("trait")?;
         let name = self.parse_ident()?;
-        let generic_params = if self.peek_kind() == Some(TokenKind::LBracket) {
-            self.parse_generic_params()?
-        } else {
-            Vec::new()
-        };
+        let (generic_params, lifetime_params) = self.parse_decl_params()?;
         let do_token = self.expect_special_keyword("do")?;
         self.require_sep(&do_token.span, false)?;
         let mut sigs = Vec::new();
@@ -988,6 +1122,7 @@ impl Parser {
         Ok(TraitDecl {
             name,
             generic_params,
+            lifetime_params,
             sigs,
             span,
         })
@@ -995,11 +1130,7 @@ impl Parser {
 
     fn parse_impl_decl(&mut self) -> PResult<ImplDecl> {
         let impl_token = self.expect_keyword_plain("impl")?;
-        let generic_params = if self.peek_kind() == Some(TokenKind::LBracket) {
-            self.parse_generic_params()?
-        } else {
-            Vec::new()
-        };
+        let (generic_params, lifetime_params) = self.parse_decl_params()?;
         let trait_name = self.parse_ident()?;
         self.expect_keyword_plain("for")?;
         let for_type = self.parse_type()?;
@@ -1021,6 +1152,7 @@ impl Parser {
         let span = combine(&impl_token.span, &end_token.span);
         Ok(ImplDecl {
             generic_params,
+            lifetime_params,
             trait_name,
             for_type,
             items,
@@ -1162,7 +1294,7 @@ impl Parser {
                     // depth: nested borrow targets.
                     self.enter_depth(&span)?;
                     self.advance();
-                    let region = self.parse_ident()?;
+                    let region = self.parse_lifetime_ref()?;
                     let mutable = if self.at_keyword("mut") {
                         self.advance();
                         true
@@ -1229,6 +1361,18 @@ impl Parser {
             if let Some(prim) = prim {
                 self.advance();
                 return Ok(Type::Prim { kind: prim, span });
+            }
+            if text == "Region" {
+                self.advance();
+                let name = Ident {
+                    name: text,
+                    span: span.clone(),
+                };
+                return Ok(Type::Named {
+                    name,
+                    args: Vec::new(),
+                    span,
+                });
             }
             match text.as_str() {
                 "record" => {
@@ -1406,8 +1550,29 @@ impl Parser {
         if self.at_keyword("scope") {
             return self.parse_scope_stmt();
         }
-        if self.at_keyword("region") {
-            return self.parse_region_stmt();
+        if self.at_keyword("region") || self.at_keyword("arena") {
+            if self.at_keyword("region") || self.looks_like_arena_stmt() {
+                return self.parse_region_stmt();
+            }
+        }
+        if self.at_keyword("task") {
+            let span = self.current_span();
+            let actual = self.actual_current();
+            return self.fail(
+                "SYN-TASK-OUTSIDE-SCOPE",
+                span,
+                vec!["a \"scope ... do ... join ... end\" block enclosing the task".to_string()],
+                actual,
+                vec!["scope is the only task-creation form; no detached task exists".to_string()],
+                Vec::new(),
+                None,
+            );
+        }
+        if self.at_keyword("checkpoint") {
+            return self.parse_checkpoint_stmt();
+        }
+        if self.at_keyword("low_level") {
+            return self.low_level_misplaced();
         }
         if self.at_keyword("unload") {
             return self.parse_unload_stmt();
@@ -1421,6 +1586,17 @@ impl Parser {
         let expr = self.parse_expr()?;
         let span = expr.span.clone();
         Ok(Stmt::Expr { expr, span })
+    }
+
+    /// `arena NAME alloc ALLOCATOR do` versus an identifier expression that
+    /// starts with the legacy identifier `arena` (golden corpus compatibility).
+    fn looks_like_arena_stmt(&self) -> bool {
+        let first = self.tokens.get(self.index + 1);
+        matches!(
+            first.map(|t| t.kind),
+            Some(TokenKind::Ident) | Some(TokenKind::Keyword)
+        ) && first.map(|t| t.text.as_str()) != Some("do")
+            && first.map(|t| t.text.as_str()) != Some("end")
     }
 
     fn looks_like_assignment(&self) -> bool {
@@ -1506,16 +1682,224 @@ impl Parser {
     fn parse_scope_stmt(&mut self) -> PResult<Stmt> {
         let scope_token = self.advance();
         let name = self.parse_ident()?;
+        if self.at_keyword("do") {
+            // Legacy `scope NAME do ... end` compatibility form (golden corpus).
+            let do_token = self.expect_special_keyword("do")?;
+            self.require_sep(&do_token.span, false)?;
+            let body = self.parse_nested_stmt_block(&do_token.span)?;
+            let end = self.prev_span();
+            let span = combine(&scope_token.span, &end);
+            return Ok(Stmt::Scope {
+                name,
+                policy: None,
+                timeout: None,
+                cancel: None,
+                body,
+                span,
+            });
+        }
+        let policy = if self.at_keyword("fail_fast") {
+            self.advance();
+            ScopePolicy::FailFast
+        } else if self.at_keyword("collect_all") {
+            self.advance();
+            ScopePolicy::CollectAll
+        } else {
+            let span = self.missing_span();
+            let actual = self.actual_current();
+            let remediation = if self.at_keyword("timeout") {
+                Some(remediation(&span, "fail_fast", "MachineApplicable"))
+            } else {
+                Some(remediation(
+                    &span,
+                    "<fail_fast|collect_all>",
+                    "HasPlaceholders",
+                ))
+            };
+            return self.fail(
+                "SYN-MISSING-SCOPE-POLICY",
+                span,
+                vec!["fail_fast".to_string(), "collect_all".to_string()],
+                actual,
+                vec!["scope header requires an explicit failure policy".to_string()],
+                Vec::new(),
+                remediation,
+            );
+        };
+        let timeout = if self.at_keyword("timeout") {
+            self.parse_timeout_clause()?
+        } else {
+            let span = self.missing_span();
+            let actual = self.actual_current();
+            let remediation = remediation(&span, "timeout <duration>", "HasPlaceholders");
+            return self.fail(
+                "SYN-MISSING-SCOPE-TIMEOUT",
+                span,
+                vec![
+                    "timeout followed by a positive decimal integer and milliseconds or seconds"
+                        .to_string(),
+                ],
+                actual,
+                vec!["scope header requires an explicit bounded timeout".to_string()],
+                Vec::new(),
+                Some(remediation),
+            );
+        };
+        self.expect_special_keyword("cancel")?;
+        let cancel = self.parse_ident()?;
+        let do_token = self.expect_special_keyword("do")?;
+        self.require_sep(&do_token.span, false)?;
+        self.scope_cancels.push(cancel.name.clone());
+        let body = self.parse_scope_body(&do_token.span)?;
+        self.scope_cancels.pop();
+        let end = self.prev_span();
+        let span = combine(&scope_token.span, &end);
+        Ok(Stmt::Scope {
+            name,
+            policy: Some(policy),
+            timeout: Some(timeout),
+            cancel: Some(cancel),
+            body,
+            span,
+        })
+    }
+
+    fn parse_timeout_clause(&mut self) -> PResult<TimeoutClause> {
+        let timeout_token = self.advance();
+        let value = match self.peek_token_cloned() {
+            Some((TokenKind::Int, text, span)) => {
+                let digits = text.replace('_', "");
+                if digits.is_empty() || digits == "0" || digits.chars().any(|c| !c.is_ascii_digit())
+                {
+                    return self.timeout_invalid(span, text);
+                }
+                self.advance();
+                Ident { name: text, span }
+            }
+            Some((_, text, span)) => return self.timeout_invalid(span, text),
+            None => {
+                return self.unexpected_eof(
+                    vec!["positive decimal integer".to_string()],
+                    &["scope timeout requires a positive integer duration"],
+                )
+            }
+        };
+        let unit = if self.at_keyword("milliseconds") {
+            self.advance();
+            TimeUnit::Milliseconds
+        } else if self.at_keyword("seconds") {
+            self.advance();
+            TimeUnit::Seconds
+        } else {
+            let span = self.missing_span();
+            let actual = self.actual_current();
+            return self.timeout_invalid(span, actual);
+        };
+        let span = combine(&timeout_token.span, &self.prev_span());
+        Ok(TimeoutClause { value, unit, span })
+    }
+
+    fn timeout_invalid<T>(&mut self, span: Span, actual: String) -> PResult<T> {
+        let remediation = remediation(&span, "milliseconds", "MaybeIncorrect");
+        self.fail(
+            "SYN-SCOPE-TIMEOUT-INVALID",
+            span,
+            vec![
+                "milliseconds".to_string(),
+                "seconds".to_string(),
+                "a positive decimal integer duration".to_string(),
+            ],
+            actual,
+            vec!["scope timeout uses a positive integer and the closed time unit set".to_string()],
+            Vec::new(),
+            Some(remediation),
+        )
+    }
+
+    fn parse_scope_body(&mut self, do_span: &Span) -> PResult<Vec<Stmt>> {
+        self.nested_at(do_span, |p| {
+            let mut stmts = Vec::new();
+            loop {
+                if p.at_keyword("join") {
+                    break;
+                }
+                if p.at_keyword("end") {
+                    let span = p.current_span();
+                    let actual = p.actual_current();
+                    let rem = remediation(&p.missing_span(), "join", "MachineApplicable");
+                    return p.fail(
+                        "SYN-MISSING-SCOPE-JOIN",
+                        span,
+                        vec!["the keyword \"join\" on its own line before \"end\"".to_string()],
+                        actual,
+                        vec!["scope exit joins every child task".to_string()],
+                        Vec::new(),
+                        Some(rem),
+                    );
+                }
+                if p.is_eof() {
+                    return p.unterminated_block(do_span);
+                }
+                let stmt = if p.at_keyword("task") {
+                    p.parse_task_stmt()?
+                } else {
+                    p.parse_stmt()?
+                };
+                p.require_sep(do_span, true)?;
+                stmts.push(stmt);
+            }
+            let join_token = p.advance();
+            // join is alone on its own line before end.
+            p.require_sep(do_span, false)?;
+            if !p.at_keyword("end") {
+                if p.is_eof() {
+                    return p.unterminated_block(do_span);
+                }
+                return p.fail_expected_token(vec!["end".to_string()], &[CONSTRAINT_GRAMMAR]);
+            }
+            let _ = join_token;
+            p.advance();
+            Ok(stmts)
+        })
+    }
+
+    fn parse_task_stmt(&mut self) -> PResult<Stmt> {
+        let task_token = self.advance();
+        let name = self.parse_ident()?;
         let do_token = self.expect_special_keyword("do")?;
         self.require_sep(&do_token.span, false)?;
         let body = self.parse_nested_stmt_block(&do_token.span)?;
         let end = self.prev_span();
-        let span = combine(&scope_token.span, &end);
-        Ok(Stmt::Scope { name, body, span })
+        let span = combine(&task_token.span, &end);
+        Ok(Stmt::Task { name, body, span })
+    }
+
+    fn parse_checkpoint_stmt(&mut self) -> PResult<Stmt> {
+        let checkpoint_token = self.advance();
+        let token = self.parse_ident()?;
+        if !self.scope_cancels.contains(&token.name) && !self.cancel_params.contains(&token.name) {
+            let span = token.span.clone();
+            let actual = token.name.clone();
+            return self.fail(
+                "SYN-CANCEL-TOKEN-UNDECLARED",
+                span,
+                vec![
+                    "the enclosing scope's declared cancel token name or a \"cancel\" parameter name in scope"
+                        .to_string(),
+                ],
+                actual,
+                vec!["checkpoint must name a declared cancel token".to_string()],
+                Vec::new(),
+                None,
+            );
+        }
+        let span = combine(&checkpoint_token.span, &token.span);
+        Ok(Stmt::Checkpoint { token, span })
     }
 
     fn parse_region_stmt(&mut self) -> PResult<Stmt> {
         let region_token = self.advance();
+        let arena = region_token.text == "arena";
         let name = self.parse_ident()?;
         self.expect_keyword_plain("alloc")?;
         let alloc = self.parse_ident()?;
@@ -1527,6 +1911,7 @@ impl Parser {
         Ok(Stmt::Region {
             name,
             alloc,
+            arena,
             body,
             span,
         })
@@ -1716,7 +2101,7 @@ impl Parser {
         }
         if self.at_keyword("borrow") {
             let token = self.advance();
-            let region = self.parse_ident()?;
+            let region = self.parse_lifetime_ref()?;
             let mutable = if self.at_keyword("mut") {
                 self.advance();
                 true
@@ -1873,11 +2258,24 @@ impl Parser {
                 "if" => self.nested(|p| p.parse_if_expr()),
                 "match" => self.nested(|p| p.parse_match_expr()),
                 "atomic" => self.nested(|p| p.parse_atomic_expr()),
+                "alloc" => self.parse_alloc_expr(),
                 "load" => self.parse_load_expr(),
                 "store" => self.nested(|p| p.parse_store_expr()),
                 "cas" => self.nested(|p| p.parse_cas_expr()),
                 "dispatch" => self.nested(|p| p.parse_dispatch_expr()),
                 "array" => self.nested(|p| p.parse_array_expr()),
+                other if LEGACY_KEYWORD_IDENTS.contains(&other) => {
+                    let text = other.to_string();
+                    self.advance();
+                    let ident = Ident {
+                        name: text,
+                        span: span.clone(),
+                    };
+                    Ok(Expr {
+                        kind: ExprKind::Ident(ident),
+                        span,
+                    })
+                }
                 _ => self.expected_expr(),
             },
             TokenKind::LParen => self.nested(|p| p.parse_paren_or_tuple()),
@@ -2082,6 +2480,62 @@ impl Parser {
                 self.advance();
                 Ok(Pattern::Bool { value: false, span })
             }
+            TokenKind::Keyword if LEGACY_KEYWORD_IDENTS.contains(&text.as_str()) => {
+                self.advance();
+                let name = Ident {
+                    name: text,
+                    span: span.clone(),
+                };
+                match self.peek_kind() {
+                    Some(TokenKind::LParen) => {
+                        let lp_span = self.current_span();
+                        self.enter_depth(&lp_span)?;
+                        self.advance();
+                        let mut payload = Vec::new();
+                        if self.peek_kind() != Some(TokenKind::RParen) {
+                            loop {
+                                payload.push(self.parse_pattern()?);
+                                if self.peek_kind() == Some(TokenKind::Comma) {
+                                    self.advance();
+                                    continue;
+                                }
+                                break;
+                            }
+                        }
+                        let rparen = self.expect_kind(TokenKind::RParen, ")")?;
+                        self.depth -= 1;
+                        let full = combine(&span, &rparen.span);
+                        Ok(Pattern::Variant {
+                            name,
+                            payload,
+                            span: full,
+                        })
+                    }
+                    Some(TokenKind::LBrace) => {
+                        let lb_span = self.current_span();
+                        self.enter_depth(&lb_span)?;
+                        self.advance();
+                        let mut fields = Vec::new();
+                        loop {
+                            fields.push(self.parse_field_pattern()?);
+                            if self.peek_kind() == Some(TokenKind::Comma) {
+                                self.advance();
+                                continue;
+                            }
+                            break;
+                        }
+                        let rbrace = self.expect_kind(TokenKind::RBrace, "}")?;
+                        self.depth -= 1;
+                        let full = combine(&span, &rbrace.span);
+                        Ok(Pattern::Record {
+                            name,
+                            fields,
+                            span: full,
+                        })
+                    }
+                    _ => Ok(Pattern::Ident { name }),
+                }
+            }
             TokenKind::Keyword => self.fail(
                 "SYN-RESERVED-KEYWORD",
                 span,
@@ -2239,6 +2693,7 @@ impl Parser {
                 tier,
                 tier_span,
                 place,
+                atomic_prefix: false,
             },
             span,
         })
@@ -2257,6 +2712,7 @@ impl Parser {
                 tier_span,
                 place,
                 value: Box::new(value),
+                atomic_prefix: false,
             },
             span,
         })
@@ -2277,7 +2733,62 @@ impl Parser {
                 place,
                 expected: Box::new(expected),
                 desired: Box::new(desired),
+                atomic_prefix: false,
             },
+            span,
+        })
+    }
+
+    fn parse_alloc_expr(&mut self) -> PResult<Expr> {
+        let alloc_token = self.advance();
+        let allocator = match self.peek_token_cloned() {
+            Some((TokenKind::Ident, text, span)) => {
+                self.advance();
+                Ident { name: text, span }
+            }
+            Some((TokenKind::Keyword, text, span))
+                if LEGACY_KEYWORD_IDENTS.contains(&text.as_str()) =>
+            {
+                self.advance();
+                Ident { name: text, span }
+            }
+            Some((_, _text, _)) => {
+                let span = self.missing_span();
+                let actual = self.actual_current();
+                let rem = remediation(&span, "<allocator>", "HasPlaceholders");
+                return self.fail(
+                    "SYN-MISSING-ALLOCATOR",
+                    span,
+                    vec!["alloc followed by an allocator value and a type: alloc ALLOCATOR Type"
+                        .to_string()],
+                    actual,
+                    vec!["allocating operation requires an explicit allocator argument; no implicit default allocator"
+                        .to_string()],
+                    Vec::new(),
+                    Some(rem),
+                );
+            }
+            None => {
+                let span = self.eof_span.clone();
+                let rem = remediation(&span, "<allocator>", "HasPlaceholders");
+                return self.fail(
+                    "SYN-MISSING-ALLOCATOR",
+                    span,
+                    vec!["alloc followed by an allocator value and a type: alloc ALLOCATOR Type"
+                        .to_string()],
+                    "EOF".to_string(),
+                    vec!["allocating operation requires an explicit allocator argument; no implicit default allocator"
+                        .to_string()],
+                    Vec::new(),
+                    Some(rem),
+                );
+            }
+        };
+        let ty = self.parse_type()?;
+        let end = self.prev_span();
+        let span = combine(&alloc_token.span, &end);
+        Ok(Expr {
+            kind: ExprKind::Alloc { allocator, ty },
             span,
         })
     }
@@ -2301,6 +2812,69 @@ impl Parser {
 
     fn parse_atomic_expr(&mut self) -> PResult<Expr> {
         let atomic_token = self.advance();
+        if self.peek_kind() != Some(TokenKind::LParen) {
+            // Grammar v1.1 two-tier form: atomic TIER load|store|cas ...
+            let (tier, tier_span) = self.parse_tier()?;
+            if self.at_keyword("load") {
+                self.advance();
+                let place = self.parse_place()?;
+                let end = self.prev_span();
+                let span = combine(&atomic_token.span, &end);
+                return Ok(Expr {
+                    kind: ExprKind::Load {
+                        tier,
+                        tier_span,
+                        place,
+                        atomic_prefix: true,
+                    },
+                    span,
+                });
+            }
+            if self.at_keyword("store") {
+                self.advance();
+                let place = self.parse_place()?;
+                if self.peek_kind() != Some(TokenKind::Eq) {
+                    return self.fail_expected_token(vec!["=".to_string()], &[CONSTRAINT_GRAMMAR]);
+                }
+                self.advance();
+                let value = self.parse_atom()?;
+                let end = self.prev_span();
+                let span = combine(&atomic_token.span, &end);
+                return Ok(Expr {
+                    kind: ExprKind::Store {
+                        tier,
+                        tier_span,
+                        place,
+                        value: Box::new(value),
+                        atomic_prefix: true,
+                    },
+                    span,
+                });
+            }
+            if self.at_keyword("cas") {
+                self.advance();
+                let place = self.parse_place()?;
+                let expected = self.parse_atom()?;
+                let desired = self.parse_atom()?;
+                let end = self.prev_span();
+                let span = combine(&atomic_token.span, &end);
+                return Ok(Expr {
+                    kind: ExprKind::Cas {
+                        tier,
+                        tier_span,
+                        place,
+                        expected: Box::new(expected),
+                        desired: Box::new(desired),
+                        atomic_prefix: true,
+                    },
+                    span,
+                });
+            }
+            return self.fail_expected_token(
+                vec!["load".to_string(), "store".to_string(), "cas".to_string()],
+                &[CONSTRAINT_GRAMMAR],
+            );
+        }
         self.expect_kind(TokenKind::LParen, "(")?;
         let inner = self.parse_expr()?;
         let rparen = self.expect_kind(TokenKind::RParen, ")")?;
@@ -2534,7 +3108,7 @@ mod tests {
         assert_eq!(result.diagnostics.len(), 1, "{:?}", result.diagnostics);
         let diag = result.diagnostics[0].clone();
         assert_eq!(diag.code, "SYN-NESTING-DEPTH");
-        assert_eq!(diag.schema_version, "1.1");
+        assert_eq!(diag.schema_version, "1.2");
         assert_eq!(diag.severity, "error");
         assert_eq!(diag.category, "syntax");
         assert_eq!(diag.expected, vec!["nesting depth at most 128".to_string()]);

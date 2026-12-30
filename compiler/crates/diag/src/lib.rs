@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::str::FromStr;
 
-pub const DIAGNOSTIC_SCHEMA_VERSION: &str = "1.1";
+pub const DIAGNOSTIC_SCHEMA_VERSION: &str = "1.2";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DiagnosticCode {
@@ -109,7 +109,7 @@ impl Severity {
     }
 }
 
-/// Closed `category` enumeration of diagnostics schema 1.1 (six members).
+/// Closed `category` enumeration of diagnostics schema 1.2 (13 members).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Category {
     Syntax,
@@ -118,16 +118,30 @@ pub enum Category {
     Budget,
     Monomorphization,
     Tir,
+    Ownership,
+    Borrow,
+    Region,
+    Scope,
+    Effect,
+    Capability,
+    Error,
 }
 
 impl Category {
-    pub const ALL: [Category; 6] = [
+    pub const ALL: [Category; 13] = [
         Category::Syntax,
         Category::Type,
         Category::Coherence,
         Category::Budget,
         Category::Monomorphization,
         Category::Tir,
+        Category::Ownership,
+        Category::Borrow,
+        Category::Region,
+        Category::Scope,
+        Category::Effect,
+        Category::Capability,
+        Category::Error,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -138,6 +152,13 @@ impl Category {
             Category::Budget => "budget",
             Category::Monomorphization => "monomorphization",
             Category::Tir => "tir",
+            Category::Ownership => "ownership",
+            Category::Borrow => "borrow",
+            Category::Region => "region",
+            Category::Scope => "scope",
+            Category::Effect => "effect",
+            Category::Capability => "capability",
+            Category::Error => "error",
         }
     }
 }
@@ -601,7 +622,14 @@ mod tests {
                 "coherence",
                 "budget",
                 "monomorphization",
-                "tir"
+                "tir",
+                "ownership",
+                "borrow",
+                "region",
+                "scope",
+                "effect",
+                "capability",
+                "error"
             ]
         );
         let grades: Vec<&str> = Applicability::ALL.iter().map(|a| a.as_str()).collect();
@@ -736,7 +764,7 @@ mod tests {
         assert!(json.contains("\"span\":{\"end_byte\":10,\"end_col\":11,\"end_line\":1,\"file\":\"TIR-01.json\",\"start_byte\":0,\"start_col\":1,\"start_line\":1}"));
         assert!(json.contains("\"related\":[]"));
         assert!(json.contains("\"remediation\":{\"applicability\":\"MachineApplicable\",\"replacement\":\"x\",\"span\":{\"end_byte\":1,\"file\":\"TIR-01.json\",\"start_byte\":0}}"));
-        assert!(json.contains("\"schema_version\":\"1.1\""));
+        assert!(json.contains("\"schema_version\":\"1.2\""));
         assert!(json.contains("\"severity\":\"error\""));
         assert!(json.contains("\"subject\":\"sym.hello.main\""));
         assert!(json.contains("\"rendered\":\"line 1:1: TIR-21: expected 0.0.5, found missing\""));

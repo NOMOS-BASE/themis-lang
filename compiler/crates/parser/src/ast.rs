@@ -28,6 +28,7 @@ pub enum Item {
     Grant(GrantDecl),
     Const(ConstDecl),
     Export(ExportDecl),
+    LowLevel { items: Vec<Item>, span: Span },
 }
 
 impl Item {
@@ -42,6 +43,7 @@ impl Item {
             Item::Grant(d) => &d.span,
             Item::Const(d) => &d.span,
             Item::Export(d) => &d.span,
+            Item::LowLevel { span, .. } => span,
         }
     }
 }
@@ -50,6 +52,7 @@ impl Item {
 pub struct FnDecl {
     pub name: Ident,
     pub generic_params: Vec<GenericParam>,
+    pub lifetime_params: Vec<LifetimeParam>,
     pub params: Vec<Param>,
     pub ret: Type,
     pub effects: Effects,
@@ -64,11 +67,20 @@ pub struct GenericParam {
     pub span: Span,
 }
 
+/// Named lifetime/region parameter of grammar v1.1 part 1: `region NAME`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LifetimeParam {
+    pub name: Ident,
+    pub span: Span,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ParamMod {
     Move,
     Allocator,
     Grant,
+    Region,
+    Cancel,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,6 +110,7 @@ impl Effects {
 pub struct RecordDecl {
     pub name: Ident,
     pub generic_params: Vec<GenericParam>,
+    pub lifetime_params: Vec<LifetimeParam>,
     pub fields: Vec<FieldDecl>,
     pub span: Span,
 }
@@ -113,6 +126,7 @@ pub struct FieldDecl {
 pub struct EnumDecl {
     pub name: Ident,
     pub generic_params: Vec<GenericParam>,
+    pub lifetime_params: Vec<LifetimeParam>,
     pub variants: Vec<Variant>,
     pub span: Span,
 }
@@ -128,6 +142,7 @@ pub struct Variant {
 pub struct TraitDecl {
     pub name: Ident,
     pub generic_params: Vec<GenericParam>,
+    pub lifetime_params: Vec<LifetimeParam>,
     pub sigs: Vec<TraitSig>,
     pub span: Span,
 }
@@ -135,6 +150,8 @@ pub struct TraitDecl {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TraitSig {
     pub name: Ident,
+    pub generic_params: Vec<GenericParam>,
+    pub lifetime_params: Vec<LifetimeParam>,
     pub params: Vec<Param>,
     pub ret: Type,
     pub effects: Effects,
@@ -144,6 +161,7 @@ pub struct TraitSig {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImplDecl {
     pub generic_params: Vec<GenericParam>,
+    pub lifetime_params: Vec<LifetimeParam>,
     pub trait_name: Ident,
     pub for_type: Type,
     pub items: Vec<FnDecl>,
@@ -273,6 +291,43 @@ pub enum Prim {
     Allocator,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScopePolicy {
+    FailFast,
+    CollectAll,
+}
+
+impl ScopePolicy {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ScopePolicy::FailFast => "fail_fast",
+            ScopePolicy::CollectAll => "collect_all",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TimeUnit {
+    Milliseconds,
+    Seconds,
+}
+
+impl TimeUnit {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            TimeUnit::Milliseconds => "milliseconds",
+            TimeUnit::Seconds => "seconds",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TimeoutClause {
+    pub value: Ident,
+    pub unit: TimeUnit,
+    pub span: Span,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Stmt {
     Let {
@@ -293,13 +348,29 @@ pub enum Stmt {
     },
     Scope {
         name: Ident,
+        /// None for the legacy `scope NAME do ... end` compatibility form;
+        /// Some for the grammar v1.1 structured scope with policy, timeout,
+        /// cancel token and join marker.
+        policy: Option<ScopePolicy>,
+        timeout: Option<TimeoutClause>,
+        cancel: Option<Ident>,
+        body: Vec<Stmt>,
+        span: Span,
+    },
+    Task {
+        name: Ident,
         body: Vec<Stmt>,
         span: Span,
     },
     Region {
         name: Ident,
         alloc: Ident,
+        arena: bool,
         body: Vec<Stmt>,
+        span: Span,
+    },
+    Checkpoint {
+        token: Ident,
         span: Span,
     },
     Load {
@@ -323,7 +394,9 @@ impl Stmt {
             Stmt::Assign { span, .. } => span,
             Stmt::Ret { span, .. } => span,
             Stmt::Scope { span, .. } => span,
+            Stmt::Task { span, .. } => span,
             Stmt::Region { span, .. } => span,
+            Stmt::Checkpoint { span, .. } => span,
             Stmt::Load { span, .. } => span,
             Stmt::Unload { span, .. } => span,
             Stmt::Expr { span, .. } => span,
@@ -463,16 +536,24 @@ pub enum ExprKind {
     Atomic {
         inner: Box<Expr>,
     },
+    Alloc {
+        allocator: Ident,
+        ty: Type,
+    },
     Load {
         tier: Tier,
         tier_span: Span,
         place: Place,
+        /// True for the grammar v1.1 `atomic TIER load place` form; false for
+        /// the legacy `load TIER place` corpus spelling.
+        atomic_prefix: bool,
     },
     Store {
         tier: Tier,
         tier_span: Span,
         place: Place,
         value: Box<Expr>,
+        atomic_prefix: bool,
     },
     Cas {
         tier: Tier,
@@ -480,6 +561,7 @@ pub enum ExprKind {
         place: Place,
         expected: Box<Expr>,
         desired: Box<Expr>,
+        atomic_prefix: bool,
     },
     Dispatch {
         name: Ident,

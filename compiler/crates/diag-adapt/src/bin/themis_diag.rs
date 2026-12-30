@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use themis_diag::DIAGNOSTIC_SCHEMA_VERSION;
 use themis_diag_adapt::{
     to_lsp, to_sarif, unproject_lsp, unproject_sarif, validate_diagnostic,
     validate_runtime_check_record, Diagnostic, Registry,
@@ -226,7 +227,7 @@ fn cmd_unproject(args: &[String]) -> Result<u8, String> {
     document.insert("diagnostics".to_string(), Value::Array(diagnostics));
     document.insert(
         "schema_version".to_string(),
-        Value::String("1.1".to_string()),
+        Value::String(DIAGNOSTIC_SCHEMA_VERSION.to_string()),
     );
     print_json(&Value::Object(document))?;
     Ok(0)
@@ -251,8 +252,11 @@ fn cmd_validate(args: &[String]) -> Result<u8, String> {
         errors = validate_runtime_check_record(&input, &registry);
     } else if let Some(items) = input.get("diagnostics").and_then(Value::as_array) {
         match input.get("schema_version").and_then(Value::as_str) {
-            Some("1.1") => {}
-            _ => errors.push("schema_version must be \"1.1\"".to_string()),
+            Some(version) if version == DIAGNOSTIC_SCHEMA_VERSION => {}
+            _ => errors.push(format!(
+                "schema_version must be \"{}\"",
+                DIAGNOSTIC_SCHEMA_VERSION
+            )),
         }
         for (index, item) in items.iter().enumerate() {
             for error in validate_diagnostic(item, &registry) {

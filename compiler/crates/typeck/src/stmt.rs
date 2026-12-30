@@ -121,8 +121,10 @@ impl Checker {
                     self.check_expr(value, None, diag::C_MISMATCH);
                 }
             }
-            Stmt::Scope { body, .. } | Stmt::Region { body, .. } => self.check_block(body),
-            Stmt::Load { .. } | Stmt::Unload { .. } => {}
+            Stmt::Scope { body, .. } | Stmt::Region { body, .. } | Stmt::Task { body, .. } => {
+                self.check_block(body)
+            }
+            Stmt::Checkpoint { .. } | Stmt::Load { .. } | Stmt::Unload { .. } => {}
             Stmt::Expr { expr, .. } => {
                 self.check_expr(expr, None, diag::C_MISMATCH);
             }

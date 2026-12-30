@@ -241,6 +241,17 @@ impl Printer {
             Item::Enum(enumeration) => self.enum_decl(depth, enumeration),
             Item::Trait(trait_decl) => self.trait_decl(depth, trait_decl),
             Item::Impl(impl_decl) => self.impl_decl(depth, impl_decl),
+            Item::LowLevel { items, .. } => {
+                let mut line = Line::new();
+                line.tok("low_level").tok("do");
+                self.emit(depth, &line);
+                for inner in items {
+                    self.item(depth + 1, inner);
+                }
+                let mut line = Line::new();
+                line.tok("end");
+                self.emit(depth, &line);
+            }
             Item::Capability(capability) => {
                 let mut line = Line::new();
                 line.tok("capability").ident(&capability.name);
@@ -293,6 +304,20 @@ impl Printer {
         line.tok("]");
     }
 
+    fn lifetime_params(&self, line: &mut Line, params: &[LifetimeParam]) {
+        if params.is_empty() {
+            return;
+        }
+        line.tok("[");
+        for (index, param) in params.iter().enumerate() {
+            if index > 0 {
+                line.tok(",");
+            }
+            line.tok("region").ident(&param.name);
+        }
+        line.tok("]");
+    }
+
     fn params(&self, line: &mut Line, params: &[Param]) {
         line.tok("(");
         for (index, param) in params.iter().enumerate() {
@@ -303,6 +328,8 @@ impl Printer {
                 Some(ParamMod::Move) => line.tok("move"),
                 Some(ParamMod::Allocator) => line.tok("allocator"),
                 Some(ParamMod::Grant) => line.tok("grant"),
+                Some(ParamMod::Region) => line.tok("region"),
+                Some(ParamMod::Cancel) => line.tok("cancel"),
                 None => line,
             };
             line.ident(&param.name).tok(":");
@@ -333,6 +360,7 @@ impl Printer {
     fn fn_header(&self, line: &mut Line, function: &FnDecl, with_do: bool) {
         line.tok("fn").ident(&function.name);
         self.generic_params(line, &function.generic_params);
+        self.lifetime_params(line, &function.lifetime_params);
         self.params(line, &function.params);
         line.tok("->");
         self.ty(line, &function.ret);
@@ -362,6 +390,7 @@ impl Printer {
         let mut line = Line::new();
         line.tok("record").ident(&record.name);
         self.generic_params(&mut line, &record.generic_params);
+        self.lifetime_params(&mut line, &record.lifetime_params);
         self.fields_block(&mut line, &record.fields);
         self.emit(depth, &line);
     }
@@ -382,6 +411,7 @@ impl Printer {
         let mut line = Line::new();
         line.tok("enum").ident(&enumeration.name);
         self.generic_params(&mut line, &enumeration.generic_params);
+        self.lifetime_params(&mut line, &enumeration.lifetime_params);
         line.tok("{");
         for (index, variant) in enumeration.variants.iter().enumerate() {
             if index > 0 {
@@ -407,11 +437,14 @@ impl Printer {
         let mut line = Line::new();
         line.tok("trait").ident(&trait_decl.name);
         self.generic_params(&mut line, &trait_decl.generic_params);
+        self.lifetime_params(&mut line, &trait_decl.lifetime_params);
         line.tok("do");
         self.emit(depth, &line);
         for sig in &trait_decl.sigs {
             let mut line = Line::new();
             line.tok("fn").ident(&sig.name);
+            self.generic_params(&mut line, &sig.generic_params);
+            self.lifetime_params(&mut line, &sig.lifetime_params);
             self.params(&mut line, &sig.params);
             line.tok("->");
             self.ty(&mut line, &sig.ret);
@@ -427,6 +460,7 @@ impl Printer {
         let mut line = Line::new();
         line.tok("impl");
         self.generic_params(&mut line, &impl_decl.generic_params);
+        self.lifetime_params(&mut line, &impl_decl.lifetime_params);
         line.ident(&impl_decl.trait_name).tok("for");
         self.ty(&mut line, &impl_decl.for_type);
         line.tok("do");
@@ -577,9 +611,44 @@ impl Printer {
                 self.expr(&mut line, value);
                 self.emit(depth, &line);
             }
-            Stmt::Scope { name, body, .. } => {
+            Stmt::Scope {
+                name,
+                policy,
+                timeout,
+                cancel,
+                body,
+                ..
+            } => {
                 let mut line = Line::new();
-                line.tok("scope").ident(name).tok("do");
+                line.tok("scope").ident(name);
+                if let Some(policy) = policy {
+                    line.tok(policy.as_str());
+                    if let Some(timeout) = timeout {
+                        line.tok("timeout")
+                            .ident(&timeout.value)
+                            .tok(timeout.unit.as_str());
+                    }
+                    if let Some(cancel) = cancel {
+                        line.tok("cancel").ident(cancel);
+                    }
+                }
+                line.tok("do");
+                self.emit(depth, &line);
+                for statement in body {
+                    self.stmt(depth + 1, statement);
+                }
+                if policy.is_some() {
+                    let mut join = Line::new();
+                    join.tok("join");
+                    self.emit(depth + 1, &join);
+                }
+                let mut line = Line::new();
+                line.tok("end");
+                self.emit(depth, &line);
+            }
+            Stmt::Task { name, body, .. } => {
+                let mut line = Line::new();
+                line.tok("task").ident(name).tok("do");
                 self.emit(depth, &line);
                 for statement in body {
                     self.stmt(depth + 1, statement);
@@ -589,10 +658,14 @@ impl Printer {
                 self.emit(depth, &line);
             }
             Stmt::Region {
-                name, alloc, body, ..
+                name,
+                alloc,
+                arena,
+                body,
+                ..
             } => {
                 let mut line = Line::new();
-                line.tok("region")
+                line.tok(if *arena { "arena" } else { "region" })
                     .ident(name)
                     .tok("alloc")
                     .ident(alloc)
@@ -603,6 +676,11 @@ impl Printer {
                 }
                 let mut line = Line::new();
                 line.tok("end");
+                self.emit(depth, &line);
+            }
+            Stmt::Checkpoint { token, .. } => {
+                let mut line = Line::new();
+                line.tok("checkpoint").ident(token);
                 self.emit(depth, &line);
             }
             Stmt::Load { path, .. } => {
@@ -737,25 +815,54 @@ impl Printer {
                 self.expr(line, inner);
                 line.tok(")");
             }
-            ExprKind::Load { tier, place, .. } => {
-                line.tok("load").tok(tier.as_str());
+            ExprKind::Alloc { allocator, ty } => {
+                line.tok("alloc").ident(allocator);
+                self.ty(line, ty);
+            }
+            ExprKind::Load {
+                tier,
+                place,
+                atomic_prefix,
+                ..
+            } => {
+                if *atomic_prefix {
+                    line.tok("atomic").tok(tier.as_str()).tok("load");
+                } else {
+                    line.tok("load").tok(tier.as_str());
+                }
                 self.place(line, place);
             }
             ExprKind::Store {
-                tier, place, value, ..
+                tier,
+                place,
+                value,
+                atomic_prefix,
+                ..
             } => {
-                line.tok("store").tok(tier.as_str());
-                self.place(line, place);
-                self.expr(line, value);
+                if *atomic_prefix {
+                    line.tok("atomic").tok(tier.as_str()).tok("store");
+                    self.place(line, place);
+                    line.tok("=");
+                    self.expr(line, value);
+                } else {
+                    line.tok("store").tok(tier.as_str());
+                    self.place(line, place);
+                    self.expr(line, value);
+                }
             }
             ExprKind::Cas {
                 tier,
                 place,
                 expected,
                 desired,
+                atomic_prefix,
                 ..
             } => {
-                line.tok("cas").tok(tier.as_str());
+                if *atomic_prefix {
+                    line.tok("atomic").tok(tier.as_str()).tok("cas");
+                } else {
+                    line.tok("cas").tok(tier.as_str());
+                }
                 self.place(line, place);
                 self.expr(line, expected);
                 self.expr(line, desired);

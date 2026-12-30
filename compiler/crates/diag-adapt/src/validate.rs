@@ -3,21 +3,13 @@
 
 use std::collections::BTreeMap;
 
-use themis_diag::{rendered_text, Span};
+use themis_diag::{rendered_text, Span, DIAGNOSTIC_SCHEMA_VERSION};
 use themis_tir::Value;
 
 use crate::diagnostic::{APPLICABILITY_GRADES, ENVELOPE_KEYS, SPAN_KEYS};
 use crate::registry::Registry;
 
 const SEVERITIES: [&str; 4] = ["error", "warning", "info", "hint"];
-const CATEGORIES: [&str; 6] = [
-    "syntax",
-    "type",
-    "coherence",
-    "budget",
-    "monomorphization",
-    "tir",
-];
 
 pub fn validate_diagnostic(diag_json: &Value, registry: &Registry) -> Vec<String> {
     let mut errors = Vec::new();
@@ -38,10 +30,10 @@ pub fn validate_diagnostic(diag_json: &Value, registry: &Registry) -> Vec<String
 
     match map.get("schema_version") {
         Some(Value::String(version)) => {
-            if version != "1.1" {
+            if version != &registry.schema_version || version != DIAGNOSTIC_SCHEMA_VERSION {
                 errors.push(format!(
-                    "schema_version must be \"1.1\", got \"{}\"",
-                    version
+                    "schema_version must be \"{}\", got \"{}\"",
+                    registry.schema_version, version
                 ));
             }
         }
@@ -85,10 +77,14 @@ pub fn validate_diagnostic(diag_json: &Value, registry: &Registry) -> Vec<String
 
     match map.get("category") {
         Some(Value::String(category)) => {
-            if !CATEGORIES.contains(&category.as_str()) {
+            if !registry
+                .codes
+                .values()
+                .any(|entry| &entry.category == category)
+            {
                 errors.push(format!(
-                    "category \"{}\" is not one of syntax, type, coherence, budget, monomorphization, tir",
-                    category
+                    "category \"{}\" is not a registry category in schema {}",
+                    category, registry.schema_version
                 ));
             }
         }
@@ -164,7 +160,8 @@ pub fn validate_diagnostic(diag_json: &Value, registry: &Registry) -> Vec<String
                 let formula = rendered_text(code, span, expected, actual);
                 if rendered != &formula {
                     errors.push(format!(
-                        "rendered does not match the schema 1.1 formula: expected \"{}\", got \"{}\"",
+                        "rendered does not match the schema {} formula: expected \"{}\", got \"{}\"",
+                        registry.schema_version,
                         formula, rendered
                     ));
                 }

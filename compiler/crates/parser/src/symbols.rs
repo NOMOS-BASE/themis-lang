@@ -123,6 +123,36 @@ pub fn collect_symbols(module: &Module) -> Vec<Symbol> {
                 }
                 Exportable::Const(c) => emit_module_const(&mut symbols, &root_id, c, &mut counts),
             },
+            Item::LowLevel { items, .. } => {
+                for inner in items {
+                    match inner {
+                        Item::Fn(f) => emit_module_fn(&mut symbols, &root_id, f, &mut counts),
+                        Item::Record(r) => {
+                            emit_module_record(&mut symbols, &root_id, r, &mut counts)
+                        }
+                        Item::Enum(e) => emit_module_enum(&mut symbols, &root_id, e, &mut counts),
+                        Item::Trait(t) => emit_module_trait(&mut symbols, &root_id, t, &mut counts),
+                        Item::Impl(i) => emit_module_impl(&mut symbols, &root_id, i, &mut counts),
+                        Item::Capability(c) => {
+                            emit_module_capability(&mut symbols, &root_id, c, &mut counts)
+                        }
+                        Item::Grant(g) => emit_module_grant(&mut symbols, &root_id, g, &mut counts),
+                        Item::Const(c) => emit_module_const(&mut symbols, &root_id, c, &mut counts),
+                        Item::Export(e) => match &e.declaration {
+                            Exportable::Fn(f) => {
+                                emit_module_fn(&mut symbols, &root_id, f, &mut counts)
+                            }
+                            Exportable::Capability(c) => {
+                                emit_module_capability(&mut symbols, &root_id, c, &mut counts)
+                            }
+                            Exportable::Const(c) => {
+                                emit_module_const(&mut symbols, &root_id, c, &mut counts)
+                            }
+                        },
+                        Item::LowLevel { .. } => {}
+                    }
+                }
+            }
         }
     }
     symbols
@@ -207,6 +237,7 @@ fn collect_lets<'a>(stmts: &'a [Stmt], out: &mut Vec<&'a Ident>) {
         match stmt {
             Stmt::Let { name, .. } => out.push(name),
             Stmt::Scope { body, .. } => collect_lets(body, out),
+            Stmt::Task { body, .. } => collect_lets(body, out),
             Stmt::Region { body, .. } => collect_lets(body, out),
             _ => {}
         }
