@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.1",
+  "record_kind": "runtime_check",
+  "check_id": "rc.f0.b0.0",
+  "check_kind": "bounds",
+  "condition": "index v2 is less than extent v1",
+  "program_point": {
+    "function": "f0",
+    "block": "b0",
+    "instruction": "v2"
+  },
+  "inputs": [
+    {"value": "v2", "role": "index"},
+    {"value": "v1", "role": "extent"}
+  ],
+  "failure_behavior": "abort",
+  "mandatory": false,
+  "policy_selected": true,
+  "removable_under": null,
+  "evidence_ref": {
+    "artifact": "artifact:hello.bytecode",
+    "section": "function f0 block b0 instruction v2"
+  },
+  "diagnostic": {
+    "schema_version": "1.1",
+    "code": "TIR-22",
+    "severity": "error",
+    "category": "tir",
+    "span": {
+      "file": "hello.tir.json",
+      "start_byte": 0,
+      "end_byte": 384,
+      "start_line": 1,
+      "start_col": 1,
+      "end_line": 1,
+      "end_col": 385
+    },
+    "subject": "sym.hello.main",
+    "expected": ["index in 0..3"],
+    "actual": "7",
+    "constraints": ["index value must be less than the array extent 4"],
+    "related": [],
+    "remediation": null,
+    "rendered": "line 1:1: TIR-22: expected index in 0..3, found 7"
+  }
+}

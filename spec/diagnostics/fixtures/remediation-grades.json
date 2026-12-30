@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.1",
+  "fixture": "remediation-grades",
+  "examples": [
+    {
+      "grade": "MachineApplicable",
+      "code": "SYN-MISSING-EFFECTS",
+      "remediation": {
+        "span": {"start_byte": 210, "end_byte": 210},
+        "replacement": " effects none",
+        "applicability": "MachineApplicable"
+      }
+    },
+    {
+      "grade": "MaybeIncorrect",
+      "code": "SYN-ATOMIC-TIER-INVALID",
+      "remediation": {
+        "span": {"start_byte": 142, "end_byte": 149},
+        "replacement": "relaxed",
+        "applicability": "MaybeIncorrect"
+      }
+    },
+    {
+      "grade": "HasPlaceholders",
+      "code": "SYN-MISSING-TYPE-ANNOTATION",
+      "remediation": {
+        "span": {"start_byte": 88, "end_byte": 88},
+        "replacement": ": <type>",
+        "applicability": "HasPlaceholders"
+      }
+    },
+    {
+      "grade": "Unspecified",
+      "code": "SYN-UNEXPECTED-TOKEN",
+      "remediation": {
+        "span": {"start_byte": 64, "end_byte": 64},
+        "replacement": "",
+        "applicability": "Unspecified"
+      }
+    }
+  ]
+}

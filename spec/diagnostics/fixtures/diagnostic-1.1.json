@@ -1,0 +1,26 @@
+{
+  "code": "SYN-ATOMIC-TIER-INVALID",
+  "severity": "error",
+  "category": "syntax",
+  "span": {
+    "file": "main.themis",
+    "start_byte": 142,
+    "end_byte": 149,
+    "start_line": 7,
+    "start_col": 13,
+    "end_line": 7,
+    "end_col": 20
+  },
+  "subject": null,
+  "expected": ["seq", "relaxed"],
+  "actual": "acquire",
+  "constraints": ["two-tier atomics: seq or relaxed only"],
+  "related": [],
+  "remediation": {
+    "span": {"start_byte": 142, "end_byte": 149},
+    "replacement": "relaxed",
+    "applicability": "MaybeIncorrect"
+  },
+  "rendered": "line 7:13: SYN-ATOMIC-TIER-INVALID: expected seq or relaxed, found acquire",
+  "schema_version": "1.1"
+}

@@ -1,7 +1,7 @@
 # Canonical format — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-CANON-001  
-**Version:** 0.0.34  
+**Version:** 0.0.35  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
@@ -100,3 +100,4 @@ A rejected sample must produce a structured diagnostic with a template id from
 | 0.0.32 | 30 December 2026 | Version header aligned to the 0.0.32 release set; no canonical rule changed (the Architecture Specification closes D-29, record DR-ARCH-D29). | THEMIS-GRAMMAR-CANON-001 |
 | 0.0.33 | 30 December 2026 | Version header aligned to the 0.0.33 release set; no canonical rule changed (the Architecture Specification closes D-30, record DR-ARCH-D30). | THEMIS-GRAMMAR-CANON-001 |
 | 0.0.34 | 30 December 2026 | Version header aligned to the 0.0.34 release set; no canonical rule changed (the Architecture Specification §8.2 links the published bytecode companion artifact THEMIS-BYTECODE-001 under `spec/bytecode/`). | THEMIS-GRAMMAR-CANON-001 |
+| 0.0.35 | 30 December 2026 | Version header aligned to the 0.0.35 release set; no canonical rule changed (diagnostics schema 1.1 and diagnostics code registry version 0.0.2 are published under `spec/diagnostics/`). | THEMIS-GRAMMAR-CANON-001 |

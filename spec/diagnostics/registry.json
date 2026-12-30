@@ -161,6 +161,46 @@
       "severity": "error"
     },
     {
+      "category": "tir",
+      "code": "TIR-18",
+      "severity": "error"
+    },
+    {
+      "category": "tir",
+      "code": "TIR-19",
+      "severity": "error"
+    },
+    {
+      "category": "tir",
+      "code": "TIR-20",
+      "severity": "error"
+    },
+    {
+      "category": "tir",
+      "code": "TIR-21",
+      "severity": "error"
+    },
+    {
+      "category": "tir",
+      "code": "TIR-22",
+      "severity": "error"
+    },
+    {
+      "category": "tir",
+      "code": "TIR-23",
+      "severity": "error"
+    },
+    {
+      "category": "tir",
+      "code": "TIR-CBOR-01",
+      "severity": "error"
+    },
+    {
+      "category": "tir",
+      "code": "TIR-HASH-01",
+      "severity": "error"
+    },
+    {
       "category": "type",
       "code": "TYP-ARITY-MISMATCH",
       "severity": "error"
@@ -261,6 +301,6 @@
       "severity": "error"
     }
   ],
-  "registry_version": "0.0.1",
-  "schema_version": "1.0"
+  "registry_version": "0.0.2",
+  "schema_version": "1.1"
 }

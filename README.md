@@ -2,22 +2,22 @@
 
 Themis Lang is an agent-native programming language. Themis source is Agent-Native Source: first-class, verifiable artifacts that AI agents author, compose and check. The primary author, reader and maintainer of Themis source is an AI agent; human readability of source is not a requirement.
 
-**Status:** early design. The specification set is at version 0.0.34. The Stage A lexer, parser, type checker and TIR round trip are implemented under `compiler/crates/`, with the TIR schema companion artifact at version 0.0.5 under `spec/tir/` (`ALL 46 FIXTURES PASS` in `tests/tir/`); there is no backend and no complete virtual machine or runtime yet.
+**Status:** early design. The specification set is at version 0.0.35. The Stage A lexer, parser, type checker and TIR round trip are implemented under `compiler/crates/`, with the TIR schema companion artifact at version 0.0.5 under `spec/tir/` (`ALL 46 FIXTURES PASS` in `tests/tir/`) and the diagnostics schema and code registry at diagnostics schema version 1.1 and registry version 0.0.2 (60 codes) under `spec/diagnostics/`; there is no backend and no complete virtual machine or runtime yet.
 
 Start with the [Documentation Index](spec/documentation-index.md). It is the entry point to the specification set: document inventory, specification relationships and the consolidated decision register.
 
 ## Specification set
 
-The normative specification set consists of the six documents below. All six are at version 0.0.34.
+The normative specification set consists of the six documents below. All six are at version 0.0.35.
 
 | Document | Version | Path |
 |---|---|---|
-| Themis Language Design Specification | 0.0.34 | [`spec/language/themis-language-design-spec.md`](spec/language/themis-language-design-spec.md) |
-| Themis Language and AI-Native Systems Architecture | 0.0.34 | [`spec/architecture/themis-architecture-spec.md`](spec/architecture/themis-architecture-spec.md) |
-| Themis Assurance Specification | 0.0.34 | [`spec/assurance/themis-assurance-spec.md`](spec/assurance/themis-assurance-spec.md) |
-| Themis Translation Specification | 0.0.34 | [`spec/translation/themis-translation-spec.md`](spec/translation/themis-translation-spec.md) |
-| Themis Lang Documentation Index | 0.0.34 | [`spec/documentation-index.md`](spec/documentation-index.md) |
-| Themis Versioning Policy | 0.0.34 | [`spec/compatibility/versioning-policy.md`](spec/compatibility/versioning-policy.md) |
+| Themis Language Design Specification | 0.0.35 | [`spec/language/themis-language-design-spec.md`](spec/language/themis-language-design-spec.md) |
+| Themis Language and AI-Native Systems Architecture | 0.0.35 | [`spec/architecture/themis-architecture-spec.md`](spec/architecture/themis-architecture-spec.md) |
+| Themis Assurance Specification | 0.0.35 | [`spec/assurance/themis-assurance-spec.md`](spec/assurance/themis-assurance-spec.md) |
+| Themis Translation Specification | 0.0.35 | [`spec/translation/themis-translation-spec.md`](spec/translation/themis-translation-spec.md) |
+| Themis Lang Documentation Index | 0.0.35 | [`spec/documentation-index.md`](spec/documentation-index.md) |
+| Themis Versioning Policy | 0.0.35 | [`spec/compatibility/versioning-policy.md`](spec/compatibility/versioning-policy.md) |
 
 Read the Documentation Index first. It records which document is authoritative for each domain and which decisions are DECIDED or OPEN.
 

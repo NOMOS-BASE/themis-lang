@@ -1,7 +1,7 @@
 # Themis Translation Specification
 
 **Document ID:** THEMIS-TRANSLATION-SPEC-001
-**Version:** 0.0.34
+**Version:** 0.0.35
 **Status:** Normative translator and human-review baseline
 **Date:** 29 December 2026
 **Authority:** Human-facing semantic projections and review reports
@@ -534,3 +534,4 @@ The following items remain OPEN and do not alter the normative rules above:
 - 0.0.32 — 30 December 2026: PATCH: version header aligned to the 0.0.32 release set; no content change (the Architecture Specification closes D-29 by record DR-ARCH-D29).
 - 0.0.33 — 30 December 2026: PATCH: version header aligned to the 0.0.33 release set; no content change (the Architecture Specification closes D-30 by record DR-ARCH-D30).
 - 0.0.34 — 30 December 2026: PATCH: version header aligned to the 0.0.34 release set; no content change (the Architecture Specification §8.2 links the published bytecode companion artifact THEMIS-BYTECODE-001 under `spec/bytecode/`).
+- 0.0.35 — 30 December 2026: PATCH: version header aligned to the 0.0.35 release set; no content change (diagnostics schema 1.1 and diagnostics code registry version 0.0.2 are published under `spec/diagnostics/`).

@@ -25,6 +25,25 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.35] - 2026-12-30
+
+Diagnostics schema and registry release. The diagnostics schema and code registry companion artifact (THEMIS-DIAG-REG-001, version 0.0.2) publishes diagnostics schema_version 1.1 (MINOR additive from 1.0), registry_version 0.0.2 with 60 codes across six categories (eight `tir` codes added), the runtime-check diagnostic record shape, the golden snapshot scheme and the lossless LSP 3.17 and SARIF 2.1.0 adapter mapping. No decision changed.
+
+### Added
+
+- `spec/diagnostics/fixtures/diagnostic-1.1.json`: one schema 1.1 diagnostic envelope with `subject: null`, the rendered formula and a `MaybeIncorrect` remediation.
+- `spec/diagnostics/fixtures/remediation-grades.json`: one remediation object per applicability grade (four examples).
+- `spec/diagnostics/fixtures/runtime-check-record.json`: one `runtime_check` record with the eight THEMIS-ASSURANCE-SPEC-001 §14 items and an embedded schema 1.1 diagnostic.
+- `spec/diagnostics/themis-diagnostics-registry.md` §5: runtime-check diagnostic record shape with closed `check_kind`, `inputs[].role` and `failure_behavior` enumerations and exactly one of `mandatory` and `policy_selected` true.
+- `spec/diagnostics/themis-diagnostics-registry.md` §6: golden snapshot scheme `tests/diagnostics/snapshots/<category>/<code>.json` and the lossless LSP 3.17 and SARIF 2.1.0 projection and round-trip rules.
+
+### Changed
+
+- Diagnostics schema 1.1: mandatory `subject` key of type string or null, `category` gains `tir`, and one rendered formula `line <start_line>:<start_col>: <code>: expected ..., found <actual>` for every emitter.
+- Registry version 0.0.2: 60 codes (syntax 19, type 20, coherence 3, budget 5, monomorphization 5, tir 8) with the eight TIR codes TIR-18, TIR-19, TIR-20, TIR-21, TIR-22, TIR-23, TIR-CBOR-01 and TIR-HASH-01, sorted by code in `registry.json`.
+- `spec/grammar/diagnostics.md` §1 aligned to schema 1.1 (subject field and rendered formula).
+- Release set 0.0.35: headers of the six specification documents, the five V1 grammar artifact documents and `conformance.json` aligned; `spec/documentation-index.md` §1, §1.1, §10 and revision history updated; `spec/compatibility/versioning-policy.md` §4 records the diagnostics artifact; public pages and README aligned.
+
 ## [0.0.34] - 2026-12-30
 
 Documentation wiring release. The published VM bytecode format companion artifact (THEMIS-BYTECODE-001, version 0.0.1, `spec/bytecode/`, parts 1 and 2, fixed by D-02 and recorded in DR-ARCH-D02) is wired into the build plan, the Architecture Specification §8.2 link, the Documentation Index inventory and the site navigation. No decision changed.

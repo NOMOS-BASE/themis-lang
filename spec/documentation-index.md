@@ -1,8 +1,8 @@
 # Themis Lang Documentation Index
 
 **Document ID:** THEMIS-INDEX-001  
-**Version:** 0.0.34  
-**Release set:** Language 0.0.34, Architecture 0.0.34, Assurance 0.0.34, Translation 0.0.34  
+**Version:** 0.0.35  
+**Release set:** Language 0.0.35, Architecture 0.0.35, Assurance 0.0.35, Translation 0.0.35  
 **Date:** 30 December 2026  
 **Status:** Documentation authority and compatibility index  
 **Authority:** Document authority mapping, consolidated decision register, specification relationships, compatibility records and change-management rules
@@ -21,12 +21,12 @@ The normative specification set consists of the six documents below. The reposit
 
 | Document | Version | Document ID | Repository path | Authority |
 |---|---:|---|---|---|
-| Themis Language Design Specification | 0.0.34 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
-| Themis Language and AI-Native Systems Architecture | 0.0.34 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
-| Themis Assurance Specification | 0.0.34 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
-| Themis Translation Specification | 0.0.34 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
-| Themis Lang Documentation Index | 0.0.34 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
-| Themis Versioning Policy | 0.0.34 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
+| Themis Language Design Specification | 0.0.35 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
+| Themis Language and AI-Native Systems Architecture | 0.0.35 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
+| Themis Assurance Specification | 0.0.35 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
+| Themis Translation Specification | 0.0.35 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
+| Themis Lang Documentation Index | 0.0.35 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
+| Themis Versioning Policy | 0.0.35 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
 
 Notes on the inventory:
 
@@ -42,7 +42,7 @@ Companion artifacts are not part of the six-document inventory. Each is owned by
 | Artifact | Required by | Owner | Location / status |
 |---|---|---|---|
 | V1 grammar artifact | [THEMIS-LANG-LDS-001 §3.4] | Language Design | `spec/grammar/` (published normative companion artifact: `spec/grammar/themis-grammar-v1.md`, EBNF `spec/grammar/themis-grammar-v1.ebnf`, lexer allowlist `spec/grammar/lexer-allowlist.json`, and the canonical format, diagnostics, conformance and grammar-reference files; Document ID THEMIS-GRAMMAR-001, version 0.0.31, selected candidate C2 `kw-record-delimited`; identifier naming policy and string escape form fixed by DR-LDS-O02 and DR-LDS-O03; DR-LDS-O01) |
-| Diagnostics schema and code registry | [THEMIS-LANG-LDS-001 §13] | Language Design | `spec/diagnostics/` (published normative companion artifact: `spec/diagnostics/themis-diagnostics-registry.md` and machine-readable `spec/diagnostics/registry.json`; Document ID THEMIS-DIAG-REG-001, version 0.0.1, diagnostics `schema_version` 1.0, 52 codes across syntax, type, coherence, budget and monomorphization; DR-LDS-D12) |
+| Diagnostics schema and code registry | [THEMIS-LANG-LDS-001 §13] | Language Design | `spec/diagnostics/` (published normative companion artifact: `spec/diagnostics/themis-diagnostics-registry.md`, machine-readable `spec/diagnostics/registry.json` and fixtures `spec/diagnostics/fixtures/`; Document ID THEMIS-DIAG-REG-001, version 0.0.2, diagnostics `schema_version` 1.1, registry version 0.0.2 with 60 codes across syntax 19, type 20, coherence 3, budget 5, monomorphization 5 and tir 8; runtime-check diagnostic record shape, golden snapshot scheme, lossless LSP 3.17 and SARIF 2.1.0 adapter mapping; DR-LDS-D12) |
 | TIR schema companion artifact | [THEMIS-ARCH-LANG-001 §7.1] | Architecture | `spec/tir/` (published normative artifact: `spec/tir/themis-tir-schema.md`, `spec/tir/themis-tir-schema.schema.json`, fixtures `spec/tir/fixtures/`, reference tool `scripts/tir_ref.py`; Document ID THEMIS-TIR-SCHEMA-001, schema version 0.0.5, canonical form version 0.0.5, 17 type kinds, 22 instruction kinds, 7 switch pattern kinds, 5 terminator kinds, fixtures TIR-01 to TIR-36 and negative TIR-N01 to TIR-N24; DR-ARCH-D01 and DR-ARCH-D10) |
 | VM bytecode format companion artifact | [THEMIS-ARCH-LANG-001 §8.2] | Architecture | `spec/bytecode/` (published normative companion artifact: `spec/bytecode/themis-bytecode.md`, `spec/bytecode/themis-bytecode.schema.json`, fixtures `spec/bytecode/fixtures/` (accept/reject samples, the debug-strip pair and `check-fixtures.py`); Document ID THEMIS-BYTECODE-001, version 0.0.1, format version 0.0.1, schema version 0.0.1, parts 1 and 2: container and section framing, closed typed stack-based instruction set and structured control flow, one-pass load-time validation, obligation facts with four-cell coverage markers, deterministic semantics, test IDs VM-VAL-01, VM-VAL-02, VM-GEN-01 and VM-OBJ-01; DR-ARCH-D02 and DR-ARCH-D29) |
 | TCTL terminology registry | [THEMIS-TRANSLATION-SPEC-001 §8.2] | Translation | `spec/tctl/terminology-registry.json` (published, `schema_version` 0.0.2; path, owner, versioning, changelog and deprecation fixed by record DR-TRL-D20) |
@@ -329,6 +329,13 @@ Humans do not need to read source, but they must be able to inspect what is know
 
 ## 10. Changes in this version
 
+Changes in version 0.0.35 (PATCH, compatible):
+
+- Republished the diagnostics schema and code registry companion artifact under `spec/diagnostics/` (THEMIS-DIAG-REG-001, version 0.0.2): diagnostics schema_version 1.1 (mandatory `subject` key of type string or null, `category` gains `tir`, the `rendered` formula fixed), registry version 0.0.2 with 60 codes (syntax 19, type 20, coherence 3, budget 5, monomorphization 5, tir 8; eight TIR codes added), the runtime-check diagnostic record shape, the golden snapshot scheme, the lossless LSP 3.17 and SARIF 2.1.0 adapter mapping and three fixtures under `spec/diagnostics/fixtures/`.
+- Updated the §1.1 companion-artifact row of the diagnostics schema and code registry.
+- Updated the version header, the release-set line and §1 inventory versions to 0.0.35; aligned the headers of the six specification documents, the five V1 grammar artifact documents and `conformance.json` to 0.0.35.
+- No decision row, decision value or status changed.
+
 Changes in version 0.0.34 (PATCH, compatible):
 
 - Added the VM bytecode format companion artifact row to §1.1 (owner Architecture, required by [THEMIS-ARCH-LANG-001 §8.2], location `spec/bytecode/`, Document ID THEMIS-BYTECODE-001, version 0.0.1, format and schema version 0.0.1, records DR-ARCH-D02 and DR-ARCH-D29) and the `spec/bytecode/` entry to §1.2.
@@ -578,3 +585,4 @@ Changes in version 0.0.1:
 | 0.0.32 | 30 December 2026 | PATCH: closed D-29 with decision record DR-ARCH-D29 (two-tier execution at the change-frequency boundary: AOT native for L0–L3, validated bytecode on the verified VM interpreter, tier 0, for the dynamic tier L4); added the decision row to §3, updated §7 and §10; aligned the version header, release set and §1 inventory to 0.0.32. | THEMIS-INDEX-001 |
 | 0.0.33 | 30 December 2026 | PATCH: closed D-30 with decision record DR-ARCH-D30 (generation-scoped arena lifetime, the reachability registry as the only release gate, no runtime ownership or lifetime promotion, no reference counting in V1); added the decision row to §3, updated §7 and §10; aligned the version header, release set and §1 inventory to 0.0.33. | THEMIS-INDEX-001 |
 | 0.0.34 | 30 December 2026 | PATCH: wired the published VM bytecode format companion artifact (THEMIS-BYTECODE-001, version 0.0.1, `spec/bytecode/`) into §1.1 and §1.2; the Architecture Specification §8.2 links the artifact; no decision row changed; aligned the version header, release set and §1 inventory to 0.0.34. | THEMIS-INDEX-001 |
+| 0.0.35 | 30 December 2026 | PATCH: republished the diagnostics schema and code registry companion artifact under `spec/diagnostics/` (THEMIS-DIAG-REG-001, version 0.0.2, diagnostics schema_version 1.1, registry version 0.0.2, 60 codes with eight TIR codes, runtime-check diagnostic record shape, golden snapshot scheme, lossless LSP 3.17 and SARIF 2.1.0 adapter mapping, three fixtures); updated §1.1 and §10; no decision row changed; aligned the version header, release set and §1 inventory to 0.0.35. | THEMIS-INDEX-001 |

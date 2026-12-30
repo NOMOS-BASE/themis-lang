@@ -1,7 +1,7 @@
 # Diagnostic templates — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-DIAG-001  
-**Version:** 0.0.34  
+**Version:** 0.0.35  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
@@ -18,11 +18,13 @@ outside this artifact.
 
 Required fields on every diagnostic:
 
-- `schema_version`: string, diagnostics schema version (`1.0`).
+- `schema_version`: string, diagnostics schema version (`1.1`).
 - `code`: stable template id from the table in section 3; additive-only registry.
 - `severity`: closed enum member; every syntax diagnostic is `error`.
 - `category`: closed enum member; every syntax diagnostic is `syntax`.
 - `span`: source range object, see section 2.
+- `subject`: string or null; the stable symbol ID of the semantic subject when the
+  diagnostic has one, null when it has no symbol subject.
 - `expected`: list of ASCII strings; the expected token set or expected form.
 - `actual`: ASCII string; the offending token spelling, newline marker, or `EOF`.
 - `constraints`: list of ASCII strings; the rule that was violated.
@@ -30,18 +32,22 @@ Required fields on every diagnostic:
 - `remediation`: null when no fix exists, otherwise an object with `span`, `replacement`
   and `applicability` from the closed enum {MachineApplicable, MaybeIncorrect,
   HasPlaceholders, Unspecified}. Only MachineApplicable is auto-applied.
-- `rendered`: text view derived only from the structured fields.
+- `rendered`: text view derived only from the structured fields by the formula of
+  [THEMIS-DIAG-REG-001 §1.4](../diagnostics/themis-diagnostics-registry.md):
+  `line <start_line>:<start_col>: <code>: expected <expected joined " or ">, found <actual>`,
+  or `line <start_line>:<start_col>: <code>: found <actual>` when `expected` is empty.
 
 Example envelope for one C2 diagnostic:
 
 ```json
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "code": "SYN-ATOMIC-TIER-INVALID",
   "severity": "error",
   "category": "syntax",
   "span": {"file": "main.themis", "start_byte": 142, "end_byte": 149,
            "start_line": 7, "start_col": 13, "end_line": 7, "end_col": 20},
+  "subject": null,
   "expected": ["seq", "relaxed"],
   "actual": "acquire",
   "constraints": ["two-tier atomics: seq or relaxed only"],
@@ -49,7 +55,7 @@ Example envelope for one C2 diagnostic:
   "remediation": {"span": {"start_byte": 142, "end_byte": 149},
                   "replacement": "relaxed",
                   "applicability": "MaybeIncorrect"},
-  "rendered": "line 7:13: expected seq or relaxed, found acquire"
+  "rendered": "line 7:13: SYN-ATOMIC-TIER-INVALID: expected seq or relaxed, found acquire"
 }
 ```
 
@@ -139,3 +145,4 @@ words).
 | 0.0.32 | 30 December 2026 | Version header aligned to the 0.0.32 release set; no template changed (the Architecture Specification closes D-29, record DR-ARCH-D29). | THEMIS-GRAMMAR-DIAG-001 |
 | 0.0.33 | 30 December 2026 | Version header aligned to the 0.0.33 release set; no template changed (the Architecture Specification closes D-30, record DR-ARCH-D30). | THEMIS-GRAMMAR-DIAG-001 |
 | 0.0.34 | 30 December 2026 | Version header aligned to the 0.0.34 release set; no template changed (the Architecture Specification §8.2 links the published bytecode companion artifact THEMIS-BYTECODE-001 under `spec/bytecode/`). | THEMIS-GRAMMAR-DIAG-001 |
+| 0.0.35 | 30 December 2026 | Version header aligned to the 0.0.35 release set; §1 aligns the envelope to diagnostics schema 1.1 (adds the `subject` string-or-null field and the `rendered` formula of THEMIS-DIAG-REG-001 §1.4 with the code segment); no template of §3 changed. | THEMIS-GRAMMAR-DIAG-001 |

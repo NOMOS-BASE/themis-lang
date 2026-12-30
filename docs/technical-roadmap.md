@@ -1,6 +1,6 @@
 # Themis Lang Technical Roadmap
 
-**Release set:** 0.0.34
+**Release set:** 0.0.35
 **Updated:** 30 December 2026
 
 This page is the public technical roadmap of the V1 implementation program. It summarizes the stage gates, the Stage A work package status, the decision gates and the planning documents that own them. It is non-normative and it changes no status. Where this page and the [build plan](plan/build-plan.md) or a normative specification differ, the owning document governs ([Documentation Index](../spec/documentation-index.md) §0 and §5).
@@ -38,7 +38,7 @@ The status of a work package is read from its deliverables and exit criteria in 
 | WP-03 | Stage A | Complete | Lexer, parser and canonical formatter in `compiler/crates/lexer/` and `compiler/crates/parser/`; the grammar suites in [`tests/grammar/RESULTS.md`](../tests/grammar/RESULTS.md) replay determinism, round trip and canonical form. |
 | WP-04 | Stage A | Complete | Type checker in `compiler/crates/typeck/`; the type conformance suites in [`tests/type/`](../tests/type/RESULTS.md) (`ALL 100 FIXTURES PASS`, 30 December 2026). |
 | WP-05 | Stage A | Complete | TIR schema companion artifact under [`spec/tir/`](../spec/tir/themis-tir-schema.md) at schema version 0.0.5 and canonical form version 0.0.5 (fixtures TIR-01 to TIR-36, negative TIR-N01 to TIR-N24, verified by `scripts/tir_ref.py verify-dir`: 36 verified, 24 negative rejected, 0 failures); the TIR crates `compiler/crates/tir/`, `compiler/crates/tir-check/` and `compiler/crates/tir-lower/`; the TIR conformance suite in [`tests/tir/RESULTS.md`](../tests/tir/RESULTS.md) (`ALL 46 FIXTURES PASS`: 28 roundtrip, 2 unsupported, 16 negative; 30 December 2026). |
-| WP-06 | Stage A | Not complete | Diagnostics schema and code registry published under [`spec/diagnostics/`](../spec/diagnostics/themis-diagnostics-registry.md) (`spec/diagnostics/registry.json`, version 0.0.1, 52 codes). Missing deliverables: golden snapshots keyed by stable code, runtime-check diagnostic record shape, and the LSP and SARIF adapters. |
+| WP-06 | Stage A | Not complete | Diagnostics schema and code registry published under [`spec/diagnostics/`](../spec/diagnostics/themis-diagnostics-registry.md): `spec/diagnostics/registry.json` at registry version 0.0.2, diagnostics `schema_version` 1.1, 60 codes across six categories including eight `tir` codes; runtime-check diagnostic record shape, golden snapshot scheme and lossless LSP 3.17 and SARIF 2.1.0 adapter mapping specified, with three fixtures under `spec/diagnostics/fixtures/`. Missing deliverables: emitters on schema 1.1 with the fixed rendered formula, golden snapshots keyed by stable code, and the LSP and SARIF adapters. |
 
 GATE-03 is the gate of WP-02, WP-03, WP-04, WP-05 and WP-06 together, so it stays `Not passed` while WP-06 is not complete. No stage gate has passed.
 
