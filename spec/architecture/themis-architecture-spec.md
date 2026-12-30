@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.0.35  
+**Version:** 0.0.36  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -610,7 +610,7 @@ V1 profile:
 - GC: none.
 - Source: ASCII-only agent-native source.
 - Semantic authority: versioned TIR.
-- Packages: local only; manifest and lock record required (schema OPEN, OD-06).
+- Packages: local only; manifest and lock record required; the schema is decided by D-09 (record [DR-ARCH-D09](../../docs/decisions/DR-ARCH-D09.md)); the manifest and lock-record artifact is not yet published (WP-20).
 - Runtime evolution: hot-load, hot-reload and hot-swap are all in V1 (D-13, record [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)). The generation and swap contract is frozen from the first implementation slice; hot-load and hot-reload with two generations `current` and `old` are delivered at Slice 1; process-generation replacement, state migration and the external supervisor are implemented inside V1 before V1 acceptance. The compiler and every standard-library module delivered in V1 are reloadable units under the same model.
 - Distributed runtime: deferred.
 - Remote package registry: deferred.
@@ -805,6 +805,7 @@ No decision recorded in the architecture baseline is changed by this revision. P
 - §8.1, §8.2, §8.3, §18 and §19 record D-29 by record DR-ARCH-D29: the execution model is two-tier at the change-frequency boundary (AOT native for L0–L3 and performance-critical code, validated bytecode on the verified VM interpreter, tier 0, for the dynamic tier L4); bytecode is the carrier of hot-load, hot-reload and hot-swap for L4; the interpreter is the V1 dynamic-tier engine and JIT remains "MAY be added after verification"; the hot-swap contract of D-13 is unchanged and no JIT, deoptimization or in-place swap is in V1; the WP-12 bytecode container, validator and interpreter may proceed before or in parallel with WP-11 without changing the Stage C gate.
 - §8.2 links the published normative companion artifact of the VM bytecode format, [THEMIS-BYTECODE-001](../../spec/bytecode/themis-bytecode.md) (`spec/bytecode/themis-bytecode.md`, version 0.0.1), as the concrete v0.0.1 container, instruction set, validation algorithm and obligation facts; the owning specification remains the single normative definition of the format and D-02 keeps its value and status.
 - §23.1 OD-11 (record DR-LDS-D12) and the diagnostics companion artifact: [THEMIS-DIAG-REG-001](../../spec/diagnostics/themis-diagnostics-registry.md) is republished at version 0.0.2 with diagnostics schema_version 1.1, registry_version 0.0.2 (60 codes across six categories including `tir`), the runtime-check diagnostic record shape, the golden snapshot scheme and the lossless LSP 3.17 and SARIF 2.1.0 adapter mapping; no architecture rule changed.
+- §18 records that the package manifest and lock-record schema is decided by D-09 (record [DR-ARCH-D09](../../docs/decisions/DR-ARCH-D09.md)) and that the artifact is not yet published (WP-20); no decision value, status or normative rule changed; version header aligned to 0.0.36.
 
 ## 25. Revision history
 
@@ -830,3 +831,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | 0.0.33 | 30 December 2026 | PATCH: closed D-30 (record DR-ARCH-D30). §9 binds arena lifetime to the module generation, keeps lexical region and arena blocks under THEMIS-LANG-LDS-001 §6.4 and prohibits runtime ownership or lifetime promotion and reference counting or shared ownership in V1; §9 and §11.3 make the reachability registry of D-13 the single release gate for a generation arena and prohibit static escape analysis alone as the release reason; a swap that would change the lifetime of an existing value across a generation boundary is rejected fail-closed. No earlier decision reopened. | THEMIS-ARCH-LANG-001 |
 | 0.0.34 | 30 December 2026 | PATCH: §8.2 links the published normative companion artifact [THEMIS-BYTECODE-001](../../spec/bytecode/themis-bytecode.md) (`spec/bytecode/`, version 0.0.1) for the VM bytecode format fixed by D-02; §24 records the change; no decision value, status or normative rule changed; version header aligned to 0.0.34. | THEMIS-ARCH-LANG-001 |
 | 0.0.35 | 30 December 2026 | PATCH: §24 records the republication of the diagnostics companion artifact [THEMIS-DIAG-REG-001](../../spec/diagnostics/themis-diagnostics-registry.md) (`spec/diagnostics/`, version 0.0.2, diagnostics schema_version 1.1, registry version 0.0.2, 60 codes, runtime-check record shape, snapshot scheme and lossless adapters); no decision value, status or normative rule changed; version header aligned to 0.0.35. | THEMIS-ARCH-LANG-001 |
+| 0.0.36 | 30 December 2026 | PATCH: §18 replaces the OPEN schema wording for the package manifest and lock record (OD-06) with the decision record DR-ARCH-D09 and the WP-20 publication status; §24 records the change; no decision value, status or normative rule changed; version header aligned to 0.0.36. | THEMIS-ARCH-LANG-001 |

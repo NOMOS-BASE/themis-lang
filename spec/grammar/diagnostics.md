@@ -1,7 +1,7 @@
 # Diagnostic templates — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-DIAG-001  
-**Version:** 0.0.35  
+**Version:** 0.0.36  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
@@ -146,3 +146,4 @@ words).
 | 0.0.33 | 30 December 2026 | Version header aligned to the 0.0.33 release set; no template changed (the Architecture Specification closes D-30, record DR-ARCH-D30). | THEMIS-GRAMMAR-DIAG-001 |
 | 0.0.34 | 30 December 2026 | Version header aligned to the 0.0.34 release set; no template changed (the Architecture Specification §8.2 links the published bytecode companion artifact THEMIS-BYTECODE-001 under `spec/bytecode/`). | THEMIS-GRAMMAR-DIAG-001 |
 | 0.0.35 | 30 December 2026 | Version header aligned to the 0.0.35 release set; §1 aligns the envelope to diagnostics schema 1.1 (adds the `subject` string-or-null field and the `rendered` formula of THEMIS-DIAG-REG-001 §1.4 with the code segment); no template of §3 changed. | THEMIS-GRAMMAR-DIAG-001 |
+| 0.0.36 | 30 December 2026 | Version header aligned to the 0.0.36 release set; no template changed (the owning specifications replace the remaining OPEN wording for decided items; no decision value or status changed). | THEMIS-GRAMMAR-DIAG-001 |

@@ -1,7 +1,7 @@
 # Themis Language Design Specification
 
 **Document ID:** THEMIS-LANG-LDS-001  
-**Version:** 0.0.35  
+**Version:** 0.0.36  
 **Status:** Normative design baseline for prototype implementation  
 **Date:** 29 December 2026  
 **Authority:** Source language and language semantics
@@ -34,7 +34,7 @@ This document does not define the full compiler architecture, the TIR schema, th
 - **Capability:** an explicit authority value that authorizes a declared effect, as defined in §8.2.
 - **Borrowing (borrow):** a reference to a value that does not transfer ownership and is checked against lifetime and aliasing rules (§6).
 - **Region:** a declared lifetime scope for allocation, with an interface owned by the implementation and syntax subject to §19.
-- **V1 supported subset:** the enumerated set of language features covered by V1 acceptance testing. The enumeration is OPEN (§19).
+- **V1 supported subset:** the enumerated set of language features covered by V1 acceptance testing. The enumeration is decided by O-14 (record [DR-LDS-O14](../../docs/decisions/DR-LDS-O14.md)) and listed in §19.1.
 
 ### 0.2 Authority and compatibility
 
@@ -175,7 +175,7 @@ The grammar MUST:
 - Define language-version compatibility.
 - Include positive, negative, ambiguity and round-trip conformance suites.
 
-The V1 grammar artifact required by this section is published under `spec/grammar/` as [THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md) (version 0.0.35). It publishes the selected candidate C2 `kw-record-delimited` (Family 1) from the Stage 0 grammar experiment recorded in [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md) and closes O-01 and L-05; version 0.0.23 refines the `IDENT` and `STRING` terminals with the canonical identifier naming policy ([DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md)) and the text literal escape form ([DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)) without changing the grammar family, the punctuation allowlist, the ranking or the selection; version 0.0.24 adds the SYN-NESTING-DEPTH diagnostic template for the parser nesting depth guard of 128 to the additive diagnostics registry; version 0.0.25 corrects the canonical format whitespace and layout prose (one space before `[` and `<` for generic parameters and arguments, no blank line between top-level items) to match the canonical printer and the golden corpus, without changing any canonical rule. The TIR schema companion artifact is published under `spec/tir/` at schema version 0.0.5 and canonical form version 0.0.5 ([THEMIS-TIR-SCHEMA-001](../../spec/tir/themis-tir-schema.md), records [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md) and [DR-ARCH-D10](../../docs/decisions/DR-ARCH-D10.md)), covering the V1 closed subset of DR-LDS-O14. The selection is provisional on syntax-surface metrics and the semantic verification obligation carries to O-15 (Stage D).
+The V1 grammar artifact required by this section is published under `spec/grammar/` as [THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md) (version 0.0.36). It publishes the selected candidate C2 `kw-record-delimited` (Family 1) from the Stage 0 grammar experiment recorded in [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md) and closes O-01 and L-05; version 0.0.23 refines the `IDENT` and `STRING` terminals with the canonical identifier naming policy ([DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md)) and the text literal escape form ([DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)) without changing the grammar family, the punctuation allowlist, the ranking or the selection; version 0.0.24 adds the SYN-NESTING-DEPTH diagnostic template for the parser nesting depth guard of 128 to the additive diagnostics registry; version 0.0.25 corrects the canonical format whitespace and layout prose (one space before `[` and `<` for generic parameters and arguments, no blank line between top-level items) to match the canonical printer and the golden corpus, without changing any canonical rule. The TIR schema companion artifact is published under `spec/tir/` at schema version 0.0.5 and canonical form version 0.0.5 ([THEMIS-TIR-SCHEMA-001](../../spec/tir/themis-tir-schema.md), records [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md) and [DR-ARCH-D10](../../docs/decisions/DR-ARCH-D10.md)), covering the V1 closed subset of DR-LDS-O14. The selection is provisional on syntax-surface metrics and the semantic verification obligation carries to O-15 (Stage D).
 
 The parser MUST NOT infer intent from incomplete syntax or probabilistic context.
 
@@ -291,7 +291,7 @@ Checked application code is code accepted within the V1 supported subset. For th
 - Uninitialized reads.
 - Arbitrary pointer dereference without a verified contract.
 
-Code outside the V1 supported subset inherits no guarantee from this section. The enumeration of the V1 supported subset is OPEN (§19).
+Code outside the V1 supported subset inherits no guarantee from this section. The enumeration of the V1 supported subset is decided by O-14 (record [DR-LDS-O14](../../docs/decisions/DR-LDS-O14.md)) and listed in §19.1.
 
 ### 6.3 Low-level programming
 
@@ -561,9 +561,9 @@ Any TIR hash used by other specifications or tooling MUST be computed over the c
 
 LLVM is the initial native backend for bootstrap and ARM64 support. LLVM is an implementation backend, not the language specification.
 
-The compiler pipeline MUST preserve language semantics. Critical transformations SHOULD use translation validation, differential testing or proof techniques. Any transformation not covered by a validation mechanism remains in the TCB. The V1 preservation mechanism for critical passes and the resulting TCB composition are OPEN (§19).
+The compiler pipeline MUST preserve language semantics. Critical transformations SHOULD use translation validation, differential testing or proof techniques. Any transformation not covered by a validation mechanism remains in the TCB. The V1 preservation mechanism for critical passes and the resulting TCB composition are decided by D-05 and D-06 (records [DR-ARCH-D05](../../docs/decisions/DR-ARCH-D05.md), [DR-ASR-D06](../../docs/decisions/DR-ASR-D06.md)).
 
-The compiler host language, the bootstrap strategy and LLVM version pinning are OPEN (§19).
+The compiler host language, the bootstrap strategy and LLVM version pinning are decided by D-11 (record [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md)).
 
 A future custom backend MAY replace LLVM if it conforms to the same language and TIR semantics.
 
@@ -782,3 +782,4 @@ The governing principle is:
 | 0.0.32 | 30 December 2026 | PATCH: version header aligned to the 0.0.32 release set; the grammar artifact version reference in §3.4 aligned to 0.0.32; no language rule changed (the Architecture Specification closes D-29 by record DR-ARCH-D29). | THEMIS-LANG-LDS-001 |
 | 0.0.33 | 30 December 2026 | PATCH: version header aligned to the 0.0.33 release set; the grammar artifact version reference in §3.4 aligned to 0.0.33; no language rule changed (the Architecture Specification closes D-30 by record DR-ARCH-D30). | THEMIS-LANG-LDS-001 |
 | 0.0.35 | 30 December 2026 | PATCH: version header aligned to the 0.0.35 release set; the grammar artifact version reference in §3.4 aligned to 0.0.35; no language rule changed (diagnostics schema 1.1 and diagnostics code registry version 0.0.2 are published under `spec/diagnostics/`). | THEMIS-LANG-LDS-001 |
+| 0.0.36 | 30 December 2026 | PATCH: version header aligned to the 0.0.36 release set; the grammar artifact version reference in §3.4 aligned to 0.0.36; replaced the OPEN wording for the V1 supported subset (O-14, record DR-LDS-O14) in §0.1 and §6.2, for the compiler preservation mechanism and TCB composition (D-05 and D-06, records DR-ARCH-D05 and DR-ASR-D06) and for the compiler host, bootstrap and LLVM pinning (D-11, record DR-ARCH-D11) in §16; no language rule changed and O-15 remains the only OPEN decision. | THEMIS-LANG-LDS-001 |

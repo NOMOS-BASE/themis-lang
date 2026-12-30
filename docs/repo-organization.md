@@ -1,13 +1,13 @@
 # Themis Lang Repository Organization and Workflow
 
-**Status:** Draft — 0.0.8  
-**Version:** 0.0.8  
+**Status:** Draft — 0.0.9  
+**Version:** 0.0.9  
 **Date:** 29 December 2026  
 **Authority:** Working agreement for the organization of the public Themis Lang repository and for the change workflow. This document is non-normative. It does not define language semantics, the TIR schema, assurance statuses, translator profiles or TCTL rules; those authorities belong to the specifications named in the [Documentation Index](../spec/documentation-index.md).
 
 ## 0. Purpose and scope
 
-This document describes how the public Themis Lang repository is laid out and how a change moves from a worktree to `main`. The repository is public, is licensed under the Apache License 2.0, and its specification set is at version 0.0.21.
+This document describes how the public Themis Lang repository is laid out and how a change moves from a worktree to `main`. The repository is public, is licensed under the Apache License 2.0, and its specification set is at version 0.0.36.
 
 The entry point to the project is the [Documentation Index](../spec/documentation-index.md). It records the document inventory, the authority mapping, the consolidated decision register and the compatibility rules. Read the Index before this document.
 
@@ -190,13 +190,13 @@ The companion normative artifacts required by the specification set are recorded
 | Artifact | Owning spec | Location | Owner | Status |
 | --- | --- | --- | --- | --- |
 | V1 grammar artifact | THEMIS-LANG-LDS-001 §3.4 | `spec/grammar/` | Language Design | planned; file format and file names OPEN |
-| TIR schema companion artifact | THEMIS-ARCH-LANG-001 §7.1 | `spec/tir/` (planned); draft design input `docs/design/tir-schema-draft.md` | Architecture | planned; publication and version-bump procedure OPEN (D-10) |
+| TIR schema companion artifact | THEMIS-ARCH-LANG-001 §7.1 | `spec/tir/` | Architecture | published (THEMIS-TIR-SCHEMA-001, schema version 0.0.5, canonical form version 0.0.5); publication and version-bump procedure decided by D-10 (record DR-ARCH-D10); work package WP-05 |
 | TCTL terminology registry | THEMIS-TRANSLATION-SPEC-001 §8.2 and §15 | `spec/tctl/terminology-registry.json` | Translation | published at the location above (`schema_version` 0.0.2); path, owner, versioning, changelog and deprecation fixed by record DR-TRL-D20 |
-| V1 package manifest and lock record schema | THEMIS-ARCH-LANG-001 §13 | not chosen | Architecture | schema OPEN (D-09) |
-| Promotion policy schema and decision record | THEMIS-ASSURANCE-SPEC-001 §17.1 | not chosen | Assurance | schema and audit location OPEN (D-08) |
-| TCB and assumption records | THEMIS-ASSURANCE-SPEC-001 §11; §12 | not chosen | Assurance | composition per profile OPEN (D-06) |
-| Claim and evidence schemas | THEMIS-ASSURANCE-SPEC-001 §7; §8; THEMIS-TRANSLATION-SPEC-001 §5 | design draft `docs/design/claim-evidence-schema-draft.md` | Assurance and Translation | serialization OPEN (D-19) |
-| Diagnostic schema and code registry | THEMIS-ARCH-LANG-001 §23.1 OD-11 | not chosen | Architecture and Language Design | schema OPEN (D-12) |
+| V1 package manifest and lock record schema | THEMIS-ARCH-LANG-001 §13 | not yet published | Architecture | schema decided by D-09 (record DR-ARCH-D09); artifact not yet published (WP-20) |
+| Promotion policy schema and decision record | THEMIS-ASSURANCE-SPEC-001 §17.1 | not yet published | Assurance | schema and audit location decided by D-08 (record DR-ASR-D08); artifact not yet published (WP-18) |
+| TCB and assumption records | THEMIS-ASSURANCE-SPEC-001 §11; §12 | not yet published | Assurance | composition per profile decided by D-06 (record DR-ASR-D06); artifact not yet published (WP-16) |
+| Claim and evidence schemas | THEMIS-ASSURANCE-SPEC-001 §7; §8; THEMIS-TRANSLATION-SPEC-001 §5 | design draft `docs/design/claim-evidence-schema-draft.md` | Assurance and Translation | serialization decided by D-19 (record DR-TRL-D19); artifact not yet published (WP-17) |
+| Diagnostic schema and code registry | THEMIS-ARCH-LANG-001 §23.1 OD-11 | `spec/diagnostics/` | Architecture and Language Design | decided by D-12 (record DR-LDS-D12); published as THEMIS-DIAG-REG-001 (version 0.0.2, diagnostics `schema_version` 1.1, registry version 0.0.2) |
 
 A companion artifact is not one of the six documents of the normative inventory. When a companion artifact lands, record its path here and in [THEMIS-INDEX-001 §1.1], and keep its version in its own header or schema field. A design draft under `docs/design/` is an input to an OPEN decision and is not normative until the owning specification records the decision.
 
@@ -285,7 +285,7 @@ Push to `main`:
 - A reviewer verifies the rules that a script cannot decide: voice, actor, scope, accuracy, terminology fit and inclusive language.
 - Checks that the script does not implement, such as heading order, code-span usage, terminology-registry coverage and cross-reference syntax, are reviewer checklist items in `docs/documentation-style.md` §6 and proposed extensions to the checker (decision D-28).
 - A check that a script cannot decide is recorded as a warning or as an open question, not as an error.
-- At version 0.0.3, `scripts/check-docs.py`, `scripts/check-dco.py` and the `docs-check` and `dco` workflows exist and run. Whether `docs-check` becomes a required status check on `main`, and for which contributors, is OPEN (see REPO-Q-04).
+- At version 0.0.9, `scripts/check-docs.py`, `scripts/check-dco.py` and the `docs-check` and `dco` workflows exist and run. The `docs-check` workflow is a required status check on `main` (resolved; REPO-Q-04).
 
 | Check | Command or workflow | Runs on | Status |
 | --- | --- | --- | --- |
@@ -316,7 +316,7 @@ Push to `main`:
 - **REPO-Q-01** — Should `docs/repo-organization.md` be listed in the Documentation Index as a companion document, and does it receive a fixed Document ID? This Draft carries no Document ID.
 - **REPO-Q-02** — Should the Index record `docs/plan/` and `docs/design/` as non-normative directories, and name the supporting documents `docs/documentation-style.md` and `docs/repo-organization.md` in the inventory?
 - **REPO-Q-03** — Confirm the branch name convention `<area>/<topic>` in lowercase kebab-case. Should a task branch be deleted before a release tag, or kept until the release closes?
-- **REPO-Q-04** — Should `docs-check` become a required status check on `main`, and for which contributors, including external pull requests? Both `scripts/check-docs.py` and the `docs-check` workflow exist at version 0.0.3.
+- **REPO-Q-04** — answered: `docs-check` is a required status check on `main`.
 - **REPO-Q-05** — answered by the project owner: the repository adds a `NOTICE` file (see [NOTICE](../NOTICE); [policy/THEMIS-IP-OWNERSHIP-POLICY.md](../policy/THEMIS-IP-OWNERSHIP-POLICY.md)).
 - **REPO-Q-06** — Confirm the SPDX header rule: one line `SPDX-License-Identifier: Apache-2.0` in every future source file, in the comment syntax of the language, and no SPDX line in documents. Should generated files carry a generated-file header as well?
 - **REPO-Q-07** — Confirm the naming convention for future test and source files, for example one file per test subject with an area prefix. The convention is OPEN in this version.
@@ -335,3 +335,4 @@ Push to `main`:
 | 0.0.6 | 29 December 2026 | Align the specification set version reference to 0.0.19. |
 | 0.0.7 | 29 December 2026 | Align the specification set version reference to 0.0.20. |
 | 0.0.8 | 29 December 2026 | Align the specification set version reference to 0.0.21; record the closure of D-20 for the TCTL terminology registry. |
+| 0.0.9 | 30 December 2026 | Replace the OPEN wording for the companion artifacts in §4 with the decision records and publication status (TIR schema published under `spec/tir/`, D-10; manifest and lock record, D-09; promotion policy and decision record, D-08; TCB and assumption records, D-06; claim and evidence schemas, D-19; diagnostic schema and code registry published under `spec/diagnostics/`, D-12); record `docs-check` as a required status check on `main` (§8, REPO-Q-04); align the specification set version reference to 0.0.36. No decision changed. |

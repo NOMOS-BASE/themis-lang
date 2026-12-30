@@ -25,6 +25,22 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.36] - 2026-12-30
+
+Documentation consistency release. The remaining `OPEN` wording for decisions that are DECIDED is replaced by the decision record and the artifact publication status across the Architecture Specification, the Versioning Policy, the Documentation Index, the Language Design Specification, the build plan, the open-decisions plan, the repository organization document and the TIR schema design draft; the decision-gate counts and the open-decisions register are refreshed for D-29 and D-30. No decision value or status changed: the register stays at 77 DECIDED and 1 OPEN (O-15).
+
+### Changed
+
+- `spec/architecture/themis-architecture-spec.md` §18: the package manifest and lock record schema now reads decided by D-09 (record DR-ARCH-D09) with the artifact not yet published (WP-20); §24 and §25 record the change.
+- `spec/compatibility/versioning-policy.md` §4 and §10: the TIR schema publication and bump procedure (D-10, published under `spec/tir/`), the ABI profile (D-11, not yet published, WP-11), the package manifest and lock record schema (D-09, not yet published, WP-20), the toolchain pins (D-11), the V1 standard-library scope (D-13) and the VM bytecode format (D-02 and D-29, published as THEMIS-BYTECODE-001) replace the OPEN wording.
+- `spec/documentation-index.md` §1.1, §3.2 X-03, §5.2 and §7: the manifest and lock record schema (D-09), the TIR schema row and the publication procedure (D-10), the TIR canonical serialization and hash algorithm (D-01) and the architecture decision list replace the OPEN wording; §10 and revision history updated.
+- `spec/language/themis-language-design-spec.md` §0.1, §6.2 and §16: the V1 supported subset (O-14, record DR-LDS-O14), the compiler preservation mechanism and TCB composition (D-05 and D-06, records DR-ARCH-D05 and DR-ASR-D06) and the compiler host, bootstrap and LLVM pinning (D-11, record DR-ARCH-D11) replace the OPEN wording; O-15 remains OPEN.
+- `docs/plan/build-plan.md` at version 0.0.5: the companion normative artifacts table replaces the OPEN wording and updates the TIR schema row to the published `spec/tir/` artifact (THEMIS-TIR-SCHEMA-001, schema version 0.0.5, WP-05 complete); the Decision gates introduction counts 46 rows (L-05, O-01 to O-15, D-01 to D-30) against the authoritative Index §3 register (45 DECIDED, 1 OPEN: O-15); the D-29 row (WP-12, GATE-05) and the D-30 row (WP-07 Stage B and WP-19 Stage F, GATE-04 and GATE-08) are added.
+- `docs/plan/open-decisions.md` at version 0.0.4: notes that the authoritative decision register is [THEMIS-INDEX-001 §3]; counts 46 rows; adds the D-29 and D-30 rows, the D-29 to D-30 summary row and the corrected total row (78 rows, 77 DECIDED, 1 OPEN).
+- `docs/repo-organization.md` at version 0.0.9: the six companion artifact rows in §4 replace the OPEN wording with the decision records and publication status; `docs-check` is recorded as a required status check on `main` (§8, REPO-Q-04).
+- `docs/design/tir-schema-draft.md`: the draft header and the status paragraphs record that D-01 and D-10 are DECIDED and the artifact is published under `spec/tir/` (THEMIS-TIR-SCHEMA-001).
+- Release set 0.0.36: headers of the six specification documents, the five V1 grammar artifact documents and `conformance.json` aligned; public pages, `README.md` and `spec/documentation-index.md` §1 aligned.
+
 ## [0.0.35] - 2026-12-30
 
 Diagnostics schema and registry release. The diagnostics schema and code registry companion artifact (THEMIS-DIAG-REG-001, version 0.0.2) publishes diagnostics schema_version 1.1 (MINOR additive from 1.0), registry_version 0.0.2 with 60 codes across six categories (eight `tir` codes added), the runtime-check diagnostic record shape, the golden snapshot scheme and the lossless LSP 3.17 and SARIF 2.1.0 adapter mapping. No decision changed.

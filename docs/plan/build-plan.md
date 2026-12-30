@@ -1,7 +1,7 @@
 # Themis Lang Build Plan
 
-**Status:** Draft — 0.0.4
-**Version:** 0.0.4
+**Status:** Draft — 0.0.5
+**Version:** 0.0.5
 **Date:** 30 December 2026
 **Scope:** V1 implementation program for Themis Lang: work packages, stage gates, decision gates, agent operating model, Definition of Ready, risks and change control.
 **Normative owners:** [THEMIS-LANG-LDS-001](../../spec/language/themis-language-design-spec.md) §3, §19, §20, §21; [THEMIS-ARCH-LANG-001](../../spec/architecture/themis-architecture-spec.md) §18, §19, §20, §23; [THEMIS-ASSURANCE-SPEC-001](../../spec/assurance/themis-assurance-spec.md) §20; [THEMIS-TRANSLATION-SPEC-001](../../spec/translation/themis-translation-spec.md) §14; [THEMIS-INDEX-001](../../spec/documentation-index.md) §3, §6, §8.
@@ -10,13 +10,13 @@ This plan is non-normative. Where it conflicts with a normative specification, t
 
 ## Purpose and status
 
-This plan turns the specification set at version 0.0.34 into an ordered, completion-driven implementation program. It states what the V1 program delivers, in which order, what makes each step complete and how a completion claim is checked. It is a planning companion to the specification set and is not normative.
+This plan turns the specification set at version 0.0.36 into an ordered, completion-driven implementation program. It states what the V1 program delivers, in which order, what makes each step complete and how a completion claim is checked. It is a planning companion to the specification set and is not normative.
 
 - [THEMIS-ARCH-LANG-001 §19] is the authoritative technical implementation order. Where this plan and that section differ in stage order or stage exit criteria, [THEMIS-ARCH-LANG-001 §19] governs ([THEMIS-INDEX-001 §8]).
 - [THEMIS-LANG-LDS-001 §20], [THEMIS-ARCH-LANG-001 §20], [THEMIS-ASSURANCE-SPEC-001 §20] and [THEMIS-TRANSLATION-SPEC-001 §14] own the acceptance criteria that the gates in this plan require.
 - The authoritative decision register remains [THEMIS-INDEX-001 §3]. This plan references OPEN rows and changes none of them.
 
-Status is Draft — 0.0.4. No stage is declared complete by this document. A stage completes only when the gate that closes it passes with its evidence attached (see Stage gates).
+Status is Draft — 0.0.5. No stage is declared complete by this document. A stage completes only when the gate that closes it passes with its evidence attached (see Stage gates).
 
 Companion plans, all non-normative and at version 0.0.1:
 
@@ -107,13 +107,13 @@ Companion normative artifacts required by the specifications ([THEMIS-INDEX-001 
 | Artifact | Required by | Location | Status |
 |---|---|---|---|
 | V1 grammar artifact | [THEMIS-LANG-LDS-001 §3.4] | `spec/grammar/` | Not yet published; work package WP-02 |
-| TIR schema companion artifact | [THEMIS-ARCH-LANG-001 §7.1] | draft `docs/design/tir-schema-draft.md` | Draft design input; publication and version-bump procedure OPEN (D-10); work package WP-05 |
+| TIR schema companion artifact | [THEMIS-ARCH-LANG-001 §7.1] | `spec/tir/` | Published (THEMIS-TIR-SCHEMA-001, schema version 0.0.5, canonical form version 0.0.5); publication and version-bump procedure decided by D-10 (record [DR-ARCH-D10](../../docs/decisions/DR-ARCH-D10.md)); work package WP-05 complete |
 | Themis VM bytecode format companion artifact | [THEMIS-ARCH-LANG-001 §8.2]; D-02 (record [DR-ARCH-D02](../../docs/decisions/DR-ARCH-D02.md)) | `spec/bytecode/` | Published (THEMIS-BYTECODE-001, version 0.0.1, format version 0.0.1, schema version 0.0.1, parts 1 and 2); work package WP-12 |
 | TCTL terminology registry | [THEMIS-TRANSLATION-SPEC-001 §8.2] | `spec/tctl/terminology-registry.json` | Published (`schema_version` 0.0.1); work package WP-17 |
-| Claim and evidence schema draft | [THEMIS-ASSURANCE-SPEC-001 §7; §8] | `docs/design/claim-evidence-schema-draft.md` | Draft design input; D-08/D-17/D-19 OPEN |
-| V1 package manifest and lock record schema | [THEMIS-ARCH-LANG-001 §13] | OPEN (D-09) | Schema OPEN; work package WP-20 |
-| Promotion policy and decision record schema | [THEMIS-ASSURANCE-SPEC-001 §17.1] | OPEN (D-08) | Schema and audit location OPEN; work package WP-18 |
-| TCB and assumption records per assurance profile | [THEMIS-ASSURANCE-SPEC-001 §11] | OPEN (D-06) | Composition OPEN; work package WP-16 |
+| Claim and evidence schema draft | [THEMIS-ASSURANCE-SPEC-001 §7; §8] | `docs/design/claim-evidence-schema-draft.md` | Draft design input; D-08, D-17 and D-19 are DECIDED (records [DR-ASR-D08](../../docs/decisions/DR-ASR-D08.md), [DR-ASR-D17](../../docs/decisions/DR-ASR-D17.md), [DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md)); the artifacts are not yet published (WP-16 and WP-17) |
+| V1 package manifest and lock record schema | [THEMIS-ARCH-LANG-001 §13] | not yet published | Schema decided by D-09 (record [DR-ARCH-D09](../../docs/decisions/DR-ARCH-D09.md)); artifact not yet published (WP-20) |
+| Promotion policy and decision record schema | [THEMIS-ASSURANCE-SPEC-001 §17.1] | not yet published | Schema and audit location decided by D-08 (record [DR-ASR-D08](../../docs/decisions/DR-ASR-D08.md)); artifact not yet published (WP-18) |
+| TCB and assumption records per assurance profile | [THEMIS-ASSURANCE-SPEC-001 §11] | not yet published | Composition decided by D-06 (record [DR-ASR-D06](../../docs/decisions/DR-ASR-D06.md)); artifact not yet published (WP-16) |
 
 ## Work packages
 
@@ -403,7 +403,7 @@ Gate rules:
 
 ## Decision gates
 
-Every `OPEN` row of [THEMIS-INDEX-001 §3] is an open decision: L-05, O-01 to O-15 and D-01 to D-28, 44 rows in total. The decision register, the decision record process and the proposed closure order live in `docs/plan/open-decisions.md`. This section states which work package and which gate each open decision blocks. It changes no status: a row stays `OPEN` until a decision record closes it and the owning specification and [THEMIS-INDEX-001 §3] are updated together.
+Every decision row of [THEMIS-INDEX-001 §3] is tracked here: L-05, O-01 to O-15 and D-01 to D-30, 46 rows in total. The authoritative decision register is [THEMIS-INDEX-001 §3]; at this release the 46 rows are 45 DECIDED and 1 OPEN (O-15). The decision register, the decision record process and the proposed closure order live in `docs/plan/open-decisions.md`. This section states which work package and which gate each decision blocks. It changes no status: a row stays `OPEN` until a decision record closes it and the owning specification and [THEMIS-INDEX-001 §3] are updated together.
 
 Rules that apply to every row below:
 
@@ -465,6 +465,8 @@ Architecture, assurance, translation and cross-document open decisions:
 | D-26 | Version-bump and compatibility-record convention for the specification set | WP-21 | GATE-01; every specification change record |
 | D-27 | Acceptance criteria and approver for the documentation set itself | WP-21 | GATE-01 |
 | D-28 | Automated manifest and consistency check for the specification set | WP-21 | GATE-01 |
+| D-29 | Two-tier execution at the change-frequency boundary: AOT native for L0–L3, validated bytecode on the verified VM interpreter (tier 0) for the dynamic tier L4 | WP-12 | GATE-05 |
+| D-30 | Generation-scoped arena lifetime: the reachability registry is the only release gate; no runtime ownership or reference-count promotion | WP-07 (Stage B), WP-19 (Stage F) | GATE-04, GATE-08 |
 
 Decision-gate sequencing notes:
 
@@ -571,3 +573,4 @@ The following items need an owner decision before the affected part of this plan
 | 0.0.2 | Draft | D-11 and D-13 closed by records DR-ARCH-D11 and DR-ARCH-D13: V1 target runtime-evolution row places hot-load, hot-reload and hot-swap in V1; non-goals define self-evolve in V1 and require the TCB manifest to name every pass without a declared preservation check; Definition of Ready items 13 to 16 added (reloadable module boundary, live hot-load and hot-reload, reachability-guarded unload, rollback by generation switch); WP-19 re-mapped with unchanged content. | This document; non-normative |
 | 0.0.3 | Draft | D-29 closed by record DR-ARCH-D29: the V1 target Execution row states the two execution modes at the change-frequency tiers L0–L4 (AOT native for L0–L3 and performance-critical code; validated bytecode on the verified VM, interpreter tier 0, for the dynamic tier L4, hot-load and hot-swap, no JIT in V1); WP-12 names the interpreter as tier 0 and bytecode as the carrier of L4 hot-load, hot-reload and hot-swap and may proceed before or in parallel with WP-11 without changing its dependencies or GATE-05. | This document; non-normative |
 | 0.0.4 | Draft | Wired the published bytecode companion artifact into the plan: the companion normative artifacts table gains the Themis VM bytecode format row (required by D-02, record DR-ARCH-D02; location `spec/bytecode/`; published v0.0.1; work package WP-12); WP-12 names the published artifact THEMIS-BYTECODE-001, the decoder, the load-time validator and the interpreter as execution tier 0 of the dynamic tier L4, with bytecode as the carrier of hot-load, hot-reload and hot-swap (D-29, D-02); the specification-set version in Purpose and status is aligned to 0.0.34. No decision changed. | This document; non-normative |
+| 0.0.5 | Draft | Replaced the remaining OPEN wording for decided items in the companion normative artifacts table (TIR schema row updated to the published `spec/tir/` artifact THEMIS-TIR-SCHEMA-001, schema version 0.0.5, WP-05 complete; D-08, D-17 and D-19 declared DECIDED with their records and unpublished artifacts; D-09, D-08 and D-06 declared DECIDED with their records and unpublished artifacts); the Decision gates intro now counts 46 rows (L-05, O-01 to O-15, D-01 to D-30) with the authoritative register at [THEMIS-INDEX-001 §3] (45 DECIDED, 1 OPEN: O-15); added the D-29 row (WP-12, GATE-05) and the D-30 row (WP-07 Stage B and WP-19 Stage F, GATE-04 and GATE-08) to the Decision gates table; aligned the specification-set version in Purpose and status to 0.0.36. No decision value or status changed. | This document; non-normative |

@@ -6,6 +6,8 @@
 - **Date:** 29 December 2026
 - **Authority:** None. This draft does not modify, replace, or interpret any normative document.
 
+> Draft design input (non-normative). D-01 and D-10 are DECIDED (records DR-ARCH-D01, DR-ARCH-D10) and the artifact is published under `spec/tir/` (THEMIS-TIR-SCHEMA-001).
+
 ## 1. Purpose and status
 
 This document is a design input for the Themis Intermediate Representation (TIR) schema. It lists the semantic entities that TIR must represent, the two required projections, the properties that a canonical form must satisfy, the versioning and compatibility obligations, and the validation rules that a future schema artifact must enforce. It gives the project owner the material needed to close the TIR-related open decisions and gives the authors of the normative TIR schema artifact a starting checklist.
@@ -14,9 +16,9 @@ Read the status before using any statement in this document:
 
 - This document is **not normative**. It does not add, remove, or change any requirement in [THEMIS-LANG-LDS-001], [THEMIS-ARCH-LANG-001], [THEMIS-ASSURANCE-SPEC-001], [THEMIS-TRANSLATION-SPEC-001], or [THEMIS-INDEX-001].
 - The words MUST, SHOULD, and MAY used here describe properties that the future normative TIR schema artifact would have to satisfy. They are not requirements in effect.
-- Decision D-01 (TIR canonical serialization format and hash algorithm) remains **OPEN**. Decision D-10 (publication and version-bump procedure for the TIR schema companion artifact, recorded as OD-08 in [THEMIS-ARCH-LANG-001 §23.1]) remains **OPEN**. Decisions D-05 (preservation mechanism and TCB composition) and D-08 (machine-readable promotion policy and decision record schema) remain **OPEN**. No statement here closes any of them.
+- Decision D-01 (TIR canonical serialization format and hash algorithm) is DECIDED (record DR-ARCH-D01) and the artifact is published under `spec/tir/` (THEMIS-TIR-SCHEMA-001). Decision D-10 (publication and version-bump procedure for the TIR schema companion artifact, recorded as OD-08 in [THEMIS-ARCH-LANG-001 §23.1]) is DECIDED (record DR-ARCH-D10). Decisions D-05 (preservation mechanism and TCB composition) and D-08 (machine-readable promotion policy and decision record schema) are DECIDED (records DR-ARCH-D05 and DR-ASR-D08); their artifacts are not yet published (WP-13/WP-16 and WP-18). Earlier statements in this draft that call these decisions OPEN are superseded by this line.
 - The single normative definition of the TIR schema is [THEMIS-ARCH-LANG-001 §7.1]. If this draft and a normative document differ, the normative document wins.
-- No companion artifact exists yet under `spec/tir/`. The identifiers `TIR-01` through `TIR-24` in this draft are working labels for entities and rules, not reserved identifiers.
+- The companion artifact is published under `spec/tir/` as THEMIS-TIR-SCHEMA-001; the identifiers `TIR-01` through `TIR-24` in this draft are working labels for entities and rules, not reserved identifiers.
 
 This draft does not define the source grammar, the concrete encoding of types on the wire, the claim and evidence schemas ([THEMIS-ASSURANCE-SPEC-001 §7, §8]), translator report schemas ([THEMIS-TRANSLATION-SPEC-001 §5]), the VM bytecode format (D-02), or the package manifest schema (D-09).
 
@@ -99,7 +101,7 @@ Both projections MUST derive from the same canonical semantics. Both are bound t
 
 ### 5.2 Hash input requirements for `tir_hash`
 
-A `tir_hash` used by an assurance claim or a translator report MUST be computed over the canonical serialization of the TIR. Its hash input MUST include the canonical form version, the TIR schema version, and the source revision ([THEMIS-ARCH-LANG-001 §7.2], [THEMIS-LANG-LDS-001 §15]). The serialization format and the hash algorithm are OPEN as decision D-01 (OD-01 in [THEMIS-ARCH-LANG-001 §23.1]).
+A `tir_hash` used by an assurance claim or a translator report MUST be computed over the canonical serialization of the TIR. Its hash input MUST include the canonical form version, the TIR schema version, and the source revision ([THEMIS-ARCH-LANG-001 §7.2], [THEMIS-LANG-LDS-001 §15]). The serialization format and the hash algorithm are decided by D-01 (record DR-ARCH-D01; OD-01 in [THEMIS-ARCH-LANG-001 §23.1]) and published under `spec/tir/` (THEMIS-TIR-SCHEMA-001).
 
 A non-normative preimage layout that satisfies the requirement can be assembled from these fields, in an order fixed by D-01:
 
@@ -127,7 +129,7 @@ Three candidates are in scope for the D-01 experiment. This comparison is qualit
 | Canonical text JSON (for example the JSON Canonicalization Scheme, RFC 8785) | Inspectable; broad tooling support; text diffs possible | Number model limited to IEEE-754 binary64; escaping and string normalization rules; larger serialization; text invites direct editing, which [THEMIS-ARCH-LANG-001 §5.1] forbids as an agent interface | Key ordering, number formatting, string escaping, absence of duplicate keys, byte-identical round trip |
 | Line-oriented canonical text defined by the project | Simple ordering rules; agent-visible; no external dependency | A bespoke grammar and parser enter the trusted base; no external standard for canonicalization; float and string rules must be written and tested | Full parser and printer conformance corpus, fuzzing of the decoder |
 
-The conclusion is **OPEN** (D-01). Whichever candidate is chosen, a compatibility check must confirm that the canonical serialization survives a schema version change without changing the hash input composition (§6.3).
+The conclusion is decided by D-01 (record DR-ARCH-D01). Whichever candidate is chosen, a compatibility check must confirm that the canonical serialization survives a schema version change without changing the hash input composition (§6.3).
 
 ## 6. Schema versioning and compatibility
 
@@ -138,11 +140,11 @@ Every canonical TIR carries two version fields required by [THEMIS-ARCH-LANG-001
 - Every projection records the `tir_schema_version` of its source TIR and no version of its own ([THEMIS-ARCH-LANG-001 §7.3]).
 - Every recorded `tir_hash` carries the same version tuple and the hash algorithm reference (§5.2).
 - A decoder that reads a required version it does not support MUST reject the TIR. It MUST NOT guess or downgrade.
-- The numbering rule for schema version bumps depends on the publication and version-bump procedure that is OPEN as OD-08 in [THEMIS-ARCH-LANG-001 §23.1] and D-10 in [THEMIS-INDEX-001 §3.4]. The version-bump convention for the specification set is also OPEN as D-26 in [THEMIS-INDEX-001 §3.4].
+- The numbering rule for schema version bumps follows the publication and version-bump procedure decided by D-10 (record DR-ARCH-D10; OD-08 in [THEMIS-ARCH-LANG-001 §23.1] and [THEMIS-INDEX-001 §3.4]); the artifact is published under `spec/tir/` (THEMIS-TIR-SCHEMA-001). The version-bump convention for the specification set is also DECIDED (record DR-IDX-D26) as D-26 in [THEMIS-INDEX-001 §3.4].
 
 ### 6.2 Companion artifact
 
-[THEMIS-ARCH-LANG-001 §7.1] and [THEMIS-INDEX-001 §1.1] require a versioned companion normative artifact under `spec/tir/` owned by the Architecture specification. Its publication and version-bump procedure is OPEN (OD-08, D-10). When written, the artifact is expected to contain:
+[THEMIS-ARCH-LANG-001 §7.1] and [THEMIS-INDEX-001 §1.1] require a versioned companion normative artifact under `spec/tir/` owned by the Architecture specification. Its publication and version-bump procedure is decided by D-10 (record DR-ARCH-D10). The artifact is published under `spec/tir/` (THEMIS-TIR-SCHEMA-001) and contains:
 
 - The schema definition for the entities `TIR-01` to `TIR-16`.
 - The canonical form definition, including ordering, normalization, and scalar representation rules.
@@ -177,7 +179,7 @@ TIR represents verification status and evidence references ([THEMIS-ARCH-LANG-00
 | Supporting references | [THEMIS-ASSURANCE-SPEC-001 §7] | `assumption_ids`, `runtime_check_ids`, `test_run_ids`, `failed_obligation_ids`, each mandatory for its corresponding status |
 | Package context | [THEMIS-ASSURANCE-SPEC-001 §8.1] | The package manifest identity, source revision, TIR hash, and hash-algorithm reference that bind the references to a package revision |
 | Staleness | [THEMIS-ARCH-LANG-001 §17] | Evidence bound to a different `source_revision` or `tir_hash` than the current TIR is stale and must not be presented as current |
-| Promotion policy input | [THEMIS-ASSURANCE-SPEC-001 §17.1], D-08 | The policy engine consumes claim references and the `tir_hash`; the machine-readable policy and decision record schema is OPEN as D-08 |
+| Promotion policy input | [THEMIS-ASSURANCE-SPEC-001 §17.1], D-08 | The policy engine consumes claim references and the `tir_hash`; the machine-readable policy and decision record schema is decided by D-08 (record DR-ASR-D08) and not yet published (WP-18) |
 
 Integration rules for the TIR schema:
 
@@ -210,12 +212,14 @@ Normalization is a deterministic total function over a semantic TIR value. Ident
 
 ## 9. Open questions
 
-- **D-01: serialization format and hash algorithm.** Choose between a deterministic binary encoding, canonical text JSON, and a project-defined canonical text; choose the hash algorithm and the exact preimage layout, including domain separation and field order. No format or algorithm is chosen in this draft.
+All decisions named in this section are now DECIDED (records DR-ARCH-D01, DR-ARCH-D02, DR-ARCH-D05, DR-ASR-D03, DR-LDS-D04, DR-ARCH-D09, DR-ARCH-D10, DR-ARCH-D11 and DR-ASR-D08); the entries below are the questions this draft raised and are retained as design history. Where an artifact is not yet published, the build plan records the work package.
+
+- **D-01: serialization format and hash algorithm.** Choose between a deterministic binary encoding, canonical text JSON, and a project-defined canonical text; choose the hash algorithm and the exact preimage layout, including domain separation and field order. Decided by D-01 (record DR-ARCH-D01) and published under `spec/tir/` (THEMIS-TIR-SCHEMA-001).
 - **D-01: defined-behaviour statement.** Differential execution and fuzzing need a precise boundary between defined and undefined behaviour. Does the canonical TIR schema include an explicit statement of that boundary, and how does TIR record an obligation whose violation is undefined behaviour?
 - **D-05: critical passes and the TIR facts they consume.** Which TIR-to-TIR passes are critical, what TIR metadata does the differential oracle consume, and what evidence kind covers a bounded translation-validation result? The claim and evidence kinds belong to [THEMIS-ASSURANCE-SPEC-001 §8]; the TIR metadata requirement belongs to the TIR schema.
 - **D-03 and D-04: materialized versus re-derived facts.** Which inferred facts, such as borrow and region facts or inferred effect rows, are materialized in canonical TIR, and which does the independent verifier re-derive? This choice changes schema size, canonicalization cost, and verifier independence.
 - **D-04: concurrency facts before the memory model is chosen.** [THEMIS-ARCH-LANG-001 §10] requires TIR to record the ordering of every atomic operation and the synchronization identity of every synchronization operation once the model is chosen. The schema needs a placeholder shape for those facts before D-04 closes.
-- **D-10 (OD-08): companion artifact procedure.** The TIR schema artifact under `spec/tir/` needs a publication and version-bump procedure, including the numbering rule and the relationship to the specification-set versioning rule of D-26.
+- **D-10 (OD-08): companion artifact procedure.** Resolved by D-10 (record DR-ARCH-D10): the publication and version-bump procedure and the numbering rule are fixed and the artifact is published under `spec/tir/` (THEMIS-TIR-SCHEMA-001).
 - **D-09: source revision identity.** The package manifest, the lock record, TIR build provenance, and the `tir_hash` input must agree on what the source revision is. Closing D-01 and D-09 independently risks incompatible identifiers.
 - **D-02: VM bytecode derivation.** Does the verified VM bytecode derive only from `execution_projection`, and does a bytecode-level verifier need TIR facts that the projection currently omits?
 - **D-08: claim references in policy decisions.** Do promotion decision records cite claim IDs only, or claim IDs plus the TIR semantic fact ID that the claim satisfies?
@@ -224,16 +228,16 @@ Normalization is a deterministic total function over a semantic TIR value. Ident
 
 ## 10. Open items for the project owner
 
-The items below are the questions in this draft that need an owner decision before the normative TIR schema artifact can close them. Each item names the decision it depends on.
+The items below are the questions this draft raised; decisions D-01, D-02, D-03, D-04, D-05, D-08, D-09, D-10 and D-11 are DECIDED (records DR-ARCH-D01, DR-ARCH-D02, DR-ASR-D03, DR-LDS-D04, DR-ARCH-D05, DR-ASR-D08, DR-ARCH-D09, DR-ARCH-D10 and DR-ARCH-D11). Each item names the decision it depends on.
 
 | Prime item ID | Decision | Open item | Provisional position in this draft |
 | --- | --- | --- | --- |
 | TIR-Q-01 | D-01 | Select the canonical serialization family and the hash algorithm | Not selected; experiment required (§5.3) |
 | TIR-Q-02 | D-01 | Confirm the hash-input field order, domain separation tags, and version tuple binding | Non-normative preimage layout proposed (§5.2) |
-| TIR-Q-03 | D-10, OD-08 | Confirm the publication and version-bump procedure for `spec/tir/` and the schema version numbering | Artifact not created; procedure OPEN (§6.2) |
+| TIR-Q-03 | D-10, OD-08 | Confirm the publication and version-bump procedure for `spec/tir/` and the schema version numbering | Resolved by D-10 (record DR-ARCH-D10); artifact published under `spec/tir/` (THEMIS-TIR-SCHEMA-001) |
 | TIR-Q-04 | D-03, D-04 | Decide which inferred facts are materialized in canonical TIR and which the verifier re-derives | Not decided; entity rows allow both shapes (§3, §9) |
 | TIR-Q-05 | D-05 | Confirm that the defined-behaviour boundary is part of the TIR schema and of the differential oracle input | Raised as an open question (§9) |
-| TIR-Q-06 | D-08, D-09 | Confirm the source revision identifier and the claim reference shape shared by TIR, the assurance package, and the policy decision record | Reference shape proposed (§7); identifier form OPEN |
+| TIR-Q-06 | D-08, D-09 | Confirm the source revision identifier and the claim reference shape shared by TIR, the assurance package, and the policy decision record | Reference shape proposed (§7); identifier form decided by D-09 (record DR-ARCH-D09) |
 | TIR-Q-07 | D-11 | Confirm whether target profile and ABI identity belong to canonical TIR or to a target-tagged layer | Both options kept open; entity `TIR-15` present (§3, §9) |
 | TIR-Q-08 | D-04 | Confirm the closed vocabulary for effect and capability coverage markers and for atomic ordering values | Marker entity `TIR-16` required; vocabulary not defined (§3, §8) |
 
