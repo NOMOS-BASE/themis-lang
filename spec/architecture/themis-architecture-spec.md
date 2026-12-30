@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.0.30  
+**Version:** 0.0.31  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -456,7 +456,7 @@ The runtime and verifier must agree on:
 
 A sampled test result cannot establish universal data-race freedom.
 
-The memory model, the atomic ordering set and the verified concurrency subset for V1 are OPEN (OD-03), with the language-level model owned by THEMIS-LANG-LDS-001 §10. Once the model is chosen, TIR MUST record the ordering of every atomic operation and the synchronization identity of every synchronization operation.
+The memory model, the atomic ordering set and the verified concurrency subset for V1 are DECIDED by D-04, record [DR-LDS-D04](../../docs/decisions/DR-LDS-D04.md), with the language-level model owned by THEMIS-LANG-LDS-001 §10. TIR MUST record the ordering of every atomic operation and the synchronization identity of every synchronization operation.
 
 ## 11. Runtime evolution
 
@@ -614,7 +614,7 @@ This section is the authoritative technical implementation order. A documentatio
 
 The implementation MUST be agent-led and completion-oriented. It must not use elapsed days as a completion criterion.
 
-Each stage exit criterion MUST be verified by the named check or artifact. Where a numeric threshold is required, it MUST be recorded in the decision record before the stage is declared complete. The V1 supported subset that the negative suites refer to is OPEN (OD-05) and owned by THEMIS-LANG-LDS-001 §20.
+Each stage exit criterion MUST be verified by the named check or artifact. Where a numeric threshold is required, it MUST be recorded in the decision record before the stage is declared complete. The V1 supported subset that the negative suites refer to is DECIDED by O-14, record [DR-LDS-O14](../../docs/decisions/DR-LDS-O14.md), and owned by THEMIS-LANG-LDS-001 §20.
 
 ### Stage 0: Grammar selection experiment
 
@@ -655,7 +655,7 @@ Exit criteria: a module built against the boundary is loaded as generation 1 and
 - Explicit Result and Option.
 - Independent TIR verifier.
 
-Exit criteria: positive and negative test suites demonstrate rejection of invalid safe programs. Verification: a compile-fail corpus derived from the V1 supported subset (OD-05) covers each rejection rule of THEMIS-LANG-LDS-001 §6.2; the verifier rejects malformed and non-canonical TIR independently of the compiler.
+Exit criteria: positive and negative test suites demonstrate rejection of invalid safe programs. Verification: a compile-fail corpus derived from the V1 supported subset (OD-05, DECIDED by O-14, record [DR-LDS-O14](../../docs/decisions/DR-LDS-O14.md)) covers each rejection rule of THEMIS-LANG-LDS-001 §6.2; the verifier rejects malformed and non-canonical TIR independently of the compiler.
 
 ### Stage C: Native compiler
 
@@ -750,19 +750,19 @@ No decision recorded in the architecture baseline is changed by this revision. P
 
 - OD-01 TIR canonical serialization and hash algorithm. Owner: Architecture §7.2. Status: DECIDED by D-01, record [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md).
 - OD-02 Division of static obligations between compiler checks and independent verifier checks: independent re-check of types and ownership, or structural validation plus declared obligations. Owner: Assurance (THEMIS-ASSURANCE-SPEC-001 §5, §10) with Architecture §5.5. Status: DECIDED by D-03, record [DR-ASR-D03](../../docs/decisions/DR-ASR-D03.md).
-- OD-03 Memory model, atomic ordering set and verified concurrency subset for V1. Owner: Language Design (THEMIS-LANG-LDS-001 §10) with Architecture §10. Status: OPEN.
+- OD-03 Memory model, atomic ordering set and verified concurrency subset for V1. Owner: Language Design (THEMIS-LANG-LDS-001 §10) with Architecture §10. Status: DECIDED by D-04, record [DR-LDS-D04](../../docs/decisions/DR-LDS-D04.md).
 - OD-04 Preservation mechanism for critical optimization passes in V1 and the resulting TCB composition. Owner: Architecture §6.3 with Assurance §11. Status: DECIDED by D-05 and D-06, records [DR-ARCH-D05](../../docs/decisions/DR-ARCH-D05.md) and [DR-ASR-D06](../../docs/decisions/DR-ASR-D06.md).
-- OD-05 Enumeration of the V1 supported subset. Owner: Language Design (THEMIS-LANG-LDS-001 §20) with Architecture §18 and §19. Status: OPEN. Blocks: Stage A and Stage B exit criteria.
+- OD-05 Enumeration of the V1 supported subset. Owner: Language Design (THEMIS-LANG-LDS-001 §20) with Architecture §18 and §19. Status: DECIDED by O-14, record [DR-LDS-O14](../../docs/decisions/DR-LDS-O14.md). Unblocks: Stage A and Stage B exit criteria.
 - OD-06 On-disk schema of the V1 package manifest and lock record. Owner: Architecture §13. Status: DECIDED by D-09, record [DR-ARCH-D09](../../docs/decisions/DR-ARCH-D09.md).
 - OD-07 Machine-readable promotion policy schema, decision record schema, audit location and the promotion profiles for development, staging and production. Owner: Assurance (THEMIS-ASSURANCE-SPEC-001 §17). Status: DECIDED by D-07 and D-08, records [DR-ASR-D07](../../docs/decisions/DR-ASR-D07.md) and [DR-ASR-D08](../../docs/decisions/DR-ASR-D08.md). Architecture §5.8 requires the policy engine to consume and produce these.
 - OD-08 Publication and version-bump procedure for the TIR schema companion artifact. Owner: Architecture §7.1 with the documentation change-management rules. Status: DECIDED by D-10, record [DR-ARCH-D10](../../docs/decisions/DR-ARCH-D10.md).
-- OD-09 Compiler host language, bootstrap strategy, pinned LLVM toolchain version, source-map emission and ARM64 macOS ABI details. Owner: Architecture §6.1 and §6.2. Status: OPEN.
-- OD-10 Capability grant, attenuation and revocation semantics and effect inclusion rules. Owner: Language Design (THEMIS-LANG-LDS-001 §8). Status: OPEN. Architecture §7.1 carries analysis coverage markers regardless of this decision.
-- OD-11 Diagnostic schema ownership, versioned diagnostic code registry and severity and category enumerations. Owner: Language Design (THEMIS-LANG-LDS-001 §13). Status: OPEN.
+- OD-09 Compiler host language, bootstrap strategy, pinned LLVM toolchain version, source-map emission and ARM64 macOS ABI details. Owner: Architecture §6.1 and §6.2. Status: DECIDED by D-11, record [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md).
+- OD-10 Capability grant, attenuation and revocation semantics and effect inclusion rules. Owner: Language Design (THEMIS-LANG-LDS-001 §8). Status: DECIDED by O-13, record [DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md). Architecture §7.1 carries analysis coverage markers regardless of this decision.
+- OD-11 Diagnostic schema ownership, versioned diagnostic code registry and severity and category enumerations. Owner: Language Design (THEMIS-LANG-LDS-001 §13). Status: DECIDED by D-12, record [DR-LDS-D12](../../docs/decisions/DR-LDS-D12.md).
 
 ### 23.2 Assumptions
 
-- A-01 The V1 compiler is hosted in an existing implementation language with an LLVM toolchain available on macOS ARM64. The host choice is OD-09.
+- A-01 The V1 compiler is hosted in Rust, a memory-safe host language, with an LLVM toolchain available on macOS ARM64, and is non-self-hosted in V1 (D-11, record [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md)); the host choice OD-09 is closed by D-11.
 - A-02 OD-01 is closed by D-01 (record [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md)); every recorded `tir_hash` carries the version tuple `{canonicalization_version, hash_algorithm, digest}` of §7.2.
 - A-03 Assurance assumption records, their owners and their acceptance rules are defined by THEMIS-ASSURANCE-SPEC-001 §12 and are not defined here.
 - A-04 No architecture decision of the baseline is changed by this revision.
@@ -786,6 +786,11 @@ No decision recorded in the architecture baseline is changed by this revision. P
 - §8.2 and §8.3 fix the verified VM bytecode model (typed stack-based instruction set, structured control flow, validation at load time, versioned container sections/chunks with strippable debug chunks, generation identity, decoder and validator in the TCB, VM as candidate sandbox and differential oracle) and record the closure of D-02. §5.5 and §23.1 record the closure of D-03 and the closed V1 verifier obligation set.
 - §6.3 fixes the per-pass preservation contract for critical TIR-to-TIR passes (mandatory differential execution against the reference TIR evaluator, bounded SMT translation validation where a validator exists, TIR-to-LLVM lowering and LLVM passes as explicit TCB members, alive-tv in CI as an evidence kind distinct from proof, uncovered passes named in the TCB manifest, no fully verified compiler in V1) and records the closure of D-05; §19 Stage C and §23.1 OD-04 record the closure of D-05 and D-06.
 - §5.8 and §23.1 OD-07 record the closure of D-07 and D-08 by records DR-ASR-D07 and DR-ASR-D08: the policy and decision-record schema, the append-only audit, the role-separated threshold signing and the three graded promotion profiles are owned by THEMIS-ASSURANCE-SPEC-001 §17.
+- §10, §19 and §23.1 OD-03 record the closure of D-04 by record DR-LDS-D04: the V1 memory model, atomic ordering set and verified concurrency subset are the repaired RC11-style axiomatic memory model with the two-tier atomic ordering set and the Tree Borrows aliasing family owned by THEMIS-LANG-LDS-001 §10, and TIR records the ordering of every atomic operation and the synchronization identity of every synchronization operation.
+- §19 and §23.1 OD-05 record the closure of O-14 by record DR-LDS-O14: the V1 supported subset is the closed and frozen list owned by THEMIS-LANG-LDS-001 §20, which unblocks the Stage A and Stage B exit criteria.
+- §23.1 OD-09 records the closure of D-11 by record DR-ARCH-D11; §23.2 A-01 states the host fixed by §6.1: Rust, a memory-safe host language, non-self-hosted in V1.
+- §23.1 OD-10 records the closure of O-13 by record DR-LDS-O13: the capability grant, attenuation and revocation model and the effect inclusion rules are owned by THEMIS-LANG-LDS-001 §8.
+- §23.1 OD-11 records the closure of D-12 by record DR-LDS-D12: the versioned diagnostics schema and the additive-only diagnostic code registry are published under `spec/diagnostics/`.
 
 ## 25. Revision history
 
@@ -806,3 +811,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | 0.0.28 | 30 December 2026 | PATCH: version header aligned to the 0.0.28 release set; §7.1 records the TIR schema companion artifact publication at schema version 0.0.3 and canonical form version 0.0.3 (THEMIS-TIR-SCHEMA-001). | THEMIS-ARCH-LANG-001 |
 | 0.0.29 | 30 December 2026 | PATCH: version header aligned to the 0.0.29 release set; §7.1 records the TIR schema companion artifact publication at schema version 0.0.4 and canonical form version 0.0.4 (THEMIS-TIR-SCHEMA-001). | THEMIS-ARCH-LANG-001 |
 | 0.0.30 | 30 December 2026 | PATCH: version header aligned to the 0.0.30 release set; §7.1 records the TIR schema companion artifact publication at schema version 0.0.5 and canonical form version 0.0.5 (THEMIS-TIR-SCHEMA-001). | THEMIS-ARCH-LANG-001 |
+| 0.0.31 | 30 December 2026 | PATCH: closed OD-03, OD-05, OD-09, OD-10 and OD-11 in §23.1 to match the decision records DR-LDS-D04 (D-04), DR-LDS-O14 (O-14), DR-ARCH-D11 (D-11), DR-LDS-O13 (O-13) and DR-LDS-D12 (D-12); §10, §19 and §23.1 record the closure of D-04 and O-14, and §23.2 A-01 states the Rust memory-safe non-self-hosted host of D-11. No decision value changed. | THEMIS-ARCH-LANG-001 |

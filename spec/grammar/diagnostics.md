@@ -1,7 +1,7 @@
 # Diagnostic templates — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-DIAG-001  
-**Version:** 0.0.30  
+**Version:** 0.0.31  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
@@ -135,3 +135,4 @@ words).
 | 0.0.28 | 30 December 2026 | Version header aligned to the 0.0.28 release set; no template changed (TIR schema companion artifact republished at schema version 0.0.3 and canonical form version 0.0.3 under `spec/tir/`). | THEMIS-GRAMMAR-DIAG-001 |
 | 0.0.29 | 30 December 2026 | Version header aligned to the 0.0.29 release set; no template changed (TIR schema companion artifact republished at schema version 0.0.4 and canonical form version 0.0.4 under `spec/tir/`). | THEMIS-GRAMMAR-DIAG-001 |
 | 0.0.30 | 30 December 2026 | Version header aligned to the 0.0.30 release set; no template changed (TIR schema companion artifact republished at schema version 0.0.5 and canonical form version 0.0.5 under `spec/tir/`). | THEMIS-GRAMMAR-DIAG-001 |
+| 0.0.31 | 30 December 2026 | Version header aligned to the 0.0.31 release set; no template changed (the Architecture Specification closes OD-03, OD-05, OD-09, OD-10 and OD-11). | THEMIS-GRAMMAR-DIAG-001 |

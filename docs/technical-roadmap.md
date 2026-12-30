@@ -1,6 +1,6 @@
 # Themis Lang Technical Roadmap
 
-**Release set:** 0.0.30
+**Release set:** 0.0.31
 **Updated:** 30 December 2026
 
 This page is the public technical roadmap of the V1 implementation program. It summarizes the stage gates, the Stage A work package status, the decision gates and the planning documents that own them. It is non-normative and it changes no status. Where this page and the [build plan](plan/build-plan.md) or a normative specification differ, the owning document governs ([Documentation Index](../spec/documentation-index.md) §0 and §5).

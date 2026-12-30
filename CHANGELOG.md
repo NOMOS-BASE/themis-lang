@@ -25,6 +25,36 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.31] - 2026-12-30
+
+Documentation closure release. The Architecture Specification §23.1 now records OD-03, OD-05, OD-09, OD-10 and OD-11 as DECIDED by the records that already carried those decisions, removing the drift against the decision register of the Documentation Index. No decision value, normative clause, grammar production, TIR schema version, canonical rule, diagnostic template or conformance suite changed.
+
+### Changed
+
+- `spec/architecture/themis-architecture-spec.md`: §10 and §19 record the V1 memory model, atomic ordering set and verified concurrency subset as DECIDED by D-04 (record DR-LDS-D04) and the V1 supported subset as DECIDED by O-14 (record DR-LDS-O14); §23.1 records OD-03 as DECIDED by D-04 (record DR-LDS-D04), OD-05 by O-14 (record DR-LDS-O14), OD-09 by D-11 (record DR-ARCH-D11), OD-10 by O-13 (record DR-LDS-O13) and OD-11 by D-12 (record DR-LDS-D12); §23.2 A-01 states the host fixed by D-11 (Rust, memory-safe, non-self-hosted in V1); §24 and §25 record the closure; version header aligned to 0.0.31.
+- `spec/documentation-index.md`: §10 and §11 record the closure; version header, release-set line and §1 inventory aligned to 0.0.31. The decision register is unchanged: 75 DECIDED and 1 OPEN rows (O-15).
+- `spec/grammar/` at version 0.0.31: the five grammar artifact headers aligned to the 0.0.31 release set and `conformance.json` carries `schema_version` 0.0.31 with the suite definitions unchanged.
+- `spec/compatibility/versioning-policy.md` §0 and §4 record the grammar artifact version 0.0.31 and a 0.0.31 revision row; `spec/language/themis-language-design-spec.md` §3.4 aligns the grammar artifact version reference; the `Version` headers of THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.31.
+- `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` aligned to release set 0.0.31; `README.md` specification-set versions aligned to 0.0.31.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.31 |
+| Date | 2026-12-30 |
+| Change class | PATCH (compatible, status alignment) |
+| Approval | maintainer |
+
+- Release-set version: 0.0.31. Date: 2026-12-30.
+- Change class: PATCH (compatible). Editorial alignment of five open-decision rows of the Architecture Specification to the DECIDED status already recorded in the decision register and in the decision records; no public surface is added, removed or altered.
+- Incompatible changes: none. No decision value or decision status changed; the decision register remains 75 DECIDED and 1 OPEN rows; no grammar production, terminal, keyword, punctuation allowlist, typing rule, canonical rule, diagnostic template or conformance suite changed; the TIR schema and canonical form versions remain 0.0.5.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/architecture/themis-architecture-spec.md` (THEMIS-ARCH-LANG-001), `spec/grammar/themis-grammar-v1.md` (THEMIS-GRAMMAR-001), `spec/grammar/canonical-format.md` (THEMIS-GRAMMAR-CANON-001), `spec/grammar/conformance.md` (THEMIS-GRAMMAR-CONF-001), `spec/grammar/conformance.json`, `spec/grammar/diagnostics.md` (THEMIS-GRAMMAR-DIAG-001), `spec/grammar/grammar-reference.md` (THEMIS-GRAMMAR-REF-001), `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001), `spec/documentation-index.md` (THEMIS-INDEX-001) and `spec/compatibility/versioning-policy.md` (THEMIS-VERSION-001); the `Version` headers of THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.31.
+- Conformance test IDs and acceptance criteria: `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass; the Architecture Specification §23.1 rows now name the record that closes each of OD-03, OD-05, OD-09, OD-10 and OD-11.
+- Decisions touched: no row opened, closed or changed in the decision register; the Architecture Specification §23.1 rows aligned to the existing DECIDED rows D-04, O-14, D-11, O-13 and D-12.
+- Approval: approver role `maintainer`.
+
 ## [0.0.30] - 2026-12-30
 
 TIR companion artifact release. `spec/tir/` moves to schema version 0.0.5 and canonical form version 0.0.5, aligning the `switch` rules with the type checker record-match semantics: an irrefutable record arm may be followed by other arms (unreachable but well-formed), the rule that an irrefutable record arm must be the only arm is removed, two catch-all `wildcard`/`ident` arms in one `switch` are rejected, and a switch is exhaustive when every enum variant or both `bool` values are covered or a catch-all arm is present. Every positive fixture digest is re-baselined under the 0.0.5 version tuple. No grammar production, terminal, keyword, punctuation token, canonical rule, diagnostic template, conformance suite, decision row or language rule changed.
