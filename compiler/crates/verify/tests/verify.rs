@@ -16,7 +16,7 @@ fn read_fixture(name: &str) -> Vec<u8> {
 
 #[test]
 fn positive_fixtures_pass_and_agree() {
-    for index in 1..=36 {
+    for index in 1..=44 {
         let name = format!("TIR-{:02}.json", index);
         let bytes = read_fixture(&name);
         let report = verify_bytes(&bytes);
@@ -60,6 +60,10 @@ fn negative_fixtures_reject_with_stable_codes_and_agree() {
         ("TIR-N22.json", "TIR-21"),
         ("TIR-N23.json", "TIR-21"),
         ("TIR-N24.json", "TIR-21"),
+        ("TIR-N25.json", "TIR-21"),
+        ("TIR-N26.json", "TIR-21"),
+        ("TIR-N27.json", "TIR-21"),
+        ("TIR-N28.json", "TIR-21"),
     ] {
         let bytes = read_fixture(name);
         let report = verify_bytes(&bytes);
@@ -110,7 +114,7 @@ fn four_cell_vocabulary_semantics() {
 
 #[test]
 fn verifier_never_reports_absent_for_out_of_fragment_obligations() {
-    for index in 1..=36 {
+    for index in 1..=44 {
         let name = format!("TIR-{:02}.json", index);
         let bytes = read_fixture(&name);
         let report = verify_bytes(&bytes);
@@ -146,7 +150,7 @@ fn differential_record_is_deterministic_and_canonical() {
     assert!(first.contains("\"ruleset\":\"themis-verify.obligations.v1\""));
     assert!(first.contains("\"ruleset_version\":\"0.0.1\""));
     assert!(first.contains("\"schema_version\":\"1.2\""));
-    assert!(first.contains("\"tir_schema_version\":\"0.0.5\""));
+    assert!(first.contains("\"tir_schema_version\":\"0.0.6\""));
     assert!(first.contains("\"verifier\":\"pass\"}"));
     assert!(!first.contains('\n'));
     assert!(!first.contains("\"absent\""));
@@ -191,7 +195,7 @@ fn failed_report_carries_a_registered_schema_1_1_diagnostic() {
 
 #[test]
 fn passing_report_has_no_diagnostics() {
-    for index in 1..=36 {
+    for index in 1..=44 {
         let name = format!("TIR-{:02}.json", index);
         let report = verify_bytes(&read_fixture(&name));
         assert!(report.diagnostics.is_empty(), "{}", name);
@@ -210,7 +214,7 @@ fn differential_record_fail_json_carries_diagnostics_and_schema_1_1() {
     );
     assert_eq!(
         map.get("tir_schema_version").and_then(|v| v.as_str()),
-        Some("0.0.5")
+        Some("0.0.6")
     );
     let diagnostics = map
         .get("diagnostics")
@@ -274,5 +278,5 @@ fn cli_output_is_deterministic_and_exits_zero() {
     let stdout = String::from_utf8(first.stdout).expect("utf8 stdout");
     assert!(stdout.contains("\"VR-OWN\":\"unsupported\""));
     assert!(!stdout.contains("\"absent\""));
-    assert_eq!(stdout.lines().count(), 60);
+    assert_eq!(stdout.lines().count(), 72);
 }

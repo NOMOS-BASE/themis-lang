@@ -1,7 +1,7 @@
-//! Independent structural schema check for TIR schema 0.0.5.
+//! Independent structural schema check for TIR schema 0.0.6.
 //!
 //! This is a self-contained implementation of the closed-world structural
-//! rules of THEMIS-TIR-SCHEMA-001 v0.0.5 used by the verifier for VR-STRUCT.
+//! rules of THEMIS-TIR-SCHEMA-001 v0.0.6 used by the verifier for VR-STRUCT.
 //! It deliberately lives in this crate instead of calling
 //! `themis_tir::validate_document`, so the differential comparison exercises
 //! two implementations. Error codes use the stable `themis-diag` TIR codes.
@@ -21,8 +21,8 @@ pub fn first_structural_error(document: &Value) -> Option<&'static str> {
     validate_document(document).first().map(|error| error.code)
 }
 
-pub const TIR_SCHEMA_VERSION: &str = "0.0.5";
-pub const CANONICAL_FORM_VERSION: &str = "0.0.5";
+pub const TIR_SCHEMA_VERSION: &str = "0.0.6";
+pub const CANONICAL_FORM_VERSION: &str = "0.0.6";
 pub const I64_MIN: i64 = i64::MIN;
 pub const I64_MAX: i64 = i64::MAX;
 
@@ -31,8 +31,7 @@ pub const I64_MAX: i64 = i64::MAX;
 // parser before validation; this implementation therefore enforces the
 // non-negative part of the range only. Intentional ponytail omission.
 
-const SCALAR_TYPE_KINDS: [&str; 7] = ["i64", "bool", "unit", "f64", "text", "bytes", "allocator"];
-const TYPE_KINDS: [&str; 17] = [
+const SCALAR_TYPE_KINDS: [&str; 9] = [
     "i64",
     "bool",
     "unit",
@@ -40,6 +39,22 @@ const TYPE_KINDS: [&str; 17] = [
     "text",
     "bytes",
     "allocator",
+    "region",
+    "arena",
+];
+const TYPE_KINDS: [&str; 22] = [
+    "i64",
+    "bool",
+    "unit",
+    "f64",
+    "text",
+    "bytes",
+    "allocator",
+    "region",
+    "arena",
+    "capability",
+    "result",
+    "option",
     "record",
     "enum",
     "tuple",
@@ -51,7 +66,7 @@ const TYPE_KINDS: [&str; 17] = [
     "fn",
     "param",
 ];
-const INSTRUCTION_KINDS: [&str; 22] = [
+const INSTRUCTION_KINDS: [&str; 37] = [
     "const",
     "let",
     "binop",
@@ -74,14 +89,31 @@ const INSTRUCTION_KINDS: [&str; 22] = [
     "variant_payload",
     "scrutinee_field",
     "unsupported_construct",
+    "alloc",
+    "task_spawn",
+    "task_join",
+    "scope_join",
+    "cancel",
+    "propagate",
+    "convert",
+    "ok",
+    "err",
+    "some",
+    "none",
+    "capability_grant",
+    "capability_derive",
+    "capability_revoke",
+    "panic",
 ];
 const TERMINATOR_KINDS: [&str; 5] = ["return", "br", "cond_br", "switch", "unreachable"];
-const REGION_KINDS: [&str; 5] = [
+const REGION_KINDS: [&str; 7] = [
     "function_body",
     "loop_body",
     "branch",
     "scope",
     "region_alloc",
+    "arena",
+    "task",
 ];
 const DECLARATION_KINDS: [&str; 8] = [
     "record",
@@ -113,6 +145,69 @@ const UNSUPPORTED_CONSTRUCTS: [&str; 2] = ["load", "unload"];
 const BINOP_OPS: [&str; 13] = [
     "add", "sub", "mul", "div", "rem", "eq", "ne", "lt", "le", "gt", "ge", "and", "or",
 ];
+const EFFECT_NAMES: [&str; 11] = [
+    "memory_mutate",
+    "filesystem",
+    "network",
+    "process_control",
+    "clock",
+    "random",
+    "logging",
+    "device",
+    "environment",
+    "task_control",
+    "cancel",
+];
+const CAPABILITY_CLASSES: [&str; 5] = ["filesystem", "network", "process_control", "ffi", "device"];
+const NON_ATTENUABLE_CLASSES: [&str; 3] = ["process_control", "ffi", "device"];
+const CAPABILITY_RIGHTS: [&str; 4] = ["read", "write", "call", "attenuate"];
+const PANIC_CLASSES: [&str; 3] = [
+    "invariant_violation",
+    "resource_exhaustion",
+    "explicit_abort",
+];
+const TERMINATION_BEHAVIORS: [&str; 2] = ["abort", "unwind"];
+const SCOPE_POLICIES: [&str; 2] = ["fail_fast", "collect_all"];
+const TIMEOUT_UNITS: [&str; 2] = ["milliseconds", "seconds"];
+const FAILURE_PATH_CATEGORIES: [&str; 6] = [
+    "result_failure_return",
+    "cancellation_checkpoint",
+    "sibling_cancellation",
+    "timeout_failure",
+    "cleanup_failure",
+    "abnormal_termination",
+];
+const FAILURE_PATH_EXIT_KINDS: [&str; 5] = [
+    "return_error",
+    "cancel_return",
+    "cleanup_failure",
+    "panic_abort",
+    "panic_unwind",
+];
+const CHECK_KINDS: [&str; 10] = [
+    "bounds",
+    "range",
+    "divide_by_zero",
+    "overflow",
+    "atomic_alignment",
+    "region_escape",
+    "generation_reachability",
+    "capability_rights",
+    "external_condition",
+    "resource_quota",
+];
+const CHECK_INPUT_ROLES: [&str; 8] = [
+    "operand",
+    "index",
+    "extent",
+    "divisor",
+    "base",
+    "capacity",
+    "generation",
+    "handle",
+];
+const CHECK_FAILURE_BEHAVIORS: [&str; 4] = ["trap", "panic_record", "return_error", "abort"];
+const ARGUMENT_MODIFIERS: [&str; 5] = ["move", "allocator", "grant", "region", "cancel"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScalarKind {
@@ -123,6 +218,8 @@ pub enum ScalarKind {
     Text,
     Bytes,
     Allocator,
+    Region,
+    Arena,
 }
 
 impl ScalarKind {
@@ -135,6 +232,8 @@ impl ScalarKind {
             ScalarKind::Text => "text",
             ScalarKind::Bytes => "bytes",
             ScalarKind::Allocator => "allocator",
+            ScalarKind::Region => "region",
+            ScalarKind::Arena => "arena",
         }
     }
 
@@ -147,6 +246,8 @@ impl ScalarKind {
             "text" => Some(ScalarKind::Text),
             "bytes" => Some(ScalarKind::Bytes),
             "allocator" => Some(ScalarKind::Allocator),
+            "region" => Some(ScalarKind::Region),
+            "arena" => Some(ScalarKind::Arena),
             _ => None,
         }
     }
@@ -171,6 +272,41 @@ fn is_digits(value: &str) -> bool {
 
 fn is_prefixed_digits(value: &str, prefix: u8) -> bool {
     value.as_bytes().first() == Some(&prefix) && is_digits(&value[1..])
+}
+
+fn is_check_id(value: &str) -> bool {
+    let Some(rest) = value.strip_prefix("rc.") else {
+        return false;
+    };
+    let mut parts = rest.split('.');
+    let (Some(function), Some(block), Some(ordinal), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+    let segment_ok = |segment: &str| {
+        !segment.is_empty()
+            && segment
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    };
+    segment_ok(function) && segment_ok(block) && is_digits(ordinal)
+}
+
+fn is_path_id(value: &str) -> bool {
+    let Some(rest) = value.strip_prefix("p.") else {
+        return false;
+    };
+    let parts: Vec<&str> = rest.split('.').collect();
+    if parts.len() < 2 {
+        return false;
+    }
+    parts.iter().all(|segment| {
+        !segment.is_empty()
+            && segment
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    })
 }
 
 fn is_ident(value: &str) -> bool {
@@ -293,6 +429,17 @@ fn check_optional_keys(
     path: &str,
     errors: &mut Vec<SchemaError>,
 ) -> bool {
+    check_optional_keys_special(value, required, optional, path, errors, None)
+}
+
+fn check_optional_keys_special(
+    value: &Value,
+    required: &[&str],
+    optional: &[&str],
+    path: &str,
+    errors: &mut Vec<SchemaError>,
+    special: Option<(&str, &'static str)>,
+) -> bool {
     let Some(map) = value.as_object() else {
         issue(errors, "TIR-21", path, "expected object");
         return false;
@@ -310,9 +457,13 @@ fn check_optional_keys(
         .collect();
     extra.sort();
     for field in &missing {
+        let code = match special {
+            Some((name, code)) if name == field => code,
+            _ => "TIR-21",
+        };
         issue(
             errors,
-            "TIR-21",
+            code,
             path,
             format!("missing required field {}", field),
         );
@@ -699,6 +850,46 @@ fn validate_type(
             }
             Some(value.clone())
         }
+        "capability" => {
+            if !check_keys(value, &["kind", "name"], path, errors) {
+                return Some(value.clone());
+            }
+            match map.get("name").and_then(Value::as_str) {
+                Some(name) if is_ident(name) => {}
+                _ => issue(
+                    errors,
+                    "TIR-21",
+                    &format!("{}.name", path),
+                    "expected identifier",
+                ),
+            }
+            Some(value.clone())
+        }
+        "result" => {
+            if !check_keys(value, &["kind", "ok", "error"], path, errors) {
+                return Some(value.clone());
+            }
+            validate_type(map.get("ok"), &format!("{}.ok", path), errors, records);
+            validate_type(
+                map.get("error"),
+                &format!("{}.error", path),
+                errors,
+                records,
+            );
+            Some(value.clone())
+        }
+        "option" => {
+            if !check_keys(value, &["kind", "element"], path, errors) {
+                return Some(value.clone());
+            }
+            validate_type(
+                map.get("element"),
+                &format!("{}.element", path),
+                errors,
+                records,
+            );
+            Some(value.clone())
+        }
         _ => {
             // Unreachable because `kind` was checked against `TYPE_KINDS`.
             issue(
@@ -921,6 +1112,34 @@ fn substitute_type(value: &Value, mapping: &BTreeMap<String, Value>) -> Value {
             );
             Value::Object(out)
         }
+        Some("result") => {
+            let mut out = BTreeMap::new();
+            out.insert("kind".to_string(), Value::String("result".to_string()));
+            out.insert(
+                "ok".to_string(),
+                map.get("ok")
+                    .map(|ok| substitute_type(ok, mapping))
+                    .unwrap_or(Value::Null),
+            );
+            out.insert(
+                "error".to_string(),
+                map.get("error")
+                    .map(|error| substitute_type(error, mapping))
+                    .unwrap_or(Value::Null),
+            );
+            Value::Object(out)
+        }
+        Some("option") => {
+            let mut out = BTreeMap::new();
+            out.insert("kind".to_string(), Value::String("option".to_string()));
+            out.insert(
+                "element".to_string(),
+                map.get("element")
+                    .map(|element| substitute_type(element, mapping))
+                    .unwrap_or(Value::Null),
+            );
+            Value::Object(out)
+        }
         _ => value.clone(),
     }
 }
@@ -928,9 +1147,20 @@ fn substitute_type(value: &Value, mapping: &BTreeMap<String, Value>) -> Value {
 fn render_type(value: &Value) -> Option<String> {
     let kind = value.get("kind")?.as_str()?;
     if SCALAR_TYPE_KINDS.contains(&kind) {
-        return Some(kind.to_string());
+        return Some(match kind {
+            "region" => "Region".to_string(),
+            "arena" => "Arena".to_string(),
+            _ => kind.to_string(),
+        });
     }
     match kind {
+        "capability" => Some(format!("capability<{}>", value.get("name")?.as_str()?)),
+        "result" => Some(format!(
+            "Result<{},{}>",
+            render_type(value.get("ok")?)?,
+            render_type(value.get("error")?)?
+        )),
+        "option" => Some(format!("Option<{}>", render_type(value.get("element")?)?)),
         "record" => {
             if let (Some(name), Some(args)) = (
                 value.get("name").and_then(Value::as_str),
@@ -1033,6 +1263,129 @@ fn collect_param_names(value: &Value, out: &mut BTreeSet<String>) {
     }
 }
 
+fn collect_borrow_regions(value: &Value, out: &mut BTreeSet<String>) {
+    match value {
+        Value::Object(map) => {
+            if map.get("kind").and_then(Value::as_str) == Some("borrow")
+                && map.contains_key("target")
+            {
+                if let Some(region) = map.get("region").and_then(Value::as_str) {
+                    out.insert(region.to_string());
+                }
+            }
+            for item in map.values() {
+                collect_borrow_regions(item, out);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect_borrow_regions(item, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn check_lifetimes(
+    value: &Value,
+    allowed: &BTreeSet<String>,
+    path: &str,
+    errors: &mut Vec<SchemaError>,
+) {
+    let mut seen = BTreeSet::new();
+    collect_borrow_regions(value, &mut seen);
+    for region in seen {
+        if region != "static" && !allowed.contains(&region) {
+            issue(
+                errors,
+                "TIR-22",
+                path,
+                format!(
+                    "borrow region {:?} is not a declared lifetime parameter",
+                    region
+                ),
+            );
+        }
+    }
+}
+
+fn collect_capability_type_names(value: &Value, out: &mut BTreeSet<String>) {
+    match value {
+        Value::Object(map) => {
+            if map.get("kind").and_then(Value::as_str) == Some("capability") {
+                if let Some(name) = map.get("name").and_then(Value::as_str) {
+                    out.insert(name.to_string());
+                }
+            }
+            for item in map.values() {
+                collect_capability_type_names(item, out);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect_capability_type_names(item, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn lifetime_params(value: &Value, path: &str, errors: &mut Vec<SchemaError>) -> Vec<String> {
+    let Some(items) = value.as_array() else {
+        issue(errors, "TIR-21", path, "expected array");
+        return Vec::new();
+    };
+    let mut names: Vec<String> = Vec::new();
+    for (index, item) in items.iter().enumerate() {
+        let item_path = format!("{}[{}]", path, index);
+        match item.as_str() {
+            Some(name) if is_ident(name) => {
+                if names.iter().any(|existing| existing == name) {
+                    issue(
+                        errors,
+                        "TIR-21",
+                        &item_path,
+                        format!("duplicate lifetime parameter {}", name),
+                    );
+                } else {
+                    names.push(name.to_string());
+                }
+            }
+            _ => issue(errors, "TIR-21", &item_path, "expected identifier"),
+        }
+    }
+    names
+}
+
+fn register_path_id(
+    path_ids: &mut BTreeMap<String, String>,
+    pid: Option<&Value>,
+    path: &str,
+    errors: &mut Vec<SchemaError>,
+) {
+    let ppath = format!("{}.path_id", path);
+    let valid = pid.and_then(Value::as_str).filter(|id| is_path_id(id));
+    let Some(id) = valid else {
+        issue(
+            errors,
+            "TIR-21",
+            &ppath,
+            "expected p.<segment>.<segment>...",
+        );
+        return;
+    };
+    if path_ids.contains_key(id) {
+        issue(
+            errors,
+            "TIR-21",
+            &ppath,
+            format!("duplicate path id {}", id),
+        );
+    } else {
+        path_ids.insert(id.to_string(), ppath);
+    }
+}
+
 fn coverage(value: &Value, path: &str, errors: &mut Vec<SchemaError>) {
     let Some(map) = value.as_object() else {
         issue(
@@ -1056,7 +1409,7 @@ fn coverage(value: &Value, path: &str, errors: &mut Vec<SchemaError>) {
         }
     }
     for key in map.keys() {
-        if key != "capabilities" && key != "effects" {
+        if key != "capabilities" && key != "effects" && key != "obligations" {
             issue(errors, "TIR-21", path, format!("unknown field {}", key));
             failed = true;
         }
@@ -1072,6 +1425,18 @@ fn coverage(value: &Value, path: &str, errors: &mut Vec<SchemaError>) {
                 errors,
                 "TIR-20",
                 &format!("{}.{}", path, field),
+                format!("coverage value {:?} is not in the closed set", item),
+            );
+        }
+    }
+    if let Some(obligations) = map.get("obligations") {
+        let item = obligations.as_str();
+        let valid = matches!(item, Some("proven" | "absent" | "partial"));
+        if !valid {
+            issue(
+                errors,
+                "TIR-20",
+                &format!("{}.obligations", path),
                 format!("coverage value {:?} is not in the closed set", item),
             );
         }
@@ -1317,7 +1682,14 @@ fn effects(value: &Value, path: &str, errors: &mut Vec<SchemaError>) {
     for (index, item) in items.iter().enumerate() {
         match item.as_str() {
             Some(name) if is_ident(name) => {
-                if !seen.insert(name.to_string()) {
+                if !EFFECT_NAMES.contains(&name) {
+                    issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}[{}]", path, index),
+                        format!("effect {:?} is not in the closed effect keyword set", name),
+                    );
+                } else if !seen.insert(name.to_string()) {
                     issue(
                         errors,
                         "TIR-21",
@@ -1341,7 +1713,13 @@ struct Header {
     display_name: Option<String>,
     signature: Option<(Vec<Value>, Value)>,
     generic_params: Vec<String>,
+    lifetime_params: Vec<String>,
     path: String,
+}
+
+struct ConversionRelation {
+    from: Option<Value>,
+    to: Option<Value>,
 }
 
 struct Context<'a> {
@@ -1354,6 +1732,40 @@ struct Context<'a> {
     specializations: BTreeMap<String, &'a Value>,
     exports_by_name: BTreeMap<String, &'a Value>,
     impl_generic_params: BTreeMap<String, Vec<String>>,
+    impl_lifetime_params: BTreeMap<String, Vec<String>>,
+    capabilities_by_name: BTreeMap<String, &'a Value>,
+    conversion_relations: BTreeMap<String, ConversionRelation>,
+    runtime_checks: BTreeMap<String, &'a Value>,
+    termination: String,
+}
+
+fn check_relation<'a>(
+    rel_id: Option<&Value>,
+    ipath: &str,
+    context: &'a Context,
+    errors: &mut Vec<SchemaError>,
+) -> Option<&'a ConversionRelation> {
+    let path = format!("{}.conversion_relation_id", ipath);
+    let Some(rel_id) = rel_id.and_then(Value::as_str) else {
+        issue(errors, "TIR-21", &path, "expected identifier");
+        return None;
+    };
+    if !is_ident(rel_id) {
+        issue(errors, "TIR-21", &path, "expected identifier");
+        return None;
+    }
+    match context.conversion_relations.get(rel_id) {
+        Some(relation) => Some(relation),
+        None => {
+            issue(
+                errors,
+                "TIR-22",
+                &path,
+                format!("unresolved conversion relation {}", rel_id),
+            );
+            None
+        }
+    }
 }
 
 fn get_value(
@@ -1497,7 +1909,7 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
     }
 
     let module = document.get("module").expect("document keys checked");
-    if !check_keys(
+    if !check_optional_keys(
         module,
         &[
             "module_id",
@@ -1508,6 +1920,12 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
             "declarations",
             "metadata",
             "functions",
+        ],
+        &[
+            "termination",
+            "low_level",
+            "runtime_checks",
+            "conversion_relations",
         ],
         "document.module",
         &mut errors,
@@ -1523,6 +1941,343 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
                 &format!("document.module.{}", field),
                 "expected non-empty string",
             ),
+        }
+    }
+
+    let termination = match module.get("termination") {
+        None => "abort".to_string(),
+        Some(value) => {
+            let text = value.as_str().unwrap_or("");
+            if !TERMINATION_BEHAVIORS.contains(&text) {
+                issue(
+                    &mut errors,
+                    "TIR-21",
+                    "document.module.termination",
+                    "value is not in the closed set",
+                );
+            }
+            text.to_string()
+        }
+    };
+    if let Some(low_level) = module.get("low_level") {
+        if !matches!(low_level, Value::Bool(_)) {
+            issue(
+                &mut errors,
+                "TIR-21",
+                "document.module.low_level",
+                "expected boolean",
+            );
+        }
+    }
+
+    let empty_records: BTreeMap<String, &Value> = BTreeMap::new();
+    let mut conversion_relations: BTreeMap<String, ConversionRelation> = BTreeMap::new();
+    if let Some(entries_value) = module.get("conversion_relations") {
+        match entries_value.as_array() {
+            None => issue(
+                &mut errors,
+                "TIR-21",
+                "document.module.conversion_relations",
+                "expected array",
+            ),
+            Some(entries) => {
+                for (index, entry) in entries.iter().enumerate() {
+                    let cpath = format!("document.module.conversion_relations[{}]", index);
+                    if !check_keys(entry, &["id", "from", "to"], &cpath, &mut errors) {
+                        continue;
+                    }
+                    let rel_id = entry.get("id").and_then(Value::as_str);
+                    let rel_id_valid = rel_id.map(is_ident).unwrap_or(false);
+                    if !rel_id_valid {
+                        issue(
+                            &mut errors,
+                            "TIR-21",
+                            &format!("{}.id", cpath),
+                            "expected identifier",
+                        );
+                    } else if conversion_relations.contains_key(rel_id.unwrap()) {
+                        issue(
+                            &mut errors,
+                            "TIR-21",
+                            &format!("{}.id", cpath),
+                            format!("duplicate conversion relation {}", rel_id.unwrap()),
+                        );
+                    }
+                    let from_type = validate_type(
+                        entry.get("from"),
+                        &format!("{}.from", cpath),
+                        &mut errors,
+                        &empty_records,
+                    );
+                    let to_type = validate_type(
+                        entry.get("to"),
+                        &format!("{}.to", cpath),
+                        &mut errors,
+                        &empty_records,
+                    );
+                    if rel_id_valid
+                        && rel_id
+                            .map(|id| !conversion_relations.contains_key(id))
+                            .unwrap_or(false)
+                    {
+                        conversion_relations.insert(
+                            rel_id.unwrap().to_string(),
+                            ConversionRelation {
+                                from: from_type,
+                                to: to_type,
+                            },
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    let mut runtime_checks: BTreeMap<String, &Value> = BTreeMap::new();
+    if let Some(entries_value) = module.get("runtime_checks") {
+        match entries_value.as_array() {
+            None => issue(
+                &mut errors,
+                "TIR-21",
+                "document.module.runtime_checks",
+                "expected array",
+            ),
+            Some(entries) => {
+                for (index, entry) in entries.iter().enumerate() {
+                    let rpath = format!("document.module.runtime_checks[{}]", index);
+                    if !check_keys(
+                        entry,
+                        &[
+                            "check_id",
+                            "check_kind",
+                            "condition",
+                            "program_point",
+                            "inputs",
+                            "failure_behavior",
+                            "mandatory",
+                            "policy_selected",
+                            "removable_under",
+                            "evidence_ref",
+                        ],
+                        &rpath,
+                        &mut errors,
+                    ) {
+                        continue;
+                    }
+                    let check_id = entry.get("check_id").and_then(Value::as_str);
+                    match check_id {
+                        Some(id) if is_check_id(id) => {
+                            if runtime_checks.contains_key(id) {
+                                issue(
+                                    &mut errors,
+                                    "TIR-21",
+                                    &format!("{}.check_id", rpath),
+                                    format!("duplicate runtime check {}", id),
+                                );
+                            } else {
+                                runtime_checks.insert(id.to_string(), entry);
+                            }
+                        }
+                        _ => issue(
+                            &mut errors,
+                            "TIR-21",
+                            &format!("{}.check_id", rpath),
+                            "expected rc.<function>.<block>.<ordinal>",
+                        ),
+                    }
+                    let check_kind = entry.get("check_kind").and_then(Value::as_str);
+                    if !check_kind
+                        .map(|kind| CHECK_KINDS.contains(&kind))
+                        .unwrap_or(false)
+                    {
+                        issue(
+                            &mut errors,
+                            "TIR-21",
+                            &format!("{}.check_kind", rpath),
+                            "value is not in the closed set",
+                        );
+                    }
+                    match entry.get("condition").and_then(Value::as_str) {
+                        Some(condition) if !condition.is_empty() => {}
+                        _ => issue(
+                            &mut errors,
+                            "TIR-21",
+                            &format!("{}.condition", rpath),
+                            "expected non-empty string",
+                        ),
+                    }
+                    if let Some(point) = entry.get("program_point") {
+                        let ppath = format!("{}.program_point", rpath);
+                        if check_optional_keys(
+                            point,
+                            &["function", "block"],
+                            &["instruction"],
+                            &ppath,
+                            &mut errors,
+                        ) {
+                            match point.get("function").and_then(Value::as_str) {
+                                Some(function) if is_prefixed_digits(function, b'f') => {}
+                                _ => issue(
+                                    &mut errors,
+                                    "TIR-21",
+                                    &format!("{}.function", ppath),
+                                    "expected f<digits>",
+                                ),
+                            }
+                            match point.get("block").and_then(Value::as_str) {
+                                Some(block) if is_prefixed_digits(block, b'b') => {}
+                                _ => issue(
+                                    &mut errors,
+                                    "TIR-21",
+                                    &format!("{}.block", ppath),
+                                    "expected b<digits>",
+                                ),
+                            }
+                            if let Some(instruction) = point.get("instruction") {
+                                let valid = instruction
+                                    .as_str()
+                                    .map(|id| is_prefixed_digits(id, b'v'))
+                                    .unwrap_or(false);
+                                if !valid {
+                                    issue(
+                                        &mut errors,
+                                        "TIR-21",
+                                        &format!("{}.instruction", ppath),
+                                        "expected v<digits>",
+                                    );
+                                }
+                            }
+                        }
+                    } else {
+                        issue(
+                            &mut errors,
+                            "TIR-21",
+                            &rpath,
+                            "missing required field program_point",
+                        );
+                    }
+                    if let Some(inputs_value) = entry.get("inputs") {
+                        match inputs_value.as_array() {
+                            None => issue(
+                                &mut errors,
+                                "TIR-21",
+                                &format!("{}.inputs", rpath),
+                                "expected array",
+                            ),
+                            Some(inputs) => {
+                                for (i_index, item) in inputs.iter().enumerate() {
+                                    let ipath = format!("{}.inputs[{}]", rpath, i_index);
+                                    if !check_keys(item, &["value", "role"], &ipath, &mut errors) {
+                                        continue;
+                                    }
+                                    let value_valid = item
+                                        .get("value")
+                                        .and_then(Value::as_str)
+                                        .map(|id| is_prefixed_digits(id, b'v'))
+                                        .unwrap_or(false);
+                                    if !value_valid {
+                                        issue(
+                                            &mut errors,
+                                            "TIR-21",
+                                            &format!("{}.value", ipath),
+                                            "expected v<digits>",
+                                        );
+                                    }
+                                    let role = item.get("role").and_then(Value::as_str);
+                                    if !role
+                                        .map(|role| CHECK_INPUT_ROLES.contains(&role))
+                                        .unwrap_or(false)
+                                    {
+                                        issue(
+                                            &mut errors,
+                                            "TIR-21",
+                                            &format!("{}.role", ipath),
+                                            "value is not in the closed set",
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        issue(
+                            &mut errors,
+                            "TIR-21",
+                            &rpath,
+                            "missing required field inputs",
+                        );
+                    }
+                    let behavior = entry.get("failure_behavior").and_then(Value::as_str);
+                    if !behavior
+                        .map(|behavior| CHECK_FAILURE_BEHAVIORS.contains(&behavior))
+                        .unwrap_or(false)
+                    {
+                        issue(
+                            &mut errors,
+                            "TIR-21",
+                            &format!("{}.failure_behavior", rpath),
+                            "value is not in the closed set",
+                        );
+                    }
+                    let mandatory = entry.get("mandatory");
+                    let policy_selected = entry.get("policy_selected");
+                    match (mandatory, policy_selected) {
+                        (Some(Value::Bool(mandatory)), Some(Value::Bool(policy_selected))) => {
+                            if mandatory == policy_selected {
+                                issue(
+                                    &mut errors,
+                                    "TIR-21",
+                                    &rpath,
+                                    "exactly one of mandatory and policy_selected must be true",
+                                );
+                            }
+                        }
+                        _ => issue(
+                            &mut errors,
+                            "TIR-21",
+                            &rpath,
+                            "mandatory/policy_selected: expected booleans",
+                        ),
+                    }
+                    if let Some(removable) = entry.get("removable_under") {
+                        let valid = matches!(removable, Value::Null)
+                            || removable
+                                .as_str()
+                                .map(|text| !text.is_empty())
+                                .unwrap_or(false);
+                        if !valid {
+                            issue(
+                                &mut errors,
+                                "TIR-21",
+                                &format!("{}.removable_under", rpath),
+                                "expected null or non-empty string",
+                            );
+                        }
+                    }
+                    if let Some(evidence) = entry.get("evidence_ref") {
+                        let epath = format!("{}.evidence_ref", rpath);
+                        if check_keys(evidence, &["artifact", "section"], &epath, &mut errors) {
+                            for field in ["artifact", "section"] {
+                                match evidence.get(field).and_then(Value::as_str) {
+                                    Some(text) if !text.is_empty() => {}
+                                    _ => issue(
+                                        &mut errors,
+                                        "TIR-21",
+                                        &format!("{}.{}", epath, field),
+                                        "expected non-empty string",
+                                    ),
+                                }
+                            }
+                        }
+                    } else {
+                        issue(
+                            &mut errors,
+                            "TIR-21",
+                            &rpath,
+                            "missing required field evidence_ref",
+                        );
+                    }
+                }
+            }
         }
     }
 
@@ -1704,6 +2459,12 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
                 Vec::new()
             }
         };
+        let function_lifetimes = match function.get("lifetime_params") {
+            Some(value) => {
+                lifetime_params(value, &format!("{}.lifetime_params", path), &mut errors)
+            }
+            None => Vec::new(),
+        };
         headers.insert(
             function_id.to_string(),
             Header {
@@ -1714,6 +2475,7 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
                     .map(|s| s.to_string()),
                 signature,
                 generic_params,
+                lifetime_params: function_lifetimes,
                 path,
             },
         );
@@ -1741,9 +2503,10 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
     let mut decl_by_symbol: BTreeMap<String, &Value> = BTreeMap::new();
     let mut enums_by_name: BTreeMap<String, &Value> = BTreeMap::new();
     let mut traits_by_name: BTreeSet<String> = BTreeSet::new();
-    let mut capabilities_by_name: BTreeSet<String> = BTreeSet::new();
+    let mut capabilities_by_name: BTreeMap<String, &Value> = BTreeMap::new();
     let mut fn_decl_function_ids: BTreeSet<String> = BTreeSet::new();
     let mut impl_generic_params: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut impl_lifetime_params: BTreeMap<String, Vec<String>> = BTreeMap::new();
     const DECL_COMMON: [&str; 3] = ["kind", "symbol_id", "name"];
 
     for (index, decl) in declarations.iter().enumerate() {
@@ -1794,12 +2557,20 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
         let keys_ok = match kind {
             "record" => {
                 let keys = ["kind", "symbol_id", "name", "generic_params", "fields"];
-                if !check_keys(decl, &keys, &path, &mut errors) {
+                if !check_optional_keys(decl, &keys, &["lifetime_params"], &path, &mut errors) {
                     continue;
                 }
                 if let Some(value) = decl.get("generic_params") {
                     generic_params(value, &format!("{}.generic_params", path), &mut errors);
                 }
+                let lifetimes = match decl.get("lifetime_params") {
+                    Some(value) => {
+                        lifetime_params(value, &format!("{}.lifetime_params", path), &mut errors)
+                    }
+                    None => Vec::new(),
+                };
+                let mut allowed_lifetimes: BTreeSet<String> = lifetimes.iter().cloned().collect();
+                allowed_lifetimes.insert("static".to_string());
                 let fields: &[Value] = match decl.get("fields").and_then(Value::as_array) {
                     Some(items) if !items.is_empty() => items,
                     _ => {
@@ -1842,17 +2613,31 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
                         &mut errors,
                         &records_by_name,
                     );
+                    check_lifetimes(
+                        field.get("type").unwrap_or(&Value::Null),
+                        &allowed_lifetimes,
+                        &format!("{}.type", fpath),
+                        &mut errors,
+                    );
                 }
                 true
             }
             "enum" => {
                 let keys = ["kind", "symbol_id", "name", "generic_params", "variants"];
-                if !check_keys(decl, &keys, &path, &mut errors) {
+                if !check_optional_keys(decl, &keys, &["lifetime_params"], &path, &mut errors) {
                     continue;
                 }
                 if let Some(value) = decl.get("generic_params") {
                     generic_params(value, &format!("{}.generic_params", path), &mut errors);
                 }
+                let lifetimes = match decl.get("lifetime_params") {
+                    Some(value) => {
+                        lifetime_params(value, &format!("{}.lifetime_params", path), &mut errors)
+                    }
+                    None => Vec::new(),
+                };
+                let mut allowed_lifetimes: BTreeSet<String> = lifetimes.iter().cloned().collect();
+                allowed_lifetimes.insert("static".to_string());
                 let variants: &[Value] = match decl.get("variants").and_then(Value::as_array) {
                     Some(items) if !items.is_empty() => items,
                     _ => {
@@ -1898,6 +2683,12 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
                                     &mut errors,
                                     &records_by_name,
                                 );
+                                check_lifetimes(
+                                    p_type,
+                                    &allowed_lifetimes,
+                                    &format!("{}.payload[{}]", vpath, p_index),
+                                    &mut errors,
+                                );
                             }
                         }
                         None => issue(
@@ -1917,12 +2708,18 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
             }
             "trait" => {
                 let keys = ["kind", "symbol_id", "name", "generic_params", "methods"];
-                if !check_keys(decl, &keys, &path, &mut errors) {
+                if !check_optional_keys(decl, &keys, &["lifetime_params"], &path, &mut errors) {
                     continue;
                 }
                 if let Some(value) = decl.get("generic_params") {
                     generic_params(value, &format!("{}.generic_params", path), &mut errors);
                 }
+                let trait_lifetimes = match decl.get("lifetime_params") {
+                    Some(value) => {
+                        lifetime_params(value, &format!("{}.lifetime_params", path), &mut errors)
+                    }
+                    None => Vec::new(),
+                };
                 let methods: &[Value] = match decl.get("methods").and_then(Value::as_array) {
                     Some(items) => items,
                     None => {
@@ -1938,14 +2735,23 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
                 let mut names = BTreeSet::new();
                 for (m_index, method) in methods.iter().enumerate() {
                     let mpath = format!("{}.methods[{}]", path, m_index);
-                    if !check_keys(
+                    if !check_optional_keys(
                         method,
                         &["name", "signature", "effects"],
+                        &["lifetime_params"],
                         &mpath,
                         &mut errors,
                     ) {
                         continue;
                     }
+                    let method_lifetimes = match method.get("lifetime_params") {
+                        Some(value) => lifetime_params(
+                            value,
+                            &format!("{}.lifetime_params", mpath),
+                            &mut errors,
+                        ),
+                        None => Vec::new(),
+                    };
                     match method.get("name").and_then(Value::as_str) {
                         Some(method_name) if is_ident(method_name) => {
                             if !names.insert(method_name.to_string()) {
@@ -1971,6 +2777,18 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
                             &mut errors,
                             &records_by_name,
                         );
+                        let mut allowed_lifetimes: BTreeSet<String> =
+                            trait_lifetimes.iter().cloned().collect();
+                        for name in &method_lifetimes {
+                            allowed_lifetimes.insert(name.clone());
+                        }
+                        allowed_lifetimes.insert("static".to_string());
+                        check_lifetimes(
+                            signature,
+                            &allowed_lifetimes,
+                            &format!("{}.signature", mpath),
+                            &mut errors,
+                        );
                     }
                     if let Some(effects_value) = method.get("effects") {
                         effects(effects_value, &format!("{}.effects", mpath), &mut errors);
@@ -1993,12 +2811,18 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
                     "for_type",
                     "methods",
                 ];
-                if !check_keys(decl, &keys, &path, &mut errors) {
+                if !check_optional_keys(decl, &keys, &["lifetime_params"], &path, &mut errors) {
                     continue;
                 }
                 let impl_param_names = match decl.get("generic_params") {
                     Some(value) => {
                         generic_params(value, &format!("{}.generic_params", path), &mut errors)
+                    }
+                    None => Vec::new(),
+                };
+                let impl_lifetimes = match decl.get("lifetime_params") {
+                    Some(value) => {
+                        lifetime_params(value, &format!("{}.lifetime_params", path), &mut errors)
                     }
                     None => Vec::new(),
                 };
@@ -2039,6 +2863,13 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
                                                 names.push(name.clone());
                                             }
                                         }
+                                        let lifetime_names =
+                                            impl_lifetime_params.entry(id.to_string()).or_default();
+                                        for name in &impl_lifetimes {
+                                            if !lifetime_names.contains(name) {
+                                                lifetime_names.push(name.clone());
+                                            }
+                                        }
                                         for own in &header.generic_params {
                                             if impl_param_names.contains(own) {
                                                 issue(
@@ -2068,19 +2899,33 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
                 true
             }
             "capability" => {
-                if !check_keys(decl, &DECL_COMMON, &path, &mut errors) {
+                if !check_optional_keys(decl, &DECL_COMMON, &["class"], &path, &mut errors) {
                     continue;
                 }
+                if let Some(class_value) = decl.get("class") {
+                    let class = class_value.as_str();
+                    if !class
+                        .map(|class| CAPABILITY_CLASSES.contains(&class))
+                        .unwrap_or(false)
+                    {
+                        issue(
+                            &mut errors,
+                            "TIR-21",
+                            &format!("{}.class", path),
+                            "value is not in the closed set",
+                        );
+                    }
+                }
                 if let Some(name) = name {
-                    if is_ident(name) {
-                        capabilities_by_name.insert(name.to_string());
+                    if is_ident(name) && !capabilities_by_name.contains_key(name) {
+                        capabilities_by_name.insert(name.to_string(), decl);
                     }
                 }
                 true
             }
             "grant" => {
                 let keys = ["kind", "symbol_id", "name", "capability", "boundary"];
-                if !check_keys(decl, &keys, &path, &mut errors) {
+                if !check_optional_keys(decl, &keys, &["audit"], &path, &mut errors) {
                     continue;
                 }
                 for field in ["capability", "boundary"] {
@@ -2092,6 +2937,16 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
                             &format!("{}.{}", path, field),
                             "expected identifier",
                         ),
+                    }
+                }
+                if let Some(audit) = decl.get("audit") {
+                    if !matches!(audit, Value::Bool(_)) {
+                        issue(
+                            &mut errors,
+                            "TIR-21",
+                            &format!("{}.audit", path),
+                            "expected boolean",
+                        );
                     }
                 }
                 true
@@ -2204,6 +3059,7 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
         );
     }
 
+    let mut declared_capability_types: BTreeSet<String> = BTreeSet::new();
     for (index, decl) in declarations.iter().enumerate() {
         if decl.as_object().is_none() {
             continue;
@@ -2211,13 +3067,31 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
         let path = format!("document.module.declarations[{}]", index);
         if decl.get("kind").and_then(Value::as_str) == Some("grant") {
             if let Some(cap) = decl.get("capability").and_then(Value::as_str) {
-                if is_ident(cap) && !capabilities_by_name.contains(cap) {
-                    issue(
-                        &mut errors,
-                        "TIR-22",
-                        &format!("{}.capability", path),
-                        format!("unresolved capability {}", cap),
-                    );
+                if is_ident(cap) {
+                    match capabilities_by_name.get(cap) {
+                        None => issue(
+                            &mut errors,
+                            "TIR-22",
+                            &format!("{}.capability", path),
+                            format!("unresolved capability {}", cap),
+                        ),
+                        Some(capability_decl) => {
+                            let capability_class =
+                                capability_decl.get("class").and_then(Value::as_str);
+                            if capability_class
+                                .map(|class| NON_ATTENUABLE_CLASSES.contains(&class))
+                                .unwrap_or(false)
+                                && decl.get("audit") != Some(&Value::Bool(true))
+                            {
+                                issue(
+                                    &mut errors,
+                                    "TIR-22",
+                                    &format!("{}.audit", path),
+                                    "required marker is missing for a non-attenuable capability class",
+                                );
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -2233,6 +3107,18 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
                 }
             }
         }
+        collect_capability_type_names(decl, &mut declared_capability_types);
+    }
+    for name in declared_capability_types
+        .iter()
+        .filter(|name| !capabilities_by_name.contains_key(name.as_str()))
+    {
+        issue(
+            &mut errors,
+            "TIR-22",
+            "document.module.declarations",
+            format!("capability type names unresolved declaration {}", name),
+        );
     }
 
     // -- specializations ----------------------------------------------------
@@ -2503,6 +3389,22 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
     }
 
     // -- function bodies ----------------------------------------------------
+    for (check_id, entry) in &runtime_checks {
+        if let Some(function) = entry
+            .get("program_point")
+            .and_then(|point| point.get("function"))
+            .and_then(Value::as_str)
+        {
+            if !headers.contains_key(function) {
+                issue(
+                    &mut errors,
+                    "TIR-22",
+                    "document.module.runtime_checks",
+                    format!("check {} names unresolved function {}", check_id, function),
+                );
+            }
+        }
+    }
     let context = Context {
         headers,
         headers_by_symbol,
@@ -2513,6 +3415,11 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
         specializations: specialization_map,
         exports_by_name,
         impl_generic_params,
+        impl_lifetime_params,
+        capabilities_by_name,
+        conversion_relations,
+        runtime_checks,
+        termination,
     };
     for function in functions {
         if function.as_object().is_none() {
@@ -2535,7 +3442,7 @@ fn validate_function(
 ) {
     let header = context.headers.get(function_id).expect("header exists");
     let path = header.path.clone();
-    if !check_keys_special(
+    if !check_optional_keys_special(
         function,
         &[
             "id",
@@ -2550,6 +3457,7 @@ fn validate_function(
             "effects",
             "generic_params",
         ],
+        &["lifetime_params", "runtime_check_ids"],
         &path,
         errors,
         Some(("coverage", "TIR-20")),
@@ -2585,6 +3493,91 @@ fn validate_function(
                 .cloned(),
         )
         .collect();
+    let mut allowed_lifetimes: BTreeSet<String> = header
+        .lifetime_params
+        .iter()
+        .cloned()
+        .chain(
+            context
+                .impl_lifetime_params
+                .get(function_id)
+                .into_iter()
+                .flatten()
+                .cloned(),
+        )
+        .collect();
+    allowed_lifetimes.insert("static".to_string());
+    let runtime_check_ids_raw: Vec<String> = function
+        .get("runtime_check_ids")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.as_str().map(|text| text.to_string()))
+                .collect()
+        })
+        .unwrap_or_default();
+    if let Some(value) = function.get("runtime_check_ids") {
+        match value.as_array() {
+            None => issue(
+                errors,
+                "TIR-21",
+                &format!("{}.runtime_check_ids", path),
+                "expected array",
+            ),
+            Some(items) => {
+                let mut seen_checks: BTreeSet<String> = BTreeSet::new();
+                for (index, item) in items.iter().enumerate() {
+                    let cpath = format!("{}.runtime_check_ids[{}]", path, index);
+                    let check_id = item.as_str().filter(|id| is_check_id(id));
+                    match check_id {
+                        None => issue(
+                            errors,
+                            "TIR-21",
+                            &cpath,
+                            "expected rc.<function>.<block>.<ordinal>",
+                        ),
+                        Some(check_id) => {
+                            if !seen_checks.insert(check_id.to_string()) {
+                                issue(
+                                    errors,
+                                    "TIR-21",
+                                    &cpath,
+                                    format!("duplicate runtime check id {}", check_id),
+                                );
+                            } else {
+                                match context.runtime_checks.get(check_id) {
+                                    None => issue(
+                                        errors,
+                                        "TIR-22",
+                                        &cpath,
+                                        format!("unresolved runtime check {}", check_id),
+                                    ),
+                                    Some(entry) => {
+                                        let attributed = entry
+                                            .get("program_point")
+                                            .and_then(|point| point.get("function"))
+                                            .and_then(Value::as_str);
+                                        if attributed != Some(function_id) {
+                                            issue(
+                                                errors,
+                                                "TIR-22",
+                                                &cpath,
+                                                format!(
+                                                    "runtime check {} is not attributed to function {}",
+                                                    check_id, function_id
+                                                ),
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     let mut value_types: BTreeMap<String, Value> = BTreeMap::new();
 
@@ -2603,6 +3596,7 @@ fn validate_function(
     };
     let mut arg_types: Vec<Option<Value>> = Vec::new();
     let mut argument_names: BTreeSet<String> = BTreeSet::new();
+    let mut cancel_arg_names: BTreeSet<String> = BTreeSet::new();
     for (index, argument) in arguments.iter().enumerate() {
         let arg_path = format!("{}.arguments[{}]", path, index);
         if !check_optional_keys(
@@ -2616,18 +3610,16 @@ fn validate_function(
             continue;
         }
         if let Some(modifier_value) = argument.get("modifier") {
-            if !matches!(
-                modifier_value.as_str(),
-                Some("move" | "allocator" | "grant")
-            ) {
+            let modifier = modifier_value.as_str();
+            if !modifier
+                .map(|value| ARGUMENT_MODIFIERS.contains(&value))
+                .unwrap_or(false)
+            {
                 issue(
                     errors,
                     "TIR-21",
                     &format!("{}.modifier", arg_path),
-                    format!(
-                        "modifier value {:?} is not in the closed set",
-                        modifier_value.as_str()
-                    ),
+                    format!("modifier value {:?} is not in the closed set", modifier),
                 );
             }
         }
@@ -2648,6 +3640,15 @@ fn validate_function(
                 &format!("{}.name", arg_path),
                 "expected identifier",
             ),
+        }
+        if argument.get("modifier").and_then(Value::as_str) == Some("cancel") {
+            if let Some(name) = argument
+                .get("name")
+                .and_then(Value::as_str)
+                .filter(|name| is_ident(name))
+            {
+                cancel_arg_names.insert(name.to_string());
+            }
         }
         let value_id = argument.get("id").and_then(Value::as_str);
         let t = validate_type(
@@ -2720,12 +3721,22 @@ fn validate_function(
     let mut block_params: BTreeMap<String, Vec<Option<Value>>> = BTreeMap::new();
     let mut blocks_by_id: BTreeSet<String> = BTreeSet::new();
     let mut region_alloc_regions: BTreeMap<(String, String), &Value> = BTreeMap::new();
+    let mut task_regions: Vec<(String, &Value)> = Vec::new();
+    let mut scope_tokens: BTreeSet<String> = BTreeSet::new();
+    let mut scope_names: BTreeSet<String> = BTreeSet::new();
     for (region_index, region) in regions.iter().enumerate() {
         let region_path = format!("{}.regions[{}]", path, region_index);
         if !check_optional_keys(
             region,
             &["id", "kind", "blocks", "coverage"],
-            &["name", "allocator"],
+            &[
+                "name",
+                "allocator",
+                "policy",
+                "timeout",
+                "cancel_token",
+                "parent_scope",
+            ],
             &region_path,
             errors,
         ) {
@@ -2763,53 +3774,201 @@ fn validate_function(
         if let Some(coverage_value) = region.get("coverage") {
             coverage(coverage_value, &format!("{}.coverage", region_path), errors);
         }
-        if kind == "region_alloc" {
-            let has_name = region.as_object().unwrap().contains_key("name");
-            let has_allocator = region.as_object().unwrap().contains_key("allocator");
-            if !has_name || !has_allocator {
-                issue(
-                    errors,
-                    "TIR-21",
-                    &region_path,
-                    "region kind region_alloc requires name and allocator",
-                );
-            } else {
-                match region.get("name").and_then(Value::as_str) {
-                    Some(name) if is_ident(name) => match region.get("allocator") {
-                        Some(allocator_value) => {
-                            let allocator = allocator_value.as_str();
-                            match allocator {
-                                Some(allocator) if is_ident(allocator) => {
-                                    region_alloc_regions
-                                        .insert((name.to_string(), allocator.to_string()), region);
-                                }
-                                _ => issue(
-                                    errors,
-                                    "TIR-21",
-                                    &format!("{}.allocator", region_path),
-                                    "expected identifier",
-                                ),
-                            }
-                        }
-                        None => {}
-                    },
-                    _ => issue(
-                        errors,
-                        "TIR-21",
-                        &format!("{}.name", region_path),
-                        "expected identifier",
-                    ),
-                }
-            }
-        } else {
-            for field in ["name", "allocator"] {
-                if region.as_object().unwrap().contains_key(field) {
+        match kind {
+            "region_alloc" | "arena" => {
+                let has_name = region.get("name").is_some();
+                let has_allocator = region.get("allocator").is_some();
+                if !has_name || !has_allocator {
                     issue(
                         errors,
                         "TIR-21",
-                        &format!("{}.{}", region_path, field),
-                        "allowed only when region kind is region_alloc",
+                        &region_path,
+                        format!("region kind {} requires name and allocator", kind),
                     );
+                } else {
+                    let name_value = region.get("name");
+                    match name_value.and_then(Value::as_str) {
+                        Some(name) if is_ident(name) => {
+                            if let Some(allocator) = region.get("allocator").and_then(Value::as_str)
+                            {
+                                region_alloc_regions
+                                    .insert((name.to_string(), allocator.to_string()), region);
+                            }
+                        }
+                        _ => issue(
+                            errors,
+                            "TIR-21",
+                            &format!("{}.name", region_path),
+                            "expected identifier",
+                        ),
+                    }
+                    let allocator_valid = region
+                        .get("allocator")
+                        .and_then(Value::as_str)
+                        .map(is_ident)
+                        .unwrap_or(false);
+                    if !allocator_valid {
+                        issue(
+                            errors,
+                            "TIR-21",
+                            &format!("{}.allocator", region_path),
+                            "expected identifier",
+                        );
+                    }
+                }
+                for field in ["policy", "timeout", "cancel_token", "parent_scope"] {
+                    if region.get(field).is_some() {
+                        issue(
+                            errors,
+                            "TIR-21",
+                            &format!("{}.{}", region_path, field),
+                            "allowed only for scope or task regions",
+                        );
+                    }
+                }
+            }
+            "scope" => {
+                for field in ["name", "allocator", "parent_scope"] {
+                    if region.get(field).is_some() {
+                        issue(
+                            errors,
+                            "TIR-21",
+                            &format!("{}.{}", region_path, field),
+                            "allowed only for region_alloc, arena or task regions",
+                        );
+                    }
+                }
+                for field in ["policy", "timeout", "cancel_token"] {
+                    if region.get(field).is_none() {
+                        issue(
+                            errors,
+                            "TIR-21",
+                            &region_path,
+                            format!("region kind scope requires {}", field),
+                        );
+                    }
+                }
+                if let Some(policy_value) = region.get("policy") {
+                    let policy = policy_value.as_str();
+                    if !policy
+                        .map(|policy| SCOPE_POLICIES.contains(&policy))
+                        .unwrap_or(false)
+                    {
+                        issue(
+                            errors,
+                            "TIR-21",
+                            &format!("{}.policy", region_path),
+                            "value is not in the closed set",
+                        );
+                    }
+                }
+                if let Some(timeout) = region.get("timeout") {
+                    let tpath = format!("{}.timeout", region_path);
+                    if check_keys(timeout, &["value", "unit"], &tpath, errors) {
+                        match timeout.get("value").and_then(Value::as_i64) {
+                            Some(value) if value >= 1 => {}
+                            _ => issue(
+                                errors,
+                                "TIR-21",
+                                &format!("{}.value", tpath),
+                                "expected positive integer",
+                            ),
+                        }
+                        let unit = timeout.get("unit").and_then(Value::as_str);
+                        if !unit
+                            .map(|unit| TIMEOUT_UNITS.contains(&unit))
+                            .unwrap_or(false)
+                        {
+                            issue(
+                                errors,
+                                "TIR-21",
+                                &format!("{}.unit", tpath),
+                                "value is not in the closed set",
+                            );
+                        }
+                    }
+                }
+                if let Some(token_value) = region.get("cancel_token") {
+                    match token_value.as_str().filter(|token| is_ident(token)) {
+                        Some(token) => {
+                            if !scope_tokens.insert(token.to_string()) {
+                                issue(
+                                    errors,
+                                    "TIR-21",
+                                    &format!("{}.cancel_token", region_path),
+                                    format!("duplicate cancel token {}", token),
+                                );
+                            }
+                        }
+                        None => issue(
+                            errors,
+                            "TIR-21",
+                            &format!("{}.cancel_token", region_path),
+                            "expected identifier",
+                        ),
+                    }
+                }
+            }
+            "task" => {
+                for field in ["allocator", "policy", "timeout", "cancel_token"] {
+                    if region.get(field).is_some() {
+                        issue(
+                            errors,
+                            "TIR-21",
+                            &format!("{}.{}", region_path, field),
+                            "allowed only for region_alloc, arena or scope regions",
+                        );
+                    }
+                }
+                for field in ["name", "parent_scope"] {
+                    if region.get(field).is_none() {
+                        issue(
+                            errors,
+                            "TIR-21",
+                            &region_path,
+                            format!("region kind task requires {}", field),
+                        );
+                    }
+                }
+                if let Some(name_value) = region.get("name") {
+                    if !name_value.as_str().map(is_ident).unwrap_or(false) {
+                        issue(
+                            errors,
+                            "TIR-21",
+                            &format!("{}.name", region_path),
+                            "expected identifier",
+                        );
+                    }
+                }
+                if let Some(parent_value) = region.get("parent_scope") {
+                    if !parent_value.as_str().map(is_ident).unwrap_or(false) {
+                        issue(
+                            errors,
+                            "TIR-21",
+                            &format!("{}.parent_scope", region_path),
+                            "expected identifier",
+                        );
+                    }
+                }
+                task_regions.push((region_path.clone(), region));
+            }
+            _ => {
+                for field in [
+                    "name",
+                    "allocator",
+                    "policy",
+                    "timeout",
+                    "cancel_token",
+                    "parent_scope",
+                ] {
+                    if region.get(field).is_some() {
+                        issue(
+                            errors,
+                            "TIR-21",
+                            &format!("{}.{}", region_path, field),
+                            "allowed only for region_alloc, arena, scope or task regions",
+                        );
+                    }
                 }
             }
         }
@@ -2864,6 +4023,8 @@ fn validate_function(
                         &format!("{}.scope_name", block_path),
                         "expected identifier",
                     );
+                } else if kind == "scope" && block_index == 0 {
+                    scope_names.insert(scope_name.as_str().unwrap().to_string());
                 }
                 if kind != "scope" || block_index != 0 {
                     issue(
@@ -2942,6 +4103,38 @@ fn validate_function(
                 block_params.insert(id.to_string(), param_types);
             }
             block_records.push((block_path, block));
+        }
+    }
+
+    let mut task_names: BTreeSet<String> = BTreeSet::new();
+    for (region_path, region) in &task_regions {
+        if let Some(name) = region
+            .get("name")
+            .and_then(Value::as_str)
+            .filter(|name| is_ident(name))
+        {
+            if !task_names.insert(name.to_string()) {
+                issue(
+                    errors,
+                    "TIR-21",
+                    &format!("{}.name", region_path),
+                    format!("duplicate task region name {}", name),
+                );
+            }
+        }
+        if let Some(parent_scope) = region
+            .get("parent_scope")
+            .and_then(Value::as_str)
+            .filter(|name| is_ident(name))
+        {
+            if !scope_names.contains(parent_scope) {
+                issue(
+                    errors,
+                    "TIR-22",
+                    &format!("{}.parent_scope", region_path),
+                    format!("unresolved scope name {}", parent_scope),
+                );
+            }
         }
     }
 
@@ -3025,6 +4218,8 @@ fn validate_function(
         map.insert("kind".to_string(), Value::String("unit".to_string()));
         Value::Object(map)
     };
+    let expected_result = signature.map(|(_, result)| result);
+    let mut path_ids: BTreeMap<String, String> = BTreeMap::new();
 
     for (instr_path, instruction) in &instruction_defs {
         let kind = instruction
@@ -4480,12 +5675,743 @@ fn validate_function(
                     }
                 }
             }
+            "alloc" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "allocator", "region", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                match instruction.get("allocator").and_then(Value::as_str) {
+                    Some(allocator) if is_ident(allocator) => {}
+                    _ => issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}.allocator", instr_path),
+                        "expected identifier",
+                    ),
+                }
+                let region = instruction.get("region").and_then(Value::as_str);
+                match region {
+                    Some(region) if is_ident(region) => {
+                        let known = region_alloc_regions.keys().any(|(name, _)| name == region);
+                        if !known {
+                            issue(
+                                errors,
+                                "TIR-22",
+                                &format!("{}.region", instr_path),
+                                format!("no region_alloc or arena region named {:?}", region),
+                            );
+                        }
+                    }
+                    _ => issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}.region", instr_path),
+                        "expected identifier",
+                    ),
+                }
+            }
+            "task_spawn" | "task_join" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "task", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let task = instruction.get("task").and_then(Value::as_str);
+                match task {
+                    Some(task) if is_ident(task) => {
+                        if !task_names.contains(task) {
+                            issue(
+                                errors,
+                                "TIR-22",
+                                &format!("{}.task", instr_path),
+                                format!("unresolved task region {:?}", task),
+                            );
+                        }
+                    }
+                    _ => issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}.task", instr_path),
+                        "expected identifier",
+                    ),
+                }
+                if let Some(t) = t {
+                    if !types_equal(t, &unit_type) {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            format!("{} yields unit", kind),
+                        );
+                    }
+                }
+            }
+            "scope_join" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "scope", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let scope = instruction.get("scope").and_then(Value::as_str);
+                match scope {
+                    Some(scope) if is_ident(scope) => {
+                        if !scope_names.contains(scope) {
+                            issue(
+                                errors,
+                                "TIR-22",
+                                &format!("{}.scope", instr_path),
+                                format!("unresolved scope name {:?}", scope),
+                            );
+                        }
+                    }
+                    _ => issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}.scope", instr_path),
+                        "expected identifier",
+                    ),
+                }
+                if let Some(t) = t {
+                    if !types_equal(t, &unit_type) {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "scope_join yields unit",
+                        );
+                    }
+                }
+            }
+            "cancel" => {
+                if !check_optional_keys(
+                    instruction,
+                    &["kind", "id", "token", "type"],
+                    &["path_id"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let token = instruction.get("token").and_then(Value::as_str);
+                match token {
+                    Some(token) if is_ident(token) => {
+                        if !scope_tokens.contains(token) && !cancel_arg_names.contains(token) {
+                            issue(
+                                errors,
+                                "TIR-22",
+                                &format!("{}.token", instr_path),
+                                format!("unresolved cancel token {:?}", token),
+                            );
+                        }
+                    }
+                    _ => issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}.token", instr_path),
+                        "expected identifier",
+                    ),
+                }
+                if let Some(t) = t {
+                    if !types_equal(t, &unit_type) {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "cancel yields unit",
+                        );
+                    }
+                }
+                if instruction.as_object().unwrap().contains_key("path_id") {
+                    register_path_id(
+                        &mut path_ids,
+                        instruction.get("path_id"),
+                        instr_path,
+                        errors,
+                    );
+                }
+            }
+            "propagate" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "operand", "conversion_relation_id", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let operand_type = get_value(
+                    instruction.get("operand"),
+                    &format!("{}.operand", instr_path),
+                    None,
+                    &value_types,
+                    errors,
+                );
+                let relation = check_relation(
+                    instruction.get("conversion_relation_id"),
+                    instr_path,
+                    context,
+                    errors,
+                );
+                let Some(operand_type) = operand_type else {
+                    continue;
+                };
+                let operand_kind = operand_type.get("kind").and_then(Value::as_str);
+                if !matches!(operand_kind, Some("result" | "option")) {
+                    issue(
+                        errors,
+                        "TIR-22",
+                        &format!("{}.operand", instr_path),
+                        "propagate requires a Result or Option operand",
+                    );
+                    continue;
+                }
+                if operand_kind == Some("result") {
+                    if let Some(t) = t {
+                        if operand_type
+                            .get("ok")
+                            .map(|ok| !types_equal(t, ok))
+                            .unwrap_or(true)
+                        {
+                            issue(
+                                errors,
+                                "TIR-22",
+                                &format!("{}.type", instr_path),
+                                "propagate yields the Result ok type",
+                            );
+                        }
+                    }
+                    if let Some(expected_result) = &expected_result {
+                        if !types_equal(expected_result, &operand_type) {
+                            issue(
+                                errors,
+                                "TIR-22",
+                                instr_path,
+                                "propagate return type must match the Result operand type",
+                            );
+                        } else if let Some(relation) = relation {
+                            let rpath = format!("{}.conversion_relation_id", instr_path);
+                            let from_ok = relation
+                                .from
+                                .as_ref()
+                                .map(|from| {
+                                    operand_type
+                                        .get("error")
+                                        .map(|error| types_equal(from, error))
+                                        .unwrap_or(false)
+                                })
+                                .unwrap_or(false);
+                            if !from_ok {
+                                issue(
+                                    errors,
+                                    "TIR-22",
+                                    &rpath,
+                                    "relation source does not match the operand error type",
+                                );
+                            }
+                            let to_ok = relation
+                                .to
+                                .as_ref()
+                                .map(|to| {
+                                    expected_result
+                                        .get("error")
+                                        .map(|error| types_equal(to, error))
+                                        .unwrap_or(false)
+                                })
+                                .unwrap_or(false);
+                            if !to_ok {
+                                issue(
+                                    errors,
+                                    "TIR-22",
+                                    &rpath,
+                                    "relation target does not match the return error type",
+                                );
+                            }
+                        }
+                    }
+                } else {
+                    if let Some(t) = t {
+                        if operand_type
+                            .get("element")
+                            .map(|element| !types_equal(t, element))
+                            .unwrap_or(true)
+                        {
+                            issue(
+                                errors,
+                                "TIR-22",
+                                &format!("{}.type", instr_path),
+                                "propagate yields the Option element type",
+                            );
+                        }
+                    }
+                    if let Some(expected_result) = &expected_result {
+                        if !types_equal(expected_result, &operand_type) {
+                            issue(
+                                errors,
+                                "TIR-22",
+                                instr_path,
+                                "propagate return type must match the Option operand type",
+                            );
+                        }
+                    }
+                }
+            }
+            "convert" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "operand", "conversion_relation_id", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let operand_type = get_value(
+                    instruction.get("operand"),
+                    &format!("{}.operand", instr_path),
+                    None,
+                    &value_types,
+                    errors,
+                );
+                let relation = check_relation(
+                    instruction.get("conversion_relation_id"),
+                    instr_path,
+                    context,
+                    errors,
+                );
+                if let (Some(operand_type), Some(relation)) = (operand_type, relation) {
+                    let rpath = format!("{}.conversion_relation_id", instr_path);
+                    let from_ok = relation
+                        .from
+                        .as_ref()
+                        .map(|from| types_equal(from, &operand_type))
+                        .unwrap_or(false);
+                    if !from_ok {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &rpath,
+                            "relation source does not match the operand type",
+                        );
+                    }
+                    if let Some(t) = t {
+                        let to_ok = relation
+                            .to
+                            .as_ref()
+                            .map(|to| types_equal(to, t))
+                            .unwrap_or(false);
+                        if !to_ok {
+                            issue(
+                                errors,
+                                "TIR-22",
+                                &format!("{}.type", instr_path),
+                                "does not match the conversion relation target type",
+                            );
+                        }
+                    }
+                }
+            }
+            "ok" | "err" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "value", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let Some(t) = t else { continue };
+                if t.get("kind").and_then(Value::as_str) != Some("result") {
+                    issue(
+                        errors,
+                        "TIR-22",
+                        &format!("{}.type", instr_path),
+                        format!("{} requires a Result type", kind),
+                    );
+                    continue;
+                }
+                let field = if kind == "ok" { "ok" } else { "error" };
+                get_value(
+                    instruction.get("value"),
+                    &format!("{}.value", instr_path),
+                    t.get(field),
+                    &value_types,
+                    errors,
+                );
+            }
+            "some" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "value", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let Some(t) = t else { continue };
+                if t.get("kind").and_then(Value::as_str) != Some("option") {
+                    issue(
+                        errors,
+                        "TIR-22",
+                        &format!("{}.type", instr_path),
+                        "some requires an Option type",
+                    );
+                    continue;
+                }
+                get_value(
+                    instruction.get("value"),
+                    &format!("{}.value", instr_path),
+                    t.get("element"),
+                    &value_types,
+                    errors,
+                );
+            }
+            "none" => {
+                if !check_keys(instruction, &["kind", "id", "type"], instr_path, errors) {
+                    continue;
+                }
+                if let Some(t) = t {
+                    if t.get("kind").and_then(Value::as_str) != Some("option") {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "none requires an Option type",
+                        );
+                    }
+                }
+            }
+            "capability_grant" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "capability", "boundary", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let capability = instruction.get("capability").and_then(Value::as_str);
+                match capability {
+                    Some(capability) if is_ident(capability) => {
+                        if !context.capabilities_by_name.contains_key(capability) {
+                            issue(
+                                errors,
+                                "TIR-22",
+                                &format!("{}.capability", instr_path),
+                                format!("unresolved capability declaration {:?}", capability),
+                            );
+                        }
+                    }
+                    _ => issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}.capability", instr_path),
+                        "expected identifier",
+                    ),
+                }
+                match instruction.get("boundary").and_then(Value::as_str) {
+                    Some(boundary) if is_ident(boundary) => {}
+                    _ => issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}.boundary", instr_path),
+                        "expected identifier",
+                    ),
+                }
+                if let Some(t) = t {
+                    let matches_capability = t.get("kind").and_then(Value::as_str)
+                        == Some("capability")
+                        && t.get("name").and_then(Value::as_str) == capability;
+                    if !matches_capability {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "capability_grant requires the matching capability type",
+                        );
+                    }
+                }
+            }
+            "capability_derive" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "parent", "capability", "rights", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let capability = instruction.get("capability").and_then(Value::as_str);
+                match capability {
+                    Some(capability) if is_ident(capability) => {
+                        if !context.capabilities_by_name.contains_key(capability) {
+                            issue(
+                                errors,
+                                "TIR-22",
+                                &format!("{}.capability", instr_path),
+                                format!("unresolved capability declaration {:?}", capability),
+                            );
+                        }
+                    }
+                    _ => issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}.capability", instr_path),
+                        "expected identifier",
+                    ),
+                }
+                match instruction.get("rights").and_then(Value::as_array) {
+                    None => issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}.rights", instr_path),
+                        "expected non-empty array",
+                    ),
+                    Some(rights) if rights.is_empty() => issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}.rights", instr_path),
+                        "expected non-empty array",
+                    ),
+                    Some(rights) => {
+                        let mut seen_rights: BTreeSet<String> = BTreeSet::new();
+                        for (index, right) in rights.iter().enumerate() {
+                            let rpath = format!("{}.rights[{}]", instr_path, index);
+                            let right = right.as_str();
+                            match right {
+                                Some(right) if CAPABILITY_RIGHTS.contains(&right) => {
+                                    if !seen_rights.insert(right.to_string()) {
+                                        issue(
+                                            errors,
+                                            "TIR-21",
+                                            &rpath,
+                                            format!("duplicate right {}", right),
+                                        );
+                                    }
+                                }
+                                _ => issue(
+                                    errors,
+                                    "TIR-21",
+                                    &rpath,
+                                    "value is not in the closed rights set",
+                                ),
+                            }
+                        }
+                    }
+                }
+                let parent_type = get_value(
+                    instruction.get("parent"),
+                    &format!("{}.parent", instr_path),
+                    None,
+                    &value_types,
+                    errors,
+                );
+                if let Some(parent_type) = parent_type {
+                    if parent_type.get("kind").and_then(Value::as_str) != Some("capability") {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.parent", instr_path),
+                            "capability_derive requires a capability parent value",
+                        );
+                    } else if parent_type.get("name").and_then(Value::as_str) != capability {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.capability", instr_path),
+                            "does not match the parent capability type",
+                        );
+                    }
+                }
+                if let Some(t) = t {
+                    let matches_capability = t.get("kind").and_then(Value::as_str)
+                        == Some("capability")
+                        && t.get("name").and_then(Value::as_str) == capability;
+                    if !matches_capability {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "capability_derive requires the matching capability type",
+                        );
+                    }
+                }
+            }
+            "capability_revoke" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "value", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let value_type = get_value(
+                    instruction.get("value"),
+                    &format!("{}.value", instr_path),
+                    None,
+                    &value_types,
+                    errors,
+                );
+                if let Some(value_type) = value_type {
+                    if value_type.get("kind").and_then(Value::as_str) != Some("capability") {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.value", instr_path),
+                            "capability_revoke requires a capability value",
+                        );
+                    }
+                }
+                if let Some(t) = t {
+                    if !types_equal(t, &unit_type) {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "capability_revoke yields unit",
+                        );
+                    }
+                }
+            }
+            "panic" => {
+                if !check_optional_keys(
+                    instruction,
+                    &[
+                        "kind",
+                        "id",
+                        "class",
+                        "operand",
+                        "termination",
+                        "runtime_check_id",
+                        "type",
+                    ],
+                    &["path_id"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let class = instruction.get("class").and_then(Value::as_str);
+                if !class
+                    .map(|class| PANIC_CLASSES.contains(&class))
+                    .unwrap_or(false)
+                {
+                    issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}.class", instr_path),
+                        "value is not in the closed set",
+                    );
+                }
+                get_value(
+                    instruction.get("operand"),
+                    &format!("{}.operand", instr_path),
+                    None,
+                    &value_types,
+                    errors,
+                );
+                let termination_value = instruction.get("termination").and_then(Value::as_str);
+                match termination_value {
+                    Some(termination) if TERMINATION_BEHAVIORS.contains(&termination) => {
+                        if termination != context.termination {
+                            issue(
+                                errors,
+                                "TIR-22",
+                                &format!("{}.termination", instr_path),
+                                "does not match the module termination clause",
+                            );
+                        }
+                    }
+                    _ => issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}.termination", instr_path),
+                        "value is not in the closed set",
+                    ),
+                }
+                let check_id = instruction.get("runtime_check_id").and_then(Value::as_str);
+                match check_id {
+                    Some(check_id) if is_check_id(check_id) => {
+                        let cpath = format!("{}.runtime_check_id", instr_path);
+                        match context.runtime_checks.get(check_id) {
+                            None => issue(
+                                errors,
+                                "TIR-22",
+                                &cpath,
+                                format!("unresolved runtime check {}", check_id),
+                            ),
+                            Some(entry) => {
+                                let attributed = entry
+                                    .get("program_point")
+                                    .and_then(|point| point.get("function"))
+                                    .and_then(Value::as_str);
+                                if attributed != Some(function_id) {
+                                    issue(
+                                        errors,
+                                        "TIR-22",
+                                        &cpath,
+                                        format!(
+                                            "runtime check {} is not attributed to function {}",
+                                            check_id, function_id
+                                        ),
+                                    );
+                                } else if !runtime_check_ids_raw.iter().any(|id| id == check_id) {
+                                    issue(
+                                        errors,
+                                        "TIR-22",
+                                        &cpath,
+                                        format!(
+                                            "runtime check {} is not listed in the function runtime_check_ids",
+                                            check_id
+                                        ),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                    _ => issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}.runtime_check_id", instr_path),
+                        "expected rc.<function>.<block>.<ordinal>",
+                    ),
+                }
+                if let Some(t) = t {
+                    if !types_equal(t, &unit_type) {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "panic yields unit",
+                        );
+                    }
+                }
+                if instruction.as_object().unwrap().contains_key("path_id") {
+                    register_path_id(
+                        &mut path_ids,
+                        instruction.get("path_id"),
+                        instr_path,
+                        errors,
+                    );
+                }
+            }
             _ => {}
         }
     }
 
     // generic param binding rule for function types
-    for value_type in value_types.values() {
+    let allowed_capabilities: BTreeSet<String> =
+        context.capabilities_by_name.keys().cloned().collect();
+    for (value_id, value_type) in &value_types {
         let mut used = BTreeSet::new();
         collect_param_names(value_type, &mut used);
         for name in used.difference(&generic_param_names) {
@@ -4494,6 +6420,54 @@ fn validate_function(
                 "TIR-22",
                 &path,
                 format!("type references undeclared generic parameter {}", name),
+            );
+        }
+        check_lifetimes(
+            value_type,
+            &allowed_lifetimes,
+            &format!("{}[{}]", path, value_id),
+            errors,
+        );
+        let mut used_caps = BTreeSet::new();
+        collect_capability_type_names(value_type, &mut used_caps);
+        for name in used_caps.difference(&allowed_capabilities) {
+            issue(
+                errors,
+                "TIR-22",
+                &path,
+                format!(
+                    "capability type references unresolved capability declaration {}",
+                    name
+                ),
+            );
+        }
+    }
+    if let Some((params, result)) = signature {
+        let params_value = Value::Array(params.clone());
+        check_lifetimes(
+            &params_value,
+            &allowed_lifetimes,
+            &format!("{}.signature.params", path),
+            errors,
+        );
+        check_lifetimes(
+            result,
+            &allowed_lifetimes,
+            &format!("{}.signature.result", path),
+            errors,
+        );
+        let mut sig_caps = BTreeSet::new();
+        collect_capability_type_names(&params_value, &mut sig_caps);
+        collect_capability_type_names(result, &mut sig_caps);
+        for name in sig_caps.difference(&allowed_capabilities) {
+            issue(
+                errors,
+                "TIR-22",
+                &path,
+                format!(
+                    "capability type references unresolved capability declaration {}",
+                    name
+                ),
             );
         }
     }
@@ -4530,7 +6504,6 @@ fn validate_function(
         ),
     }
 
-    let expected_result = signature.map(|(_, result)| result);
     for (block_path, block) in &block_records {
         let Some(terminator) = block.get("terminator") else {
             continue;
@@ -4695,7 +6668,7 @@ fn validate_function(
                         "record" => &["pattern_kind", "record_name", "fields", "target", "args"],
                         _ => &["pattern_kind", "value", "target", "args"],
                     };
-                    if !check_keys(arm, expected_keys, &apath, errors) {
+                    if !check_optional_keys(arm, expected_keys, &["failure_path"], &apath, errors) {
                         continue;
                     }
                     check_edge(
@@ -4706,6 +6679,75 @@ fn validate_function(
                         &block_params,
                         errors,
                     );
+                    if let Some(failure_path) = arm.get("failure_path") {
+                        let fpath = format!("{}.failure_path", apath);
+                        if check_optional_keys(
+                            failure_path,
+                            &["path_id", "category", "exit_kind"],
+                            &["node", "conversion_relation_id"],
+                            &fpath,
+                            errors,
+                        ) {
+                            register_path_id(
+                                &mut path_ids,
+                                failure_path.get("path_id"),
+                                &fpath,
+                                errors,
+                            );
+                            let category = failure_path.get("category").and_then(Value::as_str);
+                            if !category
+                                .map(|category| FAILURE_PATH_CATEGORIES.contains(&category))
+                                .unwrap_or(false)
+                            {
+                                issue(
+                                    errors,
+                                    "TIR-21",
+                                    &format!("{}.category", fpath),
+                                    "value is not in the closed set",
+                                );
+                            }
+                            let exit_kind = failure_path.get("exit_kind").and_then(Value::as_str);
+                            if !exit_kind
+                                .map(|kind| FAILURE_PATH_EXIT_KINDS.contains(&kind))
+                                .unwrap_or(false)
+                            {
+                                issue(
+                                    errors,
+                                    "TIR-21",
+                                    &format!("{}.exit_kind", fpath),
+                                    "value is not in the closed set",
+                                );
+                            }
+                            if let Some(node) = failure_path.get("node") {
+                                get_value(
+                                    Some(node),
+                                    &format!("{}.node", fpath),
+                                    None,
+                                    &value_types,
+                                    errors,
+                                );
+                            }
+                            if failure_path
+                                .as_object()
+                                .unwrap()
+                                .contains_key("conversion_relation_id")
+                            {
+                                check_relation(
+                                    failure_path.get("conversion_relation_id"),
+                                    &fpath,
+                                    context,
+                                    errors,
+                                );
+                            } else if exit_kind == Some("return_error") {
+                                issue(
+                                    errors,
+                                    "TIR-22",
+                                    &format!("{}.conversion_relation_id", fpath),
+                                    "required for a return_error failure path",
+                                );
+                            }
+                        }
+                    }
                     match pattern_kind {
                         "variant" => {
                             let Some(scrutinee_type) = scrutinee_type.as_ref() else {

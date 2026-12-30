@@ -6,7 +6,7 @@ use std::path::Path;
 
 use themis_verify::{compare_bytes, DifferentialRecord};
 
-const POSITIVE: [&str; 36] = [
+const POSITIVE: [&str; 44] = [
     "TIR-01.json",
     "TIR-02.json",
     "TIR-03.json",
@@ -43,9 +43,17 @@ const POSITIVE: [&str; 36] = [
     "TIR-34.json",
     "TIR-35.json",
     "TIR-36.json",
+    "TIR-37.json",
+    "TIR-38.json",
+    "TIR-39.json",
+    "TIR-40.json",
+    "TIR-41.json",
+    "TIR-42.json",
+    "TIR-43.json",
+    "TIR-44.json",
 ];
 
-const NEGATIVE: [(&str, &str); 24] = [
+const NEGATIVE: [(&str, &str); 28] = [
     ("TIR-N01.json", "TIR-21"),
     ("TIR-N02.json", "TIR-18"),
     ("TIR-N03.json", "TIR-20"),
@@ -70,6 +78,10 @@ const NEGATIVE: [(&str, &str); 24] = [
     ("TIR-N22.json", "TIR-21"),
     ("TIR-N23.json", "TIR-21"),
     ("TIR-N24.json", "TIR-21"),
+    ("TIR-N25.json", "TIR-21"),
+    ("TIR-N26.json", "TIR-21"),
+    ("TIR-N27.json", "TIR-21"),
+    ("TIR-N28.json", "TIR-21"),
 ];
 
 fn main() {

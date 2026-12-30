@@ -1,7 +1,7 @@
 //! Independent TIR verifier for the declared V1 fragment.
 //!
 //! Uses the canonical TIR decoder/TCB functions (`parse_json_strict`,
-//! `canonical_json`, `Value`) and its own copy of the v0.0.5 closed-world
+//! `canonical_json`, `Value`) and its own copy of the v0.0.6 closed-world
 //! structural rules (`schema`); it never calls the compiler validator
 //! `themis_tir::validate_document`.
 
