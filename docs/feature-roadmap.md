@@ -5,7 +5,7 @@
 
 This page describes the capabilities of Themis Lang in plain language and names the specification or decision record that states each one. It is non-normative. Where this page and a normative specification differ, the specification governs ([Documentation Index](../spec/documentation-index.md) §0 and §5).
 
-The Stage A lexer, parser and type checker are implemented under `compiler/crates/`; there is no backend and no complete virtual machine or runtime yet. A capability marked **Specified (V1)** has normative text and, where an open decision governed it, a DECIDED decision record. The mark describes specification state, not running software.
+The Stage A lexer, parser, type checker and TIR (Themis Intermediate Representation) round trip are implemented under `compiler/crates/`, and the TIR schema companion artifact is published under [`spec/tir/`](../spec/tir/themis-tir-schema.md) at schema version 0.0.5; there is no backend and no complete virtual machine or runtime yet. A capability marked **Specified (V1)** has normative text and, where an open decision governed it, a DECIDED decision record. The mark describes specification state, not running software.
 
 ## Status values
 

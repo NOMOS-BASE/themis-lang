@@ -5,7 +5,7 @@
 
 This page is the public technical roadmap of the V1 implementation program. It summarizes the stage gates, the Stage A work package status, the decision gates and the planning documents that own them. It is non-normative and it changes no status. Where this page and the [build plan](plan/build-plan.md) or a normative specification differ, the owning document governs ([Documentation Index](../spec/documentation-index.md) §0 and §5).
 
-No stage gate has passed. The [build plan](plan/build-plan.md) declares no stage complete. Three Stage A work packages (WP-02, WP-03 and WP-04) are complete with tracked evidence at this commit, WP-05 and WP-06 are not complete, and GATE-03 stays `Not passed` (see [Work package status](#work-package-status)). The program is completion-driven: a stage completes when its gate passes with its conformance record attached. No calendar date is a completion criterion ([Architecture §19](../spec/architecture/themis-architecture-spec.md); [Documentation Index §8](../spec/documentation-index.md)).
+No stage gate has passed. The [build plan](plan/build-plan.md) declares no stage complete. Four Stage A work packages (WP-02, WP-03, WP-04 and WP-05) are complete with tracked evidence at this commit, WP-06 is not complete, and GATE-03 stays `Not passed` (see [Work package status](#work-package-status)). The program is completion-driven: a stage completes when its gate passes with its conformance record attached. No calendar date is a completion criterion ([Architecture §19](../spec/architecture/themis-architecture-spec.md); [Documentation Index §8](../spec/documentation-index.md)).
 
 ## Stage gates
 
@@ -36,11 +36,11 @@ The status of a work package is read from its deliverables and exit criteria in 
 |---|---|---|---|
 | WP-02 | Stage A | Complete | V1 grammar artifact under [`spec/grammar/`](../spec/grammar/themis-grammar-v1.md) and the grammar conformance suites in [`tests/grammar/`](../tests/grammar/RESULTS.md) (`ALL 5 SUITES PASS`, 30 December 2026). |
 | WP-03 | Stage A | Complete | Lexer, parser and canonical formatter in `compiler/crates/lexer/` and `compiler/crates/parser/`; the grammar suites in [`tests/grammar/RESULTS.md`](../tests/grammar/RESULTS.md) replay determinism, round trip and canonical form. |
-| WP-04 | Stage A | Complete | Type checker in `compiler/crates/typeck/`; the type conformance suites in [`tests/type/`](../tests/type/RESULTS.md) (`ALL 99 FIXTURES PASS`, 30 December 2026). |
-| WP-05 | Stage A | Not complete | TIR schema companion artifact published under [`spec/tir/`](../spec/tir/themis-tir-schema.md) at schema version 0.0.5 and canonical form version 0.0.5 (fixtures TIR-01 to TIR-36, negative TIR-N01 to TIR-N24); the work package is not recorded complete. |
-| WP-06 | Stage A | Not complete | Diagnostics schema and code registry published under [`spec/diagnostics/`](../spec/diagnostics/themis-diagnostics-registry.md); the work package is not recorded complete. |
+| WP-04 | Stage A | Complete | Type checker in `compiler/crates/typeck/`; the type conformance suites in [`tests/type/`](../tests/type/RESULTS.md) (`ALL 100 FIXTURES PASS`, 30 December 2026). |
+| WP-05 | Stage A | Complete | TIR schema companion artifact under [`spec/tir/`](../spec/tir/themis-tir-schema.md) at schema version 0.0.5 and canonical form version 0.0.5 (fixtures TIR-01 to TIR-36, negative TIR-N01 to TIR-N24, verified by `scripts/tir_ref.py verify-dir`: 36 verified, 24 negative rejected, 0 failures); the TIR crates `compiler/crates/tir/`, `compiler/crates/tir-check/` and `compiler/crates/tir-lower/`; the TIR conformance suite in [`tests/tir/RESULTS.md`](../tests/tir/RESULTS.md) (`ALL 46 FIXTURES PASS`: 28 roundtrip, 2 unsupported, 16 negative; 30 December 2026). |
+| WP-06 | Stage A | Not complete | Diagnostics schema and code registry published under [`spec/diagnostics/`](../spec/diagnostics/themis-diagnostics-registry.md) (`spec/diagnostics/registry.json`, version 0.0.1, 52 codes). Missing deliverables: golden snapshots keyed by stable code, runtime-check diagnostic record shape, and the LSP and SARIF adapters. |
 
-GATE-03 is the gate of WP-02, WP-03, WP-04, WP-05 and WP-06 together, so it stays `Not passed` while WP-05 and WP-06 are not complete. No stage gate has passed.
+GATE-03 is the gate of WP-02, WP-03, WP-04, WP-05 and WP-06 together, so it stays `Not passed` while WP-06 is not complete. No stage gate has passed.
 
 ## Decision gates
 
