@@ -6,7 +6,7 @@ use themis_parser::{
 
 use crate::check::{Checker, Genv, LocalKind};
 use crate::diag;
-use crate::resolve::ValueDef;
+use crate::resolve::{Lookup, ValueDef};
 use crate::ty::Ty;
 
 impl Checker {
@@ -20,10 +20,10 @@ impl Checker {
                 },
                 _ => continue,
             };
-            if self.value_owner.get(&c.name.name) != Some(&item_idx) {
+            if self.local().value_owner.get(&c.name.name) != Some(&item_idx) {
                 continue;
             }
-            let t = match self.values.get(&c.name.name) {
+            let t = match self.local().values.get(&c.name.name) {
                 Some(ValueDef::Const { ty, .. }) => ty.clone(),
                 _ => Ty::Error,
             };
@@ -55,10 +55,10 @@ impl Checker {
                 },
                 _ => continue,
             };
-            if self.value_owner.get(&f.name.name) != Some(&item_idx) {
+            if self.local().value_owner.get(&f.name.name) != Some(&item_idx) {
                 continue;
             }
-            let info = match self.values.get(&f.name.name) {
+            let info = match self.local().values.get(&f.name.name) {
                 Some(ValueDef::Fn(info)) => info.clone(),
                 _ => continue,
             };
@@ -152,9 +152,9 @@ impl Checker {
         let mut ty = if let Some(b) = self.lookup_local(&first.name) {
             b.ty
         } else {
-            match self.values.get(&first.name).cloned() {
-                Some(ValueDef::Const { ty, .. }) => ty,
-                Some(v) => {
+            match self.lookup_value(&first.name, &first.span) {
+                Lookup::Found(ValueDef::Const { ty, .. }) => ty,
+                Lookup::Found(v) => {
                     let kind = Checker::value_kind_name(&v);
                     self.emit_one(
                         diag::C_MISMATCH,
@@ -166,7 +166,8 @@ impl Checker {
                     );
                     return None;
                 }
-                None => {
+                Lookup::Ambiguous => return None,
+                Lookup::Missing => {
                     self.emit_one(
                         diag::C_UNKNOWN_NAME,
                         &first.span,
@@ -203,8 +204,8 @@ impl Checker {
             }
             b.ty
         } else {
-            match self.values.get(&first.name).cloned() {
-                Some(ValueDef::Const { ty, span }) => {
+            match self.lookup_value(&first.name, &first.span) {
+                Lookup::Found(ValueDef::Const { ty, span }) => {
                     self.emit(
                         diag::C_IMMUTABLE_ASSIGN,
                         &first.span,
@@ -215,7 +216,7 @@ impl Checker {
                     );
                     ty
                 }
-                Some(v) => {
+                Lookup::Found(v) => {
                     let kind = Checker::value_kind_name(&v);
                     self.emit(
                         diag::C_IMMUTABLE_ASSIGN,
@@ -227,7 +228,8 @@ impl Checker {
                     );
                     Ty::Error
                 }
-                None => {
+                Lookup::Ambiguous => return None,
+                Lookup::Missing => {
                     self.emit(
                         diag::C_UNKNOWN_NAME,
                         &first.span,
@@ -262,9 +264,9 @@ impl Checker {
                 if self.lookup_local(&id.name).is_some() {
                     return false;
                 }
-                match self.values.get(&id.name) {
-                    Some(ValueDef::Const { .. }) => true,
-                    Some(ValueDef::Variant { payload, .. }) if payload.is_empty() => true,
+                match self.lookup_value(&id.name, &id.span) {
+                    Lookup::Found(ValueDef::Const { .. }) => true,
+                    Lookup::Found(ValueDef::Variant { payload, .. }) if payload.is_empty() => true,
                     _ => false,
                 }
             }
@@ -299,14 +301,13 @@ impl Checker {
                 self.is_constant_expr(&scrutinee) && bodies.iter().all(|b| self.is_constant_expr(b))
             }
             ExprKind::Call { callee, args } => {
-                let is_payload_variant = matches!(
-                    &callee.kind,
-                    ExprKind::Ident(id)
-                        if matches!(
-                            self.values.get(&id.name),
-                            Some(ValueDef::Variant { payload, .. }) if !payload.is_empty()
-                        )
-                );
+                let is_payload_variant = match &callee.kind {
+                    ExprKind::Ident(id) => matches!(
+                        self.lookup_value(&id.name, &id.span),
+                        Lookup::Found(ValueDef::Variant { payload, .. }) if !payload.is_empty()
+                    ),
+                    _ => false,
+                };
                 let args = args.clone();
                 is_payload_variant && args.iter().all(|a| self.is_constant_expr(a))
             }

@@ -4,7 +4,7 @@ use themis_parser::{Arm, BinOp, Expr, ExprKind, Ident, Place, Span};
 
 use crate::check::Checker;
 use crate::diag;
-use crate::resolve::ValueDef;
+use crate::resolve::{Lookup, ValueDef};
 use crate::ty::{type_text, Prim, Ty};
 
 impl Checker {
@@ -181,9 +181,9 @@ impl Checker {
         if let Some(b) = self.lookup_local(&id.name) {
             return b.ty;
         }
-        match self.values.get(&id.name).cloned() {
-            Some(ValueDef::Const { ty, .. }) => ty,
-            Some(ValueDef::Capability { .. }) => {
+        match self.lookup_value(&id.name, &id.span) {
+            Lookup::Found(ValueDef::Const { ty, .. }) => ty,
+            Lookup::Found(ValueDef::Capability { .. }) => {
                 self.emit_one(
                     diag::C_UNKNOWN_NAME,
                     &id.span,
@@ -194,11 +194,11 @@ impl Checker {
                 );
                 Ty::Error
             }
-            Some(ValueDef::Fn(info)) => Ty::Fn {
+            Lookup::Found(ValueDef::Fn(info)) => Ty::Fn {
                 params: info.params,
                 ret: Box::new(info.ret),
             },
-            Some(ValueDef::Variant {
+            Lookup::Found(ValueDef::Variant {
                 enum_name,
                 enum_generic_params,
                 payload,
@@ -229,7 +229,8 @@ impl Checker {
                     }
                 }
             }
-            None => {
+            Lookup::Ambiguous => Ty::Error,
+            Lookup::Missing => {
                 self.emit_one(
                     diag::C_UNKNOWN_NAME,
                     &id.span,
@@ -477,8 +478,14 @@ impl Checker {
     }
 
     fn check_dispatch(&mut self, name: &Ident, args: &[Expr], span: &Span) -> Ty {
-        match self.values.get(&name.name).cloned() {
-            Some(ValueDef::Fn(info)) => self.check_named_call(&info, args, span),
+        match self.lookup_value(&name.name, &name.span) {
+            Lookup::Found(ValueDef::Fn(info)) => self.check_named_call(&info, args, span),
+            Lookup::Ambiguous => {
+                for a in args {
+                    self.check_expr(a, None, diag::C_MISMATCH);
+                }
+                Ty::Error
+            }
             _ => {
                 self.emit_one(
                     diag::C_UNKNOWN_NAME,

@@ -2,6 +2,8 @@
 
 #![allow(dead_code)]
 
+use std::collections::HashMap;
+
 use themis_parser::{Effects, FieldDecl, Span, TraitSig, Type, Variant};
 
 use crate::ty::Ty;
@@ -12,6 +14,7 @@ pub(crate) struct EffectSet(pub Vec<String>);
 pub(crate) struct GenericParamInfo {
     pub name: String,
     pub bound: Option<String>,
+    pub bound_span: Option<Span>,
     pub span: Span,
 }
 
@@ -84,6 +87,25 @@ pub(crate) enum TypeDef {
     Record(RecordDef),
     Enum(EnumDef),
     Trait(TraitDef),
+}
+
+#[derive(Debug, Default, Clone)]
+pub(crate) struct ModuleNs {
+    pub module_id: String,
+    pub generation_id: String,
+    pub module_name: String,
+    pub types: HashMap<String, TypeDef>,
+    pub values: HashMap<String, ValueDef>,
+    pub type_spans: HashMap<String, Span>,
+    pub value_spans: HashMap<String, Span>,
+    pub type_owner: HashMap<String, usize>,
+    pub value_owner: HashMap<String, usize>,
+}
+
+pub(crate) enum Lookup<T> {
+    Found(T),
+    Missing,
+    Ambiguous,
 }
 
 pub(crate) fn effects_to_vec(effects: &Effects) -> Vec<String> {

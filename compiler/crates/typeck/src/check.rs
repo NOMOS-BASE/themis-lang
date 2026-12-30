@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
-use std::collections::HashMap;
-
 use themis_parser::{Diagnostic, Ident, Module, Span};
 
+use crate::coherence::ImplEntry;
 use crate::diag;
 use crate::infer::{Infer, UnifyError};
-use crate::resolve::{TypeDef, ValueDef};
+use crate::resolve::{Lookup, ModuleNs, TypeDef, ValueDef};
 use crate::ty::{type_text, Ty};
+use crate::ImplSelectionEntry;
 
 #[derive(Debug, Clone)]
 pub(crate) struct LocalBinding {
@@ -68,12 +68,10 @@ impl Genv {
 }
 
 pub(crate) struct Checker {
-    pub types: HashMap<String, TypeDef>,
-    pub values: HashMap<String, ValueDef>,
-    pub type_spans: HashMap<String, Span>,
-    pub value_spans: HashMap<String, Span>,
-    pub type_owner: HashMap<String, usize>,
-    pub value_owner: HashMap<String, usize>,
+    pub ns: Vec<ModuleNs>,
+    pub module_idx: usize,
+    pub impls: Vec<ImplEntry>,
+    pub selection: Vec<ImplSelectionEntry>,
     pub diags: Vec<Diagnostic>,
     pub infer: Infer,
     pub scopes: Vec<Vec<(String, LocalBinding)>>,
@@ -82,38 +80,186 @@ pub(crate) struct Checker {
     pub current_genv: Genv,
 }
 
-pub(crate) fn check_module_impl(module: &Module) -> crate::CheckResult {
-    let mut checker = Checker::new(module);
-    checker.collect_names(module);
-    checker.resolve_signatures(module);
-    checker.check_impls(module);
-    checker.check_consts(module);
-    checker.check_fn_bodies(module);
-    crate::finalize(
-        checker.diags,
-        vec![crate::ModuleInfo {
+pub(crate) fn check_build_impl(input: &[(String, Module)]) -> crate::CheckResult {
+    let mut modules: Vec<(String, Module)> = input.to_vec();
+    modules.sort_by(|left, right| {
+        (
+            themis_parser::string_literal_value(&left.1.id.name),
+            &left.1.generation.name,
+            &left.1.name.name,
+            &left.0,
+        )
+            .cmp(&(
+                themis_parser::string_literal_value(&right.1.id.name),
+                &right.1.generation.name,
+                &right.1.name.name,
+                &right.0,
+            ))
+    });
+    let module_infos: Vec<crate::ModuleInfo> = modules
+        .iter()
+        .map(|(_, module)| crate::ModuleInfo {
             generation_id: module.generation.name.clone(),
             module_id: themis_parser::string_literal_value(&module.id.name),
             module_name: module.name.name.clone(),
-        }],
-    )
+        })
+        .collect();
+    let mut checker = Checker::new(&modules);
+    let count = modules.len();
+
+    // Known limitation: a cross-module reference to a record placeholder that
+    // is not yet resolved expands from its AST in the referring module's
+    // namespace (V1 has no import/use; no deeper fix).
+    for index in 0..count {
+        checker.begin_module(index);
+        checker.collect_names(&modules[index].1);
+    }
+    for index in 0..count {
+        checker.begin_module(index);
+        checker.resolve_definition_signatures(&modules[index].1);
+    }
+    for index in 0..count {
+        checker.begin_module(index);
+        checker.resolve_value_signatures(&modules[index].1);
+    }
+    for index in 0..count {
+        checker.begin_module(index);
+        checker.check_impls(&modules[index].1);
+    }
+    crate::coherence::check_static_coherence(
+        &checker.impls,
+        &mut checker.diags,
+        &mut checker.selection,
+    );
+    for index in 0..count {
+        checker.begin_module(index);
+        checker.check_consts(&modules[index].1);
+    }
+    for index in 0..count {
+        checker.begin_module(index);
+        checker.check_fn_bodies(&modules[index].1);
+    }
+    crate::finalize(checker.diags, module_infos, checker.selection)
 }
 
 impl Checker {
-    pub(crate) fn new(_module: &Module) -> Checker {
+    pub(crate) fn new(modules: &[(String, Module)]) -> Checker {
+        let ns: Vec<ModuleNs> = modules
+            .iter()
+            .map(|(_, module)| ModuleNs {
+                module_id: themis_parser::string_literal_value(&module.id.name),
+                generation_id: module.generation.name.clone(),
+                module_name: module.name.name.clone(),
+                ..ModuleNs::default()
+            })
+            .collect();
         Checker {
-            types: HashMap::new(),
-            values: HashMap::new(),
-            type_spans: HashMap::new(),
-            value_spans: HashMap::new(),
-            type_owner: HashMap::new(),
-            value_owner: HashMap::new(),
+            ns,
+            module_idx: 0,
+            impls: Vec::new(),
+            selection: Vec::new(),
             diags: Vec::new(),
             infer: Infer::new(),
             scopes: Vec::new(),
             return_ty: None,
             expanding_records: Vec::new(),
             current_genv: Genv::default(),
+        }
+    }
+
+    fn begin_module(&mut self, index: usize) {
+        self.module_idx = index;
+        self.scopes.clear();
+        self.return_ty = None;
+        self.expanding_records.clear();
+        self.current_genv = Genv::default();
+    }
+
+    pub(crate) fn local(&self) -> &ModuleNs {
+        &self.ns[self.module_idx]
+    }
+
+    pub(crate) fn local_mut(&mut self) -> &mut ModuleNs {
+        &mut self.ns[self.module_idx]
+    }
+
+    pub(crate) fn lookup_type(&mut self, name: &str, span: &Span) -> Lookup<TypeDef> {
+        if let Some(def) = self.local().types.get(name) {
+            return Lookup::Found(def.clone());
+        }
+        let candidates: Vec<(usize, Span)> = self
+            .ns
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| *index != self.module_idx)
+            .filter_map(|(index, ns)| {
+                ns.type_spans
+                    .get(name)
+                    .map(|decl_span| (index, decl_span.clone()))
+            })
+            .collect();
+        match candidates.len() {
+            0 => Lookup::Missing,
+            1 => match self.ns[candidates[0].0].types.get(name) {
+                Some(def) => Lookup::Found(def.clone()),
+                None => Lookup::Missing,
+            },
+            _ => {
+                let related: Vec<Span> = candidates.iter().map(|(_, span)| span.clone()).collect();
+                self.emit_in(
+                    "type",
+                    diag::C_DUPLICATE_DECL,
+                    span,
+                    vec!["unique type declaration visible to the build".to_string()],
+                    name.to_string(),
+                    vec![
+                        "name is declared in more than one module of the build; V1 has no import/use to disambiguate"
+                            .to_string(),
+                    ],
+                    related,
+                );
+                Lookup::Ambiguous
+            }
+        }
+    }
+
+    pub(crate) fn lookup_value(&mut self, name: &str, span: &Span) -> Lookup<ValueDef> {
+        if let Some(def) = self.local().values.get(name) {
+            return Lookup::Found(def.clone());
+        }
+        let candidates: Vec<(usize, Span)> = self
+            .ns
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| *index != self.module_idx)
+            .filter_map(|(index, ns)| {
+                ns.value_spans
+                    .get(name)
+                    .map(|decl_span| (index, decl_span.clone()))
+            })
+            .collect();
+        match candidates.len() {
+            0 => Lookup::Missing,
+            1 => match self.ns[candidates[0].0].values.get(name) {
+                Some(def) => Lookup::Found(def.clone()),
+                None => Lookup::Missing,
+            },
+            _ => {
+                let related: Vec<Span> = candidates.iter().map(|(_, span)| span.clone()).collect();
+                self.emit_in(
+                    "type",
+                    diag::C_DUPLICATE_DECL,
+                    span,
+                    vec!["unique value declaration visible to the build".to_string()],
+                    name.to_string(),
+                    vec![
+                        "name is declared in more than one module of the build; V1 has no import/use to disambiguate"
+                            .to_string(),
+                    ],
+                    related,
+                );
+                Lookup::Ambiguous
+            }
         }
     }
 
@@ -126,8 +272,23 @@ impl Checker {
         constraints: Vec<String>,
         related: Vec<Span>,
     ) {
-        self.diags.push(diag::make(
+        self.emit_in("type", code, span, expected, actual, constraints, related);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn emit_in(
+        &mut self,
+        category: &str,
+        code: &str,
+        span: &Span,
+        expected: Vec<String>,
+        actual: String,
+        constraints: Vec<String>,
+        related: Vec<Span>,
+    ) {
+        self.diags.push(diag::make_in(
             code,
+            category,
             span,
             expected,
             actual,

@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 #![forbid(unsafe_code)]
 
-//! Type checker for THEMIS V1 (Stage A / WP-04 part 1).
+//! Type checker for THEMIS V1 (Stage A / WP-04).
 
 use std::collections::BTreeSet;
 
-use themis_parser::Diagnostic;
+use themis_parser::{Diagnostic, Module};
 
 mod call;
 mod check;
+pub mod coherence;
 mod diag;
 mod expr;
 mod infer;
@@ -23,8 +24,11 @@ mod tyresolve;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_coherence;
+#[cfg(test)]
 mod tests_positive;
 
+pub use coherence::{check_generation_coherence, ImplHead};
 pub use json::document_json;
 pub use ty::{type_text, Prim, Ty};
 
@@ -36,37 +40,90 @@ pub struct ModuleInfo {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImplSelectionEntry {
+    pub for_type: String,
+    pub generation_id: String,
+    pub impl_id: String,
+    pub module_id: String,
+    pub trait_name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckResult {
     pub ok: bool,
     pub diagnostics: Vec<Diagnostic>,
     pub diagnostic_codes: Vec<String>,
     pub modules: Vec<ModuleInfo>,
+    pub impl_selection: Vec<ImplSelectionEntry>,
+}
+
+pub fn check_build(modules: &[(String, Module)]) -> CheckResult {
+    check::check_build_impl(modules)
+}
+
+pub fn check_sources(sources: &[(String, String)]) -> CheckResult {
+    let mut diagnostics: Vec<Diagnostic> = Vec::new();
+    let mut parsed_pairs: Vec<(String, Module)> = Vec::new();
+    let mut failed = false;
+    for (file, source) in sources.iter() {
+        let parsed = themis_parser::parse_module(source.as_bytes(), file);
+        diagnostics.extend(parsed.diagnostics.iter().cloned());
+        match parsed.module {
+            Some(module) if parsed.ok && parsed.diagnostics.is_empty() => {
+                parsed_pairs.push((file.clone(), module));
+            }
+            _ => failed = true,
+        }
+    }
+    if failed || !diagnostics.is_empty() {
+        return finalize(diagnostics, Vec::new(), Vec::new());
+    }
+    check_build(&parsed_pairs)
 }
 
 pub fn check_source(file: &str, source: &str) -> CheckResult {
-    let parsed = themis_parser::parse_module(source.as_bytes(), file);
-    if !parsed.ok {
-        return finalize(parsed.diagnostics, Vec::new());
-    }
-    match parsed.module {
-        Some(module) => check_module(&module),
-        None => finalize(parsed.diagnostics, Vec::new()),
-    }
+    check_sources(&[(file.to_string(), source.to_string())])
 }
 
-pub fn check_module(module: &themis_parser::Module) -> CheckResult {
-    check::check_module_impl(module)
+pub fn check_module(module: &Module) -> CheckResult {
+    check_build(&[(String::new(), module.clone())])
 }
 
-pub(crate) fn finalize(mut diagnostics: Vec<Diagnostic>, modules: Vec<ModuleInfo>) -> CheckResult {
+pub(crate) fn finalize(
+    mut diagnostics: Vec<Diagnostic>,
+    mut modules: Vec<ModuleInfo>,
+    mut impl_selection: Vec<ImplSelectionEntry>,
+) -> CheckResult {
     diagnostics.sort_by(|left, right| {
-        (left.span.start_byte, left.span.end_byte, &left.code).cmp(&(
-            right.span.start_byte,
-            right.span.end_byte,
-            &right.code,
-        ))
+        (
+            &left.span.file,
+            left.span.start_byte,
+            left.span.end_byte,
+            &left.code,
+        )
+            .cmp(&(
+                &right.span.file,
+                right.span.start_byte,
+                right.span.end_byte,
+                &right.code,
+            ))
     });
     diagnostics.dedup();
+    modules.sort_by(|left, right| {
+        (&left.module_id, &left.generation_id, &left.module_name).cmp(&(
+            &right.module_id,
+            &right.generation_id,
+            &right.module_name,
+        ))
+    });
+    impl_selection.sort_by(|left, right| {
+        (&left.trait_name, &left.for_type, &left.impl_id).cmp(&(
+            &right.trait_name,
+            &right.for_type,
+            &right.impl_id,
+        ))
+    });
+    impl_selection.dedup();
     let codes: BTreeSet<String> = diagnostics
         .iter()
         .map(|diagnostic| diagnostic.code.clone())
@@ -76,5 +133,6 @@ pub(crate) fn finalize(mut diagnostics: Vec<Diagnostic>, modules: Vec<ModuleInfo
         diagnostic_codes: codes.into_iter().collect(),
         diagnostics,
         modules,
+        impl_selection,
     }
 }

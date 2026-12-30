@@ -2,7 +2,7 @@
 
 use crate::check::{Checker, Genv};
 use crate::diag::*;
-use crate::resolve::TypeDef;
+use crate::resolve::{Lookup, TypeDef};
 use crate::ty::{Prim, Ty};
 use themis_parser::{GenericParam, Type};
 
@@ -23,12 +23,17 @@ impl Checker {
                 );
             }
             if let Some(bound) = &param.bound {
-                let ok = matches!(self.types.get(&bound.name), Some(TypeDef::Trait(_)));
+                let ok = match self.lookup_type(&bound.name, &bound.span) {
+                    Lookup::Found(TypeDef::Trait(_)) => true,
+                    // Ambiguous already reported TYP-DUPLICATE-DECL by lookup_type.
+                    Lookup::Ambiguous => true,
+                    Lookup::Found(_) | Lookup::Missing => false,
+                };
                 if !ok {
                     self.emit_one(
                         C_TRAIT_BOUND_NOT_SATISFIED,
                         &bound.span,
-                        vec!["trait name declared in this module".to_string()],
+                        vec!["trait name declared in the build".to_string()],
                         bound.name.clone(),
                         "generic parameter bound must name a trait; V1 has no value or const generic parameters",
                         vec![],
@@ -70,16 +75,20 @@ impl Checker {
                         .cloned()
                         .unwrap_or_else(|| Ty::Param(name.name.clone()));
                 }
-                let Some(def) = self.types.get(&name.name).cloned() else {
-                    self.emit_one(
-                        C_UNKNOWN_TYPE,
-                        &name.span,
-                        vec!["declared type name".to_string()],
-                        name.name.clone(),
-                        "type name must be a declared record, enum, trait or in-scope generic parameter",
-                        vec![],
-                    );
-                    return Ty::Error;
+                let def = match self.lookup_type(&name.name, &name.span) {
+                    Lookup::Found(def) => def,
+                    Lookup::Missing => {
+                        self.emit_one(
+                            C_UNKNOWN_TYPE,
+                            &name.span,
+                            vec!["declared type name".to_string()],
+                            name.name.clone(),
+                            "type name must be a declared record, enum, trait or in-scope generic parameter",
+                            vec![],
+                        );
+                        return Ty::Error;
+                    }
+                    Lookup::Ambiguous => return Ty::Error,
                 };
                 match def {
                     TypeDef::Record(def) => {

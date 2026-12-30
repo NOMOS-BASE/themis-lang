@@ -106,6 +106,56 @@ fn cli_stdin_json_positive() {
     assert!(stdout.contains("\"module_id\":\"themis.test.cli\""));
 }
 
+const OVERLAP_A: &str = "module a id \"themis.cli.a\" generation 1 aliasing tree_borrows do\n  trait stamp do\n  end\n  record card { n: Int }\n  impl stamp for card do\n  end\nend\n";
+
+const OVERLAP_B: &str = "module b id \"themis.cli.b\" generation 1 aliasing tree_borrows do\n  record card { n: Int }\n  impl stamp for card do\n  end\nend\n";
+
+const LOCAL_IMPL: &str = "module cli id \"themis.cli.local\" generation 1 aliasing tree_borrows do\n  trait stamp do\n  end\n  impl stamp for Int do\n  end\nend\n";
+
+#[test]
+fn cli_multi_file_overlap_exit_one() {
+    let a = write_temp("overlap-a", OVERLAP_A);
+    let b = write_temp("overlap-b", OVERLAP_B);
+    let output = run(&[
+        "--json",
+        "--check",
+        a.to_str().unwrap(),
+        b.to_str().unwrap(),
+    ]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(stdout.contains("\"ok\":false"));
+    assert!(stdout.contains("\"diagnostic_codes\":[\"COH-OVERLAP\"]"));
+    fs::remove_file(a).ok();
+    fs::remove_file(b).ok();
+}
+
+#[test]
+fn cli_single_file_impl_selection_json() {
+    let path = write_temp("local-impl", LOCAL_IMPL);
+    let output = run(&["--json", "--check", path.to_str().unwrap()]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success());
+    assert!(stdout.contains("\"ok\":true"));
+    assert!(stdout.contains("\"impl_selection\":[{\""));
+    assert!(stdout.contains("\"trait\":\"stamp\""));
+    fs::remove_file(path).ok();
+}
+
+#[test]
+fn cli_no_file_argument_exit_two() {
+    let output = run(&["--json"]);
+    assert_eq!(output.status.code(), Some(2));
+}
+
+#[test]
+fn cli_stdin_mixed_with_path_exit_two() {
+    let path = write_temp("mixed-stdin", VALID);
+    let output = run(&["-", path.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(2));
+    fs::remove_file(path).ok();
+}
+
 #[test]
 fn cli_plain_output_on_error() {
     let path = write_temp("plain-error", BAD);

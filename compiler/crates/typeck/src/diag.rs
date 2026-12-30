@@ -25,6 +25,10 @@ pub(crate) const C_ARRAY_SIZE: &str = "TYP-ARRAY-SIZE";
 pub(crate) const C_IMPL_SIGNATURE_MISMATCH: &str = "TYP-IMPL-SIGNATURE-MISMATCH";
 pub(crate) const C_NOT_CONSTANT: &str = "TYP-NOT-CONSTANT";
 
+pub(crate) const C_ORPHAN: &str = "COH-ORPHAN";
+pub(crate) const C_OVERLAP: &str = "COH-OVERLAP";
+pub(crate) const C_GEN_OVERLAP: &str = "COH-GEN-OVERLAP";
+
 pub(crate) const ALL_CODES: [&str; 20] = [
     C_UNKNOWN_NAME,
     C_UNKNOWN_TYPE,
@@ -56,6 +60,18 @@ pub(crate) fn make(
     constraints: Vec<String>,
     related: Vec<Span>,
 ) -> Diagnostic {
+    make_in(code, "type", span, expected, actual, constraints, related)
+}
+
+pub(crate) fn make_in(
+    code: &str,
+    category: &str,
+    span: &Span,
+    expected: Vec<String>,
+    actual: String,
+    constraints: Vec<String>,
+    related: Vec<Span>,
+) -> Diagnostic {
     let rendered = format!(
         "line {}:{}: {}: expected {}, found {}",
         span.start_line,
@@ -68,7 +84,7 @@ pub(crate) fn make(
         schema_version: "1.0".to_string(),
         code: code.to_string(),
         severity: "error".to_string(),
-        category: "type".to_string(),
+        category: category.to_string(),
         span: span.clone(),
         expected,
         actual,

@@ -70,10 +70,12 @@ impl Infer {
     }
 
     pub(crate) fn unify(&mut self, a: &Ty, b: &Ty) -> Result<(), UnifyError> {
+        let a = self.resolve(a);
+        let b = self.resolve(b);
         if matches!(a, Ty::Error) || matches!(b, Ty::Error) {
             return Ok(());
         }
-        match (a, b) {
+        match (&a, &b) {
             (Ty::Var(x), Ty::Var(y)) => {
                 if x == y {
                     Ok(())

@@ -1,21 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 #![forbid(unsafe_code)]
 
-//! `themis-check [--json] [--check] [FILE|-]`.
+//! `themis-check [--json] [--check] FILE...`.
 
 use std::env;
 use std::fs;
 use std::io::{self, Read};
 use std::process::exit;
 
-use themis_typeck::{check_source, document_json};
+use themis_typeck::{check_sources, document_json};
 
-const HELP: &str = "usage: themis-check [--json] [--check] [FILE|-]";
+const HELP: &str = "usage: themis-check [--json] [--check] FILE...
+       themis-check [--json] [--check] -";
 
 fn main() {
     let mut json_mode = false;
     let mut check = false;
-    let mut path: Option<String> = None;
+    let mut paths: Vec<String> = Vec::new();
     let mut args = env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -30,26 +31,33 @@ fn main() {
                 eprintln!("{}", HELP);
                 exit(2);
             }
-            a => {
-                if path.is_some() {
-                    eprintln!("themis-check: at most one input path is accepted");
-                    eprintln!("{}", HELP);
-                    exit(2);
-                }
-                path = Some(a.to_string());
+            a => paths.push(a.to_string()),
+        }
+    }
+
+    if paths.is_empty() {
+        eprintln!("themis-check: at least one input path is required");
+        eprintln!("{}", HELP);
+        exit(2);
+    }
+    if paths.len() > 1 && paths.iter().any(|path| path == "-") {
+        eprintln!("themis-check: - may not be combined with other input paths");
+        eprintln!("{}", HELP);
+        exit(2);
+    }
+
+    let mut sources: Vec<(String, String)> = Vec::new();
+    for path in paths.iter() {
+        match read_input(path) {
+            Ok(input) => sources.push(input),
+            Err(message) => {
+                eprintln!("themis-check: {}", message);
+                exit(2);
             }
         }
     }
 
-    let (file_name, source) = match read_input(path.as_deref()) {
-        Ok(input) => input,
-        Err(message) => {
-            eprintln!("themis-check: {}", message);
-            exit(2);
-        }
-    };
-
-    let result = check_source(&file_name, &source);
+    let result = check_sources(&sources);
 
     if json_mode {
         println!("{}", document_json(&result));
@@ -65,19 +73,16 @@ fn main() {
     }
 }
 
-fn read_input(path: Option<&str>) -> Result<(String, String), String> {
-    let (file_name, bytes) = match path {
-        Some(p) if p != "-" => {
-            let bytes = fs::read(p).map_err(|error| format!("cannot read {}: {}", p, error))?;
-            (p.to_string(), bytes)
-        }
-        _ => {
-            let mut bytes = Vec::new();
-            io::stdin()
-                .read_to_end(&mut bytes)
-                .map_err(|error| format!("cannot read stdin: {}", error))?;
-            ("<stdin>".to_string(), bytes)
-        }
+fn read_input(path: &str) -> Result<(String, String), String> {
+    let (file_name, bytes) = if path != "-" {
+        let bytes = fs::read(path).map_err(|error| format!("cannot read {}: {}", path, error))?;
+        (path.to_string(), bytes)
+    } else {
+        let mut bytes = Vec::new();
+        io::stdin()
+            .read_to_end(&mut bytes)
+            .map_err(|error| format!("cannot read stdin: {}", error))?;
+        ("<stdin>".to_string(), bytes)
     };
     let source = String::from_utf8(bytes)
         .map_err(|error| format!("{} is not valid UTF-8: {}", file_name, error))?;

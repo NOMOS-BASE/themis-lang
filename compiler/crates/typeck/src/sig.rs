@@ -6,6 +6,7 @@ use themis_parser::{
 };
 
 use crate::check::{Checker, Genv};
+use crate::coherence::{contains_error, ImplEntry};
 use crate::diag::*;
 use crate::infer::types_equal;
 use crate::resolve::*;
@@ -17,11 +18,11 @@ impl Checker {
             match item {
                 Item::Record(r) => {
                     if self.register_type(&r.name, item_idx) {
-                        self.types.insert(
+                        self.local_mut().types.insert(
                             r.name.name.clone(),
                             TypeDef::Record(RecordDef {
                                 name: r.name.name.clone(),
-                                generic_params: vec![],
+                                generic_params: generic_param_infos(&r.generic_params),
                                 fields_ast: r.fields.clone(),
                                 fields: vec![],
                                 span: r.span.clone(),
@@ -31,11 +32,11 @@ impl Checker {
                 }
                 Item::Enum(e) => {
                     if self.register_type(&e.name, item_idx) {
-                        self.types.insert(
+                        self.local_mut().types.insert(
                             e.name.name.clone(),
                             TypeDef::Enum(EnumDef {
                                 name: e.name.name.clone(),
-                                generic_params: vec![],
+                                generic_params: generic_param_infos(&e.generic_params),
                                 variants: vec![],
                                 variants_ast: e.variants.clone(),
                                 span: e.span.clone(),
@@ -44,11 +45,11 @@ impl Checker {
                     }
                     for v in e.variants.iter() {
                         if self.register_value(&v.name, item_idx) {
-                            self.values.insert(
+                            self.local_mut().values.insert(
                                 v.name.name.clone(),
                                 ValueDef::Variant {
                                     enum_name: e.name.name.clone(),
-                                    enum_generic_params: vec![],
+                                    enum_generic_params: generic_param_infos(&e.generic_params),
                                     payload: vec![],
                                     payload_ast: v.payload.clone(),
                                     span: v.name.span.clone(),
@@ -59,11 +60,11 @@ impl Checker {
                 }
                 Item::Trait(t) => {
                     if self.register_type(&t.name, item_idx) {
-                        self.types.insert(
+                        self.local_mut().types.insert(
                             t.name.name.clone(),
                             TypeDef::Trait(TraitDef {
                                 name: t.name.name.clone(),
-                                generic_params: vec![],
+                                generic_params: generic_param_infos(&t.generic_params),
                                 sigs: vec![],
                                 sigs_ast: t.sigs.clone(),
                                 span: t.span.clone(),
@@ -74,7 +75,7 @@ impl Checker {
                 Item::Fn(f) => self.register_fn_placeholder(f, item_idx),
                 Item::Const(c) => {
                     if self.register_value(&c.name, item_idx) {
-                        self.values.insert(
+                        self.local_mut().values.insert(
                             c.name.name.clone(),
                             ValueDef::Const {
                                 ty: Ty::Error,
@@ -88,7 +89,7 @@ impl Checker {
                     Exportable::Fn(f) => self.register_fn_placeholder(f, item_idx),
                     Exportable::Const(c) => {
                         if self.register_value(&c.name, item_idx) {
-                            self.values.insert(
+                            self.local_mut().values.insert(
                                 c.name.name.clone(),
                                 ValueDef::Const {
                                     ty: Ty::Error,
@@ -106,7 +107,7 @@ impl Checker {
 
     fn register_fn_placeholder(&mut self, f: &FnDecl, item_idx: usize) {
         if self.register_value(&f.name, item_idx) {
-            self.values.insert(
+            self.local_mut().values.insert(
                 f.name.name.clone(),
                 ValueDef::Fn(FnInfo {
                     generic_params: vec![],
@@ -121,7 +122,7 @@ impl Checker {
 
     fn register_capability(&mut self, c: &CapabilityDecl, item_idx: usize) {
         if self.register_value(&c.name, item_idx) {
-            self.values.insert(
+            self.local_mut().values.insert(
                 c.name.name.clone(),
                 ValueDef::Capability {
                     span: c.name.span.clone(),
@@ -130,11 +131,11 @@ impl Checker {
         }
     }
 
-    pub(crate) fn resolve_signatures(&mut self, module: &Module) {
+    pub(crate) fn resolve_definition_signatures(&mut self, module: &Module) {
         for (item_idx, item) in module.items.iter().enumerate() {
             match item {
                 Item::Record(r) => {
-                    if self.type_owner.get(&r.name.name) != Some(&item_idx) {
+                    if self.local().type_owner.get(&r.name.name) != Some(&item_idx) {
                         continue;
                     }
                     let genv = self.build_genv(&r.generic_params);
@@ -160,7 +161,7 @@ impl Checker {
                         let ty = self.resolve_type(&field.ty, &genv);
                         fields.push((field.name.name.clone(), ty));
                     }
-                    self.types.insert(
+                    self.local_mut().types.insert(
                         r.name.name.clone(),
                         TypeDef::Record(RecordDef {
                             name: r.name.name.clone(),
@@ -172,7 +173,7 @@ impl Checker {
                     );
                 }
                 Item::Enum(e) => {
-                    if self.type_owner.get(&e.name.name) != Some(&item_idx) {
+                    if self.local().type_owner.get(&e.name.name) != Some(&item_idx) {
                         continue;
                     }
                     let genv = self.build_genv(&e.generic_params);
@@ -184,13 +185,13 @@ impl Checker {
                             .iter()
                             .map(|t| self.resolve_type(t, &genv))
                             .collect();
-                        if self.value_owner.get(&v.name.name) == Some(&item_idx) {
+                        if self.local().value_owner.get(&v.name.name) == Some(&item_idx) {
                             if let Some(ValueDef::Variant {
                                 enum_name,
                                 enum_generic_params,
                                 payload: stored_payload,
                                 ..
-                            }) = self.values.get_mut(&v.name.name)
+                            }) = self.local_mut().values.get_mut(&v.name.name)
                             {
                                 if enum_name == &e.name.name {
                                     *enum_generic_params = infos.clone();
@@ -200,7 +201,7 @@ impl Checker {
                         }
                         variants.push((v.name.name.clone(), payload, v.span.clone()));
                     }
-                    self.types.insert(
+                    self.local_mut().types.insert(
                         e.name.name.clone(),
                         TypeDef::Enum(EnumDef {
                             name: e.name.name.clone(),
@@ -212,7 +213,7 @@ impl Checker {
                     );
                 }
                 Item::Trait(t) => {
-                    if self.type_owner.get(&t.name.name) != Some(&item_idx) {
+                    if self.local().type_owner.get(&t.name.name) != Some(&item_idx) {
                         continue;
                     }
                     let genv = self.build_genv(&t.generic_params);
@@ -250,7 +251,7 @@ impl Checker {
                             span: sig.span.clone(),
                         });
                     }
-                    self.types.insert(
+                    self.local_mut().types.insert(
                         t.name.name.clone(),
                         TypeDef::Trait(TraitDef {
                             name: t.name.name.clone(),
@@ -261,14 +262,22 @@ impl Checker {
                         }),
                     );
                 }
+                _ => {}
+            }
+        }
+    }
+
+    pub(crate) fn resolve_value_signatures(&mut self, module: &Module) {
+        for (item_idx, item) in module.items.iter().enumerate() {
+            match item {
                 Item::Fn(f) => {
-                    if self.value_owner.get(&f.name.name) != Some(&item_idx) {
+                    if self.local().value_owner.get(&f.name.name) != Some(&item_idx) {
                         continue;
                     }
                     self.resolve_fn_signature(f);
                 }
                 Item::Const(c) => {
-                    if self.value_owner.get(&c.name.name) != Some(&item_idx) {
+                    if self.local().value_owner.get(&c.name.name) != Some(&item_idx) {
                         continue;
                     }
                     self.resolve_const_signature(c);
@@ -277,24 +286,22 @@ impl Checker {
                     self.resolve_export_version(exp);
                     match &exp.declaration {
                         Exportable::Fn(f) => {
-                            if self.value_owner.get(&f.name.name) == Some(&item_idx) {
+                            if self.local().value_owner.get(&f.name.name) == Some(&item_idx) {
                                 self.resolve_fn_signature(f);
                             }
                         }
                         Exportable::Const(c) => {
-                            if self.value_owner.get(&c.name.name) == Some(&item_idx) {
+                            if self.local().value_owner.get(&c.name.name) == Some(&item_idx) {
                                 self.resolve_const_signature(c);
                             }
                         }
                         Exportable::Capability(_) => {}
                     }
                 }
-                Item::Grant(g) => {
-                    let ok = matches!(
-                        self.values.get(&g.capability.name),
-                        Some(ValueDef::Capability { .. })
-                    );
-                    if !ok {
+                Item::Grant(g) => match self.lookup_value(&g.capability.name, &g.capability.span) {
+                    Lookup::Found(ValueDef::Capability { .. }) => {}
+                    Lookup::Ambiguous => {}
+                    Lookup::Found(_) | Lookup::Missing => {
                         self.emit_one(
                             C_UNKNOWN_NAME,
                             &g.capability.span,
@@ -304,8 +311,8 @@ impl Checker {
                             vec![],
                         );
                     }
-                }
-                Item::Impl(_) | Item::Capability(_) => {}
+                },
+                _ => {}
             }
         }
     }
@@ -320,7 +327,7 @@ impl Checker {
             .collect();
         let ret = self.resolve_type(&f.ret, &genv);
         let effects = crate::resolve::effects_to_vec(&f.effects);
-        self.values.insert(
+        self.local_mut().values.insert(
             f.name.name.clone(),
             ValueDef::Fn(FnInfo {
                 generic_params: infos,
@@ -334,7 +341,7 @@ impl Checker {
 
     fn resolve_const_signature(&mut self, c: &ConstDecl) {
         let ty = self.resolve_type(&c.ty, &Genv::default());
-        self.values.insert(
+        self.local_mut().values.insert(
             c.name.name.clone(),
             ValueDef::Const {
                 ty,
@@ -364,26 +371,33 @@ impl Checker {
     }
 
     pub(crate) fn check_impls(&mut self, module: &Module) {
+        let module_id = themis_parser::string_literal_value(&module.id.name);
+        let generation_id = module.generation.name.clone();
+        let mut impl_ordinal: usize = 0;
         for item in module.items.iter() {
             let Item::Impl(decl) = item else {
                 continue;
             };
+            let ordinal = impl_ordinal;
+            impl_ordinal += 1;
             let impl_genv = self.build_genv(&decl.generic_params);
             let for_type = self.resolve_type(&decl.for_type, &impl_genv);
-            let trait_def: Option<TraitDef> = match self.types.get(&decl.trait_name.name) {
-                Some(TypeDef::Trait(t)) => Some(t.clone()),
-                _ => {
-                    self.emit_one(
-                        C_UNKNOWN_TYPE,
-                        &decl.trait_name.span,
-                        vec!["declared trait name".to_string()],
-                        decl.trait_name.name.clone(),
-                        "impl must name a trait declared in this module",
-                        vec![],
-                    );
-                    None
-                }
-            };
+            let trait_def: Option<TraitDef> =
+                match self.lookup_type(&decl.trait_name.name, &decl.trait_name.span) {
+                    Lookup::Found(TypeDef::Trait(t)) => Some(t),
+                    Lookup::Found(_) | Lookup::Missing => {
+                        self.emit_one(
+                            C_UNKNOWN_TYPE,
+                            &decl.trait_name.span,
+                            vec!["declared trait name".to_string()],
+                            decl.trait_name.name.clone(),
+                            "impl must name a trait declared in the build",
+                            vec![],
+                        );
+                        None
+                    }
+                    Lookup::Ambiguous => None,
+                };
 
             let mut seen: Vec<(String, Span)> = Vec::new();
             for method in decl.items.iter() {
@@ -515,11 +529,100 @@ impl Checker {
                 self.check_fn_body(method, params.clone(), ret.clone());
             }
             self.current_genv = save;
+
+            if trait_def.is_some() && !contains_error(&for_type) {
+                let trait_local = self.local().type_spans.contains_key(&decl.trait_name.name)
+                    && matches!(
+                        self.local().types.get(&decl.trait_name.name),
+                        Some(TypeDef::Trait(_))
+                    );
+                let impl_generics: Vec<String> = decl
+                    .generic_params
+                    .iter()
+                    .map(|param| param.name.name.clone())
+                    .collect();
+                let mut local_type_names: Vec<String> = Vec::new();
+                self.collect_local_type_names(
+                    &decl.for_type,
+                    &impl_generics,
+                    &mut local_type_names,
+                );
+                let for_type_text = type_text(&for_type);
+                self.impls.push(ImplEntry {
+                    module_id: module_id.clone(),
+                    generation_id: generation_id.clone(),
+                    trait_name: decl.trait_name.name.clone(),
+                    for_type,
+                    for_type_text,
+                    ordinal,
+                    identity: format!("{}/impl#{}@{}", module_id, ordinal, generation_id),
+                    span: decl.span.clone(),
+                    trait_local,
+                    local_type_names,
+                });
+            }
+        }
+    }
+
+    fn collect_local_type_names(
+        &self,
+        ty: &themis_parser::Type,
+        impl_generics: &[String],
+        out: &mut Vec<String>,
+    ) {
+        match ty {
+            themis_parser::Type::Named { name, args, .. } => {
+                for arg in args {
+                    self.collect_local_type_names(arg, impl_generics, out);
+                }
+                if !impl_generics.contains(&name.name)
+                    && self.local().type_spans.contains_key(&name.name)
+                    && matches!(
+                        self.local().types.get(&name.name),
+                        Some(TypeDef::Record(_)) | Some(TypeDef::Enum(_))
+                    )
+                    && !out.contains(&name.name)
+                {
+                    out.push(name.name.clone());
+                }
+            }
+            themis_parser::Type::Tuple { elems, .. } => {
+                for elem in elems {
+                    self.collect_local_type_names(elem, impl_generics, out);
+                }
+            }
+            themis_parser::Type::Record { fields, .. } => {
+                for field in fields {
+                    self.collect_local_type_names(&field.ty, impl_generics, out);
+                }
+            }
+            themis_parser::Type::Array { elem, .. } => {
+                self.collect_local_type_names(elem, impl_generics, out)
+            }
+            themis_parser::Type::Slice { elem, .. } => {
+                self.collect_local_type_names(elem, impl_generics, out)
+            }
+            themis_parser::Type::Linear { inner, .. } => {
+                self.collect_local_type_names(inner, impl_generics, out)
+            }
+            themis_parser::Type::Atomic { inner, .. } => {
+                self.collect_local_type_names(inner, impl_generics, out)
+            }
+            themis_parser::Type::Borrow { target, .. } => {
+                self.collect_local_type_names(target, impl_generics, out)
+            }
+            themis_parser::Type::Fn { params, ret, .. } => {
+                for param in params {
+                    self.collect_local_type_names(param, impl_generics, out);
+                }
+                self.collect_local_type_names(ret, impl_generics, out);
+            }
+            themis_parser::Type::Prim { .. } => {}
         }
     }
 
     fn register_type(&mut self, name: &Ident, item_idx: usize) -> bool {
-        if let Some(first) = self.type_spans.get(&name.name).cloned() {
+        if let Some(first) = self.local().type_spans.get(&name.name).cloned() {
             self.emit(
                 C_DUPLICATE_DECL,
                 &name.span,
@@ -530,13 +633,16 @@ impl Checker {
             );
             return false;
         }
-        self.type_spans.insert(name.name.clone(), name.span.clone());
-        self.type_owner.insert(name.name.clone(), item_idx);
+        let local = self.local_mut();
+        local
+            .type_spans
+            .insert(name.name.clone(), name.span.clone());
+        local.type_owner.insert(name.name.clone(), item_idx);
         true
     }
 
     fn register_value(&mut self, name: &Ident, item_idx: usize) -> bool {
-        if let Some(first) = self.value_spans.get(&name.name).cloned() {
+        if let Some(first) = self.local().value_spans.get(&name.name).cloned() {
             self.emit(
                 C_DUPLICATE_DECL,
                 &name.span,
@@ -547,9 +653,11 @@ impl Checker {
             );
             return false;
         }
-        self.value_spans
+        let local = self.local_mut();
+        local
+            .value_spans
             .insert(name.name.clone(), name.span.clone());
-        self.value_owner.insert(name.name.clone(), item_idx);
+        local.value_owner.insert(name.name.clone(), item_idx);
         true
     }
 }
@@ -560,6 +668,7 @@ fn generic_param_infos(params: &[GenericParam]) -> Vec<GenericParamInfo> {
         .map(|p| GenericParamInfo {
             name: p.name.name.clone(),
             bound: p.bound.as_ref().map(|b| b.name.clone()),
+            bound_span: p.bound.as_ref().map(|b| b.span.clone()),
             span: p.name.span.clone(),
         })
         .collect()

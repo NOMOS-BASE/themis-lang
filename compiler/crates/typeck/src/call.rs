@@ -3,16 +3,18 @@
 use themis_parser::{Expr, ExprKind, FieldInit, Span};
 
 use crate::check::Checker;
+use crate::coherence::{contains_unresolved, select_impl, select_overlap_diag, ImplSelect};
 use crate::diag;
 use crate::infer::UnifyError;
-use crate::resolve::{FnInfo, GenericParamInfo, ValueDef};
+use crate::resolve::{FnInfo, GenericParamInfo, Lookup, ValueDef};
 use crate::ty::{contains_var, subst, type_text, Ty};
+use crate::ImplSelectionEntry;
 
 impl Checker {
     pub(crate) fn check_call(&mut self, callee: &Expr, args: &[Expr], span: &Span) -> Ty {
         if let ExprKind::Ident(id) = &callee.kind {
-            match self.values.get(&id.name).cloned() {
-                Some(ValueDef::Variant {
+            match self.lookup_value(&id.name, &id.span) {
+                Lookup::Found(ValueDef::Variant {
                     enum_name,
                     enum_generic_params,
                     payload,
@@ -40,7 +42,15 @@ impl Checker {
                         span,
                     );
                 }
-                Some(ValueDef::Fn(info)) => return self.check_named_call(&info, args, span),
+                Lookup::Found(ValueDef::Fn(info)) => {
+                    return self.check_named_call(&info, args, span)
+                }
+                Lookup::Ambiguous => {
+                    for a in args {
+                        self.check_expr(a, None, diag::C_MISMATCH);
+                    }
+                    return Ty::Error;
+                }
                 _ => {}
             }
         }
@@ -98,6 +108,63 @@ impl Checker {
         }
         for (arg, pt) in args.iter().zip(params.iter()) {
             self.resolve_arg_for_param(arg, pt);
+        }
+        for param in info.generic_params.iter() {
+            let Some(trait_name) = &param.bound else {
+                continue;
+            };
+            let Some(var_ty) = subst_map
+                .iter()
+                .find(|(key, _)| key == &param.name)
+                .map(|(_, value)| value.clone())
+            else {
+                continue;
+            };
+            let concrete_ty = self.resolve_ty(&var_ty);
+            if contains_unresolved(&concrete_ty) {
+                continue;
+            }
+            let bound_span = param
+                .bound_span
+                .clone()
+                .unwrap_or_else(|| param.span.clone());
+            match select_impl(&self.impls, trait_name, &concrete_ty) {
+                ImplSelect::None => {
+                    self.emit_one(
+                        diag::C_TRAIT_BOUND_NOT_SATISFIED,
+                        &bound_span,
+                        vec![format!(
+                            "an impl of trait {} for {}",
+                            trait_name,
+                            type_text(&concrete_ty)
+                        )],
+                        format!(
+                            "no impl of trait {} for {}",
+                            trait_name,
+                            type_text(&concrete_ty)
+                        ),
+                        "generic parameter bound must be satisfied by a coherent impl in the build",
+                        Vec::new(),
+                    );
+                }
+                ImplSelect::One(index) => {
+                    let entry = self.impls[index].clone();
+                    self.selection.push(ImplSelectionEntry {
+                        for_type: type_text(&concrete_ty),
+                        generation_id: entry.generation_id,
+                        impl_id: entry.identity,
+                        module_id: entry.module_id,
+                        trait_name: trait_name.clone(),
+                    });
+                }
+                ImplSelect::Many(first, second) => {
+                    let diag_ty = concrete_ty.clone();
+                    let first_entry = self.impls[first].clone();
+                    let second_entry = self.impls[second].clone();
+                    let overlap = select_overlap_diag(&first_entry, &second_entry, &diag_ty);
+                    self.diags.push(overlap);
+                }
+            }
         }
         let rr = self.resolve_ty(&ret);
         if contains_var(&rr) {
@@ -366,11 +433,23 @@ impl Checker {
             if matches!(ar, Ty::Error) {
                 return;
             }
+            // unify resolves its inputs at entry, so a generic variable that was
+            // already bound surfaces as a plain mismatch; it is still a
+            // conflicting inference rather than an argument type mismatch.
+            let had_bound_var = self.resolve_ty(param) != *param;
             let exp = type_text(param);
             let act = type_text(&ar);
             match self.unify_ty(param, &ar) {
                 Ok(()) => {}
                 Err(UnifyError::ConflictVar(_)) => self.emit_one(
+                    diag::C_CONFLICTING_INFERENCE,
+                    &arg.span,
+                    vec![exp],
+                    act,
+                    "local type inference bound a generic type variable to two incompatible types",
+                    Vec::new(),
+                ),
+                Err(UnifyError::Mismatch) if had_bound_var => self.emit_one(
                     diag::C_CONFLICTING_INFERENCE,
                     &arg.span,
                     vec![exp],
