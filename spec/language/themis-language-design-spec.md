@@ -1,7 +1,7 @@
 # Themis Language Design Specification
 
 **Document ID:** THEMIS-LANG-LDS-001  
-**Version:** 0.0.22  
+**Version:** 0.0.23  
 **Status:** Normative design baseline for prototype implementation  
 **Date:** 29 December 2026  
 **Authority:** Source language and language semantics
@@ -139,7 +139,7 @@ The language MUST NOT use:
 
 Ordinary ASCII delimiters MAY be used when required for unambiguous structure. Reserved words SHOULD be preferred when they improve agent generation reliability.
 
-Text and byte literals MAY represent non-ASCII content only through defined escape sequences. The escape form is OPEN (§19).
+Text and byte literals MAY represent non-ASCII content only through defined escape sequences. The escape form is DECIDED by record [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md): a text literal writes printable ASCII 0x20 to 0x7E except the double quote and the trigger `u{` literally, and every other character as `u{HEX}` (uppercase hex, 1 to 6 digits, no leading zeros, Unicode scalar value); literal `u{` is `u{75}{`; no backslash escape exists.
 
 The exact punctuation allowlist is DECIDED by record [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md): V1 allows one global set of 13 ASCII punctuation tokens `(`, `)`, `{`, `}`, `,`, `:`, `=`, `->`, `.`, `[`, `]`, `<`, `>`; `<` and `>` are accepted only in type position, and every operator is a reserved word. Any other punctuation character is rejected with a syntax diagnostic. The policy against exotic or decorative symbols is DECIDED. The complete V1 grammar is published as [THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md) under `spec/grammar/` (§3.4).
 
@@ -159,7 +159,7 @@ The lexical specification MUST define:
 
 The lexer MUST reject unsupported characters and malformed encodings. It MUST NOT silently replace, normalize or discard source bytes.
 
-Identifiers are case-sensitive. Stable symbol IDs, not names, are authoritative for semantic transformations. Names are labels and lookup keys.
+Identifiers are case-sensitive. Stable symbol IDs, not names, are authoritative for semantic transformations. Names are labels and lookup keys. The canonical identifier naming policy is DECIDED by record [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md): canonical source writes every identifier in flat `lower_snake_case` (`[a-z][a-z0-9]*(_[a-z0-9]+)*`) for every identifier kind; the lexical `IDENT` terminal keeps the case-sensitive `[A-Za-z][A-Za-z0-9_]*` regex with the keyword and reserved excluded word exclusions.
 
 ### 3.4 Canonical grammar requirements
 
@@ -175,7 +175,7 @@ The grammar MUST:
 - Define language-version compatibility.
 - Include positive, negative, ambiguity and round-trip conformance suites.
 
-The V1 grammar artifact required by this section is published under `spec/grammar/` as [THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md) (version 0.0.22). It publishes the selected candidate C2 `kw-record-delimited` (Family 1) from the Stage 0 grammar experiment recorded in [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md) and closes O-01 and L-05; the selection is provisional on syntax-surface metrics and the semantic verification obligation carries to O-15 (Stage D).
+The V1 grammar artifact required by this section is published under `spec/grammar/` as [THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md) (version 0.0.23). It publishes the selected candidate C2 `kw-record-delimited` (Family 1) from the Stage 0 grammar experiment recorded in [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md) and closes O-01 and L-05; version 0.0.23 refines the `IDENT` and `STRING` terminals with the canonical identifier naming policy ([DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md)) and the text literal escape form ([DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)) without changing the grammar family, the punctuation allowlist, the ranking or the selection. The selection is provisional on syntax-surface metrics and the semantic verification obligation carries to O-15 (Stage D).
 
 The parser MUST NOT infer intent from incomplete syntax or probabilistic context.
 
@@ -641,8 +641,8 @@ The following decisions remain OPEN. Each item names the specification that owns
 ### 19.1 Language semantics (owner: Language Design, THEMIS-LANG-LDS-001)
 
 - Exact source grammar and punctuation allowlist — DECIDED by record [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md): the selected V1 grammar is candidate C2 `kw-record-delimited` (Family 1), published as [THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md) under `spec/grammar/`, with the 13-token ASCII punctuation allowlist `( ) { } , : = -> . [ ] < >` and word operators; the selection is provisional on Stage 0 syntax metrics and final selection carries to O-15 semantic verification.
-- Canonical identifier naming policy.
-- Text literal escape form for non-ASCII content under the ASCII-only source policy (§3.2).
+- Canonical identifier naming policy — DECIDED by record [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md): canonical V1 source writes every identifier in flat `lower_snake_case` (`[a-z][a-z0-9]*(_[a-z0-9]+)*`) for every identifier kind (module, function, field, parameter, local, variant, capability, record, enum, trait, generic parameter, const); the lexical `IDENT` terminal keeps the case-sensitive regex `[A-Za-z][A-Za-z0-9_]*` with the keyword and reserved excluded word exclusions; fallback `N2_kind_case`; recorded in the grammar artifact version 0.0.23.
+- Text literal escape form for non-ASCII content under the ASCII-only source policy (§3.2) — DECIDED by record [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md): `STRING` literals use the `u{HEX}` escape form (uppercase hex, 1 to 6 digits, no leading zeros, Unicode scalar value); printable ASCII 0x20 to 0x7E except the double quote and the trigger `u{` is literal; literal `u{` is written `u{75}{`; no backslash escape exists; `SYN-INVALID-ESCAPE` reports a malformed `u{...}`; fallback `E3_u_angle`; recorded in the grammar artifact version 0.0.23.
 - Trait/interface and coherence model — DECIDED by record [DR-LDS-O04](../../docs/decisions/DR-LDS-O04.md): Rust-style coherence for V1 with the orphan rule (an impl is valid only if the trait or at least one type in the impl is local) and an overlap check; the fundamental-type list is empty and closed; specialization (RFC 1210) and negative impls are excluded from V1; unique impl selection per type/trait pair is an invariant; impl identity carries the generation ID so a reload that would create overlap is rejected at load time ([DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)).
 - Lifetime syntax — DECIDED by record [DR-LDS-O05](../../docs/decisions/DR-LDS-O05.md): explicit named region/lifetime parameters are the baseline for references; narrow mechanical elision only in the total, unambiguous restricted Rust cases; elision expands to the named form before checking and TIR records the named form; syntax and expansion are independent of the borrow-check algorithm; Hylo-style mutable value semantics is a bounded value-type experiment only.
 - Region and allocator syntax — DECIDED by record [DR-LDS-O06](../../docs/decisions/DR-LDS-O06.md): explicit lexical `region`/`arena` blocks with a named region handle visible in signatures; static rejection of region escape (no global storage, no return past the region, no outer-region argument); an allocator value passed explicitly to every allocating operation with no implicit default allocator; bulk-free arena as the standard-library arena over an explicit region block; region and allocator obligations recorded in TIR for independent re-derivation.
@@ -770,3 +770,4 @@ The governing principle is:
 | 0.0.11 | 29 December 2026 | PATCH: closed O-10 (record DR-LDS-O10) and D-04 (record DR-LDS-D04); §10 adds §10.1 to §10.3 fixing the single structured scope/task-group task-creation form with declared failure policy and timeout, cooperative cancellation through an explicit token at declared checkpoints, detached-task exclusion with reified named scope route, the repaired RC11-style axiomatic memory model with DRF-SC and race rejection, the two-tier atomic ordering set, the Tree Borrows aliasing family with model and version in the TCB, shared-reference immutability with declared interior-mutability markers, unique-reference exclusivity, Send/Sync-like task-boundary classification and evidence labelling by kind; §19.1 and §19.2 record the two closures. | THEMIS-LANG-LDS-001 |
 | 0.0.12 | 29 December 2026 | PATCH: closed O-13 (record DR-LDS-O13); §8.2 fixes capabilities as linear values passed explicitly with no ambient authority, attenuation as a new capability recording the parent link and a rights subset (seL4-style derivation record traceable to the origin grant), lexical revocation in V1 with runtime revocation post-V1, process control, FFI and devices as non-attenuable root grants with an audit marker, the O-09 interaction (a panic site with a live capability is a compile-time error), and explicit effect sets with call-site inclusion and no handler; §19.1 records the closure. | THEMIS-LANG-LDS-001 |
 | 0.0.22 | 30 December 2026 | PATCH: closed L-05 and O-01 (record DR-LDS-O01); §3.2 fixes the 13-token ASCII punctuation allowlist and §3.4 publishes the V1 grammar artifact THEMIS-GRAMMAR-001 (selected candidate C2 kw-record-delimited, provisional Stage 0 syntax-only selection pending semantic verification under O-15); §18, §19.1 and §20 AC-01 updated; §6.4, §7.2 and §10 token-spelling pointers updated to the grammar decision. | THEMIS-LANG-LDS-001 |
+| 0.0.23 | 30 December 2026 | PATCH: closed O-02 and O-03 (records DR-LDS-O02 and DR-LDS-O03); §3.3 fixes the canonical identifier naming policy and the u{HEX} text literal escape form; §3.4 and §19.1 updated for the grammar artifact version 0.0.23; no DECIDED value reopened. | THEMIS-LANG-LDS-001 |

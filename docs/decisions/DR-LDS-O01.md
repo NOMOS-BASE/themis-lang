@@ -260,21 +260,37 @@ evidence is the published `spec/grammar/` artifact and the related decision reco
   semantic verification cost and end-to-end verified task cost are N/A — requires Stage A
   compiler. The semantic verification obligation for final grammar acceptance carries to
   O-15 (Stage D). The selection recorded here is provisional Stage 0 syntax-only.
-- **Rubric sensitivity caveat.** C2 Efficiency 4 was awarded as the top-two cost group
-  (rank <= 2, ratio <= 1.25) for n = 6 where a quartile is 1.5 candidates. Under a strict
-  rank-1-only quartile reading C2 would score 68.75 and the verdict would be no-decision. A
-  second reviewer or the project owner should confirm this operationalisation.
-- **Review coverage.** Single reviewer (qa) produced the aggregation and rubric scores; the
-  same worker built the blind bundle and the mapping, so blind control is procedural only.
-  The second reviewer and the 15 percent overlap adjudication are pending.
+- **Rubric sensitivity caveat — adjudicated by the second reviewer.** C2 Efficiency 4 was
+  awarded as the top-two cost group (rank <= 2, ratio <= 1.25) for n = 6 where a quartile is
+  1.5 candidates; under a strict rank-1-only quartile reading C2 would score 68.75 and the
+  verdict would be no-decision. The second reviewer (profile `docs`, 30 December 2026) scored
+  the six blind candidates independently, froze `second_review_scores.json` with sha256
+  `d433e0142227653aaa96fe80c3bf514432c7b039e43f8665908dbf87448be7f6` before unblinding, and
+  found 0 of 42 dimension cells and 0 of 6 totals different from the first reviewer. The
+  reviewer accepted the top-two operationalisation (rank <= 2 of 6 and ratio <= 1.25 to best)
+  because the n = 6 quartile boundary is rank 2 and the 3.5 percent cost gap is within the
+  5 percent tie-break band, rejected strict rank-1 as sensitivity, and returned
+  `VERDICT: CONFIRM C2` (72.50, floor met, rank 1). Evidence: plain paths
+  `experiments/grammar-v1/runs/main/aggregates/second_review.md` and
+  `experiments/grammar-v1/runs/main/aggregates/second_review_scores.json` (experiment
+  directory outside this repository). Overlap was 6 of 6 blind labels (100 percent), a
+  superset of the 15 percent sample described by plan §6.4.
+- **Review coverage.** The second reviewer (profile `docs`) completed the independent blind
+  re-score on 30 December 2026: 6 of 6 blind labels, 0 of 42 dimension cells different from
+  the first reviewer, 0 of 6 totals different, verdict CONFIRM C2. Recorded limits: a single
+  second reviewer, not fully blind because `rubric.md` and `metrics.md` carried the unblinded
+  QA table and candidate names, Stage 0 syntax-only evidence, and 100 percent overlap rather
+  than a 15 percent sample. Blind control remains procedural, and a third independent reviewer
+  is not recorded.
 - **Model coverage.** Two flash-class OpenRouter pins only; no large general-purpose arm; the
   economy configuration C arm did not run in the main run (the pilot-c economy probe on Ark
   is supplementary evidence and is not pooled); the pilot on the new pins was waived and the
   thresholds come from the historical Ark pilot.
 - **Open language decisions.** O-02 (canonical identifier naming policy) and O-03 (text
-  literal escape form) remain OPEN and are not fixed by this record; the grammar artifact's
-  identifier and string terminals may be refined by those decisions without changing the
-  selected grammar family.
+  literal escape form) were OPEN when this record was written and are DECIDED by
+  [DR-LDS-O02](DR-LDS-O02.md) and [DR-LDS-O03](DR-LDS-O03.md), which refine the `IDENT` and
+  `STRING` terminals of the published artifact without changing the selected grammar family,
+  the 13-token punctuation allowlist, the ranking or the selection. O-15 remains OPEN.
 - **Conformance suite placement.** The `tests/grammar/` suites required by AC-01 are
   implemented in Stage A; the Stage 0 conformance results are external experiment fixtures
   under `experiments/grammar-v1/`.
@@ -294,8 +310,12 @@ evidence is the published `spec/grammar/` artifact and the related decision reco
 - Output is not capped: `max_tokens` is the model ceiling (A 393,216, B 943,718; length turns
   still occur and are reported). Request pacing is 0.1 s and retries are up to 7 times on
   HTTP 429, 5xx and timeout.
-- Single reviewer (qa) produced the aggregation and rubric scores; second reviewer and
-  overlap adjudication are pending; blind control is procedural only.
+- Single reviewer (qa) produced the aggregation and rubric scores, the same worker built the
+  blind bundle and the mapping, and one second reviewer (profile `docs`) re-scored all six
+  blind labels on 30 December 2026 with 0 of 42 dimension cells different; the second review
+  was not fully blind because `rubric.md` and `metrics.md` carried the unblinded QA table and
+  candidate names, overlap was 100 percent rather than 15 percent, and no third reviewer is
+  recorded.
 - Static patch locality and static regression are syntax-level proxies on patch and refactor
   runs; behavioural test regression is not available in Stage 0.
 - Metrics cover 96 tasks x 6 candidates x 2 configs x 3 seeds x 2 repeats = 6,912 cells; one
@@ -315,7 +335,8 @@ evidence is the published `spec/grammar/` artifact and the related decision reco
   grammar. AC-01 is unblocked for the published artifact and grammar determinism evidence;
   the tracked `tests/grammar/` suites remain Stage A work. AC-12 thresholds remain OPEN under
   O-15.
-- L-05 and O-01 are closed; O-02, O-03 and O-15 remain OPEN.
+- L-05 and O-01 are closed; O-02 and O-03 are closed by records [DR-LDS-O02](DR-LDS-O02.md)
+  and [DR-LDS-O03](DR-LDS-O03.md); O-15 remains OPEN.
 
 ## Owner approval
 
@@ -333,3 +354,4 @@ evidence is the published `spec/grammar/` artifact and the related decision reco
 |---|---|---|---|
 | 0.0.1 | 30 December 2026 | Initial record: closes O-01 and L-05 with the provisional Stage 0 selection of candidate C2 `kw-record-delimited` and the 13-token punctuation allowlist; publishes the grammar artifact under `spec/grammar/`. | DR-LDS-O01 |
 | 0.0.2 | 30 December 2026 | Evidence links for experiment artifacts corrected: paths stay as untracked experiment-directory references (plan §9.2); tracked spec/grammar and DR evidence unchanged. | DR-LDS-O01 |
+| 0.0.3 | 30 December 2026 | Second reviewer result recorded (verdict CONFIRM C2; 0/42 cells different; Efficiency top-two operationalisation accepted; overlap 100 percent); pending review lines removed; artifact refinement interpretation recorded: the 0.0.23 publication refines the `IDENT` and `STRING` terminals by DR-LDS-O02 and DR-LDS-O03 without changing the grammar family, the 13-token allowlist, the ranking or the selection, so this revisit condition is not triggered and O-01 stays DECIDED; Decision, numbers and selection unchanged. | DR-LDS-O01 |

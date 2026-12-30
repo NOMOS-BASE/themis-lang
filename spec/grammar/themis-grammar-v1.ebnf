@@ -8,6 +8,13 @@
 // Punctuation adds "[" "]" for generic parameters and "<" ">" only in type
 // positions, where they apply generic arguments to a type name.
 // No semicolons and no block brackets. Line comment is "// ... LF".
+// Identifier naming policy (DR-LDS-O02): canonical identifiers are
+// lower_snake_case for every kind; the IDENT terminal below keeps the lexical
+// regex [A-Za-z][A-Za-z0-9_]* and the keyword exclusions.
+// String literal escape form (DR-LDS-O03): printable ASCII 0x20..0x7E except
+// the double quote is literal; every other character is written u{HEX}
+// (uppercase hex, 1-6 digits, no leading zeros); literal "u{" is u{75}{.
+// Backslash is an ordinary content byte, never an escape.
 
 start: module_decl
 
@@ -171,7 +178,7 @@ IDENT: /(?!(?:module|id|generation|aliasing|tree_borrows|end|export|version|fn|r
 WILDCARD: "_"
 INT: /[0-9][0-9_]*/
 FLOAT: /[0-9][0-9_]*\.[0-9][0-9_]*/
-STRING: /"[^"\n]*"/
+STRING: /"(?:u\{(?:0|[1-9A-F][0-9A-F]{0,5})\}|(?!u\{)[ !#-~])*"/
 COMMENT: /\/\/[^\n]*/
 NL: /\r?\n/
 _sep: NL+
@@ -180,6 +187,8 @@ _sep: NL+
 
 // REF-BEGIN
 // C2 kw-record-delimited quick reference (generated from this grammar and diagnostics.md).
+// Ident:   lower_snake_case for every identifier kind (DR-LDS-O02)
+// Strings: "printable ASCII; u{HEX} escape for non-ASCII, control, quote and u{ (DR-LDS-O03)
 // Module:  module NAME id "stable.id" generation N aliasing tree_borrows do
 //              <items> end
 // Items:   fn | record | enum | trait | impl | capability | grant | const |

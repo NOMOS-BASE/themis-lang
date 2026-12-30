@@ -1,11 +1,11 @@
 # Diagnostic templates — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-DIAG-001  
-**Version:** 0.0.22  
+**Version:** 0.0.23  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
-**Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md)
+**Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md); string literal escape form [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)
 
 Reference artifact for the selected V1 grammar (Stage 0 candidate C2 `kw-record-delimited`).
 English, ASCII-only. Every syntax diagnostic emitted by the C2 parser conforms to the
@@ -78,7 +78,7 @@ Example envelope for one C2 diagnostic:
 | SYN-EXPECTED-KEYWORD | A mandatory structural keyword is missing at the point the production requires it. | the one required keyword | spelling of the offending token or end of input | MachineApplicable when the keyword is fixed by the production; else Unspecified | insert the required keyword |
 | SYN-UNTERMINATED-BLOCK | Input ends with a block still open: its closing delimiter was never seen. | the keyword "end" on its own line | EOF | MachineApplicable | append the closing delimiter at end of input |
 | SYN-UNTERMINATED-STRING | A string literal starts with double quote and reaches end of line without the closing quote. | closing double quote before end of line | end of line inside string | MaybeIncorrect | close the string with a double quote |
-| SYN-INVALID-ESCAPE | A backslash escape inside a string literal is not in the closed escape set: \n \t \r \\ \" \0 \xHH. | one of the closed escape sequences | the escape text as written | MachineApplicable when the intended was written and the text is a known typo; else Unspecified | replace with a member of the closed escape set |
+| SYN-INVALID-ESCAPE | A string literal contains a u{...} escape sequence that is not a valid escape: the closing } is missing, the hex part is empty, contains a non-hex character, has more than 6 digits or a leading zero, or encodes a code point outside 0 to 10FFFF or a surrogate; or a raw u{ sequence appears where an escape or encoded u{75}{ is required. | a valid u{HEX} escape (uppercase hex, 1-6 digits, no leading zeros, Unicode scalar value) or the encoded literal u{75}{ | the escape text as written | MachineApplicable when the intended code point was written and the text is a known typo; else Unspecified | replace with a valid u{HEX} escape or u{75}{ |
 | SYN-EXCLUDED-CONSTRUCT | A reserved excluded-V1 word (one of the 18 reserved excluded words) appears; no terminal or production accepts it. | no production accepts this word; identifiers cannot use it | the reserved excluded word | Unspecified | none; the construct is outside the closed V1 subset |
 | SYN-RESERVED-KEYWORD | A language keyword appears in an identifier position. | [IDENT] | the keyword spelling | MaybeIncorrect | rename the identifier to a non-reserved name |
 | SYN-NON-ASCII-CHARACTER | A byte outside 0x00 to 0x7F appears in source text. | ASCII character (0x00 to 0x7F) | first non-ASCII byte shown as U+XXXX and hex bytes | Unspecified | none; source is ASCII-only |
@@ -102,6 +102,12 @@ Example envelope for one C2 diagnostic:
 - Duplicate record field spans the second occurrence and lists the first occurrence in `related`.
 - Excluded-V1 words are excluded from IDENT and from every keyword and terminal;
   the lexer reports SYN-EXCLUDED-CONSTRUCT, never SYN-EXPECTED-IDENT.
+- String escape form (DR-LDS-O03): a string literal writes printable ASCII 0x20 to 0x7E
+  literally except the double quote and the trigger u{, and every other character as
+  u{HEX} (uppercase hex, 1-6 digits, no leading zeros, Unicode scalar value); the literal
+  u{ is written u{75}{. There is no backslash escape; backslash is an ordinary printable
+  ASCII content byte. A malformed u{...} sequence or a raw u{ is reported with
+  SYN-INVALID-ESCAPE.
 
 ## 5. Coverage cross-check
 
@@ -115,3 +121,4 @@ production point, and SYN-INVALID-ESCAPE and SYN-EXCLUDED-CONSTRUCT which are le
 | Version | Date | Change | Authority |
 |---|---|---|---|
 | 0.0.22 | 30 December 2026 | Initial publication as part of THEMIS-GRAMMAR-001 (candidate C2 `kw-record-delimited`, 18 syntax templates). | THEMIS-GRAMMAR-DIAG-001 |
+| 0.0.23 | 30 December 2026 | SYN-INVALID-ESCAPE reconciled with the u{HEX} string literal escape form (DR-LDS-O03); the backslash escape list is removed; 18 templates unchanged. | THEMIS-GRAMMAR-DIAG-001 |

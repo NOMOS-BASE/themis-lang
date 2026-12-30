@@ -1,11 +1,11 @@
 # Conformance suites — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-CONF-001  
-**Version:** 0.0.22  
+**Version:** 0.0.23  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4; §20 AC-01](../language/themis-language-design-spec.md))  
-**Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md)
+**Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md); identifier naming policy [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md); string literal escape form [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)
 
 Reference artifact for the selected V1 grammar (Stage 0 candidate C2 `kw-record-delimited`).
 English, ASCII-only. This file defines the positive, negative, ambiguity and round-trip
@@ -46,16 +46,49 @@ Command used in Stage 0: `python3 experiments/grammar-v1/tools/check_grammars.py
 local conformance harness `experiments/grammar-v1/runs/main/aggregates/run_local_conformance.py`.
 Both are tracked in this repository.
 
-## 3. Limits
+## 3. Artifact revision 0.0.23 local re-check
+
+The revision fixes the identifier naming policy (DR-LDS-O02) and the string literal escape
+form (DR-LDS-O03) and changes the `STRING` terminal of `themis-grammar-v1.ebnf`. The revised
+artifact was re-checked locally on 30 December 2026 with Lark (Earley and LALR) against the
+same Stage 0 fixtures and the O-03 corpus:
+
+| Check | Result |
+|---|---|
+| Grammar compiles under Earley and LALR | yes |
+| Positive samples `experiments/grammar-v1/tools/samples.json` C2 | 4 of 4 parsed under Earley and LALR |
+| Rejection samples `experiments/grammar-v1/tools/rejects.json` C2 | 7 of 7 rejected under Earley and LALR |
+| Positive golden C2 modules of the frozen 96-task corpus | 120 of 120 parsed |
+| Ambiguity probes (store and cas operands, Earley explicit) | 2 of 2 clean, no `_ambig` |
+| O-03 round-trip corpus `experiments/grammar-v1/o02-o03/corpus_o03.jsonl` (`GX-CON-STR-01`) | 1172 of 1172 encoded strings parse as one `STRING` token and decode to the original text |
+| Invalid escape shapes rejected by the `STRING` terminal (`u{0041}`, `u{`, `u{G}`, `u{FFFFFFFF}`, `u{}`) | 5 of 5 rejected |
+| O-02 naming policy regex `[a-z][a-z0-9]*(_[a-z0-9]+)*` fixtures (`GX-CON-ID-01`) | 6 of 6 canonical names accepted, 7 of 7 non-canonical names flagged; lexical `IDENT` accepts 8 of 8 test names including 2 non-canonical spellings |
+| Grammar reference | 3,376 bytes (proxy 844 tokens, 443 whitespace tokens), below the 2,500-token limit |
+| Diagnostic templates and reference coverage | 18 templates, all ids present in `grammar-reference.md` |
+| Keyword and punctuation counts | 71 keywords, 13 punctuation tokens, unchanged |
+
+The check command was a local Lark script reading `spec/grammar/themis-grammar-v1.ebnf`,
+`spec/grammar/lexer-allowlist.json`, `spec/grammar/grammar-reference.md`,
+`spec/grammar/diagnostics.md` and the Stage 0 fixtures; it is not tracked in this repository.
+The Stage 0 numbers in Section 2 are retained as the record of the original experiment on the
+0.0.22 artifact body; the 120 of 120 positive count above was re-measured on the 0.0.23
+`STRING` terminal. Semantic checks, the `tests/grammar/` suites and the TIR round trip remain
+Stage A and O-15 work.
+
+## 4. Limits
 
 - The Stage 0 results are syntax-surface results only. Semantic verification, TIR identity
   and the TIR hash round-trip are N/A — requires Stage A compiler, and carry to O-15.
 - The suites above are external experiment fixtures under `experiments/grammar-v1/`; the
   tracked `tests/grammar/` suite required by AC-01 is implemented in Stage A and is not
   claimed by this artifact.
+- The 0.0.23 re-check is a local syntax check on the published artifact and the Stage 0
+  fixtures; it is test observation, not a proof, and it does not establish semantic
+  correctness.
 
-## 4. Revision history
+## 5. Revision history
 
 | Version | Date | Change | Authority |
 |---|---|---|---|
 | 0.0.22 | 30 December 2026 | Initial publication of the conformance suite definitions and C2 Stage 0 results as part of THEMIS-GRAMMAR-001. | THEMIS-GRAMMAR-CONF-001 |
+| 0.0.23 | 30 December 2026 | Added the local re-check of the revised `IDENT`/`STRING` terminals (DR-LDS-O02, DR-LDS-O03) and the O-03 round-trip result; suite definitions unchanged. | THEMIS-GRAMMAR-CONF-001 |

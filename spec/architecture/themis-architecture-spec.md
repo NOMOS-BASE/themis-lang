@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.0.22  
+**Version:** 0.0.23  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol
@@ -796,3 +796,4 @@ No decision recorded in the architecture baseline is changed by this revision. P
 | 0.0.13 | 29 December 2026 | PATCH: closed D-02 and D-03 (records DR-ARCH-D02 and DR-ASR-D03). §8.2 fixes the typed stack-based bytecode validated at load time, structured control flow, versioned container sections/chunks with strippable debug chunks, generation identity, decoder and validator in the TCB and the VM dual role as candidate sandbox and differential oracle; §8.3 binds JIT to load-time-validated bytecode; §5.5 and §23.1 record the closure of D-03. | THEMIS-ARCH-LANG-001 |
 | 0.0.14 | 29 December 2026 | PATCH: closed D-05 and D-06 (records DR-ARCH-D05 and DR-ASR-D06). §6.3 fixes the per-pass preservation contract for critical TIR-to-TIR passes: mandatory differential execution against the reference TIR evaluator, bounded SMT translation validation where a validator exists, TIR-to-LLVM lowering and LLVM passes as explicit TCB members, alive-tv in CI as an evidence kind distinct from proof, every uncovered pass named in the TCB manifest and no fully verified compiler in V1; §19 Stage C and §23.1 OD-04 record the closure. | THEMIS-ARCH-LANG-001 |
 | 0.0.22 | 30 December 2026 | PATCH: §3.1 records the grammar and punctuation decision (record DR-LDS-O01, grammar artifact THEMIS-GRAMMAR-001 under `spec/grammar/`); §19 Stage 0 points to the record and artifact; version header aligned to the 0.0.22 release set. | THEMIS-ARCH-LANG-001 |
+| 0.0.23 | 30 December 2026 | PATCH: version header aligned to the 0.0.23 release set; no content change (identifier naming policy O-02 and string literal escape form O-03 recorded in the Language Design Specification and the grammar artifact). | THEMIS-ARCH-LANG-001 |

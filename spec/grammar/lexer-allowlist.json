@@ -27,12 +27,24 @@
   "punctuation": [
     "(", ")", "{", "}", ",", ":", "=", "->", ".", "[", "]", "<", ">"
   ],
+  "identifier_naming_policy": {
+    "decision": "DR-LDS-O02",
+    "style": "flat lower_snake_case for every identifier kind (module, function, field, parameter, local, variant, capability, record, enum, trait, generic parameter, const)",
+    "canonical_regex": "[a-z][a-z0-9]*(_[a-z0-9]+)*",
+    "lexical_terminal": "IDENT, regex [A-Za-z][A-Za-z0-9_]*, case-sensitive; the naming policy does not narrow the lexical terminal"
+  },
+  "string_escape_form": {
+    "decision": "DR-LDS-O03",
+    "form": "u{HEX}",
+    "rules": "A character is written literally only when it is printable ASCII 0x20..0x7E, is not the double quote, and is not the letter u immediately followed by {; every other character is written u{HEX} with uppercase hex, 1-6 digits, no leading zeros and a Unicode scalar value (0..10FFFF, non-surrogate). Literal u{ is written u{75}{; literal double quote is written u{22}. No backslash escape exists.",
+    "lexical_terminal": "STRING, regex /\"(?:u\\{(?:0|[1-9A-F][0-9A-F]{0,5})\\}|(?!u\\{)[ !#-~])*\"/"
+  },
   "token_classes": {
-    "IDENT": "ASCII identifier, regex [A-Za-z][A-Za-z0-9_]*, case-sensitive, excludes every keyword above and every reserved excluded keyword",
+    "IDENT": "ASCII identifier, lexical regex [A-Za-z][A-Za-z0-9_]*, case-sensitive, excludes every keyword above and every reserved excluded keyword; canonical identifier naming policy (DR-LDS-O02): every canonical identifier is lower_snake_case, regex [a-z][a-z0-9]*(_[a-z0-9]+)*, for every identifier kind",
     "WILDCARD": "underscore token used only in patterns",
     "INT": "decimal integer literal, digits with optional underscore separators, regex [0-9][0-9_]*",
     "FLOAT": "decimal fraction literal, digits '.' digits, regex [0-9][0-9_]*\\.[0-9][0-9_]*",
-    "STRING": "ASCII text literal, double quoted, no newline inside, regex \"[^\"\\n]*\"",
+    "STRING": "ASCII text literal, double quoted, no newline inside; string literal escape form (DR-LDS-O03): printable ASCII 0x20..0x7E except the double quote is written literally, and every other character is written u{HEX} with uppercase hex, 1-6 digits, no leading zeros (literal u{ is written u{75}{); no backslash escape exists; regex /\"(?:u\\{(?:0|[1-9A-F][0-9A-F]{0,5})\\}|(?!u\\{)[ !#-~])*\"/",
     "COMMENT": "line comment, regex //[^\\n]*",
     "EXCLUDED_KW": "not a terminal: reserved excluded-V1 words are excluded from IDENT and from every keyword; no production or terminal accepts them, so the lexer reports SYN-EXCLUDED-CONSTRUCT",
     "LINE_END": "NL token, regex \\r?\\n, significant: terminates statements and declarations"
@@ -56,6 +68,8 @@
     "Effect sets are written after \"effects\": \"effects none\" for the empty set or \"effects io, heap\".",
     "Record literals are brace-delimited bare records { f: e }; record declarations are \"record Name { f: T }\".",
     "Atomic ordering tokens are exactly seq and relaxed; any other ordering word is an identifier and fails SYN-ATOMIC-TIER-INVALID at an atomic operation.",
-    "Words in reserved_excluded_keywords are reserved, not keywords: they are excluded from IDENT and no production uses them; a program using one is rejected with SYN-EXCLUDED-CONSTRUCT rather than accepted as an identifier."
+    "Words in reserved_excluded_keywords are reserved, not keywords: they are excluded from IDENT and no production uses them; a program using one is rejected with SYN-EXCLUDED-CONSTRUCT rather than accepted as an identifier.",
+    "Identifier naming policy (DR-LDS-O02): canonical V1 source uses lower_snake_case for every identifier kind; the lexical IDENT terminal keeps the case-sensitive regex [A-Za-z][A-Za-z0-9_]* so existing source still parses, and conforming source uses only the canonical spelling.",
+    "String escape form (DR-LDS-O03): the STRING terminal accepts the u{HEX} escape only; backslash is an ordinary printable ASCII content byte and is never an escape, and SYN-INVALID-ESCAPE reports a malformed u{...} sequence."
   ]
 }

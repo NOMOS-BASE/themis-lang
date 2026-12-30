@@ -25,6 +25,43 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.23] - 2026-12-30
+
+Decision-closure release for the canonical identifier naming policy and the text literal escape form, and artifact refinement of the V1 grammar terminals under `spec/grammar/`. No implementation exists in this release; no previously DECIDED value changed.
+
+### Added
+
+- Decision record `docs/decisions/DR-LDS-O02.md` (closes O-02 canonical identifier naming policy; selects flat `lower_snake_case` for every identifier kind, regex `[a-z][a-z0-9]*(_[a-z0-9]+)*`, lexical `IDENT` terminal unchanged, fallback `N2_kind_case`; Stage 0 token-cost and rename-stability measurement evidence across `N1_flat_snake`, `N2_kind_case`, `N3_kind_case_const_caps` and `N4_kind_case_lower_camel`; alternatives, test corpus, agent task benchmark, implementation cost, correctness and safety analysis, residual open items and revisit conditions recorded).
+- Decision record `docs/decisions/DR-LDS-O03.md` (closes O-03 text literal escape form; selects `E2_u_brace` `u{HEX}` with uppercase hex 1 to 6 digits and no leading zeros, literal `u{` written `u{75}{`, no backslash escape, fallback `E3_u_angle`; 1,172-string round-trip corpus evidence (1,172 of 1,172 lossless), 118-string ambiguity test clean, encoded token-cost comparison; alternatives, test corpus, agent task benchmark, implementation cost, correctness and safety analysis, residual open items and revisit conditions recorded).
+
+### Changed
+
+- `spec/grammar/` refined to version 0.0.23: `lexer-allowlist.json` records `identifier_naming_policy` and `string_escape_form` and the updated `IDENT`/`STRING` token class descriptions; `themis-grammar-v1.ebnf` `STRING` terminal becomes `/"(?:u\{(?:0|[1-9A-F][0-9A-F]{0,5})\}|(?!u\{)[ !#-~])*"/`; `themis-grammar-v1.md` adds §4 Identifier naming policy and string literal escape form; `diagnostics.md` reconciles `SYN-INVALID-ESCAPE` from the old backslash list to `u{HEX}` (18 templates unchanged); `canonical-format.md` adds the canonical identifier and string rules; `grammar-reference.md` updated within the 2,500-token limit (3,376 bytes, proxy 844 tokens); `conformance.md` and `conformance.json` add the 0.0.23 local re-check (samples 4/4, rejects 7/7, positive golden modules 120/120, ambiguity 2/2 clean, O-03 corpus 1,172/1,172, invalid escape shapes 5/5 rejected).
+- `docs/decisions/DR-LDS-O01.md` records the second reviewer result (profile `docs`, verdict CONFIRM C2, 0/42 dimension cells different, 0/6 totals, Efficiency top-two operationalisation accepted, overlap 100 percent) and the artifact refinement interpretation: the `IDENT`/`STRING` refinement by DR-LDS-O02 and DR-LDS-O03 does not change the grammar family, the 13-token punctuation allowlist, the ranking or the selection, so O-01 stays DECIDED; Decision values and numbers unchanged.
+- `spec/language/themis-language-design-spec.md` §3.3 fixes the canonical identifier naming policy and the `u{HEX}` text literal escape form; §3.4 and §19.1 record the closure of O-02 and O-03 and the grammar artifact version 0.0.23; §18 unchanged; revision history adds 0.0.23.
+- `spec/documentation-index.md` §3 rows O-02 and O-03 are DECIDED with records DR-LDS-O02 and DR-LDS-O03; §1.1, §1.2, §2 and §7 updated; version header, release-set line and §1 inventory aligned to 0.0.23; §11 revision history adds 0.0.23.
+- `docs/plan/open-decisions.md` rows O-02 and O-03 are DECIDED and the count, domain and gate tables reflect 1 open row (O-15); the `GATE-00` rows are closed.
+- `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` aligned to release set 0.0.23 and 75 DECIDED and 1 OPEN rows; the feature roadmap records the identifier naming and escape form closures; `README.md` release-set version references aligned to 0.0.23.
+- `spec/compatibility/versioning-policy.md` §0 and §4 record the closure of O-02 and O-03 and the refined grammar artifact; no bump rule changed; revision history adds 0.0.23. The `Version` headers of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.23 with no content change except the Architecture and Translation revision-history rows.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.23 |
+| Date | 2026-12-30 |
+| Change class | PATCH (compatible documentation change) |
+| Approval | maintainer |
+
+- Release-set version: 0.0.23. Date: 2026-12-30.
+- Change class: PATCH (compatible documentation change: closure of two OPEN decisions, refinement of two grammar terminals, recorded in decision records).
+- Incompatible changes: none. O-02 and O-03 were OPEN and are now fixed. The `IDENT` terminal regex is unchanged; the `STRING` terminal gains the `u{HEX}` escape form and rejects malformed `u{...}` and raw `u{`, and `SYN-INVALID-ESCAPE` now describes that form instead of a backslash list that the allowlist and terminal never had. No grammar family, punctuation allowlist, decision value, ranking, selection, schema or status of a DECIDED row was removed or redefined; O-01 stays DECIDED and the 0.0.23 artifact refinement does not trigger its revisit condition. The selection remains provisional on Stage 0 syntax-surface metrics and the semantic verification obligation carries to O-15.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001, §3.3, §3.4, §19.1, revision history and header); `spec/documentation-index.md` (THEMIS-INDEX-001, §1, §1.1, §1.2, §2, §3, §7, §10, §11, header and release-set line); `spec/compatibility/versioning-policy.md` (THEMIS-VERSION-001, §0, §4, revision history and header); `spec/grammar/` (THEMIS-GRAMMAR-001, version 0.0.23); `docs/decisions/DR-LDS-O01.md`, `docs/decisions/DR-LDS-O02.md` and `docs/decisions/DR-LDS-O03.md`; `docs/plan/open-decisions.md`. The `Version` headers of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001 and THEMIS-TRANSLATION-SPEC-001 are aligned to 0.0.23.
+- Conformance test IDs and acceptance criteria: `GX-CON-ID-01` (O-02 naming policy fixture) and `GX-CON-STR-01` (O-03 string escape fixture) in the 0.0.23 local re-check, plus the existing Stage 0 suites `GX-CON-POS-01`, `GX-CON-NEG-01`, `GX-CON-AMB-01`, `GX-CON-RT-01`, `GX-CON-CAN-01`; AC-01 of THEMIS-LANG-LDS-001 §20 remains unblocked for the published grammar artifact and grammar determinism evidence (the `tests/grammar/` suites remain Stage A work); AC-12 thresholds remain OPEN under O-15. `python3 scripts/check-docs.py` and `python3 scripts/check-docs.py --self-test` pass.
+- Decisions touched: O-02 and O-03 closed as DECIDED (records DR-LDS-O02 and DR-LDS-O03); O-01 stays DECIDED with its second-review and refinement note; no other decision status changed and no DECIDED row reopened.
+- Approval: approver role `maintainer`.
+
 ## [0.0.22] - 2026-12-30
 
 Decision-closure release for the V1 source grammar and exact punctuation allowlist, and publication of the V1 grammar artifact under `spec/grammar/`. No implementation exists in this release; no previously DECIDED value changed.

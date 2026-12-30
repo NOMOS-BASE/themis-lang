@@ -1,8 +1,8 @@
 # Themis Lang Documentation Index
 
 **Document ID:** THEMIS-INDEX-001  
-**Version:** 0.0.22  
-**Release set:** Language 0.0.22, Architecture 0.0.22, Assurance 0.0.22, Translation 0.0.22  
+**Version:** 0.0.23  
+**Release set:** Language 0.0.23, Architecture 0.0.23, Assurance 0.0.23, Translation 0.0.23  
 **Date:** 29 December 2026  
 **Status:** Documentation authority and compatibility index  
 **Authority:** Document authority mapping, consolidated decision register, specification relationships, compatibility records and change-management rules
@@ -21,12 +21,12 @@ The normative specification set consists of the six documents below. The reposit
 
 | Document | Version | Document ID | Repository path | Authority |
 |---|---:|---|---|---|
-| Themis Language Design Specification | 0.0.22 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
-| Themis Language and AI-Native Systems Architecture | 0.0.22 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
-| Themis Assurance Specification | 0.0.22 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
-| Themis Translation Specification | 0.0.22 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
-| Themis Lang Documentation Index | 0.0.22 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
-| Themis Versioning Policy | 0.0.22 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
+| Themis Language Design Specification | 0.0.23 | THEMIS-LANG-LDS-001 | `spec/language/themis-language-design-spec.md` | Source syntax, language semantics, types, memory, effects and concurrency |
+| Themis Language and AI-Native Systems Architecture | 0.0.23 | THEMIS-ARCH-LANG-001 | `spec/architecture/themis-architecture-spec.md` | System components, compiler, TIR schema and canonicalization, runtime, agent protocol and implementation architecture |
+| Themis Assurance Specification | 0.0.23 | THEMIS-ASSURANCE-SPEC-001 | `spec/assurance/themis-assurance-spec.md` | Verification obligations, assurance statuses, claims, evidence, TCB, assumptions and promotion policy |
+| Themis Translation Specification | 0.0.23 | THEMIS-TRANSLATION-SPEC-001 | `spec/translation/themis-translation-spec.md` | Translator profiles, claim schemas, semantic mapping, TCTL, coverage rules, report provenance and human review workflow |
+| Themis Lang Documentation Index | 0.0.23 | THEMIS-INDEX-001 | `spec/documentation-index.md` | Document authority mapping, consolidated decision register, specification relationships and compatibility rules |
+| Themis Versioning Policy | 0.0.23 | THEMIS-VERSION-001 | `spec/compatibility/versioning-policy.md` | Versioning, bump rules, release tagging, changelog and deprecation policy |
 
 Notes on the inventory:
 
@@ -41,7 +41,7 @@ Companion artifacts are not part of the six-document inventory. Each is owned by
 
 | Artifact | Required by | Owner | Location / status |
 |---|---|---|---|
-| V1 grammar artifact | [THEMIS-LANG-LDS-001 §3.4] | Language Design | `spec/grammar/` (published normative companion artifact: `spec/grammar/themis-grammar-v1.md`, EBNF `spec/grammar/themis-grammar-v1.ebnf`, lexer allowlist `spec/grammar/lexer-allowlist.json`, and the canonical format, diagnostics, conformance and grammar-reference files; Document ID THEMIS-GRAMMAR-001, version 0.0.22, selected candidate C2 `kw-record-delimited`; DR-LDS-O01) |
+| V1 grammar artifact | [THEMIS-LANG-LDS-001 §3.4] | Language Design | `spec/grammar/` (published normative companion artifact: `spec/grammar/themis-grammar-v1.md`, EBNF `spec/grammar/themis-grammar-v1.ebnf`, lexer allowlist `spec/grammar/lexer-allowlist.json`, and the canonical format, diagnostics, conformance and grammar-reference files; Document ID THEMIS-GRAMMAR-001, version 0.0.23, selected candidate C2 `kw-record-delimited`; identifier naming policy and string escape form fixed by DR-LDS-O02 and DR-LDS-O03; DR-LDS-O01) |
 | TIR schema companion artifact | [THEMIS-ARCH-LANG-001 §7.1] | Architecture | `spec/tir/` (published normative artifact: `spec/tir/themis-tir-schema.md`, `spec/tir/themis-tir-schema.schema.json`, fixtures `spec/tir/fixtures/`, reference tool `scripts/tir_ref.py`; Document ID THEMIS-TIR-SCHEMA-001, schema version 0.0.1, canonical form version 0.0.1; DR-ARCH-D01 and DR-ARCH-D10) |
 | TCTL terminology registry | [THEMIS-TRANSLATION-SPEC-001 §8.2] | Translation | `spec/tctl/terminology-registry.json` (published, `schema_version` 0.0.2; path, owner, versioning, changelog and deprecation fixed by record DR-TRL-D20) |
 | Claim and evidence schema draft | [THEMIS-ASSURANCE-SPEC-001 §7; §8; §17.1] | Assurance | `docs/design/claim-evidence-schema-draft.md` (draft; not normative; canonical JSON serialization profile DECIDED (records DR-TRL-D19 and DR-TRL-D23); proof-carrying `status_basis` proof fields fixed by record DR-ASR-D17) |
@@ -68,7 +68,7 @@ The files below are supporting documentation. They are guidance, roadmap or desi
 - `docs/design/claim-evidence-schema-draft.md` — claim and evidence schema design draft.
 - `docs/design/language-design-brief.md` — language design brief.
 - `docs/decisions/` — decision record registry. `docs/decisions/README.md` defines the record identifier, the machine-readable header, the record body and the closing procedure; `docs/decisions/DR-IDX-D18.md`, `DR-IDX-D25.md`, `DR-IDX-D26.md` and `DR-IDX-D27.md` are the records referenced by §3 (decision D-18, record DR-IDX-D18).
-- `spec/grammar/` — published V1 grammar artifact (Document ID THEMIS-GRAMMAR-001, version 0.0.22): normative companion artifact for [THEMIS-LANG-LDS-001 §3.4], publishing the selected grammar candidate C2 `kw-record-delimited`, the 13-token punctuation allowlist, the canonical format, the diagnostic template list, the conformance suites and the grammar reference; closes L-05 and O-01 (record [DR-LDS-O01](../docs/decisions/DR-LDS-O01.md)).
+- `spec/grammar/` — published V1 grammar artifact (Document ID THEMIS-GRAMMAR-001, version 0.0.23): normative companion artifact for [THEMIS-LANG-LDS-001 §3.4], publishing the selected grammar candidate C2 `kw-record-delimited`, the 13-token punctuation allowlist, the canonical identifier naming policy, the string literal escape form, the canonical format, the diagnostic template list, the conformance suites and the grammar reference; closes L-05 and O-01 (record [DR-LDS-O01](../docs/decisions/DR-LDS-O01.md)) and fixes O-02 and O-03 (records [DR-LDS-O02](../docs/decisions/DR-LDS-O02.md) and [DR-LDS-O03](../docs/decisions/DR-LDS-O03.md)).
 - `spec/tir/` — published TIR schema companion artifact (Document ID THEMIS-TIR-SCHEMA-001, schema version 0.0.1): normative artifact for [THEMIS-ARCH-LANG-001 §7.1], recorded as a normative companion artifact row in §1.1, with its JSON Schema, golden fixtures and reference tool.
 
 ## 2. Locked direction
@@ -79,6 +79,7 @@ The files below are supporting documentation. They are guidance, roadmap or desi
 - Exotic Unicode glyphs, decorative operators and symbol-heavy shorthand are prohibited.
 - Ordinary ASCII structural punctuation is allowed where required for deterministic grammar.
 - Exact punctuation allowlist and V1 grammar: DECIDED by record [DR-LDS-O01](../docs/decisions/DR-LDS-O01.md) and published under `spec/grammar/` (THEMIS-GRAMMAR-001); the Stage 0 selection is provisional on syntax-surface metrics pending semantic verification under O-15.
+- Canonical identifier naming policy (flat lower_snake_case for every identifier) and text literal escape form (`u{HEX}`): DECIDED by records [DR-LDS-O02](../docs/decisions/DR-LDS-O02.md) and [DR-LDS-O03](../docs/decisions/DR-LDS-O03.md) and recorded in the grammar artifact under `spec/grammar/`.
 - Canonical semantic authority: versioned TIR.
 - Human review: read-only translators backed by semantic facts and assurance evidence.
 - Verification: static-first.
@@ -144,8 +145,8 @@ Language-domain rows L-01 to L-20 reproduce the values of [THEMIS-LANG-LDS-001 �
 | ID | Decision | Status | Owner spec | Reference |
 |---|---|---|---|---|
 | O-01 | Complete source grammar: candidate C2 `kw-record-delimited`, published under `spec/grammar/` | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §3.4; §19.1]; record DR-LDS-O01 |
-| O-02 | Canonical identifier naming policy | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
-| O-03 | Text literal escape form for non-ASCII content under the ASCII-only source policy | OPEN | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §19.1] |
+| O-02 | Canonical identifier naming policy: flat lower_snake_case for every identifier | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §3.2; §19.1]; record DR-LDS-O02 |
+| O-03 | Text literal escape form for non-ASCII content under the ASCII-only source policy: u{HEX} | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §3.2; §19.1]; record DR-LDS-O03 |
 | O-04 | Trait/interface and coherence model | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §4.1; §5.2; §19.1]; record DR-LDS-O04 |
 | O-05 | Lifetime syntax | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §6.4; §6.6; §19.1]; record DR-LDS-O05 |
 | O-06 | Region and allocator syntax | DECIDED | THEMIS-LANG-LDS-001 | [THEMIS-LANG-LDS-001 §6.4; §19.1]; record DR-LDS-O06 |
@@ -283,7 +284,7 @@ Decision records are stored in the decision registry `docs/decisions/` (record D
 
 The authoritative open-decision register is the set of `OPEN` rows in §3 (O-01 to O-15 and D-01 to D-28). The following decisions are intentionally not frozen in this release:
 
-- Language semantics: identifier naming policy, text literal escape for non-ASCII content, agent benchmark pass thresholds ([THEMIS-LANG-LDS-001 §19.1]). Decisions L-05 (exact punctuation allowlist) and O-01 (complete source grammar) are DECIDED and recorded in `docs/decisions/` (record DR-LDS-O01); the grammar artifact is published under `spec/grammar/` (THEMIS-GRAMMAR-001) and the selection is provisional Stage 0 syntax-only pending semantic verification under O-15. Decisions O-04 (coherence), O-05 (lifetime syntax), O-06 (region and allocator syntax), O-07 (result propagation syntax), O-08 (error conversion mechanism), O-09 (panic and termination semantics), O-10 (task syntax and structured scope), O-11 (compile-time evaluation limits), O-12 (generic caps), O-13 (capability grant, attenuation and revocation), O-14 (V1 supported subset), D-04 (memory model, atomic ordering set and verified concurrency subset) and D-12 (diagnostics schema, registry and enumerations) are DECIDED and recorded in `docs/decisions/` (records DR-LDS-O04, DR-LDS-O05, DR-LDS-O06, DR-LDS-O07, DR-LDS-O08, DR-LDS-O09, DR-LDS-O10, DR-LDS-O11, DR-LDS-O12, DR-LDS-O13, DR-LDS-O14, DR-LDS-D04 and DR-LDS-D12).
+- Language semantics: agent benchmark pass thresholds ([THEMIS-LANG-LDS-001 §19.1]). Decisions L-05 (exact punctuation allowlist) and O-01 (complete source grammar) are DECIDED and recorded in `docs/decisions/` (record DR-LDS-O01); the grammar artifact is published under `spec/grammar/` (THEMIS-GRAMMAR-001) and the selection is provisional Stage 0 syntax-only pending semantic verification under O-15. Decisions O-02 (canonical identifier naming policy, flat lower_snake_case) and O-03 (text literal escape form, u{HEX}) are DECIDED and recorded in `docs/decisions/` (records DR-LDS-O02 and DR-LDS-O03). Decisions O-04 (coherence), O-05 (lifetime syntax), O-06 (region and allocator syntax), O-07 (result propagation syntax), O-08 (error conversion mechanism), O-09 (panic and termination semantics), O-10 (task syntax and structured scope), O-11 (compile-time evaluation limits), O-12 (generic caps), O-13 (capability grant, attenuation and revocation), O-14 (V1 supported subset), D-04 (memory model, atomic ordering set and verified concurrency subset) and D-12 (diagnostics schema, registry and enumerations) are DECIDED and recorded in `docs/decisions/` (records DR-LDS-O04, DR-LDS-O05, DR-LDS-O06, DR-LDS-O07, DR-LDS-O08, DR-LDS-O09, DR-LDS-O10, DR-LDS-O11, DR-LDS-O12, DR-LDS-O13, DR-LDS-O14, DR-LDS-D04 and DR-LDS-D12).
 - Architecture: TIR serialization format and hash algorithm, compiler host language and bootstrap, V1 memory model and atomic ordering set, verified concurrency subset, package manifest and lock record schema, TIR schema companion artifact version-bump procedure, V1 standard-library and runtime-evolution scope ([THEMIS-ARCH-LANG-001 §23.1]). Decisions D-02 (VM bytecode format) and D-05 (preservation mechanism and TCB composition) are DECIDED and recorded in `docs/decisions/` (records DR-ARCH-D02 and DR-ARCH-D05).
 - Assurance: no assurance-owner row remains OPEN; the open items of [THEMIS-ASSURANCE-SPEC-001 §21] that remain are owned by Architecture (O-1), Language Design (O-3, O-7) and the Documentation Index (O-12). Decisions D-03 (compiler and verifier obligation division), D-06 (TCB composition per assurance profile), D-07 (graded promotion profiles), D-08 (policy schema, decision record, audit store and signing), D-14 (versioned applicability-rule registry), D-15 (per-profile and per-domain mutation thresholds), D-16 (error-path coverage definition) and D-17 (proof logic, proof-object format and proof-carrying split) are DECIDED and recorded in `docs/decisions/` (records DR-ASR-D03, DR-ASR-D06, DR-ASR-D07, DR-ASR-D08, DR-ASR-D14, DR-ASR-D15, DR-ASR-D16 and DR-ASR-D17).
 - Translation: no translation-owner row remains OPEN. Decisions D-19 (canonical JSON serialization profile), D-20 (TCTL terminology registry path, owner, versioning, changelog, deprecation and validator test), D-21 (claim-level review unit and reopening), D-22 (summary-first report with stable pagination), D-23 (three-state evidence retrieval vocabulary) and D-24 (deterministic renderer and mechanical TCTL validation) are DECIDED and recorded in `docs/decisions/` (records DR-TRL-D19, DR-TRL-D20, DR-TRL-D21, DR-TRL-D22, DR-TRL-D23 and DR-TRL-D24).
@@ -321,6 +322,13 @@ The core model is:
 Humans do not need to read source, but they must be able to inspect what is known, what is assumed, what is unverified and why a system is or is not permitted to run.
 
 ## 10. Changes in this version
+
+Changes in version 0.0.23 (PATCH, compatible):
+
+- Closed decisions O-02 and O-03 in §3 and added the record identifiers to their `Reference` cells (records DR-LDS-O02 and DR-LDS-O03); the canonical identifier naming policy is flat lower_snake_case for every identifier and the text literal escape form is u{HEX}.
+- Refined the V1 grammar artifact under `spec/grammar/` (THEMIS-GRAMMAR-001, version 0.0.23): `IDENT` naming policy and `STRING` escape terminal, `SYN-INVALID-ESCAPE` reconciled, canonical format, grammar reference and conformance re-check; updated §1.1, §1.2 and §2.
+- Updated §7 to record the closure of O-02 and O-03; only O-15 remains OPEN in the register.
+- Updated the version header, the release-set line and §1 inventory versions to 0.0.23; aligned the headers of the six specification documents to 0.0.23.
 
 Changes in version 0.0.22 (PATCH, compatible):
 
@@ -489,3 +497,4 @@ Changes in version 0.0.1:
 | 0.0.20 | 29 December 2026 | PATCH: closed D-21, D-22 and D-24 with decision records DR-TRL-D21, DR-TRL-D22 and DR-TRL-D24; aligned the version header, release set and §1 inventory to 0.0.20. | THEMIS-INDEX-001 |
 | 0.0.21 | 29 December 2026 | PATCH: closed D-20 with decision record DR-TRL-D20; updated §1.1, §7 and §10; aligned the version header, release set and §1 inventory to 0.0.21. | THEMIS-INDEX-001 |
 | 0.0.22 | 30 December 2026 | PATCH: closed L-05 and O-01 with decision record DR-LDS-O01; published the V1 grammar artifact under `spec/grammar/` (THEMIS-GRAMMAR-001); updated §1.1, §1.2, §2, §7 and §10; aligned the version header, release set and §1 inventory to 0.0.22. | THEMIS-INDEX-001 |
+| 0.0.23 | 30 December 2026 | PATCH: closed O-02 and O-03 with decision records DR-LDS-O02 and DR-LDS-O03; refined the V1 grammar artifact (THEMIS-GRAMMAR-001, version 0.0.23) with the identifier naming policy and the u{HEX} string escape form; updated §1.1, §1.2, §2, §7 and §10; aligned the version header, release set and §1 inventory to 0.0.23. | THEMIS-INDEX-001 |

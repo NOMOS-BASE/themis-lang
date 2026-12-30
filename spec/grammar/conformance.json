@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.0.22",
+  "schema_version": "0.0.23",
   "document_id": "THEMIS-GRAMMAR-CONF-001",
   "candidate": "C2",
   "variant_name": "kw-record-delimited",
@@ -27,6 +27,40 @@
     "ambiguity_clean": true,
     "earley_store_cas_probes": 2,
     "lalr_clean": true
+  },
+  "revision_0_0_23_check": {
+    "date": "2026-12-30",
+    "decisions": ["DR-LDS-O02", "DR-LDS-O03"],
+    "fixture_ids": {
+      "identifier_naming": "GX-CON-ID-01",
+      "string_escape": "GX-CON-STR-01"
+    },
+    "earley_lalr_compile": true,
+    "samples_parsed": 4,
+    "samples_total": 4,
+    "rejects_rejected": 7,
+    "rejects_total": 7,
+    "positive_golden_c2_modules_parsed": 120,
+    "positive_golden_c2_modules_total": 120,
+    "ambiguity_probes_clean": 2,
+    "o03_corpus_roundtrip": 1172,
+    "o03_corpus_total": 1172,
+    "o03_invalid_escape_shapes_rejected": 5,
+    "o03_invalid_escape_shapes_total": 5,
+    "o02_naming_fixtures_canonical_accepted": 6,
+    "o02_naming_fixtures_non_canonical_flagged": 7,
+    "reference_bytes": 3376,
+    "reference_proxy_tokens": 844,
+    "reference_whitespace_tokens": 443,
+    "diagnostic_templates": 18,
+    "keywords": 71,
+    "punctuation": 13,
+    "note": "Local Lark syntax re-check of the revised IDENT/STRING terminals; test observation only, semantic checks remain Stage A and O-15.",
+    "evidence": [
+      "experiments/grammar-v1/tools/samples.json",
+      "experiments/grammar-v1/tools/rejects.json",
+      "experiments/grammar-v1/o02-o03/corpus_o03.jsonl"
+    ]
   },
   "evidence": [
     "experiments/grammar-v1/runs/main/aggregates/conformance_local.json",

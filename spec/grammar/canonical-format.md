@@ -1,11 +1,11 @@
 # Canonical format — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-CANON-001  
-**Version:** 0.0.22  
+**Version:** 0.0.23  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
-**Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md)
+**Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md); identifier naming policy [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md); string literal escape form [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)
 
 Reference artifact for the selected V1 grammar (Stage 0 candidate C2 `kw-record-delimited`).
 English, ASCII-only.
@@ -46,6 +46,8 @@ SYN-MISSING-TYPE-ANNOTATION), not repaired by the printer.
 ## 3. Canonical form per construct
 
 - Module header and module close: module keyword, id string, decimal generation, aliasing tree_borrows, do, newline, items, end.
+- Identifiers: every identifier is written in `lower_snake_case` (DR-LDS-O02); the printer preserves the token spelling of the parse tree and never renames an identifier.
+- String literals: printable ASCII 0x20 to 0x7E except the double quote and the trigger u{ is printed literally; every other character is printed as `u{HEX}` (uppercase hex, 1-6 digits, no leading zeros, Unicode scalar value); a literal `u{` is printed `u{75}{` and a literal double quote `u{22}` (DR-LDS-O03). No backslash escape exists.
 - Function: header line ending in do, body statements each on one line, end on its own line.
 - Record and enum declarations: one line inside { } with ", " separators; field as "name: Type".
 - Trait and impl: header line ending in do, member signatures or functions indented one level, end on its own line.
@@ -86,3 +88,4 @@ A rejected sample must produce a structured diagnostic with a template id from
 | Version | Date | Change | Authority |
 |---|---|---|---|
 | 0.0.22 | 30 December 2026 | Initial publication as part of THEMIS-GRAMMAR-001 (candidate C2 `kw-record-delimited`). | THEMIS-GRAMMAR-CANON-001 |
+| 0.0.23 | 30 December 2026 | Added the canonical identifier spelling (lower_snake_case, DR-LDS-O02) and the canonical string literal escape form u{HEX} (DR-LDS-O03); no other canonical rule changed. | THEMIS-GRAMMAR-CANON-001 |
