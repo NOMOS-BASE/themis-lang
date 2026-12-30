@@ -39,6 +39,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "themis-tir-lower"
+version = "0.0.1"
+dependencies = [
+ "themis-parser",
+ "themis-tir",
+ "themis-typeck",
+]
+
+[[package]]
 name = "themis-typeck"
 version = "0.0.1"
 dependencies = [

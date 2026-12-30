@@ -1,0 +1,147 @@
+# themis-tir-lower
+
+`themis-tir-lower` lowers a checked THEMIS module (source -> parser -> type
+checker typed model) to a TIR v0.0.2 document. It never re-checks types and
+never re-parses the typed model; all lowering reads public fields of the
+`themis_typeck` typed model. The document is validated with
+`themis_tir::validate_document` and hashed with `themis_tir::tir_hash_record`.
+
+## Pipeline
+
+1. `lower_source(file, source, source_revision)` parses the source with
+   `themis_parser::parse_module`. Parse failure returns the parser diagnostics
+   and no TIR.
+2. `themis_typeck::check_module_typed(module)` runs the type checker. When the
+   check fails, the checker diagnostics are returned verbatim and `tir` is
+   `None`.
+3. The typed model is lowered deterministically to a TIR document.
+4. `validate_document` must accept the document. Failure is an internal error
+   (exit code 2 in the CLI, no document printed).
+5. `canonical_json` produces `tir_json` and `tir_hash_record` produces the
+   digest record.
+
+`lower_module(module)` has no source bytes; its default `source_revision` is
+`sha256:` + sha256 of `themis_parser::canonical_text(module)` bytes.
+`lower_source` uses the exact source bytes when no revision is supplied.
+
+`--profile FILE` is accepted by the CLI and `lower_source_with_profile`. The
+typed-model API of `themis-typeck` only checks with the default build profile,
+so with a profile the checker is also run via `check_sources_with_profile` for
+diagnostics, budgets, caps and specialization metadata; both checks must pass
+and the typed model from the default-profile check supplies functions and
+declarations. A profile parse error is reported as a usage error (exit 2).
+
+## Document envelope
+
+| Field | Value |
+|---|---|
+| `tir_schema_version` | `"0.0.2"` |
+| `canonical_form_version` | `"0.0.2"` |
+| `source_revision` | `--source-revision S` when given (non-empty), otherwise `sha256:` + sha256 hex of the source bytes |
+| `module` | schema 0.0.2 module object |
+
+## Module
+
+- `module_id`, `generation_id`, `module_name`, `aliasing` come from the typed
+  module (`module_id` is the decoded string literal).
+- `export_table.exports` entries come from source-order `export` declarations
+  (`version` parsed as an integer). `fn` exports carry the function signature.
+- `declarations` are emitted in source order. An `export` declaration emits the
+  inner declaration (`fn`, `capability` or `const`) in its source position plus
+  one export table entry. An `impl` declaration is followed by one `fn`
+  declaration for each impl method. Every function has exactly one `fn`
+  declaration.
+- `metadata.compile_time_budgets` and `metadata.monomorphization_caps` are the
+  limit/source records from the typed model (build profile overrides included).
+- `metadata.specializations`: each T4 specialization entry (`symbol_id`,
+  language type arguments) is converted to TIR type objects and its identity is
+  recomputed with the TIR schema 1.10 canonical type text
+  (`<symbol_id>[<arg>,...]`). The array is sorted strictly ascending by
+  identity. Calls to generic functions use the same identity string.
+- `functions` are in source order: module `fn`, exported `fn`, then impl methods
+  as they appear in the source. Function ids are `f0`, `f1`, ... in that order.
+
+## Symbol IDs
+
+Every declaration and function carries the parser symbol scheme
+`<module_id>/<kind>#<ordinal>` taken from the typed model, which in turn comes
+from `themis_parser::collect_symbols`. Exported declarations keep the symbol id
+of their inner declaration.
+
+## IDs and deterministic creation order
+
+- Function ids: `f0..` in function source order (exported functions and impl
+  methods included).
+- Value ids are per function: arguments are `v0..v{params-1}` in parameter
+  order; every later value id is allocated in instruction creation order during
+  the deterministic walk.
+- Instruction ids: one new id per instruction, in lowering walk order.
+- Block ids `b0..` and region ids `r0..` are allocated when the block/region is
+  created. `r0`/`b0` are always the `function_body` region and the entry block.
+- An `if` expression reserves `then`, `else`, `join` blocks in that order
+  before lowering either branch; the join block parameter id is allocated after
+  both branch expressions have been lowered.
+- A `match` expression reserves one arm block per arm in arm order and then the
+  join block; payload binding instructions run at the start of each arm block;
+  the join parameter id is allocated after all arm bodies have been lowered.
+- `scope`/`region` regions create their first block, then all blocks created
+  while lowering the body belong to that region; a continuation block in the
+  enclosing region follows the body.
+- Dead statements after a terminator start a new block in the current region
+  (its terminator is filled with `unreachable` if nothing follows).
+
+## Type mapping
+
+`Int` -> `i64`, `Float` -> `f64`, `Bool` -> `bool`, `Text` -> `text`,
+`Bytes` -> `bytes`, `Unit` -> `unit`, `Allocator` -> `allocator`, structural
+`record` -> record type, nominal `enum` -> enum type, `tuple`, `array`,
+`slice`, `linear`, `atomic`, `borrow`, `fn`, `param` map one-to-one to the
+v0.0.2 type objects. Unresolved fresh variables or error types fail lowering.
+
+## CFG shapes
+
+| Construct | Lowering shape |
+|---|---|
+| `let x: T = e` | lower `e`, then `let` instruction `{name: x, type: T, value}`; binding map `x -> result` |
+| assignment `x = e` | lower `e`, then `let` instruction with name `x` (SSA rename of the display name; schema 0.0.2 has no assign instruction) |
+| statement expression | lower the expression; the value is discarded; bare local references emit no instruction |
+| `ret e` | lower `e`; current block terminator `return {value}` |
+| `if c then a else b` | lower `c`; current block terminator `cond_br` to two fresh blocks; each branch lowers into its block and ends with `br join [value]`; one join block with one parameter receiving the branch result; result value is the join parameter |
+| `match s { arms }` | lower `s`; current block terminator `switch {scrutinee: s, arms}`; one block per arm; variant arm -> `variant_payload` instructions at the start of the arm block for each payload binding; literal arms use `int`/`text`/`bool` switch arms; `_` -> `wildcard`; binding ident -> `ident`; record pattern -> `wildcard` arm with `field` instructions binding the fields; each arm ends with `br join [value]`; one join block with one parameter. Type checking guarantees exhaustiveness, so `default` is never emitted |
+| `scope NAME do body end` | new region kind `scope` whose first block carries `scope_name: NAME`; current block `br`s to it; body lowered in the region; a continuation block in the enclosing region follows |
+| `region NAME alloc ALLOC do body end` | `region_alloc` instruction `{region: NAME, allocator: ALLOC, type: unit}` in the current block, then a new region kind `region_alloc` with `name`/`allocator` and first block; current block `br`s to it; body lowered in the region; continuation block in the enclosing region follows |
+| `load "path"` / `unload NAME` | `unsupported_construct` instruction: `construct: "load"` with `source_text` = `load "` + decoded path + `"`, or `construct: "unload"` with `source_text` = `unload ` + identifier; type `unit`. These two constructs are the only users of the marker |
+| block without a natural terminator | `unreachable` |
+
+Match pattern literals: a zero-payload enum variant written as an ident pattern
+becomes a `variant` arm with `payload_count: 0`.
+
+Nested payload patterns bind recursively for ident/variant/record patterns;
+literal subpatterns are checked by the type checker and are not re-tested at
+runtime (the v0.0.2 `switch` arm has no nested literal guard).
+
+## Expression shapes
+
+`Int`/`Float`/`Text`/`Bool`/`Unit` -> `const`; `Ident` local -> its SSA value;
+const -> `const_ref`; zero-payload variant -> `variant`; binop -> `binop`;
+`not` -> `unary`; `move` -> `move`; `borrow` -> `borrow`;
+`atomic e` -> `atomic`; tuple -> `tuple`; record literal -> `record_literal`
+(fields emitted in declared record field order); array literal ->
+`array_literal`; `field` -> `field`; load/store/cas -> `load_atomic` /
+`store_atomic` / `cas` with the tier (`seq` or `relaxed`); call -> `call`
+(function id for non-generic functions, specialization identity for generic
+functions) or `variant` (variant construction); `dispatch` -> `dispatch`.
+
+## Deliberate limitations (v0.0.2 schema)
+
+- `coverage` is `{effects: "incomplete", capabilities: "incomplete"}` because
+  this lowering performs no effect or capability analysis.
+- Field-path assignment (`base.field = e`) is lowered as a `let` rename of the
+  base binding name because v0.0.2 has no place-store instruction.
+- First-class function references and indirect calls have no v0.0.2
+  instruction and fail with an internal lowering error.
+- `dispatch` requires the callee to be an exported non-generic function, as
+  required by the TIR validator.
+- Equality `binop` on `Bytes`/`Unit` is accepted by the type checker but absent
+  from the TIR `binop` closed set, so it fails with an internal lowering error.
+- A module without any function cannot satisfy `module.functions` non-empty.
