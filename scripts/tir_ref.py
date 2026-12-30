@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference canonicalizer and TIR hash tool for the TIR schema v0.0.4.
+"""Reference canonicalizer and TIR hash tool for the TIR schema v0.0.5.
 
 The tool is part of the TIR schema companion artifact
 THEMIS-TIR-SCHEMA-001 (spec/tir/themis-tir-schema.md). It uses the Python
@@ -10,7 +10,7 @@ standard library only and implements:
     (preferred serialization, definite lengths, bytewise lexicographic
     map key ordering, duplicate keys rejected at decode);
   * the tir_hash input formula of DR-ARCH-D01;
-  * the closed-world structural validation of schema v0.0.4 mirrored by
+  * the closed-world structural validation of schema v0.0.5 mirrored by
     spec/tir/themis-tir-schema.schema.json, including types, declarations,
     metadata (compile-time budgets and monomorphization caps), the closed
     instruction set, the switch terminator with record patterns, nested
@@ -33,8 +33,8 @@ import os
 import re
 import sys
 
-TIR_SCHEMA_VERSION = "0.0.4"
-CANONICAL_FORM_VERSION = "0.0.4"
+TIR_SCHEMA_VERSION = "0.0.5"
+CANONICAL_FORM_VERSION = "0.0.5"
 DEFAULT_HASH_ALGORITHM = "sha-256"
 ALLOWED_HASH_ALGORITHMS = ("sha-256", "blake3")
 DOMAIN_TAG = b"themis-tir-hash-v0"
@@ -151,7 +151,7 @@ class CanonicalizationError(Exception):
 
 
 class ValidationError(Exception):
-    """A document violates the closed-world schema of v0.0.4."""
+    """A document violates the closed-world schema of v0.0.5."""
 
 
 class CborError(Exception):
@@ -679,7 +679,7 @@ def _signatures_equal(a, b) -> bool:
 
 
 def validate_pattern(pattern, expected_type, path, errors, records, enums_by_name):
-    """Validate a nested switch sub-pattern object of schema v0.0.4.
+    """Validate a nested switch sub-pattern object of schema v0.0.5.
 
     Returns True when the pattern is irrefutable, False when it is refutable
     and None when it is structurally invalid.
@@ -2413,6 +2413,8 @@ def _validate_function(function, context, errors):
             seen_variants = set()
             seen_values = set()
             catch_all = False
+            catch_all_count = 0
+            record_irrefutable_count = 0
             variant_payloads = {}
             enum_decl = None
             if scrutinee_type is not None and scrutinee_type.get("kind") == "enum":
@@ -2504,8 +2506,11 @@ def _validate_function(function, context, errors):
                 elif pattern_kind == "ident":
                     if not _is_ident(arm["value"]):
                         errors.append("%s.value: expected identifier" % apath)
-                    if catch_all:
-                        errors.append("%s: at most one catch-all arm is allowed" % apath)
+                    if catch_all_count >= 1:
+                        errors.append(
+                            "%s: at most one catch-all wildcard/ident arm is allowed" % apath
+                        )
+                    catch_all_count += 1
                     catch_all = True
                 elif pattern_kind == "record":
                     record_name = arm["record_name"]
@@ -2573,16 +2578,18 @@ def _validate_function(function, context, errors):
                             if sub is not True:
                                 record_irrefutable = False
                     if record_irrefutable:
-                        if catch_all:
-                            errors.append("%s: at most one catch-all arm is allowed" % apath)
-                        if len(arms) > 1:
+                        record_irrefutable_count += 1
+                        if record_irrefutable_count > 1:
                             errors.append(
-                                "%s: an irrefutable record arm must be the only arm" % apath
+                                "%s: at most one irrefutable record arm is allowed" % apath
                             )
                         catch_all = True
                 else:  # wildcard
-                    if catch_all:
-                        errors.append("%s: at most one catch-all arm is allowed" % apath)
+                    if catch_all_count >= 1:
+                        errors.append(
+                            "%s: at most one catch-all wildcard/ident arm is allowed" % apath
+                        )
+                    catch_all_count += 1
                     catch_all = True
             has_default = "default" in terminator
             if has_default:
@@ -3056,8 +3063,8 @@ def run_self_test() -> int:
     preimage = tir_hash_preimage(sample)
     manual = (
         b"themis-tir-hash-v0"
-        + b"\x00\x00\x00\x050.0.4"
-        + b"\x00\x00\x00\x050.0.4"
+        + b"\x00\x00\x00\x050.0.5"
+        + b"\x00\x00\x00\x050.0.5"
         + b"\x00\x00\x00\x11fixture:self-test"
         + cbor_encode(sample)
     )
@@ -3416,7 +3423,7 @@ def run_self_test() -> int:
         bool(validate_document(bad_scrutinee_field())),
     )
 
-    def record_pattern_doc(fields, extra_arms=False, with_default=False):
+    def record_pattern_doc(fields, extra_arms=None, with_default=False):
         d = record_scrutinee_doc()
         fn = d["module"]["functions"][0]
         blocks = fn["regions"][0]["blocks"]
@@ -3440,10 +3447,8 @@ def run_self_test() -> int:
                 }
             ],
         }
-        if extra_arms:
-            term["arms"].append(
-                {"pattern_kind": "wildcard", "target": "b1", "args": []}
-            )
+        for arm in extra_arms or []:
+            term["arms"].append(arm)
         if with_default:
             term["default"] = {"target": "b1", "args": []}
         blocks[0]["terminator"] = term
@@ -3457,13 +3462,47 @@ def run_self_test() -> int:
         {"name": "num", "pattern": {"kind": "int", "value": 1}},
         {"name": "tag", "pattern": {"kind": "wildcard"}},
     ]
+    wildcard_arm = {"pattern_kind": "wildcard", "target": "b1", "args": []}
+    ident_arm = {
+        "pattern_kind": "ident",
+        "value": "other",
+        "target": "b1",
+        "args": [],
+    }
     expect(
         "validate-record-pattern-irrefutable-single-arm",
         validate_document(record_pattern_doc(irrefutable_fields)) == [],
     )
     expect(
-        "validate-record-pattern-irrefutable-not-only-arm",
-        bool(validate_document(record_pattern_doc(irrefutable_fields, extra_arms=True))),
+        "validate-record-pattern-irrefutable-followed-by-wildcard",
+        validate_document(record_pattern_doc(irrefutable_fields, extra_arms=[wildcard_arm])) == [],
+    )
+    expect(
+        "validate-record-pattern-irrefutable-followed-by-ident",
+        validate_document(record_pattern_doc(irrefutable_fields, extra_arms=[ident_arm])) == [],
+    )
+    expect(
+        "validate-switch-two-catch-all-wildcard-ident-rejected",
+        bool(
+            validate_document(
+                record_pattern_doc(irrefutable_fields, extra_arms=[wildcard_arm, ident_arm])
+            )
+        ),
+    )
+    record_irrefutable_arm = {
+        "pattern_kind": "record",
+        "record_name": "card",
+        "fields": irrefutable_fields,
+        "target": "b1",
+        "args": [],
+    }
+    expect(
+        "validate-record-pattern-two-irrefutable-record-arms-rejected",
+        bool(
+            validate_document(
+                record_pattern_doc(irrefutable_fields, extra_arms=[record_irrefutable_arm])
+            )
+        ),
     )
     expect(
         "validate-record-pattern-refutable-default-required",

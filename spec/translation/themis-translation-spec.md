@@ -1,7 +1,7 @@
 # Themis Translation Specification
 
 **Document ID:** THEMIS-TRANSLATION-SPEC-001
-**Version:** 0.0.29
+**Version:** 0.0.30
 **Status:** Normative translator and human-review baseline
 **Date:** 29 December 2026
 **Authority:** Human-facing semantic projections and review reports
@@ -529,3 +529,4 @@ The following items remain OPEN and do not alter the normative rules above:
 - 0.0.27 — 30 December 2026: PATCH: version header aligned to the 0.0.27 release set; no content change (TIR schema companion artifact published under `spec/tir/` at schema version 0.0.2 and canonical form version 0.0.2, THEMIS-TIR-SCHEMA-001).
 - 0.0.28 — 30 December 2026: PATCH: version header aligned to the 0.0.28 release set; no content change (TIR schema companion artifact republished under `spec/tir/` at schema version 0.0.3 and canonical form version 0.0.3, THEMIS-TIR-SCHEMA-001).
 - 0.0.29 — 30 December 2026: PATCH: version header aligned to the 0.0.29 release set; no content change (TIR schema companion artifact republished under `spec/tir/` at schema version 0.0.4 and canonical form version 0.0.4, THEMIS-TIR-SCHEMA-001).
+- 0.0.30 — 30 December 2026: PATCH: version header aligned to the 0.0.30 release set; no content change (TIR schema companion artifact republished under `spec/tir/` at schema version 0.0.5 and canonical form version 0.0.5, THEMIS-TIR-SCHEMA-001).

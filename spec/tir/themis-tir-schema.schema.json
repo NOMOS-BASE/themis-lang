@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:themis:tir-schema:0.0.4",
-  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.4",
-  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (schema_version 0.0.4, canonical_form_version 0.0.4). Every object rejects unknown fields. The model has 17 type kinds, 22 instruction kinds, 7 switch pattern kinds, 5 terminator kinds, 5 region kinds, 8 declaration kinds and 3 export kinds. Record type aliases carry optional name and args; function arguments carry required source argument names and an optional modifier from move, allocator and grant; trait method signatures carry named parameters (name and type); impl methods share the impl generic parameter scope without redeclaring it; variant_payload carries an optional payload binder name; switch record patterns are recursive and scrutinee_field reads a record field path. Float values are canonical decimal strings, never JSON numbers. The review projection is formatted with RFC 8785 JCS and is never hashed; the hashed form is deterministic CBOR under RFC 8949 section 4.2.1.",
+  "$id": "urn:themis:tir-schema:0.0.5",
+  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.5",
+  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (schema_version 0.0.5, canonical_form_version 0.0.5). Every object rejects unknown fields. The model has 17 type kinds, 22 instruction kinds, 7 switch pattern kinds, 5 terminator kinds, 5 region kinds, 8 declaration kinds and 3 export kinds. Record type aliases carry optional name and args; function arguments carry required source argument names and an optional modifier from move, allocator and grant; trait method signatures carry named parameters (name and type); impl methods share the impl generic parameter scope without redeclaring it; variant_payload carries an optional payload binder name; switch record patterns are recursive and scrutinee_field reads a record field path. A switch arm is irrefutable when it is wildcard, ident, or a record arm whose every sub-pattern is irrefutable; an irrefutable record arm may be followed by other (unreachable but well-formed) arms, and at most one catch-all wildcard/ident arm and at most one irrefutable record arm are allowed per switch. Float values are canonical decimal strings, never JSON numbers. The review projection is formatted with RFC 8785 JCS and is never hashed; the hashed form is deterministic CBOR under RFC 8949 section 4.2.1.",
   "type": "object",
   "required": [
     "tir_schema_version",
@@ -13,10 +13,10 @@
   "additionalProperties": false,
   "properties": {
     "tir_schema_version": {
-      "const": "0.0.4"
+      "const": "0.0.5"
     },
     "canonical_form_version": {
-      "const": "0.0.4"
+      "const": "0.0.5"
     },
     "source_revision": {
       "$ref": "#/$defs/non_empty_string"
@@ -1983,7 +1983,7 @@
           }
         }
       },
-      "$comment": "Record pattern arm: record_name resolves a declared record; every fields[].name must be a field of the scrutinee record type and sub-patterns are checked against those field types. An irrefutable record arm must be the only arm; a refutable record arm requires default or catch-all."
+      "$comment": "Record pattern arm: record_name resolves a declared record; every fields[].name must be a field of the scrutinee record type and sub-patterns are checked against those field types. A record arm is irrefutable when every sub-pattern is irrefutable; an irrefutable record arm may be followed by other well-formed arms, and at most one irrefutable record arm is allowed. A refutable record arm requires default or a catch-all arm."
     },
     "switch_arm": {
       "oneOf": [
@@ -2036,7 +2036,7 @@
           "$ref": "#/$defs/edge"
         }
       },
-      "$comment": "Match terminator: default is required when the arms are not exhaustive and must be absent when the arms are exhaustive or a catch-all ident/wildcard/irrefutable record arm is present."
+      "$comment": "Match terminator: at most one catch-all wildcard/ident arm and at most one irrefutable record arm are allowed. default is required when the arms are not exhaustive and must be absent when the arms are exhaustive or a catch-all arm (wildcard, ident, or an irrefutable record arm) is present."
     },
     "unreachable_terminator": {
       "type": "object",
@@ -2752,7 +2752,7 @@
       "additionalProperties": false,
       "properties": {
         "schema_version": {
-          "const": "0.0.4"
+          "const": "0.0.5"
         },
         "exports": {
           "type": "array",
