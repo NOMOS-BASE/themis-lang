@@ -15,14 +15,14 @@ fn fixture_dir() -> PathBuf {
 fn document_mode_prints_digest_record_for_valid_document() {
     let output = Command::new(env!("CARGO_BIN_EXE_tir-check"))
         .arg("--document")
-        .arg(fixture("TIR-01.json"))
+        .arg(fixture("TIR-33.json"))
         .output()
         .expect("tir-check runs");
     assert!(output.status.success(), "valid document must exit 0");
     let stdout = String::from_utf8(output.stdout).expect("utf8 stdout");
-    assert!(stdout.contains("\"canonicalization_version\":\"0.0.3\""));
+    assert!(stdout.contains("\"canonicalization_version\":\"0.0.5\""));
     assert!(stdout.contains(
-        "\"digest\":\"519f22285a7dae6d0fc451ed8d756a10c0a4ad73a1fd3564571c59bfe357b25b\""
+        "\"digest\":\"3aa7d021038076b290507056d85300c6c3ee1487af5d47507552244bc1f30609\""
     ));
     assert!(stdout.contains("\"hash_algorithm\":\"sha-256\""));
 }
@@ -31,13 +31,13 @@ fn document_mode_prints_digest_record_for_valid_document() {
 fn document_mode_exits_one_and_prints_diagnostic_for_invalid_document() {
     let output = Command::new(env!("CARGO_BIN_EXE_tir-check"))
         .arg("--document")
-        .arg(fixture("TIR-N03.json"))
+        .arg(fixture("TIR-N22.json"))
         .output()
         .expect("tir-check runs");
     assert_eq!(output.status.code(), Some(1));
     let stdout = String::from_utf8(output.stdout).expect("utf8 stdout");
     assert!(
-        stdout.starts_with("TIR-20 "),
+        stdout.starts_with("TIR-21 "),
         "expected diagnostic line, got: {}",
         stdout
     );
@@ -51,5 +51,5 @@ fn fixtures_directory_mode_still_verifies_all_fixtures() {
         .expect("tir-check runs");
     assert!(output.status.success(), "fixtures directory must verify");
     let stdout = String::from_utf8(output.stdout).expect("utf8 stdout");
-    assert!(stdout.contains("32 fixtures verified, 20 negative fixtures rejected, 0 failures"));
+    assert!(stdout.contains("36 fixtures verified, 24 negative fixtures rejected, 0 failures"));
 }

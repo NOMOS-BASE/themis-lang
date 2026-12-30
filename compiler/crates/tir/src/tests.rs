@@ -4,9 +4,9 @@ use themis_diag::DiagnosticCode;
 
 use super::*;
 
-const SAMPLE: &str = r#"{"canonical_form_version":"0.0.3","module":{"aliasing":"tree_borrows","declarations":[{"function_id":"f0","kind":"fn","name":"main","symbol_id":"sym.hello.main"}],"export_table":{"exports":[],"schema_version":"0.0.3"},"functions":[{"arguments":[{"id":"v0","name":"p0","type":{"kind":"i64"}}],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"main","effects":[],"entry_block":"b0","generic_params":[],"id":"f0","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"const","type":{"kind":"i64"},"value":1},{"id":"v2","kind":"binop","op":"add","operands":["v0","v1"],"type":{"kind":"i64"}},{"id":"v3","kind":"let","name":"x","type":{"kind":"i64"},"value":"v2"}],"terminator":{"kind":"return","value":"v3"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[{"kind":"i64"}],"result":{"kind":"i64"}},"symbol_id":"sym.hello.main","visibility":"public"}],"generation_id":"gen-0001","metadata":{"compile_time_budgets":{"const_eval_fuel":{"limit":1000000,"source":"default"},"recursion_depth":{"limit":128,"source":"default"},"type_length":{"limit":1048576,"source":"default"}},"monomorphization_caps":{"build_time_seconds":{"limit":300,"source":"default"},"code_size_bytes":{"limit":67108864,"source":"default"},"instantiation_depth":{"limit":128,"source":"default"},"specializations_per_item":{"limit":1024,"source":"default"}},"specializations":[]},"module_id":"m.themis.fixture.hello","module_name":"hello"},"source_revision":"fixture:tir-01","tir_schema_version":"0.0.3"}"#;
+const SAMPLE: &str = r#"{"canonical_form_version":"0.0.5","module":{"aliasing":"tree_borrows","declarations":[{"function_id":"f0","kind":"fn","name":"main","symbol_id":"sym.hello.main"}],"export_table":{"exports":[],"schema_version":"0.0.5"},"functions":[{"arguments":[{"id":"v0","name":"p0","type":{"kind":"i64"}}],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"main","effects":[],"entry_block":"b0","generic_params":[],"id":"f0","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"const","type":{"kind":"i64"},"value":1},{"id":"v2","kind":"binop","op":"add","operands":["v0","v1"],"type":{"kind":"i64"}},{"id":"v3","kind":"let","name":"x","type":{"kind":"i64"},"value":"v2"}],"terminator":{"kind":"return","value":"v3"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[{"kind":"i64"}],"result":{"kind":"i64"}},"symbol_id":"sym.hello.main","visibility":"public"}],"generation_id":"gen-0001","metadata":{"compile_time_budgets":{"const_eval_fuel":{"limit":1000000,"source":"default"},"recursion_depth":{"limit":128,"source":"default"},"type_length":{"limit":1048576,"source":"default"}},"monomorphization_caps":{"build_time_seconds":{"limit":300,"source":"default"},"code_size_bytes":{"limit":67108864,"source":"default"},"instantiation_depth":{"limit":128,"source":"default"},"specializations_per_item":{"limit":1024,"source":"default"}},"specializations":[]},"module_id":"m.themis.fixture.hello","module_name":"hello"},"source_revision":"fixture:tir-01","tir_schema_version":"0.0.5"}"#;
 
-const ENUM_SAMPLE: &str = r#"{"canonical_form_version":"0.0.3","module":{"aliasing":"tree_borrows","declarations":[{"generic_params":[],"kind":"enum","name":"color","symbol_id":"sym.enum.color","variants":[{"name":"red","payload":[]},{"name":"green","payload":[{"kind":"i64"}]}]},{"function_id":"f0","kind":"fn","name":"describe","symbol_id":"sym.enum.describe"}],"export_table":{"exports":[],"schema_version":"0.0.3"},"functions":[{"arguments":[],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"describe","effects":[],"entry_block":"b0","generic_params":[],"id":"f0","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"const","type":{"kind":"i64"},"value":5},{"enum":"color","id":"v2","kind":"variant","payload":["v1"],"type":{"args":[],"kind":"enum","name":"color"},"variant":"green"}],"terminator":{"arms":[{"args":[],"pattern_kind":"variant","payload_count":0,"target":"b1","variant":"red"},{"args":[],"pattern_kind":"variant","payload_count":1,"target":"b2","variant":"green"}],"kind":"switch","scrutinee":"v2"}},{"id":"b1","instructions":[{"id":"v3","kind":"const","type":{"kind":"i64"},"value":0}],"terminator":{"kind":"return","value":"v3"}},{"id":"b2","instructions":[{"id":"v4","index":0,"kind":"variant_payload","scrutinee":"v2","type":{"kind":"i64"},"variant":"green"}],"terminator":{"kind":"return","value":"v4"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[],"result":{"kind":"i64"}},"symbol_id":"sym.enum.describe","visibility":"public"}],"generation_id":"gen-0001","metadata":{"compile_time_budgets":{"const_eval_fuel":{"limit":1000000,"source":"default"},"recursion_depth":{"limit":128,"source":"default"},"type_length":{"limit":1048576,"source":"default"}},"monomorphization_caps":{"build_time_seconds":{"limit":300,"source":"default"},"code_size_bytes":{"limit":67108864,"source":"default"},"instantiation_depth":{"limit":128,"source":"default"},"specializations_per_item":{"limit":1024,"source":"default"}},"specializations":[]},"module_id":"m.themis.fixture.enum","module_name":"enums"},"source_revision":"fixture:tir-08","tir_schema_version":"0.0.3"}"#;
+const ENUM_SAMPLE: &str = r#"{"canonical_form_version":"0.0.5","module":{"aliasing":"tree_borrows","declarations":[{"generic_params":[],"kind":"enum","name":"color","symbol_id":"sym.enum.color","variants":[{"name":"red","payload":[]},{"name":"green","payload":[{"kind":"i64"}]}]},{"function_id":"f0","kind":"fn","name":"describe","symbol_id":"sym.enum.describe"}],"export_table":{"exports":[],"schema_version":"0.0.5"},"functions":[{"arguments":[],"coverage":{"capabilities":"absent","effects":"absent"},"display_name":"describe","effects":[],"entry_block":"b0","generic_params":[],"id":"f0","regions":[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"const","type":{"kind":"i64"},"value":5},{"enum":"color","id":"v2","kind":"variant","payload":["v1"],"type":{"args":[],"kind":"enum","name":"color"},"variant":"green"}],"terminator":{"arms":[{"args":[],"pattern_kind":"variant","payload_count":0,"target":"b1","variant":"red"},{"args":[],"pattern_kind":"variant","payload_count":1,"target":"b2","variant":"green"}],"kind":"switch","scrutinee":"v2"}},{"id":"b1","instructions":[{"id":"v3","kind":"const","type":{"kind":"i64"},"value":0}],"terminator":{"kind":"return","value":"v3"}},{"id":"b2","instructions":[{"id":"v4","index":0,"kind":"variant_payload","scrutinee":"v2","type":{"kind":"i64"},"variant":"green"}],"terminator":{"kind":"return","value":"v4"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}],"signature":{"params":[],"result":{"kind":"i64"}},"symbol_id":"sym.enum.describe","visibility":"public"}],"generation_id":"gen-0001","metadata":{"compile_time_budgets":{"const_eval_fuel":{"limit":1000000,"source":"default"},"recursion_depth":{"limit":128,"source":"default"},"type_length":{"limit":1048576,"source":"default"}},"monomorphization_caps":{"build_time_seconds":{"limit":300,"source":"default"},"code_size_bytes":{"limit":67108864,"source":"default"},"instantiation_depth":{"limit":128,"source":"default"},"specializations_per_item":{"limit":1024,"source":"default"}},"specializations":[]},"module_id":"m.themis.fixture.enum","module_name":"enums"},"source_revision":"fixture:tir-08","tir_schema_version":"0.0.5"}"#;
 
 fn sample_document() -> Value {
     parse_json_strict(SAMPLE.as_bytes()).unwrap()
@@ -354,8 +354,8 @@ fn hash_input_layout_and_version_binding() {
     let preimage = tir_hash_preimage(&document).unwrap();
     let mut manual = Vec::new();
     manual.extend_from_slice(b"themis-tir-hash-v0");
-    manual.extend_from_slice(b"\x00\x00\x00\x050.0.3");
-    manual.extend_from_slice(b"\x00\x00\x00\x050.0.3");
+    manual.extend_from_slice(b"\x00\x00\x00\x050.0.5");
+    manual.extend_from_slice(b"\x00\x00\x00\x050.0.5");
     manual.extend_from_slice(b"\x00\x00\x00\x0efixture:tir-01");
     manual.extend_from_slice(&cbor_encode(&document).unwrap());
     assert_eq!(preimage, manual);
@@ -363,7 +363,7 @@ fn hash_input_layout_and_version_binding() {
     assert_eq!(length_prefix("ab").unwrap(), b"\x00\x00\x00\x02ab");
 
     let record = tir_hash_record(&document).unwrap();
-    assert_eq!(record.canonicalization_version, "0.0.3");
+    assert_eq!(record.canonicalization_version, "0.0.5");
     assert_eq!(record.hash_algorithm, HashAlgorithm::Sha256);
     assert_eq!(record.hash_algorithm.as_str(), "sha-256");
     assert_eq!(record.digest.len(), 64);
@@ -381,7 +381,7 @@ fn hash_input_layout_and_version_binding() {
     );
     assert_eq!(
         map.get("canonicalization_version").and_then(Value::as_str),
-        Some("0.0.3")
+        Some("0.0.5")
     );
 
     let mut changed_version = document.clone();
@@ -441,7 +441,7 @@ fn check_bytes_accepts_canonical_and_rejects_non_canonical() {
     assert_eq!(error.range.end_byte, with_newline.len() as u64);
 }
 
-// ---- schema 0.0.3 validation rules ---------------------------------------
+// ---- schema 0.0.5 validation rules ---------------------------------------
 
 #[test]
 fn version_fields_must_be_003() {
@@ -1554,7 +1554,7 @@ fn borrow_instruction_matches_borrow_type_fields() {
     ));
 }
 
-// ---- schema 0.0.3 record and match rules ---------------------------------
+// ---- schema 0.0.5 record and match rules ---------------------------------
 
 fn record_switch_document(arms: &str, field_instruction: &str) -> Value {
     let mut document = sample_document();
@@ -1758,15 +1758,10 @@ fn match_0_0_3_record_arm_refutable_requires_default() {
 }
 
 #[test]
-fn match_0_0_3_irrefutable_record_arm_must_be_only_arm() {
+fn match_0_0_5_irrefutable_record_arm_with_wildcard_accepted() {
     let arms = r#"[{"args":[],"fields":[{"name":"num","pattern":{"kind":"ident","name":"k"}},{"name":"tag","pattern":{"kind":"wildcard"}}],"pattern_kind":"record","record_name":"card","target":"b1"},{"args":[],"pattern_kind":"wildcard","target":"b1"}]"#;
     let document = record_switch_document(arms, VALID_FIELD_INSTRUCTION);
-    let errors = validate_document(&document);
-    assert!(has_message(
-        &errors,
-        DiagnosticCode::Tir22,
-        "an irrefutable record arm must be the only arm"
-    ));
+    assert!(validate_document(&document).is_empty());
 }
 
 #[test]
@@ -1888,5 +1883,267 @@ fn match_0_0_3_record_alias_substitution_and_structural_equality() {
             r#"[{"blocks":[{"id":"b0","instructions":[{"base":"v0","field":"item","id":"v1","kind":"field","type":{"kind":"i64"}}],"terminator":{"kind":"return","value":"v1"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}]"#,
         ),
     );
+    assert!(validate_document(&document).is_empty());
+}
+
+// ---- schema 0.0.5 trait, impl and modifier rules -------------------------
+
+fn trait_impl_document() -> Value {
+    let mut document = sample_document();
+    let parsed = parse_fragment(
+        r#"[{"generic_params":[{"name":"t"}],"kind":"trait","methods":[{"effects":[],"name":"stamp","signature":{"params":[{"name":"item","type":{"kind":"param","name":"t"}}],"result":{"kind":"text"}}}],"name":"stamp","symbol_id":"sym.trait.stamp"},{"for_type":{"kind":"param","name":"t"},"generic_params":[{"name":"t"}],"kind":"impl","methods":["f0"],"name":"stamp_t","symbol_id":"sym.impl.stamp_t","trait_name":"stamp"},{"function_id":"f0","kind":"fn","name":"stamp","symbol_id":"sym.impl.stamp_t.stamp"}]"#,
+    );
+    *declarations_mut(&mut document) = match parsed {
+        Value::Array(items) => items,
+        _ => panic!("expected array"),
+    };
+    let function = first_function_mut(&mut document);
+    object_mut(function).insert(
+        "display_name".to_string(),
+        Value::String("stamp".to_string()),
+    );
+    object_mut(function).insert(
+        "arguments".to_string(),
+        parse_fragment(r#"[{"id":"v0","name":"item","type":{"kind":"param","name":"t"}}]"#),
+    );
+    object_mut(function).insert(
+        "signature".to_string(),
+        parse_fragment(r#"{"params":[{"kind":"param","name":"t"}],"result":{"kind":"text"}}"#),
+    );
+    object_mut(function).insert("generic_params".to_string(), parse_fragment("[]"));
+    object_mut(function).insert(
+        "symbol_id".to_string(),
+        Value::String("sym.impl.stamp_t.stamp".to_string()),
+    );
+    object_mut(function).insert(
+        "regions".to_string(),
+        parse_fragment(
+            r#"[{"blocks":[{"id":"b0","instructions":[{"id":"v1","kind":"const","type":{"kind":"text"},"value":"stamped"}],"params":[],"terminator":{"kind":"return","value":"v1"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}]"#,
+        ),
+    );
+    document
+}
+
+#[test]
+fn trait_method_named_params_validate_cleanly() {
+    let document = trait_impl_document();
+    assert!(validate_document(&document).is_empty());
+}
+
+#[test]
+fn trait_method_param_missing_name_rejected() {
+    let mut document = trait_impl_document();
+    let declarations = declarations_mut(&mut document);
+    let method = &mut array_mut(object_mut(&mut declarations[0]).get_mut("methods").unwrap())[0];
+    let signature = object_mut(object_mut(method).get_mut("signature").unwrap());
+    let param = &mut array_mut(signature.get_mut("params").unwrap())[0];
+    object_mut(param).remove("name");
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir21,
+        "missing required field name"
+    ));
+}
+
+#[test]
+fn trait_method_duplicate_param_name_rejected() {
+    let mut document = trait_impl_document();
+    let declarations = declarations_mut(&mut document);
+    let method = &mut array_mut(object_mut(&mut declarations[0]).get_mut("methods").unwrap())[0];
+    let signature = object_mut(object_mut(method).get_mut("signature").unwrap());
+    let param = parse_fragment(r#"{"name":"item","type":{"kind":"param","name":"t"}}"#);
+    array_mut(signature.get_mut("params").unwrap()).push(param);
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir21,
+        "duplicate trait method parameter name"
+    ));
+}
+
+#[test]
+fn trait_method_old_param_shape_rejected() {
+    let mut document = trait_impl_document();
+    let declarations = declarations_mut(&mut document);
+    let method = &mut array_mut(object_mut(&mut declarations[0]).get_mut("methods").unwrap())[0];
+    let signature = object_mut(object_mut(method).get_mut("signature").unwrap());
+    *array_mut(signature.get_mut("params").unwrap()) =
+        vec![parse_fragment(r#"[{"kind":"param","name":"t"}]"#)];
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir21,
+        "expected object"
+    ));
+}
+
+#[test]
+fn argument_modifiers_move_allocator_grant_valid() {
+    for modifier in ["move", "allocator", "grant"] {
+        let mut document = sample_document();
+        let arguments = array_mut(
+            object_mut(first_function_mut(&mut document))
+                .get_mut("arguments")
+                .unwrap(),
+        );
+        object_mut(&mut arguments[0])
+            .insert("modifier".to_string(), Value::String(modifier.to_string()));
+        assert!(
+            validate_document(&document).is_empty(),
+            "modifier {} must be accepted",
+            modifier
+        );
+    }
+}
+
+#[test]
+fn argument_modifier_borrow_rejected() {
+    let mut document = sample_document();
+    let arguments = array_mut(
+        object_mut(first_function_mut(&mut document))
+            .get_mut("arguments")
+            .unwrap(),
+    );
+    object_mut(&mut arguments[0])
+        .insert("modifier".to_string(), Value::String("borrow".to_string()));
+    let errors = validate_document(&document);
+    assert!(errors.iter().any(|error| {
+        error.code == DiagnosticCode::Tir21
+            && error.path.ends_with(".modifier")
+            && error.message.contains("modifier value")
+            && error.message.contains("is not in the closed set")
+    }));
+}
+
+#[test]
+fn impl_method_duplicate_generic_param_rejected() {
+    let mut document = trait_impl_document();
+    object_mut(first_function_mut(&mut document)).insert(
+        "generic_params".to_string(),
+        parse_fragment(r#"[{"name":"t"}]"#),
+    );
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir21,
+        "duplicate generic parameter"
+    ));
+}
+
+#[test]
+fn impl_method_own_generic_param_distinct_valid() {
+    let mut document = trait_impl_document();
+    let function = first_function_mut(&mut document);
+    object_mut(function).insert(
+        "generic_params".to_string(),
+        parse_fragment(r#"[{"name":"u"}]"#),
+    );
+    object_mut(function).insert(
+        "arguments".to_string(),
+        parse_fragment(
+            r#"[{"id":"v0","name":"item","type":{"kind":"param","name":"t"}},{"id":"v1","name":"extra","type":{"kind":"param","name":"u"}}]"#,
+        ),
+    );
+    object_mut(function).insert(
+        "signature".to_string(),
+        parse_fragment(
+            r#"{"params":[{"kind":"param","name":"t"},{"kind":"param","name":"u"}],"result":{"kind":"text"}}"#,
+        ),
+    );
+    object_mut(function).insert(
+        "regions".to_string(),
+        parse_fragment(
+            r#"[{"blocks":[{"id":"b0","instructions":[{"id":"v2","kind":"const","type":{"kind":"text"},"value":"both"}],"params":[],"terminator":{"kind":"return","value":"v2"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}]"#,
+        ),
+    );
+    assert!(validate_document(&document).is_empty());
+}
+
+#[test]
+fn impl_method_undeclared_generic_param_rejected() {
+    let mut document = trait_impl_document();
+    let function = first_function_mut(&mut document);
+    object_mut(function).insert(
+        "arguments".to_string(),
+        parse_fragment(r#"[{"id":"v0","name":"item","type":{"kind":"param","name":"z"}}]"#),
+    );
+    object_mut(function).insert(
+        "signature".to_string(),
+        parse_fragment(r#"{"params":[{"kind":"param","name":"z"}],"result":{"kind":"text"}}"#),
+    );
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir22,
+        "undeclared generic parameter"
+    ));
+}
+
+#[test]
+fn non_impl_function_does_not_inherit_impl_generic_scope() {
+    let mut document = trait_impl_document();
+    object_mut(first_function_mut(&mut document))
+        .insert("generic_params".to_string(), parse_fragment("[]"));
+    let declarations = declarations_mut(&mut document);
+    let impl_decl = &mut declarations[1];
+    object_mut(impl_decl).insert("methods".to_string(), parse_fragment("[]"));
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir22,
+        "undeclared generic parameter"
+    ));
+}
+
+#[test]
+fn older_schema_versions_0_0_3_and_0_0_4_rejected() {
+    for version in ["0.0.3", "0.0.4"] {
+        let mut document = sample_document();
+        object_mut(&mut document).insert(
+            "tir_schema_version".to_string(),
+            Value::String(version.to_string()),
+        );
+        object_mut(&mut document).insert(
+            "canonical_form_version".to_string(),
+            Value::String(version.to_string()),
+        );
+        let errors = validate_document(&document);
+        assert!(
+            has_message(&errors, DiagnosticCode::Tir21, "unsupported version"),
+            "version {} must be rejected",
+            version
+        );
+    }
+}
+
+#[test]
+fn switch_two_catch_all_wildcard_ident_arms_rejected() {
+    let arms = r#"[{"args":[],"pattern_kind":"wildcard","target":"b1"},{"args":[],"pattern_kind":"ident","value":"k","target":"b1"}]"#;
+    let document = record_switch_document(arms, VALID_FIELD_INSTRUCTION);
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir22,
+        "at most one catch-all wildcard/ident arm is allowed"
+    ));
+}
+
+#[test]
+fn switch_two_irrefutable_record_arms_rejected() {
+    let arms = r#"[{"args":[],"fields":[{"name":"num","pattern":{"kind":"wildcard"}},{"name":"tag","pattern":{"kind":"wildcard"}}],"pattern_kind":"record","record_name":"card","target":"b1"},{"args":[],"fields":[{"name":"num","pattern":{"kind":"wildcard"}},{"name":"tag","pattern":{"kind":"wildcard"}}],"pattern_kind":"record","record_name":"card","target":"b1"}]"#;
+    let document = record_switch_document(arms, VALID_FIELD_INSTRUCTION);
+    let errors = validate_document(&document);
+    assert!(has_message(
+        &errors,
+        DiagnosticCode::Tir22,
+        "at most one irrefutable record arm is allowed"
+    ));
+}
+
+#[test]
+fn switch_irrefutable_record_arm_followed_by_wildcard_accepted() {
+    let arms = r#"[{"args":[],"fields":[{"name":"num","pattern":{"kind":"wildcard"}},{"name":"tag","pattern":{"kind":"wildcard"}}],"pattern_kind":"record","record_name":"card","target":"b1"},{"args":[],"pattern_kind":"wildcard","target":"b1"}]"#;
+    let document = record_switch_document(arms, VALID_FIELD_INSTRUCTION);
     assert!(validate_document(&document).is_empty());
 }

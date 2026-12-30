@@ -1,7 +1,7 @@
-//! Independent structural schema check for TIR schema 0.0.3.
+//! Independent structural schema check for TIR schema 0.0.5.
 //!
 //! This is a self-contained implementation of the closed-world structural
-//! rules of THEMIS-TIR-SCHEMA-001 v0.0.3 used by the verifier for VR-STRUCT.
+//! rules of THEMIS-TIR-SCHEMA-001 v0.0.5 used by the verifier for VR-STRUCT.
 //! It deliberately lives in this crate instead of calling
 //! `themis_tir::validate_document`, so the differential comparison exercises
 //! two implementations. Error codes use the stable `themis-diag` TIR codes.
@@ -21,8 +21,8 @@ pub fn first_structural_error(document: &Value) -> Option<&'static str> {
     validate_document(document).first().map(|error| error.code)
 }
 
-pub const TIR_SCHEMA_VERSION: &str = "0.0.3";
-pub const CANONICAL_FORM_VERSION: &str = "0.0.3";
+pub const TIR_SCHEMA_VERSION: &str = "0.0.5";
+pub const CANONICAL_FORM_VERSION: &str = "0.0.5";
 pub const I64_MIN: i64 = i64::MIN;
 pub const I64_MAX: i64 = i64::MAX;
 
@@ -1166,6 +1166,69 @@ fn signature_types(
     Some((param_types, result))
 }
 
+fn trait_signature(
+    value: &Value,
+    path: &str,
+    errors: &mut Vec<SchemaError>,
+    records: &BTreeMap<String, &Value>,
+) -> Option<()> {
+    if !check_keys(value, &["params", "result"], path, errors) {
+        return None;
+    }
+    let Some(params) = value.get("params").and_then(Value::as_array) else {
+        issue(
+            errors,
+            "TIR-21",
+            &format!("{}.params", path),
+            "expected array",
+        );
+        return None;
+    };
+    let mut names: BTreeSet<String> = BTreeSet::new();
+    let mut valid = true;
+    for (index, param) in params.iter().enumerate() {
+        let ppath = format!("{}.params[{}]", path, index);
+        if !check_keys(param, &["name", "type"], &ppath, errors) {
+            valid = false;
+            continue;
+        }
+        match param.get("name").and_then(Value::as_str) {
+            Some(name) if is_ident(name) => {
+                if !names.insert(name.to_string()) {
+                    issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}.name", ppath),
+                        format!("duplicate trait method parameter name {}", name),
+                    );
+                }
+            }
+            _ => issue(
+                errors,
+                "TIR-21",
+                &format!("{}.name", ppath),
+                "expected identifier",
+            ),
+        }
+        validate_type(
+            param.get("type"),
+            &format!("{}.type", ppath),
+            errors,
+            records,
+        );
+    }
+    validate_type(
+        value.get("result"),
+        &format!("{}.result", path),
+        errors,
+        records,
+    );
+    if !valid {
+        return None;
+    }
+    Some(())
+}
+
 fn const_value(
     value: Option<&Value>,
     type_value: Option<&Value>,
@@ -1290,6 +1353,7 @@ struct Context<'a> {
     records_by_name: BTreeMap<String, &'a Value>,
     specializations: BTreeMap<String, &'a Value>,
     exports_by_name: BTreeMap<String, &'a Value>,
+    impl_generic_params: BTreeMap<String, Vec<String>>,
 }
 
 fn get_value(
@@ -1387,7 +1451,7 @@ fn check_edge(
     }
 }
 
-fn validate_document(document: &Value) -> Vec<SchemaError> {
+pub fn validate_document(document: &Value) -> Vec<SchemaError> {
     let mut errors = Vec::new();
     if !check_keys(
         document,
@@ -1679,6 +1743,7 @@ fn validate_document(document: &Value) -> Vec<SchemaError> {
     let mut traits_by_name: BTreeSet<String> = BTreeSet::new();
     let mut capabilities_by_name: BTreeSet<String> = BTreeSet::new();
     let mut fn_decl_function_ids: BTreeSet<String> = BTreeSet::new();
+    let mut impl_generic_params: BTreeMap<String, Vec<String>> = BTreeMap::new();
     const DECL_COMMON: [&str; 3] = ["kind", "symbol_id", "name"];
 
     for (index, decl) in declarations.iter().enumerate() {
@@ -1900,7 +1965,7 @@ fn validate_document(document: &Value) -> Vec<SchemaError> {
                         ),
                     }
                     if let Some(signature) = method.get("signature") {
-                        signature_types(
+                        trait_signature(
                             signature,
                             &format!("{}.signature", mpath),
                             &mut errors,
@@ -1931,9 +1996,12 @@ fn validate_document(document: &Value) -> Vec<SchemaError> {
                 if !check_keys(decl, &keys, &path, &mut errors) {
                     continue;
                 }
-                if let Some(value) = decl.get("generic_params") {
-                    generic_params(value, &format!("{}.generic_params", path), &mut errors);
-                }
+                let impl_param_names = match decl.get("generic_params") {
+                    Some(value) => {
+                        generic_params(value, &format!("{}.generic_params", path), &mut errors)
+                    }
+                    None => Vec::new(),
+                };
                 match decl.get("trait_name").and_then(Value::as_str) {
                     Some(trait_name) if is_ident(trait_name) => {}
                     _ => issue(
@@ -1954,8 +2022,8 @@ fn validate_document(document: &Value) -> Vec<SchemaError> {
                         for (m_index, method_id) in methods.iter().enumerate() {
                             let mpath = format!("{}.methods[{}]", path, m_index);
                             match method_id.as_str() {
-                                Some(id) if is_prefixed_digits(id, b'f') => {
-                                    if !headers.contains_key(id) {
+                                Some(id) if is_prefixed_digits(id, b'f') => match headers.get(id) {
+                                    None => {
                                         issue(
                                             &mut errors,
                                             "TIR-22",
@@ -1963,7 +2031,29 @@ fn validate_document(document: &Value) -> Vec<SchemaError> {
                                             format!("unresolved function {}", id),
                                         );
                                     }
-                                }
+                                    Some(header) => {
+                                        let names =
+                                            impl_generic_params.entry(id.to_string()).or_default();
+                                        for name in &impl_param_names {
+                                            if !names.contains(name) {
+                                                names.push(name.clone());
+                                            }
+                                        }
+                                        for own in &header.generic_params {
+                                            if impl_param_names.contains(own) {
+                                                issue(
+                                                        &mut errors,
+                                                        "TIR-21",
+                                                        &mpath,
+                                                        format!(
+                                                            "duplicate generic parameter {}: function {} also declares it as its own generic parameter",
+                                                            own, id
+                                                        ),
+                                                    );
+                                            }
+                                        }
+                                    }
+                                },
                                 _ => issue(&mut errors, "TIR-21", &mpath, "expected f<digits>"),
                             }
                         }
@@ -2422,6 +2512,7 @@ fn validate_document(document: &Value) -> Vec<SchemaError> {
         records_by_name,
         specializations: specialization_map,
         exports_by_name,
+        impl_generic_params,
     };
     for function in functions {
         if function.as_object().is_none() {
@@ -2481,7 +2572,19 @@ fn validate_function(
         coverage(coverage_value, &format!("{}.coverage", path), errors);
     }
     let signature = header.signature.as_ref();
-    let generic_param_names: BTreeSet<String> = header.generic_params.iter().cloned().collect();
+    let generic_param_names: BTreeSet<String> = header
+        .generic_params
+        .iter()
+        .cloned()
+        .chain(
+            context
+                .impl_generic_params
+                .get(function_id)
+                .into_iter()
+                .flatten()
+                .cloned(),
+        )
+        .collect();
 
     let mut value_types: BTreeMap<String, Value> = BTreeMap::new();
 
@@ -2502,9 +2605,31 @@ fn validate_function(
     let mut argument_names: BTreeSet<String> = BTreeSet::new();
     for (index, argument) in arguments.iter().enumerate() {
         let arg_path = format!("{}.arguments[{}]", path, index);
-        if !check_keys(argument, &["id", "name", "type"], &arg_path, errors) {
+        if !check_optional_keys(
+            argument,
+            &["id", "name", "type"],
+            &["modifier"],
+            &arg_path,
+            errors,
+        ) {
             arg_types.push(None);
             continue;
+        }
+        if let Some(modifier_value) = argument.get("modifier") {
+            if !matches!(
+                modifier_value.as_str(),
+                Some("move" | "allocator" | "grant")
+            ) {
+                issue(
+                    errors,
+                    "TIR-21",
+                    &format!("{}.modifier", arg_path),
+                    format!(
+                        "modifier value {:?} is not in the closed set",
+                        modifier_value.as_str()
+                    ),
+                );
+            }
         }
         match argument.get("name").and_then(Value::as_str) {
             Some(name) if is_ident(name) => {
@@ -4532,6 +4657,8 @@ fn validate_function(
                 let mut seen_variants: BTreeSet<String> = BTreeSet::new();
                 let mut seen_values: BTreeSet<String> = BTreeSet::new();
                 let mut catch_all = false;
+                let mut catch_all_count: usize = 0;
+                let mut record_irrefutable_count: usize = 0;
                 let enum_decl = scrutinee_type.as_ref().and_then(|scrutinee| {
                     if scrutinee.get("kind").and_then(Value::as_str) == Some("enum") {
                         scrutinee
@@ -4754,14 +4881,15 @@ fn validate_function(
                                     "expected identifier",
                                 );
                             }
-                            if catch_all {
+                            if catch_all_count >= 1 {
                                 issue(
                                     errors,
                                     "TIR-22",
                                     &apath,
-                                    "at most one catch-all arm is allowed",
+                                    "at most one catch-all wildcard/ident arm is allowed",
                                 );
                             }
+                            catch_all_count += 1;
                             catch_all = true;
                         }
                         "record" => {
@@ -4884,34 +5012,28 @@ fn validate_function(
                                 }
                             }
                             if record_irrefutable {
-                                if catch_all {
+                                record_irrefutable_count += 1;
+                                if record_irrefutable_count > 1 {
                                     issue(
                                         errors,
                                         "TIR-22",
                                         &apath,
-                                        "at most one catch-all arm is allowed",
-                                    );
-                                }
-                                if arms.len() > 1 {
-                                    issue(
-                                        errors,
-                                        "TIR-22",
-                                        &apath,
-                                        "an irrefutable record arm must be the only arm",
+                                        "at most one irrefutable record arm is allowed",
                                     );
                                 }
                                 catch_all = true;
                             }
                         }
                         _ => {
-                            if catch_all {
+                            if catch_all_count >= 1 {
                                 issue(
                                     errors,
                                     "TIR-22",
                                     &apath,
-                                    "at most one catch-all arm is allowed",
+                                    "at most one catch-all wildcard/ident arm is allowed",
                                 );
                             }
+                            catch_all_count += 1;
                             catch_all = true;
                         }
                     }
