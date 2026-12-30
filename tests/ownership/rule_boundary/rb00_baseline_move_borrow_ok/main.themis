@@ -1,0 +1,12 @@
+module m id "themis.own.rule_boundary.rb00_baseline_move_borrow_ok" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  fn take_s (b: borrow static pt) -> Int effects none do
+    ret 1
+  end
+  fn f (p: pt, r: pt) -> Int effects none do
+    let q: pt = move p
+    let b: borrow static pt = borrow static r
+    let n: Int = take_s(b)
+    ret n add q.x
+  end
+end

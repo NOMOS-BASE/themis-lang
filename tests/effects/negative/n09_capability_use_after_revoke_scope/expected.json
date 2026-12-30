@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "CAP-SCOPE-ESCAPE",
+    "OWN-LINEAR-LEAK"
+  ],
+  "ok": false
+}

@@ -1,0 +1,16 @@
+module m id "themis.own.concurrency.cc_positive_siblings_atomic_stores" generation 1 aliasing tree_borrows do
+  fn run (cell: atomic Int, cancel tok: CancelToken) -> Unit effects cancel, memory_mutate do
+    scope s fail_fast timeout 10 milliseconds cancel tok do
+      task t1 do
+        atomic seq store cell = 1
+        ret unit
+      end
+      task t2 do
+        atomic relaxed store cell = 2
+        ret unit
+      end
+      join
+    end
+    ret unit
+  end
+end

@@ -1,0 +1,10 @@
+module m id "themis.efx.negative.n05_capability_absent_on_call_path" generation 1 aliasing tree_borrows do
+  capability net network
+  grant net at boundary main
+  fn fetch (move c: capability net) -> capability net effects network do
+    ret c
+  end
+  fn caller () -> Int effects network do
+    ret 1
+  end
+end

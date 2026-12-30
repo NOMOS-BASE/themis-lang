@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "RGN-ALLOCATOR-MISMATCH"
+  ],
+  "ok": false,
+  "prohibition": "Lifetime bypass (allocator does not match the enclosing region, LDS 6.4)"
+}

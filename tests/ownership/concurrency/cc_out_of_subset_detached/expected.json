@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "SYN-EXCLUDED-CONSTRUCT"
+  ],
+  "note": "out-of-subset concurrency: detached tasks are reserved excluded",
+  "ok": false
+}

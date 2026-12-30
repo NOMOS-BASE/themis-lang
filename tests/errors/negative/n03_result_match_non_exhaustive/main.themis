@@ -1,0 +1,5 @@
+module m id "themis.err.negative.n03_result_match_non_exhaustive" generation 1 aliasing tree_borrows do
+  fn f (r: Result <Int, Text>) -> Int effects none do
+    ret match r { ok(x) -> x }
+  end
+end

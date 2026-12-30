@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "OWN-USE-AFTER-MOVE"
+  ],
+  "ok": false,
+  "rule": "remove borrow-of-moved check"
+}

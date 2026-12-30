@@ -1,0 +1,10 @@
+{
+  "codes": [
+    "CAP-ABSENT"
+  ],
+  "forbid_substring": [
+    "rc.",
+    "runtime_check"
+  ],
+  "ok": false
+}

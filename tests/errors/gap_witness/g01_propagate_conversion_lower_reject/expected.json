@@ -1,0 +1,8 @@
+{
+  "codes": [],
+  "lower": "reject",
+  "lower_contains": "propagate return type must match the Result operand type",
+  "lower_rc": 2,
+  "note": "declared Text->Int conversion propagate passes check per DR-LDS-O07 but themis-lower emits invalid TIR rejected by validator TIR-22",
+  "ok": true
+}

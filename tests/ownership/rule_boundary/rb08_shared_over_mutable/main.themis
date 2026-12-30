@@ -1,0 +1,16 @@
+module m id "themis.own.rule_boundary.rb08_shared_over_mutable" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  fn take_s (b: borrow static pt) -> Int effects none do
+    ret 1
+  end
+  fn take_m (b: borrow static mut pt) -> Int effects none do
+    ret 1
+  end
+  fn f (p: pt) -> Int effects none do
+    let bm: borrow static mut pt = borrow static mut p
+    let bs: borrow static pt = borrow static p
+    let n: Int = take_m(bm)
+    let m: Int = take_s(bs)
+    ret n add m
+  end
+end

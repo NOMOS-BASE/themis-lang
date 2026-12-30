@@ -1,0 +1,8 @@
+{
+  "codes": [
+    "BRW-LIFETIME-MISMATCH",
+    "TYP-RETURN-MISMATCH"
+  ],
+  "ok": false,
+  "rule": "remove output-lifetime mismatch check"
+}

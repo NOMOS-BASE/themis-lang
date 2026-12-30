@@ -1,0 +1,10 @@
+module m id "themis.own.positive.move_in_both_if_branches" generation 1 aliasing tree_borrows do
+  record pt { x: Int }
+  fn take (move p: pt) -> Int effects none do
+    ret p.x
+  end
+  fn f (p: pt, c: Bool) -> Int effects none do
+    let n: Int = if c then take(move p) else take(move p)
+    ret n
+  end
+end

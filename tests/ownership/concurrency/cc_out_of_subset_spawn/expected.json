@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "SYN-EXCLUDED-CONSTRUCT"
+  ],
+  "note": "out-of-subset concurrency: spawn is a reserved excluded word",
+  "ok": false
+}

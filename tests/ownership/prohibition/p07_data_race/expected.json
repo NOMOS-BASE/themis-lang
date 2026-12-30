@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "SCP-DATA-RACE"
+  ],
+  "ok": false,
+  "prohibition": "Data races"
+}

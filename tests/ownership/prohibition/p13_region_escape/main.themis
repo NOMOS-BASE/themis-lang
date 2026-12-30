@@ -1,0 +1,9 @@
+module m id "themis.own.prohibition.p13_region_escape" generation 1 aliasing tree_borrows do
+  record pt { x: Int }
+  fn f (allocator heap: Allocator) -> pt effects memory_mutate do
+    region rr alloc heap do
+      let p: pt = alloc heap pt
+      ret p
+    end
+  end
+end

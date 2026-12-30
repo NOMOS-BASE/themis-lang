@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "BRW-ALIASING-VIOLATION"
+  ],
+  "ok": false,
+  "prohibition": "Invalid aliasing of mutable memory (read while a mutable borrow is live)"
+}

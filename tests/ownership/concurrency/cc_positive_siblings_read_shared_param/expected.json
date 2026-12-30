@@ -1,0 +1,13 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "function_effects": {
+      "run": [
+        "cancel"
+      ]
+    },
+    "no_runtime_checks": true
+  }
+}

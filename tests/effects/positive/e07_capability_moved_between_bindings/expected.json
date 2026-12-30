@@ -1,0 +1,15 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "function_coverage": {
+      "f": {
+        "capabilities": "present",
+        "effects": "absent",
+        "obligations": "proven"
+      }
+    },
+    "no_runtime_checks": true
+  }
+}

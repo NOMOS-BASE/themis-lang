@@ -1,0 +1,6 @@
+module m id "themis.err.negative.n01_implicit_exception_throw" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    throw 1
+    ret 1
+  end
+end

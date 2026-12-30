@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "BRW-DANGLING-REFERENCE"
+  ],
+  "ok": false,
+  "prohibition": "Lifetime bypass (reference returned past the storage it borrows)"
+}

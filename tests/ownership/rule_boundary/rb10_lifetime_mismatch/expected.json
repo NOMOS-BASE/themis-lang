@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "BRW-LIFETIME-MISMATCH"
+  ],
+  "ok": false,
+  "rule": "remove declared-lifetime-parameter check"
+}

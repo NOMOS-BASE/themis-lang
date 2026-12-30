@@ -1,0 +1,5 @@
+module m id "themis.err.negative.n02_implicit_exception_question_mark" generation 1 aliasing tree_borrows do
+  fn g (r: Result <Int, Text>) -> Result <Int, Text> effects none do
+    ret r?
+  end
+end

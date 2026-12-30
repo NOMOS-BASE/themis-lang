@@ -1,0 +1,5 @@
+module m id "themis.err.negative.n08_propagate_result_in_int_function" generation 1 aliasing tree_borrows do
+  fn f (r: Result <Int, Text>) -> Int effects none do
+    ret r propagate
+  end
+end

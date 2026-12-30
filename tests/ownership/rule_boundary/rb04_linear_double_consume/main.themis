@@ -1,0 +1,7 @@
+module m id "themis.own.rule_boundary.rb04_linear_double_consume" generation 1 aliasing tree_borrows do
+  fn f (t: linear Int) -> linear Int effects none do
+    let a: linear Int = t
+    let b: linear Int = move t
+    ret a
+  end
+end

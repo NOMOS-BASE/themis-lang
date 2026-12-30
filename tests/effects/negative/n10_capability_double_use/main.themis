@@ -1,0 +1,9 @@
+module m id "themis.efx.negative.n10_capability_double_use" generation 1 aliasing tree_borrows do
+  capability fs filesystem
+  grant fs at boundary main
+  fn f (c: capability fs) -> capability fs effects filesystem do
+    let a: capability fs = move c
+    let b: capability fs = move c
+    ret a
+  end
+end

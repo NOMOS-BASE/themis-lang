@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "TYP-UNKNOWN-TYPE"
+  ],
+  "ok": false,
+  "prohibition": "Arbitrary pointer dereference without a verified contract (no pointer type exists in the closed V1 subset)"
+}

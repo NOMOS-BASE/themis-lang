@@ -1,0 +1,20 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "function_coverage": {
+      "f": {
+        "capabilities": "absent",
+        "effects": "present",
+        "obligations": "proven"
+      }
+    },
+    "function_effects": {
+      "f": [
+        "memory_mutate"
+      ]
+    },
+    "no_runtime_checks": true
+  }
+}

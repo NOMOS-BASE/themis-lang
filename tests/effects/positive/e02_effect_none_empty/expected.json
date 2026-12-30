@@ -1,0 +1,18 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "function_coverage": {
+      "quiet": {
+        "capabilities": "absent",
+        "effects": "absent",
+        "obligations": "absent"
+      }
+    },
+    "function_effects": {
+      "quiet": []
+    },
+    "no_runtime_checks": true
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "SYN-UNEXPECTED-TOKEN"
+  ],
+  "note": "no implicit exception syntax exists; the source is rejected by the parser",
+  "ok": false
+}

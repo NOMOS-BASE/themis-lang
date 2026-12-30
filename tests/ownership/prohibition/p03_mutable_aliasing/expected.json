@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "BRW-MUTABLE-ALIAS"
+  ],
+  "ok": false,
+  "prohibition": "Invalid aliasing of mutable memory"
+}

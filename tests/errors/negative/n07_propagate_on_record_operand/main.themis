@@ -1,0 +1,6 @@
+module m id "themis.err.negative.n07_propagate_on_record_operand" generation 1 aliasing tree_borrows do
+  record boxed { n: Int }
+  fn f (x: boxed) -> boxed effects none do
+    ret x propagate
+  end
+end

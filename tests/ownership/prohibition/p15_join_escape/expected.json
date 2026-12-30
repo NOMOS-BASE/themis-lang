@@ -1,0 +1,8 @@
+{
+  "codes": [
+    "SCP-JOIN-ESCAPE",
+    "TYP-UNKNOWN-NAME"
+  ],
+  "ok": false,
+  "prohibition": "Lifetime bypass (child task handle used outside its scope)"
+}

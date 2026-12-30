@@ -1,0 +1,5 @@
+module m id "themis.own.prohibition.p10_unconsumed_linear" generation 1 aliasing tree_borrows do
+  fn f (t: linear Int) -> Int effects none do
+    ret 1
+  end
+end

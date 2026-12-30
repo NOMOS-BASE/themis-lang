@@ -1,0 +1,7 @@
+module m id "themis.efx.negative.n12_capability_leak_unconsumed" generation 1 aliasing tree_borrows do
+  capability fs filesystem
+  grant fs at boundary main
+  fn f (c: capability fs) -> Int effects none do
+    ret 1
+  end
+end

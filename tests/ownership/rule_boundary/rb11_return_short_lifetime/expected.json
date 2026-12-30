@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "BRW-DANGLING-REFERENCE"
+  ],
+  "ok": false,
+  "rule": "remove dangling-return check"
+}

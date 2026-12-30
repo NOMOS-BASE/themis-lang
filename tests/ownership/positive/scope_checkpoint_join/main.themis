@@ -1,0 +1,12 @@
+module m id "themis.own.positive.scope_checkpoint_join" generation 1 aliasing tree_borrows do
+  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    scope s fail_fast timeout 1 seconds cancel tok do
+      task child do
+        checkpoint tok
+        ret unit
+      end
+      join
+    end
+    ret unit
+  end
+end

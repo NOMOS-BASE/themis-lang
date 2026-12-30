@@ -1,0 +1,15 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "conversion_relation_ids": [
+      "rel_Text_Int"
+    ],
+    "convert_relation_ids": [
+      "rel_Text_Int"
+    ],
+    "failure_path_count": 0,
+    "no_runtime_checks": true
+  }
+}

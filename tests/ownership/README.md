@@ -1,0 +1,53 @@
+# tests/ownership -- ownership, borrowing, regions and concurrency conformance suite
+
+Conformance suite for WP-07 (GATE-04, LDS 6.2 checked application code
+obligations, LDS 6.4 regions and allocators, DR-LDS-O05, O06 and D04).
+Every fixture lives in `tests/ownership/<group>/<name>/` with one source
+file (`main.themis`, plus a second `.themis` where a cross-module check is
+needed) and an `expected.json`.
+
+## Layout
+
+- `positive/` -- accepted programs (move, linear consume, borrows, region
+  alloc, structured scope checkpoint, two-tier atomics, move on both branches).
+- `prohibition/` -- compile-fail corpus with at least one fixture for each
+  of the nine prohibitions of LDS 6.2 (see `FEATURE-MAP.md`).
+- `rule_boundary/` -- mutation-analogue corpus: a baseline positive plus one
+  negative variant per ownership or borrowing rule, each expecting the
+  registry code the rule emits.
+- `concurrency/` -- verified concurrency subset: valid two-tier atomic use,
+  race-free sibling tasks, data-race rejection, and out-of-subset constructs
+  rejected by the parser.
+
+## expected.json
+
+Required keys:
+
+- `ok` -- boolean expected `ok` field of `themis-check --json --check`.
+- `codes` -- exact sorted diagnostic code list expected from the check
+  document. Every code must exist in `spec/diagnostics/registry.json`.
+- `prohibition` or `rule` -- optional prose label for the mapping tables.
+
+Optional keys used by the runner:
+
+- `lower`: `ok` runs `themis-lower --json` twice, validates the document with
+  `tir-check --document`, checks the TIR schema and canonical form versions
+  from `spec/tir/themis-tir-schema.md`, and applies `tir` assertions.
+- `tir`: assertions on TIR module fields (`function_coverage`,
+  `region_coverage_incomplete`, `function_effects`, `no_runtime_checks`,
+  `cancel_path_ids`, `module_low_level`, and the other keys implemented in
+  `run_ownership_suite.py`).
+- `note` -- free text ignored by the runner.
+
+## Replay
+
+From any working directory:
+
+```
+python3 tests/ownership/run_ownership_suite.py
+```
+
+The runner builds the release binaries it needs (`themis-check`,
+`themis-lower`, `tir-check`), runs every fixture twice for determinism, and
+prints a per-group table followed by `ALL <N> CASES PASS`. It exits 1 on any
+failure. Python standard library only; every tracked file is ASCII.

@@ -1,0 +1,31 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "capability_derives": [
+      {
+        "capability": "fs",
+        "function": "narrow",
+        "parent": "v0",
+        "rights": [
+          "read",
+          "call"
+        ]
+      }
+    ],
+    "function_coverage": {
+      "narrow": {
+        "capabilities": "present",
+        "effects": "present",
+        "obligations": "proven"
+      }
+    },
+    "function_effects": {
+      "narrow": [
+        "filesystem"
+      ]
+    },
+    "no_runtime_checks": true
+  }
+}

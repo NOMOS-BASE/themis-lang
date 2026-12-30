@@ -1,0 +1,8 @@
+{
+  "codes": [],
+  "lower": "reject",
+  "lower_contains": "Result/Option switch pattern",
+  "lower_rc": 2,
+  "note": "both Option branches are handled in source and check passes; lowering rejects Option match (WP-09 TIR gap)",
+  "ok": true
+}

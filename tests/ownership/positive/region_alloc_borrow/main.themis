@@ -1,0 +1,10 @@
+module m id "themis.own.positive.region_alloc_borrow" generation 1 aliasing tree_borrows do
+  record pt { x: Int }
+  fn f (allocator heap: Allocator) -> Int effects memory_mutate do
+    region rr alloc heap do
+      let p: pt = alloc heap pt
+      let b: borrow rr pt = borrow rr p
+      ret 1
+    end
+  end
+end

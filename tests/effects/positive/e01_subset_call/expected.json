@@ -1,0 +1,31 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "function_count": 2,
+    "function_coverage": {
+      "inner": {
+        "capabilities": "absent",
+        "effects": "present",
+        "obligations": "proven"
+      },
+      "outer": {
+        "capabilities": "absent",
+        "effects": "present",
+        "obligations": "proven"
+      }
+    },
+    "function_effects": {
+      "inner": [
+        "logging"
+      ],
+      "outer": [
+        "logging",
+        "clock"
+      ]
+    },
+    "no_runtime_checks": true,
+    "region_coverage_incomplete": true
+  }
+}

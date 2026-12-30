@@ -1,0 +1,5 @@
+module m id "themis.err.negative.n21_panic_missing_class" generation 1 aliasing tree_borrows do
+  fn f (x: Int) -> Int effects none do
+    panic x
+  end
+end

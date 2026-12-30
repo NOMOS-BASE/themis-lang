@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "BRW-ALIASING-VIOLATION"
+  ],
+  "ok": false,
+  "rule": "remove shared-over-mutable rejection"
+}

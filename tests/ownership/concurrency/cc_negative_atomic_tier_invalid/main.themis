@@ -1,0 +1,6 @@
+module m id "themis.own.concurrency.cc_negative_atomic_tier_invalid" generation 1 aliasing tree_borrows do
+  fn f (cell: atomic Int) -> Int effects memory_mutate do
+    atomic acq_rel store cell = 1
+    ret 0
+  end
+end

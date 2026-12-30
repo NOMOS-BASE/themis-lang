@@ -1,0 +1,13 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "function_effects": {
+      "f": [
+        "memory_mutate"
+      ]
+    },
+    "no_runtime_checks": true
+  }
+}

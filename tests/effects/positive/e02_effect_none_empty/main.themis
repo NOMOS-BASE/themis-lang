@@ -1,0 +1,5 @@
+module m id "themis.efx.positive.e02_effect_none_empty" generation 1 aliasing tree_borrows do
+  fn quiet () -> Int effects none do
+    ret 1
+  end
+end

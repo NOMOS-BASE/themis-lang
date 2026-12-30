@@ -1,0 +1,5 @@
+module m id "themis.own.prohibition.p09_arbitrary_pointer_deref" generation 1 aliasing tree_borrows do
+  fn f (p: Ptr <Int>) -> Int effects none do
+    ret 1
+  end
+end

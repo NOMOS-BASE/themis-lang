@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "SYN-ATOMIC-TIER-INVALID"
+  ],
+  "note": "out-of-subset concurrency: only seq and relaxed tiers exist",
+  "ok": false
+}

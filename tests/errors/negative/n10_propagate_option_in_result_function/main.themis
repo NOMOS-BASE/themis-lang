@@ -1,0 +1,5 @@
+module m id "themis.err.negative.n10_propagate_option_in_result_function" generation 1 aliasing tree_borrows do
+  fn f (o: Option <Int>) -> Result <Int, Text> effects none do
+    ret ok(o propagate)
+  end
+end

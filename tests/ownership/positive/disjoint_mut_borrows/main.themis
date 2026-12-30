@@ -1,0 +1,13 @@
+module m id "themis.own.positive.disjoint_mut_borrows" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  fn take_m (b: borrow static mut pt) -> Int effects none do
+    ret 1
+  end
+  fn f (p: pt, q: pt) -> Int effects none do
+    let b1: borrow static mut pt = borrow static mut p
+    let b2: borrow static mut pt = borrow static mut q
+    let n: Int = take_m(b1)
+    let m: Int = take_m(b2)
+    ret n add m
+  end
+end

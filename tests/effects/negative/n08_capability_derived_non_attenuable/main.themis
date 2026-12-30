@@ -1,0 +1,8 @@
+module m id "themis.efx.negative.n08_capability_derived_non_attenuable" generation 1 aliasing tree_borrows do
+  capability p process_control
+  grant p at boundary main audit
+  export version 1 fn entry (grant c: capability p) -> capability p effects none do
+    let d: capability p = attenuate c { read }
+    ret d
+  end
+end

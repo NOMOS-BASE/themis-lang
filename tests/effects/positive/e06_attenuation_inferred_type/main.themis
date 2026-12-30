@@ -1,0 +1,8 @@
+module m id "themis.efx.positive.e06_attenuation_inferred_type" generation 1 aliasing tree_borrows do
+  capability fs filesystem
+  grant fs at boundary main
+  fn f (c: capability fs) -> capability fs effects filesystem do
+    let d = attenuate c { read }
+    ret d
+  end
+end

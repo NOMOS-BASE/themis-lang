@@ -1,0 +1,21 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "capability_derives": [
+      {
+        "capability": "fs",
+        "function": "f",
+        "parent": "v0",
+        "rights": [
+          "read",
+          "write",
+          "call",
+          "attenuate"
+        ]
+      }
+    ],
+    "no_runtime_checks": true
+  }
+}

@@ -1,0 +1,7 @@
+module m id "themis.efx.positive.e03_capability_grant_boundary" generation 1 aliasing tree_borrows do
+  capability fs filesystem
+  grant fs at boundary main
+  export version 1 fn entry (grant c: capability fs) -> capability fs effects none do
+    ret c
+  end
+end

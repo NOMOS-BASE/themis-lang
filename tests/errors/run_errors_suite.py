@@ -1,0 +1,442 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Conformance runner for tests/errors (WP-09, LDS 7, DR-LDS-O07/O08/O09, DR-ASR-D16).
+
+Runs every fixture under tests/errors/<group>/<name>/:
+
+- checks the themis-check JSON output codes and schema;
+- checks the schema version and every diagnostic code/category against
+  spec/diagnostics/registry.json (DR-LDS-D12);
+- for fixtures that request lowering, runs themis-lower --json twice, checks
+  the TIR schema/canonical versions from spec/tir/themis-tir-schema.md,
+  validates the document with tir-check --document and checks the requested
+  TIR fields (effects, coverage markers, runtime checks, path ids);
+- for fixtures that request a lowering rejection, asserts the documented
+  rejection message (limitation witnesses).
+
+Prints `ALL <N> CASES PASS` plus a per-group table; exits 1 on failure.
+ASCII only, Python standard library only, runs from any working directory.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+GROUPS = ("positive", "negative", "gap_witness")
+PACKAGES = ("themis-tir-lower", "themis-tir", "themis-tir-check", "themis-parser", "themis-typeck")
+BINARIES = ("themis-check", "themis-lower", "tir-check")
+TIR_SPEC = "spec/tir/themis-tir-schema.md"
+TIR_SCHEMA_RE = re.compile(r"^\*\*Schema version:\*\*\s*(\S+)\s*$", re.MULTILINE)
+TIR_CANONICAL_RE = re.compile(r"^\*\*Canonical form version:\*\*\s*(\S+)\s*$", re.MULTILINE)
+
+
+def repo_root() -> Path:
+    return Path(__file__).resolve().parent.parent.parent
+
+
+def find_cargo() -> str:
+    found = shutil.which("cargo")
+    if found:
+        return found
+    home = Path.home() / ".cargo" / "bin" / "cargo"
+    return str(home) if home.exists() else "cargo"
+
+
+def build_binaries(root: Path) -> Path:
+    manifest = root / "compiler" / "Cargo.toml"
+    cmd = [find_cargo(), "build", "--release", "--manifest-path", str(manifest)]
+    for package in PACKAGES:
+        cmd += ["-p", package]
+    proc = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True, timeout=1800)
+    if proc.returncode != 0:
+        sys.stdout.write(proc.stdout)
+        sys.stderr.write(proc.stderr)
+        raise SystemExit("FAIL: cargo build failed (rc=%d)" % proc.returncode)
+    release = root / "compiler" / "target" / "release"
+    for name in BINARIES:
+        if not (release / name).exists():
+            raise SystemExit("FAIL: missing release binary %s" % (release / name))
+    return release
+
+
+def load_registry(root: Path) -> tuple[str, dict[str, dict]]:
+    path = root / "spec" / "diagnostics" / "registry.json"
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        schema = doc["schema_version"]
+        codes = {entry["code"]: entry for entry in doc["codes"]}
+    except (OSError, ValueError, KeyError) as exc:
+        raise SystemExit("FAIL: cannot read registry %s: %s" % (path, exc))
+    if not isinstance(schema, str) or not schema:
+        raise SystemExit("FAIL: invalid registry schema_version in %s" % path)
+    return schema, codes
+
+
+def load_tir_versions(root: Path) -> tuple[str, str]:
+    path = root / TIR_SPEC
+    try:
+        body = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise SystemExit("FAIL: cannot read TIR schema spec %s: %s" % (path, exc))
+    schema = TIR_SCHEMA_RE.search(body)
+    canonical = TIR_CANONICAL_RE.search(body)
+    if schema is None or canonical is None:
+        raise SystemExit("FAIL: %s is missing a version header line" % TIR_SPEC)
+    return schema.group(1), canonical.group(1)
+
+
+def run(cmd: list[str], cwd: Path | None = None) -> tuple[int, bytes, bytes]:
+    proc = subprocess.run(cmd, cwd=str(cwd) if cwd else None, capture_output=True)
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def text(data: bytes) -> str:
+    return data.decode("utf-8", errors="replace")
+
+
+def list_fixtures(suite_dir: Path) -> list[tuple[str, Path]]:
+    fixtures: list[tuple[str, Path]] = []
+    for group_dir in sorted(p for p in suite_dir.iterdir() if p.is_dir()):
+        for case_dir in sorted(p for p in group_dir.iterdir() if p.is_dir()):
+            if (case_dir / "expected.json").exists():
+                fixtures.append((group_dir.name, case_dir))
+    order = {name: index for index, name in enumerate(GROUPS)}
+    fixtures.sort(key=lambda item: (order.get(item[0], len(order)), item[0], item[1].name))
+    return fixtures
+
+
+def count_failure_paths(node) -> int:
+    total = 0
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "failure_path":
+                total += 1
+            total += count_failure_paths(value)
+    elif isinstance(node, list):
+        for value in node:
+            total += count_failure_paths(value)
+    return total
+
+
+def collect_instructions(module: dict) -> list[tuple[str, str, dict]]:
+    """Return (function display_name, function id, instruction) in document order."""
+    out: list[tuple[str, str, dict]] = []
+    for fn in module.get("functions", []):
+        for region in fn.get("regions", []):
+            for block in region.get("blocks", []):
+                for instr in block.get("instructions", []):
+                    out.append((fn.get("display_name", ""), fn.get("id", ""), instr))
+    return out
+
+
+def check_tir(doc: dict, expected: dict, failures: list[str], label: str) -> None:
+    module = doc.get("module", {})
+    functions = {fn.get("display_name"): fn for fn in module.get("functions", [])}
+
+    if "function_count" in expected:
+        want = expected["function_count"]
+        got = len(module.get("functions", []))
+        if got != want:
+            failures.append("tir function_count expected %d, got %d" % (want, got))
+
+    for name, want_cov in expected.get("function_coverage", {}).items():
+        fn = functions.get(name)
+        if fn is None:
+            failures.append("tir function_coverage: missing function %r" % name)
+            continue
+        for key, value in want_cov.items():
+            got = fn.get("coverage", {}).get(key)
+            if got != value:
+                failures.append(
+                    "tir function_coverage[%s].%s expected %r, got %r" % (name, key, value, got)
+                )
+
+    if expected.get("region_coverage_incomplete"):
+        for fn in module.get("functions", []):
+            regions = fn.get("regions", [])
+            if not regions:
+                failures.append("tir region_coverage_incomplete: function %s has no regions" % fn.get("id"))
+            for region in regions:
+                cov = region.get("coverage", {})
+                if cov.get("effects") != "incomplete" or cov.get("capabilities") != "incomplete":
+                    failures.append(
+                        "tir region %s coverage expected incomplete/incomplete, got %r"
+                        % (region.get("id"), cov)
+                    )
+
+    for name, want_effects in expected.get("function_effects", {}).items():
+        fn = functions.get(name)
+        if fn is None:
+            failures.append("tir function_effects: missing function %r" % name)
+            continue
+        got = sorted(fn.get("effects", []))
+        if got != sorted(want_effects):
+            failures.append("tir function_effects[%s] expected %s, got %s" % (name, sorted(want_effects), got))
+
+    if "module_low_level" in expected:
+        got = module.get("low_level", False)
+        if got != expected["module_low_level"]:
+            failures.append("tir low_level expected %r, got %r" % (expected["module_low_level"], got))
+
+    if "module_termination" in expected:
+        got = module.get("termination")
+        if got != expected["module_termination"]:
+            failures.append("tir termination expected %r, got %r" % (expected["module_termination"], got))
+
+    if expected.get("no_runtime_checks"):
+        checks = module.get("runtime_checks")
+        if checks not in (None, []):
+            failures.append("tir expected no runtime_checks, got %d" % len(checks))
+
+    checks = {c.get("check_id"): c for c in module.get("runtime_checks", [])}
+    if "panic_sites" in expected:
+        instrs = collect_instructions(module)
+        panics = [(name, fid, instr) for name, fid, instr in instrs if instr.get("kind") == "panic"]
+        want = sorted(expected["panic_sites"], key=lambda p: (p.get("function"), p.get("class")))
+        got = sorted(panics, key=lambda p: (p[0], p[2].get("class")))
+        if len(got) != len(want):
+            failures.append("tir panic_sites expected %d, got %d" % (len(want), len(got)))
+        else:
+            for (name, fid, instr), spec in zip(got, want):
+                if name != spec.get("function"):
+                    failures.append("tir panic function expected %r, got %r" % (spec.get("function"), name))
+                if instr.get("class") != spec.get("class"):
+                    failures.append("tir panic class expected %r, got %r" % (spec.get("class"), instr.get("class")))
+                if instr.get("termination") != spec.get("termination"):
+                    failures.append(
+                        "tir panic termination expected %r, got %r" % (spec.get("termination"), instr.get("termination"))
+                    )
+                prefix = spec.get("path_id_prefix", "p.panic.")
+                if not str(instr.get("path_id", "")).startswith(prefix):
+                    failures.append("tir panic path_id expected prefix %r, got %r" % (prefix, instr.get("path_id")))
+                rid = instr.get("runtime_check_id")
+                if rid not in checks:
+                    failures.append("tir panic runtime_check_id %r does not resolve" % rid)
+                    continue
+                record = checks[rid]
+                if record.get("check_kind") != spec.get("check_kind"):
+                    failures.append(
+                        "tir runtime check kind expected %r, got %r" % (spec.get("check_kind"), record.get("check_kind"))
+                    )
+                if record.get("failure_behavior") != spec.get("failure_behavior", "panic_record"):
+                    failures.append(
+                        "tir runtime check failure_behavior expected %r, got %r"
+                        % (spec.get("failure_behavior", "panic_record"), record.get("failure_behavior"))
+                    )
+                if record.get("program_point", {}).get("function") != fid:
+                    failures.append(
+                        "tir runtime check program_point.function expected %r, got %r"
+                        % (fid, record.get("program_point", {}).get("function"))
+                    )
+                if rid not in functions.get(functions.get(name, {}).get("display_name"), {}).get("runtime_check_ids", []):
+                    failures.append("tir runtime_check_id %r missing from function runtime_check_ids" % rid)
+
+    if "conversion_relation_ids" in expected:
+        got = sorted(r.get("id") for r in module.get("conversion_relations", []))
+        if got != sorted(expected["conversion_relation_ids"]):
+            failures.append(
+                "tir conversion_relation_ids expected %s, got %s"
+                % (sorted(expected["conversion_relation_ids"]), got)
+            )
+
+    instrs = collect_instructions(module)
+    relation_ids = {r.get("id") for r in module.get("conversion_relations", [])}
+
+    for key, kind in (
+        ("propagate_relation_ids", "propagate"),
+        ("convert_relation_ids", "convert"),
+    ):
+        if key in expected:
+            got = sorted(
+                instr.get("conversion_relation_id")
+                for _, _, instr in instrs
+                if instr.get("kind") == kind
+            )
+            if got != sorted(expected[key]):
+                failures.append("tir %s expected %s, got %s" % (key, sorted(expected[key]), got))
+            for rid in got:
+                if rid not in relation_ids:
+                    failures.append("tir %s relation id %r does not resolve" % (key, rid))
+
+    if "cancel_path_ids" in expected:
+        got = sorted(instr.get("path_id") for _, _, instr in instrs if instr.get("kind") == "cancel")
+        if got != sorted(expected["cancel_path_ids"]):
+            failures.append("tir cancel_path_ids expected %s, got %s" % (sorted(expected["cancel_path_ids"]), got))
+
+    if "failure_path_count" in expected:
+        got = count_failure_paths(module)
+        if got != expected["failure_path_count"]:
+            failures.append("tir failure_path_count expected %d, got %d" % (expected["failure_path_count"], got))
+
+    for key, kind, fields in (
+        ("capability_grants", "capability_grant", ("function", "capability", "boundary")),
+        ("capability_derives", "capability_derive", ("function", "capability", "parent", "rights")),
+    ):
+        if key in expected:
+            got = []
+            for name, _, instr in instrs:
+                if instr.get("kind") == kind:
+                    entry = {f: (name if f == "function" else instr.get(f)) for f in fields}
+                    got.append(entry)
+            want = expected[key]
+            norm = lambda items: sorted(json.dumps(i, sort_keys=True) for i in items)
+            if norm(got) != norm(want):
+                failures.append("tir %s expected %s, got %s" % (key, want, got))
+
+    del label
+
+
+def check_fixture(release: Path, case_dir: Path, want_schema: str, codes: dict[str, dict],
+                  tir_schema: str, tir_canonical: str) -> list[str]:
+    failures: list[str] = []
+    try:
+        expected = json.loads((case_dir / "expected.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return ["cannot read expected.json: %s" % exc]
+    sources = sorted(p.name for p in case_dir.glob("*.themis"))
+    if not sources:
+        return ["no *.themis source file in fixture directory"]
+
+    want_ok = bool(expected["ok"])
+    want_codes = sorted(expected["codes"])
+    for code_text in want_codes:
+        if code_text not in codes:
+            failures.append("expected code %r is not in spec/diagnostics/registry.json" % code_text)
+    if want_ok and want_codes:
+        failures.append("fixture marks ok true but lists expected codes")
+    if not want_ok and not want_codes:
+        failures.append("fixture marks ok false but lists no expected code")
+
+    cmd = [str(release / "themis-check"), "--json", "--check"] + sources
+    rc1, out1, err1 = run(cmd, cwd=case_dir)
+    rc2, out2, err2 = run(cmd, cwd=case_dir)
+    if out1 != out2 or rc1 != rc2 or err1 != err2:
+        failures.append("themis-check output is not deterministic across two runs")
+
+    want_rc = 0 if want_ok else 1
+    if rc1 != want_rc:
+        failures.append("themis-check exit code expected %d, got %d" % (want_rc, rc1))
+    try:
+        document = json.loads(text(out1))
+    except ValueError as exc:
+        failures.append("themis-check stdout is not one JSON document: %s; stderr=%s" % (exc, text(err1).strip()[:400]))
+        return failures
+
+    if document.get("schema_version") != want_schema:
+        failures.append("check schema_version expected %r, got %r" % (want_schema, document.get("schema_version")))
+    if document.get("ok") != want_ok:
+        failures.append("check ok expected %r, got %r" % (want_ok, document.get("ok")))
+    got_codes = sorted(document.get("diagnostic_codes", []))
+    if got_codes != want_codes:
+        failures.append("diagnostic_codes expected %s, got %s" % (want_codes, got_codes))
+    for entry in document.get("diagnostics", []):
+        code = entry.get("code")
+        if code not in codes:
+            failures.append("emitted code %r is not in spec/diagnostics/registry.json" % code)
+            continue
+        spec = codes[code]
+        if entry.get("category") != spec.get("category"):
+            failures.append("diagnostic %s category expected %r, got %r" % (code, spec.get("category"), entry.get("category")))
+        if entry.get("severity") != spec.get("severity"):
+            failures.append("diagnostic %s severity expected %r, got %r" % (code, spec.get("severity"), entry.get("severity")))
+        if entry.get("schema_version") != want_schema:
+            failures.append("diagnostic %s schema_version expected %r, got %r" % (code, want_schema, entry.get("schema_version")))
+    for needle in expected.get("forbid_substring", []):
+        if needle in text(out1):
+            failures.append("check output contains forbidden substring %r" % needle)
+
+    lower_mode = expected.get("lower", "skip")
+    if lower_mode != "skip":
+        if len(sources) != 1:
+            failures.append("lowering requires exactly one source file, got %d" % len(sources))
+            return failures
+        lower_cmd = [str(release / "themis-lower"), "--json", sources[0]]
+        lrc1, lout1, lerr1 = run(lower_cmd, cwd=case_dir)
+        lrc2, lout2, lerr2 = run(lower_cmd, cwd=case_dir)
+        if lout1 != lout2 or lrc1 != lrc2 or lerr1 != lerr2:
+            failures.append("themis-lower output is not deterministic across two runs")
+        if lower_mode == "ok":
+            if lrc1 != 0:
+                failures.append("themis-lower expected exit 0, got %d: %s" % (lrc1, text(lerr1).strip()[:400]))
+                return failures
+            try:
+                tir_doc = json.loads(text(lout1))
+            except ValueError as exc:
+                failures.append("themis-lower stdout is not one JSON document: %s" % exc)
+                return failures
+            if tir_doc.get("tir_schema_version") != tir_schema:
+                failures.append("tir_schema_version expected %r, got %r" % (tir_schema, tir_doc.get("tir_schema_version")))
+            if tir_doc.get("canonical_form_version") != tir_canonical:
+                failures.append(
+                    "canonical_form_version expected %r, got %r" % (tir_canonical, tir_doc.get("canonical_form_version"))
+                )
+            with tempfile.TemporaryDirectory(prefix="themis-errors-") as tmp:
+                tir_path = Path(tmp) / "doc.json"
+                tir_path.write_bytes(lout1)
+                vrc, vout, verr = run([str(release / "tir-check"), "--document", str(tir_path)])
+                if vrc != 0:
+                    failures.append("tir-check rejected the lowered document: %s" % text(verr).strip()[:400])
+            check_tir(tir_doc, expected.get("tir", {}), failures, case_dir.name)
+        elif lower_mode == "reject":
+            if lrc1 == 0:
+                failures.append("themis-lower expected a rejection, got exit 0")
+            else:
+                if "lower_rc" in expected and lrc1 != expected["lower_rc"]:
+                    failures.append("themis-lower exit code expected %d, got %d" % (expected["lower_rc"], lrc1))
+                needle = expected.get("lower_contains", "")
+                haystack = text(lerr1) + "\n" + text(lout1)
+                if needle and needle not in haystack:
+                    failures.append("themis-lower rejection message missing %r: %s" % (needle, haystack.strip()[:400]))
+        else:
+            failures.append("unknown lower mode %r" % lower_mode)
+    return failures
+
+
+def main() -> int:
+    root = repo_root()
+    suite_dir = Path(__file__).resolve().parent
+    release = build_binaries(root)
+    want_schema, codes = load_registry(root)
+    tir_schema, tir_canonical = load_tir_versions(root)
+    fixtures = list_fixtures(suite_dir)
+    if not fixtures:
+        print("FAIL: no fixtures found under %s" % suite_dir)
+        return 1
+
+    counts: dict[str, int] = {}
+    passed = 0
+    failed: list[tuple[str, str, list[str]]] = []
+    for group, case_dir in fixtures:
+        counts[group] = counts.get(group, 0) + 1
+        problems = check_fixture(release, case_dir, want_schema, codes, tir_schema, tir_canonical)
+        if problems:
+            failed.append((group, case_dir.name, problems))
+        else:
+            passed += 1
+
+    print("group summary:")
+    for group in sorted(counts, key=lambda g: (GROUPS.index(g) if g in GROUPS else 99, g)):
+        group_failed = sum(1 for g, _, _ in failed if g == group)
+        print(
+            "  %-14s %3d cases  %3d pass  %3d fail"
+            % (group, counts[group], counts[group] - group_failed, group_failed)
+        )
+    if failed:
+        for group, name, problems in failed:
+            print("FAIL %s/%s" % (group, name))
+            for problem in problems:
+                print("  - %s" % problem)
+        print("FAILED %d of %d cases" % (len(failed), len(fixtures)))
+        return 1
+    print("ALL %d CASES PASS" % passed)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "SCP-CANCEL-MISUSE"
+  ],
+  "ok": false,
+  "prohibition": "Data race (scope without the declared cancel effect)"
+}

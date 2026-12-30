@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "SYN-UNEXPECTED-TOKEN"
+  ],
+  "ok": false,
+  "prohibition": "Out-of-bounds access (index expression is outside the closed V1 subset; rejected at parse)"
+}

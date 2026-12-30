@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "BRW-DANGLING-REFERENCE"
+  ],
+  "ok": false,
+  "prohibition": "Invalid reference creation (reference to let-local storage with a declared lifetime)"
+}

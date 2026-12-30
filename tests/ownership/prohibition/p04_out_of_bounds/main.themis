@@ -1,0 +1,6 @@
+module m id "themis.own.prohibition.p04_out_of_bounds" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let a: array Int 2 = array (1, 2)
+    ret a[5]
+  end
+end

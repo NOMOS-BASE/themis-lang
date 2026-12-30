@@ -1,0 +1,7 @@
+module m id "themis.own.rule_boundary.rb02_field_use_after_field_move" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  fn f (p: pt) -> Int effects none do
+    let a: Int = move p.x
+    ret p.x
+  end
+end

@@ -1,0 +1,12 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "failure_path_count": 0,
+    "note": "WP-09 gap: lowered TIR has zero failure_path records even though check accepts the propagation edge",
+    "propagate_relation_ids": [
+      "rel_Text_Text"
+    ]
+  }
+}

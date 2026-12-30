@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "SYN-DISALLOWED-TOKEN"
+  ],
+  "note": "implicit question-mark propagation is not in the closed punctuation allowlist",
+  "ok": false
+}

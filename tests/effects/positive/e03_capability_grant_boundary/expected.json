@@ -1,0 +1,23 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "capability_grants": [
+      {
+        "boundary": "main",
+        "capability": "fs",
+        "function": "entry"
+      }
+    ],
+    "function_count": 1,
+    "function_coverage": {
+      "entry": {
+        "capabilities": "present",
+        "effects": "absent",
+        "obligations": "proven"
+      }
+    },
+    "no_runtime_checks": true
+  }
+}

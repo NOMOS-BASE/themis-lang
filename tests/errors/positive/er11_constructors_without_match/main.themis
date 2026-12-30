@@ -1,0 +1,14 @@
+module m id "themis.err.positive.er11_constructors_without_match" generation 1 aliasing tree_borrows do
+  fn f (x: Int) -> Result <Int, Text> effects none do
+    ret ok(x)
+  end
+  fn g () -> Result <Int, Text> effects none do
+    ret err("bad")
+  end
+  fn h (x: Int) -> Option <Int> effects none do
+    ret some(x)
+  end
+  fn k () -> Option <Int> effects none do
+    ret none
+  end
+end

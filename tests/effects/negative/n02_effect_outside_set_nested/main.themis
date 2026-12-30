@@ -1,0 +1,11 @@
+module m id "themis.efx.negative.n02_effect_outside_set_nested" generation 1 aliasing tree_borrows do
+  fn inner () -> Int effects logging do
+    ret 1
+  end
+  fn middle () -> Int effects none do
+    ret inner()
+  end
+  fn outer () -> Int effects none do
+    ret middle()
+  end
+end

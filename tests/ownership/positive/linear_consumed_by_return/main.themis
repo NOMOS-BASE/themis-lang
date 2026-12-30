@@ -1,0 +1,5 @@
+module m id "themis.own.positive.linear_consumed_by_return" generation 1 aliasing tree_borrows do
+  fn f (t: linear Int) -> linear Int effects none do
+    ret t
+  end
+end

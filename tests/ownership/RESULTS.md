@@ -1,0 +1,140 @@
+# tests/ownership -- run results
+
+## Source state
+
+- Base revision: `a2edf6df5daf3c5233b44fdda0dd0830f57a228e` (Stage B lowering
+  and printing of typed constructs), with only `tests/ownership/**` added by
+  this suite.
+- Binaries: `compiler/target/release/themis-check`, `themis-lower`,
+  `tir-check`, built in release mode by the runner.
+- Registry schema version read at run time from
+  `spec/diagnostics/registry.json` (`1.2` at this run). TIR schema and
+  canonical form versions read from `spec/tir/themis-tir-schema.md` (`0.0.6`
+  at this run).
+- Date: 2026-12-31 (Asia/Ho_Chi_Minh).
+
+## Replay
+
+```
+python3 tests/ownership/run_ownership_suite.py
+```
+
+Runs from any working directory; offline; Python 3 standard library only.
+Single fixture check:
+
+```
+cd tests/ownership/<group>/<name>
+../../../compiler/target/release/themis-check --json --check *.themis
+```
+
+## Result
+
+Last line of the runner output:
+
+```
+ALL 50 CASES PASS
+```
+
+Run twice in a row with the same result (both runs ended with `ALL 50 CASES
+PASS`, exit code 0). Determinism: for every fixture the runner executes
+`themis-check` twice and, where requested, `themis-lower --json` twice, and
+requires byte-identical stdout, stderr and exit codes.
+
+| Group | Cases | Pass | Fail |
+|---|---:|---:|---:|
+| positive | 10 | 10 | 0 |
+| prohibition | 16 | 16 | 0 |
+| rule_boundary | 13 | 13 | 0 |
+| concurrency | 11 | 11 | 0 |
+| total | 50 | 50 | 0 |
+
+Every expected and emitted diagnostic code was checked against
+`spec/diagnostics/registry.json` (membership, category and severity), and
+every check document carried the registry schema version.
+
+## LDS 6.2 prohibition map (9 of 9)
+
+| # | Prohibition | Fixture(s) | Expected code(s) |
+|---|---|---|---|
+| 1 | Use-after-free | prohibition/p01_use_after_move, prohibition/p11_move_of_borrowed | OWN-USE-AFTER-MOVE, OWN-MOVE-OF-BORROWED |
+| 2 | Double free | prohibition/p02_double_consume, prohibition/p10_unconsumed_linear | OWN-LINEAR-DUPLICATE, OWN-LINEAR-LEAK |
+| 3 | Invalid aliasing of mutable memory | prohibition/p03_mutable_aliasing, prohibition/p12_aliasing_violation | BRW-MUTABLE-ALIAS, BRW-ALIASING-VIOLATION |
+| 4 | Out-of-bounds access | prohibition/p04_out_of_bounds | SYN-UNEXPECTED-TOKEN (no index expression in the closed V1 subset; the source is rejected at parse) |
+| 5 | Invalid reference creation | prohibition/p05_invalid_reference_creation | BRW-DANGLING-REFERENCE |
+| 6 | Lifetime bypass | prohibition/p06_lifetime_bypass, p13_region_escape, p14_allocator_mismatch, p15_join_escape | BRW-DANGLING-REFERENCE, RGN-ESCAPE, RGN-ALLOCATOR-MISMATCH, SCP-JOIN-ESCAPE |
+| 7 | Data races | prohibition/p07_data_race, p16_cancel_misuse | SCP-DATA-RACE, SCP-CANCEL-MISUSE |
+| 8 | Uninitialized reads | prohibition/p08_uninitialized_read | SYN-EXPECTED-TOKEN (grammar has no uninitialized binding form; OWN-UNINITIALIZED-USE is library-only, see tests/diagnostics/library-only.json) |
+| 9 | Arbitrary pointer dereference without a verified contract | prohibition/p09_arbitrary_pointer_deref | TYP-UNKNOWN-TYPE (no pointer type exists in the closed V1 subset) |
+
+## Rule-boundary corpus (mutation-analogue)
+
+`rule_boundary/` is a mutation-analogue corpus: it does not mutate compiler
+code. Each variant is the smallest accepted-boundary program that breaks one
+ownership or borrowing rule, with a baseline positive `rb00_baseline_move_borrow_ok`.
+A compiler change that removes the matching rule check makes the variant
+accept, which fails this suite.
+
+| Variant | Rule removal it witnesses | Expected code |
+|---|---|---|
+| rb01_move_then_use | move tracking | OWN-USE-AFTER-MOVE |
+| rb02_field_use_after_field_move | field-level move tracking | OWN-USE-AFTER-MOVE |
+| rb03_whole_record_after_partial_move | whole-record-after-partial-move | OWN-USE-AFTER-MOVE |
+| rb04_linear_double_consume | linear consume-once | OWN-LINEAR-DUPLICATE, OWN-LINEAR-LEAK |
+| rb05_linear_unconsumed | linear no-leak | OWN-LINEAR-LEAK |
+| rb06_move_while_borrowed | borrow-live move check | OWN-MOVE-OF-BORROWED |
+| rb07_two_mut_borrows | mutable+mutable alias | BRW-MUTABLE-ALIAS |
+| rb08_shared_over_mutable | shared-over-mutable alias | BRW-ALIASING-VIOLATION |
+| rb09_borrow_of_moved | borrow-of-moved | OWN-USE-AFTER-MOVE |
+| rb10_lifetime_mismatch | declared lifetime parameter | BRW-LIFETIME-MISMATCH |
+| rb11_return_short_lifetime | dangling return | BRW-DANGLING-REFERENCE |
+| rb12_lifetime_swap | output lifetime match | BRW-LIFETIME-MISMATCH, TYP-RETURN-MISMATCH |
+
+Ownership/borrowing mutation coverage is 12 rules mapped to 12 variants. Rules
+with no variant in this suite: none in the ownership/borrow checker list
+tracked in `compiler/crates/typeck/src/ownership.rs` and `borrow.rs`; the
+reserved OWN-UNINITIALIZED-USE and RGN-GENERATION-EXPIRED codes have no
+source form and are library-only per tests/diagnostics/library-only.json.
+
+## Concurrency corpus
+
+| Case | Kind | Expected code |
+|---|---|---|
+| cc_positive_atomic_seq_cas | valid seq load/store/cas; lowered TIR has no runtime check | none |
+| cc_positive_atomic_relaxed | valid relaxed load/store/cas | none |
+| cc_positive_siblings_read_shared_param | race-free sibling reads of an immutable parameter | none |
+| cc_positive_siblings_atomic_stores | race-free atomic stores to one cell | none |
+| cc_negative_data_race_two_writes | non-atomic write/write | SCP-DATA-RACE |
+| cc_negative_data_race_write_read | non-atomic write/read | SCP-DATA-RACE |
+| cc_negative_data_race_atomic_vs_nonatomic | atomic store vs non-atomic read | SCP-DATA-RACE |
+| cc_negative_data_race_field_write | field write/write | SCP-DATA-RACE |
+| cc_out_of_subset_spawn | `spawn` reserved excluded construct | SYN-EXCLUDED-CONSTRUCT |
+| cc_out_of_subset_detached | `detached` reserved excluded construct | SYN-EXCLUDED-CONSTRUCT |
+| cc_negative_atomic_tier_invalid | `acq_rel` outside the two-tier set | SYN-ATOMIC-TIER-INVALID |
+
+## TIR inspection notes
+
+Lowered fixtures assert function coverage markers (`e01`-style checks live in
+tests/effects; here `region_alloc_borrow`, `scope_checkpoint_join`,
+`atomic_seq`, `atomic_relaxed` are lowered and validated with `tir-check
+--document`). `scope_checkpoint_join` asserts the cancellation checkpoint
+`path_id` (`p.f0.b2.checkpoint0`) on the `cancel` instruction and the
+`run` function coverage `{effects: present, capabilities: absent,
+obligations: proven}`.
+
+## Limitations and compact gaps
+
+- `positive/region_alloc_borrow` is checked but not lowered: the lowerer
+  emits `borrow rr` with the region block handle `rr`, and the TIR validator
+  rejects it with TIR-22 `borrow region "rr" is not a declared lifetime
+  parameter` (`compiler/crates/tir-lower/src/lower.rs:59-64` and
+  `compiler/crates/tir/src/validate.rs:1313`). This is a lowerer/validator
+  gap tracked in the suite comment thread.
+- Legacy effect names `io`, `state`, `heap` are accepted by the parser
+  (`compiler/crates/parser/src/parser.rs:48,938`) and flow into TIR, where
+  the closed effect set rejects them (TIR-21, `compiler/crates/tir/src/validate.rs:132`);
+  the suite uses only closed effect keywords.
+- The four library-only registry codes named in `FEATURE-MAP.md` have no CLI
+  source form; the suite does not claim to cover them.
+
+Every tracked file in this suite is ASCII and free of repository-internal
+markers.

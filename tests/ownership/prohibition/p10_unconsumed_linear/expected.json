@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "OWN-LINEAR-LEAK"
+  ],
+  "ok": false,
+  "prohibition": "Double free (linear value dropped without a consuming use)"
+}

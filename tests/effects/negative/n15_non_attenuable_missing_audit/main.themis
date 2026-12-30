@@ -1,0 +1,7 @@
+module m id "themis.efx.negative.n15_non_attenuable_missing_audit" generation 1 aliasing tree_borrows do
+  capability p process_control
+  grant p at boundary main
+  export version 1 fn entry (grant c: capability p) -> capability p effects none do
+    ret c
+  end
+end

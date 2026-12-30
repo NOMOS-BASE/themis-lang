@@ -1,0 +1,8 @@
+module m id "themis.own.concurrency.cc_out_of_subset_detached" generation 1 aliasing tree_borrows do
+  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    detached do
+      ret unit
+    end
+    ret unit
+  end
+end

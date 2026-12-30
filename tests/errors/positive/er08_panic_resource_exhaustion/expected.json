@@ -1,0 +1,17 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "module_termination": null,
+    "panic_sites": [
+      {
+        "check_kind": "resource_quota",
+        "class": "resource_exhaustion",
+        "function": "f",
+        "path_id_prefix": "p.panic.",
+        "termination": "abort"
+      }
+    ]
+  }
+}

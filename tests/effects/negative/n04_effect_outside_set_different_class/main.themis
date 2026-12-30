@@ -1,0 +1,10 @@
+module m id "themis.efx.negative.n04_effect_outside_set_different_class" generation 1 aliasing tree_borrows do
+  capability fs filesystem
+  grant fs at boundary main
+  fn reader (move c: capability fs) -> capability fs effects filesystem do
+    ret c
+  end
+  fn caller (c: capability fs) -> capability fs effects logging do
+    ret reader(move c)
+  end
+end

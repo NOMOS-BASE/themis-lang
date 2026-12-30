@@ -1,0 +1,6 @@
+module m id "themis.own.concurrency.cc_out_of_subset_spawn" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    spawn 1
+    ret 1
+  end
+end

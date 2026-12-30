@@ -1,0 +1,5 @@
+module m id "themis.err.positive.er08_panic_resource_exhaustion" generation 1 aliasing tree_borrows do
+  fn f (x: Int) -> Int effects none do
+    panic resource_exhaustion x
+  end
+end

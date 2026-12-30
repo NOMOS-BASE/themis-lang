@@ -1,0 +1,6 @@
+module m id "themis.own.prohibition.p05_invalid_reference_creation" generation 1 aliasing tree_borrows do
+  fn f [region a] (x: Int) -> borrow a Int effects none do
+    let z: Int = x
+    ret borrow a z
+  end
+end

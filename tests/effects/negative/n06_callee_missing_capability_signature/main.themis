@@ -1,0 +1,7 @@
+module m id "themis.efx.negative.n06_callee_missing_capability_signature" generation 1 aliasing tree_borrows do
+  capability net network
+  grant net at boundary main
+  fn fetch () -> Int effects network do
+    ret 1
+  end
+end

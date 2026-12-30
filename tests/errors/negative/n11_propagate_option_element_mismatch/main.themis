@@ -1,0 +1,6 @@
+module m id "themis.err.negative.n11_propagate_option_element_mismatch" generation 1 aliasing tree_borrows do
+  fn f (o: Option <Int>) -> Option <Text> effects none do
+    let v: Int = o propagate
+    ret some(1)
+  end
+end

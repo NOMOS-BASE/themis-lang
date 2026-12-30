@@ -1,0 +1,8 @@
+{
+  "codes": [
+    "OWN-LINEAR-DUPLICATE",
+    "OWN-LINEAR-LEAK"
+  ],
+  "ok": false,
+  "prohibition": "Double free (double consume of a linear value)"
+}

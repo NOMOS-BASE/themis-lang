@@ -1,0 +1,12 @@
+module m id "themis.own.positive.mut_borrow_dead_after_last_use" generation 1 aliasing tree_borrows do
+  record pt { x: Int, y: Int }
+  fn take_m (b: borrow static mut pt) -> Int effects none do
+    ret 1
+  end
+  fn f (p: pt) -> Int effects none do
+    let b: borrow static pt = borrow static p
+    let bm: borrow static mut pt = borrow static mut p
+    let n: Int = take_m(bm)
+    ret n
+  end
+end

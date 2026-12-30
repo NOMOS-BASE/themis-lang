@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "OWN-MOVE-OF-BORROWED"
+  ],
+  "ok": false,
+  "rule": "remove borrow-live move check"
+}

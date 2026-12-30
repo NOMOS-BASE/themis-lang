@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "OWN-USE-AFTER-MOVE"
+  ],
+  "ok": false,
+  "prohibition": "Use-after-free (use-after-move)"
+}

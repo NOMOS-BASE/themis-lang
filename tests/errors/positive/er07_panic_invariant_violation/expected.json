@@ -1,0 +1,17 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "module_termination": null,
+    "panic_sites": [
+      {
+        "check_kind": "external_condition",
+        "class": "invariant_violation",
+        "function": "f",
+        "path_id_prefix": "p.panic.",
+        "termination": "abort"
+      }
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+module m id "themis.err.positive.er05_propagate_option" generation 1 aliasing tree_borrows do
+  fn f (o: Option <Int>) -> Option <Int> effects none do
+    let v: Int = o propagate
+    ret some(v)
+  end
+end

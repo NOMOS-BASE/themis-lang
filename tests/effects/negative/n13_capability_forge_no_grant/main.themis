@@ -1,0 +1,6 @@
+module m id "themis.efx.negative.n13_capability_forge_no_grant" generation 1 aliasing tree_borrows do
+  capability fs filesystem
+  fn f (c: capability fs) -> capability fs effects none do
+    ret c
+  end
+end

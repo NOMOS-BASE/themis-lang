@@ -1,0 +1,14 @@
+module m id "themis.err.gap_witness.g01_propagate_conversion_lower_reject" generation 1 aliasing tree_borrows do
+  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  impl Convert for Text do
+    fn convert_err () -> Int effects none do
+      ret 1
+    end
+  end
+  fn f (r: Result <Int, Text>) -> Result <Int, Int> effects none do
+    let v: Int = r propagate
+    ret ok(v)
+  end
+end

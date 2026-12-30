@@ -1,0 +1,5 @@
+module m id "themis.own.rule_boundary.rb10_lifetime_mismatch" generation 1 aliasing tree_borrows do
+  fn f (x: borrow a Int, y: borrow a Int) -> borrow a Int effects none do
+    ret x
+  end
+end

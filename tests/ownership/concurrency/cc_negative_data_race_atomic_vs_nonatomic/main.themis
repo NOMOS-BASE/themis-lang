@@ -1,0 +1,16 @@
+module m id "themis.own.concurrency.cc_negative_data_race_atomic_vs_nonatomic" generation 1 aliasing tree_borrows do
+  fn run (cell: atomic Int, cancel tok: CancelToken) -> Unit effects cancel, memory_mutate do
+    scope s fail_fast timeout 1 seconds cancel tok do
+      task t1 do
+        atomic seq store cell = 1
+        ret unit
+      end
+      task t2 do
+        let v: atomic Int = cell
+        ret unit
+      end
+      join
+    end
+    ret unit
+  end
+end

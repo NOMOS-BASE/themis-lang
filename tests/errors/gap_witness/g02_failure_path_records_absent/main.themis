@@ -1,0 +1,13 @@
+module m id "themis.err.gap_witness.g02_failure_path_records_absent" generation 1 aliasing tree_borrows do
+  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  impl Convert for Text do
+    fn convert_err () -> Text effects none do
+      ret "e"
+    end
+  end
+  fn f (r: Result <Int, Text>) -> Result <Int, Text> effects none do
+    ret ok(r propagate)
+  end
+end

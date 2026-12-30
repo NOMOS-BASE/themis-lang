@@ -1,0 +1,8 @@
+module m id "themis.own.concurrency.cc_positive_atomic_seq_cas" generation 1 aliasing tree_borrows do
+  fn f (cell: atomic Int) -> Int effects memory_mutate do
+    atomic seq store cell = 1
+    let old: Int = atomic seq load cell
+    let ok: Bool = atomic seq cas cell old 2
+    ret old
+  end
+end

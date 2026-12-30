@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "SYN-EXPECTED-TOKEN"
+  ],
+  "ok": false,
+  "prohibition": "Uninitialized reads (the grammar has no uninitialized binding form; rejected at parse; OWN-UNINITIALIZED-USE is library-only)"
+}

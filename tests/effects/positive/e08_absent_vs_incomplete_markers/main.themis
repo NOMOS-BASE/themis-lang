@@ -1,0 +1,8 @@
+module m id "themis.efx.positive.e08_absent_vs_incomplete_markers" generation 1 aliasing tree_borrows do
+  fn quiet () -> Int effects none do
+    ret 1
+  end
+  fn active () -> Int effects logging do
+    ret 2
+  end
+end

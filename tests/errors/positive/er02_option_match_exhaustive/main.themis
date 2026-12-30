@@ -1,0 +1,5 @@
+module m id "themis.err.positive.er02_option_match_exhaustive" generation 1 aliasing tree_borrows do
+  fn f (o: Option <Int>) -> Int effects none do
+    ret match o { some(x) -> x, none -> 0 }
+  end
+end

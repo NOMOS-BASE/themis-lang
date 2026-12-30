@@ -1,0 +1,8 @@
+{
+  "codes": [
+    "OWN-LINEAR-DUPLICATE",
+    "OWN-LINEAR-LEAK"
+  ],
+  "ok": false,
+  "rule": "remove linear consume-once check"
+}

@@ -1,0 +1,13 @@
+module m id "themis.err.positive.er03_result_match_with_conversion" generation 1 aliasing tree_borrows do
+  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  impl Convert for Text do
+    fn convert_err () -> Int effects none do
+      ret 1
+    end
+  end
+  fn f (r: Result <Int, Text>) -> Result <Int, Int> effects none do
+    ret match r { ok(v) -> ok(v), err(e) -> err(convert_to Int (e)) }
+  end
+end

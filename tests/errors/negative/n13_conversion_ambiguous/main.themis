@@ -1,0 +1,18 @@
+module m id "themis.err.negative.n13_conversion_ambiguous" generation 1 aliasing tree_borrows do
+  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  impl Convert for Text do
+    fn convert_err () -> Int effects none do
+      ret 1
+    end
+  end
+  impl Convert for Text do
+    fn convert_err () -> Int effects none do
+      ret 2
+    end
+  end
+  fn to_int (msg: Text) -> Result <Int, Int> effects none do
+    ret err(convert_to Int (msg))
+  end
+end

@@ -1,0 +1,8 @@
+module m id "themis.efx.positive.e01_subset_call" generation 1 aliasing tree_borrows do
+  fn inner () -> Int effects logging do
+    ret 1
+  end
+  fn outer () -> Int effects logging, clock do
+    ret inner()
+  end
+end

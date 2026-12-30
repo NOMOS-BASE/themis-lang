@@ -1,0 +1,10 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "failure_path_count": 0,
+    "function_count": 4,
+    "no_runtime_checks": true
+  }
+}

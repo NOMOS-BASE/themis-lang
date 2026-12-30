@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "OWN-LINEAR-LEAK"
+  ],
+  "ok": false,
+  "rule": "remove linear no-leak check"
+}

@@ -1,0 +1,9 @@
+module m id "themis.own.positive.atomic_relaxed" generation 1 aliasing tree_borrows do
+  record slot { n: atomic Int }
+  fn f (s: slot) -> Int effects memory_mutate do
+    atomic relaxed store s.n = 9
+    let old: Int = atomic relaxed load s.n
+    let ok: Bool = atomic relaxed cas s.n old 9
+    ret old
+  end
+end

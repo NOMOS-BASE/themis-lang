@@ -1,0 +1,8 @@
+module m id "themis.efx.negative.n03_effect_outside_set_dispatch" generation 1 aliasing tree_borrows do
+  export version 1 fn logger () -> Int effects logging do
+    ret 1
+  end
+  fn caller () -> Int effects none do
+    ret dispatch logger()
+  end
+end

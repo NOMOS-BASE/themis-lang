@@ -1,0 +1,5 @@
+module m id "themis.err.positive.er09_panic_explicit_abort" generation 1 aliasing tree_borrows do
+  fn f (x: Int) -> Int effects none do
+    panic explicit_abort x
+  end
+end

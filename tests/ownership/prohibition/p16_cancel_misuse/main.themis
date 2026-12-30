@@ -1,0 +1,8 @@
+module m id "themis.own.prohibition.p16_cancel_misuse" generation 1 aliasing tree_borrows do
+  fn run (cancel tok: CancelToken) -> Unit effects none do
+    scope s fail_fast timeout 1 seconds cancel tok do
+      join
+    end
+    ret unit
+  end
+end

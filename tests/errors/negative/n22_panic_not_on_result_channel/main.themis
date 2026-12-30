@@ -1,0 +1,5 @@
+module m id "themis.err.negative.n22_panic_not_on_result_channel" generation 1 aliasing tree_borrows do
+  fn f () -> Result <Unit, Int> effects none do
+    ret ok(panic invariant_violation 1)
+  end
+end

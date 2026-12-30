@@ -1,0 +1,16 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "ok": true,
+  "tir": {
+    "conversion_relation_ids": [
+      "rel_Text_Text"
+    ],
+    "failure_path_count": 0,
+    "no_runtime_checks": true,
+    "note": "D-16 category 1: TIR 0.0.6 carries no arm failure_path record for the propagation edge (gap witness g02)",
+    "propagate_relation_ids": [
+      "rel_Text_Text"
+    ]
+  }
+}
