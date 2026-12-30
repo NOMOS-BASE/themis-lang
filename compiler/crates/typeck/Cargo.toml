@@ -1,0 +1,15 @@
+[package]
+name = "themis-typeck"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "themis-check"
+path = "src/bin/themis_check.rs"
+
+[dependencies]
+themis-parser = { path = "../parser" }

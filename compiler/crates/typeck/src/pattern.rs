@@ -1,0 +1,341 @@
+// SPDX-License-Identifier: Apache-2.0
+
+use themis_parser::{Pattern, Span};
+
+use crate::check::{Checker, LocalKind};
+use crate::diag;
+use crate::resolve::TypeDef;
+use crate::ty::{subst, type_text, Prim, Ty};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Coverage {
+    CatchAll,
+    Variant(String),
+    Bool(bool),
+    Other,
+}
+
+impl Checker {
+    pub(crate) fn check_pattern(&mut self, pattern: &Pattern, scrutinee: &Ty) -> Coverage {
+        let scrutinee = self.resolve_ty(scrutinee);
+        match pattern {
+            Pattern::Wildcard { .. } => Coverage::CatchAll,
+            Pattern::Ident { name } => {
+                if let Ty::Enum { name: ename, .. } = &scrutinee {
+                    if let Some(variants) = self.enum_variants(ename) {
+                        if let Some((_, payload_len)) =
+                            variants.iter().find(|(variant, _)| variant == &name.name)
+                        {
+                            if *payload_len != 0 {
+                                self.emit_one(
+                                    diag::C_PATTERN_MISMATCH,
+                                    &name.span,
+                                    vec![format!(
+                                        "variant {} of enum {} without payload",
+                                        name.name, ename
+                                    )],
+                                    format!("variant {} of enum {}", name.name, ename),
+                                    "zero-payload variant pattern used for a payload-carrying variant",
+                                    vec![],
+                                );
+                            }
+                            return Coverage::Variant(name.name.clone());
+                        }
+                    }
+                }
+                self.declare_local(
+                    &name.name,
+                    scrutinee.clone(),
+                    LocalKind::Let { mutable: false },
+                    &name.span,
+                );
+                Coverage::CatchAll
+            }
+            Pattern::Int { span, .. } => {
+                if !matches!(scrutinee, Ty::Prim(Prim::Int)) {
+                    self.emit_one(
+                        diag::C_PATTERN_MISMATCH,
+                        span,
+                        vec!["Int".to_string()],
+                        type_text(&scrutinee),
+                        "integer pattern requires an Int scrutinee",
+                        vec![],
+                    );
+                }
+                Coverage::Other
+            }
+            Pattern::String { span, .. } => {
+                if !matches!(scrutinee, Ty::Prim(Prim::Text)) {
+                    self.emit_one(
+                        diag::C_PATTERN_MISMATCH,
+                        span,
+                        vec!["Text".to_string()],
+                        type_text(&scrutinee),
+                        "string pattern requires a Text scrutinee",
+                        vec![],
+                    );
+                }
+                Coverage::Other
+            }
+            Pattern::Bool { value, span } => {
+                if !matches!(scrutinee, Ty::Prim(Prim::Bool)) {
+                    self.emit_one(
+                        diag::C_PATTERN_MISMATCH,
+                        span,
+                        vec!["Bool".to_string()],
+                        type_text(&scrutinee),
+                        "boolean pattern requires a Bool scrutinee",
+                        vec![],
+                    );
+                }
+                Coverage::Bool(*value)
+            }
+            Pattern::Variant {
+                name,
+                payload,
+                span,
+            } => match &scrutinee {
+                Ty::Error => {
+                    for subpattern in payload {
+                        self.check_pattern(subpattern, &Ty::Error);
+                    }
+                    Coverage::Other
+                }
+                Ty::Enum { name: ename, args } => {
+                    let Some((payload_tys, generic_count)) =
+                        self.enum_variant_payload(ename, &name.name)
+                    else {
+                        self.emit_one(
+                            diag::C_PATTERN_MISMATCH,
+                            &name.span,
+                            vec![format!("variant of enum {}", ename)],
+                            name.name.clone(),
+                            "variant pattern must name a variant of the scrutinee enum",
+                            vec![],
+                        );
+                        for subpattern in payload {
+                            self.check_pattern(subpattern, &Ty::Error);
+                        }
+                        return Coverage::Other;
+                    };
+                    if payload.len() != payload_tys.len() {
+                        self.emit_one(
+                            diag::C_PATTERN_MISMATCH,
+                            span,
+                            vec![format!("{} pattern fields", payload_tys.len())],
+                            format!("{} pattern fields", payload.len()),
+                            "variant pattern arity must equal the declared payload arity",
+                            vec![],
+                        );
+                    }
+                    let payload_tys = if generic_count == args.len() {
+                        let generic_names: Vec<String> = match self.types.get(ename) {
+                            Some(TypeDef::Enum(def)) => def
+                                .generic_params
+                                .iter()
+                                .map(|param| param.name.clone())
+                                .collect(),
+                            _ => Vec::new(),
+                        };
+                        if generic_names.len() == args.len() {
+                            let map: Vec<(String, Ty)> = generic_names
+                                .into_iter()
+                                .zip(args.iter().cloned())
+                                .collect();
+                            payload_tys.iter().map(|ty| subst(ty, &map)).collect()
+                        } else {
+                            payload_tys
+                        }
+                    } else {
+                        payload_tys
+                    };
+                    for (subpattern, payload_ty) in payload.iter().zip(payload_tys.iter()) {
+                        self.check_pattern(subpattern, payload_ty);
+                    }
+                    Coverage::Variant(name.name.clone())
+                }
+                other => {
+                    self.emit_one(
+                        diag::C_PATTERN_MISMATCH,
+                        span,
+                        vec!["an enum scrutinee".to_string()],
+                        type_text(other),
+                        "variant pattern requires an enum scrutinee",
+                        vec![],
+                    );
+                    for subpattern in payload {
+                        self.check_pattern(subpattern, &Ty::Error);
+                    }
+                    Coverage::Other
+                }
+            },
+            Pattern::Record { name, fields, span } => match &scrutinee {
+                Ty::Error => {
+                    for field in fields {
+                        self.check_pattern(&field.pattern, &Ty::Error);
+                    }
+                    Coverage::Other
+                }
+                Ty::Record(sfields) => {
+                    if !matches!(self.types.get(&name.name), Some(TypeDef::Record(_))) {
+                        self.emit_one(
+                            diag::C_PATTERN_MISMATCH,
+                            &name.span,
+                            vec!["declared record type name".to_string()],
+                            name.name.clone(),
+                            "record pattern must name a declared record type",
+                            vec![],
+                        );
+                    }
+                    let mut seen: Vec<(String, Span)> = Vec::new();
+                    for field in fields {
+                        if let Some((_, first_span)) =
+                            seen.iter().find(|(key, _)| key == &field.name.name)
+                        {
+                            self.emit_one(
+                                diag::C_DUPLICATE_DECL,
+                                &field.name.span,
+                                vec![format!("unique field pattern for `{}`", field.name.name)],
+                                format!("duplicate field pattern `{}`", field.name.name),
+                                "each field may only be matched once in a record pattern",
+                                vec![first_span.clone()],
+                            );
+                        } else {
+                            seen.push((field.name.name.clone(), field.name.span.clone()));
+                        }
+                        if let Some((_, field_ty)) =
+                            sfields.iter().find(|(key, _)| key == &field.name.name)
+                        {
+                            self.check_pattern(&field.pattern, &field_ty.clone());
+                        } else {
+                            self.emit_one(
+                                diag::C_PATTERN_MISMATCH,
+                                &field.name.span,
+                                vec![format!("field of record {}", name.name)],
+                                field.name.name.clone(),
+                                "record pattern field must exist on the scrutinee record",
+                                vec![],
+                            );
+                            self.check_pattern(&field.pattern, &Ty::Error);
+                        }
+                    }
+                    Coverage::Other
+                }
+                other => {
+                    self.emit_one(
+                        diag::C_PATTERN_MISMATCH,
+                        span,
+                        vec!["a record scrutinee".to_string()],
+                        type_text(other),
+                        "record pattern requires a record scrutinee",
+                        vec![],
+                    );
+                    for field in fields {
+                        self.check_pattern(&field.pattern, &Ty::Error);
+                    }
+                    Coverage::Other
+                }
+            },
+        }
+    }
+
+    pub(crate) fn check_exhaustive(&mut self, scrutinee: &Ty, coverages: &[Coverage], span: &Span) {
+        let st = self.resolve_ty(scrutinee);
+        if matches!(st, Ty::Error) {
+            return;
+        }
+        if coverages
+            .iter()
+            .any(|coverage| matches!(coverage, Coverage::CatchAll))
+        {
+            return;
+        }
+        match &st {
+            Ty::Enum { name, .. } => {
+                let variants = self.enum_variants(name).unwrap_or_default();
+                let covered: Vec<&str> = coverages
+                    .iter()
+                    .filter_map(|coverage| match coverage {
+                        Coverage::Variant(variant) => Some(variant.as_str()),
+                        _ => None,
+                    })
+                    .collect();
+                let missing: Vec<String> = variants
+                    .into_iter()
+                    .filter(|(variant, _)| !covered.contains(&variant.as_str()))
+                    .map(|(variant, _)| variant)
+                    .collect();
+                if !missing.is_empty() {
+                    self.emit_one(
+                        diag::C_NON_EXHAUSTIVE_MATCH,
+                        span,
+                        vec![format!("arms covering every variant of enum {}", name)],
+                        format!("missing variants: {}", missing.join(", ")),
+                        "match on an enum must cover every variant or provide a catch-all wildcard",
+                        vec![],
+                    );
+                }
+            }
+            Ty::Prim(Prim::Bool) => {
+                let has_true = coverages
+                    .iter()
+                    .any(|coverage| matches!(coverage, Coverage::Bool(true)));
+                let has_false = coverages
+                    .iter()
+                    .any(|coverage| matches!(coverage, Coverage::Bool(false)));
+                if !(has_true && has_false) {
+                    let covered = match (has_true, has_false) {
+                        (true, false) => "true only",
+                        (false, true) => "false only",
+                        _ => "none",
+                    };
+                    self.emit_one(
+                        diag::C_NON_EXHAUSTIVE_MATCH,
+                        span,
+                        vec!["arms for true and false".to_string()],
+                        format!("boolean arm patterns cover: {}", covered),
+                        "match on Bool must cover true and false or provide a catch-all wildcard",
+                        vec![],
+                    );
+                }
+            }
+            other => {
+                self.emit_one(
+                    diag::C_NON_EXHAUSTIVE_MATCH,
+                    span,
+                    vec!["a catch-all arm (_ or a binding identifier)".to_string()],
+                    format!("no catch-all arm for {}", type_text(other)),
+                    "match on a non-enum scrutinee must provide a catch-all arm",
+                    vec![],
+                );
+            }
+        }
+    }
+
+    pub(crate) fn enum_variants(&self, enum_name: &str) -> Option<Vec<(String, usize)>> {
+        match self.types.get(enum_name) {
+            Some(TypeDef::Enum(def)) => Some(
+                def.variants
+                    .iter()
+                    .map(|(name, payload, _)| (name.clone(), payload.len()))
+                    .collect(),
+            ),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn enum_variant_payload(
+        &self,
+        enum_name: &str,
+        variant: &str,
+    ) -> Option<(Vec<Ty>, usize)> {
+        match self.types.get(enum_name) {
+            Some(TypeDef::Enum(def)) => def
+                .variants
+                .iter()
+                .find(|(name, _, _)| name == variant)
+                .map(|(_, payload, _)| (payload.clone(), def.generic_params.len())),
+            _ => None,
+        }
+    }
+}

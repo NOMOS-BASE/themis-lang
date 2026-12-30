@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: Apache-2.0
+
+#![allow(dead_code)]
+
+use themis_parser::{Diagnostic, Span};
+
+pub(crate) const C_UNKNOWN_NAME: &str = "TYP-UNKNOWN-NAME";
+pub(crate) const C_UNKNOWN_TYPE: &str = "TYP-UNKNOWN-TYPE";
+pub(crate) const C_ARITY_MISMATCH: &str = "TYP-ARITY-MISMATCH";
+pub(crate) const C_MISMATCH: &str = "TYP-MISMATCH";
+pub(crate) const C_CONFLICTING_INFERENCE: &str = "TYP-CONFLICTING-INFERENCE";
+pub(crate) const C_UNRESOLVED_INFERENCE: &str = "TYP-UNRESOLVED-INFERENCE";
+pub(crate) const C_DUPLICATE_DECL: &str = "TYP-DUPLICATE-DECL";
+pub(crate) const C_UNKNOWN_FIELD: &str = "TYP-UNKNOWN-FIELD";
+pub(crate) const C_MISSING_FIELD: &str = "TYP-MISSING-FIELD";
+pub(crate) const C_RETURN_MISMATCH: &str = "TYP-RETURN-MISMATCH";
+pub(crate) const C_NOT_CALLABLE: &str = "TYP-NOT-CALLABLE";
+pub(crate) const C_OPERATOR_MISMATCH: &str = "TYP-OPERATOR-MISMATCH";
+pub(crate) const C_PATTERN_MISMATCH: &str = "TYP-PATTERN-MISMATCH";
+pub(crate) const C_NON_EXHAUSTIVE_MATCH: &str = "TYP-NON-EXHAUSTIVE-MATCH";
+pub(crate) const C_IMMUTABLE_ASSIGN: &str = "TYP-IMMUTABLE-ASSIGN";
+pub(crate) const C_TRAIT_BOUND_NOT_SATISFIED: &str = "TYP-TRAIT-BOUND-NOT-SATISFIED";
+pub(crate) const C_EXPORT_INVALID: &str = "TYP-EXPORT-INVALID";
+pub(crate) const C_ARRAY_SIZE: &str = "TYP-ARRAY-SIZE";
+pub(crate) const C_IMPL_SIGNATURE_MISMATCH: &str = "TYP-IMPL-SIGNATURE-MISMATCH";
+pub(crate) const C_NOT_CONSTANT: &str = "TYP-NOT-CONSTANT";
+
+pub(crate) const ALL_CODES: [&str; 20] = [
+    C_UNKNOWN_NAME,
+    C_UNKNOWN_TYPE,
+    C_ARITY_MISMATCH,
+    C_MISMATCH,
+    C_CONFLICTING_INFERENCE,
+    C_UNRESOLVED_INFERENCE,
+    C_DUPLICATE_DECL,
+    C_UNKNOWN_FIELD,
+    C_MISSING_FIELD,
+    C_RETURN_MISMATCH,
+    C_NOT_CALLABLE,
+    C_OPERATOR_MISMATCH,
+    C_PATTERN_MISMATCH,
+    C_NON_EXHAUSTIVE_MATCH,
+    C_IMMUTABLE_ASSIGN,
+    C_TRAIT_BOUND_NOT_SATISFIED,
+    C_EXPORT_INVALID,
+    C_ARRAY_SIZE,
+    C_IMPL_SIGNATURE_MISMATCH,
+    C_NOT_CONSTANT,
+];
+
+pub(crate) fn make(
+    code: &str,
+    span: &Span,
+    expected: Vec<String>,
+    actual: String,
+    constraints: Vec<String>,
+    related: Vec<Span>,
+) -> Diagnostic {
+    let rendered = format!(
+        "line {}:{}: {}: expected {}, found {}",
+        span.start_line,
+        span.start_col,
+        code,
+        expected.join(" or "),
+        actual
+    );
+    Diagnostic {
+        schema_version: "1.0".to_string(),
+        code: code.to_string(),
+        severity: "error".to_string(),
+        category: "type".to_string(),
+        span: span.clone(),
+        expected,
+        actual,
+        constraints,
+        related,
+        remediation: None,
+        rendered,
+    }
+}
+
+pub(crate) fn strings(items: &[&str]) -> Vec<String> {
+    items.iter().map(|item| item.to_string()).collect()
+}
