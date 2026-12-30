@@ -149,7 +149,12 @@ impl Checker {
                 }
             },
             ExprKind::Dispatch { name, args } => self.check_dispatch(name, args, &expr.span),
-            ExprKind::Alloc { .. } => Ty::Error,
+            ExprKind::Alloc { allocator, ty } => {
+                let genv = self.current_genv.clone();
+                let allocated = self.resolve_type(ty, &genv);
+                self.check_ident_expr(allocator);
+                allocated
+            }
             ExprKind::Field { base, field } => self.check_field(base, field, &expr.span),
             ExprKind::Call { callee, args } => self.check_call(callee, args, &expr.span),
         };

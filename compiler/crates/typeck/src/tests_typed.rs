@@ -110,7 +110,7 @@ fn walk_expr<'a, F: FnMut(&'a TypedExpr), P: FnMut(&'a TypedPattern)>(
                 walk_expr(&arm.body, on_expr, on_pattern);
             }
         }
-        TypedExprKind::Load { .. } => {}
+        TypedExprKind::Alloc { .. } | TypedExprKind::Load { .. } => {}
         TypedExprKind::Store { value, .. } => walk_expr(value, on_expr, on_pattern),
         TypedExprKind::Cas {
             expected, desired, ..
@@ -143,10 +143,12 @@ fn walk_stmts<'a, F: FnMut(&'a TypedExpr), P: FnMut(&'a TypedPattern)>(
             TypedStmtKind::Let { value, .. } => walk_expr(value, on_expr, on_pattern),
             TypedStmtKind::Assign { value, .. } => walk_expr(value, on_expr, on_pattern),
             TypedStmtKind::Ret { value } => walk_expr(value, on_expr, on_pattern),
-            TypedStmtKind::Scope { body, .. } | TypedStmtKind::Region { body, .. } => {
-                walk_stmts(body, on_expr, on_pattern)
-            }
-            TypedStmtKind::Load { .. } | TypedStmtKind::Unload { .. } => {}
+            TypedStmtKind::Scope { body, .. }
+            | TypedStmtKind::Task { body, .. }
+            | TypedStmtKind::Region { body, .. } => walk_stmts(body, on_expr, on_pattern),
+            TypedStmtKind::Load { .. }
+            | TypedStmtKind::Unload { .. }
+            | TypedStmtKind::Checkpoint { .. } => {}
             TypedStmtKind::Expr { expr } => walk_expr(expr, on_expr, on_pattern),
         }
     }
@@ -852,7 +854,7 @@ fn typed_region_scope_borrow() {
     let mut saw_mut = false;
     for stmt in &f.body.stmts {
         match &stmt.kind {
-            TypedStmtKind::Scope { name, body } => {
+            TypedStmtKind::Scope { name, body, .. } => {
                 assert_eq!(name, "s");
                 saw_scope = true;
                 match &body[0].kind {
@@ -863,7 +865,9 @@ fn typed_region_scope_borrow() {
                     other => panic!("expected let in scope, got {:?}", other),
                 }
             }
-            TypedStmtKind::Region { name, alloc, body } => {
+            TypedStmtKind::Region {
+                name, alloc, body, ..
+            } => {
                 assert_eq!(name, "rr");
                 assert_eq!(alloc, "heap");
                 saw_region = true;

@@ -174,6 +174,12 @@ pub struct TypedStmt {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedTimeoutClause {
+    pub value: String,
+    pub unit: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TypedStmtKind {
     Let {
         mutable: bool,
@@ -191,11 +197,22 @@ pub enum TypedStmtKind {
     },
     Scope {
         name: String,
+        policy: Option<String>,
+        timeout: Option<TypedTimeoutClause>,
+        cancel_token: Option<String>,
         body: Vec<TypedStmt>,
+    },
+    Task {
+        name: String,
+        body: Vec<TypedStmt>,
+    },
+    Checkpoint {
+        token: String,
     },
     Region {
         name: String,
         alloc: String,
+        arena: bool,
         body: Vec<TypedStmt>,
     },
     Load {
@@ -269,6 +286,11 @@ pub enum TypedExprKind {
     },
     Atomic {
         inner: Box<TypedExpr>,
+    },
+    Alloc {
+        allocator: String,
+        allocator_target: TypedIdentTarget,
+        ty: Ty,
     },
     Load {
         tier: Tier,
@@ -1021,23 +1043,40 @@ impl Checker {
             Stmt::Ret { value, .. } => TypedStmtKind::Ret {
                 value: self.build_expr(value, module_idx),
             },
-            Stmt::Scope { name, body, .. } => TypedStmtKind::Scope {
+            Stmt::Scope {
+                name,
+                policy,
+                timeout,
+                cancel,
+                body,
+                ..
+            } => TypedStmtKind::Scope {
+                name: name.name.clone(),
+                policy: policy.map(|p| p.as_str().to_string()),
+                timeout: timeout.as_ref().map(|t| TypedTimeoutClause {
+                    value: t.value.name.clone(),
+                    unit: t.unit.as_str().to_string(),
+                }),
+                cancel_token: cancel.as_ref().map(|c| c.name.clone()),
+                body: self.build_stmts(body, module_idx),
+            },
+            Stmt::Task { name, body, .. } => TypedStmtKind::Task {
                 name: name.name.clone(),
                 body: self.build_stmts(body, module_idx),
             },
-            Stmt::Task { name, body, .. } => TypedStmtKind::Scope {
-                name: name.name.clone(),
-                body: self.build_stmts(body, module_idx),
-            },
-            Stmt::Checkpoint { token, .. } => TypedStmtKind::Scope {
-                name: token.name.clone(),
-                body: Vec::new(),
+            Stmt::Checkpoint { token, .. } => TypedStmtKind::Checkpoint {
+                token: token.name.clone(),
             },
             Stmt::Region {
-                name, alloc, body, ..
+                name,
+                alloc,
+                arena,
+                body,
+                ..
             } => TypedStmtKind::Region {
                 name: name.name.clone(),
                 alloc: alloc.name.clone(),
+                arena: *arena,
                 body: self.build_stmts(body, module_idx),
             },
             Stmt::Load { path, .. } => TypedStmtKind::Load {
@@ -1210,7 +1249,16 @@ impl Checker {
                     .map(|a| self.build_expr(a, module_idx))
                     .collect(),
             },
-            themis_parser::ExprKind::Alloc { .. } => TypedExprKind::Unit,
+            themis_parser::ExprKind::Alloc { allocator, .. } => TypedExprKind::Alloc {
+                allocator: allocator.name.clone(),
+                allocator_target: self
+                    .typed
+                    .ident_targets
+                    .get(&key_for(module_idx, &allocator.span))
+                    .cloned()
+                    .unwrap_or(TypedIdentTarget::Unresolved),
+                ty: ty.clone(),
+            },
             themis_parser::ExprKind::Field { base, field } => TypedExprKind::Field {
                 base: Box::new(self.build_expr(base, module_idx)),
                 field: field.name.clone(),

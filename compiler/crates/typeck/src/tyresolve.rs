@@ -209,6 +209,12 @@ impl Checker {
                         .cloned()
                         .unwrap_or_else(|| Ty::Param(name.name.clone()));
                 }
+                if args.is_empty() && (name.name == "Region" || name.name == "CancelToken") {
+                    return Ty::Enum {
+                        name: name.name.clone(),
+                        args: Vec::new(),
+                    };
+                }
                 let def = match self.lookup_type(&name.name, &name.span) {
                     Lookup::Found(def) => def,
                     Lookup::Missing => {

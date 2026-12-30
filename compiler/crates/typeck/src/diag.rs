@@ -34,6 +34,18 @@ pub(crate) const C_OWN_LINEAR_DUPLICATE: &str = "OWN-LINEAR-DUPLICATE";
 pub(crate) const C_OWN_LINEAR_LEAK: &str = "OWN-LINEAR-LEAK";
 pub(crate) const C_OWN_UNINITIALIZED_USE: &str = "OWN-UNINITIALIZED-USE";
 
+/// Stage B region/arena escape codes (registry version 0.0.4, category `region`).
+pub(crate) const C_RGN_ESCAPE: &str = "RGN-ESCAPE";
+pub(crate) const C_RGN_ALLOCATOR_MISMATCH: &str = "RGN-ALLOCATOR-MISMATCH";
+pub(crate) const C_RGN_RELEASE_LIVE_VALUE: &str = "RGN-RELEASE-LIVE-VALUE";
+pub(crate) const C_RGN_GENERATION_EXPIRED: &str = "RGN-GENERATION-EXPIRED";
+
+/// Stage B scope/task/cancel and data-race codes (category `scope`).
+pub(crate) const C_SCP_DATA_RACE: &str = "SCP-DATA-RACE";
+pub(crate) const C_SCP_JOIN_ESCAPE: &str = "SCP-JOIN-ESCAPE";
+pub(crate) const C_SCP_TASK_ESCAPE: &str = "SCP-TASK-ESCAPE";
+pub(crate) const C_SCP_CANCEL_MISUSE: &str = "SCP-CANCEL-MISUSE";
+
 pub(crate) const C_ORPHAN: &str = "COH-ORPHAN";
 pub(crate) const C_OVERLAP: &str = "COH-OVERLAP";
 pub(crate) const C_GEN_OVERLAP: &str = "COH-GEN-OVERLAP";

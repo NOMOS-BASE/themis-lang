@@ -1292,8 +1292,12 @@ impl<'a> Lowerer<'a> {
                 ]);
                 self.set_terminator(terminator)
             }
-            TypedStmtKind::Scope { name, body } => self.lower_scope(name, body),
-            TypedStmtKind::Region { name, alloc, body } => self.lower_region(name, alloc, body),
+            TypedStmtKind::Scope { name, body, .. } => self.lower_scope(name, body),
+            TypedStmtKind::Task { name, body } => self.lower_scope(name, body),
+            TypedStmtKind::Checkpoint { token } => self.lower_scope(token, &[]),
+            TypedStmtKind::Region {
+                name, alloc, body, ..
+            } => self.lower_region(name, alloc, body),
             TypedStmtKind::Load { module_id, .. } => {
                 if module_id.is_empty() || module_id.contains('"') || module_id.contains('\n') {
                     return Err(format!(
@@ -1434,7 +1438,7 @@ impl<'a> Lowerer<'a> {
                 vec![("value", Value::Bool(*value))],
                 ty_to_tir(&expr.ty)?,
             )),
-            TypedExprKind::Unit => {
+            TypedExprKind::Unit | TypedExprKind::Alloc { .. } => {
                 Ok(self.emit_instr("const", vec![("value", Value::Null)], ty_to_tir(&expr.ty)?))
             }
             TypedExprKind::Ident { name, target } => self.lower_ident(name, target, &expr.ty),

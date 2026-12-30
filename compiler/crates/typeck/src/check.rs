@@ -191,6 +191,18 @@ pub(crate) fn check_build_internal(
         let owned = crate::ownership::check_module(&modules[index].1);
         checker.diags.extend(owned);
     }
+    // Stage B WP-07b: region/arena escape (`region`), structured scope policy,
+    // cancellation and join (`scope`), and static sibling-task data races
+    // (`scope`).
+    for index in 0..count {
+        checker.begin_module(index);
+        let region = crate::region::check_module(&modules[index].1);
+        checker.diags.extend(region);
+        let scope = crate::scope::check_module(&modules[index].1);
+        checker.diags.extend(scope);
+        let races = crate::concurrency::check_module(&modules[index].1);
+        checker.diags.extend(races);
+    }
     let mut typed = if typed_enabled && count == 1 {
         Some(checker.build_typed_module(&modules[0].1, 0))
     } else {

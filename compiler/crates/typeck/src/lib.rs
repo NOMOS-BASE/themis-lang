@@ -12,6 +12,7 @@ pub mod budget;
 mod call;
 mod check;
 pub mod coherence;
+mod concurrency;
 mod consteval;
 mod diag;
 mod expr;
@@ -20,7 +21,9 @@ mod json;
 mod mono;
 mod ownership;
 mod pattern;
+mod region;
 mod resolve;
+mod scope;
 mod sig;
 mod stmt;
 pub mod ty;
@@ -29,6 +32,8 @@ mod tyresolve;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_b6;
 #[cfg(test)]
 mod tests_budget;
 #[cfg(test)]
@@ -56,7 +61,7 @@ pub use typed::{
     TypedDeclarationKind, TypedExpr, TypedExprKind, TypedFieldInit, TypedFieldPattern, TypedFnBody,
     TypedFunction, TypedGenericParam, TypedIdentTarget, TypedModule, TypedParam, TypedPattern,
     TypedPatternKind, TypedPlace, TypedPlaceBinding, TypedPlaceStep, TypedStmt, TypedStmtKind,
-    TypedTraitMethod, TypedTypeInstantiation,
+    TypedTimeoutClause, TypedTraitMethod, TypedTypeInstantiation,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
