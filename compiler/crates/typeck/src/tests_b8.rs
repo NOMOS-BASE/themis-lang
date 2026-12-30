@@ -502,6 +502,32 @@ fn negative_conversion_blanket_impl() {
 }
 
 #[test]
+fn conversion_blanket_message_has_no_debug_or_path() {
+    let items = r#"  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  impl [t] Convert for t do
+    fn convert_err () -> t effects none do
+      ret t
+    end
+  end"#;
+    let src = module(items);
+    let r = check(&src);
+    let d = r
+        .diagnostics
+        .iter()
+        .find(|d| d.code == "ERR-CONVERSION-BLANKET")
+        .expect("ERR-CONVERSION-BLANKET diagnostic");
+    assert_eq!(d.actual, "generic impl Convert for t");
+    for text in [&d.actual, &d.rendered] {
+        assert!(text.is_ascii(), "non-ascii diagnostic: {}", text);
+        assert!(!text.contains("Span {"), "Debug span leaked: {}", text);
+        assert!(!text.contains("file:"), "file path leaked: {}", text);
+        assert!(!text.contains("\"/Users"), "absolute path leaked: {}", text);
+    }
+}
+
+#[test]
 fn negative_conversion_not_failure_path_carrier() {
     let items = format!(
         "{}\n  fn bad (o: Option <Text>) -> Int effects none do\n    ret convert_to Int (o)\n  end",

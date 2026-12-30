@@ -55,6 +55,67 @@ pub(crate) struct ErrorModelAnalysis {
     pub panic_sites: Vec<TypedPanicSite>,
 }
 
+/// Render an AST `Type` as clean, ASCII source text (no Rust Debug, spans or
+/// file paths). Used only where the type may still mention generic parameters,
+/// before it can be resolved to a `Ty`.
+fn ast_type_text(ty: &Type) -> String {
+    match ty {
+        Type::Prim { kind, .. } => match kind {
+            themis_parser::Prim::Int => "Int",
+            themis_parser::Prim::Float => "Float",
+            themis_parser::Prim::Bool => "Bool",
+            themis_parser::Prim::Text => "Text",
+            themis_parser::Prim::Bytes => "Bytes",
+            themis_parser::Prim::Unit => "Unit",
+            themis_parser::Prim::Allocator => "Allocator",
+        }
+        .to_string(),
+        Type::Named { name, args, .. } => {
+            if args.is_empty() {
+                name.name.clone()
+            } else {
+                let rendered: Vec<String> = args.iter().map(ast_type_text).collect();
+                format!("{}<{}>", name.name, rendered.join(","))
+            }
+        }
+        Type::Tuple { elems, .. } => {
+            let rendered: Vec<String> = elems.iter().map(ast_type_text).collect();
+            format!("({})", rendered.join(","))
+        }
+        Type::Record { fields, .. } => {
+            if fields.is_empty() {
+                "record { }".to_string()
+            } else {
+                let rendered: Vec<String> = fields
+                    .iter()
+                    .map(|field| format!("{}: {}", field.name.name, ast_type_text(&field.ty)))
+                    .collect();
+                format!("record {{ {} }}", rendered.join(", "))
+            }
+        }
+        Type::Array { elem, size, .. } => format!("array {} {}", ast_type_text(elem), size.name),
+        Type::Slice { elem, .. } => format!("slice {}", ast_type_text(elem)),
+        Type::Linear { inner, .. } => format!("linear {}", ast_type_text(inner)),
+        Type::Atomic { inner, .. } => format!("atomic {}", ast_type_text(inner)),
+        Type::Borrow {
+            region,
+            mutable,
+            target,
+            ..
+        } => {
+            if *mutable {
+                format!("borrow {} mut {}", region.name, ast_type_text(target))
+            } else {
+                format!("borrow {} {}", region.name, ast_type_text(target))
+            }
+        }
+        Type::Fn { params, ret, .. } => {
+            let rendered: Vec<String> = params.iter().map(ast_type_text).collect();
+            format!("fn ({}) -> {}", rendered.join(","), ast_type_text(ret))
+        }
+    }
+}
+
 fn sanitize_type(text: &str) -> String {
     text.chars()
         .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '_' })
@@ -98,7 +159,7 @@ impl Checker {
                     diag::C_ERR_CONVERSION_BLANKET,
                     &decl.span,
                     vec!["concrete source and target error types".to_string()],
-                    format!("generic impl Convert for {:?}", decl.for_type),
+                    format!("generic impl Convert for {}", ast_type_text(&decl.for_type)),
                     vec![
                         "no blanket conversion impl; one declared relation per exact error type pair".to_string(),
                     ],
