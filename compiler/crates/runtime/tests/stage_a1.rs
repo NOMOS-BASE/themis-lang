@@ -159,6 +159,80 @@ fn stage_a1_d_rollback_switches_current_to_previous_generation() {
 }
 
 #[test]
+fn stage_a1_e_thread_handle_blocks_third_load() {
+    // State migration is out of scope for Stage A1: rollback only switches
+    // dispatch between the two generations; no state is carried between them.
+    let mut rt = Runtime::new();
+    let module_id = ModuleId::new("mod.thread").expect("valid module id");
+
+    let gen1 = load_generation(&mut rt, "mod.thread", 1);
+    let handle = rt
+        .register_handle(&module_id, gen1, HandleKind::Thread)
+        .expect("register thread handle");
+    assert!(rt.is_reachable(&module_id, gen1));
+    let gen2 = load_generation(&mut rt, "mod.thread", 2);
+
+    let error = rt
+        .load(const_module("mod.thread", "f0", 3), &run_export("f0"))
+        .expect_err("third load must fail closed");
+    assert_eq!(error.code, RuntimeErrorCode::LoadRejectedOldReachable);
+    assert_eq!(error.code.as_str(), "RT-03");
+    assert_eq!(rt.current_generation(&module_id), Some(gen2));
+    assert_eq!(rt.old_generation(&module_id), Some(gen1));
+
+    rt.release_handle(handle).expect("release thread handle");
+    assert!(!rt.is_reachable(&module_id, gen1));
+    assert_eq!(rt.reclaim_old(&module_id), Ok(gen1));
+    assert_eq!(rt.old_generation(&module_id), None);
+
+    let gen3 = load_generation(&mut rt, "mod.thread", 3);
+    assert_eq!(gen3.as_u64(), 3);
+    assert_eq!(rt.current_generation(&module_id), Some(gen3));
+    assert_eq!(rt.call(&module_id, "run", &[]), Ok(Value::I64(3)));
+
+    assert_eq!(rt.rollback(&module_id), Ok(gen2));
+    assert_eq!(rt.current_generation(&module_id), Some(gen2));
+    assert_eq!(rt.call(&module_id, "run", &[]), Ok(Value::I64(2)));
+}
+
+#[test]
+fn stage_a1_f_task_handle_blocks_third_load() {
+    // State migration is out of scope for Stage A1: rollback only switches
+    // dispatch between the two generations; no state is carried between them.
+    let mut rt = Runtime::new();
+    let module_id = ModuleId::new("mod.task").expect("valid module id");
+
+    let gen1 = load_generation(&mut rt, "mod.task", 1);
+    let handle = rt
+        .register_handle(&module_id, gen1, HandleKind::Task)
+        .expect("register task handle");
+    assert!(rt.is_reachable(&module_id, gen1));
+    let gen2 = load_generation(&mut rt, "mod.task", 2);
+
+    let error = rt
+        .load(const_module("mod.task", "f0", 3), &run_export("f0"))
+        .expect_err("third load must fail closed");
+    assert_eq!(error.code, RuntimeErrorCode::LoadRejectedOldReachable);
+    assert_eq!(error.code.as_str(), "RT-03");
+    assert_eq!(rt.current_generation(&module_id), Some(gen2));
+    assert_eq!(rt.old_generation(&module_id), Some(gen1));
+
+    rt.release_handle(handle).expect("release task handle");
+    assert!(!rt.is_reachable(&module_id, gen1));
+    assert_eq!(rt.reclaim_old(&module_id), Ok(gen1));
+    assert_eq!(rt.old_generation(&module_id), None);
+
+    let gen3 = load_generation(&mut rt, "mod.task", 3);
+    assert_eq!(gen3.as_u64(), 3);
+    assert_eq!(rt.current_generation(&module_id), Some(gen3));
+    assert_eq!(rt.call(&module_id, "run", &[]), Ok(Value::I64(3)));
+
+    assert_eq!(rt.rollback(&module_id), Ok(gen2));
+    assert_eq!(rt.current_generation(&module_id), Some(gen2));
+    assert_eq!(rt.call(&module_id, "run", &[]), Ok(Value::I64(2)));
+}
+
+#[test]
 fn stage_a1_load_assigns_stable_module_id_and_monotonic_generations() {
     let mut rt = Runtime::new();
     assert_eq!(

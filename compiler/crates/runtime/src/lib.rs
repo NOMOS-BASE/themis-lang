@@ -108,6 +108,8 @@ pub enum HandleKind {
     Callback,
     FunctionRef,
     ExternalHandle,
+    Thread,
+    Task,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
