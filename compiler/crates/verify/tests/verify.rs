@@ -81,7 +81,10 @@ fn negative_fixtures_reject_with_stable_codes_and_agree() {
             "{}",
             name
         );
-        for id in ["VR-OWN", "VR-LIFE", "VR-EFF", "VR-CAP", "VR-EXH", "VR-ABI"] {
+        for id in [
+            "VR-OWN", "VR-LIFE", "VR-RGN", "VR-SCP", "VR-CONC", "VR-EFF", "VR-CAP", "VR-ERR",
+            "VR-EXH", "VR-ABI",
+        ] {
             assert_eq!(
                 report.obligation_status(id),
                 Some("unknown"),
@@ -90,6 +93,8 @@ fn negative_fixtures_reject_with_stable_codes_and_agree() {
                 id
             );
         }
+        assert_eq!(report.claims.len(), 1, "{}", name);
+        assert_eq!(report.evidence.len(), 1, "{}", name);
         let record = compare_bytes(name, &bytes);
         assert_eq!(record.compiler, format!("fail({})", code), "{}", name);
         assert_eq!(record.verifier, format!("fail({})", code), "{}", name);
@@ -118,21 +123,55 @@ fn verifier_never_reports_absent_for_out_of_fragment_obligations() {
         let name = format!("TIR-{:02}.json", index);
         let bytes = read_fixture(&name);
         let report = verify_bytes(&bytes);
+        assert_eq!(report.obligations.len(), 11, "{}", name);
         for obligation in &report.obligations {
             assert_ne!(obligation.status, "absent", "{} {}", name, obligation.id);
         }
-        for id in ["VR-OWN", "VR-LIFE", "VR-EFF", "VR-CAP", "VR-EXH", "VR-ABI"] {
-            let status = report.obligation_status(id).expect("obligation present");
-            assert_ne!(status, "absent", "{} {}", name, id);
+        for id in [
+            "VR-STRUCT",
+            "VR-OWN",
+            "VR-LIFE",
+            "VR-RGN",
+            "VR-SCP",
+            "VR-CONC",
+            "VR-EFF",
+            "VR-CAP",
+            "VR-ERR",
+        ] {
+            let expected = match (name.as_str(), id) {
+                ("TIR-06.json", "VR-EFF") | ("TIR-06.json", "VR-CAP") => "unknown",
+                ("TIR-19.json", "VR-EFF") => "unknown",
+                ("TIR-23.json", "VR-RGN") | ("TIR-23.json", "VR-ERR") => "unknown",
+                ("TIR-24.json", "VR-RGN") | ("TIR-24.json", "VR-ERR") => "unknown",
+                _ => "pass",
+            };
+            assert_eq!(
+                report.obligation_status(id),
+                Some(expected),
+                "{} {}",
+                name,
+                id
+            );
         }
-        for id in ["VR-OWN", "VR-LIFE", "VR-EXH", "VR-ABI"] {
-            assert_eq!(report.obligation_status(id), Some("unsupported"));
+        for id in ["VR-EXH", "VR-ABI"] {
+            assert_eq!(
+                report.obligation_status(id),
+                Some("unsupported"),
+                "{} {}",
+                name,
+                id
+            );
+        }
+        for obligation in &report.obligations {
+            assert_ne!(obligation.status, "absent", "{} {}", name, obligation.id);
         }
     }
     let report = verify_bytes(&read_fixture("TIR-06.json"));
     assert_eq!(report.obligation_status("VR-EFF"), Some("unknown"));
     assert_eq!(report.obligation_status("VR-CAP"), Some("unknown"));
     assert_eq!(report.obligation_status("VR-STRUCT"), Some("pass"));
+    assert_eq!(report.obligation_status("VR-EXH"), Some("unsupported"));
+    assert_eq!(report.obligation_status("VR-ABI"), Some("unsupported"));
 }
 
 #[test]
@@ -276,7 +315,10 @@ fn cli_output_is_deterministic_and_exits_zero() {
     assert!(second.status.success());
     assert_eq!(first.stdout, second.stdout);
     let stdout = String::from_utf8(first.stdout).expect("utf8 stdout");
-    assert!(stdout.contains("\"VR-OWN\":\"unsupported\""));
+    assert!(stdout.contains("\"VR-OWN\":\"pass\""));
+    assert!(stdout.contains("\"VR-EXH\":\"unsupported\""));
+    assert!(stdout.contains("\"VR-ABI\":\"unsupported\""));
+    assert!(!stdout.contains("\"VR-OWN\":\"unsupported\""));
     assert!(!stdout.contains("\"absent\""));
     assert_eq!(stdout.lines().count(), 72);
 }

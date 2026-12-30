@@ -1,10 +1,14 @@
 #![forbid(unsafe_code)]
 
+use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::path::Path;
 
-use themis_verify::{compare_bytes, DifferentialRecord};
+use themis_tir::{canonical_json, Value};
+use themis_verify::{
+    compare_bytes, report_to_json, verify_bytes, DifferentialRecord, FuzzReport, Verdict,
+};
 
 const POSITIVE: [&str; 44] = [
     "TIR-01.json",
@@ -143,13 +147,7 @@ fn check_record<'a>(records: &'a [(String, DifferentialRecord)], failures: &mut 
     }
 }
 
-fn run() -> i32 {
-    let args: Vec<String> = env::args().skip(1).collect();
-    if args.len() != 1 {
-        eprintln!("usage: tir-verify <fixtures-dir>");
-        return 2;
-    }
-    let dir = Path::new(&args[0]);
+fn run_directory(dir: &Path) -> i32 {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(error) => {
@@ -195,5 +193,178 @@ fn run() -> i32 {
             eprintln!("tir-verify: {}", failure);
         }
         1
+    }
+}
+
+fn run_report_file(path: &str) -> i32 {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            eprintln!("tir-verify: cannot read {}: {}", path, error);
+            return 1;
+        }
+    };
+    let report = verify_bytes(&bytes);
+    println!("{}", report_to_json(&report, &bytes));
+    if matches!(report.verdict, Verdict::Pass) {
+        0
+    } else {
+        1
+    }
+}
+
+fn fuzz_report_json(report: &FuzzReport) -> String {
+    let mut map = BTreeMap::new();
+    map.insert("cases".to_string(), Value::Int(report.cases as i64));
+    map.insert(
+        "corpus_fixtures".to_string(),
+        Value::Int(report.corpus_fixtures as i64),
+    );
+    map.insert("crashes".to_string(), Value::Int(report.crashes as i64));
+    map.insert(
+        "duration_ms".to_string(),
+        Value::Int(report.duration_ms as i64),
+    );
+    map.insert("hangs".to_string(), Value::Int(report.hangs as i64));
+    map.insert("mutations".to_string(), Value::Int(report.mutations as i64));
+    map.insert("random".to_string(), Value::Int(report.random as i64));
+    map.insert("seed".to_string(), Value::Int(report.seed as i64));
+    let bytes = canonical_json(&Value::Object(map)).expect("fuzz report is canonical JSON");
+    String::from_utf8(bytes).expect("fuzz report is UTF-8")
+}
+
+fn run_fuzz_args(args: &[String]) -> i32 {
+    if args.is_empty() {
+        eprintln!("usage: tir-verify --fuzz N --seed S [--fixtures DIR]");
+        return 2;
+    }
+    let cases = match args[0].parse::<usize>() {
+        Ok(cases) => cases,
+        Err(_) => {
+            eprintln!("tir-verify: --fuzz requires a non-negative integer case count");
+            return 2;
+        }
+    };
+    let mut seed: Option<u64> = None;
+    let mut fixtures: Option<String> = None;
+    let mut index = 1;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--seed" => {
+                if index + 1 >= args.len() {
+                    eprintln!("tir-verify: --seed requires a value");
+                    return 2;
+                }
+                seed = match args[index + 1].parse::<u64>() {
+                    Ok(seed) => Some(seed),
+                    Err(_) => {
+                        eprintln!("tir-verify: --seed requires a non-negative integer");
+                        return 2;
+                    }
+                };
+                index += 2;
+            }
+            "--fixtures" => {
+                if index + 1 >= args.len() {
+                    eprintln!("tir-verify: --fixtures requires a directory");
+                    return 2;
+                }
+                fixtures = Some(args[index + 1].clone());
+                index += 2;
+            }
+            _ => {
+                eprintln!("tir-verify: unknown fuzz option {}", args[index]);
+                return 2;
+            }
+        }
+    }
+    let Some(seed) = seed else {
+        eprintln!("tir-verify: --fuzz requires --seed S");
+        return 2;
+    };
+    let requested = fixtures.as_deref().unwrap_or("spec/tir/fixtures");
+    let mut dir = Path::new(requested).to_path_buf();
+    let entries = match fs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(error) if fixtures.is_none() => {
+            let fallback = Path::new("../spec/tir/fixtures").to_path_buf();
+            match fs::read_dir(&fallback) {
+                Ok(entries) => {
+                    dir = fallback;
+                    entries
+                }
+                Err(_) => {
+                    eprintln!("tir-verify: cannot read fixtures directory: {}", error);
+                    return 1;
+                }
+            }
+        }
+        Err(error) => {
+            eprintln!("tir-verify: cannot read fixtures directory: {}", error);
+            return 1;
+        }
+    };
+    let mut names: Vec<String> = Vec::new();
+    for entry in entries {
+        match entry {
+            Ok(entry) => {
+                if let Some(name) = entry.file_name().to_str() {
+                    if name.starts_with("TIR-") && name.ends_with(".json") {
+                        names.push(name.to_string());
+                    }
+                }
+            }
+            Err(error) => {
+                eprintln!("tir-verify: cannot read directory entry: {}", error);
+                return 1;
+            }
+        }
+    }
+    names.sort();
+    let mut corpus: Vec<Vec<u8>> = Vec::new();
+    for name in &names {
+        match fs::read(dir.join(name)) {
+            Ok(bytes) => corpus.push(bytes),
+            Err(error) => {
+                eprintln!("tir-verify: cannot read fixture {}: {}", name, error);
+                return 1;
+            }
+        }
+    }
+    let report = themis_verify::fuzz::run(cases, seed, &corpus);
+    println!("{}", fuzz_report_json(&report));
+    if report.crashes == 0 {
+        0
+    } else {
+        1
+    }
+}
+
+fn run() -> i32 {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.is_empty() {
+        eprintln!("usage: tir-verify <fixtures-dir>");
+        return 2;
+    }
+    match args[0].as_str() {
+        "--json" | "--claims" => {
+            if args.len() != 2 {
+                eprintln!("usage: tir-verify --json FILE");
+                return 2;
+            }
+            run_report_file(&args[1])
+        }
+        "--fuzz" => run_fuzz_args(&args[1..]),
+        flag if flag.starts_with("--") => {
+            eprintln!("tir-verify: unknown option {}", flag);
+            2
+        }
+        dir => {
+            if args.len() != 1 {
+                eprintln!("usage: tir-verify <fixtures-dir>");
+                return 2;
+            }
+            run_directory(Path::new(dir))
+        }
     }
 }
