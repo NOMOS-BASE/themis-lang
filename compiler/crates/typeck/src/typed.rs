@@ -55,6 +55,57 @@ pub struct TypedModule {
     pub specializations: Vec<SpecializationEntry>,
     pub impl_selection: Vec<ImplSelectionEntry>,
     pub type_instantiations: Vec<TypedTypeInstantiation>,
+    pub capability_decls: Vec<TypedCapabilityDecl>,
+    pub capability_grants: Vec<TypedCapabilityGrant>,
+    pub capability_values: Vec<TypedCapabilityValue>,
+    pub attenuations: Vec<TypedAttenuation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedCoverage {
+    pub effects: String,
+    pub capabilities: String,
+    pub obligations: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedCapabilityDecl {
+    pub symbol_id: String,
+    pub name: String,
+    pub class: Option<String>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedCapabilityGrant {
+    pub symbol_id: String,
+    pub capability: String,
+    pub boundary: String,
+    pub audit: bool,
+    pub is_param: bool,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedCapabilityValue {
+    pub name: String,
+    pub capability: String,
+    pub rights: Vec<String>,
+    pub parent: Option<String>,
+    pub chain: Vec<String>,
+    pub root_boundary: String,
+    pub origin_scope: usize,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedAttenuation {
+    pub span: Span,
+    pub parent: String,
+    pub capability: String,
+    pub rights: Vec<String>,
+    pub parent_chain: Vec<String>,
+    pub root_boundary: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -136,6 +187,7 @@ pub struct TypedFunction {
     pub effects: Vec<String>,
     pub params: Vec<TypedParam>,
     pub ret: Ty,
+    pub coverage: TypedCoverage,
     pub body: TypedFnBody,
 }
 
@@ -678,11 +730,14 @@ impl Checker {
     }
 
     pub(crate) fn build_typed_module(&self, module: &Module, module_idx: usize) -> TypedModule {
+        let (_, cap_summary) = crate::capability::analyze_module(module);
+        let (_, fx_summary) = crate::effects::analyze_module(module);
         let mut functions: Vec<TypedFunction> = Vec::new();
         let mut fn_index: HashMap<String, usize> = HashMap::new();
 
         let mut push_fn = |f: &FnDecl, visibility: &str| {
-            let function = self.build_function(f, visibility, module_idx);
+            let function =
+                self.build_function(f, visibility, module_idx, &fx_summary, &cap_summary);
             fn_index.insert(function.symbol_id.clone(), functions.len());
             functions.push(function);
         };
@@ -933,6 +988,97 @@ impl Checker {
         });
         type_instantiations.dedup();
 
+        let mut capability_decls: Vec<TypedCapabilityDecl> = cap_summary
+            .decls
+            .iter()
+            .map(|d| TypedCapabilityDecl {
+                symbol_id: self.symbol_for(module_idx, "capability", &d.span),
+                name: d.name.clone(),
+                class: d.class.clone(),
+                span: d.span.clone(),
+            })
+            .collect();
+        capability_decls.sort_by(|left, right| {
+            (left.span.start_byte, left.span.end_byte, &left.name).cmp(&(
+                right.span.start_byte,
+                right.span.end_byte,
+                &right.name,
+            ))
+        });
+
+        let mut capability_grants: Vec<TypedCapabilityGrant> = cap_summary
+            .grants
+            .iter()
+            .map(|g| TypedCapabilityGrant {
+                symbol_id: if g.is_param {
+                    self.symbol_for(module_idx, "fn", &g.name_span)
+                } else {
+                    self.symbol_for(module_idx, "grant", &g.name_span)
+                },
+                capability: g.capability.clone(),
+                boundary: g.boundary.clone(),
+                audit: g.audit,
+                is_param: g.is_param,
+                span: g.span.clone(),
+            })
+            .collect();
+        capability_grants.sort_by(|left, right| {
+            (left.span.start_byte, left.span.end_byte, &left.capability).cmp(&(
+                right.span.start_byte,
+                right.span.end_byte,
+                &right.capability,
+            ))
+        });
+
+        let mut capability_values: Vec<TypedCapabilityValue> = cap_summary
+            .values
+            .iter()
+            .map(|v| TypedCapabilityValue {
+                name: v.name.clone(),
+                capability: v.capability.clone(),
+                rights: v.rights.clone(),
+                parent: v.parent.clone(),
+                chain: v.chain.clone(),
+                root_boundary: v.root_boundary.clone(),
+                origin_scope: v.origin_scope,
+                span: v.span.clone(),
+            })
+            .collect();
+        capability_values.sort_by(|left, right| {
+            (left.span.start_byte, left.span.end_byte, &left.name).cmp(&(
+                right.span.start_byte,
+                right.span.end_byte,
+                &right.name,
+            ))
+        });
+
+        let mut attenuations: Vec<TypedAttenuation> = cap_summary
+            .attenuations
+            .iter()
+            .map(|a| TypedAttenuation {
+                span: a.span.clone(),
+                parent: a.parent.clone(),
+                capability: a.capability.clone(),
+                rights: a.rights.clone(),
+                parent_chain: a.parent_chain.clone(),
+                root_boundary: a.root_boundary.clone(),
+            })
+            .collect();
+        attenuations.sort_by(|left, right| {
+            (
+                left.span.start_byte,
+                left.span.end_byte,
+                &left.parent,
+                &left.capability,
+            )
+                .cmp(&(
+                    right.span.start_byte,
+                    right.span.end_byte,
+                    &right.parent,
+                    &right.capability,
+                ))
+        });
+
         TypedModule {
             module_id: themis_parser::string_literal_value(&module.id.name),
             module_name: module.name.name.clone(),
@@ -945,6 +1091,10 @@ impl Checker {
             specializations: Vec::new(),
             impl_selection: Vec::new(),
             type_instantiations,
+            capability_decls,
+            capability_grants,
+            capability_values,
+            attenuations,
         }
     }
 
@@ -970,8 +1120,45 @@ impl Checker {
         }
     }
 
-    fn build_function(&self, f: &FnDecl, visibility: &str, module_idx: usize) -> TypedFunction {
+    fn build_function(
+        &self,
+        f: &FnDecl,
+        visibility: &str,
+        module_idx: usize,
+        fx_summary: &crate::effects::FxSummary,
+        cap_summary: &crate::capability::CapSummary,
+    ) -> TypedFunction {
         let key = key_for(module_idx, &f.name.span);
+        let span_key = (f.name.span.start_byte, f.name.span.end_byte);
+        let declared = crate::resolve::effects_to_vec(&f.effects);
+        let fx = fx_summary.fn_fx.get(&span_key);
+        let capcov = cap_summary.fn_caps.get(&span_key);
+        let effects_marker = match fx {
+            Some(info) if info.incomplete => "incomplete",
+            _ if !declared.is_empty()
+                || fx.map(|info| !info.observed.is_empty()).unwrap_or(false) =>
+            {
+                "present"
+            }
+            _ => "absent",
+        };
+        let capabilities_marker = match capcov {
+            Some(cov) if cov.partial => "incomplete",
+            Some(cov) if cov.present => "present",
+            _ => "absent",
+        };
+        let obligations = Some(
+            if fx.map(|info| info.incomplete).unwrap_or(false)
+                || capcov.map(|cov| cov.partial).unwrap_or(false)
+            {
+                "partial"
+            } else if effects_marker == "present" || capabilities_marker == "present" {
+                "proven"
+            } else {
+                "absent"
+            }
+            .to_string(),
+        );
         let header = match self.typed.fn_headers.get(&key) {
             Some(header) => header.clone(),
             None => TypedFunctionHeader {
@@ -999,6 +1186,11 @@ impl Checker {
             effects: header.effects,
             params: header.params,
             ret: header.ret,
+            coverage: TypedCoverage {
+                effects: effects_marker.to_string(),
+                capabilities: capabilities_marker.to_string(),
+                obligations,
+            },
             body: TypedFnBody {
                 stmts: self.build_stmts(&f.body, module_idx),
             },

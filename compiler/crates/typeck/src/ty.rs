@@ -152,3 +152,19 @@ pub(crate) fn contains_var(ty: &Ty) -> bool {
         Ty::Fn { params, ret } => params.iter().any(contains_var) || contains_var(ret),
     }
 }
+
+pub(crate) fn capability_ty(capability: &str) -> Ty {
+    Ty::Enum {
+        name: format!("capability {}", capability),
+        args: Vec::new(),
+    }
+}
+
+pub(crate) fn capability_name_of(ty: &Ty) -> Option<String> {
+    match ty {
+        Ty::Enum { name, args } if args.is_empty() && name.starts_with("capability ") => {
+            Some(name["capability ".len()..].to_string())
+        }
+        _ => None,
+    }
+}

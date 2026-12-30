@@ -61,6 +61,17 @@ pub(crate) const C_MONO_SPEC_LIMIT: &str = "MONO-SPEC-LIMIT";
 pub(crate) const C_MONO_SIZE_LIMIT: &str = "MONO-SIZE-LIMIT";
 pub(crate) const C_MONO_CYCLE: &str = "MONO-CYCLE";
 
+pub(crate) const C_EFX_OUTSIDE_SET: &str = "EFX-OUTSIDE-SET";
+pub(crate) const C_CAP_ABSENT: &str = "CAP-ABSENT";
+pub(crate) const C_CAP_RIGHTS_WIDEN: &str = "CAP-RIGHTS-WIDEN";
+pub(crate) const C_CAP_UNTRACEABLE_PARENT: &str = "CAP-UNTRACEABLE-PARENT";
+pub(crate) const C_CAP_DERIVED_NON_ATTENUABLE: &str = "CAP-DERIVED-NON-ATTENUABLE";
+pub(crate) const C_CAP_SCOPE_ESCAPE: &str = "CAP-SCOPE-ESCAPE";
+pub(crate) const C_CAP_ANALYSIS_PARTIAL: &str = "CAP-ANALYSIS-PARTIAL";
+pub(crate) const C_EFX_ANALYSIS_PARTIAL: &str = "EFX-ANALYSIS-PARTIAL";
+pub(crate) const CAT_CAPABILITY: &str = "capability";
+pub(crate) const CAT_EFFECT: &str = "effect";
+
 pub(crate) const ALL_CODES: [&str; 20] = [
     C_UNKNOWN_NAME,
     C_UNKNOWN_TYPE,

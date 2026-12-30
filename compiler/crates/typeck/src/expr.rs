@@ -14,149 +14,173 @@ impl Checker {
         expected: Option<&Ty>,
         on_mismatch: &str,
     ) -> Ty {
-        let ty = match &expr.kind {
-            ExprKind::Int { .. } => Ty::Prim(Prim::Int),
-            ExprKind::Float { .. } => Ty::Prim(Prim::Float),
-            ExprKind::String { .. } => Ty::Prim(Prim::Text),
-            ExprKind::Bool(_) => Ty::Prim(Prim::Bool),
-            ExprKind::Unit => Ty::Prim(Prim::Unit),
-            ExprKind::Ident(id) => self.check_ident_expr(id),
-            ExprKind::BinOp { op, lhs, rhs } => {
-                let l = self.check_expr(lhs, None, diag::C_MISMATCH);
-                let r = self.check_expr(rhs, None, diag::C_MISMATCH);
-                self.check_binop_ty(op, &l, &r, &expr.span)
+        let ty = if let Some(themis_parser::ExprExt::Attenuate { capability, .. }) = &expr.ext {
+            let parent = self.check_ident_expr(capability);
+            let rt = self.resolve_ty(&parent);
+            if crate::ty::capability_name_of(&rt).is_some() {
+                rt
+            } else if matches!(rt, Ty::Error) {
+                Ty::Error
+            } else {
+                self.emit_one(
+                    diag::C_MISMATCH,
+                    &expr.span,
+                    vec!["capability NAME".to_string()],
+                    type_text(&rt),
+                    "attenuate requires a capability value parent",
+                    Vec::new(),
+                );
+                Ty::Error
             }
-            ExprKind::Not { expr: inner } => {
-                let t = self.check_expr(inner, None, diag::C_MISMATCH);
-                let rt = self.resolve_ty(&t);
-                if matches!(rt, Ty::Error) {
-                    Ty::Error
-                } else if rt == Ty::Prim(Prim::Bool) {
-                    Ty::Prim(Prim::Bool)
-                } else {
-                    self.emit_one(
-                        diag::C_OPERATOR_MISMATCH,
-                        &expr.span,
-                        vec!["Bool".to_string()],
-                        format!("not {}", type_text(&rt)),
-                        "not requires a Bool operand",
-                        Vec::new(),
-                    );
-                    Ty::Prim(Prim::Bool)
+        } else {
+            match &expr.kind {
+                ExprKind::Int { .. } => Ty::Prim(Prim::Int),
+                ExprKind::Float { .. } => Ty::Prim(Prim::Float),
+                ExprKind::String { .. } => Ty::Prim(Prim::Text),
+                ExprKind::Bool(_) => Ty::Prim(Prim::Bool),
+                ExprKind::Unit => Ty::Prim(Prim::Unit),
+                ExprKind::Ident(id) => self.check_ident_expr(id),
+                ExprKind::BinOp { op, lhs, rhs } => {
+                    let l = self.check_expr(lhs, None, diag::C_MISMATCH);
+                    let r = self.check_expr(rhs, None, diag::C_MISMATCH);
+                    self.check_binop_ty(op, &l, &r, &expr.span)
                 }
-            }
-            ExprKind::Move { expr: inner } => self.check_expr(inner, expected, diag::C_MISMATCH),
-            ExprKind::Borrow {
-                region,
-                mutable,
-                target,
-            } => {
-                let exp_borrow = expected.map(|e| self.resolve_ty(e));
-                let inner = match exp_borrow {
-                    Some(Ty::Borrow {
-                        region: er,
-                        mutable: em,
-                        target: et,
-                    }) if er == region.name && em == *mutable => {
-                        self.check_expr(target, Some(&et), diag::C_MISMATCH)
-                    }
-                    _ => self.check_expr(target, None, diag::C_MISMATCH),
-                };
-                let ri = self.resolve_ty(&inner);
-                if matches!(ri, Ty::Error) {
-                    Ty::Error
-                } else {
-                    Ty::Borrow {
-                        region: region.name.clone(),
-                        mutable: *mutable,
-                        target: Box::new(ri),
+                ExprKind::Not { expr: inner } => {
+                    let t = self.check_expr(inner, None, diag::C_MISMATCH);
+                    let rt = self.resolve_ty(&t);
+                    if matches!(rt, Ty::Error) {
+                        Ty::Error
+                    } else if rt == Ty::Prim(Prim::Bool) {
+                        Ty::Prim(Prim::Bool)
+                    } else {
+                        self.emit_one(
+                            diag::C_OPERATOR_MISMATCH,
+                            &expr.span,
+                            vec!["Bool".to_string()],
+                            format!("not {}", type_text(&rt)),
+                            "not requires a Bool operand",
+                            Vec::new(),
+                        );
+                        Ty::Prim(Prim::Bool)
                     }
                 }
+                ExprKind::Move { expr: inner } => {
+                    self.check_expr(inner, expected, diag::C_MISMATCH)
+                }
+                ExprKind::Borrow {
+                    region,
+                    mutable,
+                    target,
+                } => {
+                    let exp_borrow = expected.map(|e| self.resolve_ty(e));
+                    let inner = match exp_borrow {
+                        Some(Ty::Borrow {
+                            region: er,
+                            mutable: em,
+                            target: et,
+                        }) if er == region.name && em == *mutable => {
+                            self.check_expr(target, Some(&et), diag::C_MISMATCH)
+                        }
+                        _ => self.check_expr(target, None, diag::C_MISMATCH),
+                    };
+                    let ri = self.resolve_ty(&inner);
+                    if matches!(ri, Ty::Error) {
+                        Ty::Error
+                    } else {
+                        Ty::Borrow {
+                            region: region.name.clone(),
+                            mutable: *mutable,
+                            target: Box::new(ri),
+                        }
+                    }
+                }
+                ExprKind::Paren { inner } => self.check_expr(inner, expected, on_mismatch),
+                ExprKind::Tuple(elems) => {
+                    let exp_elems = match expected.map(|e| self.resolve_ty(e)) {
+                        Some(Ty::Tuple(v)) if v.len() == elems.len() => Some(v),
+                        _ => None,
+                    };
+                    let mut types = Vec::with_capacity(elems.len());
+                    for (i, elem) in elems.iter().enumerate() {
+                        let et = exp_elems.as_ref().map(|v| &v[i]);
+                        let t = self.check_expr(elem, et, diag::C_MISMATCH);
+                        types.push(self.resolve_ty(&t));
+                    }
+                    Ty::Tuple(types)
+                }
+                ExprKind::RecordLit(fields) => self.check_record_lit(fields, expected, &expr.span),
+                ExprKind::ArrayLit(elems) => self.check_array_lit(elems, expected, &expr.span),
+                ExprKind::If {
+                    cond,
+                    then_branch,
+                    else_branch,
+                } => self.check_if(
+                    cond,
+                    then_branch,
+                    else_branch,
+                    expected,
+                    on_mismatch,
+                    &expr.span,
+                ),
+                ExprKind::Match { scrutinee, arms } => {
+                    self.check_match(scrutinee, arms, expected, on_mismatch, &expr.span)
+                }
+                ExprKind::Atomic { inner } => {
+                    let exp_atomic = match expected.map(|e| self.resolve_ty(e)) {
+                        Some(Ty::Atomic(t)) => Some(*t),
+                        _ => None,
+                    };
+                    let inner_ty = self.check_expr(inner, exp_atomic.as_ref(), diag::C_MISMATCH);
+                    let ri = self.resolve_ty(&inner_ty);
+                    if matches!(ri, Ty::Error) {
+                        Ty::Error
+                    } else {
+                        Ty::Atomic(Box::new(ri))
+                    }
+                }
+                ExprKind::Load { place, .. } => match self.check_atomic_place(place, "load") {
+                    Some(t) => t,
+                    None => Ty::Error,
+                },
+                ExprKind::Store { place, value, .. } => {
+                    match self.check_atomic_place(place, "store") {
+                        Some(t) => {
+                            self.check_expr(value, Some(&t), diag::C_MISMATCH);
+                            Ty::Prim(Prim::Unit)
+                        }
+                        None => {
+                            self.check_expr(value, None, diag::C_MISMATCH);
+                            Ty::Error
+                        }
+                    }
+                }
+                ExprKind::Cas {
+                    place,
+                    expected: e1,
+                    desired: e2,
+                    ..
+                } => match self.check_atomic_place(place, "cas") {
+                    Some(t) => {
+                        self.check_expr(e1, Some(&t), diag::C_MISMATCH);
+                        self.check_expr(e2, Some(&t), diag::C_MISMATCH);
+                        Ty::Prim(Prim::Bool)
+                    }
+                    None => {
+                        self.check_expr(e1, None, diag::C_MISMATCH);
+                        self.check_expr(e2, None, diag::C_MISMATCH);
+                        Ty::Error
+                    }
+                },
+                ExprKind::Dispatch { name, args } => self.check_dispatch(name, args, &expr.span),
+                ExprKind::Alloc { allocator, ty } => {
+                    let genv = self.current_genv.clone();
+                    let allocated = self.resolve_type(ty, &genv);
+                    self.check_ident_expr(allocator);
+                    allocated
+                }
+                ExprKind::Field { base, field } => self.check_field(base, field, &expr.span),
+                ExprKind::Call { callee, args } => self.check_call(callee, args, &expr.span),
             }
-            ExprKind::Paren { inner } => self.check_expr(inner, expected, on_mismatch),
-            ExprKind::Tuple(elems) => {
-                let exp_elems = match expected.map(|e| self.resolve_ty(e)) {
-                    Some(Ty::Tuple(v)) if v.len() == elems.len() => Some(v),
-                    _ => None,
-                };
-                let mut types = Vec::with_capacity(elems.len());
-                for (i, elem) in elems.iter().enumerate() {
-                    let et = exp_elems.as_ref().map(|v| &v[i]);
-                    let t = self.check_expr(elem, et, diag::C_MISMATCH);
-                    types.push(self.resolve_ty(&t));
-                }
-                Ty::Tuple(types)
-            }
-            ExprKind::RecordLit(fields) => self.check_record_lit(fields, expected, &expr.span),
-            ExprKind::ArrayLit(elems) => self.check_array_lit(elems, expected, &expr.span),
-            ExprKind::If {
-                cond,
-                then_branch,
-                else_branch,
-            } => self.check_if(
-                cond,
-                then_branch,
-                else_branch,
-                expected,
-                on_mismatch,
-                &expr.span,
-            ),
-            ExprKind::Match { scrutinee, arms } => {
-                self.check_match(scrutinee, arms, expected, on_mismatch, &expr.span)
-            }
-            ExprKind::Atomic { inner } => {
-                let exp_atomic = match expected.map(|e| self.resolve_ty(e)) {
-                    Some(Ty::Atomic(t)) => Some(*t),
-                    _ => None,
-                };
-                let inner_ty = self.check_expr(inner, exp_atomic.as_ref(), diag::C_MISMATCH);
-                let ri = self.resolve_ty(&inner_ty);
-                if matches!(ri, Ty::Error) {
-                    Ty::Error
-                } else {
-                    Ty::Atomic(Box::new(ri))
-                }
-            }
-            ExprKind::Load { place, .. } => match self.check_atomic_place(place, "load") {
-                Some(t) => t,
-                None => Ty::Error,
-            },
-            ExprKind::Store { place, value, .. } => match self.check_atomic_place(place, "store") {
-                Some(t) => {
-                    self.check_expr(value, Some(&t), diag::C_MISMATCH);
-                    Ty::Prim(Prim::Unit)
-                }
-                None => {
-                    self.check_expr(value, None, diag::C_MISMATCH);
-                    Ty::Error
-                }
-            },
-            ExprKind::Cas {
-                place,
-                expected: e1,
-                desired: e2,
-                ..
-            } => match self.check_atomic_place(place, "cas") {
-                Some(t) => {
-                    self.check_expr(e1, Some(&t), diag::C_MISMATCH);
-                    self.check_expr(e2, Some(&t), diag::C_MISMATCH);
-                    Ty::Prim(Prim::Bool)
-                }
-                None => {
-                    self.check_expr(e1, None, diag::C_MISMATCH);
-                    self.check_expr(e2, None, diag::C_MISMATCH);
-                    Ty::Error
-                }
-            },
-            ExprKind::Dispatch { name, args } => self.check_dispatch(name, args, &expr.span),
-            ExprKind::Alloc { allocator, ty } => {
-                let genv = self.current_genv.clone();
-                let allocated = self.resolve_type(ty, &genv);
-                self.check_ident_expr(allocator);
-                allocated
-            }
-            ExprKind::Field { base, field } => self.check_field(base, field, &expr.span),
-            ExprKind::Call { callee, args } => self.check_call(callee, args, &expr.span),
         };
         let result = if let Some(exp) = expected {
             if matches!(ty, Ty::Error) || matches!(exp, Ty::Error) {

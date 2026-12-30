@@ -3,7 +3,7 @@
 use crate::check::{Checker, Genv};
 use crate::diag::*;
 use crate::mono::has_var_or_error;
-use crate::resolve::{Lookup, TypeDef};
+use crate::resolve::{Lookup, TypeDef, ValueDef};
 use crate::ty::{Prim, Ty};
 use themis_parser::{GenericParam, Span, Type};
 
@@ -208,6 +208,55 @@ impl Checker {
                         .lookup(&name.name)
                         .cloned()
                         .unwrap_or_else(|| Ty::Param(name.name.clone()));
+                }
+                if name.name == "capability" {
+                    if args.len() != 1 {
+                        self.emit_one(
+                            C_ARITY_MISMATCH,
+                            span,
+                            vec!["1 capability name argument".to_string()],
+                            format!("{} type arguments", args.len()),
+                            "the capability type is written `capability NAME`",
+                            vec![],
+                        );
+                        return Ty::Error;
+                    }
+                    let (cap_name, cap_args, cap_span) = match &args[0] {
+                        Type::Named {
+                            name: cap_name,
+                            args: cap_args,
+                            span: cap_span,
+                        } if cap_args.is_empty() => (cap_name, cap_args, cap_span),
+                        other => {
+                            self.emit_one(
+                                C_UNKNOWN_TYPE,
+                                other.span(),
+                                vec!["declared capability name".to_string()],
+                                "capability type argument".to_string(),
+                                "capability type must name a capability declared in the module",
+                                vec![],
+                            );
+                            return Ty::Error;
+                        }
+                    };
+                    let _ = cap_args;
+                    return match self.lookup_value(&cap_name.name, cap_span) {
+                        Lookup::Found(ValueDef::Capability { .. }) => {
+                            crate::ty::capability_ty(&cap_name.name)
+                        }
+                        Lookup::Ambiguous => Ty::Error,
+                        Lookup::Found(_) | Lookup::Missing => {
+                            self.emit_one(
+                                C_UNKNOWN_TYPE,
+                                cap_span,
+                                vec!["declared capability name".to_string()],
+                                cap_name.name.clone(),
+                                "capability type must name a capability declared in the module",
+                                vec![],
+                            );
+                            Ty::Error
+                        }
+                    };
                 }
                 if args.is_empty() && (name.name == "Region" || name.name == "CancelToken") {
                     return Ty::Enum {

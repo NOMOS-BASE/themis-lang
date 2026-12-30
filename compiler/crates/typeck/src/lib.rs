@@ -10,11 +10,13 @@ use themis_parser::Module;
 mod borrow;
 pub mod budget;
 mod call;
+mod capability;
 mod check;
 pub mod coherence;
 mod concurrency;
 mod consteval;
 mod diag;
+mod effects;
 mod expr;
 mod infer;
 mod json;
@@ -34,6 +36,8 @@ mod tyresolve;
 mod tests;
 #[cfg(test)]
 mod tests_b6;
+#[cfg(test)]
+mod tests_b7;
 #[cfg(test)]
 mod tests_budget;
 #[cfg(test)]
@@ -57,11 +61,13 @@ pub use mono::SpecializationEntry;
 pub use themis_parser::{rendered_text, Diagnostic};
 pub use ty::{type_text, Prim, Ty};
 pub use typed::{
-    check_module_typed, TypedArm, TypedBindingKind, TypedCallTarget, TypedCheck, TypedDeclaration,
-    TypedDeclarationKind, TypedExpr, TypedExprKind, TypedFieldInit, TypedFieldPattern, TypedFnBody,
-    TypedFunction, TypedGenericParam, TypedIdentTarget, TypedModule, TypedParam, TypedPattern,
-    TypedPatternKind, TypedPlace, TypedPlaceBinding, TypedPlaceStep, TypedStmt, TypedStmtKind,
-    TypedTimeoutClause, TypedTraitMethod, TypedTypeInstantiation,
+    check_module_typed, TypedArm, TypedAttenuation, TypedBindingKind, TypedCallTarget,
+    TypedCapabilityDecl, TypedCapabilityGrant, TypedCapabilityValue, TypedCheck, TypedCoverage,
+    TypedDeclaration, TypedDeclarationKind, TypedExpr, TypedExprKind, TypedFieldInit,
+    TypedFieldPattern, TypedFnBody, TypedFunction, TypedGenericParam, TypedIdentTarget,
+    TypedModule, TypedParam, TypedPattern, TypedPatternKind, TypedPlace, TypedPlaceBinding,
+    TypedPlaceStep, TypedStmt, TypedStmtKind, TypedTimeoutClause, TypedTraitMethod,
+    TypedTypeInstantiation,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

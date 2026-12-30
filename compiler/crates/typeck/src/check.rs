@@ -203,6 +203,14 @@ pub(crate) fn check_build_internal(
         let races = crate::concurrency::check_module(&modules[index].1);
         checker.diags.extend(races);
     }
+    // Stage B WP-08 (B7): effect-set inclusion and linear capability checks.
+    for index in 0..count {
+        checker.begin_module(index);
+        let fx = crate::effects::check_module(&modules[index].1);
+        checker.diags.extend(fx);
+        let caps = crate::capability::check_module(&modules[index].1);
+        checker.diags.extend(caps);
+    }
     let mut typed = if typed_enabled && count == 1 {
         Some(checker.build_typed_module(&modules[0].1, 0))
     } else {
