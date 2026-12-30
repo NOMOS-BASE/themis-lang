@@ -32,6 +32,7 @@ This prototype implements:
 - the VM evaluator (`themis-vm`) for the minimal TIR v0.0.1 execution subset:
   `i64`, `bool`, `unit`; `const`, `let`, `binop` (`add`/`sub`/`mul`/`eq`/`lt`),
   `cond_br` if/else, `call`/`return`; with stable `VM-xx` diagnostics;
+- the bytecode container encoder, strict decoder and bounded fuzz (`themis-bytecode`);
 - the runtime (`themis-runtime`) Stage A1 prototype: stable `ModuleId`,
   monotonic `GenerationId`, versioned export table, dispatch indirection,
   `current`/`old` two generations, reachability registry with fail-closed third
