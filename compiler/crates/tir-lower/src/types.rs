@@ -65,6 +65,18 @@ pub fn ty_to_tir(ty: &Ty) -> Result<Value, String> {
                 ("args", Value::Array(out)),
             ]))
         }
+        // Blocker fix for B8: Ty gained Result and Option variants; encode the
+        // TIR 0.0.6 builtin type kinds so the workspace keeps compiling. Full
+        // lowering of Stage B error expressions stays in and outside this card.
+        Ty::Result { ok, error } => Ok(object(vec![
+            ("kind", string("result")),
+            ("ok", ty_to_tir(ok)?),
+            ("error", ty_to_tir(error)?),
+        ])),
+        Ty::Option { element } => Ok(object(vec![
+            ("kind", string("option")),
+            ("element", ty_to_tir(element)?),
+        ])),
         Ty::Tuple(elements) => {
             let mut out = Vec::new();
             for element in elements {
@@ -320,6 +332,12 @@ pub fn render_tir_type(ty: &Ty) -> Result<String, String> {
                 Ok(format!("{}<{}>", name, parts.join(",")))
             }
         }
+        Ty::Result { ok, error } => Ok(format!(
+            "Result<{},{}>",
+            render_tir_type(ok)?,
+            render_tir_type(error)?
+        )),
+        Ty::Option { element } => Ok(format!("Option<{}>", render_tir_type(element)?)),
         Ty::Tuple(elements) => {
             let mut parts = Vec::new();
             for element in elements {

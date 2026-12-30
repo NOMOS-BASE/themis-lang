@@ -59,6 +59,118 @@ pub struct TypedModule {
     pub capability_grants: Vec<TypedCapabilityGrant>,
     pub capability_values: Vec<TypedCapabilityValue>,
     pub attenuations: Vec<TypedAttenuation>,
+    /// Stage B WP-09 error-model metadata (DR-LDS-O07/O08/O09, D-16).
+    pub conversion_relations: Vec<TypedConversionRelation>,
+    pub propagations: Vec<TypedPropagation>,
+    pub conversions: Vec<TypedConversion>,
+    pub failure_paths: Vec<TypedFailurePath>,
+    pub panic_sites: Vec<TypedPanicSite>,
+    pub carrier_constructors: Vec<TypedCarrierConstructor>,
+    pub error_path_coverage: TypedErrorPathCoverage,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedConversionRelation {
+    pub id: String,
+    pub from: Ty,
+    pub to: Ty,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedPropagation {
+    pub span: Span,
+    pub operand_ty: Ty,
+    pub success_ty: Ty,
+    pub return_ty: Ty,
+    pub conversion_relation_id: Option<String>,
+    /// Fixed match desugaring: success/Some branch binds and continues, the
+    /// failure/None branch returns through the single convert node.
+    pub desugar_success_pattern: String,
+    pub desugar_failure_pattern: String,
+    pub conversion_node_count: usize,
+    pub path_id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedConversion {
+    pub span: Span,
+    pub operand_ty: Ty,
+    pub target_ty: Ty,
+    pub conversion_relation_id: String,
+    pub conversion_node_count: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedFailurePath {
+    pub path_id: String,
+    pub category: String,
+    pub exit_kind: String,
+    pub node: Option<String>,
+    pub conversion_relation_id: Option<String>,
+    pub branch: String,
+    pub arm_span: Option<Span>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedPanicSite {
+    pub span: Span,
+    pub class: String,
+    pub termination: String,
+    pub runtime_check_id: String,
+    pub path_id: String,
+    pub live_linear: Vec<String>,
+    pub live_capability: Vec<String>,
+    pub function: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedCarrierConstructor {
+    pub span: Span,
+    pub constructor: String,
+    pub carrier_ty: Ty,
+    pub payload_ty: Option<Ty>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedErrorPathCoverage {
+    /// D-16 domain 9 path universe emitted by the compiler: every path id in
+    /// canonical form, listed as uncovered until verifier/test evidence is bound.
+    pub marker: String,
+    pub path_ids: Vec<String>,
+    pub covered_path_ids: Vec<String>,
+    pub uncovered_path_ids: Vec<String>,
+    pub result_failure_edges: usize,
+    pub propagation_failure_edges: usize,
+    pub abnormal_termination_paths: usize,
+}
+
+/// Typed form of the Stage B expression extensions that are otherwise dropped
+/// (DR-LDS-O07/O08/O09). Errors-conversion relations and failure-path ids are
+/// recorded here for the typed model and later stages.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TypedExprExt {
+    Propagate {
+        operand: Box<TypedExpr>,
+        conversion_relation_id: Option<String>,
+        failure_path_id: String,
+        desugar_success_pattern: String,
+        desugar_failure_pattern: String,
+        conversion_node_count: usize,
+    },
+    ConvertTo {
+        target: Ty,
+        operand: Box<TypedExpr>,
+        conversion_relation_id: String,
+        conversion_node_count: usize,
+    },
+    Panic {
+        class: String,
+        termination: String,
+        operand: Box<TypedExpr>,
+        runtime_check_id: String,
+        path_id: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -284,6 +396,8 @@ pub struct TypedExpr {
     pub ty: Ty,
     pub span: Span,
     pub kind: TypedExprKind,
+    /// Stage B propagate/convert_to/panic extension kept from the AST.
+    pub ext: Option<TypedExprExt>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -388,6 +502,9 @@ pub struct TypedArm {
     pub pattern: TypedPattern,
     pub body: TypedExpr,
     pub span: Span,
+    /// D-16 failure-path record for a failure (err/none) branch of a
+    /// Result/Option match; None for success/catch-all branches.
+    pub failure_path: Option<TypedFailurePath>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -547,6 +664,11 @@ pub(crate) struct TypedState {
     pub fn_headers: HashMap<SpanKey, TypedFunctionHeader>,
     pub impl_for_types: HashMap<SpanKey, Ty>,
     pub type_instantiations: Vec<TypedTypeInstantiation>,
+    pub propagations: HashMap<SpanKey, TypedPropagation>,
+    pub conversions: HashMap<SpanKey, TypedConversion>,
+    pub carrier_constructors: HashMap<SpanKey, TypedCarrierConstructor>,
+    pub failure_paths: HashMap<SpanKey, TypedFailurePath>,
+    pub panic_sites: HashMap<SpanKey, TypedPanicSite>,
 }
 
 pub(crate) fn map_local_kind(kind: LocalKind) -> TypedBindingKind {
@@ -667,6 +789,50 @@ impl Checker {
         }
         let key = self.tkey(span);
         self.typed.impl_for_types.insert(key, ty);
+    }
+
+    pub(crate) fn record_propagation(&mut self, span: &Span, info: TypedPropagation) {
+        if !self.typed_enabled {
+            return;
+        }
+        let key = self.tkey(span);
+        self.typed.propagations.insert(key, info);
+    }
+
+    pub(crate) fn record_conversion(&mut self, span: &Span, info: TypedConversion) {
+        if !self.typed_enabled {
+            return;
+        }
+        let key = self.tkey(span);
+        self.typed.conversions.insert(key, info);
+    }
+
+    pub(crate) fn record_carrier_constructor(
+        &mut self,
+        span: &Span,
+        info: TypedCarrierConstructor,
+    ) {
+        if !self.typed_enabled {
+            return;
+        }
+        let key = self.tkey(span);
+        self.typed.carrier_constructors.insert(key, info);
+    }
+
+    pub(crate) fn record_failure_path(&mut self, arm_span: &Span, info: TypedFailurePath) {
+        if !self.typed_enabled {
+            return;
+        }
+        let key = self.tkey(arm_span);
+        self.typed.failure_paths.insert(key, info);
+    }
+
+    pub(crate) fn record_panic_site(&mut self, span: &Span, info: TypedPanicSite) {
+        if !self.typed_enabled {
+            return;
+        }
+        let key = self.tkey(span);
+        self.typed.panic_sites.insert(key, info);
     }
 
     pub(crate) fn record_type_instantiation(
@@ -1079,6 +1245,129 @@ impl Checker {
                 ))
         });
 
+        let em_analysis = crate::error_model::analyze_module(module);
+        let mut panic_sites: Vec<TypedPanicSite> = em_analysis.panic_sites.clone();
+        for site in panic_sites.iter_mut() {
+            let key = key_for(module_idx, &site.span);
+            if let Some(recorded) = self.typed.panic_sites.get(&key) {
+                if !recorded.live_linear.is_empty() {
+                    site.live_linear = recorded.live_linear.clone();
+                }
+                if !recorded.live_capability.is_empty() {
+                    site.live_capability = recorded.live_capability.clone();
+                }
+            }
+        }
+        panic_sites.sort_by(|left, right| {
+            (left.span.start_byte, left.span.end_byte, &left.path_id).cmp(&(
+                right.span.start_byte,
+                right.span.end_byte,
+                &right.path_id,
+            ))
+        });
+        let mut propagation_list: Vec<TypedPropagation> =
+            self.typed.propagations.values().cloned().collect();
+        propagation_list.sort_by(|left, right| {
+            (left.span.start_byte, left.span.end_byte, &left.path_id).cmp(&(
+                right.span.start_byte,
+                right.span.end_byte,
+                &right.path_id,
+            ))
+        });
+        let mut conversion_list: Vec<TypedConversion> =
+            self.typed.conversions.values().cloned().collect();
+        conversion_list.sort_by(|left, right| {
+            (
+                left.span.start_byte,
+                left.span.end_byte,
+                &left.conversion_relation_id,
+            )
+                .cmp(&(
+                    right.span.start_byte,
+                    right.span.end_byte,
+                    &right.conversion_relation_id,
+                ))
+        });
+        let mut carrier_list: Vec<TypedCarrierConstructor> =
+            self.typed.carrier_constructors.values().cloned().collect();
+        carrier_list.sort_by(|left, right| {
+            (left.span.start_byte, left.span.end_byte, &left.constructor).cmp(&(
+                right.span.start_byte,
+                right.span.end_byte,
+                &right.constructor,
+            ))
+        });
+        let mut failure_paths: Vec<TypedFailurePath> =
+            self.typed.failure_paths.values().cloned().collect();
+        for site in em_analysis.panic_sites.iter() {
+            failure_paths.push(TypedFailurePath {
+                path_id: site.path_id.clone(),
+                category: "abnormal_termination".to_string(),
+                exit_kind: if site.termination == "unwind" {
+                    "panic_unwind".to_string()
+                } else {
+                    "panic_abort".to_string()
+                },
+                node: None,
+                conversion_relation_id: None,
+                branch: site.class.clone(),
+                arm_span: Some(site.span.clone()),
+            });
+        }
+        for propagation in propagation_list.iter() {
+            failure_paths.push(TypedFailurePath {
+                path_id: propagation.path_id.clone(),
+                category: "result_failure_return".to_string(),
+                exit_kind: "return_error".to_string(),
+                node: None,
+                conversion_relation_id: propagation.conversion_relation_id.clone(),
+                branch: propagation.desugar_failure_pattern.clone(),
+                arm_span: Some(propagation.span.clone()),
+            });
+        }
+        failure_paths.sort_by(|left, right| {
+            (left.path_id.as_str(), left.category.as_str())
+                .cmp(&(right.path_id.as_str(), right.category.as_str()))
+        });
+        failure_paths.dedup_by(|left, right| left.path_id == right.path_id);
+        let mut path_ids: Vec<String> = failure_paths
+            .iter()
+            .map(|path| path.path_id.clone())
+            .collect();
+        path_ids.sort();
+        path_ids.dedup();
+        let result_failure_edges = failure_paths
+            .iter()
+            .filter(|path| path.category == "result_failure_return")
+            .count();
+        let propagation_failure_edges = propagation_list
+            .iter()
+            .filter(|prop| prop.conversion_relation_id.is_some())
+            .count();
+        let abnormal_termination_paths = panic_sites.len();
+        let error_path_coverage = TypedErrorPathCoverage {
+            marker: if path_ids.is_empty() {
+                "absent".to_string()
+            } else {
+                "present".to_string()
+            },
+            uncovered_path_ids: path_ids.clone(),
+            covered_path_ids: Vec::new(),
+            path_ids,
+            result_failure_edges,
+            propagation_failure_edges,
+            abnormal_termination_paths,
+        };
+        let conversion_relations = self
+            .conversion_relations
+            .iter()
+            .map(|relation| TypedConversionRelation {
+                id: relation.id.clone(),
+                from: relation.from.clone(),
+                to: relation.to.clone(),
+                span: relation.span.clone(),
+            })
+            .collect();
         TypedModule {
             module_id: themis_parser::string_literal_value(&module.id.name),
             module_name: module.name.name.clone(),
@@ -1095,6 +1384,13 @@ impl Checker {
             capability_grants,
             capability_values,
             attenuations,
+            conversion_relations,
+            propagations: propagation_list,
+            conversions: conversion_list,
+            failure_paths,
+            panic_sites,
+            carrier_constructors: carrier_list,
+            error_path_coverage,
         }
     }
 
@@ -1396,6 +1692,11 @@ impl Checker {
                         pattern: self.build_pattern(&arm.pattern, module_idx),
                         body: self.build_expr(&arm.body, module_idx),
                         span: arm.span.clone(),
+                        failure_path: self
+                            .typed
+                            .failure_paths
+                            .get(&key_for(module_idx, &arm.span))
+                            .cloned(),
                     })
                     .collect(),
             },
@@ -1473,7 +1774,57 @@ impl Checker {
                     }),
             },
         };
-        TypedExpr { ty, span, kind }
+        let ext = match &expr.ext {
+            Some(themis_parser::ExprExt::Propagate { operand }) => {
+                let key = key_for(module_idx, &span);
+                self.typed
+                    .propagations
+                    .get(&key)
+                    .map(|info| TypedExprExt::Propagate {
+                        operand: Box::new(self.build_expr(operand, module_idx)),
+                        conversion_relation_id: info.conversion_relation_id.clone(),
+                        failure_path_id: info.path_id.clone(),
+                        desugar_success_pattern: info.desugar_success_pattern.clone(),
+                        desugar_failure_pattern: info.desugar_failure_pattern.clone(),
+                        conversion_node_count: info.conversion_node_count,
+                    })
+            }
+            Some(themis_parser::ExprExt::ConvertTo { target: _, operand }) => {
+                let key = key_for(module_idx, &span);
+                self.typed
+                    .conversions
+                    .get(&key)
+                    .map(|info| TypedExprExt::ConvertTo {
+                        target: info.target_ty.clone(),
+                        operand: Box::new(self.build_expr(operand, module_idx)),
+                        conversion_relation_id: info.conversion_relation_id.clone(),
+                        conversion_node_count: info.conversion_node_count,
+                    })
+            }
+            Some(themis_parser::ExprExt::Panic { class, operand }) => {
+                let key = key_for(module_idx, &span);
+                let termination = self
+                    .typed
+                    .panic_sites
+                    .get(&key)
+                    .map(|site| site.termination.clone())
+                    .unwrap_or_else(|| self.module_termination_text());
+                Some(TypedExprExt::Panic {
+                    class: class.as_str().to_string(),
+                    termination: termination.clone(),
+                    operand: Box::new(self.build_expr(operand, module_idx)),
+                    runtime_check_id: format!("rc_{}", span.start_byte),
+                    path_id: format!("p.panic.{}", span.start_byte),
+                })
+            }
+            Some(themis_parser::ExprExt::Attenuate { .. }) | None => None,
+        };
+        TypedExpr {
+            ty,
+            span,
+            kind,
+            ext,
+        }
     }
 
     fn build_pattern(&self, pattern: &Pattern, module_idx: usize) -> TypedPattern {
@@ -1499,6 +1850,19 @@ impl Checker {
                     name: name.name.clone(),
                     target,
                     binding_kind,
+                },
+                Some(PatternKindInfo::Variant {
+                    enum_name,
+                    enum_symbol_id,
+                    variant_symbol_id,
+                    payload_types,
+                }) => TypedPatternKind::Variant {
+                    name: name.name.clone(),
+                    enum_name,
+                    enum_symbol_id,
+                    variant_symbol_id,
+                    payload: Vec::new(),
+                    payload_types,
                 },
                 _ => TypedPatternKind::Ident {
                     name: name.name.clone(),

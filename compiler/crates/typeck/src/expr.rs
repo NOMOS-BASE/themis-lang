@@ -14,24 +14,39 @@ impl Checker {
         expected: Option<&Ty>,
         on_mismatch: &str,
     ) -> Ty {
-        let ty = if let Some(themis_parser::ExprExt::Attenuate { capability, .. }) = &expr.ext {
-            let parent = self.check_ident_expr(capability);
-            let rt = self.resolve_ty(&parent);
-            if crate::ty::capability_name_of(&rt).is_some() {
-                rt
-            } else if matches!(rt, Ty::Error) {
-                Ty::Error
-            } else {
-                self.emit_one(
-                    diag::C_MISMATCH,
-                    &expr.span,
-                    vec!["capability NAME".to_string()],
-                    type_text(&rt),
-                    "attenuate requires a capability value parent",
-                    Vec::new(),
-                );
-                Ty::Error
+        let ty = if let Some(ext) = &expr.ext {
+            match ext {
+                themis_parser::ExprExt::Attenuate { capability, .. } => {
+                    let parent = self.check_ident_expr(capability);
+                    let rt = self.resolve_ty(&parent);
+                    if crate::ty::capability_name_of(&rt).is_some() {
+                        rt
+                    } else if matches!(rt, Ty::Error) {
+                        Ty::Error
+                    } else {
+                        self.emit_one(
+                            diag::C_MISMATCH,
+                            &expr.span,
+                            vec!["capability NAME".to_string()],
+                            type_text(&rt),
+                            "attenuate requires a capability value parent",
+                            Vec::new(),
+                        );
+                        Ty::Error
+                    }
+                }
+                themis_parser::ExprExt::Propagate { operand } => {
+                    self.check_propagate(operand, &expr.span)
+                }
+                themis_parser::ExprExt::ConvertTo { target, operand } => {
+                    self.check_convert_to(target, operand, &expr.span)
+                }
+                themis_parser::ExprExt::Panic { class, operand } => {
+                    self.check_panic_expr(class, operand, &expr.span, expected)
+                }
             }
+        } else if let Some(carrier) = self.check_builtin_carrier(expr, expected, on_mismatch) {
+            carrier
         } else {
             match &expr.kind {
                 ExprKind::Int { .. } => Ty::Prim(Prim::Int),
@@ -502,6 +517,7 @@ impl Checker {
             coverages.push(cov);
             body_tys.push((bt, arm.body.span.clone()));
         }
+        self.record_arm_failure_paths_for_match(&st, arms);
         self.check_exhaustive(&st, &coverages, span);
         match expected {
             Some(exp) => self.resolve_ty(exp),

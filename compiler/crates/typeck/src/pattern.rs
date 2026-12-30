@@ -44,6 +44,41 @@ impl Checker {
                 Coverage::CatchAll
             }
             Pattern::Ident { name } => {
+                if name.name == "none" {
+                    match &scrutinee {
+                        Ty::Option { .. } => {
+                            let target = crate::typed::TypedIdentTarget::Variant {
+                                enum_name: "Option".to_string(),
+                                enum_symbol_id: String::new(),
+                                variant_symbol_id: "none".to_string(),
+                                variant_name: "none".to_string(),
+                                payload_types: Vec::new(),
+                            };
+                            self.record_pattern_kind(
+                                &name.span,
+                                crate::typed::PatternKindInfo::Ident {
+                                    target,
+                                    binding_kind: crate::typed::TypedBindingKind::Let {
+                                        mutable: false,
+                                    },
+                                },
+                            );
+                            return Coverage::Variant("none".to_string());
+                        }
+                        Ty::Error => return Coverage::Other,
+                        other => {
+                            self.emit_one(
+                                diag::C_PATTERN_MISMATCH,
+                                &name.span,
+                                vec!["Option<T>".to_string()],
+                                type_text(other),
+                                "the none pattern requires an Option scrutinee",
+                                vec![],
+                            );
+                            return Coverage::Other;
+                        }
+                    }
+                }
                 if let Ty::Enum { name: ename, .. } = &scrutinee {
                     if let Some(variants) = self.enum_variants(ename, &name.span) {
                         if let Some((_, payload_len)) =
@@ -162,6 +197,118 @@ impl Checker {
                         self.check_pattern(subpattern, &Ty::Error);
                     }
                     Coverage::Other
+                }
+                Ty::Result { ok, error } => {
+                    let payload_ty = match name.name.as_str() {
+                        "ok" => Some((**ok).clone()),
+                        "err" => Some((**error).clone()),
+                        _ => None,
+                    };
+                    let Some(payload_ty) = payload_ty else {
+                        self.emit_one(
+                            diag::C_PATTERN_MISMATCH,
+                            &name.span,
+                            vec!["ok or err variant of Result".to_string()],
+                            name.name.clone(),
+                            "Result pattern must name the ok or err variant",
+                            vec![],
+                        );
+                        for subpattern in payload {
+                            self.check_pattern(subpattern, &Ty::Error);
+                        }
+                        return Coverage::Other;
+                    };
+                    if payload.len() != 1 {
+                        self.emit_one(
+                            diag::C_PATTERN_MISMATCH,
+                            span,
+                            vec!["1 pattern field".to_string()],
+                            format!("{} pattern fields", payload.len()),
+                            "Result variant pattern must bind exactly one payload value",
+                            vec![],
+                        );
+                    }
+                    for subpattern in payload {
+                        self.check_pattern(subpattern, &payload_ty);
+                    }
+                    let recorded = self.resolve_ty(&payload_ty);
+                    self.record_pattern_kind(
+                        span,
+                        crate::typed::PatternKindInfo::Variant {
+                            enum_name: "Result".to_string(),
+                            enum_symbol_id: String::new(),
+                            variant_symbol_id: name.name.clone(),
+                            payload_types: vec![recorded],
+                        },
+                    );
+                    Coverage::Variant(name.name.clone())
+                }
+                Ty::Option { element } => {
+                    let expected_payload = match name.name.as_str() {
+                        "some" => Some((**element).clone()),
+                        "none" => None,
+                        _ => {
+                            self.emit_one(
+                                diag::C_PATTERN_MISMATCH,
+                                &name.span,
+                                vec!["some or none variant of Option".to_string()],
+                                name.name.clone(),
+                                "Option pattern must name the some or none variant",
+                                vec![],
+                            );
+                            for subpattern in payload {
+                                self.check_pattern(subpattern, &Ty::Error);
+                            }
+                            return Coverage::Other;
+                        }
+                    };
+                    if name.name == "none" {
+                        if !payload.is_empty() {
+                            self.emit_one(
+                                diag::C_PATTERN_MISMATCH,
+                                span,
+                                vec!["0 pattern fields".to_string()],
+                                format!("{} pattern fields", payload.len()),
+                                "the none pattern carries no payload",
+                                vec![],
+                            );
+                        }
+                        self.record_pattern_kind(
+                            span,
+                            crate::typed::PatternKindInfo::Variant {
+                                enum_name: "Option".to_string(),
+                                enum_symbol_id: String::new(),
+                                variant_symbol_id: "none".to_string(),
+                                payload_types: Vec::new(),
+                            },
+                        );
+                        return Coverage::Variant("none".to_string());
+                    }
+                    let payload_ty = expected_payload.expect("some payload");
+                    if payload.len() != 1 {
+                        self.emit_one(
+                            diag::C_PATTERN_MISMATCH,
+                            span,
+                            vec!["1 pattern field".to_string()],
+                            format!("{} pattern fields", payload.len()),
+                            "some pattern must bind exactly one payload value",
+                            vec![],
+                        );
+                    }
+                    for subpattern in payload {
+                        self.check_pattern(subpattern, &payload_ty);
+                    }
+                    let recorded = self.resolve_ty(&payload_ty);
+                    self.record_pattern_kind(
+                        span,
+                        crate::typed::PatternKindInfo::Variant {
+                            enum_name: "Option".to_string(),
+                            enum_symbol_id: String::new(),
+                            variant_symbol_id: "some".to_string(),
+                            payload_types: vec![recorded],
+                        },
+                    );
+                    Coverage::Variant("some".to_string())
                 }
                 Ty::Enum { name: ename, args } => {
                     let def = match self.lookup_type(ename, &name.span) {
@@ -384,6 +531,38 @@ impl Checker {
             return;
         }
         match &st {
+            Ty::Result { .. } | Ty::Option { .. } => {
+                let (label, required): (&str, Vec<&str>) = match &st {
+                    Ty::Result { .. } => ("Result", vec!["ok", "err"]),
+                    _ => ("Option", vec!["some", "none"]),
+                };
+                let covered: Vec<String> = coverages
+                    .iter()
+                    .filter_map(|coverage| match coverage {
+                        Coverage::Variant(variant) => Some(variant.clone()),
+                        _ => None,
+                    })
+                    .collect();
+                let missing: Vec<String> = required
+                    .iter()
+                    .filter(|variant| !covered.iter().any(|name| name == **variant))
+                    .map(|variant| variant.to_string())
+                    .collect();
+                if !missing.is_empty() {
+                    self.emit_one(
+                        diag::C_NON_EXHAUSTIVE_MATCH,
+                        span,
+                        vec![format!(
+                            "arms covering every variant of {} ({})",
+                            label,
+                            required.join(", ")
+                        )],
+                        format!("missing variants: {}", missing.join(", ")),
+                        "match on a Result or Option must cover every variant or provide a catch-all wildcard",
+                        vec![],
+                    );
+                }
+            }
             Ty::Enum { name, .. } => {
                 let variants = self.enum_variants(name, span).unwrap_or_default();
                 let covered: Vec<&str> = coverages

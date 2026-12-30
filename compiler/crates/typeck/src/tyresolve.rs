@@ -258,6 +258,36 @@ impl Checker {
                         }
                     };
                 }
+                if name.name == "Result" || name.name == "Option" {
+                    let expected_arity = if name.name == "Result" { 2 } else { 1 };
+                    if args.len() != expected_arity {
+                        self.emit_one(
+                            C_ARITY_MISMATCH,
+                            span,
+                            vec![format!("{} type arguments", expected_arity)],
+                            format!("{} type arguments", args.len()),
+                            "Result takes two type arguments and Option takes one",
+                            vec![],
+                        );
+                        return Ty::Error;
+                    }
+                    let resolved: Vec<Ty> = args
+                        .iter()
+                        .map(|arg| self.resolve_type_inner(arg, genv))
+                        .collect();
+                    if self.type_halted || resolved.iter().any(|t| matches!(t, Ty::Error)) {
+                        return Ty::Error;
+                    }
+                    if name.name == "Result" {
+                        return Ty::Result {
+                            ok: Box::new(resolved[0].clone()),
+                            error: Box::new(resolved[1].clone()),
+                        };
+                    }
+                    return Ty::Option {
+                        element: Box::new(resolved[0].clone()),
+                    };
+                }
                 if args.is_empty() && (name.name == "Region" || name.name == "CancelToken") {
                     return Ty::Enum {
                         name: name.name.clone(),

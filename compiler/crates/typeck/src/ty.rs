@@ -33,6 +33,14 @@ pub enum Ty {
         params: Vec<Ty>,
         ret: Box<Ty>,
     },
+    /// Builtin expected-failure carriers (DR-LDS-O07).
+    Result {
+        ok: Box<Ty>,
+        error: Box<Ty>,
+    },
+    Option {
+        element: Box<Ty>,
+    },
     Param(String),
     Var(u32),
     /// Internal poison for values whose type was already reported as an error;
@@ -91,6 +99,10 @@ pub fn type_text(ty: &Ty) -> String {
             let rendered: Vec<String> = params.iter().map(type_text).collect();
             format!("fn ({}) -> {}", rendered.join(","), type_text(ret))
         }
+        Ty::Result { ok, error } => {
+            format!("Result<{},{}>", type_text(ok), type_text(error))
+        }
+        Ty::Option { element } => format!("Option<{}>", type_text(element)),
         Ty::Param(name) => name.clone(),
         Ty::Var(v) => format!("?v{}", v),
         Ty::Error => "<error>".to_string(),
@@ -109,6 +121,13 @@ pub(crate) fn subst(ty: &Ty, map: &[(String, Ty)]) -> Ty {
         Ty::Enum { name, args } => Ty::Enum {
             name: name.clone(),
             args: args.iter().map(|arg| subst(arg, map)).collect(),
+        },
+        Ty::Result { ok, error } => Ty::Result {
+            ok: Box::new(subst(ok, map)),
+            error: Box::new(subst(error, map)),
+        },
+        Ty::Option { element } => Ty::Option {
+            element: Box::new(subst(element, map)),
         },
         Ty::Record(fields) => Ty::Record(
             fields
@@ -143,6 +162,8 @@ pub(crate) fn contains_var(ty: &Ty) -> bool {
         Ty::Var(_) => true,
         Ty::Prim(_) | Ty::Param(_) | Ty::Error => false,
         Ty::Enum { args, .. } => args.iter().any(contains_var),
+        Ty::Result { ok, error } => contains_var(ok) || contains_var(error),
+        Ty::Option { element } => contains_var(element),
         Ty::Record(fields) => fields.iter().any(|(_, field_ty)| contains_var(field_ty)),
         Ty::Tuple(elems) => elems.iter().any(contains_var),
         Ty::Array(elem, _) | Ty::Slice(elem) | Ty::Linear(elem) | Ty::Atomic(elem) => {
@@ -150,6 +171,19 @@ pub(crate) fn contains_var(ty: &Ty) -> bool {
         }
         Ty::Borrow { target, .. } => contains_var(target),
         Ty::Fn { params, ret } => params.iter().any(contains_var) || contains_var(ret),
+    }
+}
+
+pub(crate) fn result_ty(ok: Ty, error: Ty) -> Ty {
+    Ty::Result {
+        ok: Box::new(ok),
+        error: Box::new(error),
+    }
+}
+
+pub(crate) fn option_ty(element: Ty) -> Ty {
+    Ty::Option {
+        element: Box::new(element),
     }
 }
 

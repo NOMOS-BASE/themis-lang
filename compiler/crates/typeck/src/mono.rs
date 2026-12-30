@@ -133,6 +133,10 @@ fn contains_any(ty: &Ty, include_param: bool) -> bool {
         Ty::Var(_) | Ty::Error => true,
         Ty::Prim(_) => false,
         Ty::Enum { args, .. } => args.iter().any(|arg| contains_any(arg, include_param)),
+        Ty::Result { ok, error } => {
+            contains_any(ok, include_param) || contains_any(error, include_param)
+        }
+        Ty::Option { element } => contains_any(element, include_param),
         Ty::Record(fields) => fields
             .iter()
             .any(|(_, field_ty)| contains_any(field_ty, include_param)),

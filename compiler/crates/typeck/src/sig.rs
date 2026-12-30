@@ -621,7 +621,16 @@ impl Checker {
                                         .iter()
                                         .zip(exp_params.iter())
                                         .all(|(a, b)| types_equal(a, b));
-                                let ret_ok = types_equal(ret, &exp_ret);
+                                // Stage B WP-09: the single conversion interface
+                                // `Convert` instantiates its target type per
+                                // relation impl (the impl return type is the
+                                // relation target), so its return is not fixed to
+                                // the trait placeholder; every other trait keeps
+                                // the exact return-signature rule.
+                                let conversion_interface = decl.trait_name.name == "Convert"
+                                    && sig.name == "convert_err"
+                                    && trait_def.generic_params.len() == 1;
+                                let ret_ok = types_equal(ret, &exp_ret) || conversion_interface;
                                 let effects_ok = Self::effects_equal(effects, &sig.effects);
                                 if !(params_ok && ret_ok && effects_ok) {
                                     let exp_param_text: Vec<String> =

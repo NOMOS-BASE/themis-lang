@@ -107,6 +107,10 @@ pub(crate) struct Checker {
     pub current_genv: Genv,
     pub typed_enabled: bool,
     pub typed: crate::typed::TypedState,
+    /// Stage B WP-09: declared conversion relations per module (resolved).
+    pub conversion_relations: Vec<crate::error_model::ConversionRelation>,
+    /// Effective module termination clause per module (`abort` default).
+    pub module_terminations: Vec<String>,
 }
 
 pub(crate) fn check_build_impl(
@@ -166,6 +170,10 @@ pub(crate) fn check_build_internal(
         checker.begin_module(index);
         checker.check_impls(&modules[index].1);
     }
+    for index in 0..count {
+        checker.begin_module(index);
+        checker.collect_conversion_relations(&modules[index].1);
+    }
     crate::coherence::check_static_coherence(
         &checker.impls,
         &mut checker.diags,
@@ -211,6 +219,16 @@ pub(crate) fn check_build_internal(
         let caps = crate::capability::check_module(&modules[index].1);
         checker.diags.extend(caps);
     }
+    // Stage B WP-09 (B8): panic classification, live-linear/capability panic
+    // rejection and module termination boundary coherence (`error` category).
+    for index in 0..count {
+        checker.begin_module(index);
+        let em = crate::error_model::analyze_module(&modules[index].1);
+        checker.diags.extend(em.diagnostics);
+    }
+    checker
+        .diags
+        .extend(crate::error_model::check_build_termination(&modules));
     let mut typed = if typed_enabled && count == 1 {
         Some(checker.build_typed_module(&modules[0].1, 0))
     } else {
@@ -293,6 +311,15 @@ impl Checker {
                     .collect()
             })
             .collect();
+        let module_terminations: Vec<String> = modules
+            .iter()
+            .map(|(_, module)| {
+                module
+                    .termination
+                    .map(|t| t.as_str().to_string())
+                    .unwrap_or_else(|| "abort".to_string())
+            })
+            .collect();
         Checker {
             ns,
             module_idx: 0,
@@ -316,6 +343,8 @@ impl Checker {
             current_genv: Genv::default(),
             typed_enabled,
             typed: crate::typed::TypedState::default(),
+            conversion_relations: Vec::new(),
+            module_terminations,
         }
     }
 

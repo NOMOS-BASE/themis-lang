@@ -37,6 +37,13 @@ impl Infer {
                 name: name.clone(),
                 args: args.iter().map(|arg| self.resolve(arg)).collect(),
             },
+            Ty::Result { ok, error } => Ty::Result {
+                ok: Box::new(self.resolve(ok)),
+                error: Box::new(self.resolve(error)),
+            },
+            Ty::Option { element } => Ty::Option {
+                element: Box::new(self.resolve(element)),
+            },
             Ty::Record(fields) => Ty::Record(
                 fields
                     .iter()
@@ -185,6 +192,11 @@ impl Infer {
                     Err(UnifyError::Mismatch)
                 }
             }
+            (Ty::Result { ok: ao, error: ae }, Ty::Result { ok: bo, error: be }) => {
+                self.unify(ao, bo)?;
+                self.unify(ae, be)
+            }
+            (Ty::Option { element: ae }, Ty::Option { element: be }) => self.unify(ae, be),
             _ => Err(UnifyError::Mismatch),
         }
     }
@@ -195,6 +207,8 @@ fn occurs_in(ty: &Ty, var: u32) -> bool {
         Ty::Var(x) => *x == var,
         Ty::Prim(_) | Ty::Param(_) | Ty::Error => false,
         Ty::Enum { args, .. } => args.iter().any(|arg| occurs_in(arg, var)),
+        Ty::Result { ok, error } => occurs_in(ok, var) || occurs_in(error, var),
+        Ty::Option { element } => occurs_in(element, var),
         Ty::Record(fields) => fields.iter().any(|(_, field_ty)| occurs_in(field_ty, var)),
         Ty::Tuple(elems) => elems.iter().any(|elem| occurs_in(elem, var)),
         Ty::Array(elem, _) | Ty::Slice(elem) | Ty::Linear(elem) | Ty::Atomic(elem) => {
@@ -257,6 +271,10 @@ pub(crate) fn types_equal(a: &Ty, b: &Ty) -> bool {
                 && ap.iter().zip(bp.iter()).all(|(x, y)| types_equal(x, y))
                 && types_equal(ar, br)
         }
+        (Ty::Result { ok: ao, error: ae }, Ty::Result { ok: bo, error: be }) => {
+            types_equal(ao, bo) && types_equal(ae, be)
+        }
+        (Ty::Option { element: ae }, Ty::Option { element: be }) => types_equal(ae, be),
         (Ty::Param(x), Ty::Param(y)) => x == y,
         (Ty::Var(x), Ty::Var(y)) => x == y,
         (Ty::Error, Ty::Error) => true,

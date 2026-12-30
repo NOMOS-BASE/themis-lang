@@ -69,6 +69,20 @@ pub(crate) const C_CAP_DERIVED_NON_ATTENUABLE: &str = "CAP-DERIVED-NON-ATTENUABL
 pub(crate) const C_CAP_SCOPE_ESCAPE: &str = "CAP-SCOPE-ESCAPE";
 pub(crate) const C_CAP_ANALYSIS_PARTIAL: &str = "CAP-ANALYSIS-PARTIAL";
 pub(crate) const C_EFX_ANALYSIS_PARTIAL: &str = "EFX-ANALYSIS-PARTIAL";
+/// Stage B WP-09 error-model codes (registry 0.0.4, category `error`).
+pub(crate) const C_ERR_PROPAGATE_OPERAND: &str = "ERR-PROPAGATE-OPERAND";
+pub(crate) const C_ERR_PROPAGATE_RETURN_MISMATCH: &str = "ERR-PROPAGATE-RETURN-MISMATCH";
+pub(crate) const C_ERR_CONVERSION_MISSING: &str = "ERR-CONVERSION-MISSING";
+pub(crate) const C_ERR_CONVERSION_AMBIGUOUS: &str = "ERR-CONVERSION-AMBIGUOUS";
+pub(crate) const C_ERR_CONVERSION_BLANKET: &str = "ERR-CONVERSION-BLANKET";
+pub(crate) const C_ERR_CONVERSION_CHAIN: &str = "ERR-CONVERSION-CHAIN";
+pub(crate) const C_ERR_CONVERSION_NOT_FAILURE_PATH: &str = "ERR-CONVERSION-NOT-FAILURE-PATH";
+pub(crate) const C_ERR_PANIC_LIVE_LINEAR: &str = "ERR-PANIC-LIVE-LINEAR";
+pub(crate) const C_ERR_PANIC_LIVE_CAPABILITY: &str = "ERR-PANIC-LIVE-CAPABILITY";
+pub(crate) const C_ERR_PANIC_BOUNDARY_MIX: &str = "ERR-PANIC-BOUNDARY-MIX";
+pub(crate) const C_ERR_PANIC_IMPLICIT_UNWIND: &str = "ERR-PANIC-IMPLICIT-UNWIND";
+pub(crate) const C_ERR_RUNTIME_CHECK_UNATTRIBUTED: &str = "ERR-RUNTIME-CHECK-UNATTRIBUTED";
+pub(crate) const CAT_ERROR: &str = "error";
 pub(crate) const CAT_CAPABILITY: &str = "capability";
 pub(crate) const CAT_EFFECT: &str = "effect";
 

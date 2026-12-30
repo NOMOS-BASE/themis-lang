@@ -17,6 +17,7 @@ mod concurrency;
 mod consteval;
 mod diag;
 mod effects;
+mod error_model;
 mod expr;
 mod infer;
 mod json;
@@ -38,6 +39,8 @@ mod tests;
 mod tests_b6;
 #[cfg(test)]
 mod tests_b7;
+#[cfg(test)]
+mod tests_b8;
 #[cfg(test)]
 mod tests_budget;
 #[cfg(test)]
@@ -62,12 +65,13 @@ pub use themis_parser::{rendered_text, Diagnostic};
 pub use ty::{type_text, Prim, Ty};
 pub use typed::{
     check_module_typed, TypedArm, TypedAttenuation, TypedBindingKind, TypedCallTarget,
-    TypedCapabilityDecl, TypedCapabilityGrant, TypedCapabilityValue, TypedCheck, TypedCoverage,
-    TypedDeclaration, TypedDeclarationKind, TypedExpr, TypedExprKind, TypedFieldInit,
-    TypedFieldPattern, TypedFnBody, TypedFunction, TypedGenericParam, TypedIdentTarget,
-    TypedModule, TypedParam, TypedPattern, TypedPatternKind, TypedPlace, TypedPlaceBinding,
-    TypedPlaceStep, TypedStmt, TypedStmtKind, TypedTimeoutClause, TypedTraitMethod,
-    TypedTypeInstantiation,
+    TypedCapabilityDecl, TypedCapabilityGrant, TypedCapabilityValue, TypedCarrierConstructor,
+    TypedCheck, TypedConversion, TypedConversionRelation, TypedCoverage, TypedDeclaration,
+    TypedDeclarationKind, TypedErrorPathCoverage, TypedExpr, TypedExprExt, TypedExprKind,
+    TypedFailurePath, TypedFieldInit, TypedFieldPattern, TypedFnBody, TypedFunction,
+    TypedGenericParam, TypedIdentTarget, TypedModule, TypedPanicSite, TypedParam, TypedPattern,
+    TypedPatternKind, TypedPlace, TypedPlaceBinding, TypedPlaceStep, TypedPropagation, TypedStmt,
+    TypedStmtKind, TypedTimeoutClause, TypedTraitMethod, TypedTypeInstantiation,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

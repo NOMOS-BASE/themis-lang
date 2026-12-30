@@ -69,6 +69,8 @@ pub(crate) fn contains_error(ty: &Ty) -> bool {
         Ty::Error => true,
         Ty::Prim(_) | Ty::Param(_) | Ty::Var(_) => false,
         Ty::Enum { args, .. } => args.iter().any(contains_error),
+        Ty::Result { ok, error } => contains_error(ok) || contains_error(error),
+        Ty::Option { element } => contains_error(element),
         Ty::Record(fields) => fields.iter().any(|(_, field_ty)| contains_error(field_ty)),
         Ty::Tuple(elems) => elems.iter().any(contains_error),
         Ty::Array(elem, _) | Ty::Slice(elem) | Ty::Linear(elem) | Ty::Atomic(elem) => {
@@ -86,6 +88,8 @@ pub(crate) fn contains_unresolved(ty: &Ty) -> bool {
         Ty::Error | Ty::Param(_) | Ty::Var(_) => true,
         Ty::Prim(_) => false,
         Ty::Enum { args, .. } => args.iter().any(contains_unresolved),
+        Ty::Result { ok, error } => contains_unresolved(ok) || contains_unresolved(error),
+        Ty::Option { element } => contains_unresolved(element),
         Ty::Record(fields) => fields
             .iter()
             .any(|(_, field_ty)| contains_unresolved(field_ty)),
@@ -174,6 +178,13 @@ impl HeadUnifier {
                 name: name.clone(),
                 args: args.iter().map(|arg| self.map_side(arg, is_a)).collect(),
             },
+            Ty::Result { ok, error } => Ty::Result {
+                ok: Box::new(self.map_side(ok, is_a)),
+                error: Box::new(self.map_side(error, is_a)),
+            },
+            Ty::Option { element } => Ty::Option {
+                element: Box::new(self.map_side(element, is_a)),
+            },
             Ty::Record(fields) => Ty::Record(
                 fields
                     .iter()
@@ -211,6 +222,13 @@ impl HeadUnifier {
             Ty::Enum { name, args } => Ty::Enum {
                 name: name.clone(),
                 args: args.iter().map(|arg| self.resolve(arg)).collect(),
+            },
+            Ty::Result { ok, error } => Ty::Result {
+                ok: Box::new(self.resolve(ok)),
+                error: Box::new(self.resolve(error)),
+            },
+            Ty::Option { element } => Ty::Option {
+                element: Box::new(self.resolve(element)),
             },
             Ty::Record(fields) => Ty::Record(
                 fields
@@ -358,6 +376,10 @@ impl HeadUnifier {
                 self.unify(ar, br)
             }
             (Ty::Param(x), Ty::Param(y)) => x == y,
+            (Ty::Result { ok: ao, error: ae }, Ty::Result { ok: bo, error: be }) => {
+                self.unify(ao, bo) && self.unify(ae, be)
+            }
+            (Ty::Option { element: ae }, Ty::Option { element: be }) => self.unify(ae, be),
             _ => false,
         }
     }
@@ -368,6 +390,8 @@ fn occurs_in(ty: &Ty, var: u32) -> bool {
         Ty::Var(x) => *x == var,
         Ty::Prim(_) | Ty::Param(_) | Ty::Error => false,
         Ty::Enum { args, .. } => args.iter().any(|arg| occurs_in(arg, var)),
+        Ty::Result { ok, error } => occurs_in(ok, var) || occurs_in(error, var),
+        Ty::Option { element } => occurs_in(element, var),
         Ty::Record(fields) => fields.iter().any(|(_, field_ty)| occurs_in(field_ty, var)),
         Ty::Tuple(elems) => elems.iter().any(|elem| occurs_in(elem, var)),
         Ty::Array(elem, _) | Ty::Slice(elem) | Ty::Linear(elem) | Ty::Atomic(elem) => {
