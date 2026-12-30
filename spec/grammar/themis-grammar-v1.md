@@ -1,11 +1,11 @@
 # Themis V1 Grammar Artifact
 
 **Document ID:** THEMIS-GRAMMAR-001  
-**Version:** 0.0.28  
-**Release set:** 0.0.28  
+**Version:** 0.0.29  
+**Release set:** 0.0.29  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 30 December 2026  
-**Language version:** Themis V1 supported subset, release set 0.0.28 (provisional Stage 0 syntax-only selection)  
+**Language version:** Themis V1 supported subset, release set 0.0.29 (provisional Stage 0 syntax-only selection)  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.2; §3.4](../language/themis-language-design-spec.md))  
 **Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md); identifier naming policy [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md); string literal escape form [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)
 
@@ -35,7 +35,7 @@ incomplete syntax or probabilistic context.
 
 - **Language version covered:** the Themis V1 supported subset fixed by
   [DR-LDS-O14](../../docs/decisions/DR-LDS-O14.md), as specified by
-  [THEMIS-LANG-LDS-001](../language/themis-language-design-spec.md), at release set 0.0.28.
+  [THEMIS-LANG-LDS-001](../language/themis-language-design-spec.md), at release set 0.0.29.
 - **Selection status:** provisional Stage 0 selection. The Stage 0 experiment measured
   syntax-surface metrics only; final grammar selection carries to the semantic verification
   obligation under decision O-15 (Stage D). A change to the selected grammar opens a new
@@ -128,6 +128,8 @@ implemented in Stage A and are not part of this publication.
 
 ## 7. Changes in this version
 
+Version 0.0.29 publishes no grammar change: the version header and release-set lines are aligned to the 0.0.29 release set and the TIR schema companion artifact is republished under `spec/tir/` at schema version 0.0.4 and canonical form version 0.0.4 (THEMIS-TIR-SCHEMA-001, records DR-ARCH-D01 and DR-ARCH-D10). No grammar production, terminal, keyword, punctuation token, canonical rule or conformance suite changed.
+
 Version 0.0.28 publishes no grammar change: the version header and release-set lines are aligned to the 0.0.28 release set and the TIR schema companion artifact is republished under `spec/tir/` at schema version 0.0.3 and canonical form version 0.0.3 (THEMIS-TIR-SCHEMA-001, records DR-ARCH-D01 and DR-ARCH-D10). No grammar production, terminal, keyword, punctuation token, canonical rule or conformance suite changed.
 
 Version 0.0.27 publishes no grammar change: the version header and release-set lines are aligned to the 0.0.27 release set and the TIR schema companion artifact is published under `spec/tir/` at schema version 0.0.2 and canonical form version 0.0.2 (THEMIS-TIR-SCHEMA-001, records DR-ARCH-D01 and DR-ARCH-D10). No grammar production, terminal, keyword, punctuation token, canonical rule or conformance suite changed.
@@ -174,3 +176,4 @@ Version 0.0.22 publishes the initial V1 grammar artifact for candidate C2
 | 0.0.26 | 30 December 2026 | Version header and release-set lines aligned to the 0.0.26 release set; no grammar production, terminal, keyword, punctuation token or canonical rule changed (diagnostics schema and code registry companion artifact published under `spec/diagnostics/`, THEMIS-DIAG-REG-001 version 0.0.1, record DR-LDS-D12). | THEMIS-GRAMMAR-001 |
 | 0.0.27 | 30 December 2026 | Version header and release-set lines aligned to the 0.0.27 release set; no grammar production, terminal, keyword, punctuation token or canonical rule changed (TIR schema companion artifact published at schema version 0.0.2 and canonical form version 0.0.2 under `spec/tir/`, THEMIS-TIR-SCHEMA-001). | THEMIS-GRAMMAR-001 |
 | 0.0.28 | 30 December 2026 | Version header and release-set lines aligned to the 0.0.28 release set; no grammar production, terminal, keyword, punctuation token or canonical rule changed (TIR schema companion artifact republished at schema version 0.0.3 and canonical form version 0.0.3 under `spec/tir/`, THEMIS-TIR-SCHEMA-001). | THEMIS-GRAMMAR-001 |
+| 0.0.29 | 30 December 2026 | Version header and release-set lines aligned to the 0.0.29 release set; no grammar production, terminal, keyword, punctuation token or canonical rule changed (TIR schema companion artifact republished at schema version 0.0.4 and canonical form version 0.0.4 under `spec/tir/`, THEMIS-TIR-SCHEMA-001). | THEMIS-GRAMMAR-001 |

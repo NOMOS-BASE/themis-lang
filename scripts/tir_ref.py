@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference canonicalizer and TIR hash tool for the TIR schema v0.0.3.
+"""Reference canonicalizer and TIR hash tool for the TIR schema v0.0.4.
 
 The tool is part of the TIR schema companion artifact
 THEMIS-TIR-SCHEMA-001 (spec/tir/themis-tir-schema.md). It uses the Python
@@ -10,7 +10,7 @@ standard library only and implements:
     (preferred serialization, definite lengths, bytewise lexicographic
     map key ordering, duplicate keys rejected at decode);
   * the tir_hash input formula of DR-ARCH-D01;
-  * the closed-world structural validation of schema v0.0.3 mirrored by
+  * the closed-world structural validation of schema v0.0.4 mirrored by
     spec/tir/themis-tir-schema.schema.json, including types, declarations,
     metadata (compile-time budgets and monomorphization caps), the closed
     instruction set, the switch terminator with record patterns, nested
@@ -33,8 +33,8 @@ import os
 import re
 import sys
 
-TIR_SCHEMA_VERSION = "0.0.3"
-CANONICAL_FORM_VERSION = "0.0.3"
+TIR_SCHEMA_VERSION = "0.0.4"
+CANONICAL_FORM_VERSION = "0.0.4"
 DEFAULT_HASH_ALGORITHM = "sha-256"
 ALLOWED_HASH_ALGORITHMS = ("sha-256", "blake3")
 DOMAIN_TAG = b"themis-tir-hash-v0"
@@ -90,6 +90,7 @@ CAP_KINDS = (
     "build_time_seconds",
 )
 TIERS = frozenset({"seq", "relaxed"})
+ARGUMENT_MODIFIERS = frozenset({"move", "allocator", "grant"})
 PATTERN_KINDS = frozenset({"variant", "int", "text", "bool", "wildcard", "ident", "record"})
 NESTED_PATTERN_KINDS = frozenset(
     {"wildcard", "ident", "int", "text", "bool", "variant", "record"}
@@ -150,7 +151,7 @@ class CanonicalizationError(Exception):
 
 
 class ValidationError(Exception):
-    """A document violates the closed-world schema of v0.0.3."""
+    """A document violates the closed-world schema of v0.0.4."""
 
 
 class CborError(Exception):
@@ -678,7 +679,7 @@ def _signatures_equal(a, b) -> bool:
 
 
 def validate_pattern(pattern, expected_type, path, errors, records, enums_by_name):
-    """Validate a nested switch sub-pattern object of schema v0.0.3.
+    """Validate a nested switch sub-pattern object of schema v0.0.4.
 
     Returns True when the pattern is irrefutable, False when it is refutable
     and None when it is structurally invalid.
@@ -1005,6 +1006,38 @@ def _signature_types(value, path, errors, records=None):
     return (params, result)
 
 
+def _trait_signature(value, path, errors, records=None):
+    """Validate a trait method signature whose params are {name, type} objects.
+
+    Returns (params list, result) or None. Trait method parameter names are
+    required identifiers that are unique within the method (TIR-N21, TIR-N24).
+    """
+    if not _check_keys(value, ("params", "result"), path, errors):
+        return None
+    params = value["params"]
+    if not isinstance(params, list):
+        errors.append("%s.params: expected array" % path)
+        return None
+    names = set()
+    for index, param in enumerate(params):
+        ppath = "%s.params[%d]" % (path, index)
+        if not _check_keys(param, ("name", "type"), ppath, errors):
+            continue
+        if not _is_ident(param["name"]):
+            errors.append("%s.name: expected identifier" % ppath)
+        elif param["name"] in names:
+            errors.append(
+                "%s.name: duplicate trait method parameter name %s" % (ppath, param["name"])
+            )
+        else:
+            names.add(param["name"])
+        validate_type(param["type"], ppath + ".type", errors, records)
+    result = validate_type(value["result"], path + ".result", errors, records)
+    if result is None:
+        return None
+    return (params, result)
+
+
 def _const_value(value, type_value, path, errors):
     if not isinstance(type_value, dict):
         return
@@ -1213,6 +1246,7 @@ def validate_document(document) -> list:
     traits_by_name = {}
     capabilities_by_name = {}
     fn_decl_function_ids = {}
+    impl_generic_params = {}
     if not isinstance(declarations, list):
         errors.append("document.module.declarations: expected array")
         declarations = []
@@ -1306,7 +1340,7 @@ def validate_document(document) -> list:
                         errors.append("%s.name: duplicate method name" % mpath)
                     else:
                         names.add(method["name"])
-                    _signature_types(
+                    _trait_signature(
                         method["signature"], mpath + ".signature", errors, records_by_name
                     )
                     _effects(method["effects"], mpath + ".effects", errors)
@@ -1316,7 +1350,9 @@ def validate_document(document) -> list:
             keys = decl_common + ("generic_params", "trait_name", "for_type", "methods")
             if not _check_keys(decl, keys, path, errors):
                 continue
-            _generic_params(decl["generic_params"], path + ".generic_params", errors)
+            impl_param_names = _generic_params(
+                decl["generic_params"], path + ".generic_params", errors
+            )
             if not _is_ident(decl["trait_name"]):
                 errors.append("%s.trait_name: expected identifier" % path)
             validate_type(decl["for_type"], path + ".for_type", errors, records_by_name)
@@ -1330,6 +1366,19 @@ def validate_document(document) -> list:
                         errors.append("%s: expected f<digits>" % mpath)
                     elif method_id not in headers:
                         errors.append("%s: unresolved function %s" % (mpath, method_id))
+                    else:
+                        scope = impl_generic_params.setdefault(method_id, [])
+                        for param_name in impl_param_names:
+                            if param_name not in scope:
+                                scope.append(param_name)
+                        header = headers[method_id]
+                        for own in header["generic_params"]:
+                            if own in impl_param_names:
+                                errors.append(
+                                    "%s: duplicate generic parameter %s: function %s also "
+                                    "declares it as its own generic parameter"
+                                    % (mpath, own, method_id)
+                                )
         elif kind == "capability":
             if _check_keys(decl, decl_common, path, errors):
                 if isinstance(name, str) and name and name not in capabilities_by_name:
@@ -1525,6 +1574,7 @@ def validate_document(document) -> list:
         "records_by_name": records_by_name,
         "specializations": specialization_map,
         "exports_by_name": exports_by_name,
+        "impl_generic_params": impl_generic_params,
     }
     for function in functions:
         if isinstance(function, dict) and isinstance(function.get("id"), str):
@@ -1570,6 +1620,9 @@ def _validate_function(function, context, errors):
     _coverage(function["coverage"], path + ".coverage", errors)
     signature = header["signature"]
     generic_param_names = set(header["generic_params"])
+    generic_param_names |= set(
+        context.get("impl_generic_params", {}).get(function_id, [])
+    )
     records = context.get("records_by_name", {})
 
     value_types = {}
@@ -1583,7 +1636,9 @@ def _validate_function(function, context, errors):
     argument_names = set()
     for arg_index, argument in enumerate(arguments):
         arg_path = "%s.arguments[%d]" % (path, arg_index)
-        if not _check_keys(argument, ("id", "name", "type"), arg_path, errors):
+        if not _check_optional_keys(
+            argument, ("id", "name", "type"), ("modifier",), arg_path, errors
+        ):
             arg_types.append(None)
             continue
         value_id = argument["id"]
@@ -1594,6 +1649,11 @@ def _validate_function(function, context, errors):
             errors.append("%s.name: duplicate argument name %s" % (arg_path, arg_name))
         else:
             argument_names.add(arg_name)
+        if "modifier" in argument and argument["modifier"] not in ARGUMENT_MODIFIERS:
+            errors.append(
+                "%s.modifier: value %r is not in the closed set"
+                % (arg_path, argument["modifier"])
+            )
         t = validate_type(argument["type"], arg_path + ".type", errors, records)
         arg_types.append(t)
         if not isinstance(value_id, str) or not VALUE_ID_RE.match(value_id):
@@ -2996,8 +3056,8 @@ def run_self_test() -> int:
     preimage = tir_hash_preimage(sample)
     manual = (
         b"themis-tir-hash-v0"
-        + b"\x00\x00\x00\x050.0.3"
-        + b"\x00\x00\x00\x050.0.3"
+        + b"\x00\x00\x00\x050.0.4"
+        + b"\x00\x00\x00\x050.0.4"
         + b"\x00\x00\x00\x11fixture:self-test"
         + cbor_encode(sample)
     )
@@ -3413,6 +3473,125 @@ def run_self_test() -> int:
         "validate-record-pattern-refutable-with-default",
         validate_document(record_pattern_doc(refutable_fields, with_default=True)) == [],
     )
+
+    # Case 5c: schema 0.0.4 additions - trait method parameter names,
+    # argument modifiers and impl method generic parameter scope.
+    def trait_impl_doc():
+        d = _sample_document()
+        t = _sample_types()
+        d["module"]["declarations"] = [
+            {
+                "kind": "trait",
+                "symbol_id": "sym.trait.stamp",
+                "name": "stamp",
+                "generic_params": [{"name": "t"}],
+                "methods": [
+                    {
+                        "name": "stamp",
+                        "signature": {
+                            "params": [
+                                {"name": "item", "type": {"kind": "param", "name": "t"}}
+                            ],
+                            "result": t["text"],
+                        },
+                        "effects": [],
+                    }
+                ],
+            },
+            {
+                "kind": "impl",
+                "symbol_id": "sym.impl.stamp_t",
+                "name": "stamp_t",
+                "generic_params": [{"name": "t"}],
+                "trait_name": "stamp",
+                "for_type": {"kind": "param", "name": "t"},
+                "methods": ["f0"],
+            },
+            {
+                "kind": "fn",
+                "symbol_id": "sym.self.main",
+                "name": "stamp",
+                "function_id": "f0",
+            },
+        ]
+        fn = d["module"]["functions"][0]
+        fn["display_name"] = "stamp"
+        fn["signature"] = {
+            "params": [{"kind": "param", "name": "t"}],
+            "result": t["text"],
+        }
+        fn["arguments"] = [
+            {"id": "v0", "name": "item", "type": {"kind": "param", "name": "t"}}
+        ]
+        fn["regions"][0]["blocks"][0]["instructions"] = [
+            {"kind": "const", "id": "v1", "type": t["text"], "value": "stamped"}
+        ]
+        return d
+
+    expect("validate-trait-signature-named-param", validate_document(trait_impl_doc()) == [])
+
+    def trait_sig_missing_name():
+        d = trait_impl_doc()
+        del d["module"]["declarations"][0]["methods"][0]["signature"]["params"][0]["name"]
+        return validate_document(d)
+
+    expect("validate-trait-signature-param-name-required", bool(trait_sig_missing_name()))
+
+    def trait_sig_duplicate_name():
+        d = trait_impl_doc()
+        params = d["module"]["declarations"][0]["methods"][0]["signature"]["params"]
+        params.append({"name": "item", "type": {"kind": "param", "name": "t"}})
+        return validate_document(d)
+
+    expect("validate-trait-signature-param-name-unique", bool(trait_sig_duplicate_name()))
+
+    for modifier in ("move", "allocator", "grant"):
+        mutation(
+            "validate-argument-modifier-%s" % modifier,
+            lambda d, m=modifier: d["module"]["functions"][0]["arguments"][0].__setitem__(
+                "modifier", m
+            ),
+            expect_rejected=False,
+        )
+    mutation(
+        "validate-argument-modifier-closed-set",
+        lambda d: d["module"]["functions"][0]["arguments"][0].__setitem__("modifier", "borrow"),
+    )
+
+    def impl_own_generic_doc():
+        d = trait_impl_doc()
+        fn = d["module"]["functions"][0]
+        fn["generic_params"] = [{"name": "u"}]
+        fn["signature"]["params"].append({"kind": "param", "name": "u"})
+        fn["arguments"].append({"id": "v6", "name": "extra", "type": {"kind": "param", "name": "u"}})
+        fn["regions"][0]["blocks"][0]["terminator"] = {"kind": "return", "value": "v1"}
+        return d
+
+    expect(
+        "validate-impl-method-own-generic-param-distinct",
+        validate_document(impl_own_generic_doc()) == [],
+    )
+
+    def impl_duplicate_generic_param():
+        d = impl_own_generic_doc()
+        fn = d["module"]["functions"][0]
+        fn["generic_params"] = [{"name": "t"}]
+        fn["signature"]["params"] = [{"kind": "param", "name": "t"}]
+        fn["arguments"] = [
+            {"id": "v0", "name": "item", "type": {"kind": "param", "name": "t"}}
+        ]
+        return validate_document(d)
+
+    expect("validate-impl-method-generic-param-duplicate", bool(impl_duplicate_generic_param()))
+
+    def impl_scope_not_leaked():
+        d = trait_impl_doc()
+        d["module"]["declarations"] = [
+            decl for decl in d["module"]["declarations"] if decl["kind"] != "impl"
+        ]
+        return validate_document(d)
+
+    expect("validate-impl-method-generic-scope-not-leaked", bool(impl_scope_not_leaked()))
 
     # Case 6: type substitution and specialization identity rendering.
     t = _sample_types()

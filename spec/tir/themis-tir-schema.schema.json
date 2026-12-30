@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:themis:tir-schema:0.0.3",
-  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.3",
-  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (schema_version 0.0.3, canonical_form_version 0.0.3). Every object rejects unknown fields. The model has 17 type kinds, 22 instruction kinds, 7 switch pattern kinds, 5 terminator kinds, 5 region kinds, 8 declaration kinds and 3 export kinds. Record type aliases carry optional name and args; function arguments carry required source argument names; variant_payload carries an optional payload binder name; switch record patterns are recursive and scrutinee_field reads a record field path. Float values are canonical decimal strings, never JSON numbers. The review projection is formatted with RFC 8785 JCS and is never hashed; the hashed form is deterministic CBOR under RFC 8949 section 4.2.1.",
+  "$id": "urn:themis:tir-schema:0.0.4",
+  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.4",
+  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (schema_version 0.0.4, canonical_form_version 0.0.4). Every object rejects unknown fields. The model has 17 type kinds, 22 instruction kinds, 7 switch pattern kinds, 5 terminator kinds, 5 region kinds, 8 declaration kinds and 3 export kinds. Record type aliases carry optional name and args; function arguments carry required source argument names and an optional modifier from move, allocator and grant; trait method signatures carry named parameters (name and type); impl methods share the impl generic parameter scope without redeclaring it; variant_payload carries an optional payload binder name; switch record patterns are recursive and scrutinee_field reads a record field path. Float values are canonical decimal strings, never JSON numbers. The review projection is formatted with RFC 8785 JCS and is never hashed; the hashed form is deterministic CBOR under RFC 8949 section 4.2.1.",
   "type": "object",
   "required": [
     "tir_schema_version",
@@ -13,10 +13,10 @@
   "additionalProperties": false,
   "properties": {
     "tir_schema_version": {
-      "const": "0.0.3"
+      "const": "0.0.4"
     },
     "canonical_form_version": {
-      "const": "0.0.3"
+      "const": "0.0.4"
     },
     "source_revision": {
       "$ref": "#/$defs/non_empty_string"
@@ -495,6 +495,39 @@
         }
       }
     },
+    "trait_signature": {
+      "type": "object",
+      "required": [
+        "params",
+        "result"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "params": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "type"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/ident"
+              },
+              "type": {
+                "$ref": "#/$defs/type"
+              }
+            }
+          }
+        },
+        "result": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "Trait method signature; each parameter carries the required source parameter name and its type, and names are unique within the method."
+    },
     "argument": {
       "type": "object",
       "required": [
@@ -512,9 +545,16 @@
         },
         "type": {
           "$ref": "#/$defs/type"
+        },
+        "modifier": {
+          "enum": [
+            "move",
+            "allocator",
+            "grant"
+          ]
         }
       },
-      "$comment": "Entry SSA argument with its source parameter name; names are unique within the arguments array."
+      "$comment": "Entry SSA argument with its source parameter name; names are unique within the arguments array. The optional modifier is a closed set value: absent for a plain parameter."
     },
     "const_value": {
       "description": "Const literal value typed by the sibling type: i64 integer, bool, null for unit, canonical decimal string for f64 (never a JSON number), text string, or lowercase hex string for bytes.",
@@ -2344,7 +2384,7 @@
                 "$ref": "#/$defs/ident"
               },
               "signature": {
-                "$ref": "#/$defs/signature"
+                "$ref": "#/$defs/trait_signature"
               },
               "effects": {
                 "type": "array",
@@ -2712,7 +2752,7 @@
       "additionalProperties": false,
       "properties": {
         "schema_version": {
-          "const": "0.0.3"
+          "const": "0.0.4"
         },
         "exports": {
           "type": "array",
