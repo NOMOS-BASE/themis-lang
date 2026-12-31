@@ -1,0 +1,9 @@
+export version 1 fn fixture_check (grant c: capability process_control_cap) -> Int effects process_control do
+  let r1: Result <Int, Text> = process_identity(5)
+  let e1: Bool = match r1 { ok(_) -> false, err(m) -> m eq "STD-E-OS-04" }
+  let r2: Result <Unit, Text> = process_terminate(1, 15)
+  let e2: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-OS-04" }
+  let r3: Result <Unit, Text> = process_terminate(0, 9)
+  let e3: Bool = match r3 { ok(_) -> false, err(m) -> m eq "STD-E-OS-04" }
+  ret if e1 and e2 and e3 then 804 else 1
+end

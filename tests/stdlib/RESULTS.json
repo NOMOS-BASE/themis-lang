@@ -208,13 +208,13 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 110,
-  "fixtures_total": 110,
-  "fixtures_run": 110,
-  "fixtures_passed": 110,
+  "fixtures_found": 123,
+  "fixtures_total": 123,
+  "fixtures_run": 123,
+  "fixtures_passed": 123,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 110,
+  "expected_files": 123,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
@@ -1433,6 +1433,149 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.os.process/positive/args_env_identity",
+      "conformance_id": "STD-OS-01",
+      "module_id": "std.os.process",
+      "kind": "positive",
+      "case": "args_env_identity",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.process/negative/arg_out_of_range",
+      "conformance_id": "STD-OS-02",
+      "module_id": "std.os.process",
+      "kind": "negative",
+      "case": "arg_out_of_range",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.process/negative/env_absent",
+      "conformance_id": "STD-OS-02",
+      "module_id": "std.os.process",
+      "kind": "negative",
+      "case": "env_absent",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.process/negative/env_name_invalid",
+      "conformance_id": "STD-OS-02",
+      "module_id": "std.os.process",
+      "kind": "negative",
+      "case": "env_name_invalid",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.process/negative/op_unavailable",
+      "conformance_id": "STD-OS-02",
+      "module_id": "std.os.process",
+      "kind": "negative",
+      "case": "op_unavailable",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.process/capability/derived_process_control",
+      "conformance_id": "STD-OS-03",
+      "module_id": "std.os.process",
+      "kind": "capability",
+      "case": "derived_process_control",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.process/capability/grant_without_audit",
+      "conformance_id": "STD-OS-03",
+      "module_id": "std.os.process",
+      "kind": "capability",
+      "case": "grant_without_audit",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.process/capability/no_capability_absent",
+      "conformance_id": "STD-OS-03",
+      "module_id": "std.os.process",
+      "kind": "capability",
+      "case": "no_capability_absent",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.process/reloadable/load_01",
+      "conformance_id": "STD-OS-04",
+      "module_id": "std.os.process",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.process/reloadable/load_02",
+      "conformance_id": "STD-OS-04",
+      "module_id": "std.os.process",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.process/reloadable/load_03",
+      "conformance_id": "STD-OS-04",
+      "module_id": "std.os.process",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.process/reloadable/load_04",
+      "conformance_id": "STD-OS-04",
+      "module_id": "std.os.process",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.process/reloadable/load_05",
+      "conformance_id": "STD-OS-04",
+      "module_id": "std.os.process",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -1605,12 +1748,18 @@
       ]
     },
     "std.os.process": {
-      "positive": 0,
-      "negative": 0,
-      "capability": 0,
+      "positive": 1,
+      "negative": 4,
+      "capability": 3,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.os.system": {
       "positive": 0,
@@ -1726,7 +1875,6 @@
     }
   },
   "missing_modules": [
-    "std.os.process",
     "std.os.system",
     "std.crypto.digest",
     "std.crypto.random",
@@ -1743,9 +1891,6 @@
     "std.agent.policy"
   ],
   "missing_conformance_ids": [
-    "STD-OS-01",
-    "STD-OS-02",
-    "STD-OS-03",
     "STD-OS-04",
     "STD-CRY-01",
     "STD-CRY-02",
@@ -1781,6 +1926,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "8b6ded13c8063d22bff5e33cc544cc1dc77b095b",
+  "commit": "4e87e7a7e3e2b0b8eff056bc60ecedf623da7957",
   "date": "2026-12-31"
 }

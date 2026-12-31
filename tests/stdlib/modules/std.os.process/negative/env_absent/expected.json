@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.os.process/negative/env_absent",
+  "module_id": "std.os.process",
+  "kind": "negative",
+  "conformance_id": "STD-OS-02",
+  "phase": "build",
+  "description": "An environment query for an unset variable returns STD-E-OS-01.",
+  "source": {
+    "module_source": "std/os/process.themis",
+    "driver": "tests/stdlib/modules/std.os.process/negative/env_absent/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eos_x2eprocess__fixture_x5fcheck",
+        "exercises": [
+          "process_env"
+        ],
+        "arguments": [],
+        "expected_result": 801,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-OS-01"
+  }
+}

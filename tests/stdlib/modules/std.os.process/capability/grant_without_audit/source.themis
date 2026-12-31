@@ -1,0 +1,11 @@
+module os_process_audit id "std.os.process" generation 1 aliasing tree_borrows do
+  export version 1 capability process_control_cap process_control
+  grant process_control_cap at boundary main
+  export version 1 fn fixture_check (grant c: capability process_control_cap) -> Int effects process_control do
+    let r: Int = rt_process_arg_count_raw()
+    ret r
+  end
+  export version 1 fn rt_process_arg_count_raw (grant cap: capability process_control_cap) -> Int effects process_control do
+    ret 0
+  end
+end

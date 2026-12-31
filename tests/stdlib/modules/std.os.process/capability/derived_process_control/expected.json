@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.os.process/capability/derived_process_control",
+  "module_id": "std.os.process",
+  "kind": "capability",
+  "conformance_id": "STD-OS-03",
+  "phase": "check",
+  "description": "An attenuation of a process_control non-attenuable root grant is rejected by themis-check with CAP-DERIVED-NON-ATTENUABLE.",
+  "source": {
+    "standalone_source": "tests/stdlib/modules/std.os.process/capability/derived_process_control/source.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "CAP-DERIVED-NON-ATTENUABLE",
+    "exit_status_nonzero": true
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.os.process/capability/grant_without_audit",
+  "module_id": "std.os.process",
+  "kind": "capability",
+  "conformance_id": "STD-OS-03",
+  "phase": "check",
+  "description": "A process_control root grant without the audit marker is rejected by themis-check with SYN-MISSING-AUDIT-MARKER.",
+  "source": {
+    "standalone_source": "tests/stdlib/modules/std.os.process/capability/grant_without_audit/source.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "SYN-MISSING-AUDIT-MARKER",
+    "exit_status_nonzero": true
+  }
+}

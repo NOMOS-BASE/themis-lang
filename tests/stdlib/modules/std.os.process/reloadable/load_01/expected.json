@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.os.process/reloadable/load_01",
+  "module_id": "std.os.process",
+  "kind": "reloadable",
+  "conformance_id": "STD-OS-04",
+  "phase": "run",
+  "case": "load_01",
+  "description": "LOAD-01: metadata exports of std.os.process match the descriptor order and the runtime module_meta round trip succeeds.",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.os.process",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "process_control_cap",
+          "native_symbol": "",
+          "visibility": "none"
+        },
+        {
+          "export_name": "rt_process_arg_count_raw",
+          "native_symbol": "themis_std_x2eos_x2eprocess__rt_x5fprocess_x5farg_x5fcount_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_process_args_raw",
+          "native_symbol": "themis_std_x2eos_x2eprocess__rt_x5fprocess_x5fargs_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_process_env_raw",
+          "native_symbol": "themis_std_x2eos_x2eprocess__rt_x5fprocess_x5fenv_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_process_identity_raw",
+          "native_symbol": "themis_std_x2eos_x2eprocess__rt_x5fprocess_x5fidentity_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_process_terminate_raw",
+          "native_symbol": "themis_std_x2eos_x2eprocess__rt_x5fprocess_x5fterminate_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "process_arg_count",
+          "native_symbol": "themis_std_x2eos_x2eprocess__process_x5farg_x5fcount",
+          "visibility": "global"
+        },
+        {
+          "export_name": "process_arg",
+          "native_symbol": "themis_std_x2eos_x2eprocess__process_x5farg",
+          "visibility": "global"
+        },
+        {
+          "export_name": "process_env",
+          "native_symbol": "themis_std_x2eos_x2eprocess__process_x5fenv",
+          "visibility": "global"
+        },
+        {
+          "export_name": "process_identity",
+          "native_symbol": "themis_std_x2eos_x2eprocess__process_x5fidentity",
+          "visibility": "global"
+        },
+        {
+          "export_name": "process_terminate",
+          "native_symbol": "themis_std_x2eos_x2eprocess__process_x5fterminate",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

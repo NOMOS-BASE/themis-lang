@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `8b6ded13c8063d22bff5e33cc544cc1dc77b095b`.
+- Repository HEAD at the recorded run: `4e87e7a7e3e2b0b8eff056bc60ecedf623da7957`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 36 host runtime symbols (parsed at run time).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
@@ -20,10 +20,10 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.5
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 110, passed 110, failed 0, not implemented 0
-- Modules: 27, missing coverage: 15
+- Fixtures: total 123, passed 123, failed 0, not implemented 0
+- Modules: 27, missing coverage: 14
 - Error codes parsed: 80
-- Conformance IDs: 53, missing fixture rows: 28
+- Conformance IDs: 53, missing fixture rows: 25
 - ABI host runtime symbols: 36
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
@@ -43,7 +43,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.fs.path` | 1 | 1 | 0 | 0 | 5 |
 | `std.fs.file` | 1 | 5 | 2 | 0 | 5 |
 | `std.fs.dir` | 1 | 5 | 2 | 0 | 5 |
-| `std.os.process` | 0 | 0 | 0 | 0 | 0 |
+| `std.os.process` | 1 | 4 | 3 | 0 | 5 |
 | `std.os.system` | 0 | 0 | 0 | 0 | 0 |
 | `std.crypto.digest` | 0 | 0 | 0 | 0 | 0 |
 | `std.crypto.random` | 0 | 0 | 0 | 0 | 0 |
@@ -173,12 +173,24 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.fs.dir/reloadable/load_03` | pass | load | 0 | ok |
 | `std.fs.dir/reloadable/load_04` | pass | load | 0 | ok |
 | `std.fs.dir/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.os.process/positive/args_env_identity` | pass | call | 0 | ok |
+| `std.os.process/negative/arg_out_of_range` | pass | call | 0 | ok |
+| `std.os.process/negative/env_absent` | pass | call | 0 | ok |
+| `std.os.process/negative/env_name_invalid` | pass | call | 0 | ok |
+| `std.os.process/negative/op_unavailable` | pass | call | 0 | ok |
+| `std.os.process/capability/derived_process_control` | pass | check | 0 | ok |
+| `std.os.process/capability/grant_without_audit` | pass | check | 0 | ok |
+| `std.os.process/capability/no_capability_absent` | pass | check | 0 | ok |
+| `std.os.process/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.os.process/reloadable/load_02` | pass | load | 0 | ok |
+| `std.os.process/reloadable/load_03` | pass | load | 0 | ok |
+| `std.os.process/reloadable/load_04` | pass | load | 0 | ok |
+| `std.os.process/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
-- `std.os.process`
 - `std.os.system`
 - `std.crypto.digest`
 - `std.crypto.random`
@@ -196,9 +208,6 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 ### Conformance IDs without a fixture row
 
-- `STD-OS-01`
-- `STD-OS-02`
-- `STD-OS-03`
 - `STD-OS-04`
 - `STD-CRY-01`
 - `STD-CRY-02`

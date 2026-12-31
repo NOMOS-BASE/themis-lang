@@ -1,0 +1,9 @@
+export version 1 fn fixture_check (grant c: capability process_control_cap) -> Int effects process_control, environment do
+  let r1: Result <Int, Text> = process_env("")
+  let e1: Bool = match r1 { ok(_) -> false, err(m) -> m eq "STD-E-OS-03" }
+  let r2: Result <Int, Text> = process_env("A=B")
+  let e2: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-OS-03" }
+  let r3: Result <Int, Text> = process_env("A\u{0}B")
+  let e3: Bool = match r3 { ok(_) -> false, err(m) -> m eq "STD-E-OS-03" }
+  ret if e1 and e2 and e3 then 803 else 1
+end

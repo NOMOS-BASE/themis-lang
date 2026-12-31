@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.os.process/negative/op_unavailable",
+  "module_id": "std.os.process",
+  "kind": "negative",
+  "conformance_id": "STD-OS-02",
+  "phase": "build",
+  "description": "An identity selector outside the closed set (5) and termination requests outside the V1 profile (target 1, or signal 9) return STD-E-OS-04.",
+  "source": {
+    "module_source": "std/os/process.themis",
+    "driver": "tests/stdlib/modules/std.os.process/negative/op_unavailable/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eos_x2eprocess__fixture_x5fcheck",
+        "exercises": [
+          "process_identity",
+          "process_terminate"
+        ],
+        "arguments": [],
+        "expected_result": 804,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-OS-04"
+  }
+}

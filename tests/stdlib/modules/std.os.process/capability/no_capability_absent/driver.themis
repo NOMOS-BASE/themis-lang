@@ -1,0 +1,4 @@
+export version 1 fn fixture_check () -> Int effects process_control do
+  let r: Result <Int, Text> = process_arg_count()
+  ret match r { ok(_) -> 0, err(_) -> 1 }
+end

@@ -1,0 +1,5 @@
+export version 1 fn fixture_check (grant c: capability process_control_cap) -> Int effects process_control, environment do
+  let r: Result <Int, Text> = process_env("THEMIS_MISSING")
+  let e: Bool = match r { ok(_) -> false, err(m) -> m eq "STD-E-OS-01" }
+  ret if e then 801 else 1
+end

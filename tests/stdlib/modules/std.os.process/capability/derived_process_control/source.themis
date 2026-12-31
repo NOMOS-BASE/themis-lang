@@ -1,0 +1,8 @@
+module os_process_derived id "std.os.process" generation 1 aliasing tree_borrows do
+  export version 1 capability process_control_cap process_control
+  grant process_control_cap at boundary main audit
+  export version 1 fn fixture_check (grant c: capability process_control_cap) -> capability process_control_cap effects process_control do
+    let d: capability process_control_cap = attenuate c { read }
+    ret d
+  end
+end

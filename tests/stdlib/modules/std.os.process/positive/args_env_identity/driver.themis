@@ -1,0 +1,39 @@
+export version 1 fn fixture_terminate (grant c: capability process_control_cap) -> Int effects process_control do
+  let rt: Result <Unit, Text> = process_terminate(0, 15)
+  ret match rt { ok(_) -> 0, err(_) -> 1 }
+end
+export version 1 fn fixture_identity_euid (grant c: capability process_control_cap) -> Int effects process_control do
+  let r: Result <Int, Text> = process_identity(4)
+  let okv: Bool = match r { ok(v) -> v ge 0, err(_) -> false }
+  ret if okv then fixture_terminate() else 1
+end
+export version 1 fn fixture_identity_uid (grant c: capability process_control_cap) -> Int effects process_control do
+  let r: Result <Int, Text> = process_identity(3)
+  let okv: Bool = match r { ok(v) -> v ge 0, err(_) -> false }
+  ret if okv then fixture_identity_euid() else 1
+end
+export version 1 fn fixture_identity_ppid (grant c: capability process_control_cap) -> Int effects process_control do
+  let r: Result <Int, Text> = process_identity(2)
+  let okv: Bool = match r { ok(v) -> v gt 0, err(_) -> false }
+  ret if okv then fixture_identity_uid() else 1
+end
+export version 1 fn fixture_identity_pid (grant c: capability process_control_cap) -> Int effects process_control do
+  let r: Result <Int, Text> = process_identity(1)
+  let okv: Bool = match r { ok(v) -> v gt 0, err(_) -> false }
+  ret if okv then fixture_identity_ppid() else 1
+end
+export version 1 fn fixture_env (grant c: capability process_control_cap) -> Int effects process_control, environment do
+  let r: Result <Int, Text> = process_env("THEMIS_STDLIB_FIXTURE")
+  let okv: Bool = match r { ok(v) -> v eq 13, err(_) -> false }
+  ret if okv then fixture_identity_pid() else 1
+end
+export version 1 fn fixture_arg (grant c: capability process_control_cap) -> Int effects process_control, environment do
+  let r: Result <Int, Text> = process_arg(1)
+  let okv: Bool = match r { ok(v) -> v eq 18, err(_) -> false }
+  ret if okv then fixture_env() else 1
+end
+export version 1 fn fixture_check (grant c: capability process_control_cap) -> Int effects process_control, environment do
+  let r: Result <Int, Text> = process_arg_count()
+  let okv: Bool = match r { ok(v) -> v eq 2, err(_) -> false }
+  ret if okv then fixture_arg() else 1
+end
