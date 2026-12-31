@@ -1806,6 +1806,139 @@ fn review_delta_unchanged_report_carries_forward_approved_decisions() {
         .is_empty());
 }
 
+fn write_temp_json(name: &str, value: &Value) -> String {
+    let path = std::env::temp_dir().join(format!(
+        "themis-translator-{}-{}.json",
+        std::process::id(),
+        name
+    ));
+    fs::write(&path, canonical_json(value).unwrap()).unwrap();
+    path.to_string_lossy().to_string()
+}
+
+#[test]
+fn cli_review_delta_out_rejects_policy_and_evidence_paths() {
+    let (old_report, new_report, _) = changed_report_pair();
+    let old_path = write_temp_json("delta-old-report", &old_report);
+    let new_path = write_temp_json("delta-new-report", &new_report);
+    for segment in ["policy", "evidence"] {
+        let base = std::env::temp_dir().join(format!(
+            "themis-translator-delta-{}-{}-out",
+            std::process::id(),
+            segment
+        ));
+        let out_path = base.join(segment).join("x.json");
+        let out_str = out_path.to_string_lossy().to_string();
+        let err = cli::run(&[
+            "review-delta".to_string(),
+            "--old".to_string(),
+            old_path.clone(),
+            "--new".to_string(),
+            new_path.clone(),
+            "--out".to_string(),
+            out_str,
+        ])
+        .unwrap_err();
+        assert!(
+            err.contains("write restriction"),
+            "expected write restriction for {}",
+            segment
+        );
+        assert!(!out_path.exists());
+        assert!(!base.exists());
+    }
+    let _ = fs::remove_file(&old_path);
+    let _ = fs::remove_file(&new_path);
+}
+
+#[test]
+fn cli_review_validate_zero_decisions_with_reviewed_report_is_invalid() {
+    let mut report = generate_aligned("security");
+    set_review_state(&mut report, "reviewed");
+    let comment = make_comment(&report, "rcm_0001", "human");
+    let report_path = write_temp_json("rv-zero-report", &report);
+    let comment_path = write_temp_json("rv-zero-comment", &comment);
+    let code = cli::run(&[
+        "review-validate".to_string(),
+        "--report".to_string(),
+        report_path.clone(),
+        "--comment".to_string(),
+        comment_path.clone(),
+    ])
+    .unwrap();
+    assert_eq!(code, 1);
+    let _ = fs::remove_file(&report_path);
+    let _ = fs::remove_file(&comment_path);
+}
+
+#[test]
+fn cli_review_validate_zero_decisions_reports_trp_vr_14() {
+    let mut report = generate_aligned("security");
+    set_review_state(&mut report, "reviewed");
+    let comment = make_comment(&report, "rcm_0001", "human");
+    let aggregate = validate_review_aggregate(&report, &[], &[comment]);
+    assert!(has_rule(aggregate.get("findings").unwrap(), "TRP-VR-14"));
+    assert_eq!(
+        aggregate.get("state").and_then(Value::as_str),
+        Some("needs_review")
+    );
+}
+
+#[test]
+fn cli_review_validate_partial_coverage_is_invalid() {
+    let mut report = generate_aligned("security");
+    set_review_state(&mut report, "reviewed");
+    let ids = all_claim_ids(&report);
+    assert!(ids.len() > 1);
+    let id_refs: Vec<&str> = ids[..ids.len() - 1].iter().map(|id| id.as_str()).collect();
+    let comment = make_comment(&report, "rcm_0001", "human");
+    let decision = make_decision_for(&report, "rev_0001", &id_refs, "approved", "approve");
+    let report_path = write_temp_json("rv-partial-report", &report);
+    let comment_path = write_temp_json("rv-partial-comment", &comment);
+    let decision_path = write_temp_json("rv-partial-decision", &decision);
+    let code = cli::run(&[
+        "review-validate".to_string(),
+        "--report".to_string(),
+        report_path.clone(),
+        "--comment".to_string(),
+        comment_path.clone(),
+        "--decision".to_string(),
+        decision_path.clone(),
+    ])
+    .unwrap();
+    assert_eq!(code, 1);
+    let _ = fs::remove_file(&report_path);
+    let _ = fs::remove_file(&comment_path);
+    let _ = fs::remove_file(&decision_path);
+}
+
+#[test]
+fn cli_review_validate_full_coverage_is_valid() {
+    let mut report = generate_aligned("security");
+    set_review_state(&mut report, "reviewed");
+    let ids = all_claim_ids(&report);
+    let id_refs: Vec<&str> = ids.iter().map(|id| id.as_str()).collect();
+    let comment = make_comment(&report, "rcm_0001", "human");
+    let decision = make_decision_for(&report, "rev_0001", &id_refs, "approved", "approve");
+    let report_path = write_temp_json("rv-full-report", &report);
+    let comment_path = write_temp_json("rv-full-comment", &comment);
+    let decision_path = write_temp_json("rv-full-decision", &decision);
+    let code = cli::run(&[
+        "review-validate".to_string(),
+        "--report".to_string(),
+        report_path.clone(),
+        "--comment".to_string(),
+        comment_path.clone(),
+        "--decision".to_string(),
+        decision_path.clone(),
+    ])
+    .unwrap();
+    assert_eq!(code, 0);
+    let _ = fs::remove_file(&report_path);
+    let _ = fs::remove_file(&comment_path);
+    let _ = fs::remove_file(&decision_path);
+}
+
 #[test]
 fn review_delta_without_decisions_agent_comment_is_not_approval() {
     let (old_report, new_report, changed_claim_id) = changed_report_pair();

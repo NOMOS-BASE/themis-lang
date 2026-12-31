@@ -279,13 +279,11 @@ pub fn run(args: &[String]) -> Result<i32, String> {
             }
             let mut computed_state: Option<Value> = None;
             if let Some(report) = &report {
-                if !decisions.is_empty() {
-                    let aggregate = validate_review_aggregate(report, &decisions, &comments);
-                    if let Some(items) = aggregate.get("findings").and_then(Value::as_array) {
-                        findings.extend(items.iter().cloned());
-                    }
-                    computed_state = Some(aggregate.get("state").cloned().unwrap_or(Value::Null));
+                let aggregate = validate_review_aggregate(report, &decisions, &comments);
+                if let Some(items) = aggregate.get("findings").and_then(Value::as_array) {
+                    findings.extend(items.iter().cloned());
                 }
+                computed_state = Some(aggregate.get("state").cloned().unwrap_or(Value::Null));
             }
             let status = if findings.is_empty() {
                 "valid"
@@ -305,6 +303,11 @@ pub fn run(args: &[String]) -> Result<i32, String> {
         }
         "review-delta" => {
             let flags = parse_flags(rest, &["--old", "--new", "--decisions", "--out"])?;
+            // Output flag audit: only generate --out and review-delta --out exist;
+            // validate, tctl and review-validate have no output flags.
+            if let Some(path) = single(&flags, "--out") {
+                write_guard(&path)?;
+            }
             let old_path =
                 single(&flags, "--old").ok_or_else(|| "missing required flag --old".to_string())?;
             let new_path =
