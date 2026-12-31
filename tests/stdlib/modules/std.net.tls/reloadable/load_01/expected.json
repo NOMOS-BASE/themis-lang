@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.tls/reloadable/load_01",
+  "module_id": "std.net.tls",
+  "kind": "reloadable",
+  "conformance_id": "STD-NET-05",
+  "phase": "run",
+  "case": "load_01",
+  "description": "LOAD-01: metadata exports of std.net.tls match the descriptor order and the runtime module_meta round trip succeeds.",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.net.tls",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "net_cap",
+          "native_symbol": "",
+          "visibility": "none"
+        },
+        {
+          "export_name": "rt_net_bind_raw",
+          "native_symbol": "themis_std_x2enet_x2etls__rt_x5fnet_x5fbind_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_listen_raw",
+          "native_symbol": "themis_std_x2enet_x2etls__rt_x5fnet_x5flisten_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_connect_raw",
+          "native_symbol": "themis_std_x2enet_x2etls__rt_x5fnet_x5fconnect_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_close_raw",
+          "native_symbol": "themis_std_x2enet_x2etls__rt_x5fnet_x5fclose_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_tls_handshake_raw",
+          "native_symbol": "themis_std_x2enet_x2etls__rt_x5ftls_x5fhandshake_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tls_verify_anchors",
+          "native_symbol": "themis_std_x2enet_x2etls__tls_x5fverify_x5fanchors",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tls_handshake",
+          "native_symbol": "themis_std_x2enet_x2etls__tls_x5fhandshake",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

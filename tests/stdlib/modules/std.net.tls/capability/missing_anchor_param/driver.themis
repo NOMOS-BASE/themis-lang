@@ -1,0 +1,4 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network, random do
+  let r: Result <Int, Text> = tls_handshake(0, "localhost", 1, 0, 0, 1000, 0)
+  ret match r { ok(_) -> 0, err(_) -> 1 }
+end

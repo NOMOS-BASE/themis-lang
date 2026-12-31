@@ -58,11 +58,11 @@ of the artifact maps as follows: `positive:` to `positive`; `negative:` to
 | `STD-CRY-01` | Crypto | `std.crypto.digest`, `std.crypto.random` | positive | implemented | `tests/stdlib/modules/std.crypto.digest/positive/digest_vectors/driver.themis`, `tests/stdlib/modules/std.crypto.random/positive/entropy_fill/driver.themis` |
 | `STD-CRY-02` | Crypto | `std.crypto.digest`, `std.crypto.random` | negative | implemented | `tests/stdlib/modules/std.crypto.digest/negative/unsupported_selector/driver.themis`, `tests/stdlib/modules/std.crypto.digest/negative/invalid_key/driver.themis`, `tests/stdlib/modules/std.crypto.digest/negative/invalid_length/driver.themis`, `tests/stdlib/modules/std.crypto.digest/negative/tag_mismatch/driver.themis`, `tests/stdlib/modules/std.crypto.random/negative/entropy_unavailable/driver.themis`, `tests/stdlib/modules/std.crypto.random/negative/invalid_length/driver.themis`, `tests/stdlib/modules/std.crypto.random/capability/effect_random_missing/driver.themis` |
 | `STD-CRY-03` | Crypto | `std.crypto.digest`, `std.crypto.random` | reloadable | implemented | `tests/stdlib/modules/std.crypto.digest/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.crypto.digest/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.crypto.digest/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.crypto.digest/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.crypto.digest/reloadable/load_05/expected.json`, `tests/stdlib/modules/std.crypto.random/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.crypto.random/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.crypto.random/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.crypto.random/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.crypto.random/reloadable/load_05/expected.json` |
-| `STD-NET-01` | Network transport | `std.net.socket`, `std.net.tls`, `std.net.dns` | positive | partial (socket clauses implemented; recorded gap: TLS handshake and dns clauses) | `tests/stdlib/modules/std.net.socket/positive/tcp_udp_loopback/driver.themis` |
-| `STD-NET-02` | Network transport | `std.net.socket`, `std.net.tls`, `std.net.dns` | negative | partial (socket clauses STD-E-NET-01..05 and -10 implemented; recorded gap: STD-E-NET-07 TLS clause, -06/-08/-09 tls/dns modules) | `tests/stdlib/modules/std.net.socket/negative/connect_refused/driver.themis`, `tests/stdlib/modules/std.net.socket/negative/bind_in_use/driver.themis`, `tests/stdlib/modules/std.net.socket/negative/timeout_zero/driver.themis`, `tests/stdlib/modules/std.net.socket/negative/cancelled_scope/driver.themis`, `tests/stdlib/modules/std.net.socket/negative/invalid_address/driver.themis`, `tests/stdlib/modules/std.net.socket/negative/unsupported_param/driver.themis` |
-| `STD-NET-03` | Network transport | `std.net.socket`, `std.net.tls`, `std.net.dns` | capability | partial (socket clauses implemented; recorded gap: read-only attenuated right refusal Q6) | `tests/stdlib/modules/std.net.socket/capability/no_capability_absent/driver.themis`, `tests/stdlib/modules/std.net.socket/capability/scope_escape/driver.themis`, `tests/stdlib/modules/std.net.socket/capability/attenuation_widen/source.themis` |
-| `STD-NET-04` | Network transport | `std.net.socket`, `std.net.tls`, `std.net.dns` | positive, negative | partial (socket timeout/cancel clauses implemented; recorded gap: certificate verification by default TLS clause) | `tests/stdlib/modules/std.net.socket/positive/timeouts_cancel_check/driver.themis`, `tests/stdlib/modules/std.net.socket/negative/must_timeout_cancel/driver.themis` |
-| `STD-NET-05` | Network transport | `std.net.socket`, `std.net.tls`, `std.net.dns` | reloadable | partial (std.net.socket LOAD-01..05 implemented; tls/dns pending) | `tests/stdlib/modules/std.net.socket/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.net.socket/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.net.socket/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.net.socket/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.net.socket/reloadable/load_05/expected.json` |
+| `STD-NET-01` | Network transport | `std.net.socket`, `std.net.tls`, `std.net.dns` | positive | partial (socket and tls policy-surface clauses implemented; recorded gap: TLS handshake positive clause and dns clauses) | `tests/stdlib/modules/std.net.socket/positive/tcp_udp_loopback/driver.themis`, `tests/stdlib/modules/std.net.tls/positive/policy_surface/driver.themis` |
+| `STD-NET-02` | Network transport | `std.net.socket`, `std.net.tls`, `std.net.dns` | negative | partial (socket clauses STD-E-NET-01..05 and -10 and tls clauses STD-E-NET-08/09/10/05/03/04 implemented; recorded gap: STD-E-NET-07 untrusted-chain TLS clause, -06 dns module) | `tests/stdlib/modules/std.net.socket/negative/connect_refused/driver.themis`, `tests/stdlib/modules/std.net.socket/negative/bind_in_use/driver.themis`, `tests/stdlib/modules/std.net.socket/negative/timeout_zero/driver.themis`, `tests/stdlib/modules/std.net.socket/negative/cancelled_scope/driver.themis`, `tests/stdlib/modules/std.net.socket/negative/invalid_address/driver.themis`, `tests/stdlib/modules/std.net.socket/negative/unsupported_param/driver.themis`, `tests/stdlib/modules/std.net.tls/negative/handshake_failed/driver.themis`, `tests/stdlib/modules/std.net.tls/negative/anchors_missing/driver.themis`, `tests/stdlib/modules/std.net.tls/negative/unsupported_param/driver.themis`, `tests/stdlib/modules/std.net.tls/negative/invalid_server_name/driver.themis`, `tests/stdlib/modules/std.net.tls/negative/timeout_zero/driver.themis`, `tests/stdlib/modules/std.net.tls/negative/cancelled_scope/driver.themis` |
+| `STD-NET-03` | Network transport | `std.net.socket`, `std.net.tls`, `std.net.dns` | capability | partial (socket and tls clauses implemented; recorded gap: read-only attenuated right refusal Q6) | `tests/stdlib/modules/std.net.socket/capability/no_capability_absent/driver.themis`, `tests/stdlib/modules/std.net.socket/capability/scope_escape/driver.themis`, `tests/stdlib/modules/std.net.socket/capability/attenuation_widen/source.themis`, `tests/stdlib/modules/std.net.tls/capability/no_capability_absent/driver.themis`, `tests/stdlib/modules/std.net.tls/capability/scope_escape/driver.themis`, `tests/stdlib/modules/std.net.tls/capability/missing_anchor_param/driver.themis`, `tests/stdlib/modules/std.net.tls/capability/effect_random_missing/driver.themis` |
+| `STD-NET-04` | Network transport | `std.net.socket`, `std.net.tls`, `std.net.dns` | positive, negative | partial (socket timeout/cancel clauses and tls verify-by-default parameter shape and effect-random rejection implemented; recorded gap: certificate verification by default against a real untrusted chain TLS clause) | `tests/stdlib/modules/std.net.socket/positive/timeouts_cancel_check/driver.themis`, `tests/stdlib/modules/std.net.socket/negative/must_timeout_cancel/driver.themis`, `tests/stdlib/modules/std.net.tls/positive/verify_default_policy/driver.themis` |
+| `STD-NET-05` | Network transport | `std.net.socket`, `std.net.tls`, `std.net.dns` | reloadable | partial (std.net.socket and std.net.tls LOAD-01..05 implemented; dns pending) | `tests/stdlib/modules/std.net.socket/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.net.socket/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.net.socket/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.net.socket/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.net.socket/reloadable/load_05/expected.json`, `tests/stdlib/modules/std.net.tls/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.net.tls/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.net.tls/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.net.tls/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.net.tls/reloadable/load_05/expected.json` |
 | `STD-PRO-01` | Network protocols | `std.proto.http`, `std.proto.websocket`, `std.proto.codec` | positive | not yet implemented | none |
 | `STD-PRO-02` | Network protocols | `std.proto.http`, `std.proto.websocket`, `std.proto.codec` | negative | not yet implemented | none |
 | `STD-PRO-03` | Network protocols | `std.proto.http`, `std.proto.websocket`, `std.proto.codec` | capability | not yet implemented | none |
@@ -269,8 +269,55 @@ has no static operation-rights rule and no LLVM lowering for
 the module maps refusal `-10` to `STD-E-NET-10`. Received bytes are not
 observable in module code (Q7): stream and datagram round trips assert byte
 counts only, byte-exact echo is covered by the host-runtime Rust loopback
-tests. The `std.net.tls` and `std.net.dns` modules are separate cards and still
-pending.
+tests. The `std.net.dns` module is a separate card and still pending.
+
+Note on `STD-NET-01` to `STD-NET-05` for `std.net.tls` (policy-only V1, WP-24
+Q3 ruling): `std/net/tls.themis` declares `export version 1 capability net_cap
+network` with `grant net_cap at boundary main` and the effects `network` and
+`random` on `tls_handshake` (explicit `entropy_source` parameter, closed {0});
+it binds `themis_rt_tls_handshake` (ABI 0.4.0) plus the four loopback socket
+symbols `themis_rt_net_bind`/`_listen`/`_connect`/`_close` needed only by the
+fixture drivers (a driver appended to the module cannot import
+`std.net.socket`; the V1 host returns `-1` for any handle that is not a live
+TcpStream) and the private `rt_task_cancel_raw` intrinsic for the cancellation
+recipe. `tls_verify_anchors` is a pure-source guard scan (non-empty blob with
+`-----BEGIN CERTIFICATE-----` followed by `-----END CERTIFICATE-----` ->
+ok(0), else `STD-E-NET-09`); the anchors scan is recursive (V1 has no loop) so
+a blob longer than about 900 bytes exceeds the recursion budget (recorded
+limitation; the host also validates the anchors bytes). `tls_handshake`
+validates the closed policy sets in module source before the host call
+(verify_mode closed {1 verify default, 2 explicit opt-in disable}, verify_mode
+2 requires opt_in 1, server_name non-empty, anchors guarded when verification
+is active, entropy_source closed {0}) and maps host `-1`/`-3`/`-4`/`-5`/`-8`/
+`-9`/`-10` to `STD-E-NET-01`/`03`/`04`/`05`/`08`/`09`/`10`. The positive
+`positive/policy_surface` fixture asserts the anchors validator, a live
+loopback connection with verify_mode 1 reaching handshake-failed
+(`STD-E-NET-08`) and the capability path; `positive/verify_default_policy`
+asserts the opt-in parameter shape only (no host call). The negative fixtures
+cover `negative/handshake_failed` (`STD-E-NET-08`, live loopback connection,
+V1 host returns `-8`), `negative/anchors_missing` (`STD-E-NET-09`),
+`negative/unsupported_param` (`STD-E-NET-10`), `negative/invalid_server_name`
+(`STD-E-NET-05`), `negative/timeout_zero` (`STD-E-NET-03`) and
+`negative/cancelled_scope` (`STD-E-NET-04`). The capability fixtures cover
+`capability/no_capability_absent` (`CAP-ABSENT`), `capability/scope_escape`
+(`CAP-SCOPE-ESCAPE`), `capability/missing_anchor_param` (`TYP-ARITY-MISMATCH`,
+the mandatory anchors parameter omitted) and `capability/effect_random_missing`
+(`EFX-OUTSIDE-SET`, caller effect set without `random`). `STD-NET-05` is
+covered by `reloadable/load_01` to `load_05`.
+
+Known gaps recorded for `std.net.tls` (not faked): the V1 host runtime ships
+no TLS provider and no TLS peer symbol, so no TLS handshake can complete. The
+`STD-NET-01` positive clause "a TLS connection completes a handshake with
+certificate verification by default against the supplied trust anchors and an
+explicit entropy source", the `STD-NET-02` `STD-E-NET-07` untrusted-chain path
+and the `STD-NET-04` "certificate verification by default rejects an untrusted
+chain with STD-E-NET-07" clause stay recorded gaps (WP-24 design note section
+3, Q3; ABI 0.4.0 section 9.3 limitation 8); no `untrusted_chain` fixture and
+no "handshake succeeds" fixture exists, because any such fixture would be
+fabricated evidence. The rows stay `partial` until a TLS provider and a
+`tls_accept` peer symbol are funded. The module deliberately does not bind
+`themis_rt_net_send`/`themis_rt_net_recv` for a TLS handle (design note 1.3):
+the V1 host never returns a TLS connection handle.
 
 ## Module map
 
@@ -297,7 +344,7 @@ named by a capability refusal conformance row also requires a `refusal` fixture.
 | `std.crypto.digest` | Crypto | none | positive, negative, reloadable | implemented |
 | `std.crypto.random` | Crypto | none in V1 (explicit entropy source parameter; effect `random`) | positive, negative, reloadable, capability | implemented |
 | `std.net.socket` | Network transport | `network` capability (class `network`; `call`, `read` and `write` rights) | positive, negative, reloadable, capability | implemented (recorded gaps: read-only attenuated right refusal Q6; received bytes count-only Q7) |
-| `std.net.tls` | Network transport | `network` capability (class `network`; `call`, `read` and `write` rights); effect `random` with an explicit entropy source | positive, negative, reloadable, capability | not yet implemented |
+| `std.net.tls` | Network transport | `network` capability (class `network`; `call`, `read` and `write` rights); effect `random` with an explicit entropy source | positive, negative, reloadable, capability | implemented (recorded gaps: TLS handshake positive clause and STD-E-NET-07 untrusted chain verify-by-default Q3) |
 | `std.net.dns` | Network transport | `network` capability (class `network`; `call` and `read` rights) | positive, negative, reloadable, capability | not yet implemented |
 | `std.proto.http` | Network protocols | `network` capability (class `network`; `call`, `read` and `write` rights) | positive, negative, reloadable, capability | not yet implemented |
 | `std.proto.websocket` | Network protocols | `network` capability (class `network`; `call`, `read` and `write` rights) | positive, negative, reloadable, capability | not yet implemented |

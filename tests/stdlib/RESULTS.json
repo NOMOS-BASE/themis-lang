@@ -219,20 +219,20 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 167,
-  "fixtures_total": 167,
-  "fixtures_run": 167,
-  "fixtures_passed": 167,
+  "fixtures_found": 184,
+  "fixtures_total": 184,
+  "fixtures_run": 184,
+  "fixtures_passed": 184,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 167,
+  "expected_files": 184,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.06s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s"
   },
   "fixture_results": [
     {
@@ -2071,6 +2071,193 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/positive/policy_surface",
+      "conformance_id": "STD-NET-01",
+      "module_id": "std.net.tls",
+      "kind": "positive",
+      "case": "policy_surface",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/positive/verify_default_policy",
+      "conformance_id": "STD-NET-04",
+      "module_id": "std.net.tls",
+      "kind": "positive",
+      "case": "verify_default_policy",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/negative/anchors_missing",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.tls",
+      "kind": "negative",
+      "case": "anchors_missing",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/negative/cancelled_scope",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.tls",
+      "kind": "negative",
+      "case": "cancelled_scope",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/negative/handshake_failed",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.tls",
+      "kind": "negative",
+      "case": "handshake_failed",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/negative/invalid_server_name",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.tls",
+      "kind": "negative",
+      "case": "invalid_server_name",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/negative/timeout_zero",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.tls",
+      "kind": "negative",
+      "case": "timeout_zero",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/negative/unsupported_param",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.tls",
+      "kind": "negative",
+      "case": "unsupported_param",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/capability/effect_random_missing",
+      "conformance_id": "STD-NET-03",
+      "module_id": "std.net.tls",
+      "kind": "capability",
+      "case": "effect_random_missing",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/capability/missing_anchor_param",
+      "conformance_id": "STD-NET-03",
+      "module_id": "std.net.tls",
+      "kind": "capability",
+      "case": "missing_anchor_param",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/capability/no_capability_absent",
+      "conformance_id": "STD-NET-03",
+      "module_id": "std.net.tls",
+      "kind": "capability",
+      "case": "no_capability_absent",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/capability/scope_escape",
+      "conformance_id": "STD-NET-03",
+      "module_id": "std.net.tls",
+      "kind": "capability",
+      "case": "scope_escape",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/reloadable/load_01",
+      "conformance_id": "STD-NET-05",
+      "module_id": "std.net.tls",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/reloadable/load_02",
+      "conformance_id": "STD-NET-05",
+      "module_id": "std.net.tls",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/reloadable/load_03",
+      "conformance_id": "STD-NET-05",
+      "module_id": "std.net.tls",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/reloadable/load_04",
+      "conformance_id": "STD-NET-05",
+      "module_id": "std.net.tls",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/reloadable/load_05",
+      "conformance_id": "STD-NET-05",
+      "module_id": "std.net.tls",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -2313,12 +2500,18 @@
       ]
     },
     "std.net.tls": {
-      "positive": 0,
-      "negative": 0,
-      "capability": 0,
+      "positive": 2,
+      "negative": 6,
+      "capability": 4,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.net.dns": {
       "positive": 0,
@@ -2394,7 +2587,6 @@
     }
   },
   "missing_modules": [
-    "std.net.tls",
     "std.net.dns",
     "std.proto.http",
     "std.proto.websocket",
@@ -2432,6 +2624,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "b8e2259e6ff03fb82e9c5ae9f0a2a5352417af0d",
+  "commit": "3012ada2f41a24ae9d70fc35956c53a58493e0fd",
   "date": "2027-01-01"
 }

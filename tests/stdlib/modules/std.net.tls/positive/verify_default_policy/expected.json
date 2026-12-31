@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.tls/positive/verify_default_policy",
+  "module_id": "std.net.tls",
+  "kind": "positive",
+  "conformance_id": "STD-NET-04",
+  "phase": "build",
+  "description": "Verification-by-default parameter shape (pure module policy checks, no host call): verify_mode 2 (explicit disable) without opt_in 1 is rejected with STD-E-NET-10; verify_mode 3 outside the closed set {1, 2} is rejected with STD-E-NET-10; verify_mode 1 (verify default) with empty anchors is rejected with STD-E-NET-09; entropy_source 5 outside the closed set {0} is rejected with STD-E-NET-10. The untrusted-chain STD-E-NET-07 clause is a recorded gap (no TLS provider or peer in V1) and is not faked; result 0.",
+  "source": {
+    "module_source": "std/net/tls.themis",
+    "driver": "tests/stdlib/modules/std.net.tls/positive/verify_default_policy/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2enet_x2etls__fixture_x5fcheck",
+        "exercises": [
+          "tls_handshake"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

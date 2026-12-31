@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.tls/capability/missing_anchor_param",
+  "module_id": "std.net.tls",
+  "kind": "capability",
+  "conformance_id": "STD-NET-03",
+  "phase": "check",
+  "description": "Calling tls_handshake without the mandatory explicit trust anchor parameter cannot compile by signature (no overload); the call with one argument omitted is rejected by themis-check with TYP-ARITY-MISMATCH.",
+  "source": {
+    "module_source": "std/net/tls.themis",
+    "driver": "tests/stdlib/modules/std.net.tls/capability/missing_anchor_param/driver.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "TYP-ARITY-MISMATCH",
+    "exit_status_nonzero": true
+  }
+}

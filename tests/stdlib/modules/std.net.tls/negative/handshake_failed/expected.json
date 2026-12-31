@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.tls/negative/handshake_failed",
+  "module_id": "std.net.tls",
+  "kind": "negative",
+  "conformance_id": "STD-NET-02",
+  "phase": "build",
+  "description": "A live loopback connection (bind 127.0.0.1:0 TCP, listen backlog 8, connect) with valid anchors, verify_mode 1, valid server name localhost, entropy_source 0 and timeout 1000 reaches the host policy boundary; the V1 host ships no TLS provider and returns -8, mapped to STD-E-NET-08 (handshake failed, 1008). No fabricated handshake.",
+  "source": {
+    "module_source": "std/net/tls.themis",
+    "driver": "tests/stdlib/modules/std.net.tls/negative/handshake_failed/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2enet_x2etls__fixture_x5fcheck",
+        "exercises": [
+          "tls_handshake"
+        ],
+        "arguments": [],
+        "expected_result": 1008,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-NET-08"
+  }
+}

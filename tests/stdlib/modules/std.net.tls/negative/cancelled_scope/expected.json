@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.tls/negative/cancelled_scope",
+  "module_id": "std.net.tls",
+  "kind": "negative",
+  "conformance_id": "STD-NET-02",
+  "phase": "build",
+  "description": "After cancelling scope 7 through the bound themis_rt_task_cancel intrinsic, tls_handshake with cancel_scope 7 and a positive timeout observes the cancelled checkpoint and returns STD-E-NET-04 (operation cancelled, 1004).",
+  "source": {
+    "module_source": "std/net/tls.themis",
+    "driver": "tests/stdlib/modules/std.net.tls/negative/cancelled_scope/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2enet_x2etls__fixture_x5fcheck",
+        "exercises": [
+          "tls_handshake"
+        ],
+        "arguments": [],
+        "expected_result": 1004,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-NET-04"
+  }
+}

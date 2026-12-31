@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.tls/reloadable/load_05",
+  "module_id": "std.net.tls",
+  "kind": "reloadable",
+  "conformance_id": "STD-NET-05",
+  "phase": "verify",
+  "case": "load_05",
+  "description": "LOAD-05: tir-verify rejects an export change class of the std.net.tls module documents with TIR-CHANGE-CLASS-01 and allows the body-only control pair.",
+  "expected": {
+    "tool": "tir-verify",
+    "documents": [
+      "gen1.tir.json",
+      "gen2_export.tir.json"
+    ],
+    "change_class": "export",
+    "diagnostic_code": "TIR-CHANGE-CLASS-01",
+    "control": {
+      "documents": [
+        "ctrl_gen1.tir.json",
+        "ctrl_body.tir.json"
+      ],
+      "verdict": "allowed"
+    }
+  }
+}

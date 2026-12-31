@@ -1,0 +1,12 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network, random do
+  let rb: Int = rt_net_bind_raw("127.0.0.1", 0, 1)
+  let port: Int = int_shr(rb, 32)
+  let listener: Int = int_and(rb, 4294967295)
+  let rl: Int = rt_net_listen_raw(listener, 8, 1000, 0)
+  let conn: Int = rt_net_connect_raw("127.0.0.1", port, 1000, 0)
+  let rh: Result <Int, Text> = tls_handshake(conn, "localhost", "-----BEGIN CERTIFICATE-----MIIB-----END CERTIFICATE-----", 1, 0, 0, 1000, 0)
+  let failed: Bool = match rh { ok(_) -> false, err(m) -> m eq "STD-E-NET-08" }
+  let cl: Int = rt_net_close_raw(listener)
+  let cc: Int = rt_net_close_raw(conn)
+  ret if failed and (rl eq 0) then 1008 else 1
+end

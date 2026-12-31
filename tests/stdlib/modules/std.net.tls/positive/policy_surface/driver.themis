@@ -1,0 +1,16 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network, random do
+  let va: Result <Int, Text> = tls_verify_anchors("-----BEGIN CERTIFICATE-----MIIB-----END CERTIFICATE-----")
+  let anchors_ok: Bool = match va { ok(v) -> v eq 0, err(_) -> false }
+  let rb: Int = rt_net_bind_raw("127.0.0.1", 0, 1)
+  let port: Int = int_shr(rb, 32)
+  let listener: Int = int_and(rb, 4294967295)
+  let listen_ok: Bool = (port gt 0) and (listener gt 0) and (rt_net_listen_raw(listener, 8, 1000, 0) eq 0)
+  let conn: Int = rt_net_connect_raw("127.0.0.1", port, 1000, 0)
+  let connect_ok: Bool = conn gt 0
+  let rh: Result <Int, Text> = tls_handshake(conn, "localhost", "-----BEGIN CERTIFICATE-----MIIB-----END CERTIFICATE-----", 1, 0, 0, 1000, 0)
+  let policy_path_ok: Bool = match rh { ok(_) -> false, err(m) -> m eq "STD-E-NET-08" }
+  let cl: Int = rt_net_close_raw(listener)
+  let cc: Int = rt_net_close_raw(conn)
+  let closed_ok: Bool = (cl eq 0) and (cc eq 0)
+  ret if anchors_ok and listen_ok and connect_ok and policy_path_ok and closed_ok then 0 else 1
+end

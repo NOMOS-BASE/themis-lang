@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.tls/negative/timeout_zero",
+  "module_id": "std.net.tls",
+  "kind": "negative",
+  "conformance_id": "STD-NET-02",
+  "phase": "build",
+  "description": "tls_handshake with timeout_ms 0 (declared timeout already expired under the host check order) returns STD-E-NET-03 (operation timeout, 1003) without waiting.",
+  "source": {
+    "module_source": "std/net/tls.themis",
+    "driver": "tests/stdlib/modules/std.net.tls/negative/timeout_zero/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2enet_x2etls__fixture_x5fcheck",
+        "exercises": [
+          "tls_handshake"
+        ],
+        "arguments": [],
+        "expected_result": 1003,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-NET-03"
+  }
+}

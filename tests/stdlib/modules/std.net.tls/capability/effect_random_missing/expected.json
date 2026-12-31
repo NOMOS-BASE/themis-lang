@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.tls/capability/effect_random_missing",
+  "module_id": "std.net.tls",
+  "kind": "capability",
+  "conformance_id": "STD-NET-03",
+  "phase": "check",
+  "description": "A caller whose declared effect set is network only (no random effect) calls tls_handshake (which declares effects network and random) and is rejected by themis-check with EFX-OUTSIDE-SET (same pattern as std.crypto.random capability/effect_random_missing).",
+  "source": {
+    "module_source": "std/net/tls.themis",
+    "driver": "tests/stdlib/modules/std.net.tls/capability/effect_random_missing/driver.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "EFX-OUTSIDE-SET",
+    "exit_status_nonzero": true
+  }
+}

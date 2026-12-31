@@ -1,0 +1,11 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network, random do
+  let r1: Result <Int, Text> = tls_handshake(0, "localhost", "", 1, 0, 0, 1000, 0)
+  let e1: Bool = match r1 { ok(_) -> false, err(m) -> m eq "STD-E-NET-09" }
+  let r2: Result <Int, Text> = tls_handshake(0, "localhost", "-----BEGIN CERTIFICATE-----MIIB", 1, 0, 0, 1000, 0)
+  let e2: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-NET-09" }
+  let r3: Result <Int, Text> = tls_verify_anchors("")
+  let e3: Bool = match r3 { ok(_) -> false, err(m) -> m eq "STD-E-NET-09" }
+  let r4: Result <Int, Text> = tls_verify_anchors("-----BEGIN CERTIFICATE-----MIIB")
+  let e4: Bool = match r4 { ok(_) -> false, err(m) -> m eq "STD-E-NET-09" }
+  ret if e1 and e2 and e3 and e4 then 1009 else 1
+end

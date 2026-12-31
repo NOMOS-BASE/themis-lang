@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.tls/capability/no_capability_absent",
+  "module_id": "std.net.tls",
+  "kind": "capability",
+  "conformance_id": "STD-NET-03",
+  "phase": "check",
+  "description": "A TLS handshake called with no network capability on the call path is rejected by themis-check with CAP-ABSENT.",
+  "source": {
+    "module_source": "std/net/tls.themis",
+    "driver": "tests/stdlib/modules/std.net.tls/capability/no_capability_absent/driver.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "CAP-ABSENT",
+    "exit_status_nonzero": true
+  }
+}
