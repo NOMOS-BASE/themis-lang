@@ -1,7 +1,7 @@
 # Themis Translation Specification
 
 **Document ID:** THEMIS-TRANSLATION-SPEC-001
-**Version:** 0.0.51  
+**Version:** 0.0.52  
 **Status:** Normative translator and human-review baseline
 **Date:** 29 December 2026
 **Authority:** Human-facing semantic projections and review reports

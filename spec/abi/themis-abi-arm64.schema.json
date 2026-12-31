@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://themis-lang.example/spec/abi/themis-abi-arm64.schema.json",
-  "title": "Themis Apple ARM64 ABI Profile record schemas, version 0.2.0",
+  "title": "Themis Apple ARM64 ABI Profile record schemas, version 0.3.0",
   "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-ABI-001, ABI profile version 0.0.1: build provenance, module metadata, span table, transformation record and assembly conformance suite report. Every object is closed (additionalProperties false). TIR schema consumed: 0.0.7. Target triple: arm64-apple-macosx14.0.0. Symbol names follow the escaped naming rule of THEMIS-ABI-001 §3.3: [A-Za-z0-9_] only.",
   "description_detail": "A document validates against exactly one record schema in oneOf; each record schema is a closed object with its own required keys.",
   "oneOf": [
@@ -197,13 +197,16 @@
         },
         "entry_grants": {
           "type": "array",
+          "description": "Root capability grants provisioned at the program or library boundary (THEMIS-ABI-001 0.3.0 section 3.5, 7.1): closed item {capability_symbol_id, boundary, class, audit}; populated for any object that declares an exported capability grant and empty only when the object declares none.",
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["capability_symbol_id", "boundary"],
+            "required": ["capability_symbol_id", "boundary", "class", "audit"],
             "properties": {
               "capability_symbol_id": { "type": "string", "minLength": 1 },
-              "boundary": { "$ref": "#/$defs/identifier" }
+              "boundary": { "$ref": "#/$defs/identifier" },
+              "class": { "$ref": "#/$defs/identifier" },
+              "audit": { "type": "boolean" }
             }
           }
         },
