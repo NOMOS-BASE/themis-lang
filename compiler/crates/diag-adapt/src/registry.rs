@@ -369,6 +369,10 @@ pub const TITLES: &[(&str, &str)] = &[
         "Deterministic CBOR encoding or decoding defect",
     ),
     (
+        "TIR-CHANGE-CLASS-01",
+        "Two TIR documents of the same module_id differ in a layout, export or signature change class",
+    ),
+    (
         "TIR-HASH-01",
         "Computed digest does not match the expected digest record",
     ),

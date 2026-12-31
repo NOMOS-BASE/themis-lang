@@ -15,11 +15,12 @@ pub enum DiagnosticCode {
     Tir22,
     Tir23,
     TirCbor01,
+    TirChangeClass01,
     TirHash01,
 }
 
 impl DiagnosticCode {
-    pub const ALL: [DiagnosticCode; 8] = [
+    pub const ALL: [DiagnosticCode; 9] = [
         DiagnosticCode::Tir18,
         DiagnosticCode::Tir19,
         DiagnosticCode::Tir20,
@@ -27,6 +28,7 @@ impl DiagnosticCode {
         DiagnosticCode::Tir22,
         DiagnosticCode::Tir23,
         DiagnosticCode::TirCbor01,
+        DiagnosticCode::TirChangeClass01,
         DiagnosticCode::TirHash01,
     ];
 
@@ -39,6 +41,7 @@ impl DiagnosticCode {
             DiagnosticCode::Tir22 => "TIR-22",
             DiagnosticCode::Tir23 => "TIR-23",
             DiagnosticCode::TirCbor01 => "TIR-CBOR-01",
+            DiagnosticCode::TirChangeClass01 => "TIR-CHANGE-CLASS-01",
             DiagnosticCode::TirHash01 => "TIR-HASH-01",
         }
     }
@@ -52,6 +55,7 @@ impl DiagnosticCode {
             "TIR-22" => Some(DiagnosticCode::Tir22),
             "TIR-23" => Some(DiagnosticCode::Tir23),
             "TIR-CBOR-01" => Some(DiagnosticCode::TirCbor01),
+            "TIR-CHANGE-CLASS-01" => Some(DiagnosticCode::TirChangeClass01),
             "TIR-HASH-01" => Some(DiagnosticCode::TirHash01),
             _ => None,
         }
@@ -197,7 +201,7 @@ pub struct RegistryEntry {
     pub explanation: &'static str,
 }
 
-/// Every TIR code of registry version 0.0.2 is category `tir`, severity `error`.
+/// Every TIR code of registry version 0.0.5 is category `tir`, severity `error`.
 pub const REGISTRY: &[RegistryEntry] = &[
     RegistryEntry {
         code: DiagnosticCode::Tir18,
@@ -240,6 +244,12 @@ pub const REGISTRY: &[RegistryEntry] = &[
         severity: Severity::Error,
         category: Category::Tir,
         explanation: "deterministic CBOR encoding or decoding defect",
+    },
+    RegistryEntry {
+        code: DiagnosticCode::TirChangeClass01,
+        severity: Severity::Error,
+        category: Category::Tir,
+        explanation: "two tir documents of the same module_id differ in a layout, export or signature change class",
     },
     RegistryEntry {
         code: DiagnosticCode::TirHash01,
@@ -654,8 +664,10 @@ mod tests {
         assert!(lookup("TIR-20").is_ok());
         assert!(lookup("TIR-21").is_ok());
         assert!(lookup("TIR-CBOR-01").is_ok());
+        assert!(lookup("TIR-CHANGE-CLASS-01").is_ok());
         assert!(lookup("TIR-HASH-01").is_ok());
         assert!(lookup("TIR-23").is_ok());
+        assert!(DiagnosticCode::parse("TIR-CHANGE-CLASS-01").is_some());
         assert!(lookup("NOT-A-CODE").is_err());
         assert!("TIR-18".parse::<DiagnosticCode>().is_ok());
         assert!("TIR-99".parse::<DiagnosticCode>().is_err());
@@ -674,6 +686,7 @@ mod tests {
                 "TIR-22",
                 "TIR-23",
                 "TIR-CBOR-01",
+                "TIR-CHANGE-CLASS-01",
                 "TIR-HASH-01"
             ]
         );

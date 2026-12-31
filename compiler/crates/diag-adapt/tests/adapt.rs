@@ -1183,7 +1183,9 @@ fn cli_project_is_deterministic() {
 #[test]
 fn registry_titles_and_fallback() {
     let registry = load_registry();
-    assert_eq!(registry.codes.len(), 120);
+    let spec = read_fixture("registry.json");
+    let codes_array = spec.get("codes").unwrap().as_array().unwrap();
+    assert_eq!(registry.codes.len(), codes_array.len());
     assert_eq!(
         registry.title("SYN-ATOMIC-TIER-INVALID"),
         "Atomic ordering is not seq or relaxed"
@@ -1196,6 +1198,13 @@ fn registry_titles_and_fallback() {
         registry.title("TIR-HASH-01"),
         "Computed digest does not match the expected digest record"
     );
+    assert_eq!(
+        registry.title("TIR-CHANGE-CLASS-01"),
+        "Two TIR documents of the same module_id differ in a layout, export or signature change class"
+    );
+    let change_class = registry.entry("TIR-CHANGE-CLASS-01").unwrap();
+    assert_eq!(change_class.category, "tir");
+    assert_eq!(change_class.severity, "error");
     assert_eq!(registry.title("NOT-A-CODE"), "NOT-A-CODE");
     let entry = registry.entry("COH-OVERLAP").unwrap();
     assert_eq!(entry.category, "coherence");
