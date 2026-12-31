@@ -151,6 +151,30 @@ Promotion policy and decision record companion artifact THEMIS-POLICY-001 under 
 - Affected specification documents: `spec/policy/themis-promotion-policy.md` (new, THEMIS-POLICY-001), `spec/policy/themis-promotion-policy.schema.json` (new), `spec/policy/fixtures/` (new), `spec/policy/check-policy.py` (new), `spec/documentation-index.md` (THEMIS-INDEX-001), and the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.58. No decision row, decision value or decision status changed: the register stays at 78 DECIDED and 1 OPEN (O-15).
 - Removed or deprecated elements: none.
 
+## [0.0.59] - 2026-12-31
+
+Republished the runtime evolution and supervisor companion artifact THEMIS-REVEVO-001 at version 0.0.2 under `spec/runtime/` for the GATE-08 spec-to-implementation findings: the §8 stable code table now registers every error code returned by the `themis-runtime` and `themis-supervisor` crates, and the `LOAD-05` layout change-detection basis and its explicit limitation are stated (the specification set moves to 0.0.59, PATCH, compatible).
+
+### Changed
+
+- `spec/runtime/themis-runtime-evolution.md` (THEMIS-REVEVO-001, version 0.0.1 to 0.0.2, record schema version 1.0 unchanged): §8 is closed over every code the `themis-runtime` and `themis-supervisor` crates return and gains thirteen rows (`REV-E-REACHABLE`, `REVO-ERR-UNKNOWN-MODULE`, `REVO-ERR-UNKNOWN-EXPORT`, `REVO-ERR-UNKNOWN-GENERATION`, `REVO-ERR-INVALID-HANDLE`, `REVO-ERR-INVALID-CONTAINER`, `REVO-ERR-ROLLBACK-UNAVAILABLE`, `REVO-ERR-ROLLBACK-IRREVERSIBLE`, `REVO-ERR-INVALID-STATE`, `REVO-ERR-VM`, `REVO-ERR-DURABLE-STATE`, `REVO-ERR-PROTOCOL`, `REVO-ERR-WORKER-SPAWN`); records the supervisor reuse of `BC-GEN-THIRD-LOAD`, `REVO-ERR-MIGRATION` and `REVO-ERR-MIGRATION-VALIDATION`; records that `REV-E-MIGRATION` is a message prefix and not an error code; records that `REV-E-REACHABLE` is both the unload-rejection code and its message prefix. §6.2 `LOAD-05` expected behaviour and §9.3 scope limit item 7 state the layout change-detection basis (`abi_profile.structures` of `themis.reloadable_unit_manifest.v1`, the only layout-bearing member of the manifest, rejected with `REVO-ERR-ABI` by the §1.4 step 6 ABI compatibility check; export entries and function signatures rejected with `TIR-CHANGE-CLASS-01` by the §1.4 step 5 change-class check) and the explicit limitation that a field-level record layout change is detected only when it also changes `abi_profile.structures`, an export entry or a function signature. §9.1, §9.2 and §10 record the additive PATCH revision and the revision-history row.
+- `spec/documentation-index.md`: §1.1 runtime evolution row and §1.2 `spec/runtime/` entry to artifact version 0.0.2 with the closed code table; §10 change record and §11 revision row; version header, release-set line and §1 inventory to 0.0.59.
+- Headers of the six normative specification documents aligned to 0.0.59.
+- `README.md`, `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md`: release set 0.0.59 and the runtime evolution artifact at version 0.0.2.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.59 |
+| Date | 2026-12-31 |
+| Change class | PATCH (compatible, additive artifact revision) |
+| Approval | maintainer |
+
+- Incompatible changes: none. No existing specification text, MUST rule, error code meaning, record kind, record field, schema version, fixture, decision row, decision value or decision status is removed or changed. No error code appears in `spec/runtime/themis-runtime-evolution.schema.json` or `spec/runtime/fixtures/`, so no schema or fixture change is required. The artifact is version 0.0.2 and its record schema version stays 1.0.
+- Affected specification documents: `spec/runtime/themis-runtime-evolution.md` (THEMIS-REVEVO-001, version 0.0.2), `spec/documentation-index.md` (THEMIS-INDEX-001), and the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.59. No decision row, decision value or decision status changed: the register stays at 78 DECIDED and 1 OPEN (O-15).
+- Removed or deprecated elements: none.
+
 ## [0.0.54] - 2026-12-31
 
 V1 language prerequisites for the pure-source standard-library modules `std.fs.path` and `std.crypto.digest` (build plan item BP-Q-11): fourteen predeclared core functions for Text, Bytes and Int bitwise operations, a documented recursion depth budget as the bounded-iteration rule, and TIR schema 0.0.8 with nine primitive instruction kinds (the specification set moves to 0.0.54, PATCH, compatible; TIR schema additive MINOR 0.0.7 to 0.0.8).
