@@ -18,7 +18,9 @@
     },
     "no_runtime_checks": true,
     "scope_exit": {
+      "block_count": 2,
       "scope": "s",
+      "single_joins": true,
       "tail": [
         "task_join",
         "scope_join"

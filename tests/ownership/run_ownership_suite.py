@@ -33,7 +33,7 @@ from pathlib import Path
 
 GROUPS = ("positive", "prohibition", "rule_boundary", "concurrency")
 PACKAGES = ("themis-tir-lower", "themis-tir", "themis-tir-check", "themis-parser", "themis-typeck", "themis-verify")
-BINARIES = ("themis-check", "themis-lower", "tir-check", "tir-verify")
+BINARIES = ("themis-check", "themis-lower", "tir-check", "tir-verify", "themis-print")
 TIR_SPEC = "spec/tir/themis-tir-schema.md"
 TIR_SCHEMA_RE = re.compile(r"^\*\*Schema version:\*\*\s*(\S+)\s*$", re.MULTILINE)
 TIR_CANONICAL_RE = re.compile(r"^\*\*Canonical form version:\*\*\s*(\S+)\s*$", re.MULTILINE)
@@ -384,6 +384,42 @@ def check_tir(doc: dict, expected: dict, failures: list[str], label: str) -> Non
                     failures.append(
                         "tir scope_exit scope_join expected [%r], got %r" % (spec.get("scope"), joins)
                     )
+                if "block_count" in spec:
+                    got_blocks = len(target.get("blocks", []))
+                    if got_blocks != spec["block_count"]:
+                        failures.append(
+                            "tir scope_exit block_count expected %d, got %d"
+                            % (spec["block_count"], got_blocks)
+                        )
+                if spec.get("single_joins"):
+                    all_instrs = region_instructions(target)
+                    all_tasks = [i.get("task") for i in all_instrs if i.get("kind") == "task_join"]
+                    if "tasks" in spec:
+                        want_tasks = spec["tasks"]
+                    else:
+                        want_tasks = list(dict.fromkeys(all_tasks))
+                    if all_tasks != want_tasks:
+                        failures.append(
+                            "tir scope_exit join duplicate or dead-block task_join: expected %r across region, got %r"
+                            % (want_tasks, all_tasks)
+                        )
+                    all_scopes = [i.get("scope") for i in all_instrs if i.get("kind") == "scope_join"]
+                    if all_scopes != [spec.get("scope")]:
+                        failures.append(
+                            "tir scope_exit join duplicate or dead-block scope_join: expected [%r] across region, got %r"
+                            % (spec.get("scope"), all_scopes)
+                        )
+                    dead_joins = [
+                        instr.get("kind")
+                        for other_block in target.get("blocks", [])
+                        if other_block.get("id") != block.get("id")
+                        for instr in other_block.get("instructions", [])
+                        if instr.get("kind") in ("task_join", "scope_join")
+                    ]
+                    if dead_joins:
+                        failures.append(
+                            "tir scope_exit dead-block joins expected none, got %r" % dead_joins
+                        )
 
     del label
 
@@ -501,6 +537,14 @@ def check_fixture(release: Path, case_dir: Path, want_schema: str, codes: dict[s
                 vrc, vout, verr = run([str(release / "tir-check"), "--document", str(tir_path)])
                 if vrc != 0:
                     failures.append("tir-check rejected the lowered document: %s" % text(verr).strip()[:400])
+                prc, pout, perr = run([str(release / "themis-print"), str(tir_path)])
+                if prc != 0:
+                    failures.append(
+                        "themis-print expected exit 0 (round-trip), got %d: %s"
+                        % (prc, text(perr).strip()[:400])
+                    )
+                elif not text(pout).strip():
+                    failures.append("themis-print round-trip produced empty output")
                 if expected.get("verify") == "pass":
                     vrc, vout, verr = run([str(release / "tir-verify"), "--json", str(tir_path)])
                     verdict = report_verdict(vout)

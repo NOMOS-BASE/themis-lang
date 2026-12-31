@@ -1,0 +1,58 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "note": "scope inner nested in task t1 with a mid-block ret: the exit block (terminator unreachable) carries task_join t2 then scope_join inner, no dead block or duplicate joins exist, outer scope s joins t1 before its return, and themis-print round-trips the lowered TIR (rc=0)",
+  "ok": true,
+  "tir": {
+    "function_coverage": {
+      "run": {
+        "capabilities": "absent",
+        "effects": "present",
+        "obligations": "proven"
+      }
+    },
+    "function_effects": {
+      "run": [
+        "cancel"
+      ]
+    },
+    "no_runtime_checks": true,
+    "scope_exit": {
+      "block_count": 2,
+      "scope": "inner",
+      "single_joins": true,
+      "tail": [
+        "task_join",
+        "scope_join"
+      ],
+      "tasks": [
+        "t2"
+      ],
+      "terminator": "unreachable"
+    },
+    "scope_regions": [
+      {
+        "cancel_token": "tok",
+        "scope": "s"
+      },
+      {
+        "cancel_token": "tok2",
+        "scope": "inner"
+      }
+    ],
+    "task_parents": {
+      "t1": "s",
+      "t2": "inner"
+    }
+  },
+  "verify": "pass",
+  "verify_mutations": [
+    {
+      "drop_instruction_kinds": [
+        "task_join"
+      ],
+      "expect": "SCP-JOIN-MISSING",
+      "timeout_unit": "seconds"
+    }
+  ]
+}

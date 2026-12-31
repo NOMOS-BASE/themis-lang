@@ -18,8 +18,9 @@ needed) and an `expected.json`.
 - `concurrency/` -- verified concurrency subset: valid two-tier atomic use,
   race-free sibling tasks, an ordered parent statement before a spawn, a
   nested-scope pair with a derived unique cancel token, a scope body that
-  returns before or in the middle of a block, a task-local `ret unit` in a
-  function returning `Int`, forged derived cancel-token rejection,
+  returns before or in the middle of a block, a scope nested inside a task
+  whose inner scope exits through a mid-block `ret`, a task-local `ret unit`
+  in a function returning `Int`, forged derived cancel-token rejection,
   sibling/task-vs-parent/nested-scope data-race rejection, and out-of-subset
   constructs rejected by the parser.
 
@@ -35,13 +36,19 @@ Required keys:
 Optional keys used by the runner:
 
 - `lower`: `ok` runs `themis-lower --json` twice, validates the document with
-  `tir-check --document`, checks the TIR schema and canonical form versions
-  from `spec/tir/themis-tir-schema.md`, and applies `tir` assertions.
+  `tir-check --document`, requires `themis-print` to round-trip the document
+  with exit 0 and non-empty output, checks the TIR schema and canonical form
+  versions from `spec/tir/themis-tir-schema.md`, and applies `tir`
+  assertions.
 - `tir`: assertions on TIR module fields (`function_coverage`,
   `region_coverage_incomplete`, `function_effects`, `no_runtime_checks`,
   `cancel_path_ids`, `module_low_level`, `scope_regions`, `task_parents`,
   `scope_exit`, and the other keys implemented in
-  `run_ownership_suite.py`).
+  `run_ownership_suite.py`). `scope_exit` checks the exit block selected by
+  `terminator` (tail instructions, `task_join` tasks, `scope_join`), plus
+  optional `block_count` (no dead block) and `single_joins` (exactly one join
+  per task and one scope_join across the whole region, none outside the exit
+  block).
 - `verify`: `pass` requires `tir-verify --json <doc>` to exit 0 with verdict
   `pass` on the lowered document.
 - `verify_mutations`: list of negative witnesses applied to a copy of the
@@ -59,7 +66,8 @@ python3 tests/ownership/run_ownership_suite.py
 ```
 
 The runner builds the release binaries it needs (`themis-check`,
-`themis-lower`, `tir-check`, `tir-verify`), runs every fixture twice for
-determinism, and prints a per-group table followed by `ALL <N> CASES PASS`.
+`themis-lower`, `tir-check`, `tir-verify`, `themis-print`), runs every fixture
+twice for determinism, and prints a per-group table followed by
+`ALL <N> CASES PASS`.
 It exits 1 on any failure. Python standard library only; every tracked file
 is ASCII.

@@ -19,6 +19,13 @@
   including a mid-block `ret`, scope exit-path join rule, forged derived
   cancel-token rejection, task-local `ret unit`); added 3 concurrency
   fixtures, no earlier expected file changed.
+- Re-run for F23 on HEAD `e16d437` (F22: task-local `unreachable` scope
+  exits get joins, no dead-block joins, printer reconstructs nested
+  task-local `ret`); added 1 concurrency fixture, tightened
+  `cc_positive_scope_ret_mid_block` with `block_count` and `single_joins`
+  (dead-block joins are gone), no other expected file changed. The runner
+  now also requires `themis-print` round-trip exit 0 for every lowered
+  fixture and asserts exit-block joins plus no dead-block/duplicate joins.
 
 ## Replay
 
@@ -39,21 +46,21 @@ cd tests/ownership/<group>/<name>
 Last line of the runner output:
 
 ```
-ALL 58 CASES PASS
+ALL 59 CASES PASS
 ```
 
-Run twice in a row with the same result (both runs ended with `ALL 58 CASES
-PASS`, exit code 0). Determinism: for every fixture the runner executes
-`themis-check` twice and, where requested, `themis-lower --json` twice, and
-requires byte-identical stdout, stderr and exit codes.
+Run twice in a row with the same result (both runs ended with `ALL 59 CASES
+PASS`, identical logs, exit code 0). Determinism: for every fixture the
+runner executes `themis-check` twice and, where requested, `themis-lower
+--json` twice, and requires byte-identical stdout, stderr and exit codes.
 
 | Group | Cases | Pass | Fail |
 |---|---:|---:|---:|
 | positive | 10 | 10 | 0 |
 | prohibition | 16 | 16 | 0 |
 | rule_boundary | 13 | 13 | 0 |
-| concurrency | 19 | 19 | 0 |
-| total | 58 | 58 | 0 |
+| concurrency | 20 | 20 | 0 |
+| total | 59 | 59 | 0 |
 
 Every expected and emitted diagnostic code was checked against
 `spec/diagnostics/registry.json` (membership, category and severity), and
@@ -119,14 +126,17 @@ source form and are library-only per tests/diagnostics/library-only.json.
 | cc_negative_data_race_nested_scope | outer task write vs nested-scope task write on one place | SCP-DATA-RACE |
 | cc_positive_nested_scope_disjoint | nested scopes reuse source cancel token `tok`: inner scope derives `tok_2`, checkpoints rewritten, task parents per scope; `tir-verify` pass | none |
 | cc_positive_scope_ret_before_join | scope body `ret` before `join` with a spawned task: `task_join` then `scope_join` before the `return` terminator; `tir-verify` pass | none |
-| cc_positive_scope_ret_mid_block | scope body `ret unit` in the middle of the block with a spawned task: `task_join` then `scope_join` before the `return` terminator, statements after the `ret` dead; `tir-verify` pass | none |
+| cc_positive_scope_ret_mid_block | scope body `ret unit` in the middle of the block with a spawned task: `task_join` then `scope_join` before the `return` terminator, statements after the `ret` dead, no dead block or duplicate joins; `tir-verify` pass | none |
+| cc_positive_scope_in_task_ret_mid_block | `scope inner` nested inside `task t1` exits through a mid-block `ret`: exit block (terminator `unreachable`) has `task_join` t2 then `scope_join` inner (asserted: `block_count` 2, `single_joins`, no dead-block joins); outer `s` joins t1 before `return`; derived tokens `tok`/`tok2`; `themis-print` rc=0; `tir-verify` pass | none |
 | cc_negative_forged_cancel_token | nested scope uses forged derived token `tok_9` (not the next canonical derived token) | SCP-CANCEL-MISUSE |
 | cc_positive_task_ret_unit_int_fn | task body `ret unit` in a fn returning `Int` is accepted: task-local return lowers to `unreachable` in the task region, task joined at scope exit; `tir-verify` pass | none |
 | cc_out_of_subset_spawn | `spawn` reserved excluded construct | SYN-EXCLUDED-CONSTRUCT |
 | cc_out_of_subset_detached | `detached` reserved excluded construct | SYN-EXCLUDED-CONSTRUCT |
 | cc_negative_atomic_tier_invalid | `acq_rel` outside the two-tier set | SYN-ATOMIC-TIER-INVALID |
 
-The lowered positive fixtures that request `verify` also run `tir-verify --json` on the lowered
+Every `lower: ok` fixture is validated with `tir-check --document` and must
+round-trip through `themis-print` with exit 0 and non-empty output. The
+lowered positive fixtures that request `verify` also run `tir-verify --json` on the lowered
 document (`verify: pass`) and on a mutated copy with scope timeout unit set to
 `seconds` and every `task_join` instruction removed (`verify_mutations`); the
 verifier must still return `fail(SCP-JOIN-MISSING)`. A control with timeout
