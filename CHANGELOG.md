@@ -25,6 +25,16 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.49] - 2026-12-31
+
+Minor bump of the Apple ARM64 ABI profile and execution model companion artifact THEMIS-ABI-001 from version 0.0.2 to 0.1.0, adding the eight host runtime symbols required by the V1 standard library to the closed host runtime symbol set (the specification set moves to 0.0.49, PATCH, compatible).
+
+- `spec/abi/themis-abi-arm64.md` (THEMIS-ABI-001, version 0.1.0, ABI profile version 0.0.1): the closed host runtime symbol set of §3.4 grows from eight to sixteen symbols with `_themis_rt_clock_monotonic` and `_themis_rt_clock_wall` (monotonic and wall-clock readings for `std.time.clock`), `_themis_rt_log_write` (explicit sink write for `std.log.trace`), `_themis_rt_task_spawn`, `_themis_rt_task_join`, `_themis_rt_task_cancel` and `_themis_rt_task_checkpoint` (structured task scope, cancel token and checkpoint for `std.sync.task`) and `_themis_rt_module_meta` (loaded module metadata introspection for `std.test.introspect`), with AAPCS64 integer-class signatures and contracts traced to `spec/stdlib/themis-stdlib.md` §4, §5, §6 and §7. The extended table keeps the closed-set discipline: a native artifact MUST NOT reference a host-provided symbol outside the table and the set may grow only by a further MINOR version. The bump is a MINOR bump under §9.1: no layout, register rule, passing rule, tag value, symbol grammar or entry/exit contract changed and the ABI profile version remains 0.0.1; no new decision record. Revision history row 0.1.0 added at 31 December 2026.
+- `spec/abi/themis-abi-arm64.schema.json`: title updated to version 0.1.0; `abi_profile_version` and every record schema unchanged.
+- `spec/documentation-index.md`: the §1.1 Apple ARM64 ABI profile row and the `spec/abi/` entry in §1.2 record artifact version 0.1.0 and the sixteen-symbol host runtime set; §10 and §11 updated.
+- `docs/plan/build-plan.md` (version 0.0.14): the Apple ARM64 ABI profile companion artifact row records version 0.1.0; the specification-set version in Purpose and status is aligned to 0.0.49.
+- Updated the version header, the release-set line, the section 1 inventory versions, the three public pages and `README.md` to 0.0.49; aligned the headers of the six specification documents to 0.0.49. No decision row, decision value or status changed (77 DECIDED and 1 OPEN, O-15).
+
 ## [0.0.48] - 2026-12-31
 
 Part 4 of the standard library companion artifact published for the Agent SDK cluster of the V1 standard library, with the three Agent SDK components stated as MUST text and each mapped to a fixture row, plus the refusal fixture for a tool call outside its capability policy (PATCH, compatible).
