@@ -1,0 +1,2861 @@
+{
+  "$id": "https://themis-lang.example/spec/translation/themis-report.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-REPORT-001, artifact version 0.0.1: the translator report record themis.translation_report.v1, the human review comment record themis.review_comment.v1 and the human review decision record themis.review_decision.v1. Every object is closed (additionalProperties false) except the reserved rendering_metadata object and the fact snapshot objects of the semantic diff. The eight assurance statuses are quoted verbatim from THEMIS-ASSURANCE-SPEC-001 section 4. Canonical JSON profile: jcs-rfc8785-1 (D-19). Digest record: D-01. TCTL rule IDs and validator output: THEMIS-REPORT-001 section 6 (D-20, D-24).",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/translation_report"
+    },
+    {
+      "$ref": "#/$defs/review_comment"
+    },
+    {
+      "$ref": "#/$defs/review_decision"
+    }
+  ],
+  "$defs": {
+    "artifact_ref": {
+      "additionalProperties": false,
+      "properties": {
+        "source_revision": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "tir_hash": {
+          "$ref": "#/$defs/sha_record"
+        }
+      },
+      "required": [
+        "source_revision",
+        "tir_hash"
+      ],
+      "type": "object"
+    },
+    "basis_kind": {
+      "description": "Closed basis_kind enum quoted from THEMIS-EVIDENCE-001 section 4.1.",
+      "enum": [
+        "proof",
+        "static_analysis",
+        "runtime",
+        "test",
+        "mutation",
+        "assumption",
+        "manual_review",
+        "tool"
+      ],
+      "type": "string"
+    },
+    "claim_kind": {
+      "description": "Claim classes of THEMIS-TRANSLATION-SPEC-001 section 6: the eight assurance statuses plus the policy_decision class, which is not an assurance status.",
+      "enum": [
+        "proven_static",
+        "checked_static",
+        "checked_runtime",
+        "tested",
+        "assumed",
+        "unknown",
+        "rejected",
+        "not_applicable",
+        "policy_decision"
+      ],
+      "type": "string"
+    },
+    "coverage_basis": {
+      "additionalProperties": false,
+      "description": "The coverage declarations the report read; a complete report coverage requires both inputs complete and the same scope hash (THEMIS-REPORT-001 section 5).",
+      "properties": {
+        "assurance_package_coverage": {
+          "enum": [
+            "complete",
+            "partial",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        "assurance_package_scope_hash": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "semantic_query_coverage": {
+          "enum": [
+            "complete",
+            "partial",
+            "unknown"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "assurance_package_coverage",
+        "assurance_package_scope_hash",
+        "semantic_query_coverage"
+      ],
+      "type": "object"
+    },
+    "coverage_item": {
+      "additionalProperties": false,
+      "description": "Per-claim coverage object of THEMIS-TRANSLATION-SPEC-001 section 5.",
+      "properties": {
+        "excluded": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "included": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "scope_hash": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "complete",
+            "partial",
+            "unknown",
+            "not_applicable"
+          ],
+          "type": "string"
+        },
+        "uncovered_paths": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unresolved_dependencies": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "excluded",
+        "included",
+        "scope_hash",
+        "status",
+        "uncovered_paths",
+        "unresolved_dependencies"
+      ],
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "complete"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "scope_hash": {
+                "$ref": "#/$defs/sha_record"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "coverage_summary": {
+      "additionalProperties": false,
+      "description": "Report-level coverage and omission declaration of THEMIS-REPORT-001 section 5 (THEMIS-TRANSLATION-SPEC-001 sections 5.1 and 7).",
+      "properties": {
+        "analysis_boundaries": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "coverage_basis": {
+          "$ref": "#/$defs/coverage_basis"
+        },
+        "coverage_status": {
+          "enum": [
+            "complete",
+            "partial",
+            "unknown",
+            "not_applicable"
+          ],
+          "type": "string"
+        },
+        "covered_items": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "excluded_modules": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "included_modules": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "missing_or_stale_evidence": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "omitted_items": {
+          "items": {
+            "$ref": "#/$defs/omission"
+          },
+          "type": "array"
+        },
+        "scope_hash": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "unavailable_metadata": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "uncovered_paths": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unresolved_dependencies": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "analysis_boundaries",
+        "coverage_basis",
+        "coverage_status",
+        "covered_items",
+        "excluded_modules",
+        "included_modules",
+        "missing_or_stale_evidence",
+        "omitted_items",
+        "scope_hash",
+        "unavailable_metadata",
+        "uncovered_paths",
+        "unresolved_dependencies"
+      ],
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "coverage_status": {
+                "const": "complete"
+              }
+            },
+            "required": [
+              "coverage_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "scope_hash": {
+                "$ref": "#/$defs/sha_record"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "data_domain": {
+      "description": "The fourteen domain codes of THEMIS-ASSURANCE-SPEC-001 section 4.2.",
+      "enum": [
+        "struct",
+        "type",
+        "mem",
+        "life",
+        "res",
+        "eff",
+        "cap",
+        "conc",
+        "errpath",
+        "abi",
+        "trans",
+        "target",
+        "dep",
+        "runtime"
+      ],
+      "type": "string"
+    },
+    "evidence_projection": {
+      "additionalProperties": false,
+      "description": "Digest-bound evidence reference with the three-state retrieval fields of THEMIS-TRANSLATION-SPEC-001 section 5.3 (D-23).",
+      "properties": {
+        "evidence_id": {
+          "$ref": "#/$defs/id"
+        },
+        "output_digest": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "retrieval_attempt": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "retrieval_status": {
+          "$ref": "#/$defs/retrieval_status"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "output_digest",
+        "retrieval_attempt",
+        "retrieval_status"
+      ],
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "retrieval_status": {
+                "const": "present"
+              }
+            },
+            "required": [
+              "retrieval_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "output_digest": {
+                "$ref": "#/$defs/sha_record"
+              },
+              "retrieval_attempt": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/retrieval_attempt"
+                  },
+                  {
+                    "properties": {
+                      "error_class": {
+                        "const": "none"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "retrieval_status": {
+                "const": "unretrievable"
+              }
+            },
+            "required": [
+              "retrieval_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "output_digest": {
+                "$ref": "#/$defs/sha_record"
+              },
+              "retrieval_attempt": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/retrieval_attempt"
+                  },
+                  {
+                    "properties": {
+                      "error_class": {
+                        "enum": [
+                          "storage_unavailable",
+                          "timeout",
+                          "access_denied",
+                          "transport_error",
+                          "integrity_mismatch"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "retrieval_status": {
+                "const": "absent"
+              }
+            },
+            "required": [
+              "retrieval_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "output_digest": {
+                "type": "null"
+              },
+              "retrieval_attempt": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "fact_class": {
+      "description": "Closed semantic fact classes of the semantic diff (THEMIS-REPORT-001 section 7).",
+      "enum": [
+        "kind",
+        "signature",
+        "types",
+        "effects",
+        "capabilities",
+        "ownership",
+        "lifetime"
+      ],
+      "type": "string"
+    },
+    "fact_snapshot": {
+      "additionalProperties": false,
+      "description": "Fact snapshot of a diff entry keyed by fact class; each member holds the projected fact value of the named fact class.",
+      "properties": {
+        "capabilities": {},
+        "effects": {},
+        "kind": {},
+        "lifetime": {},
+        "ownership": {},
+        "signature": {},
+        "types": {}
+      },
+      "type": "object"
+    },
+    "hex64": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "id": {
+      "pattern": "^[a-z][a-z0-9_-]{2,63}$",
+      "type": "string"
+    },
+    "limitation": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "type": "object"
+    },
+    "omission": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "item_ref": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/omission_reason"
+        }
+      },
+      "required": [
+        "detail",
+        "item_ref",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "omission_reason": {
+      "enum": [
+        "out_of_scope",
+        "not_material",
+        "semantic_query_incomplete",
+        "evidence_not_available",
+        "profile_excluded",
+        "unavailable_metadata"
+      ],
+      "type": "string"
+    },
+    "ordering": {
+      "enum": [
+        "claim_id_ascending",
+        "section_order"
+      ],
+      "type": "string"
+    },
+    "profile": {
+      "description": "Closed translator profile enum of THEMIS-TRANSLATION-SPEC-001 section 4.",
+      "enum": [
+        "human_review",
+        "security",
+        "performance",
+        "architecture",
+        "compliance",
+        "debug"
+      ],
+      "type": "string"
+    },
+    "provenance": {
+      "additionalProperties": false,
+      "description": "Report provenance of THEMIS-REPORT-001 section 3 and THEMIS-TRANSLATION-SPEC-001 section 12.",
+      "properties": {
+        "assurance_package_signature": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "evidence_package_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "generated_from": {
+          "contains": {
+            "const": "tir"
+          },
+          "items": {
+            "$ref": "#/$defs/provenance_source"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "report_content_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "report_schema_version": {
+          "const": "1.0"
+        },
+        "semantic_query_version": {
+          "$ref": "#/$defs/semver"
+        },
+        "source_revision": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "staleness_state": {
+          "enum": [
+            "fresh",
+            "stale",
+            "invalidated",
+            "unverified"
+          ],
+          "type": "string"
+        },
+        "supersedes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tctl_registry": {
+          "$ref": "#/$defs/tctl_registry_ref"
+        },
+        "template_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "template_version": {
+          "$ref": "#/$defs/semver"
+        },
+        "tir_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "tir_schema_version": {
+          "$ref": "#/$defs/semver"
+        },
+        "translator_version": {
+          "$ref": "#/$defs/semver"
+        },
+        "validator_version": {
+          "$ref": "#/$defs/semver"
+        }
+      },
+      "required": [
+        "evidence_package_hash",
+        "generated_from",
+        "report_content_hash",
+        "report_schema_version",
+        "semantic_query_version",
+        "source_revision",
+        "staleness_state",
+        "supersedes",
+        "tctl_registry",
+        "template_id",
+        "template_version",
+        "tir_hash",
+        "tir_schema_version",
+        "translator_version",
+        "validator_version"
+      ],
+      "type": "object"
+    },
+    "provenance_source": {
+      "enum": [
+        "tir",
+        "evidence_package",
+        "semantic_query",
+        "tctl_registry"
+      ],
+      "type": "string"
+    },
+    "queue_item": {
+      "additionalProperties": false,
+      "description": "One queue item of the translator report: a claim record of THEMIS-TRANSLATION-SPEC-001 section 5 with the rendering, status-projection and source-binding fields of THEMIS-REPORT-001 section 4.",
+      "properties": {
+        "assurance_claim_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "assurance_status": {
+          "$ref": "#/$defs/status"
+        },
+        "assumption_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "claim_id": {
+          "$ref": "#/$defs/id"
+        },
+        "claim_kind": {
+          "$ref": "#/$defs/claim_kind"
+        },
+        "claim_title": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage_item"
+        },
+        "evidence_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/evidence_projection"
+          },
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "$ref": "#/$defs/limitation"
+          },
+          "type": "array"
+        },
+        "profile": {
+          "$ref": "#/$defs/profile"
+        },
+        "referenced_record_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "render_unit_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "rendered": {
+          "$ref": "#/$defs/rendered"
+        },
+        "rendering_class": {
+          "$ref": "#/$defs/rendering_class"
+        },
+        "report_id": {
+          "$ref": "#/$defs/id"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "semantic_fact_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "severity": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "source_ref": {
+          "$ref": "#/$defs/source_ref"
+        },
+        "source_revision": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "source_span": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "statement": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "status_basis": {
+          "$ref": "#/$defs/status_basis"
+        },
+        "subject_display": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "subject_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "tir_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "translation_confidence": {
+          "$ref": "#/$defs/translation_confidence"
+        }
+      },
+      "required": [
+        "assurance_claim_ids",
+        "assurance_status",
+        "assumption_ids",
+        "claim_id",
+        "claim_kind",
+        "coverage",
+        "evidence_ids",
+        "evidence_refs",
+        "limitations",
+        "profile",
+        "rendered",
+        "rendering_class",
+        "report_id",
+        "schema_version",
+        "semantic_fact_ids",
+        "source_ref",
+        "source_revision",
+        "statement",
+        "status_basis",
+        "subject_id",
+        "tir_hash"
+      ],
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "rendering_class": {
+                "const": "claim_statement"
+              }
+            },
+            "required": [
+              "rendering_class"
+            ]
+          },
+          "then": {
+            "anyOf": [
+              {
+                "properties": {
+                  "semantic_fact_ids": {
+                    "minItems": 1
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "assurance_claim_ids": {
+                    "minItems": 1
+                  }
+                }
+              }
+            ],
+            "properties": {
+              "referenced_record_id": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "assurance_status": {
+                "enum": [
+                  "proven_static",
+                  "checked_static",
+                  "checked_runtime",
+                  "tested",
+                  "rejected"
+                ]
+              }
+            },
+            "required": [
+              "assurance_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence_refs": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "rendering_class": {
+                "enum": [
+                  "decision_pointer",
+                  "review_pointer"
+                ]
+              }
+            },
+            "required": [
+              "rendering_class"
+            ]
+          },
+          "then": {
+            "properties": {
+              "referenced_record_id": {
+                "$ref": "#/$defs/id"
+              }
+            },
+            "required": [
+              "referenced_record_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "rendering_class": {
+                "const": "evidence_digest"
+              }
+            },
+            "required": [
+              "rendering_class"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence_refs": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "rendered": {
+      "additionalProperties": false,
+      "description": "Sentence-level provenance of the deterministic renderer (D-24): template identity and the claim ids the sentence expresses.",
+      "properties": {
+        "claim_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "template_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "template_version": {
+          "$ref": "#/$defs/semver"
+        }
+      },
+      "required": [
+        "claim_ids",
+        "template_id",
+        "template_version"
+      ],
+      "type": "object"
+    },
+    "rendering_class": {
+      "description": "Closed queue-item rendering class of THEMIS-REPORT-001 section 4.",
+      "enum": [
+        "claim_statement",
+        "evidence_digest",
+        "decision_pointer",
+        "review_pointer"
+      ],
+      "type": "string"
+    },
+    "report_rule_id": {
+      "description": "Closed report validation rule IDs of THEMIS-REPORT-001 section 10.",
+      "enum": [
+        "TRP-VR-01",
+        "TRP-VR-02",
+        "TRP-VR-03",
+        "TRP-VR-04",
+        "TRP-VR-05",
+        "TRP-VR-06",
+        "TRP-VR-07",
+        "TRP-VR-08",
+        "TRP-VR-09",
+        "TRP-VR-10",
+        "TRP-VR-11",
+        "TRP-VR-12",
+        "TRP-VR-13",
+        "TRP-VR-14",
+        "TRP-VR-15",
+        "TRP-VR-16",
+        "TRP-VR-17",
+        "TRP-VR-18",
+        "TRP-VR-19",
+        "TRP-VR-20"
+      ],
+      "type": "string"
+    },
+    "report_validation": {
+      "additionalProperties": false,
+      "description": "Report validator output of THEMIS-REPORT-001 section 10.",
+      "properties": {
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/report_validation_finding"
+          },
+          "type": "array"
+        },
+        "invalid_reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "valid",
+            "invalid"
+          ],
+          "type": "string"
+        },
+        "validator_version": {
+          "$ref": "#/$defs/semver"
+        }
+      },
+      "required": [
+        "findings",
+        "invalid_reason",
+        "status",
+        "validator_version"
+      ],
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "invalid"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "invalid_reason": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "valid"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "not": {
+              "properties": {
+                "findings": {
+                  "contains": {
+                    "properties": {
+                      "severity": {
+                        "const": "error"
+                      }
+                    },
+                    "required": [
+                      "severity"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "findings"
+              ]
+            },
+            "properties": {
+              "invalid_reason": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "report_validation_finding": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "rule_id": {
+          "$ref": "#/$defs/report_rule_id"
+        },
+        "severity": {
+          "enum": [
+            "error",
+            "warning"
+          ],
+          "type": "string"
+        },
+        "subject": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "rule_id",
+        "severity",
+        "subject"
+      ],
+      "type": "object"
+    },
+    "required_review": {
+      "additionalProperties": false,
+      "properties": {
+        "claim_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "requirement_id": {
+          "$ref": "#/$defs/id"
+        },
+        "reviewer_kind": {
+          "const": "human"
+        },
+        "satisfied_by": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "scope": {
+          "enum": [
+            "claim_subset",
+            "whole_report"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim_ids",
+        "requirement_id",
+        "reviewer_kind",
+        "satisfied_by",
+        "scope"
+      ],
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "claim_subset"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "claim_ids": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "whole_report"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "claim_ids": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "retrieval_attempt": {
+      "additionalProperties": false,
+      "description": "Retrieval attempt record of THEMIS-TRANSLATION-SPEC-001 section 5.3 (D-23).",
+      "properties": {
+        "attempt_number": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "attempted_at": {
+          "$ref": "#/$defs/timestamp_record"
+        },
+        "error_class": {
+          "$ref": "#/$defs/retrieval_error_class"
+        },
+        "retry_after": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      },
+      "required": [
+        "attempted_at",
+        "error_class",
+        "retry_after"
+      ],
+      "type": "object"
+    },
+    "retrieval_error_class": {
+      "enum": [
+        "none",
+        "storage_unavailable",
+        "timeout",
+        "access_denied",
+        "transport_error",
+        "integrity_mismatch"
+      ],
+      "type": "string"
+    },
+    "retrieval_status": {
+      "description": "Exact three-state evidence retrieval enum of THEMIS-TRANSLATION-SPEC-001 section 5.3 (D-23); never reused as an assurance status.",
+      "enum": [
+        "present",
+        "unretrievable",
+        "absent"
+      ],
+      "type": "string"
+    },
+    "review_block": {
+      "additionalProperties": false,
+      "description": "Review declaration of the translator report. Review comments and review decisions are separate append-only records; the members here are references only.",
+      "properties": {
+        "comments": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "decision_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "required_reviews": {
+          "items": {
+            "$ref": "#/$defs/required_review"
+          },
+          "type": "array"
+        },
+        "state": {
+          "$ref": "#/$defs/review_state"
+        }
+      },
+      "required": [
+        "required_reviews",
+        "state"
+      ],
+      "type": "object"
+    },
+    "review_comment": {
+      "additionalProperties": false,
+      "description": "Human or agent review comment record themis.review_comment.v1 (THEMIS-REPORT-001 section 8). An agent-authored comment is never a review decision.",
+      "properties": {
+        "author_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "author_role": {
+          "enum": [
+            "human",
+            "agent"
+          ],
+          "type": "string"
+        },
+        "body": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "canonicalization_version": {
+          "const": "jcs-rfc8785-1"
+        },
+        "comment_class": {
+          "$ref": "#/$defs/review_comment_class"
+        },
+        "comment_id": {
+          "$ref": "#/$defs/id"
+        },
+        "created_at": {
+          "$ref": "#/$defs/timestamp_record"
+        },
+        "due_date": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "record_kind": {
+          "const": "themis.review_comment.v1"
+        },
+        "report_content_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "report_id": {
+          "$ref": "#/$defs/id"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "sla_hours": {
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "source_revision": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "addressed",
+            "withdrawn",
+            "closed"
+          ],
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/review_target"
+        }
+      },
+      "required": [
+        "author_id",
+        "author_role",
+        "body",
+        "canonicalization_version",
+        "comment_class",
+        "comment_id",
+        "created_at",
+        "record_kind",
+        "report_content_hash",
+        "report_id",
+        "schema_version",
+        "source_revision",
+        "status",
+        "target"
+      ],
+      "type": "object"
+    },
+    "review_comment_class": {
+      "enum": [
+        "question",
+        "evidence_request",
+        "correction_request",
+        "coverage_gap",
+        "tctl_wording",
+        "policy_concern",
+        "note"
+      ],
+      "type": "string"
+    },
+    "review_decision": {
+      "additionalProperties": false,
+      "description": "Human review decision record themis.review_decision.v1 (THEMIS-TRANSLATION-SPEC-001 section 13, D-21, THEMIS-REPORT-001 section 8).",
+      "properties": {
+        "canonicalization_version": {
+          "const": "jcs-rfc8785-1"
+        },
+        "claim_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "decided_at": {
+          "$ref": "#/$defs/timestamp_record"
+        },
+        "decision": {
+          "$ref": "#/$defs/review_decision_value"
+        },
+        "due_date": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prior_review_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "producer_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "producer_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "rationale": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "record_kind": {
+          "const": "themis.review_decision.v1"
+        },
+        "report_content_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "review_id": {
+          "$ref": "#/$defs/id"
+        },
+        "review_schema_version": {
+          "const": "1.0"
+        },
+        "reviewed_report_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "reviewer_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "reviewer_kind": {
+          "const": "human"
+        },
+        "reviews_considered": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "sla_hours": {
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "source_revision": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/review_target"
+        },
+        "transition": {
+          "$ref": "#/$defs/review_transition"
+        }
+      },
+      "required": [
+        "canonicalization_version",
+        "claim_ids",
+        "decided_at",
+        "decision",
+        "prior_review_id",
+        "producer_id",
+        "producer_version",
+        "rationale",
+        "record_kind",
+        "report_content_hash",
+        "review_id",
+        "review_schema_version",
+        "reviewed_report_hash",
+        "reviewer_id",
+        "reviewer_kind",
+        "reviews_considered",
+        "schema_version",
+        "source_revision",
+        "target",
+        "transition"
+      ],
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "approved"
+              }
+            },
+            "required": [
+              "decision"
+            ]
+          },
+          "then": {
+            "properties": {
+              "transition": {
+                "const": "approve"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "changes_requested"
+              }
+            },
+            "required": [
+              "decision"
+            ]
+          },
+          "then": {
+            "properties": {
+              "transition": {
+                "const": "request_changes"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "rejected"
+              }
+            },
+            "required": [
+              "decision"
+            ]
+          },
+          "then": {
+            "properties": {
+              "transition": {
+                "const": "reject"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "deeper_evidence_requested"
+              }
+            },
+            "required": [
+              "decision"
+            ]
+          },
+          "then": {
+            "properties": {
+              "transition": {
+                "const": "deepen_evidence"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "review_decision_value": {
+      "description": "Closed review decision enum of THEMIS-TRANSLATION-SPEC-001 section 13 and D-21.",
+      "enum": [
+        "approved",
+        "rejected",
+        "changes_requested",
+        "deeper_evidence_requested"
+      ],
+      "type": "string"
+    },
+    "review_state": {
+      "enum": [
+        "draft",
+        "needs_review",
+        "reviewed",
+        "rejected"
+      ],
+      "type": "string"
+    },
+    "review_target": {
+      "additionalProperties": false,
+      "properties": {
+        "item_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "report_id": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "item_id",
+        "report_id"
+      ],
+      "type": "object"
+    },
+    "review_transition": {
+      "description": "Closed review workflow transition enum of THEMIS-REPORT-001 section 8; transitions outside the workflow table are rejected.",
+      "enum": [
+        "submit_for_review",
+        "comment_added",
+        "approve",
+        "request_changes",
+        "reject",
+        "deepen_evidence",
+        "reopen_revision"
+      ],
+      "type": "string"
+    },
+    "scope_record": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis_boundary": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "module_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "requested_scope": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "symbol_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "analysis_boundary",
+        "module_ids",
+        "requested_scope",
+        "symbol_ids"
+      ],
+      "type": "object"
+    },
+    "section": {
+      "additionalProperties": false,
+      "properties": {
+        "claim_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "section_id": {
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9_]{2,63}$",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim_ids",
+        "section_id",
+        "title"
+      ],
+      "type": "object"
+    },
+    "semantic_change_entry": {
+      "additionalProperties": false,
+      "description": "Semantic diff entry over the projected facts of a symbol (THEMIS-REPORT-001 section 7; THEMIS-TRANSLATION-SPEC-001 section 10).",
+      "properties": {
+        "after": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "after_claim_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "before": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "before_claim_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "change_kind": {
+          "enum": [
+            "observable_semantic_change",
+            "contract_change",
+            "capability_effect_change",
+            "resource_behavior_change",
+            "assurance_status_change",
+            "test_evidence_change"
+          ],
+          "type": "string"
+        },
+        "entry_id": {
+          "$ref": "#/$defs/id"
+        },
+        "evidence_ids_added": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "evidence_ids_removed": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "fact_classes": {
+          "items": {
+            "$ref": "#/$defs/fact_class"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "semantic_equivalent": {
+          "type": "boolean"
+        },
+        "subject_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "symbol_change": {
+          "enum": [
+            "added",
+            "removed",
+            "changed"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "after",
+        "after_claim_id",
+        "before",
+        "before_claim_id",
+        "change_kind",
+        "entry_id",
+        "evidence_ids_added",
+        "evidence_ids_removed",
+        "fact_classes",
+        "semantic_equivalent",
+        "subject_id",
+        "symbol_change"
+      ],
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "symbol_change": {
+                "const": "added"
+              }
+            },
+            "required": [
+              "symbol_change"
+            ]
+          },
+          "then": {
+            "properties": {
+              "after": {
+                "$ref": "#/$defs/fact_snapshot"
+              },
+              "before": {
+                "type": "null"
+              },
+              "before_claim_id": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "symbol_change": {
+                "const": "removed"
+              }
+            },
+            "required": [
+              "symbol_change"
+            ]
+          },
+          "then": {
+            "properties": {
+              "after": {
+                "type": "null"
+              },
+              "after_claim_id": {
+                "type": "null"
+              },
+              "before": {
+                "$ref": "#/$defs/fact_snapshot"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "symbol_change": {
+                "const": "changed"
+              }
+            },
+            "required": [
+              "symbol_change"
+            ]
+          },
+          "then": {
+            "properties": {
+              "after": {
+                "$ref": "#/$defs/fact_snapshot"
+              },
+              "before": {
+                "$ref": "#/$defs/fact_snapshot"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "semantic_diff": {
+      "additionalProperties": false,
+      "description": "Semantic diff section of the translator report (THEMIS-TRANSLATION-SPEC-001 section 10; D-19 shared diff schema; THEMIS-REPORT-001 section 7). Semantic changes and textual changes are separate arrays.",
+      "properties": {
+        "after": {
+          "$ref": "#/$defs/artifact_ref"
+        },
+        "baseline": {
+          "enum": [
+            "none",
+            "prior_reviewed_revision"
+          ],
+          "type": "string"
+        },
+        "before": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "diff_schema_version": {
+          "const": "1.0"
+        },
+        "semantic_changes": {
+          "items": {
+            "$ref": "#/$defs/semantic_change_entry"
+          },
+          "type": "array"
+        },
+        "semantic_equivalent": {
+          "type": "boolean"
+        },
+        "textual_changes": {
+          "items": {
+            "$ref": "#/$defs/textual_change_entry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "after",
+        "baseline",
+        "before",
+        "diff_schema_version",
+        "semantic_changes",
+        "semantic_equivalent",
+        "textual_changes"
+      ],
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "baseline": {
+                "const": "none"
+              }
+            },
+            "required": [
+              "baseline"
+            ]
+          },
+          "then": {
+            "properties": {
+              "before": {
+                "type": "null"
+              },
+              "semantic_changes": {
+                "maxItems": 0
+              },
+              "semantic_equivalent": {
+                "const": true
+              },
+              "textual_changes": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "baseline": {
+                "const": "prior_reviewed_revision"
+              }
+            },
+            "required": [
+              "baseline"
+            ]
+          },
+          "then": {
+            "properties": {
+              "before": {
+                "$ref": "#/$defs/artifact_ref"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "semver": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "type": "string"
+    },
+    "sha_record": {
+      "additionalProperties": false,
+      "description": "D-01 digest record; a bare digest string is never accepted.",
+      "properties": {
+        "canonicalization_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "digest": {
+          "$ref": "#/$defs/hex64"
+        },
+        "hash_algorithm": {
+          "enum": [
+            "sha-256",
+            "blake3"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "canonicalization_version",
+        "hash_algorithm",
+        "digest"
+      ],
+      "type": "object"
+    },
+    "source_ref": {
+      "additionalProperties": false,
+      "description": "Source binding of a queue item: the referenced symbol or record plus the revision and tir_hash it was read at.",
+      "properties": {
+        "ref_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "ref_kind": {
+          "enum": [
+            "symbol",
+            "claim",
+            "evidence",
+            "decision",
+            "review"
+          ],
+          "type": "string"
+        },
+        "source_revision": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "tir_hash": {
+          "$ref": "#/$defs/sha_record"
+        }
+      },
+      "required": [
+        "ref_id",
+        "ref_kind",
+        "source_revision",
+        "tir_hash"
+      ],
+      "type": "object"
+    },
+    "status": {
+      "description": "The eight assurance statuses quoted verbatim from THEMIS-ASSURANCE-SPEC-001 section 4; a translator MUST NOT add, drop, merge or upgrade a status.",
+      "enum": [
+        "proven_static",
+        "checked_static",
+        "checked_runtime",
+        "tested",
+        "assumed",
+        "unknown",
+        "rejected",
+        "not_applicable"
+      ],
+      "type": "string"
+    },
+    "status_basis": {
+      "additionalProperties": false,
+      "description": "Projection of the status basis of the referenced assurance claim; the report cites the basis it read and does not re-derive it.",
+      "properties": {
+        "assurance_claim_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "basis_kind": {
+          "$ref": "#/$defs/basis_kind"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      },
+      "required": [
+        "assurance_claim_id",
+        "basis_kind"
+      ],
+      "type": "object"
+    },
+    "summary": {
+      "additionalProperties": false,
+      "description": "Summary-first header counts of THEMIS-TRANSLATION-SPEC-001 section 5.1 (D-22).",
+      "properties": {
+        "counts_by_coverage": {
+          "additionalProperties": false,
+          "properties": {
+            "complete": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "not_applicable": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "partial": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "unknown": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "complete",
+            "not_applicable",
+            "partial",
+            "unknown"
+          ],
+          "type": "object"
+        },
+        "counts_by_domain": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "domain": {
+                "$ref": "#/$defs/data_domain"
+              }
+            },
+            "required": [
+              "count",
+              "domain"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "counts_by_severity": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "label": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "count",
+              "label"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "counts_by_status": {
+          "additionalProperties": false,
+          "properties": {
+            "assumed": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "checked_runtime": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "checked_static": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "not_applicable": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "proven_static": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "rejected": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "tested": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "unknown": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "assumed",
+            "checked_runtime",
+            "checked_static",
+            "not_applicable",
+            "proven_static",
+            "rejected",
+            "tested",
+            "unknown"
+          ],
+          "type": "object"
+        },
+        "omitted_claim_count": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total_claim_count": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "counts_by_coverage",
+        "counts_by_domain",
+        "counts_by_severity",
+        "counts_by_status",
+        "omitted_claim_count",
+        "total_claim_count"
+      ],
+      "type": "object"
+    },
+    "tctl_finding": {
+      "additionalProperties": false,
+      "description": "TCTL validation finding record of THEMIS-TRANSLATION-SPEC-001 section 8.4 with the closed rule IDs of THEMIS-REPORT-001 section 6.",
+      "properties": {
+        "location": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "message": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "message_id": {
+          "minLength": 1,
+          "pattern": "^TCTL\\.MSG\\.[A-Z0-9-]+$",
+          "type": "string"
+        },
+        "registry_version": {
+          "minLength": 1,
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rule_id": {
+          "$ref": "#/$defs/tctl_rule_id"
+        },
+        "severity": {
+          "enum": [
+            "error",
+            "warning"
+          ],
+          "type": "string"
+        },
+        "subject": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "term_id": {
+          "minLength": 1,
+          "pattern": "^TCTL-TERM-\\d{3}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "location",
+        "message",
+        "message_id",
+        "rule_id",
+        "severity",
+        "subject"
+      ],
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "rule_id": {
+                "enum": [
+                  "TCTL-UNKNOWN-TERM",
+                  "TCTL-DEPRECATED-TERM",
+                  "TCTL-BANNED-TERM",
+                  "TCTL-STATUS-TERM-MISMATCH"
+                ]
+              }
+            },
+            "required": [
+              "rule_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "registry_version": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "term_id": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "registry_version",
+              "term_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "rule_id": {
+                "const": "TCTL-AMBIGUOUS-WORDING"
+              }
+            },
+            "required": [
+              "rule_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "severity": {
+                "const": "warning"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "rule_id": {
+                "not": {
+                  "const": "TCTL-AMBIGUOUS-WORDING"
+                }
+              }
+            },
+            "required": [
+              "rule_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "severity": {
+                "const": "error"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "tctl_registry_ref": {
+      "additionalProperties": false,
+      "properties": {
+        "registry_id": {
+          "const": "themis-tctl-terminology"
+        },
+        "registry_path": {
+          "const": "spec/tctl/terminology-registry.json"
+        },
+        "registry_version": {
+          "$ref": "#/$defs/semver"
+        }
+      },
+      "required": [
+        "registry_id",
+        "registry_path",
+        "registry_version"
+      ],
+      "type": "object"
+    },
+    "tctl_rule_id": {
+      "description": "Closed TCTL validator rule ID set of THEMIS-REPORT-001 section 6 (D-20 registry validation, D-24 mechanical errors versus warnings).",
+      "enum": [
+        "TCTL-UNKNOWN-TERM",
+        "TCTL-DEPRECATED-TERM",
+        "TCTL-BANNED-TERM",
+        "TCTL-STATUS-WORDING",
+        "TCTL-STATUS-TERM-MISMATCH",
+        "TCTL-MISSING-REF",
+        "TCTL-MISSING-COVERAGE",
+        "TCTL-MISSING-ASSUMPTION",
+        "TCTL-MISSING-LIMITATION",
+        "TCTL-COMPLETENESS-UNSUPPORTED",
+        "TCTL-INCONSISTENT-NAME",
+        "TCTL-REVISION-MISMATCH",
+        "TCTL-AMBIGUOUS-WORDING",
+        "TCTL-REG-JSON",
+        "TCTL-REG-FIELD",
+        "TCTL-REG-DEFINITION",
+        "TCTL-REG-DUPLICATE-ID",
+        "TCTL-REG-STATUS",
+        "TCTL-REG-DEPRECATED-SINCE",
+        "TCTL-REG-CHANGELOG"
+      ],
+      "type": "string"
+    },
+    "tctl_validation": {
+      "additionalProperties": false,
+      "description": "TCTL validator output of THEMIS-REPORT-001 section 6: registry reference, findings and the valid or invalid status.",
+      "properties": {
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/tctl_finding"
+          },
+          "type": "array"
+        },
+        "registry_id": {
+          "const": "themis-tctl-terminology"
+        },
+        "registry_path": {
+          "const": "spec/tctl/terminology-registry.json"
+        },
+        "registry_version": {
+          "$ref": "#/$defs/semver"
+        },
+        "status": {
+          "enum": [
+            "valid",
+            "invalid"
+          ],
+          "type": "string"
+        },
+        "validator_version": {
+          "$ref": "#/$defs/semver"
+        }
+      },
+      "required": [
+        "findings",
+        "registry_id",
+        "registry_path",
+        "registry_version",
+        "status",
+        "validator_version"
+      ],
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "findings": {
+                "contains": {
+                  "properties": {
+                    "severity": {
+                      "const": "error"
+                    }
+                  },
+                  "required": [
+                    "severity"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "findings"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "const": "invalid"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "status": {
+                "const": "valid"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "textual_change_entry": {
+      "additionalProperties": false,
+      "description": "Textual or structural change entry separated from the semantic changes (THEMIS-TRANSLATION-SPEC-001 section 10, section 14 item 9).",
+      "properties": {
+        "change_kind": {
+          "enum": [
+            "textual_source_change",
+            "tir_structural_change",
+            "wording_only_change"
+          ],
+          "type": "string"
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "entry_id": {
+          "$ref": "#/$defs/id"
+        },
+        "semantic_equivalent": {
+          "type": "boolean"
+        },
+        "subject_id": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "change_kind",
+        "entry_id",
+        "semantic_equivalent",
+        "subject_id"
+      ],
+      "type": "object",
+      "if": {
+        "properties": {
+          "change_kind": {
+            "const": "wording_only_change"
+          }
+        },
+        "required": [
+          "change_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "semantic_equivalent": {
+            "const": true
+          }
+        }
+      }
+    },
+    "timestamp_record": {
+      "additionalProperties": false,
+      "description": "Generation or decision timestamp with time zone and clock source (THEMIS-TRANSLATION-SPEC-001 section 12).",
+      "properties": {
+        "clock_source": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "timestamp": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "clock_source",
+        "timestamp"
+      ],
+      "type": "object"
+    },
+    "translation_confidence": {
+      "additionalProperties": false,
+      "description": "Optional informational translation confidence. It MUST NOT replace, upgrade or weaken assurance_status (THEMIS-REPORT-001 section 4).",
+      "properties": {
+        "level": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "type": "string"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        }
+      },
+      "required": [
+        "level"
+      ],
+      "type": "object"
+    },
+    "translation_report": {
+      "additionalProperties": false,
+      "properties": {
+        "assurance_package_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "assurance_package_id": {
+          "$ref": "#/$defs/id"
+        },
+        "assumptions": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "canonicalization_version": {
+          "const": "jcs-rfc8785-1"
+        },
+        "coverage_summary": {
+          "$ref": "#/$defs/coverage_summary"
+        },
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "generation_status": {
+          "enum": [
+            "generated",
+            "partial",
+            "failed",
+            "invalid"
+          ],
+          "type": "string"
+        },
+        "generation_timestamp": {
+          "$ref": "#/$defs/timestamp_record"
+        },
+        "large_report_threshold": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "omitted_claim_count": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ordering": {
+          "$ref": "#/$defs/ordering"
+        },
+        "page_size": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "profile": {
+          "$ref": "#/$defs/profile"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "queue_items": {
+          "items": {
+            "$ref": "#/$defs/queue_item"
+          },
+          "type": "array"
+        },
+        "record_kind": {
+          "const": "themis.translation_report.v1"
+        },
+        "rendering_metadata": {
+          "description": "Reserved non-deterministic rendering metadata (render timestamps, host, duration, ephemeral renderer runtime data); excluded before report_content_hash canonicalization (D-19).",
+          "type": "object"
+        },
+        "report_content_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "report_id": {
+          "$ref": "#/$defs/id"
+        },
+        "review": {
+          "$ref": "#/$defs/review_block"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope_record"
+        },
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/section"
+          },
+          "type": "array"
+        },
+        "semantic_diff": {
+          "$ref": "#/$defs/semantic_diff"
+        },
+        "source_revision": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "tctl_validation": {
+          "$ref": "#/$defs/tctl_validation"
+        },
+        "tir_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "total_claim_count": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "validation": {
+          "$ref": "#/$defs/report_validation"
+        }
+      },
+      "required": [
+        "assurance_package_hash",
+        "assurance_package_id",
+        "assumptions",
+        "canonicalization_version",
+        "coverage_summary",
+        "cursor",
+        "generation_status",
+        "generation_timestamp",
+        "large_report_threshold",
+        "omitted_claim_count",
+        "ordering",
+        "page_size",
+        "profile",
+        "provenance",
+        "queue_items",
+        "record_kind",
+        "report_content_hash",
+        "report_id",
+        "review",
+        "schema_version",
+        "scope",
+        "sections",
+        "semantic_diff",
+        "source_revision",
+        "summary",
+        "tctl_validation",
+        "tir_hash",
+        "total_claim_count",
+        "validation"
+      ],
+      "type": "object",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "validation": {
+                "properties": {
+                  "status": {
+                    "const": "valid"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            },
+            "required": [
+              "validation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "tctl_validation": {
+                "properties": {
+                  "status": {
+                    "const": "valid"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "generation_status": {
+                "enum": [
+                  "failed",
+                  "invalid"
+                ]
+              }
+            },
+            "required": [
+              "generation_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "validation": {
+                "properties": {
+                  "status": {
+                    "const": "invalid"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "generation_status": {
+                "const": "generated"
+              }
+            },
+            "required": [
+              "generation_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "validation": {
+                "properties": {
+                  "status": {
+                    "const": "valid"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "review": {
+                "properties": {
+                  "state": {
+                    "const": "reviewed"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              }
+            },
+            "required": [
+              "review"
+            ]
+          },
+          "then": {
+            "properties": {
+              "review": {
+                "properties": {
+                  "required_reviews": {
+                    "items": {
+                      "properties": {
+                        "satisfied_by": {
+                          "minItems": 1
+                        }
+                      },
+                      "required": [
+                        "satisfied_by"
+                      ]
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "required_reviews"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
