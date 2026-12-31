@@ -48,58 +48,54 @@ pub const IR_COMPILE_FLAGS: &[&str] = &[
 ];
 pub const LINK_FLAGS: &[&str] = &["-target", TARGET_TRIPLE, "-fno-color-diagnostics"];
 
-const STARTUP_C: &str = r#"#include <unistd.h>
-#include <stdlib.h>
-#include <string.h>
+/// Host runtime archive built from `compiler/crates/host-runtime` by the
+/// crate build script and embedded so the driver is self-contained. The
+/// archive exports the sixteen ABI 0.1.0 section 3.4 host runtime symbols
+/// `_themis_rt_*` (Mach-O names, C identifiers `themis_rt_*`).
+pub const HOST_RUNTIME_ARCHIVE: &[u8] =
+    include_bytes!(concat!(env!("OUT_DIR"), "/libthemis_host_runtime.a"));
+
+/// Startup glue for the host startup object (ABI section 3.2). It keeps only
+/// `_main` and the fixed `_themis_rt_init`, `_themis_main`, `_themis_rt_fini`
+/// sequence; the runtime symbols come from the linked `themis-host-runtime`
+/// static archive. The module metadata record bytes are embedded so `_main`
+/// passes the object's own `themis.module_meta.v1` bytes to `_themis_rt_init`.
+fn startup_c_source(module_meta: &str) -> String {
+    let bytes = module_meta.as_bytes();
+    let mut text = String::from(
+        r#"#include <unistd.h>
 
 static void themis_write2(const char *text, unsigned long len) {
   (void)write(2, text, len);
 }
 
-void themis_rt_panic(long ptr, long len) {
-  const char *record = (const char *)ptr;
-  const char *prefix = "themis-runtime-check: ";
-  themis_write2(prefix, 22);
-  if (record && len > 0) {
-    themis_write2(record, (unsigned long)len);
-  }
-  themis_write2("\n", 1);
-  int trap = 0;
-  if (record && len >= 22) {
-    for (long i = 0; i + 22 <= len; i++) {
-      if (memcmp(record + i, "failure_behavior=trap;", 22) == 0) {
-        trap = 1;
-        break;
-      }
-    }
-  }
-  if (trap) {
-    __builtin_trap();
-  }
-  abort();
-}
-
-int themis_rt_init(long meta_ptr, long meta_len) {
-  (void)meta_ptr;
-  (void)meta_len;
-  return 0;
-}
-
-int themis_rt_fini(long status) {
-  return (int)(status & 0xFF);
-}
-
+extern int themis_rt_init(long meta_ptr, long meta_len);
+extern int themis_rt_fini(long status);
 extern long themis_main(void);
 
-int main(void) {
-  if (themis_rt_init(0L, 0L) != 0) {
+"#,
+    );
+    text.push_str("static const unsigned char themis_module_meta[] = {\n  ");
+    for (index, byte) in bytes.iter().enumerate() {
+        if index % 16 == 0 && index > 0 {
+            text.push_str("\n  ");
+        }
+        text.push_str(&format!("0x{:02x}, ", byte));
+    }
+    text.push_str("\n};\n\n");
+    text.push_str(
+        r#"int main(void) {
+  if (themis_rt_init((long)themis_module_meta, (long)sizeof themis_module_meta) != 0) {
     themis_write2("themis-runtime-check: init failed\n", 34);
     return 125;
   }
   long result = themis_main();
   return themis_rt_fini(result);
 }
-"#;
+"#,
+    );
+    text
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildError {
@@ -861,11 +857,19 @@ pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
     let temp = TempDir::new()?;
     let startup_c = temp.path.join("themis_startup.c");
     let startup_o = temp.path.join("themis_startup.o");
+    let host_runtime_a = temp.path.join("libthemis_host_runtime.a");
     let module_o = object_path.clone();
-    fs::write(&startup_c, STARTUP_C.as_bytes()).map_err(|e| {
+    let startup_text = startup_c_source(&lowered.module_meta);
+    fs::write(&startup_c, startup_text.as_bytes()).map_err(|e| {
         BuildError::new(
             "BUILD-E-IO",
             format!("write {}: {}", startup_c.display(), e),
+        )
+    })?;
+    fs::write(&host_runtime_a, HOST_RUNTIME_ARCHIVE).map_err(|e| {
+        BuildError::new(
+            "BUILD-E-IO",
+            format!("write {}: {}", host_runtime_a.display(), e),
         )
     })?;
 
@@ -956,6 +960,7 @@ pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
         "-fno-color-diagnostics".to_string(),
         module_o.to_string_lossy().to_string(),
         startup_o.to_string_lossy().to_string(),
+        host_runtime_a.to_string_lossy().to_string(),
         "-o".to_string(),
         exe.to_string_lossy().to_string(),
     ];

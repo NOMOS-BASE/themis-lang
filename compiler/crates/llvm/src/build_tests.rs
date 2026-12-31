@@ -744,14 +744,19 @@ fn escaped_symbols_clean_in_nm() {
             .map(|(left, _)| left)
             .unwrap_or(trimmed);
         let token = without_from.split_whitespace().last().unwrap();
-        assert!(
-            token
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'_'),
-            "non-plain nm symbol {:?} in line {:?}",
-            token,
-            line
-        );
+        // ABI section 3.3 constrains Themis-emitted symbols; symbols pulled in
+        // from the linked host runtime static library (Rust std internals) are
+        // outside the emitted-name grammar.
+        if token.starts_with("_themis") || token.starts_with("themis_") {
+            assert!(
+                token
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_'),
+                "non-plain nm symbol {:?} in line {:?}",
+                token,
+                line
+            );
+        }
         if token == "_themis_pkg_x2ec1__main" {
             saw_main = true;
         }

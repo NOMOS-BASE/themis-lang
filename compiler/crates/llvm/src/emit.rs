@@ -70,6 +70,12 @@ struct BlockInfo {
     decl_idx: usize,
 }
 
+#[derive(Debug, Clone)]
+struct RegionInfo {
+    kind: String,
+    name: Option<String>,
+}
+
 pub(crate) fn escape_llvm_bytes(bytes: &[u8]) -> String {
     let mut out = String::new();
     for &byte in bytes {
@@ -265,6 +271,11 @@ struct Emitter<'a> {
     runtime_by_check: BTreeMap<String, RuntimeCheckInfo>,
     overflow_checks: BTreeMap<(String, String, String), RuntimeCheckInfo>,
     depth_checks: BTreeMap<String, RuntimeCheckInfo>,
+    capability_checks: BTreeMap<(String, String, String), Vec<RuntimeCheckInfo>>,
+    alloc_used: bool,
+    free_used: bool,
+    arena_used: bool,
+    cap_check_used: bool,
     string_globals: Vec<String>,
     string_counter: usize,
     const_global_lines: Vec<String>,
@@ -294,6 +305,12 @@ struct Emitter<'a> {
     edge_counter: usize,
     incoming_edges: BTreeMap<String, Vec<Incoming>>,
     block_bodies: BTreeMap<String, String>,
+    // Current function region/allocator model (ABI 3.4 G1 call sites).
+    allocator_args: BTreeMap<String, String>,
+    regions_info: BTreeMap<String, RegionInfo>,
+    block_region: BTreeMap<String, String>,
+    region_entry_blocks: std::collections::BTreeSet<String>,
+    region_handle_slots: BTreeMap<String, String>,
 }
 
 impl<'a> Emitter<'a> {
@@ -577,12 +594,21 @@ impl<'a> Emitter<'a> {
         self.block_bodies.clear();
         self.blocks.clear();
         self.block_index.clear();
+        self.allocator_args.clear();
+        self.regions_info.clear();
+        self.block_region.clear();
+        self.region_entry_blocks.clear();
+        self.region_handle_slots.clear();
 
         let arguments = req_array(function, "arguments")?;
         let mut param_list: Vec<String> = Vec::new();
         for arg in arguments {
             let arg_id = req_str(arg, "id")?.to_string();
             let arg_ty = req(arg, "type")?.clone();
+            if req_str(&arg_ty, "kind")? == "allocator" {
+                self.allocator_args
+                    .insert(req_str(arg, "name")?.to_string(), arg_id.clone());
+            }
             self.value_types.insert(arg_id.clone(), arg_ty.clone());
             let l = self.layout(&arg_ty)?;
             if l.size == 0 {
@@ -639,9 +665,33 @@ impl<'a> Emitter<'a> {
         let regions = req_array(function, "regions")?;
         let mut decl_idx = 0usize;
         for region in regions {
+            let region_id = req_str(region, "id")?.to_string();
+            let region_kind = req_str(region, "kind")?.to_string();
+            let region_name = region
+                .get("name")
+                .and_then(Value::as_str)
+                .map(|name| name.to_string());
             let blocks = req_array(region, "blocks")?;
+            if matches!(region_kind.as_str(), "region_alloc" | "arena") {
+                self.region_handle_slots
+                    .insert(region_id.clone(), format!("%region.{}.handle", region_id));
+                if let Some(first) = blocks.first() {
+                    if let Some(first_id) = first.get("id").and_then(Value::as_str) {
+                        self.region_entry_blocks.insert(first_id.to_string());
+                    }
+                }
+            }
+            self.regions_info.insert(
+                region_id.clone(),
+                RegionInfo {
+                    kind: region_kind,
+                    name: region_name,
+                },
+            );
             for block in blocks {
                 let block_id = req_str(block, "id")?.to_string();
+                self.block_region
+                    .insert(block_id.clone(), region_id.clone());
                 let params = block
                     .get("params")
                     .and_then(Value::as_array)
@@ -699,6 +749,10 @@ impl<'a> Emitter<'a> {
         }
 
         let mut entry_prelude = String::new();
+        let region_slots: Vec<String> = self.region_handle_slots.values().cloned().collect();
+        for slot in region_slots {
+            entry_prelude.push_str(&format!("  {} = alloca i64, align 8\n", slot));
+        }
         for arg in arguments {
             let arg_id = req_str(arg, "id")?;
             let arg_ty = req(arg, "type")?.clone();
@@ -752,15 +806,72 @@ impl<'a> Emitter<'a> {
             } else {
                 String::new()
             };
+            if self.region_entry_blocks.contains(&block.id) {
+                let region_id = self
+                    .block_region
+                    .get(&block.id)
+                    .cloned()
+                    .ok_or_else(|| fail("LLVM-E-VALIDATION", "block has no region"))?;
+                let region = self
+                    .regions_info
+                    .get(&region_id)
+                    .cloned()
+                    .ok_or_else(|| fail("LLVM-E-VALIDATION", "unresolved region"))?;
+                let scope = if region.kind == "arena" { 2 } else { 1 };
+                let slot = self
+                    .region_handle_slots
+                    .get(&region_id)
+                    .cloned()
+                    .ok_or_else(|| fail("LLVM-E-VALIDATION", "region has no handle slot"))?;
+                let handle_tmp = self.fresh_temp();
+                body.push_str(&format!(
+                    "  {} = call i64 @themis_rt_arena_create(i64 {}, i64 0)\n",
+                    handle_tmp, scope
+                ));
+                body.push_str(&format!(
+                    "  store i64 {}, ptr {}, align 8\n",
+                    handle_tmp, slot
+                ));
+                self.arena_used = true;
+            }
             for instr in &block.instructions {
                 let start = body.len();
+                let instr_id = req_str(instr, "id")?.to_string();
+                let caps = self
+                    .capability_checks
+                    .get(&(
+                        self.current_fn_id.clone(),
+                        block.id.clone(),
+                        instr_id.clone(),
+                    ))
+                    .cloned()
+                    .unwrap_or_default();
+                for info in &caps {
+                    self.emit_capability_check(info, &mut body)?;
+                }
                 self.lower_instruction(instr, &block.id, &mut body)?;
                 if let Some(debug) = &self.debug {
-                    let instr_id = req_str(instr, "id")?;
                     let node = format!("{}.{}.{}", self.current_fn_id, block.id, instr_id);
                     if let Some(meta_id) = debug.location(&node) {
                         attach_debug(&mut body, start, meta_id);
                     }
+                }
+            }
+            if let Some(region_id) = self.block_region.get(&block.id).cloned() {
+                if self.region_handle_slots.contains_key(&region_id)
+                    && self.region_exits(&block.terminator, &region_id)?
+                {
+                    let slot = self.region_handle_slots.get(&region_id).cloned().unwrap();
+                    let handle_tmp = self.fresh_temp();
+                    body.push_str(&format!(
+                        "  {} = load i64, ptr {}, align 8\n",
+                        handle_tmp, slot
+                    ));
+                    body.push_str(&format!(
+                        "  call void @themis_rt_arena_destroy(i64 {})\n",
+                        handle_tmp
+                    ));
+                    self.arena_used = true;
                 }
             }
             {
@@ -884,6 +995,262 @@ impl<'a> Emitter<'a> {
         }
         out.push_str("}\n");
         Ok(out)
+    }
+
+    /// Whether the terminator leaves the enclosing region. Mixed successors
+    /// (some inside, some outside) need per-edge cleanup blocks that are not
+    /// emitted in this card; they are rejected deterministically.
+    fn region_exits(&self, term: &Value, region_id: &str) -> Result<bool, LowerError> {
+        let inside =
+            |target: &str| self.block_region.get(target).map(String::as_str) == Some(region_id);
+        match req_str(term, "kind")? {
+            "return" | "unreachable" => Ok(true),
+            "br" => {
+                let target = req_str(term, "target")?;
+                Ok(!inside(target))
+            }
+            "cond_br" => {
+                let then_target = req_str(req(term, "then")?, "target")?;
+                let else_target = req_str(req(term, "else")?, "target")?;
+                let then_in = inside(then_target);
+                let else_in = inside(else_target);
+                if then_in != else_in {
+                    return Err(unsupported(format!(
+                        "mixed region-exit edges for region {} at {}.{}.term",
+                        region_id, self.current_fn_id, "cond_br"
+                    )));
+                }
+                Ok(!then_in)
+            }
+            "switch" => {
+                let mut flags = Vec::new();
+                for arm in req_array(term, "arms")? {
+                    flags.push(inside(req_str(arm, "target")?));
+                }
+                if let Some(default_edge) = term.get("default") {
+                    if !matches!(default_edge, Value::Null) {
+                        flags.push(inside(req_str(default_edge, "target")?));
+                    }
+                }
+                if flags.iter().any(|flag| *flag) && flags.iter().any(|flag| !*flag) {
+                    return Err(unsupported(format!(
+                        "mixed region-exit switch edges for region {}",
+                        region_id
+                    )));
+                }
+                Ok(flags.is_empty() || !flags.iter().any(|flag| *flag))
+            }
+            _ => Ok(false),
+        }
+    }
+
+    /// Lowers a `capability_rights` runtime check (ABI section 3.4
+    /// `_themis_rt_capability_check`). Mapping choice: the `inputs[]` entry with
+    /// role `handle` is the capability handle; when an `operand` input has scalar
+    /// type `i64` it supplies the rights mask, otherwise the mask is derived from
+    /// the attached `capability_derive` rights list (`read`=1, `write`=2,
+    /// `call`=4, `attenuate`=16) and defaults to 0 (liveness-only check).
+    /// Reopening condition: TIR 0.0.7 has no typed rights field in the runtime
+    /// check record, so a dedicated `rights` input role or field should replace
+    /// this mapping when the schema adds one.
+    fn emit_capability_check(
+        &mut self,
+        info: &RuntimeCheckInfo,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let mut handle_operand: Option<String> = None;
+        let mut mask_operand: Option<String> = None;
+        for (value, role) in &info.inputs {
+            match role.as_str() {
+                "handle" => {
+                    if handle_operand.is_none() {
+                        handle_operand = Some(self.scalar_operand(value)?);
+                    }
+                }
+                "operand" => {
+                    let is_i64 = self
+                        .value_types
+                        .get(value)
+                        .and_then(|ty| ty.get("kind"))
+                        .and_then(Value::as_str)
+                        == Some("i64");
+                    if is_i64 && mask_operand.is_none() {
+                        mask_operand = Some(self.scalar_operand(value)?);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let handle = handle_operand.ok_or_else(|| {
+            fail(
+                "LLVM-E-VALIDATION",
+                format!(
+                    "runtime check {}: capability_rights requires an inputs[] entry with role handle",
+                    info.check_id
+                ),
+            )
+        })?;
+        let mask = match mask_operand {
+            Some(mask) => mask,
+            None => {
+                let mut bits = 0i64;
+                if let Some(instr_id) = &info.instruction {
+                    if let Some(instr) = self
+                        .blocks
+                        .iter()
+                        .find(|block| block.id == info.block)
+                        .and_then(|block| {
+                            block.instructions.iter().find(|i| {
+                                i.get("id").and_then(Value::as_str) == Some(instr_id.as_str())
+                            })
+                        })
+                    {
+                        if instr.get("kind").and_then(Value::as_str) == Some("capability_derive") {
+                            if let Some(rights) = instr.get("rights").and_then(Value::as_array) {
+                                for right in rights {
+                                    match right.as_str() {
+                                        Some("read") => bits |= 1,
+                                        Some("write") => bits |= 2,
+                                        Some("call") => bits |= 4,
+                                        Some("attenuate") => bits |= 16,
+                                        _ => {}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                bits.to_string()
+            }
+        };
+        let ok = self.fresh_temp();
+        let bad = self.fresh_temp();
+        let k = self.trap_counter;
+        self.trap_counter += 1;
+        buf.push_str(&format!(
+            "  {} = call i32 @themis_rt_capability_check(i64 {}, i64 {})\n",
+            ok, handle, mask
+        ));
+        buf.push_str(&format!("  {} = icmp eq i32 {}, 0\n", bad, ok));
+        buf.push_str(&format!(
+            "  br i1 {}, label %cap.trap.{}, label %cap.ok.{}\n",
+            bad, k, k
+        ));
+        buf.push_str(&format!("cap.trap.{}:\n", k));
+        buf.push_str(&format!(
+            "  call void @themis_rt_panic(i64 ptrtoint (ptr {} to i64), i64 {})\n",
+            llvm_symbol_ref(&info.record_symbol),
+            info.record_len
+        ));
+        buf.push_str("  unreachable\n");
+        buf.push_str(&format!("cap.ok.{}:\n", k));
+        self.cap_check_used = true;
+        self.panic_used = true;
+        Ok(())
+    }
+
+    /// Lowers the TIR `alloc` instruction to ABI section 3.4
+    /// `_themis_rt_alloc`/`_themis_rt_free` call sites. Mapping choice: the
+    /// `allocator` identifier resolves to the enclosing region handle when it
+    /// equals a `region_alloc`/`arena` region name, else to a function argument
+    /// of allocator type with that name, else to handle 0 (the runtime crate's
+    /// default heap allocator). The block is zero-initialised, copied into the
+    /// by-value TIR representation and released immediately with
+    /// `_themis_rt_free`; TIR 0.0.7 has no release instruction and `alloc`
+    /// yields a value of the allocated type. Reopening condition: when TIR
+    /// gains a release surface or observable heap lifetime, move the free to
+    /// region/generation exit.
+    fn lower_alloc(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        block_id: &str,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let ty = req(instr, "type")?.clone();
+        let allocator_ident = req_str(instr, "allocator")?.to_string();
+        let region_name = instr
+            .get("region")
+            .and_then(Value::as_str)
+            .map(|name| name.to_string());
+        let allocator = if let Some(region_id) = self.regions_info.iter().find_map(|(rid, info)| {
+            if info.name.as_deref() == Some(allocator_ident.as_str())
+                && matches!(info.kind.as_str(), "region_alloc" | "arena")
+            {
+                Some(rid.clone())
+            } else {
+                None
+            }
+        }) {
+            if let Some(slot) = self.region_handle_slots.get(&region_id).cloned() {
+                let tmp = self.fresh_temp();
+                buf.push_str(&format!("  {} = load i64, ptr {}, align 8\n", tmp, slot));
+                tmp
+            } else {
+                "0".to_string()
+            }
+        } else if let Some(arg_id) = self.allocator_args.get(&allocator_ident).cloned() {
+            self.scalar_operand(&arg_id)?
+        } else {
+            "0".to_string()
+        };
+        let l = self.layout(&ty)?;
+        let size = if l.size == 0 { 1 } else { l.size };
+        let align = if l.align == 0 || l.align > 8 {
+            8
+        } else {
+            l.align
+        };
+        let ptr = self.fresh_temp();
+        buf.push_str(&format!(
+            "  {} = call i64 @themis_rt_alloc(i64 {}, i64 {}, i64 {})\n",
+            ptr, allocator, size, align
+        ));
+        self.alloc_used = true;
+        let ptr_mem = self.fresh_temp();
+        buf.push_str(&format!("  {} = inttoptr i64 {} to ptr\n", ptr_mem, ptr));
+        let llty = self.llty(&ty)?;
+        match self.regex_kind(&ty)? {
+            ReprKind::None => {
+                self.insert_repr(id, Repr::Unit);
+            }
+            ReprKind::Scalar => {
+                buf.push_str(&format!(
+                    "  store {} zeroinitializer, ptr {}, align {}\n",
+                    llty, ptr_mem, align
+                ));
+                buf.push_str(&format!(
+                    "  %{} = load {}, ptr {}, align {}\n",
+                    id, llty, ptr_mem, align
+                ));
+                self.insert_repr(id, Repr::Val(format!("%{}", id)));
+            }
+            ReprKind::Aggregate => {
+                let slot = format!("%{}.slot", id);
+                buf.push_str(&format!(
+                    "  store {} zeroinitializer, ptr {}, align {}\n",
+                    llty, ptr_mem, align
+                ));
+                buf.push_str(&format!("  {} = alloca {}, align {}\n", slot, llty, align));
+                let tmp = self.fresh_temp();
+                buf.push_str(&format!(
+                    "  {} = load {}, ptr {}, align {}\n",
+                    tmp, llty, ptr_mem, align
+                ));
+                buf.push_str(&format!(
+                    "  store {} {}, ptr {}, align {}\n",
+                    llty, tmp, slot, align
+                ));
+                self.insert_repr(id, Repr::Slot(slot));
+            }
+        }
+        buf.push_str(&format!(
+            "  call void @themis_rt_free(i64 {}, i64 {}, i64 {}, i64 {})\n",
+            allocator, ptr, size, align
+        ));
+        self.free_used = true;
+        let _ = (block_id, region_name);
+        Ok(())
     }
 
     fn lower_instruction(
@@ -1113,6 +1480,12 @@ impl<'a> Emitter<'a> {
             "payload" => self.lower_payload(&id, instr, block_id, buf)?,
             "variant_payload" => self.lower_variant_payload(&id, instr, block_id, buf)?,
             "scrutinee_field" => self.lower_scrutinee_field(&id, instr, block_id, buf)?,
+            // The `region_alloc` marker instruction yields unit; the arena/region
+            // handle itself is created at the entry of the region block.
+            "region_alloc" => {
+                self.insert_repr(&id, Repr::Unit);
+            }
+            "alloc" => self.lower_alloc(&id, instr, block_id, buf)?,
             "panic" => self.lower_panic(&id, instr, block_id, buf)?,
             _ => {
                 return Err(unsupported(format!(
@@ -2902,6 +3275,8 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         .collect();
     let mut overflow_checks = BTreeMap::new();
     let mut depth_checks = BTreeMap::new();
+    let mut capability_checks: BTreeMap<(String, String, String), Vec<RuntimeCheckInfo>> =
+        BTreeMap::new();
     for info in &runtime_infos {
         if info.check_kind == "overflow" {
             if let Some(instruction) = &info.instruction {
@@ -2918,6 +3293,17 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
             depth_checks
                 .entry(info.function.clone())
                 .or_insert_with(|| info.clone());
+        } else if info.check_kind == "capability_rights" {
+            if let Some(instruction) = &info.instruction {
+                capability_checks
+                    .entry((
+                        info.function.clone(),
+                        info.block.clone(),
+                        instruction.clone(),
+                    ))
+                    .or_default()
+                    .push(info.clone());
+            }
         }
     }
 
@@ -2970,6 +3356,11 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         runtime_by_check,
         overflow_checks,
         depth_checks,
+        capability_checks,
+        alloc_used: false,
+        free_used: false,
+        arena_used: false,
+        cap_check_used: false,
         string_globals: Vec::new(),
         string_counter: 0,
         const_global_lines: Vec::new(),
@@ -2998,6 +3389,11 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         edge_counter: 0,
         incoming_edges: BTreeMap::new(),
         block_bodies: BTreeMap::new(),
+        allocator_args: BTreeMap::new(),
+        regions_info: BTreeMap::new(),
+        block_region: BTreeMap::new(),
+        region_entry_blocks: std::collections::BTreeSet::new(),
+        region_handle_slots: BTreeMap::new(),
     };
 
     for export in exports {
@@ -3028,6 +3424,19 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
     lines.push_str(&format!("target triple = \"{}\"\n", TARGET_TRIPLE));
     if emitter.panic_used {
         lines.push_str("declare void @themis_rt_panic(i64, i64)\n");
+    }
+    if emitter.alloc_used {
+        lines.push_str("declare i64 @themis_rt_alloc(i64, i64, i64)\n");
+    }
+    if emitter.free_used {
+        lines.push_str("declare void @themis_rt_free(i64, i64, i64, i64)\n");
+    }
+    if emitter.arena_used {
+        lines.push_str("declare i64 @themis_rt_arena_create(i64, i64)\n");
+        lines.push_str("declare void @themis_rt_arena_destroy(i64)\n");
+    }
+    if emitter.cap_check_used {
+        lines.push_str("declare i32 @themis_rt_capability_check(i64, i64)\n");
     }
     if emitter.sadd_used {
         lines.push_str("declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64)\n");

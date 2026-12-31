@@ -1840,7 +1840,7 @@ fn test_determinism() {
 }
 
 #[test]
-fn test_unsupported_alloc() {
+fn alloc_lowers_to_host_runtime_calls() {
     let blocks = vec![block(
         "b0",
         vec![],
@@ -1879,12 +1879,17 @@ fn test_unsupported_alloc() {
             vec![],
         )
         .build();
-    let error = lower_document(&doc).unwrap_err();
-    assert_eq!(error.code, "LLVM-E-UNSUPPORTED");
-    assert_eq!(
-        error.message,
-        "unsupported instruction kind alloc at f0.b0.v0"
-    );
+    let lowered = lower_document(&doc).unwrap();
+    assert!(lowered
+        .ir
+        .contains("call i64 @themis_rt_arena_create(i64 1, i64 0)"));
+    assert!(lowered
+        .ir
+        .contains("call i64 @themis_rt_alloc(i64 0, i64 8, i64 8)"));
+    assert!(lowered.ir.contains("call void @themis_rt_free(i64 0, i64 "));
+    assert!(lowered
+        .ir
+        .contains("call void @themis_rt_arena_destroy(i64 "));
 }
 
 #[test]

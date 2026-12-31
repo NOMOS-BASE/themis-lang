@@ -55,26 +55,36 @@
       "entry_id": "TCB-LLVM-LOWER",
       "component": "themis-llvm",
       "component_kind": "llvm_lowering",
-      "version": "pending",
-      "content_hash": null,
+      "version": "0.0.1",
+      "content_hash": {
+        "canonicalization_version": "source-files-sorted",
+        "hash_algorithm": "sha-256",
+        "digest": "50bd48ab2795e6eb2ae60d790c878a7d134457db822de6b1c89fbf3777b60651"
+      },
       "role": "TIR to LLVM IR lowering",
-      "justification": "Planned under WP-11; TIR-to-LLVM lowering is an explicit TCB member in every profile and cannot be discharged by TIR-level evidence (D-05).",
+      "justification": "TIR-to-LLVM lowering is an explicit TCB member in every profile and cannot be discharged by TIR-level evidence (D-05). themis-llvm 0.0.1 is implemented in compiler/crates/llvm and lowers canonical TIR 0.0.7 to LLVM IR. content_hash is the sha-256 digest of the component source snapshot (the sorted repository-relative paths and bytes of compiler/crates/llvm/src/**/*.rs, each path NUL bytes NUL) at themis-llvm 0.0.1. No declared preservation mechanism covers the lowering, so coverage stays uncovered and acceptance follows the profile rule.",
       "coverage": "uncovered",
       "acceptance": {
-        "state": "planned"
+        "state": "development_only",
+        "justification": "Development profile may carry the shipped themis-llvm 0.0.1 lowering with justification per the development profile rule (D-06); the lowering stays an uncovered TCB member and is not validated by TIR-level evidence."
       }
     },
     {
       "entry_id": "TCB-LLVM-PASSES",
       "component": "llvm-enabled-passes",
       "component_kind": "llvm_pass",
-      "version": "pending",
-      "content_hash": null,
+      "version": "0.0.1",
+      "content_hash": {
+        "canonicalization_version": "source-files-sorted",
+        "hash_algorithm": "sha-256",
+        "digest": "50bd48ab2795e6eb2ae60d790c878a7d134457db822de6b1c89fbf3777b60651"
+      },
       "role": "LLVM passes enabled for the build; baseline -O0 enables an empty optimization pass set",
-      "justification": "Planned under WP-11; every enabled LLVM pass is listed in the TCB manifest (D-05), and the list is frozen with the pinned LLVM toolchain.",
+      "justification": "Every LLVM pass enabled for a build is listed in the TCB manifest (D-05) and the list is frozen with the pinned LLVM toolchain (TCB-LLVM-TOOLCHAIN, ASM-LLVM-PIN). At themis-llvm 0.0.1 the enabled pass set is empty: the build driver invokes the pinned clang with -O0 only (compiler/crates/llvm/src/build.rs) and enables no LLVM optimization pass. content_hash is the sha-256 digest of the themis-llvm 0.0.1 source snapshot (the sorted repository-relative paths and bytes of compiler/crates/llvm/src/**/*.rs, each path NUL bytes NUL), which fixes the pass configuration. No declared preservation mechanism covers the enabled pass list, so coverage stays uncovered and acceptance follows the profile rule.",
       "coverage": "uncovered",
       "acceptance": {
-        "state": "planned"
+        "state": "development_only",
+        "justification": "Development profile may carry the shipped themis-llvm 0.0.1 LLVM pass configuration (empty -O0 optimization pass set) with justification per the development profile rule (D-06); the entry stays an uncovered TCB member."
       }
     },
     {
@@ -385,6 +395,6 @@
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
     "hash_algorithm": "sha-256",
-    "digest": "7a923347c8940bccb3fe4eb2ba503085a7e070cee54aa736c0a7aa01914ca4e4"
+    "digest": "87f874c1798ae3d80dc5fc9d36722ee18541a880f707bd3d8f095b3704d68d0e"
   }
 }

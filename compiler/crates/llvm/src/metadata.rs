@@ -18,6 +18,7 @@ pub(crate) struct RuntimeCheckInfo {
     pub record_symbol: String,
     pub record_len: i64,
     pub record_sha256: String,
+    pub inputs: Vec<(String, String)>,
 }
 
 fn fail(code: &str, message: impl Into<String>) -> LowerError {
@@ -354,6 +355,29 @@ pub(crate) fn build_runtime_check_plan(
                 // DB-0.1 5.2 call-depth bound (256 nested frames). Guarded at
                 // each call site entering the function.
                 true
+            } else if check_kind == "capability_rights" {
+                // ABI 3.4 `_themis_rt_capability_check` guard: the check is
+                // attached to the program_point instruction and lowers to a
+                // handle/rights-mask call before that instruction (see emit.rs).
+                let Some(instruction_id) = instruction.as_deref() else {
+                    return Err(fail(
+                        "LLVM-E-UNSUPPORTED",
+                        format!(
+                            "runtime check {}: capability_rights requires program_point.instruction",
+                            check_id
+                        ),
+                    ));
+                };
+                find_instruction(module, &function, &block, instruction_id).ok_or_else(|| {
+                    fail(
+                        "LLVM-E-VALIDATION",
+                        format!(
+                            "runtime check {} names unresolved instruction {}",
+                            check_id, instruction_id
+                        ),
+                    )
+                })?;
+                true
             } else {
                 false
             };
@@ -384,6 +408,22 @@ pub(crate) fn build_runtime_check_plan(
             if mandatory { 1 } else { 0 }
         );
         used_ids.insert(check_id.clone());
+        let mut inputs = Vec::new();
+        if let Some(items) = entry.get("inputs").and_then(Value::as_array) {
+            for item in items {
+                let value = item
+                    .get("value")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                let role = item
+                    .get("role")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                inputs.push((value, role));
+            }
+        }
         pending.push((
             check_id.clone(),
             RuntimeCheckInfoSeed {
@@ -393,6 +433,7 @@ pub(crate) fn build_runtime_check_plan(
                 block,
                 instruction,
                 record,
+                inputs,
             },
         ));
     }
@@ -452,6 +493,7 @@ pub(crate) fn build_runtime_check_plan(
                         block: key.1.clone(),
                         instruction: Some(key.2.clone()),
                         record,
+                        inputs: Vec::new(),
                     },
                 ));
             }
@@ -482,6 +524,7 @@ pub(crate) fn build_runtime_check_plan(
                     block: entry_block,
                     instruction: None,
                     record,
+                    inputs: Vec::new(),
                 },
             ));
         }
@@ -502,6 +545,7 @@ pub(crate) fn build_runtime_check_plan(
             record_sha256: themis_tir::sha256_hex(bytes),
             record_symbol,
             record: seed.record,
+            inputs: seed.inputs,
         });
     }
     Ok(out)
@@ -514,6 +558,7 @@ struct RuntimeCheckInfoSeed {
     block: String,
     instruction: Option<String>,
     record: String,
+    inputs: Vec<(String, String)>,
 }
 
 fn next_check_id(used: &std::collections::BTreeSet<String>, function: &str, block: &str) -> String {
