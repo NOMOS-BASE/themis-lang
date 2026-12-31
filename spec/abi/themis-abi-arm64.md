@@ -1,9 +1,9 @@
-# Themis Apple ARM64 ABI Profile and Execution Model, version 0.1.0
+# Themis Apple ARM64 ABI Profile and Execution Model, version 0.2.0
 
 ## Companion artifact: type-to-ABI mapping, entry and host boundary, trap boundary, single-span debug and source maps, pinned toolchain provenance, module metadata and assembly conformance suite
 
 **Document ID:** THEMIS-ABI-001  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Status:** Normative companion artifact to THEMIS-ARCH-LANG-001 §6.1, §6.2, §18; §19 Stage C  
 **Date:** 31 December 2026  
 **Owner:** Architecture Specification ([THEMIS-ARCH-LANG-001 §6.1](../architecture/themis-architecture-spec.md))  
@@ -39,7 +39,7 @@ Authority boundaries:
 - [DR-ARCH-D30](../../docs/decisions/DR-ARCH-D30.md) owns the generation-scoped arena lifetime and the prohibition of runtime ownership and reference counting. §3 and §4 of this document carry no runtime reference-count or ownership tag.
 - [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md) owns the `tir_hash` record `{canonicalization_version, hash_algorithm, digest}` and the canonical serialization; §6 and §7 reuse that record shape and do not define a second hash convention.
 
-Scope limits of version 0.1.0 are stated in §9.
+Scope limits of version 0.2.0 are stated in §9.
 
 ## 1. Apple ARM64 ABI profile (AAPCS64 with Apple platform divergences)
 
@@ -341,8 +341,10 @@ The host runtime provides exactly the following external symbols to native code.
 | `_themis_rt_task_cancel` | `(scope: i64) -> i32` | Cancel the scope's cancel token; subsequent checkpoints observe cancellation. |
 | `_themis_rt_task_checkpoint` | `(scope: i64) -> i32` | Cancellation and deadline checkpoint: 0 normal, 1 cancelled, 2 deadline expired. |
 | `_themis_rt_module_meta` | `(module_ptr: i64, module_len: i64, out_ptr: i64, out_cap: i64) -> i64` | Copy the loaded `themis.module_meta.v1` bytes of a module into the caller buffer; returns the byte length, or 0 on an unknown or unreachable module (`STD-E-TST-03`). Supplies the read-only module metadata introspection of `std.test.introspect` ([THEMIS-STDLIB-001 §7.2](../stdlib/themis-stdlib.md)). |
+| `_themis_rt_module_meta_self` | `(out_ptr: i64, out_cap: i64) -> i64` | Copy the `themis.module_meta.v1` bytes of the module registered by the most recent `_themis_rt_init` call into `out_ptr`; returns the byte length, or 0 when no module is registered, `out_ptr` is 0, or `out_cap` is smaller than the record. Supplies `std.test.introspect` (THEMIS-STDLIB-001 §7.2). |
+| `_themis_rt_module_meta_value` | `(field: i64) -> i64` | Scalar field of the registered module's metadata record: field `1` is the FNV-1a-64 hash (offset basis `0xcbf29ce484222325`, prime `0x100000001b3`) of the UTF-8 `module_id` string; field `2` is the same hash of the UTF-8 `generation_id` string; field `3` is the export count (`export_table.exports` length); field `4` is the metadata record byte length; returns `-1` for an unknown field or when no module is registered. Supplies `std.test.introspect` (THEMIS-STDLIB-001 §7.2). |
 
-The set remains closed after this MINOR extension: a native artifact MUST NOT reference any host-provided symbol outside the sixteen rows of this table, and the set may grow only by a further MINOR version of this artifact.
+The set remains closed after this MINOR extension: a native artifact MUST NOT reference any host-provided symbol outside the eighteen rows of this table, and the set may grow only by a further MINOR version of this artifact.
 
 Runtime allocation rule: an operation that allocates (`alloc`, `region_alloc`, a `text`/`bytes` value whose storage is created) passes its allocator handle explicitly (DR-LDS-O06: there is no implicit default allocator); the ABI shows the handle as an 8-byte integer-class value and the runtime call carries it as the first argument. A `0` allocator handle is UB before the call.
 
@@ -701,7 +703,7 @@ Rules: `cases` covers every case of §8.2 in ascending `id` order; each `id` is 
 | Field | Value in this publication |
 |---|---|
 | Document ID | `THEMIS-ABI-001` |
-| Artifact version | `0.1.0` |
+| Artifact version | `0.2.0` |
 | ABI profile version | `0.0.1` |
 | Machine-readable record schema version | `1.0` for `themis.build_provenance.v1`, `themis.module_meta.v1`, `themis.span_table.v1`, `themis.transform_record.v1`, `themis.abi_suite.v1` |
 | TIR schema version consumed | `0.0.7` |
@@ -738,3 +740,4 @@ Bump rules under [THEMIS-VERSION-001](../compatibility/versioning-policy.md) and
 | 0.0.1 | 31 December 2026 | First publication of THEMIS-ABI-001 under `spec/abi/`: Apple ARM64 ABI profile (register roles, parameter/result passing, stack and frame layout, Apple divergences, varargs exclusion); 22-kind type-to-ABI mapping with composite and sum-type layout and atomic mapping; entry point, host startup, symbol naming, closed host runtime symbol set and capability/entry-grant boundary; trap and UB boundary with runtime-check lowering and the native `themis.runtime_check.v1` record; single `themis.span_table.v1` with the DWARF 5 and ECMA-426 projections and the trace chain; `themis.build_provenance.v1` with the pinned toolchain values of the current machine and the pin rules; `themis.module_meta.v1`, symbol visibility, dispatch slots and `themis.transform_record.v1`; assembly conformance suite `CMP-ABI-01` (ABI-01 to ABI-25) with the `themis.abi_suite.v1` output record and conformance IDs `CMP-PROV-01`, `CMP-MAP-01` and `LOAD-01`; JSON schema `spec/abi/themis-abi-arm64.schema.json`. | THEMIS-ABI-001 |
 | 0.0.2 | 31 December 2026 | PATCH correction, compatible: replaced the §3.3 name grammar (identifiers had to consist only of `[A-Za-z0-9_]`, otherwise the module was rejected at lowering; the TIR `module_id` contains `.`, so the clause was unimplementable) with the total deterministic identifier escaping rule `esc` (bytes outside `[A-Za-z0-9]` emitted as `_xHH` lowercase hex, segments joined by `__`, literal prefixes unescaped), its properties (injective, no symbol outside `[A-Za-z0-9_]`, no rejected identifier), the examples table, the `themis_const` local constant row and the note that `themis.module_meta.v1` records the assembler symbol names; aligned every §3.3 symbol template, §5.1, §6.2, §7.1 and the `ABI-18` expected observation to the escaped names; fixed `symbol_native` in `spec/abi/themis-abi-arm64.schema.json` to `^[A-Za-z_][A-Za-z0-9_]*$` (it admitted `.` and required a leading underscore that local and metadata symbol names do not carry); completed the §8.3 suite record rules (id format, evidence_ref `<artifact-path>#<locator>`, schema validation, `suite_hash` over `jcs-rfc8785-1` canonical bytes without `suite_hash`, no dropped case); added §9.3 item 7 recording the `themis-llvm` 0.0.1 divergence from the escaping rule; added the PATCH-correction sentence to §9.1. ABI profile version remains 0.0.1. | THEMIS-ABI-001 |
 | 0.1.0 | 31 December 2026 | MINOR, compatible: extended the closed host runtime symbol set of §3.4 from eight to sixteen symbols with the eight host runtime symbols required by the V1 standard library — `_themis_rt_clock_monotonic` and `_themis_rt_clock_wall` for `std.time.clock` (THEMIS-STDLIB-001 §5), `_themis_rt_log_write` for `std.log.trace` (THEMIS-STDLIB-001 §6), `_themis_rt_task_spawn`, `_themis_rt_task_join`, `_themis_rt_task_cancel` and `_themis_rt_task_checkpoint` for `std.sync.task` (THEMIS-STDLIB-001 §4) and `_themis_rt_module_meta` for `std.test.introspect` (THEMIS-STDLIB-001 §7), each with its AAPCS64 integer-class signature and contract; restated the closed-set discipline for the extended table. A new runtime symbol is a MINOR bump under §9.1; no layout, register rule, passing rule, tag value, symbol grammar or entry/exit contract changed, the ABI profile version remains 0.0.1 and no new decision record is opened. | THEMIS-ABI-001 |
+| 0.2.0 | 31 December 2026 | MINOR, compatible: extended the closed host runtime symbol set of §3.4 from sixteen to eighteen symbols with `_themis_rt_module_meta_self` (copy the `themis.module_meta.v1` bytes of the module registered by the most recent `_themis_rt_init` call into a caller buffer; returns the byte length, or 0 when no module is registered, `out_ptr` is 0, or `out_cap` is smaller than the record) and `_themis_rt_module_meta_value` (scalar field accessor: field 1 is the FNV-1a-64 hash of the UTF-8 `module_id` string, field 2 the same hash of the UTF-8 `generation_id` string, field 3 the export count, field 4 the metadata record byte length, `-1` for an unknown field or when no module is registered), each with its AAPCS64 integer-class signature and contract traced to `std.test.introspect` (THEMIS-STDLIB-001 §7.2); the extended table keeps the closed-set discipline. A new runtime symbol is a MINOR bump under §9.1; no layout, register rule, passing rule, tag value, symbol grammar or entry/exit contract changed, the ABI profile version remains 0.0.1 and no new decision record is opened. | THEMIS-ABI-001 |
