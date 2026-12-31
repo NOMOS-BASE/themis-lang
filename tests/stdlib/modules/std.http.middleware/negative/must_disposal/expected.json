@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.middleware/negative/must_disposal",
+  "module_id": "std.http.middleware",
+  "kind": "negative",
+  "conformance_id": "STD-HTT-04",
+  "phase": "build",
+  "description": "STD-HTT-04 bounded failure rows for the pure middleware module: the declared chain cap is 8 slots (a ninth registration -> STD-E-HTT-05); registration of tag 0, tag 5 and tag -1 -> STD-E-HTT-05; header-guard (tag 3) at slot index 6 of the 8-slot chain [1, 2, 4, 1, 2, 4, 3, 4] rejects 33 headers with STD-E-HTT-05 and middleware_first_reject reports slot 6, deterministically on a repeat run, while the passing request reports -1; a forged chain with count 8 and an invalid used slot tag (m7 = -3) is rejected with STD-E-HTT-05 by middleware_run, middleware_register and middleware_first_reject and never panics; every failure is a returned Result value carrying the section 13.3 code.",
+  "source": {
+    "module_source": "std/http/middleware.themis",
+    "driver": "tests/stdlib/modules/std.http.middleware/negative/must_disposal/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2emiddleware__fixture_x5fcheck",
+        "exercises": [
+          "middleware_new",
+          "middleware_register",
+          "middleware_first_reject",
+          "middleware_run"
+        ],
+        "arguments": [],
+        "expected_result": 1205,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-HTT-05"
+  }
+}

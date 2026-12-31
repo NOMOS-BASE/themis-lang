@@ -1,0 +1,36 @@
+fn fx_err (r: Result <mw_response, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_resp (r: Result <mw_response, Text>, status: Int, body_len: Int) -> Bool effects none do
+  ret match r { ok(resp) -> (resp.status eq status) and (resp.body_len eq body_len), err(_) -> false }
+end
+
+fn fx_reg (c: chain, tag: Int) -> chain effects none do
+  ret match middleware_register(c, tag) { ok(v) -> v, err(_) -> c }
+end
+
+fn fx_req (method: Int, path: Text, headers: Int, body: Int) -> mw_request effects none do
+  ret { method: method, path: path, header_count: headers, body_len: body }
+end
+
+fn fx_res (status: Int, body: Int) -> mw_response effects none do
+  ret { status: status, body_len: body }
+end
+
+export version 1 fn fixture_check () -> Int effects none do
+  let c06: Text = "STD-E-HTT-06"
+  let c0: chain = middleware_new()
+  let c13: chain = fx_reg(fx_reg(c0, 1), 3)
+  let c4: chain = fx_reg(c0, 4)
+  let req_ok: mw_request = fx_req(1, "/users/42", 2, 10)
+  let hr_err: Result <mw_response, Text> = err("boom")
+  let hr_other: Result <mw_response, Text> = err("custom failure text")
+  let a: Bool = fx_err(middleware_run(c0, req_ok, hr_err), c06)
+  let b: Bool = fx_err(middleware_run(c13, req_ok, hr_err), c06)
+  let d: Bool = fx_err(middleware_run(c4, req_ok, hr_err), c06)
+  let mapped: Bool = fx_err(middleware_run(c0, req_ok, hr_other), c06)
+  let not_passthrough: Bool = fx_err(middleware_run(c0, req_ok, hr_other), "custom failure text") eq false
+  let ctl: Bool = fx_resp(middleware_run(c13, req_ok, ok(fx_res(201, 5))), 201, 5)
+  ret if a and b and d and mapped and not_passthrough and ctl then 1206 else 1
+end

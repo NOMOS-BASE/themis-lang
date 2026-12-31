@@ -1,0 +1,83 @@
+fn fx_err (r: Result <mw_response, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_resp (r: Result <mw_response, Text>, status: Int, body_len: Int) -> Bool effects none do
+  ret match r { ok(resp) -> (resp.status eq status) and (resp.body_len eq body_len), err(_) -> false }
+end
+
+fn fx_reg (c: chain, tag: Int) -> chain effects none do
+  ret match middleware_register(c, tag) { ok(v) -> v, err(_) -> c }
+end
+
+fn fx_reg_err (c: chain, tag: Int, code: Text) -> Bool effects none do
+  ret match middleware_register(c, tag) { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_first_ok (r: Result <Int, Text>, want: Int) -> Bool effects none do
+  ret match r { ok(v) -> v eq want, err(_) -> false }
+end
+
+fn fx_first_err (r: Result <Int, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_valid (r: Result <Int, Text>, want: Int) -> Bool effects none do
+  ret match r { ok(v) -> v eq want, err(_) -> false }
+end
+
+fn fx_req (method: Int, path: Text, headers: Int, body: Int) -> mw_request effects none do
+  ret { method: method, path: path, header_count: headers, body_len: body }
+end
+
+fn fx_res (status: Int, body: Int) -> mw_response effects none do
+  ret { status: status, body_len: body }
+end
+
+export version 1 fn fixture_check () -> Int effects none do
+  let c0: chain = middleware_new()
+  let c1: chain = fx_reg(c0, 1)
+  let c2: chain = fx_reg(c1, 3)
+  let h0: Bool = middleware_count(c0) eq 0
+  let h2: Bool = middleware_count(c2) eq 2
+  let tv: Bool = middleware_tag_valid(1) and middleware_tag_valid(2) and middleware_tag_valid(3) and middleware_tag_valid(4)
+  let tv_bad: Bool = (not middleware_tag_valid(0)) and (not middleware_tag_valid(5)) and (not middleware_tag_valid(0 sub 1))
+  let req_ok: mw_request = fx_req(1, "/users/42", 2, 10)
+  let hr: Result <mw_response, Text> = ok(fx_res(200, 12))
+  let run_pass: Bool = fx_resp(middleware_run(c2, req_ok, hr), 200, 12)
+  let run_empty: Bool = fx_resp(middleware_run(c0, req_ok, ok(fx_res(404, 0))), 404, 0)
+  let req_noauth: mw_request = fx_req(1, "/", 0, 0)
+  let run_reject: Bool = fx_err(middleware_run(c2, req_noauth, hr), "STD-E-HTT-05")
+  let order_ok: Bool = fx_first_ok(middleware_first_reject(c2, req_ok), 0 sub 1)
+  let order_first: Bool = fx_first_ok(middleware_first_reject(c2, req_noauth), 0)
+  let req_h33: mw_request = fx_req(1, "/", 33, 0)
+  let c_rev: chain = fx_reg(fx_reg(c0, 3), 1)
+  let order_after: Bool = fx_first_ok(middleware_first_reject(c2, req_h33), 1)
+  let order_before: Bool = fx_first_ok(middleware_first_reject(c_rev, req_h33), 0)
+  let run_rev_reject: Bool = fx_err(middleware_run(c_rev, req_h33, hr), "STD-E-HTT-05")
+  let c_lim: chain = fx_reg(c0, 2)
+  let lim_over: Bool = fx_err(middleware_run(c_lim, fx_req(1, "/", 0, 1048577), hr), "STD-E-HTT-05")
+  let lim_at: Bool = fx_resp(middleware_run(c_lim, fx_req(1, "/", 0, 1048576), hr), 200, 12)
+  let lim_neg: Bool = fx_err(middleware_run(c_lim, fx_req(1, "/", 0, 0 sub 1), hr), "STD-E-HTT-05")
+  let lim_h65: Bool = fx_err(middleware_run(c_lim, fx_req(1, "/", 65, 0), hr), "STD-E-HTT-05")
+  let c_grd: chain = fx_reg(c0, 3)
+  let grd_33: Bool = fx_err(middleware_run(c_grd, fx_req(1, "/", 33, 0), hr), "STD-E-HTT-05")
+  let grd_32: Bool = fx_resp(middleware_run(c_grd, fx_req(1, "/", 32, 0), hr), 200, 12)
+  let grd_neg: Bool = fx_err(middleware_run(c_grd, fx_req(1, "/", 0 sub 1, 0), hr), "STD-E-HTT-05")
+  let c_hook: chain = fx_reg(c0, 4)
+  let hook_pass: Bool = fx_resp(middleware_run(c_hook, fx_req(1, "/", 0, 0 sub 1), ok(fx_res(204, 0))), 204, 0)
+  let c8: chain = fx_reg(fx_reg(fx_reg(fx_reg(fx_reg(fx_reg(fx_reg(fx_reg(c0, 1), 2), 3), 4), 1), 2), 3), 4)
+  let cap8: Bool = middleware_count(c8) eq 8
+  let cap9: Bool = fx_reg_err(c8, 1, "STD-E-HTT-05")
+  let bad0: Bool = fx_reg_err(c0, 0, "STD-E-HTT-05")
+  let bad5: Bool = fx_reg_err(c0, 5, "STD-E-HTT-05")
+  let badn: Bool = fx_reg_err(c0, 0 sub 1, "STD-E-HTT-05")
+  let c1_kept: Bool = (middleware_count(c1) eq 1) and fx_first_ok(middleware_first_reject(c1, req_noauth), 0)
+  let valid_ok: Bool = fx_valid(middleware_chain_valid(c2), 2)
+  let forged_tag: chain = { count: 1, m0: 9, m1: 0, m2: 0, m3: 0, m4: 0, m5: 0, m6: 0, m7: 0 }
+  let forged_count: chain = { count: 9, m0: 1, m1: 1, m2: 1, m3: 1, m4: 1, m5: 1, m6: 1, m7: 1 }
+  let valid_bad: Bool = (not fx_valid(middleware_chain_valid(forged_tag), 0)) and (not fx_valid(middleware_chain_valid(forged_count), 0))
+  let run_bad: Bool = fx_err(middleware_run(forged_tag, req_ok, hr), "STD-E-HTT-05") and fx_err(middleware_run(forged_count, req_ok, hr), "STD-E-HTT-05")
+  let first_bad: Bool = fx_first_err(middleware_first_reject(forged_tag, req_ok), "STD-E-HTT-05")
+  ret if h0 and h2 and tv and tv_bad and run_pass and run_empty and run_reject and order_ok and order_first and order_after and order_before and run_rev_reject and lim_over and lim_at and lim_neg and lim_h65 and grd_33 and grd_32 and grd_neg and hook_pass and cap8 and cap9 and bad0 and bad5 and badn and c1_kept and valid_ok and valid_bad and run_bad and first_bad then 0 else 1
+end

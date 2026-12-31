@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `7e95fe292759b106711894428e9ceb44365d5e95`.
+- Repository HEAD at the recorded run: `5ee22129dc6775cf83b65b9c036c21481e49f84c`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 47 host runtime symbols (parsed at run time).
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh).
@@ -20,8 +20,8 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.5
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 259, passed 259, failed 0, not implemented 0
-- Modules: 27, missing coverage: 4
+- Fixtures: total 269, passed 269, failed 0, not implemented 0
+- Modules: 27, missing coverage: 3
 - Error codes parsed: 80
 - Conformance IDs: 53, missing fixture rows: 6
 - ABI host runtime symbols: 47
@@ -54,7 +54,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.proto.websocket` | 2 | 8 | 2 | 0 | 5 |
 | `std.proto.codec` | 2 | 5 | 0 | 0 | 5 |
 | `std.http.router` | 2 | 5 | 0 | 0 | 5 |
-| `std.http.middleware` | 0 | 0 | 0 | 0 | 0 |
+| `std.http.middleware` | 2 | 3 | 0 | 0 | 5 |
 | `std.http.server` | 0 | 0 | 0 | 0 | 0 |
 | `std.agent.tool` | 0 | 0 | 0 | 0 | 0 |
 | `std.agent.policy` | 0 | 0 | 0 | 0 | 0 |
@@ -322,12 +322,21 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.http.router/reloadable/load_03` | pass | load | 0 | ok |
 | `std.http.router/reloadable/load_04` | pass | load | 0 | ok |
 | `std.http.router/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.http.middleware/positive/chain_order` | pass | call | 0 | ok |
+| `std.http.middleware/positive/must_disposal` | pass | call | 0 | ok |
+| `std.http.middleware/negative/handler_failed` | pass | call | 0 | ok |
+| `std.http.middleware/negative/must_disposal` | pass | call | 0 | ok |
+| `std.http.middleware/negative/short_circuit` | pass | call | 0 | ok |
+| `std.http.middleware/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.http.middleware/reloadable/load_02` | pass | load | 0 | ok |
+| `std.http.middleware/reloadable/load_03` | pass | load | 0 | ok |
+| `std.http.middleware/reloadable/load_04` | pass | load | 0 | ok |
+| `std.http.middleware/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
-- `std.http.middleware`
 - `std.http.server`
 - `std.agent.tool`
 - `std.agent.policy`

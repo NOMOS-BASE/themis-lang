@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.middleware/positive/must_disposal",
+  "module_id": "std.http.middleware",
+  "kind": "positive",
+  "conformance_id": "STD-HTT-04",
+  "phase": "build",
+  "description": "STD-HTT-04 chain clauses for the pure middleware module (design 6.8: no timeout or cancel exists in a pure chain, the chain clauses carry the row): chain [1, 3, 2, 4] runs in order with 2 headers and 10-byte body and returns the caller-supplied ok response 200/12; the run is deterministic (the same chain, request and handler result return the same response twice); a chain at the declared 8-slot cap built from the closed tag set 1..4 passes and returns the handler result; the empty chain returns the handler result and maps a handler err to STD-E-HTT-06; chain [1, 3, 2, 4] with 0 headers returns STD-E-HTT-05; a forged chain with count 9 returns STD-E-HTT-05 without panicking; earlier chain values are unchanged (counts 4, 0, 1).",
+  "source": {
+    "module_source": "std/http/middleware.themis",
+    "driver": "tests/stdlib/modules/std.http.middleware/positive/must_disposal/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2emiddleware__fixture_x5fcheck",
+        "exercises": [
+          "middleware_new",
+          "middleware_count",
+          "middleware_register",
+          "middleware_run"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

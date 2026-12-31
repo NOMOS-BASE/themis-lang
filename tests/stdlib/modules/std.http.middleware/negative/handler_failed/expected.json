@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.middleware/negative/handler_failed",
+  "module_id": "std.http.middleware",
+  "kind": "negative",
+  "conformance_id": "STD-HTT-02",
+  "phase": "build",
+  "description": "A terminal handler failure passed as a Result value -> STD-E-HTT-06 (1206): the caller-supplied handler result err with the empty chain, with chain [1, 3] (2 headers, 10-byte body, every slot passes) and with chain [4] (custom-hook passes) is mapped to err(STD-E-HTT-06); the caller's error text is replaced by the mapped code (err(custom failure text) is not returned verbatim); control: chain [1, 3] with an ok handler result returns that response value (status 201 body_len 5) unchanged.",
+  "source": {
+    "module_source": "std/http/middleware.themis",
+    "driver": "tests/stdlib/modules/std.http.middleware/negative/handler_failed/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2emiddleware__fixture_x5fcheck",
+        "exercises": [
+          "middleware_new",
+          "middleware_register",
+          "middleware_run"
+        ],
+        "arguments": [],
+        "expected_result": 1206,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-HTT-06"
+  }
+}

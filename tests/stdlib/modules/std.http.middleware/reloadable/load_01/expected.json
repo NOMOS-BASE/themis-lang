@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.middleware/reloadable/load_01",
+  "module_id": "std.http.middleware",
+  "kind": "reloadable",
+  "conformance_id": "STD-HTT-05",
+  "phase": "run",
+  "case": "load_01",
+  "description": "LOAD-01: metadata exports of std.http.middleware match the descriptor order and the runtime module_meta round trip succeeds.",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.http.middleware",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "middleware_new",
+          "native_symbol": "themis_std_x2ehttp_x2emiddleware__middleware_x5fnew",
+          "visibility": "global"
+        },
+        {
+          "export_name": "middleware_count",
+          "native_symbol": "themis_std_x2ehttp_x2emiddleware__middleware_x5fcount",
+          "visibility": "global"
+        },
+        {
+          "export_name": "middleware_tag_valid",
+          "native_symbol": "themis_std_x2ehttp_x2emiddleware__middleware_x5ftag_x5fvalid",
+          "visibility": "global"
+        },
+        {
+          "export_name": "middleware_register",
+          "native_symbol": "themis_std_x2ehttp_x2emiddleware__middleware_x5fregister",
+          "visibility": "global"
+        },
+        {
+          "export_name": "middleware_chain_valid",
+          "native_symbol": "themis_std_x2ehttp_x2emiddleware__middleware_x5fchain_x5fvalid",
+          "visibility": "global"
+        },
+        {
+          "export_name": "middleware_first_reject",
+          "native_symbol": "themis_std_x2ehttp_x2emiddleware__middleware_x5ffirst_x5freject",
+          "visibility": "global"
+        },
+        {
+          "export_name": "middleware_run",
+          "native_symbol": "themis_std_x2ehttp_x2emiddleware__middleware_x5frun",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

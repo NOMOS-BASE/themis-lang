@@ -219,13 +219,13 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 259,
-  "fixtures_total": 259,
-  "fixtures_run": 259,
-  "fixtures_passed": 259,
+  "fixtures_found": 269,
+  "fixtures_total": 269,
+  "fixtures_run": 269,
+  "fixtures_passed": 269,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 259,
+  "expected_files": 269,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
@@ -3083,6 +3083,116 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.http.middleware/positive/chain_order",
+      "conformance_id": "STD-HTT-01",
+      "module_id": "std.http.middleware",
+      "kind": "positive",
+      "case": "chain_order",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.middleware/positive/must_disposal",
+      "conformance_id": "STD-HTT-04",
+      "module_id": "std.http.middleware",
+      "kind": "positive",
+      "case": "must_disposal",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.middleware/negative/handler_failed",
+      "conformance_id": "STD-HTT-02",
+      "module_id": "std.http.middleware",
+      "kind": "negative",
+      "case": "handler_failed",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.middleware/negative/must_disposal",
+      "conformance_id": "STD-HTT-04",
+      "module_id": "std.http.middleware",
+      "kind": "negative",
+      "case": "must_disposal",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.middleware/negative/short_circuit",
+      "conformance_id": "STD-HTT-02",
+      "module_id": "std.http.middleware",
+      "kind": "negative",
+      "case": "short_circuit",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.middleware/reloadable/load_01",
+      "conformance_id": "STD-HTT-05",
+      "module_id": "std.http.middleware",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.middleware/reloadable/load_02",
+      "conformance_id": "STD-HTT-05",
+      "module_id": "std.http.middleware",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.middleware/reloadable/load_03",
+      "conformance_id": "STD-HTT-05",
+      "module_id": "std.http.middleware",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.middleware/reloadable/load_04",
+      "conformance_id": "STD-HTT-05",
+      "module_id": "std.http.middleware",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.middleware/reloadable/load_05",
+      "conformance_id": "STD-HTT-05",
+      "module_id": "std.http.middleware",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -3409,12 +3519,18 @@
       ]
     },
     "std.http.middleware": {
-      "positive": 0,
-      "negative": 0,
+      "positive": 2,
+      "negative": 3,
       "capability": 0,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.http.server": {
       "positive": 0,
@@ -3442,7 +3558,6 @@
     }
   },
   "missing_modules": [
-    "std.http.middleware",
     "std.http.server",
     "std.agent.tool",
     "std.agent.policy"
@@ -3464,6 +3579,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "7e95fe292759b106711894428e9ceb44365d5e95",
+  "commit": "5ee22129dc6775cf83b65b9c036c21481e49f84c",
   "date": "2027-01-01"
 }

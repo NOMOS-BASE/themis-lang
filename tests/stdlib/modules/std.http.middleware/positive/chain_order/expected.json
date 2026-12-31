@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.middleware/positive/chain_order",
+  "module_id": "std.http.middleware",
+  "kind": "positive",
+  "conformance_id": "STD-HTT-01",
+  "phase": "build",
+  "description": "Middlewares chain runs in declared registration order and returns the caller-supplied handler result value, with no capability and no host effect (design 6.8): chain [1, 3] built from middleware_new + middleware_register runs both slots over a request with 2 headers and 10-byte body and returns the caller-supplied ok(mw_response status 200 body_len 12) unchanged; the empty chain also returns the caller-supplied response unchanged (status 404 body_len 0); tag set closed: middleware_tag_valid true for 1..4 and false for 0, 5 and -1; middleware_count is 0 on the new chain, 2 after two registrations and 8 at the cap; declared order observable through middleware_first_reject: chain [1, 3] reports -1 on a passing request, 0 when auth-check rejects 0 headers, and 1 when header-guard rejects 33 headers while the reversed chain [3, 1] reports 0 for the same request; chain [1, 3] with 0 headers short-circuits STD-E-HTT-05; closed tag conditions at their declared bounds: request-limit rejects body_len above 1048576 and negative body_len and header_count above 64 while 1048576 passes, header-guard rejects header_count 33 and -1 while 32 passes, custom-hook tag 4 always passes; tag 1..4 are the only registrable tags (0, 5, -1 -> STD-E-HTT-05); a ninth slot -> STD-E-HTT-05; an earlier chain value is unchanged after later registrations; middleware_chain_valid reports the slot count and rejects a forged chain with an invalid used tag (m0 = 9) or count 9; middleware_run and middleware_first_reject reject a forged chain with STD-E-HTT-05; terminal err(handler) maps to STD-E-HTT-06 only when every slot passes.",
+  "source": {
+    "module_source": "std/http/middleware.themis",
+    "driver": "tests/stdlib/modules/std.http.middleware/positive/chain_order/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2emiddleware__fixture_x5fcheck",
+        "exercises": [
+          "middleware_new",
+          "middleware_count",
+          "middleware_tag_valid",
+          "middleware_register",
+          "middleware_chain_valid",
+          "middleware_first_reject",
+          "middleware_run"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

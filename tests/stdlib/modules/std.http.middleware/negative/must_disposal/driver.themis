@@ -1,0 +1,43 @@
+fn fx_err (r: Result <mw_response, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_reg (c: chain, tag: Int) -> chain effects none do
+  ret match middleware_register(c, tag) { ok(v) -> v, err(_) -> c }
+end
+
+fn fx_reg_err (c: chain, tag: Int, code: Text) -> Bool effects none do
+  ret match middleware_register(c, tag) { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_first_ok (r: Result <Int, Text>, want: Int) -> Bool effects none do
+  ret match r { ok(v) -> v eq want, err(_) -> false }
+end
+
+fn fx_req (method: Int, path: Text, headers: Int, body: Int) -> mw_request effects none do
+  ret { method: method, path: path, header_count: headers, body_len: body }
+end
+
+fn fx_res (status: Int, body: Int) -> mw_response effects none do
+  ret { status: status, body_len: body }
+end
+
+export version 1 fn fixture_check () -> Int effects none do
+  let c05: Text = "STD-E-HTT-05"
+  let c0: chain = middleware_new()
+  let req_ok: mw_request = fx_req(1, "/items", 2, 10)
+  let hr: Result <mw_response, Text> = ok(fx_res(200, 12))
+  let c8: chain = fx_reg(fx_reg(fx_reg(fx_reg(fx_reg(fx_reg(fx_reg(fx_reg(c0, 1), 2), 4), 1), 2), 4), 3), 4)
+  let ninth: Bool = fx_reg_err(c8, 1, c05)
+  let bad0: Bool = fx_reg_err(c0, 0, c05)
+  let bad5: Bool = fx_reg_err(c0, 5, c05)
+  let badn: Bool = fx_reg_err(c0, 0 sub 1, c05)
+  let req_h33: mw_request = fx_req(1, "/items", 33, 10)
+  let last_slot: Bool = fx_first_ok(middleware_first_reject(c8, req_h33), 6) and fx_err(middleware_run(c8, req_h33, hr), c05)
+  let repeat: Bool = fx_err(middleware_run(c8, req_h33, hr), c05) and fx_first_ok(middleware_first_reject(c8, req_h33), 6)
+  let check_ctl: Bool = fx_first_ok(middleware_first_reject(c8, req_ok), 0 sub 1)
+  let forged_tag: chain = { count: 8, m0: 1, m1: 1, m2: 1, m3: 1, m4: 1, m5: 1, m6: 1, m7: 0 sub 3 }
+  let forged_err: Bool = fx_err(middleware_run(forged_tag, req_ok, hr), c05) and fx_reg_err(forged_tag, 1, c05)
+  let forged_reject: Bool = match middleware_first_reject(forged_tag, req_ok) { ok(_) -> false, err(m) -> m eq c05 }
+  ret if ninth and bad0 and bad5 and badn and last_slot and repeat and check_ctl and forged_err and forged_reject then 1205 else 1
+end

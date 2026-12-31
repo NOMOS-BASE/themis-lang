@@ -1,0 +1,38 @@
+fn fx_err (r: Result <mw_response, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_resp (r: Result <mw_response, Text>, status: Int, body_len: Int) -> Bool effects none do
+  ret match r { ok(resp) -> (resp.status eq status) and (resp.body_len eq body_len), err(_) -> false }
+end
+
+fn fx_reg (c: chain, tag: Int) -> chain effects none do
+  ret match middleware_register(c, tag) { ok(v) -> v, err(_) -> c }
+end
+
+fn fx_req (method: Int, path: Text, headers: Int, body: Int) -> mw_request effects none do
+  ret { method: method, path: path, header_count: headers, body_len: body }
+end
+
+fn fx_res (status: Int, body: Int) -> mw_response effects none do
+  ret { status: status, body_len: body }
+end
+
+export version 1 fn fixture_check () -> Int effects none do
+  let c0: chain = middleware_new()
+  let c4: chain = fx_reg(fx_reg(fx_reg(fx_reg(c0, 1), 3), 2), 4)
+  let req_ok: mw_request = fx_req(1, "/items", 2, 10)
+  let hr: Result <mw_response, Text> = ok(fx_res(200, 12))
+  let all_pass: Bool = fx_resp(middleware_run(c4, req_ok, hr), 200, 12)
+  let repeat: Bool = fx_resp(middleware_run(c4, req_ok, hr), 200, 12) and fx_resp(middleware_run(c4, req_ok, hr), 200, 12)
+  let count4: Bool = middleware_count(c4) eq 4
+  let c8: chain = fx_reg(fx_reg(fx_reg(fx_reg(fx_reg(fx_reg(fx_reg(fx_reg(c0, 1), 2), 3), 4), 1), 2), 3), 4)
+  let at_cap: Bool = (middleware_count(c8) eq 8) and fx_resp(middleware_run(c8, fx_req(1, "/", 2, 10), hr), 200, 12)
+  let c0_kept: Bool = (middleware_count(c0) eq 0) and fx_resp(middleware_run(c0, req_ok, hr), 200, 12)
+  let c1_kept: Bool = middleware_count(fx_reg(c0, 1)) eq 1
+  let empty_err: Bool = fx_err(middleware_run(c0, req_ok, err("x")), "STD-E-HTT-06")
+  let short_err: Bool = fx_err(middleware_run(c4, fx_req(1, "/items", 0, 10), hr), "STD-E-HTT-05")
+  let forged: chain = { count: 9, m0: 1, m1: 1, m2: 1, m3: 1, m4: 1, m5: 1, m6: 1, m7: 1 }
+  let forged_err: Bool = fx_err(middleware_run(forged, req_ok, hr), "STD-E-HTT-05")
+  ret if all_pass and repeat and count4 and at_cap and c0_kept and c1_kept and empty_err and short_err and forged_err then 0 else 1
+end
