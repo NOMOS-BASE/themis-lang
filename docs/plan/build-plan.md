@@ -455,7 +455,7 @@ Gate rules:
 
 ## Gate records
 
-A gate record is the conformance record of a gate result: it names the evidence artifact, the revision identity, the check output and any declared limitation (Stage gates, gate rules; [THEMIS-INDEX-001 §8]). The GATE-03, GATE-02 and the superseded GATE-01 records were measured on revision `9e90d495532c7cba83bec16cb3bb5704cc46d6e7` (30 December 2026); the GATE-04 record was measured on revision `3755fdc7c3445e61cb8deaa93683ff11f742d76b` (31 December 2026); the GATE-05 record was measured on revision `6631d406d85d20bd5cc29c9f57ad8aaa8c09caad` (31 December 2026); the GATE-06 record was measured on revision `5007c4661a69cf8cf634c8348be62e4dd982d28c` (1 January 2027); the GATE-07 record was measured on revision `331b82e0b818e0d003d2f41d4966f371493ba215` (1 January 2027); the GATE-08 record was measured on revision `f7deb2f65d6c9d18b8a3f1da0f68a20afccab82f` (1 January 2027); the GATE-01 record was re-run and measured on revision `2e9b86f9537de0f11448b7bceba87a5a269545c1` (31 December 2026) after Definition of Ready item 4 was re-based on the tracked layout of record; the V1 acceptance records GATE-09, GATE-10, GATE-11 and GATE-12 and the GATE-01 and GATE-02 re-assessments were measured on revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` (1 January 2027); the GATE-02 (Stage 0) `Passed` record was measured on revision `cc729ae63890291baa779357d33dcc7a8d33abce` (1 January 2027) under the plan change record `BP-CHG-01`. Every listed command was re-run on the revision named in its record and the numbers below are its output. The V1 acceptance records GATE-09, GATE-10, GATE-11 and GATE-12 that are `Passed` were measured on revision `74cfe9dde42179d5b9388afa524f132590571447` (1 January 2027) after the fix chain, and the earlier `Not passed` records measured on revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` are kept below them as superseded records. A gate re-run after a fix is a new record on a new revision; an existing record is not edited, and the superseded GATE-01 record, the superseded GATE-02 records and the superseded GATE-09 to GATE-12 records are kept below their replacements without change.
+A gate record is the conformance record of a gate result: it names the evidence artifact, the revision identity, the check output and any declared limitation (Stage gates, gate rules; [THEMIS-INDEX-001 §8]). The GATE-03, GATE-02 and the superseded GATE-01 records were measured on revision `9e90d495532c7cba83bec16cb3bb5704cc46d6e7` (30 December 2026); the GATE-04 record was measured on revision `3755fdc7c3445e61cb8deaa93683ff11f742d76b` (31 December 2026); the GATE-05 record was measured on revision `6631d406d85d20bd5cc29c9f57ad8aaa8c09caad` (31 December 2026); the GATE-06 record was measured on revision `5007c4661a69cf8cf634c8348be62e4dd982d28c` (1 January 2027); the GATE-07 record was measured on revision `331b82e0b818e0d003d2f41d4966f371493ba215` (1 January 2027); the GATE-08 record was measured on revision `f7deb2f65d6c9d18b8a3f1da0f68a20afccab82f` (1 January 2027); the GATE-01 record was re-run and measured on revision `2e9b86f9537de0f11448b7bceba87a5a269545c1` (31 December 2026) after Definition of Ready item 4 was re-based on the tracked layout of record; the V1 acceptance records GATE-09, GATE-10, GATE-11 and GATE-12 and the GATE-01 and GATE-02 re-assessments were measured on revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` (1 January 2027); the GATE-02 (Stage 0) `Passed` record was measured on revision `cc729ae63890291baa779357d33dcc7a8d33abce` (1 January 2027) under the plan change record `BP-CHG-01`. Every listed command was re-run on the revision named in its record and the numbers below are its output. The V1 acceptance records GATE-09, GATE-10, GATE-11 and GATE-12 that are `Passed` were measured on revision `74cfe9dde42179d5b9388afa524f132590571447` (1 January 2027) after the fix chain, and the earlier `Not passed` records measured on revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` are kept below them as superseded records. A gate re-run after a fix is a new record on a new revision; an existing record is not edited, and the superseded GATE-01 record, the superseded GATE-02 records and the superseded GATE-09 to GATE-12 records are kept below their replacements as a superseded subsection (headed `(superseded)`, record fields unchanged); they are history, not the current gate status.
 
 ### GATE-03 — Stage A — Passed
 
@@ -777,7 +777,7 @@ The four V1 acceptance gate records below were measured on revision `74cfe9dde42
 - **Cumulative prerequisite:** GATE-01 (Readiness) is `Passed` at revision `2e9b86f9537de0f11448b7bceba87a5a269545c1`; GATE-02 (Stage 0) is `Passed` at revision `cc729ae63890291baa779357d33dcc7a8d33abce` (1 January 2027) under the plan change record `BP-CHG-01`, which re-bases the semantic-metric clause of its pass condition to the selected grammar C2; GATE-03 to GATE-08 are `Passed` at the revisions recorded in their records above. All eight stage gates GATE-01 to GATE-08 are `Passed`, so the cumulative condition of a V1 acceptance gate is met.
 - **Evidence artifacts:** [DR-LDS-O01](../decisions/DR-LDS-O01.md); [DR-LDS-O15](../decisions/DR-LDS-O15.md) revision 1 (document version 0.0.2); [DR-LDS-O14](../decisions/DR-LDS-O14.md); [THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md); [THEMIS-BENCH-001](../../spec/benchmark/themis-benchmark.md); [THEMIS-TIR-001](../../spec/tir/themis-tir-schema.md) 0.0.8; [THEMIS-DIAG-001](../../spec/diagnostics/themis-diagnostics-registry.md) registry 0.0.5 (121 codes); [THEMIS-ABI-001](../../spec/abi/themis-abi-arm64.md) 0.4.1; [THEMIS-PRESERVATION-001](../../spec/preservation/themis-preservation-and-tcb.md) 0.0.3; [THEMIS-PACKAGE-001](../../spec/packaging/themis-package-manifest.md) 0.0.1; [THEMIS-EVIDENCE-001](../../spec/evidence/themis-evidence-package.md) 0.0.1; [THEMIS-REPORT-001](../../spec/translation/themis-report.md) 0.0.1; [THEMIS-POLICY-001](../../spec/policy/themis-promotion-policy.md) 0.0.3; [THEMIS-AGENT-001](../../spec/agent/themis-agent-api.md) 0.0.1; [THEMIS-REVEVO-001](../../spec/runtime/themis-runtime-evolution.md) 0.0.2; the plan change record `BP-CHG-01` and the GATE-02 record in this document; the conformance suites under `tests/`; [verifier-release-record.md](../design/verifier-release-record.md); [verifier-fuzz-report.md](../design/verifier-fuzz-report.md); [v1-acceptance-audit.md](../design/v1-acceptance-audit.md) and [v1-acceptance-audit.json](../design/v1-acceptance-audit.json) (QA audit at revision `e32f8dafa941b92023a599050e92e2c55a3ce695`, 1 January 2027).
 - **Criteria verdicts at the measured revision:** 14 PASS, 0 PARTIAL, 0 FAIL (criteria `AC-01` to `AC-14`).
-- **Superseded record:** the `Not passed` record measured at revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` (1 January 2027) is kept below without change.
+- **Superseded record:** the `Not passed` record measured at revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` (1 January 2027) is kept below as a superseded record (a `####` subsection headed `(superseded)`, record fields unchanged); it is history, not the current gate status.
 
 | Criterion | Requirement (short) | Evidence path | Measured result at the measured revision | Verdict | Gap / declared limitation |
 |---|---|---|---|---|---|
@@ -838,7 +838,7 @@ Declared limitations:
 - **Cumulative prerequisite:** GATE-01 to GATE-08 are `Passed` (GATE-02 at revision `cc729ae63890291baa779357d33dcc7a8d33abce`, 1 January 2027, under `BP-CHG-01`), so the cumulative condition of a V1 acceptance gate is met.
 - **Evidence artifacts:** [docs/design/authority-matrix-check.md](../design/authority-matrix-check.md) and [docs/design/authority-matrix-check.json](../design/authority-matrix-check.json) (10 components x 6 resources, 60 cells, 50 MUST NOT boundaries, 112 resolved `file:line` references); the conformance suites under `tests/` (`agent`, `translator`, `policy`, `assurance`, `preservation`, `native`, `packages`, `runtime-evolution`, `effects`, `errors`, `diagnostics`, `bench`, `tir`); `cargo tree -p themis-verify`; [DR-ASR-D15](../decisions/DR-ASR-D15.md) revision 2; [DR-ASR-D08](../decisions/DR-ASR-D08.md); [DR-ASR-D14](../decisions/DR-ASR-D14.md); [DR-LDS-O15](../decisions/DR-LDS-O15.md) revision 1; [v1-acceptance-audit.md](../design/v1-acceptance-audit.md) and [v1-acceptance-audit.json](../design/v1-acceptance-audit.json).
 - **Criteria verdicts at the measured revision:** 10 PASS, 0 PARTIAL, 0 FAIL.
-- **Superseded record:** the `Not passed` record measured at revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` (1 January 2027) is kept below without change.
+- **Superseded record:** the `Not passed` record measured at revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` (1 January 2027) is kept below as a superseded record (a `####` subsection headed `(superseded)`, record fields unchanged); it is history, not the current gate status.
 
 | Criterion | Requirement (short) | Evidence path | Measured result at the measured revision | Verdict | Gap / declared limitation |
 |---|---|---|---|---|---|
@@ -891,7 +891,7 @@ Declared limitations:
 - **Cumulative prerequisite:** GATE-01 to GATE-08 are `Passed` (GATE-02 at revision `cc729ae63890291baa779357d33dcc7a8d33abce`, 1 January 2027, under `BP-CHG-01`), so the cumulative condition of a V1 acceptance gate is met.
 - **Evidence artifacts:** the E14 V1 mutation campaign runner `themis-mutate` 0.1.0 in `compiler/crates/mutate/` (library and `themis-mutate` binary: declared operator set, equivalent-mutant policy, mutant generation and kill detection); [docs/design/mutation-campaign-report.json](../design/mutation-campaign-report.json) (record kind `themis.evidence_record.v1`, evidence type `mutation_test_report`, status `tested`, file SHA-256 `9bdc222ce8b54c2c25e2abaf417e2631c7742aa48dff3cc14340438291010376`, campaign `campaign:E14:V1`, measured revision `518dfb3f03c5991202f256fb92f87bec91e0ecb2`); [DR-ASR-D15](../decisions/DR-ASR-D15.md) revision 2 (document version 0.0.3, Annex A calibrated thresholds); [THEMIS-POLICY-001](../../spec/policy/themis-promotion-policy.md) 0.0.3 (`mutation_thresholds` per profile and per domain on the staging and production fixtures, `threshold_reference` `dr-asr-d15-rev1-e14-v1`); [THEMIS-EVIDENCE-001](../../spec/evidence/themis-evidence-package.md) 0.0.1; tests/assurance/RESULTS.md (34 cases, A29, A30, A34); tests/policy/RESULTS.md (38 cases, P34 to P38); tests/preservation/RESULTS.md (22 cases, `pres_negative_preserve_check_removal`); [verifier-fuzz-report.md](../design/verifier-fuzz-report.md); tests/grammar/fuzz/REPORT.md; [v1-acceptance-audit.md](../design/v1-acceptance-audit.md) and [v1-acceptance-audit.json](../design/v1-acceptance-audit.json).
 - **Criteria verdicts at the measured revision:** 12 PASS, 0 PARTIAL, 0 FAIL.
-- **Superseded record:** the `Not passed` record measured at revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` (1 January 2027) is kept below without change.
+- **Superseded record:** the `Not passed` record measured at revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` (1 January 2027) is kept below as a superseded record (a `####` subsection headed `(superseded)`, record fields unchanged); it is history, not the current gate status.
 
 | Criterion | Requirement (short) | Evidence path | Measured result at the measured revision | Verdict | Gap / declared limitation |
 |---|---|---|---|---|---|
@@ -948,7 +948,7 @@ Declared limitations:
 - **Cumulative prerequisite:** GATE-01 to GATE-08 are `Passed` (GATE-02 at revision `cc729ae63890291baa779357d33dcc7a8d33abce`, 1 January 2027, under `BP-CHG-01`), so the cumulative condition of a V1 acceptance gate is met.
 - **Evidence artifacts:** [THEMIS-REPORT-001](../../spec/translation/themis-report.md) 0.0.1; [THEMIS-TRANSLATION-SPEC-001](../../spec/translation/themis-translation-spec.md) §14; the authoritative report and review record companion artifact `spec/translation/themis-report.schema.json`; [spec/tctl/terminology-registry.json](../../spec/tctl/terminology-registry.json) 0.0.2 (50 terms); the translator crate `themis-translator` 0.1.0 in `compiler/crates/translator/` (`generate.rs` deterministic renderer, `validate.rs` validation rules `TRP-VR-01` to `TRP-VR-20`); tests/translator/RESULTS.md (51 cases, T39 and T40 added by card `GC2`); tests/policy/RESULTS.md P24; tests/agent/RESULTS.md AG18 to AG20; the `TRP-VR-19` page-view emission fix in commit `6ed69d2d896c053d38db4aed23e06900d0290cc4` (bug card opened on the omitted `TRP-VR-19` finding); [v1-acceptance-audit.md](../design/v1-acceptance-audit.md) and [v1-acceptance-audit.json](../design/v1-acceptance-audit.json).
 - **Criteria verdicts at the measured revision:** 12 PASS, 0 PARTIAL, 0 FAIL.
-- **Superseded record:** the `Not passed` record measured at revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` (1 January 2027) is kept below without change.
+- **Superseded record:** the `Not passed` record measured at revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` (1 January 2027) is kept below as a superseded record (a `####` subsection headed `(superseded)`, record fields unchanged); it is history, not the current gate status.
 
 | Criterion | Requirement (short) | Evidence path | Measured result at the measured revision | Verdict | Gap / declared limitation |
 |---|---|---|---|---|---|
@@ -990,11 +990,13 @@ Declared limitations:
 - Fixed by this record: nothing in a specification, a decision, a test, a source file or a work package was changed.
 
 
-### Superseded V1 acceptance gate records GATE-09 to GATE-12 — measured at revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` (1 January 2027) — all four Not passed (kept without change below their replacements)
+### Superseded V1 acceptance gate records GATE-09 to GATE-12 — measured at revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` (1 January 2027) — all four Not passed (kept for history below their replacements)
 
-The four V1 acceptance gate records below were measured on revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` (1 January 2027) from the QA audit [v1-acceptance-audit.md](../design/v1-acceptance-audit.md) (G0 card ) and a live re-run of the commands listed in each record. All four are recorded `Not passed`: GATE-09 has 14 of 14 criteria passing but is blocked by the cumulative prerequisite GATE-02; GATE-10 has criterion 1 PARTIAL; GATE-11 has item 11 FAIL and items 2 and 4 PARTIAL; GATE-12 has item 8 PARTIAL. No criterion, item or gate condition is changed or waived by these records, and no V1 release is reached at this revision.
+The four V1 acceptance gate records below are superseded by the `Passed` records GATE-09 to GATE-12 at revision `74cfe9dde42179d5b9388afa524f132590571447` (1 January 2027) above; they are not the current gate status. Each superseded record is a `####` subsection of this section, headed `(superseded)`, with its record fields unchanged; the history and the fail reasons are kept. They were measured on revision `2adf07d36163a2e7ace1c3c5ac20c20a418bd817` (1 January 2027) from the QA audit [v1-acceptance-audit.md](../design/v1-acceptance-audit.md) (G0 card ) and a live re-run of the commands listed in each record. All four are recorded `Not passed`: GATE-09 has 14 of 14 criteria passing but is blocked by the cumulative prerequisite GATE-02; GATE-10 has criterion 1 PARTIAL; GATE-11 has item 11 FAIL and items 2 and 4 PARTIAL; GATE-12 has item 8 PARTIAL. No criterion, item or gate condition is changed or waived by these records, and no V1 release is reached at this revision.
 
-### GATE-09 — V1 acceptance (THEMIS-LANG-LDS-001 §20) — Not passed
+#### GATE-09 — V1 acceptance (THEMIS-LANG-LDS-001 §20) — Not passed (superseded)
+
+Superseded by the GATE-09 record at revision `74cfe9dde42179d5b9388afa524f132590571447` (1 January 2027) above; kept for history. See Fix path.
 
 - **Revision identity:** `2adf07d36163a2e7ace1c3c5ac20c20a418bd817`, 1 January 2027.
 - **Specification:** [THEMIS-LANG-LDS-001 §20](../../spec/language/themis-language-design-spec.md) — 14 criteria `AC-01` to `AC-14`.
@@ -1054,7 +1056,9 @@ Declared limitations:
 
 Fix path: card `GA1` (GATE-02 re-measure and the plan change record `BP-CHG-01`); the gate record for a Passed re-run is written on the new revision.
 
-### GATE-10 — V1 acceptance (THEMIS-ARCH-LANG-001 §20) — Not passed
+#### GATE-10 — V1 acceptance (THEMIS-ARCH-LANG-001 §20) — Not passed (superseded)
+
+Superseded by the GATE-10 record at revision `74cfe9dde42179d5b9388afa524f132590571447` (1 January 2027) above; kept for history. See Fix path.
 
 - **Revision identity:** `2adf07d36163a2e7ace1c3c5ac20c20a418bd817`, 1 January 2027.
 - **Specification:** [THEMIS-ARCH-LANG-001 §20](../../spec/architecture/themis-architecture-spec.md) — 10 criteria (numbered 1 to 10 in the order of §20).
@@ -1107,7 +1111,9 @@ Declared limitations:
 
 Fix path: cards `GC2` (authority-matrix check artifact and one negative witness per remaining MUST NOT row, or a structural-absence record in a check artifact) and `GA1` (GATE-02).
 
-### GATE-11 — V1 acceptance (THEMIS-ASSURANCE-SPEC-001 §20) — Not passed
+#### GATE-11 — V1 acceptance (THEMIS-ASSURANCE-SPEC-001 §20) — Not passed (superseded)
+
+Superseded by the GATE-11 record at revision `74cfe9dde42179d5b9388afa524f132590571447` (1 January 2027) above; kept for history. See Fix path.
 
 - **Revision identity:** `2adf07d36163a2e7ace1c3c5ac20c20a418bd817`, 1 January 2027.
 - **Specification:** [THEMIS-ASSURANCE-SPEC-001 §20](../../spec/assurance/themis-assurance-spec.md) — 12 items (numbered 1 to 12 in the order of §20).
@@ -1162,7 +1168,9 @@ Declared limitations:
 
 Fix path: cards `GB1` (run the E14 mutation campaign over the three target classes and publish mutants generated, killed, survived, equivalent, score and duration), `GB2` (calibrated thresholds in a DR-ASR-D15 revision), `GB3` (QA verification), `GC1` (preservation negative removing a mandatory runtime check) and `GA1` (GATE-02).
 
-### GATE-12 — V1 acceptance (THEMIS-TRANSLATION-SPEC-001 §14) — Not passed
+#### GATE-12 — V1 acceptance (THEMIS-TRANSLATION-SPEC-001 §14) — Not passed (superseded)
+
+Superseded by the GATE-12 record at revision `74cfe9dde42179d5b9388afa524f132590571447` (1 January 2027) above; kept for history. See Fix path.
 
 - **Revision identity:** `2adf07d36163a2e7ace1c3c5ac20c20a418bd817`, 1 January 2027.
 - **Specification:** [THEMIS-TRANSLATION-SPEC-001 §14](../../spec/translation/themis-translation-spec.md) — 12 items (numbered 1 to 12 in the order of §14).
