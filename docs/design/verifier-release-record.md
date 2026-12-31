@@ -6,10 +6,16 @@ Status: non-normative design and release record.
 
 - Tool: themis-verify/tir-verify 0.1.0 (`verifier_version` and report identity).
 - Package name in the Cargo workspace: `themis-verify` (the verifier report carries tool version `0.1.0`; workspace package metadata remains `0.0.1`).
-- Source commit: the commit that adds this file; verify with
+- Source commit: the commit that last revised this file; verify with
   `git log -1 -- docs/design/verifier-release-record.md`. The hash cannot be
   embedded before that commit exists.
-- TIR schema version: `0.0.7` (canonical form version `0.0.7`).
+- TIR schema version: `0.0.8` (canonical form version `0.0.8`); the report
+  identity fields `tir_schema_version` and `canonical_form_version` carry
+  `0.0.8` (`compiler/crates/verify/src/verify.rs`). The independent structural
+  schema check also accepts the `0.0.7` tuple in a compatibility window for
+  producer/consumer crates outside WP-10 (`ACCEPTED_SCHEMA_VERSIONS` in
+  `compiler/crates/verify/src/schema.rs`); every emitted and hashed document
+  uses the `0.0.8` tuple (`TIR_SCHEMA_VERSION`, `CANONICAL_FORM_VERSION`).
 - Ruleset: `themis-verify.obligations.v2`, ruleset version `0.1.0`.
 - Report JSON identity: `verifier: "themis-verify"`, `verifier_version: "0.1.0"`, `ruleset: "themis-verify.obligations.v2"`, `ruleset_version: "0.1.0"`.
 - Proof format: `themis-proof.v1` (WP-10 proof-object format v1, closed key set `checker_id`, `checker_version`, `conclusion`, `format`, `logic`, `logic_version`, `premises`, `proposition`, `rule_id`).
@@ -22,7 +28,7 @@ The verifier reports all 11 obligation ids and never reports `absent`:
 `VR-STRUCT`, `VR-OWN`, `VR-LIFE`, `VR-RGN`, `VR-SCP`, `VR-CONC`, `VR-EFF`, `VR-CAP`, `VR-ERR`, `VR-EXH`, `VR-ABI`.
 
 - Independent defect-checked fragments: `VR-STRUCT` (canonical structural check,
-  own v0.0.7 implementation, not `themis_tir::validate_document`), `VR-OWN`,
+  own v0.0.8 implementation, not `themis_tir::validate_document`), `VR-OWN`,
   `VR-LIFE`, `VR-RGN`, `VR-SCP`, `VR-CONC`, `VR-EFF`, `VR-CAP`, `VR-ERR`.
 - Structural-only obligations: `VR-EXH` and `VR-ABI` are always `unsupported`
   (they are out of the WP-10 closed semantic rule set and have no claims in
@@ -46,7 +52,7 @@ the stable parametric proposition templates recorded beside the rule.
 
 | Rule id | Obligation | Domain | Proposition |
 |---|---|---|---|
-| `STRUCT-CANONICAL` | `VR-STRUCT` | structural | The document is canonical TIR schema 0.0.7 and passes all independent structural rules |
+| `STRUCT-CANONICAL` | `VR-STRUCT` | structural | The document is canonical TIR schema 0.0.8 and passes all independent structural rules |
 | `OWN-LINEAR-USE-TWICE` | `VR-OWN` | ownership | Linear value `<v>` is used more than once in function `<f>` |
 | `OWN-PANIC-LIVE-LINEAR` | `VR-OWN` | ownership | Panic instruction `<id>` occurs while linear value `<v>` is live in function `<f>` |
 | `OWN-LINEAR-DISCIPLINE` | `VR-OWN` | ownership | Every linear or moved SSA value in function `<f>` is used at most once and no panic occurs while a linear value is live |
@@ -167,8 +173,9 @@ report.
 
 ## Verification commands and limitations
 
-Verified with `cargo test -q -p themis-verify` (79 tests: 9 in
-`tests/verify.rs` and 70 in `tests/obligations.rs`), full workspace
+Verified with `cargo test -q -p themis-verify` (95 tests: 9 in
+`tests/verify.rs`, 70 in `tests/obligations.rs`, 7 in
+`tests/primitive_instructions.rs` and 9 in `tests/change_class.rs`), full workspace
 `cargo test --quiet`, the CLI `--json` and `--claims` modes, the `--fuzz` mode,
 and `cargo fmt --check`. Scope-block fixture validation uses
 `python3 scripts/tir_ref.py validate`; `TIR-OBL-01`, `TIR-OBL-02` and

@@ -2,8 +2,9 @@
 
 ## Recorded run
 
-- Date: 2026-12-31 (Asia/Ho_Chi_Minh), TIR-CHANGE-CLASS-01 CLI case (schema
-  1.2, 121-code registry 0.0.5)
+- Date: 2027-01-01 (Asia/Ho_Chi_Minh), diagnostics suite re-run after the TIR
+  schema 0.0.8 re-baseline of the two TIR fixtures (schema 1.2, 121-code
+  registry 0.0.5)
 - Command:
 
 ```
@@ -52,7 +53,12 @@ python3 scripts/check-docs.py
   tree, or parser-shadowed by another code) plus `SCP-TASK-ESCAPE`; each has a
   reason and a witness in `tests/diagnostics/library-only.json`.
 - `tests/diagnostics/fixtures/tir_19_document.json` was re-baselined from
-  0.0.5 to 0.0.7 so the validator reports TIR-19 instead of TIR-21/TIR-20 (F13).
+  0.0.5 to 0.0.7 so the validator reports TIR-19 instead of TIR-21/TIR-20 (F13),
+  and both `tir_19_document.json` and `tir_change_class_gen2.json` were
+  re-baselined to the TIR schema 0.0.8 tuple (`tir_schema_version`,
+  `canonical_form_version` and `export_table.schema_version` `0.0.8`) so the
+  reference validator accepts the pair fixture and reports only the intended
+  TIR-19 terminator fault on the negative fixture.
 
 ## Library-only codes
 
