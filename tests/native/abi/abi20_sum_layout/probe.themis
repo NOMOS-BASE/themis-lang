@@ -1,0 +1,9 @@
+module m id "qa_abi_sum_layout" generation 1 aliasing tree_borrows do
+  enum color { red, green, blue }
+  export version 1 fn themis_main () -> Int effects none do
+    ret pick(green)
+  end
+  fn pick (c: color) -> Int effects none do
+    ret match c { red -> 1, green -> 2, blue -> 3 }
+  end
+end

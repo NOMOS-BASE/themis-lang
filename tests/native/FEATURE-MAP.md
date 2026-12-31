@@ -1,0 +1,84 @@
+# Native conformance suite feature map
+
+Coverage map from the ABI profile ([spec ABI](../../spec/abi/themis-abi-arm64.md)),
+the WP-11 and WP-12 exit criteria ([build plan](../../docs/plan/build-plan.md)) and
+the bytecode artifact ([bytecode spec](../../spec/bytecode/themis-bytecode.md))
+to the tests in this directory.
+
+## WP-11 exit criteria
+
+| Exit criterion | Suite evidence | Status |
+|---|---|---|
+| Representative programs compile and execute with results equal to the reference evaluator on the shared corpus | `e2e` group, 15 cases, three-way equality native = reference = VM | pass |
+| End-to-end native execution passes on macOS Apple Silicon ARM64 | `e2e` group: `file` reports Mach-O 64-bit executable arm64; each exe runs and exits with the expected low 8 bits | pass |
+| ABI conformance suite passes | `abi` group, 25 cases (ABI-01..ABI-25) | fail: ABI-07, ABI-09, ABI-12, ABI-15 |
+| Trace from artifact to source map to TIR to source resolves; negative broken link is detected | `debug` group: ECMA-426 map schema, map-to-span trace, DWARF 5 info/line projection, multifile fixture, three negative cases | partial: source map trace and negatives pass; DWARF line rows and multifile agreement fail |
+| Every artifact records the pinned toolchain version | `provenance` group: closed `themis.build_provenance.v1` record, pin values and negative pin cases | pass |
+| Two builds from identical inputs produce equal content hashes | `e2e` and `provenance` groups: IR, span table, source map, provenance and object are byte-identical across two builds; linked executable hash differs (Mach-O UUID), matching upstream `reproducible_binary=false` | partial: sidecars and object equal, executable bytes differ |
+
+## WP-12 exit criteria
+
+| Exit criterion | Suite evidence | Status |
+|---|---|---|
+| Same corpus on the reference evaluator and on the VM yields equal results | `wp12` group: 15 corpus cases, reference outcome equals VM outcome | pass |
+| Malformed or unvalidated bytecode is rejected before execution | `wp12` group: 4 decode codes (`BC-MAGIC`, `BC-FORMAT-VERSION`, `BC-SECTION-LENGTH`, `BC-SCHEMA-FIELD`) and 7 validation codes (`BV-PAYLOAD-FORM`, `BV-UNDECLARED-VALUE`, `BV-TYPE-MISMATCH`, `BV-FACT-COVERAGE`, `BV-IDENTITY-MISMATCH`, `BV-CF-MISSING-TERMINATOR`, `BV-UNKNOWN-CALLEE`) | pass |
+| Differential execution of the shared corpus passes | `wp12` group and `e2e` group | pass |
+| Unsupported bytecode constructs are reported rather than approximated | `wp12` group: unknown bytecode instruction `div` rejected as `BV-PAYLOAD-FORM`; TIR with `div` reported as `unsupported` by the reference evaluator and `UnsupportedProjection` by the projection | pass |
+
+## ABI case map (CMP-ABI-01)
+
+| Case | Spec property | Probe / check | Status |
+|---|---|---|---|
+| ABI-01 | 8 integer arguments in x0..x7 | `abi/abi01_sum8` | pass |
+| ABI-02 | 9th integer argument on the stack | `abi/abi02_sum9` | pass |
+| ABI-03 | 8 f64 arguments in d0..d7 | `abi/abi03_sum8f` | pass |
+| ABI-04 | 9th f64 argument on the stack | `abi/abi04_sum9f` | pass |
+| ABI-05 | independent x and d sequences | `abi/abi05_independent` | pass |
+| ABI-06 | composite <= 16 bytes in x registers | `abi/abi06_record16` | pass |
+| ABI-07 | composite > 16 bytes by address | `abi/abi07_record24` | fail |
+| ABI-08 | HFA parameter in d registers | `abi/abi08_hfa2` | pass |
+| ABI-09 | non-HFA mixed composite in x0/x1 | `abi/abi09_mixed_record` | fail |
+| ABI-10 | scalar results x0 / d0 | `abi/abi10_scalar_results` | pass |
+| ABI-11 | composite results x0/x1 and d0/d1 | `abi/abi11_composite_results` | pass |
+| ABI-12 | large composite result through x8 sret | `abi/abi12_sret` | fail |
+| ABI-13 | callee-saved x19..x28 preservation | aggregate across 23 probe listings (0 writes, vacuous) | pass (vacuous) |
+| ABI-14 | 16-byte stack alignment | `abi/abi14_stack_alignment` plus aggregate sp adjustment scan (61 adjustments) | pass |
+| ABI-15 | frame record and incoming stack argument address | `abi/abi15_frame_record` | fail |
+| ABI-16 | x18 reserved | aggregate across 23 probe listings | pass |
+| ABI-17 | no red zone | aggregate across 23 probe listings | pass |
+| ABI-18 | symbol naming and visibility | `abi/abi18_symbols` (`nm -m` sections/bindings) | pass |
+| ABI-19 | no register/stack split of an argument | `abi/abi19_no_split` | pass |
+| ABI-20 | sum type layout and tag | `abi/abi20_sum_layout` (runtime match + IR switch tags) | pass |
+| ABI-21 | fat text value in two x registers | `abi/abi21_fat_text` | pass |
+| ABI-22 | atomic seq_cst and monotonic lowering | `abi/abi22_atomic` (seq and relaxed probes, IR and assembly) | pass |
+| ABI-23 | runtime-check and panic lowering | `abi/abi23_panic` reuses the panic abort/trap TIR cases; exact record, SIGABRT/SIGTRAP, `bl _themis_rt_panic` | pass |
+| ABI-24 | entry point and startup sequence | `abi/abi24_entry` (`_main` and `_themis_main` symbols, call order, exit 44 for 300) | pass |
+| ABI-25 | varargs outside the profile | `abi/abi25_varargs` (source rejected `SYN-EXPECTED-IDENT`, no exe) | pass |
+
+## Debug and provenance map
+
+| Conformance ID | Requirement | Suite check | Status |
+|---|---|---|---|
+| CMP-MAP-01 | ECMA-426 version 3, no sourceRoot/sourcesContent, sources repo-relative, mappings valid | `debug` source-map schema single-file and multifile | pass |
+| CMP-MAP-01 | Map segment resolves to the same span row (line, col, source) | `debug` source-map trace | pass |
+| CMP-MAP-01 | DWARF 5 compiled from the same span table: producer, language 0x8000, name, comp_dir, line rows | `debug` DWARF5 compile unit metadata and line rows | fail: comp_dir absent; min_inst_length 1; 1 row vs 12; missing function row; multifile file table/locations |
+| CMP-MAP-01 | Negative: mutated span row or dropped hash binding detected | `debug` three negative cases | pass |
+| CMP-PROV-01 | Provenance record shape, exact toolchain pin, seed, inputs, digests | `provenance` record check | pass |
+| CMP-PROV-01 | Negative: floating, minor-only or missing toolchain pin rejected | `provenance` negative pin check | pass |
+
+## Negative cases
+
+| Case | Requirement | Result |
+|---|---|---|
+| `negative/unsupported_termination_unwind` | Unsupported TIR (`termination: unwind`) rejected with deterministic code | pass: rc 1, `LLVM-E-UNSUPPORTED` |
+| `negative/panic_abort` | Panic lowers to `_themis_rt_panic`, exact record, SIGABRT | pass: signal -6, exact stderr record |
+| `negative/panic_trap` | Trap runtime check writes exact record and executes `brk #0` | pass: signal -5, exact stderr record |
+
+## Not covered
+
+- Register-buffer capture by an assembly probe callee (the suite uses static
+  listing assertions plus runtime exit values instead).
+- DWARF record-type, variant-part and local-location DIEs (upstream records
+  these as ABI section 9.3 limitation 4).
+- `CMP-ABI-01` suite record JSON (`themis.abi_suite.v1`); the runner prints the
+  pass/fail table and writes the generic `RESULTS.json` report instead.

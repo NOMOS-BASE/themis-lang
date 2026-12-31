@@ -1,0 +1,17 @@
+module m id "qa_abi_scalar_results" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Int = ret_i64(3)
+    let b: Bool = ret_bool(0)
+    let c: Float = ret_f64()
+    ret if (a eq 3) and b and (c eq 2.5) then 13 else 14
+  end
+  fn ret_i64 (n: Int) -> Int effects none do
+    ret n
+  end
+  fn ret_bool (n: Int) -> Bool effects none do
+    ret n lt 1
+  end
+  fn ret_f64 () -> Float effects none do
+    ret 2.5
+  end
+end

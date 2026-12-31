@@ -1,0 +1,17 @@
+{
+  "id": "ABI-19",
+  "probes": [
+    {
+      "asm_regex": [
+        "mov\\s+x9, sp",
+        "str\\s+x\\d+, \\[x9\\]",
+        "str\\s+x\\d+, \\[x9, #8\\]",
+        "ldr\\s+x\\d+, \\[sp, #16\\]",
+        "ldr\\s+x\\d+, \\[sp, #24\\]"
+      ],
+      "exit": 17,
+      "source": "probe.themis"
+    }
+  ],
+  "title": "no register/stack split of a composite argument"
+}

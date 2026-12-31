@@ -1,0 +1,14 @@
+{
+  "id": "ABI-07",
+  "probes": [
+    {
+      "asm_regex": [
+        "ldr\\s+x\\d+, \\[x0\\]",
+        "ldr\\s+x\\d+, \\[x0, #8\\]"
+      ],
+      "exit": 60,
+      "source": "probe.themis"
+    }
+  ],
+  "title": "composite larger than 16 bytes passed by address"
+}

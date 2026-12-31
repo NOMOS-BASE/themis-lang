@@ -1,0 +1,17 @@
+module m id "qa.native.two_helpers" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Int = 3
+    let b: Int = 4
+    let x: Int = double(a)
+    let y: Int = triple(b)
+    ret x add y
+  end
+  fn double (v: Int) -> Int effects none do
+    let two: Int = 2
+    ret v mul two
+  end
+  fn triple (v: Int) -> Int effects none do
+    let three: Int = 3
+    ret v mul three
+  end
+end

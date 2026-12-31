@@ -1,0 +1,4 @@
+fn secondary () -> Int
+  let x: Int = 7
+  ret x
+end

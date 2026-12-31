@@ -1,0 +1,16 @@
+{
+  "id": "ABI-25",
+  "probes": [
+    {
+      "reject": {
+        "expect_exe": false,
+        "expected_rc": 1,
+        "stderr_contains": [
+          "SYN-EXPECTED-IDENT"
+        ]
+      },
+      "source": "probe.themis"
+    }
+  ],
+  "title": "varargs is outside the profile"
+}

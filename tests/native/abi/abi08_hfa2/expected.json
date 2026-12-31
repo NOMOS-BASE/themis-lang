@@ -1,0 +1,14 @@
+{
+  "id": "ABI-08",
+  "probes": [
+    {
+      "asm_regex": [
+        "str\\s+d0, \\[sp\\]",
+        "str\\s+d1, \\[sp, #8\\]"
+      ],
+      "exit": 9,
+      "source": "probe.themis"
+    }
+  ],
+  "title": "HFA parameter in d registers"
+}

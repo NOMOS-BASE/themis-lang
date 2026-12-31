@@ -1,0 +1,14 @@
+{
+  "id": "ABI-20",
+  "probes": [
+    {
+      "exit": 2,
+      "ir_contains": [
+        "switch i64 %t0",
+        "i64 0, label %b1 i64 1, label %b2 i64 2, label %b3"
+      ],
+      "source": "probe.themis"
+    }
+  ],
+  "title": "sum type layout and tag values"
+}

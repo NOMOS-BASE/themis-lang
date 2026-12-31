@@ -1,0 +1,14 @@
+{
+  "id": "ABI-06",
+  "probes": [
+    {
+      "asm_regex": [
+        "str\\s+x0, \\[sp\\]",
+        "str\\s+x1, \\[sp, #8\\]"
+      ],
+      "exit": 30,
+      "source": "probe.themis"
+    }
+  ],
+  "title": "small composite in x registers"
+}

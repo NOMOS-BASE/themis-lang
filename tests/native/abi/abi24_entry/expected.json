@@ -1,0 +1,19 @@
+{
+  "id": "ABI-24",
+  "probes": [
+    {
+      "disasm_order": [
+        "bl\\t_themis_rt_init",
+        "bl\\t_themis_main",
+        "bl\\t_themis_rt_fini"
+      ],
+      "exit": 44,
+      "nm_contains": [
+        "(__TEXT,__text) external _main",
+        "(__TEXT,__text) external _themis_main"
+      ],
+      "source": "probe.themis"
+    }
+  ],
+  "title": "entry point, startup sequence and exit code"
+}

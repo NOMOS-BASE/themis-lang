@@ -1,0 +1,14 @@
+module m id "qa.native.call_chain3" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Int = 10
+    ret inc2(a)
+  end
+  fn inc2 (x: Int) -> Int effects none do
+    let b: Int = 2
+    ret inc1(x) add b
+  end
+  fn inc1 (x: Int) -> Int effects none do
+    let b: Int = 1
+    ret x add b
+  end
+end

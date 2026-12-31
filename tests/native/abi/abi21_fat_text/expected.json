@@ -1,0 +1,16 @@
+{
+  "id": "ABI-21",
+  "probes": [
+    {
+      "asm_regex": [
+        "ldr\\s+x0, \\[sp, #16\\]",
+        "ldr\\s+x1, \\[sp, #24\\]",
+        "str\\s+x0, \\[sp, #16\\]",
+        "str\\s+x1, \\[sp, #24\\]"
+      ],
+      "exit": 19,
+      "source": "probe.themis"
+    }
+  ],
+  "title": "fat text value in two x registers"
+}

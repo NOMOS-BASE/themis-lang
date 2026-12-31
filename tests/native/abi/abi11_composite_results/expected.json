@@ -1,0 +1,16 @@
+{
+  "id": "ABI-11",
+  "probes": [
+    {
+      "asm_regex": [
+        "ldr\\s+x0, \\[sp\\]",
+        "ldr\\s+x1, \\[sp, #8\\]",
+        "ldr\\s+d0, \\[sp\\]",
+        "ldr\\s+d1, \\[sp, #8\\]"
+      ],
+      "exit": 15,
+      "source": "probe.themis"
+    }
+  ],
+  "title": "composite results in x0/x1 and d0/d1"
+}

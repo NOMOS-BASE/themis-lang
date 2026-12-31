@@ -1,0 +1,15 @@
+{
+  "id": "ABI-15",
+  "probes": [
+    {
+      "asm_regex": [
+        "stp\\s+x29, x30, \\[sp",
+        "(add\\s+x29, sp, #|mov\\s+x29, sp)",
+        "ldr\\s+x\\d+, \\[x29, #16\\]"
+      ],
+      "exit": 46,
+      "source": "probe.themis"
+    }
+  ],
+  "title": "frame record x29 pair and incoming stack argument address"
+}

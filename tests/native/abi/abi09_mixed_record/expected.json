@@ -1,0 +1,17 @@
+{
+  "id": "ABI-09",
+  "probes": [
+    {
+      "asm_absent": [
+        "str\\s+d0, \\[sp, #8\\]"
+      ],
+      "asm_regex": [
+        "str\\s+x0, \\[sp\\]",
+        "str\\s+x1, \\[sp, #8\\]"
+      ],
+      "exit": 11,
+      "source": "probe.themis"
+    }
+  ],
+  "title": "non-HFA composite with mixed leaves in x registers"
+}

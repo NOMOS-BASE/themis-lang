@@ -1,0 +1,9 @@
+module m id "qa.native.call_helper" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Int = 5
+    ret inc(a)
+  end
+  fn inc (x: Int) -> Int effects none do
+    ret x add 9
+  end
+end

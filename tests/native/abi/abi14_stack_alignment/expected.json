@@ -1,0 +1,14 @@
+{
+  "id": "ABI-14",
+  "probes": [
+    {
+      "asm_regex": [
+        "sub\\s+sp, sp, #32",
+        "add\\s+sp, sp, #32"
+      ],
+      "exit": 45,
+      "source": "probe.themis"
+    }
+  ],
+  "title": "stack 16-byte alignment"
+}

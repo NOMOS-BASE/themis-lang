@@ -1,0 +1,15 @@
+{
+  "id": "ABI-02",
+  "probes": [
+    {
+      "asm_regex": [
+        "ldr\\s+x9, \\[sp\\]",
+        "mov\\s+x0, x8",
+        "mov\\s+x7, x8"
+      ],
+      "exit": 45,
+      "source": "probe.themis"
+    }
+  ],
+  "title": "9th integer-class argument on the stack"
+}

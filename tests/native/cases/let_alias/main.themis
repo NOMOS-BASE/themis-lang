@@ -1,0 +1,8 @@
+module m id "qa.native.let_alias" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Int = 17
+    let b: Int = a
+    let c: Int = b
+    ret c add 3
+  end
+end

@@ -1,0 +1,23 @@
+{
+  "id": "ABI-03",
+  "probes": [
+    {
+      "asm_absent": [
+        "ldr\\s+d\\d+, \\[sp"
+      ],
+      "asm_regex": [
+        "fmov\\s+d0, #1.00000000",
+        "fmov\\s+d1, #2.00000000",
+        "fmov\\s+d2, #3.00000000",
+        "fmov\\s+d3, #4.00000000",
+        "fmov\\s+d4, #5.00000000",
+        "fmov\\s+d5, #6.00000000",
+        "fmov\\s+d6, #7.00000000",
+        "fmov\\s+d7, #8.00000000"
+      ],
+      "exit": 3,
+      "source": "probe.themis"
+    }
+  ],
+  "title": "8 f64 arguments in registers"
+}

@@ -1,0 +1,15 @@
+module m id "qa_abi_sum8f" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret if sum8f(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0) then 3 else 4
+  end
+  fn sum8f (a: Float, b: Float, c: Float, d: Float, e: Float, f: Float, g: Float, h: Float) -> Bool effects none do
+    let s1: Float = a add b
+    let s2: Float = s1 add c
+    let s3: Float = s2 add d
+    let s4: Float = s3 add e
+    let s5: Float = s4 add f
+    let s6: Float = s5 add g
+    let s7: Float = s6 add h
+    ret s7 eq 36.0
+  end
+end

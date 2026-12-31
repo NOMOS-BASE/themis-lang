@@ -1,0 +1,19 @@
+module m id "qa_abi_frame_record" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret sum9(1, 2, 3, 4, 5, 6, 7, 8, 9)
+  end
+  fn sum9 (a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, i: Int) -> Int effects none do
+    let s1: Int = a add b
+    let s2: Int = c add d
+    let s3: Int = e add f
+    let s4: Int = g add h
+    let s5: Int = s1 add s2
+    let s6: Int = s3 add s4
+    let s7: Int = s5 add s6
+    let s8: Int = s7 add i
+    ret bump(s8)
+  end
+  fn bump (n: Int) -> Int effects none do
+    ret n add 1
+  end
+end

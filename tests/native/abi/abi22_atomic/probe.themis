@@ -1,0 +1,8 @@
+module m id "qa_abi_atomic" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects memory_mutate do
+    let a: atomic Int = atomic (7)
+    let v: Int = load seq a
+    let ok: Bool = cas seq a v 8
+    ret if (v eq 7) and ok then 21 else 22
+  end
+end

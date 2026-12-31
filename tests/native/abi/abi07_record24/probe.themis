@@ -1,0 +1,10 @@
+module m id "qa_abi_record24" generation 1 aliasing tree_borrows do
+  record big3 { a: Int, b: Int, c: Int }
+  export version 1 fn themis_main () -> Int effects none do
+    ret sum_big({ a: 10, b: 20, c: 30 })
+  end
+  fn sum_big (p: big3) -> Int effects none do
+    let s: Int = p.a add p.b
+    ret s add p.c
+  end
+end

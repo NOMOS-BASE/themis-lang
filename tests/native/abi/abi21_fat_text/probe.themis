@@ -1,0 +1,8 @@
+module m id "qa_abi_fat_text" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret if same("abc") then 19 else 20
+  end
+  fn same (t: Text) -> Bool effects none do
+    ret t eq "abc"
+  end
+end

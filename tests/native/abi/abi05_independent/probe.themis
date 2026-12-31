@@ -1,0 +1,23 @@
+module m id "qa_abi_independent" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret if mix(1, 2, 3, 4, 5, 6, 7, 8, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9) then 7 else 8
+  end
+  fn mix (a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, x: Float, y: Float, z: Float, u: Float, v: Float, w: Float, p: Float, q: Float, n: Int) -> Bool effects none do
+    let s1: Int = a add b
+    let s2: Int = c add d
+    let s3: Int = e add f
+    let s4: Int = g add h
+    let s5: Int = s1 add s2
+    let s6: Int = s3 add s4
+    let s7: Int = s5 add s6
+    let s8: Int = s7 add n
+    let f1: Float = x add y
+    let f2: Float = z add u
+    let f3: Float = v add w
+    let f4: Float = p add q
+    let f5: Float = f1 add f2
+    let f6: Float = f3 add f4
+    let f7: Float = f5 add f6
+    ret (s8 eq 45) and (f7 eq 36.0)
+  end
+end

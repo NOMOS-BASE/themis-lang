@@ -1,0 +1,9 @@
+module m id "qa_abi_record16" generation 1 aliasing tree_borrows do
+  record pair16 { x: Int, y: Int }
+  export version 1 fn themis_main () -> Int effects none do
+    ret sum_pair({ x: 12, y: 18 })
+  end
+  fn sum_pair (p: pair16) -> Int effects none do
+    ret p.x add p.y
+  end
+end

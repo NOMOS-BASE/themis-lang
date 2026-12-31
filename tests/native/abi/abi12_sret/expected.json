@@ -1,0 +1,13 @@
+{
+  "id": "ABI-12",
+  "probes": [
+    {
+      "asm_regex": [
+        "\\[x8\\]"
+      ],
+      "exit": 60,
+      "source": "probe.themis"
+    }
+  ],
+  "title": "large composite result through x8 sret"
+}

@@ -1,0 +1,27 @@
+{
+  "id": "ABI-22",
+  "probes": [
+    {
+      "asm_regex": [
+        "ldar\\s+x\\d+, \\[x\\d+\\]",
+        "casal\\s+x\\d+, x\\d+, \\[x\\d+\\]"
+      ],
+      "exit": 21,
+      "ir_contains": [
+        "load atomic i64, ptr %v1.slot seq_cst, align 8",
+        "cmpxchg ptr %v1.slot, i64 %v3, i64 8 seq_cst seq_cst, align 8"
+      ],
+      "source": "probe.themis"
+    },
+    {
+      "exit": 23,
+      "ir_contains": [
+        "store atomic i64 9, ptr %v1.slot monotonic, align 8",
+        "load atomic i64, ptr %v1.slot monotonic, align 8",
+        "cmpxchg ptr %v1.slot, i64 %v5, i64 10 monotonic monotonic, align 8"
+      ],
+      "source": "probe_relaxed.themis"
+    }
+  ],
+  "title": "atomic operations seq_cst and monotonic"
+}

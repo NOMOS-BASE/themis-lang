@@ -1,0 +1,596 @@
+{
+  "cases": [
+    {
+      "case": "arith",
+      "detail": "exit=49 ref=value:i64:49 vm=value:i64:49; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "arith_negative_operand",
+      "detail": "exit=206 ref=value:i64:-50 vm=value:i64:-50; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "bool_eq_false",
+      "detail": "exit=1 ref=value:i64:1 vm=value:i64:1; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "bool_via_call",
+      "detail": "exit=55 ref=value:i64:55 vm=value:i64:55; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "call_chain3",
+      "detail": "exit=13 ref=value:i64:13 vm=value:i64:13; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "call_helper",
+      "detail": "exit=14 ref=value:i64:14 vm=value:i64:14; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "cond_br",
+      "detail": "exit=11 ref=value:i64:11 vm=value:i64:11; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "const_ret",
+      "detail": "exit=42 ref=value:i64:42 vm=value:i64:42; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "exit_mask_300",
+      "detail": "exit=44 ref=value:i64:300 vm=value:i64:300; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "exit_negative",
+      "detail": "exit=255 ref=value:i64:-1 vm=value:i64:-1; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "exit_zero",
+      "detail": "exit=0 ref=value:i64:0 vm=value:i64:0; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "export_ret",
+      "detail": "exit=42 ref=value:i64:42 vm=value:i64:42; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "let_alias",
+      "detail": "exit=20 ref=value:i64:20 vm=value:i64:20; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "recursive_factorial",
+      "detail": "exit=120 ref=value:i64:120 vm=value:i64:120; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "two_helpers",
+      "detail": "exit=18 ref=value:i64:18 vm=value:i64:18; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "panic_abort",
+      "detail": "signal=-6 record ok",
+      "group": "negative",
+      "status": "pass"
+    },
+    {
+      "case": "panic_trap",
+      "detail": "signal=-5 record ok",
+      "group": "negative",
+      "status": "pass"
+    },
+    {
+      "case": "unsupported_termination_unwind",
+      "detail": "rejected rc=1",
+      "group": "negative",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-01 8 integer-class arguments in registers",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-02 9th integer-class argument on the stack",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-03 8 f64 arguments in registers",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-04 9th f64 argument on the stack",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-05 independent integer and floating-point argument sequences",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-06 small composite in x registers",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-07 composite larger than 16 bytes passed by address",
+      "detail": "probe.themis: asm missing /ldr\\s+x\\d+, \\[x0\\]/; asm missing /ldr\\s+x\\d+, \\[x0, #8\\]/",
+      "group": "abi",
+      "status": "fail"
+    },
+    {
+      "case": "ABI-08 HFA parameter in d registers",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-09 non-HFA composite with mixed leaves in x registers",
+      "detail": "probe.themis: asm missing /str\\s+x1, \\[sp, #8\\]/; asm has forbidden /str\\s+d0, \\[sp, #8\\]/",
+      "group": "abi",
+      "status": "fail"
+    },
+    {
+      "case": "ABI-10 scalar results in x0 and d0",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-11 composite results in x0/x1 and d0/d1",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-12 large composite result through x8 sret",
+      "detail": "probe.themis: asm missing /\\[x8\\]/",
+      "group": "abi",
+      "status": "fail"
+    },
+    {
+      "case": "ABI-14 stack 16-byte alignment",
+      "detail": "runtime+static checks ok; all 61 sp adjustments are 16-byte multiples",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-15 frame record x29 pair and incoming stack argument address",
+      "detail": "probe.themis: asm missing /(add\\s+x29, sp, #|mov\\s+x29, sp)/; asm missing /ldr\\s+x\\d+, \\[x29, #16\\]/",
+      "group": "abi",
+      "status": "fail"
+    },
+    {
+      "case": "ABI-18 symbol naming and visibility",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-19 no register/stack split of a composite argument",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-20 sum type layout and tag values",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-21 fat text value in two x registers",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-22 atomic operations seq_cst and monotonic",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-23 runtime-check and panic lowering",
+      "detail": "abort+trap recorded",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-24 entry point, startup sequence and exit code",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-25 varargs is outside the profile",
+      "detail": "runtime+static checks ok",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-13 callee-saved registers",
+      "detail": "0 writes to x19-x28 across 23 assemblies (vacuous preservation); x29/x30 saved via stp/ldp pairs",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-16 x18 reserved",
+      "detail": "no x18/w18 use across 23 assemblies",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "ABI-17 no red zone",
+      "detail": "no access below sp across 23 assemblies",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "CMP-MAP-01 source-map schema (single file)",
+      "detail": "version=3 sources=[main.themis] mappings non-empty; byte/line/col coordinates match main.themis",
+      "group": "debug",
+      "status": "pass"
+    },
+    {
+      "case": "CMP-MAP-01 source-map trace to span rows (single file)",
+      "detail": "every segment resolves to the same span row (line/col/source)",
+      "group": "debug",
+      "status": "pass"
+    },
+    {
+      "case": "DWARF5 compile unit metadata (app.o)",
+      "detail": "DW_AT_comp_dir empty string not found",
+      "group": "debug",
+      "status": "fail"
+    },
+    {
+      "case": "DWARF5 line rows equal non-generated span rows (app.o)",
+      "detail": "min_inst_length 1 != 4; debug_line rows 1 != non-generated span rows 12; line row 0 (8,5) != span row ordinal 0 (2,20); line row 0 is_stmt True != False",
+      "group": "debug",
+      "status": "fail"
+    },
+    {
+      "case": "CMP-MAP-01 multifile source-map schema",
+      "detail": "sources=[a.themis, sub/b.themis] sorted; coordinates match both files",
+      "group": "debug",
+      "status": "pass"
+    },
+    {
+      "case": "CMP-MAP-01 multifile trace (map and DWARF agree)",
+      "detail": "min_inst_length 1 != 4; file_names ['a.themis'] != ['a.themis', 'sub/b.themis']; debug_line rows 1 != non-generated span rows 3; line row 0 (3,3) != span row ordinal 0 (1,1); line row 0 is_stmt True != False",
+      "group": "debug",
+      "status": "fail"
+    },
+    {
+      "case": "CMP-MAP-01 negative mutated span row detected",
+      "detail": "sha256(mutated span table) != provenance span_table_sha256",
+      "group": "debug",
+      "status": "pass"
+    },
+    {
+      "case": "CMP-MAP-01 negative corrupted source map detected",
+      "detail": "segment 0 line 3 != 2",
+      "group": "debug",
+      "status": "pass"
+    },
+    {
+      "case": "CMP-MAP-01 negative dropped provenance hash detected",
+      "detail": "span_table_sha256 binding mismatch detected",
+      "group": "debug",
+      "status": "pass"
+    },
+    {
+      "case": "DWARF5 sections present in app.o (Apple ld strips exe DWARF)",
+      "detail": "8 __DWARF sections in app.o; exe has 0 (Apple ld strips DWARF)",
+      "group": "debug",
+      "status": "pass"
+    },
+    {
+      "case": "CMP-PROV-01 pinned toolchain + digest record",
+      "detail": "Apple clang 21.0.0 (clang-2100.5.3.3), rustc seed, tir_hash, span_table/source_map/output digests all bind",
+      "group": "provenance",
+      "status": "pass"
+    },
+    {
+      "case": "CMP-PROV-01 negative floating/minor/missing pin rejected",
+      "detail": "latest, minor-only 21.0 and missing version all rejected",
+      "group": "provenance",
+      "status": "pass"
+    },
+    {
+      "case": "two builds: IR/provenance/object identical, exe reproducible flag",
+      "detail": "IR/provenance/object byte-identical; exe bytes equal=False (Mach-O UUID differs; reproducible_binary=false)",
+      "group": "provenance",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm arith",
+      "detail": "ref=value:i64:49 vm=value:i64:49",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm arith_negative_operand",
+      "detail": "ref=value:i64:-50 vm=value:i64:-50",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm bool_eq_false",
+      "detail": "ref=value:i64:1 vm=value:i64:1",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm bool_via_call",
+      "detail": "ref=value:i64:55 vm=value:i64:55",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm call_chain3",
+      "detail": "ref=value:i64:13 vm=value:i64:13",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm call_helper",
+      "detail": "ref=value:i64:14 vm=value:i64:14",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm cond_br",
+      "detail": "ref=value:i64:11 vm=value:i64:11",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm const_ret",
+      "detail": "ref=value:i64:42 vm=value:i64:42",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm exit_mask_300",
+      "detail": "ref=value:i64:300 vm=value:i64:300",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm exit_negative",
+      "detail": "ref=value:i64:-1 vm=value:i64:-1",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm exit_zero",
+      "detail": "ref=value:i64:0 vm=value:i64:0",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm export_ret",
+      "detail": "ref=value:i64:42 vm=value:i64:42",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm let_alias",
+      "detail": "ref=value:i64:20 vm=value:i64:20",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm recursive_factorial",
+      "detail": "ref=value:i64:120 vm=value:i64:120",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm two_helpers",
+      "detail": "ref=value:i64:18 vm=value:i64:18",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "valid container accepted by decoder+validator",
+      "detail": "status=ok",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "malformed bytecode: wrong magic -> BC-MAGIC",
+      "detail": "validate=decode/BC-MAGIC vm=decode/BC-MAGIC",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "malformed bytecode: wrong format version -> BC-FORMAT-VERSION",
+      "detail": "validate=decode/BC-FORMAT-VERSION vm=decode/BC-FORMAT-VERSION",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "malformed bytecode: payload length mismatch -> BC-SECTION-LENGTH",
+      "detail": "validate=decode/BC-SECTION-LENGTH vm=decode/BC-SECTION-LENGTH",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "malformed bytecode: odd payload hex -> BC-SCHEMA-FIELD",
+      "detail": "validate=decode/BC-SCHEMA-FIELD vm=decode/BC-SCHEMA-FIELD",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "unvalidated bytecode: non-JSON module payload -> BV-PAYLOAD-FORM",
+      "detail": "validate=validation/BV-PAYLOAD-FORM vm=validation/BV-PAYLOAD-FORM",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "unvalidated bytecode: undeclared value -> BV-UNDECLARED-VALUE",
+      "detail": "validate=validation/BV-UNDECLARED-VALUE vm=validation/BV-UNDECLARED-VALUE",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "unvalidated bytecode: type mismatch -> BV-TYPE-MISMATCH",
+      "detail": "validate=validation/BV-TYPE-MISMATCH vm=validation/BV-TYPE-MISMATCH",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "unvalidated bytecode: missing obligation facts -> BV-FACT-COVERAGE",
+      "detail": "validate=validation/BV-FACT-COVERAGE vm=validation/BV-FACT-COVERAGE",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "unvalidated bytecode: identity mismatch -> BV-IDENTITY-MISMATCH",
+      "detail": "validate=validation/BV-IDENTITY-MISMATCH vm=validation/BV-IDENTITY-MISMATCH",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "unvalidated bytecode: missing terminator -> BV-CF-MISSING-TERMINATOR",
+      "detail": "validate=validation/BV-CF-MISSING-TERMINATOR vm=validation/BV-CF-MISSING-TERMINATOR",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "unvalidated bytecode: unknown callee -> BV-UNKNOWN-CALLEE",
+      "detail": "validate=validation/BV-UNKNOWN-CALLEE vm=validation/BV-UNKNOWN-CALLEE",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "unsupported bytecode instruction reported (no approximation) -> BV-PAYLOAD-FORM",
+      "detail": "validate=validation/BV-PAYLOAD-FORM vm=validation/BV-PAYLOAD-FORM",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "unsupported TIR reported by reference and projection",
+      "detail": "reference=unsupported projection=binop 'div' is outside DB-0.1",
+      "group": "wp12",
+      "status": "pass"
+    }
+  ],
+  "record_kind": "native_suite_report",
+  "schema_version": "1.0",
+  "stable_hashes": {
+    "e2e/arith/ir_sha256": "70c5c73bd4c02dc7734e6718898115c6df4214e34de1b0a567f9cc10e3d7d9b3",
+    "e2e/arith/provenance_sha256": "893c2b1942ef9a0bc7348434a48f5cb749a6d845d1935d16b43ea4f94a86ede6",
+    "e2e/arith/source_map_sha256": "ee879ecd9f9fa64ed2d5427166d05f16c189de28a9b60476b71839ed2cc8e131",
+    "e2e/arith/span_table_sha256": "401fd2fc85408fdc290acb2738008a35829986fec077293acc95ea0523fea199",
+    "e2e/arith_negative_operand/ir_sha256": "f89aa37a93aa6acebb64dfb34ccfb4596ecf21d5ecc9e0e40cb069bd01b23d73",
+    "e2e/arith_negative_operand/provenance_sha256": "22098cfcb270777be564a582ae68c73348417f8cd6eb48f627182b4ca68e1b4f",
+    "e2e/arith_negative_operand/source_map_sha256": "3d9a13999a6cde95f3d5354ab39da7b12fb0f73791c8d19ae996071cc5d1b841",
+    "e2e/arith_negative_operand/span_table_sha256": "cd1fd853fc412ead502e534c6872fe5043a3c777843be8a00f46b06f9bba9b9c",
+    "e2e/bool_eq_false/ir_sha256": "6b34430bd91c325b75fe91a9fc32dbba1f8d089ffc3185f26e1b28d42d08a58e",
+    "e2e/bool_eq_false/provenance_sha256": "d9357e556321bb40715fefb7923d864c73cd4bd82aeeafb7d8200d0526d091ca",
+    "e2e/bool_eq_false/source_map_sha256": "de0017102f6d7c3531624fc698a948f8c16ffffcea1453652f68f2d997fa70d2",
+    "e2e/bool_eq_false/span_table_sha256": "9ec6da69ec99e040d087b012dbd3f7f19f2b2987dc5bc210bc35b11fc64723ba",
+    "e2e/bool_via_call/ir_sha256": "45a77f4ca1c5d8a1aee098cdfb85d531cd0dec184bf3f3cedc5b85386457e1bc",
+    "e2e/bool_via_call/provenance_sha256": "9c59cd7438838579176f7a4e3a4b0cc6388d26e66b1687ab74188f35517d589e",
+    "e2e/bool_via_call/source_map_sha256": "59e032046fd8491edde8bcfb38c444f645b999181bd02eaf8bcd5c3188b67f42",
+    "e2e/bool_via_call/span_table_sha256": "3f0840aae0411e935b7d16645d0022f889cfc63cc20f7f17d8f8c92e1773de73",
+    "e2e/call_chain3/ir_sha256": "7cf889b769c220ef270bbe8ec8d945edd544bc420494d4d758f40e6b4e475b24",
+    "e2e/call_chain3/provenance_sha256": "65913b6dd4c385b2e5554bd4c850b43ab9c818b20e519de31da446a2e9424c11",
+    "e2e/call_chain3/source_map_sha256": "de1466a5b4d5a0ab38ced4e9f734adcab45746d314e60518ebdf23368f232db0",
+    "e2e/call_chain3/span_table_sha256": "abcbd5dfb5cfbd4508072af73f73ddef11cc41cc50113676b85cc4362bd3f060",
+    "e2e/call_helper/ir_sha256": "be169886bb2489c6942c2e13d2a01d9526ddd9373d5790721e2062ab6097166a",
+    "e2e/call_helper/provenance_sha256": "23280403dea007c1cc3d1150962236a7cec24b3c3cc88cb2a967b04617fc673d",
+    "e2e/call_helper/source_map_sha256": "40928cd019e28a349d86c6540b967f178b9ee5b9404c3af00e114953153a1326",
+    "e2e/call_helper/span_table_sha256": "98c1bd4000c3580a584281933f61672a3ab8e7a853a4c19f1eb67f731d901009",
+    "e2e/cond_br/ir_sha256": "e7c0d511297ab270b92162d5206ae8a73e544819f0d0b22e6294ee5cf96ec686",
+    "e2e/cond_br/provenance_sha256": "e5ea8fccf1f60926a7b3c2bcbcf4477d55d0923b18cd2ec25989c4a3c6bdadbd",
+    "e2e/cond_br/source_map_sha256": "8a3dfadc633aeaea48d47bec723483ec51ed0e2290edd6116a63dd0beeea45bd",
+    "e2e/cond_br/span_table_sha256": "3c25d5ed4cd91547743d725f522c83fd20a34b738762e5074986a9fcb300b9dd",
+    "e2e/const_ret/ir_sha256": "c0734db8de3e84bb9eb30704c48cd941056164cac3fd39af5f1083b113ced557",
+    "e2e/const_ret/provenance_sha256": "28cd49e2e208bdc20a413e4812883bcb0286cec5a8fb6a20352de7c1339ad32c",
+    "e2e/const_ret/source_map_sha256": "790229c55c70ee218fb2add6bdc864fadc644cf97a418234c8f966642c942c3c",
+    "e2e/const_ret/span_table_sha256": "f443fd101264f7c1f42bb0f9852656a73bed4eb207862750bee59a15bcb157da",
+    "e2e/exit_mask_300/ir_sha256": "c02f8617e3b1cacb1db66f183b2091f174c73e5fc9cf98f2650db516060d31e6",
+    "e2e/exit_mask_300/provenance_sha256": "f960160047d7a55d3bb9f75eb5b28a3d20c8e9b18abcf37857df41e3c7e65e15",
+    "e2e/exit_mask_300/source_map_sha256": "20a2adec6f5296bf50999ccb6e7b1e9d2f958bec3eccc5fafc03c20e115e1619",
+    "e2e/exit_mask_300/span_table_sha256": "ce1718aa9f2cd42ce7f160ff125d9c3668998e45b7e985761289697fb9e0dc00",
+    "e2e/exit_negative/ir_sha256": "ea4861b1bb779dc44bef78a3a435b89a6e0790ce063573dc8afa2bcac9d0f6b0",
+    "e2e/exit_negative/provenance_sha256": "d004fd1b22dcdc07a8a3e2325f9dd7092fa6ad9e57275723654683fb7335c360",
+    "e2e/exit_negative/source_map_sha256": "cde19c1db901ab570d2f29c652409e5078aa7ec39813416ad4066ab6a3a15ffc",
+    "e2e/exit_negative/span_table_sha256": "2950bbede84a562c7b82f15f58f8ca7bc2bc64da6778bb18640056078e2813fd",
+    "e2e/exit_zero/ir_sha256": "d4daedf16ad8756ace755dbbdd293f7abfc8d22ebae3ab557728d72e8be377c8",
+    "e2e/exit_zero/provenance_sha256": "cacde5b8bdc1d15c9b5b5200507da2045ad523da18e16f84c9b69341900fc00c",
+    "e2e/exit_zero/source_map_sha256": "c260bbd1770400ce3774c8a655702771242e8224495d7e97134d50302747637e",
+    "e2e/exit_zero/span_table_sha256": "1bb5670f832e0903512d053da5c197defad3d4c835ceb837b379f74eb2e1e762",
+    "e2e/export_ret/ir_sha256": "035577f5acbc97e04fd52355df2bf0859b53348a101847f9a27ef8123ab36f9e",
+    "e2e/export_ret/provenance_sha256": "5ffab68ef02bf7be9fa431a53e0f206b559612455ba796990e0cea4b7d026606",
+    "e2e/export_ret/source_map_sha256": "58edf60d2d2f61d109917bb1d86babd3d04546659bf56ca998f08122c22ea35f",
+    "e2e/export_ret/span_table_sha256": "8c04e554326dff27ad56201a58c9b4c75bc95b0dcad2992828b846a7cedd050e",
+    "e2e/let_alias/ir_sha256": "602da3332a2748bcae21337bef901f0c3c0ac34fc6d58a9a5c00def50466620f",
+    "e2e/let_alias/provenance_sha256": "461ecba16088c69ca5a4543d306e1a8523c91c39f5723ffc28571d69e1f6a91d",
+    "e2e/let_alias/source_map_sha256": "057aee4453fc318101750c1f46dfb8b85563c56ef8a054b092c82ad1d80de16a",
+    "e2e/let_alias/span_table_sha256": "517513a27d57cc9bf9a64d24086bc5e579d4d68d8c6ca85559a26537d5d26b09",
+    "e2e/recursive_factorial/ir_sha256": "d021d2fcc87a78199e9be6ccbb3cfb00ee8292951d54ed0f3228f85c248f47cb",
+    "e2e/recursive_factorial/provenance_sha256": "3d618b2f2c95da45d9103fadd12a9d46a7f46c5291b8436f19bf468d544ca145",
+    "e2e/recursive_factorial/source_map_sha256": "9258861ef7d19c368075e4eab37d0001e16041e8d58f6ae790b12f7d7d76ceb8",
+    "e2e/recursive_factorial/span_table_sha256": "49041f1120f4a76602e6419b27b9f51c4c3ca79e792f2170691d7c011fe90474",
+    "e2e/two_helpers/ir_sha256": "2b72864f0295b79bf5da763ad4efddb61b27b99e048cba025a08498942bb6bb5",
+    "e2e/two_helpers/provenance_sha256": "bbdd3143643bd007d2553d6e6d4dd1a5a2e343de1b17b91510e22a0e2d30c7aa",
+    "e2e/two_helpers/source_map_sha256": "32a9386301ef6590e6cd9e731c2b4765adb0565c264d9ad02c1ae771b33a4a16",
+    "e2e/two_helpers/span_table_sha256": "e0f7c826a76ed0aafb8d0b3f02e9ef1455d137960d1d6868ac8b3eaa6b2dc56e"
+  },
+  "suite": "tests/native",
+  "summary": {
+    "failed": 7,
+    "passed": 78,
+    "total": 85
+  },
+  "toolchain": {
+    "clang_build": "clang-2100.5.3.3",
+    "clang_version": "21.0.0",
+    "pin": "Apple clang 21.0.0 (clang-2100.5.3.3)",
+    "target_triple": "arm64-apple-macosx14.0.0"
+  },
+  "tools": {
+    "dwarfdump": "/usr/bin/dwarfdump",
+    "file": "/usr/bin/file",
+    "nm": "/usr/bin/nm",
+    "otool": "/usr/bin/otool"
+  }
+}

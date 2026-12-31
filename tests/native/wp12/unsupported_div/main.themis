@@ -1,0 +1,5 @@
+module m id "qa.wp12.unsupported_div" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret 8 div 2
+  end
+end

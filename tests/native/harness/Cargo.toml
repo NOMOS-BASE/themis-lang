@@ -1,0 +1,15 @@
+[package]
+name = "native-qa-harness"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "native-qa-harness"
+path = "src/main.rs"
+
+[dependencies]
+themis-tir = { path = "../../../compiler/crates/tir" }
+themis-tir-opt = { path = "../../../compiler/crates/tir-opt" }
+themis-bytecode = { path = "../../../compiler/crates/bytecode" }
+themis-vm = { path = "../../../compiler/crates/vm" }

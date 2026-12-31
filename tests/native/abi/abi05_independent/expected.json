@@ -1,0 +1,18 @@
+{
+  "id": "ABI-05",
+  "probes": [
+    {
+      "asm_regex": [
+        "str\\s+x8, \\[x9\\]",
+        "mov\\s+x0, x8",
+        "mov\\s+x7, x8",
+        "fmov\\s+d0, #1.00000000",
+        "fmov\\s+d7, #8.00000000",
+        "ldr\\s+x9, \\[sp\\]"
+      ],
+      "exit": 7,
+      "source": "probe.themis"
+    }
+  ],
+  "title": "independent integer and floating-point argument sequences"
+}

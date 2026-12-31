@@ -1,0 +1,10 @@
+module m id "qa.native.arith" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Int = 7
+    let b: Int = 5
+    let c: Int = a add b
+    let d: Int = c sub b
+    let e: Int = d mul a
+    ret e
+  end
+end

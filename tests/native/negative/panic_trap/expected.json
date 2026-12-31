@@ -1,0 +1,10 @@
+{
+  "asm_regex": [
+    "bl\\t_themis_rt_panic"
+  ],
+  "expected_signal": -5,
+  "group": "negative",
+  "kind": "panic",
+  "record": "themis.runtime_check.v1;check_id=rc.f0.b0.0;check_kind=external_condition;failure_behavior=trap;program_point=f0.b0.v1;mandatory=1",
+  "tir": "tir.json"
+}

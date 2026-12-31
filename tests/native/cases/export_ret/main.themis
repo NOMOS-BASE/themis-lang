@@ -1,0 +1,8 @@
+module m id "qa.native.export_ret" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret helper(20)
+  end
+  export version 1 fn helper (n: Int) -> Int effects none do
+    ret n add 22
+  end
+end

@@ -1,0 +1,17 @@
+module m id "qa_abi_composite_results" generation 1 aliasing tree_borrows do
+  record pair16 { x: Int, y: Int }
+  record vec2 { x: Float, y: Float }
+  export version 1 fn themis_main () -> Int effects none do
+    let p: pair16 = make_pair()
+    let v: vec2 = make_vec()
+    ret if ((p.x add p.y) eq 30) and ((v.x add v.y) eq 3.75) then 15 else 16
+  end
+  fn make_pair () -> pair16 effects none do
+    let p: pair16 = { x: 10, y: 20 }
+    ret p
+  end
+  fn make_vec () -> vec2 effects none do
+    let v: vec2 = { x: 1.5, y: 2.25 }
+    ret v
+  end
+end

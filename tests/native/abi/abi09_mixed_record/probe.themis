@@ -1,0 +1,9 @@
+module m id "qa_abi_mixed" generation 1 aliasing tree_borrows do
+  record mixf { a: Int, b: Float }
+  export version 1 fn themis_main () -> Int effects none do
+    ret if check_mix({ a: 7, b: 2.5 }) then 11 else 12
+  end
+  fn check_mix (p: mixf) -> Bool effects none do
+    ret (p.a eq 7) and (p.b eq 2.5)
+  end
+end

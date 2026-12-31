@@ -1,0 +1,11 @@
+{
+  "expect_exe": false,
+  "expected_rc": 1,
+  "group": "negative",
+  "kind": "reject",
+  "stderr_contains": [
+    "LLVM-E-UNSUPPORTED",
+    "unwind"
+  ],
+  "tir": "tir.json"
+}

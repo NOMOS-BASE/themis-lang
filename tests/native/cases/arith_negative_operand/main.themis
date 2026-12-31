@@ -1,0 +1,8 @@
+module m id "qa.native.arith_negative_operand" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Int = 100
+    let b: Int = 250
+    let c: Int = a sub b
+    ret c add a
+  end
+end

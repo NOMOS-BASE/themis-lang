@@ -1,0 +1,14 @@
+module m id "qa_abi_sum8" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret sum8(1, 2, 3, 4, 5, 6, 7, 8)
+  end
+  fn sum8 (a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int) -> Int effects none do
+    let s1: Int = a add b
+    let s2: Int = s1 add c
+    let s3: Int = s2 add d
+    let s4: Int = s3 add e
+    let s5: Int = s4 add f
+    let s6: Int = s5 add g
+    ret s6 add h
+  end
+end

@@ -1,0 +1,16 @@
+{
+  "id": "ABI-04",
+  "probes": [
+    {
+      "asm_regex": [
+        "fmov\\s+d0, #1.00000000",
+        "fmov\\s+d7, #8.00000000",
+        "str\\s+d0, \\[x8\\]",
+        "ldr\\s+d\\d+, \\[sp, #16\\]"
+      ],
+      "exit": 5,
+      "source": "probe.themis"
+    }
+  ],
+  "title": "9th f64 argument on the stack"
+}
