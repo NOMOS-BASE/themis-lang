@@ -3,7 +3,7 @@
 **Document ID:** THEMIS-POLICY-001  
 **Version:** 0.0.2  
 **Record schema version:** 1.0  
-**Release set:** 0.0.69  
+**Release set:** 0.0.70  
 **Date:** 1 January 2027  
 **Status:** Normative companion artifact  
 **Authority:** Machine-readable promotion policy record, promotion decision record, evaluation input, fail-closed default V1 rule set and audit storage convention for [THEMIS-ASSURANCE-SPEC-001 §17, §17.1, §17.2]; WP-18  

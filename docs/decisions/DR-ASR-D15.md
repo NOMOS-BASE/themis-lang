@@ -7,7 +7,7 @@ Owning specification: THEMIS-ASSURANCE-SPEC-001 §8, §15, §17.1, §17.2, §20 
 Status: DECIDED
 Gate: GATE-E
 Date: 2026-12-29
-Revision: 1 (document version 0.0.2, 1 January 2027; revision 0 is document version 0.0.1)
+Revision: 2 (document version 0.0.3, 1 January 2027; revision 1 is document version 0.0.2, revision 0 is document version 0.0.1)
 Approver: maintainer
 Revisit condition: Reopen if the E14 mutation campaign shows that the calibrated per-profile and per-domain thresholds cannot be met by a correct implementation of the V1 target classes, if the operator set cannot be declared per language of the V1 target classes, if the equivalent-mutant policy proves untriable at the measured triage cost, if a mutation score is recorded as proof or as `proven_static`, or if the campaign cost and runtime justify a wider mutation scope beyond V1.
 ```
@@ -23,6 +23,25 @@ unchanged: no single global threshold, the per-profile requirement, the
 strictly-higher-than-application-code relation, the declared operator set and
 equivalent-mutant policy, the score formula, the `tested`-only rule and the V1 scope
 are the same as revision 0. Status stays DECIDED.
+
+Revision 2 (document version 0.0.3) corrects the `domain` cell of the `verifier_rules`
+target class in Annex A from `verify` to the legal domain code `trans`: `verify` is not
+a code of the closed E0a verification-domain enum, and the regenerated campaign report
+records `trans` for the verifier rules class, matching the verifier-rules mutation
+record of the evidence example package. Revision 2 also refreshes Annex A to the
+regenerated report (`docs/design/mutation-campaign-report.json`, file SHA-256
+`9bdc222ce8b54c2c25e2abaf417e2631c7742aa48dff3cc14340438291010376`): the campaign counts
+are unchanged (52 mutants generated, 37 killed, 15 survived, 0 equivalent; scores 11/13,
+13/17 and 13/22), the measured revision and the class durations are those of the
+regenerated report, and the calibrated thresholds, the threshold policy, the declared
+operator set, the equivalent-mutant policy, the score formula, the `tested`-only rule
+and the V1 scope are unchanged. Revision 2 further records that the V1 scope rule
+rejecting a `scope_targets` entry that names application code matches the
+implementation: a `scope_targets` entry containing the substring `application_code`
+(case-insensitive) is rejected by the mutation campaign report validator and by the
+assurance mutation payload validator with `EVP-VR-13`, while the three declared class
+targets `themis-verify:ruleset:v2`, `themis-translate:validate:tctl:v1` and
+`themis-translate:claim-mapping:v1` are accepted. Status stays DECIDED.
 
 - **No single global threshold.** The specification fixes no universal numeric mutation-score threshold. Each policy records per-profile and per-domain thresholds in its `mutation_thresholds` map, keyed by the mutation target class and declared per assurance profile; a threshold is a property of a profile and a target class, not a constant of the specification.
 - **Per-profile requirement.** The `development` profile does not require mutation evidence. The `staging` and `production` profiles require a declared threshold for each mutation-gated domain in the policy; a staging or production policy with a missing or empty `mutation_thresholds` entry for a gated domain fails closed. This restates §17.2 with the values governed by this decision.
@@ -100,7 +119,7 @@ Static analysis plus a test observation, stated with scope and assumptions. This
 
 ## Blocked acceptance criteria
 
-None of the acceptance criteria of [THEMIS-LANG-LDS-001 §20](../../spec/language/themis-language-design-spec.md) or [THEMIS-ARCH-LANG-001 §20](../../spec/architecture/themis-architecture-spec.md) is blocked by D-15. The decision unblocks the Stage E exit criterion on the mutation threshold and conformance criterion 11 of [THEMIS-ASSURANCE-SPEC-001 §20](../../spec/assurance/themis-assurance-spec.md) for the mutation suite scope, and AC-03 remains subject to the published metrics. Revision 1 records the E14 campaign results and the calibrated thresholds, so a staging or production policy threshold is now derived from campaign data; the `MUT-*` conformance fixtures remain to be run over the published schemas.
+None of the acceptance criteria of [THEMIS-LANG-LDS-001 §20](../../spec/language/themis-language-design-spec.md) or [THEMIS-ARCH-LANG-001 §20](../../spec/architecture/themis-architecture-spec.md) is blocked by D-15. The decision unblocks the Stage E exit criterion on the mutation threshold and conformance criterion 11 of [THEMIS-ASSURANCE-SPEC-001 §20](../../spec/assurance/themis-assurance-spec.md) for the mutation suite scope, and AC-03 remains subject to the published metrics. Revision 1 records the E14 campaign results and the calibrated thresholds, so a staging or production policy threshold is now derived from campaign data; revision 2 corrects the `verifier_rules` domain cell and refreshes the report reference without changing those results; the `MUT-*` conformance fixtures remain to be run over the published schemas.
 
 ## Owner approval
 
@@ -112,21 +131,34 @@ Approved by the approver role `maintainer`. The approver is not the author of th
 |---|---|---|---|
 | 0.0.1 | 29 December 2026 | Initial record (revision 0): closes O-8 with the per-profile and per-domain mutation threshold decision: no single global threshold; development does not require mutation evidence; staging and production declare a `mutation_thresholds` entry per gated V1 class and fail closed when missing or empty; the verifier-rule, TCTL-validator and claim-mapping thresholds strictly higher than any application-code threshold; the declared operator set and equivalent-mutant policy; the score formula; `tested` evidence only; the V1 mutation scope (verifier rules, TCTL validator rules, translator claim-mapping rules) and the revisit condition. | DR-ASR-D15 |
 | 0.0.2 | 1 January 2027 | Revision 1: records the E14 V1 mutation campaign results at measured revision `717f642e07ff569a8488a44023dbc24589833b03` (52 mutants generated, 37 killed, 15 survived, 0 equivalent; scores 11/13, 13/17 and 13/22 per class; 170593 ms; operator set `ops-assurance-v1` version `1.0`; declared equivalent-mutant policy with zero exclusions) and the calibrated per-profile per-domain thresholds (development: not required; staging and production: `verifier_rules` 21/25, `tctl_validator_rules` 19/25, `claim_mapping_rules` 59/100, each strictly above the application-code baseline 1/2, `threshold_reference` `dr-asr-d15-rev1-e14-v1`). The threshold policy, operator-set requirement, equivalent-mutant policy, `tested`-only rule, V1 scope and status DECIDED are unchanged. Annex A. | DR-ASR-D15 |
+| 0.0.3 | 1 January 2027 | Revision 2: corrects the `domain` cell of the `verifier_rules` target class from `verify` to the legal domain code `trans` (`verify` is not a code of the closed E0a domain enum; the regenerated report records `trans`, matching the verifier-rules mutation record of the evidence example package), refreshes Annex A to the regenerated campaign report (file SHA-256 `9bdc222ce8b54c2c25e2abaf417e2631c7742aa48dff3cc14340438291010376`, measured revision `518dfb3f03c5991202f256fb92f87bec91e0ecb2`, class durations 17215 / 62926 / 80009 ms and total 160163 ms); the campaign counts (52 generated, 37 killed, 15 survived, 0 equivalent; scores 11/13, 13/17 and 13/22) and the calibrated thresholds (`verifier_rules` 21/25, `tctl_validator_rules` 19/25, `claim_mapping_rules` 59/100; `threshold_reference` `dr-asr-d15-rev1-e14-v1`) are unchanged, as are the threshold policy, operator-set requirement, equivalent-mutant policy, `tested`-only rule, V1 scope and status DECIDED; records that the V1 scope rule rejecting a `scope_targets` entry that names application code (substring `application_code`, case-insensitive) with `EVP-VR-13` matches the implementation. Annex A. | DR-ASR-D15 |
 
-## Annex A — Revision 1 (document version 0.0.2): E14 mutation campaign results and calibrated thresholds
+## Annex A — Revision 1 (document version 0.0.2) and updated in revision 2 (document version 0.0.3): E14 mutation campaign results and calibrated thresholds
 
-This annex is part of revision 1 of the record. It records the campaign results the
-thresholds are calibrated from, the calibrated values per assurance profile and per
-domain, and what changes and what does not.
+This annex is part of revision 1 of the record and is updated in revision 2. It records
+the campaign results the thresholds are calibrated from, the calibrated values per
+assurance profile and per domain, and what changes and what does not. The campaign
+counts are the same in revision 1 and revision 2; the report reference, the measured
+revision, the class durations and the `verifier_rules` domain cell are those of the
+regenerated report recorded in revision 2.
 
 ### A.1 Campaign results at the measured revision
 
 Campaign `campaign:E14:V1` (producer `tool.themis.mutate` 0.1.0) ran on measured
-revision `717f642e07ff569a8488a44023dbc24589833b03` with seed `seed=20270101-e14-v1`
+revision `518dfb3f03c5991202f256fb92f87bec91e0ecb2` with seed `seed=20270101-e14-v1`
 and sampling mode `exhaustive-over-declared-sites`, over the three V1 target classes.
 The report is [docs/design/mutation-campaign-report.json](../design/mutation-campaign-report.json)
 (record kind `themis.evidence_record.v1`, evidence type `mutation_test_report`, status
-`tested`; file SHA-256 `a24a43920d323a3f47b5f6ed028d2d38a894c14f8b6a095f9c5b6d81d6c85a58`).
+`tested`; file SHA-256 `9bdc222ce8b54c2c25e2abaf417e2631c7742aa48dff3cc14340438291010376`).
+
+The report was regenerated in revision 2 to record the legal domain code `trans` for the
+`verifier_rules` class, matching the closed E0a verification-domain enum and the
+verifier-rules mutation record of the evidence example package. The generated, killed,
+survived and equivalent counts, the per-class scores and the operator set are unchanged
+(52 mutants generated, 37 killed, 15 survived, 0 equivalent); the measured revision and
+the `duration_ms` values are those of the regenerated report. The regenerated report
+records root `scope_targets` `themis-verify:ruleset:v2`,
+`themis-translate:validate:tctl:v1` and `themis-translate:claim-mapping:v1`.
 
 Operator set `ops-assurance-v1` version `1.0`: five default operators and one
 non-default operator with a recorded rationale.
@@ -148,10 +180,13 @@ mutant counts as survived. Zero mutants were classified equivalent.
 
 | target_class | domain | mutants generated | killed | survived | equivalent | mutation_score | duration_ms |
 |---|---|---|---|---|---|---|---|
-| `verifier_rules` | `verify` | 13 | 11 | 2 | 0 | 11/13 = 0.846 | 17767 |
-| `tctl_validator_rules` | `trans` | 17 | 13 | 4 | 0 | 13/17 = 0.765 | 64286 |
-| `claim_mapping_rules` | `trans` | 22 | 13 | 9 | 0 | 13/22 = 0.591 | 88520 |
-| total | | 52 | 37 | 15 | 0 | 37/52 | 170593 |
+| `verifier_rules` | `trans` | 13 | 11 | 2 | 0 | 11/13 = 0.846 | 17215 |
+| `tctl_validator_rules` | `trans` | 17 | 13 | 4 | 0 | 13/17 = 0.765 | 62926 |
+| `claim_mapping_rules` | `trans` | 22 | 13 | 9 | 0 | 13/22 = 0.591 | 80009 |
+| total | | 52 | 37 | 15 | 0 | 37/52 | 160163 |
+
+The `verifier_rules` class carries domain `trans`; `verify` is not a code of the closed
+E0a verification-domain enum and was the invalid value corrected in revision 2.
 
 ### A.2 Calibrated thresholds per assurance profile and per domain
 
@@ -189,11 +224,22 @@ result meets the threshold).
 - Changes: the calibrated threshold values and their `threshold_reference` are recorded
   here; the staging and production example policies of THEMIS-POLICY-001 carry them
   (artifact version 0.0.2); the policy floor table and check tool validate them.
+  Revision 2 additionally corrects the `verifier_rules` domain cell to `trans` and
+  refreshes the report reference (file SHA-256, measured revision, class durations) to
+  the regenerated report; the campaign counts and the calibrated thresholds are
+  unchanged.
 - Does not change: no single global threshold; development does not require mutation
   evidence; staging and production require a declared threshold per gated class and
   fail closed when missing or empty; the strictly-higher-than-application-code relation;
   the declared operator set; the declared equivalent-mutant policy; the score formula;
   the `tested`-only rule; the V1 mutation scope; status `DECIDED`.
+- Scope-target rule matches the implementation: a V1 mutation report whose
+  `scope_targets` contains an entry that names application code (any entry containing
+  the substring `application_code`, case-insensitive) is rejected by the mutation
+  campaign report validator and by the assurance mutation payload validator with
+  `EVP-VR-13`; the three declared class targets `themis-verify:ruleset:v2`,
+  `themis-translate:validate:tctl:v1` and `themis-translate:claim-mapping:v1` are
+  accepted.
 - The E14 campaign is `tested` evidence only and is not a proof object. The 15 surviving
   mutants remain open suite-strengthening work and are not equivalent mutants.
 

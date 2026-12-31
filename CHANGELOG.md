@@ -25,6 +25,31 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.70] - 2027-01-01
+
+Recorded revision 2 of DR-ASR-D15: the `domain` cell of the `verifier_rules` mutation target class is corrected from the illegal `verify` to the legal domain code `trans` and the Annex A campaign report reference is refreshed to the regenerated report `docs/design/mutation-campaign-report.json`. The campaign counts (52 mutants generated, 37 killed, 15 survived, 0 equivalent) and the calibrated per-profile per-domain thresholds are unchanged. The release set moves to 0.0.70 (PATCH, compatible); the decision register still counts 79 rows, 79 DECIDED and 0 OPEN.
+
+### Changed
+
+- `docs/decisions/DR-ASR-D15.md` (document version 0.0.3, revision 2): revision line, revision intro, revision history row and Annex A. The `domain` cell of the `verifier_rules` target class is corrected from `verify` (not a code of the closed E0a verification-domain enum) to the legal domain code `trans`, matching the regenerated report and the verifier-rules mutation record of the evidence example package. Annex A is refreshed to the regenerated report: file SHA-256 `9bdc222ce8b54c2c25e2abaf417e2631c7742aa48dff3cc14340438291010376`, measured revision `518dfb3f03c5991202f256fb92f87bec91e0ecb2`, class durations 17215 / 62926 / 80009 ms and total duration 160163 ms. The campaign counts (52 mutants generated, 37 killed, 15 survived, 0 equivalent; scores 11/13, 13/17 and 13/22 per class) are unchanged; the calibrated thresholds (`verifier_rules` 21/25, `tctl_validator_rules` 19/25, `claim_mapping_rules` 59/100; `threshold_reference` `dr-asr-d15-rev1-e14-v1`), the threshold policy, the operator-set requirement, the equivalent-mutant policy, the score formula, the `tested`-only rule, the V1 scope and status DECIDED are unchanged. Revision 2 records that the V1 scope rule rejecting a `scope_targets` entry that names application code (any entry containing the substring `application_code`, case-insensitive) with `EVP-VR-13` matches the implementation in the mutation campaign report validator and the assurance mutation payload validator; the three declared class targets `themis-verify:ruleset:v2`, `themis-translate:validate:tctl:v1` and `themis-translate:claim-mapping:v1` are accepted.
+- `spec/documentation-index.md` (THEMIS-INDEX-001, version 0.0.70): §10 and the §11 revision history record 0.0.70 and revision 2 of DR-ASR-D15; the version header, release-set line and §1 inventory are aligned to 0.0.70.
+- Release set 0.0.70: the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.70; the `Release set` header line of THEMIS-POLICY-001 is aligned to 0.0.70 (artifact version remains 0.0.2, text, fixtures and thresholds unchanged).
+- `README.md`, `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md`: aligned to release set 0.0.70.
+- `docs/design/mutation-campaign-report.json`: regenerated in the preceding change to record the legal domain code `trans` for the `verifier_rules` class; the generated, killed, survived and equivalent counts (52/37/15/0), the scores and the operator set are unchanged.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.70 |
+| Date | 2027-01-01 |
+| Change class | PATCH (compatible; revision 2 of a decision record and a release-set alignment) |
+| Approval | maintainer |
+
+- Incompatible changes: none. No record kind, field, schema version, rule ID, threshold value or decision value changed.
+- Affected specification documents: `docs/decisions/DR-ASR-D15.md` (document version 0.0.3), `spec/documentation-index.md` (THEMIS-INDEX-001, version 0.0.70), and the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 and the `Release set` header line of THEMIS-POLICY-001 aligned to 0.0.70.
+- Removed or deprecated elements: none.
+
 ## [0.0.69] - 2027-01-01
 
 Recorded revision 1 of DR-ASR-D15 with the E14 V1 mutation campaign results and the calibrated per-profile per-domain mutation thresholds, and republished the promotion policy companion artifact THEMIS-POLICY-001 at version 0.0.2 with the calibrated staging and production thresholds. The release set moves to 0.0.69 (PATCH, compatible); the decision register still counts 79 rows, 79 DECIDED and 0 OPEN.
