@@ -1,0 +1,48 @@
+fn fx_reg (t: policy_table, tag: Int, p: agent_policy) -> policy_table effects none do
+  ret match policy_register(t, tag, p) { ok(v) -> v, err(_) -> t }
+end
+
+fn fx_validate_ok (c: Int, r: Int, a: Int) -> Bool effects none do
+  ret match policy_validate({ class_tag: c, rights_mask: r, audit: a }) { ok(_) -> true, err(_) -> false }
+end
+
+fn fx_check_ok (c: Int, r: Int, a: Int, expect: Int) -> Bool effects none do
+  ret match policy_check({ class_tag: c, rights_mask: r, audit: a }) { ok(v) -> v eq expect, err(_) -> false }
+end
+
+fn fx_check_tool_ok (table: policy_table, tag: Int, expect: Int) -> Bool effects none do
+  ret match policy_check_tool(table, tag) { ok(v) -> v eq expect, err(_) -> false }
+end
+
+fn fx_lookup_ok (table: policy_table, tag: Int, c: Int, r: Int, a: Int) -> Bool effects none do
+  ret match policy_lookup(table, tag) { ok(p) -> (p.class_tag eq c) and (p.rights_mask eq r) and (p.audit eq a), err(_) -> false }
+end
+
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects none do
+  let d0: Bool = policy_default_rights(0) eq 3
+  let d1: Bool = policy_default_rights(1) eq 3
+  let d2: Bool = policy_default_rights(2) eq 7
+  let d3: Bool = policy_default_rights(3) eq 15
+  let d4: Bool = policy_default_rights(4) eq 15
+  let d5: Bool = policy_default_rights(5) eq 15
+  let dbad: Bool = (policy_default_rights(6) eq 0) and (policy_default_rights(0 sub 1) eq 0)
+  let a0: Bool = policy_audit_required(0) eq false
+  let a1: Bool = policy_audit_required(1) eq false
+  let a2: Bool = policy_audit_required(2) eq false
+  let a3: Bool = policy_audit_required(3) eq true
+  let a4: Bool = policy_audit_required(4) eq true
+  let a5: Bool = policy_audit_required(5) eq true
+  let v1: Bool = fx_validate_ok(1, 3, 0)
+  let v2: Bool = fx_validate_ok(2, 7, 0)
+  let v3: Bool = fx_validate_ok(3, 15, 1)
+  let k0: Bool = fx_check_ok(1, 0, 0, 0)
+  let k1: Bool = fx_check_ok(1, 1, 0, 1)
+  let k2: Bool = fx_check_ok(1, 2, 0, 2)
+  let k3: Bool = fx_check_ok(1, 3, 0, 3)
+  let t0: policy_table = policy_new()
+  let t1: policy_table = fx_reg(t0, 7, { class_tag: 1, rights_mask: 3, audit: 0 })
+  let cnt: Bool = policy_count(t1) eq 1
+  let lk: Bool = fx_lookup_ok(t1, 7, 1, 3, 0)
+  let ct: Bool = fx_check_tool_ok(t1, 7, 3)
+  ret if d0 and d1 and d2 and d3 and d4 and d5 and dbad and a0 and a1 and a2 and a3 and a4 and a5 and v1 and v2 and v3 and k0 and k1 and k2 and k3 and cnt and lk and ct then 0 else 1
+end

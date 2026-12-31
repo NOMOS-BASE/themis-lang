@@ -219,13 +219,13 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 310,
-  "fixtures_total": 310,
-  "fixtures_run": 310,
-  "fixtures_passed": 310,
+  "fixtures_found": 318,
+  "fixtures_total": 318,
+  "fixtures_run": 318,
+  "fixtures_passed": 318,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 310,
+  "expected_files": 318,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
@@ -3644,6 +3644,94 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.policy/positive/policy_eval_allow",
+      "conformance_id": "STD-AGT-01",
+      "module_id": "std.agent.policy",
+      "kind": "positive",
+      "case": "policy_eval_allow",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.policy/negative/invalid_policy_declaration",
+      "conformance_id": "STD-AGT-02",
+      "module_id": "std.agent.policy",
+      "kind": "negative",
+      "case": "invalid_policy_declaration",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.policy/negative/policy_check_denied",
+      "conformance_id": "STD-AGT-04",
+      "module_id": "std.agent.policy",
+      "kind": "negative",
+      "case": "policy_check_denied",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.policy/reloadable/load_01",
+      "conformance_id": "STD-AGT-05",
+      "module_id": "std.agent.policy",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.policy/reloadable/load_02",
+      "conformance_id": "STD-AGT-05",
+      "module_id": "std.agent.policy",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.policy/reloadable/load_03",
+      "conformance_id": "STD-AGT-05",
+      "module_id": "std.agent.policy",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.policy/reloadable/load_04",
+      "conformance_id": "STD-AGT-05",
+      "module_id": "std.agent.policy",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.policy/reloadable/load_05",
+      "conformance_id": "STD-AGT-05",
+      "module_id": "std.agent.policy",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -4012,17 +4100,21 @@
       ]
     },
     "std.agent.policy": {
-      "positive": 0,
-      "negative": 0,
+      "positive": 1,
+      "negative": 2,
       "capability": 0,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     }
   },
-  "missing_modules": [
-    "std.agent.policy"
-  ],
+  "missing_modules": [],
   "missing_conformance_ids": [],
   "fixture_errors": [],
   "feature_map": {
@@ -4032,7 +4124,7 @@
     "modules_match_spec": true,
     "errors": []
   },
-  "status": "incomplete",
-  "commit": "0f486d1753e171fd9b6587a43c4b933ad8ccc59e",
+  "status": "complete",
+  "commit": "78daa5a00dac6c0a306255ba7f6cd31f55b52030",
   "date": "2027-01-01"
 }

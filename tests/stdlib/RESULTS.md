@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `0f486d1753e171fd9b6587a43c4b933ad8ccc59e`.
+- Repository HEAD at the recorded run: `78daa5a00dac6c0a306255ba7f6cd31f55b52030`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 47 host runtime symbols (parsed at run time).
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh).
@@ -17,11 +17,11 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 ## Summary
 
 - Gate: GATE-13 (WP-22 to WP-25 standard-library fixtures)
-- Status: `incomplete`
+- Status: `complete`
 - Spec version: 0.0.5
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 310, passed 310, failed 0, not implemented 0
-- Modules: 27, missing coverage: 1
+- Fixtures: total 318, passed 318, failed 0, not implemented 0
+- Modules: 27, missing coverage: 0
 - Error codes parsed: 80
 - Conformance IDs: 53, missing fixture rows: 0
 - ABI host runtime symbols: 47
@@ -57,7 +57,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.http.middleware` | 2 | 3 | 0 | 0 | 5 |
 | `std.http.server` | 3 | 9 | 2 | 0 | 5 |
 | `std.agent.tool` | 2 | 11 | 3 | 1 | 5 |
-| `std.agent.policy` | 0 | 0 | 0 | 0 | 0 |
+| `std.agent.policy` | 1 | 2 | 0 | 0 | 5 |
 
 ### Fixture results
 
@@ -373,12 +373,20 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.agent.tool/reloadable/load_03` | pass | load | 0 | ok |
 | `std.agent.tool/reloadable/load_04` | pass | load | 0 | ok |
 | `std.agent.tool/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.agent.policy/positive/policy_eval_allow` | pass | call | 0 | ok |
+| `std.agent.policy/negative/invalid_policy_declaration` | pass | call | 0 | ok |
+| `std.agent.policy/negative/policy_check_denied` | pass | call | 0 | ok |
+| `std.agent.policy/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.agent.policy/reloadable/load_02` | pass | load | 0 | ok |
+| `std.agent.policy/reloadable/load_03` | pass | load | 0 | ok |
+| `std.agent.policy/reloadable/load_04` | pass | load | 0 | ok |
+| `std.agent.policy/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
-- `std.agent.policy`
+- none
 
 ### Conformance IDs without a fixture row
 

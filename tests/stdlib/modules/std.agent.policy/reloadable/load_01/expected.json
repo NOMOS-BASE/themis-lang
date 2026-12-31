@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.policy/reloadable/load_01",
+  "module_id": "std.agent.policy",
+  "kind": "reloadable",
+  "conformance_id": "STD-AGT-05",
+  "phase": "run",
+  "case": "load_01",
+  "description": "LOAD-01: metadata exports of std.agent.policy match the descriptor order and the runtime module_meta round trip succeeds.",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.agent.policy",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "policy_cap",
+          "native_symbol": "",
+          "visibility": "none"
+        },
+        {
+          "export_name": "rt_capability_check_raw",
+          "native_symbol": "themis_std_x2eagent_x2epolicy__rt_x5fcapability_x5fcheck_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "policy_new",
+          "native_symbol": "themis_std_x2eagent_x2epolicy__policy_x5fnew",
+          "visibility": "global"
+        },
+        {
+          "export_name": "policy_count",
+          "native_symbol": "themis_std_x2eagent_x2epolicy__policy_x5fcount",
+          "visibility": "global"
+        },
+        {
+          "export_name": "policy_default_rights",
+          "native_symbol": "themis_std_x2eagent_x2epolicy__policy_x5fdefault_x5frights",
+          "visibility": "global"
+        },
+        {
+          "export_name": "policy_audit_required",
+          "native_symbol": "themis_std_x2eagent_x2epolicy__policy_x5faudit_x5frequired",
+          "visibility": "global"
+        },
+        {
+          "export_name": "policy_validate",
+          "native_symbol": "themis_std_x2eagent_x2epolicy__policy_x5fvalidate",
+          "visibility": "global"
+        },
+        {
+          "export_name": "policy_register",
+          "native_symbol": "themis_std_x2eagent_x2epolicy__policy_x5fregister",
+          "visibility": "global"
+        },
+        {
+          "export_name": "policy_lookup",
+          "native_symbol": "themis_std_x2eagent_x2epolicy__policy_x5flookup",
+          "visibility": "global"
+        },
+        {
+          "export_name": "policy_check",
+          "native_symbol": "themis_std_x2eagent_x2epolicy__policy_x5fcheck",
+          "visibility": "global"
+        },
+        {
+          "export_name": "policy_check_tool",
+          "native_symbol": "themis_std_x2eagent_x2epolicy__policy_x5fcheck_x5ftool",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.policy/reloadable/load_02",
+  "module_id": "std.agent.policy",
+  "kind": "reloadable",
+  "conformance_id": "STD-AGT-05",
+  "phase": "run",
+  "case": "load_02",
+  "description": "LOAD-02: a live frame on generation 1 keeps evaluating and a reload to generation 2 evaluates the new generation.",
+  "expected": {
+    "generations": {
+      "g1": 1,
+      "g2": 2
+    },
+    "export_name": "policy_new",
+    "live_frame_result": 1,
+    "dispatch_result": 2
+  }
+}

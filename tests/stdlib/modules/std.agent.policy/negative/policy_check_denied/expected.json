@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.policy/negative/policy_check_denied",
+  "module_id": "std.agent.policy",
+  "kind": "negative",
+  "conformance_id": "STD-AGT-04",
+  "phase": "build",
+  "description": "Runtime capability policy refusal in the evaluator -> STD-E-AGT-08 (1308): policy_check with rights masks 4 (call), 8 (attenuate), 12 (call|attenuate) and 15 (all rights) on class 1 filesystem is denied with STD-E-AGT-08 against the filesystem boundary grant carrying rights 3; policy_check_tool for an absent mapping (tool tag 9 on a table holding tag 7, and tool tag 1 on an empty table) returns STD-E-AGT-08 fail closed; contrast masks 3 (ok(3)) and 0 (ok(0)) are admitted; result 1308.",
+  "source": {
+    "module_source": "std/agent/policy.themis",
+    "driver": "tests/stdlib/modules/std.agent.policy/negative/policy_check_denied/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2epolicy__fixture_x5fcheck",
+        "exercises": [
+          "policy_new",
+          "policy_register",
+          "policy_check",
+          "policy_check_tool"
+        ],
+        "arguments": [],
+        "expected_result": 1308,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-AGT-08"
+  }
+}

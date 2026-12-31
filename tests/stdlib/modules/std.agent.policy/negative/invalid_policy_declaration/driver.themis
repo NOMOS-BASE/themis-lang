@@ -1,0 +1,40 @@
+fn fx_reg (t: policy_table, tag: Int, p: agent_policy) -> policy_table effects none do
+  ret match policy_register(t, tag, p) { ok(v) -> v, err(_) -> t }
+end
+
+fn fx_validate_err (c: Int, r: Int, a: Int) -> Bool effects none do
+  ret match policy_validate({ class_tag: c, rights_mask: r, audit: a }) { ok(_) -> false, err(m) -> m eq "STD-E-AGT-09" }
+end
+
+fn fx_reg_err (t: policy_table, tag: Int, p: agent_policy) -> Bool effects none do
+  ret match policy_register(t, tag, p) { ok(_) -> false, err(m) -> m eq "STD-E-AGT-09" }
+end
+
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects none do
+  let p_ok: agent_policy = { class_tag: 1, rights_mask: 3, audit: 0 }
+  let v_c6: Bool = fx_validate_err(6, 0, 0)
+  let v_cneg: Bool = fx_validate_err(0 sub 1, 0, 0)
+  let v_r16: Bool = fx_validate_err(1, 16, 0)
+  let v_rneg: Bool = fx_validate_err(1, 0 sub 1, 0)
+  let v_a2: Bool = fx_validate_err(1, 0, 2)
+  let v_c3: Bool = fx_validate_err(3, 15, 0)
+  let v_c4: Bool = fx_validate_err(4, 15, 0)
+  let v_c5: Bool = fx_validate_err(5, 15, 0)
+  let v_ok: Bool = match policy_validate(p_ok) { ok(_) -> true, err(_) -> false }
+  let t0: policy_table = policy_new()
+  let r0: Bool = fx_reg_err(t0, 0, p_ok)
+  let r17: Bool = fx_reg_err(t0, 17, p_ok)
+  let rb: Bool = fx_reg_err(t0, 2, { class_tag: 6, rights_mask: 0, audit: 0 })
+  let t1: policy_table = fx_reg(t0, 1, p_ok)
+  let t2: policy_table = fx_reg(t1, 2, p_ok)
+  let t3: policy_table = fx_reg(t2, 3, p_ok)
+  let t4: policy_table = fx_reg(t3, 4, p_ok)
+  let t5: policy_table = fx_reg(t4, 5, p_ok)
+  let t6: policy_table = fx_reg(t5, 6, p_ok)
+  let t7: policy_table = fx_reg(t6, 7, p_ok)
+  let t8: policy_table = fx_reg(t7, 8, p_ok)
+  let cnt8: Bool = policy_count(t8) eq 8
+  let rdup: Bool = fx_reg_err(t8, 3, p_ok)
+  let r9: Bool = fx_reg_err(t8, 9, p_ok)
+  ret if v_c6 and v_cneg and v_r16 and v_rneg and v_a2 and v_c3 and v_c4 and v_c5 and v_ok and r0 and r17 and rb and cnt8 and rdup and r9 then 1309 else 1
+end

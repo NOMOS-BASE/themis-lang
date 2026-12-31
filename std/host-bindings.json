@@ -1072,6 +1072,18 @@
         ],
         "result": "i32"
       }
+    },
+    {
+      "module_id": "std.agent.policy",
+      "function": "rt_capability_check_raw",
+      "host_symbol": "themis_rt_capability_check",
+      "signature": {
+        "params": [
+          "i64",
+          "i64"
+        ],
+        "result": "i32"
+      }
     }
   ]
 }
