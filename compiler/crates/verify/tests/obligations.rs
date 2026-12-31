@@ -104,6 +104,64 @@ fn str_value(text: &str) -> Value {
     Value::String(text.to_string())
 }
 
+fn i64_const(id: &str, value: i64) -> Value {
+    parse_value(&format!(
+        r#"{{"id":"{}","kind":"const","type":{{"kind":"i64"}},"value":{}}}"#,
+        id, value
+    ))
+}
+
+fn i64_let(id: &str, name: &str, value_id: &str) -> Value {
+    parse_value(&format!(
+        r#"{{"id":"{}","kind":"let","name":"{}","type":{{"kind":"i64"}},"value":"{}"}}"#,
+        id, name, value_id
+    ))
+}
+
+fn spawn_task(id: &str, task: &str) -> Value {
+    parse_value(&format!(
+        r#"{{"id":"{}","kind":"task_spawn","task":"{}","type":{{"kind":"unit"}}}}"#,
+        id, task
+    ))
+}
+
+fn join_task(id: &str, task: &str) -> Value {
+    parse_value(&format!(
+        r#"{{"id":"{}","kind":"task_join","task":"{}","type":{{"kind":"unit"}}}}"#,
+        id, task
+    ))
+}
+
+fn push_task_region(
+    function: &mut Value,
+    region_id: &str,
+    block_id: &str,
+    task_name: &str,
+    instructions: Vec<Value>,
+) {
+    let mut block = BTreeMap::new();
+    block.insert("id".to_string(), str_value(block_id));
+    block.insert("instructions".to_string(), Value::Array(instructions));
+    block.insert(
+        "terminator".to_string(),
+        parse_value(r#"{"kind":"unreachable"}"#),
+    );
+    let mut region = BTreeMap::new();
+    region.insert(
+        "blocks".to_string(),
+        Value::Array(vec![Value::Object(block)]),
+    );
+    region.insert(
+        "coverage".to_string(),
+        parse_value(r#"{"capabilities":"absent","effects":"absent"}"#),
+    );
+    region.insert("id".to_string(), str_value(region_id));
+    region.insert("kind".to_string(), str_value("task"));
+    region.insert("name".to_string(), str_value(task_name));
+    region.insert("parent_scope".to_string(), str_value("s0"));
+    regions_mut(function).push(Value::Object(region));
+}
+
 fn assert_fail(document: &Value, expected: &str) {
     let report = report_for(document);
     assert_eq!(
@@ -358,6 +416,133 @@ fn conc_fails_data_race_task_and_non_task() {
     t0_block.push(parse_value(
         r#"{"id":"v7","kind":"let","name":"b","type":{"kind":"borrow","mutable":true,"region":"static","target":{"kind":"i64"}},"value":"v5"}"#,
     ));
+    assert_fail(&document, "CONC-DATA-RACE");
+}
+
+#[test]
+fn conc_fails_task_vs_parent_on_scope_exit_join() {
+    let mut document = load_spec_value("TIR-39.json");
+    let function = func_mut(&mut document, 0);
+    let original = instructions_mut(function, 0, 0).clone();
+    *instructions_mut(function, 0, 0) = vec![
+        original[0].clone(),
+        i64_const("v4", 0),
+        i64_let("v5", "shared", "v4"),
+        original[1].clone(),
+        i64_const("v6", 2),
+        i64_let("v7", "shared", "v6"),
+        original[2].clone(),
+        original[3].clone(),
+    ];
+    *instructions_mut(function, 2, 0) = vec![i64_const("v8", 1), i64_let("v9", "shared", "v8")];
+    assert_fail(&document, "CONC-DATA-RACE");
+    let report = report_for(&document);
+    assert_eq!(
+        report.obligation_status("VR-CONC"),
+        Some("fail(CONC-DATA-RACE)")
+    );
+}
+
+#[test]
+fn conc_passes_task_order_join_at_exit_atomic_siblings() {
+    let mut document = load_spec_value("TIR-39.json");
+    let function = func_mut(&mut document, 0);
+    let original = instructions_mut(function, 0, 0).clone();
+    *instructions_mut(function, 0, 0) = vec![
+        original[0].clone(),
+        i64_const("v4", 0),
+        i64_let("v5", "shared", "v4"),
+        original[1].clone(),
+        spawn_task("v6", "t1"),
+        original[2].clone(),
+        join_task("v7", "t1"),
+        original[3].clone(),
+    ];
+    *instructions_mut(function, 2, 0) = vec![i64_let("v8", "a", "v5")];
+    push_task_region(function, "r3", "b3", "t1", vec![i64_let("v9", "b", "v5")]);
+    let report = report_for(&document);
+    assert_proven(&report, "VR-CONC", "CONC-DR-SUBSET");
+}
+
+#[test]
+fn conc_fails_sibling_tasks_overlap_nonatomic_write() {
+    let mut document = load_spec_value("TIR-39.json");
+    let function = func_mut(&mut document, 0);
+    let original = instructions_mut(function, 0, 0).clone();
+    *instructions_mut(function, 0, 0) = vec![
+        original[0].clone(),
+        i64_const("v4", 0),
+        i64_let("v5", "shared", "v4"),
+        original[1].clone(),
+        spawn_task("v6", "t1"),
+        original[2].clone(),
+        join_task("v7", "t1"),
+        original[3].clone(),
+    ];
+    *instructions_mut(function, 2, 0) = vec![i64_const("v8", 1), i64_let("v9", "shared", "v8")];
+    push_task_region(
+        function,
+        "r3",
+        "b3",
+        "t1",
+        vec![i64_const("v10", 2), i64_let("v11", "shared", "v10")],
+    );
+    assert_fail(&document, "CONC-DATA-RACE");
+}
+
+#[test]
+fn conc_passes_parent_write_after_join() {
+    let mut document = load_spec_value("TIR-39.json");
+    let function = func_mut(&mut document, 0);
+    let original = instructions_mut(function, 0, 0).clone();
+    *instructions_mut(function, 0, 0) = vec![
+        original[0].clone(),
+        i64_const("v4", 0),
+        i64_let("v5", "shared", "v4"),
+        original[1].clone(),
+        original[2].clone(),
+        i64_const("v6", 2),
+        i64_let("v7", "shared", "v6"),
+        original[3].clone(),
+    ];
+    *instructions_mut(function, 2, 0) = vec![i64_const("v8", 1), i64_let("v9", "shared", "v8")];
+    let report = report_for(&document);
+    assert_proven(&report, "VR-CONC", "CONC-DR-SUBSET");
+}
+
+#[test]
+fn conc_passes_old_serialized_order_does_not_race_parent() {
+    let mut document = load_spec_value("TIR-39.json");
+    let function = func_mut(&mut document, 0);
+    let original = instructions_mut(function, 0, 0).clone();
+    *instructions_mut(function, 0, 0) = vec![
+        original[0].clone(),
+        original[1].clone(),
+        original[2].clone(),
+        i64_const("v4", 2),
+        i64_let("v5", "shared", "v4"),
+        original[3].clone(),
+    ];
+    *instructions_mut(function, 2, 0) = vec![i64_const("v6", 1), i64_let("v7", "shared", "v6")];
+    let report = report_for(&document);
+    assert_proven(&report, "VR-CONC", "CONC-DR-SUBSET");
+}
+
+#[test]
+fn conc_fails_task_vs_parent_write_read() {
+    let mut document = load_spec_value("TIR-39.json");
+    let function = func_mut(&mut document, 0);
+    let original = instructions_mut(function, 0, 0).clone();
+    *instructions_mut(function, 0, 0) = vec![
+        original[0].clone(),
+        i64_const("v4", 0),
+        i64_let("v5", "shared", "v4"),
+        original[1].clone(),
+        i64_let("v6", "observed", "v5"),
+        original[2].clone(),
+        original[3].clone(),
+    ];
+    *instructions_mut(function, 2, 0) = vec![i64_const("v7", 1), i64_let("v8", "shared", "v7")];
     assert_fail(&document, "CONC-DATA-RACE");
 }
 

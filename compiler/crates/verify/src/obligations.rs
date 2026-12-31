@@ -1449,6 +1449,475 @@ fn has_task_spawn(model: &FnModel, task: &str) -> bool {
         .any(|instr| instr.kind == "task_spawn" && str_field(instr.value, "task") == Some(task))
 }
 
+struct ConcAccess {
+    name: String,
+    write: bool,
+    atomic: bool,
+    seq: usize,
+    loc: Location,
+}
+
+struct ConcFlatEvent<'a> {
+    seq: usize,
+    region_id: String,
+    kind: String,
+    value: &'a Value,
+    is_terminator: bool,
+    loc: Location,
+}
+
+struct ConcRegion<'a> {
+    id: String,
+    kind: String,
+    name: Option<String>,
+    blocks: Vec<&'a Value>,
+    first_block: Option<String>,
+}
+
+fn conc_collect_recorded_uses(
+    value: &Value,
+    skip: &[&str],
+    bind_names: &BTreeMap<String, String>,
+    shared_names: &BTreeSet<String>,
+    seq: usize,
+    loc: &Location,
+    out: &mut Vec<ConcAccess>,
+) {
+    match value {
+        Value::String(text) => {
+            if let Some(bound) = bind_names.get(text) {
+                if shared_names.contains(bound) {
+                    out.push(ConcAccess {
+                        name: bound.clone(),
+                        write: false,
+                        atomic: false,
+                        seq,
+                        loc: loc.clone(),
+                    });
+                }
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                conc_collect_recorded_uses(item, skip, bind_names, shared_names, seq, loc, out);
+            }
+        }
+        Value::Object(map) => {
+            for (key, item) in map {
+                if skip.iter().any(|name| *name == key) {
+                    continue;
+                }
+                conc_collect_recorded_uses(item, skip, bind_names, shared_names, seq, loc, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn conc_event_accesses(
+    event: &ConcFlatEvent,
+    bind_names: &BTreeMap<String, String>,
+    shared_names: &BTreeSet<String>,
+) -> Vec<ConcAccess> {
+    let mut out = Vec::new();
+    if event.is_terminator {
+        conc_collect_recorded_uses(
+            event.value,
+            &["id", "kind", "type", "loc"],
+            bind_names,
+            shared_names,
+            event.seq,
+            &event.loc,
+            &mut out,
+        );
+        return out;
+    }
+    let instr = event.value;
+    match event.kind.as_str() {
+        "let" => {
+            if let Some(name) = str_field(instr, "name") {
+                if shared_names.contains(name) {
+                    out.push(ConcAccess {
+                        name: name.to_string(),
+                        write: true,
+                        atomic: false,
+                        seq: event.seq,
+                        loc: event.loc.clone(),
+                    });
+                }
+            }
+            if let Some(value_id) = str_field(instr, "value") {
+                if let Some(bound) = bind_names.get(value_id) {
+                    if shared_names.contains(bound) {
+                        out.push(ConcAccess {
+                            name: bound.clone(),
+                            write: false,
+                            atomic: false,
+                            seq: event.seq,
+                            loc: event.loc.clone(),
+                        });
+                    }
+                }
+            }
+        }
+        "load_atomic" | "store_atomic" | "cas" => {
+            if let Some(place_id) = str_field(instr, "place") {
+                if let Some(bound) = bind_names.get(place_id) {
+                    if shared_names.contains(bound) {
+                        out.push(ConcAccess {
+                            name: bound.clone(),
+                            write: event.kind != "load_atomic",
+                            atomic: true,
+                            seq: event.seq,
+                            loc: event.loc.clone(),
+                        });
+                    }
+                }
+            }
+            conc_collect_recorded_uses(
+                instr,
+                &["id", "kind", "type", "loc", "place"],
+                bind_names,
+                shared_names,
+                event.seq,
+                &event.loc,
+                &mut out,
+            );
+        }
+        _ => {
+            conc_collect_recorded_uses(
+                instr,
+                &["id", "kind", "type", "loc"],
+                bind_names,
+                shared_names,
+                event.seq,
+                &event.loc,
+                &mut out,
+            );
+        }
+    }
+    out
+}
+
+fn flatten_conc_region<'a>(
+    model: &FnModel<'a>,
+    regions: &[ConcRegion<'a>],
+    entry_regions: &BTreeMap<String, usize>,
+    region_idx: usize,
+    seq: &mut usize,
+    active: &mut BTreeSet<usize>,
+    events: &mut Vec<ConcFlatEvent<'a>>,
+) {
+    if !active.insert(region_idx) {
+        return;
+    }
+    let region = &regions[region_idx];
+    for block in &region.blocks {
+        let block_id = str_field(block, "id").unwrap_or("").to_string();
+        if let Some(instructions) = block.get("instructions").and_then(Value::as_array) {
+            for instr in instructions {
+                let instr_id = str_field(instr, "id").unwrap_or("");
+                let loc = model
+                    .instruction(instr_id)
+                    .map(|entry| entry.loc.clone())
+                    .unwrap_or_else(|| instruction_location(&model.id, &block_id, instr_id));
+                let event_seq = *seq;
+                *seq += 1;
+                events.push(ConcFlatEvent {
+                    seq: event_seq,
+                    region_id: region.id.clone(),
+                    kind: str_field(instr, "kind").unwrap_or("").to_string(),
+                    value: instr,
+                    is_terminator: false,
+                    loc,
+                });
+            }
+        }
+        if let Some(terminator) = block.get("terminator") {
+            let event_seq = *seq;
+            *seq += 1;
+            events.push(ConcFlatEvent {
+                seq: event_seq,
+                region_id: region.id.clone(),
+                kind: "terminator".to_string(),
+                value: terminator,
+                is_terminator: true,
+                loc: block_location(&model.id, &block_id),
+            });
+            if str_field(terminator, "kind") == Some("br") {
+                if let Some(target) = str_field(terminator, "target") {
+                    if let Some(&target_idx) = entry_regions.get(target) {
+                        if target_idx != region_idx && regions[target_idx].kind != "task" {
+                            flatten_conc_region(
+                                model,
+                                regions,
+                                entry_regions,
+                                target_idx,
+                                seq,
+                                active,
+                                events,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+    active.remove(&region_idx);
+}
+
+fn conc_conflicts(left: &ConcAccess, right: &ConcAccess) -> bool {
+    left.name == right.name && (left.write || right.write) && !(left.atomic && right.atomic)
+}
+
+fn report_conc_data_race(
+    claims: &mut Vec<Claim>,
+    failed: &mut bool,
+    seen: &mut BTreeSet<(String, String, String)>,
+    function: &str,
+    name: &str,
+    actor_a: &str,
+    actor_b: &str,
+    loc: Location,
+    task_vs_parent: bool,
+) {
+    let (low, high) = if actor_a <= actor_b {
+        (actor_a, actor_b)
+    } else {
+        (actor_b, actor_a)
+    };
+    if !seen.insert((name.to_string(), low.to_string(), high.to_string())) {
+        return;
+    }
+    *failed = true;
+    let proposition = format!(
+        "Non-atomic shared place `{}` is not ordered by a synchronization edge in function {}",
+        name, function
+    );
+    let reason = if task_vs_parent {
+        let task = if actor_a == "scope body" {
+            actor_b
+        } else if actor_b == "scope body" {
+            actor_a
+        } else {
+            actor_a
+        };
+        format!(
+            "place `{}` is accessed concurrently by task `{}` and the enclosing scope body between task_spawn and task_join",
+            name, task
+        )
+    } else {
+        format!(
+            "place `{}` is accessed concurrently by tasks `{}` and `{}` with overlapping spawn-to-join intervals",
+            name, low, high
+        )
+    };
+    push_failed(
+        claims,
+        "VR-CONC",
+        "concurrency",
+        "CONC-DATA-RACE",
+        proposition,
+        loc,
+        reason,
+    );
+}
+
+fn eval_conc_happens_before(model: &FnModel, claims: &mut Vec<Claim>, failed: &mut bool) {
+    let mut bind_names: BTreeMap<String, String> = BTreeMap::new();
+    let mut shared_names: BTreeSet<String> = BTreeSet::new();
+    if let Some(arguments) = model.fval.get("arguments").and_then(Value::as_array) {
+        for argument in arguments {
+            if let (Some(id), Some(name)) = (str_field(argument, "id"), str_field(argument, "name"))
+            {
+                if !id.is_empty() && !name.is_empty() {
+                    bind_names.insert(id.to_string(), name.to_string());
+                    shared_names.insert(name.to_string());
+                }
+            }
+        }
+    }
+    let mut regions: Vec<ConcRegion> = Vec::new();
+    for region in &model.regions {
+        let blocks: Vec<&Value> = region
+            .get("blocks")
+            .and_then(Value::as_array)
+            .map(|items| items.iter().collect())
+            .unwrap_or_default();
+        let first_block = blocks
+            .first()
+            .and_then(|block| str_field(block, "id"))
+            .map(str::to_string);
+        for block in &blocks {
+            if let Some(instructions) = block.get("instructions").and_then(Value::as_array) {
+                for instr in instructions {
+                    if str_field(instr, "kind") == Some("let") {
+                        if let (Some(id), Some(name)) =
+                            (str_field(instr, "id"), str_field(instr, "name"))
+                        {
+                            if !id.is_empty() && !name.is_empty() {
+                                bind_names.insert(id.to_string(), name.to_string());
+                                if str_field(region, "kind") != Some("task") {
+                                    shared_names.insert(name.to_string());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        regions.push(ConcRegion {
+            id: str_field(region, "id").unwrap_or("").to_string(),
+            kind: str_field(region, "kind").unwrap_or("").to_string(),
+            name: str_field(region, "name").map(str::to_string),
+            blocks,
+            first_block,
+        });
+    }
+    if shared_names.is_empty() {
+        return;
+    }
+    let mut entry_regions: BTreeMap<String, usize> = BTreeMap::new();
+    let mut task_regions: BTreeMap<String, usize> = BTreeMap::new();
+    for (index, region) in regions.iter().enumerate() {
+        if let Some(first) = &region.first_block {
+            entry_regions.entry(first.clone()).or_insert(index);
+        }
+        if region.kind == "task" {
+            if let Some(name) = &region.name {
+                task_regions.insert(name.clone(), index);
+            }
+        }
+    }
+    let mut seen_failures: BTreeSet<(String, String, String)> = BTreeSet::new();
+    for region_idx in 0..regions.len() {
+        let has_spawn = regions[region_idx].blocks.iter().any(|block| {
+            block
+                .get("instructions")
+                .and_then(Value::as_array)
+                .map(|items| {
+                    items
+                        .iter()
+                        .any(|instr| str_field(instr, "kind") == Some("task_spawn"))
+                })
+                .unwrap_or(false)
+        });
+        if !has_spawn {
+            continue;
+        }
+        let mut seq = 0usize;
+        let mut events = Vec::new();
+        let mut active = BTreeSet::new();
+        flatten_conc_region(
+            model,
+            &regions,
+            &entry_regions,
+            region_idx,
+            &mut seq,
+            &mut active,
+            &mut events,
+        );
+        let mut parent_accesses = Vec::new();
+        let mut spawn_seq: BTreeMap<String, usize> = BTreeMap::new();
+        let mut join_seq: BTreeMap<String, usize> = BTreeMap::new();
+        for event in &events {
+            parent_accesses.extend(conc_event_accesses(event, &bind_names, &shared_names));
+            if !event.is_terminator && event.region_id == regions[region_idx].id {
+                if event.kind == "task_spawn" {
+                    if let Some(task) = str_field(event.value, "task") {
+                        spawn_seq.entry(task.to_string()).or_insert(event.seq);
+                    }
+                } else if event.kind == "task_join" {
+                    if let Some(task) = str_field(event.value, "task") {
+                        join_seq.entry(task.to_string()).or_insert(event.seq);
+                    }
+                }
+            }
+        }
+        let mut tasks: Vec<(String, usize, Option<usize>, Vec<ConcAccess>)> = Vec::new();
+        for (task_name, spawn_at) in &spawn_seq {
+            let Some(&task_idx) = task_regions.get(task_name) else {
+                continue;
+            };
+            let mut task_seq = 0usize;
+            let mut task_events = Vec::new();
+            let mut task_active = BTreeSet::new();
+            flatten_conc_region(
+                model,
+                &regions,
+                &entry_regions,
+                task_idx,
+                &mut task_seq,
+                &mut task_active,
+                &mut task_events,
+            );
+            let mut task_accesses = Vec::new();
+            for event in &task_events {
+                task_accesses.extend(conc_event_accesses(event, &bind_names, &shared_names));
+            }
+            tasks.push((
+                task_name.clone(),
+                *spawn_at,
+                join_seq.get(task_name).copied(),
+                task_accesses,
+            ));
+        }
+        tasks.sort_by_key(|(_, spawn_at, _, _)| *spawn_at);
+        for parent_access in &parent_accesses {
+            for (task_name, spawn_at, join_at, task_accesses) in &tasks {
+                let active_span = *spawn_at < parent_access.seq
+                    && (join_at.is_none() || parent_access.seq < join_at.unwrap_or(usize::MAX));
+                if !active_span {
+                    continue;
+                }
+                for task_access in task_accesses {
+                    if conc_conflicts(parent_access, task_access) {
+                        report_conc_data_race(
+                            claims,
+                            failed,
+                            &mut seen_failures,
+                            &model.id,
+                            &parent_access.name,
+                            task_name,
+                            "scope body",
+                            parent_access.loc.clone(),
+                            true,
+                        );
+                    }
+                }
+            }
+        }
+        for left_idx in 0..tasks.len() {
+            for right_idx in (left_idx + 1)..tasks.len() {
+                let (left_name, left_spawn, left_join, left_accesses) = &tasks[left_idx];
+                let (right_name, right_spawn, right_join, right_accesses) = &tasks[right_idx];
+                let left_end = left_join.unwrap_or(usize::MAX);
+                let right_end = right_join.unwrap_or(usize::MAX);
+                if !(*left_spawn < right_end && *right_spawn < left_end) {
+                    continue;
+                }
+                for left_access in left_accesses {
+                    for right_access in right_accesses {
+                        if conc_conflicts(left_access, right_access) {
+                            report_conc_data_race(
+                                claims,
+                                failed,
+                                &mut seen_failures,
+                                &model.id,
+                                &left_access.name,
+                                left_name,
+                                right_name,
+                                left_access.loc.clone(),
+                                false,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn eval_conc(model: &FnModel, claims: &mut Vec<Claim>) {
     if model.instructions.iter().any(|instr| {
         (instr.kind == "call" || instr.kind == "dispatch") && instr.region_kind == "task"
@@ -1537,6 +2006,7 @@ fn eval_conc(model: &FnModel, claims: &mut Vec<Claim>) {
             _ => {}
         }
     }
+    eval_conc_happens_before(model, claims, &mut failed);
     for (value_id, sites) in &model.uses {
         let Some(value_type) = model.value_type(value_id) else {
             continue;
