@@ -497,6 +497,11 @@
     },
     {
       "category": "tir",
+      "code": "TIR-CHANGE-CLASS-01",
+      "severity": "error"
+    },
+    {
+      "category": "tir",
       "code": "TIR-HASH-01",
       "severity": "error"
     },
@@ -601,6 +606,6 @@
       "severity": "error"
     }
   ],
-  "registry_version": "0.0.4",
+  "registry_version": "0.0.5",
   "schema_version": "1.2"
 }

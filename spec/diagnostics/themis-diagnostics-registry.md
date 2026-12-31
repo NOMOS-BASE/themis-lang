@@ -1,7 +1,7 @@
 # Themis Diagnostics Schema and Code Registry
 
 **Document ID:** THEMIS-DIAG-REG-001  
-**Version:** 0.0.4  
+**Version:** 0.0.5  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §13  
 **Date:** 31 December 2026  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §13](../language/themis-language-design-spec.md))  
@@ -23,9 +23,9 @@ registry for all categories, the runtime-check diagnostic record shape, the
 golden snapshot scheme and the lossless LSP 3.17 and SARIF 2.1.0 adapter mapping,
 and the conformance-ID to code map.
 
-This registry version publishes schema_version `1.2` and registry_version `0.0.4`:
-120 codes across 13 categories (syntax 41, type 20, coherence 3, budget 5,
-monomorphization 5, tir 8, ownership 5, borrow 4, region 4, scope 4, effect 3,
+This registry version publishes schema_version `1.2` and registry_version `0.0.5`:
+121 codes across 13 categories (syntax 41, type 20, coherence 3, budget 5,
+monomorphization 5, tir 9, ownership 5, borrow 4, region 4, scope 4, effect 3,
 capability 6, error 12). Two fixtures under `spec/diagnostics/fixtures/` carry
 schema_version `1.2` as well; the third fixture is the runtime-check record of §5.
 
@@ -225,17 +225,17 @@ removed or renamed, no code is removed or renamed and no meaning changes.
 
 ## 2. Diagnostic code registry
 
-The table below is the full registry for this version: 120 codes across 13
-categories (syntax 41, type 20, coherence 3, budget 5, monomorphization 5, tir 8,
+The table below is the full registry for this version: 121 codes across 13
+categories (syntax 41, type 20, coherence 3, budget 5, monomorphization 5, tir 9,
 ownership 5, borrow 4, region 4, scope 4, effect 3, capability 6, error 12).
 Every code has severity `error`. The syntax rows summarize the 41 templates owned
 by [spec/grammar/diagnostics.md §3](../grammar/diagnostics.md); the remaining rows
-name codes used by the later stages. Registry version `0.0.4` is additive over
-`0.0.3`: it adds 9 `syntax` codes for the grammar v1.1 part 2 productions and the
-38 semantic Stage B codes of the `ownership`, `borrow`, `region`, `scope`,
-`effect`, `capability` and `error` categories; no existing row changed. The
+name codes used by the later stages. Registry version `0.0.5` is additive over
+`0.0.4`: it adds the single `tir` code `TIR-CHANGE-CLASS-01` of §3.9 for the
+`LOAD-05` change-class rule of [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md);
+no existing row changed and no category member was added. The
 machine-readable copy [`registry.json`](registry.json) carries `registry_version`
-`0.0.4` and `schema_version` `1.2` and lists the same 120 codes sorted by code.
+`0.0.5` and `schema_version` `1.2` and lists the same 121 codes sorted by code.
 
 | Code | Category | Severity | Title | Emitted by |
 |---|---|---|---|---|
@@ -338,6 +338,7 @@ machine-readable copy [`registry.json`](registry.json) carries `registry_version
 | `TIR-22` | tir | error | Reference, type or control-flow rule is not satisfied | TIR validator |
 | `TIR-23` | tir | error | Hash digest record is invalid | TIR pipeline (digest record check) |
 | `TIR-CBOR-01` | tir | error | Deterministic CBOR encoding or decoding defect | TIR pipeline (CBOR codec) |
+| `TIR-CHANGE-CLASS-01` | tir | error | Two TIR documents of the same module_id differ in a layout, export or signature change class | verifier (module load-time change-class check) |
 | `TIR-HASH-01` | tir | error | Computed digest does not match the expected digest record | TIR pipeline (hash record check) |
 | `TYP-ARITY-MISMATCH` | type | error | Type or call arity does not match the declaration | type checker |
 | `TYP-ARRAY-SIZE` | type | error | Array size is not a valid constant | type checker |
@@ -418,7 +419,7 @@ Source: [DR-LDS-D12](../../docs/decisions/DR-LDS-D12.md).
 | Conformance test ID | Schema element |
 |---|---|
 | `DIAG-SCHEMA-01` | Every diagnostic validates against schema `1.2` and every diagnostics document carries `schema_version` (§1, §1.5, §1.6, §4) |
-| `DIAG-REG-01` | Every `code` is a member of `registry.json` (120 codes, §2); an unregistered code is rejected |
+| `DIAG-REG-01` | Every `code` is a member of `registry.json` (121 codes, §2); an unregistered code is rejected |
 | `DIAG-ENUM-01` | `severity` and `category` are the closed enumerations of §1.1 (13 categories) |
 | `DIAG-REMED-01` | `remediation` uses `{span, replacement, applicability}` with the four grades of §1.2; only `MachineApplicable` is auto-applied |
 | `DIAG-SNAP-01` | Golden snapshots keyed by stable `code` match across repeated runs (§6.1) |
@@ -439,9 +440,11 @@ forms map to the category code of the check that rejects them.
 
 ### 3.6 TIR diagnostic codes (THEMIS-TIR-SCHEMA-001)
 
-The eight `tir` codes of §2 carry the diagnostics of the TIR pipeline, the TIR
+The eight TIR-pipeline codes of §2 (TIR-18 to TIR-23, TIR-CBOR-01 and TIR-HASH-01)
+carry the diagnostics of the TIR pipeline, the TIR
 validator and the verifier schema check. Source:
-[THEMIS-TIR-SCHEMA-001](../tir/themis-tir-schema.md).
+[THEMIS-TIR-SCHEMA-001](../tir/themis-tir-schema.md). The ninth `tir` code,
+`TIR-CHANGE-CLASS-01`, is mapped in §3.9.
 
 | Code | TIR rule | TIR schema evidence |
 |---|---|---|
@@ -510,13 +513,45 @@ mapped in §3.7 and [spec/grammar/diagnostics.md §3](../grammar/diagnostics.md)
 `SYN-MISSING-AUDIT-MARKER`, `SYN-INVALID-CAPABILITY-RIGHT`, `SYN-DUPLICATE-RIGHT`,
 `SYN-INVALID-PANIC-CLASS`, `SYN-PROPAGATE-MISPLACED` and `SYN-UNWIND-MISPLACED`.
 
+### 3.9 Module load-time change-class code (DR-ARCH-D13)
+
+Source: [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md) conformance ID `LOAD-05`
+("body-only versus layout, export and signature change is rejected by the verifier
+with a stable error code") and [spec/stdlib/themis-stdlib.md §1.5](../stdlib/themis-stdlib.md)
+("a body-only change is reloadable in place; a layout, export or signature change
+MUST be rejected with a stable error code by the verifier rather than hot-reloaded
+in place").
+
+| Code | Rule | Evidence |
+|---|---|---|
+| `TIR-CHANGE-CLASS-01` | Two TIR documents of the same `module_id` differ in a layout, export or signature change class; a body-only change is allowed and is not rejected. | [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md) `LOAD-05`; [spec/stdlib/themis-stdlib.md §1.5](../stdlib/themis-stdlib.md); registry version `0.0.5` |
+
+Template message in the TCTL form of §1.4: the verifier emits this code with
+`actual` naming the differing change class (`layout`, `export` or `signature`) and
+the `expected` list naming the class that the loaded generation holds.
+
+Remediation: a layout, export or signature change is a new module generation, not
+a source edit; a diagnostic with this code carries `remediation: null` when no fix
+slot exists and at most `Unspecified` when a fix slot is recorded. It is never
+`MachineApplicable`: the agent repair loop MUST NOT rewrite a signature, export
+table or layout automatically.
+
+Naming choice of registry version `0.0.5`: the code is placed in the existing
+`category` member `tir` (the closed 13-member enumeration does not grow) because
+the rule compares two TIR documents and the verifier already emits `tir` registry
+codes (`TIR-18`, `TIR-21`, `TIR-22`, `compiler/crates/verify/src/verify.rs`); no
+`VER-` prefix exists in the registry, so the code follows the named TIR sub-family
+form of `TIR-CBOR-01` and `TIR-HASH-01`. Rejected alternative: a new `VER-`
+family or a new category member, which would add a 14th category member against
+the closed enumeration of §1.1.
+
 ## 4. Diagnostics documents and fixtures
 
 Every diagnostics document MUST carry `schema_version` `1.2` in its JSON: a
 diagnostic envelope, a runtime-check record (§5) and a golden snapshot (§6.1). A
 document without `schema_version` or with another value is rejected
 (`DIAG-SCHEMA-01`). The registry file [`registry.json`](registry.json) carries
-`registry_version` `0.0.4` and `schema_version` `1.2`.
+`registry_version` `0.0.5` and `schema_version` `1.2`.
 
 The fixtures under `spec/diagnostics/fixtures/` are normative examples. Each file
 parses as JSON and validates by hand against the section named below; the files
@@ -915,7 +950,7 @@ internal field that the target can express
 | Conformance test ID | Fixed by this artifact |
 |---|---|
 | `DIAG-SCHEMA-01` | `schema_version` `1.2` required in every diagnostics document (fields table, §1.5, §1.6, §4) |
-| `DIAG-REG-01` | Every `code` is a row of `registry.json`: 120 codes (§2) |
+| `DIAG-REG-01` | Every `code` is a row of `registry.json`: 121 codes (§2) |
 | `DIAG-ENUM-01` | Closed `severity` and `category` enumerations of §1.1 (13 categories) |
 | `DIAG-REMED-01` | Remediation shape and four grades of §1.2; only `MachineApplicable` auto-applied |
 | `DIAG-TEXT-01` | Rendered formula of §1.4 |
@@ -931,3 +966,4 @@ internal field that the target can express
 | 0.0.2 | 30 December 2026 | Schema version 1.1 (MINOR additive from 1.0): mandatory `subject` key of type string or null, `category` gains `tir`, and the rendered formula of §1.4 is fixed. Registry version 0.0.2 adds the `tir` category and eight codes (TIR-18, TIR-19, TIR-20, TIR-21, TIR-22, TIR-23, TIR-CBOR-01, TIR-HASH-01), 60 codes in total (syntax 19, type 20, coherence 3, budget 5, monomorphization 5, tir 8), sorted by code. Adds the runtime-check diagnostic record shape (§5), the golden snapshot scheme, the lossless LSP 3.17 and SARIF 2.1.0 adapter mapping and round-trip rule (§6) and the fixtures under `spec/diagnostics/fixtures/` (§4). | THEMIS-DIAG-REG-001 |
 | 0.0.3 | 31 December 2026 | Additive registry change for grammar v1.1 part 1 (release set 0.0.37): adds 13 `syntax` codes (SYN-AMBIGUOUS-LIFETIME, SYN-CANCEL-TOKEN-UNDECLARED, SYN-CHILD-HANDLE-ESCAPE, SYN-LIFETIME-UNDECLARED, SYN-LOW-LEVEL-MISPLACED, SYN-MISSING-ALLOCATOR, SYN-MISSING-LIFETIME-PARAM, SYN-MISSING-SCOPE-JOIN, SYN-MISSING-SCOPE-POLICY, SYN-MISSING-SCOPE-TIMEOUT, SYN-REGION-HANDLE-OUT-OF-SCOPE, SYN-SCOPE-TIMEOUT-INVALID, SYN-TASK-OUTSIDE-SCOPE), 73 codes in total (syntax 32, type 20, coherence 3, budget 5, monomorphization 5, tir 8), sorted by code; adds §3.7 conformance-ID map; schema_version stays `1.1`, no existing code changed. | THEMIS-DIAG-REG-001 |
 | 0.0.4 | 31 December 2026 | Schema version 1.2 (MINOR additive from 1.1): the closed `category` enumeration gains `ownership`, `borrow`, `region`, `scope`, `effect`, `capability` and `error` (six to 13 members; option A recorded in §1.6, option B mapping to `type` rejected). Registry version 0.0.4 adds 47 codes: 9 `syntax` codes for grammar v1.1 part 2 (SYN-UNKNOWN-EFFECT, SYN-DUPLICATE-EFFECT, SYN-INVALID-CAPABILITY-CLASS, SYN-MISSING-AUDIT-MARKER, SYN-INVALID-CAPABILITY-RIGHT, SYN-DUPLICATE-RIGHT, SYN-INVALID-PANIC-CLASS, SYN-PROPAGATE-MISPLACED, SYN-UNWIND-MISPLACED) and 38 semantic Stage B codes (ownership 5, borrow 4, region 4, scope 4, effect 3, capability 6, error 12), 120 codes in total (syntax 41, type 20, coherence 3, budget 5, monomorphization 5, tir 8, ownership 5, borrow 4, region 4, scope 4, effect 3, capability 6, error 12), sorted by code; adds §3.8 Stage B code map with VGATE-03 and VGATE-04; fixtures moved to schema 1.2 (`diagnostic-1.2.json`, `remediation-grades.json`, `runtime-check-record.json`); no existing code changed. | THEMIS-DIAG-REG-001 |
+| 0.0.5 | 31 December 2026 | Additive registry change for the `LOAD-05` change-class rule of DR-ARCH-D13 (release set 0.0.50): adds one `tir` code, `TIR-CHANGE-CLASS-01` (two TIR documents of the same `module_id` differ in a layout, export or signature change class; a body-only change is allowed; emitted by the verifier module load-time change-class check; remediation never `MachineApplicable`), 121 codes in total (syntax 41, type 20, coherence 3, budget 5, monomorphization 5, tir 9, ownership 5, borrow 4, region 4, scope 4, effect 3, capability 6, error 12), sorted by code; adds §3.9 code map; schema_version stays `1.2` and the 13-member `category` enumeration is unchanged; no existing code changed. Naming choice: category `tir` rather than a new `VER-` family or a new category member because the verifier already emits `tir` registry codes (`TIR-18`, `TIR-21`, `TIR-22`) and no `VER-` prefix exists in the registry. | THEMIS-DIAG-REG-001 |

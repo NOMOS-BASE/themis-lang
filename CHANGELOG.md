@@ -25,6 +25,16 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.50] - 2026-12-31
+
+Additive registry change to the diagnostics schema and code registry for the `LOAD-05` module load-time change-class rule of DR-ARCH-D13, with the release set moved to 0.0.50 (PATCH, compatible).
+
+- `spec/diagnostics/registry.json` (registry version 0.0.5, `schema_version` 1.2 unchanged): adds the single `tir` code `TIR-CHANGE-CLASS-01`, 121 codes across the same 13 categories (syntax 41, type 20, coherence 3, budget 5, monomorphization 5, tir 9, ownership 5, borrow 4, region 4, scope 4, effect 3, capability 6, error 12), sorted by code; no existing code, category member or meaning changed.
+- `spec/diagnostics/themis-diagnostics-registry.md` (THEMIS-DIAG-REG-001, version 0.0.5): §2 table row and counts for `TIR-CHANGE-CLASS-01` (two TIR documents of the same `module_id` differ in a layout, export or signature change class; a body-only change is allowed; emitted by the verifier module load-time change-class check; remediation is never `MachineApplicable`), new §3.9 code map traced to DR-ARCH-D13 `LOAD-05` and `spec/stdlib/themis-stdlib.md` §1.5, §3.6 and §1/§2/§4/§6.5 count references, and revision history row 0.0.5. Naming choice: category `tir` with a `TIR-<AREA>-01` name instead of a new `VER-` family because the verifier already emits `tir` registry codes (`TIR-18`, `TIR-21`, `TIR-22`) and no `VER-` prefix exists in the registry.
+- `spec/documentation-index.md`: the §1.1 diagnostics row records artifact version 0.0.5, registry version 0.0.5, 121 codes with the tir 9 breakdown and the new code; the `spec/diagnostics/` entry in §1.2 records the same; §10 and §11 updated. No decision row, decision value or status changed (77 DECIDED and 1 OPEN, O-15).
+- The diagnostics schema and registry references in `README.md`, `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md` record registry version 0.0.5 and 121 codes.
+- Updated the version header, the release-set line, the section 1 inventory versions, the three public pages and `README.md` to 0.0.50; aligned the headers of the six specification documents to 0.0.50. No implementation change: the verifier change-class rule lands in a separate card; `docs/decisions/` and `docs/plan/build-plan.md` unchanged.
+
 ## [0.0.49] - 2026-12-31
 
 Minor bump of the Apple ARM64 ABI profile and execution model companion artifact THEMIS-ABI-001 from version 0.0.2 to 0.1.0, adding the eight host runtime symbols required by the V1 standard library to the closed host runtime symbol set (the specification set moves to 0.0.49, PATCH, compatible).
