@@ -71,42 +71,42 @@
       "entry_id": "TCB-LLVM-LOWER",
       "component": "themis-llvm",
       "component_kind": "llvm_lowering",
-      "version": "unimplemented",
+      "version": "0.0.1",
       "content_hash": {
-        "canonicalization_version": "file-bytes",
+        "canonicalization_version": "source-files-sorted",
         "hash_algorithm": "sha-256",
-        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b"
+        "digest": "3c9d3484a0c2028f0efa7d401a6dc98d149096d35f87f8c913fd4a3eae11acf8"
       },
       "role": "TIR to LLVM IR lowering",
-      "justification": "Planned under WP-11; TIR-to-LLVM lowering is an explicit TCB member in every profile and cannot be discharged by TIR-level evidence (D-05). Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
+      "justification": "TIR-to-LLVM lowering is an explicit TCB member in every profile and cannot be discharged by TIR-level evidence (D-05). themis-llvm 0.0.1 is implemented in compiler/crates/llvm and lowers canonical TIR 0.0.7 to LLVM IR. content_hash is the sha-256 digest of the component source snapshot (the sorted repository-relative paths and bytes of compiler/crates/llvm/src/**/*.rs, each path NUL bytes NUL) at themis-llvm 0.0.1. No declared preservation mechanism covers the lowering, so coverage stays uncovered and acceptance follows the profile rule.",
       "coverage": "uncovered",
       "acceptance": {
         "state": "explicitly_accepted",
-        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
+        "justification": "themis-llvm 0.0.1 lowering accepted per profile rule: the shipped themis-llvm 0.0.1 lowering is a required D-05 TCB member in every profile; it is not validated by a declared preservation mechanism and cannot be discharged by TIR-level evidence, so the profile explicitly accepts it with this justification. Independent approval record PROC-APPROVAL-WP13-C4-LLVM is the profile approval reference for this entry.",
         "independent_approval": true,
-        "approver_role": "independent-reviewer (pending assignment)",
-        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4"
+        "approver_role": "independent-reviewer",
+        "approval_record_ref": "PROC-APPROVAL-WP13-C4-LLVM"
       }
     },
     {
       "entry_id": "TCB-LLVM-PASSES",
       "component": "llvm-enabled-passes",
       "component_kind": "llvm_pass",
-      "version": "unimplemented",
+      "version": "0.0.1",
       "content_hash": {
-        "canonicalization_version": "file-bytes",
+        "canonicalization_version": "source-files-sorted",
         "hash_algorithm": "sha-256",
-        "digest": "d26532aa09e895489e581be57293cf3fc138f7249d561b7dbaaa2518693ae77b"
+        "digest": "3c9d3484a0c2028f0efa7d401a6dc98d149096d35f87f8c913fd4a3eae11acf8"
       },
       "role": "LLVM passes enabled for the build; baseline -O0 enables an empty optimization pass set",
-      "justification": "Planned under WP-11; every enabled LLVM pass is listed in the TCB manifest (D-05), and the list is frozen with the pinned LLVM toolchain. Component not implemented at this revision; content_hash binds the normative preservation artifact spec/preservation/themis-preservation-and-tcb.md as a placeholder until implementation.",
+      "justification": "Every LLVM pass enabled for a build is listed in the TCB manifest (D-05) and the list is frozen with the pinned LLVM toolchain (TCB-LLVM-TOOLCHAIN, ASM-LLVM-PIN). At themis-llvm 0.0.1 the enabled pass set is empty: the build driver invokes the pinned clang with -O0 only (compiler/crates/llvm/src/build.rs) and enables no LLVM optimization pass. content_hash is the sha-256 digest of the themis-llvm 0.0.1 source snapshot (the sorted repository-relative paths and bytes of compiler/crates/llvm/src/**/*.rs, each path NUL bytes NUL), which fixes the pass configuration. No declared preservation mechanism covers the enabled pass list, so coverage stays uncovered and acceptance follows the profile rule.",
       "coverage": "uncovered",
       "acceptance": {
         "state": "explicitly_accepted",
-        "justification": "Profile shape entry for a required D-06 base or compiler component that is not implemented at this revision; explicitly accepted with justification pending implementation. Independent approval record is pending at this revision; approver role and record reference are placeholders for the profile shape demonstration.",
+        "justification": "LLVM pass configuration accepted per profile rule: the shipped themis-llvm 0.0.1 pass configuration (empty -O0 optimization pass set, frozen with the pinned LLVM toolchain) is a required D-05 TCB member in every profile; it is not validated by a declared preservation mechanism, so the profile explicitly accepts it with this justification. Independent approval record PROC-APPROVAL-WP13-C4-LLVM is the profile approval reference for this entry.",
         "independent_approval": true,
-        "approver_role": "independent-reviewer (pending assignment)",
-        "approval_record_ref": "PROC-APPROVAL-PENDING-WP13-C4"
+        "approver_role": "independent-reviewer",
+        "approval_record_ref": "PROC-APPROVAL-WP13-C4-LLVM"
       }
     },
     {
@@ -323,10 +323,10 @@
       "content_hash": {
         "canonicalization_version": "source-files-sorted",
         "hash_algorithm": "sha-256",
-        "digest": "a09ac314e27314e22b1fc09dde3980fa35517863d1fe7028c5d15f5c1961b840"
+        "digest": "fa72a89a0d8e2fda55eec6b227dc8ba1a383d28adb4191885d75f65368f6a2fb"
       },
       "role": "critical TIR-to-TIR pass: constant folding (add, sub, mul, eq, lt without overflow folding) and dead const/let instruction elimination on canonical TIR 0.0.7 in DB-0.1",
-      "justification": "Validated, not a trusted TCB member for DB-0.1 inputs: preservation contract PRES-CONTRACT-TIR-OPT-01 (docs/design/preservation-report-tir-opt-contract.json) with differential-execution evidence PRES-RUN-TIR-OPT-FROZEN-001 (49 corpus documents, 5 executable, defect_count 0, run record digest 45bb337b92a13f6f29870753397a430738d55b777a480317efdc731da02ed0f2) and PRES-RUN-TIR-OPT-FUZZ-2000-S1 (2000 generated DB-0.1 programs, defect_count 0, run record digest 7af78f0f4182f4e87e8d1ba2135910badd7b68df2a997d2973cf40160a729241). Functions outside DB-0.1 are left untouched; the pass still appears here with coverage validated so the TCB manifest records its presence and evidence.",
+      "justification": "Validated, not a trusted TCB member for DB-0.1 inputs: preservation contract PRES-CONTRACT-TIR-OPT-01 (docs/design/preservation-report-tir-opt-contract.json) with differential-execution evidence PRES-RUN-TIR-OPT-FROZEN-001 (49 corpus documents, 5 executable, defect_count 0, run record digest 67e20de033571cf08748f8b62ed3da38f5885a21b51a60eed14bb5c7a1055def) and PRES-RUN-TIR-OPT-FUZZ-2000-S1 (2000 generated DB-0.1 programs, defect_count 0, run record digest bdb77f0ca326a5040d488edd81ee2e0f62f4e53e93dc7bd4f99e8601bc71205a). Functions outside DB-0.1 are left untouched; the pass still appears here with coverage validated so the TCB manifest records its presence and evidence.",
       "coverage": "validated",
       "acceptance": {
         "state": "validated"
@@ -511,6 +511,6 @@
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
     "hash_algorithm": "sha-256",
-    "digest": "983fbaa6f6447a6066175c3d770eb155a90b1313227f7b0f1f4adfd487b4a163"
+    "digest": "dc753bb0b27345e9ba96a75295178a27bb07ecb31401e7515a3c5d61a7ed70dd"
   }
 }
