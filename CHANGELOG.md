@@ -25,6 +25,34 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.69] - 2027-01-01
+
+Recorded revision 1 of DR-ASR-D15 with the E14 V1 mutation campaign results and the calibrated per-profile per-domain mutation thresholds, and republished the promotion policy companion artifact THEMIS-POLICY-001 at version 0.0.2 with the calibrated staging and production thresholds. The release set moves to 0.0.69 (PATCH, compatible); the decision register still counts 79 rows, 79 DECIDED and 0 OPEN.
+
+### Changed
+
+- `docs/decisions/DR-ASR-D15.md` (document version 0.0.2, revision 1): revision row plus Annex A records the E14 V1 mutation campaign (report `docs/design/mutation-campaign-report.json`, measured revision `717f642e07ff569a8488a44023dbc24589833b03`, seed `seed=20270101-e14-v1`, operator set `ops-assurance-v1` version `1.0`, 52 mutants generated / 37 killed / 15 survived / 0 equivalent, per-class scores 11/13, 13/17 and 13/22, duration 170593 ms, declared equivalent-mutant policy with zero exclusions) and the calibrated per-profile per-domain thresholds: development does not require mutation evidence; staging and production declare `verifier_rules` 21/25 (0.84), `tctl_validator_rules` 19/25 (0.76) and `claim_mapping_rules` 59/100 (0.59), each strictly above the application-code baseline 1/2 (0.50), with `threshold_reference` `dr-asr-d15-rev1-e14-v1`; the placeholder reference `e14-campaign-pending-uncalibrated` is retired. The threshold policy, operator-set requirement, equivalent-mutant policy, score formula, `tested`-only rule, V1 mutation scope, revisit condition and status DECIDED are unchanged.
+- `spec/policy/themis-promotion-policy.md` (THEMIS-POLICY-001, version 0.0.2): the `POL-MUTATION` default table (§5.1) and floor (§5.4), `POL-VR-12`, negative conditions `N21` (the retired placeholder reference) and `N22` (a gated class threshold at or below the baseline 1/2 or below the calibrated value), §14.2 design decision 15, §15.2 limitation, §15.3 out-of-scope list and §12 example rows are updated; the staging and production fixtures carry the calibrated `mutation_thresholds` with recomputed `policy_record_hash` and policy signature digest.
+- `spec/policy/fixtures/policy.staging.json` and `spec/policy/fixtures/policy.production.json`: calibrated thresholds and `threshold_reference` `dr-asr-d15-rev1-e14-v1`; `policy_record_hash` recomputed (`1918772a1085a01b6773422bc7ecd84f1927aad4e0ec4d35d56db76d5b5af59d` for staging and `0bec157abfd87e3dad00532ae7c7e9faf2f1e193dea9a8879ca688ba17db2725` for production) and the policy signature placeholder and signed input digest updated with the recomputed hash.
+- `spec/policy/check-policy.py`: validates each gated class threshold at or above the calibrated value and strictly above the application-code baseline 1/2, rejects the pending placeholder reference and adds probes N30 to N33 (34/34 probes pass).
+- `spec/documentation-index.md` (THEMIS-INDEX-001, version 0.0.69): the §1.1 and §1.2 THEMIS-POLICY-001 rows record version 0.0.2, the calibrated thresholds and `N01` to `N22`; §10 and the §11 revision history record 0.0.69; the version header, release-set line and §1 inventory are aligned to 0.0.69.
+- Release set 0.0.69: the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.69.
+- `README.md`, `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md`: aligned to release set 0.0.69 and record THEMIS-POLICY-001 at version 0.0.2 with the calibrated mutation thresholds.
+- `spec/evidence/themis-evidence-package.md` and `spec/evidence/themis-evidence-package.schema.json` (THEMIS-EVIDENCE-001, version 0.0.1): unchanged; the mutation record schema already declares `mutation_operator_set` (operator set id, version, operators) and `equivalent_mutant_policy` (triage rule, exclusions), so no evidence schema field or revision row changed.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.69 |
+| Date | 2027-01-01 |
+| Change class | PATCH (compatible; THEMIS-POLICY-001 is a PATCH 0.0.1 to 0.0.2 of the artifact text and fixtures, record schema version 1.0 unchanged) |
+| Approval | maintainer |
+
+- Incompatible changes: none. No record kind, field, schema version, rule ID, truth-table case or decision value changed.
+- Affected specification documents: `docs/decisions/DR-ASR-D15.md` (document version 0.0.2), `spec/policy/themis-promotion-policy.md` (THEMIS-POLICY-001, version 0.0.2), `spec/policy/fixtures/policy.staging.json`, `spec/policy/fixtures/policy.production.json`, `spec/policy/check-policy.py`, `spec/documentation-index.md` (THEMIS-INDEX-001), and the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.69.
+- Removed or deprecated elements: the `threshold_reference` placeholder `e14-campaign-pending-uncalibrated` is retired.
+
 ## [0.0.68] - 2026-12-31
 
 Republished the Apple ARM64 ABI profile and execution model companion artifact THEMIS-ABI-001 at version 0.4.1 under `spec/abi/` (PATCH correction, compatible, ABI profile version 0.0.1 unchanged) to correct the TIR schema version the artifact records as consumed: the artifact pinned TIR schema version 0.0.7 while the published TIR schema is 0.0.8 and [THEMIS-TIR-SCHEMA-001 §1.1](spec/tir/themis-tir-schema.md) requires `tir_schema_version` `"0.0.8"` and rejects every earlier version tuple (TIR-21), so the pin and the literals the artifact bound to it were unimplementable; the release set moves to 0.0.68, PATCH, compatible; the decision register still counts 79 rows, 79 DECIDED and 0 OPEN.

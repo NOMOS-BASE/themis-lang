@@ -1,6 +1,6 @@
 # Themis Lang
 
-**Release set:** 0.0.68
+**Release set:** 0.0.69
 **Updated:** 1 January 2027
 
 Themis Lang is an agent-native programming language and software assurance system. AI agents write source in Agent-Native Source (ANS); a compiler lowers it to versioned canonical TIR (Themis Intermediate Representation); an independent verifier establishes bounded assurance claims; and an independent policy engine controls promotion.

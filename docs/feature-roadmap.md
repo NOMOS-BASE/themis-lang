@@ -1,6 +1,6 @@
 # Themis Lang Feature Roadmap
 
-**Release set:** 0.0.68
+**Release set:** 0.0.69
 **Updated:** 1 January 2027
 
 This page describes the capabilities of Themis Lang in plain language and names the specification or decision record that states each one. It is non-normative. Where this page and a normative specification differ, the specification governs ([Documentation Index](../spec/documentation-index.md) §0 and §5).

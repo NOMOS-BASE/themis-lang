@@ -59,6 +59,17 @@ TRANSLATOR_KINDS = [
     "themis.review_decision.v1",
 ]
 V1_MUTATION_CLASSES = ["verifier_rules", "tctl_validator_rules", "claim_mapping_rules"]
+# Calibrated per-domain mutation thresholds of DR-ASR-D15 revision 1 (Annex A) and
+# the application-code baseline of the E14 campaign. A staging or production gated
+# class threshold must be strictly above the baseline and at or above its calibrated
+# value; the pending-campaign placeholder reference is rejected.
+MUTATION_CALIBRATED = {
+    "verifier_rules": (21, 25),
+    "tctl_validator_rules": (19, 25),
+    "claim_mapping_rules": (59, 100),
+}
+APPLICATION_CODE_BASELINE = (1, 2)
+PENDING_MUTATION_REFERENCE = "e14-campaign-pending-uncalibrated"
 
 # Default V1 rule set of section 5.1: rule_id -> (requirement, subject, min_status)
 DEFAULT_RULES = {
@@ -187,6 +198,10 @@ def _fraction(score):
     return score["numerator"] / score["denominator"]
 
 
+def _ratio(pair):
+    return pair[0] / pair[1]
+
+
 def _rule_floor(rule, profile, policy):
     """Return a weakening message for a default rule, or None."""
     rid = rule["rule_id"]
@@ -235,13 +250,22 @@ def _rule_floor(rule, profile, policy):
                 return f"missing threshold for {klass}"
             if not entry.get("threshold_reference"):
                 return f"missing threshold_reference for {klass}"
+            if entry["threshold_reference"] == PENDING_MUTATION_REFERENCE:
+                return f"pending-campaign threshold_reference for {klass}"
             score = entry["minimum_score"]
             if score["denominator"] < 1 or score["numerator"] < 0 or score["numerator"] > score["denominator"]:
                 return f"invalid minimum_score for {klass}"
+            got = score["numerator"] / score["denominator"]
+            if got <= _ratio(APPLICATION_CODE_BASELINE):
+                return f"threshold for {klass} not strictly above the application-code baseline"
+            if got < _ratio(MUTATION_CALIBRATED[klass]):
+                return f"threshold for {klass} below the calibrated value"
         if "application_code" in thresholds:
             app = thresholds["application_code"]
             if not app.get("threshold_reference"):
                 return "missing threshold_reference for application_code"
+            if app["threshold_reference"] == PENDING_MUTATION_REFERENCE:
+                return "pending-campaign threshold_reference for application_code"
             for klass in V1_MUTATION_CLASSES:
                 if _fraction(app["minimum_score"]) >= _fraction(thresholds[klass]["minimum_score"]):
                     return "application_code threshold not strictly lower"
@@ -589,10 +613,34 @@ def main():
     # N05 application_code threshold equal to verifier threshold
     def n05(p):
         params = find_rule(p, "POL-MUTATION")["parameters"]
-        params["mutation_thresholds"]["application_code"] = {"minimum_score": {"numerator": 9, "denominator": 10},
+        params["mutation_thresholds"]["application_code"] = {"minimum_score": {"numerator": 21, "denominator": 25},
                                                             "threshold_reference": "app-threshold"}
     expect_code("N05 application_code threshold equal to verifier threshold", n05, "POL-E-WEAKEN",
                 base="policy.staging.json")
+    # N30 gated class threshold_reference still the pending-campaign placeholder
+    def n30(p):
+        params = find_rule(p, "POL-MUTATION")["parameters"]
+        params["mutation_thresholds"]["verifier_rules"]["threshold_reference"] = PENDING_MUTATION_REFERENCE
+    expect_code("N30 pending-campaign placeholder threshold_reference", n30, "POL-E-WEAKEN",
+                base="policy.staging.json")
+    # N31 gated class threshold at the application-code baseline
+    def n31(p):
+        params = find_rule(p, "POL-MUTATION")["parameters"]
+        params["mutation_thresholds"]["verifier_rules"]["minimum_score"] = {"numerator": 1, "denominator": 2}
+    expect_code("N31 gated threshold at application-code baseline", n31, "POL-E-WEAKEN",
+                base="policy.staging.json")
+    # N32 gated class threshold below the calibrated campaign value
+    def n32(p):
+        params = find_rule(p, "POL-MUTATION")["parameters"]
+        params["mutation_thresholds"]["claim_mapping_rules"]["minimum_score"] = {"numerator": 11, "denominator": 20}
+    expect_code("N32 gated threshold below calibrated value", n32, "POL-E-WEAKEN",
+                base="policy.production.json")
+    # N33 one gated class threshold omitted
+    def n33(p):
+        params = find_rule(p, "POL-MUTATION")["parameters"]
+        params["mutation_thresholds"].pop("tctl_validator_rules")
+    expect_code("N33 missing gated class threshold", n33, "POL-E-WEAKEN",
+                base="policy.production.json")
     # N06 failure_count_max 1
     expect_code("N06 failure_count_max 1",
                 lambda p: find_rule(p, "POL-TESTS-PASS")["parameters"].update({"failure_count_max": 1}),

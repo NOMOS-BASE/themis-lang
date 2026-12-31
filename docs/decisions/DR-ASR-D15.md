@@ -7,6 +7,7 @@ Owning specification: THEMIS-ASSURANCE-SPEC-001 §8, §15, §17.1, §17.2, §20 
 Status: DECIDED
 Gate: GATE-E
 Date: 2026-12-29
+Revision: 1 (document version 0.0.2, 1 January 2027; revision 0 is document version 0.0.1)
 Approver: maintainer
 Revisit condition: Reopen if the E14 mutation campaign shows that the calibrated per-profile and per-domain thresholds cannot be met by a correct implementation of the V1 target classes, if the operator set cannot be declared per language of the V1 target classes, if the equivalent-mutant policy proves untriable at the measured triage cost, if a mutation score is recorded as proof or as `proven_static`, or if the campaign cost and runtime justify a wider mutation scope beyond V1.
 ```
@@ -14,6 +15,14 @@ Revisit condition: Reopen if the E14 mutation campaign shows that the calibrated
 ## Decision
 
 Status change: OPEN -> DECIDED.
+
+Revision 1 (document version 0.0.2) applies the revisit condition to the campaign data:
+the E14 V1 mutation campaign results at the measured revision and the calibrated
+per-profile per-domain thresholds are recorded in Annex A. The decision values are
+unchanged: no single global threshold, the per-profile requirement, the
+strictly-higher-than-application-code relation, the declared operator set and
+equivalent-mutant policy, the score formula, the `tested`-only rule and the V1 scope
+are the same as revision 0. Status stays DECIDED.
 
 - **No single global threshold.** The specification fixes no universal numeric mutation-score threshold. Each policy records per-profile and per-domain thresholds in its `mutation_thresholds` map, keyed by the mutation target class and declared per assurance profile; a threshold is a property of a profile and a target class, not a constant of the specification.
 - **Per-profile requirement.** The `development` profile does not require mutation evidence. The `staging` and `production` profiles require a declared threshold for each mutation-gated domain in the policy; a staging or production policy with a missing or empty `mutation_thresholds` entry for a gated domain fails closed. This restates §17.2 with the values governed by this decision.
@@ -91,8 +100,109 @@ Static analysis plus a test observation, stated with scope and assumptions. This
 
 ## Blocked acceptance criteria
 
-None of the acceptance criteria of [THEMIS-LANG-LDS-001 §20](../../spec/language/themis-language-design-spec.md) or [THEMIS-ARCH-LANG-001 §20](../../spec/architecture/themis-architecture-spec.md) is blocked by D-15. The decision unblocks the Stage E exit criterion on the mutation threshold and conformance criterion 11 of [THEMIS-ASSURANCE-SPEC-001 §20](../../spec/assurance/themis-assurance-spec.md) for the mutation suite scope, and AC-03 remains subject to the published metrics. The `MUT-*` fixtures and the E14 calibration campaign remain to be run before the calibrated thresholds are recorded in a policy.
+None of the acceptance criteria of [THEMIS-LANG-LDS-001 §20](../../spec/language/themis-language-design-spec.md) or [THEMIS-ARCH-LANG-001 §20](../../spec/architecture/themis-architecture-spec.md) is blocked by D-15. The decision unblocks the Stage E exit criterion on the mutation threshold and conformance criterion 11 of [THEMIS-ASSURANCE-SPEC-001 §20](../../spec/assurance/themis-assurance-spec.md) for the mutation suite scope, and AC-03 remains subject to the published metrics. Revision 1 records the E14 campaign results and the calibrated thresholds, so a staging or production policy threshold is now derived from campaign data; the `MUT-*` conformance fixtures remain to be run over the published schemas.
 
 ## Owner approval
 
 Approved by the approver role `maintainer`. The approver is not the author of this record. The project owner keeps the override and still decides any change to a DECIDED value.
+
+## Revision history
+
+| Version | Date | Change | Authority |
+|---|---|---|---|
+| 0.0.1 | 29 December 2026 | Initial record (revision 0): closes O-8 with the per-profile and per-domain mutation threshold decision: no single global threshold; development does not require mutation evidence; staging and production declare a `mutation_thresholds` entry per gated V1 class and fail closed when missing or empty; the verifier-rule, TCTL-validator and claim-mapping thresholds strictly higher than any application-code threshold; the declared operator set and equivalent-mutant policy; the score formula; `tested` evidence only; the V1 mutation scope (verifier rules, TCTL validator rules, translator claim-mapping rules) and the revisit condition. | DR-ASR-D15 |
+| 0.0.2 | 1 January 2027 | Revision 1: records the E14 V1 mutation campaign results at measured revision `717f642e07ff569a8488a44023dbc24589833b03` (52 mutants generated, 37 killed, 15 survived, 0 equivalent; scores 11/13, 13/17 and 13/22 per class; 170593 ms; operator set `ops-assurance-v1` version `1.0`; declared equivalent-mutant policy with zero exclusions) and the calibrated per-profile per-domain thresholds (development: not required; staging and production: `verifier_rules` 21/25, `tctl_validator_rules` 19/25, `claim_mapping_rules` 59/100, each strictly above the application-code baseline 1/2, `threshold_reference` `dr-asr-d15-rev1-e14-v1`). The threshold policy, operator-set requirement, equivalent-mutant policy, `tested`-only rule, V1 scope and status DECIDED are unchanged. Annex A. | DR-ASR-D15 |
+
+## Annex A — Revision 1 (document version 0.0.2): E14 mutation campaign results and calibrated thresholds
+
+This annex is part of revision 1 of the record. It records the campaign results the
+thresholds are calibrated from, the calibrated values per assurance profile and per
+domain, and what changes and what does not.
+
+### A.1 Campaign results at the measured revision
+
+Campaign `campaign:E14:V1` (producer `tool.themis.mutate` 0.1.0) ran on measured
+revision `717f642e07ff569a8488a44023dbc24589833b03` with seed `seed=20270101-e14-v1`
+and sampling mode `exhaustive-over-declared-sites`, over the three V1 target classes.
+The report is [docs/design/mutation-campaign-report.json](../design/mutation-campaign-report.json)
+(record kind `themis.evidence_record.v1`, evidence type `mutation_test_report`, status
+`tested`; file SHA-256 `a24a43920d323a3f47b5f6ed028d2d38a894c14f8b6a095f9c5b6d81d6c85a58`).
+
+Operator set `ops-assurance-v1` version `1.0`: five default operators and one
+non-default operator with a recorded rationale.
+
+| Operator | Default | Definition (short) |
+|---|---|---|
+| `drop-guard` | yes | replace a rule guard condition with the literal false |
+| `invert-condition` | yes | negate or invert a rule condition |
+| `weaken-boundary` | yes | move an integer comparison boundary by one |
+| `swap-verdict-status` | yes | replace a rule verdict or classification literal with another legal value |
+| `drop-finding` | yes | drop a recorded finding entry from the rule output |
+| `swap-mapping-key` | no (rationale recorded in the report) | mutate schema-visible claim-mapping identifiers, keys, prefixes and mapped counts |
+
+Equivalent-mutant policy: one declared triage rule, exclusions `[]`. A mutant is
+classified equivalent only when a recorded per-mutant review proves identical
+observable behaviour for every input under the invariant at the mutated site; every
+excluded equivalent mutant carries a non-empty justification; an unclassified surviving
+mutant counts as survived. Zero mutants were classified equivalent.
+
+| target_class | domain | mutants generated | killed | survived | equivalent | mutation_score | duration_ms |
+|---|---|---|---|---|---|---|---|
+| `verifier_rules` | `verify` | 13 | 11 | 2 | 0 | 11/13 = 0.846 | 17767 |
+| `tctl_validator_rules` | `trans` | 17 | 13 | 4 | 0 | 13/17 = 0.765 | 64286 |
+| `claim_mapping_rules` | `trans` | 22 | 13 | 9 | 0 | 13/22 = 0.591 | 88520 |
+| total | | 52 | 37 | 15 | 0 | 37/52 | 170593 |
+
+### A.2 Calibrated thresholds per assurance profile and per domain
+
+The calibration basis is the measured campaign score per class rounded down to two
+decimals (a conservative floor, so a correct V1 implementation that repeats the campaign
+result meets the threshold).
+
+| assurance_profile | verifier_rules | tctl_validator_rules | claim_mapping_rules | application_code |
+|---|---|---|---|---|
+| `development` | not required | not required | not required | not required |
+| `staging` | 21/25 = 0.84 | 19/25 = 0.76 | 59/100 = 0.59 | baseline 1/2 = 0.50, not gated |
+| `production` | 21/25 = 0.84 | 19/25 = 0.76 | 59/100 = 0.59 | baseline 1/2 = 0.50, not gated |
+
+- Basis per class: `verifier_rules` 11/13 = 0.846154, floor 0.84 = 21/25;
+  `tctl_validator_rules` 13/17 = 0.764706, floor 0.76 = 19/25; `claim_mapping_rules`
+  13/22 = 0.590909, floor 0.59 = 59/100.
+- Application-code baseline 1/2 = 0.50 is the baseline recorded in the campaign
+  `proposed_thresholds`. Application code is not mutation-gated in V1. A staging or
+  production policy MUST declare all three gated class thresholds strictly above 0.50
+  and at or above the calibrated value of the class; any declared application-code
+  threshold MUST be strictly lower than each of the three gated class thresholds.
+- The staging and production calibration is the same numbers: the campaign measured each
+  target class once at the measured revision, and the measured score is a property of
+  the target class and the operator set. A policy may declare a higher (stricter)
+  threshold for any class; a threshold below the calibrated value is rejected.
+- Every gated class threshold carries `threshold_reference`
+  `dr-asr-d15-rev1-e14-v1`, which resolves to this revision and the campaign report.
+  The placeholder reference `e14-campaign-pending-uncalibrated` is retired and rejected.
+- A mutation evidence record cites the declared policy threshold; the `POL-MUTATION`
+  evaluation compares the record `mutation_score` rational against the declared
+  `minimum_score` of the class (THEMIS-POLICY-001 §5.2).
+
+### A.3 What changes and what does not
+
+- Changes: the calibrated threshold values and their `threshold_reference` are recorded
+  here; the staging and production example policies of THEMIS-POLICY-001 carry them
+  (artifact version 0.0.2); the policy floor table and check tool validate them.
+- Does not change: no single global threshold; development does not require mutation
+  evidence; staging and production require a declared threshold per gated class and
+  fail closed when missing or empty; the strictly-higher-than-application-code relation;
+  the declared operator set; the declared equivalent-mutant policy; the score formula;
+  the `tested`-only rule; the V1 mutation scope; status `DECIDED`.
+- The E14 campaign is `tested` evidence only and is not a proof object. The 15 surviving
+  mutants remain open suite-strengthening work and are not equivalent mutants.
+
+### A.4 Revisit condition for the calibrated values
+
+Reopen if a later campaign on the same target classes, operator set and corpus measures
+a lower score for a class than the calibrated value, if the operator set, the target
+classes or the corpus change, if the E14 campaign is re-run at another revision, if a
+policy needs a threshold below the calibrated value, or if the campaign cost or runtime
+justifies a wider mutation scope. A change to a calibrated value is a new revision of
+this record (revision row plus annex), not a new threshold decision; a change to a
+threshold policy rule is a new decision record.

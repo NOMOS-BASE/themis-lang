@@ -5,7 +5,7 @@
   "policy_id": "themis-default-staging",
   "policy_record_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
-    "digest": "8c668589c8e1afb5b424aedf0c533a1415f48cf2feff6585dcaba8166b9dcf5f",
+    "digest": "1918772a1085a01b6773422bc7ecd84f1927aad4e0ec4d35d56db76d5b5af59d",
     "hash_algorithm": "sha-256"
   },
   "policy_version": "1.0.0",
@@ -108,24 +108,24 @@
         "mutation_thresholds": {
           "claim_mapping_rules": {
             "minimum_score": {
-              "denominator": 10,
-              "numerator": 9
+              "denominator": 100,
+              "numerator": 59
             },
-            "threshold_reference": "e14-campaign-pending-uncalibrated"
+            "threshold_reference": "dr-asr-d15-rev1-e14-v1"
           },
           "tctl_validator_rules": {
             "minimum_score": {
-              "denominator": 10,
-              "numerator": 9
+              "denominator": 25,
+              "numerator": 19
             },
-            "threshold_reference": "e14-campaign-pending-uncalibrated"
+            "threshold_reference": "dr-asr-d15-rev1-e14-v1"
           },
           "verifier_rules": {
             "minimum_score": {
-              "denominator": 10,
-              "numerator": 9
+              "denominator": 25,
+              "numerator": 21
             },
-            "threshold_reference": "e14-campaign-pending-uncalibrated"
+            "threshold_reference": "dr-asr-d15-rev1-e14-v1"
           }
         }
       },
@@ -338,11 +338,11 @@
       "algorithm": "ed25519",
       "key_id": "key-policy-0001",
       "role": "policy",
-      "signature": "sig8c668589c8e1afb5b424aedf0c533a",
+      "signature": "sig1918772a1085a01b6773422bc7ecd84f",
       "signed_by": "maintainer:key-custodian",
       "signed_input_digest": {
         "canonicalization_version": "jcs-rfc8785-1",
-        "digest": "8c668589c8e1afb5b424aedf0c533a1415f48cf2feff6585dcaba8166b9dcf5f",
+        "digest": "1918772a1085a01b6773422bc7ecd84f1927aad4e0ec4d35d56db76d5b5af59d",
         "hash_algorithm": "sha-256"
       }
     }
