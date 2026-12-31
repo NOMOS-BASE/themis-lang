@@ -175,6 +175,36 @@ Republished the runtime evolution and supervisor companion artifact THEMIS-REVEV
 - Affected specification documents: `spec/runtime/themis-runtime-evolution.md` (THEMIS-REVEVO-001, version 0.0.2), `spec/documentation-index.md` (THEMIS-INDEX-001), and the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.59. No decision row, decision value or decision status changed: the register stays at 78 DECIDED and 1 OPEN (O-15).
 - Removed or deprecated elements: none.
 
+## [0.0.62] - 2026-12-31
+
+Closed the last open decision row O-15 with decision record `docs/decisions/DR-LDS-O15.md` (agent benchmark pass thresholds: metric set, sealed corpus `v1`, fixed seeds `1`, `2`, `3`, seed-1 baseline, eight numeric threshold rows, revisit condition; gate GATE-D; AC-12 outcome `fail` on the recorded baseline, GATE-06 not passed) (the release set moves to 0.0.62, PATCH, compatible; the decision register now counts 79 rows, 79 DECIDED and 0 OPEN).
+
+### Added
+
+- `docs/decisions/DR-LDS-O15.md` (`Record ID: DR-LDS-O15`, `Decision ID: O-15`, `Status: DECIDED`, `Gate: GATE-D`, `Approver: maintainer`): the metric set (the eight metrics of [THEMIS-BENCH-001 §4 and §6.3](spec/benchmark/themis-benchmark.md), token rule `ws-token-1`); the sealed harness corpus `v1` at `corpus_sha256` `0be5c9931ca3ba9249f001c7d961ceb393f35533cb9a17fbd7d4b3d4850cee3d` (24 tasks: `unit_level` 8, `repository_level` 6, `contamination_free_contest` 5, `terminal_agentic` 5); the fixed seed manifest `v1` at `seed_manifest_sha256` `5f7aba63bf1dd1cdcf0a39fa57cce5f196066aec7a4a958c3858ef9eb3a5be22` (seeds `1`, `2`, `3`, derivation `task-seed-v1`, PRNG `xorshift32-v1`); the harness identity (`themis-bench` 0.0.1, `harness_sha256` `5587e916863ea959153e211822fa92e6ed4ec404cc87dc643a178f874513d55d`) and the oracle pins; the seed-1 baseline report `report-seed-1-arm-both` at `report_content_hash` `d139e762b877c2b5e47e9401169eb33c81ab48be4f222e968ecce90ced9ef61f` with the metric-by-arm table (`syntax_reference_arm` 24/24 solved, `cold_start_arm` 23/24 solved) and seeds 2 and 3 recorded as cross-seed observations; the eight numeric threshold rows (`first_pass_parse_rate` `ge` 0.875, `first_pass_verification_success` `ge` 0.75, `generation_tokens` `le` 60.0, `context_size` `le` 800.0, `repair_iterations` `le` 0.25, `regression_rate` `le` 0.0, `build_time` `le` 5.0, `verification_cost` `le` 5.0) each with its basis in the measured seed-1 numbers, the metric priority order and the candidate-arm pass rule; the alternatives A1 to A6, the test corpus, the benchmark section, the implementation cost, the correctness and safety analysis, the evidence link, the blocked acceptance criteria (AC-12, GATE-06), the recorded limitations and the owner approval.
+
+### Changed
+
+- `docs/plan/open-decisions.md` (THEMIS-PLAN-OD-001, version 0.0.6): row O-15 OPEN to DECIDED with record DR-LDS-O15; the row set is 47 rows, all DECIDED, and the total decision register 79 rows, 79 DECIDED and 0 OPEN; Section 2, Section 4 and Section 5 counts updated; revision row added.
+- `docs/decisions/README.md`: added DR-LDS-O15 to the records table.
+- `spec/documentation-index.md` (THEMIS-INDEX-001, version 0.0.62): §3 row O-15 DECIDED with record DR-LDS-O15; §7 states that no OPEN row remains; §1.1, §1.2, §10 and §11 updated; version header, release-set line and §1 inventory versions aligned to 0.0.62.
+- `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001, version 0.0.62): §1, §19.1 and §20 AC-12 now state that O-15 is DECIDED by DR-LDS-O15 with the eight threshold rows fixed and the candidate-arm pass rule; revision-history row added; no DECIDED value changed.
+- Release set 0.0.62: the `Version` header lines of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.62.
+- `README.md`, `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md`: aligned to release set 0.0.62 and record O-15 as DECIDED with 0 OPEN rows.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.62 |
+| Date | 2026-12-31 |
+| Change class | PATCH (compatible, decision-record closure) |
+| Approval | maintainer |
+
+- Incompatible changes: none. No existing MUST rule, grammar production, TIR field, schema version, error code, record kind, conformance ID or DECIDED decision value is removed or changed. O-15 moves OPEN to DECIDED in the Index §3 and the open decisions plan, as the decision-record process requires. The thresholds are eight new numeric rows for AC-12; the recorded seed-1 baseline outcome is `fail` on the candidate proxy arm, so AC-12 is not claimed.
+- Affected specification documents: `docs/decisions/DR-LDS-O15.md` (new), `docs/decisions/README.md`, `docs/plan/open-decisions.md`, `spec/documentation-index.md` (THEMIS-INDEX-001), `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001), and the `Version` header lines of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.62. The register now counts 79 DECIDED and 0 OPEN rows.
+- Removed or deprecated elements: none.
+
 ## [0.0.61] - 2026-12-31
 
 Published the agent benchmark companion artifact THEMIS-BENCH-001 (version 0.0.1, record schema version 1.0) under `spec/benchmark/` for WP-15 and Stage D of the build plan: the four closed corpus strata, the sealed corpus manifest at `corpus_version` `0.0.1`, the fixed seed manifest at `seed_manifest_version` `0.0.1`, the eight-metric set with formulas, oracles and determinism classes, the two deterministic arms `syntax_reference_arm` and `cold_start_arm`, the report template with the thresholds shape and the report-only rule while O-15 is OPEN, and the reproducibility rules (the release set moves to 0.0.61, PATCH, compatible).

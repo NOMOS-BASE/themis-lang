@@ -1,9 +1,9 @@
 # Themis Lang Open Decisions Plan
 
 **Document ID:** THEMIS-PLAN-OD-001
-**Version:** 0.0.5
-**Status:** Draft — 0.0.5
-**Date:** 30 December 2026
+**Version:** 0.0.6
+**Status:** Draft — 0.0.6
+**Date:** 31 December 2026
 **Authority:** Planning companion to [THEMIS-INDEX-001 §3] and [THEMIS-LANG-LDS-001 §19]. It restates the open decisions, proposes their closing order and defines the decision record process. It does not change any decision value or status, and it does not define language semantics, the TIR schema, assurance statuses or translation rules.
 
 The authoritative decision register is [THEMIS-INDEX-001 §3]; this file is a working-plan snapshot.
@@ -49,7 +49,7 @@ this plan for documentation-only decisions that no architecture stage covers.
 ## 1. Open decision register
 
 Columns: `ID`; `Decision`; `Owner spec`; `Research input`; `Experiment or analysis needed`;
-`Blocks`; `Target gate`; `Status`. Of the 47 rows, 1 is `OPEN` and D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-10, D-11, D-12, D-13, D-14, D-15, D-16, D-17, D-18, D-19, D-20, D-21, D-22, D-23, D-24, D-25, D-26, D-27, D-28, D-29, D-30, D-31, L-05, O-01, O-02, O-03, O-04, O-05, O-06, O-07, O-08, O-09, O-10, O-11, O-12, O-13 and O-14 are `DECIDED`; every row keeps the owner specification of [THEMIS-INDEX-001 §3].
+`Blocks`; `Target gate`; `Status`. Of the 47 rows, none is `OPEN` and D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-10, D-11, D-12, D-13, D-14, D-15, D-16, D-17, D-18, D-19, D-20, D-21, D-22, D-23, D-24, D-25, D-26, D-27, D-28, D-29, D-30, D-31, L-05, O-01, O-02, O-03, O-04, O-05, O-06, O-07, O-08, O-09, O-10, O-11, O-12, O-13, O-14 and O-15 are `DECIDED`; every row keeps the owner specification of [THEMIS-INDEX-001 §3].
 
 | ID | Decision | Owner spec | Research input | Experiment or analysis needed | Blocks | Target gate | Status |
 |---|---|---|---|---|---|---|---|
@@ -68,7 +68,7 @@ Columns: `ID`; `Decision`; `Owner spec`; `Research input`; `Experiment or analys
 | O-12 | Generic specialization limits and the numeric specialization or code-size cap — record DR-LDS-O12 | THEMIS-LANG-LDS-001 | Type systems and generics; prior-art languages | Monomorphization bloat measurement on a generic-heavy corpus; select the cap from measurements | Stage A; AC-05; O-11 | GATE-A | DECIDED |
 | O-13 | Capability grant, attenuation and revocation model — record DR-LDS-O13 | THEMIS-LANG-LDS-001 | Effect systems and capability-based authority | Capability derivation and revocation corpus; effect-inclusion analysis across call paths | Stage B; AC-04; D-16 | GATE-B | DECIDED |
 | O-14 | V1 supported subset feature list — record DR-LDS-O14 | THEMIS-LANG-LDS-001 | LLM code generation; ownership, borrowing, lifetimes and regions; type systems and generics; error handling and diagnostics; concurrency and memory model | Documentary gate: enumerate features and map each feature to at least one conformance suite | Stage A exit; Stage B exit; AC-03; AC-10; AC-14 | GATE-A | DECIDED |
-| O-15 | Agent benchmark pass thresholds: metric set, corpus, seeds and baseline | THEMIS-LANG-LDS-001 | LLM code generation | Fixed-corpus benchmark run with fixed seeds and baselines; freeze metric thresholds in the decision record | Stage D exit; AC-12 | GATE-D | OPEN |
+| O-15 | Agent benchmark pass thresholds: metric set, corpus, seeds and baseline — record DR-LDS-O15 | THEMIS-LANG-LDS-001 | LLM code generation | Fixed-corpus benchmark run with fixed seeds and baselines; freeze metric thresholds in the decision record | Stage D exit; AC-12 | GATE-D | DECIDED |
 | D-01 | TIR canonical serialization format and hash algorithm — record DR-ARCH-D01 | THEMIS-ARCH-LANG-001 | IR and bootstrap; assurance and evidence standards | Canonical round-trip and hash determinism corpus; hash input includes the canonicalization version and the schema version | Stage A; AC-11; AC-07; every claim and report field that records a `tir_hash` | GATE-A | DECIDED |
 | D-02 | Themis VM bytecode format — record DR-ARCH-D02 | THEMIS-ARCH-LANG-001 | IR and bootstrap | Bytecode encoding draft; bounded decoder fuzz; cross-check VM results against the reference evaluator | AC-07; AC-09; AC-10; Stage C exit | GATE-C | DECIDED |
 | D-03 | Division of static obligations between compiler checks and independent verifier checks — record DR-ASR-D03 | THEMIS-ASSURANCE-SPEC-001 | Assurance and evidence standards; IR and bootstrap | Negative corpus to measure rejection overlap between compiler and verifier; cost analysis of independent re-check | [THEMIS-ASSURANCE-SPEC-001 §5.2]; AC-10; Stage B exit | GATE-B | DECIDED |
@@ -110,9 +110,9 @@ from [THEMIS-INDEX-001 §3] and the language-domain register in [THEMIS-LANG-LDS
 |---|---|---|---|---|
 | Language-domain decisions L-01 to L-20 | 20 | 20 | 0 | All decided; L-05 closed by record DR-LDS-O01 |
 | Cross-domain decisions X-01 to X-13 | 13 | 13 | 0 | All decided; X-13 records the versioning policy (Semantic Versioning 2.0.0 and the 1.0.0 approval gate) |
-| Open decisions O-01 to O-15 | 15 | 14 | 1 | Language domain, owned by [THEMIS-LANG-LDS-001]; O-01, O-02, O-03, O-04, O-05, O-06, O-07, O-08, O-09, O-10, O-11, O-12, O-13 and O-14 are DECIDED; O-02 and O-03 by records DR-LDS-O02 and DR-LDS-O03; O-15 remains OPEN |
+| Open decisions O-01 to O-15 | 15 | 15 | 0 | Language domain, owned by [THEMIS-LANG-LDS-001]; O-01 to O-14 are DECIDED (records DR-LDS-O01 to DR-LDS-O14) and O-15 is DECIDED by record DR-LDS-O15 |
 | Open decisions D-01 to D-31 | 31 | 31 | 0 | Architecture, assurance, translation, cross-document and standard library; all 31 are DECIDED, including D-20 (record DR-TRL-D20), D-29 (record DR-ARCH-D29), D-30 (record DR-ARCH-D30) and D-31 (record DR-LDS-D31) |
-| Total decision register | 79 | 78 | 1 | 1 open row tracked in Section 1 |
+| Total decision register | 79 | 79 | 0 | No open row remains in Section 1 |
 
 Closed groups that MUST NOT be reopened by an open decision without a new specification version:
 the locked direction in [THEMIS-INDEX-001 §2] and the `DECIDED` rows L-01 to L-20
@@ -180,16 +180,16 @@ The grouping follows the owner specification of each row in [THEMIS-INDEX-001 §
 
 | Domain | Owner spec | Open IDs | Count |
 |---|---|---|---|
-| Language | THEMIS-LANG-LDS-001 | O-15 | 1 |
+| Language | THEMIS-LANG-LDS-001 | none (O-15 closed by record DR-LDS-O15) | 0 |
 | Architecture | THEMIS-ARCH-LANG-001 | none (D-05 closed by record DR-ARCH-D05) | 0 |
 | Assurance | THEMIS-ASSURANCE-SPEC-001 | none (D-14 closed by record DR-ASR-D14; D-15 closed by record DR-ASR-D15) | 0 |
 | Translation | THEMIS-TRANSLATION-SPEC-001 | none (D-20 closed by record DR-TRL-D20) | 0 |
 | Cross-document | THEMIS-INDEX-001 | none | 0 |
-| Total | All five documents | 1 | 1 |
+| Total | All five documents | none | 0 |
 
 Notes by domain:
 
-- Language owns the only remaining open row O-15, and no `GATE-00` row remains OPEN. L-05 and
+- Language owns no open row: O-15 closed by record DR-LDS-O15, and no `GATE-00` row remains OPEN. L-05 and
   O-01 are DECIDED by record DR-LDS-O01; O-02 and O-03 are DECIDED by records DR-LDS-O02 and
   DR-LDS-O03; O-04, O-05, O-06, O-07,
   O-08, O-09, O-10, O-11, O-12, O-13, O-14, D-04 and
@@ -217,18 +217,20 @@ Gate codes are proposed references as stated in Section 0.1.
 | Early | GATE-A | Stage A: semantic foundation | none (O-04, O-11 and O-12 closed by records DR-LDS-O04, DR-LDS-O11 and DR-LDS-O12) | 0 |
 | Early | GATE-B | Stage B: safety foundation | none (D-17 closed by record DR-ASR-D17; D-03 closed by record DR-ASR-D03; O-13 closed by record DR-LDS-O13) | 0 |
 | Late | GATE-C | Stage C: native compiler | none (D-05 closed by record DR-ARCH-D05; D-02 closed by record DR-ARCH-D02) | 0 |
-| Late | GATE-D | Stage D: agent toolchain | O-15 | 1 |
+| Late | GATE-D | Stage D: agent toolchain | none (O-15 closed by record DR-LDS-O15) | 0 |
 | Late | GATE-E | Stage E: assurance and translation | none (D-20 closed by record DR-TRL-D20) | 0 |
 | Late | GATE-F | Stage F: runtime evolution | none (D-13 moved to the early batch and closed by record DR-ARCH-D13) | 0 |
 | Late | GATE-DOC | Documentation release gate (proposed) | none (D-28 closed by record DR-IDX-D28) | 0 |
 | Early total | - | - | 0 rows | 0 |
-| Late total | - | - | 1 row | 1 |
+| Late total | - | - | 0 rows | 0 |
 
 Sequencing rules:
 
 - Stage A cannot exit on grammar grounds: the `GATE-00` rows are closed. L-05 and O-01
   were the same experiment and closed together by record DR-LDS-O01 (provisional Stage 0
-  syntax-only selection; the semantic verification obligation remains with O-15); O-02 and
+  syntax-only selection; the semantic verification obligation remains with O-15, now
+  DECIDED by record DR-LDS-O15 with fixed thresholds and an AC-12 outcome of `fail` on the
+  recorded baseline); O-02 and
   O-03 closed by records DR-LDS-O02 and DR-LDS-O03. Stage A still needs the grammar artifact
   and its `tests/grammar/` suites.
 - O-14 (V1 supported subset) blocked both the Stage A exit and the Stage B exit; it is
@@ -278,3 +280,4 @@ treated as settled. Each item restates a gap that no owning specification closes
 |---|---|---|---|
 | 0.0.4 | 30 December 2026 | Working-plan snapshot aligned to [THEMIS-INDEX-001 §3]: added the note that the authoritative decision register is the Index §3; raised the row count from 44 to 46; added the D-29 and D-30 rows and the D-01 to D-30 summary row (30 rows, all DECIDED); corrected the total register row to 78 rows (77 DECIDED, 1 OPEN: O-15). No decision value or status changed. | THEMIS-PLAN-OD-001 |
 | 0.0.5 | 31 December 2026 | Working-plan snapshot aligned to [THEMIS-INDEX-001 §3] at release set 0.0.53: added the D-31 row (SHA-256 and HMAC-SHA-256 as the V1 algorithm suite of `std.crypto.digest`, record DR-LDS-D31), owner THEMIS-STDLIB-001, target gate GATE-13; raised the row count to 47 and the D-01 to D-31 summary row to 31 rows, all DECIDED; corrected the total register row to 79 rows (78 DECIDED, 1 OPEN: O-15). No decision value or status changed and no existing row changed. | THEMIS-PLAN-OD-001 |
+| 0.0.6 | 31 December 2026 | Working-plan snapshot aligned to [THEMIS-INDEX-001 §3] at release set 0.0.62: closed the last open row O-15 with decision record DR-LDS-O15 (agent benchmark pass thresholds: metric set, fixed corpus `v1` with hash, fixed seeds, seed-1 baseline, eight numeric threshold rows, revisit condition; gate GATE-D; AC-12 outcome `fail` on the recorded baseline); the register now counts 47 rows, all DECIDED, and the total decision register 79 rows, 79 DECIDED and 0 OPEN; Section 2, Section 4 and Section 5 counts updated. No DECIDED value changed and no other row changed. | THEMIS-PLAN-OD-001 |
