@@ -1641,6 +1641,15 @@ pub(crate) fn validate_report_with_flags(
                     "The total_claim_count must equal summary.total_claim_count and queue_items.len().",
                 ));
             }
+            if (total_i64 >= 0 && total_i64 != queue_len)
+                || (summary_total >= 0 && summary_total != queue_len)
+            {
+                findings.push(finding(
+                    "TRP-VR-19",
+                    "queue_items",
+                    "A rendered page view must not remove a material claim from queue_items: total_claim_count must equal queue_items.len().",
+                ));
+            }
             let mut expected_status: BTreeMap<&str, i64> =
                 STATUSES.iter().map(|status| (*status, 0)).collect();
             for item in &queue_items {
