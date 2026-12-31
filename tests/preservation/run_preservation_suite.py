@@ -288,6 +288,24 @@ def canonical_bytes(value) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
+def recompute_source_files_hash(crate_dir: str, recursive: bool) -> str:
+    """Rule C9c: sha-256 over sorted repo-relative paths + NUL + bytes + NUL."""
+    src_dir = ROOT / crate_dir / "src"
+    files = []
+    for path in sorted(src_dir.rglob("*.rs") if recursive else src_dir.glob("*.rs")):
+        if path.is_file():
+            files.append(path)
+    files.sort(key=lambda path: path.relative_to(ROOT).as_posix())
+    data = bytearray()
+    for path in files:
+        rel = path.relative_to(ROOT).as_posix()
+        data.extend(rel.encode("utf-8"))
+        data.append(0)
+        data.extend(path.read_bytes())
+        data.append(0)
+    return hashlib.sha256(bytes(data)).hexdigest()
+
+
 def recompute_manifest_hash(manifest) -> str:
     body = copy.deepcopy(manifest)
     body.pop("manifest_hash", None)
@@ -748,6 +766,7 @@ def main() -> int:
             return "tir-opt validated (evidence ref) and not a trusted base member in 3 profiles"
 
         def t15():
+            llvm_source_digest = recompute_source_files_hash("compiler/crates/llvm", True)
             for profile, manifest in manifests.items():
                 entries = entry_map(manifest)
                 for entry_id, kind in (
@@ -770,11 +789,48 @@ def main() -> int:
                             state in ("validated", "explicitly_accepted"),
                             "%s %s state %r" % (profile, entry_id, state),
                         )
+                    if entry_id in ("TCB-LLVM-LOWER", "TCB-LLVM-PASSES"):
+                        version = entry["version"]
+                        assert_true(
+                            is_nonempty_str(version) and version not in ("unimplemented", "pending"),
+                            "%s %s must record a real version, got %r" % (profile, entry_id, version),
+                        )
+                        assert_true(version == "0.0.1", "%s %s version %r != 0.0.1" % (profile, entry_id, version))
+                        assert_true(
+                            entry["coverage"] == "uncovered",
+                            "%s %s coverage %r" % (profile, entry_id, entry["coverage"]),
+                        )
+                        content_hash = entry["content_hash"]
+                        assert_true(
+                            isinstance(content_hash, dict),
+                            "%s %s content_hash must be an object" % (profile, entry_id),
+                        )
+                        assert_true(
+                            content_hash["canonicalization_version"] == "source-files-sorted",
+                            "%s %s canonicalization %r" % (profile, entry_id, content_hash["canonicalization_version"]),
+                        )
+                        assert_true(
+                            content_hash["hash_algorithm"] == "sha-256",
+                            "%s %s hash_algorithm %r" % (profile, entry_id, content_hash["hash_algorithm"]),
+                        )
+                        assert_true(
+                            content_hash["digest"] == llvm_source_digest,
+                            "%s %s content_hash %s != recomputed themis-llvm source digest %s"
+                            % (profile, entry_id, content_hash["digest"], llvm_source_digest),
+                        )
+                        expected_state = "development_only" if profile == "development" else "explicitly_accepted"
+                        assert_true(
+                            state == expected_state,
+                            "%s %s state %r != %r" % (profile, entry_id, state, expected_state),
+                        )
                 toolchain = entries["TCB-LLVM-TOOLCHAIN"]
                 assert_true(toolchain["version"] == "21.0.0", "%s llvm version %r" % (profile, toolchain["version"]))
                 assert_true("Apple clang 21.0.0" in toolchain["component"], "%s llvm compiler pin" % profile)
                 assert_true("clang-2100.5.3.3" in toolchain["component"], "%s llvm build pin" % profile)
-            return "themis-llvm, LLVM passes and pinned LLVM 21.0.0 in TCB with profile rules"
+            return (
+                "themis-llvm 0.0.1 source digest %s bound to TCB-LLVM-LOWER/PASSES in 3 profiles; "
+                "pinned LLVM 21.0.0 in TCB with profile rules" % llvm_source_digest[:12]
+            )
 
         def t16():
             for profile, manifest in manifests.items():

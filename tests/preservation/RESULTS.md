@@ -32,17 +32,17 @@
 | `pres_fuzz_matches_recorded_artifact` | PASS | equals `docs/design/preservation-report-tir-opt-fuzz-2000-s1.json` apart from `duration_ms` |
 | `pres_inject_mismatch_corpus_detected` | PASS | exit 1, defect_count=5, result=disagreement |
 | `pres_inject_mismatch_fuzz_detected` | PASS | 200 cases seed 1, exit 1, defect_count=43, result=disagreement |
-| `tcb_development_manifest_valid` | PASS | manifest hash recomputed 27a630cab71fb82c1f432851006e5799f31b2f5ad70010f1dba4c388c7b31d86 |
-| `tcb_staging_manifest_valid` | PASS | manifest hash recomputed 4ec822293994f4f28adaccab9adc36dc22f0538b0ac028615ab702fc2c727a0b |
-| `tcb_production_manifest_valid` | PASS | manifest hash recomputed dfcf26037a13114c387cd6418f36a8f81ef21e1a8aacd0ca7a78a62b6cf79bbb |
+| `tcb_development_manifest_valid` | PASS | manifest hash recomputed 9d325960b7b9ff99a72c2a9e55125af2446711231d58651421ba15643f1e62a8 |
+| `tcb_staging_manifest_valid` | PASS | manifest hash recomputed e291f9fc37d7989dba6982dfbeb768da8d5de3243d1119bc1020824b29fc6526 |
+| `tcb_production_manifest_valid` | PASS | manifest hash recomputed af568a9849e3eba1e5ff1a9d07f1a036e81b8ca7423c6b4eb405e47054ba54d5 |
 | `tcb_base_members_present` | PASS | decoder, verifier+ruleset, policy, decision emitter, proof kernel, bytecode decoder, VM, five runtime-evolution entries in 3 profiles |
 | `tcb_tir_opt_validated_evidence` | PASS | TCB-TIR-OPT coverage validated, acceptance validated, contract and report references in 3 profiles |
-| `tcb_llvm_members_per_profile` | PASS | TCB-LLVM-LOWER, TCB-LLVM-PASSES, TCB-LLVM-TOOLCHAIN (21.0.0, Apple clang 21.0.0, clang-2100.5.3.3) |
+| `tcb_llvm_members_per_profile` | PASS | themis-llvm 0.0.1 source digest f3eb6255e981 bound to TCB-LLVM-LOWER/PASSES in 3 profiles; pinned LLVM 21.0.0 in TCB with profile rules (t15 asserts real version, non-null content_hash recomputed from `compiler/crates/llvm/src/**/*.rs`, coverage uncovered, development_only vs explicitly_accepted) |
 | `tcb_assumption_records_complete` | PASS | six assumption classes with pins; production all accepted |
 | `tcb_profile_rules` | PASS | profile delta partitions non-base entries; production package ref and distinct reviewer |
 | `tcb_negative_probes_rejected` | PASS | 6 negative TCB probes rejected |
 | `contract_schema_fields` | PASS | pass_id/version/contract/mechanisms/evidence valid |
-| `contract_evidence_binding` | PASS | corpus report sha256 45bb337b92a13f6f29870753397a430738d55b777a480317efdc731da02ed0f2; fuzz report sha256 7af78f0f4182f4e87e8d1ba2135910badd7b68df2a997d2973cf40160a729241 |
+| `contract_evidence_binding` | PASS | corpus report sha256 67e20de033571cf08748f8b62ed3da38f5885a21b51a60eed14bb5c7a1055def; fuzz report sha256 bdb77f0ca326a5040d488edd81ee2e0f62f4e53e93dc7bd4f99e8601bc71205a |
 | `contract_negative_probes_rejected` | PASS | 6 negative contract probes rejected |
 
 ## Numerical notes

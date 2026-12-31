@@ -48,7 +48,13 @@ Checks:
   base members, `TCB-TIR-OPT` validated with evidence references, LLVM
   lowering/passes/toolchain membership per profile, six assumption record
   classes with the pinned LLVM 21.0.0 and other pins, profile delta partition,
-  production acceptance package and independent reviewer.
+  production acceptance package and independent reviewer. The LLVM entries
+  `TCB-LLVM-LOWER` and `TCB-LLVM-PASSES` must record a real version (`0.0.1`,
+  never `unimplemented`/`pending`), coverage `uncovered`, a non-null
+  `content_hash` (`source-files-sorted`, `sha-256`) whose digest recomputes
+  to the `compiler/crates/llvm/src/**/*.rs` source snapshot, and the profile
+  state (`development_only` for development, `explicitly_accepted` for
+  staging/production).
 - `docs/design/preservation-report-tir-opt-contract.json`: closed contract
   fields, mechanisms, evidence fields, digest-record shape, and binding of the
   evidence digest to the recorded corpus report and of the TCB justification
