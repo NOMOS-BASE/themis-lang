@@ -8,9 +8,7 @@
   "seed_manifest_version": "0.0.1",
   "seed_manifest_sha256": "5a4ffb8072a842df0d1c85b0ef02a3a3fcab8b0e1c229827f4e42cb89b2c08a8",
   "seeds": [
-    101,
-    202,
-    303
+    101
   ],
   "run_record": {
     "harness_version": "0.0.0-template",
@@ -28,10 +26,67 @@
     }
   },
   "thresholds": {
-    "threshold_state": "open_report_only",
-    "decision_record": null,
-    "ac12_outcome": "report_only",
-    "rows": []
+    "threshold_state": "fixed",
+    "decision_record": "DR-LDS-O15",
+    "ac12_outcome": "fail",
+    "rows": [
+      {
+        "metric": "first_pass_parse_rate",
+        "operator": "ge",
+        "threshold": 0.875,
+        "value": 0.5,
+        "outcome": "fail"
+      },
+      {
+        "metric": "first_pass_verification_success",
+        "operator": "ge",
+        "threshold": 0.75,
+        "value": 0.0,
+        "outcome": "fail"
+      },
+      {
+        "metric": "generation_tokens",
+        "operator": "le",
+        "threshold": 60.0,
+        "value": 128.0,
+        "outcome": "fail"
+      },
+      {
+        "metric": "context_size",
+        "operator": "le",
+        "threshold": 800.0,
+        "value": 111.75,
+        "outcome": "pass"
+      },
+      {
+        "metric": "repair_iterations",
+        "operator": "le",
+        "threshold": 0.25,
+        "value": 3.75,
+        "outcome": "fail"
+      },
+      {
+        "metric": "regression_rate",
+        "operator": "le",
+        "threshold": 0.0,
+        "value": 0.222222,
+        "outcome": "fail"
+      },
+      {
+        "metric": "build_time",
+        "operator": "le",
+        "threshold": 5.0,
+        "value": 10.5,
+        "outcome": "fail"
+      },
+      {
+        "metric": "verification_cost",
+        "operator": "le",
+        "threshold": 5.0,
+        "value": 22.75,
+        "outcome": "fail"
+      }
+    ]
   },
   "arms": [
     {
@@ -442,13 +497,13 @@
       "cold_start_arm": 2
     },
     "limitations": [
-      "Template example only: no benchmark run has been executed at THEMIS-BENCH-001 v0.0.1; the values illustrate the report shape and are not measurements.",
-      "Thresholds are OPEN under O-15: the report is report-only and AC-12 cannot pass until the decision record closing O-15 is written."
+      "Template example only: no benchmark run has been executed at THEMIS-BENCH-001 v0.0.2; the values illustrate the report shape and are not measurements.",
+      "Thresholds are fixed by decision record DR-LDS-O15 and evaluated against the candidate arm (cold_start_arm in report schema version 1.0); syntax_reference_arm is the reference baseline only."
     ]
   },
   "report_content_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
     "hash_algorithm": "sha-256",
-    "digest": "91216403138d27842fa16d6d9eeaf662440842279eafd300f068d0cf27f0f915"
+    "digest": "08e74c13597795341171dd83ecfa9773e1113ada311f47965dfc8938056cba4d"
   }
 }

@@ -37,11 +37,13 @@ FIXTURES = (
     "task-unit-0001.json",
     "corpus.v0.0.1.json",
     "seed_manifest.v0.0.1.json",
-    "report.template.open.json",
+    "report.template.fixed.json",
 )
 
 STRATA = ("unit_level", "repository_level", "contamination_free_contest", "terminal_agentic")
 ARM_IDS = ("syntax_reference_arm", "cold_start_arm")
+CANDIDATE_ARM = "cold_start_arm"
+DECISION_RECORD = "DR-LDS-O15"
 METRICS = (
     "first_pass_parse_rate",
     "first_pass_verification_success",
@@ -53,6 +55,19 @@ METRICS = (
     "verification_cost",
 )
 MEASURED_METRICS = ("build_time", "verification_cost")
+# Fixed threshold table of DR-LDS-O15 ("Thresholds table (fixed)"): metric,
+# operator, threshold. The artifact publishes the table; a change needs a new
+# decision record and a revision of this artifact.
+THRESHOLD_TABLE = (
+    ("first_pass_parse_rate", "ge", 0.875),
+    ("first_pass_verification_success", "ge", 0.75),
+    ("generation_tokens", "le", 60.0),
+    ("context_size", "le", 800.0),
+    ("repair_iterations", "le", 0.25),
+    ("regression_rate", "le", 0.0),
+    ("build_time", "le", 5.0),
+    ("verification_cost", "le", 5.0),
+)
 DERIVATION_SAMPLES = (
     (101, 0, 1810039634),
     (101, 1, 1810039635),
@@ -84,6 +99,16 @@ def report_hash_body(record):
 
     def strip(value):
         if isinstance(value, dict):
+            if (
+                "metric" in value
+                and "operator" in value
+                and "threshold" in value
+                and "outcome" in value
+                and value.get("metric") in MEASURED_METRICS
+            ):
+                # The value of a threshold row for a measured-class metric is a
+                # measured value and is excluded from the deterministic body.
+                return {k: strip(v) for k, v in value.items() if k != "value"}
             return {k: strip(v) for k, v in value.items() if k != "measured"}
         if isinstance(value, list):
             return [strip(v) for v in value]
@@ -140,7 +165,7 @@ def semantic_checks(fixtures):
     tasks = {name: rec for name, rec in fixtures.items() if name.startswith("task-")}
     corpus = fixtures["corpus.v0.0.1.json"]
     seeds = fixtures["seed_manifest.v0.0.1.json"]
-    report = fixtures["report.template.open.json"]
+    report = fixtures["report.template.fixed.json"]
 
     # BR-VR-09 corpus manifest: task hashes, counts, ordering.
     by_id = {}
@@ -180,8 +205,11 @@ def semantic_checks(fixtures):
         failures.append("BR-VR-12 corpus_version mismatch")
     if report["seed_manifest_version"] != seeds["seed_manifest_version"]:
         failures.append("BR-VR-12 seed_manifest_version mismatch")
-    if report["seeds"] != seeds["seeds"]:
-        failures.append("BR-VR-12 seeds mismatch")
+    report_seeds = report["seeds"]
+    if len(report_seeds) != 1:
+        failures.append("BR-VR-12 report seeds is not exactly one run seed")
+    elif report_seeds[0] not in seeds["seeds"]:
+        failures.append("BR-VR-12 report run seed is not a fixed seed of the seed manifest")
     if report["corpus_sha256"] != sha_hex(jcs(corpus)):
         failures.append("BR-VR-13 corpus_sha256 does not equal sha256(JCS(corpus manifest))")
     if report["seed_manifest_sha256"] != sha_hex(jcs(seeds)):
@@ -260,12 +288,45 @@ def semantic_checks(fixtures):
             if (agg["numerator"], agg["denominator"], agg["value"]) != (num, den, round6(num, den)):
                 failures.append(f"BR-VR-15 {a['arm_id']} measured aggregate {name} does not recompute from the rows")
 
-    # BR-VR-16 thresholds: while O-15 is OPEN the report must be report-only.
+    # BR-VR-16 thresholds: O-15 is DECIDED by DR-LDS-O15, so the published
+    # report carries the fixed eight-row table of the decision record evaluated
+    # on the candidate arm (cold_start_arm in report schema version 1.0).
     th = report["thresholds"]
-    if th["threshold_state"] != "open_report_only":
-        failures.append("BR-VR-16 published template is not open_report_only")
-    if (th["decision_record"], th["rows"], th["ac12_outcome"]) != (None, [], "report_only"):
-        failures.append("BR-VR-16 open_report_only report carries a threshold, decision record or outcome")
+    if th["threshold_state"] != "fixed":
+        failures.append("BR-VR-16 published report thresholds state is not fixed")
+    if th["decision_record"] != DECISION_RECORD:
+        failures.append("BR-VR-16 thresholds decision_record is not DR-LDS-O15")
+    rows = th["rows"]
+    if len(rows) != 8:
+        failures.append("BR-VR-16 thresholds rows is not eight rows")
+    if sorted(r["metric"] for r in rows) != sorted(METRICS):
+        failures.append("BR-VR-16 thresholds rows do not cover the eight metric names")
+    candidate = next((a for a in report["arms"] if a["arm_id"] == CANDIDATE_ARM), None)
+    by_metric = {r["metric"]: r for r in rows}
+    all_pass = True
+    for metric, operator, threshold in THRESHOLD_TABLE:
+        row = by_metric.get(metric)
+        if row is None:
+            failures.append(f"BR-VR-16 thresholds table is missing {metric}")
+            continue
+        if (row["operator"], row["threshold"]) != (operator, threshold):
+            failures.append(f"BR-VR-16 {metric} row does not equal the DR-LDS-O15 table")
+        if candidate is None:
+            failures.append("BR-VR-16 report has no candidate arm cold_start_arm")
+            break
+        if metric in MEASURED_METRICS:
+            value = candidate["measured"]["metrics"][metric]["value"]
+        else:
+            value = candidate["metrics"][metric]["aggregate"]["value"]
+        if row["value"] != value:
+            failures.append(f"BR-VR-16 {metric} row value does not equal the candidate arm value")
+        passed = (value >= threshold) if operator == "ge" else (value <= threshold)
+        if row["outcome"] != ("pass" if passed else "fail"):
+            failures.append(f"BR-VR-16 {metric} row outcome does not match the operator evaluation")
+        if not passed:
+            all_pass = False
+    if th["ac12_outcome"] != ("pass" if all_pass else "fail"):
+        failures.append("BR-VR-16 ac12_outcome does not match the row outcomes of the candidate arm")
 
     # BR-VR-17 content hash and member-order invariance.
     if report["report_content_hash"] != report_content_hash(report):
@@ -316,7 +377,7 @@ def negative_probes(validator, fixtures):
     task_terminal = fixtures["task-terminal-0001.json"]
     corpus = fixtures["corpus.v0.0.1.json"]
     seeds = fixtures["seed_manifest.v0.0.1.json"]
-    report = fixtures["report.template.open.json"]
+    report = fixtures["report.template.fixed.json"]
 
     def mut(base, fn):
         record = copy.deepcopy(base)
@@ -379,13 +440,19 @@ def negative_probes(validator, fixtures):
         ("BR-VR-15 measured aggregate missing rejected", mut(report, lambda r: r["arms"][0]["measured"]["metrics"].pop("verification_cost")), False),
         ("BR-VR-15 unknown metric key rejected", mut(report, lambda r: r["arms"][0]["metrics"].__setitem__("token_cost", r["arms"][0]["metrics"]["generation_tokens"])), False),
         ("BR-VR-15 task row unknown member rejected", mut(report, lambda r: r["arms"][0]["tasks"][0].__setitem__("notes", "x")), False),
-        ("BR-VR-16 open thresholds with a decision record rejected", mut(report, lambda r: r["thresholds"].__setitem__("decision_record", "DR-LDS-O15")), False),
-        ("BR-VR-16 open thresholds with a row rejected", mut(report, lambda r: r["thresholds"].__setitem__("rows", [{"metric": "first_pass_parse_rate", "operator": "ge", "threshold": 0.9}])), False),
-        ("BR-VR-16 open thresholds claiming pass rejected", mut(report, lambda r: r["thresholds"].__setitem__("ac12_outcome", "pass")), False),
-        ("BR-VR-16 fixed thresholds without a decision record rejected", mut(report, lambda r: (r["thresholds"].update({"threshold_state": "fixed", "decision_record": None, "ac12_outcome": "pass"}))), False),
-        ("BR-VR-16 fixed thresholds with fewer than eight rows rejected", mut(report, lambda r: (r["thresholds"].update({"threshold_state": "fixed", "decision_record": "DR-LDS-O15", "ac12_outcome": "pass", "rows": [{"metric": "first_pass_parse_rate", "operator": "ge", "threshold": 0.9}]}))), False),
-        ("BR-VR-16 unknown threshold operator rejected", mut(report, lambda r: (r["thresholds"].update({"threshold_state": "fixed", "decision_record": "DR-LDS-O15", "ac12_outcome": "pass", "rows": [{"metric": m, "operator": "gte", "threshold": 1} for m in METRICS]}))), False),
-        ("BR-VR-16 fixed thresholds over eight metrics accepted", mut(report, lambda r: (r["thresholds"].update({"threshold_state": "fixed", "decision_record": "DR-LDS-O15", "ac12_outcome": "pass", "rows": [{"metric": m, "operator": "ge", "threshold": 0} for m in METRICS]}))), True),
+        ("BR-VR-16 fixed thresholds without a decision record rejected", mut(report, lambda r: r["thresholds"].__setitem__("decision_record", None)), False),
+        ("BR-VR-16 fixed thresholds with fewer than eight rows rejected", mut(report, lambda r: r["thresholds"].__setitem__("rows", r["thresholds"]["rows"][:7])), False),
+        ("BR-VR-16 fixed thresholds with a null ac12_outcome rejected", mut(report, lambda r: r["thresholds"].__setitem__("ac12_outcome", None)), False),
+        ("BR-VR-16 unknown threshold operator rejected", mut(report, lambda r: r["thresholds"]["rows"][0].__setitem__("operator", "gte")), False),
+        ("BR-VR-16 threshold row missing outcome rejected", mut(report, lambda r: r["thresholds"]["rows"][0].pop("outcome")), False),
+        ("BR-VR-16 threshold row missing value rejected", mut(report, lambda r: r["thresholds"]["rows"][0].pop("value")), False),
+        ("BR-VR-16 threshold row unknown outcome rejected", mut(report, lambda r: r["thresholds"]["rows"][0].__setitem__("outcome", "ok")), False),
+        ("BR-VR-16 open thresholds with a decision record rejected", mut(report, lambda r: r["thresholds"].update({"threshold_state": "open_report_only", "rows": []})), False),
+        ("BR-VR-16 open thresholds with a row rejected", mut(report, lambda r: r["thresholds"].update({"threshold_state": "open_report_only", "decision_record": None, "ac12_outcome": "report_only"})), False),
+        ("BR-VR-16 open thresholds shape accepted", mut(report, lambda r: r["thresholds"].update({"threshold_state": "open_report_only", "decision_record": None, "ac12_outcome": "report_only", "rows": []})), True),
+        ("BR-VR-12 report seeds with two elements rejected", mut(report, lambda r: r.__setitem__("seeds", [101, 202])), False),
+        ("BR-VR-12 report seeds empty rejected", mut(report, lambda r: r.__setitem__("seeds", [])), False),
+        ("BR-VR-12 report seeds out of range rejected", mut(report, lambda r: r.__setitem__("seeds", [70000])), False),
         ("BR-VR-17 bad report_content_hash rejected", mut(report, lambda r: r["report_content_hash"].__setitem__("digest", "abc")), False),
         ("BR-VR-19 empty limitations rejected", mut(report, lambda r: r["summary"].__setitem__("limitations", [])), False),
         ("BR-VR-19 non-ASCII limitation rejected", mut(report, lambda r: r["summary"].__setitem__("limitations", ["kh\u00f4ng"])), False),
@@ -402,7 +469,12 @@ def negative_probes(validator, fixtures):
         ("BR-VR-15 aggregate does not recompute", "report.aggregate"),
         ("BR-VR-15 solved task with regressions", "report.regressed"),
         ("BR-VR-17 report_content_hash wrong", "report.hash"),
-        ("BR-VR-16 fixed thresholds while O-15 OPEN", "report.thresholds"),
+        ("BR-VR-16 ac12_outcome pass while a row fails", "report.thresholds.ac12"),
+        ("BR-VR-16 threshold row differs from the DR-LDS-O15 table", "report.thresholds.table"),
+        ("BR-VR-16 row value differs from the candidate arm value", "report.thresholds.value"),
+        ("BR-VR-16 row outcome flipped", "report.thresholds.outcome"),
+        ("BR-VR-16 thresholds state not fixed", "report.thresholds.state"),
+        ("BR-VR-12 report run seed not in the seed manifest", "report.seeds"),
         ("BR-VR-19 solved_counts wrong", "report.solved_counts"),
         ("BR-VR-18 wall-clock member outside measured", "report.wallclock"),
         ("BR-VR-09 strata_counts wrong", "corpus.strata_counts"),
@@ -411,7 +483,7 @@ def negative_probes(validator, fixtures):
 
     def semantic_mutation(fixtures_map, key):
         mut_f = copy.deepcopy(fixtures_map)
-        out = mut_f["report.template.open.json"]
+        out = mut_f["report.template.fixed.json"]
         if key == "report.corpus_sha256":
             out["corpus_sha256"] = "0" * 64
         elif key == "report.seed_manifest_sha256":
@@ -430,8 +502,19 @@ def negative_probes(validator, fixtures):
             row["regression_rate"] = {"numerator": 1, "denominator": row["baseline_checks"], "value": round6(1, row["baseline_checks"])}
         elif key == "report.hash":
             out["report_content_hash"]["digest"] = "0" * 64
-        elif key == "report.thresholds":
-            out["thresholds"].update({"threshold_state": "fixed", "decision_record": "DR-LDS-O15", "ac12_outcome": "pass"})
+        elif key == "report.thresholds.ac12":
+            out["thresholds"]["ac12_outcome"] = "pass" if out["thresholds"]["ac12_outcome"] == "fail" else "fail"
+        elif key == "report.thresholds.table":
+            out["thresholds"]["rows"][0]["threshold"] = 0.5
+        elif key == "report.thresholds.value":
+            out["thresholds"]["rows"][0]["value"] = 1.0
+        elif key == "report.thresholds.outcome":
+            row = out["thresholds"]["rows"][0]
+            row["outcome"] = "fail" if row["outcome"] == "pass" else "pass"
+        elif key == "report.thresholds.state":
+            out["thresholds"]["threshold_state"] = "open_report_only"
+        elif key == "report.seeds":
+            out["seeds"] = [65535]
         elif key == "report.solved_counts":
             out["summary"]["solved_counts"]["cold_start_arm"] = 4
         elif key == "report.wallclock":

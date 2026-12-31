@@ -175,6 +175,34 @@ Republished the runtime evolution and supervisor companion artifact THEMIS-REVEV
 - Affected specification documents: `spec/runtime/themis-runtime-evolution.md` (THEMIS-REVEVO-001, version 0.0.2), `spec/documentation-index.md` (THEMIS-INDEX-001), and the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.59. No decision row, decision value or decision status changed: the register stays at 78 DECIDED and 1 OPEN (O-15).
 - Removed or deprecated elements: none.
 
+## [0.0.63] - 2026-12-31
+
+Republished the agent benchmark companion artifact THEMIS-BENCH-001 at version 0.0.2 under `spec/benchmark/` with the fixed thresholds of O-15 DECIDED, and revised decision record `docs/decisions/DR-LDS-O15.md` (document version 0.0.2, revision 1) to re-pin the harness, the RFC 8785 report content hash and the candidate-arm baseline (the release set moves to 0.0.63, PATCH, compatible; the decision register still counts 79 rows, 79 DECIDED and 0 OPEN).
+
+### Changed
+
+- `spec/benchmark/themis-benchmark.md` (THEMIS-BENCH-001, version 0.0.2, record schema version 1.0): §1 rule 8 now states that O-15 is DECIDED by DR-LDS-O15 and that a report evaluated for AC-12 carries `thresholds.threshold_state` `fixed`, the `DR-LDS-O15` identifier and the eight evaluated rows; §6.2 publishes the evaluated row shape `{metric, operator, threshold, value, outcome}`, the eight-row fixed table of DR-LDS-O15, the candidate-arm evaluation rule (`cold_start_arm` for report schema version 1.0, `ac12_outcome` `pass` exactly when all eight rows pass) and the per-seed evaluation rule; §6.1 and `BR-VR-12` state the report seed rule (one run seed per report, a member of the fixed seed manifest); §1 rule 1 and §7 state the RFC 8785 ECMAScript number serialization and define `harness_sha256` as a definition digest; §7.3, `BR-VR-17` and `BR-VR-18` add the exclusion of the measured-class threshold row `value` from the hashed body; `BR-VR-16` no longer forbids the `fixed` state; §8.2 `BR-06` and `BR-09`, §10 design decisions 11 to 14 and §11 revision history updated; the report template example is the fixed-state template.
+- `spec/benchmark/themis-benchmark.schema.json`: `threshold_row` requires `value` (number or null) and `outcome` (`pass` or `fail`); report `seeds` is exactly one element.
+- `spec/benchmark/fixtures/report.template.fixed.json` replaces `spec/benchmark/fixtures/report.template.open.json` (report template with `threshold_state` `fixed`, the eight DR-LDS-O15 rows evaluated on the template's `cold_start_arm` row and the re-pinned `report_content_hash`).
+- `spec/benchmark/check-benchmark.py`: validates the fixed eight-row table against DR-LDS-O15, each row `value` against the candidate arm and each row `outcome` and `ac12_outcome` against the operator comparison, the report seed rule, the hash rule with the measured-class row exclusion, and the `open_report_only` record shape as a positive probe; 102 checks.
+- `docs/decisions/DR-LDS-O15.md` (document version 0.0.2, revision 1, status DECIDED): `Revision: 1` added to the header; Annex A re-pins `report_content_hash` under RFC 8785 numbers (seed-1 `1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9`, seed-2 `14e2d2ac537ac70e4bc44ba7dc7a8e61490117a86fa8193bf6a62a1fec964a1d`, seed-3 `352e4b0ad44d8ec970cfe5e2176b0b50879e9c3840a8ac53cdd1c237e14b3a08`), defines and pins `harness_sha256` (`themis-bench` `0.0.3`, `37b6dc6f841030cb712671849462f70bff8a5143de7ba8f3d5fe28bc2a53d718`), records the candidate arm improvement before and after on the seed-1 baseline (`cold_start_arm` 3 of 8 rows to 8 of 8 rows, solved 23 of 24 to 24 of 24, defect modulus 1/3 to 1/16 with the arm strategy unchanged), records that the thresholds, operators, corpus `v1`, seeds `1`, `2`, `3`, metric set, oracle pins, pass rule and status are unchanged, and records the AC-12 outcome `pass` on the recorded seed-1 baseline (seeds 2 and 3 also 8 of 8) with the revisit notes; the body baseline tables, pass rule and limitations are updated to revision 1 and a revision-history table is added.
+- `spec/documentation-index.md` (THEMIS-INDEX-001, version 0.0.63): §1.1 and §1.2 updated for THEMIS-BENCH-001 v0.0.2 and DR-LDS-O15 revision 1; §7 updated for the revised baseline and AC-12 outcome; §10 changes and §11 revision-history row added; version header, release-set line and §1 inventory versions aligned to 0.0.63.
+- Release set 0.0.63: the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.63.
+- `README.md`, `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md`: aligned to release set 0.0.63, record THEMIS-BENCH-001 at version 0.0.2 and the DR-LDS-O15 revision 1 baseline (candidate proxy arm 8 of 8 rows, AC-12 outcome `pass`; the GATE-06 gate verdict is recorded by the gate process).
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.63 |
+| Date | 2026-12-31 |
+| Change class | PATCH (compatible, companion artifact revision and decision record revision) |
+| Approval | maintainer |
+
+- Incompatible changes: none. No threshold row, operator, seed, corpus manifest, metric definition, metric formula, oracle pin, decision value or DECIDED status is removed or changed. The record schema version stays `1.0`; the artifact version moves 0.0.1 to 0.0.2. O-15 stays DECIDED; the decision register still counts 79 DECIDED and 0 OPEN rows.
+- Affected specification documents: `spec/benchmark/themis-benchmark.md` (THEMIS-BENCH-001, version 0.0.2), `spec/benchmark/themis-benchmark.schema.json`, `spec/benchmark/fixtures/` (`report.template.fixed.json` replaces `report.template.open.json`), `spec/benchmark/check-benchmark.py`, `docs/decisions/DR-LDS-O15.md` (document version 0.0.2, revision 1), `spec/documentation-index.md` (THEMIS-INDEX-001), and the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.63.
+- Removed or deprecated elements: none.
+
 ## [0.0.62] - 2026-12-31
 
 Closed the last open decision row O-15 with decision record `docs/decisions/DR-LDS-O15.md` (agent benchmark pass thresholds: metric set, sealed corpus `v1`, fixed seeds `1`, `2`, `3`, seed-1 baseline, eight numeric threshold rows, revisit condition; gate GATE-D; AC-12 outcome `fail` on the recorded baseline, GATE-06 not passed) (the release set moves to 0.0.62, PATCH, compatible; the decision register now counts 79 rows, 79 DECIDED and 0 OPEN).

@@ -1096,7 +1096,9 @@
       "required": [
         "metric",
         "operator",
-        "threshold"
+        "threshold",
+        "value",
+        "outcome"
       ],
       "properties": {
         "metric": {
@@ -1122,6 +1124,18 @@
         },
         "threshold": {
           "type": "number"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "pass",
+            "fail"
+          ]
         }
       }
     },
@@ -1255,8 +1269,8 @@
         },
         "seeds": {
           "type": "array",
-          "minItems": 3,
-          "maxItems": 3,
+          "minItems": 1,
+          "maxItems": 1,
           "uniqueItems": true,
           "items": {
             "type": "integer",

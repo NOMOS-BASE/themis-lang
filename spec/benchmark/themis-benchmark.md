@@ -1,24 +1,26 @@
 # Themis Agent Benchmark Companion Artifact
 
 **Document ID:** THEMIS-BENCH-001
-**Version:** 0.0.1
+**Version:** 0.0.2
 **Record schema version:** 1.0
-**Release set:** 0.0.61
+**Release set:** 0.0.63
 **Date:** 31 December 2026
 **Status:** Normative companion artifact
-**Authority:** Agent benchmark corpus strata, task and report record schemas, fixed seed manifest, the eight-metric set, the two deterministic arms, report template, thresholds shape and reproducibility rules for [THEMIS-LANG-LDS-001 §1 and §20 AC-12](../language/themis-language-design-spec.md); WP-15
+**Authority:** Agent benchmark corpus strata, task and report record schemas, fixed seed manifest, the eight-metric set, the two deterministic arms, report template, the fixed pass thresholds of DR-LDS-O15, reproducibility rules and the report seed rule for [THEMIS-LANG-LDS-001 §1 and §20 AC-12](../language/themis-language-design-spec.md); WP-15
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001](../language/themis-language-design-spec.md))
-**Decision records:** O-15 remains OPEN; the decision record that closes it is `DR-LDS-O15` (not yet written). Shared canonical JSON serialization [DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md) (D-19); digest record [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md) (D-01); diagnostics schema [DR-LDS-D12](../../docs/decisions/DR-LDS-D12.md) (D-12)
+**Decision records:** O-15 DECIDED by [`DR-LDS-O15`](../../docs/decisions/DR-LDS-O15.md) (fixed thresholds, corpus and seeds); shared canonical JSON serialization [DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md) (D-19); digest record [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md) (D-01); diagnostics schema [DR-LDS-D12](../../docs/decisions/DR-LDS-D12.md) (D-12)
 **Schema file:** [`spec/benchmark/themis-benchmark.schema.json`](themis-benchmark.schema.json)
 **Fixtures:** `spec/benchmark/fixtures/`
 **Check tool:** [`spec/benchmark/check-benchmark.py`](check-benchmark.py)
 **Record kinds:** `themis.benchmark_corpus.v1`, `themis.benchmark_task.v1`, `themis.benchmark_seed_manifest.v1`, `themis.benchmark_report.v1`
 
-This document is written in English and is ASCII-only. It is the companion artifact that WP-15 of the build plan and [THEMIS-LANG-LDS-001 §1 and §20 AC-12](../language/themis-language-design-spec.md) require for the agent benchmark: a versioned corpus with fixed strata, a task record, a sealed corpus manifest, a fixed seed manifest, the eight-metric set with formulas and oracles, two deterministic arms that need no model call, the report template, the thresholds shape and the reproducibility rules. It is the benchmark surface of WP-15 (Stage D) and defines no pass threshold of its own.
+This document is written in English and is ASCII-only. It is the companion artifact that WP-15 of the build plan and [THEMIS-LANG-LDS-001 §1 and §20 AC-12](../language/themis-language-design-spec.md) require for the agent benchmark: a versioned corpus with fixed strata, a task record, a sealed corpus manifest, a fixed seed manifest, the eight-metric set with formulas and oracles, two deterministic arms that need no model call, the report template, the thresholds shape with the fixed threshold table of [DR-LDS-O15](../../docs/decisions/DR-LDS-O15.md), the reproducibility rules and the report seed rule. It is the benchmark surface of WP-15 (Stage D): the thresholds are fixed by the decision record and restated in §6.2; the formulas and the oracle definitions are owned by §3.2, §5 and §6.3.
 
 ## 0. Purpose
 
-[THEMIS-LANG-LDS-001 §20 AC-12](../language/themis-language-design-spec.md) requires a fixed corpus, seeds and baseline and reports `first-pass parse rate`, `first-pass verification success`, `generation tokens`, `context size`, `repair iterations`, `regression rate`, `build time` and `verification cost`, and states that pass thresholds are OPEN and MUST be fixed in a decision record before the criterion can pass. [THEMIS-LANG-LDS-001 §1](../language/themis-language-design-spec.md) states the same measurement obligation as a SHOULD over the same metrics. WP-15 requires the fixed, versioned corpus across four strata, the fixed seeds and baseline, the metric set, a syntax-reference arm and a cold-start arm, the decision record closing O-15 and the benchmark report template; its exit criteria state that before O-15 closes the benchmark is report-only and AC-12 cannot pass (GATE-06 fail condition: a changed corpus or seed without a new decision record).
+[THEMIS-LANG-LDS-001 §20 AC-12](../language/themis-language-design-spec.md) requires a fixed corpus, seeds and baseline and reports `first-pass parse rate`, `first-pass verification success`, `generation tokens`, `context size`, `repair iterations`, `regression rate`, `build time` and `verification cost`, and states that pass thresholds are fixed by a decision record before the criterion can pass. [THEMIS-LANG-LDS-001 §1](../language/themis-language-design-spec.md) states the same measurement obligation as a SHOULD over the same metrics. WP-15 requires the fixed, versioned corpus across four strata, the fixed seeds and baseline, the metric set, a syntax-reference arm and a cold-start arm, the decision record closing O-15 and the benchmark report template; its exit criteria state that a changed corpus or seed without a new decision record is the GATE-06 fail condition.
+
+O-15 is DECIDED by [DR-LDS-O15](../../docs/decisions/DR-LDS-O15.md). The decision record fixes the eight metric thresholds, the sealed harness corpus `v1`, the fixed seeds `1`, `2` and `3` and the seed-1 baseline; §6.2 of this artifact publishes the shape of the evaluated thresholds table, restates the eight fixed rows and fixes the evaluation rule of the candidate arm. The recorded baseline evaluation of AC-12 in DR-LDS-O15 revision 1 is `pass` on the candidate arm (`cold_start_arm`): the candidate arm meets all eight rows on the recorded seed-1 report. The gate verdict is recorded by the gate process of the build plan and is not defined here.
 
 This artifact publishes the record layer for that obligation:
 
@@ -27,22 +29,22 @@ This artifact publishes the record layer for that obligation:
 | `themis.benchmark_task.v1` | One benchmark task: stratum, prompt, seed program, expected checks, repair cap | §2, §3 |
 | `themis.benchmark_corpus.v1` | Sealed corpus manifest: corpus version, strata counts, task references and task hashes | §3 |
 | `themis.benchmark_seed_manifest.v1` | Fixed seed manifest: seeds, task-seed derivation and PRNG rule | §4 |
-| `themis.benchmark_report.v1` | Benchmark report: corpus and seed binding, run record, thresholds shape, per-arm metrics and per-task rows, content hash | §6, §7 |
+| `themis.benchmark_report.v1` | Benchmark report: corpus and seed binding, run record, fixed thresholds table, per-arm metrics and per-task rows, content hash | §6, §7 |
 
-What this artifact does not do: it does not fix a pass threshold, it does not write a decision record, it does not change the OPEN status of O-15, it does not define an LLM arm, and it does not redefine the compiler or verifier oracle (that oracle is the agent interface of [THEMIS-AGENT-001](../agent/themis-agent-api.md) and the components it delegates to). The owning specification (Language Design) remains the normative definition of §1 and AC-12. If this artifact and an owning specification differ, the owning specification wins.
+What this artifact does not do: it does not write a decision record and it does not change a value fixed by [DR-LDS-O15](../../docs/decisions/DR-LDS-O15.md) (a change to a threshold row, a seed, the corpus or a metric definition needs a new decision record and a revision of this artifact); it does not define an LLM arm, and it does not redefine the compiler or verifier oracle (that oracle is the agent interface of [THEMIS-AGENT-001](../agent/themis-agent-api.md) and the components it delegates to). The owning specification (Language Design) remains the normative definition of §1 and AC-12. If this artifact and an owning specification differ, the owning specification wins.
 
 ## 1. Normative terms, ownership and mapping
 
 The normative terms MUST, MUST NOT, SHOULD, SHOULD NOT, MAY and MAY NOT have the meanings of [THEMIS-LANG-LDS-001 §0.1](../language/themis-language-design-spec.md). A record that violates a MUST rule of this artifact or of an owning specification is invalid under §8.
 
-1. Every record is canonical JSON under `jcs-rfc8785-1` with UTF-8 without BOM ([DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md)). Every object in the schema is closed-world: an unknown member MUST be rejected at validation, never ignored.
+1. Every record is canonical JSON under `jcs-rfc8785-1` with UTF-8 without BOM ([DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md)). Numbers are serialized with the ECMAScript `Number::toString` rules of RFC 8785 (an integral value carries no fractional part, negative zero serializes as `0`, and an exponent form is used only outside the RFC 8785 range; non-finite numbers have no canonical form and are rejected). Every object in the schema is closed-world: an unknown member MUST be rejected at validation, never ignored.
 2. Every record carries `record_kind`, `schema_version` and `canonicalization_version`. For benchmark record schema version `1.0` the value of `canonicalization_version` is `jcs-rfc8785-1`. A record missing a version member, or naming an unsupported value, is invalid.
-3. `schema_version` is the version of this record schema (`1.0`), not the release-set version and not the artifact version. A change to any field of a record bumps `schema_version` under [THEMIS-VERSION-001](../compatibility/versioning-policy.md); the artifact version (0.0.1) follows the release-set PATCH/MINOR rules separately.
+3. `schema_version` is the version of this record schema (`1.0`), not the release-set version and not the artifact version. A change to any field of a record bumps `schema_version` under [THEMIS-VERSION-001](../compatibility/versioning-policy.md); the artifact version (0.0.2) follows the release-set PATCH/MINOR rules separately.
 4. Source text, prompts and human-readable strings are ASCII-only (`\t`, `\n`, `\r`, `\x20` to `\x7E`); a non-ASCII character in `prompt`, `seed_program`, `seed_files[].source` or `expected_stdout` is invalid.
-5. Every hash is computed with `sha-256` over the canonical bytes of the named input. `corpus_sha256` and `seed_manifest_sha256` are bare 64-hex strings over the JCS bytes of the corpus manifest record and of the seed manifest record; `report_content_hash` is the versioned digest record `{canonicalization_version, hash_algorithm, digest}` of [THEMIS-ARCH-LANG-001 §7.2](../architecture/themis-architecture-spec.md) ([DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md)). §7 fixes both rules.
+5. Every hash is computed with `sha-256` over the canonical bytes of the named input. `corpus_sha256` and `seed_manifest_sha256` are bare 64-hex strings over the JCS bytes of the corpus manifest record and of the seed manifest record; `report_content_hash` is the versioned digest record `{canonicalization_version, hash_algorithm, digest}` of [THEMIS-ARCH-LANG-001 §7.2](../architecture/themis-architecture-spec.md) ([DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md)). §7 fixes both rules, including the members excluded from the hashed body.
 6. The oracle of every check kind is an operation of [THEMIS-AGENT-001](../agent/themis-agent-api.md) and the diagnostics it returns are the diagnostics envelope of schema `1.2` of [THEMIS-DIAG-REG-001](../diagnostics/themis-diagnostics-registry.md) ([DR-LDS-D12](../../docs/decisions/DR-LDS-D12.md)). This artifact defines no oracle of its own.
 7. The benchmark runs without any model call. Both arms of §5 are deterministic generators; an LLM arm, if added later, is a new arm id with the same corpus and seed manifest unchanged (§5.4).
-8. While O-15 is OPEN, a report MUST be report-only: `thresholds.threshold_state` is `open_report_only`, `thresholds.decision_record` is `null`, `thresholds.rows` is empty and `thresholds.ac12_outcome` is `report_only`. A report that claims `ac12_outcome` `pass` or `fail` while O-15 is OPEN is invalid.
+8. O-15 is DECIDED by [DR-LDS-O15](../../docs/decisions/DR-LDS-O15.md). A report published under this artifact carries `thresholds.threshold_state` `fixed`, `thresholds.decision_record` `DR-LDS-O15`, the eight evaluated rows of §6.2 with their candidate-arm `value` and `outcome`, and `thresholds.ac12_outcome` `pass` or `fail`. `thresholds.threshold_state` `open_report_only` (decision record `null`, empty rows, `ac12_outcome` `report_only`) remains a valid record shape for a report produced before the decision record and is not the shape of a report evaluated under the fixed thresholds; a report that claims `pass` or `fail` while `threshold_state` is `open_report_only` is invalid.
 
 ### 1.1 Mapping from the work item sketch to owning-specification names
 
@@ -55,7 +57,7 @@ Where the work item sketch and an owning document use different names, the ownin
 | "fixed seeds manifest" | `themis.benchmark_seed_manifest.v1` with seeds `101`, `202`, `303` | Seed values are the fixed seed set of [the grammar experiment plan §6.3](../../docs/plan/grammar-experiment-plan.md) taken as a plan-level choice of this artifact; a change requires a decision record and a new `seed_manifest_version` (§4) |
 | "held-out seeds never reused in training" | `contamination_free_contest` stratum with `held_out: true` on every task of that stratum (§2, rule `BR-VR-10`) | WP-15 deliverables of [the build plan](../../docs/plan/build-plan.md); [grammar experiment plan §5](../../docs/plan/grammar-experiment-plan.md) |
 | "corpus sealed theo version" | `corpus_version` with `sealed: true` and the `decision_record` rule `BR-VR-09` | WP-15; GATE-06 fail condition of [the build plan](../../docs/plan/build-plan.md) |
-| "decision record DR-LDS-O15" | `thresholds.decision_record` and the `decision_record` member of the corpus and seed manifests | O-15 row of [Documentation Index §3.3](../documentation-index.md); record naming convention of [`docs/decisions/README.md`](../../docs/decisions/README.md). No such record exists yet; O-15 is OPEN |
+| "decision record DR-LDS-O15" | `thresholds.decision_record` and the `decision_record` member of the corpus and seed manifests | O-15 row of [Documentation Index §3.3](../documentation-index.md); record naming convention of [`docs/decisions/README.md`](../../docs/decisions/README.md). The record exists: [DR-LDS-O15](../../docs/decisions/DR-LDS-O15.md) is DECIDED and fixes the eight threshold rows |
 | "baseline recorded after measurement (D4)" | No baseline constant is published here. A baseline is recorded as a report once measured: the fixed thresholds and the baseline report are named by the decision record that closes O-15 | WP-15 exit criteria; [THEMIS-LANG-LDS-001 §20 AC-12](../language/themis-language-design-spec.md) |
 | "run record (`corpus_sha256`)" | `corpus_sha256` on the report plus `run_record {harness_version, harness_sha256, oracle, measured}` | §7 of this artifact |
 | "an LLM arm that cannot run is recorded in limitations" | `summary.limitations[]`, a required non-empty array of ASCII strings | §6.3; WP-15 deliverables |
@@ -71,7 +73,7 @@ The corpus is stratified into four closed strata. `stratum` is a closed enumerat
 | `contamination_free_contest` | Held-out contest tasks: the task text and the seed program are written for this corpus version, appear in no other corpus version and MUST NOT be reused in training material or in a later corpus version. | `held_out: true` required; `expected_checks` contains a `parse` check |
 | `terminal_agentic` | Terminal and agentic tasks performed as a multi-step session of edit, check and repair: the agent edits source, runs the task check chain, reads the diagnostic and repairs, and the task is solved when the check chain passes. | `max_repair_iterations` at least 1; `expected_checks` has at least two checks |
 
-The stratum rules above are schema-enforced (`if`/`then` over `stratum`). The task fixture set of this artifact is a seed corpus with one task per stratum: `spec/benchmark/fixtures/task-contest-0001.json`, `task-repo-0001.json`, `task-terminal-0001.json` and `task-unit-0001.json`. The corpus manifest `spec/benchmark/fixtures/corpus.v0.0.1.json` seals exactly those four tasks under `corpus_version` `0.0.1`. The `corpus_version` `0.0.1` seed corpus fixes the corpus structure and the record shape; the decision record that closes O-15 fixes the baseline and the thresholds measured on this corpus.
+The stratum rules above are schema-enforced (`if`/`then` over `stratum`). The task fixture set of this artifact is a seed corpus with one task per stratum: `spec/benchmark/fixtures/task-contest-0001.json`, `task-repo-0001.json`, `task-terminal-0001.json` and `task-unit-0001.json`. The corpus manifest `spec/benchmark/fixtures/corpus.v0.0.1.json` seals exactly those four tasks under `corpus_version` `0.0.1`. The `corpus_version` `0.0.1` seed corpus fixes the corpus structure and the record shape; the decision record that closed O-15 ([DR-LDS-O15](../../docs/decisions/DR-LDS-O15.md)) fixes the baseline and the thresholds measured on this corpus.
 
 ## 3. Task record and sealed corpus manifest
 
@@ -210,7 +212,7 @@ An LLM arm or any other arm is added as a new arm id and a new record schema ver
 | `report_id` | string | Pattern `^report-[a-z0-9]+(-[a-z0-9]+)*$` |
 | `corpus_version`, `corpus_sha256` | string | Bound to the sealed corpus manifest; `corpus_sha256` is recomputed by `check-benchmark.py` |
 | `seed_manifest_version`, `seed_manifest_sha256` | string | Bound to the fixed seed manifest; `seed_manifest_sha256` is recomputed by `check-benchmark.py` |
-| `seeds` | array | Equal to the `seeds` of the seed manifest |
+| `seeds` | array | Exactly one integer: the run seed of the report, and a member of the fixed `seeds` of the seed manifest. One report measures one run seed; the three manifest seeds are the fixed replication seeds of the manifest, not a set a single report averages (§4.1, §7.8) |
 | `run_record` | object | Closed: `harness_version` (ASCII), `harness_sha256` (64-hex or `null`), `oracle` (closed: `compiler_revision`, `tir_schema_version`, `verifier_ruleset`, `diagnostics_schema_version`, `agent_api_schema_version`), `measured` (closed: `recorded_at_utc`, `host`) |
 | `thresholds` | object | The thresholds shape of §6.2 |
 | `arms` | array | Exactly two rows, one per arm id of §5.1; order is not significant (each row is identified by `arm_id`) |
@@ -240,14 +242,34 @@ Each arm row (`arms[]`) has exactly five members:
 
 ### 6.2 Thresholds shape
 
-`thresholds` is a closed object `{threshold_state, decision_record, ac12_outcome, rows}`; a row is `{metric, operator, threshold}` with `metric` one of the eight names of §4, `operator` in the closed set `ge`, `le`, `lt`, `gt`, `eq`, and `threshold` a number.
+`thresholds` is a closed object `{threshold_state, decision_record, ac12_outcome, rows}`; a row is `{metric, operator, threshold, value, outcome}` with `metric` one of the eight names of §6.3, `operator` in the closed set `ge`, `le`, `lt`, `gt`, `eq`, `threshold` a number, `value` a number or `null`, and `outcome` `pass` or `fail`.
 
 | `threshold_state` | `decision_record` | `rows` | `ac12_outcome` |
 |---|---|---|---|
 | `open_report_only` | `null` | empty | `report_only` |
-| `fixed` | a decision-record identifier `DR-<DOMAIN>-<ID>`, expected to be the record that closes O-15 | exactly eight rows, one per metric, distinct `metric` values | `pass` or `fail` |
+| `fixed` | a decision-record identifier `DR-<DOMAIN>-<ID>`; for the fixed table published here, `DR-LDS-O15` | exactly eight rows, one per metric, distinct `metric` values, each an evaluated row | `pass` or `fail` |
 
-The rule published by WP-15 and GATE-06: **the thresholds table has values only after the decision record that closes O-15 is written (`DR-LDS-O15`). Until then the benchmark is report-only and AC-12 cannot pass.** A report with `threshold_state` `open_report_only` that names a decision record, carries a threshold row or claims a pass or fail outcome is invalid (`BR-VR-16`); a report with `threshold_state` `fixed` without a decision record or with fewer than eight rows is invalid. An evaluation of a `fixed` thresholds record MUST name the decision record that fixed it, and the threshold row for a measured-class metric (`build_time`, `verification_cost`) is evaluated against the arm's `measured.metrics` value.
+The fixed threshold table of [DR-LDS-O15](../../docs/decisions/DR-LDS-O15.md) ("Thresholds table (fixed)") is:
+
+| `metric` | `operator` | `threshold` |
+|---|---|---:|
+| `first_pass_parse_rate` | `ge` | 0.875 |
+| `first_pass_verification_success` | `ge` | 0.75 |
+| `generation_tokens` | `le` | 60.0 |
+| `context_size` | `le` | 800.0 |
+| `repair_iterations` | `le` | 0.25 |
+| `regression_rate` | `le` | 0.0 |
+| `build_time` | `le` | 5.0 |
+| `verification_cost` | `le` | 5.0 |
+
+Evaluation rule (`BR-VR-16`): each row of a `fixed` thresholds record is evaluated on the **candidate arm** of the same report; in the closed two-arm report schema version `1.0` the candidate arm is `cold_start_arm` (`syntax_reference_arm` is the reference baseline reported alongside and is not the subject of the pass rule; a future LLM or agent arm added under a §5.4 arm id is the candidate arm of its report). A row is:
+
+- `metric`: one of the eight metric names, each appearing once.
+- `operator` and `threshold`: equal to the DR-LDS-O15 table above; a different table is the table of a different decision record and needs a revision of this artifact.
+- `value`: the candidate arm's value of that metric in the same report: the `aggregate.value` of `arms[candidate].metrics[metric]` for a deterministic-class metric, and the `value` of `arms[candidate].measured.metrics[metric]` for a measured-class metric. A `value` of `null` records that no candidate arm was measured; a row with `value` `null` has `outcome` `fail`.
+- `outcome`: `pass` when the `value` satisfies the operator comparison against `threshold` (`ge` means `value >= threshold`, `le` means `value <= threshold`, and likewise for `gt`, `lt`, `eq`), else `fail`.
+
+`ac12_outcome` is `pass` exactly when all eight row outcomes are `pass`; any `fail` row makes `ac12_outcome` `fail`. A report with `threshold_state` `open_report_only` that names a decision record, carries a threshold row or claims a `pass` or `fail` outcome is invalid. A `fixed` report without a decision record, with other than eight rows over the eight distinct metric names, or whose rows disagree with the table, the candidate-arm values or the `ac12_outcome` is invalid (`BR-VR-16`). The thresholds table has evaluated values only after the decision record that closes O-15 is written; O-15 is DECIDED by `DR-LDS-O15`, and a report evaluated for AC-12 under this artifact carries the `fixed` state. The evaluation is per report and per run seed: the recorded baseline evaluation is the seed-1 report named by DR-LDS-O15 and the seed-2 and seed-3 reports are replication observations evaluated by the same rule, never averaged.
 
 ### 6.3 Metric definitions, formulas and measurement
 
@@ -266,9 +288,9 @@ The token counting rule `ws-token-1`: one token is a maximal run of non-whitespa
 | `build_time` | `sum_i B_i / N` | `B_i` is the wall-clock milliseconds spent in the `build` oracle (`run_compiler` with `target` `native-arm64`) for task `i` over candidate 1 and the repair candidates submitted; `B_i` is `0` when the task has no `build` check | milliseconds | measured |
 | `verification_cost` | `sum_i C_i / N` | `C_i` is the CPU milliseconds spent in the `run_verifier` oracle for task `i` over candidate 1 and the repair candidates submitted; the verifier call count `K_i` is recorded per task row and is not mixed into this metric | milliseconds | measured |
 
-Determinism classes: the six deterministic metrics MUST be identical across two runs on the same corpus, seeds, oracle identity and harness version; their values live in the hashed body of the report. The two measured metrics (`build_time`, `verification_cost`) are wall-clock and CPU measurements; their aggregates live under a member literally named `measured` and are excluded from `report_content_hash` (§7). No measured value may be written outside a `measured` object.
+Determinism classes: the six deterministic metrics MUST be identical across two runs on the same corpus, seeds, oracle identity and harness version; their values live in the hashed body of the report. The two measured metrics (`build_time`, `verification_cost`) are wall-clock and CPU measurements; their aggregates live under a member literally named `measured` and are excluded from `report_content_hash` (§7). No measured value may be written outside a `measured` object other than the `value` member of a threshold row for a measured-class metric, which is an evaluation cell of the thresholds table and carries its own exclusion rule (§7.3).
 
-The report template example `spec/benchmark/fixtures/report.template.open.json` is a template record, not a benchmark result: its `run_record.harness_version` is `0.0.0-template`, its thresholds state is `open_report_only`, and its `summary.limitations[]` states that no benchmark run has been executed at THEMIS-BENCH-001 v0.0.1. A measured benchmark report with real values is produced by WP-15 when the benchmark is run; the baseline and the thresholds are fixed by the decision record that closes O-15.
+The report template example `spec/benchmark/fixtures/report.template.fixed.json` is a template record, not a benchmark result: its `run_record.harness_version` is `0.0.0-template`, its thresholds state is `fixed` with the DR-LDS-O15 rows evaluated on the template's `cold_start_arm` row, and its `summary.limitations[]` states that no benchmark run has been executed at THEMIS-BENCH-001 v0.0.2. A measured benchmark report with real values is produced by the harness of WP-15; the recorded baseline and the thresholds are fixed by DR-LDS-O15.
 
 ### 6.4 Per-arm aggregate derivation (what a consumer can recompute)
 
@@ -277,12 +299,13 @@ The eight arm-level `metrics` values and the two `measured.metrics` values are d
 ## 7. Reproducibility and run record
 
 1. **Fixed inputs.** A report is a function of: the corpus manifest (`corpus_version`, `corpus_sha256`), the seed manifest (`seed_manifest_version`, `seed_manifest_sha256`), the oracle identity (`run_record.oracle`), the harness (`run_record.harness_version`, `run_record.harness_sha256`) and the arm set of §5.1. It is a function of nothing else.
-2. **Identical content.** Two runs over the same fixed inputs produce an identical report body and an identical `report_content_hash`. Every member whose key is `measured` (the arm `measured`, the task row `measured` and `run_record.measured`) is excluded from the hash; wall-clock type members (`build_time_ms`, `verifier_cpu_ms`, `verifier_peak_rss_bytes`, `recorded_at_utc`) MUST appear only inside a `measured` object.
-3. **Hash rule.** `report_content_hash` is the digest record over the SHA-256 of the JCS canonical bytes of the report with `report_content_hash` removed and with every member named `measured` removed at every depth. The same rule is implemented in `check-benchmark.py`, which recomputes the hash of every report fixture.
-4. **Ordering.** Task rows follow the corpus manifest `tasks[]` order; `diagnostic_codes` are sorted ascending; arms are identified by `arm_id` (the array order is not significant and is not part of any comparison). No other ordering may depend on a run.
-5. **No wall-clock outside `measured`.** `recorded_at_utc` and `host` live in `run_record.measured`. A deterministic member that differs between two runs on the same inputs is a harness defect and the report is invalid; the harness version is bumped.
-6. **Run record.** `run_record` binds the harness and the oracle to the report: `harness_version` and `harness_sha256` identify the executable definition of the arms, and `oracle` pins the compiler revision, TIR schema version, verifier ruleset, diagnostics schema version and agent API schema version the report was measured with. A change of any oracle member starts a new report series; results from different oracle identities are never pooled.
+2. **Identical content.** Two runs over the same fixed inputs produce an identical report body and an identical `report_content_hash`. Every member whose key is `measured` (the arm `measured`, the task row `measured` and `run_record.measured`) is excluded from the hash; so is the `value` member of every threshold row whose `metric` is a measured-class metric (`build_time`, `verification_cost`), because that cell is a wall-clock value. Wall-clock type members (`build_time_ms`, `verifier_cpu_ms`, `verifier_peak_rss_bytes`, `recorded_at_utc`) MUST appear only inside a `measured` object; the measured-class threshold row `value` is the single evaluated cell that carries a wall-clock value outside a `measured` object and it is excluded from the hash.
+3. **Hash rule.** `report_content_hash` is the digest record over the SHA-256 of the JCS canonical bytes (RFC 8785, including the ECMAScript number serialization of §1 rule 1) of the report with `report_content_hash` removed, with every member named `measured` removed at every depth, and with the `value` member of every threshold row for a measured-class metric removed. The same rule is implemented in `check-benchmark.py`, which recomputes the hash of every report fixture.
+4. **Ordering.** Task rows follow the corpus manifest `tasks[]` order; `diagnostic_codes` are sorted ascending; arms are identified by `arm_id` (the array order is not significant and is not part of any comparison). Threshold rows are identified by `metric` (the array order is not significant and is not part of any comparison; the eight rows are a set over the eight metric names). No other ordering may depend on a run.
+5. **No wall-clock outside `measured`.** `recorded_at_utc` and `host` live in `run_record.measured`. A deterministic member that differs between two runs on the same inputs is a harness defect and the report is invalid; the harness version is bumped. The measured-class threshold row `value` is excluded from the hash for the same reason.
+6. **Run record.** `run_record` binds the harness and the oracle to the report: `harness_version` and `harness_sha256` identify the executable definition of the arms, and `oracle` pins the compiler revision, TIR schema version, verifier ruleset, diagnostics schema version and agent API schema version the report was measured with. `harness_sha256` is a definition digest, not a build-artifact hash: it is the SHA-256 over the harness version string and the harness definition sources (the arm, oracle, metric, PRNG, corpus-loading and runner definitions), so a change to the harness version or to one of those definition sources changes the digest; a report names the digest of the harness that produced it (the exact byte layout is recorded in the annex of [DR-LDS-O15](../../docs/decisions/DR-LDS-O15.md)). A change of any oracle member starts a new report series; results from different oracle identities are never pooled.
 7. **Seal and change.** The seal rule of §3.3 applies to reports too: a report whose `corpus_sha256`, `seed_manifest_sha256`, `corpus_version` or `seed_manifest_version` does not match the sealed inputs is invalid (`BR-VR-13`).
+8. **Report seed rule.** A report measures exactly one run seed, recorded as the single element of `seeds`, and that seed is a member of the fixed `seeds` of the seed manifest. The thresholds evaluation of §6.2 belongs to that run seed: a report is never an average over seeds. DR-LDS-O15 fixes the thresholds against the seed-1 baseline and records the seed-2 and seed-3 runs as replication observations under the same rule.
 
 ## 8. Validation rules and conformance IDs
 
@@ -301,15 +324,15 @@ The eight arm-level `metrics` values and the two `measured.metrics` values are d
 | `BR-VR-09` | A corpus manifest has `sealed: true`; `decision_record` is `null` only for `corpus_version` `0.0.1` and a decision-record identifier `DR-<DOMAIN>-<ID>` for every other version; `task_count` equals the length of `tasks`; `strata_counts` equal the counted strata of the tasks; `tasks` is ordered by `task_id` ascending; `task_sha256` equals the SHA-256 of the JCS canonical bytes of the task record |
 | `BR-VR-10` | A `contamination_free_contest` task is held out: its `prompt` and `seed_program` are unique to its corpus version and MUST NOT be reused in a later corpus version or in training material; `held_out` is `true` |
 | `BR-VR-11` | A seed manifest has three distinct seeds in `1` to `65535`, the fixed `derivation` and `prng` members, and the same `decision_record` rule as the corpus manifest (`null` only for version `0.0.1`) |
-| `BR-VR-12` | A report names the sealed inputs: `corpus_version`, `corpus_sha256`, `seed_manifest_version`, `seed_manifest_sha256` and `seeds` equal the corpus and seed manifest publication |
+| `BR-VR-12` | A report names the sealed inputs: `corpus_version`, `corpus_sha256`, `seed_manifest_version` and `seed_manifest_sha256` equal the corpus and seed manifest publication; `seeds` is exactly one integer and that run seed is a member of the fixed `seeds` of the seed manifest |
 | `BR-VR-13` | A report binds to the sealed inputs by hash: `corpus_sha256` equals the SHA-256 of the JCS bytes of the corpus manifest; `seed_manifest_sha256` equals the SHA-256 of the JCS bytes of the seed manifest |
 | `BR-VR-14` | A report has exactly two arms, one per arm id of §5.1, with the fixed `arm_definition` pair |
 | `BR-VR-15` | Each arm has one task row per corpus task in corpus manifest order, with the task's `stratum`; the eight arm aggregates and the two measured aggregates equal the formulas of §6.3 applied to the rows; `attempt1.verified` true implies `repair_iterations` `0` and `solved` true; `solved` false implies `repair_iterations` equals the task's `max_repair_iterations`; `solved` true implies `regressed_checks` `0` |
-| `BR-VR-16` | `thresholds.threshold_state` `open_report_only` has `decision_record` `null`, empty `rows` and `ac12_outcome` `report_only`; `fixed` has a decision-record identifier, exactly eight rows over the eight distinct metric names and `ac12_outcome` `pass` or `fail`; while O-15 is OPEN a `fixed` thresholds record MUST NOT be published |
-| `BR-VR-17` | `report_content_hash` equals the digest record over the JCS bytes of the report body with `report_content_hash` and every member named `measured` removed; it is invariant under member order of the input object |
-| `BR-VR-18` | Wall-clock type members (`*_ms`, `*_bytes`, `*_utc`) appear only inside a `measured` object; no measured value appears in the hashed body |
+| `BR-VR-16` | `thresholds.threshold_state` `open_report_only` has `decision_record` `null`, empty `rows` and `ac12_outcome` `report_only`; `fixed` has a decision-record identifier (the identifier of the eight-row table published here is `DR-LDS-O15`), exactly eight rows over the eight distinct metric names, each row `{metric, operator, threshold, value, outcome}`; every row `operator` and `threshold` equal the fixed table of §6.2; every row `value` equals the candidate arm's value of that metric in the same report (`cold_start_arm` for report schema version 1.0; a row `value` `null` is permitted only when the report has no candidate arm and has `outcome` `fail`); every row `outcome` equals the operator comparison of `value` against `threshold`; `ac12_outcome` is `pass` exactly when every row outcome is `pass`. O-15 is DECIDED by DR-LDS-O15, so a report evaluated for AC-12 under this artifact carries the `fixed` state |
+| `BR-VR-17` | `report_content_hash` equals the digest record over the JCS bytes (RFC 8785, ECMAScript numbers) of the report body with `report_content_hash` removed, every member named `measured` removed at every depth and the `value` member of every threshold row for a measured-class metric removed; it is invariant under member order of the input object |
+| `BR-VR-18` | Wall-clock type members (`*_ms`, `*_bytes`, `*_utc`) appear only inside a `measured` object; the single exception is the `value` member of a threshold row for a measured-class metric, an evaluation cell of the thresholds table that is excluded from the hashed body; no other measured value appears in the hashed body |
 | `BR-VR-19` | `summary.corpus_task_count`, `summary.strata_task_counts` and `summary.solved_counts` equal the values derived from the corpus manifest and the arm task rows; `summary.limitations` is a non-empty array of ASCII strings |
-| `BR-VR-20` | `run_record` carries a non-empty `harness_version`, a 64-hex `harness_sha256` or `null`, the closed `oracle` object and the closed `measured` object; `oracle.agent_api_schema_version` is `1.0` and `oracle.diagnostics_schema_version` is `1.2` for the published interface |
+| `BR-VR-20` | `run_record` carries a non-empty `harness_version`, a 64-hex `harness_sha256` or `null`, the closed `oracle` object and the closed `measured` object; `harness_sha256` is a definition digest of the harness (harness version and harness definition sources; byte layout in the annex of DR-LDS-O15) and not a build-artifact hash; `oracle.agent_api_schema_version` is `1.0` and `oracle.diagnostics_schema_version` is `1.2` for the published interface |
 
 ### 8.2 Conformance IDs
 
@@ -320,10 +343,10 @@ The eight arm-level `metrics` values and the two `measured.metrics` values are d
 | `BR-03` | Corpus manifest `0.0.1` validates; `task_sha256` equals the SHA-256 of every task record; `corpus_sha256` recomputes |
 | `BR-04` | Seed manifest validates; `seed_manifest_sha256` recomputes; the derivation samples of §4.2 recompute from the `formula` member and the PRNG draws are deterministic |
 | `BR-05` | Report template validates; `corpus_sha256` and `seed_manifest_sha256` equal the recomputed hashes of the fixtures |
-| `BR-06` | Thresholds shape: an open report is `report_only` with empty rows and a null decision record; every fixed-shape negative probe is rejected |
+| `BR-06` | Thresholds shape: a `fixed` report carries the eight DR-LDS-O15 rows with their candidate-arm `value` and `outcome` and an `ac12_outcome` that matches the row outcomes; the `open_report_only` shape is accepted and is rejected when it names a decision record, carries a row or claims a `pass` or `fail` outcome; every fixed-shape negative probe is rejected |
 | `BR-07` | Report arms: exactly the two arm ids with the fixed `arm_definition` pair; a missing, duplicated or mismatched arm is rejected |
 | `BR-08` | Task rows: one per corpus task in manifest order; every aggregate of §6.3 recomputes from the rows |
-| `BR-09` | Reproducibility: `report_content_hash` recomputes from the report body, is invariant under member reordering, and changes when a deterministic member changes |
+| `BR-09` | Reproducibility: `report_content_hash` recomputes from the report body under the RFC 8785 number rules and the exclusion rule (every `measured` member and the measured-class threshold row `value`), is invariant under member reordering, and changes when a deterministic member changes |
 | `BR-10` | Measured separation: every measured value lives under a `measured` member; the hash does not cover it; a measured-named member outside `measured` is rejected |
 | `BR-11` | Summary derivation: `corpus_task_count`, `strata_task_counts` and `solved_counts` recompute from the corpus and the rows |
 | `BR-12` | Negative probes: one probe for every MUST rule of §8.1, all rejected by schema or by a semantic check |
@@ -558,9 +581,9 @@ The eight arm-level `metrics` values and the two `measured.metrics` values are d
 }
 ```
 
-### 9.7 Report template (open thresholds, report-only)
+### 9.7 Report template (fixed thresholds, DR-LDS-O15)
 
-This record is the template shape with `threshold_state` `open_report_only`. Its values illustrate the report shape only; the `summary.limitations[]` of the record states that no benchmark run has been executed at THEMIS-BENCH-001 v0.0.1.
+This record is the template shape with `threshold_state` `fixed` and the eight DR-LDS-O15 threshold rows evaluated on its `cold_start_arm` row. Its values illustrate the report shape only; the `summary.limitations[]` of the record states that no benchmark run has been executed at THEMIS-BENCH-001 v0.0.2. The template's candidate arm meets 1 of 8 rows (`context_size`); the other seven rows are `fail`, so its `ac12_outcome` is `fail`. The recorded baseline report at seed 1 meets 8 of 8 rows and is recorded in [DR-LDS-O15](../../docs/decisions/DR-LDS-O15.md), not here.
 
 ```json
 {
@@ -573,9 +596,7 @@ This record is the template shape with `threshold_state` `open_report_only`. Its
   "seed_manifest_version": "0.0.1",
   "seed_manifest_sha256": "5a4ffb8072a842df0d1c85b0ef02a3a3fcab8b0e1c229827f4e42cb89b2c08a8",
   "seeds": [
-    101,
-    202,
-    303
+    101
   ],
   "run_record": {
     "harness_version": "0.0.0-template",
@@ -593,10 +614,67 @@ This record is the template shape with `threshold_state` `open_report_only`. Its
     }
   },
   "thresholds": {
-    "threshold_state": "open_report_only",
-    "decision_record": null,
-    "ac12_outcome": "report_only",
-    "rows": []
+    "threshold_state": "fixed",
+    "decision_record": "DR-LDS-O15",
+    "ac12_outcome": "fail",
+    "rows": [
+      {
+        "metric": "first_pass_parse_rate",
+        "operator": "ge",
+        "threshold": 0.875,
+        "value": 0.5,
+        "outcome": "fail"
+      },
+      {
+        "metric": "first_pass_verification_success",
+        "operator": "ge",
+        "threshold": 0.75,
+        "value": 0.0,
+        "outcome": "fail"
+      },
+      {
+        "metric": "generation_tokens",
+        "operator": "le",
+        "threshold": 60.0,
+        "value": 128.0,
+        "outcome": "fail"
+      },
+      {
+        "metric": "context_size",
+        "operator": "le",
+        "threshold": 800.0,
+        "value": 111.75,
+        "outcome": "pass"
+      },
+      {
+        "metric": "repair_iterations",
+        "operator": "le",
+        "threshold": 0.25,
+        "value": 3.75,
+        "outcome": "fail"
+      },
+      {
+        "metric": "regression_rate",
+        "operator": "le",
+        "threshold": 0.0,
+        "value": 0.222222,
+        "outcome": "fail"
+      },
+      {
+        "metric": "build_time",
+        "operator": "le",
+        "threshold": 5.0,
+        "value": 10.5,
+        "outcome": "fail"
+      },
+      {
+        "metric": "verification_cost",
+        "operator": "le",
+        "threshold": 5.0,
+        "value": 22.75,
+        "outcome": "fail"
+      }
+    ]
   },
   "arms": [
     {
@@ -1007,14 +1085,14 @@ This record is the template shape with `threshold_state` `open_report_only`. Its
       "cold_start_arm": 2
     },
     "limitations": [
-      "Template example only: no benchmark run has been executed at THEMIS-BENCH-001 v0.0.1; the values illustrate the report shape and are not measurements.",
-      "Thresholds are OPEN under O-15: the report is report-only and AC-12 cannot pass until the decision record closing O-15 is written."
+      "Template example only: no benchmark run has been executed at THEMIS-BENCH-001 v0.0.2; the values illustrate the report shape and are not measurements.",
+      "Thresholds are fixed by decision record DR-LDS-O15 and evaluated against the candidate arm (cold_start_arm in report schema version 1.0); syntax_reference_arm is the reference baseline only."
     ]
   },
   "report_content_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
     "hash_algorithm": "sha-256",
-    "digest": "91216403138d27842fa16d6d9eeaf662440842279eafd300f068d0cf27f0f915"
+    "digest": "08e74c13597795341171dd83ecfa9773e1113ada311f47965dfc8938056cba4d"
   }
 }
 ```
@@ -1033,13 +1111,16 @@ The following decisions are recorded here so that a later reader does not take t
 8. **`regression_rate` baseline is the seed state.** A task's baseline checks are the `expect: pass` checks that pass on its seed program and seed files; a regression is a baseline check the final candidate breaks. A solved task cannot regress, so `x_i` is `0` when `solved` is `true`.
 9. **Arms are deterministic template generators, not models.** The contrast measured is the two-arm contrast of WP-15: the reference arm sees the grammar reference and the diagnostic catalogue and repairs from structured diagnostics; the cold-start arm sees neither and reseeds blindly from the seed manifest PRNG. An LLM arm is a later arm id; the corpus and seed manifest do not change.
 10. **The oracle is the agent interface.** Every check kind names an operation of THEMIS-AGENT-001 rather than a private benchmark harness operation, so the benchmark measures the same surface the agent sees; the diagnostics are schema `1.2` of THEMIS-DIAG-REG-001.
-11. **The thresholds table has replacement values only after O-15 closes.** The `fixed` state is schema-valid so that the report that closes O-15 can be validated, but rule `BR-VR-16` forbids publishing a `fixed` thresholds record while O-15 is OPEN; the artifact version that first carries a `fixed` report is the one published with the decision record.
-12. **No benchmark result is published here.** The report fixture is a template; its `harness_version` is `0.0.0-template` and its limitations state that no run has executed. A measured report requires the harness of WP-15 and is a separate publication.
+11. **The thresholds table carries evaluated rows once O-15 is closed.** O-15 is DECIDED by DR-LDS-O15; the template and every report evaluated for AC-12 carries `threshold_state` `fixed`, the `DR-LDS-O15` identifier, the eight rows of the fixed table with the candidate-arm `value` and `outcome`, and the derived `ac12_outcome`. The `open_report_only` state stays a valid record shape for a report produced before the decision record; it is not the shape of an evaluated report and cannot claim `pass` or `fail`.
+12. **No benchmark result is published in this artifact.** The report fixture is a template; its `harness_version` is `0.0.0-template` and its limitations state that no run has executed. The recorded baseline report at seed 1 is named by DR-LDS-O15 (harness `0.0.3`, `harness_sha256` `37b6dc6f841030cb712671849462f70bff8a5143de7ba8f3d5fe28bc2a53d718`, `report_content_hash` `1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9`) and is a separate publication.
+13. **RFC 8785 number serialization and the evaluated thresholds table.** Numbers are serialized under the ECMAScript `Number::toString` rules of RFC 8785 so that the canonical bytes of a report match a conformant RFC 8785 implementation; the evaluated `value` of a threshold row for a measured-class metric is a wall-clock cell, carried in the thresholds table for the evaluation and excluded from the hashed body together with every member named `measured`. That is the single wall-clock exception of `BR-VR-18`.
+14. **The `seeds` member is the run seed of the report, and `harness_sha256` is a definition digest.** One report measures one run seed (a member of the fixed `seeds` of the seed manifest), so a thresholds evaluation belongs to one seed and the three manifest seeds are replication seeds. The member name, the array type and the record kinds are unchanged, so the record schema version stays `1.0`. `harness_sha256` digests the harness version and the harness definition sources rather than a build artifact, so it changes whenever an arm definition, an oracle proxy, the metric code, the PRNG, the corpus loader or the runner changes.
 
 ## 11. Compatibility and revision history
 
 | Artifact version | Date | Change |
 |---|---|---|
 | 0.0.1 | 31 December 2026 | Initial publication: task record `themis.benchmark_task.v1` with the four-strata enumeration, sealed corpus manifest `themis.benchmark_corpus.v1` at `corpus_version` `0.0.1`, fixed seed manifest `themis.benchmark_seed_manifest.v1` at `seed_manifest_version` `0.0.1` (seeds `101`, `202`, `303`, derivation `task-seed-v1`, PRNG `xorshift32-v1`), the eight-metric set with formulas and oracles, the two deterministic arms `syntax_reference_arm` and `cold_start_arm`, report template `themis.benchmark_report.v1` with the open thresholds shape and report-only rule, the reproducibility and content-hash rules, validation rules `BR-VR-01` to `BR-VR-20`, conformance IDs `BR-01` to `BR-12`, the JSON Schema `spec/benchmark/themis-benchmark.schema.json`, seven fixture records and the check tool `spec/benchmark/check-benchmark.py`. |
+| 0.0.2 | 31 December 2026 | Fixed thresholds published with O-15 DECIDED by [DR-LDS-O15](../../docs/decisions/DR-LDS-O15.md): the thresholds shape of §6.2 now carries evaluated rows `{metric, operator, threshold, value, outcome}` and the eight-row fixed table of DR-LDS-O15, the candidate arm is `cold_start_arm` for report schema version `1.0`, `ac12_outcome` `pass` or `fail` is derived from the row outcomes, and rule `BR-VR-16` no longer forbids the `fixed` state; the JSON Schema requires the `value` and `outcome` members of a threshold row and exactly one run seed in `seeds`; `BR-VR-12` states the report seed rule (one run seed drawn from the fixed seed manifest); `BR-VR-17` and `BR-VR-18` add the exclusion of the measured-class threshold row `value` from the hashed body, and §1 rule 1 and §7 state the RFC 8785 ECMAScript number serialization and the `harness_sha256` definition digest; the report template fixture is replaced by `report.template.fixed.json`; §10 design decisions 11 to 14 updated; no threshold row, operator, corpus manifest, seed manifest or metric definition changed. |
 
-The artifact is version 0.0.1 and its record schema version is 1.0. A future change to a record follows [THEMIS-VERSION-001](../compatibility/versioning-policy.md); any field addition or removal bumps `schema_version` ([DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md)). O-15 remains OPEN: this artifact fixes no threshold and AC-12 cannot pass until the decision record that closes O-15 is written.
+The artifact is version 0.0.2 and its record schema version is 1.0. A future change to a record follows [THEMIS-VERSION-001](../compatibility/versioning-policy.md); any field addition or removal bumps `schema_version` ([DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md)). O-15 is DECIDED by [DR-LDS-O15](../../docs/decisions/DR-LDS-O15.md): the thresholds are fixed, the candidate arm is `cold_start_arm`, and the recorded seed-1 baseline meets all eight rows (AC-12 outcome `pass` in DR-LDS-O15 revision 1). A change to a threshold row, an operator, a seed, the corpus manifest or a metric definition needs a new decision record and a revision of this artifact.
