@@ -1,6 +1,6 @@
-//! Themis host runtime ABI (THEMIS-ABI-001 0.3.0 section 3.4).
+//! Themis host runtime ABI (THEMIS-ABI-001 0.4.0 section 3.4).
 //!
-//! Exposes the 36 C symbols expected by compiled Themis modules. Each
+//! Exposes the 47 C symbols expected by compiled Themis modules. Each
 //! `#[no_mangle] pub extern "C" fn` is a thin wrapper over a public Rust API
 //! function so the same semantics can be exercised without FFI.
 //!
@@ -8,10 +8,13 @@
 //! capability_grant 1) have macOS `std` implementations behind
 //! `#[cfg(all(target_arch = "aarch64", target_os = "macos"))]` and portable
 //! refusal stubs on every other target so the ubuntu CI still builds and
-//! tests. Intentionally skipped in this card: no real signal delivery in
-//! `process_terminate` (V1 records a self request only), no runtime
-//! revocation of provisioned root grants, and no partial copies into caller
-//! buffers.
+//! tests. The eleven WP-24 network symbols (net 9, tls_handshake 1,
+//! net_resolve 1) follow the same macOS cfg with portable stubs (`-10`, and
+//! `-8` for `tls_handshake`). Intentionally skipped in this card: no real
+//! signal delivery in `process_terminate` (V1 records a self request only),
+//! no runtime revocation of provisioned root grants, no partial copies into
+//! caller buffers, no TLS provider (`tls_handshake` always returns `-8`), and
+//! DNS resolution returns only an address count.
 
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
 mod macos;
@@ -61,6 +64,23 @@ enum HandleEntry {
     Dir(DirData),
     #[allow(dead_code)]
     DirEntry(EntryData),
+    #[allow(dead_code)]
+    Net(NetData),
+}
+
+#[allow(dead_code)]
+enum NetData {
+    TcpListener {
+        listener: std::net::TcpListener,
+        port: u16,
+    },
+    TcpStream {
+        stream: std::net::TcpStream,
+    },
+    UdpSocket {
+        socket: std::net::UdpSocket,
+    },
+    Tls,
 }
 
 struct CapabilityData {
@@ -345,9 +365,9 @@ fn copy_out_bytes(bytes: &[u8], out_ptr: i64, out_cap: i64) -> i64 {
 }
 
 /// `themis_rt_fini`: releases every arena allocation and drops arena entries,
-/// closes and drops generation-scoped file/directory/directory-entry handles,
-/// flushes stdout/stderr, and returns `status & 0xFF`. Capabilities, tasks and
-/// module metadata are preserved. Idempotent.
+/// closes and drops generation-scoped file/directory/directory-entry/network
+/// handles, flushes stdout/stderr, and returns `status & 0xFF`. Capabilities,
+/// tasks and module metadata are preserved. Idempotent.
 pub fn finish_runtime(status: i64) -> i32 {
     {
         let mut rt = state();
@@ -359,6 +379,7 @@ pub fn finish_runtime(status: i64) -> i32 {
                 HandleEntry::File(_) => Some(*h),
                 HandleEntry::Dir(_) => Some(*h),
                 HandleEntry::DirEntry(_) => Some(*h),
+                HandleEntry::Net(_) => Some(*h),
                 _ => None,
             })
             .collect();
@@ -367,9 +388,10 @@ pub fn finish_runtime(status: i64) -> i32 {
                 Some(HandleEntry::Arena(data)) => dealloc_arena(data),
                 Some(HandleEntry::File(_))
                 | Some(HandleEntry::Dir(_))
-                | Some(HandleEntry::DirEntry(_)) => {
+                | Some(HandleEntry::DirEntry(_))
+                | Some(HandleEntry::Net(_)) => {
                     // Dropping the entry closes the underlying file
-                    // descriptor; directory data is in-memory only.
+                    // descriptor or socket; directory data is in-memory only.
                 }
                 _ => {}
             }
@@ -1585,4 +1607,383 @@ pub extern "C" fn themis_rt_capability_grant(
         None => return 0,
     };
     capability_grant(symbol, boundary)
+}
+
+// --- WP-24 symbols (ABI 0.4.0 section 3.4) ---------------------------------
+//
+// Every public Rust API function below dispatches to the macOS `std`
+// implementation inside `mod macos` and falls back to portable refusal stubs
+// on other targets so the ubuntu CI still builds and tests.
+
+/// `themis_rt_net_bind`. On non-macOS targets returns `-10`.
+pub fn net_bind(cap: i64, host: &[u8], port: i64, transport: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::net_bind(cap, host, port, transport)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, host, port, transport);
+        -10
+    }
+}
+
+/// `themis_rt_net_listen`. On non-macOS targets returns `-10`.
+pub fn net_listen(cap: i64, handle: i64, backlog: i64, timeout_ms: i64, cancel_scope: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::net_listen(cap, handle, backlog, timeout_ms, cancel_scope)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, handle, backlog, timeout_ms, cancel_scope);
+        -10
+    }
+}
+
+/// `themis_rt_net_accept`. On non-macOS targets returns `-10`.
+pub fn net_accept(cap: i64, listener: i64, timeout_ms: i64, cancel_scope: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::net_accept(cap, listener, timeout_ms, cancel_scope)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, listener, timeout_ms, cancel_scope);
+        -10
+    }
+}
+
+/// `themis_rt_net_connect`. On non-macOS targets returns `-10`.
+pub fn net_connect(cap: i64, host: &[u8], port: i64, timeout_ms: i64, cancel_scope: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::net_connect(cap, host, port, timeout_ms, cancel_scope)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, host, port, timeout_ms, cancel_scope);
+        -10
+    }
+}
+
+/// `themis_rt_net_send`. On non-macOS targets returns `-10`.
+pub fn net_send(cap: i64, handle: i64, data: &[u8], timeout_ms: i64, cancel_scope: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::net_send(cap, handle, data, timeout_ms, cancel_scope)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, handle, data, timeout_ms, cancel_scope);
+        -10
+    }
+}
+
+/// `themis_rt_net_recv`. On non-macOS targets returns `-10`.
+pub fn net_recv(
+    cap: i64,
+    handle: i64,
+    heap: i64,
+    max_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::net_recv(cap, handle, heap, max_len, timeout_ms, cancel_scope)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, handle, heap, max_len, timeout_ms, cancel_scope);
+        -10
+    }
+}
+
+/// `themis_rt_net_close`. On non-macOS targets returns `-10`.
+pub fn net_close(cap: i64, handle: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::net_close(cap, handle)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, handle);
+        -10
+    }
+}
+
+/// `themis_rt_net_udp_send`. On non-macOS targets returns `-10`.
+pub fn net_udp_send(
+    cap: i64,
+    handle: i64,
+    host: &[u8],
+    port: i64,
+    payload: &[u8],
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::net_udp_send(cap, handle, host, port, payload, timeout_ms, cancel_scope)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, handle, host, port, payload, timeout_ms, cancel_scope);
+        -10
+    }
+}
+
+/// `themis_rt_net_udp_recv`. On non-macOS targets returns `-10`.
+pub fn net_udp_recv(
+    cap: i64,
+    handle: i64,
+    heap: i64,
+    max_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::net_udp_recv(cap, handle, heap, max_len, timeout_ms, cancel_scope)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, handle, heap, max_len, timeout_ms, cancel_scope);
+        -10
+    }
+}
+
+/// `themis_rt_tls_handshake`. On non-macOS targets returns `-8`.
+pub fn tls_handshake(
+    cap: i64,
+    conn: i64,
+    server_name: &[u8],
+    anchors: &[u8],
+    verify_mode: i64,
+    opt_in: i64,
+    entropy_source: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::tls_handshake(
+            cap,
+            conn,
+            server_name,
+            anchors,
+            verify_mode,
+            opt_in,
+            entropy_source,
+            timeout_ms,
+            cancel_scope,
+        )
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (
+            cap,
+            conn,
+            server_name,
+            anchors,
+            verify_mode,
+            opt_in,
+            entropy_source,
+            timeout_ms,
+            cancel_scope,
+        );
+        -8
+    }
+}
+
+/// `themis_rt_net_resolve`. On non-macOS targets returns `-10`.
+pub fn net_resolve(cap: i64, name: &[u8], family: i64, timeout_ms: i64, cancel_scope: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::net_resolve(cap, name, family, timeout_ms, cancel_scope)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, name, family, timeout_ms, cancel_scope);
+        -10
+    }
+}
+
+/// `themis_rt_net_bind` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_net_bind(
+    cap: i64,
+    host_ptr: i64,
+    host_len: i64,
+    port: i64,
+    transport: i64,
+) -> i64 {
+    match bytes_from_raw(host_ptr, host_len) {
+        Some(host) => net_bind(cap, host, port, transport),
+        None => -5,
+    }
+}
+
+/// `themis_rt_net_listen` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_net_listen(
+    cap: i64,
+    handle: i64,
+    backlog: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    net_listen(cap, handle, backlog, timeout_ms, cancel_scope)
+}
+
+/// `themis_rt_net_accept` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_net_accept(
+    cap: i64,
+    listener: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    net_accept(cap, listener, timeout_ms, cancel_scope)
+}
+
+/// `themis_rt_net_connect` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_net_connect(
+    cap: i64,
+    host_ptr: i64,
+    host_len: i64,
+    port: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    match bytes_from_raw(host_ptr, host_len) {
+        Some(host) => net_connect(cap, host, port, timeout_ms, cancel_scope),
+        None => -5,
+    }
+}
+
+/// `themis_rt_net_send` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_net_send(
+    cap: i64,
+    handle: i64,
+    data_ptr: i64,
+    data_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    match bytes_from_raw(data_ptr, data_len) {
+        Some(data) => net_send(cap, handle, data, timeout_ms, cancel_scope),
+        None => -5,
+    }
+}
+
+/// `themis_rt_net_recv` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_net_recv(
+    cap: i64,
+    handle: i64,
+    heap: i64,
+    max_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    net_recv(cap, handle, heap, max_len, timeout_ms, cancel_scope)
+}
+
+/// `themis_rt_net_close` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_net_close(cap: i64, handle: i64) -> i64 {
+    net_close(cap, handle)
+}
+
+/// `themis_rt_net_udp_send` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_net_udp_send(
+    cap: i64,
+    handle: i64,
+    host_ptr: i64,
+    host_len: i64,
+    port: i64,
+    payload_ptr: i64,
+    payload_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    let host = match bytes_from_raw(host_ptr, host_len) {
+        Some(host) => host,
+        None => return -5,
+    };
+    let payload = match bytes_from_raw(payload_ptr, payload_len) {
+        Some(payload) => payload,
+        None => return -5,
+    };
+    net_udp_send(cap, handle, host, port, payload, timeout_ms, cancel_scope)
+}
+
+/// `themis_rt_net_udp_recv` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_net_udp_recv(
+    cap: i64,
+    handle: i64,
+    heap: i64,
+    max_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    net_udp_recv(cap, handle, heap, max_len, timeout_ms, cancel_scope)
+}
+
+/// `themis_rt_tls_handshake` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_tls_handshake(
+    cap: i64,
+    conn: i64,
+    server_name_ptr: i64,
+    server_name_len: i64,
+    anchors_ptr: i64,
+    anchors_len: i64,
+    verify_mode: i64,
+    opt_in: i64,
+    entropy_source: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    let server_name = match bytes_from_raw(server_name_ptr, server_name_len) {
+        Some(name) => name,
+        None => return -5,
+    };
+    let anchors = match bytes_from_raw(anchors_ptr, anchors_len) {
+        Some(anchors) => anchors,
+        None => return -5,
+    };
+    tls_handshake(
+        cap,
+        conn,
+        server_name,
+        anchors,
+        verify_mode,
+        opt_in,
+        entropy_source,
+        timeout_ms,
+        cancel_scope,
+    )
+}
+
+/// `themis_rt_net_resolve` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_net_resolve(
+    cap: i64,
+    name_ptr: i64,
+    name_len: i64,
+    family: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    match bytes_from_raw(name_ptr, name_len) {
+        Some(name) => net_resolve(cap, name, family, timeout_ms, cancel_scope),
+        None => -5,
+    }
 }

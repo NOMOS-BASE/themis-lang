@@ -8,12 +8,19 @@
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::net::{
+    IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs, UdpSocket,
+};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
+use std::os::unix::io::AsRawFd;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use crate::{
-    cap_ok, copy_out_bytes, state, DirData, EntryData, FileData, HandleEntry, ProcessSnapshot,
-    CAP_CLASS_FILESYSTEM, CAP_CLASS_PROCESS_CONTROL, RIGHTS_READ, RIGHTS_WRITE,
+    cap_ok, copy_out_bytes, rt_alloc, rt_free, state, task_checkpoint, DirData, EntryData,
+    FileData, HandleEntry, NetData, ProcessSnapshot, CAP_CLASS_FILESYSTEM, CAP_CLASS_NETWORK,
+    CAP_CLASS_PROCESS_CONTROL, RIGHTS_CALL, RIGHTS_READ, RIGHTS_WRITE,
 };
 
 /// Fixed bounds for the process snapshot and eager directory reads.
@@ -25,6 +32,7 @@ extern "C" {
     fn getppid() -> i32;
     fn getuid() -> u32;
     fn geteuid() -> u32;
+    fn listen(fd: i32, backlog: i32) -> i32;
 }
 
 /// A path is valid when non-empty and free of NUL bytes (byte-opaque UTF-8
@@ -547,5 +555,686 @@ pub fn random_fill(source: i64, ptr: i64, len: i64) -> i64 {
     match file.read_exact(slice) {
         Ok(()) => len,
         Err(_) => -1,
+    }
+}
+
+// --- WP-24 network host runtime (ABI 0.4.0 section 3.4) --------------------
+
+const MAX_TIMEOUT_MS: i64 = 86_400_000;
+
+/// Absolute deadline for a positive `timeout_ms`, clamped to one day.
+fn deadline_from(timeout_ms: i64) -> Instant {
+    let clamped = timeout_ms.clamp(1, MAX_TIMEOUT_MS);
+    let now = Instant::now();
+    now.checked_add(Duration::from_millis(clamped as u64))
+        .unwrap_or_else(|| now + Duration::from_millis(MAX_TIMEOUT_MS as u64))
+}
+
+fn remaining(deadline: Instant) -> Option<Duration> {
+    deadline
+        .checked_duration_since(Instant::now())
+        .filter(|d| !d.is_zero())
+}
+
+fn net_cap_ok(cap: i64, mask: i64) -> bool {
+    let rt = state();
+    cap_ok(&rt, cap, CAP_CLASS_NETWORK, mask, false)
+}
+
+/// Strict dotted-quad IPv4 literal: four decimal octets 0..=255, no leading
+/// zeros (except "0" itself), ASCII digits only.
+fn parse_ipv4_literal(host: &[u8]) -> Option<Ipv4Addr> {
+    let mut parts = host.split(|&b| b == b'.');
+    let mut octets = [0u8; 4];
+    for octet in octets.iter_mut() {
+        let part = parts.next()?;
+        if part.is_empty() || part.len() > 3 {
+            return None;
+        }
+        if part.len() > 1 && part[0] == b'0' {
+            return None;
+        }
+        let mut value: u16 = 0;
+        for &byte in part {
+            if !byte.is_ascii_digit() {
+                return None;
+            }
+            value = value * 10 + u16::from(byte - b'0');
+        }
+        if value > 255 {
+            return None;
+        }
+        *octet = value as u8;
+    }
+    if parts.next().is_some() {
+        return None;
+    }
+    Some(Ipv4Addr::new(octets[0], octets[1], octets[2], octets[3]))
+}
+
+fn valid_server_name(name: &[u8]) -> bool {
+    if name.is_empty() || name.len() > 253 {
+        return false;
+    }
+    for label in name.split(|&b| b == b'.') {
+        if label.is_empty() || label.len() > 63 {
+            return false;
+        }
+        if label[0] == b'-' || label[label.len() - 1] == b'-' {
+            return false;
+        }
+        if !label
+            .iter()
+            .all(|&b| b.is_ascii_alphanumeric() || b == b'-')
+        {
+            return false;
+        }
+    }
+    true
+}
+
+fn valid_resolve_name(name: &[u8]) -> bool {
+    if name.is_empty() || name.len() > 253 {
+        return false;
+    }
+    name.iter()
+        .all(|&b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b':'))
+}
+
+fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    if needle.is_empty() {
+        return Some(0);
+    }
+    if haystack.len() < needle.len() {
+        return None;
+    }
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
+}
+
+fn valid_anchors(anchors: &[u8]) -> bool {
+    const BEGIN: &[u8] = b"-----BEGIN CERTIFICATE-----";
+    const END: &[u8] = b"-----END CERTIFICATE-----";
+    match find_subslice(anchors, BEGIN) {
+        Some(start) => find_subslice(&anchors[start + BEGIN.len()..], END).is_some(),
+        None => false,
+    }
+}
+
+fn clone_tcp_listener(handle: i64) -> Option<TcpListener> {
+    let rt = state();
+    match rt.handles.get(&handle) {
+        Some(HandleEntry::Net(NetData::TcpListener { listener, .. })) => listener.try_clone().ok(),
+        _ => None,
+    }
+}
+
+fn clone_tcp_stream(handle: i64) -> Option<TcpStream> {
+    let rt = state();
+    match rt.handles.get(&handle) {
+        Some(HandleEntry::Net(NetData::TcpStream { stream })) => stream.try_clone().ok(),
+        _ => None,
+    }
+}
+
+fn clone_udp_socket(handle: i64) -> Option<UdpSocket> {
+    let rt = state();
+    match rt.handles.get(&handle) {
+        Some(HandleEntry::Net(NetData::UdpSocket { socket })) => socket.try_clone().ok(),
+        _ => None,
+    }
+}
+
+fn insert_net(data: NetData) -> i64 {
+    let mut rt = state();
+    let handle = rt.alloc_handle();
+    rt.handles.insert(handle, HandleEntry::Net(data));
+    handle
+}
+
+fn insert_net_bounded(data: NetData) -> Option<i64> {
+    let mut rt = state();
+    let handle = rt.alloc_handle();
+    if handle <= 0 || handle >= (1i64 << 32) {
+        return None;
+    }
+    rt.handles.insert(handle, HandleEntry::Net(data));
+    Some(handle)
+}
+
+pub fn net_bind(cap: i64, host: &[u8], port: i64, transport: i64) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_CALL) {
+        return -10;
+    }
+    if transport != 1 && transport != 2 {
+        return -10;
+    }
+    let ip = match parse_ipv4_literal(host) {
+        Some(ip) => ip,
+        None => return -5,
+    };
+    if !(0..=65535).contains(&port) {
+        return -5;
+    }
+    let addr = SocketAddr::new(IpAddr::V4(ip), port as u16);
+    match transport {
+        1 => match TcpListener::bind(addr) {
+            Ok(listener) => {
+                let bound = match listener.local_addr() {
+                    Ok(local) => local.port(),
+                    Err(_) => return -2,
+                };
+                if bound == 0 {
+                    return -2;
+                }
+                match insert_net_bounded(NetData::TcpListener {
+                    listener,
+                    port: bound,
+                }) {
+                    Some(handle) => (i64::from(bound) << 32) | handle,
+                    None => -2,
+                }
+            }
+            Err(_) => -2,
+        },
+        _ => match UdpSocket::bind(addr) {
+            Ok(socket) => {
+                let bound = match socket.local_addr() {
+                    Ok(local) => local.port(),
+                    Err(_) => return -2,
+                };
+                if bound == 0 {
+                    return -2;
+                }
+                match insert_net_bounded(NetData::UdpSocket { socket }) {
+                    Some(handle) => (i64::from(bound) << 32) | handle,
+                    None => -2,
+                }
+            }
+            Err(_) => -2,
+        },
+    }
+}
+
+pub fn net_listen(cap: i64, handle: i64, backlog: i64, timeout_ms: i64, cancel_scope: i64) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_CALL) {
+        return -10;
+    }
+    if !(1..=128).contains(&backlog) {
+        return -10;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    let listener = match clone_tcp_listener(handle) {
+        Some(listener) => listener,
+        None => return -1,
+    };
+    // SAFETY: libSystem listen takes a valid fd and bounded backlog.
+    let result = unsafe { listen(listener.as_raw_fd(), backlog as i32) };
+    if result == 0 {
+        0
+    } else {
+        -1
+    }
+}
+
+pub fn net_accept(cap: i64, listener: i64, timeout_ms: i64, cancel_scope: i64) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_CALL) {
+        return -10;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    let listener = match clone_tcp_listener(listener) {
+        Some(listener) => listener,
+        None => return -1,
+    };
+    if listener.set_nonblocking(true).is_err() {
+        return -1;
+    }
+    let deadline = deadline_from(timeout_ms);
+    loop {
+        match listener.accept() {
+            Ok((stream, _)) => {
+                let _ = stream.set_nonblocking(false);
+                return insert_net(NetData::TcpStream { stream });
+            }
+            Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
+                if task_checkpoint(cancel_scope) == 1 {
+                    return -4;
+                }
+                let rem = match remaining(deadline) {
+                    Some(rem) => rem,
+                    None => return -3,
+                };
+                std::thread::sleep(rem.min(Duration::from_millis(2)));
+            }
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => {
+                if task_checkpoint(cancel_scope) == 1 {
+                    return -4;
+                }
+                if remaining(deadline).is_none() {
+                    return -3;
+                }
+            }
+            Err(_) => return -1,
+        }
+    }
+}
+
+pub fn net_connect(cap: i64, host: &[u8], port: i64, timeout_ms: i64, cancel_scope: i64) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_CALL) {
+        return -10;
+    }
+    let ip = match parse_ipv4_literal(host) {
+        Some(ip) => ip,
+        None => return -5,
+    };
+    if !(1..=65535).contains(&port) {
+        return -5;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    let addr = SocketAddr::new(IpAddr::V4(ip), port as u16);
+    let deadline = deadline_from(timeout_ms);
+    let dur = remaining(deadline).unwrap_or(Duration::from_millis(1));
+    match TcpStream::connect_timeout(&addr, dur) {
+        Ok(stream) => insert_net(NetData::TcpStream { stream }),
+        Err(err)
+            if matches!(
+                err.kind(),
+                io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+            ) =>
+        {
+            -3
+        }
+        Err(_) => -1,
+    }
+}
+
+pub fn net_send(cap: i64, handle: i64, data: &[u8], timeout_ms: i64, cancel_scope: i64) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_WRITE) {
+        return -10;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    let mut stream = match clone_tcp_stream(handle) {
+        Some(stream) => stream,
+        None => return -1,
+    };
+    if data.is_empty() {
+        return 0;
+    }
+    let deadline = deadline_from(timeout_ms);
+    let mut total = 0usize;
+    loop {
+        if task_checkpoint(cancel_scope) == 1 {
+            return -4;
+        }
+        let rem = match remaining(deadline) {
+            Some(rem) => rem,
+            None => return if total > 0 { total as i64 } else { -3 },
+        };
+        if stream.set_write_timeout(Some(rem)).is_err() {
+            return if total > 0 { total as i64 } else { -1 };
+        }
+        match stream.write(&data[total..]) {
+            Ok(0) => return if total > 0 { total as i64 } else { -1 },
+            Ok(n) => {
+                total += n;
+                if total >= data.len() {
+                    return total as i64;
+                }
+            }
+            Err(err) => match err.kind() {
+                io::ErrorKind::Interrupted => continue,
+                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => {
+                    if task_checkpoint(cancel_scope) == 1 {
+                        return -4;
+                    }
+                    if Instant::now() >= deadline {
+                        return if total > 0 { total as i64 } else { -3 };
+                    }
+                }
+                io::ErrorKind::BrokenPipe
+                | io::ErrorKind::ConnectionReset
+                | io::ErrorKind::NotConnected
+                | io::ErrorKind::ConnectionAborted => {
+                    return if total > 0 { total as i64 } else { -1 };
+                }
+                _ => return -1,
+            },
+        }
+    }
+}
+
+pub fn net_recv(
+    cap: i64,
+    handle: i64,
+    heap: i64,
+    max_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_READ) {
+        return -10;
+    }
+    if !(1..=65536).contains(&max_len) {
+        return -10;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    let mut stream = match clone_tcp_stream(handle) {
+        Some(stream) => stream,
+        None => return -1,
+    };
+    let ptr = rt_alloc(heap, max_len, 1);
+    if ptr == 0 {
+        return -10;
+    }
+    let deadline = deadline_from(timeout_ms);
+    let len = max_len as usize;
+    let result = loop {
+        if task_checkpoint(cancel_scope) == 1 {
+            break -4;
+        }
+        let rem = match remaining(deadline) {
+            Some(rem) => rem,
+            None => break -3,
+        };
+        if stream.set_read_timeout(Some(rem)).is_err() {
+            break -1;
+        }
+        // SAFETY: rt_alloc returned a writable buffer of max_len bytes.
+        let slice = unsafe { std::slice::from_raw_parts_mut(ptr as usize as *mut u8, len) };
+        match stream.read(slice) {
+            Ok(n) => break i64::try_from(n).unwrap_or(-1),
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+            Err(err)
+                if matches!(
+                    err.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                ) =>
+            {
+                if task_checkpoint(cancel_scope) == 1 {
+                    break -4;
+                }
+                if Instant::now() >= deadline {
+                    break -3;
+                }
+            }
+            Err(_) => break -1,
+        }
+    };
+    rt_free(heap, ptr, max_len, 1);
+    result
+}
+
+pub fn net_close(cap: i64, handle: i64) -> i64 {
+    let removed = {
+        let mut rt = state();
+        if !cap_ok(&rt, cap, CAP_CLASS_NETWORK, 0, false) {
+            return -10;
+        }
+        if matches!(rt.handles.get(&handle), Some(HandleEntry::Net(_))) {
+            rt.handles.remove(&handle)
+        } else {
+            None
+        }
+    };
+    if removed.is_some() {
+        0
+    } else {
+        -1
+    }
+}
+
+pub fn net_udp_send(
+    cap: i64,
+    handle: i64,
+    host: &[u8],
+    port: i64,
+    payload: &[u8],
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_WRITE) {
+        return -10;
+    }
+    let ip = match parse_ipv4_literal(host) {
+        Some(ip) => ip,
+        None => return -5,
+    };
+    if !(1..=65535).contains(&port) {
+        return -5;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    let socket = match clone_udp_socket(handle) {
+        Some(socket) => socket,
+        None => return -1,
+    };
+    let addr = SocketAddr::new(IpAddr::V4(ip), port as u16);
+    let deadline = deadline_from(timeout_ms);
+    let rem = match remaining(deadline) {
+        Some(rem) => rem,
+        None => return -3,
+    };
+    if socket.set_write_timeout(Some(rem)).is_err() {
+        return -1;
+    }
+    match socket.send_to(payload, addr) {
+        Ok(n) => i64::try_from(n).unwrap_or(-1),
+        Err(err)
+            if matches!(
+                err.kind(),
+                io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
+            ) =>
+        {
+            -3
+        }
+        Err(_) => -1,
+    }
+}
+
+pub fn net_udp_recv(
+    cap: i64,
+    handle: i64,
+    heap: i64,
+    max_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_READ) {
+        return -10;
+    }
+    if !(1..=65536).contains(&max_len) {
+        return -10;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    let socket = match clone_udp_socket(handle) {
+        Some(socket) => socket,
+        None => return -1,
+    };
+    let ptr = rt_alloc(heap, max_len, 1);
+    if ptr == 0 {
+        return -10;
+    }
+    let deadline = deadline_from(timeout_ms);
+    let len = max_len as usize;
+    let result = loop {
+        if task_checkpoint(cancel_scope) == 1 {
+            break -4;
+        }
+        let rem = match remaining(deadline) {
+            Some(rem) => rem,
+            None => break -3,
+        };
+        if socket.set_read_timeout(Some(rem)).is_err() {
+            break -1;
+        }
+        // SAFETY: rt_alloc returned a writable buffer of max_len bytes.
+        let slice = unsafe { std::slice::from_raw_parts_mut(ptr as usize as *mut u8, len) };
+        match socket.recv_from(slice) {
+            Ok((n, _)) => break i64::try_from(n).unwrap_or(-1),
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+            Err(err)
+                if matches!(
+                    err.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                ) =>
+            {
+                if task_checkpoint(cancel_scope) == 1 {
+                    break -4;
+                }
+                if Instant::now() >= deadline {
+                    break -3;
+                }
+            }
+            Err(_) => break -1,
+        }
+    };
+    rt_free(heap, ptr, max_len, 1);
+    result
+}
+
+pub fn tls_handshake(
+    cap: i64,
+    conn: i64,
+    server_name: &[u8],
+    anchors: &[u8],
+    verify_mode: i64,
+    opt_in: i64,
+    entropy_source: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_CALL) {
+        return -10;
+    }
+    if verify_mode != 1 && verify_mode != 2 {
+        return -10;
+    }
+    if verify_mode == 2 && opt_in != 1 {
+        return -10;
+    }
+    if entropy_source != 0 {
+        return -10;
+    }
+    if !valid_server_name(server_name) {
+        return -5;
+    }
+    if verify_mode == 1 && !valid_anchors(anchors) {
+        return -9;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    let rt = state();
+    if !matches!(
+        rt.handles.get(&conn),
+        Some(HandleEntry::Net(NetData::TcpStream { .. }))
+    ) {
+        return -1;
+    }
+    // V1 policy-only: no TLS provider is linked, so always refuse rather than
+    // fake a completed handshake.
+    -8
+}
+
+pub fn net_resolve(cap: i64, name: &[u8], family: i64, timeout_ms: i64, cancel_scope: i64) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_CALL) {
+        return -10;
+    }
+    if !(0..=2).contains(&family) {
+        return -10;
+    }
+    if !valid_resolve_name(name) {
+        return -5;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    if parse_ipv4_literal(name).is_some() {
+        return if family == 2 { -6 } else { 1 };
+    }
+    if name.contains(&b':') {
+        if let Ok(text) = std::str::from_utf8(name) {
+            if text.parse::<Ipv6Addr>().is_ok() {
+                return if family == 1 { -6 } else { 1 };
+            }
+        }
+    }
+    let owned = name.to_vec();
+    let (tx, rx) = mpsc::channel();
+    // The helper thread is detached and cannot be killed; the caller wait is
+    // bounded by the deadline only (design note 7.2).
+    std::thread::spawn(move || {
+        let result = (|| -> Result<i64, ()> {
+            let text = std::str::from_utf8(&owned).map_err(|_| ())?;
+            let addrs = (text, 80u16).to_socket_addrs().map_err(|_| ())?;
+            let count = addrs
+                .filter(|addr| match family {
+                    0 => true,
+                    1 => addr.is_ipv4(),
+                    2 => addr.is_ipv6(),
+                    _ => false,
+                })
+                .count();
+            Ok(i64::try_from(count).unwrap_or(i64::MAX))
+        })();
+        let _ = tx.send(result);
+    });
+    let deadline = deadline_from(timeout_ms);
+    loop {
+        if task_checkpoint(cancel_scope) == 1 {
+            return -4;
+        }
+        let rem = match remaining(deadline) {
+            Some(rem) => rem,
+            None => return -3,
+        };
+        let wait = rem.min(Duration::from_millis(10));
+        match rx.recv_timeout(wait) {
+            Ok(Ok(count)) => return if count == 0 { -6 } else { count.min(8) },
+            Ok(Err(_)) => return -6,
+            Err(mpsc::RecvTimeoutError::Timeout) => continue,
+            Err(mpsc::RecvTimeoutError::Disconnected) => return -6,
+        }
     }
 }
