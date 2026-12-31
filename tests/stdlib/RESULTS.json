@@ -221,7 +221,7 @@
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s"
   },
   "fixture_results": [
     {
@@ -2234,6 +2234,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "051936589919e2547cd2f9fc660b4c5f83f2759c",
+  "commit": "aa5bd1aaa962d53f53f505d3646094c200d78f43",
   "date": "2026-12-31"
 }
