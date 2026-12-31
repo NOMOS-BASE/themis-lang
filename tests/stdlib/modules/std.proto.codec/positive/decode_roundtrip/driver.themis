@@ -1,0 +1,37 @@
+fn chk_int (r: Result <Int, Text>, want: Int) -> Bool effects none do
+  ret match r { ok(v) -> v eq want, err(_) -> false }
+end
+fn chk_var (r: Result <varint, Text>, want_v: Int, want_c: Int) -> Bool effects none do
+  ret match r { ok(v) -> (v.value eq want_v) and (v.consumed eq want_c), err(_) -> false }
+end
+export version 1 fn fixture_check () -> Int effects none do
+  let u64_vec: Bool = chk_int(codec_decode_u64_le("u{1}u{2}u{3}u{4}u{5}u{6}u{7}u{8}", 0), 578437695752307201)
+  let u64_off: Bool = chk_int(codec_decode_u64_le("CDu{1}u{2}u{3}u{4}u{5}u{6}u{7}u{8}", 2), 578437695752307201)
+  let u64_tail: Bool = chk_int(codec_decode_u64_le("u{1}u{2}u{3}u{4}u{5}u{6}u{7}u{8}ZZ", 0), 578437695752307201)
+  let u64_high: Bool = chk_int(codec_decode_u64_le("u{2A}u{0}u{0}u{0}u{1F600}", 0), 0 sub 9180411987253788630)
+  let i64_high: Bool = chk_int(codec_decode_i64_le("u{2A}u{0}u{0}u{0}u{1F600}", 0), 0 sub 9180411987253788630)
+  let i64_pos: Bool = chk_int(codec_decode_i64_le("u{1}u{2}u{3}u{4}u{5}u{6}u{7}u{8}", 0), 578437695752307201)
+  let u64_be: Bool = chk_int(codec_decode_u64_be("u{1}u{2}u{3}u{4}u{5}u{6}u{7}u{8}", 0), 72623859790382856)
+  let u32_le: Bool = chk_int(codec_decode_u32_le("u{78}u{56}u{34}u{12}", 0), 305419896)
+  let u32_le2: Bool = chk_int(codec_decode_u32_le("u{12}u{34}u{56}u{78}", 0), 2018915346)
+  let u32_be: Bool = chk_int(codec_decode_u32_be("u{12}u{34}u{56}u{78}", 0), 305419896)
+  let u16_le: Bool = chk_int(codec_decode_u16_le("u{2A}u{0}", 0), 42)
+  let u16_be: Bool = chk_int(codec_decode_u16_be("u{1}u{2}", 0), 258)
+  let sel1: Bool = chk_int(codec_decode_select("u{1}u{2}u{3}u{4}u{5}u{6}u{7}u{8}", 0, 1), 578437695752307201)
+  let sel2: Bool = chk_int(codec_decode_select("u{78}u{56}u{34}u{12}", 0, 2), 305419896)
+  let sel3: Bool = chk_int(codec_decode_select("u{2A}u{0}", 0, 3), 42)
+  let sel4: Bool = chk_int(codec_decode_select("u{2A}u{0}u{0}u{0}u{1F600}", 0, 4), 0 sub 9180411987253788630)
+  let sel5: Bool = chk_int(codec_decode_select("u{1}u{2}u{3}u{4}u{5}u{6}u{7}u{8}", 0, 5), 72623859790382856)
+  let sel6: Bool = chk_int(codec_decode_select("u{12}u{34}u{56}u{78}", 0, 6), 305419896)
+  let sel7: Bool = chk_int(codec_decode_select("u{1}u{2}", 0, 7), 258)
+  let sizes: Bool = chk_int(codec_size_of(1), 8) and chk_int(codec_size_of(2), 4) and chk_int(codec_size_of(3), 2) and chk_int(codec_size_of(4), 8) and chk_int(codec_size_of(5), 8) and chk_int(codec_size_of(6), 4) and chk_int(codec_size_of(7), 2)
+  let bound: Bool = codec_input_bound() eq 4096
+  let v1: Bool = chk_var(codec_decode_varint("u{2A}", 0, 9), 42, 1)
+  let v_off: Bool = chk_var(codec_decode_varint("xu{2A}", 1, 9), 42, 1)
+  let v_short_max: Bool = chk_var(codec_decode_varint("u{2A}", 0, 1), 42, 1)
+  let v3: Bool = chk_var(codec_decode_varint("u{E9}A", 0, 9), 1070275, 3)
+  let v7: Bool = chk_var(codec_decode_varint("u{E9}u{E9}u{E9}A", 0, 9), 287299844756675, 7)
+  let v9: Bool = chk_var(codec_decode_varint("u{E9}u{E9}u{E9}u{E9}A", 0, 9), 4707120656493368515, 9)
+  let v_off_vec: Bool = chk_var(codec_decode_varint("u{1}u{2}u{3}u{4}u{5}u{6}u{7}u{8}", 1, 9), 2, 1)
+  ret if u64_vec and u64_off and u64_tail and u64_high and i64_high and i64_pos and u64_be and u32_le and u32_le2 and u32_be and u16_le and u16_be and sel1 and sel2 and sel3 and sel4 and sel5 and sel6 and sel7 and sizes and bound and v1 and v_off and v_short_max and v3 and v7 and v9 and v_off_vec then 0 else 1
+end

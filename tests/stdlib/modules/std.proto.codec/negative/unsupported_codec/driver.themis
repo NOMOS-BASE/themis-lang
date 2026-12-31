@@ -1,0 +1,21 @@
+fn err_int (r: Result <Int, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+fn err_var (r: Result <varint, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+export version 1 fn fixture_check () -> Int effects none do
+  let p: Text = "STD-E-PRO-03"
+  let a: Bool = err_int(codec_size_of(0), p)
+  let b: Bool = err_int(codec_size_of(8), p)
+  let c: Bool = err_int(codec_size_of(0 sub 1), p)
+  let d: Bool = err_int(codec_size_of(99), p)
+  let e: Bool = err_int(codec_decode_select("u{1}u{2}u{3}u{4}u{5}u{6}u{7}u{8}", 0, 0), p)
+  let f: Bool = err_int(codec_decode_select("u{1}u{2}u{3}u{4}u{5}u{6}u{7}u{8}", 0, 8), p)
+  let g: Bool = err_int(codec_decode_select("", 0, 0 sub 2), p)
+  let i: Bool = err_var(codec_decode_varint("u{2A}", 0, 0), p)
+  let j: Bool = err_var(codec_decode_varint("u{2A}", 0, 10), p)
+  let k: Bool = err_var(codec_decode_varint("u{2A}", 0, 0 sub 1), p)
+  let ctl: Bool = err_int(codec_decode_select("", 0, 1), "STD-E-PRO-08")
+  ret if a and b and c and d and e and f and g and ctl and i and j and k then 1103 else 1
+end

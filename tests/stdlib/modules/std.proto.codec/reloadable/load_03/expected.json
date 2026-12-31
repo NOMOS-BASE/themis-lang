@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.proto.codec/reloadable/load_03",
+  "module_id": "std.proto.codec",
+  "kind": "reloadable",
+  "conformance_id": "STD-PRO-05",
+  "phase": "run",
+  "case": "load_03",
+  "description": "LOAD-03: a third load while the old generation is still reachable fails closed with RT-03.",
+  "expected": {
+    "error_code": "RT-03",
+    "state": {
+      "current_generation": 2,
+      "old_generation": 1,
+      "live_frame_result": 1,
+      "call_result": 2
+    },
+    "reachable_handle_kinds": [
+      "Frame",
+      "Thread"
+    ]
+  }
+}

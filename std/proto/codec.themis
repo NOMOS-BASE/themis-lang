@@ -1,0 +1,207 @@
+module proto_codec id "std.proto.codec" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.proto.codec (THEMIS-STDLIB-001
+  // section 12; WP-24 design note sections 5.4 and 5.9 PARTIAL verdict).
+  //
+  // Design choices of this module (section 12.2 "design choice of this
+  // artifact: this version fixes no concrete codec family" and section 12.4):
+  // - Capability and effect (section 12.4 MUST): the module requires no
+  //   capability (section 12.1 capability column "none"; section 12.5
+  //   STD-PRO-03 "a codec operation requires no capability value") and every
+  //   operation declares `effects none` (pure function over caller-supplied
+  //   byte slices, no host symbol, no host effect, no allocation).
+  // - Byte-slice representation (design 5.4, Q7): the API uses `Text` as the
+  //   byte-slice representation (THEMIS-LANG-LDS-001 section 4.5: Text is a
+  //   finite sequence of bytes, byte-indexed) and reads input bytes with
+  //   `text_byte_at` and `text_len`. No `Bytes` value can be constructed in
+  //   source grammar v1; re-opening: when a `Bytes` literal or constructor
+  //   exists, add Bytes-typed operations alongside these Text ones.
+  // - Bounded input (section 12.2 MUST "takes declared input and output
+  //   limits and returns STD-E-PRO-08 on an input outside the valid form"):
+  //   the declared input bound is 4096 bytes for every decode operation
+  //   (`codec_input_bound` returns it). An input Text longer than 4096 bytes
+  //   returns STD-E-PRO-08 before any byte is read.
+  // - Error mapping (section 12.3):
+  //   * STD-E-PRO-08 (codec failure) when the input is outside the valid form
+  //     of the selected codec or beyond a declared limit: input Text longer
+  //     than 4096 bytes, a negative offset, `offset + width > text_len`
+  //     (including an empty or truncated input), a varint position at or past
+  //     the end of the input, a varint with no terminator within `max_bytes`
+  //     bytes, or a varint needing more than the 9-byte unsigned 63-bit form;
+  //   * STD-E-PRO-03 (unsupported protocol or parameter) when the requested
+  //     codec parameter is not offered by the module: a format selector
+  //     outside the closed set 1..7 or a `max_bytes` value outside 1..9.
+  //   Failures are explicit `Result` values carrying the code; no operation
+  //   panics.
+  // - Closed little/big-endian width set (`codec_decode_select` selector,
+  //   design choice): 1 u64 little-endian (8 bytes), 2 u32 little-endian (4
+  //   bytes), 3 u16 little-endian (2 bytes), 4 i64 little-endian (8 bytes),
+  //   5 u64 big-endian (8 bytes), 6 u32 big-endian (4 bytes), 7 u16 big-endian
+  //   (2 bytes). `codec_size_of` returns the width in bytes of a selector.
+  // - 64-bit unsigned values: every decoded word is the 64-bit two's-complement
+  //   pattern of `Int` (THEMIS-LANG-LDS-001 section 4.5: `Int` is the 64-bit
+  //   wrapping integer recorded in TIR as `i64`, bitwise operations wrap and
+  //   never trap). A u64 value at or above 2^63 therefore decodes to the
+  //   negative i64 with the same bit pattern (value minus 2^64), and the i64
+  //   ops return the same Int; the u32 (0..4294967295) and u16 (0..65535)
+  //   decodes are always non-negative.
+  // - Varint (design 5.4, design choice: unsigned LEB128, 7 payload bits per
+  //   byte, low bits first, high bit of each byte is the continuation flag):
+  //   bounded to `max_bytes` in 1..9, so the decoded value is an unsigned
+  //   63-bit Int in 0..2^63-1. `codec_decode_varint` returns a `varint` record
+  //   { value, consumed } (design 5.4 allows the record representation) where
+  //   `consumed` is the number of input bytes read including the terminating
+  //   byte. A tenth-byte continuation is outside the accepted form and returns
+  //   STD-E-PRO-08. Re-opening: a 64-bit varint form when an unsigned 64-bit
+  //   result representation exists.
+  // - Recorded gaps (not fabricated; design 5.4 and 5.9 PARTIAL verdict):
+  //   * ENCODE IS NOT IMPLEMENTED. `codec_encode_u64_le (value: Int, out_limit:
+  //     Int, allocator heap: Allocator) -> Result<Text, Text>` and every other
+  //     encode operation (section 12.2 "bounded encode and decode"; STD-PRO-01
+  //     "a codec round trip encodes and decodes a value") are blocked: source
+  //     grammar v1 has no byte-to-Text constructor, no Bytes literal (design
+  //     5.8 item 2) and no int-to-byte Text primitive (a 256-branch literal
+  //     lookup would be huge and still
+  //     needs the allocator value that design 5.8 item 1 unblocks). No encode
+  //     fixture exists and no fixture claims an encode result; the positive
+  //     fixture exercises the decode side and the size/selector surface only.
+  //     Re-opening: a predeclared byte constructor (or Bytes literal) plus
+  //     harness allocator provisioning, then add the encode operations, an
+  //     encode/round-trip fixture, and `codec_encode_u64_le`.
+  //   * STREAM CODEC TIMEOUT/CANCEL PARAMETER SHAPE (STD-PRO-04): section 12.2
+  //     names a "codec operation over a stream" with a timeout parameter, but
+  //     this module declares no host effect and binds no host symbol, so a
+  //     blocking stream codec does not exist here; the `out_limit` output
+  //     bound of an encode operation is part of the same encode gap. Recorded
+  //     in FEATURE-MAP under STD-PRO-04; the bounded decode surface
+  //     (input bound 4096, offset bounds, selector bounds) is covered by the
+  //     must_bounds fixtures.
+
+  // Declared input bound in bytes for every decode operation (section 12.2
+  // "declared input and output limits").
+  export version 1 fn codec_input_bound () -> Int effects none do
+    ret 4096
+  end
+
+  // Closed format selector widths: 1 u64_le, 2 u32_le, 3 u16_le, 4 i64_le,
+  // 5 u64_be, 6 u32_be, 7 u16_be. A selector outside 1..7 -> STD-E-PRO-03.
+  export version 1 fn codec_size_of (format: Int) -> Result <Int, Text> effects none do
+    ret if format eq 1 then ok(8) else if format eq 2 then ok(4) else if format eq 3 then ok(2) else if format eq 4 then ok(8) else if format eq 5 then ok(8) else if format eq 6 then ok(4) else if format eq 7 then ok(2) else err("STD-E-PRO-03")
+  end
+
+  // Unsigned byte at index i or 0 when i is outside the Text.
+  fn byte_at (t: Text, i: Int) -> Int effects none do
+    ret match text_byte_at(t, i) { some(b) -> b, none -> 0 }
+  end
+
+  // 16-bit little-endian word at offset o (caller checked bounds).
+  fn u16_le_at (t: Text, o: Int) -> Int effects none do
+    ret byte_at(t, o) add int_shl(byte_at(t, o add 1), 8)
+  end
+
+  // 32-bit little-endian word at offset o (caller checked bounds).
+  fn u32_le_at (t: Text, o: Int) -> Int effects none do
+    ret byte_at(t, o) add int_shl(byte_at(t, o add 1), 8) add int_shl(byte_at(t, o add 2), 16) add int_shl(byte_at(t, o add 3), 24)
+  end
+
+  // 64-bit little-endian word at offset o (caller checked bounds). The
+  // high-bit payload wraps in the 64-bit two's-complement Int.
+  fn u64_le_at (t: Text, o: Int) -> Int effects none do
+    ret int_or(u32_le_at(t, o), int_shl(u32_le_at(t, o add 4), 32))
+  end
+
+  // 32-bit big-endian word at offset o (caller checked bounds).
+  fn u32_be_at (t: Text, o: Int) -> Int effects none do
+    ret int_or(int_shl(byte_at(t, o), 24), int_or(int_shl(byte_at(t, o add 1), 16), int_or(int_shl(byte_at(t, o add 2), 8), byte_at(t, o add 3))))
+  end
+
+  // 64-bit big-endian word at offset o (caller checked bounds).
+  fn u64_be_at (t: Text, o: Int) -> Int effects none do
+    ret int_or(int_shl(u32_be_at(t, o), 32), u32_be_at(t, o add 4))
+  end
+
+  // True when the input length is within the declared input bound (4096), the
+  // offset is non-negative, and width bytes fit from the offset.
+  fn fits (input: Text, offset: Int, width: Int) -> Bool effects none do
+    let n: Int = text_len(input)
+    ret if n gt 4096 then false else if offset lt 0 then false else if offset gt n then false else offset add width le n
+  end
+
+  // Decodes an unsigned 64-bit little-endian word from 8 input bytes at
+  // `offset`. Input longer than 4096 bytes, a negative offset or fewer than 8
+  // bytes from the offset -> STD-E-PRO-08. A value at or above 2^63 decodes to
+  // the negative i64 with the same bit pattern.
+  export version 1 fn codec_decode_u64_le (input: Text, offset: Int) -> Result <Int, Text> effects none do
+    ret if not fits(input, offset, 8) then err("STD-E-PRO-08") else ok(u64_le_at(input, offset))
+  end
+
+  // Decodes an unsigned 32-bit little-endian word (0..4294967295) from 4
+  // input bytes at `offset`; out-of-bounds -> STD-E-PRO-08.
+  export version 1 fn codec_decode_u32_le (input: Text, offset: Int) -> Result <Int, Text> effects none do
+    ret if not fits(input, offset, 4) then err("STD-E-PRO-08") else ok(u32_le_at(input, offset))
+  end
+
+  // Decodes an unsigned 16-bit little-endian word (0..65535) from 2 input
+  // bytes at `offset`; out-of-bounds -> STD-E-PRO-08.
+  export version 1 fn codec_decode_u16_le (input: Text, offset: Int) -> Result <Int, Text> effects none do
+    ret if not fits(input, offset, 2) then err("STD-E-PRO-08") else ok(u16_le_at(input, offset))
+  end
+
+  // Decodes a signed 64-bit little-endian word: the same 64-bit
+  // two's-complement pattern as codec_decode_u64_le, so every value in
+  // -2^63..2^63-1 keeps its bit pattern; out-of-bounds -> STD-E-PRO-08.
+  export version 1 fn codec_decode_i64_le (input: Text, offset: Int) -> Result <Int, Text> effects none do
+    ret if not fits(input, offset, 8) then err("STD-E-PRO-08") else ok(u64_le_at(input, offset))
+  end
+
+  // Decodes an unsigned 64-bit big-endian word from 8 input bytes at
+  // `offset`; out-of-bounds -> STD-E-PRO-08.
+  export version 1 fn codec_decode_u64_be (input: Text, offset: Int) -> Result <Int, Text> effects none do
+    ret if not fits(input, offset, 8) then err("STD-E-PRO-08") else ok(u64_be_at(input, offset))
+  end
+
+  // Decodes an unsigned 32-bit big-endian word from 4 input bytes at
+  // `offset`; out-of-bounds -> STD-E-PRO-08.
+  export version 1 fn codec_decode_u32_be (input: Text, offset: Int) -> Result <Int, Text> effects none do
+    ret if not fits(input, offset, 4) then err("STD-E-PRO-08") else ok(u32_be_at(input, offset))
+  end
+
+  // Decodes an unsigned 16-bit big-endian word from 2 input bytes at
+  // `offset`; out-of-bounds -> STD-E-PRO-08.
+  export version 1 fn codec_decode_u16_be (input: Text, offset: Int) -> Result <Int, Text> effects none do
+    ret if not fits(input, offset, 2) then err("STD-E-PRO-08") else ok(int_or(int_shl(byte_at(input, offset), 8), byte_at(input, offset add 1)))
+  end
+
+  // Decodes a word at `offset` with the closed format selector: 1 u64_le,
+  // 2 u32_le, 3 u16_le, 4 i64_le, 5 u64_be, 6 u32_be, 7 u16_be. A selector
+  // outside 1..7 -> STD-E-PRO-03 (checked first); a word that does not fit
+  // the input or the 4096-byte input bound -> STD-E-PRO-08.
+  export version 1 fn codec_decode_select (input: Text, offset: Int, format: Int) -> Result <Int, Text> effects none do
+    ret if format eq 1 then codec_decode_u64_le(input, offset) else if format eq 2 then codec_decode_u32_le(input, offset) else if format eq 3 then codec_decode_u16_le(input, offset) else if format eq 4 then codec_decode_i64_le(input, offset) else if format eq 5 then codec_decode_u64_be(input, offset) else if format eq 6 then codec_decode_u32_be(input, offset) else if format eq 7 then codec_decode_u16_be(input, offset) else err("STD-E-PRO-03")
+  end
+
+  // Result record of codec_decode_varint: the unsigned 63-bit value and the
+  // number of consumed input bytes (including the terminator byte).
+  record varint { value: Int, consumed: Int }
+
+  // One bounded LEB128 step from input position `pos`: idx is the count of
+  // bytes already consumed (0..max_bytes-1), acc accumulates the low 7 bits
+  // per byte. A continuation with no room left, a missing terminator, or the
+  // end of the input -> STD-E-PRO-08.
+  fn varint_step (input: Text, pos: Int, max_bytes: Int, idx: Int, acc: Int) -> Result <varint, Text> effects none do
+    let n: Int = text_len(input)
+    let b: Int = byte_at(input, pos)
+    let next: Int = int_or(acc, int_shl(int_and(b, 127), idx mul 7))
+    ret if idx ge max_bytes then err("STD-E-PRO-08") else if pos ge n then err("STD-E-PRO-08") else if int_and(b, 128) eq 0 then ok({ value: next, consumed: idx add 1 }) else varint_step(input, pos add 1, max_bytes, idx add 1, next)
+  end
+
+  // Decodes one unsigned LEB128 varint (7 payload bits per byte, low bits
+  // first, high bit continuation) at `offset` bounded to `max_bytes` bytes.
+  // max_bytes outside 1..9 -> STD-E-PRO-03; input longer than 4096 bytes, a
+  // negative offset, a position at or past the end of the input, a missing
+  // terminator within max_bytes bytes, or a form needing more than 9 bytes ->
+  // STD-E-PRO-08. The value is an unsigned 63-bit Int; `consumed` is 1..9.
+  export version 1 fn codec_decode_varint (input: Text, offset: Int, max_bytes: Int) -> Result <varint, Text> effects none do
+    let n: Int = text_len(input)
+    ret if (max_bytes lt 1) or (max_bytes gt 9) then err("STD-E-PRO-03") else if n gt 4096 then err("STD-E-PRO-08") else if offset lt 0 then err("STD-E-PRO-08") else varint_step(input, offset, max_bytes, 0, 0)
+  end
+end

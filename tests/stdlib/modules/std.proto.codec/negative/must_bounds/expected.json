@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.proto.codec/negative/must_bounds",
+  "module_id": "std.proto.codec",
+  "kind": "negative",
+  "conformance_id": "STD-PRO-04",
+  "phase": "build",
+  "description": "Offset bounds on the 4096-byte input limit return STD-E-PRO-08 (1108): u64 at offset 4089 (7 bytes remain), at offset 4096 and select format 1 at offset 4097, u16 at offset 4095, u32 at offset 4093, a negative offset and a varint at offset 4096; the control shows offset 4088 at the limit is admitted with value 7016996765293437281.",
+  "source": {
+    "module_source": "std/proto/codec.themis",
+    "driver": "tests/stdlib/modules/std.proto.codec/negative/must_bounds/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eproto_x2ecodec__fixture_x5fcheck",
+        "exercises": [
+          "codec_decode_u64_le",
+          "codec_decode_u16_le",
+          "codec_decode_u32_le",
+          "codec_decode_select",
+          "codec_decode_varint"
+        ],
+        "arguments": [],
+        "expected_result": 1108,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-PRO-08"
+  }
+}

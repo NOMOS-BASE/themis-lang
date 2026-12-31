@@ -1,0 +1,26 @@
+fn err_int (r: Result <Int, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+fn err_var (r: Result <varint, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+export version 1 fn fixture_check () -> Int effects none do
+  let p: Text = "STD-E-PRO-08"
+  let a: Bool = err_int(codec_decode_u64_le("u{2A}u{0}u{0}", 0), p)
+  let b: Bool = err_int(codec_decode_u64_le("", 0), p)
+  let c: Bool = err_int(codec_decode_u64_le("u{1}u{2}u{3}u{4}u{5}u{6}u{7}u{8}", 1), p)
+  let d: Bool = err_int(codec_decode_u64_le("u{1}u{2}u{3}u{4}u{5}u{6}u{7}u{8}", 0 sub 1), p)
+  let e: Bool = err_int(codec_decode_u32_le("u{1}u{2}u{3}", 0), p)
+  let f: Bool = err_int(codec_decode_u16_le("u{1}", 0), p)
+  let g: Bool = err_int(codec_decode_u16_be("", 0), p)
+  let h: Bool = err_int(codec_decode_u32_be("u{1}u{2}", 0), p)
+  let i: Bool = err_int(codec_decode_u64_be("u{1}u{2}u{3}u{4}u{5}u{6}u{7}", 0), p)
+  let j: Bool = err_int(codec_decode_i64_le("u{1}u{2}u{3}u{4}u{5}", 0), p)
+  let k: Bool = err_int(codec_decode_select("u{1}u{2}u{3}u{4}u{5}u{6}u{7}u{8}", 3, 1), p)
+  let l: Bool = err_var(codec_decode_varint("", 0, 9), p)
+  let m: Bool = err_var(codec_decode_varint("u{E9}", 0, 9), p)
+  let n: Bool = err_var(codec_decode_varint("u{2A}", 0 sub 1, 9), p)
+  let o: Bool = err_var(codec_decode_varint("u{2A}", 2, 9), p)
+  let q: Bool = err_var(codec_decode_varint("ABu{E9}", 2, 9), p)
+  ret if a and b and c and d and e and f and g and h and i and j and k and l and m and n and o and q then 1108 else 1
+end

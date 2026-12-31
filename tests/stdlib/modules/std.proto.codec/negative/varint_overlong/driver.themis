@@ -1,0 +1,19 @@
+fn err_int (r: Result <Int, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+fn err_var (r: Result <varint, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+export version 1 fn fixture_check () -> Int effects none do
+  let p: Text = "STD-E-PRO-08"
+  let a: Bool = err_var(codec_decode_varint("u{E9}A", 0, 1), p)
+  let b: Bool = err_var(codec_decode_varint("u{E9}A", 0, 2), p)
+  let c: Bool = err_var(codec_decode_varint("u{E9}u{E9}A", 0, 4), p)
+  let d: Bool = err_var(codec_decode_varint("u{E9}u{E9}u{E9}A", 0, 6), p)
+  let e: Bool = err_var(codec_decode_varint("u{E9}u{E9}u{E9}u{E9}A", 0, 8), p)
+  let f: Bool = err_var(codec_decode_varint("u{E9}u{E9}u{E9}u{E9}u{E9}A", 0, 9), p)
+  let g: Bool = err_var(codec_decode_varint("u{E9}u{E9}u{E9}u{E9}u{E9}", 0, 9), p)
+  let h: Bool = match codec_decode_varint("u{E9}u{E9}u{E9}u{E9}A", 0, 9) { ok(v) -> (v.value eq 4707120656493368515) and (v.consumed eq 9), err(_) -> false }
+  let ctl: Bool = match codec_decode_varint("u{E9}u{E9}u{E9}A", 0, 7) { ok(v) -> (v.value eq 287299844756675) and (v.consumed eq 7), err(_) -> false }
+  ret if a and b and c and d and e and f and g and h and ctl then 1108 else 1
+end

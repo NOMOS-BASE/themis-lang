@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.proto.codec/reloadable/load_01",
+  "module_id": "std.proto.codec",
+  "kind": "reloadable",
+  "conformance_id": "STD-PRO-05",
+  "phase": "run",
+  "case": "load_01",
+  "description": "LOAD-01: metadata exports of std.proto.codec match the descriptor order and the runtime module_meta round trip succeeds.",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.proto.codec",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "codec_input_bound",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5finput_x5fbound",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_size_of",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fsize_x5fof",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_decode_u64_le",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fdecode_x5fu64_x5fle",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_decode_u32_le",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fdecode_x5fu32_x5fle",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_decode_u16_le",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fdecode_x5fu16_x5fle",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_decode_i64_le",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fdecode_x5fi64_x5fle",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_decode_u64_be",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fdecode_x5fu64_x5fbe",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_decode_u32_be",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fdecode_x5fu32_x5fbe",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_decode_u16_be",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fdecode_x5fu16_x5fbe",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_decode_select",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fdecode_x5fselect",
+          "visibility": "global"
+        },
+        {
+          "export_name": "codec_decode_varint",
+          "native_symbol": "themis_std_x2eproto_x2ecodec__codec_x5fdecode_x5fvarint",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}
