@@ -18,8 +18,10 @@ needed) and an `expected.json`.
 - `concurrency/` -- verified concurrency subset: valid two-tier atomic use,
   race-free sibling tasks, an ordered parent statement before a spawn, a
   nested-scope pair with a derived unique cancel token, a scope body that
-  returns before `join`, sibling/task-vs-parent/nested-scope data-race
-  rejection, and out-of-subset constructs rejected by the parser.
+  returns before or in the middle of a block, a task-local `ret unit` in a
+  function returning `Int`, forged derived cancel-token rejection,
+  sibling/task-vs-parent/nested-scope data-race rejection, and out-of-subset
+  constructs rejected by the parser.
 
 ## expected.json
 

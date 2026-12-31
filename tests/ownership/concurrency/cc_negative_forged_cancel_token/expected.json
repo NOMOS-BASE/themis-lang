@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "SCP-CANCEL-MISUSE"
+  ],
+  "note": "forged derived cancel token tok_9 is not the next canonical derived token of the enclosing scope and is rejected",
+  "ok": false
+}

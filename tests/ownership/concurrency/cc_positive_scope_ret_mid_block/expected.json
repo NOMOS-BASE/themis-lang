@@ -1,0 +1,42 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "note": "scope body ret in the middle of the block still joins the spawned task and the scope before the return terminator; statements after the ret become dead code",
+  "ok": true,
+  "tir": {
+    "function_coverage": {
+      "run": {
+        "capabilities": "absent",
+        "effects": "present",
+        "obligations": "proven"
+      }
+    },
+    "function_effects": {
+      "run": [
+        "cancel"
+      ]
+    },
+    "no_runtime_checks": true,
+    "scope_exit": {
+      "scope": "s",
+      "tail": [
+        "task_join",
+        "scope_join"
+      ],
+      "tasks": [
+        "t1"
+      ],
+      "terminator": "return"
+    }
+  },
+  "verify": "pass",
+  "verify_mutations": [
+    {
+      "drop_instruction_kinds": [
+        "task_join"
+      ],
+      "expect": "SCP-JOIN-MISSING",
+      "timeout_unit": "seconds"
+    }
+  ]
+}

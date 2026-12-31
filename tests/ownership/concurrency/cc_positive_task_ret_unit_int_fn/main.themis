@@ -1,0 +1,11 @@
+module m id "themis.own.concurrency.cc_positive_task_ret_unit_int_fn" generation 1 aliasing tree_borrows do
+  fn run (cancel tok: CancelToken) -> Int effects cancel do
+    scope s fail_fast timeout 10 milliseconds cancel tok do
+      task t1 do
+        ret unit
+      end
+      join
+    end
+    ret 1
+  end
+end

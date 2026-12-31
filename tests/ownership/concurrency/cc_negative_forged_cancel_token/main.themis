@@ -1,0 +1,11 @@
+module m id "themis.own.concurrency.cc_negative_forged_cancel_token" generation 1 aliasing tree_borrows do
+  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    scope outer fail_fast timeout 1 milliseconds cancel tok do
+      scope inner fail_fast timeout 1 milliseconds cancel tok_9 do
+        join
+      end
+      join
+    end
+    ret unit
+  end
+end
