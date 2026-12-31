@@ -250,7 +250,7 @@
     },
     {
       "case_id": "P32",
-      "checks": 7,
+      "checks": 9,
       "error": "",
       "result": "PASS",
       "spec": "THEMIS-POLICY-001 10; D-08",

@@ -39,5 +39,5 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | P29 | Undeclared capability grant blocks POL-CAPABILITY-GRANT | PASS | 5 | THEMIS-POLICY-001 5.2 |
 | P30 | Unexcluded critical advisory blocks POL-KNOWN-VULN-EXCLUSIONS | PASS | 5 | THEMIS-POLICY-001 5.2 |
 | P31 | Policy and input assurance profile mismatch blocks POL-E-PROFILE | PASS | 5 | THEMIS-POLICY-001 6, 8.2; D-07 |
-| P32 | Audit store append-only: second decision keeps first record and appends index | PASS | 7 | THEMIS-POLICY-001 10; D-08 |
+| P32 | Audit store append-only: second decision keeps first record and appends index | PASS | 9 | THEMIS-POLICY-001 10; D-08 |
 | P33 | Tampered decision record rejected by verify-decision | PASS | 4 | THEMIS-POLICY-001 9.2; D-08 |

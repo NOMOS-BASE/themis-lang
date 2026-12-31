@@ -746,8 +746,11 @@ def p32_append_only_store(ctx: Context, case: Case) -> None:
     record2 = json.loads(out2.read_text(encoding="utf-8"))
     case.require("second decision differs from first", record2["decision_id"] != record1["decision_id"])
     first_bytes = first_file.read_bytes()
-    audit_path2 = Path(store) / "decisions" / "2026-12-31" / (record2["decision_id"] + ".json")
+    expected_audit2 = "decisions/2026-12-31/%s.json" % record2["decision_id"]
+    case.require("second evaluate reports its audit_path", summary2.get("audit_path") == expected_audit2, str(summary2.get("audit_path")))
+    audit_path2 = Path(store) / expected_audit2
     case.require("both audit files exist", first_file.exists() and audit_path2.exists())
+    case.require("second audit file equals second decision record", audit_path2.read_bytes() == out2.read_bytes())
     case.require("first audit file was not modified by second write", first_file.read_bytes() == first_bytes)
     lines = [line for line in (store / "decisions" / "index.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     case.require("index has two appended entries", len(lines) == 2, str(len(lines)))
