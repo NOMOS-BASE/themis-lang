@@ -1,0 +1,78 @@
+module mem_allocator id "std.mem.allocator" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.mem.allocator (THEMIS-STDLIB-001 section 3.1).
+  // Purpose: explicit allocator interface (allocation and release of a sized and
+  // aligned block) and the caller-supplied allocator handle used by collections.
+  // No OS capability is required (section 3.4); the backing store is the explicit
+  // allocator handle supplied by the caller, never an ambient source.
+  //
+  // Design choices of this module:
+  // - The allocator is an explicit Int handle (ABI 3.4 `allocator: i64`): 0 is
+  //   the host default heap and a non-zero handle is an arena or region handle
+  //   created by std.mem.region. Reason: the bound ABI 3.4 symbols
+  //   `_themis_rt_alloc`/`_themis_rt_free` take the allocator handle as an i64
+  //   argument and bound call sites require TIR i64-kind arguments; reopening:
+  //   introduce a distinct allocator value type when TIR gains one that lowers
+  //   to a host call argument.
+  // - Two private intrinsics are bound to the host symbols through
+  //   std/host-bindings.json (module_id std.mem.allocator, function rt_alloc_raw
+  //   -> themis_rt_alloc, function rt_free_raw -> themis_rt_free). Their source
+  //   bodies are type-checked and never executed: the binder rewrites every
+  //   intra-module call site to the host call. Reopening: skip intrinsic bodies
+  //   when stdlib sources distinguish intrinsics from ordinary functions.
+  // - Alignment contract (ABI 3.4 alloc): a valid alignment is a power of two
+  //   in 1..=8 (1, 2, 4, 8). Any other requested alignment returns
+  //   err("STD-E-MEM-02") without calling the host. A backing allocator that
+  //   cannot satisfy the requested size (host returns 0) or a non-positive size
+  //   returns err("STD-E-MEM-01"). release validates the alignment the same way
+  //   and otherwise reports ok(unit); the host treats a free through an arena
+  //   or unknown handle as a no-op (ABI 3.4).
+  // - Error codes STD-E-MEM-03 (handle no longer live) and STD-E-MEM-04
+  //   (region capacity exceeded) belong to the region and arena handles owned by
+  //   std.mem.region; this module creates no region handle and raises neither.
+  // - No runtime ownership, reference counting or tracing garbage collector is
+  //   introduced (L-10): the handle carries no reference-count operation and
+  //   release is the explicit `release` call.
+  // - Gaps deliberately left (recorded, not claimed): the positive fixture
+  //   proves a non-zero pointer, alignment compliance (ptr rem align eq 0),
+  //   distinctness of two live blocks and the release result. Writing and reading
+  //   a scalar through the returned address has no source construct in grammar
+  //   v1 (no pointer dereference and no address-to-Bytes read), so no value
+  //   round-trip is asserted here. Reopening: add the write/read assertion when
+  //   a low-level host-address load/store construct exists.
+  // - Effects: allocate and release declare the closed memory effect
+  //   `memory_mutate` (the artifact's allocation effect maps onto it); the pure
+  //   validation helpers declare none.
+
+  // Bound intrinsics: host symbols _themis_rt_alloc / _themis_rt_free (ABI 3.4).
+  fn rt_alloc_raw (heap: Int, size: Int, align: Int) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_free_raw (heap: Int, ptr: Int, size: Int, align: Int) -> Unit effects memory_mutate do
+    ret unit
+  end
+
+  // True exactly for the ABI 3.4 alignment contract: power of two, <= 8.
+  export version 1 fn alignment_valid (align: Int) -> Bool effects none do
+    ret (align eq 1) or (align eq 2) or (align eq 4) or (align eq 8)
+  end
+
+  // True when an allocated block address satisfies the requested alignment.
+  export version 1 fn block_aligned (ptr: Int, align: Int) -> Bool effects none do
+    ret if alignment_valid(align) then (ptr rem align) eq 0 else false
+  end
+
+  // Allocate a block of `size` bytes at `align` through the explicit allocator.
+  export version 1 fn allocate (heap: Int, size: Int, align: Int) -> Result <Int, Text> effects memory_mutate do
+    let alignment_ok: Bool = alignment_valid(align)
+    let size_ok: Bool = size gt 0
+    let ptr: Int = if alignment_ok then (if size_ok then rt_alloc_raw(heap, size, align) else 0) else 0
+    ret if not alignment_ok then err("STD-E-MEM-02") else if not size_ok then err("STD-E-MEM-01") else if ptr eq 0 then err("STD-E-MEM-01") else ok(ptr)
+  end
+
+  // Release a block previously returned by `allocate` with the same arguments.
+  export version 1 fn release (heap: Int, ptr: Int, size: Int, align: Int) -> Result <Unit, Text> effects memory_mutate do
+    let alignment_ok: Bool = alignment_valid(align)
+    let released: Unit = if alignment_ok then rt_free_raw(heap, ptr, size, align) else unit
+    ret if alignment_ok then ok(unit) else err("STD-E-MEM-02")
+  end
+end

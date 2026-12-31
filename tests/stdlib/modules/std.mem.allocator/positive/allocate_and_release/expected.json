@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.mem.allocator/positive/allocate_and_release",
+  "module_id": "std.mem.allocator",
+  "kind": "positive",
+  "conformance_id": "STD-MEM-01",
+  "phase": "build",
+  "description": "Allocate and release sized and aligned blocks through the explicit allocator interface with valid alignments (1, 2, 4, 8).",
+  "source": {
+    "module_source": "std/mem/allocator.themis",
+    "driver": "tests/stdlib/modules/std.mem.allocator/positive/allocate_and_release/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2emem_x2eallocator__fixture_x5fcheck",
+        "exercises": [
+          "alignment_valid",
+          "block_aligned",
+          "allocate",
+          "release"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

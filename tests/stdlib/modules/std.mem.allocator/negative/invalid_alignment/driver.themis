@@ -1,0 +1,4 @@
+export version 1 fn fixture_check () -> Int effects memory_mutate do
+  let r: Result <Int, Text> = allocate(0, 16, 3)
+  ret match r { ok(_) -> 0, err(m) -> if m eq "STD-E-MEM-02" then 202 else 1 }
+end

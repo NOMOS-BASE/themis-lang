@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.mem.allocator/reloadable/load_01",
+  "module_id": "std.mem.allocator",
+  "kind": "reloadable",
+  "conformance_id": "STD-MEM-04",
+  "phase": "run",
+  "case": "load_01",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.mem.allocator",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "alignment_valid",
+          "native_symbol": "themis_std_x2emem_x2eallocator__alignment_x5fvalid",
+          "visibility": "global"
+        },
+        {
+          "export_name": "block_aligned",
+          "native_symbol": "themis_std_x2emem_x2eallocator__block_x5faligned",
+          "visibility": "global"
+        },
+        {
+          "export_name": "allocate",
+          "native_symbol": "themis_std_x2emem_x2eallocator__allocate",
+          "visibility": "global"
+        },
+        {
+          "export_name": "release",
+          "native_symbol": "themis_std_x2emem_x2eallocator__release",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

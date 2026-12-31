@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.mem.allocator/reloadable/load_04",
+  "module_id": "std.mem.allocator",
+  "kind": "reloadable",
+  "conformance_id": "STD-MEM-04",
+  "phase": "run",
+  "case": "load_04",
+  "expected": {
+    "error_code_while_reachable": "RT-04",
+    "handle_kinds": [
+      "Frame",
+      "Callback",
+      "FunctionRef",
+      "ExternalHandle",
+      "Thread",
+      "Task"
+    ],
+    "unload_after_release": true,
+    "old_generation_after_unload": null
+  }
+}

@@ -2,5 +2,33 @@
   "schema": "themis.host_bindings",
   "schema_version": "0.0.1",
   "abi_artifact_version": "0.1.0",
-  "bindings": []
+  "bindings": [
+    {
+      "module_id": "std.mem.allocator",
+      "function": "rt_alloc_raw",
+      "host_symbol": "themis_rt_alloc",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.mem.allocator",
+      "function": "rt_free_raw",
+      "host_symbol": "themis_rt_free",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "void"
+      }
+    }
+  ]
 }

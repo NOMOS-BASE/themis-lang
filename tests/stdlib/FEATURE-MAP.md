@@ -30,7 +30,7 @@ of the artifact maps as follows: `positive:` to `positive`; `negative:` to
 | `STD-COR-02` | Core and collections | `std.core.types`, `std.core.collections` | positive | not yet implemented | none |
 | `STD-COR-03` | Core and collections | `std.core.types`, `std.core.collections` | negative | not yet implemented | none |
 | `STD-COR-04` | Core and collections | `std.core.types`, `std.core.collections` | reloadable | not yet implemented | none |
-| `STD-MEM-01` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | positive | not yet implemented | none |
+| `STD-MEM-01` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | positive | implemented | `tests/stdlib/modules/std.mem.allocator/positive/allocate_and_release/driver.themis`, `tests/stdlib/modules/std.mem.allocator/negative/invalid_alignment/driver.themis` |
 | `STD-MEM-02` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | positive | not yet implemented | none |
 | `STD-MEM-03` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | negative | not yet implemented | none |
 | `STD-MEM-04` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | reloadable | not yet implemented | none |
@@ -84,6 +84,17 @@ Note on `STD-COR-04`: the row covers both core modules. `std.core.types`
 passes its `load_01` to `load_05` fixtures, but `std.core.collections` has no
 fixtures yet, so the row keeps status `not yet implemented` and fixtures `none`.
 
+Note on `STD-MEM-01`: the `std.mem.allocator` positive fixture and its negative
+`STD-E-MEM-02` alignment fixture carry this row until `std.mem.region` supplies
+its own allocation fixtures; the row's fixture cells list the allocator rows.
+
+Note on `STD-MEM-03` and `STD-MEM-04`: both rows cover `std.mem.allocator` and
+`std.mem.region`. `std.mem.allocator` supplies the `STD-E-MEM-02` negative
+fixture (`tests/stdlib/modules/std.mem.allocator/negative/invalid_alignment/driver.themis`)
+and its `load_01` to `load_05` fixtures, but `std.mem.region` has no fixtures
+yet and owns `STD-E-MEM-03` and `STD-E-MEM-04`, so both rows keep status
+`not yet implemented` and fixtures `none`.
+
 ## Module map
 
 Every module requires `positive`, `negative` and `reloadable`. A module that
@@ -94,7 +105,7 @@ named by a capability refusal conformance row also requires a `refusal` fixture.
 |---|---|---|---|---|
 | `std.core.types` | Core and collections | none | positive, negative, reloadable | implemented |
 | `std.core.collections` | Core and collections | none | positive, negative, reloadable | not yet implemented |
-| `std.mem.allocator` | Memory and allocators | none | positive, negative, reloadable | not yet implemented |
+| `std.mem.allocator` | Memory and allocators | none | positive, negative, reloadable | implemented |
 | `std.mem.region` | Memory and allocators | none | positive, negative, reloadable | not yet implemented |
 | `std.sync.atomic` | Sync and task | none | positive, negative, reloadable | not yet implemented |
 | `std.sync.task` | Sync and task | none | positive, negative, reloadable | not yet implemented |

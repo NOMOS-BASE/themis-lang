@@ -188,20 +188,20 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 7,
-  "fixtures_total": 7,
-  "fixtures_run": 7,
-  "fixtures_passed": 7,
+  "fixtures_found": 14,
+  "fixtures_total": 14,
+  "fixtures_run": 14,
+  "fixtures_passed": 14,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 7,
+  "expected_files": 14,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s"
   },
   "fixture_results": [
     {
@@ -280,6 +280,83 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.allocator/positive/allocate_and_release",
+      "conformance_id": "STD-MEM-01",
+      "module_id": "std.mem.allocator",
+      "kind": "positive",
+      "case": "allocate_and_release",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.allocator/negative/invalid_alignment",
+      "conformance_id": "STD-MEM-01",
+      "module_id": "std.mem.allocator",
+      "kind": "negative",
+      "case": "invalid_alignment",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.allocator/reloadable/load_01",
+      "conformance_id": "STD-MEM-04",
+      "module_id": "std.mem.allocator",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.allocator/reloadable/load_02",
+      "conformance_id": "STD-MEM-04",
+      "module_id": "std.mem.allocator",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.allocator/reloadable/load_03",
+      "conformance_id": "STD-MEM-04",
+      "module_id": "std.mem.allocator",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.allocator/reloadable/load_04",
+      "conformance_id": "STD-MEM-04",
+      "module_id": "std.mem.allocator",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.allocator/reloadable/load_05",
+      "conformance_id": "STD-MEM-04",
+      "module_id": "std.mem.allocator",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -306,12 +383,18 @@
       "reloadable_cases": []
     },
     "std.mem.allocator": {
-      "positive": 0,
-      "negative": 0,
+      "positive": 1,
+      "negative": 1,
       "capability": 0,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.mem.region": {
       "positive": 0,
@@ -508,7 +591,6 @@
   },
   "missing_modules": [
     "std.core.collections",
-    "std.mem.allocator",
     "std.mem.region",
     "std.sync.atomic",
     "std.sync.task",
@@ -538,7 +620,6 @@
     "STD-COR-02",
     "STD-COR-03",
     "STD-COR-04",
-    "STD-MEM-01",
     "STD-MEM-02",
     "STD-MEM-03",
     "STD-MEM-04",
@@ -597,6 +678,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "e33710fc71b94e1170a2e2d022f289cab295a7be",
+  "commit": "a9dfcd3a40daeca14dc2fff7c9951b984e6274cb",
   "date": "2026-12-31"
 }

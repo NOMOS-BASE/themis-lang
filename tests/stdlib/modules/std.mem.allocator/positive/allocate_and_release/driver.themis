@@ -1,0 +1,14 @@
+export version 1 fn fixture_check () -> Int effects memory_mutate do
+  let r1: Result <Int, Text> = allocate(0, 16, 8)
+  let p1: Int = match r1 { ok(v) -> v, err(_) -> 0 }
+  let r2: Result <Int, Text> = allocate(0, 32, 4)
+  let p2: Int = match r2 { ok(v) -> v, err(_) -> 0 }
+  let a1: Bool = block_aligned(p1, 8)
+  let a2: Bool = block_aligned(p2, 4)
+  let valid_ok: Bool = (alignment_valid(1) and alignment_valid(2) and alignment_valid(4) and alignment_valid(8)) and (not alignment_valid(0) and not alignment_valid(3) and not alignment_valid(16))
+  let d1: Result <Unit, Text> = release(0, p1, 16, 8)
+  let d2: Result <Unit, Text> = release(0, p2, 32, 4)
+  let ok_d1: Bool = match d1 { ok(_) -> true, err(_) -> false }
+  let ok_d2: Bool = match d2 { ok(_) -> true, err(_) -> false }
+  ret if (p1 ne 0) and (p2 ne 0) and (p1 ne p2) and a1 and a2 and valid_ok and (ok_d1 and ok_d2) then 0 else 1
+end
