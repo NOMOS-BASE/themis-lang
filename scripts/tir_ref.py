@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference canonicalizer and TIR hash tool for the TIR schema v0.0.7.
+"""Reference canonicalizer and TIR hash tool for the TIR schema v0.0.8.
 
 The tool is part of the TIR schema companion artifact
 THEMIS-TIR-SCHEMA-001 (spec/tir/themis-tir-schema.md). It uses the Python
@@ -10,7 +10,7 @@ standard library only and implements:
     (preferred serialization, definite lengths, bytewise lexicographic
     map key ordering, duplicate keys rejected at decode);
   * the tir_hash input formula of DR-ARCH-D01;
-  * the closed-world structural validation of schema v0.0.7 mirrored by
+  * the closed-world structural validation of schema v0.0.8 mirrored by
     spec/tir/themis-tir-schema.schema.json, including types, declarations,
     metadata (compile-time budgets and monomorphization caps), the closed
     instruction set, the switch terminator with enum, record and
@@ -34,8 +34,8 @@ import os
 import re
 import sys
 
-TIR_SCHEMA_VERSION = "0.0.7"
-CANONICAL_FORM_VERSION = "0.0.7"
+TIR_SCHEMA_VERSION = "0.0.8"
+CANONICAL_FORM_VERSION = "0.0.8"
 DEFAULT_HASH_ALGORITHM = "sha-256"
 ALLOWED_HASH_ALGORITHMS = ("sha-256", "blake3")
 DOMAIN_TAG = b"themis-tir-hash-v0"
@@ -266,7 +266,7 @@ class CanonicalizationError(Exception):
 
 
 class ValidationError(Exception):
-    """A document violates the closed-world schema of v0.0.7."""
+    """A document violates the closed-world schema of v0.0.8."""
 
 
 class CborError(Exception):
@@ -4264,8 +4264,8 @@ def run_self_test() -> int:
     preimage = tir_hash_preimage(sample)
     manual = (
         b"themis-tir-hash-v0"
-        + b"\x00\x00\x00\x050.0.7"
-        + b"\x00\x00\x00\x050.0.7"
+        + b"\x00\x00\x00\x050.0.8"
+        + b"\x00\x00\x00\x050.0.8"
         + b"\x00\x00\x00\x11fixture:self-test"
         + cbor_encode(sample)
     )
@@ -5170,7 +5170,7 @@ def run_self_test() -> int:
         and render_type(t_new["option"]) == "Option<i64>",
     )
 
-    # Case 5e: schema 0.0.7 additions.
+    # Case 5e: schema 0.0.7 additions (kept under schema 0.0.8).
     def result_option_document(carrier):
         d = _sample_document()
         t = _sample_types()

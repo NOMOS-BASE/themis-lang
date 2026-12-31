@@ -25,6 +25,38 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.54] - 2026-12-31
+
+V1 language prerequisites for the pure-source standard-library modules `std.fs.path` and `std.crypto.digest` (build plan item BP-Q-11): fourteen predeclared core functions for Text, Bytes and Int bitwise operations, a documented recursion depth budget as the bounded-iteration rule, and TIR schema 0.0.8 with nine primitive instruction kinds (the specification set moves to 0.0.54, PATCH, compatible; TIR schema additive MINOR 0.0.7 to 0.0.8).
+
+### Added
+
+- `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001) §4.5: predeclared core functions of the core prelude written with the existing call syntax: `text_len(t) -> Int`, `text_byte_at(t, index) -> Option <Int>`, `text_slice(t, start, end, allocator) -> Option <Text>`, `text_concat(a, b, allocator) -> Text`, `bytes_len(b) -> Int`, `bytes_get(b, index) -> Option <Int>`, `bytes_slice(b, start, end, allocator) -> Option <Bytes>`, `bytes_concat(a, b, allocator) -> Bytes`, `int_xor`, `int_and`, `int_or`, `int_not(a) -> Int`, `int_shl`, `int_shr`. Text and Bytes are byte-oriented; an out-of-range index or an invalid slice range (negative bound, `start > end`, `end > len`) returns `none` under the `Option` absence rule of §7.1 and never traps, panics or wraps; the four allocating functions take the explicit allocator argument of §6.4 and must be called inside a `region` or `arena` block; the six bitwise functions wrap over 64-bit two's-complement patterns, `int_shr` is arithmetic (sign-propagating) and the shift count is reduced modulo 64; the design choices (byte-oriented text, `Option` for range failure, modulo-64 shift count, arithmetic right shift) are recorded with their reasons and reopening conditions. The grammar artifact (version 0.0.38) is unchanged: the surface is predeclared functions, not new productions, keywords or punctuation tokens, following the predeclared-constructor precedent of grammar v1.1 part 2.
+- `spec/language/themis-language-design-spec.md` §4.6: bounded iteration as function recursion with a declared, overridable recursion depth budget recorded in canonical TIR module metadata under `recursion_budget` `{limit, source}` (provisional default 1024 active frames) and recorded in the TIR metadata; exhaustion fails closed as a `resource_exhaustion` panic of DR-LDS-O09 reported by a runtime check of kind `resource_quota` with `panic_record` failure behavior; no loop construct, keyword or instruction kind is added.
+- `spec/tir/themis-tir-schema.md` and `spec/tir/themis-tir-schema.schema.json` version 0.0.8 (schema version 0.0.8, canonical form version 0.0.8): nine new primitive instruction kinds `text_len`, `text_byte_at`, `text_slice`, `text_concat`, `bytes_len`, `bytes_get`, `bytes_slice`, `bytes_concat` and `int_bitwise` (closed `op` set `xor`, `and`, `or`, `not`, `shl`, `shr`; 47 instruction kinds) with their field and typing rules in the new §1.6.4, and the optional module metadata field `recursion_budget` `{limit, source}` with the depth-exhaustion `resource_quota`/`panic_record` runtime check rule; migration record from 0.0.7 to 0.0.8 and the revision-history row.
+- `spec/tir/fixtures/`: all 49 positive and 32 negative fixtures re-baselined under the 0.0.8 version tuple with `expected-tir-hashes.json` recomputed; `scripts/tir_ref.py` version constants aligned to the 0.0.8 tuple so `verify-dir` and `--self-test` (136 checks) pass; validation rules for the new instruction kinds and the `recursion_budget` record are carried by the follow-up card `STD-LANG-PRIM-TIR`.
+- `docs/plan/build-plan.md` (version 0.0.19): open item BP-Q-11 records the published language prerequisites (predeclared-function route with the grammar unchanged, recursion budget, TIR schema 0.0.8) and stays open until the language prerequisite cards `STD-LANG-PRIM-TIR` and `STD-LANG-PRIM-COMP` land.
+
+### Changed
+
+- Release set 0.0.54: headers of the six specification documents and the release-set lines aligned; `spec/documentation-index.md` section 1.1 and section 1.2 companion-artifact rows (TIR schema version 0.0.8, 47 instruction kinds, the nine primitive instruction kinds and the `recursion_budget` record), section 10 and revision history updated; public pages and `README.md` aligned.
+- `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md`: aligned to release set 0.0.54; the TIR schema artifact reference records schema version 0.0.8 and canonical form version 0.0.8.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.54 |
+| Date | 2026-12-31 |
+| Change class | PATCH (compatible, additive language prerequisites); TIR schema MINOR additive 0.0.7 to 0.0.8 |
+| Approval | maintainer |
+
+- Release-set version: 0.0.54. Date: 2026-12-31.
+- Change class: PATCH (compatible) for the specification set; the TIR schema moves MINOR 0.0.7 to 0.0.8 under THEMIS-VERSION-001 section 5 and DR-ARCH-D10, and the canonical form version moves to 0.0.8 with a full fixture hash re-baseline.
+- Incompatible changes: none. No existing grammar production, keyword, punctuation token, instruction kind, field, rule or closed-set member is removed or renamed; the grammar artifact stays at version 0.0.38. Implementation note: the tracked compiler crates, the TIR round-trip suite under `tests/tir/` and the standard-library modules `std.fs.path` and `std.crypto.digest` still target the earlier schema 0.0.7 and the pre-prerequisite language surface; they are updated by the follow-up cards `STD-LANG-PRIM-TIR`, `STD-LANG-PRIM-COMP` and the module cards.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001), `spec/tir/themis-tir-schema.md` (THEMIS-TIR-SCHEMA-001), `spec/tir/themis-tir-schema.schema.json`, `spec/tir/fixtures/`, `scripts/tir_ref.py`, `spec/documentation-index.md` (THEMIS-INDEX-001), `docs/plan/build-plan.md`; the `Version` headers of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.54. No decision row, decision value or decision status changed: the register stays at 78 DECIDED and 1 OPEN (O-15).
+
 ## [0.0.53] - 2026-12-31
 
 Closed decision D-31 with decision record DR-LDS-D31, fixing the cryptographic digest and keyed message authentication algorithms of `std.crypto.digest` to SHA-256 (FIPS 180-4) and HMAC-SHA-256 (RFC 2104), and republished the standard library companion artifact at version 0.0.5 with the additive algorithm traceability (the specification set moves to 0.0.53, PATCH, compatible).

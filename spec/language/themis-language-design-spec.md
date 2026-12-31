@@ -1,7 +1,7 @@
 # Themis Language Design Specification
 
 **Document ID:** THEMIS-LANG-LDS-001  
-**Version:** 0.0.53  
+**Version:** 0.0.54  
 **Status:** Normative design baseline for prototype implementation  
 **Date:** 29 December 2026  
 **Authority:** Source language and language semantics
@@ -239,6 +239,120 @@ The language MUST distinguish:
 - Explicit reinterpretation operations with narrowly defined semantics.
 
 Bit reinterpretation MUST NOT bypass the memory, alignment or validity rules of §6.2.
+
+### 4.5 Predeclared core primitives for Text, Bytes and Int bitwise operations
+
+This section fixes the minimal language surface required by the V1 language prerequisites
+of the pure-source standard-library modules `std.fs.path` and `std.crypto.digest`
+(build plan item BP-Q-11; WP-23 language-gap measurement, design note section 4; no other
+primitive is added by this version).
+
+The primitives below are **predeclared functions of the core prelude**. A predeclared
+function is written with the existing call syntax of the grammar artifact
+[THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md): an `IDENT` atom followed by
+the postfix application `"(" args? ")"`, as the predeclared `ok`, `err` and `some`
+constructors of grammar v1.1 part 2 already are ([THEMIS-GRAMMAR-001](../../spec/grammar/themis-grammar-v1.md) §4.2). The grammar artifact therefore stays at
+version 0.0.38 and is unchanged: no production, terminal, keyword, punctuation token,
+canonical rule or conformance suite changes, and the 13-token punctuation allowlist of
+§3.2 is unchanged. Each predeclared name is a reserved predeclared name: it is not a
+keyword, it is in scope in every module, and a source declaration that redeclares one of
+the names with a different signature is rejected with the duplicate-declaration
+diagnostic.
+
+Every predeclared function of this section is total on its declared argument types, has no
+effect, reads no state and returns a deterministic function of its argument values. An
+out-of-range index or an invalid slice range is reported as `Option` absence with the
+value `none` under the error model of §7.1 ("`Option<T>` represents absence"); no primitive
+returns a diagnostic code, traps, panics or wraps an index.
+
+`Text` is an immutable finite sequence of bytes; a text literal writes its characters as
+UTF-8 bytes under the literal escape form of §3.3 ([DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)).
+The text primitives are byte-indexed and do not reinterpret or validate UTF-8: an index
+and a slice boundary is a byte offset, and a slice may start or end inside a multi-byte
+encoded character, in which case the bytes are copied unchanged. `Bytes` is an immutable
+finite sequence of bytes (0 to 255).
+
+| Primitive | Signature | Normative semantics |
+|---|---|---|
+| `text_len` | `text_len(t: Text) -> Int` | The number of bytes in `t`; `text_len` of the empty text is 0. The result is a non-negative `Int`; a text whose byte length would exceed the `Int` maximum cannot be allocated. |
+| `text_byte_at` | `text_byte_at(t: Text, index: Int) -> Option <Int>` | For `0 <= index < text_len(t)` the result is `some(b)` where `b` is the unsigned byte value 0 to 255 at byte offset `index`; for every other `index` value, including a negative value, the result is `none`. |
+| `text_slice` | `text_slice(t: Text, start: Int, end: Int, allocator: Allocator) -> Option <Text>` | Valid range: `0 <= start <= end <= text_len(t)`. For a valid range the result is `some(s)` where `s` is a fresh `Text` of the bytes `[start, end)` allocated through `allocator` in the enclosing region; an empty range (`start == end`) yields `some` of the empty text. For every other range, including a negative bound and `start > end`, the result is `none`. |
+| `text_concat` | `text_concat(a: Text, b: Text, allocator: Allocator) -> Text` | A fresh `Text` of the bytes of `a` followed by the bytes of `b`, allocated through `allocator` in the enclosing region; the result of concatenating with the empty text equals the other argument. |
+| `bytes_len` | `bytes_len(b: Bytes) -> Int` | The number of bytes in `b`; `bytes_len` of the empty bytes value is 0. |
+| `bytes_get` | `bytes_get(b: Bytes, index: Int) -> Option <Int>` | For `0 <= index < bytes_len(b)` the result is `some(v)` where `v` is the unsigned byte value 0 to 255 at offset `index`; for every other `index` value, including a negative value, the result is `none`. |
+| `bytes_slice` | `bytes_slice(b: Bytes, start: Int, end: Int, allocator: Allocator) -> Option <Bytes>` | The range rule and the emptiness rule of `text_slice` over `bytes_len(b)`; a valid range yields `some` of a fresh `Bytes` with the bytes `[start, end)` allocated through `allocator` in the enclosing region and every other range yields `none`. |
+| `bytes_concat` | `bytes_concat(a: Bytes, b: Bytes, allocator: Allocator) -> Bytes` | A fresh `Bytes` of the bytes of `a` followed by the bytes of `b`, allocated through `allocator` in the enclosing region. |
+
+The four allocating primitives (`text_slice`, `text_concat`, `bytes_slice`, `bytes_concat`)
+take the allocator value as an explicit argument and MUST be called inside a lexical
+`region` or `arena` block of §6.4; there is no implicit default allocator, the enclosing
+region and the allocator identifier are recorded in canonical TIR like the `alloc`
+instruction, and a call outside a region block or without its allocator argument is
+rejected.
+
+`Int` is the 64-bit two's-complement wrapping integer recorded in TIR as `i64`. The six
+bitwise primitives operate on the 64-bit pattern of their arguments and return the 64-bit
+pattern interpreted again as `Int`; they are total, wrap and perform no overflow check.
+
+| Primitive | Signature | Normative semantics |
+|---|---|---|
+| `int_xor` | `int_xor(a: Int, b: Int) -> Int` | Bitwise exclusive-or of the 64-bit patterns. |
+| `int_and` | `int_and(a: Int, b: Int) -> Int` | Bitwise and of the 64-bit patterns. |
+| `int_or` | `int_or(a: Int, b: Int) -> Int` | Bitwise or of the 64-bit patterns. |
+| `int_not` | `int_not(a: Int) -> Int` | Bitwise complement of the 64-bit pattern. |
+| `int_shl` | `int_shl(a: Int, shift: Int) -> Int` | Left shift of the 64-bit pattern with zero fill; bits shifted out are discarded (wrapping). The shift count is `shift` reduced modulo 64, the low 6 bits of its two's-complement 64-bit pattern. |
+| `int_shr` | `int_shr(a: Int, shift: Int) -> Int` | Arithmetic (sign-propagating) right shift of the 64-bit pattern: the sign bit is replicated into the vacated high bits, so a non-negative `a` shifts with zero fill and a negative `a` keeps its sign. The shift count is `shift` reduced modulo 64 under the `int_shl` rule. |
+
+Design choices of this section (all deterministic and total):
+
+- **Byte-oriented text.** Text primitives index and slice bytes rather than characters;
+  no character boundary or encoding validation is required of a slice. Reason: the two
+  caller modules operate on ASCII paths and on byte slices; a character-indexed rule would
+  add a validation dependency outside the scope of BP-Q-11. Reopening condition: a decision
+  record that fixes a text encoding or a character-indexed text API.
+- **`Option` for range failure.** An out-of-range index or an invalid slice range returns
+  `Option` absence instead of a `Result` error value, because no diagnostic code of the
+  language core exists for a range failure and `Option` is the §7.1 absence value. Reason:
+  no new diagnostic code and no new error type is introduced. Reopening condition: a
+  decision record that assigns a failure code to a range failure.
+- **Shift count modulo 64.** A shift count of 64 or more, and any negative shift count, is
+  reduced modulo 64 (the low 6 bits of the two's-complement pattern) rather than trapping
+  or masking to zero. Reason: the operation is then total and deterministic for every
+  `Int` argument, matching a fixed-width register shift. Reopening condition: a decision
+  record that makes an out-of-range shift count an `invariant_violation` panic.
+- **Arithmetic right shift.** `int_shr` sign-extends; a caller that needs a logical right
+  shift uses a non-negative operand, whose sign bit is clear. Reason: sign extension is the
+  two's-complement shift rule consistent with `Int` addition and multiplication.
+
+### 4.6 Bounded iteration: recursion budget
+
+The V1 supported subset of §19 ([DR-LDS-O14](../../docs/decisions/DR-LDS-O14.md)) has no
+loop construct: iteration in V1 is function recursion through declared functions. This
+section documents the recursion budget that satisfies the bounded-iteration requirement of
+BP-Q-11 (design note section 4) and adds no grammar construct, no instruction kind and no
+new keyword; the grammar artifact stays unchanged.
+
+- **Recursion is the iteration form.** A function MAY call itself directly or through other
+  declared functions by an ordinary `call` instruction; no tail-call guarantee, no loop
+  keyword and no special iteration instruction is added by this version.
+- **Recursion budget.** The compiler and the runtime MUST enforce a declared, overridable
+  maximum number of simultaneously active function frames (the recursion depth budget) per
+  execution. The budget in force MUST be a finite integer recorded in canonical TIR module
+  metadata under `recursion_budget` as `{limit, source}`, where `source` is the closed value
+  `default` or `build_profile` (the shape of the compile-time budget records of §4.2). The
+  provisional default limit is 1024 active frames. The budget applies to every call,
+  direct or indirect, including a call through `dispatch`.
+- **Exhaustion fails closed.** A call that would exceed the limit MUST fail with a
+  `resource_exhaustion` panic of [DR-LDS-O09](../../docs/decisions/DR-LDS-O09.md) (termination
+  `abort`, unless the module boundary declares `unwind`), reported by a runtime check of
+  kind `resource_quota` with failure behavior `panic_record` and a `runtime_check_id`
+  resolvable in the module `runtime_checks` table. Exhaustion is never reported as a
+  `Result` or `Option` value, and MUST NOT silently return a truncated, partial or wrapped
+  value or continue execution.
+- **Determinism.** The active-frame count is a deterministic function of the program and
+  its inputs, and the budget check is deterministic: the same program, inputs and budget
+  yield the same result on every implementation and every run, and the recorded `limit`
+  is the one the execution used.
 
 ## 5. Generics and specialization
 
@@ -783,3 +897,4 @@ The governing principle is:
 | 0.0.33 | 30 December 2026 | PATCH: version header aligned to the 0.0.33 release set; the grammar artifact version reference in §3.4 aligned to 0.0.33; no language rule changed (the Architecture Specification closes D-30 by record DR-ARCH-D30). | THEMIS-LANG-LDS-001 |
 | 0.0.35 | 30 December 2026 | PATCH: version header aligned to the 0.0.35 release set; the grammar artifact version reference in §3.4 aligned to 0.0.35; no language rule changed (diagnostics schema 1.1 and diagnostics code registry version 0.0.2 are published under `spec/diagnostics/`). | THEMIS-LANG-LDS-001 |
 | 0.0.36 | 30 December 2026 | PATCH: version header aligned to the 0.0.36 release set; the grammar artifact version reference in §3.4 aligned to 0.0.36; replaced the OPEN wording for the V1 supported subset (O-14, record DR-LDS-O14) in §0.1 and §6.2, for the compiler preservation mechanism and TCB composition (D-05 and D-06, records DR-ARCH-D05 and DR-ASR-D06) and for the compiler host, bootstrap and LLVM pinning (D-11, record DR-ARCH-D11) in §16; no language rule changed and O-15 remains the only OPEN decision. | THEMIS-LANG-LDS-001 |
+| 0.0.54 | 31 December 2026 | PATCH, additive (release set 0.0.54): added the V1 language prerequisites of build plan item BP-Q-11. §4.5 fixes fourteen predeclared core functions written with the existing call syntax (Text `text_len`, `text_byte_at`, `text_slice`, `text_concat`; Bytes `bytes_len`, `bytes_get`, `bytes_slice`, `bytes_concat`; Int bitwise `int_xor`, `int_and`, `int_or`, `int_not`, `int_shl`, `int_shr`) with byte-oriented Text and Bytes, `Option` absence `none` for an out-of-range index or an invalid slice range, the explicit allocator argument and enclosing region for the four allocating functions, wrapping 64-bit two's-complement bitwise semantics with a shift count reduced modulo 64 and an arithmetic right shift, and recorded design choices with reopening conditions; §4.6 documents bounded iteration as function recursion with a declared, overridable recursion depth budget recorded in canonical TIR metadata under `recursion_budget` (provisional default 1024 active frames) whose exhaustion is a `resource_exhaustion` panic reported by a `resource_quota` runtime check. The grammar artifact (version 0.0.38) is unchanged: the surface is predeclared functions, not new productions, keywords or punctuation tokens. | THEMIS-LANG-LDS-001 |

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:themis:tir-schema:0.0.7",
-  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.7",
-  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (schema_version 0.0.7, canonical_form_version 0.0.7). Every object rejects unknown fields. The model has 22 type kinds, 38 instruction kinds, 11 switch pattern kinds, 5 terminator kinds, 7 region kinds, 8 declaration kinds and 3 export kinds. Stage B constructs of grammar v1.1 are represented: named lifetime/region parameter lists and named-region borrow types (region handle type and arena handle type), the region_alloc and arena region kinds with an explicit allocator and the alloc instruction, the structured scope region with failure policy, timeout and cancel token plus task regions, task_spawn, task_join, scope_join and cancel instructions, the two-tier atomic load/store/cas instructions over the seq and relaxed tiers, the Result and Option type kinds with the ok, err, some and none instructions, the payload instruction that reads a Result or Option payload into an arm block, and the propagate and convert instructions carrying conversion_relation_id and a mandatory failure-path path_id; capability types and the capability_grant, capability_derive and capability_revoke instructions, capability classes, the grant audit marker, the closed effect keyword set, the panic instruction with the three closed panic classes and the module termination boundary, per-branch failure_path path-id records with unique path ids and mandatory records on err and none arms, runtime_check_ids linking functions and panic sites to module runtime_checks records, per-function coverage markers with required effects, capabilities and regions markers and optional obligations markers (proven, absent, partial), per-function low_level markers, and module runtime_checks and conversion_relations tables. Record type aliases carry optional name and args; function arguments carry required source argument names and an optional modifier from move, allocator, grant, region and cancel; trait method signatures carry named parameters (name and type); impl methods share the impl generic parameter scope without redeclaring it; variant_payload carries an optional payload binder name; switch record patterns are recursive and scrutinee_field reads a record field path; switch arms carry ok(binding), err(binding), some(binding) and none Result/Option patterns that must match their scrutinee type, and nested Result/Option sub-patterns are recursive. A switch arm is irrefutable when it is wildcard, ident, or a record arm whose every sub-pattern is irrefutable; an irrefutable record arm may be followed by other (unreachable but well-formed) arms, and at most one catch-all wildcard/ident arm and at most one irrefutable record arm are allowed per switch. Float values are canonical decimal strings, never JSON numbers. The review projection is formatted with RFC 8785 JCS and is never hashed; the hashed form is deterministic CBOR under RFC 8949 section 4.2.1.",
+  "$id": "urn:themis:tir-schema:0.0.8",
+  "title": "Themis Intermediate Representation canonical JSON review projection, schema version 0.0.8",
+  "description": "Closed-world JSON Schema for the canonical JSON review projection of canonical TIR under THEMIS-TIR-SCHEMA-001 (schema_version 0.0.8, canonical_form_version 0.0.8). Every object rejects unknown fields. The model has 22 type kinds, 47 instruction kinds, 11 switch pattern kinds, 5 terminator kinds, 7 region kinds, 8 declaration kinds and 3 export kinds. Nine primitive instruction kinds implement the predeclared functions of THEMIS-LANG-LDS-001 4.5: text_len, text_byte_at, text_slice, text_concat, bytes_len, bytes_get, bytes_slice, bytes_concat (the index and slice primitives carry option result types; the allocating primitives carry allocator and region) and int_bitwise with the closed op set xor, and, or, not, shl, shr over 64-bit two's-complement wrapping patterns and a modulo-64 shift count. Module metadata carries the optional recursion_budget {limit, source} record of the runtime recursion depth budget of THEMIS-LANG-LDS-001 4.6. Stage B constructs of grammar v1.1 are represented: named lifetime/region parameter lists and named-region borrow types (region handle type and arena handle type), the region_alloc and arena region kinds with an explicit allocator and the alloc instruction, the structured scope region with failure policy, timeout and cancel token plus task regions, task_spawn, task_join, scope_join and cancel instructions, the two-tier atomic load/store/cas instructions over the seq and relaxed tiers, the Result and Option type kinds with the ok, err, some and none instructions, the payload instruction that reads a Result or Option payload into an arm block, and the propagate and convert instructions carrying conversion_relation_id and a mandatory failure-path path_id; capability types and the capability_grant, capability_derive and capability_revoke instructions, capability classes, the grant audit marker, the closed effect keyword set, the panic instruction with the three closed panic classes and the module termination boundary, per-branch failure_path path-id records with unique path ids and mandatory records on err and none arms, runtime_check_ids linking functions and panic sites to module runtime_checks records, per-function coverage markers with required effects, capabilities and regions markers and optional obligations markers (proven, absent, partial), per-function low_level markers, and module runtime_checks and conversion_relations tables. Record type aliases carry optional name and args; function arguments carry required source argument names and an optional modifier from move, allocator, grant, region and cancel; trait method signatures carry named parameters (name and type); impl methods share the impl generic parameter scope without redeclaring it; variant_payload carries an optional payload binder name; switch record patterns are recursive and scrutinee_field reads a record field path; switch arms carry ok(binding), err(binding), some(binding) and none Result/Option patterns that must match their scrutinee type, and nested Result/Option sub-patterns are recursive. A switch arm is irrefutable when it is wildcard, ident, or a record arm whose every sub-pattern is irrefutable; an irrefutable record arm may be followed by other (unreachable but well-formed) arms, and at most one catch-all wildcard/ident arm and at most one irrefutable record arm are allowed per switch. Float values are canonical decimal strings, never JSON numbers. The review projection is formatted with RFC 8785 JCS and is never hashed; the hashed form is deterministic CBOR under RFC 8949 section 4.2.1.",
   "type": "object",
   "required": [
     "tir_schema_version",
@@ -13,10 +13,10 @@
   "additionalProperties": false,
   "properties": {
     "tir_schema_version": {
-      "const": "0.0.7"
+      "const": "0.0.8"
     },
     "canonical_form_version": {
-      "const": "0.0.7"
+      "const": "0.0.8"
     },
     "source_revision": {
       "$ref": "#/$defs/non_empty_string"
@@ -1556,6 +1556,311 @@
         }
       ]
     },
+    "text_len_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "text",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "text_len"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "text": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "text is a text value; type is i64; result is the byte length of text (THEMIS-LANG-LDS-001 4.5)."
+    },
+    "text_byte_at_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "text",
+        "index",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "text_byte_at"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "text": {
+          "$ref": "#/$defs/value_id"
+        },
+        "index": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "text is a text value and index is an i64 value; type is an option type whose element is i64; the result is some(b) with b in 0..255 for 0 <= index < text_len(text) and none otherwise (TIR schema 1.6.4)."
+    },
+    "text_slice_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "text",
+        "start",
+        "end",
+        "allocator",
+        "region",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "text_slice"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "text": {
+          "$ref": "#/$defs/value_id"
+        },
+        "start": {
+          "$ref": "#/$defs/value_id"
+        },
+        "end": {
+          "$ref": "#/$defs/value_id"
+        },
+        "allocator": {
+          "$ref": "#/$defs/ident"
+        },
+        "region": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "text is a text value; start and end are i64 values; allocator is the source identifier of the allocator value; region names a region_alloc or arena region of the function (the alloc rule); type is an option type whose element is text; the result is some(s) with bytes [start, end) for 0 <= start <= end <= text_len(text) and none otherwise (TIR schema 1.6.4)."
+    },
+    "text_concat_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "left",
+        "right",
+        "allocator",
+        "region",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "text_concat"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "left": {
+          "$ref": "#/$defs/value_id"
+        },
+        "right": {
+          "$ref": "#/$defs/value_id"
+        },
+        "allocator": {
+          "$ref": "#/$defs/ident"
+        },
+        "region": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "left and right are text values; allocator and region follow the text_slice rule; type is text; result is the bytes of left followed by the bytes of right (TIR schema 1.6.4)."
+    },
+    "bytes_len_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "bytes",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "bytes_len"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "bytes": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "bytes is a bytes value; type is i64; result is the byte length of bytes."
+    },
+    "bytes_get_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "bytes",
+        "index",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "bytes_get"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "bytes": {
+          "$ref": "#/$defs/value_id"
+        },
+        "index": {
+          "$ref": "#/$defs/value_id"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "bytes is a bytes value and index is an i64 value; type is an option type whose element is i64; the result is some(b) with b in 0..255 for 0 <= index < bytes_len(bytes) and none otherwise (TIR schema 1.6.4)."
+    },
+    "bytes_slice_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "bytes",
+        "start",
+        "end",
+        "allocator",
+        "region",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "bytes_slice"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "bytes": {
+          "$ref": "#/$defs/value_id"
+        },
+        "start": {
+          "$ref": "#/$defs/value_id"
+        },
+        "end": {
+          "$ref": "#/$defs/value_id"
+        },
+        "allocator": {
+          "$ref": "#/$defs/ident"
+        },
+        "region": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "bytes is a bytes value; start and end are i64 values; allocator and region follow the text_slice rule; type is an option type whose element is bytes; the result is some(s) with bytes [start, end) for 0 <= start <= end <= bytes_len(bytes) and none otherwise (TIR schema 1.6.4)."
+    },
+    "bytes_concat_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "left",
+        "right",
+        "allocator",
+        "region",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "bytes_concat"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "left": {
+          "$ref": "#/$defs/value_id"
+        },
+        "right": {
+          "$ref": "#/$defs/value_id"
+        },
+        "allocator": {
+          "$ref": "#/$defs/ident"
+        },
+        "region": {
+          "$ref": "#/$defs/ident"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "left and right are bytes values; allocator and region follow the text_slice rule; type is bytes; result is the bytes of left followed by the bytes of right (TIR schema 1.6.4)."
+    },
+    "int_bitwise_instruction": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "op",
+        "operands",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "int_bitwise"
+        },
+        "id": {
+          "$ref": "#/$defs/value_id"
+        },
+        "op": {
+          "enum": [
+            "xor",
+            "and",
+            "or",
+            "not",
+            "shl",
+            "shr"
+          ]
+        },
+        "operands": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/value_id"
+          }
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "$comment": "op is from the closed set xor, and, or, not, shl, shr; operands carries exactly two i64 values for xor, and, or, shl and shr and exactly one i64 value for not; type is i64; operands wrap as 64-bit two's-complement patterns and the shift count of shl and shr is operands[1] reduced modulo 64; shr is arithmetic (sign-propagating) right shift (TIR schema 1.6.4)."
+    },
     "instruction": {
       "oneOf": [
         {
@@ -1671,6 +1976,33 @@
         },
         {
           "$ref": "#/$defs/none_instruction"
+        },
+        {
+          "$ref": "#/$defs/text_len_instruction"
+        },
+        {
+          "$ref": "#/$defs/text_byte_at_instruction"
+        },
+        {
+          "$ref": "#/$defs/text_slice_instruction"
+        },
+        {
+          "$ref": "#/$defs/text_concat_instruction"
+        },
+        {
+          "$ref": "#/$defs/bytes_len_instruction"
+        },
+        {
+          "$ref": "#/$defs/bytes_get_instruction"
+        },
+        {
+          "$ref": "#/$defs/bytes_slice_instruction"
+        },
+        {
+          "$ref": "#/$defs/bytes_concat_instruction"
+        },
+        {
+          "$ref": "#/$defs/int_bitwise_instruction"
         }
       ]
     },
@@ -3208,6 +3540,9 @@
         "monomorphization_caps": {
           "$ref": "#/$defs/monomorphization_caps"
         },
+        "recursion_budget": {
+          "$ref": "#/$defs/budget_entry"
+        },
         "specializations": {
           "type": "array",
           "items": {
@@ -3215,7 +3550,7 @@
           }
         }
       },
-      "$comment": "Required module metadata: compile-time budgets, monomorphization caps and sorted specialization identities."
+      "$comment": "Required module metadata: compile-time budgets, monomorphization caps and sorted specialization identities, plus the optional recursion_budget (runtime recursion depth budget of THEMIS-LANG-LDS-001 4.6 as {limit, source})."
     },
     "export_entry": {
       "type": "object",
@@ -3283,7 +3618,7 @@
       "additionalProperties": false,
       "properties": {
         "schema_version": {
-          "const": "0.0.7"
+          "const": "0.0.8"
         },
         "exports": {
           "type": "array",
