@@ -1,0 +1,48 @@
+module os_system id "std.os.system" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.os.system (THEMIS-STDLIB-001 section 9.1).
+  // Purpose: mapping of a caller-supplied host system error value to the closed
+  // section 9.3 error codes, validation of a V1 exit status, and reporting of
+  // the V1 platform profile. Pure source module: no capability requirement
+  // (section 9.4: "std.os.system requires no capability: it maps a host error
+  // value supplied by the caller"), no host symbol, effects none. No operation
+  // allocates.
+  //
+  // Design choices of this module:
+  // - platform_profile returns the V1 profile constant "macos_arm64" (section
+  //   9.2 design choice: the cluster defines behavior for the V1 profile only,
+  //   macOS on Apple Silicon ARM64). An operation outside the V1 profile is a
+  //   caller-side condition reported as STD-E-OS-04 by the owning operation;
+  //   this module only reports the constant profile string.
+  // - system_error_map maps the closed host-error table 1..6 to
+  //   "STD-E-OS-01".."STD-E-OS-06" (section 9.3 order). Any other value (0,
+  //   7, negative) is unmappable and returns err("STD-E-OS-06") (section 9.3
+  //   condition "a host system error value outside the mapping of the
+  //   module", section 1.3 closest listed code).
+  // - exit_status_valid accepts an integer in the closed V1 range 0..255
+  //   (section 9.2 design choice, ABI _themis_main exit-status rule) and
+  //   returns ok(status); any value outside the range returns
+  //   err("STD-E-OS-05") (section 9.3 invalid exit status).
+  // - Every failure is an explicit Result value carrying a section 9.3 code;
+  //   no operation panics (section 9.2 MUST).
+  // - Deferred (not claimed): no process argument, environment, identity or
+  //   termination operation lives here; those belong to std.os.process under
+  //   the process_control root grant. No effect declaration beyond `none` is
+  //   needed (section 9.4).
+
+  // Reports the V1 platform profile constant.
+  export version 1 fn platform_profile () -> Text effects none do
+    ret "macos_arm64"
+  end
+
+  // Maps a caller-supplied host error value to the closed section 9.3 code.
+  // 1..6 map to STD-E-OS-01..06; any other value returns STD-E-OS-06.
+  export version 1 fn system_error_map (value: Int) -> Result <Text, Text> effects none do
+    ret if value eq 1 then ok("STD-E-OS-01") else if value eq 2 then ok("STD-E-OS-02") else if value eq 3 then ok("STD-E-OS-03") else if value eq 4 then ok("STD-E-OS-04") else if value eq 5 then ok("STD-E-OS-05") else if value eq 6 then ok("STD-E-OS-06") else err("STD-E-OS-06")
+  end
+
+  // Validates a V1 exit status: 0..255 returns ok(status), anything else
+  // returns STD-E-OS-05.
+  export version 1 fn exit_status_valid (status: Int) -> Result <Int, Text> effects none do
+    ret if status ge 0 then (if status le 255 then ok(status) else err("STD-E-OS-05")) else err("STD-E-OS-05")
+  end
+end

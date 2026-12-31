@@ -1,0 +1,22 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let prof_ok: Bool = platform_profile() eq "macos_arm64"
+  let m1: Result <Text, Text> = system_error_map(1)
+  let ok1: Bool = match m1 { ok(c) -> c eq "STD-E-OS-01", err(_) -> false }
+  let m2: Result <Text, Text> = system_error_map(2)
+  let ok2: Bool = match m2 { ok(c) -> c eq "STD-E-OS-02", err(_) -> false }
+  let m3: Result <Text, Text> = system_error_map(3)
+  let ok3: Bool = match m3 { ok(c) -> c eq "STD-E-OS-03", err(_) -> false }
+  let m4: Result <Text, Text> = system_error_map(4)
+  let ok4: Bool = match m4 { ok(c) -> c eq "STD-E-OS-04", err(_) -> false }
+  let m5: Result <Text, Text> = system_error_map(5)
+  let ok5: Bool = match m5 { ok(c) -> c eq "STD-E-OS-05", err(_) -> false }
+  let m6: Result <Text, Text> = system_error_map(6)
+  let ok6: Bool = match m6 { ok(c) -> c eq "STD-E-OS-06", err(_) -> false }
+  let s0: Result <Int, Text> = exit_status_valid(0)
+  let e0: Bool = match s0 { ok(v) -> v eq 0, err(_) -> false }
+  let s127: Result <Int, Text> = exit_status_valid(127)
+  let e127: Bool = match s127 { ok(v) -> v eq 127, err(_) -> false }
+  let s255: Result <Int, Text> = exit_status_valid(255)
+  let e255: Bool = match s255 { ok(v) -> v eq 255, err(_) -> false }
+  ret if prof_ok and ok1 and ok2 and ok3 and ok4 and ok5 and ok6 and e0 and e127 and e255 then 0 else 1
+end

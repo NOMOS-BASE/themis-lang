@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.os.system/positive/error_map_and_profile",
+  "module_id": "std.os.system",
+  "kind": "positive",
+  "conformance_id": "STD-OS-01",
+  "phase": "build",
+  "description": "V1 platform profile constant, closed host system error mapping 1..6 to STD-E-OS-01..06, and exit status validation for in-range values 0, 127 and 255.",
+  "source": {
+    "module_source": "std/os/system.themis",
+    "driver": "tests/stdlib/modules/std.os.system/positive/error_map_and_profile/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eos_x2esystem__fixture_x5fcheck",
+        "exercises": [
+          "platform_profile",
+          "system_error_map",
+          "exit_status_valid"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

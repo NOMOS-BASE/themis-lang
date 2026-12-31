@@ -51,10 +51,10 @@ of the artifact maps as follows: `positive:` to `positive`; `negative:` to
 | `STD-FS-02` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | negative | implemented | `tests/stdlib/modules/std.fs.path/negative/invalid_path/driver.themis`, `tests/stdlib/modules/std.fs.file/negative/invalid_path/driver.themis`, `tests/stdlib/modules/std.fs.file/negative/absent_path/driver.themis`, `tests/stdlib/modules/std.fs.file/negative/closed_handle/driver.themis`, `tests/stdlib/modules/std.fs.file/negative/kind_mismatch/driver.themis`, `tests/stdlib/modules/std.fs.file/negative/io_failure/driver.themis`, `tests/stdlib/modules/std.fs.dir/negative/invalid_path/driver.themis`, `tests/stdlib/modules/std.fs.dir/negative/absent_dir/driver.themis`, `tests/stdlib/modules/std.fs.dir/negative/kind_mismatch/driver.themis`, `tests/stdlib/modules/std.fs.dir/negative/closed_handle/driver.themis`, `tests/stdlib/modules/std.fs.dir/negative/io_failure/driver.themis` |
 | `STD-FS-03` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | capability | implemented | `tests/stdlib/modules/std.fs.file/capability/no_capability_absent/driver.themis`, `tests/stdlib/modules/std.fs.file/capability/scope_escape/driver.themis`, `tests/stdlib/modules/std.fs.dir/capability/no_capability_absent/driver.themis`, `tests/stdlib/modules/std.fs.dir/capability/scope_escape/driver.themis` |
 | `STD-FS-04` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | reloadable | implemented | `tests/stdlib/modules/std.fs.path/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.fs.path/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.fs.path/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.fs.path/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.fs.path/reloadable/load_05/expected.json`, `tests/stdlib/modules/std.fs.file/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.fs.file/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.fs.file/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.fs.file/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.fs.file/reloadable/load_05/expected.json`, `tests/stdlib/modules/std.fs.dir/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.fs.dir/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.fs.dir/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.fs.dir/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.fs.dir/reloadable/load_05/expected.json` |
-| `STD-OS-01` | Process and OS | `std.os.process`, `std.os.system` | positive | implemented | `tests/stdlib/modules/std.os.process/positive/args_env_identity/driver.themis` |
-| `STD-OS-02` | Process and OS | `std.os.process`, `std.os.system` | negative | implemented | `tests/stdlib/modules/std.os.process/negative/env_absent/driver.themis`, `tests/stdlib/modules/std.os.process/negative/arg_out_of_range/driver.themis`, `tests/stdlib/modules/std.os.process/negative/env_name_invalid/driver.themis`, `tests/stdlib/modules/std.os.process/negative/op_unavailable/driver.themis` |
+| `STD-OS-01` | Process and OS | `std.os.process`, `std.os.system` | positive | implemented | `tests/stdlib/modules/std.os.process/positive/args_env_identity/driver.themis`, `tests/stdlib/modules/std.os.system/positive/error_map_and_profile/driver.themis` |
+| `STD-OS-02` | Process and OS | `std.os.process`, `std.os.system` | negative | implemented | `tests/stdlib/modules/std.os.process/negative/env_absent/driver.themis`, `tests/stdlib/modules/std.os.process/negative/arg_out_of_range/driver.themis`, `tests/stdlib/modules/std.os.process/negative/env_name_invalid/driver.themis`, `tests/stdlib/modules/std.os.process/negative/op_unavailable/driver.themis`, `tests/stdlib/modules/std.os.system/negative/unmappable_error/driver.themis`, `tests/stdlib/modules/std.os.system/negative/invalid_exit_status/driver.themis` |
 | `STD-OS-03` | Process and OS | `std.os.process`, `std.os.system` | capability | implemented | `tests/stdlib/modules/std.os.process/capability/no_capability_absent/driver.themis`, `tests/stdlib/modules/std.os.process/capability/grant_without_audit/source.themis`, `tests/stdlib/modules/std.os.process/capability/derived_process_control/source.themis` |
-| `STD-OS-04` | Process and OS | `std.os.process`, `std.os.system` | reloadable | not yet implemented | `tests/stdlib/modules/std.os.process/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.os.process/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.os.process/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.os.process/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.os.process/reloadable/load_05/expected.json` |
+| `STD-OS-04` | Process and OS | `std.os.process`, `std.os.system` | reloadable | implemented | `tests/stdlib/modules/std.os.process/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.os.process/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.os.process/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.os.process/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.os.process/reloadable/load_05/expected.json`, `tests/stdlib/modules/std.os.system/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.os.system/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.os.system/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.os.system/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.os.system/reloadable/load_05/expected.json` |
 | `STD-CRY-01` | Crypto | `std.crypto.digest`, `std.crypto.random` | positive | not yet implemented | none |
 | `STD-CRY-02` | Crypto | `std.crypto.digest`, `std.crypto.random` | negative | not yet implemented | none |
 | `STD-CRY-03` | Crypto | `std.crypto.digest`, `std.crypto.random` | reloadable | not yet implemented | none |
@@ -213,11 +213,23 @@ expose the byte length (ABI 0.3.0 length-query form) and allocate no buffer.
 `STD-E-OS-06` belong to `std.os.system`; the host `process_terminate` status 4
 maps to `STD-E-OS-06` but is not reachable in the V1 host runtime.
 
+Note on `STD-OS-01` and `STD-OS-02` for `std.os.system`: the pure-source
+module `std/os/system.themis` (no capability, effects none) supplies the V1
+profile constant (`platform_profile`), the closed host error mapping
+(`system_error_map` 1..6 to `STD-E-OS-01..06`) and exit status validation
+(`exit_status_valid` 0..255). `positive/error_map_and_profile` covers the
+profile constant, the six mapped codes and in-range exit statuses 0, 127 and
+255; `negative/unmappable_error` covers host error values 0, 7 and -1
+(`STD-E-OS-06`); `negative/invalid_exit_status` covers exit statuses 256, -1
+and 1000 (`STD-E-OS-05`). The module declares no capability, so no capability
+fixture applies (section 9.4).
+
 Note on `STD-OS-04`: the row requires both process and OS modules to pass
 `load_01` to `load_05`. `std.os.process` supplies its five reloadable cases
 (`tests/stdlib/modules/std.os.process/reloadable/load_01/expected.json` to
-`load_05/expected.json`) and they pass; the row stays `not yet implemented`
-until `std.os.system` supplies its five cases.
+`load_05/expected.json`) and `std.os.system` supplies its five reloadable cases
+(`tests/stdlib/modules/std.os.system/reloadable/load_01/expected.json` to
+`load_05/expected.json`); all ten pass and the row is implemented.
 
 ## Module map
 
@@ -240,7 +252,7 @@ named by a capability refusal conformance row also requires a `refusal` fixture.
 | `std.fs.file` | Filesystem | `filesystem` capability (class `filesystem`; `read` and `write` rights) | positive, negative, reloadable, capability | implemented |
 | `std.fs.dir` | Filesystem | `filesystem` capability (class `filesystem`; `read` and `write` rights) | positive, negative, reloadable, capability | implemented |
 | `std.os.process` | Process and OS | `process_control` root grant (class `process_control`, non-attenuable, with audit marker) | positive, negative, reloadable, capability | implemented |
-| `std.os.system` | Process and OS | none | positive, negative, reloadable | not yet implemented |
+| `std.os.system` | Process and OS | none | positive, negative, reloadable | implemented |
 | `std.crypto.digest` | Crypto | none | positive, negative, reloadable | not yet implemented |
 | `std.crypto.random` | Crypto | none in V1 (explicit entropy source parameter; effect `random`) | positive, negative, reloadable | not yet implemented |
 | `std.net.socket` | Network transport | `network` capability (class `network`; `call`, `read` and `write` rights) | positive, negative, reloadable, capability | not yet implemented |

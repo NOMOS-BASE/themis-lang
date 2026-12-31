@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.os.system/negative/invalid_exit_status",
+  "module_id": "std.os.system",
+  "kind": "negative",
+  "conformance_id": "STD-OS-02",
+  "phase": "build",
+  "description": "An exit status outside the V1 range 0..255 (256, -1, 1000) returns STD-E-OS-05.",
+  "source": {
+    "module_source": "std/os/system.themis",
+    "driver": "tests/stdlib/modules/std.os.system/negative/invalid_exit_status/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eos_x2esystem__fixture_x5fcheck",
+        "exercises": [
+          "exit_status_valid"
+        ],
+        "arguments": [],
+        "expected_result": 805,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-OS-05"
+  }
+}

@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `4e87e7a7e3e2b0b8eff056bc60ecedf623da7957`.
+- Repository HEAD at the recorded run: `1beb09102d5f09ce3ceef6583050c553f95d3f0d`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 36 host runtime symbols (parsed at run time).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
@@ -20,10 +20,10 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.5
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 123, passed 123, failed 0, not implemented 0
-- Modules: 27, missing coverage: 14
+- Fixtures: total 131, passed 131, failed 0, not implemented 0
+- Modules: 27, missing coverage: 13
 - Error codes parsed: 80
-- Conformance IDs: 53, missing fixture rows: 25
+- Conformance IDs: 53, missing fixture rows: 24
 - ABI host runtime symbols: 36
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
@@ -44,7 +44,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.fs.file` | 1 | 5 | 2 | 0 | 5 |
 | `std.fs.dir` | 1 | 5 | 2 | 0 | 5 |
 | `std.os.process` | 1 | 4 | 3 | 0 | 5 |
-| `std.os.system` | 0 | 0 | 0 | 0 | 0 |
+| `std.os.system` | 1 | 2 | 0 | 0 | 5 |
 | `std.crypto.digest` | 0 | 0 | 0 | 0 | 0 |
 | `std.crypto.random` | 0 | 0 | 0 | 0 | 0 |
 | `std.net.socket` | 0 | 0 | 0 | 0 | 0 |
@@ -186,12 +186,19 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.os.process/reloadable/load_03` | pass | load | 0 | ok |
 | `std.os.process/reloadable/load_04` | pass | load | 0 | ok |
 | `std.os.process/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.os.system/positive/error_map_and_profile` | pass | call | 0 | ok |
+| `std.os.system/negative/invalid_exit_status` | pass | call | 0 | ok |
+| `std.os.system/negative/unmappable_error` | pass | call | 0 | ok |
+| `std.os.system/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.os.system/reloadable/load_02` | pass | load | 0 | ok |
+| `std.os.system/reloadable/load_03` | pass | load | 0 | ok |
+| `std.os.system/reloadable/load_04` | pass | load | 0 | ok |
+| `std.os.system/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
-- `std.os.system`
 - `std.crypto.digest`
 - `std.crypto.random`
 - `std.net.socket`
@@ -208,7 +215,6 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 ### Conformance IDs without a fixture row
 
-- `STD-OS-04`
 - `STD-CRY-01`
 - `STD-CRY-02`
 - `STD-CRY-03`

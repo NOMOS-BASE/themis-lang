@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.os.system/reloadable/load_01",
+  "module_id": "std.os.system",
+  "kind": "reloadable",
+  "conformance_id": "STD-OS-04",
+  "phase": "run",
+  "case": "load_01",
+  "description": "LOAD-01: metadata exports of std.os.system match the descriptor order and the runtime module_meta round trip succeeds.",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.os.system",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "platform_profile",
+          "native_symbol": "themis_std_x2eos_x2esystem__platform_x5fprofile",
+          "visibility": "global"
+        },
+        {
+          "export_name": "system_error_map",
+          "native_symbol": "themis_std_x2eos_x2esystem__system_x5ferror_x5fmap",
+          "visibility": "global"
+        },
+        {
+          "export_name": "exit_status_valid",
+          "native_symbol": "themis_std_x2eos_x2esystem__exit_x5fstatus_x5fvalid",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

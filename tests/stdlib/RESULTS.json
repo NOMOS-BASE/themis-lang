@@ -208,13 +208,13 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 123,
-  "fixtures_total": 123,
-  "fixtures_run": 123,
-  "fixtures_passed": 123,
+  "fixtures_found": 131,
+  "fixtures_total": 131,
+  "fixtures_run": 131,
+  "fixtures_passed": 131,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 123,
+  "expected_files": 131,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
@@ -1576,6 +1576,94 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.os.system/positive/error_map_and_profile",
+      "conformance_id": "STD-OS-01",
+      "module_id": "std.os.system",
+      "kind": "positive",
+      "case": "error_map_and_profile",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.system/negative/invalid_exit_status",
+      "conformance_id": "STD-OS-02",
+      "module_id": "std.os.system",
+      "kind": "negative",
+      "case": "invalid_exit_status",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.system/negative/unmappable_error",
+      "conformance_id": "STD-OS-02",
+      "module_id": "std.os.system",
+      "kind": "negative",
+      "case": "unmappable_error",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.system/reloadable/load_01",
+      "conformance_id": "STD-OS-04",
+      "module_id": "std.os.system",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.system/reloadable/load_02",
+      "conformance_id": "STD-OS-04",
+      "module_id": "std.os.system",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.system/reloadable/load_03",
+      "conformance_id": "STD-OS-04",
+      "module_id": "std.os.system",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.system/reloadable/load_04",
+      "conformance_id": "STD-OS-04",
+      "module_id": "std.os.system",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.os.system/reloadable/load_05",
+      "conformance_id": "STD-OS-04",
+      "module_id": "std.os.system",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -1762,12 +1850,18 @@
       ]
     },
     "std.os.system": {
-      "positive": 0,
-      "negative": 0,
+      "positive": 1,
+      "negative": 2,
       "capability": 0,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.crypto.digest": {
       "positive": 0,
@@ -1875,7 +1969,6 @@
     }
   },
   "missing_modules": [
-    "std.os.system",
     "std.crypto.digest",
     "std.crypto.random",
     "std.net.socket",
@@ -1891,7 +1984,6 @@
     "std.agent.policy"
   ],
   "missing_conformance_ids": [
-    "STD-OS-04",
     "STD-CRY-01",
     "STD-CRY-02",
     "STD-CRY-03",
@@ -1926,6 +2018,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "4e87e7a7e3e2b0b8eff056bc60ecedf623da7957",
+  "commit": "1beb09102d5f09ce3ceef6583050c553f95d3f0d",
   "date": "2026-12-31"
 }

@@ -1,0 +1,9 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let r1: Result <Text, Text> = system_error_map(0)
+  let e1: Bool = match r1 { ok(_) -> false, err(m) -> m eq "STD-E-OS-06" }
+  let r2: Result <Text, Text> = system_error_map(7)
+  let e2: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-OS-06" }
+  let r3: Result <Text, Text> = system_error_map(0 sub 1)
+  let e3: Bool = match r3 { ok(_) -> false, err(m) -> m eq "STD-E-OS-06" }
+  ret if e1 and e2 and e3 then 806 else 1
+end
