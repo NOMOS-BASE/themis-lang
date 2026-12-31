@@ -6,7 +6,7 @@ use crate::check::{Checker, Genv, LocalKind};
 use crate::diag;
 use crate::mono::MonoKind;
 use crate::resolve::{Lookup, ValueDef};
-use crate::ty::Ty;
+use crate::ty::{Prim, Ty};
 
 impl Checker {
     pub(crate) fn check_fn_bodies(&mut self, module: &Module) {
@@ -121,8 +121,11 @@ impl Checker {
                     self.check_expr(value, None, diag::C_MISMATCH);
                 }
             }
-            Stmt::Scope { body, .. } | Stmt::Region { body, .. } | Stmt::Task { body, .. } => {
-                self.check_block(body)
+            Stmt::Scope { body, .. } | Stmt::Region { body, .. } => self.check_block(body),
+            Stmt::Task { body, .. } => {
+                let saved_return_ty = self.return_ty.replace(Ty::Prim(Prim::Unit));
+                self.check_block(body);
+                self.return_ty = saved_return_ty;
             }
             Stmt::Checkpoint { .. } | Stmt::Load { .. } | Stmt::Unload { .. } => {}
             Stmt::Expr { expr, .. } => {

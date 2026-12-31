@@ -1703,7 +1703,24 @@ impl<'a> FunctionPrinter<'a> {
                 ));
             }
             self.visit_block(&current)?;
-            for instruction in &snap.instructions {
+            // A task-local `ret unit` lowers to an `unreachable` terminator in
+            // the task region (TIR `return` requires the function result type);
+            // the last instruction is that ret value and prints as `ret <expr>`.
+            let task_ret_value = if self.function.region(region_idx)?.kind == "task"
+                && FunctionData::terminator_kind(&snap.terminator)? == "unreachable"
+            {
+                snap.instructions
+                    .last()
+                    .and_then(|instr| instr.get("id"))
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            } else {
+                None
+            };
+            for (index, instruction) in snap.instructions.iter().enumerate() {
+                if task_ret_value.is_some() && index + 1 == snap.instructions.len() {
+                    continue;
+                }
                 self.process_instruction(instruction, ctx, outer_region)?;
             }
             let term = &snap.terminator;
@@ -1716,6 +1733,18 @@ impl<'a> FunctionPrinter<'a> {
                     return Ok(BodyEnd::Returned);
                 }
                 "unreachable" => {
+                    // A task-local `ret unit` lowers to an `unreachable`
+                    // terminator in the task region (TIR `return` requires
+                    // the enclosing function result type).
+                    if self.function.region(region_idx)?.kind == "task" {
+                        if let Some(value_id) = &task_ret_value {
+                            let expr = self.expr_for_value(value_id, ctx)?;
+                            self.push_line(format!("ret {}", expr));
+                        } else {
+                            self.push_line("ret unit".to_string());
+                        }
+                        return Ok(BodyEnd::Returned);
+                    }
                     if snap.instructions.is_empty() {
                         return Ok(BodyEnd::Ended);
                     }

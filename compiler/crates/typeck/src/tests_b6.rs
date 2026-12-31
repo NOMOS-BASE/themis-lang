@@ -1109,3 +1109,87 @@ fn positive_siblings_disjoint_places_ok() {
   end"#,
     ));
 }
+
+#[test]
+fn negative_forged_derived_cancel_token_rejected() {
+    assert_code_in(
+        r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    scope outer fail_fast timeout 1 milliseconds cancel tok do
+      scope inner fail_fast timeout 1 milliseconds cancel tok_9 do
+        join
+      end
+      join
+    end
+    ret unit
+  end"#,
+        "SCP-CANCEL-MISUSE",
+        SCP,
+    );
+}
+
+#[test]
+fn negative_forged_derived_cancel_token_skips_sequence() {
+    assert_code_in(
+        r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    scope outer fail_fast timeout 1 milliseconds cancel tok do
+      scope inner1 fail_fast timeout 1 milliseconds cancel tok_2 do
+        scope inner2 fail_fast timeout 1 milliseconds cancel tok_4 do
+          join
+        end
+        join
+      end
+      join
+    end
+    ret unit
+  end"#,
+        "SCP-CANCEL-MISUSE",
+        SCP,
+    );
+}
+
+#[test]
+fn positive_canonical_derived_cancel_token_accepted() {
+    assert_ok(&module(
+        r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    scope outer fail_fast timeout 1 milliseconds cancel tok do
+      scope inner fail_fast timeout 1 milliseconds cancel tok_2 do
+        join
+      end
+      join
+    end
+    ret unit
+  end"#,
+    ));
+}
+
+#[test]
+fn positive_task_body_ret_unit_in_int_fn() {
+    assert_ok(&module(
+        r#"  fn run (cancel tok: CancelToken) -> Int effects cancel do
+    scope s fail_fast timeout 1 milliseconds cancel tok do
+      task t1 do
+        ret unit
+      end
+      join
+    end
+    ret 1
+  end"#,
+    ));
+}
+
+#[test]
+fn negative_task_body_ret_wrong_type() {
+    assert_code_in(
+        r#"  fn run (cancel tok: CancelToken) -> Int effects cancel do
+    scope s fail_fast timeout 1 milliseconds cancel tok do
+      task t1 do
+        ret true
+      end
+      join
+    end
+    ret 1
+  end"#,
+        "TYP-RETURN-MISMATCH",
+        "type",
+    );
+}

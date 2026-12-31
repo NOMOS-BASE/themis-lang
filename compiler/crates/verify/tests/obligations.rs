@@ -317,6 +317,62 @@ fn rgn_fails_escape() {
 
 // --- VR-SCP ---------------------------------------------------------------
 
+fn scp_exit_block_document() -> Value {
+    let mut document = load_spec_value("TIR-39.json");
+    let function = func_mut(&mut document, 0);
+    instructions_mut(function, 1, 0).push(parse_value(
+        r#"{"id":"v9","kind":"const","type":{"kind":"unit"},"value":null}"#,
+    ));
+    let block = block_mut(function, 1, 0);
+    set_field(
+        block,
+        "terminator",
+        parse_value(r#"{"kind":"return","value":"v9"}"#),
+    );
+    document
+}
+
+#[test]
+fn scp_exit_block_missing_task_join_fails() {
+    let document = scp_exit_block_document();
+    assert_fail(&document, "SCP-JOIN-MISSING");
+}
+
+#[test]
+fn scp_exit_block_missing_scope_join_fails() {
+    let mut document = scp_exit_block_document();
+    let function = func_mut(&mut document, 0);
+    instructions_mut(function, 1, 0).push(parse_value(
+        r#"{"id":"v10","kind":"task_join","task":"t0","type":{"kind":"unit"}}"#,
+    ));
+    assert_fail(&document, "SCP-JOIN-MISSING");
+}
+
+#[test]
+fn scp_exit_block_all_joined_proven() {
+    let mut document = scp_exit_block_document();
+    let function = func_mut(&mut document, 0);
+    instructions_mut(function, 1, 0).push(parse_value(
+        r#"{"id":"v10","kind":"task_join","task":"t0","type":{"kind":"unit"}}"#,
+    ));
+    instructions_mut(function, 1, 0).push(parse_value(
+        r#"{"id":"v11","kind":"scope_join","scope":"s0","type":{"kind":"unit"}}"#,
+    ));
+    let report = report_for(&document);
+    assert_proven(&report, "VR-SCP", "SCP-STRUCTURED-DISCIPLINE");
+}
+
+#[test]
+fn scp_exit_block_mutation_dead_block_does_not_satisfy_return_block() {
+    let mut document = scp_exit_block_document();
+    let function = func_mut(&mut document, 0);
+    let region = region_mut(function, 1);
+    arr_mut(obj_mut(region).get_mut("blocks").expect("blocks")).push(parse_value(
+        r#"{"id":"b9","instructions":[{"id":"v10","kind":"task_join","task":"t0","type":{"kind":"unit"}},{"id":"v11","kind":"scope_join","scope":"s0","type":{"kind":"unit"}}],"terminator":{"kind":"unreachable"}}"#,
+    ));
+    assert_fail(&document, "SCP-JOIN-MISSING");
+}
+
 #[test]
 fn scp_proven_ok_tir_39() {
     let report = verify_bytes(&read_spec_bytes("TIR-39.json"));

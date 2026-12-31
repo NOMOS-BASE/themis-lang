@@ -1658,6 +1658,9 @@ struct ScopeFrame {
     name: String,
     source_cancel: String,
     effective_cancel: String,
+    structured: bool,
+    task_depth: usize,
+    ret_blocks: Vec<(usize, usize)>,
 }
 
 struct Lowerer<'a> {
@@ -1681,6 +1684,7 @@ struct Lowerer<'a> {
     /// Current enclosing structured scope name for `task` parent_scope plus
     /// its lexical source cancel token and effective (possibly derived) token.
     scope_stack: Vec<ScopeFrame>,
+    task_body_depth: usize,
     /// Effective cancel tokens already claimed by scopes in this function.
     used_cancel_tokens: BTreeSet<String>,
     /// Per enclosing scope, task names awaiting `task_join` at scope exit in
@@ -1733,6 +1737,7 @@ impl<'a> Lowerer<'a> {
             arguments: Vec::new(),
             region_stack: Vec::new(),
             scope_stack: Vec::new(),
+            task_body_depth: 0,
             used_cancel_tokens: BTreeSet::new(),
             pending_task_joins: Vec::new(),
             runtime_checks: Vec::new(),
@@ -1842,13 +1847,50 @@ impl<'a> Lowerer<'a> {
         }
     }
 
-    fn emit_instr(&mut self, kind: &str, extra: Vec<(&str, Value)>, ty: Value) -> String {
+    fn emit_instr_at(
+        &mut self,
+        loc: (usize, usize),
+        kind: &str,
+        extra: Vec<(&str, Value)>,
+        ty: Value,
+    ) -> String {
         let id = self.new_value();
         let mut pairs = vec![("kind", string(kind)), ("id", string(&id)), ("type", ty)];
         pairs.extend(extra);
         let instruction = object(pairs);
-        self.current_block_mut().instructions.push(instruction);
+        self.regions[loc.0].blocks[loc.1]
+            .instructions
+            .push(instruction);
         id
+    }
+
+    fn emit_instr(&mut self, kind: &str, extra: Vec<(&str, Value)>, ty: Value) -> String {
+        self.emit_instr_at(self.current, kind, extra, ty)
+    }
+
+    fn emit_scope_exit_joins_at(
+        &mut self,
+        loc: (usize, usize),
+        pending: &[String],
+        structured: bool,
+        name: &str,
+    ) {
+        for task in pending {
+            self.emit_instr_at(
+                loc,
+                "task_join",
+                vec![("task", string(task))],
+                Self::unit_type(),
+            );
+        }
+        if structured {
+            self.emit_instr_at(
+                loc,
+                "scope_join",
+                vec![("scope", string(name))],
+                Self::unit_type(),
+            );
+        }
     }
 
     fn unit_type() -> Value {
@@ -1928,10 +1970,26 @@ impl<'a> Lowerer<'a> {
             }
             TypedStmtKind::Ret { value } => {
                 let value_id = self.lower_expr(value)?;
-                let terminator = object(vec![
-                    ("kind", string("return")),
-                    ("value", string(&value_id)),
-                ]);
+                // Every active scope opened in the current task context must
+                // join its pending tasks before this return leaves the scope.
+                for frame in self.scope_stack.iter_mut().rev() {
+                    if frame.task_depth == self.task_body_depth {
+                        frame.ret_blocks.push(self.current);
+                    } else {
+                        break;
+                    }
+                }
+                // A task-local `ret` ends the task body. TIR `return` requires
+                // the function result type and task joins bind no result, so
+                // the task body exits with an `unreachable` terminator.
+                let terminator = if self.task_body_depth > 0 {
+                    object(vec![("kind", string("unreachable"))])
+                } else {
+                    object(vec![
+                        ("kind", string("return")),
+                        ("value", string(&value_id)),
+                    ])
+                };
                 self.set_terminator(terminator)
             }
             TypedStmtKind::Scope {
@@ -2073,27 +2131,25 @@ impl<'a> Lowerer<'a> {
             name: name.to_string(),
             source_cancel: cancel_text,
             effective_cancel,
+            structured,
+            task_depth: self.task_body_depth,
+            ret_blocks: Vec::new(),
         });
         self.pending_task_joins.push(Vec::new());
         self.lower_stmts(body)?;
-        self.scope_stack.pop();
+        let frame = self.scope_stack.pop().expect("scope frame");
         let pending = self.pending_task_joins.pop().unwrap_or_default();
-        let saved = self.current_block_mut().terminator.take();
-        for task in pending {
-            self.emit_instr(
-                "task_join",
-                vec![("task", string(&task))],
-                Self::unit_type(),
-            );
+        let mut emitted_blocks: Vec<(usize, usize)> = Vec::new();
+        for loc in frame.ret_blocks {
+            if !emitted_blocks.contains(&loc) {
+                self.emit_scope_exit_joins_at(loc, &pending, frame.structured, &frame.name);
+                emitted_blocks.push(loc);
+            }
         }
-        if structured {
-            self.emit_instr(
-                "scope_join",
-                vec![("scope", string(name))],
-                Self::unit_type(),
-            );
+        let current = self.current;
+        if !emitted_blocks.contains(&current) {
+            self.emit_scope_exit_joins_at(current, &pending, frame.structured, &frame.name);
         }
-        self.current_block_mut().terminator = saved;
         let continuation = self.new_block(enclosing);
         let continuation_id = self.block_id(enclosing, continuation);
         if !self.block_terminated() {
@@ -2125,9 +2181,16 @@ impl<'a> Lowerer<'a> {
         self.terminate_br(entry_id, Vec::new())?;
         self.current = (region, block);
         self.env.push(HashMap::new());
+        self.task_body_depth += 1;
+        let mut lower_error: Result<(), String> = Ok(());
         for stmt in body {
-            self.lower_stmt(stmt)?;
+            if let Err(err) = self.lower_stmt(stmt) {
+                lower_error = Err(err);
+                break;
+            }
         }
+        self.task_body_depth -= 1;
+        lower_error?;
         self.env.pop();
         let continuation = self.new_block(enclosing);
         let continuation_id = self.block_id(enclosing, continuation);

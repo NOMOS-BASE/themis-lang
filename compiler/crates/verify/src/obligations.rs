@@ -359,6 +359,7 @@ struct Instr<'a> {
 }
 
 struct BlockInfo<'a> {
+    id: String,
     region_id: String,
     region_kind: String,
     terminator: Option<&'a Value>,
@@ -630,6 +631,7 @@ fn build_fn<'a>(fval: &'a Value) -> FnModel<'a> {
                 order += 1;
                 let term_loc = block_location(&id, &block_id);
                 blocks.push(BlockInfo {
+                    id: block_id.clone(),
                     region_id: region_id.clone(),
                     region_kind: region_kind.clone(),
                     terminator,
@@ -1226,6 +1228,186 @@ fn eval_rgn(model: &FnModel, module: &ModuleCtx, claims: &mut Vec<Claim>) {
     }
 }
 
+fn branch_targets(terminator: &Value) -> Vec<String> {
+    let mut targets = Vec::new();
+    match str_field(terminator, "kind") {
+        Some("br") => {
+            if let Some(target) = str_field(terminator, "target") {
+                targets.push(target.to_string());
+            }
+        }
+        Some("switch") => {
+            if let Some(arms) = terminator.get("arms").and_then(Value::as_array) {
+                for arm in arms {
+                    if let Some(target) = str_field(arm, "target") {
+                        targets.push(target.to_string());
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    targets
+}
+
+fn eval_scope_exit_joins(model: &FnModel, claims: &mut Vec<Claim>) -> bool {
+    // scope_join is required on every scope exit path when the scope owns
+    // tasks; taskless scopes keep the pre-existing existence-only behaviour
+    // (TIR-21 fixture).
+    let mut region_index: BTreeMap<String, usize> = BTreeMap::new();
+    for (index, region) in model.regions.iter().enumerate() {
+        if let Some(id) = str_field(region, "id") {
+            region_index.insert(id.to_string(), index);
+        }
+    }
+    let mut block_index: BTreeMap<String, usize> = BTreeMap::new();
+    for (index, block) in model.blocks.iter().enumerate() {
+        block_index.insert(block.id.clone(), index);
+    }
+    let mut tasks_by_scope: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for region in &model.regions {
+        if str_field(region, "kind") == Some("task") {
+            if let (Some(name), Some(parent_scope)) =
+                (str_field(region, "name"), str_field(region, "parent_scope"))
+            {
+                tasks_by_scope
+                    .entry(parent_scope.to_string())
+                    .or_default()
+                    .push(name.to_string());
+            }
+        }
+    }
+    let mut failed = false;
+    for (scope_idx, region) in model.regions.iter().enumerate() {
+        if str_field(region, "kind") != Some("scope") {
+            continue;
+        }
+        let Some(scope_name) = region
+            .get("blocks")
+            .and_then(Value::as_array)
+            .and_then(|blocks| {
+                blocks
+                    .iter()
+                    .find_map(|block| str_field(block, "scope_name"))
+            })
+        else {
+            continue;
+        };
+        let Some(region_id) = str_field(region, "id") else {
+            continue;
+        };
+        let Some(tasks) = tasks_by_scope.get(scope_name) else {
+            continue;
+        };
+        if tasks.is_empty() {
+            continue;
+        }
+        let mut visited: BTreeSet<usize> = BTreeSet::new();
+        let mut worklist: Vec<usize> = model
+            .blocks
+            .iter()
+            .enumerate()
+            .filter(|(_, block)| block.region_id == region_id)
+            .map(|(index, _)| index)
+            .collect();
+        let mut exit_blocks: Vec<usize> = Vec::new();
+        while let Some(index) = worklist.pop() {
+            if !visited.insert(index) {
+                continue;
+            }
+            let block = &model.blocks[index];
+            let Some(terminator) = block.terminator else {
+                continue;
+            };
+            if str_field(terminator, "kind") == Some("return") {
+                exit_blocks.push(index);
+                continue;
+            }
+            let mut exits = false;
+            for target in branch_targets(terminator) {
+                let Some(target_index) = block_index.get(&target) else {
+                    continue;
+                };
+                let target_block = &model.blocks[*target_index];
+                if target_block.region_kind == "task" {
+                    continue;
+                }
+                let target_region = region_index
+                    .get(&target_block.region_id)
+                    .copied()
+                    .unwrap_or(scope_idx);
+                if target_region < scope_idx {
+                    exits = true;
+                } else if target_region >= scope_idx {
+                    worklist.push(*target_index);
+                }
+            }
+            if exits {
+                exit_blocks.push(index);
+            }
+        }
+        for exit_block in exit_blocks {
+            let block = &model.blocks[exit_block];
+            let mut joined: BTreeSet<String> = BTreeSet::new();
+            let mut scope_joined = false;
+            for instruction in &model.instructions[block.instr_range.0..block.instr_range.1] {
+                match instruction.kind.as_str() {
+                    "task_join" => {
+                        if let Some(task) = str_field(instruction.value, "task") {
+                            joined.insert(task.to_string());
+                        }
+                    }
+                    "scope_join" => {
+                        if str_field(instruction.value, "scope") == Some(scope_name) {
+                            scope_joined = true;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            for task in tasks {
+                if !joined.contains(task) {
+                    failed = true;
+                    push_failed(
+                        claims,
+                        "VR-SCP",
+                        "scope",
+                        "SCP-JOIN-MISSING",
+                        format!(
+                            "Every exit block of scope {} in function {} joins task {}",
+                            scope_name, model.id, task
+                        ),
+                        block.term_loc.clone(),
+                        format!(
+                            "scope {} exit block leaves the scope without task_join for {}",
+                            scope_name, task
+                        ),
+                    );
+                }
+            }
+            if !scope_joined {
+                failed = true;
+                push_failed(
+                    claims,
+                    "VR-SCP",
+                    "scope",
+                    "SCP-JOIN-MISSING",
+                    format!(
+                        "Every exit block of scope {} in function {} emits scope_join",
+                        scope_name, model.id
+                    ),
+                    block.term_loc.clone(),
+                    format!(
+                        "scope {} exit block leaves the scope without scope_join",
+                        scope_name
+                    ),
+                );
+            }
+        }
+    }
+    failed
+}
+
 fn eval_scp(model: &FnModel, claims: &mut Vec<Claim>) {
     let mut seconds_timeout = false;
     for region in &model.regions {
@@ -1423,6 +1605,9 @@ fn eval_scp(model: &FnModel, claims: &mut Vec<Claim>) {
                 format!("no task_join instruction joins task {}", task_name),
             );
         }
+    }
+    if eval_scope_exit_joins(model, claims) {
+        failed = true;
     }
     if !failed && !seconds_timeout {
         push_proven(

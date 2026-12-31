@@ -3869,3 +3869,246 @@ fn region_block_borrow_print_round_trip_is_byte_identical() {
     let printed = assert_round_trip(items);
     assert!(printed.contains("borrow rr x"));
 }
+
+#[test]
+fn scope_ret_mid_block_emits_joins_before_return() {
+    let items = r#"  fn f (cancel tok: CancelToken) -> Unit effects cancel, task_control do
+    let mut other: Int = 0
+    scope s fail_fast timeout 1 milliseconds cancel tok do
+      task t1 do
+        ret unit
+      end
+      ret unit
+      other = 2
+      join
+    end
+    ret unit
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let regions = f.get("regions").and_then(Value::as_array).expect("regions");
+    let scope = regions
+        .iter()
+        .find(|region| {
+            blocks(region)
+                .first()
+                .and_then(|block| block.get("scope_name"))
+                .and_then(Value::as_str)
+                == Some("s")
+        })
+        .expect("scope s region");
+    let scope_blocks = blocks(scope);
+    assert!(scope_blocks.len() >= 2, "expected dead block after return");
+    let return_index = scope_blocks
+        .iter()
+        .position(|block| {
+            block
+                .get("terminator")
+                .and_then(|term| term.get("kind"))
+                .and_then(Value::as_str)
+                == Some("return")
+        })
+        .expect("return block");
+    let return_block = &scope_blocks[return_index];
+    let joins: Vec<String> = instructions(return_block)
+        .iter()
+        .filter_map(|instr| {
+            let kind = instr.get("kind").and_then(Value::as_str)?;
+            if kind == "task_join" || kind == "scope_join" {
+                Some(kind.to_string())
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(joins, vec!["task_join", "scope_join"]);
+    let return_task_join = instructions(return_block)
+        .iter()
+        .find(|instr| instr.get("kind").and_then(Value::as_str) == Some("task_join"))
+        .expect("return block task_join");
+    assert_eq!(
+        return_task_join.get("task").and_then(Value::as_str),
+        Some("t1")
+    );
+    let return_scope_join = instructions(return_block)
+        .iter()
+        .find(|instr| instr.get("kind").and_then(Value::as_str) == Some("scope_join"))
+        .expect("return block scope_join");
+    assert_eq!(
+        return_scope_join.get("scope").and_then(Value::as_str),
+        Some("s")
+    );
+    let dead_block = scope_blocks
+        .iter()
+        .enumerate()
+        .find(|(index, block)| {
+            *index > return_index
+                && instructions(block).iter().any(|instr| {
+                    instr.get("kind").and_then(Value::as_str) == Some("let")
+                        && instr.get("name").and_then(Value::as_str) == Some("other")
+                })
+        })
+        .map(|(_, block)| block)
+        .expect("dead other store block");
+    let dead_kinds: Vec<String> = instructions(dead_block)
+        .iter()
+        .map(|instr| {
+            instr
+                .get("kind")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string()
+        })
+        .collect();
+    assert!(dead_kinds.contains(&"let".to_string()));
+    assert!(dead_kinds.contains(&"task_join".to_string()));
+    assert!(dead_kinds.contains(&"scope_join".to_string()));
+    assert_eq!(
+        dead_block
+            .get("terminator")
+            .and_then(|term| term.get("kind"))
+            .and_then(Value::as_str),
+        Some("br")
+    );
+}
+
+#[test]
+fn nested_scope_ret_mid_block_emits_inner_then_outer_joins() {
+    let items = r#"  fn f (cancel tok: CancelToken, cancel inner_tok: CancelToken) -> Unit effects cancel, task_control do
+    let mut other: Int = 0
+    scope outer fail_fast timeout 1 milliseconds cancel tok do
+      task t1 do
+        ret unit
+      end
+      scope inner fail_fast timeout 1 milliseconds cancel inner_tok do
+        task t2 do
+          ret unit
+        end
+        ret unit
+        other = 2
+        join
+      end
+      join
+    end
+    ret unit
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let regions = f.get("regions").and_then(Value::as_array).expect("regions");
+    let inner = regions
+        .iter()
+        .find(|region| {
+            blocks(region)
+                .first()
+                .and_then(|block| block.get("scope_name"))
+                .and_then(Value::as_str)
+                == Some("inner")
+        })
+        .expect("inner scope region");
+    let return_block = blocks(inner)
+        .iter()
+        .find(|block| {
+            block
+                .get("terminator")
+                .and_then(|term| term.get("kind"))
+                .and_then(Value::as_str)
+                == Some("return")
+        })
+        .expect("inner return block");
+    let joins: Vec<String> = instructions(return_block)
+        .iter()
+        .filter_map(|instr| {
+            let kind = instr.get("kind").and_then(Value::as_str)?;
+            match kind {
+                "task_join" => instr
+                    .get("task")
+                    .and_then(Value::as_str)
+                    .map(|task| format!("task_join:{}", task)),
+                "scope_join" => instr
+                    .get("scope")
+                    .and_then(Value::as_str)
+                    .map(|scope| format!("scope_join:{}", scope)),
+                _ => None,
+            }
+        })
+        .collect();
+    assert_eq!(
+        joins,
+        vec![
+            "task_join:t2",
+            "scope_join:inner",
+            "task_join:t1",
+            "scope_join:outer",
+        ]
+    );
+}
+
+#[test]
+fn task_body_ret_unit_in_int_fn_lowers_and_validates() {
+    let items = r#"  fn f (cancel tok: CancelToken) -> Int effects cancel, task_control do
+    scope s fail_fast timeout 1 milliseconds cancel tok do
+      task t1 do
+        ret unit
+      end
+      join
+    end
+    ret 1
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let regions = f.get("regions").and_then(Value::as_array).expect("regions");
+    let task = regions
+        .iter()
+        .find(|region| region.get("kind").and_then(Value::as_str) == Some("task"))
+        .expect("task region");
+    let kinds = region_instruction_kinds(task);
+    assert!(!kinds.iter().any(|kind| kind == "task_join"));
+    assert!(!kinds.iter().any(|kind| kind == "scope_join"));
+}
+
+#[test]
+fn scope_ret_mid_block_without_tasks_still_emits_scope_join() {
+    let items = r#"  fn f (cancel tok: CancelToken) -> Unit effects cancel do
+    scope s fail_fast timeout 1 milliseconds cancel tok do
+      ret unit
+      let dead: Int = 5
+      join
+    end
+    ret unit
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let scope = region(f, 1);
+    let return_block = blocks(scope)
+        .iter()
+        .find(|block| {
+            block
+                .get("terminator")
+                .and_then(|term| term.get("kind"))
+                .and_then(Value::as_str)
+                == Some("return")
+        })
+        .expect("return block");
+    let join_kinds: Vec<String> = instructions(return_block)
+        .iter()
+        .filter_map(|instr| {
+            let kind = instr.get("kind").and_then(Value::as_str)?;
+            if kind == "task_join" || kind == "scope_join" {
+                Some(kind.to_string())
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(join_kinds, vec!["scope_join"]);
+    let last = instructions(return_block)
+        .last()
+        .and_then(|instr| instr.get("kind"))
+        .and_then(Value::as_str);
+    assert_eq!(last, Some("scope_join"));
+    assert_eq!(region_task_values(scope, "task_join"), Vec::<String>::new());
+}

@@ -46,14 +46,15 @@ fn fn_has_cancel_effect(f: &FnDecl) -> bool {
     }
 }
 
-fn is_derived_cancel_token(outer: &str, token: &str) -> bool {
-    let Some(rest) = token
-        .strip_prefix(outer)
-        .and_then(|rest| rest.strip_prefix('_'))
-    else {
-        return false;
-    };
-    !rest.is_empty() && rest.chars().all(|ch| ch.is_ascii_digit())
+fn next_derived_cancel_token(outer: &str, used: &HashSet<String>) -> String {
+    let mut n = 2u64;
+    loop {
+        let candidate = format!("{}_{}", outer, n);
+        if !used.contains(&candidate) {
+            return candidate;
+        }
+        n += 1;
+    }
 }
 
 fn collect_task_names(stmts: &[Stmt], out: &mut HashSet<String>) {
@@ -124,6 +125,7 @@ fn check_fn(f: &FnDecl, diags: &mut Vec<Diagnostic>) {
         has_cancel_effect: fn_has_cancel_effect(f),
         all_tasks,
         scopes: Vec::new(),
+        used_cancel_tokens: HashSet::new(),
         diags: Vec::new(),
     };
     ctx.walk_stmts(&f.body);
@@ -136,6 +138,7 @@ struct FnCtx {
     has_cancel_effect: bool,
     all_tasks: HashSet<String>,
     scopes: Vec<ScopeCtx>,
+    used_cancel_tokens: HashSet<String>,
     diags: Vec<Diagnostic>,
 }
 
@@ -249,7 +252,10 @@ impl FnCtx {
                             scope
                                 .cancel_token
                                 .as_deref()
-                                .map(|outer| is_derived_cancel_token(outer, &token_name))
+                                .map(|outer| {
+                                    next_derived_cancel_token(outer, &self.used_cancel_tokens)
+                                        == token_name
+                                })
                                 .unwrap_or(false)
                         });
                         if !is_param && !is_outer_token && !is_derived_token {
@@ -275,6 +281,7 @@ impl FnCtx {
                                 ),
                             );
                         }
+                        self.used_cancel_tokens.insert(token_name.clone());
                         Some(token_name)
                     }
                     None => {
