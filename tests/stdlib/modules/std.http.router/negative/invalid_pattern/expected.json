@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.router/negative/invalid_pattern",
+  "module_id": "std.http.router",
+  "kind": "negative",
+  "conformance_id": "STD-HTT-02",
+  "phase": "build",
+  "description": "A pattern outside the declared pattern form returns STD-E-HTT-03 (1203) from route_pattern_validate: empty, without a leading slash, trailing slash, empty segment, two parameter segments, empty parameter name, name starting with a digit, unterminated brace, brace inside a literal segment, '-' and space in the parameter name, a trailing slash after a parameter, and a pattern longer than the declared 256-byte pattern bound. A route_register with an invalid pattern, a method outside the closed set 1..9 (0 and 10), a handler tag outside 1..16 (0, -1 and 17) or a ninth route on a full eight-route table returns STD-E-HTT-03. Controls: /, /{id} (a single parameter segment with no literal segment), /users/{id}, /a/b/c and a 256-byte pattern validate; /r7 -> 8 on the full table.",
+  "source": {
+    "module_source": "std/http/router.themis",
+    "driver": "tests/stdlib/modules/std.http.router/negative/invalid_pattern/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2erouter__fixture_x5fcheck",
+        "exercises": [
+          "route_pattern_validate",
+          "router_new",
+          "route_register",
+          "route_count",
+          "route_dispatch"
+        ],
+        "arguments": [],
+        "expected_result": 1203,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-HTT-03"
+  }
+}

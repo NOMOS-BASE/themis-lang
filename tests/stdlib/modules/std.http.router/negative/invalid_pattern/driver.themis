@@ -1,0 +1,72 @@
+fn fx_ok (r: Result <Int, Text>, want: Int) -> Bool effects none do
+  ret match r { ok(v) -> v eq want, err(_) -> false }
+end
+
+fn fx_err (r: Result <Int, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_add (t: router, method: Int, pattern: Text, tag: Int) -> router effects none do
+  ret match route_register(t, method, pattern, tag) { ok(v) -> v, err(_) -> t }
+end
+
+fn fx_add_err (t: router, method: Int, pattern: Text, tag: Int, code: Text) -> Bool effects none do
+  ret match route_register(t, method, pattern, tag) { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_pat_err (pattern: Text, code: Text) -> Bool effects none do
+  ret match route_pattern_validate(pattern) { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_pat_ok (pattern: Text) -> Bool effects none do
+  ret match route_pattern_validate(pattern) { ok(_) -> true, err(_) -> false }
+end
+
+fn fx_pv (t: router, i: Int, kind: Int, base: Text, start: Int, finish: Int, pindex: Int) -> Bool effects none do
+  ret match route_pattern_view(t, i) { ok(p) -> (p.kind eq kind) and (p.base eq base) and (p.start eq start) and (p.finish eq finish) and (p.param_index eq pindex), err(_) -> false }
+end
+
+fn fx_pv_err (t: router, i: Int, code: Text) -> Bool effects none do
+  ret match route_pattern_view(t, i) { ok(_) -> false, err(m) -> m eq code }
+end
+
+export version 1 fn fixture_check () -> Int effects none do
+  let c: Text = "STD-E-HTT-03"
+  let l257: Text = "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  let l256: Text = "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  let p1: Bool = fx_pat_err("", c)
+  let p2: Bool = fx_pat_err("users", c)
+  let p3: Bool = fx_pat_err("/users/", c)
+  let p4: Bool = fx_pat_err("//x", c)
+  let p5: Bool = fx_pat_err("/users/{id}/x/{y}", c)
+  let p6: Bool = fx_pat_err("/users/{}/x", c)
+  let p7: Bool = fx_pat_err("/users/{1d}", c)
+  let p8: Bool = fx_pat_err("/users/{id", c)
+  let p9: Bool = fx_pat_err("/users/id}", c)
+  let p10: Bool = fx_pat_err("/users/{a-b}", c)
+  let p11: Bool = fx_pat_err("/users/{ id}", c)
+  let p12: Bool = fx_pat_err(l257, c)
+  let p13: Bool = fx_pat_err("/users/{id}/", c)
+  let v1: Bool = fx_pat_ok("/") and fx_pat_ok("/{id}")
+  let v2: Bool = fx_pat_ok("/users/{id}")
+  let v3: Bool = fx_pat_ok("/a/b/c")
+  let v4: Bool = fx_pat_ok(l256)
+  let t0: router = router_new()
+  let r1: Bool = fx_add_err(t0, 1, "/users/", 1, c)
+  let r2: Bool = fx_add_err(t0, 0, "/users", 1, c)
+  let r3: Bool = fx_add_err(t0, 10, "/users", 1, c)
+  let r4: Bool = fx_add_err(t0, 1, "/users", 0, c)
+  let r5: Bool = fx_add_err(t0, 1, "/users", 17, c)
+  let r6: Bool = fx_add_err(t0, 1, "/users", 0 sub 1, c)
+  let t1: router = fx_add(t0, 1, "/r0", 1)
+  let t2: router = fx_add(t1, 1, "/r1", 2)
+  let t3: router = fx_add(t2, 1, "/r2", 3)
+  let t4: router = fx_add(t3, 1, "/r3", 4)
+  let t5: router = fx_add(t4, 1, "/r4", 5)
+  let t6: router = fx_add(t5, 1, "/r5", 6)
+  let t7: router = fx_add(t6, 1, "/r6", 7)
+  let t8: router = fx_add(t7, 1, "/r7", 8)
+  let full: Bool = (route_count(t8) eq 8) and fx_add_err(t8, 1, "/r8", 9, c)
+  let ctl1: Bool = fx_ok(route_dispatch(t8, 1, "/r7"), 8)
+  ret if p1 and p2 and p3 and p4 and p5 and p6 and p7 and p8 and p9 and p10 and p11 and p12 and p13 and v1 and v2 and v3 and v4 and r1 and r2 and r3 and r4 and r5 and r6 and full and ctl1 then 1203 else 1
+end

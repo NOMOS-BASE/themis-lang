@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.router/positive/must_disposal",
+  "module_id": "std.http.router",
+  "kind": "positive",
+  "conformance_id": "STD-HTT-04",
+  "phase": "build",
+  "description": "STD-HTT-04 rows for the pure router (design 6.7: no timeout or cancel exists in a pure router, the router dispatch clauses carry the row): eight routes (tags 1..8, every closed method tag 1..9 represented) registered on one immutable table value at the declared 8-route cap and every one dispatches to its own tag; dispatch is deterministic (the same table, method and path return the same tag twice); registration returns a new table and the earlier tables are unchanged (t0 and t7 still report STD-E-HTT-01 for routes they never held; t1 still dispatches /ping -> 1); dispatch is total over the closed code table (unmatched path -> STD-E-HTT-01, matched path with unadmitted method -> STD-E-HTT-02) and never panics.",
+  "source": {
+    "module_source": "std/http/router.themis",
+    "driver": "tests/stdlib/modules/std.http.router/positive/must_disposal/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2erouter__fixture_x5fcheck",
+        "exercises": [
+          "router_new",
+          "route_count",
+          "route_register",
+          "route_dispatch"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

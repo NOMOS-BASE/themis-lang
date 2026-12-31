@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.router/negative/duplicate_route",
+  "module_id": "std.http.router",
+  "kind": "negative",
+  "conformance_id": "STD-HTT-02",
+  "phase": "build",
+  "description": "A second route for the same method and pattern Text returns STD-E-HTT-04 (1204) from route_register: GET /users twice, POST /users twice on a table that also holds GET /users, GET /users/{id} twice, and a duplicate at the full eight-route table (duplicate is reported before the capacity code). Controls: POST /users on a table holding only GET /users registers; GET /users/{name} is not a duplicate of GET /users/{id} (different pattern Text) and the earliest parameterized route (tag 6) still wins for /users/9; POST /users -> 3.",
+  "source": {
+    "module_source": "std/http/router.themis",
+    "driver": "tests/stdlib/modules/std.http.router/negative/duplicate_route/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2erouter__fixture_x5fcheck",
+        "exercises": [
+          "router_new",
+          "route_count",
+          "route_register",
+          "route_dispatch"
+        ],
+        "arguments": [],
+        "expected_result": 1204,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-HTT-04"
+  }
+}

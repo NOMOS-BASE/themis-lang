@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.router/positive/route_match",
+  "module_id": "std.http.router",
+  "kind": "positive",
+  "conformance_id": "STD-HTT-01",
+  "phase": "build",
+  "description": "Router registration and dispatch with no capability and no host effect (design 6.7): route_register GET /users/{id} tag 7 and POST /users tag 8 on a table from router_new; route_dispatch GET /users/42 -> 7 (parameterized path segment) and POST /users -> 8 (exact); a second parameterized segment in the middle (/a/{id}/b) matches /a/xyz/b -> 12 and rejects /a/xyz -> STD-E-HTT-01; an exact-kind route registered later (POST /users/42 tag 11) wins over an earlier parameterized route (POST /users/{id} tag 10) for /users/42 while /users/43 still returns 10; the earliest registered parameterized route wins within one kind; the root pattern / matches / -> 3; route_count is 0 for the empty table and 8 at the cap; route_pattern_view reports kind 2 with base /users/{id}, start 7, finish 11, param_index 1, and kind 1 with start 0, finish 0, param_index -1 for an exact pattern; an out-of-range view index returns STD-E-HTT-01.",
+  "source": {
+    "module_source": "std/http/router.themis",
+    "driver": "tests/stdlib/modules/std.http.router/positive/route_match/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2erouter__fixture_x5fcheck",
+        "exercises": [
+          "router_new",
+          "route_count",
+          "route_pattern_view",
+          "route_register",
+          "route_dispatch"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

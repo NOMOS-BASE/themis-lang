@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.router/negative/must_disposal",
+  "module_id": "std.http.router",
+  "kind": "negative",
+  "conformance_id": "STD-HTT-04",
+  "phase": "build",
+  "description": "STD-HTT-04 rows for the pure router fail closed at the declared bounds without panicking (design 7.2 note): a 257-byte path and a 257-byte 129-segment path return STD-E-HTT-01 (1201); the same parameterized route at exactly the 256-byte path bound matches (/long/{id} over a 250-byte parameter -> 5); an empty parameter segment /long/ returns STD-E-HTT-01; a 256-byte 128-segment path with no matching route returns STD-E-HTT-01; repeated dispatch of the rejected path returns the same code (deterministic, explicit Result).",
+  "source": {
+    "module_source": "std/http/router.themis",
+    "driver": "tests/stdlib/modules/std.http.router/negative/must_disposal/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2erouter__fixture_x5fcheck",
+        "exercises": [
+          "router_new",
+          "route_register",
+          "route_dispatch"
+        ],
+        "arguments": [],
+        "expected_result": 1201,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-HTT-01"
+  }
+}

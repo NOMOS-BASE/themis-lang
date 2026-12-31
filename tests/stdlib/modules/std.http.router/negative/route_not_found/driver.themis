@@ -1,0 +1,48 @@
+fn fx_ok (r: Result <Int, Text>, want: Int) -> Bool effects none do
+  ret match r { ok(v) -> v eq want, err(_) -> false }
+end
+
+fn fx_err (r: Result <Int, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_add (t: router, method: Int, pattern: Text, tag: Int) -> router effects none do
+  ret match route_register(t, method, pattern, tag) { ok(v) -> v, err(_) -> t }
+end
+
+fn fx_add_err (t: router, method: Int, pattern: Text, tag: Int, code: Text) -> Bool effects none do
+  ret match route_register(t, method, pattern, tag) { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_pat_err (pattern: Text, code: Text) -> Bool effects none do
+  ret match route_pattern_validate(pattern) { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_pat_ok (pattern: Text) -> Bool effects none do
+  ret match route_pattern_validate(pattern) { ok(_) -> true, err(_) -> false }
+end
+
+fn fx_pv (t: router, i: Int, kind: Int, base: Text, start: Int, finish: Int, pindex: Int) -> Bool effects none do
+  ret match route_pattern_view(t, i) { ok(p) -> (p.kind eq kind) and (p.base eq base) and (p.start eq start) and (p.finish eq finish) and (p.param_index eq pindex), err(_) -> false }
+end
+
+fn fx_pv_err (t: router, i: Int, code: Text) -> Bool effects none do
+  ret match route_pattern_view(t, i) { ok(_) -> false, err(m) -> m eq code }
+end
+
+export version 1 fn fixture_check () -> Int effects none do
+  let t: router = fx_add(fx_add(router_new(), 1, "/users/{id}", 7), 2, "/users", 8)
+  let c: Text = "STD-E-HTT-01"
+  let l257: Text = "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  let a: Bool = fx_err(route_dispatch(t, 1, "/missing"), c)
+  let b: Bool = fx_err(route_dispatch(t, 1, "/users/42/extra"), c)
+  let d: Bool = fx_err(route_dispatch(t, 1, "/users/"), c)
+  let e: Bool = fx_err(route_dispatch(t, 1, "users/42"), c)
+  let f: Bool = fx_err(route_dispatch(t, 1, ""), c)
+  let g: Bool = fx_err(route_dispatch(router_new(), 1, "/users"), c)
+  let h: Bool = fx_err(route_dispatch(t, 1, "/USERs/42"), c)
+  let j: Bool = fx_err(route_dispatch(t, 1, l257), c)
+  let ctl1: Bool = fx_ok(route_dispatch(t, 1, "/users/42"), 7)
+  let ctl2: Bool = fx_ok(route_dispatch(t, 2, "/users"), 8)
+  ret if a and b and d and e and f and g and h and j and ctl1 and ctl2 then 1201 else 1
+end

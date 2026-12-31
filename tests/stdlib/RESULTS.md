@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `6ed69d2d896c053d38db4aed23e06900d0290cc4`.
+- Repository HEAD at the recorded run: `7e95fe292759b106711894428e9ceb44365d5e95`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 47 host runtime symbols (parsed at run time).
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh).
@@ -20,10 +20,10 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.5
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 247, passed 247, failed 0, not implemented 0
-- Modules: 27, missing coverage: 5
+- Fixtures: total 259, passed 259, failed 0, not implemented 0
+- Modules: 27, missing coverage: 4
 - Error codes parsed: 80
-- Conformance IDs: 53, missing fixture rows: 11
+- Conformance IDs: 53, missing fixture rows: 6
 - ABI host runtime symbols: 47
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
@@ -53,7 +53,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.proto.http` | 3 | 9 | 2 | 0 | 5 |
 | `std.proto.websocket` | 2 | 8 | 2 | 0 | 5 |
 | `std.proto.codec` | 2 | 5 | 0 | 0 | 5 |
-| `std.http.router` | 0 | 0 | 0 | 0 | 0 |
+| `std.http.router` | 2 | 5 | 0 | 0 | 5 |
 | `std.http.middleware` | 0 | 0 | 0 | 0 | 0 |
 | `std.http.server` | 0 | 0 | 0 | 0 | 0 |
 | `std.agent.tool` | 0 | 0 | 0 | 0 | 0 |
@@ -310,12 +310,23 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.proto.codec/reloadable/load_03` | pass | load | 0 | ok |
 | `std.proto.codec/reloadable/load_04` | pass | load | 0 | ok |
 | `std.proto.codec/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.http.router/positive/must_disposal` | pass | call | 0 | ok |
+| `std.http.router/positive/route_match` | pass | call | 0 | ok |
+| `std.http.router/negative/duplicate_route` | pass | call | 0 | ok |
+| `std.http.router/negative/invalid_pattern` | pass | call | 0 | ok |
+| `std.http.router/negative/method_not_allowed` | pass | call | 0 | ok |
+| `std.http.router/negative/must_disposal` | pass | call | 0 | ok |
+| `std.http.router/negative/route_not_found` | pass | call | 0 | ok |
+| `std.http.router/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.http.router/reloadable/load_02` | pass | load | 0 | ok |
+| `std.http.router/reloadable/load_03` | pass | load | 0 | ok |
+| `std.http.router/reloadable/load_04` | pass | load | 0 | ok |
+| `std.http.router/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
-- `std.http.router`
 - `std.http.middleware`
 - `std.http.server`
 - `std.agent.tool`
@@ -323,11 +334,6 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 ### Conformance IDs without a fixture row
 
-- `STD-HTT-01`
-- `STD-HTT-02`
-- `STD-HTT-03`
-- `STD-HTT-04`
-- `STD-HTT-05`
 - `STD-AGT-01`
 - `STD-AGT-02`
 - `STD-AGT-03`

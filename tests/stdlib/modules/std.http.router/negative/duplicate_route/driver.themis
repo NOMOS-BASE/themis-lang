@@ -1,0 +1,50 @@
+fn fx_ok (r: Result <Int, Text>, want: Int) -> Bool effects none do
+  ret match r { ok(v) -> v eq want, err(_) -> false }
+end
+
+fn fx_err (r: Result <Int, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_add (t: router, method: Int, pattern: Text, tag: Int) -> router effects none do
+  ret match route_register(t, method, pattern, tag) { ok(v) -> v, err(_) -> t }
+end
+
+fn fx_add_err (t: router, method: Int, pattern: Text, tag: Int, code: Text) -> Bool effects none do
+  ret match route_register(t, method, pattern, tag) { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_pat_err (pattern: Text, code: Text) -> Bool effects none do
+  ret match route_pattern_validate(pattern) { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_pat_ok (pattern: Text) -> Bool effects none do
+  ret match route_pattern_validate(pattern) { ok(_) -> true, err(_) -> false }
+end
+
+fn fx_pv (t: router, i: Int, kind: Int, base: Text, start: Int, finish: Int, pindex: Int) -> Bool effects none do
+  ret match route_pattern_view(t, i) { ok(p) -> (p.kind eq kind) and (p.base eq base) and (p.start eq start) and (p.finish eq finish) and (p.param_index eq pindex), err(_) -> false }
+end
+
+fn fx_pv_err (t: router, i: Int, code: Text) -> Bool effects none do
+  ret match route_pattern_view(t, i) { ok(_) -> false, err(m) -> m eq code }
+end
+
+export version 1 fn fixture_check () -> Int effects none do
+  let c: Text = "STD-E-HTT-04"
+  let t1: router = fx_add(router_new(), 1, "/users", 1)
+  let a: Bool = fx_add_err(t1, 1, "/users", 2, c)
+  let t2: router = fx_add(t1, 2, "/users", 3)
+  let b: Bool = fx_add_err(t2, 1, "/users", 4, c) and fx_add_err(t2, 2, "/users", 5, c)
+  let t3: router = fx_add(t2, 1, "/users/{id}", 6)
+  let d: Bool = fx_add_err(t3, 1, "/users/{id}", 7, c)
+  let t4: router = fx_add(t3, 1, "/users/{name}", 8)
+  let e: Bool = fx_ok(route_dispatch(t4, 1, "/users/9"), 6)
+  let t5: router = fx_add(t4, 4, "/a", 9)
+  let t6: router = fx_add(t5, 4, "/b", 10)
+  let t7: router = fx_add(t6, 4, "/c", 11)
+  let t8: router = fx_add(t7, 4, "/d", 12)
+  let full_dup: Bool = (route_count(t8) eq 8) and fx_add_err(t8, 4, "/d", 13, c)
+  let ctl: Bool = fx_ok(route_dispatch(t2, 2, "/users"), 3)
+  ret if a and b and d and e and full_dup and ctl then 1204 else 1
+end

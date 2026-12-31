@@ -219,20 +219,20 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 247,
-  "fixtures_total": 247,
-  "fixtures_run": 247,
-  "fixtures_passed": 247,
+  "fixtures_found": 259,
+  "fixtures_total": 259,
+  "fixtures_run": 259,
+  "fixtures_passed": 259,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 247,
+  "expected_files": 259,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.06s"
   },
   "fixture_results": [
     {
@@ -2951,6 +2951,138 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.http.router/positive/must_disposal",
+      "conformance_id": "STD-HTT-04",
+      "module_id": "std.http.router",
+      "kind": "positive",
+      "case": "must_disposal",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.router/positive/route_match",
+      "conformance_id": "STD-HTT-01",
+      "module_id": "std.http.router",
+      "kind": "positive",
+      "case": "route_match",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.router/negative/duplicate_route",
+      "conformance_id": "STD-HTT-02",
+      "module_id": "std.http.router",
+      "kind": "negative",
+      "case": "duplicate_route",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.router/negative/invalid_pattern",
+      "conformance_id": "STD-HTT-02",
+      "module_id": "std.http.router",
+      "kind": "negative",
+      "case": "invalid_pattern",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.router/negative/method_not_allowed",
+      "conformance_id": "STD-HTT-02",
+      "module_id": "std.http.router",
+      "kind": "negative",
+      "case": "method_not_allowed",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.router/negative/must_disposal",
+      "conformance_id": "STD-HTT-04",
+      "module_id": "std.http.router",
+      "kind": "negative",
+      "case": "must_disposal",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.router/negative/route_not_found",
+      "conformance_id": "STD-HTT-02",
+      "module_id": "std.http.router",
+      "kind": "negative",
+      "case": "route_not_found",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.router/reloadable/load_01",
+      "conformance_id": "STD-HTT-05",
+      "module_id": "std.http.router",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.router/reloadable/load_02",
+      "conformance_id": "STD-HTT-05",
+      "module_id": "std.http.router",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.router/reloadable/load_03",
+      "conformance_id": "STD-HTT-05",
+      "module_id": "std.http.router",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.router/reloadable/load_04",
+      "conformance_id": "STD-HTT-05",
+      "module_id": "std.http.router",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.router/reloadable/load_05",
+      "conformance_id": "STD-HTT-05",
+      "module_id": "std.http.router",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -3263,12 +3395,18 @@
       ]
     },
     "std.http.router": {
-      "positive": 0,
-      "negative": 0,
+      "positive": 2,
+      "negative": 5,
       "capability": 0,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.http.middleware": {
       "positive": 0,
@@ -3304,18 +3442,12 @@
     }
   },
   "missing_modules": [
-    "std.http.router",
     "std.http.middleware",
     "std.http.server",
     "std.agent.tool",
     "std.agent.policy"
   ],
   "missing_conformance_ids": [
-    "STD-HTT-01",
-    "STD-HTT-02",
-    "STD-HTT-03",
-    "STD-HTT-04",
-    "STD-HTT-05",
     "STD-AGT-01",
     "STD-AGT-02",
     "STD-AGT-03",
@@ -3332,6 +3464,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "6ed69d2d896c053d38db4aed23e06900d0290cc4",
+  "commit": "7e95fe292759b106711894428e9ceb44365d5e95",
   "date": "2027-01-01"
 }

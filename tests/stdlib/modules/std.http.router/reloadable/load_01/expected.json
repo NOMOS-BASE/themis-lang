@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.router/reloadable/load_01",
+  "module_id": "std.http.router",
+  "kind": "reloadable",
+  "conformance_id": "STD-HTT-05",
+  "phase": "run",
+  "case": "load_01",
+  "description": "LOAD-01: metadata exports of std.http.router match the descriptor order and the runtime module_meta round trip succeeds.",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.http.router",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "router_new",
+          "native_symbol": "themis_std_x2ehttp_x2erouter__router_x5fnew",
+          "visibility": "global"
+        },
+        {
+          "export_name": "route_count",
+          "native_symbol": "themis_std_x2ehttp_x2erouter__route_x5fcount",
+          "visibility": "global"
+        },
+        {
+          "export_name": "route_pattern_validate",
+          "native_symbol": "themis_std_x2ehttp_x2erouter__route_x5fpattern_x5fvalidate",
+          "visibility": "global"
+        },
+        {
+          "export_name": "route_pattern_view",
+          "native_symbol": "themis_std_x2ehttp_x2erouter__route_x5fpattern_x5fview",
+          "visibility": "global"
+        },
+        {
+          "export_name": "route_register",
+          "native_symbol": "themis_std_x2ehttp_x2erouter__route_x5fregister",
+          "visibility": "global"
+        },
+        {
+          "export_name": "route_dispatch",
+          "native_symbol": "themis_std_x2ehttp_x2erouter__route_x5fdispatch",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

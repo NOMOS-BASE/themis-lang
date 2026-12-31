@@ -1,0 +1,286 @@
+module http_router id "std.http.router" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.http.router (THEMIS-STDLIB-001 section
+  // 13.1-13.5; WP-24 design note sections 5.5 and 5.9 FEASIBLE verdict).
+  //
+  // Design choices of this module:
+  // - Capability and effect (section 13.4 MUST): the module requires no
+  //   capability (section 13.1 capability column "none"; section 13.5
+  //   STD-HTT-03 "routing and middleware require no capability value") and
+  //   declares no host effect: there is no capability export, no grant, no
+  //   bound host symbol and every operation declares `effects none`. The
+  //   module is a pure computation over route table, method tag and path.
+  // - Handler representation (WP-24 Q5 ruling; design 5.5): grammar v1 / TIR
+  //   0.0.8 has no indirect-call lowering, so a handler is a closed handler
+  //   tag `Int` in 1..16 and `route_dispatch` returns the tag of the matched
+  //   route. The application (driver or app module) dispatches the tag to its
+  //   own handler with `match`/`if`. Reopening: first-class function values
+  //   with TIR indirect-call lowering (design 5.8 item 3), then a handler
+  //   callable type may replace the tag.
+  // - Route table representation (design 5.5): a bounded linear record value
+  //   with inline slots, cap 8 routes, following std.core.collections:59-61:
+  //   `record route_pattern { kind, base, start, finish, param_index }`,
+  //   `record route { method, pattern, handler_tag }`,
+  //   `record router { count, r0, ..., r7 }`. No heap, no allocator: the
+  //   table is threaded immutably (`route_register` returns the new router)
+  //   and the empty slot route carries handler_tag 0 (never a valid tag).
+  //   Reopening: when pointer-addressed storage exists, replace the eight
+  //   inline slots with a bounded dynamic table.
+  // - Declared pattern form (section 13.2 MUST; design choice of this
+  //   artifact): a pattern is an absolute path starting with '/' and at most
+  //   256 bytes. `kind` is closed:
+  //     * kind 1 exact path: `/` or `/seg(/seg)*` where every segment is a
+  //       non-empty run of printable ASCII bytes 0x21..0x7E excluding '/',
+  //       '{' and '}' (a trailing '/' is an empty segment and is invalid).
+  //       For kind 1 the record carries start 0, finish 0, param_index -1.
+  //     * kind 2 parameterized path-segment pattern: exactly one segment is
+  //       `{name}` where name is a non-empty identifier (first byte ASCII
+  //       letter or '_', remaining bytes letter, digit or '_'); every other
+  //       segment is a literal segment as for kind 1. `start`/`finish` are
+  //       the byte offsets of the `{name}` segment inside `base` (the
+  //       pattern Text, braces included) and `param_index` is the 0-based
+  //       index of that segment among the path segments.
+  //     * anything else (empty, no leading '/', over 256 bytes, > 1 param
+  //       segment, brace inside a literal segment, empty segment, trailing
+  //       '/', empty or invalid param name) -> STD-E-HTT-03.
+  //   `route_pattern_validate` exposes the parse; `route_pattern_view` shows
+  //   the stored record of a registered route.
+  // - Closed method set: the closed method tags 1..9 of std.proto.http
+  //   (1 GET, 2 POST, 3 PUT, 4 DELETE, 5 HEAD, 6 OPTIONS, 7 CONNECT,
+  //   8 TRACE, 9 PATCH). `route_register` with a method outside 1..9 ->
+  //   STD-E-HTT-03 (closest listed code of section 13.3; design 5.5 records
+  //   this design choice). A handler tag outside 1..16 -> STD-E-HTT-03 (same
+  //   choice); no route exists with tag 0.
+  // - Registration checks (section 13.2 MUST "close the route table"):
+  //   pattern outside the declared form -> STD-E-HTT-03; second route with
+  //   the same method and the same pattern Text -> STD-E-HTT-04; a ninth
+  //   route (> 8) -> STD-E-HTT-03 (closest listed code for the declared table
+  //   capacity, recorded as a design choice). Duplicate is reported before
+  //   capacity so a duplicate at capacity 8 still reports STD-E-HTT-04.
+  // - Dispatch (section 13.2 MUST; section 13.3 conditions): among
+  //   registered routes whose pattern matches the path and whose method
+  //   equals the request method, an exact-kind match wins over a
+  //   parameterized-kind match; within one kind the earliest registered
+  //   route wins. A parameterized pattern matches a path when both have the
+  //   same segment count, every literal segment is byte-equal, and the
+  //   parameter segment of the path is non-empty (the path's parameter span
+  //   is not extracted by this module: design 5.5 fixes the return to the
+  //   handler tag only; the byte offsets are recorded in the pattern record
+  //   and the zero-copy view of a path slice needs text_slice with an
+  //   allocator, design 5.8 item 1 gap). No registered route matches the
+  //   path (including an empty, non-'/' or over-256-byte path) ->
+  //   STD-E-HTT-01. A route matches the path and no registered route admits
+  //   the request method -> STD-E-HTT-02. Failures are explicit `Result`
+  //   values carrying the section 13.3 code; no operation panics.
+  // - Bounds (design 7.2 note): pattern and path are each capped at 256
+  //   bytes; segment scanning is pure byte recursion over that cap, so the
+  //   active frame depth stays well under the 1024-frame budget (worst case
+  //   about 270 frames: 8 route slots + one bounded path scan).
+  // - Deferred: std.http.middleware, std.http.server.
+
+  record route_pattern { kind: Int, base: Text, start: Int, finish: Int, param_index: Int }
+  record route { method: Int, pattern: route_pattern, handler_tag: Int }
+  record router { count: Int, r0: route, r1: route, r2: route, r3: route, r4: route, r5: route, r6: route, r7: route }
+
+  // The empty slot pattern: kind 0 is never a valid registered pattern.
+  fn empty_pattern () -> route_pattern effects none do
+    ret { kind: 0, base: "", start: 0, finish: 0, param_index: 0 sub 1 }
+  end
+
+  // The empty slot route: method 0 and handler_tag 0 are never valid routes.
+  fn empty_route () -> route effects none do
+    ret { method: 0, pattern: empty_pattern(), handler_tag: 0 }
+  end
+
+  // Empty route table: count 0 and eight empty slots (design 5.5).
+  export version 1 fn router_new () -> router effects none do
+    ret { count: 0, r0: empty_route(), r1: empty_route(), r2: empty_route(), r3: empty_route(), r4: empty_route(), r5: empty_route(), r6: empty_route(), r7: empty_route() }
+  end
+
+  // Number of registered routes (0..8).
+  export version 1 fn route_count (table: router) -> Int effects none do
+    ret table.count
+  end
+
+  // Unsigned byte at index i or default d when i is outside the Text.
+  fn byte_or (t: Text, i: Int, d: Int) -> Int effects none do
+    ret match text_byte_at(t, i) { some(b) -> b, none -> d }
+  end
+
+  // Literal segment byte: printable ASCII 0x21..0x7E except '/', '{', '}'.
+  fn lit_char_ok (b: Int) -> Bool effects none do
+    ret if (b lt 33) or (b gt 126) then false else if (b eq 47) or (b eq 123) or (b eq 125) then false else true
+  end
+
+  // Param name first byte: ASCII letter or '_'.
+  fn name_start (b: Int) -> Bool effects none do
+    ret if (b ge 65) and (b le 90) then true else if (b ge 97) and (b le 122) then true else b eq 95
+  end
+
+  // Param name byte: ASCII letter, digit or '_'.
+  fn name_char (b: Int) -> Bool effects none do
+    ret if (b ge 65) and (b le 90) then true else if (b ge 97) and (b le 122) then true else if (b ge 48) and (b le 57) then true else b eq 95
+  end
+
+  // Byte scan of t[i..stop) against the literal segment byte set.
+  fn lit_scan (t: Text, i: Int, stop: Int) -> Bool effects none do
+    ret if i ge stop then true else if lit_char_ok(byte_or(t, i, 0)) then lit_scan(t, i add 1, stop) else false
+  end
+
+  // Byte scan of t[i..stop) against the param name byte set.
+  fn name_scan (t: Text, i: Int, stop: Int) -> Bool effects none do
+    ret if i ge stop then true else if name_char(byte_or(t, i, 0)) then name_scan(t, i add 1, stop) else false
+  end
+
+  // Index of the next '/' at or after i, or n (segment stop). Bounded by n.
+  fn seg_end (t: Text, i: Int, n: Int) -> Int effects none do
+    ret if i ge n then n else if byte_or(t, i, 0) eq 47 then i else seg_end(t, i add 1, n)
+  end
+
+  // End of the pattern scan (pos at or past n): kind 2 -> parameterized
+  // pattern record, kind 0 (bare "/") or 1 -> exact pattern record.
+  fn pat_done (p: Text, kind: Int, pstart: Int, pend: Int, pindex: Int) -> Result <route_pattern, Text> effects none do
+    ret if kind eq 2 then ok({ kind: 2, base: p, start: pstart, finish: pend, param_index: pindex }) else ok({ kind: 1, base: p, start: 0, finish: 0, param_index: 0 sub 1 })
+  end
+
+  // Continues after a segment ending at `end`: finish the pattern or consume
+  // the '/' separator. A trailing '/' (no byte after the separator) is an
+  // empty final segment -> STD-E-HTT-03.
+  fn pat_next (p: Text, n: Int, stop: Int, seg_index: Int, kind: Int, pstart: Int, pend: Int, pindex: Int) -> Result <route_pattern, Text> effects none do
+    ret if stop ge n then pat_done(p, kind, pstart, pend, pindex) else if (stop add 1) ge n then err("STD-E-HTT-03") else pat_walk(p, n, stop add 1, seg_index add 1, kind, pstart, pend, pindex)
+  end
+
+  // One literal pattern segment p[pos..stop): non-empty, all literal bytes.
+  fn pat_lit (p: Text, n: Int, pos: Int, stop: Int, seg_index: Int, kind: Int, pstart: Int, pend: Int, pindex: Int) -> Result <route_pattern, Text> effects none do
+    let ok: Bool = (pos lt stop) and lit_scan(p, pos, stop)
+    ret if not ok then err("STD-E-HTT-03") else pat_next(p, n, stop, seg_index, if kind eq 0 then 1 else kind, pstart, pend, pindex)
+  end
+
+  // One `{name}` pattern segment p[pos..stop): first byte '{', last byte '}',
+  // a non-empty identifier between them, and no earlier parameter segment
+  // (kind 2). A literal segment may precede it (kind 1).
+  fn pat_param (p: Text, n: Int, pos: Int, stop: Int, seg_index: Int, kind: Int, pstart: Int, pend: Int, pindex: Int) -> Result <route_pattern, Text> effects none do
+    let ok: Bool = (kind ne 2) and (stop gt pos add 2) and (byte_or(p, stop sub 1, 0) eq 125) and name_start(byte_or(p, pos add 1, 0)) and name_scan(p, pos add 2, stop sub 1)
+    ret if not ok then err("STD-E-HTT-03") else pat_next(p, n, stop, seg_index, 2, pos, stop, seg_index)
+  end
+
+  // Pattern segment walker from byte position `pos` (the byte after the
+  // leading '/'). kind 0 none yet, 1 exact so far, 2 parameterized.
+  fn pat_walk (p: Text, n: Int, pos: Int, seg_index: Int, kind: Int, pstart: Int, pend: Int, pindex: Int) -> Result <route_pattern, Text> effects none do
+    let stop: Int = seg_end(p, pos, n)
+    let first: Int = byte_or(p, pos, 0)
+    ret if pos ge n then pat_done(p, kind, pstart, pend, pindex) else if first eq 123 then pat_param(p, n, pos, stop, seg_index, kind, pstart, pend, pindex) else pat_lit(p, n, pos, stop, seg_index, kind, pstart, pend, pindex)
+  end
+
+  // Validates `pattern` against the declared pattern form and returns the
+  // route_pattern record. Outside the form -> STD-E-HTT-03.
+  export version 1 fn route_pattern_validate (pattern: Text) -> Result <route_pattern, Text> effects none do
+    let n: Int = text_len(pattern)
+    ret if n lt 1 then err("STD-E-HTT-03") else if n gt 256 then err("STD-E-HTT-03") else if byte_or(pattern, 0, 0) ne 47 then err("STD-E-HTT-03") else pat_walk(pattern, n, 1, 0, 0, 0, 0, 0 sub 1)
+  end
+
+  // Slot i of the route table or the empty slot route when i is outside 0..7.
+  fn route_slot (table: router, i: Int) -> route effects none do
+    ret if i eq 0 then table.r0 else if i eq 1 then table.r1 else if i eq 2 then table.r2 else if i eq 3 then table.r3 else if i eq 4 then table.r4 else if i eq 5 then table.r5 else if i eq 6 then table.r6 else if i eq 7 then table.r7 else empty_route()
+  end
+
+  // Registers route rt into the first empty slot (count < 8 checked by caller).
+  fn router_append (t: router, rt: route) -> router effects none do
+    ret if t.count eq 0 then { count: 1, r0: rt, r1: t.r1, r2: t.r2, r3: t.r3, r4: t.r4, r5: t.r5, r6: t.r6, r7: t.r7 } else if t.count eq 1 then { count: 2, r0: t.r0, r1: rt, r2: t.r2, r3: t.r3, r4: t.r4, r5: t.r5, r6: t.r6, r7: t.r7 } else if t.count eq 2 then { count: 3, r0: t.r0, r1: t.r1, r2: rt, r3: t.r3, r4: t.r4, r5: t.r5, r6: t.r6, r7: t.r7 } else if t.count eq 3 then { count: 4, r0: t.r0, r1: t.r1, r2: t.r2, r3: rt, r4: t.r4, r5: t.r5, r6: t.r6, r7: t.r7 } else if t.count eq 4 then { count: 5, r0: t.r0, r1: t.r1, r2: t.r2, r3: t.r3, r4: rt, r5: t.r5, r6: t.r6, r7: t.r7 } else if t.count eq 5 then { count: 6, r0: t.r0, r1: t.r1, r2: t.r2, r3: t.r3, r4: t.r4, r5: rt, r6: t.r6, r7: t.r7 } else if t.count eq 6 then { count: 7, r0: t.r0, r1: t.r1, r2: t.r2, r3: t.r3, r4: t.r4, r5: t.r5, r6: rt, r7: t.r7 } else if t.count eq 7 then { count: 8, r0: t.r0, r1: t.r1, r2: t.r2, r3: t.r3, r4: t.r4, r5: t.r5, r6: t.r6, r7: rt } else t
+  end
+
+  // True when a registered route with the same method and pattern Text exists.
+  fn route_dup (table: router, method: Int, pattern: Text, i: Int) -> Bool effects none do
+    let r: route = route_slot(table, i)
+    ret if i ge table.count then false else if (r.method eq method) and (r.pattern.base eq pattern) then true else route_dup(table, method, pattern, i add 1)
+  end
+
+  // Returns the stored pattern record of registered route `index`; an index
+  // outside 0..count-1 -> STD-E-HTT-01 (no such registered route).
+  export version 1 fn route_pattern_view (table: router, index: Int) -> Result <route_pattern, Text> effects none do
+    let r: route = route_slot(table, index)
+    ret if (index lt 0) or (index ge table.count) then err("STD-E-HTT-01") else ok(r.pattern)
+  end
+
+  // Registers a route for (method, pattern) with the closed handler tag
+  // `handler_tag` (1..16) and returns the new route table. Method outside
+  // 1..9, handler_tag outside 1..16, pattern outside the declared form or a
+  // ninth route -> STD-E-HTT-03; a second route for the same method and
+  // pattern Text -> STD-E-HTT-04.
+  export version 1 fn route_register (table: router, method: Int, pattern: Text, handler_tag: Int) -> Result <router, Text> effects none do
+    let pres: Result <route_pattern, Text> = route_pattern_validate(pattern)
+    let method_ok: Bool = (method ge 1) and (method le 9)
+    let tag_ok: Bool = (handler_tag ge 1) and (handler_tag le 16)
+    ret match pres { ok(pat) -> if not method_ok then err("STD-E-HTT-03") else if not tag_ok then err("STD-E-HTT-03") else if route_dup(table, method, pattern, 0) then err("STD-E-HTT-04") else if table.count ge 8 then err("STD-E-HTT-03") else ok(router_append(table, { method: method, pattern: pat, handler_tag: handler_tag })), err(m) -> err(m) }
+  end
+
+  // Byte equality scan of two Text slices of equal length m:
+  // a[ai..ai+m) against b[bi..bi+m).
+  fn span_eq_at (a: Text, ai: Int, b: Text, bi: Int, m: Int) -> Bool effects none do
+    ret if m le 0 then true else if byte_or(a, ai, 0) eq byte_or(b, bi, 0) then span_eq_at(a, ai add 1, b, bi add 1, m sub 1) else false
+  end
+
+  // Segment walker for a parameterized pattern: pattern segments from pp and
+  // path segments from ph are compared in lockstep; segment seg_i equal to
+  // pindex only needs to be non-empty (he > ph), every other segment must be
+  // byte-equal. Segment counts must match exactly.
+  fn seg_match (pat: Text, pn: Int, pp: Int, path: Text, pthn: Int, ph: Int, seg_i: Int, pindex: Int) -> Bool effects none do
+    let pe: Int = seg_end(pat, pp, pn)
+    let he: Int = seg_end(path, ph, pthn)
+    let seg_ok: Bool = if seg_i eq pindex then he gt ph else if (pe sub pp) ne (he sub ph) then false else span_eq_at(pat, pp, path, ph, pe sub pp)
+    let pat_done: Bool = pe ge pn
+    let path_done: Bool = he ge pthn
+    ret if not seg_ok then false else if pat_done and path_done then true else if pat_done then false else if path_done then false else seg_match(pat, pn, pe add 1, path, pthn, he add 1, seg_i add 1, pindex)
+  end
+
+  // 1 when the path matches the parameterized pattern, 0 otherwise.
+  fn param_match (pat: route_pattern, path: Text) -> Int effects none do
+    ret if seg_match(pat.base, text_len(pat.base), 1, path, text_len(path), 1, 0, pat.param_index) then 1 else 0
+  end
+
+  // 2 when the path equals the exact pattern Text, 0 otherwise.
+  fn exact_match (pat: route_pattern, path: Text) -> Int effects none do
+    ret if pat.base eq path then 2 else 0
+  end
+
+  // Match result of one stored pattern against a path: 0 no match, 1
+  // parameterized-kind match, 2 exact-kind match. A path that is empty, does
+  // not start with '/' or is longer than the declared 256-byte path bound
+  // matches nothing.
+  fn path_match (pat: route_pattern, path: Text) -> Int effects none do
+    let pn: Int = text_len(path)
+    ret if pn lt 1 then 0 else if pn gt 256 then 0 else if byte_or(path, 0, 0) ne 47 then 0 else if pat.kind eq 2 then param_match(pat, path) else if pat.kind eq 1 then exact_match(pat, path) else 0
+  end
+
+  // Final dispatch verdict from the scan accumulators: exact match tag, then
+  // parameterized match tag, then path matched but method not admitted
+  // (STD-E-HTT-02), else no route matched the path (STD-E-HTT-01).
+  fn dispatch_result (exact_tag: Int, param_tag: Int, any_match: Bool) -> Result <Int, Text> effects none do
+    ret if exact_tag ne 0 then ok(exact_tag) else if param_tag ne 0 then ok(param_tag) else if any_match then err("STD-E-HTT-02") else err("STD-E-HTT-01")
+  end
+
+  // One route slot in the dispatch scan: a matching route whose method
+  // equals the request method becomes the best exact or first parameterized
+  // candidate; any path match (any method) marks the path as matched.
+  fn dispatch_step (table: router, method: Int, path: Text, i: Int, exact_tag: Int, param_tag: Int, any_match: Bool) -> Result <Int, Text> effects none do
+    let r: route = route_slot(table, i)
+    let m: Int = path_match(r.pattern, path)
+    let next_exact: Int = if (m eq 2) and (r.method eq method) and (exact_tag eq 0) then r.handler_tag else exact_tag
+    let next_param: Int = if (m eq 1) and (r.method eq method) and (param_tag eq 0) then r.handler_tag else param_tag
+    let next_any: Bool = any_match or (m ne 0)
+    ret dispatch_scan(table, method, path, i add 1, next_exact, next_param, next_any)
+  end
+
+  // Dispatch scan over slots 0..count-1 in registration order.
+  fn dispatch_scan (table: router, method: Int, path: Text, i: Int, exact_tag: Int, param_tag: Int, any_match: Bool) -> Result <Int, Text> effects none do
+    ret if i ge table.count then dispatch_result(exact_tag, param_tag, any_match) else dispatch_step(table, method, path, i, exact_tag, param_tag, any_match)
+  end
+
+  // Dispatches (method, path) against the route table and returns the closed
+  // handler tag of the matched route: an exact-kind match wins over a
+  // parameterized-kind match; no route matching the path -> STD-E-HTT-01; a
+  // route matching the path but no route admitting the method ->
+  // STD-E-HTT-02. The caller dispatches the returned tag to its own handler.
+  export version 1 fn route_dispatch (table: router, method: Int, path: Text) -> Result <Int, Text> effects none do
+    ret dispatch_scan(table, method, path, 0, 0, 0, false)
+  end
+end

@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.router/negative/route_not_found",
+  "module_id": "std.http.router",
+  "kind": "negative",
+  "conformance_id": "STD-HTT-02",
+  "phase": "build",
+  "description": "No registered route matches the path -> STD-E-HTT-01 (1201): GET /missing, a longer path /users/42/extra against the parameterized /users/{id}, an empty parameter segment /users/, a path without the leading slash, the empty path, an empty table, a case-mismatched segment /USERs/42 and a path longer than the declared 256-byte path bound. Control: GET /users/42 -> 7 and POST /users -> 8 still match.",
+  "source": {
+    "module_source": "std/http/router.themis",
+    "driver": "tests/stdlib/modules/std.http.router/negative/route_not_found/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2erouter__fixture_x5fcheck",
+        "exercises": [
+          "router_new",
+          "route_register",
+          "route_dispatch"
+        ],
+        "arguments": [],
+        "expected_result": 1201,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-HTT-01"
+  }
+}
