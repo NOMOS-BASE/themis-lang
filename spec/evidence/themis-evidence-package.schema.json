@@ -1,0 +1,2458 @@
+{
+  "$defs": {
+    "assumption_record": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "properties": {
+            "review_trigger": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "review_trigger"
+          ]
+        },
+        {
+          "properties": {
+            "expiry": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "expiry"
+          ]
+        }
+      ],
+      "properties": {
+        "acceptance_state": {
+          "enum": [
+            "accepted",
+            "unaccepted",
+            "pending",
+            "expired"
+          ],
+          "type": "string"
+        },
+        "assumption_id": {
+          "$ref": "#/$defs/id"
+        },
+        "canonicalization_version": {
+          "const": "jcs-rfc8785-1"
+        },
+        "dependent_claim_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array"
+        },
+        "expiry": {
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "owner": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "provenance": {
+          "additionalProperties": false,
+          "properties": {
+            "artifact_digest": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/sha_record"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "locator": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "source"
+          ],
+          "type": "object"
+        },
+        "rationale": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "record_kind": {
+          "const": "themis.assumption_record.v1"
+        },
+        "review_trigger": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "scope": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "record_kind",
+        "schema_version",
+        "canonicalization_version",
+        "assumption_id",
+        "owner",
+        "scope",
+        "rationale",
+        "review_trigger",
+        "expiry",
+        "dependent_claim_ids",
+        "acceptance_state",
+        "provenance"
+      ],
+      "type": "object"
+    },
+    "basis_kind": {
+      "enum": [
+        "proof",
+        "static_analysis",
+        "runtime",
+        "test",
+        "mutation",
+        "assumption",
+        "manual_review",
+        "tool"
+      ],
+      "type": "string"
+    },
+    "claim": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "proven_static"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status_basis": {
+                "$ref": "#/$defs/status_basis_proven_static"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "checked_static"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status_basis": {
+                "$ref": "#/$defs/status_basis_checked_static"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "checked_runtime"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status_basis": {
+                "$ref": "#/$defs/status_basis_checked_runtime"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "tested"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status_basis": {
+                "$ref": "#/$defs/status_basis_tested"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "assumed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status_basis": {
+                "$ref": "#/$defs/status_basis_assumed"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "unknown"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status_basis": {
+                "$ref": "#/$defs/status_basis_unknown"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "rejected"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status_basis": {
+                "$ref": "#/$defs/status_basis_rejected"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_applicable"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status_basis": {
+                "$ref": "#/$defs/status_basis_not_applicable"
+              }
+            }
+          }
+        },
+        {
+          "else": {
+            "properties": {
+              "runtime_check_ids": {
+                "maxItems": 0
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "checked_runtime"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "runtime_check_ids": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "else": {
+            "properties": {
+              "test_run_ids": {
+                "maxItems": 0
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "tested"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "test_run_ids": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "else": {
+            "properties": {
+              "registry_version": {
+                "type": "null"
+              },
+              "rule_id": {
+                "type": "null"
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not_applicable"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "registry_version": {
+                "pattern": "^0\\.\\d+\\.\\d+$",
+                "type": "string"
+              },
+              "rule_id": {
+                "pattern": "^NA-[a-z]+-[0-9]{3}$",
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "else": {
+            "properties": {
+              "failed_obligation_ids": {
+                "maxItems": 0
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "rejected"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "failed_obligation_ids": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "assumption_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array"
+        },
+        "assurance_profile": {
+          "$ref": "#/$defs/profile"
+        },
+        "claim_id": {
+          "$ref": "#/$defs/id"
+        },
+        "claim_kind": {
+          "$ref": "#/$defs/status"
+        },
+        "created_at": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "derived_from": {
+          "items": {
+            "$ref": "#/$defs/derived_from_entry"
+          },
+          "type": "array"
+        },
+        "domain": {
+          "$ref": "#/$defs/domain"
+        },
+        "evidence_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array"
+        },
+        "evidence_refs": {
+          "items": {
+            "$ref": "#/$defs/evidence_ref"
+          },
+          "type": "array"
+        },
+        "exclusions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "failed_obligation_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array"
+        },
+        "freshness": {
+          "$ref": "#/$defs/freshness"
+        },
+        "invalidation_triggers": {
+          "items": {
+            "enum": [
+              "source_revision_change",
+              "tir_hash_change",
+              "verifier_version_change",
+              "ruleset_change",
+              "evidence_invalidated",
+              "assumption_withdrawn"
+            ],
+            "type": "string"
+          },
+          "minItems": 6,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "owner": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "policy_version": {
+          "minLength": 1,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "producer_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "producer_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "proposition": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "record_kind": {
+          "const": "themis.claim.v1"
+        },
+        "registry_version": {
+          "pattern": "^0\\.\\d+\\.\\d+$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "required_status": {
+          "$ref": "#/$defs/status"
+        },
+        "rule_id": {
+          "pattern": "^NA-[a-z]+-[0-9]{3}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runtime_check_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "source_revision": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "status_basis": {
+          "type": "object"
+        },
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "subject_id": {
+          "$ref": "#/$defs/id"
+        },
+        "target_profile": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "test_run_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array"
+        },
+        "tir_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "tir_schema_version": {
+          "pattern": "^0\\.\\d+\\.\\d+$",
+          "type": "string"
+        },
+        "validity_conditions": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "ref": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "assumption_ids",
+        "assurance_profile",
+        "claim_id",
+        "claim_kind",
+        "created_at",
+        "derived_from",
+        "domain",
+        "evidence_ids",
+        "evidence_refs",
+        "exclusions",
+        "failed_obligation_ids",
+        "invalidation_triggers",
+        "owner",
+        "policy_version",
+        "producer_id",
+        "producer_version",
+        "proposition",
+        "record_kind",
+        "registry_version",
+        "required_status",
+        "rule_id",
+        "runtime_check_ids",
+        "scope",
+        "source_revision",
+        "status",
+        "status_basis",
+        "subject",
+        "subject_id",
+        "target_profile",
+        "test_run_ids",
+        "tir_hash",
+        "tir_schema_version",
+        "validity_conditions"
+      ],
+      "type": "object"
+    },
+    "derived_from_entry": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "claim",
+            "evidence",
+            "assumption"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "type": "object"
+    },
+    "domain": {
+      "enum": [
+        "struct",
+        "type",
+        "mem",
+        "life",
+        "res",
+        "eff",
+        "cap",
+        "conc",
+        "errpath",
+        "abi",
+        "trans",
+        "target",
+        "dep",
+        "runtime"
+      ],
+      "type": "string"
+    },
+    "ev_mutation": {
+      "additionalProperties": false,
+      "properties": {
+        "assurance_profile": {
+          "$ref": "#/$defs/profile"
+        },
+        "domain": {
+          "$ref": "#/$defs/domain"
+        },
+        "environment_hashes": {
+          "type": "object"
+        },
+        "equivalent_mutant_policy": {
+          "additionalProperties": false,
+          "properties": {
+            "exclusions": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "justification": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "mutant_id": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "mutant_id",
+                  "justification"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "triage_rule": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "triage_rule",
+            "exclusions"
+          ],
+          "type": "object"
+        },
+        "excluded_equivalent_mutant_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "mutants_equivalent": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mutants_generated": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mutants_killed": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mutants_survived": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mutation_operator_set": {
+          "additionalProperties": false,
+          "properties": {
+            "operator_set_id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "operators": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "default": {
+                    "type": "boolean"
+                  },
+                  "definition": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "name": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "rationale": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "definition",
+                  "default"
+                ],
+                "type": "object"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "version": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "operator_set_id",
+            "version",
+            "operators"
+          ],
+          "type": "object"
+        },
+        "mutation_score": {
+          "additionalProperties": false,
+          "properties": {
+            "denominator": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "numerator": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "numerator",
+            "denominator"
+          ],
+          "type": "object"
+        },
+        "replay_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope_targets": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "seed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "survived_mutant_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "target_class": {
+          "enum": [
+            "verifier_rules",
+            "tctl_validator_rules",
+            "claim_mapping_rules",
+            "application_code"
+          ],
+          "type": "string"
+        },
+        "test_corpus_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "test_run_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "threshold_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "mutation_operator_set",
+        "equivalent_mutant_policy",
+        "mutants_generated",
+        "mutants_killed",
+        "mutants_survived",
+        "mutants_equivalent",
+        "survived_mutant_ids",
+        "excluded_equivalent_mutant_ids",
+        "mutation_score",
+        "scope_targets",
+        "target_class",
+        "domain",
+        "assurance_profile",
+        "test_run_ids",
+        "test_corpus_id",
+        "environment_hashes"
+      ],
+      "type": "object"
+    },
+    "ev_operational": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage_classes": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "class_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "covered": {
+                "type": "boolean"
+              },
+              "record_ref": {
+                "$ref": "#/$defs/sha_record"
+              }
+            },
+            "required": [
+              "class_id",
+              "covered",
+              "record_ref"
+            ],
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "operational_log": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "duration_ms": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "event": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "sequence": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "timestamp": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "sequence",
+              "timestamp",
+              "duration_ms",
+              "event"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "runtime_evidence_schema_version": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "runtime_evidence_schema_version",
+        "coverage_classes"
+      ],
+      "type": "object"
+    },
+    "ev_proof": {
+      "additionalProperties": false,
+      "properties": {
+        "obligation_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "ruleset_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "proven_static",
+            "checked_static",
+            "rejected",
+            "unknown",
+            "unsupported"
+          ],
+          "type": "string"
+        },
+        "verifier_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "verifier_version": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "obligation_id",
+        "verifier_id",
+        "verifier_version",
+        "ruleset_version",
+        "verdict"
+      ],
+      "type": "object"
+    },
+    "ev_runtime_check": {
+      "additionalProperties": false,
+      "properties": {
+        "plan_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "runtime_checks": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "check_id": {
+                "$ref": "#/$defs/id"
+              },
+              "condition": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "failure_behavior": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "inputs_dependencies": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "mandatory": {
+                "type": "boolean"
+              },
+              "present_in_final_artifact": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "program_point": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "removable_under_proof": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "check_id",
+              "kind",
+              "condition",
+              "program_point",
+              "inputs_dependencies",
+              "failure_behavior",
+              "mandatory",
+              "removable_under_proof",
+              "present_in_final_artifact"
+            ],
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "schema_version": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "runtime_checks"
+      ],
+      "type": "object"
+    },
+    "ev_tcb": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted_assumption_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array"
+        },
+        "assurance_profile": {
+          "$ref": "#/$defs/profile"
+        },
+        "manifest_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "manifest_id": {
+          "pattern": "^TCB-MAN-[A-Z0-9][A-Z0-9-]*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "manifest_id",
+        "manifest_hash",
+        "assurance_profile",
+        "accepted_assumption_ids"
+      ],
+      "type": "object"
+    },
+    "ev_test": {
+      "additionalProperties": false,
+      "properties": {
+        "case_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "coverage": {
+          "additionalProperties": false,
+          "properties": {
+            "excluded": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "included": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "scope_hash": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/sha_record"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "enum": [
+                "full",
+                "partial",
+                "none"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "included",
+            "excluded"
+          ],
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "failure_count": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "run_digest": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "suite": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "suite",
+        "case_ids",
+        "run_digest",
+        "failure_count"
+      ],
+      "type": "object"
+    },
+    "ev_transformation": {
+      "additionalProperties": false,
+      "properties": {
+        "contract_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "input_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "mechanism": {
+          "enum": [
+            "differential_execution",
+            "bounded_translation_validation",
+            "transformation_record"
+          ],
+          "type": "string"
+        },
+        "output_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "pass_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "pass_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "translation_validation": {
+          "additionalProperties": false,
+          "properties": {
+            "bounded": {
+              "const": true
+            },
+            "bounds": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "result": {
+              "enum": [
+                "pass",
+                "fail",
+                "unknown"
+              ],
+              "type": "string"
+            },
+            "validator_id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "validator_version": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "validator_id",
+            "validator_version",
+            "bounds",
+            "result"
+          ],
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "pass_id",
+        "pass_version",
+        "mechanism",
+        "input_hash",
+        "output_hash"
+      ],
+      "type": "object"
+    },
+    "evidence_record": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "evidence_kind": {
+                "const": "proof"
+              }
+            },
+            "required": [
+              "evidence_kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence_type": {
+                "enum": [
+                  "formal_proof_object",
+                  "proof_checker_result",
+                  "static_analysis_result",
+                  "compiler_diagnostic_result"
+                ],
+                "type": "string"
+              },
+              "proof": {
+                "$ref": "#/$defs/ev_proof"
+              }
+            },
+            "required": [
+              "proof"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "evidence_kind": {
+                "const": "test"
+              }
+            },
+            "required": [
+              "evidence_kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence_type": {
+                "enum": [
+                  "property_based_test_report",
+                  "fuzzing_report",
+                  "differential_execution_report",
+                  "unit_integration_system_test_result"
+                ],
+                "type": "string"
+              },
+              "test": {
+                "$ref": "#/$defs/ev_test"
+              }
+            },
+            "required": [
+              "test"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "evidence_kind": {
+                "const": "runtime_check"
+              }
+            },
+            "required": [
+              "evidence_kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence_type": {
+                "enum": [
+                  "runtime_check_record",
+                  "runtime_trace"
+                ],
+                "type": "string"
+              },
+              "runtime_check": {
+                "$ref": "#/$defs/ev_runtime_check"
+              }
+            },
+            "required": [
+              "runtime_check"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "evidence_kind": {
+                "const": "mutation"
+              }
+            },
+            "required": [
+              "evidence_kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence_type": {
+                "enum": [
+                  "mutation_test_report"
+                ],
+                "type": "string"
+              },
+              "mutation": {
+                "$ref": "#/$defs/ev_mutation"
+              }
+            },
+            "required": [
+              "mutation"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "evidence_kind": {
+                "const": "tcb"
+              }
+            },
+            "required": [
+              "evidence_kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence_type": {
+                "enum": [
+                  "tcb_manifest_reference"
+                ],
+                "type": "string"
+              },
+              "tcb": {
+                "$ref": "#/$defs/ev_tcb"
+              }
+            },
+            "required": [
+              "tcb"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "evidence_kind": {
+                "const": "transformation"
+              }
+            },
+            "required": [
+              "evidence_kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence_type": {
+                "enum": [
+                  "translation_validation_result",
+                  "transformation_record"
+                ],
+                "type": "string"
+              },
+              "transformation": {
+                "$ref": "#/$defs/ev_transformation"
+              }
+            },
+            "required": [
+              "transformation"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "evidence_kind": {
+                "const": "operational"
+              }
+            },
+            "required": [
+              "evidence_kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence_type": {
+                "enum": [
+                  "operational_runtime_evidence",
+                  "benchmark_report"
+                ],
+                "type": "string"
+              },
+              "operational": {
+                "$ref": "#/$defs/ev_operational"
+              }
+            },
+            "required": [
+              "operational"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "artifact_retrievable": {
+          "type": "boolean"
+        },
+        "artifact_uri": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "configuration": {
+          "additionalProperties": false,
+          "properties": {
+            "command": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "flags": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "ruleset_version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "command"
+          ],
+          "type": "object"
+        },
+        "created_at": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "dependencies": {
+          "items": {
+            "$ref": "#/$defs/derived_from_entry"
+          },
+          "type": "array"
+        },
+        "evidence_id": {
+          "$ref": "#/$defs/id"
+        },
+        "evidence_kind": {
+          "enum": [
+            "proof",
+            "test",
+            "runtime_check",
+            "mutation",
+            "tcb",
+            "transformation",
+            "operational"
+          ],
+          "type": "string"
+        },
+        "evidence_type": {
+          "type": "string"
+        },
+        "inline_payload": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "input_hashes": {
+          "additionalProperties": false,
+          "properties": {
+            "artifacts": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "digest": {
+                    "$ref": "#/$defs/sha_record"
+                  },
+                  "role": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "role",
+                  "digest"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "corpus": {
+              "$ref": "#/$defs/sha_record"
+            },
+            "environment": {
+              "$ref": "#/$defs/sha_record"
+            },
+            "source_revision": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "tir_hash": {
+              "$ref": "#/$defs/sha_record"
+            },
+            "upstream_evidence": {
+              "items": {
+                "$ref": "#/$defs/sha_record"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "source_revision",
+            "tir_hash"
+          ],
+          "type": "object"
+        },
+        "limitations": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "text": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "text"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "mutation": {
+          "$ref": "#/$defs/ev_mutation"
+        },
+        "operational": {
+          "$ref": "#/$defs/ev_operational"
+        },
+        "output": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "output_digest": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "producer": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "tool",
+                "person",
+                "service"
+              ],
+              "type": "string"
+            },
+            "version": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "version",
+            "kind"
+          ],
+          "type": "object"
+        },
+        "proof": {
+          "$ref": "#/$defs/ev_proof"
+        },
+        "record_kind": {
+          "const": "themis.evidence_record.v1"
+        },
+        "runtime_check": {
+          "$ref": "#/$defs/ev_runtime_check"
+        },
+        "signature_ref": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "valid",
+            "incomplete",
+            "invalidated",
+            "artifact_unretrievable"
+          ],
+          "type": "string"
+        },
+        "tcb": {
+          "$ref": "#/$defs/ev_tcb"
+        },
+        "test": {
+          "$ref": "#/$defs/ev_test"
+        },
+        "transformation": {
+          "$ref": "#/$defs/ev_transformation"
+        },
+        "version": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact_retrievable",
+        "artifact_uri",
+        "configuration",
+        "created_at",
+        "dependencies",
+        "evidence_id",
+        "evidence_kind",
+        "evidence_type",
+        "inline_payload",
+        "input_hashes",
+        "limitations",
+        "output",
+        "output_digest",
+        "producer",
+        "record_kind",
+        "signature_ref",
+        "status",
+        "version"
+      ],
+      "type": "object"
+    },
+    "evidence_ref": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "$ref": "#/$defs/id"
+        },
+        "output_digest": {
+          "$ref": "#/$defs/sha_record"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "output_digest"
+      ],
+      "type": "object"
+    },
+    "freshness": {
+      "additionalProperties": false,
+      "properties": {
+        "freshness_state": {
+          "enum": [
+            "fresh",
+            "stale",
+            "invalidated",
+            "unverified"
+          ],
+          "type": "string"
+        },
+        "invalidated_by_event_id": {
+          "type": "string"
+        },
+        "last_validated_at": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "freshness_state",
+        "last_validated_at",
+        "invalidated_by_event_id"
+      ],
+      "type": "object"
+    },
+    "hex64": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "id": {
+      "pattern": "^[a-z][a-z0-9_-]{2,63}$",
+      "type": "string"
+    },
+    "package": {
+      "additionalProperties": false,
+      "properties": {
+        "assumptions": {
+          "items": {
+            "$ref": "#/$defs/assumption_record"
+          },
+          "type": "array"
+        },
+        "assurance_profile": {
+          "$ref": "#/$defs/profile"
+        },
+        "canonicalization_version": {
+          "const": "jcs-rfc8785-1"
+        },
+        "claims": {
+          "items": {
+            "$ref": "#/$defs/claim"
+          },
+          "type": "array"
+        },
+        "coverage": {
+          "additionalProperties": false,
+          "properties": {
+            "domains": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "claim_ids": {
+                    "items": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "type": "array"
+                  },
+                  "domain": {
+                    "$ref": "#/$defs/domain"
+                  },
+                  "supported": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "domain",
+                  "supported",
+                  "claim_ids"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "domains"
+          ],
+          "type": "object"
+        },
+        "created_at": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/evidence_record"
+          },
+          "type": "array"
+        },
+        "freshness_state": {
+          "enum": [
+            "fresh",
+            "stale",
+            "invalidated",
+            "unverified"
+          ],
+          "type": "string"
+        },
+        "invalidated_by_event_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_validated_at": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "package_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "package_id": {
+          "$ref": "#/$defs/id"
+        },
+        "package_version": {
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "type": "string"
+        },
+        "policy_version": {
+          "minLength": 1,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "promotion_relevant_configuration": {
+          "additionalProperties": false,
+          "properties": {
+            "assurance_profile": {
+              "$ref": "#/$defs/profile"
+            },
+            "policy_id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "ruleset_version": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "target_profile": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "verifier_id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "verifier_version": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "assurance_profile",
+            "target_profile"
+          ],
+          "type": "object"
+        },
+        "provenance": {
+          "additionalProperties": false,
+          "properties": {
+            "attestation_ref": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "signature": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "signed_at": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "signer_identity": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "attestation_ref",
+            "signer_identity",
+            "signature",
+            "signed_at"
+          ],
+          "type": "object"
+        },
+        "record_kind": {
+          "const": "themis.evidence_package.v1"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "source_revision": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "supersedes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target_profile": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "tcb_manifest_ref": {
+          "additionalProperties": false,
+          "properties": {
+            "assurance_profile": {
+              "$ref": "#/$defs/profile"
+            },
+            "manifest_hash": {
+              "$ref": "#/$defs/sha_record"
+            },
+            "manifest_id": {
+              "pattern": "^TCB-MAN-[A-Z0-9][A-Z0-9-]*$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "manifest_id",
+            "manifest_hash",
+            "assurance_profile"
+          ],
+          "type": "object"
+        },
+        "tir_hash": {
+          "$ref": "#/$defs/sha_record"
+        },
+        "tir_schema_version": {
+          "pattern": "^0\\.\\d+\\.\\d+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "record_kind",
+        "schema_version",
+        "canonicalization_version",
+        "package_id",
+        "package_version",
+        "assurance_profile",
+        "target_profile",
+        "policy_version",
+        "source_revision",
+        "tir_hash",
+        "tir_schema_version",
+        "claims",
+        "evidence",
+        "assumptions",
+        "tcb_manifest_ref",
+        "coverage",
+        "promotion_relevant_configuration",
+        "provenance",
+        "package_hash",
+        "created_at",
+        "supersedes",
+        "freshness_state",
+        "last_validated_at",
+        "invalidated_by_event_id"
+      ],
+      "type": "object"
+    },
+    "profile": {
+      "enum": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "type": "string"
+    },
+    "scope": {
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "type": "string"
+        },
+        "paths": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "subject_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject_ids",
+        "paths",
+        "note"
+      ],
+      "type": "object"
+    },
+    "sha_record": {
+      "additionalProperties": false,
+      "description": "D-01 digest record; a bare digest string is never accepted.",
+      "properties": {
+        "canonicalization_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "digest": {
+          "$ref": "#/$defs/hex64"
+        },
+        "hash_algorithm": {
+          "enum": [
+            "sha-256",
+            "blake3"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "canonicalization_version",
+        "hash_algorithm",
+        "digest"
+      ],
+      "type": "object"
+    },
+    "status": {
+      "enum": [
+        "proven_static",
+        "checked_static",
+        "checked_runtime",
+        "tested",
+        "assumed",
+        "unknown",
+        "rejected",
+        "not_applicable"
+      ],
+      "type": "string"
+    },
+    "status_basis_assumed": {
+      "additionalProperties": false,
+      "properties": {
+        "assumption_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "basis_kind": {
+          "const": "assumption"
+        }
+      },
+      "required": [
+        "basis_kind",
+        "assumption_ids"
+      ],
+      "type": "object"
+    },
+    "status_basis_checked_runtime": {
+      "additionalProperties": false,
+      "properties": {
+        "basis_kind": {
+          "const": "runtime"
+        },
+        "in_final_artifact": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "in_tir": {
+          "type": "boolean"
+        },
+        "program_points": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "runtime_check_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "basis_kind",
+        "runtime_check_ids",
+        "program_points",
+        "in_tir",
+        "in_final_artifact"
+      ],
+      "type": "object"
+    },
+    "status_basis_checked_static": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "conservativeness"
+          ]
+        },
+        {
+          "required": [
+            "precision"
+          ]
+        }
+      ],
+      "properties": {
+        "analysis_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "analysis_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "basis_kind": {
+          "enum": [
+            "static_analysis",
+            "tool"
+          ],
+          "type": "string"
+        },
+        "conservativeness": {
+          "type": "boolean"
+        },
+        "precision": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "ruleset_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        }
+      },
+      "required": [
+        "basis_kind",
+        "analysis_id",
+        "analysis_version",
+        "ruleset_version",
+        "scope"
+      ],
+      "type": "object"
+    },
+    "status_basis_not_applicable": {
+      "additionalProperties": false,
+      "properties": {
+        "basis_kind": {
+          "const": "tool"
+        },
+        "registry_version": {
+          "pattern": "^0\\.\\d+\\.\\d+$",
+          "type": "string"
+        },
+        "rule_id": {
+          "pattern": "^NA-[a-z]+-[0-9]{3}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "basis_kind",
+        "rule_id",
+        "registry_version"
+      ],
+      "type": "object"
+    },
+    "status_basis_proven_static": {
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "proof_artifact_id"
+          ]
+        },
+        {
+          "required": [
+            "proof_method"
+          ]
+        }
+      ],
+      "properties": {
+        "assumption_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "type": "array"
+        },
+        "basis_kind": {
+          "const": "proof"
+        },
+        "checker_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "checker_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "proof_artifact_id": {
+          "$ref": "#/$defs/id"
+        },
+        "proof_logic_name": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "proof_logic_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "proof_method": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "proof_object_format": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "proof_object_format_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "proposition": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "ruleset_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "verifier_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "verifier_version": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "basis_kind",
+        "proposition",
+        "verifier_id",
+        "verifier_version",
+        "ruleset_version",
+        "proof_logic_name",
+        "proof_logic_version",
+        "proof_object_format",
+        "proof_object_format_version",
+        "checker_id",
+        "checker_version",
+        "assumption_ids",
+        "scope"
+      ],
+      "type": "object"
+    },
+    "status_basis_rejected": {
+      "additionalProperties": false,
+      "properties": {
+        "basis_kind": {
+          "enum": [
+            "proof",
+            "static_analysis",
+            "runtime",
+            "test",
+            "tool"
+          ],
+          "type": "string"
+        },
+        "diagnostic_ref": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "failed_obligation_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "basis_kind",
+        "failed_obligation_ids",
+        "diagnostic_ref"
+      ],
+      "type": "object"
+    },
+    "status_basis_tested": {
+      "additionalProperties": false,
+      "properties": {
+        "basis_kind": {
+          "enum": [
+            "test",
+            "mutation"
+          ],
+          "type": "string"
+        },
+        "coverage_ref": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "environment_hashes": {
+          "type": "object"
+        },
+        "failure_count": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "replay_ref": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "seed": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "test_corpus_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "test_run_ids": {
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "basis_kind",
+        "test_run_ids",
+        "test_corpus_id",
+        "environment_hashes",
+        "failure_count"
+      ],
+      "type": "object"
+    },
+    "status_basis_unknown": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis_scope": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "basis_kind": {
+          "enum": [
+            "tool",
+            "manual_review"
+          ],
+          "type": "string"
+        },
+        "reason_code": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "review_ref": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "basis_kind",
+        "reason_code",
+        "analysis_scope"
+      ],
+      "type": "object"
+    },
+    "subject": {
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "function": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "module": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "obligation": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "component"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://themis-lang.example/spec/evidence/themis-evidence-package.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-EVIDENCE-001, artifact version 0.0.1: evidence package manifest, claim record, evidence record and assumption record. Every object is closed (additionalProperties false), except the free-form evidence `output` payload. Eight assurance statuses are quoted from THEMIS-ASSURANCE-SPEC-001 section 4. Canonical JSON profile: jcs-rfc8785-1 (D-19). Digest record: D-01.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/package"
+    },
+    {
+      "$ref": "#/$defs/claim"
+    },
+    {
+      "$ref": "#/$defs/evidence_record"
+    },
+    {
+      "$ref": "#/$defs/assumption_record"
+    }
+  ],
+  "title": "Themis Evidence Package record schemas, version 0.0.1"
+}
