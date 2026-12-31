@@ -87,9 +87,13 @@ pub fn parse(input: &str) -> Result<Json, String> {
 }
 
 pub fn to_jcs(value: &Json) -> String {
+    try_to_jcs(value).expect("non-finite number in canonical JSON")
+}
+
+pub fn try_to_jcs(value: &Json) -> Result<String, String> {
     let mut out = String::new();
-    write_jcs(value, &mut out);
-    out
+    write_jcs(value, &mut out)?;
+    Ok(out)
 }
 
 /// Remove every object member named `measured` recursively.
@@ -110,13 +114,13 @@ pub fn strip_measured(value: &Json) -> Json {
     }
 }
 
-fn write_jcs(value: &Json, out: &mut String) {
+fn write_jcs(value: &Json, out: &mut String) -> Result<(), String> {
     match value {
         Json::Null => out.push_str("null"),
         Json::Bool(true) => out.push_str("true"),
         Json::Bool(false) => out.push_str("false"),
         Json::Int(number) => out.push_str(&number.to_string()),
-        Json::Num(number) => out.push_str(&format!("{:?}", number)),
+        Json::Num(number) => write_es6_number(*number, out)?,
         Json::Str(text) => write_string(text, out),
         Json::Arr(items) => {
             out.push('[');
@@ -124,7 +128,7 @@ fn write_jcs(value: &Json, out: &mut String) {
                 if index > 0 {
                     out.push(',');
                 }
-                write_jcs(item, out);
+                write_jcs(item, out)?;
             }
             out.push(']');
         }
@@ -136,11 +140,73 @@ fn write_jcs(value: &Json, out: &mut String) {
                 }
                 write_string(key, out);
                 out.push(':');
-                write_jcs(val, out);
+                write_jcs(val, out)?;
             }
             out.push('}');
         }
     }
+    Ok(())
+}
+
+fn write_es6_number(value: f64, out: &mut String) -> Result<(), String> {
+    if !value.is_finite() {
+        return Err(format!("non-finite number in canonical JSON: {}", value));
+    }
+    if value == 0.0 {
+        out.push('0');
+        return Ok(());
+    }
+    if value < 0.0 {
+        out.push('-');
+    }
+    let mag = value.abs();
+    let sci = format!("{:e}", mag);
+    let (mantissa, exp_text) = sci
+        .split_once('e')
+        .ok_or_else(|| format!("malformed scientific notation '{}'", sci))?;
+    let exp: i32 = exp_text
+        .parse()
+        .map_err(|_| format!("malformed exponent in '{}'", sci))?;
+    let digits: String = mantissa.chars().filter(|ch| *ch != '.').collect();
+    let k = digits.len() as i32;
+    let n = exp + 1;
+
+    if k <= n && n <= 21 {
+        out.push_str(&digits);
+        for _ in 0..(n - k) {
+            out.push('0');
+        }
+    } else if 0 < n && n <= 21 {
+        let split = n as usize;
+        out.push_str(&digits[..split]);
+        out.push('.');
+        out.push_str(&digits[split..]);
+    } else if -6 < n && n <= 0 {
+        out.push_str("0.");
+        for _ in 0..(-n) {
+            out.push('0');
+        }
+        out.push_str(&digits);
+    } else if k == 1 {
+        out.push_str(&digits);
+        write_exponent(n - 1, out);
+    } else {
+        out.push_str(&digits[..1]);
+        out.push('.');
+        out.push_str(&digits[1..]);
+        write_exponent(n - 1, out);
+    }
+    Ok(())
+}
+
+fn write_exponent(exp: i32, out: &mut String) {
+    out.push('e');
+    if exp >= 0 {
+        out.push('+');
+    } else {
+        out.push('-');
+    }
+    out.push_str(&exp.unsigned_abs().to_string());
 }
 
 fn write_string(value: &str, out: &mut String) {

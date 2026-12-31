@@ -8,7 +8,39 @@ use crate::corpus::{Corpus, STRATA};
 use crate::json::{self, Json};
 use crate::metrics::{aggregate, Aggregate};
 
-pub const HARNESS_VERSION: &str = "0.0.1";
+pub const HARNESS_VERSION: &str = "0.0.2";
+
+// Arms/oracle definition sources; json.rs and report.rs are excluded to avoid
+// self-reference in the digest.
+pub const HARNESS_SOURCES: [(&str, &str); 6] = [
+    ("arms.rs", include_str!("arms.rs")),
+    ("metrics.rs", include_str!("metrics.rs")),
+    ("oracle.rs", include_str!("oracle.rs")),
+    ("prng.rs", include_str!("prng.rs")),
+    ("corpus.rs", include_str!("corpus.rs")),
+    ("runner.rs", include_str!("runner.rs")),
+];
+
+pub fn harness_digest(harness_version: &str, sources: &[(&str, &str)]) -> String {
+    let mut bytes = String::new();
+    bytes.push_str("themis-bench-harness\nversion=");
+    bytes.push_str(harness_version);
+    bytes.push('\n');
+    for (name, contents) in sources {
+        bytes.push_str("file=");
+        bytes.push_str(name);
+        bytes.push_str("\nlen=");
+        bytes.push_str(&contents.len().to_string());
+        bytes.push_str("\n");
+        bytes.push_str(contents);
+        bytes.push_str("\n");
+    }
+    sha256_hex(bytes.as_bytes())
+}
+
+pub fn harness_sha256() -> String {
+    harness_digest(HARNESS_VERSION, &HARNESS_SOURCES)
+}
 pub const COMPILER_REVISION: &str = "themis-compiler 0.0.1";
 pub const VERIFIER_RULESET: &str = "themis-verify.obligations.v2 0.1.0";
 pub const AGENT_API_SCHEMA_VERSION: &str = "1.0";
@@ -248,8 +280,7 @@ pub fn build_report(corpus: &Corpus, seed: u32, arm_rows: &[(String, Vec<TaskRow
     };
     let report_id = format!("report-seed-{}-arm-{}", seed, arm_suffix);
 
-    let harness_sha256 =
-        sha256_hex(b"themis-bench 0.0.1 arms=syntax_reference_arm,cold_start_arm corpus=v1");
+    let harness_sha256 = harness_sha256();
 
     let oracle = json::obj(vec![
         ("compiler_revision", json::str_(COMPILER_REVISION)),

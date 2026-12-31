@@ -10,7 +10,10 @@ use themis_bench::json::{self, Json};
 use themis_bench::metrics::{round6, ws_token_count};
 use themis_bench::oracle::{all_checks_pass, evaluate, seed_candidate, Candidate, EvalResult};
 use themis_bench::prng::{task_seed, XorShift32};
-use themis_bench::report::{build_report, deterministic_report, report_content_digest, TaskRow};
+use themis_bench::report::{
+    build_report, deterministic_report, harness_digest, harness_sha256, report_content_digest,
+    TaskRow, HARNESS_SOURCES, HARNESS_VERSION,
+};
 use themis_bench::runner::{run_corpus, summarize_report};
 
 fn corpus_dir() -> PathBuf {
@@ -749,4 +752,118 @@ fn recipe_parsing_and_candidate_text() {
     assert!(text.contains("bench.repo.0004.entry"));
     assert!(text.contains("bench.repo.0004.helper_a"));
     assert!(text.contains("bench.repo.0004.helper_b"));
+}
+
+#[test]
+fn jcs_number_es6_vectors() {
+    let cases: &[(f64, &str)] = &[
+        (0.0, "0"),
+        (-0.0, "0"),
+        (1.0, "1"),
+        (-1.0, "-1"),
+        (0.1, "0.1"),
+        (1e21, "1e+21"),
+        (1e20, "100000000000000000000"),
+        (1e-7, "1e-7"),
+        (1e-6, "0.000001"),
+        (1e-5, "0.00001"),
+        (333333333.33333329, "333333333.3333333"),
+        (4.5, "4.5"),
+        (2e-3, "0.002"),
+        (1e-27, "1e-27"),
+        (1e30, "1e+30"),
+        (123.456, "123.456"),
+        (0.000001234, "0.000001234"),
+        (1.5e300, "1.5e+300"),
+        (-12.5, "-12.5"),
+        (0.5, "0.5"),
+        (5e-324, "5e-324"),
+        (1.7976931348623157e308, "1.7976931348623157e+308"),
+    ];
+    for &(value, expected) in cases {
+        assert_eq!(json::to_jcs(&Json::Num(value)), expected, "value {}", value);
+    }
+    let compound = json::obj(vec![
+        ("a", Json::Num(0.0)),
+        ("b", json::arr(vec![Json::Num(1.0), Json::Num(1e21)])),
+    ]);
+    assert_eq!(json::to_jcs(&compound), "{\"a\":0,\"b\":[1,1e+21]}");
+}
+
+#[test]
+fn jcs_rejects_non_finite_numbers() {
+    assert!(json::try_to_jcs(&Json::Num(f64::NAN)).is_err());
+    assert!(json::try_to_jcs(&Json::Num(f64::INFINITY)).is_err());
+    assert!(json::try_to_jcs(&Json::Num(f64::NEG_INFINITY)).is_err());
+    assert_eq!(json::try_to_jcs(&Json::Num(1.0)), Ok("1".to_string()));
+}
+
+#[test]
+fn harness_sha256_is_source_definition_digest() {
+    assert_eq!(HARNESS_VERSION, "0.0.2");
+    let left = harness_digest(HARNESS_VERSION, &[("arms.rs", "fn a() {}")]);
+    let right = harness_digest(HARNESS_VERSION, &[("arms.rs", "fn a() { }")]);
+    assert_ne!(left, right);
+
+    let corpus = load_default();
+    let rows = make_rows(&corpus, true);
+    let report = build_report(&corpus, 1, &[(SYNTAX_REFERENCE_ARM.to_string(), rows)]);
+    let recorded = report
+        .get("run_record")
+        .unwrap()
+        .get("harness_sha256")
+        .unwrap()
+        .as_str()
+        .unwrap();
+    assert_eq!(recorded, harness_sha256());
+    assert_eq!(recorded, harness_digest(HARNESS_VERSION, &HARNESS_SOURCES));
+    assert_eq!(recorded.len(), 64);
+    assert!(recorded.chars().all(|ch| ch.is_ascii_hexdigit()));
+    assert_ne!(
+        recorded,
+        "5587e916863ea959153e211822fa92e6ed4ec404cc87dc643a178f874513d55d"
+    );
+}
+
+#[test]
+fn report_hash_recompute_es6_and_deterministic() {
+    let corpus = load_default();
+    let arms = vec![SYNTAX_REFERENCE_ARM.to_string(), COLD_START_ARM.to_string()];
+    let (report, _) = run_corpus(&corpus, 1, &arms).unwrap();
+    let digest = report
+        .get("report_content_hash")
+        .unwrap()
+        .get("digest")
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(digest, report_content_digest(&report));
+
+    let mut body = report.clone();
+    if let Json::Obj(map) = &mut body {
+        map.remove("report_content_hash");
+    }
+    let stripped = json::strip_measured(&body);
+    let manual = themis_tir::sha256_hex(json::to_jcs(&stripped).as_bytes());
+    assert_eq!(digest, manual);
+
+    let report_text = json::to_jcs(&report);
+    assert!(report_text.contains("\"value\":0}"));
+    assert!(!report_text.contains(".0,"));
+    assert!(!report_text.contains(":0.0,"));
+    assert!(!report_text.contains(":0.0}"));
+
+    let (second, _) = run_corpus(&corpus, 1, &arms).unwrap();
+    assert_eq!(
+        json::to_jcs(&deterministic_report(&report)),
+        json::to_jcs(&deterministic_report(&second))
+    );
+}
+
+#[test]
+fn harness_digest_length_prefix_avoids_concatenation_collision() {
+    let left = harness_digest(HARNESS_VERSION, &[("a", "bc")]);
+    let right = harness_digest(HARNESS_VERSION, &[("ab", "c")]);
+    assert_ne!(left, right);
 }
