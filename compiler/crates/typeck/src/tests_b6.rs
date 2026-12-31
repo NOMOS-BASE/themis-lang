@@ -866,3 +866,122 @@ fn negative_data_race_both_write_field() {
         SCP,
     );
 }
+
+#[test]
+fn negative_data_race_task_vs_parent_two_writes() {
+    assert_code_in(
+        r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    let mut shared: Int = 0
+    scope s fail_fast timeout 1 seconds cancel tok do
+      task t1 do
+        shared = 1
+        ret unit
+      end
+      shared = 2
+      join
+    end
+    ret unit
+  end"#,
+        "SCP-DATA-RACE",
+        SCP,
+    );
+}
+
+#[test]
+fn negative_data_race_task_vs_parent_write_read() {
+    assert_code_in(
+        r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    let mut shared: Int = 0
+    scope s fail_fast timeout 1 seconds cancel tok do
+      task t1 do
+        shared = 1
+        ret unit
+      end
+      let v: Int = shared
+      join
+    end
+    ret unit
+  end"#,
+        "SCP-DATA-RACE",
+        SCP,
+    );
+}
+
+#[test]
+fn negative_data_race_task_vs_parent_field_write() {
+    assert_code_in(
+        r#"  record boxed { n: Int }
+  fn run (b: boxed, cancel tok: CancelToken) -> Unit effects cancel do
+    let mut shared: boxed = b
+    scope s fail_fast timeout 1 seconds cancel tok do
+      task t1 do
+        shared.n = 1
+        ret unit
+      end
+      shared.n = 2
+      join
+    end
+    ret unit
+  end"#,
+        "SCP-DATA-RACE",
+        SCP,
+    );
+}
+
+#[test]
+fn positive_parent_write_before_spawn_is_ordered() {
+    assert_ok(&module(
+        r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    let mut shared: Int = 0
+    scope s fail_fast timeout 1 seconds cancel tok do
+      shared = 1
+      task t1 do
+        shared = 2
+        ret unit
+      end
+      join
+    end
+    ret unit
+  end"#,
+    ));
+}
+
+#[test]
+fn positive_parent_local_let_not_shared() {
+    assert_ok(&module(
+        r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    let mut shared: Int = 0
+    scope s fail_fast timeout 1 seconds cancel tok do
+      task t1 do
+        shared = 1
+        ret unit
+      end
+      let tmp: Int = 3
+      join
+    end
+    ret unit
+  end"#,
+    ));
+}
+
+#[test]
+fn positive_siblings_disjoint_places_ok() {
+    assert_ok(&module(
+        r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    let mut shared: Int = 0
+    let mut other: Int = 0
+    scope s fail_fast timeout 1 seconds cancel tok do
+      task t1 do
+        shared = 1
+        ret unit
+      end
+      task t2 do
+        other = 2
+        ret unit
+      end
+      join
+    end
+    ret unit
+  end"#,
+    ));
+}

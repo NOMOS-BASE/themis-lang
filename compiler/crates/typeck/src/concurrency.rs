@@ -4,17 +4,30 @@
 //! `SCP-DATA-RACE` (registry version 0.0.4, category `scope`, schema 1.2).
 //!
 //! Checked model (recorded for review): static conflict detection over sibling
-//! child tasks directly inside the same structured `Stmt::Scope` (policy
-//! present). Two accesses to the same shared place root (same identifier root;
-//! paths overlap when one path is a prefix of the other) conflict when at least
-//! one is a write and the pair is not both atomic; a conflict emits one
-//! `SCP-DATA-RACE` per (place root, task pair) naming both tasks, access kinds
+//! child tasks and parent scope-body statements directly inside the same
+//! structured `Stmt::Scope` (policy present). Two accesses to the same shared
+//! place root (same identifier root; paths overlap when one path is a prefix of
+//! the other) conflict when at least one is a write and the pair is not both
+//! atomic; a conflict emits one `SCP-DATA-RACE` per (place root, task pair) or
+//! per (place root, parent-statement vs task) naming both sides, access kinds
 //! and places, with both spans in `related`.
 //!
+//! Task lifetime model: grammar v1.1 allows one `join` marker on its own line
+//! before `end`, so the join point is always scope exit. A task is spawned at
+//! its `task NAME do ... end` statement position and runs until the scope-exit
+//! join. Therefore:
+//! - Sibling tasks always overlap (all are spawned before the scope-exit join).
+//! - A parent scope-body statement at body index `p` (any non-`Task` statement)
+//!   conflicts with a direct child task spawned at index `s` iff `p > s`: the
+//!   parent statement runs after the spawn while the task is still running.
+//!   Parent statements with `p < s` happen-before the spawn and are ordered.
+//! - There are no source statements after `join` in the current grammar
+//!   (join is scope-exit only).
+//! - Nested structured scopes are checked recursively as their own scope.
+//!
 //! Decisions and skipped D-04 parts:
-//! - Task-local `let` bindings are not shared and are ignored. Scope-body
-//!   parent statements are not compared against child tasks (siblings only);
-//!   nested scopes are checked recursively as their own scope.
+//! - Task-local and parent scope-body `let` bindings are not shared and are
+//!   ignored.
 //! - The AST tier enum carries only `seq` and `relaxed`; tier validity is
 //!   parser-enforced (`SYN-ATOMIC-TIER-INVALID`), so typeck adds no tier
 //!   diagnostic. Both tiers are race-free when both accesses are atomic under
@@ -129,14 +142,31 @@ fn collect_structured_scopes<'a>(stmts: &'a [Stmt], out: &mut Vec<&'a [Stmt]>) {
 }
 
 fn check_scope(body: &[Stmt], fn_names: &HashSet<String>, diags: &mut Vec<Diagnostic>) {
-    let mut tasks: Vec<(&str, &[Stmt])> = Vec::new();
-    for stmt in body.iter() {
-        if let Stmt::Task { name, body, .. } = stmt {
-            tasks.push((name.name.as_str(), body.as_slice()));
+    let mut tasks: Vec<(usize, &str, &[Stmt])> = Vec::new();
+    let mut parent_accesses: Vec<(usize, Access)> = Vec::new();
+    let mut parent_locals: Vec<HashSet<String>> = vec![HashSet::new()];
+    for (idx, stmt) in body.iter().enumerate() {
+        match stmt {
+            Stmt::Task { name, body, .. } => {
+                tasks.push((idx, name.name.as_str(), body.as_slice()));
+            }
+            _ => {
+                let mut stmt_accesses: Vec<Access> = Vec::new();
+                collect_task_stmt(
+                    stmt,
+                    fn_names,
+                    &mut parent_locals,
+                    &mut stmt_accesses,
+                    "scope body",
+                );
+                for access in stmt_accesses {
+                    parent_accesses.push((idx, access));
+                }
+            }
         }
     }
     let mut per_task: Vec<Vec<Access>> = Vec::new();
-    for (task_name, task_body) in tasks.iter() {
+    for (_, task_name, task_body) in tasks.iter() {
         let mut locals: Vec<HashSet<String>> = vec![HashSet::new()];
         let mut accesses: Vec<Access> = Vec::new();
         collect_task_stmts(task_body, fn_names, &mut locals, &mut accesses, task_name);
@@ -150,6 +180,19 @@ fn check_scope(body: &[Stmt], fn_names: &HashSet<String>, diags: &mut Vec<Diagno
                     if conflict(a, b) && emitted.insert((a.root.clone(), i, j)) {
                         emit_race(a, b, diags);
                     }
+                }
+            }
+        }
+    }
+    let mut parent_emitted: BTreeSet<(String, usize)> = BTreeSet::new();
+    for (idx, p) in parent_accesses.iter() {
+        for (ti, (spawn_index, _, _)) in tasks.iter().enumerate() {
+            if *spawn_index >= *idx {
+                continue;
+            }
+            for a in per_task[ti].iter() {
+                if conflict(p, a) && parent_emitted.insert((p.root.clone(), ti)) {
+                    emit_parent_race(a, p, diags);
                 }
             }
         }
@@ -213,6 +256,32 @@ fn emit_race(a: &Access, b: &Access, diags: &mut Vec<Diagnostic>) {
             first.root, first.task, second.task
         )],
         vec![first.span.clone(), second.span.clone()],
+    ));
+}
+
+fn emit_parent_race(task: &Access, parent: &Access, diags: &mut Vec<Diagnostic>) {
+    diags.push(diag::make_in(
+        diag::C_SCP_DATA_RACE,
+        CAT_SCOPE,
+        &parent.span,
+        vec![format!(
+            "non-conflicting accesses to shared place `{}` (both accesses atomic, or no write, or local)",
+            task.root
+        )],
+        format!(
+            "task `{}` {} `{}` conflicts with the enclosing scope body {} `{}` at line {}",
+            task.task,
+            access_kind(task),
+            place_text(task),
+            access_kind(parent),
+            place_text(parent),
+            parent.span.start_line
+        ),
+        vec![format!(
+            "shared place `{}` accessed by task `{}` and the enclosing scope body while the task runs between spawn and scope-exit join",
+            task.root, task.task
+        )],
+        vec![task.span.clone(), parent.span.clone()],
     ));
 }
 

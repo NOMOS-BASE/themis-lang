@@ -93,6 +93,40 @@ fn instruction_kinds(function: &Value) -> Vec<String> {
     out
 }
 
+fn region_instruction_kinds(region: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    for block in blocks(region) {
+        for instruction in instructions(block) {
+            out.push(
+                instruction
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+            );
+        }
+    }
+    out
+}
+
+fn region_task_values(region: &Value, kind: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for block in blocks(region) {
+        for instruction in instructions(block) {
+            if instruction.get("kind").and_then(Value::as_str) == Some(kind) {
+                out.push(
+                    instruction
+                        .get("task")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string(),
+                );
+            }
+        }
+    }
+    out
+}
+
 fn terminator_kinds(function: &Value) -> Vec<String> {
     let mut out = Vec::new();
     for region in function
@@ -2874,6 +2908,278 @@ fn structured_scope_task_and_checkpoint_round_trip() {
         .and_then(Value::as_str)
         .expect("cancel path_id")
         .starts_with("p.f0."));
+}
+
+#[test]
+fn sibling_tasks_spawn_overlap_and_join_at_scope_exit() {
+    let items = r#"  fn run (cell: atomic Int, cancel tok: Int) -> Unit effects cancel, memory_mutate do
+    scope s0 collect_all timeout 250 milliseconds cancel tok do
+      task t1 do
+        atomic seq store cell = 1
+        ret unit
+      end
+      task t2 do
+        atomic relaxed store cell = 2
+        ret unit
+      end
+      join
+    end
+    ret unit
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    assert_eq!(
+        region(f, 1).get("kind").and_then(Value::as_str),
+        Some("scope")
+    );
+    let scope = region(f, 1);
+    let kinds = region_instruction_kinds(scope);
+    assert_eq!(
+        kinds,
+        vec![
+            "task_spawn",
+            "task_spawn",
+            "task_join",
+            "task_join",
+            "scope_join"
+        ]
+    );
+    assert_eq!(region_task_values(scope, "task_spawn"), vec!["t1", "t2"]);
+    assert_eq!(region_task_values(scope, "task_join"), vec!["t1", "t2"]);
+    assert_eq!(
+        region(f, 2).get("kind").and_then(Value::as_str),
+        Some("task")
+    );
+    assert_eq!(
+        region(f, 3).get("kind").and_then(Value::as_str),
+        Some("task")
+    );
+    for task_index in [2usize, 3usize] {
+        let task = region(f, task_index);
+        assert!(
+            !region_instruction_kinds(task)
+                .iter()
+                .any(|kind| kind == "task_join"),
+            "task region {} must not contain task_join",
+            task_index
+        );
+    }
+}
+
+#[test]
+fn parent_statement_between_tasks_keeps_source_order() {
+    let items = r#"  fn run (cell: atomic Int, cancel tok: Int) -> Unit effects cancel, memory_mutate do
+    scope s0 collect_all timeout 250 milliseconds cancel tok do
+      task t1 do
+        atomic seq store cell = 1
+        ret unit
+      end
+      atomic seq store cell = 2
+      task t2 do
+        atomic seq store cell = 3
+        ret unit
+      end
+      join
+    end
+    ret unit
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let scope = region(f, 1);
+    let kinds = region_instruction_kinds(scope);
+    assert_eq!(
+        kinds,
+        vec![
+            "task_spawn",
+            "const",
+            "store_atomic",
+            "task_spawn",
+            "task_join",
+            "task_join",
+            "scope_join"
+        ]
+    );
+    let scope_blocks = blocks(scope);
+    let block_kinds: Vec<Vec<String>> = scope_blocks
+        .iter()
+        .map(|block| {
+            instructions(block)
+                .iter()
+                .map(|instruction| {
+                    instruction
+                        .get("kind")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string()
+                })
+                .collect()
+        })
+        .collect();
+    assert_eq!(block_kinds[0], vec!["task_spawn"]);
+    assert_eq!(block_kinds[1], vec!["const", "store_atomic", "task_spawn"]);
+    assert_eq!(block_kinds[2], vec!["task_join", "task_join", "scope_join"]);
+}
+
+#[test]
+fn parent_statement_after_task_emitted_before_joins() {
+    let items = r#"  fn run (cell: atomic Int, cancel tok: Int) -> Unit effects cancel, memory_mutate do
+    scope s0 collect_all timeout 250 milliseconds cancel tok do
+      task t1 do
+        atomic seq store cell = 1
+        ret unit
+      end
+      atomic seq store cell = 2
+      join
+    end
+    ret unit
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let scope = region(f, 1);
+    assert_eq!(
+        region_instruction_kinds(scope),
+        vec![
+            "task_spawn",
+            "const",
+            "store_atomic",
+            "task_join",
+            "scope_join"
+        ]
+    );
+}
+
+#[test]
+fn sibling_join_order_matches_spawn_order_with_three_tasks() {
+    let items = r#"  fn run (cell: atomic Int, cancel tok: Int) -> Unit effects cancel, memory_mutate do
+    scope s0 collect_all timeout 250 milliseconds cancel tok do
+      task t1 do
+        atomic seq store cell = 1
+        ret unit
+      end
+      task t2 do
+        atomic seq store cell = 2
+        ret unit
+      end
+      task t3 do
+        atomic seq store cell = 3
+        ret unit
+      end
+      join
+    end
+    ret unit
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let scope = region(f, 1);
+    assert_eq!(
+        region_instruction_kinds(scope),
+        vec![
+            "task_spawn",
+            "task_spawn",
+            "task_spawn",
+            "task_join",
+            "task_join",
+            "task_join",
+            "scope_join"
+        ]
+    );
+    assert_eq!(
+        region_task_values(scope, "task_spawn"),
+        vec!["t1", "t2", "t3"]
+    );
+    assert_eq!(
+        region_task_values(scope, "task_join"),
+        vec!["t1", "t2", "t3"]
+    );
+}
+
+#[test]
+fn structured_scope_task_join_round_trip_order() {
+    let items = r#"  fn scoped (cell: atomic Int, cancel tok: Int) -> Unit effects cancel, memory_mutate do
+    scope s0 collect_all timeout 250 milliseconds cancel tok do
+      task t1 do
+        store seq cell 1
+        ret unit
+      end
+      store seq cell 2
+      task t2 do
+        store relaxed cell 3
+        ret unit
+      end
+      join
+    end
+    ret unit
+  end"#;
+    let printed = assert_round_trip(items);
+    let t1 = printed.find("task t1 do").expect("task t1");
+    let t1_end = t1 + printed[t1..].find("end").expect("task t1 end");
+    let store = printed.find("store seq cell 2").expect("parent store seq");
+    let t2 = printed.find("task t2 do").expect("task t2");
+    let t2_end = t2 + printed[t2..].find("end").expect("task t2 end");
+    let join = t2_end + printed[t2_end..].find("join").expect("scope join");
+    assert!(t1 < t1_end && t1_end < store);
+    assert!(store < t2 && t2 < t2_end && t2_end < join);
+    let close = join + printed[join..].find("end").expect("scope end");
+    assert!(join < close);
+}
+
+#[test]
+fn nested_scope_joins_at_its_own_exit() {
+    let items = r#"  fn run (cell: atomic Int, cancel tok: Int, cancel inner_tok: Int) -> Unit effects cancel, memory_mutate do
+    scope outer collect_all timeout 250 milliseconds cancel tok do
+      task t1 do
+        atomic seq store cell = 1
+        ret unit
+      end
+      scope inner collect_all timeout 250 milliseconds cancel inner_tok do
+        task t2 do
+          atomic seq store cell = 2
+          ret unit
+        end
+        join
+      end
+      join
+    end
+    ret unit
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let regions = f.get("regions").and_then(Value::as_array).expect("regions");
+    let scope_by_name = |name: &str| -> &Value {
+        regions
+            .iter()
+            .find(|r| {
+                r.get("kind").and_then(Value::as_str) == Some("scope")
+                    && r.get("blocks")
+                        .and_then(Value::as_array)
+                        .and_then(|bs| bs.first())
+                        .and_then(|b| b.get("scope_name"))
+                        .and_then(Value::as_str)
+                        == Some(name)
+            })
+            .unwrap_or_else(|| panic!("scope region {}", name))
+    };
+    let outer = scope_by_name("outer");
+    let inner = scope_by_name("inner");
+    assert_eq!(
+        region_instruction_kinds(outer),
+        vec!["task_spawn", "task_join", "scope_join"]
+    );
+    assert_eq!(region_task_values(outer, "task_join"), vec!["t1"]);
+    assert_eq!(
+        region_instruction_kinds(inner),
+        vec!["task_spawn", "task_join", "scope_join"]
+    );
+    assert_eq!(region_task_values(inner, "task_join"), vec!["t2"]);
+    let outer_values = region_task_values(outer, "task_join");
+    let inner_values = region_task_values(inner, "task_join");
+    assert!(!outer_values.contains(&"t2".to_string()));
+    assert!(!inner_values.contains(&"t1".to_string()));
 }
 
 #[test]

@@ -1674,6 +1674,10 @@ struct Lowerer<'a> {
     region_stack: Vec<(&'static str, String, String)>,
     /// Current enclosing structured scope name for `task` parent_scope.
     scope_stack: Vec<String>,
+    /// Per enclosing scope, task names awaiting `task_join` at scope exit in
+    /// spawn order. Grammar v1.1 places `join` only at scope exit, so tasks
+    /// overlap until the enclosing scope body finishes.
+    pending_task_joins: Vec<Vec<String>>,
     runtime_checks: Vec<Value>,
     runtime_check_ids: Vec<String>,
     checkpoint_counter: u64,
@@ -1720,6 +1724,7 @@ impl<'a> Lowerer<'a> {
             arguments: Vec::new(),
             region_stack: Vec::new(),
             scope_stack: Vec::new(),
+            pending_task_joins: Vec::new(),
             runtime_checks: Vec::new(),
             runtime_check_ids: Vec::new(),
             checkpoint_counter: 0,
@@ -2032,14 +2037,25 @@ impl<'a> Lowerer<'a> {
         self.terminate_br(entry_id, Vec::new())?;
         self.current = (region, block);
         self.scope_stack.push(name.to_string());
+        self.pending_task_joins.push(Vec::new());
         self.lower_stmts(body)?;
         self.scope_stack.pop();
-        if structured && !self.block_terminated() {
-            self.emit_instr(
-                "scope_join",
-                vec![("scope", string(name))],
-                Self::unit_type(),
-            );
+        let pending = self.pending_task_joins.pop().unwrap_or_default();
+        if !self.block_terminated() {
+            for task in pending {
+                self.emit_instr(
+                    "task_join",
+                    vec![("task", string(&task))],
+                    Self::unit_type(),
+                );
+            }
+            if structured {
+                self.emit_instr(
+                    "scope_join",
+                    vec![("scope", string(name))],
+                    Self::unit_type(),
+                );
+            }
         }
         let continuation = self.new_block(enclosing);
         let continuation_id = self.block_id(enclosing, continuation);
@@ -2056,13 +2072,15 @@ impl<'a> Lowerer<'a> {
             .last()
             .cloned()
             .ok_or_else(|| format!("task {:?} is outside any structured scope", name))?;
+        if let Some(pending) = self.pending_task_joins.last_mut() {
+            pending.push(name.to_string());
+        }
         let enclosing = self.current.0;
-        let spawn_id = self.emit_instr(
+        self.emit_instr(
             "task_spawn",
             vec![("task", string(name))],
             Self::unit_type(),
         );
-        let _ = spawn_id;
         let region = self.new_region("task", Some(name.to_string()), None);
         self.regions[region].parent_scope = Some(parent_scope);
         let block = self.new_block(region);
@@ -2080,7 +2098,6 @@ impl<'a> Lowerer<'a> {
             self.terminate_br(continuation_id, Vec::new())?;
         }
         self.current = (enclosing, continuation);
-        self.emit_instr("task_join", vec![("task", string(name))], Self::unit_type());
         Ok(())
     }
 
