@@ -117,7 +117,6 @@ TASK_ROW_KEYS = [
     "task_id",
 ]
 ARM_KEYS = ["arm_definition", "arm_id", "measured", "metrics", "tasks"]
-CALLOUT_SEPARATORS = (",", ":")
 
 
 def sha256_hex(data: bytes) -> str:
