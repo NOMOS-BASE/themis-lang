@@ -34,7 +34,7 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | B02 | themis-bench verify reports 24 tasks, four strata and both hashes | PASS | 6 | THEMIS-BENCH-001 3; BR-VR-09 |
 | B03 | sealed corpus manifest hash recomputes and matches DR-LDS-O15 | PASS | 37 | THEMIS-BENCH-001 3.3; BR-VR-09; GATE-06 |
 | B04 | fixed seed manifest hash, seeds and rules match DR-LDS-O15 | PASS | 11 | THEMIS-BENCH-001 4; BR-VR-11 |
-| B05 | seed-1 report reproducible twice with identical deterministic section | PASS | 10 | THEMIS-BENCH-001 7; BR-VR-17 |
+| B05 | seed-1 report reproducible twice with identical deterministic section | PASS | 11 | THEMIS-BENCH-001 7; BR-VR-17 |
 | B06 | seed-1 baseline report identity, content hash and DR metric values | PASS | 41 | DR-LDS-O15; THEMIS-BENCH-001 7 |
 | B07 | eight metrics present per arm with units, classes and aggregates | PASS | 110 | THEMIS-BENCH-001 4, 6.3 |
 | B08 | eight metric aggregates and measured metrics recompute from task rows | PASS | 50 | THEMIS-BENCH-001 6.3; BR-VR-15 |
