@@ -37,6 +37,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "themis-pkg"
+version = "0.1.0"
+dependencies = [
+ "themis-tir",
+]
+
+[[package]]
 name = "themis-runtime"
 version = "0.0.1"
 dependencies = [
