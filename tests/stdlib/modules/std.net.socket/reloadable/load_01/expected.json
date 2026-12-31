@@ -1,0 +1,123 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.socket/reloadable/load_01",
+  "module_id": "std.net.socket",
+  "kind": "reloadable",
+  "conformance_id": "STD-NET-05",
+  "phase": "run",
+  "case": "load_01",
+  "description": "LOAD-01: metadata exports of std.net.socket match the descriptor order and the runtime module_meta round trip succeeds.",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.net.socket",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "net_cap",
+          "native_symbol": "",
+          "visibility": "none"
+        },
+        {
+          "export_name": "rt_net_bind_raw",
+          "native_symbol": "themis_std_x2enet_x2esocket__rt_x5fnet_x5fbind_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_listen_raw",
+          "native_symbol": "themis_std_x2enet_x2esocket__rt_x5fnet_x5flisten_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_accept_raw",
+          "native_symbol": "themis_std_x2enet_x2esocket__rt_x5fnet_x5faccept_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_connect_raw",
+          "native_symbol": "themis_std_x2enet_x2esocket__rt_x5fnet_x5fconnect_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_send_raw",
+          "native_symbol": "themis_std_x2enet_x2esocket__rt_x5fnet_x5fsend_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_recv_raw",
+          "native_symbol": "themis_std_x2enet_x2esocket__rt_x5fnet_x5frecv_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_close_raw",
+          "native_symbol": "themis_std_x2enet_x2esocket__rt_x5fnet_x5fclose_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_udp_send_raw",
+          "native_symbol": "themis_std_x2enet_x2esocket__rt_x5fnet_x5fudp_x5fsend_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_udp_recv_raw",
+          "native_symbol": "themis_std_x2enet_x2esocket__rt_x5fnet_x5fudp_x5frecv_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "net_bound_port",
+          "native_symbol": "themis_std_x2enet_x2esocket__net_x5fbound_x5fport",
+          "visibility": "global"
+        },
+        {
+          "export_name": "net_bound_handle",
+          "native_symbol": "themis_std_x2enet_x2esocket__net_x5fbound_x5fhandle",
+          "visibility": "global"
+        },
+        {
+          "export_name": "net_bind",
+          "native_symbol": "themis_std_x2enet_x2esocket__net_x5fbind",
+          "visibility": "global"
+        },
+        {
+          "export_name": "net_listen",
+          "native_symbol": "themis_std_x2enet_x2esocket__net_x5flisten",
+          "visibility": "global"
+        },
+        {
+          "export_name": "net_accept",
+          "native_symbol": "themis_std_x2enet_x2esocket__net_x5faccept",
+          "visibility": "global"
+        },
+        {
+          "export_name": "net_connect",
+          "native_symbol": "themis_std_x2enet_x2esocket__net_x5fconnect",
+          "visibility": "global"
+        },
+        {
+          "export_name": "net_send",
+          "native_symbol": "themis_std_x2enet_x2esocket__net_x5fsend",
+          "visibility": "global"
+        },
+        {
+          "export_name": "net_recv",
+          "native_symbol": "themis_std_x2enet_x2esocket__net_x5frecv",
+          "visibility": "global"
+        },
+        {
+          "export_name": "net_close",
+          "native_symbol": "themis_std_x2enet_x2esocket__net_x5fclose",
+          "visibility": "global"
+        },
+        {
+          "export_name": "net_udp_send",
+          "native_symbol": "themis_std_x2enet_x2esocket__net_x5fudp_x5fsend",
+          "visibility": "global"
+        },
+        {
+          "export_name": "net_udp_recv",
+          "native_symbol": "themis_std_x2enet_x2esocket__net_x5fudp_x5frecv",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

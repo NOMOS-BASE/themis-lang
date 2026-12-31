@@ -527,6 +527,151 @@
         ],
         "result": "void"
       }
+    },
+    {
+      "module_id": "std.net.socket",
+      "function": "rt_net_bind_raw",
+      "host_symbol": "themis_rt_net_bind",
+      "signature": {
+        "params": [
+          "i64",
+          "text",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
+      "function": "rt_net_listen_raw",
+      "host_symbol": "themis_rt_net_listen",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
+      "function": "rt_net_accept_raw",
+      "host_symbol": "themis_rt_net_accept",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
+      "function": "rt_net_connect_raw",
+      "host_symbol": "themis_rt_net_connect",
+      "signature": {
+        "params": [
+          "i64",
+          "text",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
+      "function": "rt_net_send_raw",
+      "host_symbol": "themis_rt_net_send",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "text",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
+      "function": "rt_net_recv_raw",
+      "host_symbol": "themis_rt_net_recv",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
+      "function": "rt_net_close_raw",
+      "host_symbol": "themis_rt_net_close",
+      "signature": {
+        "params": [
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
+      "function": "rt_net_udp_send_raw",
+      "host_symbol": "themis_rt_net_udp_send",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "text",
+          "i64",
+          "text",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
+      "function": "rt_net_udp_recv_raw",
+      "host_symbol": "themis_rt_net_udp_recv",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
+      "function": "rt_task_cancel_raw",
+      "host_symbol": "themis_rt_task_cancel",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i32"
+      }
     }
   ]
 }

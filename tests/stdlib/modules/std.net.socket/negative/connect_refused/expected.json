@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.socket/negative/connect_refused",
+  "module_id": "std.net.socket",
+  "kind": "negative",
+  "conformance_id": "STD-NET-02",
+  "phase": "build",
+  "description": "net_connect to 127.0.0.1:1 (nothing listens on loopback port 1) fails with STD-E-NET-01 (connection failed, 1001).",
+  "source": {
+    "module_source": "std/net/socket.themis",
+    "driver": "tests/stdlib/modules/std.net.socket/negative/connect_refused/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2enet_x2esocket__fixture_x5fcheck",
+        "exercises": [
+          "net_connect"
+        ],
+        "arguments": [],
+        "expected_result": 1001,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-NET-01"
+  }
+}

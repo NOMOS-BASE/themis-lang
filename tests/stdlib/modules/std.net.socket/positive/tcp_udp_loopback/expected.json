@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.socket/positive/tcp_udp_loopback",
+  "module_id": "std.net.socket",
+  "kind": "positive",
+  "conformance_id": "STD-NET-01",
+  "phase": "build",
+  "description": "Single-process loopback (WP-24 design note section 2.2): bind 127.0.0.1:0 TCP -> unpack port/handle with int_shr/int_and -> listen backlog 8 -> connect -> accept -> send ping 4 bytes -> recv 4 bytes -> send pong 4 bytes -> recv 4 bytes -> close server/client/listener; UDP bind 127.0.0.1:0 -> udp_send pong to own port 4 bytes -> udp_recv 4 bytes -> close; result 0.",
+  "source": {
+    "module_source": "std/net/socket.themis",
+    "driver": "tests/stdlib/modules/std.net.socket/positive/tcp_udp_loopback/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2enet_x2esocket__fixture_x5fcheck",
+        "exercises": [
+          "net_bind",
+          "net_bound_port",
+          "net_bound_handle",
+          "net_listen",
+          "net_connect",
+          "net_accept",
+          "net_send",
+          "net_recv",
+          "net_udp_send",
+          "net_udp_recv",
+          "net_close"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

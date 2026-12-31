@@ -1,0 +1,5 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network do
+  let r1: Result <Int, Text> = net_connect("127.0.0.1", 1, 1000, 0)
+  let e1: Bool = match r1 { ok(_) -> false, err(m) -> m eq "STD-E-NET-01" }
+  ret if e1 then 1001 else 1
+end

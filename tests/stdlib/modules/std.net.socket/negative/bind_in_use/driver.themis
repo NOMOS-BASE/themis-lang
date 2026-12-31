@@ -1,0 +1,11 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network do
+  let rb: Result <Int, Text> = net_bind("127.0.0.1", 0, 1)
+  let packed: Int = match rb { ok(v) -> v, err(_) -> 0 }
+  let port: Int = net_bound_port(packed)
+  let handle: Int = net_bound_handle(packed)
+  let r2: Result <Int, Text> = net_bind("127.0.0.1", port, 1)
+  let e2: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-NET-02" }
+  let closed: Result <Unit, Text> = net_close(handle)
+  let close_ok: Bool = match closed { ok(_) -> true, err(_) -> false }
+  ret if e2 and (port gt 0) and (handle gt 0) and close_ok then 1002 else 1
+end

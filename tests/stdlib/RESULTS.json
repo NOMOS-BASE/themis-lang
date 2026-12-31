@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "gate": "GATE-13",
   "spec_version": "0.0.5",
-  "abi_profile_symbol_count": 36,
+  "abi_profile_symbol_count": 47,
   "abi_symbols": [
     "_themis_rt_init",
     "_themis_rt_fini",
@@ -39,7 +39,18 @@
     "_themis_rt_process_identity",
     "_themis_rt_process_terminate",
     "_themis_rt_random",
-    "_themis_rt_capability_grant"
+    "_themis_rt_capability_grant",
+    "_themis_rt_net_bind",
+    "_themis_rt_net_listen",
+    "_themis_rt_net_accept",
+    "_themis_rt_net_connect",
+    "_themis_rt_net_send",
+    "_themis_rt_net_recv",
+    "_themis_rt_net_close",
+    "_themis_rt_net_udp_send",
+    "_themis_rt_net_udp_recv",
+    "_themis_rt_tls_handshake",
+    "_themis_rt_net_resolve"
   ],
   "error_codes": [
     "STD-E-COR-01",
@@ -208,20 +219,20 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 150,
-  "fixtures_total": 150,
-  "fixtures_run": 150,
-  "fixtures_passed": 150,
+  "fixtures_found": 167,
+  "fixtures_total": 167,
+  "fixtures_run": 167,
+  "fixtures_passed": 167,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 150,
+  "expected_files": 167,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.06s"
   },
   "fixture_results": [
     {
@@ -1873,6 +1884,193 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/positive/tcp_udp_loopback",
+      "conformance_id": "STD-NET-01",
+      "module_id": "std.net.socket",
+      "kind": "positive",
+      "case": "tcp_udp_loopback",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/positive/timeouts_cancel_check",
+      "conformance_id": "STD-NET-04",
+      "module_id": "std.net.socket",
+      "kind": "positive",
+      "case": "timeouts_cancel_check",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/negative/bind_in_use",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.socket",
+      "kind": "negative",
+      "case": "bind_in_use",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/negative/cancelled_scope",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.socket",
+      "kind": "negative",
+      "case": "cancelled_scope",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/negative/connect_refused",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.socket",
+      "kind": "negative",
+      "case": "connect_refused",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/negative/invalid_address",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.socket",
+      "kind": "negative",
+      "case": "invalid_address",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/negative/must_timeout_cancel",
+      "conformance_id": "STD-NET-04",
+      "module_id": "std.net.socket",
+      "kind": "negative",
+      "case": "must_timeout_cancel",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/negative/timeout_zero",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.socket",
+      "kind": "negative",
+      "case": "timeout_zero",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/negative/unsupported_param",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.socket",
+      "kind": "negative",
+      "case": "unsupported_param",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/capability/attenuation_widen",
+      "conformance_id": "STD-NET-03",
+      "module_id": "std.net.socket",
+      "kind": "capability",
+      "case": "attenuation_widen",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/capability/no_capability_absent",
+      "conformance_id": "STD-NET-03",
+      "module_id": "std.net.socket",
+      "kind": "capability",
+      "case": "no_capability_absent",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/capability/scope_escape",
+      "conformance_id": "STD-NET-03",
+      "module_id": "std.net.socket",
+      "kind": "capability",
+      "case": "scope_escape",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/reloadable/load_01",
+      "conformance_id": "STD-NET-05",
+      "module_id": "std.net.socket",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/reloadable/load_02",
+      "conformance_id": "STD-NET-05",
+      "module_id": "std.net.socket",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/reloadable/load_03",
+      "conformance_id": "STD-NET-05",
+      "module_id": "std.net.socket",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/reloadable/load_04",
+      "conformance_id": "STD-NET-05",
+      "module_id": "std.net.socket",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.socket/reloadable/load_05",
+      "conformance_id": "STD-NET-05",
+      "module_id": "std.net.socket",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -2101,12 +2299,18 @@
       ]
     },
     "std.net.socket": {
-      "positive": 0,
-      "negative": 0,
-      "capability": 0,
+      "positive": 2,
+      "negative": 7,
+      "capability": 3,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.net.tls": {
       "positive": 0,
@@ -2190,7 +2394,6 @@
     }
   },
   "missing_modules": [
-    "std.net.socket",
     "std.net.tls",
     "std.net.dns",
     "std.proto.http",
@@ -2203,11 +2406,6 @@
     "std.agent.policy"
   ],
   "missing_conformance_ids": [
-    "STD-NET-01",
-    "STD-NET-02",
-    "STD-NET-03",
-    "STD-NET-04",
-    "STD-NET-05",
     "STD-PRO-01",
     "STD-PRO-02",
     "STD-PRO-03",
@@ -2234,6 +2432,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "aa5bd1aaa962d53f53f505d3646094c200d78f43",
-  "date": "2026-12-31"
+  "commit": "b8e2259e6ff03fb82e9c5ae9f0a2a5352417af0d",
+  "date": "2027-01-01"
 }

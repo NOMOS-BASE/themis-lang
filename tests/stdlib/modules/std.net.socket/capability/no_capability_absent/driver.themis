@@ -1,0 +1,4 @@
+export version 1 fn fixture_check () -> Int effects network do
+  let r: Result <Int, Text> = net_bind("127.0.0.1", 0, 1)
+  ret match r { ok(_) -> 0, err(_) -> 1 }
+end

@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.socket/negative/invalid_address",
+  "module_id": "std.net.socket",
+  "kind": "negative",
+  "conformance_id": "STD-NET-02",
+  "phase": "build",
+  "description": "net_bind with the malformed address literal 999.999.999.999 and with port 70000 outside 0..65535 both return STD-E-NET-05 (invalid address or name, 1005).",
+  "source": {
+    "module_source": "std/net/socket.themis",
+    "driver": "tests/stdlib/modules/std.net.socket/negative/invalid_address/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2enet_x2esocket__fixture_x5fcheck",
+        "exercises": [
+          "net_bind"
+        ],
+        "arguments": [],
+        "expected_result": 1005,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-NET-05"
+  }
+}

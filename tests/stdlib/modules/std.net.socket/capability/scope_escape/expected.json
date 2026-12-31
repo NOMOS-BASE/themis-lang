@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.socket/capability/scope_escape",
+  "module_id": "std.net.socket",
+  "kind": "capability",
+  "conformance_id": "STD-NET-03",
+  "phase": "check",
+  "description": "A network capability that escapes the scope that granted it is rejected by themis-check with CAP-SCOPE-ESCAPE (lexical revocation).",
+  "source": {
+    "module_source": "std/net/socket.themis",
+    "driver": "tests/stdlib/modules/std.net.socket/capability/scope_escape/driver.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "CAP-SCOPE-ESCAPE",
+    "exit_status_nonzero": true
+  }
+}

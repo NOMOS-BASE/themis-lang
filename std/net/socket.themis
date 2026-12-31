@@ -1,0 +1,200 @@
+module net_socket id "std.net.socket" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.net.socket (THEMIS-STDLIB-001 section
+  // 11.1, WP-24 design note M1). Hybrid module: a granted `network` capability
+  // plus the nine socket host symbols of ABI 0.4.0 section 3.4 bound through
+  // std/host-bindings.json (module_id std.net.socket).
+  //
+  // Design choices of this module:
+  // - Capability requirement (section 11.2 MUST): every transport operation
+  //   takes an explicit `grant c: capability net_cap` parameter of class
+  //   `network`. `network` is an attenuable class (not one of the three
+  //   non-attenuable root-grant classes), so the module grant carries no audit
+  //   marker; `export version 1 capability net_cap network` plus `grant net_cap
+  //   at boundary main` emits the metadata entry_grants record {class
+  //   "network", boundary "main", audit false} and the host provisions the
+  //   default rights read|write|call = 7 (host-runtime lib.rs:241-243,285).
+  //   The grant parameter is host-provisioned at the boundary and is excluded
+  //   from caller-visible call arity.
+  // - Error model (section 11.2 MUST): every failure is an explicit
+  //   Result <T, Text> value carrying a section 11.3 code; no operation
+  //   panics. The host socket symbols return >= 0 on success and a negative
+  //   ordinal -NN on failure; net_error_code maps -1..-10 to
+  //   STD-E-NET-01..10. An ordinal outside that closed range (unreachable in
+  //   the current host) returns STD-E-NET-10 (closest listed code: the host
+  //   refusal/unsupported parameter code, section 1.3).
+  // - Closed parameter sets: `transport` is closed 1 TCP stream, 2 UDP
+  //   datagram; `backlog` is closed 1..128; `max_len` is closed 1..65536; the
+  //   host validates them and returns -10 (STD-E-NET-10) outside the set. The
+  //   module keeps the host's check order: capability -> argument validation
+  //   -> cancellation checkpoint (-4) -> timeout (`timeout_ms <= 0` means the
+  //   declared timeout is already expired, -3) -> operation (WP-24 Q9/Q10).
+  // - net_bind packs the bound ephemeral port and the socket handle into one
+  //   positive value `(bound_port << 32) | handle` (the closed 9-symbol ABI has
+  //   no local-port query symbol, WP-24 Q2). `net_bound_port` and
+  //   `net_bound_handle` unpack it with the predeclared `int_shr`/`int_and`
+  //   primitives; the driver or caller unpacks before listen/connect.
+  // - net_recv and net_udp_recv take the explicit allocator handle `heap: Int`
+  //   (0 = host default heap) and pass it straight to the host symbol, which
+  //   allocates and releases a bounded internal buffer through
+  //   themis_rt_alloc/themis_rt_free; the module acquires no ambient heap
+  //   (section 11.2 allocator MUST). Gap recorded: received bytes cannot be
+  //   observed in module code (no Bytes/Text construction from a host buffer,
+  //   Q7 precedent); recv returns the byte count only.
+  // - Known gap (STD-NET-03 read-only attenuated rights clause, Q6 ruling):
+  //   the host enforces the per-operation right mask (call 4, write 2, read 1,
+  //   close 0) with cap_ok and returns -10 on refusal, mapped to STD-E-NET-10;
+  //   the compiler has no static operation-rights rule and no LLVM lowering
+  //   for capability_derive, so a runtime read-only attenuation cannot be
+  //   executed from a fixture (recorded in FEATURE-MAP.md).
+  // - TLS clauses (STD-NET-01/STD-NET-04 certificate verification by default
+  //   and STD-E-NET-07) belong to std.net.tls and are recorded gaps (WP-24 Q3);
+  //   this module never fakes a handshake.
+  // - Intrinsics: the nine socket intrinsics are exported because the grant
+  //   parameter model admits a grant parameter only at an entry boundary; their
+  //   source bodies are never executed and the binder rewrites every
+  //   intra-module call site to the host call. rt_task_cancel_raw is a private
+  //   intrinsic bound for the cancelled_scope fixture recipe (design note
+  //   section 2.3); it has no capability and only reaches themis_rt_task_cancel.
+  // - Deferred: std.net.tls, std.net.dns, std.proto.*, std.http.*.
+
+  // Exported capability: the host provisions the root network grant from the
+  // metadata entry_grants record (ABI 0.3.5 grant model).
+  export version 1 capability net_cap network
+  grant net_cap at boundary main
+
+  // Bound intrinsics: host symbols themis_rt_net_* (ABI 0.4.0 section 3.4).
+  export version 1 fn rt_net_bind_raw (grant cap: capability net_cap, host: Text, port: Int, transport: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_listen_raw (grant cap: capability net_cap, listener: Int, backlog: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_accept_raw (grant cap: capability net_cap, listener: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_connect_raw (grant cap: capability net_cap, host: Text, port: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_send_raw (grant cap: capability net_cap, handle: Int, data: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_recv_raw (grant cap: capability net_cap, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_close_raw (grant cap: capability net_cap, handle: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_udp_send_raw (grant cap: capability net_cap, handle: Int, host: Text, port: Int, payload: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_udp_recv_raw (grant cap: capability net_cap, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+
+  // Private intrinsic bound to themis_rt_task_cancel (ABI 0.3.0 task runtime)
+  // for the cancellation fixture recipe; no capability, effect task_control.
+  fn rt_task_cancel_raw (scope_id: Int) -> Int effects task_control do
+    ret 0
+  end
+
+  // Maps a negative host status ordinal -1..-10 to the section 11.3 code; any
+  // other negative status returns the closest listed code STD-E-NET-10.
+  fn net_error_code (status: Int) -> Text effects none do
+    ret if status eq (0 sub 1) then "STD-E-NET-01" else if status eq (0 sub 2) then "STD-E-NET-02" else if status eq (0 sub 3) then "STD-E-NET-03" else if status eq (0 sub 4) then "STD-E-NET-04" else if status eq (0 sub 5) then "STD-E-NET-05" else if status eq (0 sub 6) then "STD-E-NET-06" else if status eq (0 sub 7) then "STD-E-NET-07" else if status eq (0 sub 8) then "STD-E-NET-08" else if status eq (0 sub 9) then "STD-E-NET-09" else "STD-E-NET-10"
+  end
+
+  // Unpacks the bound port from a net_bind packed value (port << 32 | handle).
+  export version 1 fn net_bound_port (packed: Int) -> Int effects none do
+    ret int_shr(packed, 32)
+  end
+
+  // Unpacks the socket handle from a net_bind packed value (port << 32 | handle).
+  export version 1 fn net_bound_handle (packed: Int) -> Int effects none do
+    ret int_and(packed, 4294967295)
+  end
+
+  // Binds a TCP (transport 1) or UDP (transport 2) socket to `host:port` and
+  // returns the packed `(bound_port << 32) | handle` positive value, or a
+  // section 11.3 error code: STD-E-NET-05 invalid address/port,
+  // STD-E-NET-02 bind failed (address in use or not local), STD-E-NET-10
+  // unsupported transport parameter or refused capability.
+  export version 1 fn net_bind (grant c: capability net_cap, host: Text, port: Int, transport: Int) -> Result <Int, Text> effects network do
+    let status: Int = rt_net_bind_raw(host, port, transport)
+    ret if status lt 0 then err(net_error_code(status)) else ok(status)
+  end
+
+  // Starts listening on a bound TCP socket handle with closed backlog 1..128.
+  // Returns ok(0) or STD-E-NET-03 timeout, STD-E-NET-04 cancelled,
+  // STD-E-NET-10 unsupported backlog or refused capability, STD-E-NET-01 bad
+  // handle.
+  export version 1 fn net_listen (grant c: capability net_cap, listener: Int, backlog: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+    let status: Int = rt_net_listen_raw(listener, backlog, timeout_ms, cancel_scope)
+    ret if status lt 0 then err(net_error_code(status)) else ok(status)
+  end
+
+  // Accepts one queued connection from a listening socket handle and returns
+  // the connection handle (> 0), or STD-E-NET-03 timeout, STD-E-NET-04
+  // cancelled, STD-E-NET-01 listen failed / bad handle, STD-E-NET-10 refused
+  // capability.
+  export version 1 fn net_accept (grant c: capability net_cap, listener: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+    let status: Int = rt_net_accept_raw(listener, timeout_ms, cancel_scope)
+    ret if status lt 0 then err(net_error_code(status)) else ok(status)
+  end
+
+  // Connects to `host:port` and returns the connected stream handle (> 0), or
+  // STD-E-NET-01 connection refused/unreachable, STD-E-NET-05 invalid
+  // address/port, STD-E-NET-03 timeout, STD-E-NET-04 cancelled, STD-E-NET-10
+  // refused capability.
+  export version 1 fn net_connect (grant c: capability net_cap, host: Text, port: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+    let status: Int = rt_net_connect_raw(host, port, timeout_ms, cancel_scope)
+    ret if status lt 0 then err(net_error_code(status)) else ok(status)
+  end
+
+  // Sends `data` on a live connection handle and returns the bytes written
+  // count, or STD-E-NET-01 closed/broken stream, STD-E-NET-03 timeout,
+  // STD-E-NET-04 cancelled, STD-E-NET-10 refused write right/capability.
+  export version 1 fn net_send (grant c: capability net_cap, handle: Int, data: Text, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+    let status: Int = rt_net_send_raw(handle, data, timeout_ms, cancel_scope)
+    ret if status lt 0 then err(net_error_code(status)) else ok(status)
+  end
+
+  // Reads up to `max_len` (closed 1..65536) bytes from a live connection
+  // handle into a host buffer allocated from the explicit allocator handle
+  // `heap` (0 = host default heap) and released before return. Returns the
+  // byte count (0 = orderly EOF); the bytes themselves are not observable in
+  // module code (Q7 gap). Failures: STD-E-NET-01 closed stream, STD-E-NET-03
+  // timeout, STD-E-NET-04 cancelled, STD-E-NET-10 bad max_len or refused read
+  // right/capability.
+  export version 1 fn net_recv (grant c: capability net_cap, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+    let status: Int = rt_net_recv_raw(handle, heap, max_len, timeout_ms, cancel_scope)
+    ret if status lt 0 then err(net_error_code(status)) else ok(status)
+  end
+
+  // Closes a connection, listener or UDP socket handle. Returns ok(unit) or
+  // STD-E-NET-01 unknown/already-closed handle, STD-E-NET-10 refused
+  // capability.
+  export version 1 fn net_close (grant c: capability net_cap, handle: Int) -> Result <Unit, Text> effects network do
+    let status: Int = rt_net_close_raw(handle)
+    ret if status lt 0 then err(net_error_code(status)) else ok(unit)
+  end
+
+  // Sends one UDP datagram `payload` from a bound UDP socket handle to
+  // `host:port` and returns the bytes sent count, or STD-E-NET-05 invalid
+  // address/port, STD-E-NET-03 timeout, STD-E-NET-04 cancelled, STD-E-NET-01
+  // bad/closed handle, STD-E-NET-10 refused write right/capability.
+  export version 1 fn net_udp_send (grant c: capability net_cap, handle: Int, host: Text, port: Int, payload: Text, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+    let status: Int = rt_net_udp_send_raw(handle, host, port, payload, timeout_ms, cancel_scope)
+    ret if status lt 0 then err(net_error_code(status)) else ok(status)
+  end
+
+  // Receives one UDP datagram on a bound UDP socket handle into a host buffer
+  // allocated from the explicit allocator handle `heap` (0 = host default
+  // heap); returns the datagram byte count only (sender address not exposed,
+  // Q7 gap). Failures: STD-E-NET-03 timeout, STD-E-NET-04 cancelled,
+  // STD-E-NET-01 bad/closed handle, STD-E-NET-10 bad max_len or refused read
+  // right/capability.
+  export version 1 fn net_udp_recv (grant c: capability net_cap, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+    let status: Int = rt_net_udp_recv_raw(handle, heap, max_len, timeout_ms, cancel_scope)
+    ret if status lt 0 then err(net_error_code(status)) else ok(status)
+  end
+end

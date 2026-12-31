@@ -1,0 +1,43 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network do
+  let rb: Result <Int, Text> = net_bind("127.0.0.1", 0, 1)
+  let packed: Int = match rb { ok(v) -> v, err(_) -> 0 }
+  let port: Int = net_bound_port(packed)
+  let listener: Int = net_bound_handle(packed)
+  let bind_ok: Bool = (port gt 0) and (listener gt 0)
+  let rl: Result <Int, Text> = net_listen(listener, 8, 1000, 0)
+  let listen_ok: Bool = match rl { ok(v) -> v eq 0, err(_) -> false }
+  let rc: Result <Int, Text> = net_connect("127.0.0.1", port, 1000, 0)
+  let client: Int = match rc { ok(v) -> v, err(_) -> 0 }
+  let connect_ok: Bool = client gt 0
+  let ra: Result <Int, Text> = net_accept(listener, 1000, 0)
+  let server: Int = match ra { ok(v) -> v, err(_) -> 0 }
+  let accept_ok: Bool = server gt 0
+  let rs: Result <Int, Text> = net_send(client, "ping", 1000, 0)
+  let send_ok: Bool = match rs { ok(v) -> v eq 4, err(_) -> false }
+  let rr: Result <Int, Text> = net_recv(server, 0, 8, 1000, 0)
+  let recv_ok: Bool = match rr { ok(v) -> v eq 4, err(_) -> false }
+  let rsp: Result <Int, Text> = net_send(server, "pong", 1000, 0)
+  let send_back_ok: Bool = match rsp { ok(v) -> v eq 4, err(_) -> false }
+  let rcr: Result <Int, Text> = net_recv(client, 0, 8, 1000, 0)
+  let recv_back_ok: Bool = match rcr { ok(v) -> v eq 4, err(_) -> false }
+  let cserver: Result <Unit, Text> = net_close(server)
+  let close_server_ok: Bool = match cserver { ok(_) -> true, err(_) -> false }
+  let cclient: Result <Unit, Text> = net_close(client)
+  let close_client_ok: Bool = match cclient { ok(_) -> true, err(_) -> false }
+  let clistener: Result <Unit, Text> = net_close(listener)
+  let close_listener_ok: Bool = match clistener { ok(_) -> true, err(_) -> false }
+  let tcp_ok: Bool = bind_ok and listen_ok and connect_ok and accept_ok and send_ok and recv_ok and send_back_ok and recv_back_ok and close_server_ok and close_client_ok and close_listener_ok
+  let rub: Result <Int, Text> = net_bind("127.0.0.1", 0, 2)
+  let upacked: Int = match rub { ok(v) -> v, err(_) -> 0 }
+  let uport: Int = net_bound_port(upacked)
+  let udp: Int = net_bound_handle(upacked)
+  let udp_bind_ok: Bool = (uport gt 0) and (udp gt 0)
+  let rus: Result <Int, Text> = net_udp_send(udp, "127.0.0.1", uport, "pong", 1000, 0)
+  let udp_send_ok: Bool = match rus { ok(v) -> v eq 4, err(_) -> false }
+  let rur: Result <Int, Text> = net_udp_recv(udp, 0, 8, 1000, 0)
+  let udp_recv_ok: Bool = match rur { ok(v) -> v eq 4, err(_) -> false }
+  let uc: Result <Unit, Text> = net_close(udp)
+  let udp_close_ok: Bool = match uc { ok(_) -> true, err(_) -> false }
+  let udp_ok: Bool = udp_bind_ok and udp_send_ok and udp_recv_ok and udp_close_ok
+  ret if tcp_ok and udp_ok then 0 else 1
+end

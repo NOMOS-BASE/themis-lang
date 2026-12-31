@@ -2,10 +2,10 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `aa5bd1aaa962d53f53f505d3646094c200d78f43`.
+- Repository HEAD at the recorded run: `b8e2259e6ff03fb82e9c5ae9f0a2a5352417af0d`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
-- ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 36 host runtime symbols (parsed at run time).
-- Date: 2026-12-31 (Asia/Ho_Chi_Minh).
+- ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 47 host runtime symbols (parsed at run time).
+- Date: 2027-01-01 (Asia/Ho_Chi_Minh).
 
 ## Replay
 
@@ -20,11 +20,11 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.5
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 150, passed 150, failed 0, not implemented 0
-- Modules: 27, missing coverage: 11
+- Fixtures: total 167, passed 167, failed 0, not implemented 0
+- Modules: 27, missing coverage: 10
 - Error codes parsed: 80
-- Conformance IDs: 53, missing fixture rows: 21
-- ABI host runtime symbols: 36
+- Conformance IDs: 53, missing fixture rows: 16
+- ABI host runtime symbols: 47
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
 ### Per-module fixture counts
@@ -47,7 +47,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.os.system` | 1 | 2 | 0 | 0 | 5 |
 | `std.crypto.digest` | 1 | 4 | 0 | 0 | 5 |
 | `std.crypto.random` | 1 | 2 | 1 | 0 | 5 |
-| `std.net.socket` | 0 | 0 | 0 | 0 | 0 |
+| `std.net.socket` | 2 | 7 | 3 | 0 | 5 |
 | `std.net.tls` | 0 | 0 | 0 | 0 | 0 |
 | `std.net.dns` | 0 | 0 | 0 | 0 | 0 |
 | `std.proto.http` | 0 | 0 | 0 | 0 | 0 |
@@ -213,12 +213,28 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.crypto.random/reloadable/load_03` | pass | load | 0 | ok |
 | `std.crypto.random/reloadable/load_04` | pass | load | 0 | ok |
 | `std.crypto.random/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.net.socket/positive/tcp_udp_loopback` | pass | call | 0 | ok |
+| `std.net.socket/positive/timeouts_cancel_check` | pass | call | 0 | ok |
+| `std.net.socket/negative/bind_in_use` | pass | call | 0 | ok |
+| `std.net.socket/negative/cancelled_scope` | pass | call | 0 | ok |
+| `std.net.socket/negative/connect_refused` | pass | call | 0 | ok |
+| `std.net.socket/negative/invalid_address` | pass | call | 0 | ok |
+| `std.net.socket/negative/must_timeout_cancel` | pass | call | 0 | ok |
+| `std.net.socket/negative/timeout_zero` | pass | call | 0 | ok |
+| `std.net.socket/negative/unsupported_param` | pass | call | 0 | ok |
+| `std.net.socket/capability/attenuation_widen` | pass | check | 0 | ok |
+| `std.net.socket/capability/no_capability_absent` | pass | check | 0 | ok |
+| `std.net.socket/capability/scope_escape` | pass | check | 0 | ok |
+| `std.net.socket/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.net.socket/reloadable/load_02` | pass | load | 0 | ok |
+| `std.net.socket/reloadable/load_03` | pass | load | 0 | ok |
+| `std.net.socket/reloadable/load_04` | pass | load | 0 | ok |
+| `std.net.socket/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
-- `std.net.socket`
 - `std.net.tls`
 - `std.net.dns`
 - `std.proto.http`
@@ -232,11 +248,6 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 ### Conformance IDs without a fixture row
 
-- `STD-NET-01`
-- `STD-NET-02`
-- `STD-NET-03`
-- `STD-NET-04`
-- `STD-NET-05`
 - `STD-PRO-01`
 - `STD-PRO-02`
 - `STD-PRO-03`
