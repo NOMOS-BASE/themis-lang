@@ -20,6 +20,22 @@ pub fn validate_mutation_payload(
         return errors;
     };
 
+    if let Some(items) = obj.get("scope_targets").and_then(Value::as_array) {
+        for entry in items {
+            if let Some(entry) = entry.as_str() {
+                if entry.to_ascii_lowercase().contains("application_code") {
+                    push(
+                        "EVP-VR-13",
+                        format!(
+                            "mutation scope_targets entry '{}' names application_code; V1 gates reject application_code scope",
+                            entry
+                        ),
+                    );
+                }
+            }
+        }
+    }
+
     let generated = obj.get("mutants_generated").and_then(Value::as_i64);
     let killed = obj.get("mutants_killed").and_then(Value::as_i64);
     let survived = obj.get("mutants_survived").and_then(Value::as_i64);

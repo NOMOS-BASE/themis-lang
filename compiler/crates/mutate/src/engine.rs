@@ -890,6 +890,7 @@ impl CampaignReport {
         if root.get("duration_ms").and_then(Value::as_i64).is_none() {
             errors.push("report requires duration_ms".to_string());
         }
+        check_scope_targets(root.get("scope_targets"), &mut errors);
         let Some(classes) = root.get("classes").and_then(Value::as_array) else {
             errors.push("report requires a classes array".to_string());
             return errors;
@@ -907,6 +908,7 @@ impl CampaignReport {
                 .and_then(Value::as_str)
                 .unwrap_or("?");
             seen.push(target.to_string());
+            check_scope_targets(class.get("scope_targets"), &mut errors);
             if needed_qty(class) {
                 let errs = validate_mutation_payload(class, Some(target), None);
                 for e in errs {
@@ -937,6 +939,21 @@ impl CampaignReport {
             errors.push("V1 report must not name application_code in scope".to_string());
         }
         errors
+    }
+}
+
+fn check_scope_targets(scope_targets: Option<&Value>, errors: &mut Vec<String>) {
+    if let Some(items) = scope_targets.and_then(Value::as_array) {
+        for entry in items {
+            if let Some(entry) = entry.as_str() {
+                if entry.to_ascii_lowercase().contains("application_code") {
+                    errors.push(format!(
+                        "V1 report scope_targets must not name application_code: {}",
+                        entry
+                    ));
+                }
+            }
+        }
     }
 }
 

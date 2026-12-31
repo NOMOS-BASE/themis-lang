@@ -33,7 +33,7 @@ fn sample_class(command: &str, _file: &str, mutants: Vec<MutantSpec>) -> TargetC
     let _ = _file;
     TargetClass {
         target_class: "verifier_rules".to_string(),
-        domain: "verify".to_string(),
+        domain: "trans".to_string(),
         assurance_profile: "development".to_string(),
         test_corpus_id: "corpus_test_v1".to_string(),
         test_run_id: "evd_test_unit".to_string(),
@@ -470,6 +470,88 @@ fn totals_and_report_flags_wrong_killed_count_from_hand_built_class() {
         .insert("mutants_killed".to_string(), Value::Int(5));
     let errors = CampaignReport::validate_json_value(&value);
     assert!(errors.iter().any(|e| e.contains("do not add up")));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+fn standard_three_class_report(dir: &Path) -> CampaignReport {
+    let names = [
+        "verifier_rules",
+        "tctl_validator_rules",
+        "claim_mapping_rules",
+    ];
+    let scope_targets = [
+        "themis-verify:ruleset:v2",
+        "themis-translate:validate:tctl:v1",
+        "themis-translate:claim-mapping:v1",
+    ];
+    let mut classes = Vec::new();
+    for (index, name) in names.iter().enumerate() {
+        let mut mutants = Vec::new();
+        for i in 0..10 {
+            mutants.push(spec(
+                &format!("std_{}_{}", index, i),
+                &format!("TOKEN_{}_{}", index, i),
+                &format!("MUT_{}_{}", index, i),
+            ));
+        }
+        let content: String = (0..10)
+            .map(|i| format!("TOKEN_{}_{}\n", index, i))
+            .collect();
+        let file = format!("std_rule_{}.txt", index);
+        fs::write(dir.join(&file), &content).unwrap();
+        for mutant in mutants.iter_mut() {
+            mutant.file = file.clone();
+        }
+        let mut class = sample_class(&format!("grep -q TOKEN_{} {}", index, file), &file, mutants);
+        class.target_class = name.to_string();
+        class.test_corpus_id = format!("corpus_{}_v1", name);
+        class.test_run_id = format!("evd_test_{}", name);
+        class.scope_target = scope_targets[index].to_string();
+        classes.push(class);
+    }
+    run_classes(dir, &classes, &sample_operator_set(), TRIAGE_RULE, SEED).unwrap()
+}
+
+#[test]
+fn v1_report_standard_scope_targets_validates_clean() {
+    let dir = scratch_dir("standard_scope_valid");
+    let report = standard_three_class_report(&dir);
+    let value = report.to_value().unwrap();
+    let errors = CampaignReport::validate_json_value(&value);
+    assert!(errors.is_empty(), "unexpected errors: {:?}", errors);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn v1_report_rejects_application_code_in_scope_targets() {
+    let dir = scratch_dir("application_code_scope_targets");
+    let report = standard_three_class_report(&dir);
+    let mut value = report.to_value().unwrap();
+    {
+        let root = value.as_object_mut().unwrap();
+        root.get_mut("scope_targets")
+            .unwrap()
+            .as_array_mut()
+            .unwrap()
+            .push(Value::String("application_code".to_string()));
+        let class0 = &mut root.get_mut("classes").unwrap().as_array_mut().unwrap()[0];
+        class0
+            .get_mut("scope_targets")
+            .unwrap()
+            .as_array_mut()
+            .unwrap()
+            .push(Value::String("Application_Code".to_string()));
+    }
+    let errors = CampaignReport::validate_json_value(&value);
+    let scope_errors: Vec<&String> = errors
+        .iter()
+        .filter(|e| e.contains("scope_targets") && e.contains("application_code"))
+        .collect();
+    assert!(
+        scope_errors.len() >= 2,
+        "expected root and class scope_targets errors, got {:?}",
+        errors
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 

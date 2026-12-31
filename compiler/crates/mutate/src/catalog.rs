@@ -90,7 +90,7 @@ const TRANSLATOR_CMD: &str = "cd compiler && cargo build -q -p themis-translator
 pub fn verifier_class() -> TargetClass {
     TargetClass {
         target_class: "verifier_rules".to_string(),
-        domain: "verify".to_string(),
+        domain: "trans".to_string(),
         assurance_profile: "development".to_string(),
         test_corpus_id: "corpus_e14_verifier_rules_v1".to_string(),
         test_run_id: "evd_test_e14_verify".to_string(),

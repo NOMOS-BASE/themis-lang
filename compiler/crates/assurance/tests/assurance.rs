@@ -586,6 +586,25 @@ fn mutation_d15_rules_and_report() {
 }
 
 #[test]
+fn mutation_payload_scope_targets_rejects_application_code() {
+    let pkg = seed();
+    let payload = find_rec(&pkg, "evidence", "evidence_id", "evd_mut_0005")
+        .get("mutation")
+        .unwrap()
+        .clone();
+    assert!(validate_mutation_payload(&payload, Some("evd_mut_0005"), None).is_empty());
+    let mut bad = payload.clone();
+    *bad.get_mut("scope_targets").unwrap() =
+        Value::Array(vec![Value::String("application_code".to_string())]);
+    let errors = validate_mutation_payload(&bad, Some("evd_mut_0005"), None);
+    assert!(errors.iter().any(|e| {
+        e.code == "EVP-VR-13"
+            && e.message.contains("scope_targets")
+            && e.message.contains("application_code")
+    }));
+}
+
+#[test]
 fn duplicate_and_unsorted_claim_ids() {
     let mut duplicate = seed();
     let clone = find_rec(&duplicate, "claims", "claim_id", "clm_type_0002").clone();
@@ -1168,4 +1187,20 @@ fn cli_mutation_report_aggregates_records() {
     let codes = error_codes_from_stdout(&output.stdout);
     assert!(codes.iter().any(|c| c == "EVP-VR-13"));
     let _ = fs::remove_file(&bad_path);
+
+    let mut bad_scope = evidence.clone();
+    *bad_scope
+        .get_mut("mutation")
+        .unwrap()
+        .get_mut("scope_targets")
+        .unwrap() = Value::Array(vec![Value::String("application_code".to_string())]);
+    let scope_path = temp_file("mutation_scope_bad", &canonical_json(&bad_scope));
+    let output = Command::new(env!("CARGO_BIN_EXE_themis-assurance"))
+        .args(["mutation-report", &scope_path])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let codes = error_codes_from_stdout(&output.stdout);
+    assert!(codes.iter().any(|c| c == "EVP-VR-13"));
+    let _ = fs::remove_file(&scope_path);
 }
