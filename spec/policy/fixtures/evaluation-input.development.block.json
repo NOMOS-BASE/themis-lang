@@ -1,0 +1,2391 @@
+{
+  "assurance_profile": "development",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "capability_grants": [],
+  "created_at": "2026-12-31T12:05:00Z",
+  "dependency_advisories": [],
+  "deployment_record": null,
+  "evaluated_artifact_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "9c0255e05a377f369a8d8e3c94fbb9fc967e65ef23ae6ac1d66f70545a6f72f9",
+    "hash_algorithm": "sha-256"
+  },
+  "evidence_package": {
+    "assumptions": [
+      {
+        "acceptance_state": "accepted",
+        "assumption_id": "asm_signing_key_policy_01",
+        "canonicalization_version": "jcs-rfc8785-1",
+        "dependent_claim_ids": [],
+        "expiry": null,
+        "owner": "maintainer",
+        "provenance": {
+          "locator": "policy.signature_policy",
+          "source": "THEMIS-POLICY-001 policy record signing key declaration"
+        },
+        "rationale": "The verification key of the policy signing role is recorded as an assumption record under Assurance section 12 (D-08).",
+        "record_kind": "themis.assumption_record.v1",
+        "review_trigger": "revisit on signing key rotation or policy reissue",
+        "schema_version": "1.0",
+        "scope": "Policy-role verification key key-policy-0001 of the promotion policy"
+      },
+      {
+        "acceptance_state": "accepted",
+        "assumption_id": "asm_signing_key_decision_01",
+        "canonicalization_version": "jcs-rfc8785-1",
+        "dependent_claim_ids": [],
+        "expiry": null,
+        "owner": "maintainer",
+        "provenance": {
+          "locator": "policy.signature_policy",
+          "source": "THEMIS-POLICY-001 policy record signing key declaration"
+        },
+        "rationale": "The verification key of the decision-record signing role is recorded as an assumption record under Assurance section 12 (D-08).",
+        "record_kind": "themis.assumption_record.v1",
+        "review_trigger": "revisit on signing key rotation or policy reissue",
+        "schema_version": "1.0",
+        "scope": "Decision-record-role verification key key-decision-0001 of the promotion decision store"
+      }
+    ],
+    "assurance_profile": "development",
+    "canonicalization_version": "jcs-rfc8785-1",
+    "claims": [
+      {
+        "assumption_ids": [],
+        "assurance_profile": "development",
+        "claim_id": "clm_struct_0001",
+        "claim_kind": "checked_static",
+        "created_at": "2026-12-31T10:00:00Z",
+        "derived_from": [
+          {
+            "id": "evd_struct_0001",
+            "kind": "evidence"
+          }
+        ],
+        "domain": "struct",
+        "evidence_ids": [
+          "evd_struct_0001"
+        ],
+        "evidence_refs": [
+          {
+            "evidence_id": "evd_struct_0001",
+            "output_digest": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "334de9e3334c3cb4580f045cac91caf4015224dc6518b582cc7fba4235f451e1",
+              "hash_algorithm": "sha-256"
+            }
+          }
+        ],
+        "exclusions": [],
+        "failed_obligation_ids": [],
+        "invalidation_triggers": [
+          "source_revision_change",
+          "tir_hash_change",
+          "verifier_version_change",
+          "ruleset_change",
+          "evidence_invalidated",
+          "assumption_withdrawn"
+        ],
+        "owner": "assurance-team",
+        "policy_version": "1.0.0",
+        "producer_id": "producer.typeck",
+        "producer_version": "0.1.0",
+        "proposition": "The struct obligation holds for the module under claim.",
+        "record_kind": "themis.claim.v1",
+        "registry_version": null,
+        "required_status": "checked_static",
+        "rule_id": null,
+        "runtime_check_ids": [],
+        "scope": {
+          "note": "Declared subject of the struct domain claim.",
+          "paths": [
+            "modules/struct.tm"
+          ],
+          "subject_ids": [
+            "sym_struct_0001"
+          ]
+        },
+        "source_revision": "rev-pol-demo-0001",
+        "status": "checked_static",
+        "status_basis": {
+          "analysis_id": "themis-typeck",
+          "analysis_version": "0.1.0",
+          "basis_kind": "static_analysis",
+          "conservativeness": true,
+          "ruleset_version": "rules-static-0.1",
+          "scope": {
+            "note": "Declared subject of the struct domain claim.",
+            "paths": [
+              "modules/struct.tm"
+            ],
+            "subject_ids": [
+              "sym_struct_0001"
+            ]
+          }
+        },
+        "subject": {
+          "component": "themis-typeck",
+          "module": "mod_struct",
+          "obligation": "VR-STRUCT"
+        },
+        "subject_id": "sym_struct_0001",
+        "target_profile": "aarch64-macos",
+        "test_run_ids": [],
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        },
+        "tir_schema_version": "0.0.8",
+        "validity_conditions": [
+          {
+            "kind": "source_revision",
+            "ref": null,
+            "state": null,
+            "value": "rev-pol-demo-0001"
+          },
+          {
+            "kind": "target_profile",
+            "ref": null,
+            "state": null,
+            "value": "aarch64-macos"
+          }
+        ]
+      },
+      {
+        "assumption_ids": [],
+        "assurance_profile": "development",
+        "claim_id": "clm_type_0001",
+        "claim_kind": "checked_static",
+        "created_at": "2026-12-31T10:00:00Z",
+        "derived_from": [
+          {
+            "id": "evd_type_0001",
+            "kind": "evidence"
+          }
+        ],
+        "domain": "type",
+        "evidence_ids": [
+          "evd_type_0001"
+        ],
+        "evidence_refs": [
+          {
+            "evidence_id": "evd_type_0001",
+            "output_digest": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "1655e7c8e68311bfaa92b88d076f788671df17b7e7aa5f431337db0ccf1186fa",
+              "hash_algorithm": "sha-256"
+            }
+          }
+        ],
+        "exclusions": [],
+        "failed_obligation_ids": [],
+        "invalidation_triggers": [
+          "source_revision_change",
+          "tir_hash_change",
+          "verifier_version_change",
+          "ruleset_change",
+          "evidence_invalidated",
+          "assumption_withdrawn"
+        ],
+        "owner": "assurance-team",
+        "policy_version": "1.0.0",
+        "producer_id": "producer.typeck",
+        "producer_version": "0.1.0",
+        "proposition": "The type obligation holds for the module under claim.",
+        "record_kind": "themis.claim.v1",
+        "registry_version": null,
+        "required_status": "checked_static",
+        "rule_id": null,
+        "runtime_check_ids": [],
+        "scope": {
+          "note": "Declared subject of the type domain claim.",
+          "paths": [
+            "modules/type.tm"
+          ],
+          "subject_ids": [
+            "sym_type_0001"
+          ]
+        },
+        "source_revision": "rev-pol-demo-0001",
+        "status": "checked_static",
+        "status_basis": {
+          "analysis_id": "themis-typeck",
+          "analysis_version": "0.1.0",
+          "basis_kind": "static_analysis",
+          "conservativeness": true,
+          "ruleset_version": "rules-static-0.1",
+          "scope": {
+            "note": "Declared subject of the type domain claim.",
+            "paths": [
+              "modules/type.tm"
+            ],
+            "subject_ids": [
+              "sym_type_0001"
+            ]
+          }
+        },
+        "subject": {
+          "component": "themis-typeck",
+          "module": "mod_type",
+          "obligation": "VR-OWN"
+        },
+        "subject_id": "sym_type_0001",
+        "target_profile": "aarch64-macos",
+        "test_run_ids": [],
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        },
+        "tir_schema_version": "0.0.8",
+        "validity_conditions": [
+          {
+            "kind": "source_revision",
+            "ref": null,
+            "state": null,
+            "value": "rev-pol-demo-0001"
+          },
+          {
+            "kind": "target_profile",
+            "ref": null,
+            "state": null,
+            "value": "aarch64-macos"
+          }
+        ]
+      },
+      {
+        "assumption_ids": [],
+        "assurance_profile": "development",
+        "claim_id": "clm_mem_0001",
+        "claim_kind": "checked_static",
+        "created_at": "2026-12-31T10:00:00Z",
+        "derived_from": [
+          {
+            "id": "evd_mem_0001",
+            "kind": "evidence"
+          }
+        ],
+        "domain": "mem",
+        "evidence_ids": [
+          "evd_mem_0001"
+        ],
+        "evidence_refs": [
+          {
+            "evidence_id": "evd_mem_0001",
+            "output_digest": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "f2e9226d0a7fcbab34f5ac93199330d28b56932ce03d5e165c1e543adb6b5bba",
+              "hash_algorithm": "sha-256"
+            }
+          }
+        ],
+        "exclusions": [],
+        "failed_obligation_ids": [],
+        "invalidation_triggers": [
+          "source_revision_change",
+          "tir_hash_change",
+          "verifier_version_change",
+          "ruleset_change",
+          "evidence_invalidated",
+          "assumption_withdrawn"
+        ],
+        "owner": "assurance-team",
+        "policy_version": "1.0.0",
+        "producer_id": "producer.typeck",
+        "producer_version": "0.1.0",
+        "proposition": "The mem obligation holds for the module under claim.",
+        "record_kind": "themis.claim.v1",
+        "registry_version": null,
+        "required_status": "checked_static",
+        "rule_id": null,
+        "runtime_check_ids": [],
+        "scope": {
+          "note": "Declared subject of the mem domain claim.",
+          "paths": [
+            "modules/mem.tm"
+          ],
+          "subject_ids": [
+            "sym_mem_0001"
+          ]
+        },
+        "source_revision": "rev-pol-demo-0001",
+        "status": "checked_static",
+        "status_basis": {
+          "analysis_id": "themis-typeck",
+          "analysis_version": "0.1.0",
+          "basis_kind": "static_analysis",
+          "conservativeness": true,
+          "ruleset_version": "rules-static-0.1",
+          "scope": {
+            "note": "Declared subject of the mem domain claim.",
+            "paths": [
+              "modules/mem.tm"
+            ],
+            "subject_ids": [
+              "sym_mem_0001"
+            ]
+          }
+        },
+        "subject": {
+          "component": "themis-typeck",
+          "module": "mod_mem",
+          "obligation": "VR-LIFE"
+        },
+        "subject_id": "sym_mem_0001",
+        "target_profile": "aarch64-macos",
+        "test_run_ids": [],
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        },
+        "tir_schema_version": "0.0.8",
+        "validity_conditions": [
+          {
+            "kind": "source_revision",
+            "ref": null,
+            "state": null,
+            "value": "rev-pol-demo-0001"
+          },
+          {
+            "kind": "target_profile",
+            "ref": null,
+            "state": null,
+            "value": "aarch64-macos"
+          }
+        ]
+      },
+      {
+        "assumption_ids": [],
+        "assurance_profile": "development",
+        "claim_id": "clm_life_0001",
+        "claim_kind": "checked_static",
+        "created_at": "2026-12-31T10:00:00Z",
+        "derived_from": [
+          {
+            "id": "evd_life_0001",
+            "kind": "evidence"
+          }
+        ],
+        "domain": "life",
+        "evidence_ids": [
+          "evd_life_0001"
+        ],
+        "evidence_refs": [
+          {
+            "evidence_id": "evd_life_0001",
+            "output_digest": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "99721eac5d73bd264cd74eb1318cb892dc33a462d311f0092c64e0f21fab9b50",
+              "hash_algorithm": "sha-256"
+            }
+          }
+        ],
+        "exclusions": [],
+        "failed_obligation_ids": [],
+        "invalidation_triggers": [
+          "source_revision_change",
+          "tir_hash_change",
+          "verifier_version_change",
+          "ruleset_change",
+          "evidence_invalidated",
+          "assumption_withdrawn"
+        ],
+        "owner": "assurance-team",
+        "policy_version": "1.0.0",
+        "producer_id": "producer.typeck",
+        "producer_version": "0.1.0",
+        "proposition": "The life obligation holds for the module under claim.",
+        "record_kind": "themis.claim.v1",
+        "registry_version": null,
+        "required_status": "checked_static",
+        "rule_id": null,
+        "runtime_check_ids": [],
+        "scope": {
+          "note": "Declared subject of the life domain claim.",
+          "paths": [
+            "modules/life.tm"
+          ],
+          "subject_ids": [
+            "sym_life_0001"
+          ]
+        },
+        "source_revision": "rev-pol-demo-0001",
+        "status": "checked_static",
+        "status_basis": {
+          "analysis_id": "themis-typeck",
+          "analysis_version": "0.1.0",
+          "basis_kind": "static_analysis",
+          "conservativeness": true,
+          "ruleset_version": "rules-static-0.1",
+          "scope": {
+            "note": "Declared subject of the life domain claim.",
+            "paths": [
+              "modules/life.tm"
+            ],
+            "subject_ids": [
+              "sym_life_0001"
+            ]
+          }
+        },
+        "subject": {
+          "component": "themis-typeck",
+          "module": "mod_life",
+          "obligation": "VR-EFF"
+        },
+        "subject_id": "sym_life_0001",
+        "target_profile": "aarch64-macos",
+        "test_run_ids": [],
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        },
+        "tir_schema_version": "0.0.8",
+        "validity_conditions": [
+          {
+            "kind": "source_revision",
+            "ref": null,
+            "state": null,
+            "value": "rev-pol-demo-0001"
+          },
+          {
+            "kind": "target_profile",
+            "ref": null,
+            "state": null,
+            "value": "aarch64-macos"
+          }
+        ]
+      },
+      {
+        "assumption_ids": [],
+        "assurance_profile": "development",
+        "claim_id": "clm_res_0001",
+        "claim_kind": "checked_static",
+        "created_at": "2026-12-31T10:00:00Z",
+        "derived_from": [
+          {
+            "id": "evd_res_0001",
+            "kind": "evidence"
+          }
+        ],
+        "domain": "res",
+        "evidence_ids": [
+          "evd_res_0001"
+        ],
+        "evidence_refs": [
+          {
+            "evidence_id": "evd_res_0001",
+            "output_digest": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "361066831dc4db1cac8fcd38d3bae68e1aaa1dc6cd176ee9444fdc4f4d355a8b",
+              "hash_algorithm": "sha-256"
+            }
+          }
+        ],
+        "exclusions": [],
+        "failed_obligation_ids": [],
+        "invalidation_triggers": [
+          "source_revision_change",
+          "tir_hash_change",
+          "verifier_version_change",
+          "ruleset_change",
+          "evidence_invalidated",
+          "assumption_withdrawn"
+        ],
+        "owner": "assurance-team",
+        "policy_version": "1.0.0",
+        "producer_id": "producer.typeck",
+        "producer_version": "0.1.0",
+        "proposition": "The res obligation holds for the module under claim.",
+        "record_kind": "themis.claim.v1",
+        "registry_version": null,
+        "required_status": "checked_static",
+        "rule_id": null,
+        "runtime_check_ids": [],
+        "scope": {
+          "note": "Declared subject of the res domain claim.",
+          "paths": [
+            "modules/res.tm"
+          ],
+          "subject_ids": [
+            "sym_res_0001"
+          ]
+        },
+        "source_revision": "rev-pol-demo-0001",
+        "status": "checked_static",
+        "status_basis": {
+          "analysis_id": "themis-typeck",
+          "analysis_version": "0.1.0",
+          "basis_kind": "static_analysis",
+          "conservativeness": true,
+          "ruleset_version": "rules-static-0.1",
+          "scope": {
+            "note": "Declared subject of the res domain claim.",
+            "paths": [
+              "modules/res.tm"
+            ],
+            "subject_ids": [
+              "sym_res_0001"
+            ]
+          }
+        },
+        "subject": {
+          "component": "themis-typeck",
+          "module": "mod_res",
+          "obligation": "VR-CAP"
+        },
+        "subject_id": "sym_res_0001",
+        "target_profile": "aarch64-macos",
+        "test_run_ids": [],
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        },
+        "tir_schema_version": "0.0.8",
+        "validity_conditions": [
+          {
+            "kind": "source_revision",
+            "ref": null,
+            "state": null,
+            "value": "rev-pol-demo-0001"
+          },
+          {
+            "kind": "target_profile",
+            "ref": null,
+            "state": null,
+            "value": "aarch64-macos"
+          }
+        ]
+      },
+      {
+        "assumption_ids": [],
+        "assurance_profile": "development",
+        "claim_id": "clm_eff_0001",
+        "claim_kind": "checked_static",
+        "created_at": "2026-12-31T10:00:00Z",
+        "derived_from": [
+          {
+            "id": "evd_eff_0001",
+            "kind": "evidence"
+          }
+        ],
+        "domain": "eff",
+        "evidence_ids": [
+          "evd_eff_0001"
+        ],
+        "evidence_refs": [
+          {
+            "evidence_id": "evd_eff_0001",
+            "output_digest": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "6636cb7ba38cd21094a6ba565c8621d36a73dc73521bcde6d003563bb60f6772",
+              "hash_algorithm": "sha-256"
+            }
+          }
+        ],
+        "exclusions": [],
+        "failed_obligation_ids": [],
+        "invalidation_triggers": [
+          "source_revision_change",
+          "tir_hash_change",
+          "verifier_version_change",
+          "ruleset_change",
+          "evidence_invalidated",
+          "assumption_withdrawn"
+        ],
+        "owner": "assurance-team",
+        "policy_version": "1.0.0",
+        "producer_id": "producer.typeck",
+        "producer_version": "0.1.0",
+        "proposition": "The eff obligation holds for the module under claim.",
+        "record_kind": "themis.claim.v1",
+        "registry_version": null,
+        "required_status": "checked_static",
+        "rule_id": null,
+        "runtime_check_ids": [],
+        "scope": {
+          "note": "Declared subject of the eff domain claim.",
+          "paths": [
+            "modules/eff.tm"
+          ],
+          "subject_ids": [
+            "sym_eff_0001"
+          ]
+        },
+        "source_revision": "rev-pol-demo-0001",
+        "status": "checked_static",
+        "status_basis": {
+          "analysis_id": "themis-typeck",
+          "analysis_version": "0.1.0",
+          "basis_kind": "static_analysis",
+          "conservativeness": true,
+          "ruleset_version": "rules-static-0.1",
+          "scope": {
+            "note": "Declared subject of the eff domain claim.",
+            "paths": [
+              "modules/eff.tm"
+            ],
+            "subject_ids": [
+              "sym_eff_0001"
+            ]
+          }
+        },
+        "subject": {
+          "component": "themis-typeck",
+          "module": "mod_eff",
+          "obligation": "VR-EXH"
+        },
+        "subject_id": "sym_eff_0001",
+        "target_profile": "aarch64-macos",
+        "test_run_ids": [],
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        },
+        "tir_schema_version": "0.0.8",
+        "validity_conditions": [
+          {
+            "kind": "source_revision",
+            "ref": null,
+            "state": null,
+            "value": "rev-pol-demo-0001"
+          },
+          {
+            "kind": "target_profile",
+            "ref": null,
+            "state": null,
+            "value": "aarch64-macos"
+          }
+        ]
+      },
+      {
+        "assumption_ids": [],
+        "assurance_profile": "development",
+        "claim_id": "clm_cap_0001",
+        "claim_kind": "checked_static",
+        "created_at": "2026-12-31T10:00:00Z",
+        "derived_from": [
+          {
+            "id": "evd_cap_0001",
+            "kind": "evidence"
+          }
+        ],
+        "domain": "cap",
+        "evidence_ids": [
+          "evd_cap_0001"
+        ],
+        "evidence_refs": [
+          {
+            "evidence_id": "evd_cap_0001",
+            "output_digest": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "1d62c383a9c5feb4e5dbb72ab46637dc155ae988a8309a3b8bdfafe1960d0459",
+              "hash_algorithm": "sha-256"
+            }
+          }
+        ],
+        "exclusions": [],
+        "failed_obligation_ids": [],
+        "invalidation_triggers": [
+          "source_revision_change",
+          "tir_hash_change",
+          "verifier_version_change",
+          "ruleset_change",
+          "evidence_invalidated",
+          "assumption_withdrawn"
+        ],
+        "owner": "assurance-team",
+        "policy_version": "1.0.0",
+        "producer_id": "producer.typeck",
+        "producer_version": "0.1.0",
+        "proposition": "The cap obligation holds for the module under claim.",
+        "record_kind": "themis.claim.v1",
+        "registry_version": null,
+        "required_status": "checked_static",
+        "rule_id": null,
+        "runtime_check_ids": [],
+        "scope": {
+          "note": "Declared subject of the cap domain claim.",
+          "paths": [
+            "modules/cap.tm"
+          ],
+          "subject_ids": [
+            "sym_cap_0001"
+          ]
+        },
+        "source_revision": "rev-pol-demo-0001",
+        "status": "checked_static",
+        "status_basis": {
+          "analysis_id": "themis-typeck",
+          "analysis_version": "0.1.0",
+          "basis_kind": "static_analysis",
+          "conservativeness": true,
+          "ruleset_version": "rules-static-0.1",
+          "scope": {
+            "note": "Declared subject of the cap domain claim.",
+            "paths": [
+              "modules/cap.tm"
+            ],
+            "subject_ids": [
+              "sym_cap_0001"
+            ]
+          }
+        },
+        "subject": {
+          "component": "themis-typeck",
+          "module": "mod_cap",
+          "obligation": "VR-ABI"
+        },
+        "subject_id": "sym_cap_0001",
+        "target_profile": "aarch64-macos",
+        "test_run_ids": [],
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        },
+        "tir_schema_version": "0.0.8",
+        "validity_conditions": [
+          {
+            "kind": "source_revision",
+            "ref": null,
+            "state": null,
+            "value": "rev-pol-demo-0001"
+          },
+          {
+            "kind": "target_profile",
+            "ref": null,
+            "state": null,
+            "value": "aarch64-macos"
+          }
+        ]
+      },
+      {
+        "assumption_ids": [],
+        "assurance_profile": "development",
+        "claim_id": "clm_conc_0001",
+        "claim_kind": "checked_static",
+        "created_at": "2026-12-31T10:00:00Z",
+        "derived_from": [
+          {
+            "id": "evd_conc_0001",
+            "kind": "evidence"
+          }
+        ],
+        "domain": "conc",
+        "evidence_ids": [
+          "evd_conc_0001"
+        ],
+        "evidence_refs": [
+          {
+            "evidence_id": "evd_conc_0001",
+            "output_digest": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "30471d88a3322d8c30a8e9a310a492f12a0ca4aaefd20d3a47d5890b3b9f47c1",
+              "hash_algorithm": "sha-256"
+            }
+          }
+        ],
+        "exclusions": [],
+        "failed_obligation_ids": [],
+        "invalidation_triggers": [
+          "source_revision_change",
+          "tir_hash_change",
+          "verifier_version_change",
+          "ruleset_change",
+          "evidence_invalidated",
+          "assumption_withdrawn"
+        ],
+        "owner": "assurance-team",
+        "policy_version": "1.0.0",
+        "producer_id": "producer.typeck",
+        "producer_version": "0.1.0",
+        "proposition": "The conc obligation holds for the module under claim.",
+        "record_kind": "themis.claim.v1",
+        "registry_version": null,
+        "required_status": "checked_static",
+        "rule_id": null,
+        "runtime_check_ids": [],
+        "scope": {
+          "note": "Declared subject of the conc domain claim.",
+          "paths": [
+            "modules/conc.tm"
+          ],
+          "subject_ids": [
+            "sym_conc_0001"
+          ]
+        },
+        "source_revision": "rev-pol-demo-0001",
+        "status": "checked_static",
+        "status_basis": {
+          "analysis_id": "themis-typeck",
+          "analysis_version": "0.1.0",
+          "basis_kind": "static_analysis",
+          "conservativeness": true,
+          "ruleset_version": "rules-static-0.1",
+          "scope": {
+            "note": "Declared subject of the conc domain claim.",
+            "paths": [
+              "modules/conc.tm"
+            ],
+            "subject_ids": [
+              "sym_conc_0001"
+            ]
+          }
+        },
+        "subject": {
+          "component": "themis-typeck",
+          "module": "mod_conc",
+          "obligation": "VR-STRUCT"
+        },
+        "subject_id": "sym_conc_0001",
+        "target_profile": "aarch64-macos",
+        "test_run_ids": [],
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        },
+        "tir_schema_version": "0.0.8",
+        "validity_conditions": [
+          {
+            "kind": "source_revision",
+            "ref": null,
+            "state": null,
+            "value": "rev-pol-demo-0001"
+          },
+          {
+            "kind": "target_profile",
+            "ref": null,
+            "state": null,
+            "value": "aarch64-macos"
+          }
+        ]
+      },
+      {
+        "assumption_ids": [],
+        "assurance_profile": "development",
+        "claim_id": "clm_errpath_0001",
+        "claim_kind": "checked_static",
+        "created_at": "2026-12-31T10:00:00Z",
+        "derived_from": [
+          {
+            "id": "evd_errpath_0001",
+            "kind": "evidence"
+          }
+        ],
+        "domain": "errpath",
+        "evidence_ids": [
+          "evd_errpath_0001"
+        ],
+        "evidence_refs": [
+          {
+            "evidence_id": "evd_errpath_0001",
+            "output_digest": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "0c147f7f772935616755d424437bd60e284df62d8fa760ac69e15ee2b106d615",
+              "hash_algorithm": "sha-256"
+            }
+          }
+        ],
+        "exclusions": [],
+        "failed_obligation_ids": [],
+        "invalidation_triggers": [
+          "source_revision_change",
+          "tir_hash_change",
+          "verifier_version_change",
+          "ruleset_change",
+          "evidence_invalidated",
+          "assumption_withdrawn"
+        ],
+        "owner": "assurance-team",
+        "policy_version": "1.0.0",
+        "producer_id": "producer.typeck",
+        "producer_version": "0.1.0",
+        "proposition": "The errpath obligation holds for the module under claim.",
+        "record_kind": "themis.claim.v1",
+        "registry_version": null,
+        "required_status": "checked_static",
+        "rule_id": null,
+        "runtime_check_ids": [],
+        "scope": {
+          "note": "Declared subject of the errpath domain claim.",
+          "paths": [
+            "modules/errpath.tm"
+          ],
+          "subject_ids": [
+            "sym_errpath_0001"
+          ]
+        },
+        "source_revision": "rev-pol-demo-0001",
+        "status": "checked_static",
+        "status_basis": {
+          "analysis_id": "themis-typeck",
+          "analysis_version": "0.1.0",
+          "basis_kind": "static_analysis",
+          "conservativeness": true,
+          "ruleset_version": "rules-static-0.1",
+          "scope": {
+            "note": "Declared subject of the errpath domain claim.",
+            "paths": [
+              "modules/errpath.tm"
+            ],
+            "subject_ids": [
+              "sym_errpath_0001"
+            ]
+          }
+        },
+        "subject": {
+          "component": "themis-typeck",
+          "module": "mod_errpath",
+          "obligation": "VR-OWN"
+        },
+        "subject_id": "sym_errpath_0001",
+        "target_profile": "aarch64-macos",
+        "test_run_ids": [],
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        },
+        "tir_schema_version": "0.0.8",
+        "validity_conditions": [
+          {
+            "kind": "source_revision",
+            "ref": null,
+            "state": null,
+            "value": "rev-pol-demo-0001"
+          },
+          {
+            "kind": "target_profile",
+            "ref": null,
+            "state": null,
+            "value": "aarch64-macos"
+          }
+        ]
+      },
+      {
+        "assumption_ids": [],
+        "assurance_profile": "development",
+        "claim_id": "clm_abi_0001",
+        "claim_kind": "checked_static",
+        "created_at": "2026-12-31T10:00:00Z",
+        "derived_from": [
+          {
+            "id": "evd_abi_0001",
+            "kind": "evidence"
+          }
+        ],
+        "domain": "abi",
+        "evidence_ids": [
+          "evd_abi_0001"
+        ],
+        "evidence_refs": [
+          {
+            "evidence_id": "evd_abi_0001",
+            "output_digest": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "632e07f7612ae974035333d8c54abc68629a28b3d1b7cde09d982a2433c88a6c",
+              "hash_algorithm": "sha-256"
+            }
+          }
+        ],
+        "exclusions": [],
+        "failed_obligation_ids": [],
+        "invalidation_triggers": [
+          "source_revision_change",
+          "tir_hash_change",
+          "verifier_version_change",
+          "ruleset_change",
+          "evidence_invalidated",
+          "assumption_withdrawn"
+        ],
+        "owner": "assurance-team",
+        "policy_version": "1.0.0",
+        "producer_id": "producer.typeck",
+        "producer_version": "0.1.0",
+        "proposition": "The abi obligation holds for the module under claim.",
+        "record_kind": "themis.claim.v1",
+        "registry_version": null,
+        "required_status": "checked_static",
+        "rule_id": null,
+        "runtime_check_ids": [],
+        "scope": {
+          "note": "Declared subject of the abi domain claim.",
+          "paths": [
+            "modules/abi.tm"
+          ],
+          "subject_ids": [
+            "sym_abi_0001"
+          ]
+        },
+        "source_revision": "rev-pol-demo-0001",
+        "status": "checked_static",
+        "status_basis": {
+          "analysis_id": "themis-typeck",
+          "analysis_version": "0.1.0",
+          "basis_kind": "static_analysis",
+          "conservativeness": true,
+          "ruleset_version": "rules-static-0.1",
+          "scope": {
+            "note": "Declared subject of the abi domain claim.",
+            "paths": [
+              "modules/abi.tm"
+            ],
+            "subject_ids": [
+              "sym_abi_0001"
+            ]
+          }
+        },
+        "subject": {
+          "component": "themis-typeck",
+          "module": "mod_abi",
+          "obligation": "VR-LIFE"
+        },
+        "subject_id": "sym_abi_0001",
+        "target_profile": "aarch64-macos",
+        "test_run_ids": [],
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        },
+        "tir_schema_version": "0.0.8",
+        "validity_conditions": [
+          {
+            "kind": "source_revision",
+            "ref": null,
+            "state": null,
+            "value": "rev-pol-demo-0001"
+          },
+          {
+            "kind": "target_profile",
+            "ref": null,
+            "state": null,
+            "value": "aarch64-macos"
+          }
+        ]
+      },
+      {
+        "assumption_ids": [],
+        "assurance_profile": "development",
+        "claim_id": "clm_trans_0001",
+        "claim_kind": "checked_static",
+        "created_at": "2026-12-31T10:00:00Z",
+        "derived_from": [
+          {
+            "id": "evd_trans_0001",
+            "kind": "evidence"
+          }
+        ],
+        "domain": "trans",
+        "evidence_ids": [
+          "evd_trans_0001"
+        ],
+        "evidence_refs": [
+          {
+            "evidence_id": "evd_trans_0001",
+            "output_digest": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "141885afee237d2f1eed061c04328e4353008d642e28f38aa9b2553d66c0b1e9",
+              "hash_algorithm": "sha-256"
+            }
+          }
+        ],
+        "exclusions": [],
+        "failed_obligation_ids": [],
+        "invalidation_triggers": [
+          "source_revision_change",
+          "tir_hash_change",
+          "verifier_version_change",
+          "ruleset_change",
+          "evidence_invalidated",
+          "assumption_withdrawn"
+        ],
+        "owner": "assurance-team",
+        "policy_version": "1.0.0",
+        "producer_id": "producer.typeck",
+        "producer_version": "0.1.0",
+        "proposition": "The trans obligation holds for the module under claim.",
+        "record_kind": "themis.claim.v1",
+        "registry_version": null,
+        "required_status": "checked_static",
+        "rule_id": null,
+        "runtime_check_ids": [],
+        "scope": {
+          "note": "Declared subject of the trans domain claim.",
+          "paths": [
+            "modules/trans.tm"
+          ],
+          "subject_ids": [
+            "sym_trans_0001"
+          ]
+        },
+        "source_revision": "rev-pol-demo-0001",
+        "status": "checked_static",
+        "status_basis": {
+          "analysis_id": "themis-typeck",
+          "analysis_version": "0.1.0",
+          "basis_kind": "static_analysis",
+          "conservativeness": true,
+          "ruleset_version": "rules-static-0.1",
+          "scope": {
+            "note": "Declared subject of the trans domain claim.",
+            "paths": [
+              "modules/trans.tm"
+            ],
+            "subject_ids": [
+              "sym_trans_0001"
+            ]
+          }
+        },
+        "subject": {
+          "component": "themis-typeck",
+          "module": "mod_trans",
+          "obligation": "VR-EFF"
+        },
+        "subject_id": "sym_trans_0001",
+        "target_profile": "aarch64-macos",
+        "test_run_ids": [],
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        },
+        "tir_schema_version": "0.0.8",
+        "validity_conditions": [
+          {
+            "kind": "source_revision",
+            "ref": null,
+            "state": null,
+            "value": "rev-pol-demo-0001"
+          },
+          {
+            "kind": "target_profile",
+            "ref": null,
+            "state": null,
+            "value": "aarch64-macos"
+          }
+        ]
+      },
+      {
+        "assumption_ids": [],
+        "assurance_profile": "development",
+        "claim_id": "clm_target_0001",
+        "claim_kind": "checked_static",
+        "created_at": "2026-12-31T10:00:00Z",
+        "derived_from": [
+          {
+            "id": "evd_target_0001",
+            "kind": "evidence"
+          }
+        ],
+        "domain": "target",
+        "evidence_ids": [
+          "evd_target_0001"
+        ],
+        "evidence_refs": [
+          {
+            "evidence_id": "evd_target_0001",
+            "output_digest": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "0006a2488a8e356091b8673d3821aa0d274a5a49a838ea7ba6d9be377097d2cb",
+              "hash_algorithm": "sha-256"
+            }
+          }
+        ],
+        "exclusions": [],
+        "failed_obligation_ids": [],
+        "invalidation_triggers": [
+          "source_revision_change",
+          "tir_hash_change",
+          "verifier_version_change",
+          "ruleset_change",
+          "evidence_invalidated",
+          "assumption_withdrawn"
+        ],
+        "owner": "assurance-team",
+        "policy_version": "1.0.0",
+        "producer_id": "producer.typeck",
+        "producer_version": "0.1.0",
+        "proposition": "The target obligation holds for the module under claim.",
+        "record_kind": "themis.claim.v1",
+        "registry_version": null,
+        "required_status": "checked_static",
+        "rule_id": null,
+        "runtime_check_ids": [],
+        "scope": {
+          "note": "Declared subject of the target domain claim.",
+          "paths": [
+            "modules/target.tm"
+          ],
+          "subject_ids": [
+            "sym_target_0001"
+          ]
+        },
+        "source_revision": "rev-pol-demo-0001",
+        "status": "checked_static",
+        "status_basis": {
+          "analysis_id": "themis-typeck",
+          "analysis_version": "0.1.0",
+          "basis_kind": "static_analysis",
+          "conservativeness": true,
+          "ruleset_version": "rules-static-0.1",
+          "scope": {
+            "note": "Declared subject of the target domain claim.",
+            "paths": [
+              "modules/target.tm"
+            ],
+            "subject_ids": [
+              "sym_target_0001"
+            ]
+          }
+        },
+        "subject": {
+          "component": "themis-typeck",
+          "module": "mod_target",
+          "obligation": "VR-CAP"
+        },
+        "subject_id": "sym_target_0001",
+        "target_profile": "aarch64-macos",
+        "test_run_ids": [],
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        },
+        "tir_schema_version": "0.0.8",
+        "validity_conditions": [
+          {
+            "kind": "source_revision",
+            "ref": null,
+            "state": null,
+            "value": "rev-pol-demo-0001"
+          },
+          {
+            "kind": "target_profile",
+            "ref": null,
+            "state": null,
+            "value": "aarch64-macos"
+          }
+        ]
+      },
+      {
+        "assumption_ids": [],
+        "assurance_profile": "development",
+        "claim_id": "clm_dep_0001",
+        "claim_kind": "checked_static",
+        "created_at": "2026-12-31T10:00:00Z",
+        "derived_from": [
+          {
+            "id": "evd_dep_0001",
+            "kind": "evidence"
+          }
+        ],
+        "domain": "dep",
+        "evidence_ids": [
+          "evd_dep_0001"
+        ],
+        "evidence_refs": [
+          {
+            "evidence_id": "evd_dep_0001",
+            "output_digest": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "5fe6d0d25e1fabe04fbb8f99765f9cda8860cf90789c44a9c55daea0e8d05d3f",
+              "hash_algorithm": "sha-256"
+            }
+          }
+        ],
+        "exclusions": [],
+        "failed_obligation_ids": [],
+        "invalidation_triggers": [
+          "source_revision_change",
+          "tir_hash_change",
+          "verifier_version_change",
+          "ruleset_change",
+          "evidence_invalidated",
+          "assumption_withdrawn"
+        ],
+        "owner": "assurance-team",
+        "policy_version": "1.0.0",
+        "producer_id": "producer.typeck",
+        "producer_version": "0.1.0",
+        "proposition": "The dep obligation holds for the module under claim.",
+        "record_kind": "themis.claim.v1",
+        "registry_version": null,
+        "required_status": "checked_static",
+        "rule_id": null,
+        "runtime_check_ids": [],
+        "scope": {
+          "note": "Declared subject of the dep domain claim.",
+          "paths": [
+            "modules/dep.tm"
+          ],
+          "subject_ids": [
+            "sym_dep_0001"
+          ]
+        },
+        "source_revision": "rev-pol-demo-0001",
+        "status": "checked_static",
+        "status_basis": {
+          "analysis_id": "themis-typeck",
+          "analysis_version": "0.1.0",
+          "basis_kind": "static_analysis",
+          "conservativeness": true,
+          "ruleset_version": "rules-static-0.1",
+          "scope": {
+            "note": "Declared subject of the dep domain claim.",
+            "paths": [
+              "modules/dep.tm"
+            ],
+            "subject_ids": [
+              "sym_dep_0001"
+            ]
+          }
+        },
+        "subject": {
+          "component": "themis-typeck",
+          "module": "mod_dep",
+          "obligation": "VR-EXH"
+        },
+        "subject_id": "sym_dep_0001",
+        "target_profile": "aarch64-macos",
+        "test_run_ids": [],
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        },
+        "tir_schema_version": "0.0.8",
+        "validity_conditions": [
+          {
+            "kind": "source_revision",
+            "ref": null,
+            "state": null,
+            "value": "rev-pol-demo-0001"
+          },
+          {
+            "kind": "target_profile",
+            "ref": null,
+            "state": null,
+            "value": "aarch64-macos"
+          }
+        ]
+      },
+      {
+        "assumption_ids": [],
+        "assurance_profile": "development",
+        "claim_id": "clm_runtime_0001",
+        "claim_kind": "checked_static",
+        "created_at": "2026-12-31T10:00:00Z",
+        "derived_from": [
+          {
+            "id": "evd_runtime_0001",
+            "kind": "evidence"
+          }
+        ],
+        "domain": "runtime",
+        "evidence_ids": [
+          "evd_runtime_0001"
+        ],
+        "evidence_refs": [
+          {
+            "evidence_id": "evd_runtime_0001",
+            "output_digest": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "9b12279ffbb2e4c98af37a9095b9e51f9132658ef6836c793fff75c564a34990",
+              "hash_algorithm": "sha-256"
+            }
+          }
+        ],
+        "exclusions": [],
+        "failed_obligation_ids": [],
+        "invalidation_triggers": [
+          "source_revision_change",
+          "tir_hash_change",
+          "verifier_version_change",
+          "ruleset_change",
+          "evidence_invalidated",
+          "assumption_withdrawn"
+        ],
+        "owner": "assurance-team",
+        "policy_version": "1.0.0",
+        "producer_id": "producer.typeck",
+        "producer_version": "0.1.0",
+        "proposition": "The runtime obligation holds for the module under claim.",
+        "record_kind": "themis.claim.v1",
+        "registry_version": null,
+        "required_status": "checked_static",
+        "rule_id": null,
+        "runtime_check_ids": [],
+        "scope": {
+          "note": "Declared subject of the runtime domain claim.",
+          "paths": [
+            "modules/runtime.tm"
+          ],
+          "subject_ids": [
+            "sym_runtime_0001"
+          ]
+        },
+        "source_revision": "rev-pol-demo-0001",
+        "status": "checked_static",
+        "status_basis": {
+          "analysis_id": "themis-typeck",
+          "analysis_version": "0.1.0",
+          "basis_kind": "static_analysis",
+          "conservativeness": true,
+          "ruleset_version": "rules-static-0.1",
+          "scope": {
+            "note": "Declared subject of the runtime domain claim.",
+            "paths": [
+              "modules/runtime.tm"
+            ],
+            "subject_ids": [
+              "sym_runtime_0001"
+            ]
+          }
+        },
+        "subject": {
+          "component": "themis-typeck",
+          "module": "mod_runtime",
+          "obligation": "VR-ABI"
+        },
+        "subject_id": "sym_runtime_0001",
+        "target_profile": "aarch64-macos",
+        "test_run_ids": [],
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        },
+        "tir_schema_version": "0.0.8",
+        "validity_conditions": [
+          {
+            "kind": "source_revision",
+            "ref": null,
+            "state": null,
+            "value": "rev-pol-demo-0001"
+          },
+          {
+            "kind": "target_profile",
+            "ref": null,
+            "state": null,
+            "value": "aarch64-macos"
+          }
+        ]
+      }
+    ],
+    "coverage": {
+      "domains": [
+        {
+          "claim_ids": [
+            "clm_struct_0001"
+          ],
+          "domain": "struct",
+          "supported": true
+        },
+        {
+          "claim_ids": [
+            "clm_type_0001"
+          ],
+          "domain": "type",
+          "supported": true
+        },
+        {
+          "claim_ids": [
+            "clm_mem_0001"
+          ],
+          "domain": "mem",
+          "supported": true
+        },
+        {
+          "claim_ids": [
+            "clm_life_0001"
+          ],
+          "domain": "life",
+          "supported": true
+        },
+        {
+          "claim_ids": [
+            "clm_res_0001"
+          ],
+          "domain": "res",
+          "supported": true
+        },
+        {
+          "claim_ids": [
+            "clm_eff_0001"
+          ],
+          "domain": "eff",
+          "supported": true
+        },
+        {
+          "claim_ids": [
+            "clm_cap_0001"
+          ],
+          "domain": "cap",
+          "supported": true
+        },
+        {
+          "claim_ids": [
+            "clm_conc_0001"
+          ],
+          "domain": "conc",
+          "supported": true
+        },
+        {
+          "claim_ids": [
+            "clm_errpath_0001"
+          ],
+          "domain": "errpath",
+          "supported": true
+        },
+        {
+          "claim_ids": [
+            "clm_abi_0001"
+          ],
+          "domain": "abi",
+          "supported": true
+        },
+        {
+          "claim_ids": [
+            "clm_trans_0001"
+          ],
+          "domain": "trans",
+          "supported": true
+        },
+        {
+          "claim_ids": [
+            "clm_target_0001"
+          ],
+          "domain": "target",
+          "supported": true
+        },
+        {
+          "claim_ids": [
+            "clm_dep_0001"
+          ],
+          "domain": "dep",
+          "supported": true
+        },
+        {
+          "claim_ids": [
+            "clm_runtime_0001"
+          ],
+          "domain": "runtime",
+          "supported": true
+        }
+      ]
+    },
+    "created_at": "2026-12-31T10:00:00Z",
+    "evidence": [
+      {
+        "artifact_retrievable": true,
+        "artifact_uri": "store://assurance-artifacts/evd_struct_0001.json",
+        "configuration": {
+          "command": "themis check --analysis static --emit static-analysis-result",
+          "flags": [],
+          "ruleset_version": "rules-static-0.1"
+        },
+        "created_at": "2026-12-31T10:00:02Z",
+        "dependencies": [],
+        "evidence_id": "evd_struct_0001",
+        "evidence_kind": "proof",
+        "evidence_type": "static_analysis_result",
+        "inline_payload": null,
+        "input_hashes": {
+          "source_revision": "rev-pol-demo-0001",
+          "tir_hash": {
+            "canonicalization_version": "0.0.8",
+            "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+            "hash_algorithm": "sha-256"
+          }
+        },
+        "limitations": [],
+        "output": {
+          "facts_established": 10,
+          "obligation_id": "VR-STRUCT",
+          "rules_evaluated": 40,
+          "verdict": "checked_static"
+        },
+        "output_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "334de9e3334c3cb4580f045cac91caf4015224dc6518b582cc7fba4235f451e1",
+          "hash_algorithm": "sha-256"
+        },
+        "producer": {
+          "id": "tool.themis.typeck",
+          "kind": "tool",
+          "version": "0.1.0"
+        },
+        "proof": {
+          "obligation_id": "VR-STRUCT",
+          "ruleset_version": "rules-static-0.1",
+          "verdict": "checked_static",
+          "verifier_id": "themis-typeck",
+          "verifier_version": "0.1.0"
+        },
+        "record_kind": "themis.evidence_record.v1",
+        "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "valid",
+        "version": "1"
+      },
+      {
+        "artifact_retrievable": true,
+        "artifact_uri": "store://assurance-artifacts/evd_type_0001.json",
+        "configuration": {
+          "command": "themis check --analysis static --emit static-analysis-result",
+          "flags": [],
+          "ruleset_version": "rules-static-0.1"
+        },
+        "created_at": "2026-12-31T10:00:02Z",
+        "dependencies": [],
+        "evidence_id": "evd_type_0001",
+        "evidence_kind": "proof",
+        "evidence_type": "static_analysis_result",
+        "inline_payload": null,
+        "input_hashes": {
+          "source_revision": "rev-pol-demo-0001",
+          "tir_hash": {
+            "canonicalization_version": "0.0.8",
+            "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+            "hash_algorithm": "sha-256"
+          }
+        },
+        "limitations": [],
+        "output": {
+          "facts_established": 11,
+          "obligation_id": "VR-OWN",
+          "rules_evaluated": 41,
+          "verdict": "checked_static"
+        },
+        "output_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "1655e7c8e68311bfaa92b88d076f788671df17b7e7aa5f431337db0ccf1186fa",
+          "hash_algorithm": "sha-256"
+        },
+        "producer": {
+          "id": "tool.themis.typeck",
+          "kind": "tool",
+          "version": "0.1.0"
+        },
+        "proof": {
+          "obligation_id": "VR-OWN",
+          "ruleset_version": "rules-static-0.1",
+          "verdict": "checked_static",
+          "verifier_id": "themis-typeck",
+          "verifier_version": "0.1.0"
+        },
+        "record_kind": "themis.evidence_record.v1",
+        "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "valid",
+        "version": "1"
+      },
+      {
+        "artifact_retrievable": true,
+        "artifact_uri": "store://assurance-artifacts/evd_mem_0001.json",
+        "configuration": {
+          "command": "themis check --analysis static --emit static-analysis-result",
+          "flags": [],
+          "ruleset_version": "rules-static-0.1"
+        },
+        "created_at": "2026-12-31T10:00:02Z",
+        "dependencies": [],
+        "evidence_id": "evd_mem_0001",
+        "evidence_kind": "proof",
+        "evidence_type": "static_analysis_result",
+        "inline_payload": null,
+        "input_hashes": {
+          "source_revision": "rev-pol-demo-0001",
+          "tir_hash": {
+            "canonicalization_version": "0.0.8",
+            "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+            "hash_algorithm": "sha-256"
+          }
+        },
+        "limitations": [],
+        "output": {
+          "facts_established": 12,
+          "obligation_id": "VR-LIFE",
+          "rules_evaluated": 42,
+          "verdict": "checked_static"
+        },
+        "output_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "f2e9226d0a7fcbab34f5ac93199330d28b56932ce03d5e165c1e543adb6b5bba",
+          "hash_algorithm": "sha-256"
+        },
+        "producer": {
+          "id": "tool.themis.typeck",
+          "kind": "tool",
+          "version": "0.1.0"
+        },
+        "proof": {
+          "obligation_id": "VR-LIFE",
+          "ruleset_version": "rules-static-0.1",
+          "verdict": "checked_static",
+          "verifier_id": "themis-typeck",
+          "verifier_version": "0.1.0"
+        },
+        "record_kind": "themis.evidence_record.v1",
+        "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "valid",
+        "version": "1"
+      },
+      {
+        "artifact_retrievable": true,
+        "artifact_uri": "store://assurance-artifacts/evd_life_0001.json",
+        "configuration": {
+          "command": "themis check --analysis static --emit static-analysis-result",
+          "flags": [],
+          "ruleset_version": "rules-static-0.1"
+        },
+        "created_at": "2026-12-31T10:00:02Z",
+        "dependencies": [],
+        "evidence_id": "evd_life_0001",
+        "evidence_kind": "proof",
+        "evidence_type": "static_analysis_result",
+        "inline_payload": null,
+        "input_hashes": {
+          "source_revision": "rev-pol-demo-0001",
+          "tir_hash": {
+            "canonicalization_version": "0.0.8",
+            "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+            "hash_algorithm": "sha-256"
+          }
+        },
+        "limitations": [],
+        "output": {
+          "facts_established": 13,
+          "obligation_id": "VR-EFF",
+          "rules_evaluated": 43,
+          "verdict": "checked_static"
+        },
+        "output_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "99721eac5d73bd264cd74eb1318cb892dc33a462d311f0092c64e0f21fab9b50",
+          "hash_algorithm": "sha-256"
+        },
+        "producer": {
+          "id": "tool.themis.typeck",
+          "kind": "tool",
+          "version": "0.1.0"
+        },
+        "proof": {
+          "obligation_id": "VR-EFF",
+          "ruleset_version": "rules-static-0.1",
+          "verdict": "checked_static",
+          "verifier_id": "themis-typeck",
+          "verifier_version": "0.1.0"
+        },
+        "record_kind": "themis.evidence_record.v1",
+        "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "valid",
+        "version": "1"
+      },
+      {
+        "artifact_retrievable": true,
+        "artifact_uri": "store://assurance-artifacts/evd_res_0001.json",
+        "configuration": {
+          "command": "themis check --analysis static --emit static-analysis-result",
+          "flags": [],
+          "ruleset_version": "rules-static-0.1"
+        },
+        "created_at": "2026-12-31T10:00:02Z",
+        "dependencies": [],
+        "evidence_id": "evd_res_0001",
+        "evidence_kind": "proof",
+        "evidence_type": "static_analysis_result",
+        "inline_payload": null,
+        "input_hashes": {
+          "source_revision": "rev-pol-demo-0001",
+          "tir_hash": {
+            "canonicalization_version": "0.0.8",
+            "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+            "hash_algorithm": "sha-256"
+          }
+        },
+        "limitations": [],
+        "output": {
+          "facts_established": 14,
+          "obligation_id": "VR-CAP",
+          "rules_evaluated": 44,
+          "verdict": "checked_static"
+        },
+        "output_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "361066831dc4db1cac8fcd38d3bae68e1aaa1dc6cd176ee9444fdc4f4d355a8b",
+          "hash_algorithm": "sha-256"
+        },
+        "producer": {
+          "id": "tool.themis.typeck",
+          "kind": "tool",
+          "version": "0.1.0"
+        },
+        "proof": {
+          "obligation_id": "VR-CAP",
+          "ruleset_version": "rules-static-0.1",
+          "verdict": "checked_static",
+          "verifier_id": "themis-typeck",
+          "verifier_version": "0.1.0"
+        },
+        "record_kind": "themis.evidence_record.v1",
+        "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "valid",
+        "version": "1"
+      },
+      {
+        "artifact_retrievable": true,
+        "artifact_uri": "store://assurance-artifacts/evd_eff_0001.json",
+        "configuration": {
+          "command": "themis check --analysis static --emit static-analysis-result",
+          "flags": [],
+          "ruleset_version": "rules-static-0.1"
+        },
+        "created_at": "2026-12-31T10:00:02Z",
+        "dependencies": [],
+        "evidence_id": "evd_eff_0001",
+        "evidence_kind": "proof",
+        "evidence_type": "static_analysis_result",
+        "inline_payload": null,
+        "input_hashes": {
+          "source_revision": "rev-pol-demo-0001",
+          "tir_hash": {
+            "canonicalization_version": "0.0.8",
+            "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+            "hash_algorithm": "sha-256"
+          }
+        },
+        "limitations": [],
+        "output": {
+          "facts_established": 15,
+          "obligation_id": "VR-EXH",
+          "rules_evaluated": 45,
+          "verdict": "checked_static"
+        },
+        "output_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "6636cb7ba38cd21094a6ba565c8621d36a73dc73521bcde6d003563bb60f6772",
+          "hash_algorithm": "sha-256"
+        },
+        "producer": {
+          "id": "tool.themis.typeck",
+          "kind": "tool",
+          "version": "0.1.0"
+        },
+        "proof": {
+          "obligation_id": "VR-EXH",
+          "ruleset_version": "rules-static-0.1",
+          "verdict": "checked_static",
+          "verifier_id": "themis-typeck",
+          "verifier_version": "0.1.0"
+        },
+        "record_kind": "themis.evidence_record.v1",
+        "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "valid",
+        "version": "1"
+      },
+      {
+        "artifact_retrievable": true,
+        "artifact_uri": "store://assurance-artifacts/evd_cap_0001.json",
+        "configuration": {
+          "command": "themis check --analysis static --emit static-analysis-result",
+          "flags": [],
+          "ruleset_version": "rules-static-0.1"
+        },
+        "created_at": "2026-12-31T10:00:02Z",
+        "dependencies": [],
+        "evidence_id": "evd_cap_0001",
+        "evidence_kind": "proof",
+        "evidence_type": "static_analysis_result",
+        "inline_payload": null,
+        "input_hashes": {
+          "source_revision": "rev-pol-demo-0001",
+          "tir_hash": {
+            "canonicalization_version": "0.0.8",
+            "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+            "hash_algorithm": "sha-256"
+          }
+        },
+        "limitations": [],
+        "output": {
+          "facts_established": 16,
+          "obligation_id": "VR-ABI",
+          "rules_evaluated": 46,
+          "verdict": "checked_static"
+        },
+        "output_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "1d62c383a9c5feb4e5dbb72ab46637dc155ae988a8309a3b8bdfafe1960d0459",
+          "hash_algorithm": "sha-256"
+        },
+        "producer": {
+          "id": "tool.themis.typeck",
+          "kind": "tool",
+          "version": "0.1.0"
+        },
+        "proof": {
+          "obligation_id": "VR-ABI",
+          "ruleset_version": "rules-static-0.1",
+          "verdict": "checked_static",
+          "verifier_id": "themis-typeck",
+          "verifier_version": "0.1.0"
+        },
+        "record_kind": "themis.evidence_record.v1",
+        "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "valid",
+        "version": "1"
+      },
+      {
+        "artifact_retrievable": true,
+        "artifact_uri": "store://assurance-artifacts/evd_conc_0001.json",
+        "configuration": {
+          "command": "themis check --analysis static --emit static-analysis-result",
+          "flags": [],
+          "ruleset_version": "rules-static-0.1"
+        },
+        "created_at": "2026-12-31T10:00:02Z",
+        "dependencies": [],
+        "evidence_id": "evd_conc_0001",
+        "evidence_kind": "proof",
+        "evidence_type": "static_analysis_result",
+        "inline_payload": null,
+        "input_hashes": {
+          "source_revision": "rev-pol-demo-0001",
+          "tir_hash": {
+            "canonicalization_version": "0.0.8",
+            "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+            "hash_algorithm": "sha-256"
+          }
+        },
+        "limitations": [],
+        "output": {
+          "facts_established": 17,
+          "obligation_id": "VR-STRUCT",
+          "rules_evaluated": 47,
+          "verdict": "checked_static"
+        },
+        "output_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "30471d88a3322d8c30a8e9a310a492f12a0ca4aaefd20d3a47d5890b3b9f47c1",
+          "hash_algorithm": "sha-256"
+        },
+        "producer": {
+          "id": "tool.themis.typeck",
+          "kind": "tool",
+          "version": "0.1.0"
+        },
+        "proof": {
+          "obligation_id": "VR-STRUCT",
+          "ruleset_version": "rules-static-0.1",
+          "verdict": "checked_static",
+          "verifier_id": "themis-typeck",
+          "verifier_version": "0.1.0"
+        },
+        "record_kind": "themis.evidence_record.v1",
+        "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "valid",
+        "version": "1"
+      },
+      {
+        "artifact_retrievable": true,
+        "artifact_uri": "store://assurance-artifacts/evd_errpath_0001.json",
+        "configuration": {
+          "command": "themis check --analysis static --emit static-analysis-result",
+          "flags": [],
+          "ruleset_version": "rules-static-0.1"
+        },
+        "created_at": "2026-12-31T10:00:02Z",
+        "dependencies": [],
+        "evidence_id": "evd_errpath_0001",
+        "evidence_kind": "proof",
+        "evidence_type": "static_analysis_result",
+        "inline_payload": null,
+        "input_hashes": {
+          "source_revision": "rev-pol-demo-0001",
+          "tir_hash": {
+            "canonicalization_version": "0.0.8",
+            "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+            "hash_algorithm": "sha-256"
+          }
+        },
+        "limitations": [],
+        "output": {
+          "facts_established": 18,
+          "obligation_id": "VR-OWN",
+          "rules_evaluated": 48,
+          "verdict": "checked_static"
+        },
+        "output_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "0c147f7f772935616755d424437bd60e284df62d8fa760ac69e15ee2b106d615",
+          "hash_algorithm": "sha-256"
+        },
+        "producer": {
+          "id": "tool.themis.typeck",
+          "kind": "tool",
+          "version": "0.1.0"
+        },
+        "proof": {
+          "obligation_id": "VR-OWN",
+          "ruleset_version": "rules-static-0.1",
+          "verdict": "checked_static",
+          "verifier_id": "themis-typeck",
+          "verifier_version": "0.1.0"
+        },
+        "record_kind": "themis.evidence_record.v1",
+        "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "valid",
+        "version": "1"
+      },
+      {
+        "artifact_retrievable": true,
+        "artifact_uri": "store://assurance-artifacts/evd_abi_0001.json",
+        "configuration": {
+          "command": "themis check --analysis static --emit static-analysis-result",
+          "flags": [],
+          "ruleset_version": "rules-static-0.1"
+        },
+        "created_at": "2026-12-31T10:00:02Z",
+        "dependencies": [],
+        "evidence_id": "evd_abi_0001",
+        "evidence_kind": "proof",
+        "evidence_type": "static_analysis_result",
+        "inline_payload": null,
+        "input_hashes": {
+          "source_revision": "rev-pol-demo-0001",
+          "tir_hash": {
+            "canonicalization_version": "0.0.8",
+            "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+            "hash_algorithm": "sha-256"
+          }
+        },
+        "limitations": [],
+        "output": {
+          "facts_established": 19,
+          "obligation_id": "VR-LIFE",
+          "rules_evaluated": 49,
+          "verdict": "checked_static"
+        },
+        "output_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "632e07f7612ae974035333d8c54abc68629a28b3d1b7cde09d982a2433c88a6c",
+          "hash_algorithm": "sha-256"
+        },
+        "producer": {
+          "id": "tool.themis.typeck",
+          "kind": "tool",
+          "version": "0.1.0"
+        },
+        "proof": {
+          "obligation_id": "VR-LIFE",
+          "ruleset_version": "rules-static-0.1",
+          "verdict": "checked_static",
+          "verifier_id": "themis-typeck",
+          "verifier_version": "0.1.0"
+        },
+        "record_kind": "themis.evidence_record.v1",
+        "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "valid",
+        "version": "1"
+      },
+      {
+        "artifact_retrievable": true,
+        "artifact_uri": "store://assurance-artifacts/evd_trans_0001.json",
+        "configuration": {
+          "command": "themis check --analysis static --emit static-analysis-result",
+          "flags": [],
+          "ruleset_version": "rules-static-0.1"
+        },
+        "created_at": "2026-12-31T10:00:02Z",
+        "dependencies": [],
+        "evidence_id": "evd_trans_0001",
+        "evidence_kind": "proof",
+        "evidence_type": "static_analysis_result",
+        "inline_payload": null,
+        "input_hashes": {
+          "source_revision": "rev-pol-demo-0001",
+          "tir_hash": {
+            "canonicalization_version": "0.0.8",
+            "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+            "hash_algorithm": "sha-256"
+          }
+        },
+        "limitations": [],
+        "output": {
+          "facts_established": 20,
+          "obligation_id": "VR-EFF",
+          "rules_evaluated": 50,
+          "verdict": "checked_static"
+        },
+        "output_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "141885afee237d2f1eed061c04328e4353008d642e28f38aa9b2553d66c0b1e9",
+          "hash_algorithm": "sha-256"
+        },
+        "producer": {
+          "id": "tool.themis.typeck",
+          "kind": "tool",
+          "version": "0.1.0"
+        },
+        "proof": {
+          "obligation_id": "VR-EFF",
+          "ruleset_version": "rules-static-0.1",
+          "verdict": "checked_static",
+          "verifier_id": "themis-typeck",
+          "verifier_version": "0.1.0"
+        },
+        "record_kind": "themis.evidence_record.v1",
+        "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "valid",
+        "version": "1"
+      },
+      {
+        "artifact_retrievable": true,
+        "artifact_uri": "store://assurance-artifacts/evd_target_0001.json",
+        "configuration": {
+          "command": "themis check --analysis static --emit static-analysis-result",
+          "flags": [],
+          "ruleset_version": "rules-static-0.1"
+        },
+        "created_at": "2026-12-31T10:00:02Z",
+        "dependencies": [],
+        "evidence_id": "evd_target_0001",
+        "evidence_kind": "proof",
+        "evidence_type": "static_analysis_result",
+        "inline_payload": null,
+        "input_hashes": {
+          "source_revision": "rev-pol-demo-0001",
+          "tir_hash": {
+            "canonicalization_version": "0.0.8",
+            "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+            "hash_algorithm": "sha-256"
+          }
+        },
+        "limitations": [],
+        "output": {
+          "facts_established": 21,
+          "obligation_id": "VR-CAP",
+          "rules_evaluated": 51,
+          "verdict": "checked_static"
+        },
+        "output_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "0006a2488a8e356091b8673d3821aa0d274a5a49a838ea7ba6d9be377097d2cb",
+          "hash_algorithm": "sha-256"
+        },
+        "producer": {
+          "id": "tool.themis.typeck",
+          "kind": "tool",
+          "version": "0.1.0"
+        },
+        "proof": {
+          "obligation_id": "VR-CAP",
+          "ruleset_version": "rules-static-0.1",
+          "verdict": "checked_static",
+          "verifier_id": "themis-typeck",
+          "verifier_version": "0.1.0"
+        },
+        "record_kind": "themis.evidence_record.v1",
+        "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "valid",
+        "version": "1"
+      },
+      {
+        "artifact_retrievable": true,
+        "artifact_uri": "store://assurance-artifacts/evd_dep_0001.json",
+        "configuration": {
+          "command": "themis check --analysis static --emit static-analysis-result",
+          "flags": [],
+          "ruleset_version": "rules-static-0.1"
+        },
+        "created_at": "2026-12-31T10:00:02Z",
+        "dependencies": [],
+        "evidence_id": "evd_dep_0001",
+        "evidence_kind": "proof",
+        "evidence_type": "static_analysis_result",
+        "inline_payload": null,
+        "input_hashes": {
+          "source_revision": "rev-pol-demo-0001",
+          "tir_hash": {
+            "canonicalization_version": "0.0.8",
+            "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+            "hash_algorithm": "sha-256"
+          }
+        },
+        "limitations": [],
+        "output": {
+          "facts_established": 22,
+          "obligation_id": "VR-EXH",
+          "rules_evaluated": 52,
+          "verdict": "checked_static"
+        },
+        "output_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "5fe6d0d25e1fabe04fbb8f99765f9cda8860cf90789c44a9c55daea0e8d05d3f",
+          "hash_algorithm": "sha-256"
+        },
+        "producer": {
+          "id": "tool.themis.typeck",
+          "kind": "tool",
+          "version": "0.1.0"
+        },
+        "proof": {
+          "obligation_id": "VR-EXH",
+          "ruleset_version": "rules-static-0.1",
+          "verdict": "checked_static",
+          "verifier_id": "themis-typeck",
+          "verifier_version": "0.1.0"
+        },
+        "record_kind": "themis.evidence_record.v1",
+        "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "valid",
+        "version": "1"
+      },
+      {
+        "artifact_retrievable": true,
+        "artifact_uri": "store://assurance-artifacts/evd_runtime_0001.json",
+        "configuration": {
+          "command": "themis check --analysis static --emit static-analysis-result",
+          "flags": [],
+          "ruleset_version": "rules-static-0.1"
+        },
+        "created_at": "2026-12-31T10:00:02Z",
+        "dependencies": [],
+        "evidence_id": "evd_runtime_0001",
+        "evidence_kind": "proof",
+        "evidence_type": "static_analysis_result",
+        "inline_payload": null,
+        "input_hashes": {
+          "source_revision": "rev-pol-demo-0001",
+          "tir_hash": {
+            "canonicalization_version": "0.0.8",
+            "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+            "hash_algorithm": "sha-256"
+          }
+        },
+        "limitations": [],
+        "output": {
+          "facts_established": 23,
+          "obligation_id": "VR-ABI",
+          "rules_evaluated": 53,
+          "verdict": "checked_static"
+        },
+        "output_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "9b12279ffbb2e4c98af37a9095b9e51f9132658ef6836c793fff75c564a34990",
+          "hash_algorithm": "sha-256"
+        },
+        "producer": {
+          "id": "tool.themis.typeck",
+          "kind": "tool",
+          "version": "0.1.0"
+        },
+        "proof": {
+          "obligation_id": "VR-ABI",
+          "ruleset_version": "rules-static-0.1",
+          "verdict": "checked_static",
+          "verifier_id": "themis-typeck",
+          "verifier_version": "0.1.0"
+        },
+        "record_kind": "themis.evidence_record.v1",
+        "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "valid",
+        "version": "1"
+      }
+    ],
+    "freshness_state": "stale",
+    "invalidated_by_event_id": null,
+    "last_validated_at": "2026-12-31T10:15:00Z",
+    "package_hash": {
+      "canonicalization_version": "jcs-rfc8785-1",
+      "digest": "3128176305504015345abd7dd847d0c8f4b21b7e69bb3bd5357e5f29c38ec781",
+      "hash_algorithm": "sha-256"
+    },
+    "package_id": "pkg_pol_demo_0001",
+    "package_version": "1.0.0",
+    "policy_version": "1.0.0",
+    "promotion_relevant_configuration": {
+      "assurance_profile": "development",
+      "policy_id": "themis-default-development",
+      "ruleset_version": "themis-verify.obligations.v2 0.1.0",
+      "target_profile": "aarch64-macos",
+      "verifier_id": "themis-verify",
+      "verifier_version": "0.1.0"
+    },
+    "provenance": {
+      "attestation_ref": "attest:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "signature": "sig:base64:POLICYDEMOPLACEHOLDER",
+      "signed_at": "2026-12-31T10:15:00Z",
+      "signer_identity": "assurance-root@themis"
+    },
+    "record_kind": "themis.evidence_package.v1",
+    "schema_version": "1.0",
+    "source_revision": "rev-pol-demo-0001",
+    "supersedes": null,
+    "target_profile": "aarch64-macos",
+    "tcb_manifest_ref": {
+      "assurance_profile": "development",
+      "manifest_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "e87679d281202b3b40318e421175c7ed3f60db68fa3a6a84be1124b8bae4b2c5",
+        "hash_algorithm": "sha-256"
+      },
+      "manifest_id": "TCB-MAN-DEV-0001"
+    },
+    "tir_hash": {
+      "canonicalization_version": "0.0.8",
+      "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+      "hash_algorithm": "sha-256"
+    },
+    "tir_schema_version": "0.0.8"
+  },
+  "independent_reviewer": null,
+  "input_id": "inp_pol_demo_0001",
+  "policy_ref": {
+    "policy_id": "themis-default-development",
+    "policy_record_hash": {
+      "canonicalization_version": "jcs-rfc8785-1",
+      "digest": "130c28e054c98339ffbede3f63bac7c3ffb58eeef68a5b2a82feaf7557cda8d5",
+      "hash_algorithm": "sha-256"
+    },
+    "policy_version": "1.0.0"
+  },
+  "presented_records": [
+    {
+      "note": "Translator report presented as assurance evidence; rejected under POL-TRANSLATOR-NOT-EVIDENCE.",
+      "producer_id": "translator",
+      "record_kind": "themis.translation_report.v1",
+      "report_id": "rpt_pol_demo_0001",
+      "source_revision": "rev-pol-demo-0001"
+    }
+  ],
+  "provenance_declaration": {
+    "achieved_level": "L1",
+    "declared_level": "L1",
+    "gap": null
+  },
+  "record_kind": "themis.policy_evaluation_input.v1",
+  "revision": {
+    "source_revision": "rev-pol-demo-0001",
+    "tir_hash": {
+      "canonicalization_version": "0.0.8",
+      "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+      "hash_algorithm": "sha-256"
+    },
+    "tir_schema_version": "0.0.8"
+  },
+  "runtime_change": false,
+  "runtime_evidence": null,
+  "schema_version": "1.0",
+  "target": {
+    "abi_profile_version": "0.3.0",
+    "triple": "arm64-apple-macosx14.0.0"
+  },
+  "target_profile": "aarch64-macos",
+  "tcb_manifest": null
+}

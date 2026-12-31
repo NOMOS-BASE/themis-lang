@@ -1,0 +1,351 @@
+{
+  "assurance_profile": "production",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "created_at": "2026-12-31T12:00:00Z",
+  "policy_id": "themis-default-production",
+  "policy_record_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "62351f80bf9b8871a0ce4e6b6740b8c22b8f7b65ae91748449c3ee1850fc2a0f",
+    "hash_algorithm": "sha-256"
+  },
+  "policy_version": "1.0.0",
+  "rationale": "Default V1 production promotion policy of THEMIS-POLICY-001: the twenty-two default rule IDs with the parameters for the production profile.",
+  "record_kind": "themis.promotion_policy.v1",
+  "rules": [
+    {
+      "parameters": {
+        "forbidden_statuses": [
+          "rejected"
+        ]
+      },
+      "requirement": "status_prohibition",
+      "rule_id": "POL-REJECTED-BLOCKS",
+      "subject": "mandatory_claims"
+    },
+    {
+      "parameters": {
+        "forbidden_statuses": [
+          "unknown"
+        ]
+      },
+      "requirement": "status_prohibition",
+      "rule_id": "POL-UNKNOWN-BLOCKS",
+      "subject": "mandatory_claims"
+    },
+    {
+      "min_status": "proven_static",
+      "parameters": {
+        "accepted_statuses": [
+          "proven_static"
+        ]
+      },
+      "requirement": "min_status",
+      "rule_id": "POL-PROVEN-STATIC",
+      "subject": "proven_static_claims"
+    },
+    {
+      "min_status": "checked_runtime",
+      "parameters": {
+        "accepted_statuses": [
+          "checked_runtime"
+        ]
+      },
+      "requirement": "min_status",
+      "rule_id": "POL-RUNTIME-CHECK",
+      "subject": "runtime_checked_claims"
+    },
+    {
+      "parameters": {
+        "failure_count_max": 0,
+        "required_suites": []
+      },
+      "requirement": "tests_pass",
+      "rule_id": "POL-TESTS-PASS",
+      "subject": "tested_claims"
+    },
+    {
+      "parameters": {
+        "accepted_assumption_ids": [],
+        "require_all_in_scope_accepted": true
+      },
+      "requirement": "assumptions_accepted",
+      "rule_id": "POL-ASSUMPTIONS-ACCEPTED",
+      "subject": "assumptions"
+    },
+    {
+      "parameters": {
+        "freshness_states_allowed": [
+          "fresh"
+        ],
+        "require_package_hash_recompute": true,
+        "require_revision_binding": true
+      },
+      "requirement": "freshness",
+      "rule_id": "POL-STALE-BLOCK",
+      "subject": "evidence_package"
+    },
+    {
+      "parameters": {
+        "roles_required": [
+          "policy",
+          "decision_record"
+        ]
+      },
+      "requirement": "signature",
+      "rule_id": "POL-UNSIGNED-BLOCK",
+      "subject": "policy_and_decision_signatures"
+    },
+    {
+      "parameters": {
+        "gated_classes": [
+          "verifier_rules",
+          "tctl_validator_rules",
+          "claim_mapping_rules"
+        ],
+        "mutation_thresholds": {
+          "claim_mapping_rules": {
+            "minimum_score": {
+              "denominator": 10,
+              "numerator": 9
+            },
+            "threshold_reference": "e14-campaign-pending-uncalibrated"
+          },
+          "tctl_validator_rules": {
+            "minimum_score": {
+              "denominator": 10,
+              "numerator": 9
+            },
+            "threshold_reference": "e14-campaign-pending-uncalibrated"
+          },
+          "verifier_rules": {
+            "minimum_score": {
+              "denominator": 10,
+              "numerator": 9
+            },
+            "threshold_reference": "e14-campaign-pending-uncalibrated"
+          }
+        }
+      },
+      "requirement": "mutation_score",
+      "rule_id": "POL-MUTATION",
+      "subject": "mutation_evidence"
+    },
+    {
+      "parameters": {
+        "blocking_severities": [
+          "critical",
+          "high"
+        ],
+        "exclusions": [],
+        "vulnerability_source": "themis-advisory-feed-v1"
+      },
+      "requirement": "dependency_status",
+      "rule_id": "POL-KNOWN-VULN-EXCLUSIONS",
+      "subject": "dependency_advisories"
+    },
+    {
+      "parameters": {
+        "requirement_level": "required"
+      },
+      "requirement": "rollback_readiness",
+      "rule_id": "POL-ROLLBACK-READINESS",
+      "subject": "runtime_evidence"
+    },
+    {
+      "parameters": {
+        "allow_declared_gap": true,
+        "gap_requires_reviewer_acceptance": true,
+        "required_provenance_level": "L3"
+      },
+      "requirement": "provenance_level",
+      "rule_id": "POL-PROVENANCE",
+      "subject": "package_provenance"
+    },
+    {
+      "parameters": {
+        "domains": [
+          "struct",
+          "type",
+          "mem",
+          "life",
+          "res",
+          "eff",
+          "cap",
+          "conc",
+          "errpath",
+          "abi",
+          "trans",
+          "target",
+          "dep",
+          "runtime"
+        ]
+      },
+      "requirement": "mandatory_domain",
+      "rule_id": "POL-MANDATORY-DOMAIN",
+      "subject": "declared_domains"
+    },
+    {
+      "parameters": {
+        "require_established_dependencies": true
+      },
+      "requirement": "dependency_status",
+      "rule_id": "POL-DEPENDENCY-STATUS",
+      "subject": "claim_dependencies"
+    },
+    {
+      "parameters": {
+        "forbid_undeclared_grants": true,
+        "required_grants": []
+      },
+      "requirement": "capability_grant",
+      "rule_id": "POL-CAPABILITY-GRANT",
+      "subject": "capability_grants"
+    },
+    {
+      "parameters": {
+        "required_abi_profile_version": "0.3.0",
+        "supported_target_profiles": [
+          "aarch64-macos"
+        ]
+      },
+      "requirement": "target_compatibility",
+      "rule_id": "POL-TARGET-COMPATIBILITY",
+      "subject": "target_binding"
+    },
+    {
+      "parameters": {
+        "forbidden_producer_kinds": [
+          "translator"
+        ],
+        "forbidden_record_kinds": [
+          "themis.translation_report.v1",
+          "themis.review_comment.v1",
+          "themis.review_decision.v1"
+        ],
+        "on_forbidden_present": "block",
+        "required_inputs": []
+      },
+      "requirement": "evidence_source",
+      "rule_id": "POL-TRANSLATOR-NOT-EVIDENCE",
+      "subject": "evaluation_input"
+    },
+    {
+      "parameters": {
+        "forbidden_producer_kinds": [],
+        "forbidden_record_kinds": [],
+        "on_forbidden_present": "block",
+        "required_inputs": [
+          "policy_record",
+          "evaluation_input",
+          "evidence_package"
+        ]
+      },
+      "requirement": "evidence_source",
+      "rule_id": "POL-INPUT-MISSING",
+      "subject": "evaluation_input"
+    },
+    {
+      "parameters": {
+        "on_not_evaluable": "block",
+        "on_unknown_rule_id": "block"
+      },
+      "requirement": "rule_evaluability",
+      "rule_id": "POL-RULE-UNEVALUABLE",
+      "subject": "rule_set"
+    },
+    {
+      "min_status": "checked_static",
+      "parameters": {
+        "accepted_statuses": [
+          "proven_static",
+          "checked_static"
+        ],
+        "verified_obligation_ids": [
+          "VR-STRUCT",
+          "VR-OWN",
+          "VR-LIFE",
+          "VR-EFF",
+          "VR-CAP",
+          "VR-EXH",
+          "VR-ABI"
+        ]
+      },
+      "requirement": "min_status",
+      "rule_id": "POL-INDEPENDENT-VERIFIER",
+      "subject": "independent_verifier_obligations"
+    },
+    {
+      "parameters": {
+        "accept_entry_states": [
+          "validated",
+          "explicitly_accepted"
+        ],
+        "manifest_hash_bound": true,
+        "require_profile_match": true
+      },
+      "requirement": "tcb_manifest",
+      "rule_id": "POL-TCB-MANIFEST",
+      "subject": "tcb_manifest_binding"
+    },
+    {
+      "parameters": {
+        "distinct_from_author": true,
+        "require_reviewer_did_not_produce_evidence": true,
+        "reviewer_kind_required": "human"
+      },
+      "requirement": "independent_reviewer",
+      "rule_id": "POL-INDEPENDENT-REVIEWER",
+      "subject": "independent_reviewer_record"
+    }
+  ],
+  "schema_version": "1.0",
+  "signature_policy": {
+    "decision_record": {
+      "key_ids": [
+        "key-decision-0001"
+      ],
+      "key_record_ref": {
+        "id": "TCB-DECISION-EMITTER",
+        "kind": "tcb_entry"
+      },
+      "role": "decision_record",
+      "threshold": 1
+    },
+    "policy": {
+      "key_ids": [
+        "key-policy-0001"
+      ],
+      "key_record_ref": {
+        "id": "TCB-POLICY",
+        "kind": "tcb_entry"
+      },
+      "role": "policy",
+      "threshold": 1
+    },
+    "root": {
+      "key_ids": [
+        "key-root-0001"
+      ],
+      "offline": true,
+      "role": "root"
+    }
+  },
+  "signatures": [
+    {
+      "algorithm": "ed25519",
+      "key_id": "key-policy-0001",
+      "role": "policy",
+      "signature": "sig62351f80bf9b8871a0ce4e6b6740b8",
+      "signed_by": "maintainer:key-custodian",
+      "signed_input_digest": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "62351f80bf9b8871a0ce4e6b6740b8c22b8f7b65ae91748449c3ee1850fc2a0f",
+        "hash_algorithm": "sha-256"
+      }
+    }
+  ],
+  "supported_target_profiles": [
+    "aarch64-macos"
+  ],
+  "target_profile": "aarch64-macos"
+}

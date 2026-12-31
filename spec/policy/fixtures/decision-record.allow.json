@@ -1,0 +1,412 @@
+{
+  "artifacts": [
+    {
+      "artifact_id": "build-pol-demo-0001",
+      "artifact_kind": "build_artifact",
+      "content_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "9c0255e05a377f369a8d8e3c94fbb9fc967e65ef23ae6ac1d66f70545a6f72f9",
+        "hash_algorithm": "sha-256"
+      },
+      "source_revision": "rev-pol-demo-0001",
+      "tir_hash": {
+        "canonicalization_version": "0.0.8",
+        "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+        "hash_algorithm": "sha-256"
+      }
+    },
+    {
+      "artifact_id": "pkg_pol_demo_0001",
+      "artifact_kind": "evidence_package",
+      "content_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "3128176305504015345abd7dd847d0c8f4b21b7e69bb3bd5357e5f29c38ec781",
+        "hash_algorithm": "sha-256"
+      },
+      "source_revision": "rev-pol-demo-0001",
+      "tir_hash": {
+        "canonicalization_version": "0.0.8",
+        "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+        "hash_algorithm": "sha-256"
+      }
+    }
+  ],
+  "assurance_package_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "3128176305504015345abd7dd847d0c8f4b21b7e69bb3bd5357e5f29c38ec781",
+    "hash_algorithm": "sha-256"
+  },
+  "assurance_profile": "development",
+  "blocking": [],
+  "canonicalization_version": "jcs-rfc8785-1",
+  "claims_considered": [
+    {
+      "blocking_rule_ids": [],
+      "claim_id": "clm_abi_0001",
+      "effective_status": "checked_static",
+      "status": "checked_static"
+    },
+    {
+      "blocking_rule_ids": [],
+      "claim_id": "clm_cap_0001",
+      "effective_status": "checked_static",
+      "status": "checked_static"
+    },
+    {
+      "blocking_rule_ids": [],
+      "claim_id": "clm_conc_0001",
+      "effective_status": "checked_static",
+      "status": "checked_static"
+    },
+    {
+      "blocking_rule_ids": [],
+      "claim_id": "clm_dep_0001",
+      "effective_status": "checked_static",
+      "status": "checked_static"
+    },
+    {
+      "blocking_rule_ids": [],
+      "claim_id": "clm_eff_0001",
+      "effective_status": "checked_static",
+      "status": "checked_static"
+    },
+    {
+      "blocking_rule_ids": [],
+      "claim_id": "clm_errpath_0001",
+      "effective_status": "checked_static",
+      "status": "checked_static"
+    },
+    {
+      "blocking_rule_ids": [],
+      "claim_id": "clm_life_0001",
+      "effective_status": "checked_static",
+      "status": "checked_static"
+    },
+    {
+      "blocking_rule_ids": [],
+      "claim_id": "clm_mem_0001",
+      "effective_status": "checked_static",
+      "status": "checked_static"
+    },
+    {
+      "blocking_rule_ids": [],
+      "claim_id": "clm_res_0001",
+      "effective_status": "checked_static",
+      "status": "checked_static"
+    },
+    {
+      "blocking_rule_ids": [],
+      "claim_id": "clm_runtime_0001",
+      "effective_status": "checked_static",
+      "status": "checked_static"
+    },
+    {
+      "blocking_rule_ids": [],
+      "claim_id": "clm_struct_0001",
+      "effective_status": "checked_static",
+      "status": "checked_static"
+    },
+    {
+      "blocking_rule_ids": [],
+      "claim_id": "clm_target_0001",
+      "effective_status": "checked_static",
+      "status": "checked_static"
+    },
+    {
+      "blocking_rule_ids": [],
+      "claim_id": "clm_trans_0001",
+      "effective_status": "checked_static",
+      "status": "checked_static"
+    },
+    {
+      "blocking_rule_ids": [],
+      "claim_id": "clm_type_0001",
+      "effective_status": "checked_static",
+      "status": "checked_static"
+    }
+  ],
+  "decision": "allow",
+  "decision_id": "dec-20261231-allow-0001",
+  "explanation_reference": null,
+  "independent_reviewer_reference": null,
+  "input_record_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "68c7b14b7d0d37e01235c971320e00be078be9909ca2f872ba903fe8b20a1334",
+    "hash_algorithm": "sha-256"
+  },
+  "policy_id": "themis-default-development",
+  "policy_record_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "130c28e054c98339ffbede3f63bac7c3ffb58eeef68a5b2a82feaf7557cda8d5",
+    "hash_algorithm": "sha-256"
+  },
+  "policy_version": "1.0.0",
+  "record_content_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "ea04e81977074894c9653ce49cfdf4b7c7084717d199d4842fbc0a14438b4638",
+    "hash_algorithm": "sha-256"
+  },
+  "record_kind": "themis.promotion_decision_record.v1",
+  "rules_evaluated": [
+    {
+      "inputs": [
+        "evidence_package.claims"
+      ],
+      "not_applicable_reason": null,
+      "outcome": "satisfied",
+      "reason": null,
+      "requirement": "status_prohibition",
+      "rule_id": "POL-REJECTED-BLOCKS"
+    },
+    {
+      "inputs": [
+        "evidence_package.claims"
+      ],
+      "not_applicable_reason": null,
+      "outcome": "satisfied",
+      "reason": null,
+      "requirement": "status_prohibition",
+      "rule_id": "POL-UNKNOWN-BLOCKS"
+    },
+    {
+      "inputs": [
+        "evidence_package.claims"
+      ],
+      "not_applicable_reason": "no_claim_with_required_status",
+      "outcome": "not_applicable",
+      "reason": null,
+      "requirement": "min_status",
+      "rule_id": "POL-PROVEN-STATIC"
+    },
+    {
+      "inputs": [
+        "evidence_package.claims"
+      ],
+      "not_applicable_reason": "no_claim_with_required_status",
+      "outcome": "not_applicable",
+      "reason": null,
+      "requirement": "min_status",
+      "rule_id": "POL-RUNTIME-CHECK"
+    },
+    {
+      "inputs": [
+        "evidence_package.claims"
+      ],
+      "not_applicable_reason": "no_claim_with_required_status",
+      "outcome": "not_applicable",
+      "reason": null,
+      "requirement": "tests_pass",
+      "rule_id": "POL-TESTS-PASS"
+    },
+    {
+      "inputs": [
+        "evidence_package.assumptions",
+        "policy.rules[POL-ASSUMPTIONS-ACCEPTED].parameters.accepted_assumption_ids"
+      ],
+      "not_applicable_reason": null,
+      "outcome": "satisfied",
+      "reason": null,
+      "requirement": "assumptions_accepted",
+      "rule_id": "POL-ASSUMPTIONS-ACCEPTED"
+    },
+    {
+      "inputs": [
+        "evidence_package.freshness_state",
+        "evidence_package.package_hash",
+        "evaluation_input.revision"
+      ],
+      "not_applicable_reason": null,
+      "outcome": "satisfied",
+      "reason": null,
+      "requirement": "freshness",
+      "rule_id": "POL-STALE-BLOCK"
+    },
+    {
+      "inputs": [
+        "policy_record.signatures",
+        "policy_record.policy_record_hash"
+      ],
+      "not_applicable_reason": null,
+      "outcome": "satisfied",
+      "reason": null,
+      "requirement": "signature",
+      "rule_id": "POL-UNSIGNED-BLOCK"
+    },
+    {
+      "inputs": [
+        "evidence_package.evidence",
+        "policy.assurance_profile"
+      ],
+      "not_applicable_reason": "profile_excludes_requirement",
+      "outcome": "not_applicable",
+      "reason": null,
+      "requirement": "mutation_score",
+      "rule_id": "POL-MUTATION"
+    },
+    {
+      "inputs": [
+        "evaluation_input.dependency_advisories"
+      ],
+      "not_applicable_reason": "no_dependency_advisories",
+      "outcome": "not_applicable",
+      "reason": null,
+      "requirement": "dependency_status",
+      "rule_id": "POL-KNOWN-VULN-EXCLUSIONS"
+    },
+    {
+      "inputs": [
+        "evaluation_input.runtime_change"
+      ],
+      "not_applicable_reason": "no_runtime_change",
+      "outcome": "not_applicable",
+      "reason": null,
+      "requirement": "rollback_readiness",
+      "rule_id": "POL-ROLLBACK-READINESS"
+    },
+    {
+      "inputs": [
+        "evidence_package.provenance",
+        "evaluation_input.provenance_declaration"
+      ],
+      "not_applicable_reason": null,
+      "outcome": "satisfied",
+      "reason": null,
+      "requirement": "provenance_level",
+      "rule_id": "POL-PROVENANCE"
+    },
+    {
+      "inputs": [
+        "evidence_package.coverage.domains",
+        "evidence_package.claims"
+      ],
+      "not_applicable_reason": null,
+      "outcome": "satisfied",
+      "reason": null,
+      "requirement": "mandatory_domain",
+      "rule_id": "POL-MANDATORY-DOMAIN"
+    },
+    {
+      "inputs": [
+        "evidence_package.claims"
+      ],
+      "not_applicable_reason": null,
+      "outcome": "satisfied",
+      "reason": null,
+      "requirement": "dependency_status",
+      "rule_id": "POL-DEPENDENCY-STATUS"
+    },
+    {
+      "inputs": [
+        "evaluation_input.capability_grants"
+      ],
+      "not_applicable_reason": "no_capability_grants_declared",
+      "outcome": "not_applicable",
+      "reason": null,
+      "requirement": "capability_grant",
+      "rule_id": "POL-CAPABILITY-GRANT"
+    },
+    {
+      "inputs": [
+        "evaluation_input.target",
+        "evaluation_input.target_profile",
+        "evidence_package.claims"
+      ],
+      "not_applicable_reason": null,
+      "outcome": "satisfied",
+      "reason": null,
+      "requirement": "target_compatibility",
+      "rule_id": "POL-TARGET-COMPATIBILITY"
+    },
+    {
+      "inputs": [
+        "evaluation_input.presented_records",
+        "evidence_package.evidence"
+      ],
+      "not_applicable_reason": null,
+      "outcome": "satisfied",
+      "reason": null,
+      "requirement": "evidence_source",
+      "rule_id": "POL-TRANSLATOR-NOT-EVIDENCE"
+    },
+    {
+      "inputs": [
+        "evaluation_input",
+        "evidence_package",
+        "policy_record"
+      ],
+      "not_applicable_reason": null,
+      "outcome": "satisfied",
+      "reason": null,
+      "requirement": "evidence_source",
+      "rule_id": "POL-INPUT-MISSING"
+    },
+    {
+      "inputs": [
+        "policy_record.rules"
+      ],
+      "not_applicable_reason": null,
+      "outcome": "satisfied",
+      "reason": null,
+      "requirement": "rule_evaluability",
+      "rule_id": "POL-RULE-UNEVALUABLE"
+    },
+    {
+      "inputs": [
+        "evidence_package.evidence",
+        "policy.assurance_profile"
+      ],
+      "not_applicable_reason": "profile_excludes_requirement",
+      "outcome": "not_applicable",
+      "reason": null,
+      "requirement": "min_status",
+      "rule_id": "POL-INDEPENDENT-VERIFIER"
+    },
+    {
+      "inputs": [
+        "evaluation_input.tcb_manifest",
+        "policy.assurance_profile"
+      ],
+      "not_applicable_reason": "profile_excludes_requirement",
+      "outcome": "not_applicable",
+      "reason": null,
+      "requirement": "tcb_manifest",
+      "rule_id": "POL-TCB-MANIFEST"
+    },
+    {
+      "inputs": [
+        "evaluation_input.independent_reviewer",
+        "policy.assurance_profile"
+      ],
+      "not_applicable_reason": "profile_excludes_requirement",
+      "outcome": "not_applicable",
+      "reason": null,
+      "requirement": "independent_reviewer",
+      "rule_id": "POL-INDEPENDENT-REVIEWER"
+    }
+  ],
+  "schema_version": "1.0",
+  "signatures": [
+    {
+      "algorithm": "ed25519",
+      "key_id": "key-decision-0001",
+      "role": "decision_record",
+      "signature": "sigea04e81977074894c9653ce49cfdf4",
+      "signed_by": "promotion-gate:maintainer",
+      "signed_input_digest": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "ea04e81977074894c9653ce49cfdf4b7c7084717d199d4842fbc0a14438b4638",
+        "hash_algorithm": "sha-256"
+      }
+    }
+  ],
+  "subject_revision": "rev-pol-demo-0001",
+  "supersedes_decision_id": null,
+  "target_profile": "aarch64-macos",
+  "timestamp": "2026-12-31T12:10:00Z",
+  "tir_hash": {
+    "canonicalization_version": "0.0.8",
+    "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+    "hash_algorithm": "sha-256"
+  },
+  "tir_schema_version": "0.0.8"
+}

@@ -1,0 +1,16 @@
+{
+  "assurance_profile": "development",
+  "audit_path": "decisions/2026-12-31/dec-20261231-allow-0001.json",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "decision": "allow",
+  "decision_id": "dec-20261231-allow-0001",
+  "record_content_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "ea04e81977074894c9653ce49cfdf4b7c7084717d199d4842fbc0a14438b4638",
+    "hash_algorithm": "sha-256"
+  },
+  "record_kind": "themis.promotion_decision_index_entry.v1",
+  "schema_version": "1.0",
+  "supersedes_decision_id": null,
+  "timestamp": "2026-12-31T12:10:00Z"
+}

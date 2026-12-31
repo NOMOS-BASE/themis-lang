@@ -1,0 +1,1189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "themis-promotion-policy.schema.json",
+  "title": "THEMIS-POLICY-001 promotion policy, evaluation input, decision record and audit index entry",
+  "description": "Closed-world record schema for the promotion policy family of THEMIS-POLICY-001 (version 0.0.1, record schema version 1.0, canonicalization jcs-rfc8785-1). Unknown fields are rejected. The embedded foreign records of themis.policy_evaluation_input.v1 are validated against their owning schemas.",
+  "oneOf": [
+    { "$ref": "#/$defs/policy_record" },
+    { "$ref": "#/$defs/evaluation_input" },
+    { "$ref": "#/$defs/decision_record" },
+    { "$ref": "#/$defs/index_entry" }
+  ],
+  "$defs": {
+    "schema_version": { "const": "1.0" },
+    "canonicalization_version": { "const": "jcs-rfc8785-1" },
+    "non_empty_string": { "type": "string", "minLength": 1 },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "policy_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "policy_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{2,63}$"
+    },
+    "decision_id": {
+      "type": "string",
+      "pattern": "^dec-[a-z0-9][a-z0-9_-]{3,59}$"
+    },
+    "rule_id": {
+      "type": "string",
+      "pattern": "^POL(-[A-Z0-9]+)+$"
+    },
+    "error_code": {
+      "type": "string",
+      "pattern": "^POL-E-[A-Z-]+$"
+    },
+    "blocking_rule_id": {
+      "type": "string",
+      "pattern": "^(POL(-[A-Z0-9]+)+|POL-E-[A-Z-]+)$"
+    },
+    "input_ref": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-z][a-z0-9_]*(\\.[A-Za-z0-9_()\\[\\]-]+)*$"
+    },
+    "digest_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canonicalization_version", "hash_algorithm", "digest"],
+      "properties": {
+        "canonicalization_version": { "$ref": "#/$defs/non_empty_string" },
+        "hash_algorithm": { "type": "string", "enum": ["sha-256", "blake3"] },
+        "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "proven_static",
+        "checked_static",
+        "checked_runtime",
+        "tested",
+        "assumed",
+        "unknown",
+        "rejected",
+        "not_applicable"
+      ]
+    },
+    "domain_code": {
+      "type": "string",
+      "enum": [
+        "struct",
+        "type",
+        "mem",
+        "life",
+        "res",
+        "eff",
+        "cap",
+        "conc",
+        "errpath",
+        "abi",
+        "trans",
+        "target",
+        "dep",
+        "runtime"
+      ]
+    },
+    "profile": {
+      "type": "string",
+      "enum": ["development", "staging", "production"]
+    },
+    "requirement": {
+      "type": "string",
+      "enum": [
+        "mandatory_domain",
+        "min_status",
+        "status_prohibition",
+        "dependency_status",
+        "capability_grant",
+        "target_compatibility",
+        "tests_pass",
+        "mutation_score",
+        "assumptions_accepted",
+        "freshness",
+        "signature",
+        "rollback_readiness",
+        "provenance_level",
+        "tcb_manifest",
+        "independent_reviewer",
+        "evidence_source",
+        "rule_evaluability"
+      ]
+    },
+    "subject": {
+      "type": "string",
+      "enum": [
+        "mandatory_claims",
+        "proven_static_claims",
+        "runtime_checked_claims",
+        "tested_claims",
+        "assumptions",
+        "evidence_package",
+        "policy_and_decision_signatures",
+        "mutation_evidence",
+        "dependency_advisories",
+        "runtime_evidence",
+        "package_provenance",
+        "declared_domains",
+        "claim_dependencies",
+        "capability_grants",
+        "target_binding",
+        "evaluation_input",
+        "rule_set",
+        "independent_verifier_obligations",
+        "tcb_manifest_binding",
+        "independent_reviewer_record"
+      ]
+    },
+    "outcome": {
+      "type": "string",
+      "enum": ["satisfied", "violated", "unknown", "not_applicable"]
+    },
+    "not_applicable_reason": {
+      "type": ["string", "null"],
+      "enum": [
+        "profile_excludes_requirement",
+        "no_claim_with_required_status",
+        "no_runtime_change",
+        "no_capability_grants_declared",
+        "no_dependency_advisories",
+        null
+      ]
+    },
+    "target_class": {
+      "type": "string",
+      "enum": [
+        "verifier_rules",
+        "tctl_validator_rules",
+        "claim_mapping_rules",
+        "application_code"
+      ]
+    },
+    "rational": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["numerator", "denominator"],
+      "properties": {
+        "numerator": { "type": "integer", "minimum": 0 },
+        "denominator": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "signature_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "key_id", "algorithm", "signature", "signed_by", "signed_input_digest"],
+      "properties": {
+        "role": { "type": "string", "enum": ["policy", "decision_record"] },
+        "key_id": { "$ref": "#/$defs/non_empty_string" },
+        "algorithm": { "type": "string", "enum": ["ed25519", "ecdsa-p256-sha256", "rsa-pss-sha256"] },
+        "signature": { "type": "string", "pattern": "^[A-Za-z0-9_-]{16,}$" },
+        "signed_by": { "$ref": "#/$defs/non_empty_string" },
+        "signed_input_digest": { "$ref": "#/$defs/digest_record" }
+      }
+    },
+    "key_record_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["tcb_entry", "assumption_record"] },
+        "id": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "signature_role_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "threshold", "key_ids", "key_record_ref"],
+      "properties": {
+        "role": { "type": "string", "enum": ["policy", "decision_record"] },
+        "threshold": { "type": "integer", "minimum": 0 },
+        "key_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        },
+        "key_record_ref": { "$ref": "#/$defs/key_record_ref" }
+      }
+    },
+    "signature_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["root", "policy", "decision_record"],
+      "properties": {
+        "root": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["role", "offline", "key_ids"],
+          "properties": {
+            "role": { "const": "root" },
+            "offline": { "type": "boolean" },
+            "key_ids": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/non_empty_string" }
+            }
+          }
+        },
+        "policy": { "$ref": "#/$defs/signature_role_policy" },
+        "decision_record": { "$ref": "#/$defs/signature_role_policy" }
+      }
+    },
+    "exclusion_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["advisory_id", "justification", "approver_role"],
+      "properties": {
+        "advisory_id": { "$ref": "#/$defs/non_empty_string" },
+        "justification": { "$ref": "#/$defs/non_empty_string" },
+        "approver_role": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "grant_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capability_class", "rights", "boundary"],
+      "properties": {
+        "capability_class": { "$ref": "#/$defs/non_empty_string" },
+        "rights": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        },
+        "boundary": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "capability_grant_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grant_id", "capability_class", "rights", "boundary", "tir_hash"],
+      "properties": {
+        "grant_id": { "$ref": "#/$defs/non_empty_string" },
+        "capability_class": { "$ref": "#/$defs/non_empty_string" },
+        "rights": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        },
+        "boundary": { "$ref": "#/$defs/non_empty_string" },
+        "tir_hash": { "$ref": "#/$defs/digest_record" }
+      }
+    },
+    "advisory_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["advisory_id", "dependency_id", "severity", "advisory_source"],
+      "properties": {
+        "advisory_id": { "$ref": "#/$defs/non_empty_string" },
+        "dependency_id": { "$ref": "#/$defs/non_empty_string" },
+        "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "unknown"] },
+        "advisory_source": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "provenance_level": {
+      "type": "string",
+      "enum": ["L1", "L2", "L3"]
+    },
+    "provenance_declaration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["declared_level", "achieved_level", "gap"],
+      "properties": {
+        "declared_level": { "$ref": "#/$defs/provenance_level" },
+        "achieved_level": { "$ref": "#/$defs/provenance_level" },
+        "gap": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["justification", "reviewer_acceptance_ref"],
+          "properties": {
+            "justification": { "$ref": "#/$defs/non_empty_string" },
+            "reviewer_acceptance_ref": { "$ref": "#/$defs/non_empty_string" }
+          }
+        }
+      }
+    },
+    "independent_reviewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reviewer_ref", "author_ref", "distinct", "reviewer_kind"],
+      "properties": {
+        "reviewer_ref": { "$ref": "#/$defs/non_empty_string" },
+        "author_ref": { "$ref": "#/$defs/non_empty_string" },
+        "distinct": { "type": "boolean" },
+        "reviewer_kind": { "type": "string", "enum": ["human", "agent"] }
+      }
+    },
+    "target_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["triple", "abi_profile_version"],
+      "properties": {
+        "triple": { "$ref": "#/$defs/non_empty_string" },
+        "abi_profile_version": { "$ref": "#/$defs/policy_version" }
+      }
+    },
+    "revision_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_revision", "tir_hash", "tir_schema_version"],
+      "properties": {
+        "source_revision": { "$ref": "#/$defs/non_empty_string" },
+        "tir_hash": { "$ref": "#/$defs/digest_record" },
+        "tir_schema_version": { "$ref": "#/$defs/policy_version" }
+      }
+    },
+    "params_mandatory_domain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["domains"],
+      "properties": {
+        "domains": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/domain_code" }
+        }
+      }
+    },
+    "params_min_status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accepted_statuses"],
+      "properties": {
+        "accepted_statuses": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/status" }
+        },
+        "verified_obligation_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^VR-[A-Z]+$" }
+        }
+      }
+    },
+    "params_status_prohibition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["forbidden_statuses"],
+      "properties": {
+        "forbidden_statuses": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/status" }
+        }
+      }
+    },
+    "params_dependency_status": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "require_established_dependencies": { "type": "boolean" },
+        "vulnerability_source": { "$ref": "#/$defs/non_empty_string" },
+        "exclusions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/exclusion_entry" }
+        },
+        "blocking_severities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["critical", "high", "medium", "low", "unknown"] }
+        }
+      }
+    },
+    "params_capability_grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required_grants", "forbid_undeclared_grants"],
+      "properties": {
+        "required_grants": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/grant_entry" }
+        },
+        "forbid_undeclared_grants": { "type": "boolean" }
+      }
+    },
+    "params_target_compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["supported_target_profiles", "required_abi_profile_version"],
+      "properties": {
+        "supported_target_profiles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        },
+        "required_abi_profile_version": { "$ref": "#/$defs/policy_version" }
+      }
+    },
+    "params_tests_pass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required_suites", "failure_count_max"],
+      "properties": {
+        "required_suites": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        },
+        "failure_count_max": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "mutation_threshold": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minimum_score", "threshold_reference"],
+      "properties": {
+        "minimum_score": { "$ref": "#/$defs/rational" },
+        "threshold_reference": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "params_mutation_score": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gated_classes", "mutation_thresholds"],
+      "properties": {
+        "gated_classes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/target_class" }
+        },
+        "mutation_thresholds": {
+          "type": "object",
+          "propertyNames": {
+            "enum": ["verifier_rules", "tctl_validator_rules", "claim_mapping_rules", "application_code"]
+          },
+          "additionalProperties": { "$ref": "#/$defs/mutation_threshold" }
+        }
+      }
+    },
+    "params_assumptions_accepted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accepted_assumption_ids", "require_all_in_scope_accepted"],
+      "properties": {
+        "accepted_assumption_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        },
+        "require_all_in_scope_accepted": { "type": "boolean" }
+      }
+    },
+    "params_freshness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["freshness_states_allowed", "require_revision_binding", "require_package_hash_recompute"],
+      "properties": {
+        "freshness_states_allowed": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["fresh", "stale", "invalidated", "unverified"] }
+        },
+        "require_revision_binding": { "type": "boolean" },
+        "require_package_hash_recompute": { "type": "boolean" }
+      }
+    },
+    "params_signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["roles_required"],
+      "properties": {
+        "roles_required": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["policy", "decision_record"] }
+        }
+      }
+    },
+    "params_rollback_readiness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requirement_level"],
+      "properties": {
+        "requirement_level": { "type": "string", "enum": ["required", "when_runtime_change"] }
+      }
+    },
+    "params_provenance_level": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required_provenance_level", "allow_declared_gap", "gap_requires_reviewer_acceptance"],
+      "properties": {
+        "required_provenance_level": { "$ref": "#/$defs/provenance_level" },
+        "allow_declared_gap": { "type": "boolean" },
+        "gap_requires_reviewer_acceptance": { "type": "boolean" }
+      }
+    },
+    "params_tcb_manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["manifest_hash_bound", "accept_entry_states", "require_profile_match"],
+      "properties": {
+        "manifest_hash_bound": { "type": "boolean" },
+        "accept_entry_states": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["validated", "explicitly_accepted", "development_only", "planned"] }
+        },
+        "require_profile_match": { "type": "boolean" }
+      }
+    },
+    "params_independent_reviewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["distinct_from_author", "reviewer_kind_required", "require_reviewer_did_not_produce_evidence"],
+      "properties": {
+        "distinct_from_author": { "type": "boolean" },
+        "reviewer_kind_required": { "type": "string", "enum": ["human", "agent"] },
+        "require_reviewer_did_not_produce_evidence": { "type": "boolean" }
+      }
+    },
+    "translator_record_kind": {
+      "type": "string",
+      "enum": [
+        "themis.translation_report.v1",
+        "themis.review_comment.v1",
+        "themis.review_decision.v1"
+      ]
+    },
+    "params_evidence_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required_inputs", "forbidden_record_kinds", "forbidden_producer_kinds", "on_forbidden_present"],
+      "properties": {
+        "required_inputs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["policy_record", "evaluation_input", "evidence_package", "evaluated_artifact_hash"]
+          }
+        },
+        "forbidden_record_kinds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/translator_record_kind" }
+        },
+        "forbidden_producer_kinds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["translator"] }
+        },
+        "on_forbidden_present": { "type": "string", "enum": ["block", "ignore"] }
+      }
+    },
+    "params_rule_evaluability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["on_unknown_rule_id", "on_not_evaluable"],
+      "properties": {
+        "on_unknown_rule_id": { "type": "string", "enum": ["block", "allow"] },
+        "on_not_evaluable": { "type": "string", "enum": ["block", "allow"] }
+      }
+    },
+    "rule_base": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "requirement", "subject", "parameters"],
+      "properties": {
+        "rule_id": { "$ref": "#/$defs/rule_id" },
+        "requirement": { "$ref": "#/$defs/requirement" },
+        "subject": { "$ref": "#/$defs/subject" },
+        "min_status": {
+          "type": ["string", "null"],
+          "enum": [
+            "proven_static",
+            "checked_static",
+            "checked_runtime",
+            "tested",
+            "assumed",
+            "unknown",
+            "rejected",
+            "not_applicable",
+            null
+          ]
+        },
+        "parameters": { "type": "object" },
+        "rationale": { "type": ["string", "null"], "minLength": 1 }
+      }
+    },
+    "rule": {
+      "allOf": [
+        { "$ref": "#/$defs/rule_base" },
+        {
+          "oneOf": [
+            {
+              "properties": {
+                "requirement": { "const": "mandatory_domain" },
+                "parameters": { "$ref": "#/$defs/params_mandatory_domain" }
+              }
+            },
+            {
+              "properties": {
+                "requirement": { "const": "min_status" },
+                "min_status": { "$ref": "#/$defs/status" },
+                "parameters": { "$ref": "#/$defs/params_min_status" }
+              },
+              "required": ["min_status"]
+            },
+            {
+              "properties": {
+                "requirement": { "const": "status_prohibition" },
+                "min_status": { "type": "null" },
+                "parameters": { "$ref": "#/$defs/params_status_prohibition" }
+              }
+            },
+            {
+              "properties": {
+                "requirement": { "const": "dependency_status" },
+                "min_status": { "type": "null" },
+                "parameters": { "$ref": "#/$defs/params_dependency_status" }
+              }
+            },
+            {
+              "properties": {
+                "requirement": { "const": "capability_grant" },
+                "min_status": { "type": "null" },
+                "parameters": { "$ref": "#/$defs/params_capability_grant" }
+              }
+            },
+            {
+              "properties": {
+                "requirement": { "const": "target_compatibility" },
+                "min_status": { "type": "null" },
+                "parameters": { "$ref": "#/$defs/params_target_compatibility" }
+              }
+            },
+            {
+              "properties": {
+                "requirement": { "const": "tests_pass" },
+                "min_status": { "type": "null" },
+                "parameters": { "$ref": "#/$defs/params_tests_pass" }
+              }
+            },
+            {
+              "properties": {
+                "requirement": { "const": "mutation_score" },
+                "min_status": { "type": "null" },
+                "parameters": { "$ref": "#/$defs/params_mutation_score" }
+              }
+            },
+            {
+              "properties": {
+                "requirement": { "const": "assumptions_accepted" },
+                "min_status": { "type": "null" },
+                "parameters": { "$ref": "#/$defs/params_assumptions_accepted" }
+              }
+            },
+            {
+              "properties": {
+                "requirement": { "const": "freshness" },
+                "min_status": { "type": "null" },
+                "parameters": { "$ref": "#/$defs/params_freshness" }
+              }
+            },
+            {
+              "properties": {
+                "requirement": { "const": "signature" },
+                "min_status": { "type": "null" },
+                "parameters": { "$ref": "#/$defs/params_signature" }
+              }
+            },
+            {
+              "properties": {
+                "requirement": { "const": "rollback_readiness" },
+                "min_status": { "type": "null" },
+                "parameters": { "$ref": "#/$defs/params_rollback_readiness" }
+              }
+            },
+            {
+              "properties": {
+                "requirement": { "const": "provenance_level" },
+                "min_status": { "type": "null" },
+                "parameters": { "$ref": "#/$defs/params_provenance_level" }
+              }
+            },
+            {
+              "properties": {
+                "requirement": { "const": "tcb_manifest" },
+                "min_status": { "type": "null" },
+                "parameters": { "$ref": "#/$defs/params_tcb_manifest" }
+              }
+            },
+            {
+              "properties": {
+                "requirement": { "const": "independent_reviewer" },
+                "min_status": { "type": "null" },
+                "parameters": { "$ref": "#/$defs/params_independent_reviewer" }
+              }
+            },
+            {
+              "properties": {
+                "requirement": { "const": "evidence_source" },
+                "min_status": { "type": "null" },
+                "parameters": { "$ref": "#/$defs/params_evidence_source" }
+              }
+            },
+            {
+              "properties": {
+                "requirement": { "const": "rule_evaluability" },
+                "min_status": { "type": "null" },
+                "parameters": { "$ref": "#/$defs/params_rule_evaluability" }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "policy_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_kind",
+        "schema_version",
+        "canonicalization_version",
+        "policy_id",
+        "policy_version",
+        "policy_record_hash",
+        "assurance_profile",
+        "target_profile",
+        "supported_target_profiles",
+        "signature_policy",
+        "rules",
+        "rationale",
+        "created_at",
+        "signatures"
+      ],
+      "properties": {
+        "record_kind": { "const": "themis.promotion_policy.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "canonicalization_version": { "$ref": "#/$defs/canonicalization_version" },
+        "policy_id": { "$ref": "#/$defs/policy_id" },
+        "policy_version": { "$ref": "#/$defs/policy_version" },
+        "policy_record_hash": { "$ref": "#/$defs/digest_record" },
+        "assurance_profile": { "$ref": "#/$defs/profile" },
+        "target_profile": { "$ref": "#/$defs/non_empty_string" },
+        "supported_target_profiles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/non_empty_string" }
+        },
+        "signature_policy": { "$ref": "#/$defs/signature_policy" },
+        "rules": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/rule" }
+        },
+        "rationale": { "$ref": "#/$defs/non_empty_string" },
+        "created_at": { "$ref": "#/$defs/timestamp" },
+        "signatures": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/signature_entry" }
+        }
+      }
+    },
+    "foreign_evidence_package": {
+      "type": "object",
+      "description": "Verbatim themis.evidence_package.v1 record of THEMIS-EVIDENCE-001; validated against spec/evidence/themis-evidence-package.schema.json. The required members below are pinned; the owning schema is the record authority.",
+      "additionalProperties": true,
+      "required": [
+        "record_kind",
+        "schema_version",
+        "canonicalization_version",
+        "package_id",
+        "package_version",
+        "assurance_profile",
+        "target_profile",
+        "policy_version",
+        "source_revision",
+        "tir_hash",
+        "tir_schema_version",
+        "claims",
+        "evidence",
+        "assumptions",
+        "tcb_manifest_ref",
+        "coverage",
+        "promotion_relevant_configuration",
+        "provenance",
+        "package_hash",
+        "created_at",
+        "supersedes",
+        "freshness_state",
+        "last_validated_at",
+        "invalidated_by_event_id"
+      ],
+      "properties": {
+        "record_kind": { "const": "themis.evidence_package.v1" },
+        "schema_version": { "const": "1.0" },
+        "canonicalization_version": { "const": "jcs-rfc8785-1" },
+        "package_hash": { "$ref": "#/$defs/digest_record" },
+        "claims": { "type": "array", "items": { "type": "object" } },
+        "evidence": { "type": "array", "items": { "type": "object" } },
+        "assumptions": { "type": "array", "items": { "type": "object" } },
+        "tcb_manifest_ref": { "type": "object" },
+        "coverage": { "type": "object" },
+        "promotion_relevant_configuration": { "type": "object" },
+        "provenance": { "type": "object" },
+        "freshness_state": { "type": "string", "enum": ["fresh", "stale", "invalidated", "unverified"] }
+      }
+    },
+    "foreign_tcb_manifest": {
+      "type": "object",
+      "description": "Verbatim themis.tcb_manifest.v1 record of THEMIS-PRES-001 section 3; validated against spec/preservation/themis-preservation-and-tcb.schema.json.",
+      "additionalProperties": true,
+      "required": [
+        "schema_version",
+        "canonicalization_version",
+        "record_kind",
+        "manifest_id",
+        "manifest_version",
+        "assurance_profile",
+        "tcb_entries",
+        "assumption_records",
+        "profile_delta",
+        "manifest_hash"
+      ],
+      "properties": {
+        "record_kind": { "const": "tcb_manifest" },
+        "assurance_profile": { "$ref": "#/$defs/profile" },
+        "tcb_entries": { "type": "array", "items": { "type": "object" } },
+        "manifest_hash": { "$ref": "#/$defs/digest_record" }
+      }
+    },
+    "foreign_runtime_evidence": {
+      "type": "object",
+      "description": "Verbatim themis.runtime_evidence.v1 record of THEMIS-REVEVO-001; validated against spec/runtime/themis-runtime-evolution.schema.json.",
+      "additionalProperties": true,
+      "required": [
+        "record_kind",
+        "schema_version",
+        "runtime_evidence_version",
+        "evidence_class",
+        "build_artifact_hash",
+        "module_generations",
+        "replacement_events",
+        "rollback_events",
+        "supervisor_events"
+      ],
+      "properties": {
+        "record_kind": { "const": "themis.runtime_evidence.v1" },
+        "build_artifact_hash": { "$ref": "#/$defs/digest_record" },
+        "module_generations": { "type": "array", "items": { "type": "object" } },
+        "replacement_events": { "type": "array", "items": { "type": "object" } },
+        "rollback_events": { "type": "array", "items": { "type": "object" } },
+        "supervisor_events": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "foreign_deployment_record": {
+      "type": "object",
+      "description": "Verbatim themis.deployment_record.v1 record of THEMIS-REVEVO-001; validated against spec/runtime/themis-runtime-evolution.schema.json.",
+      "additionalProperties": true,
+      "required": [
+        "record_kind",
+        "schema_version",
+        "deployment_id",
+        "build_artifact_hash",
+        "current_generation",
+        "rollback_target"
+      ],
+      "properties": {
+        "record_kind": { "const": "themis.deployment_record.v1" },
+        "build_artifact_hash": { "$ref": "#/$defs/digest_record" },
+        "current_generation": { "type": "object" },
+        "rollback_target": { "type": "object" }
+      }
+    },
+    "presented_record": {
+      "type": "object",
+      "description": "A record presented to the policy engine as assurance evidence. A record whose record_kind is a translator record kind is rejected under POL-TRANSLATOR-NOT-EVIDENCE; any other record is validated against its owning schema.",
+      "additionalProperties": true,
+      "required": ["record_kind"],
+      "properties": {
+        "record_kind": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "evaluation_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_kind",
+        "schema_version",
+        "canonicalization_version",
+        "input_id",
+        "assurance_profile",
+        "target_profile",
+        "policy_ref",
+        "evidence_package",
+        "tcb_manifest",
+        "runtime_evidence",
+        "deployment_record",
+        "revision",
+        "target",
+        "evaluated_artifact_hash",
+        "capability_grants",
+        "dependency_advisories",
+        "provenance_declaration",
+        "independent_reviewer",
+        "runtime_change",
+        "presented_records",
+        "created_at"
+      ],
+      "properties": {
+        "record_kind": { "const": "themis.policy_evaluation_input.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "canonicalization_version": { "$ref": "#/$defs/canonicalization_version" },
+        "input_id": { "$ref": "#/$defs/policy_id" },
+        "assurance_profile": { "$ref": "#/$defs/profile" },
+        "target_profile": { "$ref": "#/$defs/non_empty_string" },
+        "policy_ref": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["policy_id", "policy_version", "policy_record_hash"],
+          "properties": {
+            "policy_id": { "$ref": "#/$defs/policy_id" },
+            "policy_version": { "$ref": "#/$defs/policy_version" },
+            "policy_record_hash": { "$ref": "#/$defs/digest_record" }
+          }
+        },
+        "evidence_package": { "$ref": "#/$defs/foreign_evidence_package" },
+        "tcb_manifest": {
+          "oneOf": [{ "$ref": "#/$defs/foreign_tcb_manifest" }, { "type": "null" }]
+        },
+        "runtime_evidence": {
+          "oneOf": [{ "$ref": "#/$defs/foreign_runtime_evidence" }, { "type": "null" }]
+        },
+        "deployment_record": {
+          "oneOf": [{ "$ref": "#/$defs/foreign_deployment_record" }, { "type": "null" }]
+        },
+        "revision": { "$ref": "#/$defs/revision_record" },
+        "target": { "$ref": "#/$defs/target_record" },
+        "evaluated_artifact_hash": { "$ref": "#/$defs/digest_record" },
+        "capability_grants": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/capability_grant_entry" }
+        },
+        "dependency_advisories": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/advisory_entry" }
+        },
+        "provenance_declaration": { "$ref": "#/$defs/provenance_declaration" },
+        "independent_reviewer": {
+          "oneOf": [{ "$ref": "#/$defs/independent_reviewer" }, { "type": "null" }]
+        },
+        "runtime_change": { "type": "boolean" },
+        "presented_records": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/presented_record" }
+        },
+        "created_at": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "claim_considered": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["claim_id", "status", "effective_status", "blocking_rule_ids"],
+      "properties": {
+        "claim_id": { "$ref": "#/$defs/non_empty_string" },
+        "status": { "$ref": "#/$defs/status" },
+        "effective_status": { "$ref": "#/$defs/status" },
+        "blocking_rule_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/blocking_rule_id" }
+        }
+      }
+    },
+    "rule_evaluation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "requirement",
+        "outcome",
+        "not_applicable_reason",
+        "reason",
+        "inputs"
+      ],
+      "properties": {
+        "rule_id": { "$ref": "#/$defs/rule_id" },
+        "requirement": { "$ref": "#/$defs/requirement" },
+        "outcome": { "$ref": "#/$defs/outcome" },
+        "not_applicable_reason": { "$ref": "#/$defs/not_applicable_reason" },
+        "reason": { "type": ["string", "null"], "minLength": 1 },
+        "inputs": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/input_ref" }
+        }
+      }
+    },
+    "blocking_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "outcome", "reason", "input_refs"],
+      "properties": {
+        "rule_id": { "$ref": "#/$defs/blocking_rule_id" },
+        "outcome": { "type": "string", "enum": ["violated", "unknown"] },
+        "reason": { "$ref": "#/$defs/non_empty_string" },
+        "input_refs": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/input_ref" }
+        }
+      }
+    },
+    "artifact_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact_id", "artifact_kind", "content_hash", "source_revision", "tir_hash"],
+      "properties": {
+        "artifact_id": { "$ref": "#/$defs/non_empty_string" },
+        "artifact_kind": {
+          "type": "string",
+          "enum": ["source_tree", "tir", "build_artifact", "evidence_package", "tcb_manifest"]
+        },
+        "content_hash": { "$ref": "#/$defs/digest_record" },
+        "source_revision": { "$ref": "#/$defs/non_empty_string" },
+        "tir_hash": { "$ref": "#/$defs/digest_record" }
+      }
+    },
+    "decision_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_kind",
+        "schema_version",
+        "canonicalization_version",
+        "decision_id",
+        "decision",
+        "policy_id",
+        "policy_version",
+        "policy_record_hash",
+        "assurance_profile",
+        "target_profile",
+        "subject_revision",
+        "tir_hash",
+        "tir_schema_version",
+        "artifacts",
+        "assurance_package_hash",
+        "input_record_hash",
+        "claims_considered",
+        "rules_evaluated",
+        "blocking",
+        "explanation_reference",
+        "independent_reviewer_reference",
+        "timestamp",
+        "supersedes_decision_id",
+        "record_content_hash",
+        "signatures"
+      ],
+      "properties": {
+        "record_kind": { "const": "themis.promotion_decision_record.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "canonicalization_version": { "$ref": "#/$defs/canonicalization_version" },
+        "decision_id": { "$ref": "#/$defs/decision_id" },
+        "decision": { "type": "string", "enum": ["allow", "block"] },
+        "policy_id": { "$ref": "#/$defs/policy_id" },
+        "policy_version": { "$ref": "#/$defs/policy_version" },
+        "policy_record_hash": { "$ref": "#/$defs/digest_record" },
+        "assurance_profile": { "$ref": "#/$defs/profile" },
+        "target_profile": { "$ref": "#/$defs/non_empty_string" },
+        "subject_revision": { "$ref": "#/$defs/non_empty_string" },
+        "tir_hash": { "$ref": "#/$defs/digest_record" },
+        "tir_schema_version": { "$ref": "#/$defs/policy_version" },
+        "artifacts": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/artifact_entry" }
+        },
+        "assurance_package_hash": { "$ref": "#/$defs/digest_record" },
+        "input_record_hash": { "$ref": "#/$defs/digest_record" },
+        "claims_considered": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/claim_considered" }
+        },
+        "rules_evaluated": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/rule_evaluation" }
+        },
+        "blocking": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/blocking_entry" }
+        },
+        "explanation_reference": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "ref"],
+              "properties": {
+                "kind": { "const": "translator_projection" },
+                "ref": { "$ref": "#/$defs/non_empty_string" }
+              }
+            },
+            { "type": "null" }
+          ]
+        },
+        "independent_reviewer_reference": {
+          "oneOf": [{ "$ref": "#/$defs/independent_reviewer" }, { "type": "null" }]
+        },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "supersedes_decision_id": {
+          "type": ["string", "null"],
+          "pattern": "^dec-[a-z0-9][a-z0-9_-]{3,59}$"
+        },
+        "record_content_hash": { "$ref": "#/$defs/digest_record" },
+        "signatures": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/signature_entry" }
+        }
+      }
+    },
+    "index_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_kind",
+        "schema_version",
+        "canonicalization_version",
+        "decision_id",
+        "audit_path",
+        "record_content_hash",
+        "timestamp",
+        "decision",
+        "assurance_profile",
+        "supersedes_decision_id"
+      ],
+      "properties": {
+        "record_kind": { "const": "themis.promotion_decision_index_entry.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "canonicalization_version": { "$ref": "#/$defs/canonicalization_version" },
+        "decision_id": { "$ref": "#/$defs/decision_id" },
+        "audit_path": {
+          "type": "string",
+          "pattern": "^decisions/[0-9]{4}-[0-9]{2}-[0-9]{2}/dec-[a-z0-9][a-z0-9_-]{3,59}\\.json$"
+        },
+        "record_content_hash": { "$ref": "#/$defs/digest_record" },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "decision": { "type": "string", "enum": ["allow", "block"] },
+        "assurance_profile": { "$ref": "#/$defs/profile" },
+        "supersedes_decision_id": {
+          "type": ["string", "null"],
+          "pattern": "^dec-[a-z0-9][a-z0-9_-]{3,59}$"
+        }
+      }
+    }
+  }
+}
