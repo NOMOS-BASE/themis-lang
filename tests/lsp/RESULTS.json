@@ -1,0 +1,652 @@
+{
+  "cases": [
+    {
+      "checks": [
+        {
+          "check": "initialize response jsonrpc 2.0",
+          "ok": true
+        },
+        {
+          "check": "initialize response echoes id 1",
+          "ok": true
+        },
+        {
+          "check": "initialize result is object",
+          "ok": true
+        },
+        {
+          "check": "capabilities.textDocumentSync is 1 (Full)",
+          "detail": "observed=1",
+          "ok": true
+        },
+        {
+          "check": "serverInfo is name themis-lsp version 0.0.1",
+          "detail": "{\"name\":\"themis-lsp\",\"version\":\"0.0.1\"}",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C01",
+      "notes": [
+        "serverInfo={\"name\":\"themis-lsp\",\"version\":\"0.0.1\"}"
+      ],
+      "status": "PASS",
+      "title": "initialize capabilities textDocumentSync and serverInfo"
+    },
+    {
+      "checks": [
+        {
+          "check": "initialize before initialized",
+          "ok": true
+        },
+        {
+          "check": "initialized emits no frame within 2s",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C02",
+      "notes": [],
+      "status": "PASS",
+      "title": "initialized notification emits no frame"
+    },
+    {
+      "checks": [
+        {
+          "check": "publish uri matches opened uri",
+          "ok": true
+        },
+        {
+          "check": "publish version matches didOpen version 1",
+          "detail": "observed=1",
+          "ok": true
+        },
+        {
+          "check": "valid program publishes empty diagnostics",
+          "detail": "[]",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C03",
+      "notes": [],
+      "status": "PASS",
+      "title": "didOpen valid program publishes empty diagnostics with version"
+    },
+    {
+      "checks": [
+        {
+          "check": "syntax error publishes at least one diagnostic",
+          "detail": "1",
+          "ok": true
+        },
+        {
+          "check": "every diagnostic code is SYN-*",
+          "detail": "[[\"SYN-EXPECTED-EXPR\", 1]]",
+          "ok": true
+        },
+        {
+          "check": "every diagnostic severity is 1",
+          "ok": true
+        },
+        {
+          "check": "every diagnostic source is themis-lang",
+          "ok": true
+        },
+        {
+          "check": "first syntax range is zero-based line 2 character 12",
+          "detail": "{\"end\":{\"character\":12,\"line\":2},\"start\":{\"character\":12,\"line\":2}}",
+          "ok": true
+        },
+        {
+          "check": "syntax diagnostics: section 6.2 field mapping",
+          "ok": true
+        },
+        {
+          "check": "syntax diagnostics: diagnostics equal themis-check --json projection",
+          "detail": "server=[{\"code\":\"SYN-EXPECTED-EXPR\",\"data\":{\"actual\":\")\",\"category\":\"syntax\",\"code\":\"SYN-EXPECTED-EXPR\",\"constraints\":[\"grammar C2 kw-record-delimited\"],\"expected\":[\"INT\",\"FLOAT\",\"STRING\",\"true\",\"false\",\"unit\",\"none\",\"IDENT\",\"(\",\"{\",\"array\",\"if\",\"... check=[{\"code\":\"SYN-EXPECTED-EXPR\",\"data\":{\"actual\":\")\",\"category\":\"syntax\",\"code\":\"SYN-EXPECTED-EXPR\",\"constraints\":[\"grammar C2 kw-record-delimited\"],\"expected\":[\"INT\",\"FLOAT\",\"STRING\",\"true\",\"false\",\"unit\",\"none\",\"IDENT\",\"(\",\"{\",\"array\",\"if\",\"...",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C04",
+      "notes": [
+        "syntax codes=[[\"SYN-EXPECTED-EXPR\", 1]]"
+      ],
+      "status": "PASS",
+      "title": "didOpen syntax error publishes SYN-* with zero-based range and themis-check parity"
+    },
+    {
+      "checks": [
+        {
+          "check": "type error publishes at least one diagnostic",
+          "detail": "1",
+          "ok": true
+        },
+        {
+          "check": "every diagnostic code is TYP-*",
+          "detail": "[[\"TYP-MISMATCH\", 1]]",
+          "ok": true
+        },
+        {
+          "check": "first type range is zero-based line 2 character 17 to 21",
+          "detail": "{\"end\":{\"character\":21,\"line\":2},\"start\":{\"character\":17,\"line\":2}}",
+          "ok": true
+        },
+        {
+          "check": "type diagnostics: section 6.2 field mapping",
+          "ok": true
+        },
+        {
+          "check": "type diagnostics: diagnostics equal themis-check --json projection",
+          "detail": "server=[{\"code\":\"TYP-MISMATCH\",\"data\":{\"actual\":\"Bool\",\"category\":\"type\",\"code\":\"TYP-MISMATCH\",\"constraints\":[\"expected type and actual type must unify; V1 has no implicit conversion\"],\"expected\":[\"Int\"],\"related\":[],\"remediation\":null,\"rendered\":... check=[{\"code\":\"TYP-MISMATCH\",\"data\":{\"actual\":\"Bool\",\"category\":\"type\",\"code\":\"TYP-MISMATCH\",\"constraints\":[\"expected type and actual type must unify; V1 has no implicit conversion\"],\"expected\":[\"Int\"],\"related\":[],\"remediation\":null,\"rendered\":...",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C05",
+      "notes": [
+        "type codes=[[\"TYP-MISMATCH\", 1]]"
+      ],
+      "status": "PASS",
+      "title": "didOpen type error publishes TYP-* with range parity"
+    },
+    {
+      "checks": [
+        {
+          "check": "didOpen error publishes diagnostics",
+          "ok": true
+        },
+        {
+          "check": "didChange fix publishes version 2",
+          "detail": "observed=2",
+          "ok": true
+        },
+        {
+          "check": "didChange fix clears diagnostics",
+          "detail": "[]",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C06",
+      "notes": [],
+      "status": "PASS",
+      "title": "didChange fixing source clears diagnostics"
+    },
+    {
+      "checks": [
+        {
+          "check": "valid didOpen publishes empty diagnostics",
+          "ok": true
+        },
+        {
+          "check": "didChange introducing error publishes version 2",
+          "ok": true
+        },
+        {
+          "check": "didChange introducing error republishes TYP-* diagnostics",
+          "detail": "[[\"TYP-MISMATCH\", 1]]",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C07",
+      "notes": [],
+      "status": "PASS",
+      "title": "didChange introducing error republishes diagnostics"
+    },
+    {
+      "checks": [
+        {
+          "check": "didOpen error before close",
+          "ok": true
+        },
+        {
+          "check": "didClose publishes for the same uri",
+          "ok": true
+        },
+        {
+          "check": "didClose publishes empty diagnostics",
+          "detail": "[]",
+          "ok": true
+        },
+        {
+          "check": "didChange after didClose emits no frame within 2s",
+          "ok": true
+        },
+        {
+          "check": "server still answers requests after ignored didChange",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C08",
+      "notes": [
+        "didClose publish version observed=1"
+      ],
+      "status": "PASS",
+      "title": "didClose publishes empty array, didChange after didClose is silent"
+    },
+    {
+      "checks": [
+        {
+          "check": "first uri publishes its own SYN-* diagnostics",
+          "detail": "[[\"SYN-EXPECTED-EXPR\", 1]]",
+          "ok": true
+        },
+        {
+          "check": "second uri publishes clean diagnostics independently",
+          "detail": "uri_matches=True diags=[]",
+          "ok": true
+        },
+        {
+          "check": "changing first uri publishes only for first uri",
+          "detail": "[[\"TYP-MISMATCH\", 1]]",
+          "ok": true
+        },
+        {
+          "check": "second uri later publishes its own TYP-* diagnostics",
+          "detail": "[[\"TYP-MISMATCH\", 1]]",
+          "ok": true
+        },
+        {
+          "check": "no cross-uri frames leak after independent changes",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C09",
+      "notes": [],
+      "status": "PASS",
+      "title": "two open uris stay independent"
+    },
+    {
+      "checks": [
+        {
+          "check": "empty text publishes a valid diagnostics envelope",
+          "ok": true
+        },
+        {
+          "check": "empty text diagnostics: section 6.2 field mapping",
+          "ok": true
+        },
+        {
+          "check": "server alive after empty text",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C10",
+      "notes": [
+        "empty text codes=[[\"SYN-UNEXPECTED-EOF\", 1]]"
+      ],
+      "status": "PASS",
+      "title": "empty text does not crash and publishes a valid envelope"
+    },
+    {
+      "checks": [
+        {
+          "check": "non-ASCII text publishes a valid envelope",
+          "ok": true
+        },
+        {
+          "check": "non-ASCII diagnostics: section 6.2 field mapping",
+          "ok": true
+        },
+        {
+          "check": "server alive after non-ASCII text",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C11",
+      "notes": [
+        "non-ASCII diagnostic count=2 codes=[[\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1]]"
+      ],
+      "status": "PASS",
+      "title": "non-ASCII text keeps server alive with valid envelope"
+    },
+    {
+      "checks": [
+        {
+          "check": "fixture uri is percent-encoded with %20",
+          "ok": true
+        },
+        {
+          "check": "publish uri equals percent-encoded uri",
+          "ok": true
+        },
+        {
+          "check": "percent-encoded uri publishes clean diagnostics",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C12",
+      "notes": [],
+      "status": "PASS",
+      "title": "percent-encoded space uri round-trips through publishDiagnostics"
+    },
+    {
+      "checks": [
+        {
+          "check": "unknown request returns error -32601",
+          "detail": "-32601",
+          "ok": true
+        },
+        {
+          "check": "error response keeps jsonrpc 2.0 and id",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C13",
+      "notes": [],
+      "status": "PASS",
+      "title": "unknown request method returns -32601"
+    },
+    {
+      "checks": [
+        {
+          "check": "unknown notification emits no response within 2s",
+          "ok": true
+        },
+        {
+          "check": "next request answered after unknown notification",
+          "detail": "-32601",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C14",
+      "notes": [],
+      "status": "PASS",
+      "title": "unknown notification is ignored and next request is answered"
+    },
+    {
+      "checks": [
+        {
+          "check": "malformed JSON body returns error -32700",
+          "detail": "-32700",
+          "ok": true
+        },
+        {
+          "check": "parse error id is null",
+          "ok": true
+        },
+        {
+          "check": "parse error response has jsonrpc 2.0",
+          "ok": true
+        },
+        {
+          "check": "server alive after malformed JSON body",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C15",
+      "notes": [],
+      "status": "PASS",
+      "title": "malformed JSON body returns -32700 id null and server stays alive"
+    },
+    {
+      "checks": [
+        {
+          "check": "frame without Content-Length does not hang",
+          "detail": "rc=1",
+          "ok": true
+        },
+        {
+          "check": "frame without Content-Length exits nonzero (crate behavior rc=1)",
+          "detail": "rc=1",
+          "ok": true
+        },
+        {
+          "check": "stderr reports missing Content-Length header",
+          "detail": "themis-lsp: frame error: missing Content-Length header",
+          "ok": true
+        },
+        {
+          "check": "no protocol frame written for missing Content-Length",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C16",
+      "notes": [
+        "missing Content-Length: exit code 1, stderr logs frame error"
+      ],
+      "status": "PASS",
+      "title": "frame without Content-Length exits rc 1 instead of hanging"
+    },
+    {
+      "checks": [
+        {
+          "check": "request before initialize returns error -32002",
+          "detail": "-32002",
+          "ok": true
+        },
+        {
+          "check": "server-not-initialized error keeps request id",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C17",
+      "notes": [],
+      "status": "PASS",
+      "title": "request before initialize returns -32002"
+    },
+    {
+      "checks": [
+        {
+          "check": "first initialize succeeds",
+          "ok": true
+        },
+        {
+          "check": "second initialize returns error -32600",
+          "detail": "-32600",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C18",
+      "notes": [],
+      "status": "PASS",
+      "title": "second initialize returns -32600"
+    },
+    {
+      "checks": [
+        {
+          "check": "shutdown returns result null",
+          "detail": "{\"id\":2,\"jsonrpc\":\"2.0\",\"result\":null}",
+          "ok": true
+        },
+        {
+          "check": "exit after shutdown returns rc 0",
+          "detail": "rc=0",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C19",
+      "notes": [],
+      "status": "PASS",
+      "title": "shutdown returns null then exit returns rc 0"
+    },
+    {
+      "checks": [
+        {
+          "check": "exit without shutdown returns rc 1",
+          "detail": "rc=1",
+          "ok": true
+        },
+        {
+          "check": "exit without shutdown writes no protocol frame",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C20",
+      "notes": [],
+      "status": "PASS",
+      "title": "exit without shutdown returns rc 1"
+    },
+    {
+      "checks": [
+        {
+          "check": "first pipelined response is initialize result",
+          "detail": "{\"id\":1,\"jsonrpc\":\"2.0\",\"result\":{\"capabilities\":{\"textDocumentSync\":1},\"serverInfo\":{\"name\":\"themis-lsp\",\"version\":\"0.0.1\"}}}",
+          "ok": true
+        },
+        {
+          "check": "second pipelined response is shutdown null",
+          "detail": "{\"id\":2,\"jsonrpc\":\"2.0\",\"result\":null}",
+          "ok": true
+        },
+        {
+          "check": "pipelined session exits rc 0",
+          "detail": "rc=0",
+          "ok": true
+        },
+        {
+          "check": "pipelined write produces exactly two responses",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C21",
+      "notes": [],
+      "status": "PASS",
+      "title": "two pipelined frames produce two responses in order"
+    },
+    {
+      "checks": [
+        {
+          "check": "multi-error file yields many diagnostics",
+          "detail": "3",
+          "ok": true
+        },
+        {
+          "check": "all multi-error diagnostics are TYP-*",
+          "detail": "[[\"TYP-MISMATCH\", 1], [\"TYP-MISMATCH\", 1], [\"TYP-MISMATCH\", 1]]",
+          "ok": true
+        },
+        {
+          "check": "multi-error diagnostics: section 6.2 field mapping",
+          "ok": true
+        },
+        {
+          "check": "multi-error diagnostics: diagnostics equal themis-check --json projection",
+          "detail": "server=[{\"code\":\"TYP-MISMATCH\",\"data\":{\"actual\":\"Bool\",\"category\":\"type\",\"code\":\"TYP-MISMATCH\",\"constraints\":[\"expected type and actual type must unify; V1 has no implicit conversion\"],\"expected\":[\"Int\"],\"related\":[],\"remediation\":null,\"rendered\":... check=[{\"code\":\"TYP-MISMATCH\",\"data\":{\"actual\":\"Bool\",\"category\":\"type\",\"code\":\"TYP-MISMATCH\",\"constraints\":[\"expected type and actual type must unify; V1 has no implicit conversion\"],\"expected\":[\"Int\"],\"related\":[],\"remediation\":null,\"rendered\":...",
+          "ok": true
+        },
+        {
+          "check": "diagnostic order stable across two server runs",
+          "detail": "run1=[[\"TYP-MISMATCH\", 1], [\"TYP-MISMATCH\", 1], [\"TYP-MISMATCH\", 1]] run2=[[\"TYP-MISMATCH\", 1], [\"TYP-MISMATCH\", 1], [\"TYP-MISMATCH\", 1]]",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C22",
+      "notes": [
+        "ordered diagnostics=[[\"TYP-MISMATCH\",2,17],[\"TYP-MISMATCH\",3,18],[\"TYP-MISMATCH\",4,18]]"
+      ],
+      "status": "PASS",
+      "title": "multi-error file keeps diagnostic count and order stable across runs"
+    },
+    {
+      "checks": [
+        {
+          "check": "valid JSON with float number returns error -32700",
+          "detail": "-32700",
+          "ok": true
+        },
+        {
+          "check": "float parse error id is null",
+          "ok": true
+        },
+        {
+          "check": "float parse error response has jsonrpc 2.0",
+          "ok": true
+        },
+        {
+          "check": "server alive after float JSON body",
+          "detail": "{\"id\":2,\"jsonrpc\":\"2.0\",\"result\":{\"capabilities\":{\"textDocumentSync\":1},\"serverInfo\":{\"name\":\"themis-lsp\",\"version\":\"0.0.1\"}}}",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C23",
+      "notes": [
+        "valid JSON with float number id 1.5 rejected as -32700 with id null"
+      ],
+      "status": "PASS",
+      "title": "valid JSON with float number returns -32700 id null and server stays alive"
+    },
+    {
+      "checks": [
+        {
+          "check": "duplicate declaration publishes one diagnostic",
+          "detail": "1",
+          "ok": true
+        },
+        {
+          "check": "diagnostic code is TYP-DUPLICATE-DECL",
+          "ok": true
+        },
+        {
+          "check": "primary range is zero-based line 4 character 5 to 9",
+          "detail": "{\"end\":{\"character\":9,\"line\":4},\"start\":{\"character\":5,\"line\":4}}",
+          "ok": true
+        },
+        {
+          "check": "relatedInformation present with one entry",
+          "detail": "[{\"location\":{\"range\":{\"end\":{\"character\":9,\"line\":1},\"start\":{\"character\":5,\"line\":1}},\"uri\":\"file://<tmp>/dup.themis\"},\"message\":\"related: TYP-DUPLICATE-DECL\"}]",
+          "ok": true
+        },
+        {
+          "check": "relatedInformation range is zero-based line 1 character 5 to 9",
+          "detail": "{\"location\":{\"range\":{\"end\":{\"character\":9,\"line\":1},\"start\":{\"character\":5,\"line\":1}},\"uri\":\"file://<tmp>/dup.themis\"},\"message\":\"related: TYP-DUPLICATE-DECL\"}",
+          "ok": true
+        },
+        {
+          "check": "relatedInformation message is 'related: TYP-DUPLICATE-DECL'",
+          "ok": true
+        },
+        {
+          "check": "duplicate declaration diagnostics: section 6.2 field mapping",
+          "ok": true
+        },
+        {
+          "check": "duplicate declaration diagnostics: diagnostics equal themis-check --json projection",
+          "detail": "server=[{\"code\":\"TYP-DUPLICATE-DECL\",\"data\":{\"actual\":\"same\",\"category\":\"type\",\"code\":\"TYP-DUPLICATE-DECL\",\"constraints\":[\"value namespace name is declared once per module\"],\"expected\":[\"unique value name per module\"],\"related\":[{\"end_byte\":99,\"en... check=[{\"code\":\"TYP-DUPLICATE-DECL\",\"data\":{\"actual\":\"same\",\"category\":\"type\",\"code\":\"TYP-DUPLICATE-DECL\",\"constraints\":[\"value namespace name is declared once per module\"],\"expected\":[\"unique value name per module\"],\"related\":[{\"end_byte\":99,\"en...",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C24",
+      "notes": [
+        "relatedInformation codes=[[\"TYP-DUPLICATE-DECL\", 1]]"
+      ],
+      "status": "PASS",
+      "title": "relatedInformation projects related span per section 6.2"
+    }
+  ],
+  "command": "python3 tests/lsp/run_lsp_suite.py",
+  "server": {
+    "name": "themis-lsp",
+    "version": "0.0.1"
+  },
+  "spec_alignment": {
+    "deviations": [],
+    "reference": "spec/diagnostics/themis-diagnostics-registry.md section 6.2"
+  },
+  "suite": "themis-lsp independent stdio JSON-RPC conformance suite",
+  "summary": {
+    "failed": 0,
+    "passed": 24,
+    "total": 24
+  }
+}
