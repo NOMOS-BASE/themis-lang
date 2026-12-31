@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "record_kind": "preservation_contract",
+  "contract_id": "PRES-CONTRACT-TIR-OPT-01",
+  "pass_id": "tir-opt",
+  "pass_version": "0.1.0",
+  "contract": "preserves observable behaviour on the defined-behaviour TIR subset of section 5, for every input in that subset",
+  "defined_behaviour_subset": "DB-0.1",
+  "mechanisms": [
+    "differential-execution"
+  ],
+  "tir_schema_version": "0.0.7",
+  "evidence": {
+    "run_id": "PRES-RUN-TIR-OPT-FROZEN-001",
+    "run_record_hash": {
+      "canonicalization_version": "jcs-rfc8785-1",
+      "hash_algorithm": "sha-256",
+      "digest": "45bb337b92a13f6f29870753397a430738d55b777a480317efdc731da02ed0f2"
+    },
+    "corpus_id": "frozen-corpus-tir-fixtures-0.0.7-db01",
+    "seeds": [
+      1
+    ],
+    "duration_ms": 63,
+    "defect_count": 0,
+    "result": "no_disagreement"
+  },
+  "validator": null,
+  "limits": "Differential execution is an empirical oracle over the exercised frozen corpus (49 positive TIR fixtures, 5 executable in DB-0.1) and the 2000-case deterministic fuzz run PRES-RUN-TIR-OPT-FUZZ-2000-S1 (report docs/design/preservation-report-tir-opt-fuzz-2000-s1.json, digest 964545d1ebe8c2a32758ee85197eaf45ded2fb63d5549eeb26a243d80b83a7a1); bounded translation validation and the full three-path differential harness are not implemented at this revision, and empirical agreement is never a proof.",
+  "promotion_eligible": true
+}

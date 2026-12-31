@@ -1,0 +1,16 @@
+[package]
+name = "themis-tir-opt"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "tir-opt"
+path = "src/main.rs"
+
+[dependencies]
+themis-tir = { path = "../tir" }
+themis-vm = { path = "../vm" }
