@@ -32,12 +32,12 @@
 | `pres_fuzz_matches_recorded_artifact` | PASS | equals `docs/design/preservation-report-tir-opt-fuzz-2000-s1.json` apart from `duration_ms` |
 | `pres_inject_mismatch_corpus_detected` | PASS | exit 1, defect_count=5, result=disagreement |
 | `pres_inject_mismatch_fuzz_detected` | PASS | 200 cases seed 1, exit 1, defect_count=43, result=disagreement |
-| `tcb_development_manifest_valid` | PASS | manifest hash recomputed 098b24f05a609996ea0ad453f000fc8dcccece123151e9633ec2ac7d4c502c65 |
-| `tcb_staging_manifest_valid` | PASS | manifest hash recomputed 8cf71dbba0a2daa4355c95ca7ce971612dca7a0e7b0e97b8495250435610bd8f |
-| `tcb_production_manifest_valid` | PASS | manifest hash recomputed 87a093a1725ded690db9e4c9e2e13e15b373bbe13a5ad9e72279d26cd38dfe1d |
+| `tcb_development_manifest_valid` | PASS | manifest hash recomputed 8b1e55b2db64d55a8bb65c175d494341f066d6ba73e98bbec7e8a5c286989790 |
+| `tcb_staging_manifest_valid` | PASS | manifest hash recomputed d3fb0db7f34d3a3b09b2ce36c541cb23f287a19b7250683d6ec37daf6f68f12a |
+| `tcb_production_manifest_valid` | PASS | manifest hash recomputed 11d9dfc2f2282ab177f2147c51370a539ef63c1fbffd6086ee4c280782b6e4f9 |
 | `tcb_base_members_present` | PASS | decoder, verifier+ruleset, policy, decision emitter, proof kernel, bytecode decoder, VM, five runtime-evolution entries in 3 profiles |
 | `tcb_tir_opt_validated_evidence` | PASS | TCB-TIR-OPT coverage validated, acceptance validated, contract and report references in 3 profiles |
-| `tcb_llvm_members_per_profile` | PASS | themis-llvm 0.0.1 source digest ae5e75bea122 bound to TCB-LLVM-LOWER/PASSES in 3 profiles; pinned LLVM 21.0.0 in TCB with profile rules (t15 asserts real version, non-null content_hash recomputed from `compiler/crates/llvm/src/**/*.rs`, coverage uncovered, development_only vs explicitly_accepted) |
+| `tcb_llvm_members_per_profile` | PASS | themis-llvm 0.0.1 source digest 786d4143e6ac bound to TCB-LLVM-LOWER/PASSES in 3 profiles; pinned LLVM 21.0.0 in TCB with profile rules (t15 asserts real version, non-null content_hash recomputed from `compiler/crates/llvm/src/**/*.rs`, coverage uncovered, development_only vs explicitly_accepted) |
 | `tcb_assumption_records_complete` | PASS | six assumption classes with pins; production all accepted |
 | `tcb_profile_rules` | PASS | profile delta partitions non-base entries; production package ref and distinct reviewer |
 | `tcb_negative_probes_rejected` | PASS | 6 negative TCB probes rejected |
