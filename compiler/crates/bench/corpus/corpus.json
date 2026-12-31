@@ -1,0 +1,114 @@
+{
+  "record_kind": "themis.benchmark_corpus.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "corpus_version": "v1",
+  "sealed": true,
+  "decision_record": null,
+  "strata_counts": {
+    "unit_level": 8,
+    "repository_level": 6,
+    "contamination_free_contest": 5,
+    "terminal_agentic": 5
+  },
+  "task_count": 24,
+  "tasks": [
+    {
+      "task_id": "task-contest-0001",
+      "task_sha256": "b7acb20c6a3a91ccb3c141d51bbfd6ee695040e43df75783c424e0ed6f5eaeae"
+    },
+    {
+      "task_id": "task-contest-0002",
+      "task_sha256": "2cd9983e5280c1cdbcf93f90b5d4418b13a02e65629e205b6f8c7cb3e803fc96"
+    },
+    {
+      "task_id": "task-contest-0003",
+      "task_sha256": "eebc5f83a7deedd3f085549d7221e1526721dbd7e64f0e704557e7d68ef08da9"
+    },
+    {
+      "task_id": "task-contest-0004",
+      "task_sha256": "d15972f087f81cb30d5775b0fd06274869a25aa80159bb2f5c925459e6e7098c"
+    },
+    {
+      "task_id": "task-contest-0005",
+      "task_sha256": "f026b1ae10e535a8ac02fcfbc7cf05cf1dca7c19c6352a4163db217a900616dd"
+    },
+    {
+      "task_id": "task-repo-0001",
+      "task_sha256": "74cfc83e7c2fb578876eb5d6f6c0a6b6e532fa58c9511b3a00be8d04e809c650"
+    },
+    {
+      "task_id": "task-repo-0002",
+      "task_sha256": "28ac43117948d992790909fb03b12458eab2a100528184e8e59af1d795c09e65"
+    },
+    {
+      "task_id": "task-repo-0003",
+      "task_sha256": "396b30a852395fc87bdb065b6ceec7384fcb9fe71795400c1564f9b51ed8113b"
+    },
+    {
+      "task_id": "task-repo-0004",
+      "task_sha256": "ac91b9ace92ae0eededc916a9b5b5e05c98f178cc49b9bdd3f720ecb4676e970"
+    },
+    {
+      "task_id": "task-repo-0005",
+      "task_sha256": "4d5d358d107c40ff47b3a06f7eea353d85d558f550c285e9c7302b3c0b501459"
+    },
+    {
+      "task_id": "task-repo-0006",
+      "task_sha256": "9805f805485bcc690bd732f91e3a02ac6297efb67dc585ad14163ddf6a10b4c4"
+    },
+    {
+      "task_id": "task-terminal-0001",
+      "task_sha256": "50788b8ae095ad029f5e6649ce4a624b1cc57c37894062fc7a2e8197cfa24ed9"
+    },
+    {
+      "task_id": "task-terminal-0002",
+      "task_sha256": "50ac06dbecca74af3723e039f4d47f16c3606a71508eacad2bfc83971eb8a365"
+    },
+    {
+      "task_id": "task-terminal-0003",
+      "task_sha256": "110085f5c2bcfcf262504cf2abf3ba41cb113e689ffd4c5b095e779c790f388e"
+    },
+    {
+      "task_id": "task-terminal-0004",
+      "task_sha256": "36c8694b0dda02dece1bf5f3debe5d38d957dd2a19742f1414e2b85d15e651f9"
+    },
+    {
+      "task_id": "task-terminal-0005",
+      "task_sha256": "8c730e35552537c0f4e6dbede36e6031a8250b839ad6cabcd5313c5052ea62fd"
+    },
+    {
+      "task_id": "task-unit-0001",
+      "task_sha256": "bc67bcc99d60d68584b62f63a28bed95c05146fb512a28e04e8b432c2144f29a"
+    },
+    {
+      "task_id": "task-unit-0002",
+      "task_sha256": "e64ea31373bd12a49d9913b1f0d6886b86616e3bae47fb79baff968d74cc6e61"
+    },
+    {
+      "task_id": "task-unit-0003",
+      "task_sha256": "4d512d3e1510b05d8702b084db2622c1adde3ac303f28a944ce5e42d39f47b72"
+    },
+    {
+      "task_id": "task-unit-0004",
+      "task_sha256": "3cb0df270108c210fc9493306f2a982281601cedb9c3088bd0700ff621a7f912"
+    },
+    {
+      "task_id": "task-unit-0005",
+      "task_sha256": "49bd69eea2c1ff0094a87775c463c55dcb630035bbb57b8be1469fd1a961b334"
+    },
+    {
+      "task_id": "task-unit-0006",
+      "task_sha256": "be7148cc23765ae42bc12fbc26e18a083243db2e45efb2d22a8737b1f83fc44e"
+    },
+    {
+      "task_id": "task-unit-0007",
+      "task_sha256": "63a40346a8e1f3472c6250325d73692d164f9bf4c9f11705319baa10fb7579cf"
+    },
+    {
+      "task_id": "task-unit-0008",
+      "task_sha256": "cdff6fba8bce495f83a812fd4551a89b07cbc1b5a48c2a2767a07731206b7e51"
+    }
+  ],
+  "corpus_sha256": "0be5c9931ca3ba9249f001c7d961ceb393f35533cb9a17fbd7d4b3d4850cee3d"
+}

@@ -1,0 +1,47 @@
+{
+  "record_kind": "themis.benchmark_task.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "task_id": "task-unit-0008",
+  "stratum": "unit_level",
+  "prompt": "Unit task: change the body of combine so that it returns its first parameter times its second plus its first and main returns combine(2, 5). The module must parse, type check, pass TIR verification, build and run with expected output 12. Recipe: fn combine body ret a mul b add a | fn main body ret combine(2, 5)",
+  "seed_program": "module bench_unit_0008 id \"bench.unit.0008\" generation 1 aliasing tree_borrows termination abort do\n  fn combine(a: Int, b: Int) -> Int effects none do\n    ret 0\n  end\n  fn main() -> Int effects none do\n    ret 0\n  end\nend\n",
+  "expected_checks": [
+    {
+      "check_id": "chk-parse-01",
+      "kind": "parse",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-type-01",
+      "kind": "typecheck",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-tir-01",
+      "kind": "tir_verify",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-build-01",
+      "kind": "build",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-run-01",
+      "kind": "run",
+      "expect": "pass",
+      "expected_exit_code": 0,
+      "expected_stdout": "12"
+    }
+  ],
+  "max_repair_iterations": 5
+}

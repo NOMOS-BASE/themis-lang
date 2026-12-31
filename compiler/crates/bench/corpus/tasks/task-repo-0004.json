@@ -1,0 +1,50 @@
+{
+  "record_kind": "themis.benchmark_task.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "task_id": "task-repo-0004",
+  "stratum": "repository_level",
+  "prompt": "Repository task: change calc in the entry module to return four times its parameter minus three, change double in helper_a to return twice its parameter, change helper_const in helper_b to return seven, and make main return calc(5). The module set (entry module plus 2 helper module file(s)) must parse, type check, build and run with expected output 17. Recipe: fn calc body ret a mul 4 sub 3 | fn main body ret calc(5) | fn double body ret a mul 2 | fn helper_const body ret 7",
+  "seed_program": "module bench_repo_0004_entry id \"bench.repo.0004.entry\" generation 1 aliasing tree_borrows termination abort do\n  fn calc(a: Int) -> Int effects none do\n    ret 0\n  end\n  fn main() -> Int effects none do\n    ret 0\n  end\nend\n",
+  "seed_files": [
+    {
+      "path": "bench_repo_0004_helper_a.themis",
+      "source": "module bench_repo_0004_helper_a id \"bench.repo.0004.helper_a\" generation 1 aliasing tree_borrows termination abort do\n  fn double(a: Int) -> Int effects none do\n    ret 0\n  end\nend\n"
+    },
+    {
+      "path": "bench_repo_0004_helper_b.themis",
+      "source": "module bench_repo_0004_helper_b id \"bench.repo.0004.helper_b\" generation 1 aliasing tree_borrows termination abort do\n  fn helper_const() -> Int effects none do\n    ret 0\n  end\nend\n"
+    }
+  ],
+  "expected_checks": [
+    {
+      "check_id": "chk-parse-01",
+      "kind": "parse",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-type-01",
+      "kind": "typecheck",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-build-01",
+      "kind": "build",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-run-01",
+      "kind": "run",
+      "expect": "pass",
+      "expected_exit_code": 0,
+      "expected_stdout": "17"
+    }
+  ],
+  "max_repair_iterations": 4
+}

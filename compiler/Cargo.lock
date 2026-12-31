@@ -22,6 +22,20 @@ name = "themis-assurance"
 version = "0.0.1"
 
 [[package]]
+name = "themis-bench"
+version = "0.0.1"
+dependencies = [
+ "themis-llvm",
+ "themis-parser",
+ "themis-tir",
+ "themis-tir-lower",
+ "themis-tir-opt",
+ "themis-typeck",
+ "themis-verify",
+ "themis-vm",
+]
+
+[[package]]
 name = "themis-bytecode"
 version = "0.0.1"
 

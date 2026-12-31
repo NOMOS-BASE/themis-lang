@@ -1,0 +1,46 @@
+{
+  "record_kind": "themis.benchmark_task.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "task_id": "task-repo-0005",
+  "stratum": "repository_level",
+  "prompt": "Repository task: change total in the entry module to return ten times its parameter plus ten, change magic in the helper module to return ten, and make main return total(2). The module set (entry module plus 1 helper module file(s)) must parse, type check, build and run with expected output 30. Recipe: fn total body ret a mul 10 add 10 | fn main body ret total(2) | fn magic body ret 10",
+  "seed_program": "module bench_repo_0005_entry id \"bench.repo.0005.entry\" generation 1 aliasing tree_borrows termination abort do\n  fn total(a: Int) -> Int effects none do\n    ret 0\n  end\n  fn main() -> Int effects none do\n    ret 0\n  end\nend\n",
+  "seed_files": [
+    {
+      "path": "bench_repo_0005_helper.themis",
+      "source": "module bench_repo_0005_helper id \"bench.repo.0005.helper\" generation 1 aliasing tree_borrows termination abort do\n  fn magic() -> Int effects none do\n    ret 0\n  end\nend\n"
+    }
+  ],
+  "expected_checks": [
+    {
+      "check_id": "chk-parse-01",
+      "kind": "parse",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-type-01",
+      "kind": "typecheck",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-build-01",
+      "kind": "build",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-run-01",
+      "kind": "run",
+      "expect": "pass",
+      "expected_exit_code": 0,
+      "expected_stdout": "30"
+    }
+  ],
+  "max_repair_iterations": 4
+}

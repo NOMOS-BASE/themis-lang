@@ -1,0 +1,47 @@
+{
+  "record_kind": "themis.benchmark_task.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "task_id": "task-unit-0006",
+  "stratum": "unit_level",
+  "prompt": "Unit task: change the body of inc_four so that it returns its Int parameter plus four and main returns inc_four(7). The module must parse, type check, pass TIR verification, build and run with expected output 11. Recipe: fn inc_four body ret a add 4 | fn main body ret inc_four(7)",
+  "seed_program": "module bench_unit_0006 id \"bench.unit.0006\" generation 1 aliasing tree_borrows termination abort do\n  fn inc_four(a: Int) -> Int effects none do\n    ret 0\n  end\n  fn main() -> Int effects none do\n    ret 0\n  end\nend\n",
+  "expected_checks": [
+    {
+      "check_id": "chk-parse-01",
+      "kind": "parse",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-type-01",
+      "kind": "typecheck",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-tir-01",
+      "kind": "tir_verify",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-build-01",
+      "kind": "build",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-run-01",
+      "kind": "run",
+      "expect": "pass",
+      "expected_exit_code": 0,
+      "expected_stdout": "11"
+    }
+  ],
+  "max_repair_iterations": 5
+}

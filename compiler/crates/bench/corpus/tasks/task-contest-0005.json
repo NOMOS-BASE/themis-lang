@@ -1,0 +1,27 @@
+{
+  "record_kind": "themis.benchmark_task.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "task_id": "task-contest-0005",
+  "stratum": "contamination_free_contest",
+  "prompt": "Held-out contest task: change the body of product so that it returns the product of its two parameters. The module must parse and type check with zero diagnostics. The task text and the seed program are unique to this corpus version and are never reused in a later corpus version or in training material. Recipe: fn product body ret a mul b",
+  "seed_program": "module bench_contest_0005 id \"bench.contest.0005\" generation 1 aliasing tree_borrows termination abort do\n  fn product(a: Int, b: Int) -> Int effects none do\n    ret 0\n  end\nend\n",
+  "held_out": true,
+  "expected_checks": [
+    {
+      "check_id": "chk-parse-01",
+      "kind": "parse",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-type-01",
+      "kind": "typecheck",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    }
+  ],
+  "max_repair_iterations": 3
+}

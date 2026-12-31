@@ -1,0 +1,46 @@
+{
+  "record_kind": "themis.benchmark_task.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "task_id": "task-repo-0002",
+  "stratum": "repository_level",
+  "prompt": "Repository task: change bump in the entry module to return its parameter plus five, change join_int in the helper module to return the sum of its two parameters, and make main return bump(10). The module set (entry module plus 1 helper module file(s)) must parse, type check, build and run with expected output 15. Recipe: fn bump body ret x add 5 | fn main body ret bump(10) | fn join_int body ret a add b",
+  "seed_program": "module bench_repo_0002_entry id \"bench.repo.0002.entry\" generation 1 aliasing tree_borrows termination abort do\n  fn bump(x: Int) -> Int effects none do\n    ret 0\n  end\n  fn main() -> Int effects none do\n    ret 0\n  end\nend\n",
+  "seed_files": [
+    {
+      "path": "bench_repo_0002_helper.themis",
+      "source": "module bench_repo_0002_helper id \"bench.repo.0002.helper\" generation 1 aliasing tree_borrows termination abort do\n  fn join_int(a: Int, b: Int) -> Int effects none do\n    ret 0\n  end\nend\n"
+    }
+  ],
+  "expected_checks": [
+    {
+      "check_id": "chk-parse-01",
+      "kind": "parse",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-type-01",
+      "kind": "typecheck",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-build-01",
+      "kind": "build",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-run-01",
+      "kind": "run",
+      "expect": "pass",
+      "expected_exit_code": 0,
+      "expected_stdout": "15"
+    }
+  ],
+  "max_repair_iterations": 4
+}

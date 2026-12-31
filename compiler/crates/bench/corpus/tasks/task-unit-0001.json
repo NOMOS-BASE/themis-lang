@@ -1,0 +1,47 @@
+{
+  "record_kind": "themis.benchmark_task.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "task_id": "task-unit-0001",
+  "stratum": "unit_level",
+  "prompt": "Unit task: change the body of add_two so that it returns the sum of its two Int parameters and main returns add_two(1, 2). The module must parse, type check, pass TIR verification, build and run with expected output 3. Recipe: fn add_two body ret a add b | fn main body ret add_two(1, 2)",
+  "seed_program": "module bench_unit_0001 id \"bench.unit.0001\" generation 1 aliasing tree_borrows termination abort do\n  fn add_two(a: Int, b: Int) -> Int effects none do\n    ret 0\n  end\n  fn main() -> Int effects none do\n    ret 0\n  end\nend\n",
+  "expected_checks": [
+    {
+      "check_id": "chk-parse-01",
+      "kind": "parse",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-type-01",
+      "kind": "typecheck",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-tir-01",
+      "kind": "tir_verify",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-build-01",
+      "kind": "build",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-run-01",
+      "kind": "run",
+      "expect": "pass",
+      "expected_exit_code": 0,
+      "expected_stdout": "3"
+    }
+  ],
+  "max_repair_iterations": 5
+}

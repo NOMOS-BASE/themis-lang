@@ -1,0 +1,26 @@
+{
+  "record_kind": "themis.benchmark_seed_manifest.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "seed_manifest_version": "v1",
+  "decision_record": null,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "derivation": {
+    "rule_id": "task-seed-v1",
+    "task_index_base": 0,
+    "formula": "task_seed = 1 + ((seed * 2654435761 + task_index) mod 2147483647)"
+  },
+  "prng": {
+    "rule_id": "xorshift32-v1",
+    "state_bits": 32,
+    "shifts": [
+      13,
+      17,
+      5
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+[package]
+name = "themis-bench"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "themis-bench"
+path = "src/main.rs"
+
+[dependencies]
+themis-parser = { path = "../parser" }
+themis-typeck = { path = "../typeck" }
+themis-tir = { path = "../tir" }
+themis-tir-lower = { path = "../tir-lower" }
+themis-verify = { path = "../verify" }
+themis-llvm = { path = "../llvm" }
+themis-tir-opt = { path = "../tir-opt" }
+themis-vm = { path = "../vm" }
