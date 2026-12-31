@@ -224,9 +224,23 @@
       "required": ["export_name", "native_symbol", "visibility"],
       "properties": {
         "export_name": { "type": "string", "minLength": 1 },
-        "native_symbol": { "type": "string", "minLength": 1 },
+        "native_symbol": { "type": "string" },
         "visibility": { "enum": ["global", "none"] }
-      }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "visibility": { "const": "none" },
+            "native_symbol": { "const": "" }
+          }
+        },
+        {
+          "properties": {
+            "visibility": { "const": "global" },
+            "native_symbol": { "minLength": 1 }
+          }
+        }
+      ]
     },
     "load01Expected": {
       "type": "object",

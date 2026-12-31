@@ -334,7 +334,7 @@ fn load01_compare(meta: &ModuleMeta, expected: &Value, checks: &mut Vec<Check>) 
                 index, actual.export_name, expected_name
             ));
         }
-        if actual.native_symbol != expected_symbol {
+        if actual.kind == "fn" && actual.native_symbol != expected_symbol {
             export_errors.push(format!(
                 "export[{}].native_symbol `{}` != expected `{}`",
                 index, actual.native_symbol, expected_symbol
@@ -1841,5 +1841,96 @@ mod tests {
     fn flag_parser_rejects_missing_value() {
         let args = vec!["--object".to_string()];
         assert!(parse_flags(&args, &["--object"], &[]).is_err());
+    }
+
+    fn export_meta(export_name: &str, native_symbol: &str, visibility: &str) -> Value {
+        let mut map = BTreeMap::new();
+        map.insert(
+            "export_name".to_string(),
+            Value::String(export_name.to_string()),
+        );
+        map.insert(
+            "native_symbol".to_string(),
+            Value::String(native_symbol.to_string()),
+        );
+        map.insert(
+            "visibility".to_string(),
+            Value::String(visibility.to_string()),
+        );
+        Value::Object(map)
+    }
+
+    fn load01_meta() -> ModuleMeta {
+        ModuleMeta {
+            bytes: b"{}".to_vec(),
+            value: Value::Object(BTreeMap::new()),
+            module_id: "std.fs.file".to_string(),
+            generation_id: "1".to_string(),
+            exports: vec![
+                crate::metadata::ExportInfo {
+                    export_name: "filesystem_cap".to_string(),
+                    kind: "capability".to_string(),
+                    native_symbol: String::new(),
+                    visibility: "none".to_string(),
+                    signature_result_kind: None,
+                    signature_params_len: None,
+                },
+                crate::metadata::ExportInfo {
+                    export_name: "fixture_check".to_string(),
+                    kind: "fn".to_string(),
+                    native_symbol: "themis_std_x2efs_x2efile__fixture_x5fcheck".to_string(),
+                    visibility: "global".to_string(),
+                    signature_result_kind: Some("i64".to_string()),
+                    signature_params_len: Some(0),
+                },
+            ],
+        }
+    }
+
+    fn load01_expected(fn_symbol: &str) -> Value {
+        let mut expected_meta = BTreeMap::new();
+        expected_meta.insert(
+            "module_id".to_string(),
+            Value::String("std.fs.file".to_string()),
+        );
+        expected_meta.insert("generation_id".to_string(), Value::String("1".to_string()));
+        expected_meta.insert(
+            "exports".to_string(),
+            Value::Array(vec![
+                export_meta("filesystem_cap", "", "none"),
+                export_meta("fixture_check", fn_symbol, "global"),
+            ]),
+        );
+        let mut expected = BTreeMap::new();
+        expected.insert("module_meta".to_string(), Value::Object(expected_meta));
+        Value::Object(expected)
+    }
+
+    #[test]
+    fn load01_compare_skips_native_symbol_for_capability_export() {
+        let mut checks = Vec::new();
+        load01_compare(
+            &load01_meta(),
+            &load01_expected("themis_std_x2efs_x2efile__fixture_x5fcheck"),
+            &mut checks,
+        );
+        let export_table = checks
+            .iter()
+            .find(|check| check.name == "export_table")
+            .expect("export_table check");
+        assert!(export_table.ok, "detail={}", export_table.detail);
+
+        let mut wrong_checks = Vec::new();
+        load01_compare(
+            &load01_meta(),
+            &load01_expected("themis_std_x2efs_x2efile__wrong"),
+            &mut wrong_checks,
+        );
+        let wrong_table = wrong_checks
+            .iter()
+            .find(|check| check.name == "export_table")
+            .expect("export_table check");
+        assert!(!wrong_table.ok);
+        assert!(wrong_table.detail.contains("native_symbol"));
     }
 }

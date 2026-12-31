@@ -528,6 +528,51 @@ fn schema_validates_one_sample_per_kind() {
     let mut load01_case_mismatch = samples[4].1.clone();
     set_field(&mut load01_case_mismatch, "case", s("load_02"));
     assert!(schema.validate(&load01_case_mismatch).is_err());
+
+    let mut load01_capability = samples[4].1.clone();
+    let exports = get_mut(
+        get_mut(get_mut(&mut load01_capability, "expected"), "module_meta"),
+        "exports",
+    );
+    let mut rerooted = exports.clone();
+    if let Value::Array(items) = &mut rerooted {
+        items.insert(
+            0,
+            object(vec![
+                ("export_name", s("filesystem_cap")),
+                ("native_symbol", s("")),
+                ("visibility", s("none")),
+            ]),
+        );
+    }
+    *exports = rerooted;
+    schema.validate(&load01_capability).unwrap_or_else(|error| {
+        panic!(
+            "capability export with empty native_symbol failed: {}",
+            error
+        )
+    });
+
+    let mut mutated = load01_capability.clone();
+    if let Value::Array(items) = get_mut(
+        get_mut(get_mut(&mut mutated, "expected"), "module_meta"),
+        "exports",
+    ) {
+        set_field(&mut items[0], "native_symbol", s("themis_bad"));
+    }
+    assert!(schema.validate(&mutated).is_err());
+
+    let mut global_without_symbol = load01_capability.clone();
+    if let Value::Array(items) = get_mut(
+        get_mut(
+            get_mut(&mut global_without_symbol, "expected"),
+            "module_meta",
+        ),
+        "exports",
+    ) {
+        set_field(&mut items[1], "native_symbol", s(""));
+    }
+    assert!(schema.validate(&global_without_symbol).is_err());
 }
 
 fn make_spec_index(dir: &Path) -> (PathBuf, stdlib_qa_harness::specindex::SpecIndex) {

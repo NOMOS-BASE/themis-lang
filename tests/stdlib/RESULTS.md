@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `5cb2ea1b6562285240110c2f3f6a817492cb7050`.
+- Repository HEAD at the recorded run: `073172f73e57bb42ee3b0ef4de15c6698f7552c9`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 36 host runtime symbols (parsed at run time).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
@@ -20,10 +20,10 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.5
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 97, passed 87, failed 10, not implemented 0
+- Fixtures: total 97, passed 91, failed 6, not implemented 0
 - Modules: 27, missing coverage: 17
 - Error codes parsed: 80
-- Conformance IDs: 53, missing fixture rows: 30
+- Conformance IDs: 53, missing fixture rows: 29
 - ABI host runtime symbols: 36
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
@@ -147,18 +147,18 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.fs.path/reloadable/load_03` | pass | load | 0 | ok |
 | `std.fs.path/reloadable/load_04` | pass | load | 0 | ok |
 | `std.fs.path/reloadable/load_05` | pass | load05 | 0 | ok |
-| `std.fs.file/positive/file_lifecycle` | fail | call | 1 | entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
-| `std.fs.file/negative/absent_path` | fail | call | 1 | entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
-| `std.fs.file/negative/closed_handle` | fail | call | 1 | entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
-| `std.fs.file/negative/invalid_path` | fail | call | 1 | entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
-| `std.fs.file/negative/io_failure` | fail | call | 1 | entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
-| `std.fs.file/negative/kind_mismatch` | fail | call | 1 | entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
+| `std.fs.file/positive/file_lifecycle` | fail | call | 1 | entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
+| `std.fs.file/negative/absent_path` | fail | call | 1 | entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
+| `std.fs.file/negative/closed_handle` | fail | call | 1 | entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
+| `std.fs.file/negative/invalid_path` | fail | call | 1 | entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
+| `std.fs.file/negative/io_failure` | fail | call | 1 | entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
+| `std.fs.file/negative/kind_mismatch` | fail | call | 1 | entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
 | `std.fs.file/capability/no_capability_absent` | pass | check | 0 | ok |
 | `std.fs.file/capability/scope_escape` | pass | check | 0 | ok |
-| `std.fs.file/reloadable/load_01` | fail | - | - | descriptor invalid: expected.module_meta.exports[0].native_symbol must be a non-empty string |
-| `std.fs.file/reloadable/load_02` | fail | load | 1 | entry_grants: entry_grants must be [] for a library module |
-| `std.fs.file/reloadable/load_03` | fail | load | 1 | entry_grants: entry_grants must be [] for a library module |
-| `std.fs.file/reloadable/load_04` | fail | load | 1 | entry_grants: entry_grants must be [] for a library module |
+| `std.fs.file/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.fs.file/reloadable/load_02` | pass | load | 0 | ok |
+| `std.fs.file/reloadable/load_03` | pass | load | 0 | ok |
+| `std.fs.file/reloadable/load_04` | pass | load | 0 | ok |
 | `std.fs.file/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
@@ -185,7 +185,6 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 ### Conformance IDs without a fixture row
 
-- `STD-FS-03`
 - `STD-FS-04`
 - `STD-OS-01`
 - `STD-OS-02`

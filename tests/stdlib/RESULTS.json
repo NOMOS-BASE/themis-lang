@@ -210,9 +210,9 @@
   "diagnostic_codes_count": 121,
   "fixtures_found": 97,
   "fixtures_total": 97,
-  "fixtures_run": 96,
-  "fixtures_passed": 87,
-  "fixtures_failed": 10,
+  "fixtures_run": 97,
+  "fixtures_passed": 91,
+  "fixtures_failed": 6,
   "fixtures_not_implemented": 0,
   "expected_files": 97,
   "harness_built": true,
@@ -221,7 +221,7 @@
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.00s"
   },
   "fixture_results": [
     {
@@ -1155,7 +1155,7 @@
       "kind": "positive",
       "case": "file_lifecycle",
       "outcome": "fail",
-      "detail": "entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "detail": "entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
       "mode": "call",
       "exit": 1
     },
@@ -1166,7 +1166,7 @@
       "kind": "negative",
       "case": "absent_path",
       "outcome": "fail",
-      "detail": "entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "detail": "entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
       "mode": "call",
       "exit": 1
     },
@@ -1177,7 +1177,7 @@
       "kind": "negative",
       "case": "closed_handle",
       "outcome": "fail",
-      "detail": "entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "detail": "entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
       "mode": "call",
       "exit": 1
     },
@@ -1188,7 +1188,7 @@
       "kind": "negative",
       "case": "invalid_path",
       "outcome": "fail",
-      "detail": "entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "detail": "entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
       "mode": "call",
       "exit": 1
     },
@@ -1199,7 +1199,7 @@
       "kind": "negative",
       "case": "io_failure",
       "outcome": "fail",
-      "detail": "entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "detail": "entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
       "mode": "call",
       "exit": 1
     },
@@ -1210,7 +1210,7 @@
       "kind": "negative",
       "case": "kind_mismatch",
       "outcome": "fail",
-      "detail": "entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "detail": "entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
       "mode": "call",
       "exit": 1
     },
@@ -1242,10 +1242,10 @@
       "module_id": "std.fs.file",
       "kind": "reloadable",
       "case": "load_01",
-      "outcome": "fail",
-      "detail": "descriptor invalid: expected.module_meta.exports[0].native_symbol must be a non-empty string",
-      "mode": null,
-      "exit": null
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
     },
     {
       "fixture_id": "std.fs.file/reloadable/load_02",
@@ -1253,10 +1253,10 @@
       "module_id": "std.fs.file",
       "kind": "reloadable",
       "case": "load_02",
-      "outcome": "fail",
-      "detail": "entry_grants: entry_grants must be [] for a library module",
+      "outcome": "pass",
+      "detail": "ok",
       "mode": "load",
-      "exit": 1
+      "exit": 0
     },
     {
       "fixture_id": "std.fs.file/reloadable/load_03",
@@ -1264,10 +1264,10 @@
       "module_id": "std.fs.file",
       "kind": "reloadable",
       "case": "load_03",
-      "outcome": "fail",
-      "detail": "entry_grants: entry_grants must be [] for a library module",
+      "outcome": "pass",
+      "detail": "ok",
       "mode": "load",
-      "exit": 1
+      "exit": 0
     },
     {
       "fixture_id": "std.fs.file/reloadable/load_04",
@@ -1275,10 +1275,10 @@
       "module_id": "std.fs.file",
       "kind": "reloadable",
       "case": "load_04",
-      "outcome": "fail",
-      "detail": "entry_grants: entry_grants must be [] for a library module",
+      "outcome": "pass",
+      "detail": "ok",
       "mode": "load",
-      "exit": 1
+      "exit": 0
     },
     {
       "fixture_id": "std.fs.file/reloadable/load_05",
@@ -1596,7 +1596,6 @@
     "std.agent.policy"
   ],
   "missing_conformance_ids": [
-    "STD-FS-03",
     "STD-FS-04",
     "STD-OS-01",
     "STD-OS-02",
@@ -1636,6 +1635,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "5cb2ea1b6562285240110c2f3f6a817492cb7050",
+  "commit": "073172f73e57bb42ee3b0ef4de15c6698f7552c9",
   "date": "2026-12-31"
 }

@@ -598,6 +598,77 @@ fn data_value(meta: &ModuleMeta, nm_meta_symbol_present: bool) -> Value {
     Value::Object(map)
 }
 
+fn grants_len(value: &Value) -> usize {
+    value
+        .get("entry_grants")
+        .and_then(Value::as_array)
+        .map(Vec::len)
+        .unwrap_or(0)
+}
+
+// ABI 0.3.0 section 7.1: entry_grants is a closed array of
+// {capability_symbol_id, boundary, class, audit} populated whenever the object
+// declares an exported capability grant; empty only when it declares none.
+fn check_entry_grants(value: &Value) -> Vec<String> {
+    let mut errors = Vec::new();
+    let Some(grants) = value.get("entry_grants").and_then(Value::as_array) else {
+        return vec!["entry_grants missing or not an array".to_string()];
+    };
+    let exports = value
+        .get("export_table")
+        .and_then(|table| table.get("exports"))
+        .and_then(Value::as_array);
+    for (index, grant) in grants.iter().enumerate() {
+        let label = format!("entry_grants[{}]", index);
+        let Some(fields) = grant.as_object() else {
+            errors.push(format!("{}: must be an object", label));
+            continue;
+        };
+        for key in fields.keys() {
+            if !["capability_symbol_id", "boundary", "class", "audit"].contains(&key.as_str()) {
+                errors.push(format!("{}: unknown field `{}`", label, key));
+            }
+        }
+        for field in ["capability_symbol_id", "boundary", "class"] {
+            match str_field(grant, field) {
+                Some(text) if !text.is_empty() => {}
+                Some(_) => errors.push(format!("{}: {} must not be empty", label, field)),
+                None => errors.push(format!("{}: {} missing or not a string", label, field)),
+            }
+        }
+        match grant.get("audit") {
+            Some(Value::Bool(true)) => {}
+            Some(Value::Bool(false)) => {
+                // ABI 3.4: process_control requires the audit marker.
+                if str_field(grant, "class") == Some("process_control") {
+                    errors.push(format!(
+                        "{}: audit must be true for non-attenuable class process_control",
+                        label
+                    ));
+                }
+            }
+            _ => errors.push(format!("{}: audit missing or not a boolean", label)),
+        }
+        if let Some(symbol_id) = str_field(grant, "capability_symbol_id") {
+            let matched = exports
+                .map(|items| {
+                    items.iter().any(|export| {
+                        str_field(export, "kind") == Some("capability")
+                            && str_field(export, "symbol_id") == Some(symbol_id)
+                    })
+                })
+                .unwrap_or(false);
+            if !matched {
+                errors.push(format!(
+                    "{}: capability_symbol_id `{}` does not name a capability export",
+                    label, symbol_id
+                ));
+            }
+        }
+    }
+    errors
+}
+
 pub fn verify_meta(object_path: &Path) -> MetaCheck {
     let mut checks = Vec::new();
     let bytes = match fs::read(object_path) {
@@ -746,15 +817,14 @@ pub fn verify_meta(object_path: &Path) -> MetaCheck {
         },
     ));
 
-    let grants_empty =
-        matches!(value.get("entry_grants"), Some(Value::Array(items)) if items.is_empty());
+    let grant_errors = check_entry_grants(&value);
     checks.push(Check::new(
         "entry_grants",
-        grants_empty,
-        if grants_empty {
-            "entry_grants is empty".to_string()
+        grant_errors.is_empty(),
+        if grant_errors.is_empty() {
+            format!("{} entry grants valid", grants_len(&value))
         } else {
-            "entry_grants must be [] for a library module".to_string()
+            grant_errors.join("; ")
         },
     ));
 
@@ -799,5 +869,117 @@ mod tests {
     #[test]
     fn extraction_errors_when_absent() {
         assert!(extract_module_meta(b"no json here").is_err());
+    }
+
+    fn capability_export(symbol_id: &str) -> Value {
+        let mut map = BTreeMap::new();
+        map.insert("kind".to_string(), Value::String("capability".to_string()));
+        map.insert(
+            "symbol_id".to_string(),
+            Value::String(symbol_id.to_string()),
+        );
+        map.insert(
+            "export_name".to_string(),
+            Value::String("filesystem_cap".to_string()),
+        );
+        Value::Object(map)
+    }
+
+    fn grant_symbol(symbol_id: &str, class: &str, audit: bool) -> Value {
+        let mut map = BTreeMap::new();
+        map.insert(
+            "capability_symbol_id".to_string(),
+            Value::String(symbol_id.to_string()),
+        );
+        map.insert("boundary".to_string(), Value::String("main".to_string()));
+        map.insert("class".to_string(), Value::String(class.to_string()));
+        map.insert("audit".to_string(), Value::Bool(audit));
+        Value::Object(map)
+    }
+
+    fn meta_with(grants: Vec<Value>, exports: Vec<Value>) -> Value {
+        let mut table = BTreeMap::new();
+        table.insert("exports".to_string(), Value::Array(exports));
+        let mut root = BTreeMap::new();
+        root.insert("entry_grants".to_string(), Value::Array(grants));
+        root.insert("export_table".to_string(), Value::Object(table));
+        Value::Object(root)
+    }
+
+    #[test]
+    fn entry_grants_accepts_empty_and_closed_capability_grant() {
+        let empty = meta_with(Vec::new(), Vec::new());
+        assert!(check_entry_grants(&empty).is_empty());
+        let meta = meta_with(
+            vec![grant_symbol(
+                "std.fs.file/capability#0",
+                "filesystem",
+                false,
+            )],
+            vec![capability_export("std.fs.file/capability#0")],
+        );
+        assert!(check_entry_grants(&meta).is_empty());
+        let audited = meta_with(
+            vec![grant_symbol(
+                "std.os.process/capability#0",
+                "process_control",
+                true,
+            )],
+            vec![capability_export("std.os.process/capability#0")],
+        );
+        assert!(check_entry_grants(&audited).is_empty());
+    }
+
+    #[test]
+    fn entry_grants_rejects_unknown_field_and_bad_values() {
+        let exports = vec![capability_export("std.fs.file/capability#0")];
+        let mut extra = grant_symbol("std.fs.file/capability#0", "filesystem", false);
+        if let Value::Object(map) = &mut extra {
+            map.insert(
+                "handle_register".to_string(),
+                Value::String("r0".to_string()),
+            );
+        }
+        let errors = check_entry_grants(&meta_with(vec![extra], exports.clone()));
+        assert!(errors.iter().any(|error| error.contains("unknown field")));
+
+        let mut wrong_audit = grant_symbol("std.fs.file/capability#0", "filesystem", false);
+        if let Value::Object(map) = &mut wrong_audit {
+            map.insert("audit".to_string(), Value::String("no".to_string()));
+        }
+        let errors = check_entry_grants(&meta_with(vec![wrong_audit], exports.clone()));
+        assert!(errors.iter().any(|error| error.contains("audit")));
+
+        let errors = check_entry_grants(&meta_with(
+            vec![grant_symbol(
+                "std.fs.file/capability#0",
+                "process_control",
+                false,
+            )],
+            exports.clone(),
+        ));
+        assert!(errors.iter().any(|error| error.contains("process_control")));
+
+        let errors = check_entry_grants(&meta_with(
+            vec![grant_symbol(
+                "std.fs.file/capability#9",
+                "filesystem",
+                false,
+            )],
+            exports,
+        ));
+        assert!(errors
+            .iter()
+            .any(|error| error.contains("does not name a capability export")));
+    }
+
+    #[test]
+    fn entry_grants_rejects_non_array() {
+        let mut root = BTreeMap::new();
+        root.insert("entry_grants".to_string(), Value::String("[]".to_string()));
+        assert_eq!(
+            check_entry_grants(&Value::Object(root)),
+            vec!["entry_grants missing or not an array".to_string()]
+        );
     }
 }

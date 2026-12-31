@@ -606,14 +606,33 @@ def _reloadable_expected_errors(
                             )
                             if not isinstance(export, dict):
                                 continue
-                            for field in ("export_name", "native_symbol"):
-                                if field in export and not _is_nonempty_str(export[field]):
-                                    errors.append("%s.%s must be a non-empty string" % (path, field))
-                            if "visibility" in export and export["visibility"] not in (
+                            if "export_name" in export and not _is_nonempty_str(
+                                export["export_name"]
+                            ):
+                                errors.append(
+                                    "%s.export_name must be a non-empty string" % path
+                                )
+                            visibility = export.get("visibility")
+                            if "visibility" in export and visibility not in (
                                 "global",
                                 "none",
                             ):
                                 errors.append("%s.visibility must be global or none" % path)
+                            if "native_symbol" in export:
+                                native_symbol = export["native_symbol"]
+                                if not isinstance(native_symbol, str):
+                                    errors.append("%s.native_symbol must be a string" % path)
+                                elif visibility == "none":
+                                    if native_symbol != "":
+                                        errors.append(
+                                            "%s.native_symbol must be empty for visibility none"
+                                            % path
+                                        )
+                                elif not _is_nonempty_str(native_symbol):
+                                    errors.append(
+                                        "%s.native_symbol must be a non-empty string"
+                                        % path
+                                    )
     elif case == "load_02":
         fields = ("generations", "export_name", "live_frame_result", "dispatch_result")
         errors += _object_errors(expected, "expected", fields, fields)
@@ -1893,6 +1912,21 @@ def run_self_test(root: Path) -> int:
     for case in RELOADABLE_CASES:
         errors = validate("reloadable", case, samples[case])
         record("descriptor accepts reloadable %s sample" % case, not errors, "; ".join(errors[:2]))
+    capability_export = json.loads(json.dumps(samples["load_01"]))
+    capability_export["expected"]["module_meta"]["exports"].insert(
+        0,
+        {
+            "export_name": "filesystem_cap",
+            "native_symbol": "",
+            "visibility": "none",
+        },
+    )
+    errors = validate("reloadable", "load_01", capability_export)
+    record(
+        "descriptor accepts load_01 capability export with empty native_symbol",
+        not errors,
+        "; ".join(errors[:2]),
+    )
 
     def mutate(name: str, fn):
         document = json.loads(json.dumps(samples[name]))
@@ -2075,6 +2109,35 @@ def run_self_test(root: Path) -> int:
             "positive",
             "case_pos",
             "fixture_id",
+        ),
+        (
+            "reject load_01 capability export with non-empty native_symbol",
+            mutate(
+                "load_01",
+                lambda d: d["expected"]["module_meta"]["exports"].insert(
+                    0,
+                    {
+                        "export_name": "filesystem_cap",
+                        "native_symbol": "themis_bad",
+                        "visibility": "none",
+                    },
+                ),
+            ),
+            "reloadable",
+            "load_01",
+            "native_symbol",
+        ),
+        (
+            "reject load_01 global export with empty native_symbol",
+            mutate(
+                "load_01",
+                lambda d: d["expected"]["module_meta"]["exports"][0].__setitem__(
+                    "native_symbol", ""
+                ),
+            ),
+            "reloadable",
+            "load_01",
+            "native_symbol",
         ),
     ]
     for name, document, kind_dir, case_dir, needle in reject_cases:
