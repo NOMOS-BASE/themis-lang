@@ -7,7 +7,8 @@ use std::path::Path;
 
 use themis_tir::{canonical_json, Value};
 use themis_verify::{
-    compare_bytes, report_to_json, verify_bytes, DifferentialRecord, FuzzReport, Verdict,
+    change_class_report_to_json, classify_change_pair, compare_bytes, report_to_json, verify_bytes,
+    DifferentialRecord, FuzzReport, Verdict,
 };
 
 const POSITIVE: [&str; 44] = [
@@ -340,6 +341,30 @@ fn run_fuzz_args(args: &[String]) -> i32 {
     }
 }
 
+fn run_pair(path_a: &str, path_b: &str) -> i32 {
+    let a = match fs::read(path_a) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            eprintln!("tir-verify: cannot read {}: {}", path_a, error);
+            return 1;
+        }
+    };
+    let b = match fs::read(path_b) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            eprintln!("tir-verify: cannot read {}: {}", path_b, error);
+            return 1;
+        }
+    };
+    let report = classify_change_pair(&a, path_a, &b, path_b);
+    println!("{}", change_class_report_to_json(&report));
+    if report.verdict == "allowed" {
+        0
+    } else {
+        1
+    }
+}
+
 fn run() -> i32 {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() {
@@ -355,6 +380,13 @@ fn run() -> i32 {
             run_report_file(&args[1])
         }
         "--fuzz" => run_fuzz_args(&args[1..]),
+        "--pair" => {
+            if args.len() != 3 {
+                eprintln!("usage: tir-verify --pair FILE_A FILE_B");
+                return 2;
+            }
+            run_pair(&args[1], &args[2])
+        }
         flag if flag.starts_with("--") => {
             eprintln!("tir-verify: unknown option {}", flag);
             2

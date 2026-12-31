@@ -19,5 +19,9 @@ pub use obligations::{
     evaluate, obligation_status, Claim, Evidence, Location, ObligationReport, OBLIGATION_IDS,
 };
 pub use proof::{build_proof, check_proof};
-pub use verify::{report_to_json, verify_bytes, Obligation, Verdict, VerificationReport};
+pub use verify::{
+    change_class_report_to_json, classify_change_pair, report_to_json, verify_bytes, ChangeClass,
+    ChangeClassReport, Obligation, Verdict, VerificationReport, CHANGE_CLASS_CODE,
+    CHANGE_CLASS_RULESET, CHANGE_CLASS_RULESET_VERSION,
+};
 pub use vocab::Cell;
