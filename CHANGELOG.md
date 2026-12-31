@@ -25,6 +25,43 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.41] - 2026-12-31
+
+Apple ARM64 ABI profile and execution model companion artifact release (Stage C opening).
+The new companion artifact (THEMIS-ABI-001, version 0.0.1, ABI profile version 0.0.1, fixed
+by DR-ARCH-D11) is published under `spec/abi/` and fixes the boundary between canonical
+TIR 0.0.7 and native ARM64 execution on macOS Apple Silicon: the AAPCS64 Apple ARM64
+profile, the 22-kind TIR type-to-ABI mapping, the entry point and host boundary, the trap
+and undefined-behaviour boundary, one TIR source-span table feeding the DWARF 5 and
+ECMA-426 projections, the pinned toolchain provenance record, module metadata and
+transformation records, and the assembly-level conformance suite `CMP-ABI-01`. No decision
+value or status changed: the register stays at 77 DECIDED and 1 OPEN (O-15). No compiler
+crate, fixture or tracked suite changed in this publication.
+
+### Added
+
+- `spec/abi/themis-abi-arm64.md` (THEMIS-ABI-001, version 0.0.1, ABI profile version 0.0.1): the Apple ARM64 ABI profile (register roles, parameter passing with independent integer `x0`-`x7` and floating-point `d0`-`d7` sequences, result passing including the `x8` indirect result register, 16-byte stack alignment, frame record layout, no red zone, `x18` reserved, variadic exclusion, Mach-O `_` symbol naming, target triple `arm64-apple-macosx14.0.0` and LLVM data layout string); the 22-kind TIR type-to-ABI mapping (`i64`, `bool` 0/1 byte, `unit`, `f64`, `text`/`bytes` 16-byte `{ptr, len}` fat values, `allocator`, `region`, `arena` and `capability` 8-byte handles, `result`/`option`/`enum` tag `i32` at offset 0 with payload at offset 8, `record`/`tuple` natural-alignment layout, `array`, `slice`, `linear`, `atomic` over `{i64, f64, bool}` with `seq_cst`/`monotonic` mapping, `borrow` pointer, `fn` code pointer, `param` not a runtime type) with the HFA classification; the entry point `_themis_main` (`() -> i64`), the host startup sequence (`_themis_rt_init`, `_themis_main`, `_themis_rt_fini`, `exit(status & 0xFF)`), the symbol naming and visibility table, dispatch slots and the closed host runtime symbol set (`_themis_rt_alloc`, `_themis_rt_free`, `_themis_rt_arena_create`, `_themis_rt_arena_destroy`, `_themis_rt_capability_check`, `_themis_rt_panic`); the capability and entry-grant boundary; the trap and undefined-behaviour boundary with 16 UB rows, the runtime-check lowering rule per `failure_behavior`, the panic abort rule and the native `themis.runtime_check.v1` record string; one `themis.span_table.v1` TIR source-span table with the DWARF 5 projection (compile unit, file table, line rows, subprogram and type DIEs) and the ECMA-426 version 3 source-map projection, with the artifact-to-map-to-TIR-to-source trace chain and the negative test; `themis.build_provenance.v1` with the pinned values read on the build machine (Apple clang 21.0.0 (clang-2100.5.3.3), SDK 27.3, macOS 27.3.1 (26C91), rustc 1.101.0 (4fe83d837 2026-12-22) seed) and the exact `major.minor.patch` pin rule; `themis.module_meta.v1` with symbol bindings and dispatch slots; `themis.transform_record.v1` transformation records; the assembly conformance suite `CMP-ABI-01` with cases ABI-01 to ABI-25 and the `themis.abi_suite.v1` output record, plus conformance IDs `CMP-PROV-01`, `CMP-MAP-01` and `LOAD-01`.
+- `spec/abi/themis-abi-arm64.schema.json`: JSON Schema (draft 2020-12) for the five record kinds of THEMIS-ABI-001 (`build_provenance`, `module_meta`, `span_table`, `transform_record`, `abi_suite`), closed objects, with 15 definitions.
+
+### Changed
+
+- Release set 0.0.41: headers of the six specification documents and the release-set lines aligned; `spec/documentation-index.md` section 1.1 companion artifact row and section 1.2 `spec/abi/` entry, section 10 and revision history updated; public pages and `README.md` aligned.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.41 |
+| Date | 2026-12-31 |
+| Change class | PATCH (compatible, new companion artifact; no existing normative text changed) |
+| Approval | maintainer |
+
+- Release-set version: 0.0.41. Date: 2026-12-31.
+- Change class: PATCH (compatible) for the specification set. A new normative companion artifact is added under `spec/abi/` with its own version 0.0.1 and ABI profile version 0.0.1; no existing clause, TIR field, schema, fixture, compiler crate or tracked suite changed.
+- Incompatible changes: none. The artifact records limitations that are not gaps fixed here: TIR 0.0.7 does not carry per-instruction source spans, so the span table is a companion build record bound to TIR node ids (see THEMIS-ABI-001 section 9.3); the conformance suite of section 8 is specified and not yet executed, and its run is Stage C evidence.
+- Deprecated or removed elements: none.
+- Affected specification documents: `spec/abi/themis-abi-arm64.md` (THEMIS-ABI-001), `spec/abi/themis-abi-arm64.schema.json`, `spec/documentation-index.md` (THEMIS-INDEX-001); the `Version` headers of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.41.
+
 ## [0.0.40] - 2026-12-31
 
 TIR schema 0.0.7 release (Stage B gap closure). The TIR schema companion artifact

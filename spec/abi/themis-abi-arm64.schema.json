@@ -1,0 +1,394 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://themis-lang.example/spec/abi/themis-abi-arm64.schema.json",
+  "title": "Themis Apple ARM64 ABI Profile record schemas, version 0.0.1",
+  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-ABI-001, ABI profile version 0.0.1: build provenance, module metadata, span table, transformation record and assembly conformance suite report. Every object is closed (additionalProperties false). TIR schema consumed: 0.0.7. Target triple: arm64-apple-macosx14.0.0.",
+  "description_detail": "A document validates against exactly one record schema in oneOf; each record schema is a closed object with its own required keys.",
+  "oneOf": [
+    { "$ref": "#/$defs/build_provenance" },
+    { "$ref": "#/$defs/module_meta" },
+    { "$ref": "#/$defs/span_table" },
+    { "$ref": "#/$defs/transform_record" },
+    { "$ref": "#/$defs/abi_suite" }
+  ],
+  "$defs": {
+    "abi_profile_version": { "const": "0.0.1" },
+    "hex64": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "identifier": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+    "symbol_native": { "type": "string", "pattern": "^_[A-Za-z0-9_.]+$" },
+    "relative_source_path": {
+      "type": "string",
+      "pattern": "^(?!.*\\.\\.)(?!/)(?!.*\\\\)[A-Za-z0-9._/-]+$",
+      "description": "Relative source path with / separators, no leading slash, no parent segment, no backslash."
+    },
+    "sha_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canonicalization_version", "hash_algorithm", "digest"],
+      "description": "D-01 hash record reused by THEMIS-ABI-001; a bare digest is never accepted.",
+      "properties": {
+        "canonicalization_version": { "type": "string", "minLength": 1 },
+        "hash_algorithm": { "type": "string", "enum": ["sha-256", "blake3"] },
+        "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "toolchain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bundle", "version", "build", "triple", "data_layout", "sdk_version", "os_version", "pin_form"],
+      "properties": {
+        "bundle": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "build": { "type": "string", "minLength": 1 },
+        "triple": { "const": "arm64-apple-macosx14.0.0" },
+        "data_layout": { "const": "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32" },
+        "sdk_version": { "type": "string", "minLength": 1 },
+        "os_version": { "type": "string", "minLength": 1 },
+        "pin_form": { "const": "major.minor.patch" }
+      }
+    },
+    "build_provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version", "record_kind", "abi_profile_version", "builder", "recipe_version",
+        "seed_compiler", "toolchain", "target", "inputs", "lock", "reproducible", "attestation"
+      ],
+      "properties": {
+        "schema_version": { "const": "1.0" },
+        "record_kind": { "const": "build_provenance" },
+        "abi_profile_version": { "$ref": "#/$defs/abi_profile_version" },
+        "builder": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+          }
+        },
+        "recipe_version": { "type": "string", "minLength": 1 },
+        "seed_compiler": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["language", "identity", "version", "minimum_version", "build"],
+          "properties": {
+            "language": { "const": "Rust" },
+            "identity": { "const": "rustc" },
+            "version": { "type": "string", "minLength": 1 },
+            "minimum_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+            "build": { "type": "string", "minLength": 1 }
+          }
+        },
+        "toolchain": { "$ref": "#/$defs/toolchain" },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["triple", "cpu", "features"],
+          "properties": {
+            "triple": { "const": "arm64-apple-macosx14.0.0" },
+            "cpu": { "const": "generic" },
+            "features": { "type": "array", "items": { "type": "string", "minLength": 1 }, "maxItems": 0 }
+          }
+        },
+        "inputs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tir_hash", "span_table_sha256", "module_meta_sha256"],
+          "properties": {
+            "tir_hash": { "$ref": "#/$defs/sha_record" },
+            "span_table_sha256": { "$ref": "#/$defs/hex64" },
+            "module_meta_sha256": { "$ref": "#/$defs/hex64" }
+          }
+        },
+        "lock": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["manifest_sha256", "lock_sha256"],
+              "properties": {
+                "manifest_sha256": { "$ref": "#/$defs/hex64" },
+                "lock_sha256": { "$ref": "#/$defs/hex64" }
+              }
+            }
+          ]
+        },
+        "reproducible": { "type": "boolean" },
+        "attestation": { "type": ["object", "null"] }
+      }
+    },
+    "export_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "kind", "symbol_id", "export_name", "native_symbol", "visibility"],
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 },
+        "kind": { "type": "string", "enum": ["fn", "capability", "const"] },
+        "symbol_id": { "type": "string", "minLength": 1 },
+        "export_name": { "type": "string", "minLength": 1 },
+        "signature": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["params", "result"],
+          "properties": {
+            "params": { "type": "array", "items": { "type": "object" } },
+            "result": { "type": "object" }
+          }
+        },
+        "native_symbol": { "type": ["string", "null"] },
+        "visibility": { "type": "string", "enum": ["global", "none"] }
+      }
+    },
+    "module_meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version", "record_kind", "abi_profile_version", "module_id", "generation_id",
+        "module_name", "tir_schema_version", "tir_hash", "export_table", "symbol_bindings",
+        "dispatch_slots", "entry_grants", "runtime_checks", "span_table_sha256",
+        "provenance_symbol", "provenance_len", "meta_sha256"
+      ],
+      "properties": {
+        "schema_version": { "const": "1.0" },
+        "record_kind": { "const": "module_meta" },
+        "abi_profile_version": { "$ref": "#/$defs/abi_profile_version" },
+        "module_id": { "type": "string", "minLength": 1 },
+        "generation_id": { "type": "string", "minLength": 1 },
+        "module_name": { "type": "string", "minLength": 1 },
+        "tir_schema_version": { "const": "0.0.7" },
+        "tir_hash": { "$ref": "#/$defs/sha_record" },
+        "export_table": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["schema_version", "exports"],
+          "properties": {
+            "schema_version": { "const": "0.0.7" },
+            "exports": { "type": "array", "items": { "$ref": "#/$defs/export_entry" } }
+          }
+        },
+        "symbol_bindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["symbol_id", "display_name", "native_symbol", "binding"],
+            "properties": {
+              "symbol_id": { "type": "string", "minLength": 1 },
+              "display_name": { "type": "string", "minLength": 1 },
+              "native_symbol": { "$ref": "#/$defs/symbol_native" },
+              "binding": { "type": "string", "enum": ["global", "local"] }
+            }
+          }
+        },
+        "dispatch_slots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["export_name", "slot_symbol", "target_symbol"],
+            "properties": {
+              "export_name": { "type": "string", "minLength": 1 },
+              "slot_symbol": { "$ref": "#/$defs/symbol_native" },
+              "target_symbol": { "$ref": "#/$defs/symbol_native" }
+            }
+          }
+        },
+        "entry_grants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["capability_symbol_id", "boundary"],
+            "properties": {
+              "capability_symbol_id": { "type": "string", "minLength": 1 },
+              "boundary": { "$ref": "#/$defs/identifier" }
+            }
+          }
+        },
+        "runtime_checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["check_id", "record_symbol", "record_len", "record_sha256"],
+            "properties": {
+              "check_id": { "type": "string", "pattern": "^rc\\.[A-Za-z0-9_]+\\.[A-Za-z0-9_]+\\.[0-9]+$" },
+              "record_symbol": { "type": "string", "minLength": 1 },
+              "record_len": { "type": "integer", "minimum": 1 },
+              "record_sha256": { "$ref": "#/$defs/hex64" }
+            }
+          }
+        },
+        "span_table_sha256": { "$ref": "#/$defs/hex64" },
+        "provenance_symbol": { "type": "string", "minLength": 1 },
+        "provenance_len": { "type": "integer", "minimum": 1 },
+        "meta_sha256": { "$ref": "#/$defs/hex64" }
+      }
+    },
+    "span_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ordinal", "tir_node_id", "node_kind", "source_file", "byte_start", "byte_end",
+        "line_start", "col_start", "line_end", "col_end", "generated"
+      ],
+      "properties": {
+        "ordinal": { "type": "integer", "minimum": 0 },
+        "tir_node_id": { "type": "string", "pattern": "^f[0-9]+(\\.b[0-9]+(\\.(v[0-9]+|term))?)?$" },
+        "node_kind": { "type": "string", "enum": ["function", "block", "instruction", "terminator"] },
+        "source_file": { "oneOf": [{ "const": "" }, { "$ref": "#/$defs/relative_source_path" }] },
+        "byte_start": { "type": "integer", "minimum": 0 },
+        "byte_end": { "type": "integer", "minimum": 0 },
+        "line_start": { "type": "integer", "minimum": 0 },
+        "col_start": { "type": "integer", "minimum": 0 },
+        "line_end": { "type": "integer", "minimum": 0 },
+        "col_end": { "type": "integer", "minimum": 0 },
+        "generated": { "type": "boolean" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "generated": { "const": true } }, "required": ["generated"] },
+          "then": {
+            "properties": {
+              "source_file": { "const": "" },
+              "byte_start": { "const": 0 },
+              "byte_end": { "const": 0 },
+              "line_start": { "const": 0 },
+              "col_start": { "const": 0 },
+              "line_end": { "const": 0 },
+              "col_end": { "const": 0 }
+            }
+          },
+          "else": {
+            "properties": {
+              "source_file": { "$ref": "#/$defs/relative_source_path" },
+              "byte_start": { "type": "integer", "minimum": 0 },
+              "byte_end": { "type": "integer", "minimum": 1 },
+              "line_start": { "type": "integer", "minimum": 1 },
+              "col_start": { "type": "integer", "minimum": 1 },
+              "line_end": { "type": "integer", "minimum": 1 },
+              "col_end": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "span_table": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "record_kind", "abi_profile_version", "tir_schema_version", "source_revision", "module_id", "rows"],
+      "properties": {
+        "schema_version": { "const": "1.0" },
+        "record_kind": { "const": "span_table" },
+        "abi_profile_version": { "$ref": "#/$defs/abi_profile_version" },
+        "tir_schema_version": { "const": "0.0.7" },
+        "source_revision": { "type": "string", "minLength": 1 },
+        "module_id": { "type": "string", "minLength": 1 },
+        "rows": { "type": "array", "items": { "$ref": "#/$defs/span_row" } }
+      }
+    },
+    "transform_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version", "record_kind", "pass_id", "pass_version", "contract", "mechanism",
+        "input_hash", "output_hash", "evidence_ref", "tcb_member", "runtime_checks_removed",
+        "span_table_sha256"
+      ],
+      "properties": {
+        "schema_version": { "const": "1.0" },
+        "record_kind": { "const": "transform_record" },
+        "pass_id": { "type": "string", "minLength": 1 },
+        "pass_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "contract": { "const": "preserves-observable-behaviour-on-defined-tir-subset" },
+        "mechanism": { "type": "string", "enum": ["differential-execution", "bounded-translation-validation", "none"] },
+        "input_hash": { "$ref": "#/$defs/sha_record" },
+        "output_hash": { "$ref": "#/$defs/sha_record" },
+        "evidence_ref": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["artifact", "section"],
+              "properties": {
+                "artifact": { "type": "string", "minLength": 1 },
+                "section": { "type": "string", "minLength": 1 }
+              }
+            }
+          ]
+        },
+        "tcb_member": { "type": "boolean" },
+        "tcb_justification": { "type": "string", "minLength": 1 },
+        "runtime_checks_removed": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^rc\\.[A-Za-z0-9_]+\\.[A-Za-z0-9_]+\\.[0-9]+$" }
+        },
+        "span_table_sha256": { "$ref": "#/$defs/hex64" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "mechanism": { "const": "none" } }, "required": ["mechanism"] },
+          "then": {
+            "required": ["tcb_justification"],
+            "properties": { "tcb_member": { "const": true } }
+          }
+        }
+      ]
+    },
+    "abi_case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "status", "expected", "observed", "evidence_ref"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^ABI-[0-9]{2}$" },
+        "title": { "type": "string", "minLength": 1 },
+        "status": { "type": "string", "enum": ["pass", "fail"] },
+        "expected": { "type": "string", "minLength": 1 },
+        "observed": { "type": "string", "minLength": 1 },
+        "evidence_ref": { "type": "string", "minLength": 1 }
+      }
+    },
+    "abi_suite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "record_kind", "suite_id", "abi_profile_version", "target_triple", "toolchain", "cases", "summary", "suite_hash"],
+      "properties": {
+        "schema_version": { "const": "1.0" },
+        "record_kind": { "const": "abi_suite" },
+        "suite_id": { "const": "CMP-ABI-01" },
+        "abi_profile_version": { "$ref": "#/$defs/abi_profile_version" },
+        "target_triple": { "const": "arm64-apple-macosx14.0.0" },
+        "toolchain": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["bundle", "version", "build"],
+          "properties": {
+            "bundle": { "type": "string", "minLength": 1 },
+            "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+            "build": { "type": "string", "minLength": 1 }
+          }
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 25,
+          "maxItems": 25,
+          "items": { "$ref": "#/$defs/abi_case" }
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["total", "passed", "failed"],
+          "properties": {
+            "total": { "type": "integer", "minimum": 1 },
+            "passed": { "type": "integer", "minimum": 0 },
+            "failed": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "suite_hash": { "$ref": "#/$defs/hex64" }
+      }
+    }
+  }
+}

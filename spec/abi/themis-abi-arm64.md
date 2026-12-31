@@ -1,0 +1,698 @@
+# Themis Apple ARM64 ABI Profile and Execution Model, version 0.0.1
+
+## Companion artifact: type-to-ABI mapping, entry and host boundary, trap boundary, single-span debug and source maps, pinned toolchain provenance, module metadata and assembly conformance suite
+
+**Document ID:** THEMIS-ABI-001  
+**Version:** 0.0.1  
+**Status:** Normative companion artifact to THEMIS-ARCH-LANG-001 §6.1, §6.2, §18; §19 Stage C  
+**Date:** 31 December 2026  
+**Owner:** Architecture Specification ([THEMIS-ARCH-LANG-001 §6.1](../architecture/themis-architecture-spec.md))  
+**Decision record:** [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md)  
+**ABI profile version:** 0.0.1  
+**Schema file:** [`spec/abi/themis-abi-arm64.schema.json`](themis-abi-arm64.schema.json)  
+**Machine-readable records:** `themis.build_provenance.v1`, `themis.module_meta.v1`, `themis.span_table.v1`, `themis.transform_record.v1`, `themis.abi_suite.v1`, `themis.runtime_check.v1`
+
+## 0. Authority and scope
+
+This document is the versioned normative companion artifact for the Apple ARM64 ABI profile required by [THEMIS-ARCH-LANG-001 §6.1](../architecture/themis-architecture-spec.md) and fixed by [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md). DR-ARCH-D11 states: "The Apple ARM64 ABI profile (AAPCS64 with the Apple platform divergences) is a normative companion artifact with an assembly-level conformance suite that also gates any later backend." It is published under `spec/abi/` as THEMIS-ABI-001 and fixes the boundary between canonical TIR ([THEMIS-TIR-SCHEMA-001](../tir/themis-tir-schema.md), schema version 0.0.7) and native ARM64 execution on macOS Apple Silicon:
+
+- **§1** the platform ABI profile: register roles, parameter passing, result passing, stack and frame rules, composite classification, Apple platform divergences, symbol naming and the varargs position.
+- **§2** the Themis value-to-ABI mapping for every kind of the 22-kind TIR type set ([THEMIS-TIR-SCHEMA-001 §1.3](../tir/themis-tir-schema.md)): size, alignment, class, passing rule, bit patterns and null semantics.
+- **§3** the entry point and host boundary: entry signature and exit-code mapping, the host startup `main`, module symbol naming, the closed host runtime symbol set and the capability/entry-grant boundary.
+- **§4** the trap and undefined-behaviour boundary: the UB list, the runtime-check and panic lowering rules and the traceable runtime-check record embedded in the native artifact.
+- **§5** debug information and source maps: one `themis.span_table.v1` source-span table, the DWARF 5 projection, the ECMA-426 source map projection, and the artifact-to-map-to-TIR-to-source trace.
+- **§6** the pinned toolchain and build provenance record (`themis.build_provenance.v1`).
+- **§7** module metadata (`themis.module_meta.v1`), Mach-O symbol visibility, dispatch slots and transformation records (`themis.transform_record.v1`).
+- **§8** the assembly-level conformance suite (`CMP-ABI-01`): cases, observation method, output record (`themis.abi_suite.v1`) and gating rule.
+- **§9** version, compatibility, out-of-scope items and recorded limitations.
+
+The owning specification remains the single normative definition of the compiler pipeline and the execution architecture. This artifact publishes the concrete Apple ARM64 profile on top of it. If this artifact and the owning specification differ, the owning specification wins.
+
+Authority boundaries:
+
+- [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md) owns the pinned-toolchain rule (exact `major.minor.patch` pin, no floating latest, reviewed pin update with a rebuild-and-compare test), the Apple ARM64 ABI profile as a normative companion artifact with an assembly-level conformance suite, the single TIR span table feeding DWARF 5 and ECMA-426, and the conformance test IDs `CMP-ABI-01`, `CMP-PROV-01`, `CMP-MAP-01` and `LOAD-01`.
+- [THEMIS-TIR-SCHEMA-001](../tir/themis-tir-schema.md) owns the TIR model, the 22 type kinds, the 38 instruction kinds, the 5 terminator kinds, the runtime-check record shape of the module, the export table, the `generation_id` placeholder and the `source_revision` field. This artifact does not change any TIR field.
+- [THEMIS-DIAG-REG-001 §5](../diagnostics/themis-diagnostics-registry.md) owns the runtime-check diagnostic record shape (the closed `check_kind`, `inputs[].role` and `failure_behavior` enumerations). §4 of this document reuses that vocabulary and adds the native artifact encoding only.
+- [THEMIS-ASSURANCE-SPEC-001 §14](../assurance/themis-assurance-spec.md) owns the runtime-check classification; a runtime check is never a static proof.
+- [DR-ARCH-D05](../../docs/decisions/DR-ARCH-D05.md) owns the preservation mechanism for critical passes and the rule that TIR-to-LLVM lowering and LLVM passes are TCB members. §7 records transformation records; the preservation and TCB companion artifact (THEMIS-PRES-001, WP-13 of the [build plan](../../docs/plan/build-plan.md)) owns the TCB manifest and the per-pass preservation evidence.
+- [DR-ARCH-D29](../../docs/decisions/DR-ARCH-D29.md) and [THEMIS-BYTECODE-001](../bytecode/themis-bytecode.md) own the verified VM path. This artifact does not shape the bytecode format; bytecode and native execution consume the same canonical TIR.
+- [DR-ARCH-D30](../../docs/decisions/DR-ARCH-D30.md) owns the generation-scoped arena lifetime and the prohibition of runtime ownership and reference counting. §3 and §4 of this document carry no runtime reference-count or ownership tag.
+- [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md) owns the `tir_hash` record `{canonicalization_version, hash_algorithm, digest}` and the canonical serialization; §6 and §7 reuse that record shape and do not define a second hash convention.
+
+Scope limits of version 0.0.1 are stated in §9.
+
+## 1. Apple ARM64 ABI profile (AAPCS64 with Apple platform divergences)
+
+The profile target is 64-bit ARM (AArch64 / ARMv8) on Apple Silicon under macOS, ELF-free Mach-O object format. The base document is AAPCS64; this section fixes the profile and the Apple platform divergence rows that the emitted native artifact, the assembly conformance suite and any later backend MUST satisfy.
+
+### 1.1 Target identity
+
+| Field | Value |
+|---|---|
+| Target triple | `arm64-apple-macosx14.0.0` (LLVM canonical spelling for macOS deployment target 14.0.0 on arm64) |
+| LLVM data layout string | `e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32` |
+| Object format | Mach-O 64-bit object (`MH_MAGIC_64`, `CPU_TYPE_ARM64`) |
+| Endianness | Little-endian |
+| Pointer size | 8 bytes |
+| C language type equivalent for pointers | `void *` / function pointer; all Themis pointers and handles are 64-bit |
+
+The triple and the data layout string are fixed for ABI profile 0.0.1. A module compiled for a different triple or with a different data layout is outside this profile.
+
+### 1.2 Register roles
+
+| Register | Role in this profile |
+|---|---|
+| `x0`–`x7` | Argument and result registers for integer, pointer, handle, tag-by-value and small composite values; `x0` is the first result register; caller-saved. |
+| `x8` | Indirect result register (sret): holds the address of the caller-allocated result buffer for a return value larger than 16 bytes; the callee writes the result there and returns the same address in `x8`. Caller-saved; not an argument register. |
+| `x9`–`x15` | Temporary registers; caller-saved. |
+| `x16`, `x17` | Intra-procedure-call temporaries (IP0, IP1); caller-saved; the platform linker may clobber them across a call. |
+| `x18` | Platform register; **reserved on Apple platforms**. Generated code MUST NOT write `x18` and MUST NOT rely on its value. |
+| `x19`–`x28` | Callee-saved general registers. A callee that writes one MUST save it on entry and restore it before return. |
+| `x29` | Frame pointer (`fp`). Points to the frame record when a frame record is present (§1.6). Callee-saved. |
+| `x30` | Link register (`lr`). Holds the return address of the current function; callee-saved in effect (the callee MUST preserve it for non-leaf paths, by saving it in the frame record). |
+| `sp` | Stack pointer; MUST stay 16-byte aligned. `sp` MUST NOT be used as a general-purpose register. |
+| `xzr` / `wzr` | Zero register; reads zero, writes discarded. |
+| `v0`–`v7` / `d0`–`d7` | Floating-point and vector argument/result registers (`d` = 64-bit lanes). Used for `f64` scalars and homogeneous floating-point aggregates (HFA). Caller-saved. Consumed independently of the `x` register sequence (§1.3). |
+| `v8`–`v15` | Callee-saved low 64 bits (`d8`–`d15`) per AAPCS64; generated code MAY use them only after saving. |
+| `v16`–`v31` | Caller-saved; temporaries. |
+
+### 1.3 Parameter passing
+
+Parameter passing has two independent register sequences and one stack sequence:
+
+- **Integer sequence:** `x0`, `x1`, ..., `x7` (8 registers).
+- **Floating-point sequence:** `d0`, `d1`, ..., `d7` (8 registers; `s` views for narrower values are not used because the only floating-point scalar of this profile is `f64`).
+- **Stack sequence:** 8-byte slots starting at `sp` at the call site, allocated in parameter order, each slot 8-byte aligned.
+
+Rules, applied to the parameters in declared order:
+
+1. **Zero-sized value** (size 0, §2): consumes no register and no stack slot; no memory is allocated for it and no code is emitted to materialise it.
+2. **Scalar or pointer class** (`i64`, `f64`, `bool`, all 8-byte handles, pointers and borrows, `fn` values, §2): an `f64` consumes the next free `d` register; `bool` and the 8-byte classes consume the next free `x` register; `bool` occupies a full `x` register with the value in bits 0..7 and bits 8..63 zero.
+3. **HFA composite** (size > 0 and not zero-sized; flattened leaf sequence of 1 to 4 `f64` leaves and no other leaf, §2.4): consumes N consecutive `d` registers starting at the next free `d` slot. If fewer than N `d` registers remain, the whole HFA is passed on the stack in `8 * N` bytes (8-byte aligned), and no `d` register is consumed.
+4. **Non-HFA composite of size 1..16 bytes** (record, tuple, array, slice, result, option, enum, linear/atomic over a composite): consumes `ceil(size / 8)` consecutive `x` registers (1 or 2) starting at the next free `x` slot, laid out little-endian in register order: the first 8 bytes in the first register, the remaining bytes (zero-padded to 8) in the second. If fewer `x` registers remain than needed, the whole composite is passed on the stack in `round_up(size, 8)` bytes, and no `x` register is consumed. **An argument is never split between a register and the stack.**
+5. **Non-HFA composite of size > 16 bytes**: the caller makes a copy of the value in memory, 8-byte aligned, in the outgoing argument area or a caller-owned temporary that lives for the duration of the call, and passes the **address** of that copy as one integer-class argument (one `x` register, or one stack slot if no `x` register remains). The callee reads the value through that pointer and MUST NOT retain the pointer after return.
+6. **Stack placement:** stack arguments are placed in parameter order in 8-byte slots; a 16-byte on-stack composite occupies two consecutive slots; a >16-byte composite occupies one 8-byte slot holding its address. The total outgoing argument area is rounded up to a multiple of 16 bytes. The stack pointer at the call site points to the lowest address of the outgoing argument area.
+7. **Exhaustion is independent per sequence.** Integers and floating-point values consume their own sequences in parameter order. A ninth integer-class argument goes to the stack even when `d` registers remain free; a ninth `f64` goes to the stack even when `x` registers remain free. Register allocation for later parameters never reuses a skipped slot.
+
+### 1.4 Result passing
+
+| Result class | Where the result is returned |
+|---|---|
+| Zero-sized (size 0) | Nowhere; no result register is written. |
+| `f64` | `d0`. |
+| `bool` | `x0`, bits 0..7 = 0 or 1, bits 8..63 zero. |
+| 8-byte integer, pointer, handle, `fn`, borrow | `x0`. |
+| Composite, HFA, 1 to 4 `f64` leaves | `d0` .. `d(N-1)` in memory order. |
+| Composite, non-HFA, size 1..8 | `x0`, little-endian, bytes above size zero. |
+| Composite, non-HFA, size 9..16 | `x0` (first 8 bytes) and `x1` (remaining bytes, zero-padded to 8). |
+| Composite, non-HFA, size > 16 | Indirect result (`sret`): the caller allocates a result buffer of `size` bytes aligned to `align`, passes its address in `x8` on entry; the callee writes the result into that buffer and MUST return the same address in `x8` on every return path. `x0` is not the result. |
+
+When a function returns a zero-sized value the `return` terminator writes no result register.
+
+### 1.5 Stack rules
+
+- `sp` is 16-byte aligned at every instruction whose address is observable across a call boundary and at every call site; a function entry reaches its first instruction with `sp` 16-byte aligned.
+- Every adjustment of `sp` is a multiple of 16 bytes.
+- **No red zone.** There is no red zone in this profile (AAPCS64 defines no red zone and Apple ARM64 defines none). Generated code MUST NOT write below `sp` at any point, including in leaf functions.
+- The stack grows downward (towards lower addresses).
+- A leaf function that writes neither `x29` nor `x30` and allocates no stack frame MAY omit the frame record; every other function establishes one.
+
+### 1.6 Frame record and frame layout
+
+A function that establishes a frame record uses the canonical layout:
+
+```text
+higher addresses
+  [x29 + 16 + 8*j]   incoming stack argument j (j = 0, 1, ...), 8-byte slots
+  [x29 + 8]          saved x30 (link register)
+  [x29 + 0]          saved x29 (previous frame pointer)   <-- x29 points here
+  [x29 - 8 ... ]     callee-saved x19-x28 save area, locals (if any)
+  sp                 lowest address; 16-byte aligned; outgoing argument area at [sp + 0 ..)
+lower addresses
+```
+
+Required frame prologue, in this order: (1) subtract the frame size (a multiple of 16) from `sp`; (2) store `x29` at `[sp + 0]` and `x30` at `[sp + 8]` (or at the frame-record offset chosen inside the frame, with `x29` set to the address of the pair); (3) set `x29` to the address of the frame record; (4) save any callee-saved registers the body writes. The epilogue restores in reverse order, restores `x29`/`x30` from the frame record, adds the frame size back to `sp` and returns through `x30`.
+
+Consequences fixed by this layout: at function entry after the frame record is established, incoming stack argument `j` is at `[x29 + 16 + 8*j]`; the caller's `sp` at the call site equals `x29 + 16`; `x29` is 16-byte aligned because `sp` at entry was 16-byte aligned and the frame record is at a 16-byte aligned offset.
+
+### 1.7 Apple platform divergences (normative rows)
+
+| Item | AAPCS64 baseline | Apple ARM64 profile rule fixed here |
+|---|---|---|
+| `x18` | Platform register, may be reserved by the platform | Reserved on Apple platforms: generated code MUST NOT write `x18` or depend on it. |
+| Frame pointer | Frame pointer optional; `x29` usable as a general callee-saved register in a frameless function | A frame record with `x29`/`x30` is required for every function that calls another function, writes `x29` or `x30`, or allocates a frame (§1.6); a stack-free leaf function that touches neither register MAY omit it. |
+| Red zone | No red zone defined | No red zone; no access below `sp`. |
+| Stack alignment | 16-byte aligned at public interfaces | 16-byte aligned `sp` at every call boundary and every `sp` adjustment; outgoing area rounded to 16. |
+| Variadic calls | Variadic arguments follow the parameter rules and the `va_list` layout | On Apple ARM64 the variadic part of a call is passed on the stack. **Themis V1 has no variadic boundary** (§1.8): Themis functions are never variadic, and a Themis module cannot express a variadic call. |
+| Symbol naming | Platform-defined | Mach-O leading underscore convention; name grammar in §3.3. |
+| Object format | Platform-defined | Mach-O 64-bit; no ELF section names in the artifact rules of this document. |
+| Deployment target | Platform-defined | Fixed at macOS 14.0.0 in target triple `arm64-apple-macosx14.0.0`. |
+
+### 1.8 Varargs position
+
+Variadic functions, `va_list`, and foreign variadic calls are **outside** ABI profile 0.0.1. The TIR schema has no variadic function form, so no Themis module can declare or call a variadic function. A native artifact MUST NOT expose a variadic symbol under this profile. This is a closed exclusion, not an unimplemented gap.
+
+## 2. Themis value-to-ABI mapping
+
+The TIR type set of [THEMIS-TIR-SCHEMA-001 §1.3](../tir/themis-tir-schema.md) has 22 kinds. §2.1 maps every kind. Sizes and alignments in this section are normative for ABI profile 0.0.1.
+
+### 2.1 Kind-to-ABI table
+
+| TIR `kind` | Size (bytes) | Align | ABI class | Passing rule | Bit pattern and validity |
+|---|---:|---:|---|---|---|
+| `i64` | 8 | 8 | Integer | `x` register sequence / stack slot | Two's complement 64-bit little-endian; every bit pattern is a valid value. |
+| `bool` | 1 | 1 | Integer (scalar) | `x` register (bits 0..7) or 1-byte stack slot | Only `0x00` (false) and `0x01` (true) are valid; `0x02..0xFF` is UB. In an `x` register bits 8..63 are zero. |
+| `unit` | 0 | 1 | Zero-sized | Consumes no register and no slot | No bit pattern; never stored; a `unit` value is not observable. |
+| `f64` | 8 | 8 | Floating point | `d` register sequence / stack slot | IEEE 754 binary64 little-endian. All bit patterns are valid values (NaN payloads preserved; arithmetic follows IEEE 754 default rounding, round-to-nearest ties-to-even). |
+| `text` | 16 | 8 | Composite (fat value) | Non-HFA composite rule (§1.3 rule 4) | `{ptr: i64 at offset 0, len: i64 at offset 8}`; `len >= 0`; `len == 0` requires `ptr == 0` (the single canonical empty value); `len > 0` requires `ptr != 0`; `len < 0` is UB. Bytes at `ptr`..`ptr+len` are immutable UTF-8 and `len` is a byte count. Owned value; by-value passing is a move (§2.5). |
+| `bytes` | 16 | 8 | Composite (fat value) | Non-HFA composite rule | Same fat layout as `text`; bytes are arbitrary; `ptr` alignment 1. Owned value; move semantics. |
+| `allocator` | 8 | 8 | Handle (integer class) | `x` register / stack slot | Opaque 64-bit handle; `0` is never a valid allocator (using `0` is UB); allocated by the host runtime (§3.4). |
+| `region` | 8 | 8 | Handle (integer class) | `x` register / stack slot | Opaque 64-bit handle of the live `region` block; nonzero while the block is active; `0` is UB when passed as a region argument. |
+| `arena` | 8 | 8 | Handle (integer class) | `x` register / stack slot | Opaque 64-bit handle of the live `arena` block (§3.4); nonzero while active; `0` is UB. |
+| `capability` | 8 | 8 | Handle (integer class) | `x` register / stack slot | Opaque 64-bit handle, linear by construction; nonzero for a live grant, `0` is the absent/revoked handle and is UB to use unless guarded by a `capability_rights` runtime check (§4). Rights are carried by the handle value bits 0..7 and the host capability table, not by the ABI class. |
+| `result<T, E>` | §2.3 | 8 | Sum type | Composite rule (§1.3 rules 2, 4, 5) | Tag `i32` at offset 0: `0 = ok`, `1 = err`; payload at offset 8 (§2.3). |
+| `option<T>` | §2.3 | 8 | Sum type | Composite rule | Tag `i32` at offset 0: `0 = none`, `1 = some`; payload at offset 8 (§2.3). |
+| `record` | §2.2 | §2.2 | Composite | Zero-sized / HFA / non-HFA rules of §1.3 | Fields in declared order at natural alignment offsets (§2.2); padding is unspecified and MUST NOT be read. |
+| `enum` | §2.3 | 8 | Sum type | Composite rule | Tag `i32` at offset 0 = variant index in declaration order (0-based); payload at offset 8 (§2.3). |
+| `tuple` | §2.2 | §2.2 | Composite | Same rule as `record` | Elements in order at natural alignment offsets; padding unspecified. |
+| `array<T, size>` | `size(T) * n`, 0 if `size(T) == 0` | `align(T)`, 1 if size 0 | Composite | Composite rule | `n` contiguous elements in index order; no per-element padding beyond `size(T)`. `n >= 1` per TIR. |
+| `slice<T>` | 16 | 8 | Composite (fat value) | Non-HFA composite rule | `{ptr: i64 at offset 0, len: i64 at offset 8}`; `ptr` MUST be aligned to `align(T)`; canonical empty slice is `{ptr: 0, len: 0}`; `len < 0` or (`len > 0` and `ptr == 0`) is UB. Non-owning view: the pointed-to storage is owned by the region or owner it borrows from. |
+| `linear<T>` | size of `T` | align of `T` | Same class as `T` | Same rule as `T` | No ABI wrapper and no runtime tag: linearity is a static TIR property verified before lowering. There is no runtime ownership flag, no reference count and no destructor tag (DR-ARCH-D30). |
+| `atomic<T>` | size of `T` | align of `T` | Composite or scalar as `T` | Same rule as `T` | Stored in memory only, aligned to `align(T)`. `T` MUST be one of `i64`, `f64`, `bool` for the native profile (atomic sizes 8 or 1); any other `T` is rejected as unsupported (not approximated). Atomic operations are §2.6. |
+| `borrow<T>` | 8 | 8 | Pointer (integer class) | `x` register / stack slot | Pointer to the borrowed place; non-null for a live borrow; a null borrow or a borrow past its region is UB. `mutable` changes no bit. |
+| `fn` | 8 | 8 | Code pointer (integer class) | `x` register / stack slot | Address of the function entry; no closure environment; value `0` is UB. Indirect call uses the callee parameter/result rules of §1.3-§1.4. |
+| `param` | n/a | n/a | Not a runtime type | Must not reach the ABI boundary | A generic parameter resolved by monomorphization; a `param` type at a native function boundary is a lowering error (unsupported). |
+
+### 2.2 Composite layout algorithm (record, tuple)
+
+```text
+offset = 0; max_align = 1
+for each field (or element) in declared order:
+    a = align(field_type)
+    offset = round_up(offset, a)
+    place the field at offset
+    offset = offset + size(field_type)
+    max_align = max(max_align, a)
+size = round_up(offset, max_align)
+align = max_align
+```
+
+- Fields are laid out in declared order, never reordered.
+- A zero-sized field (`unit`, or a composite of size 0) occupies no bytes and does not move `offset`; its alignment contributes to `max_align` only through its own `align` (1), so it never adds padding.
+- Padding bytes exist only where the algorithm inserts them. Padding bytes are **unspecified**: a program that reads them is UB; a value comparison or byte copy of a composite MUST be field-wise or must ignore padding. The `memcpy` of a composite to external memory is allowed only when the destination is later read field-wise or compared field-wise.
+- A composite containing only `unit` fields or `unit` elements has size 0 and align 1.
+- The maximum alignment of any Themis value in this profile is 8; no value requires 16-byte alignment.
+
+### 2.3 Sum type layout (enum, result, option)
+
+One rule for all three sum kinds:
+
+```text
+offset 0:      tag, i32, little-endian, 4 bytes (bits of the tag word: bit 0..31; bits 4..7 of byte 4 are padding)
+offset 4..7:   padding (unspecified; MUST be written as zero by generated code, MUST NOT be read as value)
+offset 8:      payload area, aligned to 8
+payload_size = max over alternatives of payload size
+size = round_up(8 + payload_size, 8);  align = 8
+```
+
+- **`enum` tag** = 0-based index of the variant in the declared `variants` order of the enum declaration (`declarations[].variants` order of the TIR module). A tag value outside `0..variant_count-1` is UB.
+- **`result<T, E>` tag**: `0 = ok`, `1 = err`. Payload area holds `T` for tag 0 (at offset 8, laid out by §2.2 with alignment `align(T)`) or `E` for tag 1. `payload_size = max(size(T), size(E))`.
+- **`option<T>` tag**: `0 = none`, `1 = some`. Payload area holds `T` for tag 1; `payload_size = size(T)`.
+- Payload bytes beyond the active alternative's payload size are unspecified and MUST NOT be read.
+- Generated code writes padding (bytes 4..7) as zero so that byte-identical objects are reproducible; a program MUST NOT depend on padding being zero.
+- Variant payloads are tuples of the payload types in declared order laid out by §2.2.
+- Sum types with all zero-sized payloads still have size 8 (the tag).
+
+### 2.4 HFA classification
+
+A composite value is a **homogeneous floating-point aggregate (HFA)** when:
+
+1. its flattened leaf sequence (recursively expanding record fields, tuple elements and array elements in order) contains between 1 and 4 leaves, ignoring zero-sized `unit` leaves and zero-sized aggregates;
+2. every non-ignored leaf is an `f64` (a `linear<f64>` leaf counts as `f64`; no `i64`, `bool`, handle, pointer or sum type leaf is allowed);
+3. the layout of §2.2 or the array rule places those `f64` leaves contiguously with no padding (which holds automatically when all non-ignored leaves are `f64`, because every offset is a multiple of 8).
+
+An `enum`, `result` or `option` is never an HFA (it has a tag). A `slice` and a `text` or `bytes` value are never HFAs (they contain integer leaves). An array of `f64` with 1 to 4 elements is an HFA.
+
+HFA and non-HFA composites of the same byte size differ in the register file they use (`d` versus `x`), so the classification MUST be computed from the TIR type, never from the bytes.
+
+### 2.5 Ownership and copies at the boundary
+
+- Themis has no tracing GC, no reference counting and no runtime ownership tag ([THEMIS-LANG-LDS-001 §6](../language/themis-language-design-spec.md); DR-ARCH-D30).
+- A by-value pass of an owned value (`text`, `bytes`) is a **move**: the caller's value is dead after the call in TIR terms; the callee receives the same `{ptr, len}`. No runtime count is changed.
+- A by-value pass of a composite copies its bytes into the register/stack slots or into the caller's argument copy; the copy is a plain copy of the bytes, with padding written zero by generated code.
+- A `borrow` passes an address; the callee MUST NOT keep it beyond the region lifetime enforced statically in TIR.
+- Nothing in the ABI depends on an allocator for ordinary value passing: no implicit heap allocation occurs at a call boundary.
+
+### 2.6 Atomic operations
+
+TIR `atomic<T>` with `T` in `{i64, f64, bool}` maps to LLVM atomic operations at the natural alignment of `T`:
+
+| TIR instruction | `tier: "seq"` | `tier: "relaxed"` |
+|---|---|---|
+| `load_atomic` | LLVM `load atomic iN, ptr, align A seq_cst` | LLVM `load atomic iN, ptr, align A monotonic` |
+| `store_atomic` | LLVM `store atomic iN, ptr, align A seq_cst` | LLVM `store atomic iN, ptr, align A monotonic` |
+| `cas` | LLVM `cmpxchg ptr, iN expected, iN desired, align A seq_cst seq_cst`; result `bool` is `(loaded old value == expected)` | Same with `monotonic monotonic` |
+
+Where `iN` is `i64` for `i64`/`f64` (the `f64` payload is bit-cast to `i64` for the atomic access and bit-cast back on load; no floating-point hardware atomic is assumed) and `i8` for `bool`. `A` is `align(T)`. `relaxed` MUST map to `monotonic`, never to LLVM `unordered`. An atomic on a `T` outside `{i64, f64, bool}` is unsupported in this profile and MUST be reported as an unsupported construct, not approximated by a non-atomic access. Any non-atomic access to the storage of an `atomic<T>` while another thread may access it atomically is UB.
+
+## 3. Entry point and host boundary
+
+### 3.1 Program entry
+
+- A native program is an executable built from exactly one Themis module that declares a program entry. The program entry is the `export_table` entry with `kind: "fn"` and `export_name: "themis_main"`.
+- The entry signature MUST be `params: []`, `result: i64` (an `i64` exit status expression produced by the module). A module whose `themis_main` has another signature is a lowering error under this profile; no implicit coercion exists.
+- The entry function is emitted with the Mach-O symbol `_themis_main`, external, global, in `__TEXT,__text`. The module's TIR `export_table` entry MUST resolve to a function whose `signature` matches `() -> i64`.
+- A module without a `themis_main` export is a **library module**: it produces an object file with its exported symbols and no `_main` bootstrap.
+- Themis-emitted objects never define `_main`. The linked executable gets `_main` from the host startup object supplied by the pinned toolchain (§3.4), which executes the fixed sequence below.
+
+### 3.2 Host startup object and exit-status mapping
+
+The host startup object defines `_main` with the C signature `i32 main(i32 argc, char **argv)` and performs, in order:
+
+1. read the module identity recorded in the object (§7.1) and call `_themis_rt_init(meta_ptr, meta_len)`; a nonzero return means runtime initialisation failed: write `themis-runtime-check: init failed\n` to stderr and exit with status 125;
+2. call `_themis_main()` and capture its `i64` result in `result`;
+3. call `_themis_rt_fini(result)` which releases the generation-scoped arena and flushes runtime output; it returns the process code in `code`;
+4. call the C `exit(code & 0xFF)` with the value returned by step 3.
+
+Exit status rule: the process exit status is the low 8 bits of the `i64` result of `_themis_main`, interpreted as an unsigned 0..255 value; values outside 0..255 are reduced modulo 256 and MUST NOT trap. Status 0 means success; any nonzero status is a program-defined failure status. `argc` and `argv` are not passed into the Themis entry in ABI profile 0.0.1 (entry grant and environment, if any, are host-boundary records of §3.5; no ambient `argv` authority is exposed).
+
+### 3.3 Symbol naming and visibility
+
+| TIR origin | Mach-O symbol | Binding |
+|---|---|---|
+| Export table entry `kind: "fn"`, `export_name: "themis_main"` (program entry in the entry module) | `_themis_main` | External, global |
+| Export table entry `kind: "fn"`, other `export_name` | `_themis_<module_id>_<export_name>` | External, global |
+| Export table entry `kind: "const"` | `_themis_<module_id>_<export_name>` (read-only data, `__TEXT,__const`) | External, global |
+| Export table entry `kind: "capability"` | no symbol; the grant is a host-boundary record (§3.5) | n/a |
+| Function with `visibility: "public"` and no export-table entry | `_themis_<module_id>_<display_name>` | External, global |
+| Function with `visibility: "private"` | local symbol `themis_fn_<module_id>_<symbol_id>` | Local (`STB_LOCAL`), not visible to the linker |
+| Dispatch slot for export entry `kind: "fn"` | `_themis_slot_<module_id>_<export_name>` (8-byte pointer in `__DATA,__data`, initial value = address of the implementing symbol) | External, global |
+| Runtime-check record string (§4.4) | local symbol `themis_rc_<module_id>_<ordinal>` (`__TEXT,__const`) | Local |
+| Provenance record (§6.2) | local symbol `themis_pv_<module_id>` (`__TEXT,__const`) | Local |
+| Module metadata record (§7.1) | local symbol `themis_meta_<module_id>` (`__TEXT,__const`) | Local |
+
+Name grammar rule: `module_id` and `export_name` used in a symbol MUST consist only of `[A-Za-z0-9_]` (and start with a letter or underscore for `export_name`); a module whose identifiers would violate this symbol grammar is rejected at lowering (deterministic error, no silent escaping). `display_name` and `symbol_id` of a function follow the TIR identifier discipline ([THEMIS-TIR-SCHEMA-001 §1.9](../tir/themis-tir-schema.md)).
+
+`dispatch` instruction lowering: load the 8-byte dispatch slot `_themis_slot_<module_id>_<export_name>`, then perform an indirect call with the export entry's signature under §1.3-§1.4. A generation switch replaces the slot value; the call site code is not patched (DR-ARCH-D13).
+
+### 3.4 Closed host runtime symbol set (v0.0.1)
+
+The host runtime provides exactly the following external symbols to native code. Their signatures are fixed in this profile; a native artifact MUST NOT reference any other host-provided symbol, and the set may only grow by a MINOR version of this artifact.
+
+| Symbol | Signature (AAPCS64) | Contract |
+|---|---|---|
+| `_themis_rt_init` | `(meta_ptr: i64, meta_len: i64) -> i32` | Initialise runtime state for a module from its `themis.module_meta.v1` bytes; returns 0 on success, nonzero on failure. Called once by `_main`. |
+| `_themis_rt_fini` | `(status: i64) -> i32` | Release the generation-scoped arena (D-30 wholesale release), flush runtime output, return the process status. Called once by `_main`. |
+| `_themis_rt_alloc` | `(allocator: i64, size: i64, align: i64) -> i64` | Allocate `size` bytes at `align` (power of two, `<= 8`) through the allocator handle; return the pointer or 0 when the allocator is exhausted. The default allocator is backed by libc `malloc`; an arena or region allocator is backed by the runtime arena. |
+| `_themis_rt_free` | `(allocator: i64, ptr: i64, size: i64, align: i64) -> void` | Free a block previously returned by `_themis_rt_alloc` with the same `(allocator, size, align)`. For arena/region allocators a free is a no-op (release happens wholesale at region or generation exit, D-30). |
+| `_themis_rt_arena_create` | `(scope: i64, size_hint: i64) -> i64` | Create an arena handle for a live `arena` block (scope 1 = region block, 2 = generation); returns a nonzero handle. Arena lifetime is the generation lifetime (D-30); the reachability registry is the only release gate. |
+| `_themis_rt_arena_destroy` | `(handle: i64) -> void` | Wholesale release of an arena. |
+| `_themis_rt_capability_check` | `(handle: i64, rights_mask: i64) -> i32` | Return 1 when the capability handle is live and carries every right in `rights_mask`, 0 otherwise. Used only by a `capability_rights` runtime check. |
+| `_themis_rt_panic` | `(record_ptr: i64, record_len: i64) -> void` (noreturn) | Same format as §4.4. Write one line `themis-runtime-check: <record>\n` to stderr, then for `failure_behavior=trap` execute `brk #0` (SIGTRAP; shell exit status 133) and for `panic_record` or `abort` call libc `abort()` (SIGABRT; shell exit status 134). |
+
+Runtime allocation rule: an operation that allocates (`alloc`, `region_alloc`, a `text`/`bytes` value whose storage is created) passes its allocator handle explicitly (DR-LDS-O06: there is no implicit default allocator); the ABI shows the handle as an 8-byte integer-class value and the runtime call carries it as the first argument. A `0` allocator handle is UB before the call.
+
+### 3.5 Capability and entry-grant boundary
+
+- Capabilities originate only at a declared boundary (DR-LDS-O13). The native program boundary is the module export table plus the host boundary record: an export-table entry `kind: "capability"` names a capability `symbol_id` and a `declaration.boundary` identifier; the host startup object provisions the root grant handles for exactly those boundary identifiers before `_themis_main` runs and stores them in the module metadata's grant table (§7.1, `entry_grants`). No ambient authority is provided: there is no host call that grants a capability not listed in `entry_grants`.
+- A capability value in ABI profile 0.0.1 is an 8-byte handle (§2.1). A `capability_grant` instruction at a declared boundary receives the provisioned handle from the grant table; `capability_derive` computes a narrowed handle whose rights are a subset of the parent rights (rights bits in the low byte, attenuate right bit 4); `capability_revoke` marks the handle dead in the host capability table at lexical region or scope exit. Using a `0` handle or a revoked handle without a `capability_rights` check is UB; with a check the failure takes the record's `failure_behavior` (§4).
+- Effects declared in TIR do not change the ABI: an effect set is not passed at run time. The runtime authority for a capability-gated operation is the capability handle, not an effect tag.
+
+## 4. Trap and undefined-behaviour boundary
+
+### 4.1 Defined behaviour and the agreement rule
+
+For a program whose execution stays inside the defined-behaviour boundary of this section, native execution MUST produce the same observable behaviour (result value, exit status, runtime-check behaviour) as the reference TIR evaluator. Behaviour outside the boundary is **undefined**; the compiler may assume it never occurs and the artifact makes no promise about it.
+
+### 4.2 Undefined-behaviour list (closed for ABI profile 0.0.1)
+
+| ID | Undefined behaviour |
+|---|---|
+| UB-01 | Reading a padding byte of a composite (record, tuple, enum, result, option, array) as value data, or depending on padding being a particular byte. |
+| UB-02 | An invalid tag or discriminator value of an `enum`, `result` or `option` (outside the valid tag set of §2.3). |
+| UB-03 | A `bool` with a byte outside `{0x00, 0x01}`. |
+| UB-04 | Reading payload bytes beyond the active alternative's payload size of a sum type. |
+| UB-05 | Reaching an `unreachable` terminator. |
+| UB-06 | Integer division or remainder by zero, and `div` of `INT64_MIN` by `-1`, unless the operation is guarded by a `divide_by_zero` or `overflow` runtime check (§4.3). |
+| UB-07 | An array or slice index outside `0..len-1` (or a negative index) when the access is not guarded by a `bounds` or `range` runtime check. |
+| UB-08 | Dereferencing a `borrow` that is null or past its region lifetime; reading a `slice` with `len < 0`, or with `len > 0` and `ptr == 0`, or with `ptr` misaligned to `align(T)`. |
+| UB-09 | Using a `0` `allocator`, `region`, `arena` or `capability` handle; using a revoked capability handle when no `capability_rights` check guards the use. |
+| UB-10 | Calling a `fn` value that is `0`, or calling with parameters that do not match the `fn` type. |
+| UB-11 | Retaining a `borrow` past its region lifetime or a large-composite by-address argument pointer past the call. |
+| UB-12 | A data race: a non-atomic read or write concurrent with a write (atomic or not) to the same location, or two conflicting accesses where at least one is non-atomic (the DRF-SC subset of DR-LDS-D04). |
+| UB-13 | A misaligned access to `i64`, `f64`, an 8-byte handle, or the `ptr` field of a fat value (align 8); an atomic access whose address is not aligned to `align(T)`. |
+| UB-14 | A value of an `atomic<T>` accessed atomically with a `T` outside `{i64, f64, bool}` (that construct is rejected earlier as unsupported, never lowered non-atomically). |
+| UB-15 | Passing a non-16-byte-aligned `sp` into a call or relying on a red zone below `sp`. |
+| UB-16 | Signed overflow of `i64` arithmetic when no `overflow` runtime check guards the operation (wrapping is defined only where the semantics of the operator says so; the check, when present, decides the failure behaviour). |
+
+Where the language specification defines a wrapping result for an operator, that operator is defined as two's-complement wrapping and is not UB; the ABI profile defers to the language specification on the operator semantics and only fixes how the guarded check of UB-06 and UB-16 is lowered.
+
+### 4.3 Runtime-check lowering and panic
+
+A runtime check is recorded in the TIR module `runtime_checks` array with the closed record of [THEMIS-TIR-SCHEMA-001 §1.2.4](../tir/themis-tir-schema.md) and [THEMIS-DIAG-REG-001 §5](../diagnostics/themis-diagnostics-registry.md): `check_id` matching `^rc\.[A-Za-z0-9_]+\.[A-Za-z0-9_]+\.[0-9]+$`, `check_kind` in the closed 10-member set, `program_point`, `inputs`, `failure_behavior` in `{trap, panic_record, return_error, abort}`, `mandatory`/`policy_selected` (exactly one true), `removable_under`, `evidence_ref`.
+
+Lowering rule per check kind:
+
+| `failure_behavior` | Lowering |
+|---|---|
+| `trap` | Evaluate the condition; when it is false, call `_themis_rt_panic(record_ptr, record_len)` with a record whose `failure_behavior=trap`; host writes the line and executes `brk #0`. |
+| `panic_record` | Same call with `failure_behavior=panic_record`; host writes the line and calls `abort()`. |
+| `abort` | Same call with `failure_behavior=abort`; host writes the line and calls `abort()`. |
+| `return_error` | No `_themis_rt_panic` call. The failure branch returns or propagates the typed error value on the `Result`/`Option` path defined by TIR (`propagate`, `convert`, `failure_path`); no process termination occurs. |
+
+- The check is emitted at the `program_point` (`function`, `block`, optional `instruction`) it names, before the checked operation.
+- The TIR `panic` instruction (closed classes `invariant_violation`, `resource_exhaustion`, `explicit_abort`) lowers to `_themis_rt_panic` with the record of its `runtime_check_id`; the module `termination` clause was already checked against `abort`/`unwind`. In ABI profile 0.0.1 the native profile supports `abort` only (DR-LDS-O09 default); a module that declares `termination: "unwind"` is rejected by the native backend as an unsupported construct (no unwinding tables, no destructor run, no linear-value release are promised). Mixing abort and unwind is already rejected at load time.
+- Mandatory checks (`mandatory: true`, `removable_under: null`) MUST NOT be removed by any pass; a check with `removable_under` naming a proven static fact MAY be removed only by the pass that owns that proof, and the removal is recorded in the transformation record (§7.3).
+- A runtime check is never promoted to a static proof and the artifact never presents it as one ([THEMIS-ASSURANCE-SPEC-001 §14](../assurance/themis-assurance-spec.md)).
+
+### 4.4 Native runtime-check record (`themis.runtime_check.v1`)
+
+Every check site that can call `_themis_rt_panic` carries one ASCII record string, emitted once per check site in `__TEXT,__const` under a local symbol (§3.3), passed as `(ptr, len)` in `x0`, `x1`:
+
+```text
+themis.runtime_check.v1;check_id=<check_id>;check_kind=<check_kind>;failure_behavior=<failure_behavior>;program_point=<function>.<block>[.<instruction>];mandatory=<0|1>
+```
+
+- Field order is fixed; separators are `;` and field `=`; no spaces; no trailing separator; ASCII only; no newline inside the record.
+- `<check_id>`, `<check_kind>` and `<failure_behavior>` are copied verbatim from the TIR `runtime_checks` record; `<program_point>` is `<function>.<block>` or `<function>.<block>.<instruction>` when `program_point.instruction` is present; `<mandatory>` is `1` when `mandatory` is true and `0` when the check is policy-selected.
+- The host line on stderr is exactly `themis-runtime-check: <record>\n` written once; no other runtime text is written by `_themis_rt_panic`.
+- The record string is the traceable identifier that links a native failure back to the TIR runtime-check record (`check_id`) and so to the assurance item that declared the check.
+
+## 5. Debug information and source maps from one TIR source-span table
+
+DR-ARCH-D11: "Source maps are emitted as DWARF 5 debug information and an ECMA-426 source map from one TIR source-span table, with no second span source." This section fixes the table and both projections.
+
+### 5.1 The single TIR source-span table (`themis.span_table.v1`)
+
+The TIR schema 0.0.7 carries `source_revision` and the canonical `source_text` of `unsupported_construct` only; instruction-level source spans are not TIR fields in 0.0.7 ([THEMIS-TIR-SCHEMA-001 §1.11](../tir/themis-tir-schema.md), coverage row TIR-12: partial). The span table is therefore a companion build record produced by the TIR-lowering pass (`themis-tir-lower`) when it bridges ANS source to canonical TIR, bound to TIR node identifiers of the document it describes:
+
+```text
+{
+  "schema_version": "1.0",
+  "record_kind": "span_table",
+  "abi_profile_version": "0.0.1",
+  "tir_schema_version": "0.0.7",
+  "source_revision": "<TIR source_revision>",
+  "module_id": "<TIR module.module_id>",
+  "rows": [
+    {"ordinal": 0, "tir_node_id": "f0.b0.v3", "node_kind": "instruction",
+     "source_file": "src/main.ans", "byte_start": 120, "byte_end": 135,
+     "line_start": 4, "col_start": 3, "line_end": 4, "col_end": 18,
+     "generated": false}
+  ]
+}
+```
+
+Rules:
+
+1. **One table per module build.** The table is written once per build to `span_table.json`; its SHA-256 (over the canonical JSON of the record, RFC 8785) is `span_table_sha256`, recorded in the build provenance (§6.1) and in the DWARF compile-unit producer string (§5.2). There is no other span source: DWARF and ECMA-426 are pure projections of these rows and MUST NOT consult ANS source or TIR independently for a span.
+2. **Row order** is strict ascending `ordinal`, assigned by a TIR walk that is deterministic: functions in `module.functions` order; for each function the blocks in declared order; within a block the instructions in declared order and then the terminator; function-level rows (if present) precede block rows. `ordinal` is 0-based and contiguous.
+3. **`tir_node_id`** grammar: function `f<n>`; block `f<n>.b<m>`; instruction `f<n>.b<m>.v<k>` (the instruction `id`); terminator `f<n>.b<m>.term`. `node_kind` is from the closed set `function`, `block`, `instruction`, `terminator`.
+4. **Source coordinates:** `source_file` is a path relative to the source root using `/` separators, no leading `/`, no `..`, no host path, no absolute path; `byte_start < byte_end` are 0-based byte offsets into the source file; `line_start`, `col_start`, `line_end`, `col_end` are 1-based; because the canonical source is ASCII-only ([THEMIS-LANG-LDS-001 §3](../language/themis-language-design-spec.md), L-03), a column equals a byte offset within the line plus one.
+5. **`generated: true`** marks a node with no source span (synthetic or compiler-introduced code). Such a row MUST have `source_file: ""` and every offset and coordinate `0`. A `generated: false` row MUST have a non-empty `source_file` and positive coordinates.
+6. **Uniqueness.** Each `tir_node_id` appears at most once. A module build with a duplicate, a missing coordinate or a non-ASCII path is rejected.
+7. **Stability.** Rebuilding the same inputs yields a byte-identical `span_table.json` and the same `span_table_sha256`.
+
+### 5.2 DWARF 5 projection
+
+The native object carries DWARF 5 debug sections: `.debug_info`, `.debug_line`, `.debug_str`, `.debug_line_str`, `.debug_abbrev` (DWARF version field 5 everywhere). Required content:
+
+| DWARF item | Required value |
+|---|---|
+| `DW_TAG_compile_unit` `DW_AT_producer` | `themis-llvm <driver_version>; Themis TIR 0.0.7; Themis ABI 0.0.1; clang <clang_version>; span_table_sha256=<hex>` where `<clang_version>` is the pinned `major.minor.patch` plus build identifier of §6.3 and `<driver_version>` is the lowering driver version |
+| `DW_AT_language` | `0x8000` (the low user-defined DWARF language code; registered by this artifact for Themis ANS) |
+| `DW_AT_name` | the `source_file` of the module primary source (the source file of the first `function` row), relative, `/` separator |
+| `DW_AT_comp_dir` | empty string `""` (no host path; reproducible builds, WP-20) |
+| `DW_AT_stmt_list` | offset of the `.debug_line` program |
+| `DW_AT_low_pc` / `DW_AT_high_pc` | address range of the emitted code for the module |
+| `.debug_line` header | DWARF version 5; address size 8; minimum instruction length 4; `maximum_operations_per_instruction = 1`; `line_base = -5`; `line_range = 14`; `opcode_base = 13`; standard opcode lengths as DWARF 5; directory entry 0 = `""` (comp dir) and no other directory; file table: file index 0 = primary source file, files 1..n = the remaining distinct `source_file` values of the span table sorted in strict lexicographic byte order; each file entry carries `DW_LNCT_path` only (no `DW_LNCT_timestamp`, no `DW_LNCT_size`, no MD5) |
+| Line rows | Exactly one line row per span-table row with `generated: false`, in ascending `ordinal` order, each carrying `address`, `file`, `line = line_start`, `column = col_start`, `is_stmt` true for instruction and terminator rows and false for function and block rows. `address` is the address of the first machine instruction emitted for the `tir_node_id`; the row covers `[address, next row address)` when addresses differ, and when several rows share one address the later rows are emitted without advancing the address (DWARF multi-row sequence) |
+| `.debug_info` subprograms | one `DW_TAG_subprogram` per TIR function: `DW_AT_name` = `symbol_id`, `DW_AT_linkage_name` = the Mach-O symbol without the leading underscore (the bare name), `DW_AT_low_pc`/`DW_AT_high_pc` = function code range, `DW_AT_decl_file`/`DW_AT_decl_line` from the function row when it is not generated |
+| Base types | `DW_TAG_base_type` for `i64` (`DW_ATE_signed`, byte size 8, name `i64`), `bool` (`DW_ATE_boolean`, byte size 1, name `bool`), `f64` (`DW_ATE_float`, byte size 8, name `f64`) |
+| Record types | `DW_TAG_structure_type` per structural record type used in a function signature or body, with `DW_TAG_member` offset `DW_AT_data_member_location` equal to the §2.2 byte offset and `DW_AT_type` equal to the mapped field type; `DW_AT_byte_size` equal to the §2.2 size |
+| Sum types | `DW_TAG_variant_part` per enum/result/option type used, with the `i32` discriminator member at offset 0 and one `DW_TAG_variant` per tag value pointing at the payload member at offset 8 |
+
+Prohibitions: no absolute host path, no timestamp, no `DW_AT_producer` version other than the pinned toolchain version, no location for a `generated: true` row, no second file table order, no line row for a node absent from the span table.
+
+### 5.3 ECMA-426 source map projection
+
+The build emits one ECMA-426 source map JSON version 3 for the generated assembly listing `<module>.s`:
+
+| Field | Value |
+|---|---|
+| `version` | `3` (JSON number) |
+| `file` | basename of the generated assembly listing, `<module>.s` |
+| `sourceRoot` | MUST be absent |
+| `sources` | the DWARF file-table order: index 0 is the primary source file, index 1..n the remaining `source_file` values sorted lexicographically; paths relative with `/` separators |
+| `sourcesContent` | MUST be absent (the map never embeds source; a trace resolves to the source file on disk by `source_revision`) |
+| `names` | array of source-level names: `display_name` of functions in `module.functions` order followed by `let` instruction `name` values in span-table order, deduplicated by first occurrence |
+| `mappings` | VLQ mappings, one generated line per span-table row with `generated: false`, ordered by ascending `ordinal`; see rules below |
+| sidecar record | `source_map_sha256` (SHA-256 of the map file bytes) and `span_table_sha256` recorded in the build provenance (§6.1) |
+
+Mapping rules:
+
+1. The generated coordinate of a span-table row is the line, 1-based, in the emitted `<module>.s` text on which the first machine instruction emitted for that `tir_node_id` begins, and a generated column that is a synthetic ordinal: the first row that maps to a generated line gets generated column 0, the second row mapping to the same generated line gets column 1, and so on in `ordinal` order. Generated columns do not address bytes of the assembly text; they disambiguate several TIR nodes that share one assembly line. The emitted assembly listing MUST place at most 8 mapped TIR instruction nodes on one assembled line (so the synthetic column stays small).
+2. A row maps to `(source index of its source_file, line_start, col_start - 1)` (ECMA-426 original column is 0-based; the span table column is 1-based, so the map emits `col_start - 1`), and optionally the `names` index of the enclosing function `display_name` for instruction rows in a named function.
+3. Rows with `generated: true` emit no mapping.
+4. Segments are sorted by generated line then generated column; only the first segment of a line may carry generated column 0; relative VLQ fields follow ECMA-426: generated column (absolute reset per line), source index, original line, original column, optional name index.
+5. The map file is deterministic: key order as above, two-space JSON indentation is not required (the canonical form is compact JSON, keys in the order of the table), `mappings` has no trailing semicolon.
+
+### 5.4 The single-table trace chain
+
+The trace contract `CMP-MAP-01`:
+
+```text
+native artifact address
+  -> DWARF line row (address range) -> span-table row (by ordinal == row index)
+  -> tir_node_id -> TIR keyed fact -> source_file + byte range (source_revision)
+```
+
+and
+
+```text
+source-map (file line, generated column) -> generated segment (row ordinal)
+  -> span_table row -> tir_node_id -> source_file + line + col
+```
+
+- Both directions resolve to the same span-table row and therefore to the same `(source_file, line, col)` and byte range; the two projections never disagree because they are index projections of the same `rows` array.
+- `span_table_sha256` is recorded in the DWARF producer string and in the build provenance alongside `source_map_sha256`; a trace whose artifact's `span_table_sha256` differs from the provenance record is broken.
+- **Negative test:** mutate one row (`line_start` changed) or drop one `span_table_sha256` binding: the trace MUST fail (hash mismatch or coordinate mismatch at the mutated row), not silently resolve.
+- **Trace coverage corpus** for `CMP-MAP-01`: every positive span-table row resolves in both projections; every `generated: true` row resolves in neither projection; one fixture with an inlined or synthetic site (`generated: true`) and one fixture with several files. All three items are required evidence for the `CMP-MAP-01` conformance ID.
+- A source map that resolves a location differently from DWARF for the same span-table row is a conformance failure: there is no second span source.
+
+## 6. Pinned toolchain and build provenance
+
+### 6.1 `themis.build_provenance.v1` record
+
+Every native artifact records a build provenance record; the record is a closed JSON object embedded in the object file and written as a sidecar `build_provenance.json` with identical bytes (canonical JSON, RFC 8785; hash = SHA-256 of those bytes).
+
+| Field | Type | Rule |
+|---|---|---|
+| `schema_version` | string | `"1.0"` |
+| `record_kind` | string | `"build_provenance"` |
+| `abi_profile_version` | string | `"0.0.1"` |
+| `builder` | object | `{name, version}` of the Themis build driver (ASCII, non-empty) |
+| `recipe_version` | string | Non-empty identifier of the build recipe of WP-20 |
+| `seed_compiler` | object | `{language: "Rust", identity: "rustc", version, minimum_version, build}`: the compiler that built the Themis compiler (seed identity and exact version) and the minimum seed compiler version accepted for the release (DR-ARCH-D11) |
+| `toolchain` | object | `{bundle, version, build, triple, data_layout, sdk_version, os_version, pin_form}`: the pinned LLVM/clang toolchain of §6.3 |
+| `target` | object | `{triple: "arm64-apple-macosx14.0.0", cpu: "generic", features: []}` |
+| `inputs` | object | `{tir_hash, span_table_sha256, module_meta_sha256}`; `tir_hash` is the D-01 record `{canonicalization_version, hash_algorithm, digest}` of the input TIR document |
+| `lock` | object or null | `{manifest_sha256, lock_sha256}` when the module was built as a package; `null` when built standalone (WP-20) |
+| `reproducible` | boolean | `true` when the build was produced under the hermetic rules of WP-20 (normalized timestamps, stable ordering, no host paths) |
+| `attestation` | object or null | Reserved versioned field for later signing; `null` in v1.0 |
+
+Embedded form: the canonical JSON bytes are placed in `__TEXT,__const` under the local symbol `themis_pv_<module_id>`; the host startup object reads the module metadata record (§7.1) which carries `provenance_len` and the record address, so no NUL terminator is required.
+
+### 6.2 Pinned values recorded for ABI profile 0.0.1
+
+The pin values below were read from the build machine on 31 December 2026 with the pinned tools themselves (`/usr/bin/clang --version`, `/usr/bin/clang -dumpmachine`, `rustc --version`, `sw_vers`), and are the values the build provenance record MUST carry for an artifact produced under this release:
+
+| Field | Pinned value |
+|---|---|
+| `toolchain.bundle` | `Apple clang` |
+| `toolchain.version` | `21.0.0` |
+| `toolchain.build` | `clang-2100.5.3.3` |
+| `toolchain.triple` | `arm64-apple-macosx14.0.0` (the LLVM canonical spelling; the same machine reports its default machine triple `arm64-apple-darwin27.3.0`, which the profile does not use) |
+| `toolchain.data_layout` | `e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32` |
+| `toolchain.sdk_version` | `27.3` |
+| `toolchain.os_version` | `27.3.1 (26C91)` |
+| `toolchain.pin_form` | `major.minor.patch` |
+| `seed_compiler.language` | `Rust` |
+| `seed_compiler.identity` | `rustc` |
+| `seed_compiler.version` | `1.101.0 (4fe83d837 2026-12-22)` |
+| `seed_compiler.minimum_version` | `1.101.0` |
+| `seed_compiler.build` | `cargo 1.101.0 (6b5fa4792 2026-12-16)` |
+
+### 6.3 Pin rules
+
+1. The LLVM/clang pin is an exact `major.minor.patch` release (with the clang build identifier recorded). A floating `latest`, a minor-only pin, a range, or an unpinned environment lookup MUST NOT be accepted: a build whose provenance record lacks an exact pin fails the build (DR-ARCH-D11 alternative A5 rejected).
+2. A pin update is a reviewed change with a rebuild-and-compare test; the provenance record of the rebuild names the new pin. The ABI profile version records the pin values in force for the profile publication; a toolchain pin change does not by itself change the profile version, but the recorded values change and the rebuild-and-compare evidence is required.
+3. Every artifact records the pinned toolchain version in its provenance record; the record is required evidence for `CMP-PROV-01`: a build artifact without a provenance record, or with a provenance record whose `toolchain.version` is not an exact `major.minor.patch`, fails the conformance check.
+4. No build input may be mutable between the two reproducible builds: the target triple, data layout, clang version, SDK version and seed version are part of the provenance input hash set.
+
+## 7. Module metadata and transformation records
+
+### 7.1 `themis.module_meta.v1` record
+
+The native object carries one module metadata record in `__TEXT,__const` under the local symbol `themis_meta_<module_id>`; the host startup object receives its address and length and `_themis_rt_init` reads it.
+
+| Field | Rule |
+|---|---|
+| `schema_version` | `"1.0"` |
+| `record_kind` | `"module_meta"` |
+| `abi_profile_version` | `"0.0.1"` |
+| `module_id` | TIR `module.module_id`, verbatim |
+| `generation_id` | TIR `module.generation_id`, verbatim (carried opaquely; used by the reachability registry, DR-ARCH-D13) |
+| `module_name` | TIR `module.module_name` |
+| `tir_schema_version` | TIR `tir_schema_version` (`"0.0.7"`) |
+| `tir_hash` | the D-01 record of the input TIR document |
+| `export_table` | `{schema_version, exports}` mirror of TIR `module.export_table`; each export adds `native_symbol` (§3.3) and `visibility` (`global` for fn/const exports, `none` for capability exports) |
+| `symbol_bindings` | array of `{symbol_id, display_name, native_symbol, binding}` for every function: binding `global` for public functions and `local` for private functions; sorted by `symbol_id` |
+| `dispatch_slots` | array of `{export_name, slot_symbol, target_symbol}` for every export entry `kind: "fn"`; sorted by `export_name` |
+| `entry_grants` | array of `{capability_symbol_id, boundary, handle_register}`: the root capability grants provisioned at the program boundary (§3.5); empty for a library module |
+| `runtime_checks` | array of `{check_id, record_symbol, record_len, record_sha256}` sorted by `check_id`: one entry per emitted `themis.runtime_check.v1` string (§4.4) |
+| `span_table_sha256` | SHA-256 of the span table record (§5.1) |
+| `provenance_symbol` / `provenance_len` | local symbol name and byte length of the embedded provenance record (§6.1) |
+| `meta_sha256` | SHA-256 of this record without the `meta_sha256` field (canonical JSON) |
+
+Object metadata mapping. The export table and visibility map onto Mach-O symbol bindings as fixed in §3.3. A `LOAD-01` conformance check reads the metadata record of an object and re-derives: stable `module_id`; `generation_id`; the versioned export table with one entry per export and its `native_symbol` present in the object symbol table with binding `global`; every private function symbol with binding `local`; every dispatch slot present in `__DATA,__data` as an 8-byte pointer; every `runtime_checks` entry present as a local symbol; the `span_table_sha256` and `provenance_symbol` resolvable. A missing entry, a binding mismatch or a symbol absent from the object is a `LOAD-01` failure.
+
+### 7.2 Determinism rules for the object metadata surface
+
+- All arrays in `themis.module_meta.v1` are in the fixed order stated above (TIR declaration order, or sorted by the stated key).
+- No timestamp, host path, locale-dependent formatting, random identifier or temporary symbol name may appear in the record or in an emitted symbol name.
+- The record JSON is canonical (RFC 8785) so that `meta_sha256` is stable across rebuilds.
+
+### 7.3 Transformation records (`themis.transform_record.v1`)
+
+Every compiler pass that transforms TIR or the optimization IR emits one transformation record; the set is written as a sidecar `transforms.json` (array of records) and the TIR-to-LLVM lowering pass also stamps its record into the LLVM IR metadata node `!themis.transform`.
+
+| Field | Rule |
+|---|---|
+| `schema_version` | `"1.0"` |
+| `record_kind` | `"transform_record"` |
+| `pass_id` | Stable pass identifier from the closed inventory of the pipeline: `themis-tir-lower`, `themis-llvm`, and each TIR-to-TIR or LLVM pass that runs (named by its own pass id) |
+| `pass_version` | Exact `major.minor.patch` version of the pass |
+| `contract` | `preserves-observable-behaviour-on-defined-tir-subset` (the contract string fixed by D-05) |
+| `mechanism` | Closed set: `differential-execution`, `bounded-translation-validation`, `none` |
+| `input_hash` / `output_hash` | D-01 record `{canonicalization_version, hash_algorithm, digest}` for the pass input and output (for the LLVM lowering pass the input is the TIR document and the output is the emitted LLVM IR text bytes, recorded as `{canonicalization_version: "ir-text", hash_algorithm, digest}`) |
+| `evidence_ref` | `{artifact, section}` of the preservation evidence for the pass, or `null` |
+| `tcb_member` | Boolean: `true` when the pass is a TCB member under D-05 (TIR-to-LLVM lowering and LLVM passes are `true`); the TCB manifest of THEMIS-PRES-001 owns the final per-profile member list |
+| `runtime_checks_removed` | Array of `check_id` values removed by the pass (empty unless the pass owns the proof named in `removable_under` of that check, §4.3) |
+| `span_table_sha256` | SHA-256 of the span table the pass consumed (unchanged by a preserving pass) |
+
+Rules: a pass with `mechanism: "none"` MUST have `tcb_member: true` and a `tcb_justification` string; a pass without a preservation record MUST NOT be promoted (D-05); a pass record MUST NOT be minted without a run, and the per-pass preservation report of THEMIS-PRES-001 (WP-13) is the artifact that owns the corpus, seeds, duration and defect-count evidence. This document fixes the record shape and its binding to the build; it does not fix the TCB manifest schema.
+
+## 8. Assembly-level conformance suite (`CMP-ABI-01`)
+
+### 8.1 Suite contract
+
+The suite is the gating evidence of DR-ARCH-D11 for the Apple ARM64 ABI profile; **any case failure blocks the release and gates any later backend** ([THEMIS-ARCH-LANG-001 §6.4](../architecture/themis-architecture-spec.md)). Each case is a pair: a small Themis probe module that forces one ABI property, and an assembly probe callee that observes the machine state. The observation method is always two-part and both parts MUST pass:
+
+1. **Assembly assertion (static):** the emitted `<module>.s` contains the expected instruction/memory shape for the case (for example the expected argument load `ldr x8, [sp]` for a ninth argument, or `ret` with the result left in `d0`, or the `str` into `[x8]` for `sret`); the suite records the matched line range.
+2. **Native execution assertion:** the probe executes on macOS Apple Silicon ARM64 and compares the observed register/stack contents (recorded by the assembly probe callee into a probe buffer) with the expected placement; the observed values are recorded in `observed`.
+
+Suite cases request deterministic captured evidence: assembler listing excerpt, exit status, runtime-check stderr line for the panic case.
+
+Reference check of the expectations: on 31 December 2026 the placement expectations of ABI-01 to ABI-12 and ABI-19 were confirmed against the pinned Apple clang 21.0.0 by compiling equivalent C probes for `arm64-apple-macosx14.0.0` and reading the emitted assembly: the ninth integer argument is read from `[sp]`; the ninth `f64` from `[sp]` with `d0`-`d7` for the first eight; integer and floating-point argument sequences are independent; a 16-byte record arrives in `x0`/`x1`; a record of 24 bytes arrives by address in one `x` register; a two-`f64` record arrives in `d0`/`d1`; a record larger than 16 bytes is returned through `x8`; and stack arguments sit in parameter order in 8-byte slots with no register/stack split. The clang triple for the profile is `arm64-apple-macosx14.0.0` with the data layout string of §1.1.
+
+### 8.2 Case list
+
+| Case | Property under test | Expected observation (ABI profile 0.0.1) |
+|---|---|---|
+| ABI-01 | 8 integer-class arguments in registers | args 1..8 arrive in `x0`..`x7`; no read of `[sp]` for them |
+| ABI-02 | 9th integer-class argument on the stack | arg 9 read from `[sp]` at the callee after its frame record; `x0`..`x7` hold args 1..8 |
+| ABI-03 | 8 `f64` arguments in registers | args 1..8 arrive in `d0`..`d7`; no stack read |
+| ABI-04 | 9th `f64` on the stack | arg 9 read from `[sp]`; `d0`..`d7` hold 1..8 |
+| ABI-05 | Independent sequences | 8 integer args fill `x0`..`x7` while 8 `f64` args fill `d0`..`d7`; the 9th integer goes to the stack even with a free `d` slot and the reverse |
+| ABI-06 | Small composite in registers | a 1..8 byte composite in one `x` register; a 9..16 byte composite in two `x` registers (first 8 bytes in `x0`, rest in `x1`), no stack copy |
+| ABI-07 | Composite larger than 16 bytes | caller passes the address of a copy in one `x` register; the callee reads through it; the value is not inlined in registers |
+| ABI-08 | HFA parameter | a record, tuple or array of 1..4 `f64` arrives in `d0`..`d(N-1)`; a 5-element `f64` array is NOT an HFA and uses the composite rule |
+| ABI-09 | Non-HFA composite containing `f64` | a record `{i64, f64}` arrives in `x0`, `x1`, not in `d` registers (mixed leaves are not an HFA) |
+| ABI-10 | Scalar results | `i64` in `x0`; `f64` in `d0`; `bool` in `x0` with bits 8..63 zero; `unit` writes no result register |
+| ABI-11 | Composite results in registers | non-HFA 1..8 bytes in `x0`; non-HFA 9..16 bytes in `x0`/`x1`; HFA 1..4 `f64` in `d0`..`d(N-1)` |
+| ABI-12 | Large composite result (`sret`) | caller passes the result buffer address in `x8`; the callee writes to it and returns the same address in `x8`; `x0` is not the result |
+| ABI-13 | Callee-saved registers | a callee that writes `x19`..`x28`, `x29`, `x30` restores all of them; the caller observes the same values after the call |
+| ABI-14 | Stack alignment | `sp` is 16-byte aligned at every call boundary; the outgoing argument area is a 16-byte multiple; a call with an odd number of stack arguments still has a 16-byte aligned `sp` |
+| ABI-15 | Frame record and incoming stack argument address | `x29` points to the saved `{x29, x30}` pair; incoming stack argument `j` is at `[x29 + 16 + 8*j]` |
+| ABI-16 | `x18` reserved | the emitted assembly contains no write to `x18`; the probe `x18` value is unchanged across the call |
+| ABI-17 | No red zone | the emitted assembly writes no address below `sp`; a probe fills the 128 bytes below `sp` with a sentinel and observes them unchanged after the call |
+| ABI-18 | Symbol naming and visibility | program entry symbol `_themis_main`; exported fn `_themis_<module_id>_<export_name>` global; exported const data symbol in `__TEXT,__const`; private functions local (`themis_fn_...`); dispatch slot `_themis_slot_<module_id>_<export_name>` in `__DATA,__data` |
+| ABI-19 | No register/stack split of an argument | a composite that does not fit the remaining `x` registers is passed entirely on the stack in 8-byte slots; stack arguments appear in parameter order; every slot is 8-byte aligned |
+| ABI-20 | Sum type layout | `result`, `option` and `enum` values: tag `i32` at offset 0 (`result` 0 = ok, 1 = err; `option` 0 = none, 1 = some; `enum` = variant index), payload at offset 8, size = `round_up(8 + payload_size, 8)`, align 8; padding bytes 4..7 written zero |
+| ABI-21 | Fat values and empty bit patterns | `text`, `bytes`, `slice` are 16-byte `{ptr, len}` passed in two `x` registers; the canonical empty value is `{0, 0}`; a non-empty `text` has nonzero `ptr` and `len` = byte count |
+| ABI-22 | Atomic operations | `load_atomic` / `store_atomic` / `cas` with tier `seq` lower to `seq_cst` and with tier `relaxed` to `monotonic` instructions at the natural alignment; a `cas` returns a `bool` equal to `(old == expected)` |
+| ABI-23 | Runtime-check and panic lowering | a failing check calls `_themis_rt_panic(record_ptr, record_len)` (no inlined `abort`); stderr carries exactly `themis-runtime-check: <record>\n`; `abort`/`panic_record` exits with SIGABRT (shell status 134), `trap` with SIGTRAP (shell status 133); `return_error` returns the error value with no abort |
+| ABI-24 | Entry and exit code | the linked executable defines `_main` (startup object) and `_themis_main` (module); `main`'s status is the low 8 bits of the `i64` result of `_themis_main`; the startup sequence is `_themis_rt_init`, `_themis_main`, `_themis_rt_fini` |
+| ABI-25 | Varargs is not in the profile | a module that attempts to declare or call a variadic function is rejected at lowering with a deterministic error; no variadic symbol is emitted |
+
+Additional suite records (not ABI placement cases):
+
+| Conformance ID | Evidence |
+|---|---|
+| `CMP-PROV-01` | A build artifact carries `themis.build_provenance.v1` with an exact `major.minor.patch` toolchain pin, the seed identity and version, the minimum seed version, the `tir_hash` record, `span_table_sha256` and `source_map_sha256`; a build with a missing pin or a floating version fails. |
+| `CMP-MAP-01` | §5.4 trace: artifact address -> DWARF row -> span-table row -> TIR node -> source (and the source-map inverse), plus the negative fixture (mutated row or dropped hash) detected. |
+| `LOAD-01` | §7.1 metadata check: `module_id`, `generation_id`, export table with native symbols, bindings and dispatch slots present in the object. |
+
+### 8.3 Suite output record (`themis.abi_suite.v1`)
+
+```text
+{
+  "schema_version": "1.0",
+  "record_kind": "abi_suite",
+  "suite_id": "CMP-ABI-01",
+  "abi_profile_version": "0.0.1",
+  "target_triple": "arm64-apple-macosx14.0.0",
+  "toolchain": {"bundle": "Apple clang", "version": "21.0.0", "build": "clang-2100.5.3.3"},
+  "cases": [
+    {"id": "ABI-02", "title": "...", "status": "pass", "expected": "...",
+     "observed": "...", "evidence_ref": "abi/ABI-02/listing-line-12"}
+  ],
+  "summary": {"total": 25, "passed": 25, "failed": 0},
+  "suite_hash": "<sha-256 of the canonical JSON without suite_hash>"
+}
+```
+
+Rules: `cases` covers every case of §8.2 in ascending id order; `status` is `pass` or `fail`; `summary` counts match `cases`; the suite passes only when `failed == 0` and the suite record is complete; `suite_hash` is SHA-256 over the canonical JSON without the `suite_hash` field. A suite record with a missing case, a missing evidence reference or a `fail` status fails `CMP-ABI-01` and blocks the release.
+
+## 9. Version, compatibility and out-of-scope items
+
+### 9.1 Version fields of this artifact
+
+| Field | Value in this publication |
+|---|---|
+| Document ID | `THEMIS-ABI-001` |
+| Artifact version | `0.0.1` |
+| ABI profile version | `0.0.1` |
+| Machine-readable record schema version | `1.0` for `themis.build_provenance.v1`, `themis.module_meta.v1`, `themis.span_table.v1`, `themis.transform_record.v1`, `themis.abi_suite.v1` |
+| TIR schema version consumed | `0.0.7` |
+| Target triple | `arm64-apple-macosx14.0.0` |
+
+Bump rules under [THEMIS-VERSION-001](../compatibility/versioning-policy.md) and [DR-ARCH-D10](../../docs/decisions/DR-ARCH-D10.md): an additive change to a record, a new runtime symbol, a new suite case or a new ABI mapping row that does not change an existing layout or passing rule is a MINOR bump; a change to a size, alignment, register rule, tag value, symbol grammar or the entry/exit contract is an incompatible MAJOR-class change and resets the ABI profile version; the artifact document version follows the same class. A pin value update changes the recorded provenance value and requires the rebuild-and-compare evidence, and does not change layout rules.
+
+### 9.2 Out of scope for ABI profile 0.0.1
+
+- Variadic functions and foreign variadic calls (§1.8).
+- Unwinding / `termination: "unwind"` native support (rejected as unsupported; abort is the only native termination).
+- Foreign ABI interop beyond the closed host runtime symbol set of §3.4; no direct libc call from a Themis module except through the host runtime symbols.
+- Any target other than `arm64-apple-macosx14.0.0` (later backends MUST pass the same assembly suite, [`THEMIS-ARCH-LANG-001 §6.4`](../architecture/themis-architecture-spec.md)).
+- JIT and runtime code generation (D-29: no JIT in V1).
+- Ownership or reference-count representation at run time (DR-ARCH-D30 prohibits it).
+- Atomic composites and atomics outside `{i64, f64, bool}`.
+- TCB manifest schema, preservation evidence corpus and assumption records (owned by THEMIS-PRES-001, WP-13).
+- Package manifest and lock record schema (D-09, WP-20); the provenance `lock` field is reserved and null in standalone builds.
+
+### 9.3 Recorded limitations of this publication
+
+1. TIR schema 0.0.7 does not store per-instruction source spans (TIR-12 coverage fact: partial). The span table is therefore a companion build record of the TIR-lowering pass bound by `tir_node_id` and `source_revision`, not a field of the TIR document; a future TIR schema that carries spans MUST keep the same row semantics and the same single-table rule.
+2. The suite of §8.2 is specified but not yet executed: ABI profile 0.0.1 publishes the contract; the tracked suite run belongs to the Stage C implementation work packages (WP-11 to WP-13) and is required evidence for GATE-05.
+3. The `themis_main` signature is fixed to `() -> i64`; no argument-passing convention for `argc`/`argv`, environment or entry-grant parameters is defined beyond the host boundary record of §3.5.
+4. DWARF subprogram coverage is limited to functions, base types, records and sum types; local-variable location lists and inlined-subroutine DIEs are not required by this profile.
+5. Generated source-map columns are synthetic ordinals (§5.3 rule 1) and do not address bytes of the assembly listing.
+6. The `themis.runtime_check.v1` text record is a subset of the full diagnostics schema 1.2 runtime-check record (it carries the check identity, kind, failure behaviour, program point and mandatory flag; the condition string, inputs, evidence reference and embedded diagnostic stay in the TIR and diagnostics records).
+
+## 10. Revision history
+
+| Version | Date | Change | Authority |
+|---|---|---|---|
+| 0.0.1 | 31 December 2026 | First publication of THEMIS-ABI-001 under `spec/abi/`: Apple ARM64 ABI profile (register roles, parameter/result passing, stack and frame layout, Apple divergences, varargs exclusion); 22-kind type-to-ABI mapping with composite and sum-type layout and atomic mapping; entry point, host startup, symbol naming, closed host runtime symbol set and capability/entry-grant boundary; trap and UB boundary with runtime-check lowering and the native `themis.runtime_check.v1` record; single `themis.span_table.v1` with the DWARF 5 and ECMA-426 projections and the trace chain; `themis.build_provenance.v1` with the pinned toolchain values of the current machine and the pin rules; `themis.module_meta.v1`, symbol visibility, dispatch slots and `themis.transform_record.v1`; assembly conformance suite `CMP-ABI-01` (ABI-01 to ABI-25) with the `themis.abi_suite.v1` output record and conformance IDs `CMP-PROV-01`, `CMP-MAP-01` and `LOAD-01`; JSON schema `spec/abi/themis-abi-arm64.schema.json`. | THEMIS-ABI-001 |
