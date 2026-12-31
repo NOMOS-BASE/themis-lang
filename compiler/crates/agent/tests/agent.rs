@@ -5,7 +5,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 use themis_agent::AgentHost;
-use themis_tir::{parse_json_strict, sha256_hex, Value};
+use themis_tir::{parse_json_strict, sha256_hex, Value, CANONICAL_FORM_VERSION};
 
 const SOURCE: &str = "module m id \"themis.demo.core\" generation 1 aliasing tree_borrows do\n  fn helper (x: Int) -> Int effects none do\n    ret x\n  end\n  fn main () -> Int effects none do\n    ret helper(1)\n  end\nend\n";
 
@@ -1353,7 +1353,7 @@ fn run_compiler_tir_and_optimization_success() {
         let hash = result.get("tir_hash").unwrap();
         assert_eq!(
             hash.get("canonicalization_version").and_then(Value::as_str),
-            Some("jcs-rfc8785-1")
+            Some(CANONICAL_FORM_VERSION)
         );
         assert_eq!(
             hash.get("hash_algorithm").and_then(Value::as_str),
@@ -1365,6 +1365,43 @@ fn run_compiler_tir_and_optimization_success() {
             .bytes()
             .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()));
     }
+}
+
+#[test]
+fn run_compiler_tir_hash_matches_themis_tir() {
+    let (mut host, revision) = host_with_source(SOURCE);
+    let result = result_of(
+        &mut host,
+        "req-compile-tir-hash-match",
+        "run_compiler",
+        &format!(
+            "{{\"source_revision\":{},\"target\":\"tir\",\"optimization\":\"none\"}}",
+            jstr(&revision)
+        ),
+    );
+    assert_eq!(result.get("success"), Some(&Value::Bool(true)));
+    let hash = result.get("tir_hash").unwrap();
+    let outcome = themis_tir_lower::lower_source("main.ans", SOURCE, Some(&revision));
+    assert!(outcome.ok);
+    let tir_json = outcome.tir_json.expect("tir json");
+    let document = parse_json_strict(tir_json.as_bytes()).expect("tir json document");
+    let record = themis_tir::tir_hash_record(&document).expect("tir hash record");
+    assert_eq!(record.canonicalization_version, CANONICAL_FORM_VERSION);
+    assert_eq!(CANONICAL_FORM_VERSION, "0.0.8");
+    let expected = record.to_value();
+    assert_eq!(expected, hash.clone());
+    assert_eq!(
+        hash.get("canonicalization_version").and_then(Value::as_str),
+        Some(record.canonicalization_version.as_str())
+    );
+    assert_eq!(
+        hash.get("hash_algorithm").and_then(Value::as_str),
+        Some(record.hash_algorithm.as_str())
+    );
+    assert_eq!(
+        hash.get("digest").and_then(Value::as_str),
+        Some(record.digest.as_str())
+    );
 }
 
 #[test]

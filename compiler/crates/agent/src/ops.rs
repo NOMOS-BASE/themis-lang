@@ -1114,7 +1114,7 @@ fn digest_value(digest: &themis_tir::DigestRecord) -> Value {
     object(vec![
         (
             "canonicalization_version",
-            Value::String("jcs-rfc8785-1".to_string()),
+            Value::String(digest.canonicalization_version.clone()),
         ),
         (
             "hash_algorithm",
