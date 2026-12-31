@@ -1,0 +1,390 @@
+{
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "record_kind": "tcb_manifest",
+  "manifest_id": "TCB-MAN-DEV-SEED-001",
+  "manifest_version": "0.0.1",
+  "assurance_profile": "development",
+  "tir_schema_version": "0.0.7",
+  "release_set": "0.0.42",
+  "tcb_entries": [
+    {
+      "entry_id": "TCB-BYTECODE-DECODER",
+      "component": "themis-bytecode",
+      "component_kind": "bytecode_decoder_validator",
+      "version": "0.0.1",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "hash_algorithm": "sha-256",
+        "digest": "ad8e44ddd8f70914b3d79dbfdaa746547d4b5f9803474c654e90a58b9447e8c4"
+      },
+      "role": "bytecode decoding and one-pass load-time validation before any instruction executes",
+      "justification": "D-06 base member (bytecode decoder and load-time validator) and D-02; the validator checks bytecode safety and is trusted in every profile.",
+      "coverage": "base_member",
+      "acceptance": {
+        "state": "validated"
+      }
+    },
+    {
+      "entry_id": "TCB-BYTECODE-LOWER",
+      "component": "themis-tir-to-bytecode",
+      "component_kind": "bytecode_lowering",
+      "version": "pending",
+      "content_hash": null,
+      "role": "lowering from canonical TIR to the VM bytecode container",
+      "justification": "Planned under WP-12; not implemented at this revision. Once implemented it is a TCB member unless a declared preservation mechanism covers it (D-05).",
+      "coverage": "uncovered",
+      "acceptance": {
+        "state": "planned"
+      }
+    },
+    {
+      "entry_id": "TCB-DECISION-EMITTER",
+      "component": "promotion-decision-emitter",
+      "component_kind": "decision_record_emitter",
+      "version": "pending",
+      "content_hash": null,
+      "role": "emission of the promotion decision record and append-only audit entry",
+      "justification": "Planned under WP-18; D-06 base member once implemented, fail-closed and separate from compiler and translator.",
+      "coverage": "uncovered",
+      "acceptance": {
+        "state": "planned"
+      }
+    },
+    {
+      "entry_id": "TCB-LLVM-LOWER",
+      "component": "themis-llvm",
+      "component_kind": "llvm_lowering",
+      "version": "pending",
+      "content_hash": null,
+      "role": "TIR to LLVM IR lowering",
+      "justification": "Planned under WP-11; TIR-to-LLVM lowering is an explicit TCB member in every profile and cannot be discharged by TIR-level evidence (D-05).",
+      "coverage": "uncovered",
+      "acceptance": {
+        "state": "planned"
+      }
+    },
+    {
+      "entry_id": "TCB-LLVM-PASSES",
+      "component": "llvm-enabled-passes",
+      "component_kind": "llvm_pass",
+      "version": "pending",
+      "content_hash": null,
+      "role": "LLVM passes enabled for the build; baseline -O0 enables an empty optimization pass set",
+      "justification": "Planned under WP-11; every enabled LLVM pass is listed in the TCB manifest (D-05), and the list is frozen with the pinned LLVM toolchain.",
+      "coverage": "uncovered",
+      "acceptance": {
+        "state": "planned"
+      }
+    },
+    {
+      "entry_id": "TCB-LLVM-TOOLCHAIN",
+      "component": "llvm-toolchain (Apple clang 21.0.0, clang-2100.5.3.3)",
+      "component_kind": "llvm_toolchain",
+      "version": "21.0.0",
+      "content_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "hash_algorithm": "sha-256",
+        "digest": "5a4c09411b88ae49db626edea6b440ac6f068e4e32e39e229c2fdef4cd34ba93"
+      },
+      "role": "pinned LLVM toolchain that compiles emitted LLVM IR to native ARM64 code",
+      "justification": "Pinned LLVM toolchain carried in the development TCB with justification per D-06; also recorded as assumption record ASM-LLVM-PIN with provenance.",
+      "coverage": "uncovered",
+      "acceptance": {
+        "state": "development_only",
+        "justification": "Development profile may carry the pinned LLVM toolchain without validation (D-06); staging and production require validation or explicit acceptance with independent approval."
+      }
+    },
+    {
+      "entry_id": "TCB-POLICY",
+      "component": "policy-engine",
+      "component_kind": "policy_engine",
+      "version": "pending",
+      "content_hash": null,
+      "role": "fail-closed promotion policy evaluation separate from compiler and translator",
+      "justification": "Planned under WP-18; D-06 base member once implemented.",
+      "coverage": "uncovered",
+      "acceptance": {
+        "state": "planned"
+      }
+    },
+    {
+      "entry_id": "TCB-PROOF-KERNEL",
+      "component": "proof-checker-kernel",
+      "component_kind": "proof_checker_kernel",
+      "version": "pending",
+      "content_hash": null,
+      "role": "checker kernel for proof objects where a proof path is used",
+      "justification": "Conditional on D-17; logic and kernel selection pending the E25 prototype, and no proven_static claim is allowed before that selection. Not used in this development manifest.",
+      "coverage": "uncovered",
+      "acceptance": {
+        "state": "planned"
+      }
+    },
+    {
+      "entry_id": "TCB-RT-GENID",
+      "component": "generation-id-allocator",
+      "component_kind": "runtime_evolution",
+      "version": "pending",
+      "content_hash": null,
+      "role": "allocation of module generation identities",
+      "justification": "Planned under D-13; runtime-evolution component listed in every profile manifest (D-06).",
+      "coverage": "uncovered",
+      "acceptance": {
+        "state": "planned"
+      }
+    },
+    {
+      "entry_id": "TCB-RT-LOADER",
+      "component": "module-loader",
+      "component_kind": "runtime_evolution",
+      "version": "pending",
+      "content_hash": null,
+      "role": "two-generation module loading and unlinking",
+      "justification": "Planned under D-13; runtime-evolution component listed in every profile manifest (D-06).",
+      "coverage": "uncovered",
+      "acceptance": {
+        "state": "planned"
+      }
+    },
+    {
+      "entry_id": "TCB-RT-MIGRATION",
+      "component": "migration-contract-validator",
+      "component_kind": "runtime_evolution",
+      "version": "pending",
+      "content_hash": null,
+      "role": "validation of the state migration contract on hot-swap",
+      "justification": "Planned under D-13; runtime-evolution component listed in every profile manifest (D-06).",
+      "coverage": "uncovered",
+      "acceptance": {
+        "state": "planned"
+      }
+    },
+    {
+      "entry_id": "TCB-RT-REACH",
+      "component": "reachability-registry",
+      "component_kind": "runtime_evolution",
+      "version": "pending",
+      "content_hash": null,
+      "role": "the only release gate for a module generation",
+      "justification": "Planned under D-13 and D-30; runtime-evolution component listed in every profile manifest (D-06).",
+      "coverage": "uncovered",
+      "acceptance": {
+        "state": "planned"
+      }
+    },
+    {
+      "entry_id": "TCB-RT-SUPERVISOR",
+      "component": "supervisor",
+      "component_kind": "runtime_evolution",
+      "version": "pending",
+      "content_hash": null,
+      "role": "process lifecycle supervision and recovery",
+      "justification": "Planned under D-13; runtime-evolution component listed in every profile manifest (D-06).",
+      "coverage": "uncovered",
+      "acceptance": {
+        "state": "planned"
+      }
+    },
+    {
+      "entry_id": "TCB-TIR-DECODER",
+      "component": "themis-tir",
+      "component_kind": "tir_decoder",
+      "version": "0.0.7",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "hash_algorithm": "sha-256",
+        "digest": "9c096b2bed757703bb5a9be57d996f3e226e00c02ddbb8c597f049cf49e7ae3c"
+      },
+      "role": "canonical TIR decoding, bounded decoding and canonical-form check",
+      "justification": "D-06 base member; the canonical TIR decoder is trusted in every profile and guarantees that the verifier consumes canonical TIR only.",
+      "coverage": "base_member",
+      "acceptance": {
+        "state": "validated"
+      }
+    },
+    {
+      "entry_id": "TCB-TIR-OPT",
+      "component": "tir-opt",
+      "component_kind": "compiler_tir_pass",
+      "version": "pending",
+      "content_hash": null,
+      "role": "designated critical TIR-to-TIR pass (constant folding and dead-code elimination)",
+      "justification": "Designated by THEMIS-PRES-001 section 1.3 as the first critical TIR-to-TIR pass for WP-13; not implemented at this revision. Uncovered until a preservation contract with differential-execution evidence is attached.",
+      "coverage": "uncovered",
+      "acceptance": {
+        "state": "planned"
+      }
+    },
+    {
+      "entry_id": "TCB-VERIFIER",
+      "component": "themis-verify (tir-verify 0.1.0, ruleset themis-verify.obligations.v2 0.1.0)",
+      "component_kind": "verifier",
+      "version": "0.1.0",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "hash_algorithm": "sha-256",
+        "digest": "44bba859fcc803b50d79c14911d618ab7c1a4e8494249b67808b1a1e6938d915"
+      },
+      "role": "independent obligation checking of canonical TIR and emission of claims and evidence",
+      "justification": "D-06 base member (independent verifier with rule set and version; D-03, DR-ASR-D03).",
+      "coverage": "base_member",
+      "acceptance": {
+        "state": "validated"
+      }
+    },
+    {
+      "entry_id": "TCB-VM-INTERP",
+      "component": "themis-vm",
+      "component_kind": "vm_interpreter",
+      "version": "0.0.1",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "hash_algorithm": "sha-256",
+        "digest": "5ecbcc7bb7e67934c333ea5dab9908491f86b02f7c1c9a341a4185610516c433"
+      },
+      "role": "execution tier 0 interpreter for load-time validated bytecode",
+      "justification": "D-06 base member and D-29 runtime tier 0; cross-checked against the reference evaluator in WP-12.",
+      "coverage": "base_member",
+      "acceptance": {
+        "state": "validated"
+      }
+    }
+  ],
+  "assumption_records": [
+    {
+      "schema_version": "1.0",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "record_kind": "assumption_record",
+      "assumption_id": "ASM-HOST-TOOLCHAIN",
+      "owner": "maintainer",
+      "scope": "host Rust toolchain and linker used to build the compiler crates and the assurance tooling",
+      "rationale": "The compiler host is built from a pinned toolchain; host toolchain correctness is an explicit assumption, not verified in V1.",
+      "review_trigger": "Any pin update of the host toolchain or build recipe",
+      "expiry": null,
+      "dependent_claim_ids": [],
+      "acceptance_state": "pending",
+      "provenance": {
+        "source": "themis.build_provenance.v1 (THEMIS-ABI-001 section 6)",
+        "locator": "spec/abi/themis-abi-arm64.md",
+        "artifact_digest": {
+          "canonicalization_version": "file-bytes",
+          "hash_algorithm": "sha-256",
+          "digest": "9c096b2bed757703bb5a9be57d996f3e226e00c02ddbb8c597f049cf49e7ae3c"
+        }
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "record_kind": "assumption_record",
+      "assumption_id": "ASM-LLVM-PIN",
+      "owner": "maintainer",
+      "scope": "pinned LLVM toolchain (Apple clang 21.0.0, clang-2100.5.3.3) and LLVM passes enabled for the build",
+      "rationale": "TIR-to-LLVM lowering and LLVM passes are explicit TCB members; the pinned toolchain is a declared assumption with provenance (D-05, D-06, D-11).",
+      "review_trigger": "Any pin update of the LLVM toolchain, with a rebuild-and-compare test",
+      "expiry": null,
+      "dependent_claim_ids": [],
+      "acceptance_state": "pending",
+      "provenance": {
+        "source": "themis.build_provenance.v1 (THEMIS-ABI-001 section 6)",
+        "locator": "spec/abi/themis-abi-arm64.md"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "record_kind": "assumption_record",
+      "assumption_id": "ASM-SEED-COMPILER",
+      "owner": "maintainer",
+      "scope": "seed compiler rustc 1.101.0 used to bootstrap the compiler crates",
+      "rationale": "The seed compiler is a pinned external component; its correctness is assumed and recorded with provenance, not verified in V1.",
+      "review_trigger": "Any seed compiler pin update or bootstrap recipe change",
+      "expiry": null,
+      "dependent_claim_ids": [],
+      "acceptance_state": "pending",
+      "provenance": {
+        "source": "themis.build_provenance.v1 (THEMIS-ABI-001 section 6)",
+        "locator": "spec/abi/themis-abi-arm64.md"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "record_kind": "assumption_record",
+      "assumption_id": "ASM-OS",
+      "owner": "maintainer",
+      "scope": "macOS 27.3.1 system-call and loader behaviour on Apple Silicon",
+      "rationale": "Operating system and driver correctness are not verified in V1; the OS is an explicit assumption record (D-06).",
+      "review_trigger": "Any OS or SDK change on the build or execution host",
+      "expiry": null,
+      "dependent_claim_ids": [],
+      "acceptance_state": "pending",
+      "provenance": {
+        "source": "host platform record (THEMIS-ABI-001 target triple arm64-apple-macosx14.0.0)",
+        "locator": "spec/abi/themis-abi-arm64.md"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "record_kind": "assumption_record",
+      "assumption_id": "ASM-HARDWARE",
+      "owner": "maintainer",
+      "scope": "Apple Silicon ARM64 hardware memory model and instruction execution",
+      "rationale": "Hardware correctness is not verified in V1; the hardware is an explicit assumption record with provenance (D-06).",
+      "review_trigger": "Any move to a different hardware target or architecture",
+      "expiry": null,
+      "dependent_claim_ids": [],
+      "acceptance_state": "pending",
+      "provenance": {
+        "source": "host platform record (arm64-apple-macosx14.0.0)",
+        "locator": "spec/abi/themis-abi-arm64.md"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "record_kind": "assumption_record",
+      "assumption_id": "ASM-CRYPTO",
+      "owner": "maintainer",
+      "scope": "SHA-256 and BLAKE3 digest implementations used for content hashes and signatures",
+      "rationale": "Cryptographic implementation correctness is not verified in V1; it is an explicit assumption record (D-06).",
+      "review_trigger": "Any change of hash or signature library, algorithm or key management",
+      "expiry": null,
+      "dependent_claim_ids": [],
+      "acceptance_state": "pending",
+      "provenance": {
+        "source": "cryptographic infrastructure record",
+        "locator": "spec/documentation-index.md"
+      }
+    }
+  ],
+  "profile_delta": {
+    "inherits_from": null,
+    "entries_validated_here": [],
+    "entries_explicitly_accepted_here": [],
+    "entries_unvalidated_here": [
+      "TCB-BYTECODE-LOWER",
+      "TCB-DECISION-EMITTER",
+      "TCB-LLVM-LOWER",
+      "TCB-LLVM-PASSES",
+      "TCB-LLVM-TOOLCHAIN",
+      "TCB-POLICY",
+      "TCB-PROOF-KERNEL",
+      "TCB-RT-GENID",
+      "TCB-RT-LOADER",
+      "TCB-RT-MIGRATION",
+      "TCB-RT-REACH",
+      "TCB-RT-SUPERVISOR",
+      "TCB-TIR-OPT"
+    ]
+  },
+  "assurance_package_ref": null,
+  "independent_reviewer": null,
+  "manifest_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "hash_algorithm": "sha-256",
+    "digest": "7a923347c8940bccb3fe4eb2ba503085a7e070cee54aa736c0a7aa01914ca4e4"
+  }
+}

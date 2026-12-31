@@ -25,6 +25,22 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.42] - 2026-12-31
+
+Preservation contract and trusted computing base manifest companion artifact release (Stage C, WP-13).
+The new companion artifact (THEMIS-PRES-001, version 0.0.1, record schema version 1.0, fixed by
+DR-ARCH-D05 and DR-ASR-D06, with DR-ASR-D17 and DR-TRL-D19) is published under `spec/preservation/`:
+the critical pass inventory for the pipeline from TIR down to execution (P-01 to P-18) with the
+designated critical TIR-to-TIR pass `tir-opt`; the per-pass preservation contract record
+`themis.preservation_contract.v1` with mandatory differential execution on the defined-behaviour
+TIR subset `DB-0.1`; the differential compiler fuzzing contract and the `themis.preservation_run.v1`
+record carrying corpus, seeds, duration and defect count; the TCB manifest record
+`themis.tcb_manifest.v1` with the D-06 base members, per-profile rules for development, staging
+and production, the assumption record `themis.assumption_record.v1` and the manifest content hash
+rule; the JSON Schema, three seed manifests and the check tool. No decision value or status
+changed: the register stays at 77 DECIDED and 1 OPEN (O-15). No compiler crate, fixture or tracked
+suite changed in this publication.
+
 ## [0.0.41] - 2026-12-31
 
 Apple ARM64 ABI profile and execution model companion artifact release (Stage C opening).

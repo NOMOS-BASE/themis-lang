@@ -1,0 +1,202 @@
+{
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "record_kind": "tcb_manifest",
+  "manifest_id": "TCB-MAN-STG-SEED-001",
+  "manifest_version": "0.0.1",
+  "assurance_profile": "staging",
+  "tir_schema_version": "0.0.7",
+  "release_set": "0.0.42",
+  "tcb_entries": [
+    {
+      "entry_id": "TCB-BYTECODE-DECODER",
+      "component": "themis-bytecode",
+      "component_kind": "bytecode_decoder_validator",
+      "version": "0.0.1",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "hash_algorithm": "sha-256",
+        "digest": "ad8e44ddd8f70914b3d79dbfdaa746547d4b5f9803474c654e90a58b9447e8c4"
+      },
+      "role": "bytecode decoding and one-pass load-time validation before any instruction executes",
+      "justification": "D-06 base member (bytecode decoder and load-time validator) and D-02; the validator checks bytecode safety and is trusted in every profile.",
+      "coverage": "base_member",
+      "acceptance": {
+        "state": "validated"
+      }
+    },
+    {
+      "entry_id": "TCB-TIR-DECODER",
+      "component": "themis-tir",
+      "component_kind": "tir_decoder",
+      "version": "0.0.7",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "hash_algorithm": "sha-256",
+        "digest": "9c096b2bed757703bb5a9be57d996f3e226e00c02ddbb8c597f049cf49e7ae3c"
+      },
+      "role": "canonical TIR decoding, bounded decoding and canonical-form check",
+      "justification": "D-06 base member; the canonical TIR decoder is trusted in every profile and guarantees that the verifier consumes canonical TIR only.",
+      "coverage": "base_member",
+      "acceptance": {
+        "state": "validated"
+      }
+    },
+    {
+      "entry_id": "TCB-VERIFIER",
+      "component": "themis-verify (tir-verify 0.1.0, ruleset themis-verify.obligations.v2 0.1.0)",
+      "component_kind": "verifier",
+      "version": "0.1.0",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "hash_algorithm": "sha-256",
+        "digest": "44bba859fcc803b50d79c14911d618ab7c1a4e8494249b67808b1a1e6938d915"
+      },
+      "role": "independent obligation checking of canonical TIR and emission of claims and evidence",
+      "justification": "D-06 base member (independent verifier with rule set and version; D-03, DR-ASR-D03).",
+      "coverage": "base_member",
+      "acceptance": {
+        "state": "validated"
+      }
+    },
+    {
+      "entry_id": "TCB-VM-INTERP",
+      "component": "themis-vm",
+      "component_kind": "vm_interpreter",
+      "version": "0.0.1",
+      "content_hash": {
+        "canonicalization_version": "file-bytes",
+        "hash_algorithm": "sha-256",
+        "digest": "5ecbcc7bb7e67934c333ea5dab9908491f86b02f7c1c9a341a4185610516c433"
+      },
+      "role": "execution tier 0 interpreter for load-time validated bytecode",
+      "justification": "D-06 base member and D-29 runtime tier 0; cross-checked against the reference evaluator in WP-12.",
+      "coverage": "base_member",
+      "acceptance": {
+        "state": "validated"
+      }
+    }
+  ],
+  "assumption_records": [
+    {
+      "schema_version": "1.0",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "record_kind": "assumption_record",
+      "assumption_id": "ASM-HOST-TOOLCHAIN",
+      "owner": "maintainer",
+      "scope": "host Rust toolchain and linker used to build the compiler crates and the assurance tooling",
+      "rationale": "The compiler host is built from a pinned toolchain; host toolchain correctness is an explicit assumption, not verified in V1.",
+      "review_trigger": "Any pin update of the host toolchain or build recipe",
+      "expiry": null,
+      "dependent_claim_ids": [],
+      "acceptance_state": "pending",
+      "provenance": {
+        "source": "themis.build_provenance.v1 (THEMIS-ABI-001 section 6)",
+        "locator": "spec/abi/themis-abi-arm64.md",
+        "artifact_digest": {
+          "canonicalization_version": "file-bytes",
+          "hash_algorithm": "sha-256",
+          "digest": "9c096b2bed757703bb5a9be57d996f3e226e00c02ddbb8c597f049cf49e7ae3c"
+        }
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "record_kind": "assumption_record",
+      "assumption_id": "ASM-LLVM-PIN",
+      "owner": "maintainer",
+      "scope": "pinned LLVM toolchain (Apple clang 21.0.0, clang-2100.5.3.3) and LLVM passes enabled for the build",
+      "rationale": "TIR-to-LLVM lowering and LLVM passes are explicit TCB members; the pinned toolchain is a declared assumption with provenance (D-05, D-06, D-11).",
+      "review_trigger": "Any pin update of the LLVM toolchain, with a rebuild-and-compare test",
+      "expiry": null,
+      "dependent_claim_ids": [],
+      "acceptance_state": "pending",
+      "provenance": {
+        "source": "themis.build_provenance.v1 (THEMIS-ABI-001 section 6)",
+        "locator": "spec/abi/themis-abi-arm64.md"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "record_kind": "assumption_record",
+      "assumption_id": "ASM-SEED-COMPILER",
+      "owner": "maintainer",
+      "scope": "seed compiler rustc 1.101.0 used to bootstrap the compiler crates",
+      "rationale": "The seed compiler is a pinned external component; its correctness is assumed and recorded with provenance, not verified in V1.",
+      "review_trigger": "Any seed compiler pin update or bootstrap recipe change",
+      "expiry": null,
+      "dependent_claim_ids": [],
+      "acceptance_state": "pending",
+      "provenance": {
+        "source": "themis.build_provenance.v1 (THEMIS-ABI-001 section 6)",
+        "locator": "spec/abi/themis-abi-arm64.md"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "record_kind": "assumption_record",
+      "assumption_id": "ASM-OS",
+      "owner": "maintainer",
+      "scope": "macOS 27.3.1 system-call and loader behaviour on Apple Silicon",
+      "rationale": "Operating system and driver correctness are not verified in V1; the OS is an explicit assumption record (D-06).",
+      "review_trigger": "Any OS or SDK change on the build or execution host",
+      "expiry": null,
+      "dependent_claim_ids": [],
+      "acceptance_state": "pending",
+      "provenance": {
+        "source": "host platform record (THEMIS-ABI-001 target triple arm64-apple-macosx14.0.0)",
+        "locator": "spec/abi/themis-abi-arm64.md"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "record_kind": "assumption_record",
+      "assumption_id": "ASM-HARDWARE",
+      "owner": "maintainer",
+      "scope": "Apple Silicon ARM64 hardware memory model and instruction execution",
+      "rationale": "Hardware correctness is not verified in V1; the hardware is an explicit assumption record with provenance (D-06).",
+      "review_trigger": "Any move to a different hardware target or architecture",
+      "expiry": null,
+      "dependent_claim_ids": [],
+      "acceptance_state": "pending",
+      "provenance": {
+        "source": "host platform record (arm64-apple-macosx14.0.0)",
+        "locator": "spec/abi/themis-abi-arm64.md"
+      }
+    },
+    {
+      "schema_version": "1.0",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "record_kind": "assumption_record",
+      "assumption_id": "ASM-CRYPTO",
+      "owner": "maintainer",
+      "scope": "SHA-256 and BLAKE3 digest implementations used for content hashes and signatures",
+      "rationale": "Cryptographic implementation correctness is not verified in V1; it is an explicit assumption record (D-06).",
+      "review_trigger": "Any change of hash or signature library, algorithm or key management",
+      "expiry": null,
+      "dependent_claim_ids": [],
+      "acceptance_state": "pending",
+      "provenance": {
+        "source": "cryptographic infrastructure record",
+        "locator": "spec/documentation-index.md"
+      }
+    }
+  ],
+  "profile_delta": {
+    "inherits_from": "development",
+    "entries_validated_here": [],
+    "entries_explicitly_accepted_here": [],
+    "entries_unvalidated_here": []
+  },
+  "assurance_package_ref": null,
+  "independent_reviewer": null,
+  "manifest_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "hash_algorithm": "sha-256",
+    "digest": "fcbf6aae6c3f4791a5379e33fdee65c0288b3afd5050dd3916793d2b3e7392d4"
+  }
+}
