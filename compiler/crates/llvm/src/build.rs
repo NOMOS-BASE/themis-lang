@@ -911,18 +911,12 @@ pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
 
     // Two assembler passes: the probe object resolves `.loc` labels to
     // instruction addresses; the final object carries our `.debug_line`.
-    let prepared = crate::debug_line::prepare_assembly(
-        &assembly_text,
-        &span_table_value,
-        &document,
-    )
-    .map_err(from_lower)?;
+    let prepared =
+        crate::debug_line::prepare_assembly(&assembly_text, &span_table_value, &document)
+            .map_err(from_lower)?;
     let debug_s = temp.path.join("module.debug.s");
     fs::write(&debug_s, prepared.text.as_bytes()).map_err(|e| {
-        BuildError::new(
-            "BUILD-E-IO",
-            format!("write {}: {}", debug_s.display(), e),
-        )
+        BuildError::new("BUILD-E-IO", format!("write {}: {}", debug_s.display(), e))
     })?;
     let probe_o = temp.path.join("probe.o");
     let probe_command: Vec<String> = vec![
@@ -934,25 +928,17 @@ pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
         probe_o.to_string_lossy().to_string(),
     ];
     run_clang(&probe_command)?;
-    let probe_bytes = fs::read(&probe_o).map_err(|e| {
-        BuildError::new(
-            "BUILD-E-IO",
-            format!("read {}: {}", probe_o.display(), e),
-        )
-    })?;
+    let probe_bytes = fs::read(&probe_o)
+        .map_err(|e| BuildError::new("BUILD-E-IO", format!("read {}: {}", probe_o.display(), e)))?;
     let probe = crate::debug_line::parse_macho_object(&probe_bytes).map_err(from_lower)?;
     let fn_symbols = crate::metadata::function_symbols(module).map_err(from_lower)?;
-    let line_bytes =
-        crate::debug_line::generate_debug_line(&prepared, &probe, &fn_symbols)
-            .map_err(from_lower)?;
+    let line_bytes = crate::debug_line::generate_debug_line(&prepared, &probe, &fn_symbols)
+        .map_err(from_lower)?;
     let final_text =
         crate::debug_line::finalize_assembly(&prepared, &line_bytes).map_err(from_lower)?;
     let final_s = temp.path.join("module.final.s");
     fs::write(&final_s, final_text.as_bytes()).map_err(|e| {
-        BuildError::new(
-            "BUILD-E-IO",
-            format!("write {}: {}", final_s.display(), e),
-        )
+        BuildError::new("BUILD-E-IO", format!("write {}: {}", final_s.display(), e))
     })?;
     let final_object: Vec<String> = vec![
         "-target".to_string(),
