@@ -6,9 +6,9 @@ use themis_tir::json::{parse_json_strict, Value};
 
 use crate::util::{obj, string};
 use crate::{
-    evidence, generate_report, tctl_validate_report, validate_report, validate_review_comment,
-    validate_review_decision, validate_tctl_registry, write_guard, GenerateOptions, Profile,
-    VALIDATOR_VERSION,
+    evidence, generate_report, review_delta, tctl_validate_report, validate_report,
+    validate_review_aggregate, validate_review_comment, validate_review_decision,
+    validate_tctl_registry, write_guard, GenerateOptions, Profile, VALIDATOR_VERSION,
 };
 
 const DEFAULT_REGISTRY: &str = "spec/tctl/terminology-registry.json";
@@ -68,6 +68,32 @@ fn read_json(path: &str) -> Result<Value, String> {
     parse_json_strict(data.as_bytes()).map_err(|e| format!("failed to parse {}: {}", path, e))
 }
 
+fn load_decisions_dir(dir: &str) -> Result<Vec<Value>, String> {
+    let entries = fs::read_dir(dir)
+        .map_err(|e| format!("failed to read decisions directory {}: {}", dir, e))?;
+    let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
+    for entry in entries {
+        let entry =
+            entry.map_err(|e| format!("failed to read decisions directory {}: {}", dir, e))?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !name.ends_with(".json") {
+            continue;
+        }
+        files.push((name, path));
+    }
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut values = Vec::new();
+    for (_, path) in files {
+        let path_str = path.to_string_lossy().to_string();
+        values.push(read_json(&path_str)?);
+    }
+    Ok(values)
+}
+
 fn print_value(value: &Value) -> Result<(), String> {
     let bytes = canonical_json(value).map_err(|e| format!("canonicalization failed: {}", e))?;
     let text = String::from_utf8(bytes).map_err(|e| format!("invalid UTF-8: {}", e))?;
@@ -78,7 +104,8 @@ fn print_value(value: &Value) -> Result<(), String> {
 pub fn run(args: &[String]) -> Result<i32, String> {
     if args.is_empty() {
         return Err(
-            "usage: themis-translate <generate|validate|tctl|review-validate> ...".to_string(),
+            "usage: themis-translate <generate|validate|tctl|review-validate|review-delta> ..."
+                .to_string(),
         );
     }
     let command = args[0].as_str();
@@ -213,12 +240,22 @@ pub fn run(args: &[String]) -> Result<i32, String> {
             Ok(if status == "valid" { 0 } else { 1 })
         }
         "review-validate" => {
-            let flags = parse_flags(rest, &["--comment", "--decision", "--report"])?;
+            let flags = parse_flags(
+                rest,
+                &["--comment", "--decision", "--decisions", "--report"],
+            )?;
             let comment_paths = flags.get("--comment").cloned().unwrap_or_default();
-            let decision_path = single(&flags, "--decision");
-            if comment_paths.is_empty() && decision_path.is_none() {
-                return Err("review-validate requires --comment or --decision".to_string());
+            let decision_paths = flags.get("--decision").cloned().unwrap_or_default();
+            let decisions_dir = single(&flags, "--decisions");
+            if comment_paths.is_empty() && decision_paths.is_empty() && decisions_dir.is_none() {
+                return Err(
+                    "review-validate requires --comment, --decision or --decisions".to_string(),
+                );
             }
+            let report = match single(&flags, "--report") {
+                Some(report_path) => Some(read_json(&report_path)?),
+                None => None,
+            };
             let mut comments: Vec<Value> = Vec::new();
             let mut findings: Vec<Value> = Vec::new();
             for path in &comment_paths {
@@ -226,29 +263,74 @@ pub fn run(args: &[String]) -> Result<i32, String> {
                 findings.extend(validate_review_comment(&comment));
                 comments.push(comment);
             }
-            if let Some(path) = decision_path {
-                let decision = read_json(&path)?;
-                let report = match single(&flags, "--report") {
-                    Some(report_path) => Some(read_json(&report_path)?),
-                    None => None,
-                };
+            let mut decisions: Vec<Value> = Vec::new();
+            for path in &decision_paths {
+                decisions.push(read_json(path)?);
+            }
+            if let Some(dir) = &decisions_dir {
+                decisions.extend(load_decisions_dir(dir)?);
+            }
+            for decision in &decisions {
                 findings.extend(validate_review_decision(
-                    &decision,
+                    decision,
                     &comments,
                     report.as_ref(),
                 ));
+            }
+            let mut computed_state: Option<Value> = None;
+            if let Some(report) = &report {
+                if !decisions.is_empty() {
+                    let aggregate = validate_review_aggregate(report, &decisions, &comments);
+                    if let Some(items) = aggregate.get("findings").and_then(Value::as_array) {
+                        findings.extend(items.iter().cloned());
+                    }
+                    computed_state = Some(aggregate.get("state").cloned().unwrap_or(Value::Null));
+                }
             }
             let status = if findings.is_empty() {
                 "valid"
             } else {
                 "invalid"
             };
-            let output = obj(vec![
+            let mut entries = vec![
                 ("status", string(status)),
                 ("findings", Value::Array(findings)),
-            ]);
+            ];
+            if let Some(state) = computed_state {
+                entries.push(("computed_state", state));
+            }
+            let output = obj(entries);
             print_value(&output)?;
             Ok(if status == "valid" { 0 } else { 1 })
+        }
+        "review-delta" => {
+            let flags = parse_flags(rest, &["--old", "--new", "--decisions", "--out"])?;
+            let old_path =
+                single(&flags, "--old").ok_or_else(|| "missing required flag --old".to_string())?;
+            let new_path =
+                single(&flags, "--new").ok_or_else(|| "missing required flag --new".to_string())?;
+            let old_report = read_json(&old_path)?;
+            let new_report = read_json(&new_path)?;
+            let decisions = match single(&flags, "--decisions") {
+                Some(dir) => load_decisions_dir(&dir)?,
+                None => Vec::new(),
+            };
+            let delta = review_delta(&old_report, &new_report, &decisions);
+            let bytes =
+                canonical_json(&delta).map_err(|e| format!("canonicalization failed: {}", e))?;
+            match single(&flags, "--out") {
+                Some(path) => {
+                    fs::write(&path, &bytes)
+                        .map_err(|e| format!("failed to write {}: {}", path, e))?;
+                }
+                None => {
+                    let text =
+                        String::from_utf8(bytes).map_err(|e| format!("invalid UTF-8: {}", e))?;
+                    print!("{}\n", text);
+                }
+            }
+            let state = delta.get("state").and_then(Value::as_str).unwrap_or("");
+            Ok(if state == "reviewed" { 0 } else { 1 })
         }
         _ => Err(format!("unknown subcommand: {}", command)),
     }

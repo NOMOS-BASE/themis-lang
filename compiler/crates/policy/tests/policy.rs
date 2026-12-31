@@ -1549,10 +1549,15 @@ fn validate_decision_record_rejects_tampering() {
 // ---------------------------------------------------------------------------
 
 fn test_dir(name: &str) -> PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!(
-        "policy-{}-{}",
+        "policy-{}-{}-{}",
         name,
-        std::process::id()
+        std::process::id(),
+        nanos
     ));
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::create_dir_all(&dir);

@@ -1,67 +1,15 @@
-use std::collections::BTreeMap;
-
 use themis_tir::json::Value;
 
-use crate::util::{jcs_digest_record, obj, obj_mut};
-
-const KEPT_KEYS: [&str; 16] = [
-    "record_kind",
-    "schema_version",
-    "canonicalization_version",
-    "package_id",
-    "package_version",
-    "assurance_profile",
-    "target_profile",
-    "policy_version",
-    "source_revision",
-    "tir_hash",
-    "tir_schema_version",
-    "tcb_manifest_ref",
-    "coverage",
-    "promotion_relevant_configuration",
-    "claims",
-    "evidence",
-];
-
-fn sort_array_by_key(map: &mut BTreeMap<String, Value>, key: &str, field: &str) {
-    if let Some(Value::Array(items)) = map.get_mut(key) {
-        items.sort_by(|a, b| {
-            let ia = a.get(field).and_then(Value::as_str).unwrap_or("");
-            let ib = b.get(field).and_then(Value::as_str).unwrap_or("");
-            ia.cmp(ib)
-        });
-    }
-}
+use crate::util::{digest_record, obj};
 
 pub fn evidence_package_hash(package: &Value) -> Result<Value, String> {
-    let Some(source) = package.as_object() else {
-        return Err("evidence package must be a JSON object".to_string());
-    };
-    let mut filtered = BTreeMap::new();
-    for key in KEPT_KEYS {
-        if let Some(value) = source.get(key) {
-            filtered.insert(key.to_string(), value.clone());
-        }
-    }
-    if let Some(Value::Array(items)) = source.get("assumptions") {
-        filtered.insert("assumptions".to_string(), Value::Array(items.clone()));
-    }
-    sort_array_by_key(&mut filtered, "claims", "claim_id");
-    sort_array_by_key(&mut filtered, "evidence", "evidence_id");
-    sort_array_by_key(&mut filtered, "assumptions", "assumption_id");
-    if let Some(Value::Array(items)) = filtered.get_mut("evidence") {
-        for item in items.iter_mut() {
-            if item.get("evidence_kind").and_then(Value::as_str) == Some("operational") {
-                if let Some(operational) = crate::util::get_mut(item, "operational") {
-                    if let Some(map) = obj_mut(operational) {
-                        map.remove("operational_log");
-                    }
-                }
-            }
-        }
-    }
-    let input = Value::Object(filtered);
-    jcs_digest_record(&input)
+    let bytes = themis_tir::jcs::canonical_json(package)
+        .map_err(|e| format!("canonicalization failed: {}", e))?;
+    let assurance_package = themis_assurance::parse_json_strict(&bytes)
+        .map_err(|e| format!("evidence package parse failed: {:?}", e))?;
+    let digest = themis_assurance::package_hash_digest(&assurance_package)
+        .map_err(|e| format!("evidence package hash failed: {} ({})", e.message, e.code))?;
+    Ok(digest_record(digest))
 }
 
 pub fn empty_evidence_package(source_revision: &str, tir_hash: &Value) -> Value {

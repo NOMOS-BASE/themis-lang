@@ -199,7 +199,10 @@ pub struct GenerateOptions {
 
 pub use evidence::evidence_package_hash;
 pub use generate::{generate_report, report_content_hash};
-pub use review::{validate_review_comment, validate_review_decision, validate_review_transition};
+pub use review::{
+    review_delta, validate_review_aggregate, validate_review_comment, validate_review_decision,
+    validate_review_transition,
+};
 pub use tctl::{tctl_validate_report, validate_tctl_registry};
 pub use validate::validate_report;
 
@@ -217,6 +220,8 @@ pub fn write_guard(out_path: &str) -> Result<(), String> {
     let rejected = file_name.ends_with("evidence-package.json")
         || normalized.contains("/evidence/")
         || normalized.starts_with("evidence/")
+        || normalized.contains("/policy/")
+        || normalized.starts_with("policy/")
         || token_match("policy")
         || token_match("ans")
         || file_name.ends_with(".decision.json")

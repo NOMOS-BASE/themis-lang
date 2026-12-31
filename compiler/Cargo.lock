@@ -132,6 +132,7 @@ dependencies = [
 name = "themis-translator"
 version = "0.1.0"
 dependencies = [
+ "themis-assurance",
  "themis-tir",
 ]
 

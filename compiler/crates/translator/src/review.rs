@@ -1,8 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use themis_tir::jcs::canonical_json;
 use themis_tir::json::Value;
 
-use crate::util::{finding, get_str, get_strings, id_valid, is_digest_record, is_timestamp_record};
+use crate::util::{
+    finding, get_str, get_strings, id_valid, is_digest_record, is_timestamp_record, obj, string,
+    strings,
+};
 
 const COMMENT_REQUIRED: [&str; 14] = [
     "author_id",
@@ -699,4 +703,492 @@ pub fn validate_review_decision(
         }
     }
     findings
+}
+
+fn decision_is_current(decision: &Value, report: &Value) -> bool {
+    decision.get("reviewer_kind").and_then(Value::as_str) == Some("human")
+        && decision.get("report_content_hash") == report.get("report_content_hash")
+        && decision.get("source_revision") == report.get("source_revision")
+}
+
+fn decision_claim_ids(decision: &Value) -> Vec<String> {
+    get_strings(decision, "claim_ids")
+}
+
+fn decision_decision(decision: &Value) -> Option<&str> {
+    decision.get("decision").and_then(Value::as_str)
+}
+
+fn decision_timestamp_string(decision: &Value) -> String {
+    let Some(decided_at) = decision.get("decided_at") else {
+        return String::new();
+    };
+    decided_at
+        .get("timestamp")
+        .and_then(Value::as_str)
+        .or_else(|| decided_at.as_str())
+        .unwrap_or("")
+        .to_string()
+}
+
+fn decision_sort_key(decision: &Value) -> (bool, String, String) {
+    (
+        decision_decision(decision) == Some("approved"),
+        decision_timestamp_string(decision),
+        decision
+            .get("review_id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string(),
+    )
+}
+
+fn blocked_rank(value: &str) -> Option<u8> {
+    match value {
+        "rejected" => Some(0),
+        "changes_requested" => Some(1),
+        "deeper_evidence_requested" => Some(2),
+        _ => None,
+    }
+}
+
+fn opt_string_value(value: Option<&String>) -> Value {
+    match value {
+        Some(text) => Value::String(text.clone()),
+        None => Value::Null,
+    }
+}
+
+pub fn validate_review_aggregate(report: &Value, decisions: &[Value], comments: &[Value]) -> Value {
+    let material_ids: Vec<String> = report
+        .get("queue_items")
+        .and_then(Value::as_array)
+        .map(|items| {
+            let set: BTreeSet<String> = items
+                .iter()
+                .filter_map(|item| item.get("claim_id").and_then(Value::as_str))
+                .map(|id| id.to_string())
+                .collect();
+            set.into_iter().collect()
+        })
+        .unwrap_or_default();
+
+    let mut findings: Vec<Value> = Vec::new();
+    for decision in decisions {
+        findings.extend(validate_review_decision(decision, comments, Some(report)));
+    }
+
+    let mut approved = Vec::new();
+    let mut missing = Vec::new();
+    let mut blocked = Vec::new();
+    let mut any_rejected = false;
+    let mut any_changes = false;
+    let mut any_deeper = false;
+
+    for claim_id in &material_ids {
+        let covering: Vec<&Value> = decisions
+            .iter()
+            .filter(|decision| {
+                decision_is_current(decision, report)
+                    && decision_claim_ids(decision).iter().any(|id| id == claim_id)
+            })
+            .collect();
+        let has_rejected = covering
+            .iter()
+            .any(|decision| decision_decision(decision) == Some("rejected"));
+        let has_changes = covering
+            .iter()
+            .any(|decision| decision_decision(decision) == Some("changes_requested"));
+        let has_deeper = covering
+            .iter()
+            .any(|decision| decision_decision(decision) == Some("deeper_evidence_requested"));
+        let has_approved = covering
+            .iter()
+            .any(|decision| decision_decision(decision) == Some("approved"));
+        if has_rejected {
+            any_rejected = true;
+        }
+        if has_changes {
+            any_changes = true;
+        }
+        if has_deeper {
+            any_deeper = true;
+        }
+        if has_rejected || has_changes || has_deeper {
+            blocked.push(claim_id.clone());
+        } else if has_approved {
+            approved.push(claim_id.clone());
+        } else {
+            missing.push(claim_id.clone());
+        }
+    }
+
+    let state = if any_rejected {
+        "rejected"
+    } else if any_changes {
+        "draft"
+    } else if !missing.is_empty() || any_deeper {
+        "needs_review"
+    } else {
+        "reviewed"
+    };
+
+    let declared_reviewed = report
+        .get("review")
+        .and_then(|review| review.get("state"))
+        .and_then(Value::as_str)
+        == Some("reviewed");
+    if declared_reviewed && state != "reviewed" {
+        findings.push(finding(
+            "TRP-VR-14",
+            "review",
+            &format!(
+                "The report declares review.state reviewed but the computed review state is {}. Missing claims: [{}]. Blocked claims: [{}]. Silence or absent decisions are never approval.",
+                state,
+                missing.join(", "),
+                blocked.join(", ")
+            ),
+        ));
+    }
+
+    obj(vec![
+        ("state", string(state)),
+        ("material_claim_ids", strings(&material_ids)),
+        ("approved_claim_ids", strings(&approved)),
+        ("missing_claim_ids", strings(&missing)),
+        ("blocked_claim_ids", strings(&blocked)),
+        ("findings", Value::Array(findings)),
+    ])
+}
+
+fn jcs_equal(a: Option<&Value>, b: Option<&Value>) -> bool {
+    let ca = canonical_json(a.unwrap_or(&Value::Null)).unwrap_or_default();
+    let cb = canonical_json(b.unwrap_or(&Value::Null)).unwrap_or_default();
+    ca == cb
+}
+
+pub fn review_delta(old_report: &Value, new_report: &Value, decisions: &[Value]) -> Value {
+    let old_items: BTreeMap<String, &Value> = old_report
+        .get("queue_items")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| {
+                    let id = item.get("claim_id").and_then(Value::as_str)?;
+                    Some((id.to_string(), item))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    struct DeltaClaim {
+        claim_id: String,
+        outcome: String,
+        changed_fields: Vec<String>,
+        prior_review_id: Option<String>,
+        prior_decision: Option<String>,
+        current_review_id: Option<String>,
+        decision: Option<String>,
+    }
+
+    let mut claims: Vec<DeltaClaim> = Vec::new();
+    let new_items = new_report
+        .get("queue_items")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    for item in &new_items {
+        let Some(claim_id) = item.get("claim_id").and_then(Value::as_str) else {
+            continue;
+        };
+        let mut changed_fields: Vec<String> = Vec::new();
+        if let Some(old_item) = old_items.get(claim_id) {
+            for field in ["statement", "assurance_status", "claim_kind"] {
+                if item.get(field).and_then(Value::as_str)
+                    != old_item.get(field).and_then(Value::as_str)
+                {
+                    changed_fields.push(field.to_string());
+                }
+            }
+            for field in ["evidence_ids", "evidence_refs"] {
+                if !jcs_equal(item.get(field), old_item.get(field)) {
+                    changed_fields.push(field.to_string());
+                }
+            }
+            if item.get("tir_hash") != old_item.get("tir_hash") {
+                changed_fields.push("tir_hash".to_string());
+            }
+        } else {
+            changed_fields.push("added".to_string());
+        }
+
+        let prior_covering: Vec<&Value> = decisions
+            .iter()
+            .filter(|decision| {
+                decision_is_current(decision, old_report)
+                    && decision_claim_ids(decision).iter().any(|id| id == claim_id)
+            })
+            .collect();
+        let current_covering: Vec<&Value> = decisions
+            .iter()
+            .filter(|decision| {
+                decision_is_current(decision, new_report)
+                    && decision_claim_ids(decision).iter().any(|id| id == claim_id)
+            })
+            .collect();
+
+        if changed_fields.is_empty() {
+            let best_prior = prior_covering
+                .iter()
+                .copied()
+                .max_by(|a, b| decision_sort_key(a).cmp(&decision_sort_key(b)));
+            let prior_review_id = best_prior
+                .and_then(|decision| decision.get("review_id"))
+                .and_then(Value::as_str)
+                .map(|id| id.to_string());
+            let prior_decision = best_prior
+                .and_then(decision_decision)
+                .map(|value| value.to_string());
+            claims.push(DeltaClaim {
+                claim_id: claim_id.to_string(),
+                outcome: "carry_forward".to_string(),
+                changed_fields,
+                prior_review_id,
+                prior_decision: prior_decision.clone(),
+                current_review_id: None,
+                decision: prior_decision,
+            });
+            continue;
+        }
+
+        let approved_decision = current_covering
+            .iter()
+            .copied()
+            .filter(|decision| decision_decision(decision) == Some("approved"))
+            .max_by(|a, b| {
+                let key = |decision: &Value| {
+                    (
+                        decision_timestamp_string(decision),
+                        decision
+                            .get("review_id")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
+                    )
+                };
+                key(a).cmp(&key(b))
+            });
+        if let Some(decision) = approved_decision {
+            claims.push(DeltaClaim {
+                claim_id: claim_id.to_string(),
+                outcome: "approved".to_string(),
+                changed_fields,
+                prior_review_id: None,
+                prior_decision: None,
+                current_review_id: decision
+                    .get("review_id")
+                    .and_then(Value::as_str)
+                    .map(|id| id.to_string()),
+                decision: Some("approved".to_string()),
+            });
+            continue;
+        }
+
+        let blocked_candidates: Vec<(&Value, u8, String)> = current_covering
+            .iter()
+            .copied()
+            .filter_map(|decision| {
+                let value = decision_decision(decision)?;
+                let rank = blocked_rank(value)?;
+                let timestamp = decision_timestamp_string(decision);
+                Some((decision, rank, timestamp))
+            })
+            .collect();
+        let best_blocked = blocked_candidates.into_iter().min_by(|a, b| {
+            let key = |entry: &(&Value, u8, String)| {
+                let review_id = entry
+                    .0
+                    .get("review_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                (
+                    entry.1,
+                    std::cmp::Reverse(entry.2.clone()),
+                    std::cmp::Reverse(review_id),
+                )
+            };
+            key(a).cmp(&key(b))
+        });
+        if let Some((decision, _, _)) = best_blocked {
+            let value = decision_decision(decision).unwrap_or("").to_string();
+            claims.push(DeltaClaim {
+                claim_id: claim_id.to_string(),
+                outcome: "blocked".to_string(),
+                changed_fields,
+                prior_review_id: None,
+                prior_decision: None,
+                current_review_id: decision
+                    .get("review_id")
+                    .and_then(Value::as_str)
+                    .map(|id| id.to_string()),
+                decision: Some(value),
+            });
+            continue;
+        }
+
+        claims.push(DeltaClaim {
+            claim_id: claim_id.to_string(),
+            outcome: "reopen".to_string(),
+            changed_fields,
+            prior_review_id: None,
+            prior_decision: None,
+            current_review_id: None,
+            decision: None,
+        });
+    }
+
+    let claim_values: Vec<Value> = claims
+        .iter()
+        .map(|claim| {
+            obj(vec![
+                ("claim_id", string(&claim.claim_id)),
+                ("outcome", string(&claim.outcome)),
+                ("changed_fields", strings(&claim.changed_fields)),
+                (
+                    "prior_review_id",
+                    opt_string_value(claim.prior_review_id.as_ref()),
+                ),
+                (
+                    "prior_decision",
+                    opt_string_value(claim.prior_decision.as_ref()),
+                ),
+                (
+                    "current_review_id",
+                    opt_string_value(claim.current_review_id.as_ref()),
+                ),
+                ("decision", opt_string_value(claim.decision.as_ref())),
+            ])
+        })
+        .collect();
+
+    let count = |outcome: &str| {
+        claims
+            .iter()
+            .filter(|claim| claim.outcome == outcome)
+            .count() as i64
+    };
+    let summary = obj(vec![
+        ("claim_count", Value::Int(claims.len() as i64)),
+        ("approved", Value::Int(count("approved"))),
+        ("carry_forward", Value::Int(count("carry_forward"))),
+        ("reopen", Value::Int(count("reopen"))),
+        ("blocked", Value::Int(count("blocked"))),
+    ]);
+
+    let state = if claims
+        .iter()
+        .any(|claim| claim.outcome == "blocked" && claim.decision.as_deref() == Some("rejected"))
+    {
+        "rejected"
+    } else if claims.iter().any(|claim| {
+        claim.outcome == "blocked" && claim.decision.as_deref() == Some("changes_requested")
+    }) {
+        "draft"
+    } else if claims.iter().any(|claim| {
+        claim.outcome == "reopen"
+            || (claim.outcome == "blocked"
+                && claim.decision.as_deref() == Some("deeper_evidence_requested"))
+            || (claim.outcome == "carry_forward" && claim.decision.as_deref() != Some("approved"))
+    }) {
+        "needs_review"
+    } else {
+        "reviewed"
+    };
+
+    let mut findings: Vec<Value> = Vec::new();
+    for claim in &claims {
+        if claim.outcome == "reopen" {
+            findings.push(finding(
+                "TRP-VR-14",
+                &claim.claim_id,
+                &format!(
+                    "Changed claim {} is reopened and lacks a current approved decision.",
+                    claim.claim_id
+                ),
+            ));
+        }
+    }
+    for claim in &claims {
+        if claim.outcome == "carry_forward" && claim.decision.as_deref() != Some("approved") {
+            findings.push(finding(
+                "TRP-VR-14",
+                &claim.claim_id,
+                &format!(
+                    "Claim {} carries forward without an approved prior decision; silence is never approval.",
+                    claim.claim_id
+                ),
+            ));
+        }
+    }
+    for claim in &claims {
+        if claim.outcome == "blocked" {
+            findings.push(finding(
+                "TRP-VR-14",
+                &claim.claim_id,
+                &format!(
+                    "Claim {} is blocked by decision {}.",
+                    claim.claim_id,
+                    claim.decision.as_deref().unwrap_or("")
+                ),
+            ));
+        }
+    }
+
+    obj(vec![
+        ("record_kind", string("themis.review_delta.v1")),
+        ("schema_version", string("1.0")),
+        ("canonicalization_version", string("jcs-rfc8785-1")),
+        (
+            "old_report_id",
+            old_report.get("report_id").cloned().unwrap_or(Value::Null),
+        ),
+        (
+            "old_report_content_hash",
+            old_report
+                .get("report_content_hash")
+                .cloned()
+                .unwrap_or(Value::Null),
+        ),
+        (
+            "old_source_revision",
+            old_report
+                .get("source_revision")
+                .cloned()
+                .unwrap_or(Value::Null),
+        ),
+        (
+            "new_report_id",
+            new_report.get("report_id").cloned().unwrap_or(Value::Null),
+        ),
+        (
+            "new_report_content_hash",
+            new_report
+                .get("report_content_hash")
+                .cloned()
+                .unwrap_or(Value::Null),
+        ),
+        (
+            "new_source_revision",
+            new_report
+                .get("source_revision")
+                .cloned()
+                .unwrap_or(Value::Null),
+        ),
+        ("claims", Value::Array(claim_values)),
+        ("summary", summary),
+        ("state", string(state)),
+        ("findings", Value::Array(findings)),
+    ])
 }

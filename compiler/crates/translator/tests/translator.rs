@@ -8,9 +8,10 @@ use themis_tir::json::{parse_json_strict, Value};
 use themis_translator::cli;
 use themis_translator::util::{get_mut, obj, obj_mut, string, strings};
 use themis_translator::{
-    evidence_package_hash, generate_report, report_content_hash, tctl_validate_report,
-    validate_report, validate_review_comment, validate_review_decision, validate_review_transition,
-    validate_tctl_registry, write_guard, GenerateOptions, Profile, STATUSES,
+    evidence_package_hash, generate_report, report_content_hash, review_delta,
+    tctl_validate_report, validate_report, validate_review_aggregate, validate_review_comment,
+    validate_review_decision, validate_review_transition, validate_tctl_registry, write_guard,
+    GenerateOptions, Profile, STATUSES,
 };
 
 trait MutExt {
@@ -1382,4 +1383,443 @@ fn cli_generate_writes_valid_report_and_validate_is_stable() {
     assert_eq!(first.unwrap(), 0);
     assert_eq!(second.unwrap(), 0);
     let _ = fs::remove_file(&report_path);
+}
+
+// ---- aggregate review and delta ----
+
+fn all_claim_ids(report: &Value) -> Vec<String> {
+    report
+        .get("queue_items")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| {
+            item.get("claim_id")
+                .and_then(Value::as_str)
+                .unwrap()
+                .to_string()
+        })
+        .collect()
+}
+
+fn make_decision_for(
+    report: &Value,
+    review_id: &str,
+    claim_ids: &[&str],
+    decision_value: &str,
+    transition: &str,
+) -> Value {
+    let hash = report.get("report_content_hash").unwrap().clone();
+    let revision = report.get("source_revision").unwrap().clone();
+    let report_id = report.get("report_id").unwrap().clone();
+    let ids: Vec<String> = claim_ids.iter().map(|id| id.to_string()).collect();
+    let item_id = claim_ids
+        .first()
+        .map(|id| Value::String(id.to_string()))
+        .unwrap_or(Value::Null);
+    obj(vec![
+        ("canonicalization_version", string("jcs-rfc8785-1")),
+        ("claim_ids", strings(&ids)),
+        ("decided_at", timestamp("2026-12-31T20:05:00+07:00")),
+        ("decision", string(decision_value)),
+        ("prior_review_id", Value::Null),
+        ("producer_id", string("themis-translator")),
+        ("producer_version", string("0.1.0")),
+        (
+            "rationale",
+            string("The human reviewer recorded a valid review decision."),
+        ),
+        ("record_kind", string("themis.review_decision.v1")),
+        ("report_content_hash", hash.clone()),
+        ("review_id", string(review_id)),
+        ("review_schema_version", string("1.0")),
+        ("reviewed_report_hash", hash),
+        ("reviewer_id", string("reviewer_0001")),
+        ("reviewer_kind", string("human")),
+        ("reviews_considered", strings(&["rcm_0001".to_string()])),
+        ("schema_version", string("1.0")),
+        ("source_revision", revision),
+        (
+            "target",
+            obj(vec![("item_id", item_id), ("report_id", report_id)]),
+        ),
+        ("transition", string(transition)),
+    ])
+}
+
+fn set_review_state(report: &mut Value, state: &str) {
+    let review = get_mut(report, "review").unwrap();
+    set_key(review, "state", string(state));
+}
+
+fn evidence_with_changed_statement(tir: &Value, claim_id: &str) -> Value {
+    let mut package = aligned_evidence(tir);
+    let claim = get_mut(&mut package, "claims")
+        .unwrap()
+        .arr_mut()
+        .iter_mut()
+        .find(|claim| claim.get("claim_id").and_then(Value::as_str) == Some(claim_id))
+        .unwrap();
+    set_key(
+        claim,
+        "proposition",
+        string("The changed proposition used for the review delta."),
+    );
+    let hash = evidence_package_hash(&package).unwrap();
+    set_key(&mut package, "package_hash", hash);
+    package
+}
+
+fn delta_claim<'a>(delta: &'a Value, claim_id: &str) -> &'a Value {
+    delta
+        .get("claims")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|claim| claim.get("claim_id").and_then(Value::as_str) == Some(claim_id))
+        .unwrap()
+}
+
+fn changed_report_pair() -> (Value, Value, String) {
+    let tir = tir01();
+    let old_evidence = aligned_evidence(&tir);
+    let changed_claim_id = old_evidence
+        .get("claims")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .first()
+        .unwrap()
+        .get("claim_id")
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .to_string();
+    let new_evidence = evidence_with_changed_statement(&tir, &changed_claim_id);
+    let old_report = generate(&tir, "security", Some(&old_evidence), None);
+    let new_report = generate(&tir, "security", Some(&new_evidence), None);
+    (old_report, new_report, changed_claim_id)
+}
+
+#[test]
+fn write_guard_rejects_policy_directory_and_cli_generate() {
+    for path in [
+        "/tmp/themis/policy/report.json",
+        "policy/report.json",
+        "spec/policy/fixtures/decision-record.allow.json",
+    ] {
+        let error = write_guard(path).unwrap_err();
+        assert!(
+            error.contains("write restriction"),
+            "expected write restriction for {}",
+            path
+        );
+    }
+    let out_path = std::env::temp_dir().join(format!(
+        "themis-translator-policy-{}-out/policy/report.json",
+        std::process::id()
+    ));
+    let out_str = out_path.to_string_lossy().to_string();
+    let err = cli::run(&[
+        "generate".to_string(),
+        "--tir".to_string(),
+        "../../../spec/tir/fixtures/TIR-01.json".to_string(),
+        "--profile".to_string(),
+        "security".to_string(),
+        "--out".to_string(),
+        out_str,
+    ])
+    .unwrap_err();
+    assert!(err.contains("write restriction"));
+    assert!(!out_path.exists());
+}
+
+#[test]
+fn evidence_package_hash_matches_assurance_and_changes_with_semantic_field() {
+    let package = load_json("../../../spec/evidence/example-evidence-package.json");
+    let translator_hash = evidence_package_hash(&package).unwrap();
+    let bytes = canonical_json(&package).unwrap();
+    let assurance_package = themis_assurance::parse_json_strict(&bytes).unwrap();
+    let assurance_digest = themis_assurance::package_hash_digest(&assurance_package).unwrap();
+    assert_eq!(
+        translator_hash.get("digest").and_then(Value::as_str),
+        Some(assurance_digest.as_str())
+    );
+
+    let mut modified = package.clone();
+    set_key(&mut modified, "semantic_extension", string("changed"));
+    let modified_translator_hash = evidence_package_hash(&modified).unwrap();
+    let modified_bytes = canonical_json(&modified).unwrap();
+    let modified_assurance_package = themis_assurance::parse_json_strict(&modified_bytes).unwrap();
+    let modified_assurance_digest =
+        themis_assurance::package_hash_digest(&modified_assurance_package).unwrap();
+    assert_eq!(
+        modified_translator_hash
+            .get("digest")
+            .and_then(Value::as_str),
+        Some(modified_assurance_digest.as_str())
+    );
+    assert_ne!(
+        translator_hash.get("digest").and_then(Value::as_str),
+        modified_translator_hash
+            .get("digest")
+            .and_then(Value::as_str)
+    );
+}
+
+#[test]
+fn review_aggregate_partial_coverage_declared_reviewed_is_not_reviewed() {
+    let mut report = generate_aligned("security");
+    set_review_state(&mut report, "reviewed");
+    let ids = all_claim_ids(&report);
+    assert!(ids.len() > 1);
+    let comment = make_comment(&report, "rcm_0001", "human");
+    let decision = make_decision_for(&report, "rev_0001", &[&ids[0]], "approved", "approve");
+    let aggregate = validate_review_aggregate(&report, &[decision], &[comment]);
+    assert_ne!(
+        aggregate.get("state").and_then(Value::as_str),
+        Some("reviewed")
+    );
+    assert_eq!(
+        aggregate.get("state").and_then(Value::as_str),
+        Some("needs_review")
+    );
+    assert_eq!(
+        aggregate
+            .get("missing_claim_ids")
+            .and_then(Value::as_array)
+            .unwrap()
+            .len(),
+        ids.len() - 1
+    );
+    assert!(has_rule(aggregate.get("findings").unwrap(), "TRP-VR-14"));
+}
+
+#[test]
+fn review_aggregate_all_material_claims_approved_is_reviewed() {
+    let mut report = generate_aligned("security");
+    set_review_state(&mut report, "reviewed");
+    let ids = all_claim_ids(&report);
+    let id_refs: Vec<&str> = ids.iter().map(|id| id.as_str()).collect();
+    let comment = make_comment(&report, "rcm_0001", "human");
+    let decision = make_decision_for(&report, "rev_0001", &id_refs, "approved", "approve");
+    let aggregate = validate_review_aggregate(&report, &[decision], &[comment]);
+    assert_eq!(
+        aggregate.get("state").and_then(Value::as_str),
+        Some("reviewed")
+    );
+    assert_eq!(
+        aggregate
+            .get("approved_claim_ids")
+            .and_then(Value::as_array)
+            .unwrap()
+            .len(),
+        ids.len()
+    );
+    assert!(aggregate
+        .get("findings")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn review_aggregate_rejected_decision_is_rejected() {
+    let mut report = generate_aligned("security");
+    set_review_state(&mut report, "reviewed");
+    let ids = all_claim_ids(&report);
+    let comment = make_comment(&report, "rcm_0001", "human");
+    let decision = make_decision_for(&report, "rev_0001", &[&ids[0]], "rejected", "reject");
+    let aggregate = validate_review_aggregate(&report, &[decision], &[comment]);
+    assert_eq!(
+        aggregate.get("state").and_then(Value::as_str),
+        Some("rejected")
+    );
+    assert!(has_rule(aggregate.get("findings").unwrap(), "TRP-VR-14"));
+}
+
+#[test]
+fn review_aggregate_changes_requested_decision_is_draft() {
+    let mut report = generate_aligned("security");
+    set_review_state(&mut report, "reviewed");
+    let ids = all_claim_ids(&report);
+    let id_refs: Vec<&str> = ids.iter().map(|id| id.as_str()).collect();
+    let comment = make_comment(&report, "rcm_0001", "human");
+    let decision = make_decision_for(
+        &report,
+        "rev_0001",
+        &id_refs,
+        "changes_requested",
+        "request_changes",
+    );
+    let aggregate = validate_review_aggregate(&report, &[decision], &[comment]);
+    assert_eq!(
+        aggregate.get("state").and_then(Value::as_str),
+        Some("draft")
+    );
+    assert!(has_rule(aggregate.get("findings").unwrap(), "TRP-VR-14"));
+}
+
+#[test]
+fn review_aggregate_no_decisions_with_agent_comment_is_needs_review() {
+    let mut report = generate_aligned("security");
+    set_review_state(&mut report, "reviewed");
+    let agent_comment = make_comment(&report, "rcm_0001", "agent");
+    let aggregate = validate_review_aggregate(&report, &[], &[agent_comment]);
+    assert_eq!(
+        aggregate.get("state").and_then(Value::as_str),
+        Some("needs_review")
+    );
+    assert!(has_rule(aggregate.get("findings").unwrap(), "TRP-VR-14"));
+}
+
+#[test]
+fn review_delta_changed_claim_approved_and_unchanged_carry_forward() {
+    let (old_report, new_report, changed_claim_id) = changed_report_pair();
+    let old_ids = all_claim_ids(&old_report);
+    let old_refs: Vec<&str> = old_ids.iter().map(|id| id.as_str()).collect();
+    let prior = make_decision_for(
+        &old_report,
+        "rev_prior_0001",
+        &old_refs,
+        "approved",
+        "approve",
+    );
+    let current = make_decision_for(
+        &new_report,
+        "rev_new_0001",
+        &[&changed_claim_id],
+        "approved",
+        "approve",
+    );
+    let delta = review_delta(&old_report, &new_report, &[prior, current]);
+    let changed = delta_claim(&delta, &changed_claim_id);
+    assert_eq!(
+        changed.get("outcome").and_then(Value::as_str),
+        Some("approved")
+    );
+    assert_eq!(
+        changed.get("current_review_id").and_then(Value::as_str),
+        Some("rev_new_0001")
+    );
+    assert_eq!(
+        changed.get("decision").and_then(Value::as_str),
+        Some("approved")
+    );
+    assert!(changed
+        .get("changed_fields")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .any(|field| field.as_str() == Some("statement")));
+    let unchanged_id = old_ids.iter().find(|id| *id != &changed_claim_id).unwrap();
+    let unchanged = delta_claim(&delta, unchanged_id);
+    assert_eq!(
+        unchanged.get("outcome").and_then(Value::as_str),
+        Some("carry_forward")
+    );
+    assert_eq!(
+        unchanged.get("prior_review_id").and_then(Value::as_str),
+        Some("rev_prior_0001")
+    );
+    assert_eq!(delta.get("state").and_then(Value::as_str), Some("reviewed"));
+    assert!(delta
+        .get("findings")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn review_delta_changed_claim_without_new_decision_is_reopened() {
+    let (old_report, new_report, changed_claim_id) = changed_report_pair();
+    let old_ids = all_claim_ids(&old_report);
+    let old_refs: Vec<&str> = old_ids.iter().map(|id| id.as_str()).collect();
+    let prior = make_decision_for(
+        &old_report,
+        "rev_prior_0001",
+        &old_refs,
+        "approved",
+        "approve",
+    );
+    let delta = review_delta(&old_report, &new_report, &[prior]);
+    let changed = delta_claim(&delta, &changed_claim_id);
+    assert_eq!(
+        changed.get("outcome").and_then(Value::as_str),
+        Some("reopen")
+    );
+    assert!(matches!(
+        changed.get("current_review_id"),
+        Some(Value::Null)
+    ));
+    assert!(matches!(changed.get("decision"), Some(Value::Null)));
+    assert_ne!(delta.get("state").and_then(Value::as_str), Some("reviewed"));
+    assert_eq!(
+        delta.get("state").and_then(Value::as_str),
+        Some("needs_review")
+    );
+    assert!(has_rule(delta.get("findings").unwrap(), "TRP-VR-14"));
+    let unchanged_id = old_ids.iter().find(|id| *id != &changed_claim_id).unwrap();
+    let unchanged = delta_claim(&delta, unchanged_id);
+    assert_eq!(
+        unchanged.get("outcome").and_then(Value::as_str),
+        Some("carry_forward")
+    );
+    assert_eq!(
+        unchanged.get("prior_review_id").and_then(Value::as_str),
+        Some("rev_prior_0001")
+    );
+}
+
+#[test]
+fn review_delta_unchanged_report_carries_forward_approved_decisions() {
+    let report = generate_aligned("security");
+    let ids = all_claim_ids(&report);
+    let refs: Vec<&str> = ids.iter().map(|id| id.as_str()).collect();
+    let prior = make_decision_for(&report, "rev_prior_0001", &refs, "approved", "approve");
+    let delta = review_delta(&report, &report, &[prior]);
+    for claim_id in &ids {
+        let claim = delta_claim(&delta, claim_id);
+        assert_eq!(
+            claim.get("outcome").and_then(Value::as_str),
+            Some("carry_forward")
+        );
+        assert_eq!(
+            claim.get("prior_review_id").and_then(Value::as_str),
+            Some("rev_prior_0001")
+        );
+        assert_eq!(
+            claim.get("decision").and_then(Value::as_str),
+            Some("approved")
+        );
+    }
+    assert_eq!(delta.get("state").and_then(Value::as_str), Some("reviewed"));
+    assert!(delta
+        .get("findings")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn review_delta_without_decisions_agent_comment_is_not_approval() {
+    let (old_report, new_report, changed_claim_id) = changed_report_pair();
+    let agent_comment = make_comment(&old_report, "rcm_0001", "agent");
+    assert!(validate_review_comment(&agent_comment).is_empty());
+    let delta = review_delta(&old_report, &new_report, &[]);
+    let changed = delta_claim(&delta, &changed_claim_id);
+    assert_eq!(
+        changed.get("outcome").and_then(Value::as_str),
+        Some("reopen")
+    );
+    assert_eq!(
+        delta.get("state").and_then(Value::as_str),
+        Some("needs_review")
+    );
+    assert!(has_rule(delta.get("findings").unwrap(), "TRP-VR-14"));
 }
