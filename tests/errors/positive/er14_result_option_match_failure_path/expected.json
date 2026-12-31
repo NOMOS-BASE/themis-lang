@@ -5,6 +5,9 @@
   "ok": true,
   "tir": {
     "failure_path_count": 2,
-    "no_runtime_checks": true
+    "mandatory_runtime_checks": {
+      "overflow": 0,
+      "resource_quota": 2
+    }
   }
 }

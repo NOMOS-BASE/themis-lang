@@ -8,7 +8,10 @@
       "rel_Text_Int"
     ],
     "failure_path_count": 0,
-    "no_runtime_checks": true,
+    "mandatory_runtime_checks": {
+      "overflow": 0,
+      "resource_quota": 2
+    },
     "propagate_relation_ids": [
       "rel_Text_Int"
     ]

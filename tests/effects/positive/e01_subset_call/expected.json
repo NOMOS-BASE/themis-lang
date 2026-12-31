@@ -25,7 +25,10 @@
         "clock"
       ]
     },
-    "no_runtime_checks": true,
+    "mandatory_runtime_checks": {
+      "overflow": 0,
+      "resource_quota": 2
+    },
     "region_coverage_incomplete": true
   }
 }

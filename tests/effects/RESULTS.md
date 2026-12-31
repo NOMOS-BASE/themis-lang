@@ -68,8 +68,12 @@ lowered document was validated by `tir-check --document`.
   `incomplete` markers: all three markers on a `low_level` function, `effects`
   and `capabilities` on a `dispatch` function, and `absent` on a plain
   function in the same document.
-- No lowered fixture produced a `runtime_checks` entry, which is expected:
-  static effect and capability checks are not runtime checks.
+- Lowered fixtures carry the DB-0.1 mandatory runtime checks introduced by
+  7c3a0a7: one `resource_quota` call-depth check per non-low_level function and
+  one `overflow` check per i64 add/sub/mul binop (`e09` carries 1 overflow + 2
+  resource_quota; the other lowered positives carry only the per-function depth
+  checks), asserted by `mandatory_runtime_checks` in each positive
+  expected.json.
 
 ## Gap witness status after TIR 0.0.7
 

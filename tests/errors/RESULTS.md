@@ -10,6 +10,11 @@
   canonical form `0.0.7` from `spec/tir/themis-tir-schema.md`.
 - Decision records read: DR-LDS-O07, O08, O09, DR-ASR-D16.
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
+- Re-run on HEAD 94f0bbb (includes C9a 7c3a0a7): golden expected.json now
+  asserts the DB-0.1 mandatory runtime_checks (resource_quota call-depth check
+  per non-low_level function, overflow check per i64 add/sub/mul binop) via
+  mandatory_runtime_checks instead of no_runtime_checks; counts unchanged
+  (37/37).
 
 ## Replay
 

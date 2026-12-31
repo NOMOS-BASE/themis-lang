@@ -41,7 +41,11 @@ Optional keys used by the runner:
   versions from `spec/tir/themis-tir-schema.md`, and applies `tir`
   assertions.
 - `tir`: assertions on TIR module fields (`function_coverage`,
-  `region_coverage_incomplete`, `function_effects`, `no_runtime_checks`,
+  `region_coverage_incomplete`, `function_effects`,
+  `mandatory_runtime_checks` (expected counts of the DB-0.1 mandatory runtime
+  checks: overflow per i64 add/sub/mul binop and resource_quota call-depth
+  check per non-low_level function, plus mandatory/trap shape and
+  program_point linkage),
   `cancel_path_ids`, `module_low_level`, `scope_regions`, `task_parents`,
   `scope_exit`, and the other keys implemented in
   `run_ownership_suite.py`). `scope_exit` checks the exit block selected by

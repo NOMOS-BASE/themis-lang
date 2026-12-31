@@ -216,10 +216,141 @@ def check_tir(doc: dict, expected: dict, failures: list[str], label: str) -> Non
         if got != expected["module_termination"]:
             failures.append("tir termination expected %r, got %r" % (expected["module_termination"], got))
 
-    if expected.get("no_runtime_checks"):
-        checks = module.get("runtime_checks")
-        if checks not in (None, []):
-            failures.append("tir expected no runtime_checks, got %d" % len(checks))
+    if "mandatory_runtime_checks" in expected:
+        want_checks = expected["mandatory_runtime_checks"]
+        raw_checks = module.get("runtime_checks") or []
+        by_kind = {"overflow": [], "resource_quota": []}
+        for check in raw_checks:
+            kind = check.get("check_kind")
+            if kind not in by_kind:
+                failures.append(
+                    "tir runtime_check kind %r is not a DB-0.1 mandatory check" % kind
+                )
+                continue
+            by_kind[kind].append(check)
+            cid = check.get("check_id")
+            if check.get("mandatory") is not True:
+                failures.append(
+                    "tir runtime_check %s mandatory expected true, got %r"
+                    % (cid, check.get("mandatory"))
+                )
+            if check.get("failure_behavior") != "trap":
+                failures.append(
+                    "tir runtime_check %s failure_behavior expected 'trap', got %r"
+                    % (cid, check.get("failure_behavior"))
+                )
+            if check.get("policy_selected") is not False:
+                failures.append(
+                    "tir runtime_check %s policy_selected expected false, got %r"
+                    % (cid, check.get("policy_selected"))
+                )
+            if check.get("removable_under") is not None:
+                failures.append(
+                    "tir runtime_check %s removable_under expected null, got %r"
+                    % (cid, check.get("removable_under"))
+                )
+        for kind in ("overflow", "resource_quota"):
+            want_count = want_checks.get(kind, 0)
+            got_count = len(by_kind[kind])
+            if got_count != want_count:
+                failures.append(
+                    "tir mandatory runtime_checks.%s expected %d, got %d"
+                    % (kind, want_count, got_count)
+                )
+        if len(raw_checks) != len(by_kind["overflow"]) + len(by_kind["resource_quota"]):
+            failures.append(
+                "tir unexpected runtime_checks beyond mandatory overflow/resource_quota: got %d"
+                % len(raw_checks)
+            )
+        fn_by_id = {fn.get("id"): fn for fn in module.get("functions", [])}
+        quota_by_fn = {}
+        for check in by_kind["resource_quota"]:
+            point = check.get("program_point", {})
+            fid = point.get("function")
+            fn = fn_by_id.get(fid)
+            cid = check.get("check_id")
+            if fn is None:
+                failures.append(
+                    "tir resource_quota check %s names unknown function %r" % (cid, fid)
+                )
+                continue
+            if fid in quota_by_fn:
+                failures.append(
+                    "tir function %s has duplicate resource_quota depth check" % fid
+                )
+            quota_by_fn[fid] = check
+            blocks = [
+                b.get("id") for r in fn.get("regions", []) for b in r.get("blocks", [])
+            ]
+            entry_block = blocks[0] if blocks else None
+            if point.get("block") != entry_block:
+                failures.append(
+                    "tir resource_quota check %s expected entry block %r, got %r"
+                    % (cid, entry_block, point.get("block"))
+                )
+            if "instruction" in point:
+                failures.append(
+                    "tir resource_quota check %s unexpected program_point.instruction %r"
+                    % (cid, point.get("instruction"))
+                )
+            if cid not in (fn.get("runtime_check_ids") or []):
+                failures.append(
+                    "tir resource_quota check %s missing from function %s runtime_check_ids"
+                    % (cid, fid)
+                )
+        for fn in module.get("functions", []):
+            fid = fn.get("id")
+            if fn.get("low_level"):
+                if fid in quota_by_fn:
+                    failures.append(
+                        "tir low_level function %s must not carry a resource_quota depth check"
+                        % fid
+                    )
+                continue
+            if fid not in quota_by_fn:
+                failures.append(
+                    "tir function %s missing the resource_quota depth check" % fid
+                )
+        binop_sites = {}
+        for fn in module.get("functions", []):
+            for region in fn.get("regions", []):
+                for block in region.get("blocks", []):
+                    for instr in block.get("instructions", []):
+                        if (
+                            instr.get("kind") == "binop"
+                            and instr.get("op") in ("add", "sub", "mul")
+                            and instr.get("type") == {"kind": "i64"}
+                        ):
+                            binop_sites[
+                                (fn.get("id"), block.get("id"), instr.get("id"))
+                            ] = instr
+        seen_sites = set()
+        for check in by_kind["overflow"]:
+            point = check.get("program_point", {})
+            site = (point.get("function"), point.get("block"), point.get("instruction"))
+            cid = check.get("check_id")
+            if site not in binop_sites:
+                failures.append(
+                    "tir overflow check %s does not point at an i64 add/sub/mul binop instruction: %r"
+                    % (cid, list(site))
+                )
+                continue
+            if site in seen_sites:
+                failures.append(
+                    "tir duplicate overflow check for binop %r" % (list(site),)
+                )
+            seen_sites.add(site)
+            fn = fn_by_id.get(site[0], {})
+            if cid not in (fn.get("runtime_check_ids") or []):
+                failures.append(
+                    "tir overflow check %s missing from function %s runtime_check_ids"
+                    % (cid, site[0])
+                )
+        if len(seen_sites) != len(binop_sites):
+            missing = sorted(set(binop_sites) - seen_sites)
+            failures.append(
+                "tir i64 add/sub/mul binops missing overflow check: %r" % (missing,)
+            )
 
     checks = {c.get("check_id"): c for c in module.get("runtime_checks", [])}
     if "panic_sites" in expected:

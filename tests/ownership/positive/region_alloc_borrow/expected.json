@@ -4,7 +4,10 @@
   "note": "WP-07 gap closed in TIR 0.0.7: borrow of the region block handle rr lowers and validates",
   "ok": true,
   "tir": {
-    "no_runtime_checks": true,
+    "mandatory_runtime_checks": {
+      "overflow": 0,
+      "resource_quota": 1
+    },
     "region_coverage_incomplete": true
   }
 }

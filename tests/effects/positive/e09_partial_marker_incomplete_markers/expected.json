@@ -19,7 +19,10 @@
         "effects": "absent"
       }
     },
-    "module_low_level": true,
-    "no_runtime_checks": true
+    "mandatory_runtime_checks": {
+      "overflow": 1,
+      "resource_quota": 2
+    },
+    "module_low_level": true
   }
 }

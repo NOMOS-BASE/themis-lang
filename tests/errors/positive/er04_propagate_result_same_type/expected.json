@@ -7,7 +7,10 @@
       "rel_Text_Text"
     ],
     "failure_path_count": 0,
-    "no_runtime_checks": true,
+    "mandatory_runtime_checks": {
+      "overflow": 0,
+      "resource_quota": 2
+    },
     "note": "D-16 category 2: TIR 0.0.7 propagate carries conversion_relation_id and path_id; failure_path is required only on err/none switch arms (see er14)",
     "propagate_relation_ids": [
       "rel_Text_Text"

@@ -12,6 +12,11 @@
   canonical form versions read from `spec/tir/themis-tir-schema.md` (`0.0.7`
   at this run).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
+- Re-run on HEAD 94f0bbb (includes C9a 7c3a0a7): golden expected.json now
+  asserts the DB-0.1 mandatory runtime_checks (resource_quota call-depth check
+  per non-low_level function, overflow check per i64 add/sub/mul binop) via
+  mandatory_runtime_checks instead of no_runtime_checks; counts unchanged
+  (60/60, 37/37).
 - Re-run for F19 on HEAD `1691dbf` (F18: joins before exit path, verifier
   scope checks on `seconds` timeout, nested scopes with derived cancel
   tokens); no earlier expected file changed.
