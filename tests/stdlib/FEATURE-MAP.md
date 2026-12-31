@@ -1,0 +1,117 @@
+# tests/stdlib -- feature, conformance-ID and module map (THEMIS-STDLIB-001)
+
+Map of every conformance ID and every module ID of the standard-library
+companion artifact `spec/stdlib/themis-stdlib.md` to the cluster modules, the
+fixture kinds the artifact requires, the fixture rows and the status.
+
+This file is maintained by the standard-library module cards: a module card
+adds its fixture paths to the `Fixtures` column and replaces the `Status` value
+`not yet implemented` with `implemented` in the rows it covers. Keep the
+conformance-ID rows in the artifact order (sections 2.5 to 14.5) and keep the
+module-ID rows in artifact order.
+
+`run_stdlib_suite.py` parses the artifact at run time and checks that the set of
+conformance IDs and the set of module IDs in this file equal the sets parsed
+from the artifact. A conformance ID is counted as missing while its `Status` is
+`not yet implemented` or its `Fixtures` cell is `none`.
+
+`Fixture kinds required` uses the table-layout vocabulary `positive`,
+`negative`, `capability`, `refusal`, `reloadable`. The expected fixture prefix
+of the artifact maps as follows: `positive:` to `positive`; `negative:` to
+`negative`; `capability:` to `capability`; `capability refusal:` to `refusal`;
+`network API MUST:` to `positive` and `negative`; `reloadable:` to
+`reloadable`; `requirement coverage:` to `positive`.
+
+## Conformance-ID map
+
+| Conformance ID | Cluster | Module(s) | Fixture kinds required | Status | Fixtures |
+|---|---|---|---|---|---|
+| `STD-COR-01` | Core and collections | `std.core.types`, `std.core.collections` | positive | not yet implemented | none |
+| `STD-COR-02` | Core and collections | `std.core.types`, `std.core.collections` | positive | not yet implemented | none |
+| `STD-COR-03` | Core and collections | `std.core.types`, `std.core.collections` | negative | not yet implemented | none |
+| `STD-COR-04` | Core and collections | `std.core.types`, `std.core.collections` | reloadable | not yet implemented | none |
+| `STD-MEM-01` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | positive | not yet implemented | none |
+| `STD-MEM-02` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | positive | not yet implemented | none |
+| `STD-MEM-03` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | negative | not yet implemented | none |
+| `STD-MEM-04` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | reloadable | not yet implemented | none |
+| `STD-SYN-01` | Sync and task | `std.sync.atomic`, `std.sync.task` | positive | not yet implemented | none |
+| `STD-SYN-02` | Sync and task | `std.sync.atomic`, `std.sync.task` | positive | not yet implemented | none |
+| `STD-SYN-03` | Sync and task | `std.sync.atomic`, `std.sync.task` | negative | not yet implemented | none |
+| `STD-SYN-04` | Sync and task | `std.sync.atomic`, `std.sync.task` | reloadable | not yet implemented | none |
+| `STD-TIM-01` | Time | `std.time.clock` | positive | not yet implemented | none |
+| `STD-TIM-02` | Time | `std.time.clock` | negative | not yet implemented | none |
+| `STD-TIM-03` | Time | `std.time.clock` | reloadable | not yet implemented | none |
+| `STD-LOG-01` | Logging and tracing | `std.log.trace` | positive | not yet implemented | none |
+| `STD-LOG-02` | Logging and tracing | `std.log.trace` | negative | not yet implemented | none |
+| `STD-LOG-03` | Logging and tracing | `std.log.trace` | reloadable | not yet implemented | none |
+| `STD-TST-01` | Test and introspection | `std.test.introspect` | positive | not yet implemented | none |
+| `STD-TST-02` | Test and introspection | `std.test.introspect` | negative | not yet implemented | none |
+| `STD-TST-03` | Test and introspection | `std.test.introspect` | reloadable | not yet implemented | none |
+| `STD-FS-01` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | positive | not yet implemented | none |
+| `STD-FS-02` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | negative | not yet implemented | none |
+| `STD-FS-03` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | capability | not yet implemented | none |
+| `STD-FS-04` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | reloadable | not yet implemented | none |
+| `STD-OS-01` | Process and OS | `std.os.process`, `std.os.system` | positive | not yet implemented | none |
+| `STD-OS-02` | Process and OS | `std.os.process`, `std.os.system` | negative | not yet implemented | none |
+| `STD-OS-03` | Process and OS | `std.os.process`, `std.os.system` | capability | not yet implemented | none |
+| `STD-OS-04` | Process and OS | `std.os.process`, `std.os.system` | reloadable | not yet implemented | none |
+| `STD-CRY-01` | Crypto | `std.crypto.digest`, `std.crypto.random` | positive | not yet implemented | none |
+| `STD-CRY-02` | Crypto | `std.crypto.digest`, `std.crypto.random` | negative | not yet implemented | none |
+| `STD-CRY-03` | Crypto | `std.crypto.digest`, `std.crypto.random` | reloadable | not yet implemented | none |
+| `STD-NET-01` | Network transport | `std.net.socket`, `std.net.tls`, `std.net.dns` | positive | not yet implemented | none |
+| `STD-NET-02` | Network transport | `std.net.socket`, `std.net.tls`, `std.net.dns` | negative | not yet implemented | none |
+| `STD-NET-03` | Network transport | `std.net.socket`, `std.net.tls`, `std.net.dns` | capability | not yet implemented | none |
+| `STD-NET-04` | Network transport | `std.net.socket`, `std.net.tls`, `std.net.dns` | positive, negative | not yet implemented | none |
+| `STD-NET-05` | Network transport | `std.net.socket`, `std.net.tls`, `std.net.dns` | reloadable | not yet implemented | none |
+| `STD-PRO-01` | Network protocols | `std.proto.http`, `std.proto.websocket`, `std.proto.codec` | positive | not yet implemented | none |
+| `STD-PRO-02` | Network protocols | `std.proto.http`, `std.proto.websocket`, `std.proto.codec` | negative | not yet implemented | none |
+| `STD-PRO-03` | Network protocols | `std.proto.http`, `std.proto.websocket`, `std.proto.codec` | capability | not yet implemented | none |
+| `STD-PRO-04` | Network protocols | `std.proto.http`, `std.proto.websocket`, `std.proto.codec` | positive, negative | not yet implemented | none |
+| `STD-PRO-05` | Network protocols | `std.proto.http`, `std.proto.websocket`, `std.proto.codec` | reloadable | not yet implemented | none |
+| `STD-HTT-01` | HTTP framework | `std.http.router`, `std.http.middleware`, `std.http.server` | positive | not yet implemented | none |
+| `STD-HTT-02` | HTTP framework | `std.http.router`, `std.http.middleware`, `std.http.server` | negative | not yet implemented | none |
+| `STD-HTT-03` | HTTP framework | `std.http.router`, `std.http.middleware`, `std.http.server` | capability | not yet implemented | none |
+| `STD-HTT-04` | HTTP framework | `std.http.router`, `std.http.middleware`, `std.http.server` | positive, negative | not yet implemented | none |
+| `STD-HTT-05` | HTTP framework | `std.http.router`, `std.http.middleware`, `std.http.server` | reloadable | not yet implemented | none |
+| `STD-AGT-01` | Agent SDK | `std.agent.tool`, `std.agent.policy` | positive | not yet implemented | none |
+| `STD-AGT-02` | Agent SDK | `std.agent.tool`, `std.agent.policy` | negative | not yet implemented | none |
+| `STD-AGT-03` | Agent SDK | `std.agent.tool`, `std.agent.policy` | capability | not yet implemented | none |
+| `STD-AGT-04` | Agent SDK | `std.agent.tool`, `std.agent.policy` | refusal | not yet implemented | none |
+| `STD-AGT-05` | Agent SDK | `std.agent.tool`, `std.agent.policy` | reloadable | not yet implemented | none |
+| `STD-AGT-06` | Agent SDK | `std.agent.tool`, `std.agent.policy` | positive | not yet implemented | none |
+
+## Module map
+
+Every module requires `positive`, `negative` and `reloadable`. A module that
+declares a capability requirement also requires a `capability` fixture; a module
+named by a capability refusal conformance row also requires a `refusal` fixture.
+
+| Module ID | Cluster | Capabilities required | Required fixture kinds | Status |
+|---|---|---|---|---|
+| `std.core.types` | Core and collections | none | positive, negative, reloadable | not yet implemented |
+| `std.core.collections` | Core and collections | none | positive, negative, reloadable | not yet implemented |
+| `std.mem.allocator` | Memory and allocators | none | positive, negative, reloadable | not yet implemented |
+| `std.mem.region` | Memory and allocators | none | positive, negative, reloadable | not yet implemented |
+| `std.sync.atomic` | Sync and task | none | positive, negative, reloadable | not yet implemented |
+| `std.sync.task` | Sync and task | none | positive, negative, reloadable | not yet implemented |
+| `std.time.clock` | Time | none | positive, negative, reloadable | not yet implemented |
+| `std.log.trace` | Logging and tracing | none | positive, negative, reloadable | not yet implemented |
+| `std.test.introspect` | Test and introspection | none | positive, negative, reloadable | not yet implemented |
+| `std.fs.path` | Filesystem | none | positive, negative, reloadable | not yet implemented |
+| `std.fs.file` | Filesystem | `filesystem` capability (class `filesystem`; `read` and `write` rights) | positive, negative, reloadable, capability | not yet implemented |
+| `std.fs.dir` | Filesystem | `filesystem` capability (class `filesystem`; `read` and `write` rights) | positive, negative, reloadable, capability | not yet implemented |
+| `std.os.process` | Process and OS | `process_control` root grant (class `process_control`, non-attenuable, with audit marker) | positive, negative, reloadable, capability | not yet implemented |
+| `std.os.system` | Process and OS | none | positive, negative, reloadable | not yet implemented |
+| `std.crypto.digest` | Crypto | none | positive, negative, reloadable | not yet implemented |
+| `std.crypto.random` | Crypto | none in V1 (explicit entropy source parameter; effect `random`) | positive, negative, reloadable | not yet implemented |
+| `std.net.socket` | Network transport | `network` capability (class `network`; `call`, `read` and `write` rights) | positive, negative, reloadable, capability | not yet implemented |
+| `std.net.tls` | Network transport | `network` capability (class `network`; `call`, `read` and `write` rights); effect `random` with an explicit entropy source | positive, negative, reloadable, capability | not yet implemented |
+| `std.net.dns` | Network transport | `network` capability (class `network`; `call` and `read` rights) | positive, negative, reloadable, capability | not yet implemented |
+| `std.proto.http` | Network protocols | `network` capability (class `network`; `call`, `read` and `write` rights) | positive, negative, reloadable, capability | not yet implemented |
+| `std.proto.websocket` | Network protocols | `network` capability (class `network`; `call`, `read` and `write` rights) | positive, negative, reloadable, capability | not yet implemented |
+| `std.proto.codec` | Network protocols | none | positive, negative, reloadable | not yet implemented |
+| `std.http.router` | HTTP framework | none | positive, negative, reloadable | not yet implemented |
+| `std.http.middleware` | HTTP framework | none | positive, negative, reloadable | not yet implemented |
+| `std.http.server` | HTTP framework | `network` capability (class `network`; `call`, `read` and `write` rights) | positive, negative, reloadable, capability | not yet implemented |
+| `std.agent.tool` | Agent SDK | none of its own; each tool declares its own capability policy evaluated at dispatch (sections 14.2, 14.4) | positive, negative, reloadable, refusal | not yet implemented |
+| `std.agent.policy` | Agent SDK | none | positive, negative, reloadable | not yet implemented |
