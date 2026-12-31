@@ -1,0 +1,112 @@
+module mem_region id "std.mem.region" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.mem.region (THEMIS-STDLIB-001 section 3.1).
+  // Purpose: region and arena handles with generation-scoped lifetime; region
+  // allocation of aligned blocks and wholesale release. No OS capability is
+  // required (section 3.4); the backing store is the caller-supplied allocator
+  // handle and the host runtime arena, never an ambient source.
+  //
+  // Design choices of this module:
+  // - A region or arena handle is an explicit non-zero Int handle returned by
+  //   `arena_create` (ABI 3.4 `_themis_rt_arena_create (scope:i64,size_hint:i64)
+  //   -> i64`). Handle 0 is the non-live handle (never created or already
+  //   released). `scope` 1 is a lexical region block and `scope` 2 is a module
+  //   generation, per DR-ARCH-D30; the parameter is named `scope_kind` because
+  //   `scope` is a reserved grammar keyword. Reopening: introduce a distinct
+  //   region handle type when TIR can pass one to a host call argument.
+  // - Lifetime and release: the reachability registry of DR-ARCH-D13 is the
+  //   only release gate. This module introduces no runtime ownership, reference
+  //   counting or tracing garbage collector (L-10), carries no reference-count
+  //   operation and defines no per-block release that bypasses the registry.
+  //   `arena_destroy` is the wholesale release path and calls only the bound
+  //   host symbol `_themis_rt_arena_destroy`, which applies the release gate;
+  //   the module never releases a block while it is still reachable.
+  // - Region capacity: the declared region or arena limit is passed explicitly
+  //   to `arena_allocate` as `capacity`, because the module holds no mutable
+  //   state across calls and ABI 3.4 `_themis_rt_arena_create` returns only the
+  //   handle (it ignores `size_hint` and enforces no limit). A request with
+  //   `size > capacity` or `capacity <= 0` returns err("STD-E-MEM-04") without
+  //   calling the host. Reopening: carry the declared limit on the handle when
+  //   the language provides a stateful region handle.
+  // - Error codes (section 3.3): an unsupported alignment (not a power of two in
+  //   1..=8) returns err("STD-E-MEM-02") without calling the host; a non-positive
+  //   size returns err("STD-E-MEM-01"); handle 0 returns err("STD-E-MEM-03"); a
+  //   capacity overrun returns err("STD-E-MEM-04"); `arena_create` with an
+  //   invalid scope or a host 0 result returns err("STD-E-MEM-01").
+  // - Use after release: `arena_allocate` on a released handle calls the host
+  //   with that handle; ABI 3.4 `_themis_rt_alloc` returns 0 for an unknown or
+  //   destroyed arena handle (and also on allocation failure), so a host 0
+  //   result for arena allocation is reported as err("STD-E-MEM-03") because
+  //   handle liveness is the dominant cause for an arena handle. Reopening:
+  //   report STD-E-MEM-01 separately when ABI 3.4 distinguishes a dead handle
+  //   from allocator exhaustion.
+  // - Two private intrinsics bind `_themis_rt_arena_create` /
+  //   `_themis_rt_arena_destroy` and a third binds `_themis_rt_alloc` (asan
+  //   arena-handle allocation) through std/host-bindings.json (module_id
+  //   std.mem.region, functions rt_arena_create_raw, rt_arena_destroy_raw and
+  //   rt_alloc_raw). Their source bodies are type-checked and never executed:
+  //   the binder rewrites every intra-module call site to the host call.
+  //   Reopening: skip intrinsic bodies when stdlib sources distinguish
+  //   intrinsics from ordinary functions.
+  // - Effects: arena_create, arena_allocate and arena_destroy declare the
+  //   closed memory effect `memory_mutate`; the pure helpers declare none.
+  // - Gaps deliberately left (recorded, not claimed): writing and reading a
+  //   scalar through the returned block address has no source construct in
+  //   grammar v1 (no pointer dereference, no address-to-Bytes read). The
+  //   positive fixture asserts non-zero distinct handles, non-zero aligned and
+  //   distinct blocks, handle alignment and the destroy result instead of a
+  //   value round-trip. Not a spec MUST. Reopening: add the write/read
+  //   assertion when a low-level host-address load/store construct exists.
+
+  // Bound intrinsics: host symbols _themis_rt_arena_create / _themis_rt_arena_destroy
+  // and _themis_rt_alloc for arena-handle allocation (ABI 3.4).
+  fn rt_arena_create_raw (scope_kind: Int, size_hint: Int) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_arena_destroy_raw (handle: Int) -> Unit effects memory_mutate do
+    ret unit
+  end
+  fn rt_alloc_raw (handle: Int, size: Int, align: Int) -> Int effects memory_mutate do
+    ret 0
+  end
+
+  // True when a region scope kind is valid: 1 lexical region, 2 generation.
+  export version 1 fn scope_valid (scope_kind: Int) -> Bool effects none do
+    ret (scope_kind eq 1) or (scope_kind eq 2)
+  end
+
+  // True exactly for the ABI 3.4 alignment contract: power of two, <= 8.
+  export version 1 fn alignment_valid (align: Int) -> Bool effects none do
+    ret (align eq 1) or (align eq 2) or (align eq 4) or (align eq 8)
+  end
+
+  // True when an allocated block address satisfies the requested alignment.
+  export version 1 fn block_aligned (ptr: Int, align: Int) -> Bool effects none do
+    ret if alignment_valid(align) then (ptr rem align) eq 0 else false
+  end
+
+  // Create a region (scope_kind 1) or generation (scope_kind 2) arena handle.
+  export version 1 fn arena_create (scope_kind: Int, size_hint: Int) -> Result <Int, Text> effects memory_mutate do
+    let scope_ok: Bool = scope_valid(scope_kind)
+    let hint_ok: Bool = size_hint ge 0
+    let handle: Int = if scope_ok then (if hint_ok then rt_arena_create_raw(scope_kind, size_hint) else 0) else 0
+    ret if not scope_ok then err("STD-E-MEM-01") else if not hint_ok then err("STD-E-MEM-01") else if handle eq 0 then err("STD-E-MEM-01") else ok(handle)
+  end
+
+  // Allocate a block of `size` bytes at `align` from the arena `handle`.
+  // `capacity` is the declared region or arena limit for this request.
+  export version 1 fn arena_allocate (handle: Int, size: Int, align: Int, capacity: Int) -> Result <Int, Text> effects memory_mutate do
+    let handle_live: Bool = handle ne 0
+    let align_ok: Bool = alignment_valid(align)
+    let size_ok: Bool = size gt 0
+    let within_capacity: Bool = (capacity gt 0) and (size le capacity)
+    let ptr: Int = if (handle_live and align_ok and size_ok and within_capacity) then rt_alloc_raw(handle, size, align) else 0
+    ret if not handle_live then err("STD-E-MEM-03") else if not align_ok then err("STD-E-MEM-02") else if not size_ok then err("STD-E-MEM-01") else if not within_capacity then err("STD-E-MEM-04") else if ptr eq 0 then err("STD-E-MEM-03") else ok(ptr)
+  end
+
+  // Wholesale release of an arena through the only bound release entry point.
+  export version 1 fn arena_destroy (handle: Int) -> Result <Unit, Text> effects memory_mutate do
+    let handle_live: Bool = handle ne 0
+    let destroyed: Unit = if handle_live then rt_arena_destroy_raw(handle) else unit
+    ret if handle_live then ok(unit) else err("STD-E-MEM-03")
+  end
+end

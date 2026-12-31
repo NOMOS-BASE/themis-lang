@@ -1,0 +1,8 @@
+export version 1 fn fixture_check () -> Int effects memory_mutate do
+  let c: Result <Int, Text> = arena_create(1, 64)
+  let h: Int = match c { ok(v) -> v, err(_) -> 0 }
+  let a: Result <Int, Text> = arena_allocate(h, 128, 8, 64)
+  let d: Result <Unit, Text> = arena_destroy(h)
+  let released: Bool = match d { ok(_) -> true, err(_) -> false }
+  ret if not released then 2 else match a { ok(_) -> 0, err(m) -> if m eq "STD-E-MEM-04" then 204 else 1 }
+end

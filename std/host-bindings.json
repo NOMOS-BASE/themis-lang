@@ -29,6 +29,42 @@
         ],
         "result": "void"
       }
+    },
+    {
+      "module_id": "std.mem.region",
+      "function": "rt_arena_create_raw",
+      "host_symbol": "themis_rt_arena_create",
+      "signature": {
+        "params": [
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.mem.region",
+      "function": "rt_arena_destroy_raw",
+      "host_symbol": "themis_rt_arena_destroy",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "void"
+      }
+    },
+    {
+      "module_id": "std.mem.region",
+      "function": "rt_alloc_raw",
+      "host_symbol": "themis_rt_alloc",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
     }
   ]
 }

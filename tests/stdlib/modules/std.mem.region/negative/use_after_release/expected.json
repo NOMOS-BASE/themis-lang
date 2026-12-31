@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.mem.region/negative/use_after_release",
+  "module_id": "std.mem.region",
+  "kind": "negative",
+  "conformance_id": "STD-MEM-03",
+  "phase": "build",
+  "description": "Allocating from an arena handle after its wholesale release returns STD-E-MEM-03 (handle no longer live).",
+  "source": {
+    "module_source": "std/mem/region.themis",
+    "driver": "tests/stdlib/modules/std.mem.region/negative/use_after_release/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2emem_x2eregion__fixture_x5fcheck",
+        "exercises": [
+          "arena_create",
+          "arena_destroy",
+          "arena_allocate"
+        ],
+        "arguments": [],
+        "expected_result": 203,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-MEM-03"
+  }
+}

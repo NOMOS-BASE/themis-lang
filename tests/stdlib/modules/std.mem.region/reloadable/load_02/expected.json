@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.mem.region/reloadable/load_02",
+  "module_id": "std.mem.region",
+  "kind": "reloadable",
+  "conformance_id": "STD-MEM-04",
+  "phase": "run",
+  "case": "load_02",
+  "expected": {
+    "generations": {
+      "g1": 1,
+      "g2": 2
+    },
+    "export_name": "scope_valid",
+    "live_frame_result": 1,
+    "dispatch_result": 2
+  }
+}

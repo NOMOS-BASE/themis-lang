@@ -1,0 +1,20 @@
+export version 1 fn fixture_check () -> Int effects memory_mutate do
+  let c1: Result <Int, Text> = arena_create(1, 0)
+  let h1: Int = match c1 { ok(v) -> v, err(_) -> 0 }
+  let c2: Result <Int, Text> = arena_create(2, 256)
+  let h2: Int = match c2 { ok(v) -> v, err(_) -> 0 }
+  let a1: Result <Int, Text> = arena_allocate(h1, 16, 8, 64)
+  let p1: Int = match a1 { ok(v) -> v, err(_) -> 0 }
+  let a2: Result <Int, Text> = arena_allocate(h2, 32, 4, 256)
+  let p2: Int = match a2 { ok(v) -> v, err(_) -> 0 }
+  let ok_a1: Bool = match a1 { ok(_) -> true, err(_) -> false }
+  let ok_a2: Bool = match a2 { ok(_) -> true, err(_) -> false }
+  let al1: Bool = block_aligned(p1, 8)
+  let al2: Bool = block_aligned(p2, 4)
+  let valid_ok: Bool = ((scope_valid(1) and scope_valid(2)) and (not scope_valid(0) and not scope_valid(3))) and ((alignment_valid(1) and alignment_valid(2) and alignment_valid(4) and alignment_valid(8)) and (not alignment_valid(0) and not alignment_valid(3)))
+  let d1: Result <Unit, Text> = arena_destroy(h1)
+  let d2: Result <Unit, Text> = arena_destroy(h2)
+  let ok_d1: Bool = match d1 { ok(_) -> true, err(_) -> false }
+  let ok_d2: Bool = match d2 { ok(_) -> true, err(_) -> false }
+  ret if (h1 ne 0) and (h2 ne 0) and (h1 ne h2) and ok_a1 and ok_a2 and (p1 ne 0) and (p2 ne 0) and (p1 ne p2) and al1 and al2 and valid_ok and (ok_d1 and ok_d2) then 0 else 1
+end

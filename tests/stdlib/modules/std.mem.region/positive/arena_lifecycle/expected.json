@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.mem.region/positive/arena_lifecycle",
+  "module_id": "std.mem.region",
+  "kind": "positive",
+  "conformance_id": "STD-MEM-02",
+  "phase": "build",
+  "description": "Region (scope 1) and generation (scope 2) arena handles allocate aligned blocks with valid alignments and are released wholesale by arena_destroy.",
+  "source": {
+    "module_source": "std/mem/region.themis",
+    "driver": "tests/stdlib/modules/std.mem.region/positive/arena_lifecycle/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2emem_x2eregion__fixture_x5fcheck",
+        "exercises": [
+          "scope_valid",
+          "alignment_valid",
+          "block_aligned",
+          "arena_create",
+          "arena_allocate",
+          "arena_destroy"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

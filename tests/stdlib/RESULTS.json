@@ -188,20 +188,20 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 14,
-  "fixtures_total": 14,
-  "fixtures_run": 14,
-  "fixtures_passed": 14,
+  "fixtures_found": 24,
+  "fixtures_total": 24,
+  "fixtures_run": 24,
+  "fixtures_passed": 24,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 14,
+  "expected_files": 24,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s"
   },
   "fixture_results": [
     {
@@ -357,6 +357,116 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.region/positive/arena_lifecycle",
+      "conformance_id": "STD-MEM-02",
+      "module_id": "std.mem.region",
+      "kind": "positive",
+      "case": "arena_lifecycle",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.region/negative/alloc_failed",
+      "conformance_id": "STD-MEM-03",
+      "module_id": "std.mem.region",
+      "kind": "negative",
+      "case": "alloc_failed",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.region/negative/capacity_exceeded",
+      "conformance_id": "STD-MEM-03",
+      "module_id": "std.mem.region",
+      "kind": "negative",
+      "case": "capacity_exceeded",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.region/negative/invalid_alignment",
+      "conformance_id": "STD-MEM-03",
+      "module_id": "std.mem.region",
+      "kind": "negative",
+      "case": "invalid_alignment",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.region/negative/use_after_release",
+      "conformance_id": "STD-MEM-03",
+      "module_id": "std.mem.region",
+      "kind": "negative",
+      "case": "use_after_release",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.region/reloadable/load_01",
+      "conformance_id": "STD-MEM-04",
+      "module_id": "std.mem.region",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.region/reloadable/load_02",
+      "conformance_id": "STD-MEM-04",
+      "module_id": "std.mem.region",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.region/reloadable/load_03",
+      "conformance_id": "STD-MEM-04",
+      "module_id": "std.mem.region",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.region/reloadable/load_04",
+      "conformance_id": "STD-MEM-04",
+      "module_id": "std.mem.region",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.mem.region/reloadable/load_05",
+      "conformance_id": "STD-MEM-04",
+      "module_id": "std.mem.region",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -397,12 +507,18 @@
       ]
     },
     "std.mem.region": {
-      "positive": 0,
-      "negative": 0,
+      "positive": 1,
+      "negative": 4,
       "capability": 0,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.sync.atomic": {
       "positive": 0,
@@ -591,7 +707,6 @@
   },
   "missing_modules": [
     "std.core.collections",
-    "std.mem.region",
     "std.sync.atomic",
     "std.sync.task",
     "std.time.clock",
@@ -620,9 +735,6 @@
     "STD-COR-02",
     "STD-COR-03",
     "STD-COR-04",
-    "STD-MEM-02",
-    "STD-MEM-03",
-    "STD-MEM-04",
     "STD-SYN-01",
     "STD-SYN-02",
     "STD-SYN-03",
@@ -678,6 +790,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "a9dfcd3a40daeca14dc2fff7c9951b984e6274cb",
+  "commit": "20d71b1c3b4c6eade6a0623906a53b3f955582d7",
   "date": "2026-12-31"
 }

@@ -1,0 +1,7 @@
+export version 1 fn fixture_check () -> Int effects memory_mutate do
+  let c: Result <Int, Text> = arena_create(1, 64)
+  let h: Int = match c { ok(v) -> v, err(_) -> 0 }
+  let d: Result <Unit, Text> = arena_destroy(h)
+  let a: Result <Int, Text> = arena_allocate(h, 16, 8, 64)
+  ret match a { ok(_) -> 0, err(m) -> if m eq "STD-E-MEM-03" then 203 else 1 }
+end

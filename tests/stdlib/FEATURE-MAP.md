@@ -31,9 +31,9 @@ of the artifact maps as follows: `positive:` to `positive`; `negative:` to
 | `STD-COR-03` | Core and collections | `std.core.types`, `std.core.collections` | negative | not yet implemented | none |
 | `STD-COR-04` | Core and collections | `std.core.types`, `std.core.collections` | reloadable | not yet implemented | none |
 | `STD-MEM-01` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | positive | implemented | `tests/stdlib/modules/std.mem.allocator/positive/allocate_and_release/driver.themis`, `tests/stdlib/modules/std.mem.allocator/negative/invalid_alignment/driver.themis` |
-| `STD-MEM-02` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | positive | not yet implemented | none |
-| `STD-MEM-03` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | negative | not yet implemented | none |
-| `STD-MEM-04` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | reloadable | not yet implemented | none |
+| `STD-MEM-02` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | positive | implemented | `tests/stdlib/modules/std.mem.region/positive/arena_lifecycle/driver.themis`, `tests/stdlib/modules/std.mem.allocator/positive/allocate_and_release/driver.themis` |
+| `STD-MEM-03` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | negative | implemented | `tests/stdlib/modules/std.mem.region/negative/use_after_release/driver.themis`, `tests/stdlib/modules/std.mem.region/negative/capacity_exceeded/driver.themis`, `tests/stdlib/modules/std.mem.region/negative/invalid_alignment/driver.themis`, `tests/stdlib/modules/std.mem.region/negative/alloc_failed/driver.themis`, `tests/stdlib/modules/std.mem.allocator/negative/invalid_alignment/driver.themis` |
+| `STD-MEM-04` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | reloadable | implemented | `tests/stdlib/modules/std.mem.allocator/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.mem.allocator/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.mem.allocator/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.mem.allocator/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.mem.allocator/reloadable/load_05/expected.json`, `tests/stdlib/modules/std.mem.region/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.mem.region/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.mem.region/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.mem.region/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.mem.region/reloadable/load_05/expected.json` |
 | `STD-SYN-01` | Sync and task | `std.sync.atomic`, `std.sync.task` | positive | not yet implemented | none |
 | `STD-SYN-02` | Sync and task | `std.sync.atomic`, `std.sync.task` | positive | not yet implemented | none |
 | `STD-SYN-03` | Sync and task | `std.sync.atomic`, `std.sync.task` | negative | not yet implemented | none |
@@ -85,15 +85,17 @@ passes its `load_01` to `load_05` fixtures, but `std.core.collections` has no
 fixtures yet, so the row keeps status `not yet implemented` and fixtures `none`.
 
 Note on `STD-MEM-01`: the `std.mem.allocator` positive fixture and its negative
-`STD-E-MEM-02` alignment fixture carry this row until `std.mem.region` supplies
-its own allocation fixtures; the row's fixture cells list the allocator rows.
+`STD-E-MEM-02` alignment fixture carry this row for the explicit allocator
+interface; the row's fixture cells list the allocator rows.
 
-Note on `STD-MEM-03` and `STD-MEM-04`: both rows cover `std.mem.allocator` and
-`std.mem.region`. `std.mem.allocator` supplies the `STD-E-MEM-02` negative
-fixture (`tests/stdlib/modules/std.mem.allocator/negative/invalid_alignment/driver.themis`)
-and its `load_01` to `load_05` fixtures, but `std.mem.region` has no fixtures
-yet and owns `STD-E-MEM-03` and `STD-E-MEM-04`, so both rows keep status
-`not yet implemented` and fixtures `none`.
+Note on `STD-MEM-02`, `STD-MEM-03` and `STD-MEM-04`: all three rows cover
+`std.mem.allocator` and `std.mem.region`. `std.mem.allocator` supplies the
+allocator positive fixture and its `STD-E-MEM-02` negative fixture
+(`tests/stdlib/modules/std.mem.allocator/negative/invalid_alignment/driver.themis`);
+`std.mem.region` supplies the region and arena positive fixture
+(`tests/stdlib/modules/std.mem.region/positive/arena_lifecycle/driver.themis`)
+and the `STD-E-MEM-01`, `STD-E-MEM-02`, `STD-E-MEM-03` and `STD-E-MEM-04`
+negative fixtures. For `STD-MEM-04` both modules pass `load_01` to `load_05`.
 
 ## Module map
 
@@ -106,7 +108,7 @@ named by a capability refusal conformance row also requires a `refusal` fixture.
 | `std.core.types` | Core and collections | none | positive, negative, reloadable | implemented |
 | `std.core.collections` | Core and collections | none | positive, negative, reloadable | not yet implemented |
 | `std.mem.allocator` | Memory and allocators | none | positive, negative, reloadable | implemented |
-| `std.mem.region` | Memory and allocators | none | positive, negative, reloadable | not yet implemented |
+| `std.mem.region` | Memory and allocators | none | positive, negative, reloadable | implemented |
 | `std.sync.atomic` | Sync and task | none | positive, negative, reloadable | not yet implemented |
 | `std.sync.task` | Sync and task | none | positive, negative, reloadable | not yet implemented |
 | `std.time.clock` | Time | none | positive, negative, reloadable | not yet implemented |

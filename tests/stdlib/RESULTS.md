@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `a9dfcd3a40daeca14dc2fff7c9951b984e6274cb`.
+- Repository HEAD at the recorded run: `20d71b1c3b4c6eade6a0623906a53b3f955582d7`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.4 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 16 host runtime symbols (parsed at run time).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
@@ -20,10 +20,10 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.4
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 14, passed 14, failed 0, not implemented 0
-- Modules: 27, missing coverage: 25
+- Fixtures: total 24, passed 24, failed 0, not implemented 0
+- Modules: 27, missing coverage: 24
 - Error codes parsed: 80
-- Conformance IDs: 53, missing fixture rows: 51
+- Conformance IDs: 53, missing fixture rows: 48
 - ABI host runtime symbols: 16
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
@@ -34,7 +34,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.core.types` | 1 | 1 | 0 | 0 | 5 |
 | `std.core.collections` | 0 | 0 | 0 | 0 | 0 |
 | `std.mem.allocator` | 1 | 1 | 0 | 0 | 5 |
-| `std.mem.region` | 0 | 0 | 0 | 0 | 0 |
+| `std.mem.region` | 1 | 4 | 0 | 0 | 5 |
 | `std.sync.atomic` | 0 | 0 | 0 | 0 | 0 |
 | `std.sync.task` | 0 | 0 | 0 | 0 | 0 |
 | `std.time.clock` | 0 | 0 | 0 | 0 | 0 |
@@ -77,13 +77,22 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.mem.allocator/reloadable/load_03` | pass | load | 0 | ok |
 | `std.mem.allocator/reloadable/load_04` | pass | load | 0 | ok |
 | `std.mem.allocator/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.mem.region/positive/arena_lifecycle` | pass | call | 0 | ok |
+| `std.mem.region/negative/alloc_failed` | pass | call | 0 | ok |
+| `std.mem.region/negative/capacity_exceeded` | pass | call | 0 | ok |
+| `std.mem.region/negative/invalid_alignment` | pass | call | 0 | ok |
+| `std.mem.region/negative/use_after_release` | pass | call | 0 | ok |
+| `std.mem.region/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.mem.region/reloadable/load_02` | pass | load | 0 | ok |
+| `std.mem.region/reloadable/load_03` | pass | load | 0 | ok |
+| `std.mem.region/reloadable/load_04` | pass | load | 0 | ok |
+| `std.mem.region/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
 - `std.core.collections`
-- `std.mem.region`
 - `std.sync.atomic`
 - `std.sync.task`
 - `std.time.clock`
@@ -113,9 +122,6 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - `STD-COR-02`
 - `STD-COR-03`
 - `STD-COR-04`
-- `STD-MEM-02`
-- `STD-MEM-03`
-- `STD-MEM-04`
 - `STD-SYN-01`
 - `STD-SYN-02`
 - `STD-SYN-03`

@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.mem.region/reloadable/load_01",
+  "module_id": "std.mem.region",
+  "kind": "reloadable",
+  "conformance_id": "STD-MEM-04",
+  "phase": "run",
+  "case": "load_01",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.mem.region",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "scope_valid",
+          "native_symbol": "themis_std_x2emem_x2eregion__scope_x5fvalid",
+          "visibility": "global"
+        },
+        {
+          "export_name": "alignment_valid",
+          "native_symbol": "themis_std_x2emem_x2eregion__alignment_x5fvalid",
+          "visibility": "global"
+        },
+        {
+          "export_name": "block_aligned",
+          "native_symbol": "themis_std_x2emem_x2eregion__block_x5faligned",
+          "visibility": "global"
+        },
+        {
+          "export_name": "arena_create",
+          "native_symbol": "themis_std_x2emem_x2eregion__arena_x5fcreate",
+          "visibility": "global"
+        },
+        {
+          "export_name": "arena_allocate",
+          "native_symbol": "themis_std_x2emem_x2eregion__arena_x5fallocate",
+          "visibility": "global"
+        },
+        {
+          "export_name": "arena_destroy",
+          "native_symbol": "themis_std_x2emem_x2eregion__arena_x5fdestroy",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

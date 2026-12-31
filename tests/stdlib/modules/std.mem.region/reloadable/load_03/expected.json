@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.mem.region/reloadable/load_03",
+  "module_id": "std.mem.region",
+  "kind": "reloadable",
+  "conformance_id": "STD-MEM-04",
+  "phase": "run",
+  "case": "load_03",
+  "expected": {
+    "error_code": "RT-03",
+    "state": {
+      "current_generation": 2,
+      "old_generation": 1,
+      "live_frame_result": 1,
+      "call_result": 2
+    },
+    "reachable_handle_kinds": [
+      "Frame",
+      "Thread"
+    ]
+  }
+}
