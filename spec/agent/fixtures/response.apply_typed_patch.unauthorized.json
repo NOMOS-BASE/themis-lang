@@ -1,0 +1,16 @@
+{
+  "record_kind": "themis.agent_response.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "request_id": "req-patch-002",
+  "op": "apply_typed_patch",
+  "ok": false,
+  "error": {
+    "code": "AGENT-ERR-UNAUTHORIZED",
+    "message": "Write outside the agent authority matrix was rejected",
+    "details": {
+      "negative_list_entry": "N-02",
+      "resource": "promotion policy"
+    }
+  }
+}

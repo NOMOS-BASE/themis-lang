@@ -1,0 +1,15 @@
+{
+  "record_kind": "themis.agent_request.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "request_id": "req-tir-001",
+  "op": "tir_validate_canonicalize",
+  "parameters": {
+    "tir": { "tir_schema_version": "0.0.8", "functions": [] },
+    "source_revision": "rev-0002",
+    "provenance": {
+      "producer": "themis-tir-lower",
+      "producer_version": "0.0.1"
+    }
+  }
+}

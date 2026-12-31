@@ -1,0 +1,14 @@
+{
+  "record_kind": "themis.agent_response.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "request_id": "req-parse-001",
+  "op": "parse_validate",
+  "ok": true,
+  "result": {
+    "valid": true,
+    "source_revision": "rev-0001",
+    "diagnostics": [],
+    "canonical_source": "fn main() -> Int {\n  return 42\n}\n"
+  }
+}

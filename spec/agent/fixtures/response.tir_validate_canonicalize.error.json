@@ -1,0 +1,15 @@
+{
+  "record_kind": "themis.agent_response.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "request_id": "req-tir-001",
+  "op": "tir_validate_canonicalize",
+  "ok": false,
+  "error": {
+    "code": "AGENT-ERR-NON-CANONICAL-TIR",
+    "message": "TIR supplied is not in canonical form and was rejected",
+    "details": {
+      "canonical_form_version": "0.0.8"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "record_kind": "themis.agent_response.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "request_id": "req-patch-001",
+  "op": "apply_typed_patch",
+  "ok": true,
+  "result": {
+    "source_revision": "rev-0002",
+    "applied_patches": [
+      {
+        "patch_index": 0,
+        "target": { "symbol_id": "sym:main" },
+        "old_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+        "new_hash": "2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    ],
+    "diagnostics": []
+  }
+}

@@ -175,6 +175,34 @@ Republished the runtime evolution and supervisor companion artifact THEMIS-REVEV
 - Affected specification documents: `spec/runtime/themis-runtime-evolution.md` (THEMIS-REVEVO-001, version 0.0.2), `spec/documentation-index.md` (THEMIS-INDEX-001), and the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.59. No decision row, decision value or decision status changed: the register stays at 78 DECIDED and 1 OPEN (O-15).
 - Removed or deprecated elements: none.
 
+## [0.0.60] - 2026-12-31
+
+Published the agent interface companion artifact THEMIS-AGENT-001 (version 0.0.1, envelope schema version 1.0) under `spec/agent/` for WP-14 and Stage D of the build plan: the typed request and response envelope, the closed operation enum of seventeen operations covering every required operation of Architecture §5.1, the closed error code enum of nine `AGENT-ERR-*` codes, the agent authority rules and negative list of the Architecture §5.10 matrix, the typed patch contract, the structured TIR canonicalization contract, the separate semantic and textual diff sections and the JSON Schema with ten fixture records and a check tool (the release set moves to 0.0.60, PATCH, compatible).
+
+### Added
+
+- `spec/agent/themis-agent-api.md` (THEMIS-AGENT-001, version 0.0.1, envelope schema version 1.0) and `spec/agent/themis-agent-api.schema.json` (draft 2020-12, root `oneOf` over 35 closed branches, every object closed): the request envelope `themis.agent_request.v1` (`record_kind`, `schema_version` `1.0`, `canonicalization_version` `jcs-rfc8785-1`, `request_id`, `op`, `parameters`) and the response envelope `themis.agent_response.v1` (`record_kind`, the same version members, verbatim `request_id`, `op`, `ok` and exactly one of `result` or `error`); the closed operation enum of seventeen operations covering every required operation of [THEMIS-ARCH-LANG-001 §5.1](spec/architecture/themis-architecture-spec.md) (`parse_validate`, `query_symbols`, `query_references`, `query_call_graph`, `query_dependencies`, `inspect_types`, `inspect_effects_capabilities`, `inspect_ownership_lifetimes`, `apply_typed_patch`, `semantic_diff`, `run_compiler`, `run_verifier`, `run_tests`, `query_diagnostics_remediation`, `tir_validate_canonicalize`, `translator_report`, `runtime_state_trace`) with closed per-operation parameters and result shapes; the closed error code enum of nine `AGENT-ERR-*` codes (`AGENT-ERR-SCHEMA`, `AGENT-ERR-UNKNOWN-OP`, `AGENT-ERR-UNAUTHORIZED`, `AGENT-ERR-INVALID-PATCH`, `AGENT-ERR-NON-CANONICAL-TIR`, `AGENT-ERR-NOT-FOUND`, `AGENT-ERR-UNSUPPORTED`, `AGENT-ERR-INTERNAL`, `AGENT-ERR-TIMEOUT`) and the fixed request validation order of seven stages; the agent authority rules of the [THEMIS-ARCH-LANG-001 §5.10](spec/architecture/themis-architecture-spec.md) matrix with the closed negative list `N-01` to `N-07` (write source outside `apply_typed_patch`, write promotion policy or decision record, write assurance evidence, write TIR file text or edit TIR textually, write translator report, write runtime generation, write governance review record), each rejected with `AGENT-ERR-UNAUTHORIZED` before the operation runs; the typed patch contract (`replace`, `insert`, `delete` over one of `symbol_id`, `span` or a relative source `path`, atomic apply-and-revalidate, `AGENT-ERR-INVALID-PATCH` on failure, no `allow_invalid` in version `1.0`); the `tir_validate_canonicalize` contract that accepts a structured TIR 0.0.8 object only, rejects non-canonical TIR with `AGENT-ERR-NON-CANONICAL-TIR` and records provenance, source revision and the versioned `tir_hash`; `semantic_diff` with separate `semantic` and `textual` sections over the nine change classes of [THEMIS-TRANSLATION-SPEC-001 §10](spec/translation/themis-translation-spec.md) and the wording-only rule; deterministic responses with verbatim `request_id` echo and no time, duration or host data; the diagnostics projection of schema `1.2` with the four remediation grades; the `translator_report` and `runtime_state_trace` bridge operations returning `supported: false` until Stage E and Stage F implementations exist; validation rules `AG-VR-01` to `AG-VR-18`, conformance IDs `AG-01` to `AG-14`, five record pairs and the mapping that the semantic-versus-textual partition is owned by [THEMIS-TRANSLATION-SPEC-001 §10](spec/translation/themis-translation-spec.md) while D-19 owns the shared canonical JSON serialization.
+- `spec/agent/fixtures/`: ten example records (five request and response pairs) validated against the schema.
+- `spec/agent/check-agent-api.py`: schema check, fixture validation, Markdown example validation and twenty-seven negative and positive probes (50 checks).
+
+### Changed
+
+- Release set 0.0.60: version header, release-set line and §1 inventory versions of `spec/documentation-index.md`; the §1.1 agent API companion artifact row and the `spec/agent/` entry in §1.2; §10 changes and §11 revision-history row; headers of the six specification documents aligned.
+- `README.md`, `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md`: aligned to release set 0.0.60 and record the published agent interface companion artifact; the technical roadmap gains the WP-14 row and the feature roadmap gains the typed agent interface row.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.60 |
+| Date | 2026-12-31 |
+| Change class | PATCH (compatible, additive companion artifact) |
+| Approval | maintainer |
+
+- Incompatible changes: none. No existing specification text, MUST rule, operation, error code meaning, record kind, schema version, fixture, decision row, decision value or decision status is removed or changed. The published artifact is version 0.0.1 and its envelope schema version is 1.0.
+- Affected specification documents: `spec/agent/themis-agent-api.md` (new, THEMIS-AGENT-001), `spec/agent/themis-agent-api.schema.json` (new), `spec/agent/fixtures/` (new), `spec/agent/check-agent-api.py` (new), `spec/documentation-index.md` (THEMIS-INDEX-001), and the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.60. No decision row, decision value or decision status changed: the register stays at 78 DECIDED and 1 OPEN (O-15).
+- Removed or deprecated elements: none.
+
 ## [0.0.54] - 2026-12-31
 
 V1 language prerequisites for the pure-source standard-library modules `std.fs.path` and `std.crypto.digest` (build plan item BP-Q-11): fourteen predeclared core functions for Text, Bytes and Int bitwise operations, a documented recursion depth budget as the bounded-iteration rule, and TIR schema 0.0.8 with nine primitive instruction kinds (the specification set moves to 0.0.54, PATCH, compatible; TIR schema additive MINOR 0.0.7 to 0.0.8).

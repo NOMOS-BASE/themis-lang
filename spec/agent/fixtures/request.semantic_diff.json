@@ -1,0 +1,11 @@
+{
+  "record_kind": "themis.agent_request.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "request_id": "req-diff-001",
+  "op": "semantic_diff",
+  "parameters": {
+    "base_source_revision": "rev-0001",
+    "target_source_revision": "rev-0002"
+  }
+}

@@ -1,0 +1,1457 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "themis-agent-api.schema.json",
+  "title": "THEMIS-AGENT-001 agent interface request and response envelope",
+  "description": "Closed-world envelope schema for the agent interface of THEMIS-AGENT-001 (version 0.0.1, envelope schema_version 1.0, canonicalization jcs-rfc8785-1). Every request is themis.agent_request.v1 with a closed op enum of seventeen operations and a per-operation closed parameters object; every response is themis.agent_response.v1 with either ok true plus the per-operation result or ok false plus a closed AGENT-ERR-* error code. Unknown fields are rejected at every level. The TIR object of run_verifier and tir_validate_canonicalize and the report and trace objects of the two bridge operations are foreign records validated against their owning schemas (THEMIS-TIR-SCHEMA-001, THEMIS-REPORT-001, THEMIS-REVEVO-001) and are not re-declared here.",
+  "oneOf": [
+    { "$ref": "#/$defs/request_parse_validate" },
+    { "$ref": "#/$defs/request_query_symbols" },
+    { "$ref": "#/$defs/request_query_references" },
+    { "$ref": "#/$defs/request_query_call_graph" },
+    { "$ref": "#/$defs/request_query_dependencies" },
+    { "$ref": "#/$defs/request_inspect_types" },
+    { "$ref": "#/$defs/request_inspect_effects_capabilities" },
+    { "$ref": "#/$defs/request_inspect_ownership_lifetimes" },
+    { "$ref": "#/$defs/request_apply_typed_patch" },
+    { "$ref": "#/$defs/request_semantic_diff" },
+    { "$ref": "#/$defs/request_run_compiler" },
+    { "$ref": "#/$defs/request_run_verifier" },
+    { "$ref": "#/$defs/request_run_tests" },
+    { "$ref": "#/$defs/request_query_diagnostics_remediation" },
+    { "$ref": "#/$defs/request_tir_validate_canonicalize" },
+    { "$ref": "#/$defs/request_translator_report" },
+    { "$ref": "#/$defs/request_runtime_state_trace" },
+    { "$ref": "#/$defs/response_parse_validate" },
+    { "$ref": "#/$defs/response_query_symbols" },
+    { "$ref": "#/$defs/response_query_references" },
+    { "$ref": "#/$defs/response_query_call_graph" },
+    { "$ref": "#/$defs/response_query_dependencies" },
+    { "$ref": "#/$defs/response_inspect_types" },
+    { "$ref": "#/$defs/response_inspect_effects_capabilities" },
+    { "$ref": "#/$defs/response_inspect_ownership_lifetimes" },
+    { "$ref": "#/$defs/response_apply_typed_patch" },
+    { "$ref": "#/$defs/response_semantic_diff" },
+    { "$ref": "#/$defs/response_run_compiler" },
+    { "$ref": "#/$defs/response_run_verifier" },
+    { "$ref": "#/$defs/response_run_tests" },
+    { "$ref": "#/$defs/response_query_diagnostics_remediation" },
+    { "$ref": "#/$defs/response_tir_validate_canonicalize" },
+    { "$ref": "#/$defs/response_translator_report" },
+    { "$ref": "#/$defs/response_runtime_state_trace" },
+    { "$ref": "#/$defs/response_error" }
+  ],
+  "$defs": {
+    "schema_version": { "const": "1.0" },
+    "canonicalization_version": { "const": "jcs-rfc8785-1" },
+    "op_name": {
+      "type": "string",
+      "enum": [
+        "parse_validate",
+        "query_symbols",
+        "query_references",
+        "query_call_graph",
+        "query_dependencies",
+        "inspect_types",
+        "inspect_effects_capabilities",
+        "inspect_ownership_lifetimes",
+        "apply_typed_patch",
+        "semantic_diff",
+        "run_compiler",
+        "run_verifier",
+        "run_tests",
+        "query_diagnostics_remediation",
+        "tir_validate_canonicalize",
+        "translator_report",
+        "runtime_state_trace"
+      ]
+    },
+    "error_code": {
+      "type": "string",
+      "enum": [
+        "AGENT-ERR-SCHEMA",
+        "AGENT-ERR-UNKNOWN-OP",
+        "AGENT-ERR-UNAUTHORIZED",
+        "AGENT-ERR-INVALID-PATCH",
+        "AGENT-ERR-NON-CANONICAL-TIR",
+        "AGENT-ERR-NOT-FOUND",
+        "AGENT-ERR-UNSUPPORTED",
+        "AGENT-ERR-INTERNAL",
+        "AGENT-ERR-TIMEOUT"
+      ]
+    },
+    "request_id": {
+      "type": "string",
+      "pattern": "^req-[A-Za-z0-9._-]{1,63}$"
+    },
+    "source_revision": {
+      "type": "string",
+      "minLength": 4,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "symbol_id": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "type_text": { "type": "string", "minLength": 1 },
+    "nullable_string": { "type": ["string", "null"] },
+    "nullable_symbol_id": { "type": ["string", "null"] },
+    "nullable_integer": { "type": ["integer", "null"], "minimum": 0 },
+    "nullable_object": { "type": ["object", "null"] },
+    "file_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]*$"
+    },
+    "digest_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canonicalization_version", "hash_algorithm", "digest"],
+      "properties": {
+        "canonicalization_version": { "type": "string", "minLength": 1 },
+        "hash_algorithm": { "enum": ["sha-256", "blake3"] },
+        "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "harness_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "start_byte",
+        "end_byte",
+        "start_line",
+        "start_col",
+        "end_line",
+        "end_col"
+      ],
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "start_byte": { "type": "integer", "minimum": 0 },
+        "end_byte": { "type": "integer", "minimum": 0 },
+        "start_line": { "type": "integer", "minimum": 1 },
+        "start_col": { "type": "integer", "minimum": 1 },
+        "end_line": { "type": "integer", "minimum": 1 },
+        "end_col": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "remediation_span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "start_byte", "end_byte"],
+      "properties": {
+        "file": { "type": ["string", "null"], "minLength": 1 },
+        "start_byte": { "type": "integer", "minimum": 0 },
+        "end_byte": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "remediation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["span", "replacement", "applicability"],
+      "properties": {
+        "span": { "$ref": "#/$defs/remediation_span" },
+        "replacement": { "type": "string" },
+        "applicability": {
+          "enum": [
+            "MachineApplicable",
+            "MaybeIncorrect",
+            "HasPlaceholders",
+            "Unspecified"
+          ]
+        }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "code",
+        "severity",
+        "category",
+        "span",
+        "subject",
+        "expected",
+        "actual",
+        "constraints",
+        "related",
+        "remediation",
+        "rendered"
+      ],
+      "properties": {
+        "schema_version": { "const": "1.2" },
+        "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9-]+$" },
+        "severity": { "enum": ["error", "warning", "info", "hint"] },
+        "category": {
+          "enum": [
+            "syntax",
+            "type",
+            "coherence",
+            "budget",
+            "monomorphization",
+            "tir",
+            "ownership",
+            "borrow",
+            "region",
+            "scope",
+            "effect",
+            "capability",
+            "error"
+          ]
+        },
+        "span": { "$ref": "#/$defs/span" },
+        "subject": { "$ref": "#/$defs/nullable_symbol_id" },
+        "expected": { "type": "array", "items": { "type": "string" } },
+        "actual": { "type": "string" },
+        "constraints": { "type": "array", "items": { "type": "string" } },
+        "related": { "type": "array", "items": { "$ref": "#/$defs/span" } },
+        "remediation": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/remediation" }
+          ]
+        },
+        "rendered": { "type": "string" }
+      }
+    },
+    "assurance_status": {
+      "enum": [
+        "proven_static",
+        "checked_static",
+        "checked_runtime",
+        "tested",
+        "assumed",
+        "unknown",
+        "rejected",
+        "not_applicable"
+      ]
+    },
+    "assurance_domain": {
+      "enum": [
+        "struct",
+        "type",
+        "mem",
+        "life",
+        "res",
+        "eff",
+        "cap",
+        "conc",
+        "errpath",
+        "abi",
+        "trans",
+        "target",
+        "dep",
+        "runtime"
+      ]
+    },
+    "source_span_target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["span"],
+      "properties": { "span": { "$ref": "#/$defs/span" } }
+    },
+    "symbol_target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["symbol_id"],
+      "properties": { "symbol_id": { "$ref": "#/$defs/symbol_id" } }
+    },
+    "path_target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": { "path": { "$ref": "#/$defs/file_path" } }
+    },
+    "patch_target": {
+      "oneOf": [
+        { "$ref": "#/$defs/source_span_target" },
+        { "$ref": "#/$defs/symbol_target" },
+        { "$ref": "#/$defs/path_target" }
+      ]
+    },
+    "patch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "target", "text", "expected_old_hash"],
+      "properties": {
+        "op": { "enum": ["replace", "insert", "delete"] },
+        "target": { "$ref": "#/$defs/patch_target" },
+        "text": { "$ref": "#/$defs/nullable_string" },
+        "expected_old_hash": { "$ref": "#/$defs/nullable_string" }
+      }
+    },
+    "envelope_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_kind",
+        "schema_version",
+        "canonicalization_version",
+        "request_id",
+        "op",
+        "parameters"
+      ],
+      "properties": {
+        "record_kind": { "const": "themis.agent_request.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "canonicalization_version": { "$ref": "#/$defs/canonicalization_version" },
+        "request_id": { "$ref": "#/$defs/request_id" },
+        "op": { "$ref": "#/$defs/op_name" },
+        "parameters": { "type": "object" }
+      }
+    },
+    "envelope_response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_kind",
+        "schema_version",
+        "canonicalization_version",
+        "request_id",
+        "op",
+        "ok"
+      ],
+      "properties": {
+        "record_kind": { "const": "themis.agent_response.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "canonicalization_version": { "$ref": "#/$defs/canonicalization_version" },
+        "request_id": { "$ref": "#/$defs/request_id" },
+        "op": { "type": ["string", "null"] },
+        "ok": { "type": "boolean" },
+        "result": { "type": "object" },
+        "error": { "type": "object" }
+      }
+    },
+    "agent_error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "details"],
+      "properties": {
+        "code": { "$ref": "#/$defs/error_code" },
+        "message": { "type": "string", "minLength": 1 },
+        "details": { "$ref": "#/$defs/nullable_object" }
+      }
+    },
+
+    "request_parse_validate": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "parse_validate" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source"],
+              "properties": { "source": { "type": "string" } }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_parse_validate": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "parse_validate" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["valid", "source_revision", "diagnostics", "canonical_source"],
+              "properties": {
+                "valid": { "type": "boolean" },
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } },
+                "canonical_source": { "$ref": "#/$defs/nullable_string" }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "request_query_symbols": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "query_symbols" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "module"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "module": { "$ref": "#/$defs/nullable_string" }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_query_symbols": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "query_symbols" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "symbols"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "symbols": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["symbol_id", "name", "kind", "signature", "span"],
+                    "properties": {
+                      "symbol_id": { "$ref": "#/$defs/symbol_id" },
+                      "name": { "type": "string", "minLength": 1 },
+                      "kind": {
+                        "enum": [
+                          "function",
+                          "type",
+                          "record",
+                          "module",
+                          "constant",
+                          "field",
+                          "variant"
+                        ]
+                      },
+                      "signature": { "$ref": "#/$defs/nullable_string" },
+                      "span": { "$ref": "#/$defs/span" }
+                    }
+                  }
+                }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "request_query_references": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "query_references" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "symbol_id", "direction"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "symbol_id": { "$ref": "#/$defs/symbol_id" },
+                "direction": { "enum": ["incoming", "outgoing"] }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_query_references": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "query_references" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "symbol_id", "references"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "symbol_id": { "$ref": "#/$defs/symbol_id" },
+                "references": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["from_symbol_id", "to_symbol_id", "kind", "span"],
+                    "properties": {
+                      "from_symbol_id": { "$ref": "#/$defs/symbol_id" },
+                      "to_symbol_id": { "$ref": "#/$defs/symbol_id" },
+                      "kind": {
+                        "enum": ["read", "write", "call", "type_reference", "declaration"]
+                      },
+                      "span": { "$ref": "#/$defs/span" }
+                    }
+                  }
+                }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "request_query_call_graph": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "query_call_graph" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "root_symbol_id", "direction"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "root_symbol_id": { "$ref": "#/$defs/nullable_symbol_id" },
+                "direction": { "enum": ["incoming", "outgoing", "both"] }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_query_call_graph": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "query_call_graph" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "root_symbol_id", "nodes", "edges"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "root_symbol_id": { "$ref": "#/$defs/nullable_symbol_id" },
+                "nodes": { "type": "array", "items": { "$ref": "#/$defs/symbol_id" } },
+                "edges": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["caller_symbol_id", "callee_symbol_id", "site_span"],
+                    "properties": {
+                      "caller_symbol_id": { "$ref": "#/$defs/symbol_id" },
+                      "callee_symbol_id": { "$ref": "#/$defs/symbol_id" },
+                      "site_span": { "$ref": "#/$defs/span" }
+                    }
+                  }
+                }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "request_query_dependencies": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "query_dependencies" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "symbol_id"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "symbol_id": { "$ref": "#/$defs/nullable_symbol_id" }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_query_dependencies": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "query_dependencies" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "dependencies"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "dependencies": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["dependent_symbol_id", "dependency_symbol_id", "kind"],
+                    "properties": {
+                      "dependent_symbol_id": { "$ref": "#/$defs/symbol_id" },
+                      "dependency_symbol_id": { "$ref": "#/$defs/symbol_id" },
+                      "kind": {
+                        "enum": ["call", "type", "module", "capability", "effect", "import"]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "request_inspect_types": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "inspect_types" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "symbol_id"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "symbol_id": { "$ref": "#/$defs/nullable_symbol_id" }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_inspect_types": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "inspect_types" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "entries"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "entries": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["symbol_id", "subject_kind", "type_text", "type_kind"],
+                    "properties": {
+                      "symbol_id": { "$ref": "#/$defs/symbol_id" },
+                      "subject_kind": { "enum": ["function", "symbol", "expression"] },
+                      "type_text": { "$ref": "#/$defs/type_text" },
+                      "type_kind": { "type": "string", "minLength": 1 }
+                    }
+                  }
+                }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "request_inspect_effects_capabilities": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "inspect_effects_capabilities" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "symbol_id"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "symbol_id": { "$ref": "#/$defs/nullable_symbol_id" }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_inspect_effects_capabilities": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "inspect_effects_capabilities" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "entries"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "entries": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["symbol_id", "effects", "capabilities", "regions"],
+                    "properties": {
+                      "symbol_id": { "$ref": "#/$defs/symbol_id" },
+                      "effects": { "type": "array", "items": { "type": "string" } },
+                      "capabilities": { "type": "array", "items": { "type": "string" } },
+                      "regions": { "type": "array", "items": { "type": "string" } }
+                    }
+                  }
+                }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "request_inspect_ownership_lifetimes": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "inspect_ownership_lifetimes" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "symbol_id"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "symbol_id": { "$ref": "#/$defs/nullable_symbol_id" }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_inspect_ownership_lifetimes": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "inspect_ownership_lifetimes" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "entries"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "entries": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "symbol_id",
+                      "ownership_state",
+                      "scope",
+                      "region",
+                      "borrows"
+                    ],
+                    "properties": {
+                      "symbol_id": { "$ref": "#/$defs/symbol_id" },
+                      "ownership_state": {
+                        "enum": [
+                          "owned",
+                          "moved",
+                          "borrowed_shared",
+                          "borrowed_mutable",
+                          "released"
+                        ]
+                      },
+                      "scope": { "$ref": "#/$defs/nullable_string" },
+                      "region": { "$ref": "#/$defs/nullable_string" },
+                      "borrows": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": ["borrowed_symbol_id", "mode", "span"],
+                          "properties": {
+                            "borrowed_symbol_id": { "$ref": "#/$defs/symbol_id" },
+                            "mode": { "enum": ["shared", "mutable"] },
+                            "span": { "$ref": "#/$defs/span" }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "request_apply_typed_patch": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "apply_typed_patch" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "patches"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "patches": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "$ref": "#/$defs/patch" }
+                }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_apply_typed_patch": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "apply_typed_patch" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "applied_patches", "diagnostics"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "applied_patches": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["patch_index", "target", "old_hash", "new_hash"],
+                    "properties": {
+                      "patch_index": { "type": "integer", "minimum": 0 },
+                      "target": { "$ref": "#/$defs/patch_target" },
+                      "old_hash": { "$ref": "#/$defs/harness_digest" },
+                      "new_hash": { "$ref": "#/$defs/harness_digest" }
+                    }
+                  }
+                },
+                "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "disc_fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subject_id", "before", "after", "changed", "semantic_equivalent"],
+      "properties": {
+        "subject_id": { "$ref": "#/$defs/symbol_id" },
+        "before": { "$ref": "#/$defs/nullable_string" },
+        "after": { "$ref": "#/$defs/nullable_string" },
+        "changed": { "type": "boolean" },
+        "semantic_equivalent": { "type": "boolean" }
+      }
+    },
+    "semantic_change_kind": {
+      "enum": [
+        "observable_semantic_change",
+        "contract_change",
+        "capability_effect_change",
+        "resource_behavior_change",
+        "assurance_status_change",
+        "test_evidence_change"
+      ]
+    },
+    "textual_change_kind": {
+      "enum": [
+        "textual_source_change",
+        "tir_structural_change",
+        "wording_only_change"
+      ]
+    },
+    "request_semantic_diff": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "semantic_diff" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["base_source_revision", "target_source_revision"],
+              "properties": {
+                "base_source_revision": { "$ref": "#/$defs/source_revision" },
+                "target_source_revision": { "$ref": "#/$defs/source_revision" }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_semantic_diff": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "semantic_diff" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["base_source_revision", "target_source_revision", "semantic", "textual"],
+              "properties": {
+                "base_source_revision": { "$ref": "#/$defs/source_revision" },
+                "target_source_revision": { "$ref": "#/$defs/source_revision" },
+                "semantic": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["semantic_equivalent", "change_kinds", "facts"],
+                  "properties": {
+                    "semantic_equivalent": { "type": "boolean" },
+                    "change_kinds": {
+                      "type": "array",
+                      "items": { "$ref": "#/$defs/semantic_change_kind" }
+                    },
+                    "facts": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "symbols",
+                        "signatures",
+                        "types",
+                        "effects",
+                        "capabilities",
+                        "ownership_lifetimes"
+                      ],
+                      "properties": {
+                        "symbols": { "type": "array", "items": { "$ref": "#/$defs/disc_fact" } },
+                        "signatures": { "type": "array", "items": { "$ref": "#/$defs/disc_fact" } },
+                        "types": { "type": "array", "items": { "$ref": "#/$defs/disc_fact" } },
+                        "effects": { "type": "array", "items": { "$ref": "#/$defs/disc_fact" } },
+                        "capabilities": { "type": "array", "items": { "$ref": "#/$defs/disc_fact" } },
+                        "ownership_lifetimes": { "type": "array", "items": { "$ref": "#/$defs/disc_fact" } }
+                      }
+                    }
+                  }
+                },
+                "textual": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["change_kinds", "entries"],
+                  "properties": {
+                    "change_kinds": {
+                      "type": "array",
+                      "items": { "$ref": "#/$defs/textual_change_kind" }
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["entry_id", "change_kind", "subject_id", "semantic_equivalent"],
+                        "properties": {
+                          "entry_id": { "type": "string", "minLength": 1 },
+                          "change_kind": { "$ref": "#/$defs/textual_change_kind" },
+                          "subject_id": { "$ref": "#/$defs/symbol_id" },
+                          "semantic_equivalent": { "type": "boolean" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "request_run_compiler": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "run_compiler" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "target", "optimization"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "target": { "enum": ["tir", "bytecode", "native-arm64"] },
+                "optimization": { "enum": ["none", "tir-opt"] }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_run_compiler": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "run_compiler" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "success",
+                "source_revision",
+                "target",
+                "tir_schema_version",
+                "tir_hash",
+                "artifact_hash",
+                "diagnostics"
+              ],
+              "properties": {
+                "success": { "type": "boolean" },
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "target": { "enum": ["tir", "bytecode", "native-arm64"] },
+                "tir_schema_version": { "$ref": "#/$defs/nullable_string" },
+                "tir_hash": {
+                  "oneOf": [
+                    { "type": "null" },
+                    { "$ref": "#/$defs/digest_record" }
+                  ]
+                },
+                "artifact_hash": {
+                  "oneOf": [
+                    { "type": "null" },
+                    { "$ref": "#/$defs/digest_record" }
+                  ]
+                },
+                "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "request_run_verifier": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "run_verifier" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["tir", "source_revision"],
+              "properties": {
+                "tir": { "type": "object", "description": "Canonical TIR record validated against THEMIS-TIR-SCHEMA-001 schema 0.0.8." },
+                "source_revision": { "$ref": "#/$defs/source_revision" }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_run_verifier": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "run_verifier" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "success",
+                "source_revision",
+                "verifier",
+                "claims",
+                "evidence_refs",
+                "diagnostics"
+              ],
+              "properties": {
+                "success": { "type": "boolean" },
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "verifier": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["verifier_version", "ruleset"],
+                  "properties": {
+                    "verifier_version": { "type": "string", "minLength": 1 },
+                    "ruleset": { "type": "string", "minLength": 1 }
+                  }
+                },
+                "claims": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["claim_id", "domain", "status"],
+                    "properties": {
+                      "claim_id": { "type": "string", "minLength": 1 },
+                      "domain": { "$ref": "#/$defs/assurance_domain" },
+                      "status": { "$ref": "#/$defs/assurance_status" }
+                    }
+                  }
+                },
+                "evidence_refs": {
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/digest_record" }
+                },
+                "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "request_run_tests": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "run_tests" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "filter"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "filter": { "$ref": "#/$defs/nullable_string" }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_run_tests": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "run_tests" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["success", "source_revision", "totals", "failures"],
+              "properties": {
+                "success": { "type": "boolean" },
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "totals": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["passed", "failed", "skipped"],
+                  "properties": {
+                    "passed": { "type": "integer", "minimum": 0 },
+                    "failed": { "type": "integer", "minimum": 0 },
+                    "skipped": { "type": "integer", "minimum": 0 }
+                  }
+                },
+                "failures": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["test_id", "diagnostic_code"],
+                    "properties": {
+                      "test_id": { "type": "string", "minLength": 1 },
+                      "diagnostic_code": { "$ref": "#/$defs/nullable_string" }
+                    }
+                  }
+                }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "request_query_diagnostics_remediation": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "query_diagnostics_remediation" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "codes", "severity_min"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "codes": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+                "severity_min": {
+                  "oneOf": [
+                    { "type": "null" },
+                    { "enum": ["info", "warning", "error"] }
+                  ]
+                }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_query_diagnostics_remediation": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "query_diagnostics_remediation" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source_revision",
+                "diagnostics_schema_version",
+                "registry_version",
+                "diagnostics",
+                "remediation_grades"
+              ],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "diagnostics_schema_version": { "const": "1.2" },
+                "registry_version": { "const": "0.0.5" },
+                "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } },
+                "remediation_grades": {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "MachineApplicable",
+                      "MaybeIncorrect",
+                      "HasPlaceholders",
+                      "Unspecified"
+                    ]
+                  }
+                }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "request_tir_validate_canonicalize": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "tir_validate_canonicalize" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["tir", "source_revision", "provenance"],
+              "properties": {
+                "tir": { "type": "object", "description": "Structured canonical TIR record validated against THEMIS-TIR-SCHEMA-001 schema 0.0.8; a text string is not accepted." },
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "provenance": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["producer", "producer_version"],
+                  "properties": {
+                    "producer": { "type": "string", "minLength": 1 },
+                    "producer_version": { "type": "string", "minLength": 1 }
+                  }
+                }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_tir_validate_canonicalize": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "tir_validate_canonicalize" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tir_schema_version",
+                "canonical_form_version",
+                "source_revision",
+                "tir_hash",
+                "canonical_tir",
+                "provenance"
+              ],
+              "properties": {
+                "tir_schema_version": { "const": "0.0.8" },
+                "canonical_form_version": { "const": "0.0.8" },
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "tir_hash": { "$ref": "#/$defs/digest_record" },
+                "canonical_tir": { "type": "object" },
+                "provenance": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["producer", "producer_version", "source_revision"],
+                  "properties": {
+                    "producer": { "type": "string", "minLength": 1 },
+                    "producer_version": { "type": "string", "minLength": 1 },
+                    "source_revision": { "$ref": "#/$defs/source_revision" }
+                  }
+                }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "request_translator_report": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "translator_report" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "report_ref"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "report_ref": { "$ref": "#/$defs/nullable_string" }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_translator_report": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "translator_report" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["supported", "reason", "report"],
+              "properties": {
+                "supported": { "type": "boolean" },
+                "reason": { "$ref": "#/$defs/nullable_string" },
+                "report": { "$ref": "#/$defs/nullable_object" }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "request_runtime_state_trace": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_request" },
+        {
+          "properties": {
+            "op": { "const": "runtime_state_trace" },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source_revision", "module_id"],
+              "properties": {
+                "source_revision": { "$ref": "#/$defs/source_revision" },
+                "module_id": { "$ref": "#/$defs/nullable_string" }
+              }
+            }
+          },
+          "required": ["op", "parameters"]
+        }
+      ]
+    },
+    "response_runtime_state_trace": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "op": { "const": "runtime_state_trace" },
+            "ok": { "const": true },
+            "result": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["supported", "reason", "trace"],
+              "properties": {
+                "supported": { "type": "boolean" },
+                "reason": { "$ref": "#/$defs/nullable_string" },
+                "trace": { "$ref": "#/$defs/nullable_object" }
+              }
+            },
+            "error": false
+          },
+          "required": ["op", "ok", "result"]
+        }
+      ]
+    },
+
+    "response_error": {
+      "allOf": [
+        { "$ref": "#/$defs/envelope_response" },
+        {
+          "properties": {
+            "ok": { "const": false },
+            "result": false,
+            "error": { "$ref": "#/$defs/agent_error" }
+          },
+          "required": ["ok", "error"]
+        }
+      ]
+    }
+  }
+}
