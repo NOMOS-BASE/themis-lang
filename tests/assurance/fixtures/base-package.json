@@ -1,0 +1,1821 @@
+{
+  "assumptions": [
+    {
+      "acceptance_state": "pending",
+      "assumption_id": "asm_llvm_pin_01",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "dependent_claim_ids": [],
+      "expiry": "2027-12-31",
+      "owner": "maintainer",
+      "provenance": {
+        "artifact_digest": null,
+        "locator": "docs/decisions/DR-ARCH-D11.md",
+        "source": "DR-ARCH-D11"
+      },
+      "rationale": "A pinned toolchain is an explicit assumption record and not a TCB member by default; it stays pending until a profile supplies evidence.",
+      "record_kind": "themis.assumption_record.v1",
+      "review_trigger": null,
+      "schema_version": "1.0",
+      "scope": "Pinned LLVM toolchain 21.0.0 used by the native backend."
+    },
+    {
+      "acceptance_state": "accepted",
+      "assumption_id": "asm_logic_soundness",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "dependent_claim_ids": [
+        "clm_own_0001"
+      ],
+      "expiry": null,
+      "owner": "assurance-team",
+      "provenance": {
+        "artifact_digest": null,
+        "locator": "docs/decisions/DR-ASR-D17.md",
+        "source": "DR-ASR-D17"
+      },
+      "rationale": "Proof logic soundness is an explicit assumption record under section 12; the checker kernel is a TCB member and the proof fields stay opaque until the negative-proof suite passes.",
+      "record_kind": "themis.assumption_record.v1",
+      "review_trigger": "2027-06-30",
+      "schema_version": "1.0",
+      "scope": "Soundness of the proof logic themis-pcc-logic and of the checker kernel for VR-OWN."
+    },
+    {
+      "acceptance_state": "accepted",
+      "assumption_id": "asm_os_cap_01",
+      "canonicalization_version": "jcs-rfc8785-1",
+      "dependent_claim_ids": [
+        "clm_cap_0006"
+      ],
+      "expiry": "2027-06-30",
+      "owner": "maintainer",
+      "provenance": {
+        "artifact_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "0041cc0e5d88e4e5ea7f587e1534f1476526c75f17aceeb3606207e05a472be1",
+          "hash_algorithm": "sha-256"
+        },
+        "locator": null,
+        "source": "host OS"
+      },
+      "rationale": "OS enforcement is outside the verified TCB boundary; the assumption is accepted for the development profile.",
+      "record_kind": "themis.assumption_record.v1",
+      "review_trigger": "2027-06-30",
+      "schema_version": "1.0",
+      "scope": "Operating system capability grant boundary on aarch64-macos."
+    }
+  ],
+  "assurance_profile": "development",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "claims": [
+    {
+      "assumption_ids": [
+        "asm_os_cap_01"
+      ],
+      "assurance_profile": "development",
+      "claim_id": "clm_cap_0006",
+      "claim_kind": "assumed",
+      "created_at": "2026-12-31T10:00:00Z",
+      "derived_from": [
+        {
+          "id": "asm_os_cap_01",
+          "kind": "assumption"
+        }
+      ],
+      "domain": "cap",
+      "evidence_ids": [],
+      "evidence_refs": [],
+      "exclusions": [],
+      "failed_obligation_ids": [],
+      "invalidation_triggers": [
+        "source_revision_change",
+        "tir_hash_change",
+        "verifier_version_change",
+        "ruleset_change",
+        "evidence_invalidated",
+        "assumption_withdrawn"
+      ],
+      "owner": "assurance-team",
+      "policy_version": "1.0.0",
+      "producer_id": "producer.verifier",
+      "producer_version": "0.1.0",
+      "proposition": "The host OS enforces the capability grant boundary for open_grant.",
+      "record_kind": "themis.claim.v1",
+      "registry_version": null,
+      "required_status": "assumed",
+      "rule_id": null,
+      "runtime_check_ids": [],
+      "scope": {
+        "note": "Capability boundary of the module.",
+        "paths": [
+          "modules/open_grant.tm"
+        ],
+        "subject_ids": [
+          "sym_open_grant"
+        ]
+      },
+      "source_revision": "rev-demo-evidence-0001",
+      "status": "assumed",
+      "status_basis": {
+        "assumption_ids": [
+          "asm_os_cap_01"
+        ],
+        "basis_kind": "assumption"
+      },
+      "subject": {
+        "component": "themis-verify",
+        "function": "open_grant",
+        "module": "open_grant",
+        "obligation": "VR-CAP"
+      },
+      "subject_id": "sym_open_grant",
+      "target_profile": "aarch64-macos",
+      "test_run_ids": [],
+      "tir_hash": {
+        "canonicalization_version": "0.0.8",
+        "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+        "hash_algorithm": "sha-256"
+      },
+      "tir_schema_version": "0.0.8",
+      "validity_conditions": [
+        {
+          "kind": "source_revision",
+          "ref": null,
+          "state": null,
+          "value": "rev-demo-evidence-0001"
+        },
+        {
+          "kind": "target_profile",
+          "ref": null,
+          "state": null,
+          "value": "aarch64-macos"
+        }
+      ]
+    },
+    {
+      "assumption_ids": [],
+      "assurance_profile": "development",
+      "claim_id": "clm_conc_0007",
+      "claim_kind": "unknown",
+      "created_at": "2026-12-31T10:00:00Z",
+      "derived_from": [
+        {
+          "id": "clm_cap_0006",
+          "kind": "claim"
+        }
+      ],
+      "domain": "conc",
+      "evidence_ids": [],
+      "evidence_refs": [],
+      "exclusions": [],
+      "failed_obligation_ids": [],
+      "invalidation_triggers": [
+        "source_revision_change",
+        "tir_hash_change",
+        "verifier_version_change",
+        "ruleset_change",
+        "evidence_invalidated",
+        "assumption_withdrawn"
+      ],
+      "owner": "assurance-team",
+      "policy_version": "1.0.0",
+      "producer_id": "producer.verifier",
+      "producer_version": "0.1.0",
+      "proposition": "The shared_queue drain path is data-race free under the declared memory model.",
+      "record_kind": "themis.claim.v1",
+      "registry_version": null,
+      "required_status": "tested",
+      "rule_id": null,
+      "runtime_check_ids": [],
+      "scope": {
+        "note": "Declared concurrency construct of the module.",
+        "paths": [
+          "modules/shared_queue.tm"
+        ],
+        "subject_ids": [
+          "sym_shared_queue"
+        ]
+      },
+      "source_revision": "rev-demo-evidence-0001",
+      "status": "unknown",
+      "status_basis": {
+        "analysis_scope": "task and shared mutable state constructs outside the V1 verified concurrency subset",
+        "basis_kind": "tool",
+        "reason_code": "outside_verified_concurrency_subset"
+      },
+      "subject": {
+        "component": "themis-verify",
+        "function": "drain",
+        "module": "shared_queue",
+        "obligation": "VR-CONC"
+      },
+      "subject_id": "sym_shared_queue_drain",
+      "target_profile": "aarch64-macos",
+      "test_run_ids": [],
+      "tir_hash": {
+        "canonicalization_version": "0.0.8",
+        "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+        "hash_algorithm": "sha-256"
+      },
+      "tir_schema_version": "0.0.8",
+      "validity_conditions": [
+        {
+          "kind": "source_revision",
+          "ref": null,
+          "state": null,
+          "value": "rev-demo-evidence-0001"
+        },
+        {
+          "kind": "target_profile",
+          "ref": null,
+          "state": null,
+          "value": "aarch64-macos"
+        }
+      ]
+    },
+    {
+      "assumption_ids": [],
+      "assurance_profile": "development",
+      "claim_id": "clm_life_0008",
+      "claim_kind": "rejected",
+      "created_at": "2026-12-31T10:00:00Z",
+      "derived_from": [
+        {
+          "id": "evd_static_0008",
+          "kind": "evidence"
+        }
+      ],
+      "domain": "life",
+      "evidence_ids": [
+        "evd_static_0008"
+      ],
+      "evidence_refs": [
+        {
+          "evidence_id": "evd_static_0008",
+          "output_digest": {
+            "canonicalization_version": "jcs-rfc8785-1",
+            "digest": "8109d0a26f4ede4c9a6e30232eb6525716234cb88d7ac513f083bfd97fe47ff8",
+            "hash_algorithm": "sha-256"
+          }
+        }
+      ],
+      "exclusions": [],
+      "failed_obligation_ids": [
+        "obl_life_042"
+      ],
+      "invalidation_triggers": [
+        "source_revision_change",
+        "tir_hash_change",
+        "verifier_version_change",
+        "ruleset_change",
+        "evidence_invalidated",
+        "assumption_withdrawn"
+      ],
+      "owner": "assurance-team",
+      "policy_version": "1.0.0",
+      "producer_id": "producer.verifier",
+      "producer_version": "0.1.0",
+      "proposition": "The value borrowed from borrow_iter does not escape the scope of its region.",
+      "record_kind": "themis.claim.v1",
+      "registry_version": null,
+      "required_status": "proven_static",
+      "rule_id": null,
+      "runtime_check_ids": [],
+      "scope": {
+        "note": "Borrowed return value of the iterator function.",
+        "paths": [
+          "modules/borrow_iter.tm"
+        ],
+        "subject_ids": [
+          "sym_borrow_iter"
+        ]
+      },
+      "source_revision": "rev-demo-evidence-0001",
+      "status": "rejected",
+      "status_basis": {
+        "basis_kind": "static_analysis",
+        "diagnostic_ref": "diag:OWN-005",
+        "failed_obligation_ids": [
+          "obl_life_042"
+        ]
+      },
+      "subject": {
+        "component": "themis-verify",
+        "function": "borrow_iter",
+        "module": "borrow_iter",
+        "obligation": "VR-LIFE"
+      },
+      "subject_id": "sym_borrow_iter",
+      "target_profile": "aarch64-macos",
+      "test_run_ids": [],
+      "tir_hash": {
+        "canonicalization_version": "0.0.8",
+        "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+        "hash_algorithm": "sha-256"
+      },
+      "tir_schema_version": "0.0.8",
+      "validity_conditions": [
+        {
+          "kind": "source_revision",
+          "ref": null,
+          "state": null,
+          "value": "rev-demo-evidence-0001"
+        },
+        {
+          "kind": "target_profile",
+          "ref": null,
+          "state": null,
+          "value": "aarch64-macos"
+        }
+      ]
+    },
+    {
+      "assumption_ids": [],
+      "assurance_profile": "development",
+      "claim_id": "clm_mem_0009",
+      "claim_kind": "not_applicable",
+      "created_at": "2026-12-31T10:00:00Z",
+      "derived_from": [
+        {
+          "id": "evd_static_0009",
+          "kind": "evidence"
+        }
+      ],
+      "domain": "mem",
+      "evidence_ids": [
+        "evd_static_0009"
+      ],
+      "evidence_refs": [
+        {
+          "evidence_id": "evd_static_0009",
+          "output_digest": {
+            "canonicalization_version": "jcs-rfc8785-1",
+            "digest": "ab30c0f65fade6ee02b5975fe262a7e4fdca737b59cb742960f84def001b049c",
+            "hash_algorithm": "sha-256"
+          }
+        }
+      ],
+      "exclusions": [],
+      "failed_obligation_ids": [],
+      "invalidation_triggers": [
+        "source_revision_change",
+        "tir_hash_change",
+        "verifier_version_change",
+        "ruleset_change",
+        "evidence_invalidated",
+        "assumption_withdrawn"
+      ],
+      "owner": "assurance-team",
+      "policy_version": "1.0.0",
+      "producer_id": "producer.verifier",
+      "producer_version": "0.1.0",
+      "proposition": "The ownership and move obligation does not apply to scalar_add (scalar-only subject).",
+      "record_kind": "themis.claim.v1",
+      "registry_version": "0.1.0",
+      "required_status": "not_applicable",
+      "rule_id": "NA-mem-001",
+      "runtime_check_ids": [],
+      "scope": {
+        "note": "Scalar-only module with no move or borrow operation.",
+        "paths": [
+          "modules/scalar_add.tm"
+        ],
+        "subject_ids": [
+          "sym_scalar_add"
+        ]
+      },
+      "source_revision": "rev-demo-evidence-0001",
+      "status": "not_applicable",
+      "status_basis": {
+        "basis_kind": "tool",
+        "registry_version": "0.1.0",
+        "rule_id": "NA-mem-001"
+      },
+      "subject": {
+        "component": "themis-verify",
+        "function": "scalar_add",
+        "module": "scalar_add",
+        "obligation": "VR-OWN"
+      },
+      "subject_id": "sym_scalar_add",
+      "target_profile": "aarch64-macos",
+      "test_run_ids": [],
+      "tir_hash": {
+        "canonicalization_version": "0.0.8",
+        "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+        "hash_algorithm": "sha-256"
+      },
+      "tir_schema_version": "0.0.8",
+      "validity_conditions": [
+        {
+          "kind": "source_revision",
+          "ref": null,
+          "state": null,
+          "value": "rev-demo-evidence-0001"
+        },
+        {
+          "kind": "target_profile",
+          "ref": null,
+          "state": null,
+          "value": "aarch64-macos"
+        }
+      ]
+    },
+    {
+      "assumption_ids": [],
+      "assurance_profile": "development",
+      "claim_id": "clm_mut_0005",
+      "claim_kind": "tested",
+      "created_at": "2026-12-31T10:00:00Z",
+      "derived_from": [
+        {
+          "id": "evd_mut_0005",
+          "kind": "evidence"
+        },
+        {
+          "id": "evd_test_0005",
+          "kind": "evidence"
+        },
+        {
+          "id": "clm_test_0004",
+          "kind": "claim"
+        }
+      ],
+      "domain": "trans",
+      "evidence_ids": [
+        "evd_mut_0005",
+        "evd_test_0005"
+      ],
+      "evidence_refs": [
+        {
+          "evidence_id": "evd_mut_0005",
+          "output_digest": {
+            "canonicalization_version": "jcs-rfc8785-1",
+            "digest": "1fcf878228d7c2b59fb8d0600072acbeb3470883ae7542502c3fd991e550a837",
+            "hash_algorithm": "sha-256"
+          }
+        },
+        {
+          "evidence_id": "evd_test_0005",
+          "output_digest": {
+            "canonicalization_version": "jcs-rfc8785-1",
+            "digest": "c9deab5513755568d73535935aa70d46e0e5e5fd81118488498b102d05452241",
+            "hash_algorithm": "sha-256"
+          }
+        }
+      ],
+      "exclusions": [],
+      "failed_obligation_ids": [],
+      "invalidation_triggers": [
+        "source_revision_change",
+        "tir_hash_change",
+        "verifier_version_change",
+        "ruleset_change",
+        "evidence_invalidated",
+        "assumption_withdrawn"
+      ],
+      "owner": "assurance-team",
+      "policy_version": "1.0.0",
+      "producer_id": "producer.mutation",
+      "producer_version": "0.1.0",
+      "proposition": "The verifier rule set of ruleset v2 rejects every negative case of the frozen corpus.",
+      "record_kind": "themis.claim.v1",
+      "registry_version": null,
+      "required_status": "tested",
+      "rule_id": null,
+      "runtime_check_ids": [],
+      "scope": {
+        "note": "Verifier obligation rules of ruleset version v2.",
+        "paths": [
+          "compiler/crates/verify"
+        ],
+        "subject_ids": [
+          "sym_pass_rule_v2"
+        ]
+      },
+      "source_revision": "rev-demo-evidence-0001",
+      "status": "tested",
+      "status_basis": {
+        "basis_kind": "mutation",
+        "environment_hashes": {
+          "harness": "91f0173c3001b476ff77837fa673eae24ccf6fadd75b59e1c4b75554cba99895",
+          "os": "a43d8625eef3eed153c50bb990ff7c1fef77a1df200580eccc0ab78dd729ee9f",
+          "runtime": "b1ad5230bf61a5c4de338f9e9c3e91c808cfaa47e071a758f67570fac7e62e5f"
+        },
+        "failure_count": 0,
+        "test_corpus_id": "corpus_verifier_rules_v1",
+        "test_run_ids": [
+          "evd_test_0005"
+        ]
+      },
+      "subject": {
+        "component": "themis-verify",
+        "function": "rule_engine",
+        "module": "verify",
+        "obligation": "VR-OWN"
+      },
+      "subject_id": "sym_pass_rule_v2",
+      "target_profile": "aarch64-macos",
+      "test_run_ids": [
+        "evd_test_0005"
+      ],
+      "tir_hash": {
+        "canonicalization_version": "0.0.8",
+        "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+        "hash_algorithm": "sha-256"
+      },
+      "tir_schema_version": "0.0.8",
+      "validity_conditions": [
+        {
+          "kind": "source_revision",
+          "ref": null,
+          "state": null,
+          "value": "rev-demo-evidence-0001"
+        },
+        {
+          "kind": "target_profile",
+          "ref": null,
+          "state": null,
+          "value": "aarch64-macos"
+        }
+      ]
+    },
+    {
+      "assumption_ids": [
+        "asm_logic_soundness"
+      ],
+      "assurance_profile": "development",
+      "claim_id": "clm_own_0001",
+      "claim_kind": "proven_static",
+      "created_at": "2026-12-31T10:00:00Z",
+      "derived_from": [
+        {
+          "id": "evd_proof_0001",
+          "kind": "evidence"
+        },
+        {
+          "id": "asm_logic_soundness",
+          "kind": "assumption"
+        }
+      ],
+      "domain": "mem",
+      "evidence_ids": [
+        "evd_proof_0001"
+      ],
+      "evidence_refs": [
+        {
+          "evidence_id": "evd_proof_0001",
+          "output_digest": {
+            "canonicalization_version": "jcs-rfc8785-1",
+            "digest": "ccb4020675ec1372de0e84963214ea2fa5de7285ce28ebdb3074b67bd8b1b0d5",
+            "hash_algorithm": "sha-256"
+          }
+        }
+      ],
+      "exclusions": [],
+      "failed_obligation_ids": [],
+      "invalidation_triggers": [
+        "source_revision_change",
+        "tir_hash_change",
+        "verifier_version_change",
+        "ruleset_change",
+        "evidence_invalidated",
+        "assumption_withdrawn"
+      ],
+      "owner": "assurance-team",
+      "policy_version": "1.0.0",
+      "producer_id": "producer.verifier",
+      "producer_version": "0.1.0",
+      "proposition": "Every owned value passed to buffer_pass_loans is released before the function returns.",
+      "record_kind": "themis.claim.v1",
+      "registry_version": null,
+      "required_status": "proven_static",
+      "rule_id": null,
+      "runtime_check_ids": [],
+      "scope": {
+        "note": "Public entry points of the module only.",
+        "paths": [
+          "modules/buffer_pass.tm"
+        ],
+        "subject_ids": [
+          "sym_buffer_pass_loans"
+        ]
+      },
+      "source_revision": "rev-demo-evidence-0001",
+      "status": "proven_static",
+      "status_basis": {
+        "assumption_ids": [
+          "asm_logic_soundness"
+        ],
+        "basis_kind": "proof",
+        "checker_id": "themis-proof-checker",
+        "checker_version": "0.0.1",
+        "proof_artifact_id": "evd_proof_0001",
+        "proof_logic_name": "themis-pcc-logic",
+        "proof_logic_version": "0.0.1",
+        "proof_object_format": "themis-proof-object",
+        "proof_object_format_version": "0.0.1",
+        "proposition": "Every owned value passed to buffer_pass_loans is released before the function returns.",
+        "ruleset_version": "themis-verify.obligations.v2 0.1.0",
+        "scope": {
+          "note": "Public entry points of the module only.",
+          "paths": [
+            "modules/buffer_pass.tm"
+          ],
+          "subject_ids": [
+            "sym_buffer_pass_loans"
+          ]
+        },
+        "verifier_id": "themis-verify",
+        "verifier_version": "0.1.0"
+      },
+      "subject": {
+        "component": "themis-verify",
+        "function": "buffer_pass_loans",
+        "module": "buffer_pass",
+        "obligation": "VR-OWN"
+      },
+      "subject_id": "sym_buffer_pass_loans",
+      "target_profile": "aarch64-macos",
+      "test_run_ids": [],
+      "tir_hash": {
+        "canonicalization_version": "0.0.8",
+        "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+        "hash_algorithm": "sha-256"
+      },
+      "tir_schema_version": "0.0.8",
+      "validity_conditions": [
+        {
+          "kind": "source_revision",
+          "ref": null,
+          "state": null,
+          "value": "rev-demo-evidence-0001"
+        },
+        {
+          "kind": "target_profile",
+          "ref": null,
+          "state": null,
+          "value": "aarch64-macos"
+        }
+      ]
+    },
+    {
+      "assumption_ids": [],
+      "assurance_profile": "development",
+      "claim_id": "clm_runtime_0003",
+      "claim_kind": "checked_runtime",
+      "created_at": "2026-12-31T10:00:00Z",
+      "derived_from": [
+        {
+          "id": "evd_rc_0003",
+          "kind": "evidence"
+        }
+      ],
+      "domain": "runtime",
+      "evidence_ids": [
+        "evd_rc_0003"
+      ],
+      "evidence_refs": [
+        {
+          "evidence_id": "evd_rc_0003",
+          "output_digest": {
+            "canonicalization_version": "jcs-rfc8785-1",
+            "digest": "fe078c43403703fe56c61a13545f834b7200b8aea272f359626e43cab442b7f8",
+            "hash_algorithm": "sha-256"
+          }
+        }
+      ],
+      "exclusions": [],
+      "failed_obligation_ids": [],
+      "invalidation_triggers": [
+        "source_revision_change",
+        "tir_hash_change",
+        "verifier_version_change",
+        "ruleset_change",
+        "evidence_invalidated",
+        "assumption_withdrawn"
+      ],
+      "owner": "assurance-team",
+      "policy_version": "1.0.0",
+      "producer_id": "producer.backend",
+      "producer_version": "0.1.0",
+      "proposition": "The header index is less than the header length at decode_header:block_03.",
+      "record_kind": "themis.claim.v1",
+      "registry_version": null,
+      "required_status": "checked_runtime",
+      "rule_id": null,
+      "runtime_check_ids": [
+        "rc_range_014"
+      ],
+      "scope": {
+        "note": "Runtime range check at the decode entry point.",
+        "paths": [
+          "modules/decode_header.tm"
+        ],
+        "subject_ids": [
+          "sym_decode_header"
+        ]
+      },
+      "source_revision": "rev-demo-evidence-0001",
+      "status": "checked_runtime",
+      "status_basis": {
+        "basis_kind": "runtime",
+        "in_final_artifact": "evd_rc_0003",
+        "in_tir": true,
+        "program_points": [
+          "sym_decode_header:block_03"
+        ],
+        "runtime_check_ids": [
+          "rc_range_014"
+        ]
+      },
+      "subject": {
+        "component": "themis-llvm",
+        "function": "decode_header",
+        "module": "decode_header",
+        "obligation": "runtime_range"
+      },
+      "subject_id": "sym_decode_header",
+      "target_profile": "aarch64-macos",
+      "test_run_ids": [],
+      "tir_hash": {
+        "canonicalization_version": "0.0.8",
+        "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+        "hash_algorithm": "sha-256"
+      },
+      "tir_schema_version": "0.0.8",
+      "validity_conditions": [
+        {
+          "kind": "source_revision",
+          "ref": null,
+          "state": null,
+          "value": "rev-demo-evidence-0001"
+        },
+        {
+          "kind": "target_profile",
+          "ref": null,
+          "state": null,
+          "value": "aarch64-macos"
+        }
+      ]
+    },
+    {
+      "assumption_ids": [],
+      "assurance_profile": "development",
+      "claim_id": "clm_test_0004",
+      "claim_kind": "tested",
+      "created_at": "2026-12-31T10:00:00Z",
+      "derived_from": [
+        {
+          "id": "evd_test_0004",
+          "kind": "evidence"
+        }
+      ],
+      "domain": "conc",
+      "evidence_ids": [
+        "evd_test_0004"
+      ],
+      "evidence_refs": [
+        {
+          "evidence_id": "evd_test_0004",
+          "output_digest": {
+            "canonicalization_version": "jcs-rfc8785-1",
+            "digest": "9cec1af266686a15273fa5cc3943c38d53a2cd9e7b7c0824dd804b35e12b59cb",
+            "hash_algorithm": "sha-256"
+          }
+        }
+      ],
+      "exclusions": [],
+      "failed_obligation_ids": [],
+      "invalidation_triggers": [
+        "source_revision_change",
+        "tir_hash_change",
+        "verifier_version_change",
+        "ruleset_change",
+        "evidence_invalidated",
+        "assumption_withdrawn"
+      ],
+      "owner": "assurance-team",
+      "policy_version": "1.0.0",
+      "producer_id": "producer.test",
+      "producer_version": "0.1.0",
+      "proposition": "Push and pop on shared_queue preserve the queue length invariant over the sampled executions.",
+      "record_kind": "themis.claim.v1",
+      "registry_version": null,
+      "required_status": "tested",
+      "rule_id": null,
+      "runtime_check_ids": [],
+      "scope": {
+        "note": "Declared concurrency construct of the module.",
+        "paths": [
+          "modules/shared_queue.tm"
+        ],
+        "subject_ids": [
+          "sym_shared_queue"
+        ]
+      },
+      "source_revision": "rev-demo-evidence-0001",
+      "status": "tested",
+      "status_basis": {
+        "basis_kind": "test",
+        "coverage_ref": "evd_test_0004",
+        "environment_hashes": {
+          "harness": "91f0173c3001b476ff77837fa673eae24ccf6fadd75b59e1c4b75554cba99895",
+          "os": "a43d8625eef3eed153c50bb990ff7c1fef77a1df200580eccc0ab78dd729ee9f",
+          "runtime": "b1ad5230bf61a5c4de338f9e9c3e91c808cfaa47e071a758f67570fac7e62e5f"
+        },
+        "failure_count": 0,
+        "seed": "seed=20261231-01",
+        "test_corpus_id": "corpus_shared_queue_v1",
+        "test_run_ids": [
+          "evd_test_0004"
+        ]
+      },
+      "subject": {
+        "component": "themis-test",
+        "function": "push",
+        "module": "shared_queue"
+      },
+      "subject_id": "sym_shared_queue",
+      "target_profile": "aarch64-macos",
+      "test_run_ids": [
+        "evd_test_0004"
+      ],
+      "tir_hash": {
+        "canonicalization_version": "0.0.8",
+        "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+        "hash_algorithm": "sha-256"
+      },
+      "tir_schema_version": "0.0.8",
+      "validity_conditions": [
+        {
+          "kind": "source_revision",
+          "ref": null,
+          "state": null,
+          "value": "rev-demo-evidence-0001"
+        },
+        {
+          "kind": "target_profile",
+          "ref": null,
+          "state": null,
+          "value": "aarch64-macos"
+        }
+      ]
+    },
+    {
+      "assumption_ids": [],
+      "assurance_profile": "development",
+      "claim_id": "clm_type_0002",
+      "claim_kind": "checked_static",
+      "created_at": "2026-12-31T10:00:00Z",
+      "derived_from": [
+        {
+          "id": "evd_static_0002",
+          "kind": "evidence"
+        }
+      ],
+      "domain": "type",
+      "evidence_ids": [
+        "evd_static_0002"
+      ],
+      "evidence_refs": [
+        {
+          "evidence_id": "evd_static_0002",
+          "output_digest": {
+            "canonicalization_version": "jcs-rfc8785-1",
+            "digest": "d83e609d76ee0f680eb5ea85fdc0914171af7a38f2c292a06ba78ba84ad6abc3",
+            "hash_algorithm": "sha-256"
+          }
+        }
+      ],
+      "exclusions": [],
+      "failed_obligation_ids": [],
+      "invalidation_triggers": [
+        "source_revision_change",
+        "tir_hash_change",
+        "verifier_version_change",
+        "ruleset_change",
+        "evidence_invalidated",
+        "assumption_withdrawn"
+      ],
+      "owner": "assurance-team",
+      "policy_version": "1.0.0",
+      "producer_id": "producer.typeck",
+      "producer_version": "0.1.0",
+      "proposition": "decode_header returns a well-typed Result value on every path.",
+      "record_kind": "themis.claim.v1",
+      "registry_version": null,
+      "required_status": "checked_static",
+      "rule_id": null,
+      "runtime_check_ids": [],
+      "scope": {
+        "note": "All exported functions of the module.",
+        "paths": [
+          "modules/decode_header.tm"
+        ],
+        "subject_ids": [
+          "sym_decode_header"
+        ]
+      },
+      "source_revision": "rev-demo-evidence-0001",
+      "status": "checked_static",
+      "status_basis": {
+        "analysis_id": "themis-typeck",
+        "analysis_version": "0.1.0",
+        "basis_kind": "static_analysis",
+        "conservativeness": true,
+        "precision": "conservative over the declared type domain",
+        "ruleset_version": "rules-type-0.1",
+        "scope": {
+          "note": "All exported functions of the module.",
+          "paths": [
+            "modules/decode_header.tm"
+          ],
+          "subject_ids": [
+            "sym_decode_header"
+          ]
+        }
+      },
+      "subject": {
+        "component": "themis-typeck",
+        "function": "decode_header",
+        "module": "decode_header",
+        "obligation": "VR-STRUCT"
+      },
+      "subject_id": "sym_decode_header",
+      "target_profile": "aarch64-macos",
+      "test_run_ids": [],
+      "tir_hash": {
+        "canonicalization_version": "0.0.8",
+        "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+        "hash_algorithm": "sha-256"
+      },
+      "tir_schema_version": "0.0.8",
+      "validity_conditions": [
+        {
+          "kind": "source_revision",
+          "ref": null,
+          "state": null,
+          "value": "rev-demo-evidence-0001"
+        },
+        {
+          "kind": "target_profile",
+          "ref": null,
+          "state": null,
+          "value": "aarch64-macos"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "domains": [
+      {
+        "claim_ids": [],
+        "domain": "struct",
+        "supported": true
+      },
+      {
+        "claim_ids": [
+          "clm_type_0002"
+        ],
+        "domain": "type",
+        "supported": true
+      },
+      {
+        "claim_ids": [
+          "clm_own_0001",
+          "clm_mem_0009"
+        ],
+        "domain": "mem",
+        "supported": true
+      },
+      {
+        "claim_ids": [
+          "clm_life_0008"
+        ],
+        "domain": "life",
+        "supported": true
+      },
+      {
+        "claim_ids": [],
+        "domain": "res",
+        "supported": false
+      },
+      {
+        "claim_ids": [],
+        "domain": "eff",
+        "supported": true
+      },
+      {
+        "claim_ids": [
+          "clm_cap_0006"
+        ],
+        "domain": "cap",
+        "supported": true
+      },
+      {
+        "claim_ids": [
+          "clm_test_0004",
+          "clm_conc_0007"
+        ],
+        "domain": "conc",
+        "supported": true
+      },
+      {
+        "claim_ids": [],
+        "domain": "errpath",
+        "supported": false
+      },
+      {
+        "claim_ids": [],
+        "domain": "abi",
+        "supported": false
+      },
+      {
+        "claim_ids": [
+          "clm_mut_0005"
+        ],
+        "domain": "trans",
+        "supported": true
+      },
+      {
+        "claim_ids": [],
+        "domain": "target",
+        "supported": false
+      },
+      {
+        "claim_ids": [],
+        "domain": "dep",
+        "supported": false
+      },
+      {
+        "claim_ids": [
+          "clm_runtime_0003"
+        ],
+        "domain": "runtime",
+        "supported": true
+      }
+    ]
+  },
+  "created_at": "2026-12-31T10:00:00Z",
+  "evidence": [
+    {
+      "artifact_retrievable": true,
+      "artifact_uri": "s3://assurance-artifacts/evd_mut_0005.json",
+      "configuration": {
+        "command": "themis mutate --target-class verifier_rules --operator-set ops-verifier-v1",
+        "flags": [],
+        "ruleset_version": "themis-mutation-0.1"
+      },
+      "created_at": "2026-12-31T10:00:07Z",
+      "dependencies": [],
+      "evidence_id": "evd_mut_0005",
+      "evidence_kind": "mutation",
+      "evidence_type": "mutation_test_report",
+      "inline_payload": null,
+      "input_hashes": {
+        "corpus": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "51bef36b474b91f4e039d4df9a951c3ffa9d9b12cd2594a0e78115bc880ef72f",
+          "hash_algorithm": "sha-256"
+        },
+        "source_revision": "rev-demo-evidence-0001",
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        }
+      },
+      "limitations": [],
+      "mutation": {
+        "assurance_profile": "development",
+        "domain": "trans",
+        "environment_hashes": {
+          "harness": "91f0173c3001b476ff77837fa673eae24ccf6fadd75b59e1c4b75554cba99895",
+          "os": "a43d8625eef3eed153c50bb990ff7c1fef77a1df200580eccc0ab78dd729ee9f",
+          "runtime": "b1ad5230bf61a5c4de338f9e9c3e91c808cfaa47e071a758f67570fac7e62e5f"
+        },
+        "equivalent_mutant_policy": {
+          "exclusions": [
+            {
+              "justification": "negated guard is immediately absorbed by the following range check; identical observable trap",
+              "mutant_id": "mut_0007"
+            }
+          ],
+          "triage_rule": "a mutant is equivalent only with a recorded per-mutant review proving identical observable behaviour; an unclassified survivor counts as survived"
+        },
+        "excluded_equivalent_mutant_ids": [
+          "mut_0007"
+        ],
+        "mutants_equivalent": 1,
+        "mutants_generated": 20,
+        "mutants_killed": 17,
+        "mutants_survived": 2,
+        "mutation_operator_set": {
+          "operator_set_id": "ops-verifier-v1",
+          "operators": [
+            {
+              "default": true,
+              "definition": "replace a boolean obligation condition with its negation",
+              "name": "negate_condition",
+              "rationale": null
+            }
+          ],
+          "version": "1.0"
+        },
+        "mutation_score": {
+          "denominator": 19,
+          "numerator": 17
+        },
+        "replay_ref": null,
+        "scope_targets": [
+          "themis-verify:ruleset:v2"
+        ],
+        "seed": "seed=20261231-02",
+        "survived_mutant_ids": [
+          "mut_0011",
+          "mut_0014"
+        ],
+        "target_class": "verifier_rules",
+        "test_corpus_id": "corpus_verifier_rules_v1",
+        "test_run_ids": [
+          "evd_test_0005"
+        ],
+        "threshold_reference": "campaign:E14:v1"
+      },
+      "output": {
+        "mutants_equivalent": 1,
+        "mutants_generated": 20,
+        "mutants_killed": 17,
+        "mutants_survived": 2,
+        "mutation_score": "17/19"
+      },
+      "output_digest": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "1fcf878228d7c2b59fb8d0600072acbeb3470883ae7542502c3fd991e550a837",
+        "hash_algorithm": "sha-256"
+      },
+      "producer": {
+        "id": "tool.themis.mutate",
+        "kind": "tool",
+        "version": "0.1.0"
+      },
+      "record_kind": "themis.evidence_record.v1",
+      "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "valid",
+      "version": "1"
+    },
+    {
+      "artifact_retrievable": true,
+      "artifact_uri": "s3://assurance-artifacts/evd_oper_0011.json",
+      "configuration": {
+        "command": "themis run --emit runtime-evidence",
+        "flags": [],
+        "ruleset_version": "runtime-evidence-1.0"
+      },
+      "created_at": "2026-12-31T10:00:11Z",
+      "dependencies": [],
+      "evidence_id": "evd_oper_0011",
+      "evidence_kind": "operational",
+      "evidence_type": "operational_runtime_evidence",
+      "inline_payload": null,
+      "input_hashes": {
+        "source_revision": "rev-demo-evidence-0001",
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        }
+      },
+      "limitations": [],
+      "operational": {
+        "coverage_classes": [
+          {
+            "class_id": "runtime_quota",
+            "covered": true,
+            "record_ref": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "f3230ac47a0ec8309c601974b290e946789ea09fa6d8f26a44db9bafff01f7a6",
+              "hash_algorithm": "sha-256"
+            }
+          },
+          {
+            "class_id": "recovery",
+            "covered": false,
+            "record_ref": {
+              "canonicalization_version": "jcs-rfc8785-1",
+              "digest": "0afefb0f6df36cd0b1dc9c2ee2cc376784792043193435bab9a7351890fee746",
+              "hash_algorithm": "sha-256"
+            }
+          }
+        ],
+        "operational_log": [
+          {
+            "duration_ms": 12,
+            "event": "started",
+            "sequence": 0,
+            "timestamp": "2026-12-31T10:00:11.100Z"
+          },
+          {
+            "duration_ms": 128,
+            "event": "completed",
+            "sequence": 1,
+            "timestamp": "2026-12-31T10:00:11.240Z"
+          }
+        ],
+        "runtime_evidence_schema_version": "1.0"
+      },
+      "output": {
+        "coverage_classes": 2,
+        "logs": 2
+      },
+      "output_digest": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "ac4eb1acfe1bc46a43d7cbb4246cda9992743bb7d5e21f62b6ab410e9e53b766",
+        "hash_algorithm": "sha-256"
+      },
+      "producer": {
+        "id": "tool.themis.runtime.supervisor",
+        "kind": "tool",
+        "version": "0.1.0"
+      },
+      "record_kind": "themis.evidence_record.v1",
+      "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "valid",
+      "version": "1"
+    },
+    {
+      "artifact_retrievable": true,
+      "artifact_uri": "s3://assurance-artifacts/evd_proof_0001.json",
+      "configuration": {
+        "command": "themis verify --ruleset themis-verify.obligations.v2 --proof-out evd",
+        "flags": [],
+        "ruleset_version": "themis-verify.obligations.v2 0.1.0"
+      },
+      "created_at": "2026-12-31T10:00:02Z",
+      "dependencies": [
+        {
+          "id": "asm_logic_soundness",
+          "kind": "assumption"
+        }
+      ],
+      "evidence_id": "evd_proof_0001",
+      "evidence_kind": "proof",
+      "evidence_type": "proof_checker_result",
+      "inline_payload": null,
+      "input_hashes": {
+        "source_revision": "rev-demo-evidence-0001",
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        }
+      },
+      "limitations": [],
+      "output": {
+        "obligation_id": "VR-OWN",
+        "proof_objects": 3,
+        "verdict": "proven_static"
+      },
+      "output_digest": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "ccb4020675ec1372de0e84963214ea2fa5de7285ce28ebdb3074b67bd8b1b0d5",
+        "hash_algorithm": "sha-256"
+      },
+      "producer": {
+        "id": "tool.themis.verify",
+        "kind": "tool",
+        "version": "0.1.0"
+      },
+      "proof": {
+        "obligation_id": "VR-OWN",
+        "ruleset_version": "themis-verify.obligations.v2 0.1.0",
+        "verdict": "proven_static",
+        "verifier_id": "themis-verify",
+        "verifier_version": "0.1.0"
+      },
+      "record_kind": "themis.evidence_record.v1",
+      "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "valid",
+      "version": "1"
+    },
+    {
+      "artifact_retrievable": true,
+      "artifact_uri": "s3://assurance-artifacts/evd_rc_0003.json",
+      "configuration": {
+        "command": "themis build --emit-runtime-check-records",
+        "flags": [],
+        "ruleset_version": null
+      },
+      "created_at": "2026-12-31T10:00:04Z",
+      "dependencies": [],
+      "evidence_id": "evd_rc_0003",
+      "evidence_kind": "runtime_check",
+      "evidence_type": "runtime_check_record",
+      "inline_payload": null,
+      "input_hashes": {
+        "source_revision": "rev-demo-evidence-0001",
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        }
+      },
+      "limitations": [],
+      "output": {
+        "checks_emitted_in_artifact": 1,
+        "checks_recorded": 1
+      },
+      "output_digest": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "fe078c43403703fe56c61a13545f834b7200b8aea272f359626e43cab442b7f8",
+        "hash_algorithm": "sha-256"
+      },
+      "producer": {
+        "id": "tool.themis.llvm",
+        "kind": "tool",
+        "version": "0.1.0"
+      },
+      "record_kind": "themis.evidence_record.v1",
+      "runtime_check": {
+        "plan_id": "rcpl_0001",
+        "runtime_checks": [
+          {
+            "check_id": "rc_range_014",
+            "condition": "index < text_len(header)",
+            "failure_behavior": "trap",
+            "inputs_dependencies": [
+              "sym_decode_header:arg0"
+            ],
+            "kind": "value_range",
+            "mandatory": true,
+            "present_in_final_artifact": "artifact:themis-decode-demo.bin",
+            "program_point": "sym_decode_header:block_03",
+            "removable_under_proof": false
+          }
+        ],
+        "schema_version": "1.0"
+      },
+      "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "valid",
+      "version": "1"
+    },
+    {
+      "artifact_retrievable": true,
+      "artifact_uri": "s3://assurance-artifacts/evd_static_0002.json",
+      "configuration": {
+        "command": "themis check --analysis type --emit static-analysis-result",
+        "flags": [],
+        "ruleset_version": "rules-type-0.1"
+      },
+      "created_at": "2026-12-31T10:00:03Z",
+      "dependencies": [],
+      "evidence_id": "evd_static_0002",
+      "evidence_kind": "proof",
+      "evidence_type": "static_analysis_result",
+      "inline_payload": null,
+      "input_hashes": {
+        "source_revision": "rev-demo-evidence-0001",
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        }
+      },
+      "limitations": [],
+      "output": {
+        "facts_established": 12,
+        "rules_evaluated": 41,
+        "verdict": "checked_static"
+      },
+      "output_digest": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "d83e609d76ee0f680eb5ea85fdc0914171af7a38f2c292a06ba78ba84ad6abc3",
+        "hash_algorithm": "sha-256"
+      },
+      "producer": {
+        "id": "tool.themis.typeck",
+        "kind": "tool",
+        "version": "0.1.0"
+      },
+      "proof": {
+        "obligation_id": "VR-STRUCT",
+        "ruleset_version": "rules-type-0.1",
+        "verdict": "checked_static",
+        "verifier_id": "themis-typeck",
+        "verifier_version": "0.1.0"
+      },
+      "record_kind": "themis.evidence_record.v1",
+      "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "valid",
+      "version": "1"
+    },
+    {
+      "artifact_retrievable": true,
+      "artifact_uri": "s3://assurance-artifacts/evd_static_0008.json",
+      "configuration": {
+        "command": "themis verify --ruleset themis-verify.obligations.v2",
+        "flags": [],
+        "ruleset_version": "themis-verify.obligations.v2 0.1.0"
+      },
+      "created_at": "2026-12-31T10:00:08Z",
+      "dependencies": [],
+      "evidence_id": "evd_static_0008",
+      "evidence_kind": "proof",
+      "evidence_type": "static_analysis_result",
+      "inline_payload": null,
+      "input_hashes": {
+        "source_revision": "rev-demo-evidence-0001",
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        }
+      },
+      "limitations": [],
+      "output": {
+        "diagnostic": "diag:OWN-005",
+        "obligation_id": "VR-LIFE",
+        "verdict": "rejected"
+      },
+      "output_digest": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "8109d0a26f4ede4c9a6e30232eb6525716234cb88d7ac513f083bfd97fe47ff8",
+        "hash_algorithm": "sha-256"
+      },
+      "producer": {
+        "id": "tool.themis.verify",
+        "kind": "tool",
+        "version": "0.1.0"
+      },
+      "proof": {
+        "obligation_id": "VR-LIFE",
+        "ruleset_version": "themis-verify.obligations.v2 0.1.0",
+        "verdict": "rejected",
+        "verifier_id": "themis-verify",
+        "verifier_version": "0.1.0"
+      },
+      "record_kind": "themis.evidence_record.v1",
+      "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "valid",
+      "version": "1"
+    },
+    {
+      "artifact_retrievable": true,
+      "artifact_uri": "s3://assurance-artifacts/evd_static_0009.json",
+      "configuration": {
+        "command": "themis verify --ruleset themis-verify.obligations.v2 --registry 0.1.0",
+        "flags": [],
+        "ruleset_version": "themis-verify.obligations.v2 0.1.0"
+      },
+      "created_at": "2026-12-31T10:00:09Z",
+      "dependencies": [],
+      "evidence_id": "evd_static_0009",
+      "evidence_kind": "proof",
+      "evidence_type": "static_analysis_result",
+      "inline_payload": null,
+      "input_hashes": {
+        "source_revision": "rev-demo-evidence-0001",
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        }
+      },
+      "limitations": [],
+      "output": {
+        "re-derived_absence": "no move or borrow operation",
+        "rule_id": "NA-mem-001",
+        "verdict": "unknown"
+      },
+      "output_digest": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "ab30c0f65fade6ee02b5975fe262a7e4fdca737b59cb742960f84def001b049c",
+        "hash_algorithm": "sha-256"
+      },
+      "producer": {
+        "id": "tool.themis.verify",
+        "kind": "tool",
+        "version": "0.1.0"
+      },
+      "proof": {
+        "obligation_id": "VR-OWN",
+        "ruleset_version": "themis-verify.obligations.v2 0.1.0",
+        "verdict": "unknown",
+        "verifier_id": "themis-verify",
+        "verifier_version": "0.1.0"
+      },
+      "record_kind": "themis.evidence_record.v1",
+      "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "valid",
+      "version": "1"
+    },
+    {
+      "artifact_retrievable": true,
+      "artifact_uri": "s3://assurance-artifacts/evd_tcb_0012.json",
+      "configuration": {
+        "command": "themis assurance tcb-manifest --profile development",
+        "flags": [],
+        "ruleset_version": "tcb-schema-1.0"
+      },
+      "created_at": "2026-12-31T10:00:12Z",
+      "dependencies": [],
+      "evidence_id": "evd_tcb_0012",
+      "evidence_kind": "tcb",
+      "evidence_type": "tcb_manifest_reference",
+      "inline_payload": null,
+      "input_hashes": {
+        "source_revision": "rev-demo-evidence-0001",
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        }
+      },
+      "limitations": [],
+      "output": {
+        "entries": 18,
+        "manifest_id": "TCB-MAN-DEV-0001"
+      },
+      "output_digest": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "deb7bd1f2ce54d6932b46c4c04cfed1b00aafacd62b29f1578bbb5cb3ba19201",
+        "hash_algorithm": "sha-256"
+      },
+      "producer": {
+        "id": "tool.themis.assurance",
+        "kind": "tool",
+        "version": "0.1.0"
+      },
+      "record_kind": "themis.evidence_record.v1",
+      "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "valid",
+      "tcb": {
+        "accepted_assumption_ids": [
+          "asm_logic_soundness",
+          "asm_os_cap_01"
+        ],
+        "assurance_profile": "development",
+        "manifest_hash": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "e87679d281202b3b40318e421175c7ed3f60db68fa3a6a84be1124b8bae4b2c5",
+          "hash_algorithm": "sha-256"
+        },
+        "manifest_id": "TCB-MAN-DEV-0001"
+      },
+      "version": "1"
+    },
+    {
+      "artifact_retrievable": true,
+      "artifact_uri": "s3://assurance-artifacts/evd_test_0004.json",
+      "configuration": {
+        "command": "themis test --suite shared_queue --runs 10000",
+        "flags": [],
+        "ruleset_version": "rules-tests-0.1"
+      },
+      "created_at": "2026-12-31T10:00:05Z",
+      "dependencies": [],
+      "evidence_id": "evd_test_0004",
+      "evidence_kind": "test",
+      "evidence_type": "property_based_test_report",
+      "inline_payload": null,
+      "input_hashes": {
+        "corpus": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "de84fd29999d7a31d3967cdff95fccf68039f4dbf3d35312c790a600b3ed528a",
+          "hash_algorithm": "sha-256"
+        },
+        "source_revision": "rev-demo-evidence-0001",
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        }
+      },
+      "limitations": [
+        {
+          "id": "lim_01",
+          "text": "Generated inputs sample the declared type domain; they do not enumerate it."
+        }
+      ],
+      "output": {
+        "cases_executed": 10000,
+        "cases_failed": 0,
+        "counterexamples": []
+      },
+      "output_digest": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "9cec1af266686a15273fa5cc3943c38d53a2cd9e7b7c0824dd804b35e12b59cb",
+        "hash_algorithm": "sha-256"
+      },
+      "producer": {
+        "id": "tool.themis.test.harness",
+        "kind": "tool",
+        "version": "0.1.0"
+      },
+      "record_kind": "themis.evidence_record.v1",
+      "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "valid",
+      "test": {
+        "case_ids": [
+          "tst_prop_0031",
+          "tst_prop_0032"
+        ],
+        "coverage": {
+          "excluded": [
+            "sym_shared_queue_drain"
+          ],
+          "included": [
+            "sym_shared_queue_push",
+            "sym_shared_queue_pop"
+          ],
+          "scope_hash": {
+            "canonicalization_version": "jcs-rfc8785-1",
+            "digest": "a498c05cb3029dd6e2c7531ac101f19740dd2d556a891fe2a79497767d633856",
+            "hash_algorithm": "sha-256"
+          },
+          "status": "partial"
+        },
+        "failure_count": 0,
+        "run_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "304ca64bd562c6dc53c082050e6d33d4991a785750733311ac93f2e76f8d9cfd",
+          "hash_algorithm": "sha-256"
+        },
+        "suite": "shared_queue"
+      },
+      "version": "1"
+    },
+    {
+      "artifact_retrievable": true,
+      "artifact_uri": "s3://assurance-artifacts/evd_test_0005.json",
+      "configuration": {
+        "command": "themis test --suite verifier_rules --corpus corpus_verifier_rules_v1",
+        "flags": [],
+        "ruleset_version": "rules-tests-0.1"
+      },
+      "created_at": "2026-12-31T10:00:06Z",
+      "dependencies": [],
+      "evidence_id": "evd_test_0005",
+      "evidence_kind": "test",
+      "evidence_type": "unit_integration_system_test_result",
+      "inline_payload": null,
+      "input_hashes": {
+        "corpus": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "51bef36b474b91f4e039d4df9a951c3ffa9d9b12cd2594a0e78115bc880ef72f",
+          "hash_algorithm": "sha-256"
+        },
+        "source_revision": "rev-demo-evidence-0001",
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        }
+      },
+      "limitations": [],
+      "output": {
+        "cases_executed": 52,
+        "cases_failed": 0
+      },
+      "output_digest": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "c9deab5513755568d73535935aa70d46e0e5e5fd81118488498b102d05452241",
+        "hash_algorithm": "sha-256"
+      },
+      "producer": {
+        "id": "tool.themis.test.harness",
+        "kind": "tool",
+        "version": "0.1.0"
+      },
+      "record_kind": "themis.evidence_record.v1",
+      "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "valid",
+      "test": {
+        "case_ids": [
+          "tst_rule_0001",
+          "tst_rule_0002",
+          "tst_rule_0003"
+        ],
+        "coverage": null,
+        "failure_count": 0,
+        "run_digest": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "f60407f7054ef81a9cf48a53d989dd722ddced8809695c40976b603f727ee69c",
+          "hash_algorithm": "sha-256"
+        },
+        "suite": "verifier_rules"
+      },
+      "version": "1"
+    },
+    {
+      "artifact_retrievable": true,
+      "artifact_uri": "s3://assurance-artifacts/evd_trans_0010.json",
+      "configuration": {
+        "command": "alive-tv input.ll output.ll --bound 120s",
+        "flags": [],
+        "ruleset_version": "alive-tv 21.0.0"
+      },
+      "created_at": "2026-12-31T10:00:10Z",
+      "dependencies": [],
+      "evidence_id": "evd_trans_0010",
+      "evidence_kind": "transformation",
+      "evidence_type": "translation_validation_result",
+      "inline_payload": null,
+      "input_hashes": {
+        "source_revision": "rev-demo-evidence-0001",
+        "tir_hash": {
+          "canonicalization_version": "0.0.8",
+          "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+          "hash_algorithm": "sha-256"
+        }
+      },
+      "limitations": [],
+      "output": {
+        "bounded": true,
+        "pass_id": "tir-opt",
+        "result": "pass"
+      },
+      "output_digest": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "f463041b1db515a70ae154478e9084929fe8bb655fef3d28a4cefdbe549b45ac",
+        "hash_algorithm": "sha-256"
+      },
+      "producer": {
+        "id": "tool.themis.llvm",
+        "kind": "tool",
+        "version": "0.1.0"
+      },
+      "record_kind": "themis.evidence_record.v1",
+      "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "valid",
+      "transformation": {
+        "contract_ref": "preservation_contract:tir-opt",
+        "input_hash": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "771c231ef3b6e0a52b824e1d22222367c438ff82ca3d8caa12b5bf6cd9dc163c",
+          "hash_algorithm": "sha-256"
+        },
+        "mechanism": "bounded_translation_validation",
+        "output_hash": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "90b300d5467e5ec51d0a9160b016fbc5eada6b33f5d31a0dd2eccf368e069a48",
+          "hash_algorithm": "sha-256"
+        },
+        "pass_id": "tir-opt",
+        "pass_version": "0.1.0",
+        "translation_validation": {
+          "bounded": true,
+          "bounds": "120 seconds, 4 MiB memory",
+          "result": "pass",
+          "validator_id": "alive-tv",
+          "validator_version": "21.0.0"
+        }
+      },
+      "version": "1"
+    }
+  ],
+  "freshness_state": "fresh",
+  "invalidated_by_event_id": null,
+  "last_validated_at": "2026-12-31T10:15:00Z",
+  "package_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "5afed8dbc5a91d821c11aafc44a222450bbdfc2f40651ac24994b835d014b07c",
+    "hash_algorithm": "sha-256"
+  },
+  "package_id": "pkg_evd_0001",
+  "package_version": "1.0.0",
+  "policy_version": "1.0.0",
+  "promotion_relevant_configuration": {
+    "assurance_profile": "development",
+    "policy_id": "pol_evidence_v1",
+    "ruleset_version": "themis-verify.obligations.v2 0.1.0",
+    "target_profile": "aarch64-macos",
+    "verifier_id": "themis-verify",
+    "verifier_version": "0.1.0"
+  },
+  "provenance": {
+    "attestation_ref": "attest:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "signature": "sig:base64:EXAMPLE",
+    "signed_at": "2026-12-31T10:15:00Z",
+    "signer_identity": "assurance-root@themis"
+  },
+  "record_kind": "themis.evidence_package.v1",
+  "schema_version": "1.0",
+  "source_revision": "rev-demo-evidence-0001",
+  "supersedes": null,
+  "target_profile": "aarch64-macos",
+  "tcb_manifest_ref": {
+    "assurance_profile": "development",
+    "manifest_hash": {
+      "canonicalization_version": "jcs-rfc8785-1",
+      "digest": "e87679d281202b3b40318e421175c7ed3f60db68fa3a6a84be1124b8bae4b2c5",
+      "hash_algorithm": "sha-256"
+    },
+    "manifest_id": "TCB-MAN-DEV-0001"
+  },
+  "tir_hash": {
+    "canonicalization_version": "0.0.8",
+    "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+    "hash_algorithm": "sha-256"
+  },
+  "tir_schema_version": "0.0.8"
+}

@@ -1,0 +1,232 @@
+{
+  "cases": [
+    {
+      "case_id": "A01",
+      "checks": 7,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 13 EVP-01, EVP-11; GATE-07",
+      "title": "Seed fixture validates; package hash reproduces and is stable"
+    },
+    {
+      "case_id": "A02",
+      "checks": 22,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 4, 5; THEMIS-ASSURANCE-SPEC-001 20.5",
+      "title": "All eight statuses roundtrip with declared status equal to effective"
+    },
+    {
+      "case_id": "A03",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 12 EVP-VR-04; 13 EVP-02",
+      "title": "status_basis missing checker_id on proven_static rejected"
+    },
+    {
+      "case_id": "A04",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 12 EVP-VR-05, EVP-VR-15; D-14",
+      "title": "not_applicable with missing rule_id fails closed"
+    },
+    {
+      "case_id": "A05",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 12 EVP-VR-15; 13 EVP-03",
+      "title": "not_applicable with unresolvable rule_id fails closed to unknown"
+    },
+    {
+      "case_id": "A06",
+      "checks": 3,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 12 EVP-VR-04; 13 EVP-02",
+      "title": "not_applicable with non-tool basis_kind rejected"
+    },
+    {
+      "case_id": "A07",
+      "checks": 3,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 12 EVP-VR-13, EVP-VR-14; D-15",
+      "title": "Mutation evidence cannot back proven_static"
+    },
+    {
+      "case_id": "A08",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 12 EVP-VR-14; 13 EVP-04",
+      "title": "Translation-validation evidence cannot back proven_static"
+    },
+    {
+      "case_id": "A09",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 12 EVP-VR-14",
+      "title": "Differential-execution evidence backs at most tested"
+    },
+    {
+      "case_id": "A10",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 12 EVP-VR-14",
+      "title": "Runtime-check evidence backs only checked_runtime"
+    },
+    {
+      "case_id": "A11",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 10.4, 12 EVP-VR-16",
+      "title": "Rejected status dominates and stays rejected"
+    },
+    {
+      "case_id": "A12",
+      "checks": 3,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 10.4, 12 EVP-VR-16",
+      "title": "Unknown status dominates and stays unknown"
+    },
+    {
+      "case_id": "A13",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 10.1, 10.4",
+      "title": "Valid dependency chain keeps established statuses"
+    },
+    {
+      "case_id": "A14",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 10.2, 12 EVP-VR-08; 13 EVP-08",
+      "title": "Dependency cycle rejected with ASR-E-DEP-CYCLE and cycle path"
+    },
+    {
+      "case_id": "A15",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 10.3, 10.4; 13 EVP-09, EVP-15",
+      "title": "Invalidated evidence propagates transitively to unknown"
+    },
+    {
+      "case_id": "A16",
+      "checks": 3,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 10.3, 10.4; 13 EVP-09",
+      "title": "Dependent of a rejected claim fails closed to unknown"
+    },
+    {
+      "case_id": "A17",
+      "checks": 3,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 10.3, 12 EVP-VR-17; 13 EVP-09",
+      "title": "Pending assumption invalidates direct and transitive dependents"
+    },
+    {
+      "case_id": "A18",
+      "checks": 6,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 3, 12 EVP-VR-10; 13 EVP-10",
+      "title": "Changed source_revision marks package, claims and evidence stale"
+    },
+    {
+      "case_id": "A19",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 3, 12 EVP-VR-10; 13 EVP-10",
+      "title": "TIR hash mismatch rejected with ASR-E-TIR-HASH-MISMATCH"
+    },
+    {
+      "case_id": "A20",
+      "checks": 3,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 3.1, 12 EVP-VR-10",
+      "title": "Matching revision and TIR hash verify with empty stale list"
+    },
+    {
+      "case_id": "A21",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 12 EVP-VR-10",
+      "title": "Package revision change without record rebind rejected"
+    },
+    {
+      "case_id": "A22",
+      "checks": 3,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 9, 12 EVP-VR-11; 13 EVP-11",
+      "title": "Package hash reproducible twice and stable across non-semantic fields"
+    },
+    {
+      "case_id": "A23",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 9, 12 EVP-VR-11",
+      "title": "Changed proposition without package hash recompute rejected"
+    },
+    {
+      "case_id": "A24",
+      "checks": 6,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 12 EVP-VR-01, EVP-VR-19; 13 EVP-02",
+      "title": "Closed-world schema rejects unknown member and bare digest"
+    },
+    {
+      "case_id": "A25",
+      "checks": 7,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 12 EVP-VR-09",
+      "title": "Duplicate claim_id and unsorted claims rejected"
+    },
+    {
+      "case_id": "A26",
+      "checks": 10,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; D-15; 13 EVP-12",
+      "title": "Mutation score record validates with exact rational aggregates"
+    },
+    {
+      "case_id": "A27",
+      "checks": 3,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; D-15",
+      "title": "Mutation score record with inconsistent counts rejected"
+    },
+    {
+      "case_id": "A28",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 12 EVP-VR-07; 13 EVP-07",
+      "title": "Substituted evidence_ref output_digest rejected"
+    }
+  ],
+  "failed": 0,
+  "passed": 28,
+  "suite": "assurance",
+  "total": 28
+}

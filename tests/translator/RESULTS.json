@@ -1,0 +1,280 @@
+{
+  "cases": [
+    {
+      "case_id": "T01",
+      "checks": 7,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 3.2, 5; THEMIS-TRANSLATION-SPEC-001 4.1",
+      "title": "Human review profile report valid with required sections"
+    },
+    {
+      "case_id": "T02",
+      "checks": 7,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 3.2, 5; THEMIS-TRANSLATION-SPEC-001 4.2",
+      "title": "Security profile report valid with required sections"
+    },
+    {
+      "case_id": "T03",
+      "checks": 7,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 3.2, 5; THEMIS-TRANSLATION-SPEC-001 4.3",
+      "title": "Performance profile report valid with required sections"
+    },
+    {
+      "case_id": "T04",
+      "checks": 7,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 3.2, 5; THEMIS-TRANSLATION-SPEC-001 4.4",
+      "title": "Architecture profile report valid with required sections"
+    },
+    {
+      "case_id": "T05",
+      "checks": 7,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 3.2, 5; THEMIS-TRANSLATION-SPEC-001 4.5",
+      "title": "Compliance profile report valid with required sections"
+    },
+    {
+      "case_id": "T06",
+      "checks": 7,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 3.2, 5; THEMIS-TRANSLATION-SPEC-001 4.6",
+      "title": "Debug profile report valid with required sections"
+    },
+    {
+      "case_id": "T07",
+      "checks": 14,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 4.3; THEMIS-ASSURANCE-SPEC-001 20.5",
+      "title": "All eight statuses preserved exact with consistent counts"
+    },
+    {
+      "case_id": "T08",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 3.1; THEMIS-TRANSLATION-SPEC-001 12",
+      "title": "Report generation byte-identical twice and report_content_hash recomputes"
+    },
+    {
+      "case_id": "T09",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 5; THEMIS-TRANSLATION-SPEC-001 7",
+      "title": "Coverage omission declares unavailable evidence package"
+    },
+    {
+      "case_id": "T10",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 5; D-23",
+      "title": "Coverage omission lists unreferenced evidence with reason and detail"
+    },
+    {
+      "case_id": "T11",
+      "checks": 25,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 3.5; THEMIS-TRANSLATION-SPEC-001 12",
+      "title": "Provenance block complete and hashes consistent"
+    },
+    {
+      "case_id": "T12",
+      "checks": 6,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 7; D-19",
+      "title": "Semantic diff with no baseline reports empty equivalent diff"
+    },
+    {
+      "case_id": "T13",
+      "checks": 9,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 7.1, 7.2; D-19",
+      "title": "Semantic diff classifies effect change as semantic capability_effect_change"
+    },
+    {
+      "case_id": "T14",
+      "checks": 7,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 7.1, 7.3; D-19",
+      "title": "Textual source change recorded as textual diff without semantic change"
+    },
+    {
+      "case_id": "T15",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 6; THEMIS-TRANSLATION-SPEC-001 8.2, 8.3",
+      "title": "TCTL validator passes clean report against live registry"
+    },
+    {
+      "case_id": "T16",
+      "checks": 9,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 6; THEMIS-TRANSLATION-SPEC-001 8.1",
+      "title": "TCTL negative: banned term invalidates report"
+    },
+    {
+      "case_id": "T17",
+      "checks": 8,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 6; THEMIS-TRANSLATION-SPEC-001 8.1",
+      "title": "TCTL negative: unknown/unregistered term invalidates report"
+    },
+    {
+      "case_id": "T18",
+      "checks": 8,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 6.4; THEMIS-TRANSLATION-SPEC-001 8.3",
+      "title": "TCTL negative: status term mismatch invalidates report"
+    },
+    {
+      "case_id": "T19",
+      "checks": 8,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 5, 6; THEMIS-TRANSLATION-SPEC-001 7",
+      "title": "TCTL negative: missing coverage summary invalidates report"
+    },
+    {
+      "case_id": "T20",
+      "checks": 8,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 6; THEMIS-TRANSLATION-SPEC-001 8.3",
+      "title": "TCTL negative: claim statement without references invalid"
+    },
+    {
+      "case_id": "T21",
+      "checks": 8,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 6; THEMIS-TRANSLATION-SPEC-001 12",
+      "title": "TCTL negative: item revision differs from report revision invalid"
+    },
+    {
+      "case_id": "T22",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 10; THEMIS-TRANSLATION-SPEC-001 14",
+      "title": "Dangling section claim id invalid with TRP-VR-04"
+    },
+    {
+      "case_id": "T23",
+      "checks": 3,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 10",
+      "title": "Dangling evidence id invalid with TRP-VR-05"
+    },
+    {
+      "case_id": "T24",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 10; THEMIS-ASSURANCE-SPEC-001 20.5",
+      "title": "Ninth status value rejected with TRP-VR-06 (no pass collapse)"
+    },
+    {
+      "case_id": "T25",
+      "checks": 3,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 4.3, 10",
+      "title": "Status weaker than evidence rejected with TRP-VR-06"
+    },
+    {
+      "case_id": "T26",
+      "checks": 7,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-TRANSLATION-SPEC-001 11; RISK-13",
+      "title": "Injection in TIR text does not alter semantics or statuses"
+    },
+    {
+      "case_id": "T27",
+      "checks": 8,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-TRANSLATION-SPEC-001 11; THEMIS-REPORT-001 4.3",
+      "title": "Injection in claim proposition stays data and keeps assumed status"
+    },
+    {
+      "case_id": "T28",
+      "checks": 8,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-TRANSLATION-SPEC-001 11",
+      "title": "Injection in limitations and assumption text cannot override review or profile"
+    },
+    {
+      "case_id": "T29",
+      "checks": 23,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 9; THEMIS-TRANSLATION-SPEC-001 10; GATE-07",
+      "title": "Translator write attempts to evidence, policy, ANS or decision refused"
+    },
+    {
+      "case_id": "T30",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 8; THEMIS-TRANSLATION-SPEC-001 13",
+      "title": "Review comment and decision positive records validate"
+    },
+    {
+      "case_id": "T31",
+      "checks": 10,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 8.2, 8.3, 8.4",
+      "title": "Review workflow negatives rejected: missing field, agent reviewer, unknown citation, hash/transition mismatch"
+    },
+    {
+      "case_id": "T32",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 8.1, 10",
+      "title": "Report claiming reviewed state without review record invalid TRP-VR-14"
+    },
+    {
+      "case_id": "T33",
+      "checks": 10,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 3, 3.5; GATE-07",
+      "title": "Translator run from TIR without ANS source produces valid report"
+    },
+    {
+      "case_id": "T34",
+      "checks": 2,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-TRANSLATION-SPEC-001 4; THEMIS-REPORT-001 10",
+      "title": "Profile outside the closed enum rejected"
+    }
+  ],
+  "failed": 0,
+  "passed": 34,
+  "suite": "translator",
+  "total": 34
+}

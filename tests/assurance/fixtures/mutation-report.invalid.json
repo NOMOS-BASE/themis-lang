@@ -1,0 +1,106 @@
+{
+  "artifact_retrievable": true,
+  "artifact_uri": "s3://assurance-artifacts/evd_mut_0005.json",
+  "configuration": {
+    "command": "themis mutate --target-class verifier_rules --operator-set ops-verifier-v1",
+    "flags": [],
+    "ruleset_version": "themis-mutation-0.1"
+  },
+  "created_at": "2026-12-31T10:00:07Z",
+  "dependencies": [],
+  "evidence_id": "evd_mut_0005",
+  "evidence_kind": "mutation",
+  "evidence_type": "mutation_test_report",
+  "inline_payload": null,
+  "input_hashes": {
+    "corpus": {
+      "canonicalization_version": "jcs-rfc8785-1",
+      "digest": "51bef36b474b91f4e039d4df9a951c3ffa9d9b12cd2594a0e78115bc880ef72f",
+      "hash_algorithm": "sha-256"
+    },
+    "source_revision": "rev-demo-evidence-0001",
+    "tir_hash": {
+      "canonicalization_version": "0.0.8",
+      "digest": "3e3ff858ae7d43eb4b9b61febb2b48a49ee9f5354eaaf3eed9d9e9f99287a391",
+      "hash_algorithm": "sha-256"
+    }
+  },
+  "limitations": [],
+  "mutation": {
+    "assurance_profile": "development",
+    "domain": "trans",
+    "environment_hashes": {
+      "harness": "91f0173c3001b476ff77837fa673eae24ccf6fadd75b59e1c4b75554cba99895",
+      "os": "a43d8625eef3eed153c50bb990ff7c1fef77a1df200580eccc0ab78dd729ee9f",
+      "runtime": "b1ad5230bf61a5c4de338f9e9c3e91c808cfaa47e071a758f67570fac7e62e5f"
+    },
+    "equivalent_mutant_policy": {
+      "exclusions": [
+        {
+          "justification": "negated guard is immediately absorbed by the following range check; identical observable trap",
+          "mutant_id": "mut_0007"
+        }
+      ],
+      "triage_rule": "a mutant is equivalent only with a recorded per-mutant review proving identical observable behaviour; an unclassified survivor counts as survived"
+    },
+    "excluded_equivalent_mutant_ids": [
+      "mut_0007"
+    ],
+    "mutants_equivalent": 1,
+    "mutants_generated": 20,
+    "mutants_killed": 16,
+    "mutants_survived": 2,
+    "mutation_operator_set": {
+      "operator_set_id": "ops-verifier-v1",
+      "operators": [
+        {
+          "default": true,
+          "definition": "replace a boolean obligation condition with its negation",
+          "name": "negate_condition",
+          "rationale": null
+        }
+      ],
+      "version": "1.0"
+    },
+    "mutation_score": {
+      "denominator": 19,
+      "numerator": 17
+    },
+    "replay_ref": null,
+    "scope_targets": [
+      "themis-verify:ruleset:v2"
+    ],
+    "seed": "seed=20261231-02",
+    "survived_mutant_ids": [
+      "mut_0011",
+      "mut_0014"
+    ],
+    "target_class": "verifier_rules",
+    "test_corpus_id": "corpus_verifier_rules_v1",
+    "test_run_ids": [
+      "evd_test_0005"
+    ],
+    "threshold_reference": "campaign:E14:v1"
+  },
+  "output": {
+    "mutants_equivalent": 1,
+    "mutants_generated": 20,
+    "mutants_killed": 17,
+    "mutants_survived": 2,
+    "mutation_score": "17/19"
+  },
+  "output_digest": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "1fcf878228d7c2b59fb8d0600072acbeb3470883ae7542502c3fd991e550a837",
+    "hash_algorithm": "sha-256"
+  },
+  "producer": {
+    "id": "tool.themis.mutate",
+    "kind": "tool",
+    "version": "0.1.0"
+  },
+  "record_kind": "themis.evidence_record.v1",
+  "signature_ref": "attest:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "status": "valid",
+  "version": "1"
+}

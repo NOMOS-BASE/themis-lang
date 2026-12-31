@@ -1,0 +1,272 @@
+{
+  "cases": [
+    {
+      "case_id": "P01",
+      "checks": 9,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.1, 8.1; THEMIS-ASSURANCE-SPEC-001 17",
+      "title": "Development baseline evaluates to allow with all rules satisfied or not_applicable"
+    },
+    {
+      "case_id": "P02",
+      "checks": 26,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 9.1; THEMIS-ASSURANCE-SPEC-001 17.1; D-08",
+      "title": "Decision record is machine-readable with all required fields"
+    },
+    {
+      "case_id": "P03",
+      "checks": 9,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 4.4, 9.2; D-08",
+      "title": "Decision content hash, signature digest and verify-decision hold"
+    },
+    {
+      "case_id": "P04",
+      "checks": 11,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 10; D-08, D-18",
+      "title": "Audit store path convention decisions/<date>/<id>.json and index entry"
+    },
+    {
+      "case_id": "P05",
+      "checks": 9,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 9.2; D-08",
+      "title": "Evaluation deterministic for a fixed --now and changes with another --now"
+    },
+    {
+      "case_id": "P06",
+      "checks": 6,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.1, 5.2; THEMIS-ASSURANCE-SPEC-001 17",
+      "title": "Truth table: rejected claim blocks with POL-REJECTED-BLOCKS"
+    },
+    {
+      "case_id": "P07",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.1, 5.2; THEMIS-ASSURANCE-SPEC-001 17",
+      "title": "Truth table: unknown claim blocks with POL-UNKNOWN-BLOCKS"
+    },
+    {
+      "case_id": "P08",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.1, 5.2; THEMIS-ASSURANCE-SPEC-001 17",
+      "title": "Truth table: required proven_static with checked_static blocks"
+    },
+    {
+      "case_id": "P09",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.1, 5.2",
+      "title": "Truth table: runtime check not present in final artifact blocks"
+    },
+    {
+      "case_id": "P10",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.1, 5.2",
+      "title": "Truth table: failing test evidence blocks POL-TESTS-PASS"
+    },
+    {
+      "case_id": "P11",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.1, 5.2; THEMIS-ASSURANCE-SPEC-001 17",
+      "title": "Truth table: pending assumption blocks POL-ASSUMPTIONS-ACCEPTED"
+    },
+    {
+      "case_id": "P12",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.2 POL-ASSUMPTIONS-ACCEPTED",
+      "title": "Assumption absent from policy accepted list blocks"
+    },
+    {
+      "case_id": "P13",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.2, 8.2; THEMIS-ASSURANCE-SPEC-001 17",
+      "title": "Stale evidence package blocks POL-STALE-BLOCK evidence_not_fresh"
+    },
+    {
+      "case_id": "P14",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.2, 8.2",
+      "title": "Package hash that does not recompute blocks POL-STALE-BLOCK"
+    },
+    {
+      "case_id": "P15",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.2, 8.2",
+      "title": "Revision source_revision mismatch blocks POL-STALE-BLOCK"
+    },
+    {
+      "case_id": "P16",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.2, 8.2",
+      "title": "Revision tir_hash mismatch blocks POL-STALE-BLOCK"
+    },
+    {
+      "case_id": "P17",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 4.5, 5.2, 8.2",
+      "title": "Unsigned policy blocks POL-UNSIGNED-BLOCK unsigned"
+    },
+    {
+      "case_id": "P18",
+      "checks": 6,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 4.3, 6, 8.2; D-07",
+      "title": "Withdrawn default profile rejected POL-E-PROFILE with no rule outcomes"
+    },
+    {
+      "case_id": "P19",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.2, 8.2",
+      "title": "Unrecognized target profile blocks POL-TARGET-COMPATIBILITY"
+    },
+    {
+      "case_id": "P20",
+      "checks": 8,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.4, 6",
+      "title": "Policy weakening freshness floor rejected POL-E-WEAKEN before evaluation"
+    },
+    {
+      "case_id": "P21",
+      "checks": 2,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.4, 6",
+      "title": "Policy weakening failure_count_max rejected POL-E-WEAKEN"
+    },
+    {
+      "case_id": "P22",
+      "checks": 2,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.4, 6; D-15",
+      "title": "Staging mutation threshold without threshold_reference rejected POL-E-WEAKEN"
+    },
+    {
+      "case_id": "P23",
+      "checks": 12,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 4.1, 5.1, 5.4; THEMIS-ASSURANCE-SPEC-001 17.2",
+      "title": "Development, staging and production policies validate with 22 rules and V1 mutation thresholds"
+    },
+    {
+      "case_id": "P24",
+      "checks": 6,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 7.2, 8.2, 8.3; THEMIS-ASSURANCE-SPEC-001 17.1",
+      "title": "Translator report presented as evidence rejected POL-TRANSLATOR-NOT-EVIDENCE"
+    },
+    {
+      "case_id": "P25",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.2, 8.2",
+      "title": "Missing required input member blocks POL-INPUT-MISSING"
+    },
+    {
+      "case_id": "P26",
+      "checks": 6,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.2, 5.5, 6",
+      "title": "Unevaluable added rule outcome unknown and blocks POL-RULE-UNEVALUABLE"
+    },
+    {
+      "case_id": "P27",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.2",
+      "title": "Missing mandatory domain coverage blocks POL-MANDATORY-DOMAIN"
+    },
+    {
+      "case_id": "P28",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.2; THEMIS-ASSURANCE-SPEC-001 17",
+      "title": "Dependency on unknown claim blocks POL-DEPENDENCY-STATUS"
+    },
+    {
+      "case_id": "P29",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.2",
+      "title": "Undeclared capability grant blocks POL-CAPABILITY-GRANT"
+    },
+    {
+      "case_id": "P30",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.2",
+      "title": "Unexcluded critical advisory blocks POL-KNOWN-VULN-EXCLUSIONS"
+    },
+    {
+      "case_id": "P31",
+      "checks": 5,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 6, 8.2; D-07",
+      "title": "Policy and input assurance profile mismatch blocks POL-E-PROFILE"
+    },
+    {
+      "case_id": "P32",
+      "checks": 7,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 10; D-08",
+      "title": "Audit store append-only: second decision keeps first record and appends index"
+    },
+    {
+      "case_id": "P33",
+      "checks": 4,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 9.2; D-08",
+      "title": "Tampered decision record rejected by verify-decision"
+    }
+  ],
+  "failed": 0,
+  "passed": 33,
+  "suite": "policy",
+  "total": 33
+}

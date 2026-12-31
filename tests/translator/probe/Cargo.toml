@@ -1,0 +1,9 @@
+[package]
+name = "translator-qa-probe"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+themis-translator = { path = "../../../compiler/crates/translator" }
+themis-tir = { path = "../../../compiler/crates/tir" }
