@@ -25,6 +25,30 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.71] - 2027-01-01
+
+Refreshed the current normative narrative of THEMIS-POLICY-001 to the regenerated E14 V1 mutation campaign report and republished the promotion policy companion artifact at version 0.0.3 (PATCH, text-only). The release set moves to 0.0.71 (PATCH, compatible); the decision register still counts 79 rows, 79 DECIDED and 0 OPEN.
+
+### Changed
+
+- `spec/policy/themis-promotion-policy.md` (THEMIS-POLICY-001, version 0.0.3): the current normative narrative of §14.2 now cites the regenerated E14 V1 mutation campaign report `docs/design/mutation-campaign-report.json` at measured revision `518dfb3f03c5991202f256fb92f87bec91e0ecb2`, tracked report file SHA-256 `9bdc222ce8b54c2c25e2abaf417e2631c7742aa48dff3cc14340438291010376` and class durations 17215 / 62926 / 80009 ms, matching the tracked report and revision 2 of DR-ASR-D15. The campaign counts (52 mutants generated, 37 killed, 15 survived, 0 equivalent; scores 11/13, 13/17 and 13/22) and the calibrated thresholds (`verifier_rules` 21/25, `tctl_validator_rules` 19/25, `claim_mapping_rules` 59/100; `threshold_reference` `dr-asr-d15-rev1-e14-v1`) are unchanged. The §15.4 revision history adds the 0.0.3 row and keeps the 0.0.2 row as history; the header, §15.1 version fields and §15.3 out-of-scope heading record 0.0.3.
+- `spec/documentation-index.md` (THEMIS-INDEX-001, version 0.0.71): §10 and the §11 revision history record 0.0.71 and the THEMIS-POLICY-001 0.0.3 artifact row; the version header, release-set line and §1 inventory are aligned to 0.0.71.
+- Release set 0.0.71: the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 are aligned to 0.0.71; the `Release set` header line of THEMIS-POLICY-001 is aligned to 0.0.71 (artifact version 0.0.3).
+- `README.md`, `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md`: aligned to release set 0.0.71 and record the THEMIS-POLICY-001 0.0.3 artifact version.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.71 |
+| Date | 2027-01-01 |
+| Change class | PATCH (compatible; text-only correction in one companion artifact and a release-set alignment) |
+| Approval | maintainer |
+
+- Incompatible changes: none. No record kind, field, schema version, rule ID, threshold value or decision value changed.
+- Affected specification documents: `spec/policy/themis-promotion-policy.md` (THEMIS-POLICY-001, version 0.0.3), `spec/documentation-index.md` (THEMIS-INDEX-001, version 0.0.71), and the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 and the `Release set` header line of THEMIS-POLICY-001 aligned to 0.0.71.
+- Removed or deprecated elements: none.
+
 ## [0.0.70] - 2027-01-01
 
 Recorded revision 2 of DR-ASR-D15: the `domain` cell of the `verifier_rules` mutation target class is corrected from the illegal `verify` to the legal domain code `trans` and the Annex A campaign report reference is refreshed to the regenerated report `docs/design/mutation-campaign-report.json`. The campaign counts (52 mutants generated, 37 killed, 15 survived, 0 equivalent) and the calibrated per-profile per-domain thresholds are unchanged. The release set moves to 0.0.70 (PATCH, compatible); the decision register still counts 79 rows, 79 DECIDED and 0 OPEN.
