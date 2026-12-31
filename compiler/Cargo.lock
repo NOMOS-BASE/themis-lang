@@ -19,6 +19,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "themis-host-runtime"
+version = "0.0.1"
+
+[[package]]
 name = "themis-lexer"
 version = "0.0.1"
 
