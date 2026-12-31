@@ -1,3 +1,5 @@
+#![cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::process::ExitStatusExt;
@@ -484,6 +486,8 @@ fn test_span_table_from_source_has_real_coordinates() {
     let _ = document;
 }
 
+// These tests require the pinned Apple clang toolchain and Darwin tools (nm, dwarfdump).
+#[cfg(target_os = "macos")]
 #[test]
 fn test_build_source_runs_and_emits_sidecars() {
     let dir = TmpDir::new("src-build");
@@ -535,6 +539,7 @@ fn test_build_source_runs_and_emits_sidecars() {
 // Provenance record
 // ---------------------------------------------------------------------------
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_provenance_record_abi_shape_and_pins() {
     let dir = TmpDir::new("prov");
@@ -607,6 +612,7 @@ fn test_provenance_record_abi_shape_and_pins() {
     assert!(!text.contains("recorded_at"));
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_build_record_flags_and_output_digest() {
     let dir = TmpDir::new("record");
@@ -655,6 +661,7 @@ fn test_build_record_flags_and_output_digest() {
 // Determinism
 // ---------------------------------------------------------------------------
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_determinism_two_builds_identical_ir_and_provenance() {
     let dir = TmpDir::new("determinism");
@@ -669,6 +676,7 @@ fn test_determinism_two_builds_identical_ir_and_provenance() {
     assert_eq!(first.lowered.module_meta, second.lowered.module_meta);
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn escaped_symbols_clean_in_nm() {
     let dir = TmpDir::new("nm-escape");
@@ -1498,6 +1506,7 @@ fn differential_programs() -> Vec<(&'static str, Value)> {
     programs
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_differential_corpus_native_vs_vm() {
     let dir = TmpDir::new("diff");
@@ -1645,6 +1654,7 @@ fn panic_doc(failure_behavior: &str) -> Value {
         .build()
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_panic_abort_runtime_check_traceable() {
     let dir = TmpDir::new("panic-abort");
@@ -1687,6 +1697,7 @@ fn test_panic_abort_runtime_check_traceable() {
     );
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_panic_trap_runtime_check_signals_trap() {
     let dir = TmpDir::new("panic-trap");
@@ -1699,6 +1710,7 @@ fn test_panic_trap_runtime_check_signals_trap() {
     assert!(stderr.contains("check_id=rc.f0.b0.0"));
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_unsupported_construct_rejected_not_silent() {
     let dir = TmpDir::new("unsupported");
@@ -1734,6 +1746,7 @@ fn test_unsupported_construct_rejected_not_silent() {
     assert!(error.message.contains("unwind"));
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_missing_entry_rejected() {
     let dir = TmpDir::new("no-entry");
@@ -1962,6 +1975,7 @@ fn debug_fixture() -> (Value, Value, TmpDir) {
     (document, table, dir)
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_source_map_projection_and_trace_resolve() {
     let (document, table, dir) = debug_fixture();
@@ -2039,6 +2053,7 @@ fn test_source_map_projection_and_trace_resolve() {
     assert!(!entries.iter().any(|e| e.tir_node_id == "f0.b0"));
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_negative_mutated_span_row_detected() {
     let (document, table, dir) = debug_fixture();
@@ -2086,6 +2101,7 @@ fn test_negative_mutated_span_row_detected() {
     );
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_negative_dropped_and_mutated_hash_binding_detected() {
     let (document, table, dir) = debug_fixture();
@@ -2127,6 +2143,7 @@ fn test_negative_dropped_and_mutated_hash_binding_detected() {
     );
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_dwarf5_debug_info_on_object() {
     let (document, table, dir) = debug_fixture();
@@ -2199,6 +2216,7 @@ fn test_dwarf5_debug_info_on_object() {
     assert!(text.contains("DW_AT_name\t(\"f64\")"), "{}", text);
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_dwarf5_debug_line_rows_match_span_table() {
     let (document, table, dir) = debug_fixture();
@@ -2259,6 +2277,7 @@ fn test_dwarf5_debug_line_rows_match_span_table() {
     );
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_source_mode_span_table_trace_resolves() {
     let dir = TmpDir::new("src-trace");
@@ -2424,12 +2443,14 @@ fn assert_three_path(name: &str, document: &Value, expected_trap: Option<&str>) 
     }
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_overflow_add_traps_vm07_three_paths() {
     let document = c9a_overflow_doc("themis.c9a.overflow.add", i64::MAX, 1, "add");
     assert_three_path("c9a-ovf-add", &document, Some("VM-07"));
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_overflow_sub_and_mul_trap_vm07_three_paths() {
     let sub = c9a_overflow_doc("themis.c9a.overflow.sub", i64::MIN, 1, "sub");
@@ -2438,6 +2459,7 @@ fn test_overflow_sub_and_mul_trap_vm07_three_paths() {
     assert_three_path("c9a-ovf-mul", &mul, Some("VM-07"));
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_normal_checked_arithmetic_matches_vm_without_trap() {
     let name = "themis.c9a.normal";
@@ -2469,6 +2491,7 @@ fn test_normal_checked_arithmetic_matches_vm_without_trap() {
     assert_three_path("c9a-normal", &document, None);
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_call_depth_boundary_three_paths() {
     let ok = c9a_countdown_doc("themis.c9a.depth254", 254);
