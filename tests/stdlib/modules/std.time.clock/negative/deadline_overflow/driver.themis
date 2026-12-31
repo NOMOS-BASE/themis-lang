@@ -1,0 +1,5 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let d: duration = { ns: 1 }
+  let r: Result <Int, Text> = deadline_after(9223372036854775807, d)
+  ret match r { ok(_) -> 0, err(m) -> if m eq "STD-E-TIM-03" then 403 else 1 }
+end

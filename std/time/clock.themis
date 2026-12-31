@@ -1,0 +1,104 @@
+module time_clock id "std.time.clock" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.time.clock (THEMIS-STDLIB-001 section 5.1).
+  // Purpose: durations, monotonic instants, wall-clock readings and deadline
+  // arithmetic (section 5.1). No OS capability is required (section 5.4); the
+  // clock is supplied by the host runtime binding or by an explicit reading
+  // passed by the caller, never acquired ambiently.
+  //
+  // Design choices of this module:
+  // - Hybrid module (design note section 2): two private intrinsics bind the
+  //   ABI 3.4 host symbols `_themis_rt_clock_monotonic` () -> i64 and
+  //   `_themis_rt_clock_wall` () -> i64 through std/host-bindings.json
+  //   (module_id std.time.clock, functions rt_clock_monotonic_raw and
+  //   rt_clock_wall_raw, signature params [] result i64). Their source bodies
+  //   are type-checked and never executed: the binder rewrites every
+  //   intra-module call site to the host call. Reopening: skip intrinsic
+  //   bodies when stdlib sources distinguish intrinsics from ordinary
+  //   functions.
+  // - The duration type is the named record `duration { ns: Int }` in
+  //   nanoseconds; the monotonic clock, the wall clock and every deadline are
+  //   Int nanosecond instants (ABI 3.4 returns i64 nanoseconds). Reason:
+  //   grammar v1 has one integer scalar (TIR i64) and a record gives the
+  //   distinct duration type required by section 5.2 without a new primitive.
+  //   Reopening: introduce a distinct duration value type when the language
+  //   or ABI provides one.
+  // - Monotonic clock: `now_monotonic () -> Int` returns the bound monotonic
+  //   reading (ABI 3.4: nanoseconds since an arbitrary host epoch, never
+  //   backward). ABI 3.4 defines no failure sentinel for the monotonic symbol
+  //   (0 is a valid first reading), so this operation cannot report clock
+  //   unavailability; wall reading reports it through `now_wall`. Reopening:
+  //   an ABI that gives the monotonic symbol a failure sentinel or a Result
+  //   carrying code.
+  // - Wall clock: `now_wall () -> Result <Int, Text>` calls the bound wall
+  //   symbol; a host result of 0 (ABI 3.4 failing host clock) returns
+  //   err("STD-E-TIM-01"), otherwise ok(raw). Host failures are returned as an
+  //   explicit Result value and never abort (section 1.3). Reopening: none.
+  // - Duration validation: `duration_from_nanos` rejects a negative duration
+  //   with err("STD-E-TIM-02"); the supported range is the non-negative i64
+  //   nanosecond range 0..=9223372036854775807. Reopening: none.
+  // - Deadline arithmetic: `deadline_after (instant, d)` expresses a deadline
+  //   as an instant plus a duration (section 5.2); a negative duration returns
+  //   err("STD-E-TIM-02") and an instant + duration sum that would exceed the
+  //   i64 instant range returns err("STD-E-TIM-03") before the addition.
+  // - Elapsed time is measured only on the monotonic clock (section 5.2):
+  //   `elapsed_monotonic (start, stop)` subtracts two monotonic instants. Both
+  //   instants are validated as non-negative readings (a negative instant or
+  //   stop before start would be a negative duration, so per section 1.3 the
+  //   closest listed code is STD-E-TIM-02); the non-negative difference can
+  //   never leave the i64 instant range. Reopening: none.
+  // - Effects: the two clock-reading operations (and their bound intrinsics)
+  //   declare the closed `clock` effect, the only effect section 5.4 allows
+  //   for this module; the pure duration and arithmetic helpers declare none.
+  // - Gaps deliberately left (recorded, not claimed): the STD-E-TIM-01 branch
+  //   of `now_wall` is present in the module but the harness host runtime
+  //   wall clock always returns a positive reading, so the negative fixture
+  //   exercises the reachable STD-E-TIM-02 and STD-E-TIM-03 conditions. The
+  //   calendar date/time projection of an epoch-nanosecond wall instant and a
+  //   monotonic-to-wall calibration are not defined by section 5.2 and are
+  //   not provided. Reopening: a host clock provider parameter or binding
+  //   that can fail on demand for the STD-E-TIM-01 fixture, and an owning
+  //   specification for calendar projection and calibration.
+
+  // Bound intrinsics: host symbols _themis_rt_clock_monotonic / _themis_rt_clock_wall
+  // (ABI 3.4, signature () -> i64).
+  fn rt_clock_monotonic_raw () -> Int effects clock do
+    ret 0
+  end
+  fn rt_clock_wall_raw () -> Int effects clock do
+    ret 0
+  end
+
+  // Duration type in nanoseconds (non-negative i64 range).
+  record duration { ns: Int }
+
+  // Build a duration from a nanosecond count; negative counts are rejected.
+  export version 1 fn duration_from_nanos (ns: Int) -> Result <duration, Text> effects none do
+    ret if ns lt 0 then err("STD-E-TIM-02") else ok({ ns: ns })
+  end
+
+  // Read the nanosecond count of a duration.
+  export version 1 fn duration_nanos (d: duration) -> Int effects none do
+    ret d.ns
+  end
+
+  // Read the monotonic clock (nanoseconds since an arbitrary host epoch).
+  export version 1 fn now_monotonic () -> Int effects clock do
+    ret rt_clock_monotonic_raw()
+  end
+
+  // Read the wall clock (nanoseconds since the Unix epoch); host 0 is unavailable.
+  export version 1 fn now_wall () -> Result <Int, Text> effects clock do
+    let raw: Int = rt_clock_wall_raw()
+    ret if raw eq 0 then err("STD-E-TIM-01") else ok(raw)
+  end
+
+  // Deadline as an instant plus a duration; rejects negative duration and overflow.
+  export version 1 fn deadline_after (instant: Int, d: duration) -> Result <Int, Text> effects none do
+    ret if d.ns lt 0 then err("STD-E-TIM-02") else if instant gt (9223372036854775807 sub d.ns) then err("STD-E-TIM-03") else ok(instant add d.ns)
+  end
+
+  // Elapsed time between two monotonic instants; never negative, overflow checked.
+  export version 1 fn elapsed_monotonic (start: Int, stop: Int) -> Result <duration, Text> effects none do
+    ret if (start lt 0) or (stop lt 0) or (stop lt start) then err("STD-E-TIM-02") else ok({ ns: stop sub start })
+  end
+end

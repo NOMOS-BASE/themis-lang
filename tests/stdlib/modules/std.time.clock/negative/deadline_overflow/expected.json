@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.time.clock/negative/deadline_overflow",
+  "module_id": "std.time.clock",
+  "kind": "negative",
+  "conformance_id": "STD-TIM-02",
+  "phase": "build",
+  "description": "Deadline arithmetic that would exceed the i64 instant range returns STD-E-TIM-03 as an explicit Result value.",
+  "source": {
+    "module_source": "std/time/clock.themis",
+    "driver": "tests/stdlib/modules/std.time.clock/negative/deadline_overflow/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "deadline_after"
+        ],
+        "arguments": [],
+        "expected_result": 403,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-TIM-03"
+  }
+}

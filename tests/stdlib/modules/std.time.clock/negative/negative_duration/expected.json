@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.time.clock/negative/negative_duration",
+  "module_id": "std.time.clock",
+  "kind": "negative",
+  "conformance_id": "STD-TIM-02",
+  "phase": "build",
+  "description": "A negative duration count is rejected with STD-E-TIM-02 as an explicit Result value.",
+  "source": {
+    "module_source": "std/time/clock.themis",
+    "driver": "tests/stdlib/modules/std.time.clock/negative/negative_duration/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "duration_from_nanos"
+        ],
+        "arguments": [],
+        "expected_result": 402,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-TIM-02"
+  }
+}

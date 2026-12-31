@@ -38,9 +38,9 @@ of the artifact maps as follows: `positive:` to `positive`; `negative:` to
 | `STD-SYN-02` | Sync and task | `std.sync.atomic`, `std.sync.task` | positive | not yet implemented | none |
 | `STD-SYN-03` | Sync and task | `std.sync.atomic`, `std.sync.task` | negative | implemented | `tests/stdlib/modules/std.sync.atomic/negative/try_lock_held/driver.themis` |
 | `STD-SYN-04` | Sync and task | `std.sync.atomic`, `std.sync.task` | reloadable | implemented | `tests/stdlib/modules/std.sync.atomic/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.sync.atomic/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.sync.atomic/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.sync.atomic/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.sync.atomic/reloadable/load_05/expected.json` |
-| `STD-TIM-01` | Time | `std.time.clock` | positive | not yet implemented | none |
-| `STD-TIM-02` | Time | `std.time.clock` | negative | not yet implemented | none |
-| `STD-TIM-03` | Time | `std.time.clock` | reloadable | not yet implemented | none |
+| `STD-TIM-01` | Time | `std.time.clock` | positive | implemented | `tests/stdlib/modules/std.time.clock/positive/clock_reading/driver.themis` |
+| `STD-TIM-02` | Time | `std.time.clock` | negative | implemented | `tests/stdlib/modules/std.time.clock/negative/negative_duration/driver.themis`, `tests/stdlib/modules/std.time.clock/negative/deadline_overflow/driver.themis` |
+| `STD-TIM-03` | Time | `std.time.clock` | reloadable | implemented | `tests/stdlib/modules/std.time.clock/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.time.clock/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.time.clock/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.time.clock/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.time.clock/reloadable/load_05/expected.json` |
 | `STD-LOG-01` | Logging and tracing | `std.log.trace` | positive | not yet implemented | none |
 | `STD-LOG-02` | Logging and tracing | `std.log.trace` | negative | not yet implemented | none |
 | `STD-LOG-03` | Logging and tracing | `std.log.trace` | reloadable | not yet implemented | none |
@@ -132,7 +132,7 @@ named by a capability refusal conformance row also requires a `refusal` fixture.
 | `std.mem.region` | Memory and allocators | none | positive, negative, reloadable | implemented |
 | `std.sync.atomic` | Sync and task | none | positive, negative, reloadable | implemented |
 | `std.sync.task` | Sync and task | none | positive, negative, reloadable | not yet implemented |
-| `std.time.clock` | Time | none | positive, negative, reloadable | not yet implemented |
+| `std.time.clock` | Time | none | positive, negative, reloadable | implemented |
 | `std.log.trace` | Logging and tracing | none | positive, negative, reloadable | not yet implemented |
 | `std.test.introspect` | Test and introspection | none | positive, negative, reloadable | not yet implemented |
 | `std.fs.path` | Filesystem | none | positive, negative, reloadable | not yet implemented |

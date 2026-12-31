@@ -1,0 +1,13 @@
+export version 1 fn fixture_check () -> Int effects clock do
+  let t1: Int = now_monotonic()
+  let t2: Int = now_monotonic()
+  let w: Result <Int, Text> = now_wall()
+  let wall_ok: Bool = match w { ok(v) -> v gt 0, err(_) -> false }
+  let elapsed_r: Result <duration, Text> = elapsed_monotonic(t1, t2)
+  let elapsed_ok: Bool = match elapsed_r { ok(d) -> duration_nanos(d) ge 0, err(_) -> false }
+  let dr: Result <duration, Text> = duration_from_nanos(5)
+  let d: duration = match dr { ok(x) -> x, err(_) -> { ns: 0 } }
+  let dl: Result <Int, Text> = deadline_after(t2, d)
+  let dl_ok: Bool = match dl { ok(x) -> x eq (t2 add 5), err(_) -> false }
+  ret if (t1 le t2) and wall_ok and elapsed_ok and dl_ok then 0 else 1
+end

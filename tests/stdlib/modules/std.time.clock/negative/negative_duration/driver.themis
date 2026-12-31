@@ -1,0 +1,4 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let r: Result <duration, Text> = duration_from_nanos(0 sub 1)
+  ret match r { ok(_) -> 0, err(m) -> if m eq "STD-E-TIM-02" then 402 else 1 }
+end

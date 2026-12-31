@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `e09b48b60e87e15cc6ea38df368b807fafff51ea`.
+- Repository HEAD at the recorded run: `3412849e7068b6d43ec6ef5b14d65ae1758e5fd5`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.4 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 16 host runtime symbols (parsed at run time).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
@@ -20,10 +20,10 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.4
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 41, passed 41, failed 0, not implemented 0
-- Modules: 27, missing coverage: 22
+- Fixtures: total 49, passed 49, failed 0, not implemented 0
+- Modules: 27, missing coverage: 21
 - Error codes parsed: 80
-- Conformance IDs: 53, missing fixture rows: 42
+- Conformance IDs: 53, missing fixture rows: 39
 - ABI host runtime symbols: 16
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
@@ -37,7 +37,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.mem.region` | 1 | 4 | 0 | 0 | 5 |
 | `std.sync.atomic` | 1 | 1 | 0 | 0 | 5 |
 | `std.sync.task` | 0 | 0 | 0 | 0 | 0 |
-| `std.time.clock` | 0 | 0 | 0 | 0 | 0 |
+| `std.time.clock` | 1 | 2 | 0 | 0 | 5 |
 | `std.log.trace` | 0 | 0 | 0 | 0 | 0 |
 | `std.test.introspect` | 0 | 0 | 0 | 0 | 0 |
 | `std.fs.path` | 0 | 0 | 0 | 0 | 0 |
@@ -104,13 +104,20 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.sync.atomic/reloadable/load_03` | pass | load | 0 | ok |
 | `std.sync.atomic/reloadable/load_04` | pass | load | 0 | ok |
 | `std.sync.atomic/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.time.clock/positive/clock_reading` | pass | call | 0 | ok |
+| `std.time.clock/negative/deadline_overflow` | pass | call | 0 | ok |
+| `std.time.clock/negative/negative_duration` | pass | call | 0 | ok |
+| `std.time.clock/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.time.clock/reloadable/load_02` | pass | load | 0 | ok |
+| `std.time.clock/reloadable/load_03` | pass | load | 0 | ok |
+| `std.time.clock/reloadable/load_04` | pass | load | 0 | ok |
+| `std.time.clock/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
 - `std.sync.task`
-- `std.time.clock`
 - `std.log.trace`
 - `std.test.introspect`
 - `std.fs.path`
@@ -135,9 +142,6 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 ### Conformance IDs without a fixture row
 
 - `STD-SYN-02`
-- `STD-TIM-01`
-- `STD-TIM-02`
-- `STD-TIM-03`
 - `STD-LOG-01`
 - `STD-LOG-02`
 - `STD-LOG-03`

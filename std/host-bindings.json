@@ -92,6 +92,24 @@
         ],
         "result": "void"
       }
+    },
+    {
+      "module_id": "std.time.clock",
+      "function": "rt_clock_monotonic_raw",
+      "host_symbol": "themis_rt_clock_monotonic",
+      "signature": {
+        "params": [],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.time.clock",
+      "function": "rt_clock_wall_raw",
+      "host_symbol": "themis_rt_clock_wall",
+      "signature": {
+        "params": [],
+        "result": "i64"
+      }
     }
   ]
 }

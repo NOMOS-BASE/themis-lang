@@ -188,20 +188,20 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 41,
-  "fixtures_total": 41,
-  "fixtures_run": 41,
-  "fixtures_passed": 41,
+  "fixtures_found": 49,
+  "fixtures_total": 49,
+  "fixtures_run": 49,
+  "fixtures_passed": 49,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 41,
+  "expected_files": 49,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.06s"
   },
   "fixture_results": [
     {
@@ -654,6 +654,94 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.time.clock/positive/clock_reading",
+      "conformance_id": "STD-TIM-01",
+      "module_id": "std.time.clock",
+      "kind": "positive",
+      "case": "clock_reading",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.time.clock/negative/deadline_overflow",
+      "conformance_id": "STD-TIM-02",
+      "module_id": "std.time.clock",
+      "kind": "negative",
+      "case": "deadline_overflow",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.time.clock/negative/negative_duration",
+      "conformance_id": "STD-TIM-02",
+      "module_id": "std.time.clock",
+      "kind": "negative",
+      "case": "negative_duration",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.time.clock/reloadable/load_01",
+      "conformance_id": "STD-TIM-03",
+      "module_id": "std.time.clock",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.time.clock/reloadable/load_02",
+      "conformance_id": "STD-TIM-03",
+      "module_id": "std.time.clock",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.time.clock/reloadable/load_03",
+      "conformance_id": "STD-TIM-03",
+      "module_id": "std.time.clock",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.time.clock/reloadable/load_04",
+      "conformance_id": "STD-TIM-03",
+      "module_id": "std.time.clock",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.time.clock/reloadable/load_05",
+      "conformance_id": "STD-TIM-03",
+      "module_id": "std.time.clock",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -736,12 +824,18 @@
       "reloadable_cases": []
     },
     "std.time.clock": {
-      "positive": 0,
-      "negative": 0,
+      "positive": 1,
+      "negative": 2,
       "capability": 0,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.log.trace": {
       "positive": 0,
@@ -906,7 +1000,6 @@
   },
   "missing_modules": [
     "std.sync.task",
-    "std.time.clock",
     "std.log.trace",
     "std.test.introspect",
     "std.fs.path",
@@ -930,9 +1023,6 @@
   ],
   "missing_conformance_ids": [
     "STD-SYN-02",
-    "STD-TIM-01",
-    "STD-TIM-02",
-    "STD-TIM-03",
     "STD-LOG-01",
     "STD-LOG-02",
     "STD-LOG-03",
@@ -981,6 +1071,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "e09b48b60e87e15cc6ea38df368b807fafff51ea",
+  "commit": "3412849e7068b6d43ec6ef5b14d65ae1758e5fd5",
   "date": "2026-12-31"
 }

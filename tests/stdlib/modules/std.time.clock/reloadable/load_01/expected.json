@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.time.clock/reloadable/load_01",
+  "module_id": "std.time.clock",
+  "kind": "reloadable",
+  "conformance_id": "STD-TIM-03",
+  "phase": "run",
+  "case": "load_01",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.time.clock",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "duration_from_nanos",
+          "native_symbol": "themis_std_x2etime_x2eclock__duration_x5ffrom_x5fnanos",
+          "visibility": "global"
+        },
+        {
+          "export_name": "duration_nanos",
+          "native_symbol": "themis_std_x2etime_x2eclock__duration_x5fnanos",
+          "visibility": "global"
+        },
+        {
+          "export_name": "now_monotonic",
+          "native_symbol": "themis_std_x2etime_x2eclock__now_x5fmonotonic",
+          "visibility": "global"
+        },
+        {
+          "export_name": "now_wall",
+          "native_symbol": "themis_std_x2etime_x2eclock__now_x5fwall",
+          "visibility": "global"
+        },
+        {
+          "export_name": "deadline_after",
+          "native_symbol": "themis_std_x2etime_x2eclock__deadline_x5fafter",
+          "visibility": "global"
+        },
+        {
+          "export_name": "elapsed_monotonic",
+          "native_symbol": "themis_std_x2etime_x2eclock__elapsed_x5fmonotonic",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

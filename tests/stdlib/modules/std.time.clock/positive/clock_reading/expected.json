@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.time.clock/positive/clock_reading",
+  "module_id": "std.time.clock",
+  "kind": "positive",
+  "conformance_id": "STD-TIM-01",
+  "phase": "build",
+  "description": "Read the monotonic clock twice without regression, read a positive wall clock reading, and perform duration and deadline arithmetic on the monotonic instants.",
+  "source": {
+    "module_source": "std/time/clock.themis",
+    "driver": "tests/stdlib/modules/std.time.clock/positive/clock_reading/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "now_monotonic",
+          "now_wall",
+          "elapsed_monotonic",
+          "duration_from_nanos",
+          "duration_nanos",
+          "deadline_after"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}
