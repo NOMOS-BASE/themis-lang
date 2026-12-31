@@ -79,6 +79,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "themis-mutate"
+version = "0.1.0"
+dependencies = [
+ "themis-assurance",
+]
+
+[[package]]
 name = "themis-parser"
 version = "0.0.1"
 dependencies = [
