@@ -3,8 +3,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+#[cfg(target_os = "macos")]
 use themis_tir::Value;
 
+// The three macOS-gated tests invoke themis-build, whose toolchain pin requires Apple clang 21.0.0 (BUILD-E-TOOLCHAIN-PIN).
 const BIN: &str = env!("CARGO_BIN_EXE_themis-build");
 
 const SOURCE: &str = "module m id \"themis.cli.ret9\" generation 1 aliasing tree_borrows do\n  export version 1 fn themis_main () -> Int effects none do\n    ret 9\n  end\nend\n";
@@ -46,6 +48,7 @@ fn run(args: &[&str]) -> std::process::Output {
         .expect("run themis-build")
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_cli_source_mode_build_and_run() {
     let dir = TmpDir::new("src");
@@ -85,6 +88,7 @@ fn test_cli_source_mode_build_and_run() {
     );
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_cli_tir_mode_build_and_run() {
     let dir = TmpDir::new("tir");
@@ -136,6 +140,7 @@ fn test_cli_rejects_non_o0_opt_level() {
     assert!(!exe.exists());
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn test_cli_rejects_unsupported_tir_not_silent() {
     let dir = TmpDir::new("unsupported");
