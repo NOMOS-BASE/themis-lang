@@ -2,7 +2,7 @@
 
 Themis Lang is an agent-native programming language. Themis source is Agent-Native Source: first-class, verifiable artifacts that AI agents author, compose and check. The primary author, reader and maintainer of Themis source is an AI agent; human readability of source is not a requirement.
 
-**Status:** early design. The specification set is at version 0.0.40. Stage A is complete: GATE-03 passed on 30 December 2026 with a gate record in [`docs/plan/build-plan.md`](docs/plan/build-plan.md), and no later stage gate has passed. The Stage A front end is implemented under `compiler/crates/`: lexer, parser, type checker, TIR round trip and diagnostics. The V1 grammar artifact is at version 0.0.38 under `spec/grammar/` (grammar v1.1 part 2: 111 keywords, 13 punctuation tokens, 41 syntax diagnostic templates). The TIR schema companion artifact is at version 0.0.7 under `spec/tir/` (schema version 0.0.7, canonical form version 0.0.7, Stage B constructs of grammar v1.1 plus the Result/Option switch patterns, failure-branch path ids, per-function coverage triple and low_level marker of v0.0.7, 49 positive and 32 negative fixtures verified by `scripts/tir_ref.py verify-dir`); the tracked TIR round-trip suite under `tests/tir/` still records the earlier 0.0.5 baseline; the diagnostics schema is at version 1.2 and the code registry at version 0.0.4 (120 codes across 13 categories) under `spec/diagnostics/`. The tracked schema 1.1 emitters in `compiler/crates/diag/` and the lossless LSP 3.17 and SARIF 2.1.0 adapters in `compiler/crates/diag-adapt/` are due to be synced to schema 1.2 by the next implementation work. The tracked suites under `tests/` record their runs at the 0.0.36 release-set baseline. There is no backend and no complete virtual machine or runtime yet.
+**Status:** early design. The specification set is at version 0.0.40. Stage A is complete: GATE-03 passed on 30 December 2026 with a gate record in [`docs/plan/build-plan.md`](docs/plan/build-plan.md), and the four Stage B work packages (WP-07 to WP-10) are complete with tracked evidence; GATE-04 remains `Not passed` because its gate record is not yet recorded, and no later stage gate has passed. The compiler crates under `compiler/crates/` implement the Stage A front end and the Stage B checks: lexer; parser for the grammar v1.1 syntax; type checker with ownership, borrowing, region, scope, effect, capability and error-model checks; TIR round trip; diagnostics; and the independent verifier `themis-verify` (`tir-verify` 0.1.0, ruleset `themis-verify.obligations.v2` 0.1.0) with machine-readable claims and evidence, a bounded decoder and its fuzz report in [`docs/design/verifier-fuzz-report.md`](docs/design/verifier-fuzz-report.md) and release record in [`docs/design/verifier-release-record.md`](docs/design/verifier-release-record.md). The V1 grammar artifact is at version 0.0.38 under `spec/grammar/` (grammar v1.1 part 2: 111 keywords, 13 punctuation tokens, 41 syntax diagnostic templates). The TIR schema companion artifact is at version 0.0.7 under `spec/tir/` (schema version 0.0.7, canonical form version 0.0.7, Stage B constructs of grammar v1.1 plus the Result/Option switch patterns, failure-branch path ids, per-function coverage triple and low_level marker of v0.0.7, 49 positive and 32 negative fixtures verified by `scripts/tir_ref.py verify-dir`), and the tracked TIR round-trip suite under `tests/tir/` records its run at schema 0.0.7. The diagnostics schema is at version 1.2 and the code registry at version 0.0.4 (120 codes across 13 categories) under `spec/diagnostics/`, with schema `1.2` emitters in `compiler/crates/diag/` and the lossless LSP 3.17 and SARIF 2.1.0 adapters in `compiler/crates/diag-adapt/`. The conformance suites under `tests/` record their runs at this release set: grammar 5 suites, type 100 fixtures, TIR 46 fixtures, diagnostics 130 cases, ownership 60 cases, effects 26 cases and errors 37 cases. There is no backend and no complete virtual machine or runtime yet.
 
 Start with the [Documentation Index](spec/documentation-index.md). It is the entry point to the specification set: document inventory, specification relationships and the consolidated decision register.
 
@@ -39,6 +39,8 @@ The documents below are non-normative. They provide guidance, roadmap, design in
 | Risk register | Roadmap | [`docs/plan/risk-register.md`](docs/plan/risk-register.md) |
 | TIR schema design draft | Design input | [`docs/design/tir-schema-draft.md`](docs/design/tir-schema-draft.md) |
 | Claim and evidence schema design draft | Design input | [`docs/design/claim-evidence-schema-draft.md`](docs/design/claim-evidence-schema-draft.md) |
+| Independent TIR verifier release record | Design input | [`docs/design/verifier-release-record.md`](docs/design/verifier-release-record.md) |
+| Independent TIR verifier fuzz report | Design input | [`docs/design/verifier-fuzz-report.md`](docs/design/verifier-fuzz-report.md) |
 | Language design brief | Design input | [`docs/design/language-design-brief.md`](docs/design/language-design-brief.md) |
 | TCTL terminology registry | Machine-readable artifact | [`spec/tctl/terminology-registry.json`](spec/tctl/terminology-registry.json) |
 | Diagnostics schema and code registry | Machine-readable artifact | [`spec/diagnostics/themis-diagnostics-registry.md`](spec/diagnostics/themis-diagnostics-registry.md) |
@@ -48,6 +50,9 @@ The documents below are non-normative. They provide guidance, roadmap, design in
 | Type conformance suites | Conformance suite | [`tests/type/RESULTS.md`](tests/type/RESULTS.md) |
 | TIR conformance suites | Conformance suite | [`tests/tir/RESULTS.md`](tests/tir/RESULTS.md) |
 | Diagnostics conformance suites | Conformance suite | [`tests/diagnostics/RESULTS.md`](tests/diagnostics/RESULTS.md) |
+| Ownership conformance suites | Conformance suite | [`tests/ownership/RESULTS.md`](tests/ownership/RESULTS.md) |
+| Effects conformance suites | Conformance suite | [`tests/effects/RESULTS.md`](tests/effects/RESULTS.md) |
+| Error-model conformance suites | Conformance suite | [`tests/errors/RESULTS.md`](tests/errors/RESULTS.md) |
 | Diagnostics emitters and lossless LSP/SARIF adapters | Compiler crate | `compiler/crates/diag/`, `compiler/crates/diag-adapt/` |
 
 ## Project documents
@@ -91,15 +96,18 @@ The ecosystem-level policies of Themis are separate from the normative specifica
 - `NOTICE` — copyright, attribution and trademark notice.
 - `policy/` — ecosystem policies (IP ownership, licensing, exclusive publishing, trademark, contribution, governance).
 - `docs/` — non-normative guidance, the landing page, the feature and technical roadmaps, plans and design drafts.
-- `compiler/crates/` — compiler crates: Stage A lexer, parser, type checker, diagnostics (`diag`, `diag-adapt`), TIR (`tir`, `tir-check`, `tir-lower`), plus verifier, runtime and VM crates.
+- `compiler/crates/` — compiler crates: lexer, parser, type checker, diagnostics (`diag`, `diag-adapt`), TIR (`tir`, `tir-check`, `tir-lower`) and the independent verifier (`verify`), plus runtime and VM crates.
 - `tests/grammar/` — grammar conformance suites and their recorded results.
 - `tests/type/` — type conformance suites and their recorded results.
 - `tests/tir/` — TIR conformance suites and their recorded results.
 - `tests/diagnostics/` — diagnostics conformance suite, golden snapshots keyed by stable code and their recorded results.
+- `tests/ownership/` — ownership, borrowing, region and concurrency conformance suite and its recorded results.
+- `tests/effects/` — effects and capability conformance suite and its recorded results.
+- `tests/errors/` — error-model conformance suite and its recorded results.
 - `scripts/check-docs.py` — documentation consistency checker.
 - `scripts/check-dco.py` — DCO 1.1 sign-off checker.
 
-The repository layout proposal in the Language Design Specification §21 lists directories for components that do not exist yet; this repository currently contains the specification set, supporting documentation, the ecosystem policies, the repository checks, the Stage A compiler crates and the Stage A conformance suites. There is no backend and no complete virtual machine or runtime yet.
+The repository layout proposal in the Language Design Specification §21 lists directories for components that do not exist yet; this repository currently contains the specification set, supporting documentation, the ecosystem policies, the repository checks, the Stage A and Stage B compiler crates and conformance suites. There is no backend and no complete virtual machine or runtime yet.
 
 ## Checks
 
