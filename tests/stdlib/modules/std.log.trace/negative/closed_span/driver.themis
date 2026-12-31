@@ -1,0 +1,8 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let started: Result <span_record, Text> = span_start(1, 7, "request", 1)
+  let sp: span_record = match started { ok(x) -> x, err(_) -> { span_id: 0, scope_id: 0, name: "", severity: 0, active: false } }
+  let closed: Result <span_record, Text> = span_close(sp)
+  let c: span_record = match closed { ok(x) -> x, err(_) -> sp }
+  let again: Result <span_record, Text> = span_close(c)
+  ret match again { ok(_) -> 0, err(m) -> if m eq "STD-E-LOG-03" then 503 else 1 }
+end

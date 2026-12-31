@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.log.trace/negative/invalid_record",
+  "module_id": "std.log.trace",
+  "kind": "negative",
+  "conformance_id": "STD-LOG-02",
+  "phase": "build",
+  "description": "An invalid severity (9, outside the closed 0..=5 scale) is rejected with STD-E-LOG-02 as an explicit Result value without calling the host.",
+  "source": {
+    "module_source": "std/log/trace.themis",
+    "driver": "tests/stdlib/modules/std.log.trace/negative/invalid_record/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "severity_valid",
+          "log_record_new"
+        ],
+        "arguments": [],
+        "expected_result": 502,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-LOG-02"
+  }
+}

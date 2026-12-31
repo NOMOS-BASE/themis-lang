@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.log.trace/negative/sink_rejected",
+  "module_id": "std.log.trace",
+  "kind": "negative",
+  "conformance_id": "STD-LOG-02",
+  "phase": "build",
+  "description": "An unsupported sink handle (1, not the host stderr sink 0) is rejected by the host runtime with STD-E-LOG-01 as an explicit Result value.",
+  "source": {
+    "module_source": "std/log/trace.themis",
+    "driver": "tests/stdlib/modules/std.log.trace/negative/sink_rejected/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "log_record_new",
+          "emit_log_record"
+        ],
+        "arguments": [],
+        "expected_result": 501,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-LOG-01"
+  }
+}

@@ -1,0 +1,13 @@
+export version 1 fn fixture_check () -> Int effects logging do
+  let r: Result <log_record, Text> = log_record_new(1, "request.completed", "status=200")
+  let rec: log_record = match r { ok(x) -> x, err(_) -> { severity: 0, event: "", fields: "" } }
+  let e: Result <Unit, Text> = emit_log_record(0, rec, 0, 0)
+  let emitted: Bool = match e { ok(_) -> true, err(_) -> false }
+  let sr: Result <span_record, Text> = span_start(1, 7, "request", 1)
+  let sp: span_record = match sr { ok(x) -> x, err(_) -> { span_id: 0, scope_id: 0, name: "", severity: 0, active: false } }
+  let es: Result <Unit, Text> = emit_span_record(0, sp, 0, 0)
+  let span_emitted: Bool = match es { ok(_) -> true, err(_) -> false }
+  let cr: Result <span_record, Text> = span_close(sp)
+  let closed: Bool = match cr { ok(x) -> not span_active(x), err(_) -> false }
+  ret if severity_valid(1) and (not severity_valid(9)) and field_name_valid("event") and (not field_name_valid("")) and emitted and span_emitted and closed then 0 else 1
+end

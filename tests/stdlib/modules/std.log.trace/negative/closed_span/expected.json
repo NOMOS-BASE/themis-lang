@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.log.trace/negative/closed_span",
+  "module_id": "std.log.trace",
+  "kind": "negative",
+  "conformance_id": "STD-LOG-02",
+  "phase": "build",
+  "description": "Closing an already closed span returns STD-E-LOG-03 as an explicit Result value.",
+  "source": {
+    "module_source": "std/log/trace.themis",
+    "driver": "tests/stdlib/modules/std.log.trace/negative/closed_span/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "span_start",
+          "span_close"
+        ],
+        "arguments": [],
+        "expected_result": 503,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-LOG-03"
+  }
+}

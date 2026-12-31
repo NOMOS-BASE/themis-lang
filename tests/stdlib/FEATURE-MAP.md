@@ -41,9 +41,9 @@ of the artifact maps as follows: `positive:` to `positive`; `negative:` to
 | `STD-TIM-01` | Time | `std.time.clock` | positive | implemented | `tests/stdlib/modules/std.time.clock/positive/clock_reading/driver.themis` |
 | `STD-TIM-02` | Time | `std.time.clock` | negative | implemented | `tests/stdlib/modules/std.time.clock/negative/negative_duration/driver.themis`, `tests/stdlib/modules/std.time.clock/negative/deadline_overflow/driver.themis` |
 | `STD-TIM-03` | Time | `std.time.clock` | reloadable | implemented | `tests/stdlib/modules/std.time.clock/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.time.clock/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.time.clock/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.time.clock/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.time.clock/reloadable/load_05/expected.json` |
-| `STD-LOG-01` | Logging and tracing | `std.log.trace` | positive | not yet implemented | none |
-| `STD-LOG-02` | Logging and tracing | `std.log.trace` | negative | not yet implemented | none |
-| `STD-LOG-03` | Logging and tracing | `std.log.trace` | reloadable | not yet implemented | none |
+| `STD-LOG-01` | Logging and tracing | `std.log.trace` | positive | implemented | `tests/stdlib/modules/std.log.trace/positive/log_and_span/driver.themis` |
+| `STD-LOG-02` | Logging and tracing | `std.log.trace` | negative | implemented | `tests/stdlib/modules/std.log.trace/negative/sink_rejected/driver.themis`, `tests/stdlib/modules/std.log.trace/negative/invalid_record/driver.themis`, `tests/stdlib/modules/std.log.trace/negative/closed_span/driver.themis` |
+| `STD-LOG-03` | Logging and tracing | `std.log.trace` | reloadable | implemented | `tests/stdlib/modules/std.log.trace/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.log.trace/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.log.trace/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.log.trace/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.log.trace/reloadable/load_05/expected.json` |
 | `STD-TST-01` | Test and introspection | `std.test.introspect` | positive | not yet implemented | none |
 | `STD-TST-02` | Test and introspection | `std.test.introspect` | negative | not yet implemented | none |
 | `STD-TST-03` | Test and introspection | `std.test.introspect` | reloadable | not yet implemented | none |
@@ -133,7 +133,7 @@ named by a capability refusal conformance row also requires a `refusal` fixture.
 | `std.sync.atomic` | Sync and task | none | positive, negative, reloadable | implemented |
 | `std.sync.task` | Sync and task | none | positive, negative, reloadable | not yet implemented |
 | `std.time.clock` | Time | none | positive, negative, reloadable | implemented |
-| `std.log.trace` | Logging and tracing | none | positive, negative, reloadable | not yet implemented |
+| `std.log.trace` | Logging and tracing | none | positive, negative, reloadable | implemented |
 | `std.test.introspect` | Test and introspection | none | positive, negative, reloadable | not yet implemented |
 | `std.fs.path` | Filesystem | none | positive, negative, reloadable | not yet implemented |
 | `std.fs.file` | Filesystem | `filesystem` capability (class `filesystem`; `read` and `write` rights) | positive, negative, reloadable, capability | not yet implemented |

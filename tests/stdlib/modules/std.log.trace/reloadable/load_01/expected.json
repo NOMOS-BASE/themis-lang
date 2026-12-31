@@ -1,0 +1,57 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.log.trace/reloadable/load_01",
+  "module_id": "std.log.trace",
+  "kind": "reloadable",
+  "conformance_id": "STD-LOG-03",
+  "phase": "run",
+  "case": "load_01",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.log.trace",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "severity_valid",
+          "native_symbol": "themis_std_x2elog_x2etrace__severity_x5fvalid",
+          "visibility": "global"
+        },
+        {
+          "export_name": "field_name_valid",
+          "native_symbol": "themis_std_x2elog_x2etrace__field_x5fname_x5fvalid",
+          "visibility": "global"
+        },
+        {
+          "export_name": "log_record_new",
+          "native_symbol": "themis_std_x2elog_x2etrace__log_x5frecord_x5fnew",
+          "visibility": "global"
+        },
+        {
+          "export_name": "emit_log_record",
+          "native_symbol": "themis_std_x2elog_x2etrace__emit_x5flog_x5frecord",
+          "visibility": "global"
+        },
+        {
+          "export_name": "span_start",
+          "native_symbol": "themis_std_x2elog_x2etrace__span_x5fstart",
+          "visibility": "global"
+        },
+        {
+          "export_name": "span_close",
+          "native_symbol": "themis_std_x2elog_x2etrace__span_x5fclose",
+          "visibility": "global"
+        },
+        {
+          "export_name": "span_active",
+          "native_symbol": "themis_std_x2elog_x2etrace__span_x5factive",
+          "visibility": "global"
+        },
+        {
+          "export_name": "emit_span_record",
+          "native_symbol": "themis_std_x2elog_x2etrace__emit_x5fspan_x5frecord",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

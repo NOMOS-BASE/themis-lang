@@ -1,0 +1,4 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let r: Result <log_record, Text> = log_record_new(9, "request.completed", "status=200")
+  ret match r { ok(_) -> 0, err(m) -> if m eq "STD-E-LOG-02" then 502 else 1 }
+end

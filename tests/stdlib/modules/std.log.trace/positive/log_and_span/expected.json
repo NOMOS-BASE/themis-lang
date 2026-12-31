@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.log.trace/positive/log_and_span",
+  "module_id": "std.log.trace",
+  "kind": "positive",
+  "conformance_id": "STD-LOG-01",
+  "phase": "build",
+  "description": "Build a structured log record and a trace span, emit both through the explicit sink 0 (host stderr sink) and close the span.",
+  "source": {
+    "module_source": "std/log/trace.themis",
+    "driver": "tests/stdlib/modules/std.log.trace/positive/log_and_span/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "severity_valid",
+          "field_name_valid",
+          "log_record_new",
+          "emit_log_record",
+          "span_start",
+          "span_active",
+          "emit_span_record",
+          "span_close"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

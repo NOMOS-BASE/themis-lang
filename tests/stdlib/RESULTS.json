@@ -188,13 +188,13 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 49,
-  "fixtures_total": 49,
-  "fixtures_run": 49,
-  "fixtures_passed": 49,
+  "fixtures_found": 58,
+  "fixtures_total": 58,
+  "fixtures_run": 58,
+  "fixtures_passed": 58,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 49,
+  "expected_files": 58,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
@@ -742,6 +742,105 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.log.trace/positive/log_and_span",
+      "conformance_id": "STD-LOG-01",
+      "module_id": "std.log.trace",
+      "kind": "positive",
+      "case": "log_and_span",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.log.trace/negative/closed_span",
+      "conformance_id": "STD-LOG-02",
+      "module_id": "std.log.trace",
+      "kind": "negative",
+      "case": "closed_span",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.log.trace/negative/invalid_record",
+      "conformance_id": "STD-LOG-02",
+      "module_id": "std.log.trace",
+      "kind": "negative",
+      "case": "invalid_record",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.log.trace/negative/sink_rejected",
+      "conformance_id": "STD-LOG-02",
+      "module_id": "std.log.trace",
+      "kind": "negative",
+      "case": "sink_rejected",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.log.trace/reloadable/load_01",
+      "conformance_id": "STD-LOG-03",
+      "module_id": "std.log.trace",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.log.trace/reloadable/load_02",
+      "conformance_id": "STD-LOG-03",
+      "module_id": "std.log.trace",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.log.trace/reloadable/load_03",
+      "conformance_id": "STD-LOG-03",
+      "module_id": "std.log.trace",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.log.trace/reloadable/load_04",
+      "conformance_id": "STD-LOG-03",
+      "module_id": "std.log.trace",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.log.trace/reloadable/load_05",
+      "conformance_id": "STD-LOG-03",
+      "module_id": "std.log.trace",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -838,12 +937,18 @@
       ]
     },
     "std.log.trace": {
-      "positive": 0,
-      "negative": 0,
+      "positive": 1,
+      "negative": 3,
       "capability": 0,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.test.introspect": {
       "positive": 0,
@@ -1000,7 +1105,6 @@
   },
   "missing_modules": [
     "std.sync.task",
-    "std.log.trace",
     "std.test.introspect",
     "std.fs.path",
     "std.fs.file",
@@ -1023,9 +1127,6 @@
   ],
   "missing_conformance_ids": [
     "STD-SYN-02",
-    "STD-LOG-01",
-    "STD-LOG-02",
-    "STD-LOG-03",
     "STD-TST-01",
     "STD-TST-02",
     "STD-TST-03",
@@ -1071,6 +1172,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "3412849e7068b6d43ec6ef5b14d65ae1758e5fd5",
+  "commit": "201f054401e781fdcfe58d38bbf0f476303cac1c",
   "date": "2026-12-31"
 }

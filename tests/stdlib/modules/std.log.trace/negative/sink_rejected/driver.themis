@@ -1,0 +1,6 @@
+export version 1 fn fixture_check () -> Int effects logging do
+  let r: Result <log_record, Text> = log_record_new(1, "request.completed", "status=200")
+  let rec: log_record = match r { ok(x) -> x, err(_) -> { severity: 0, event: "", fields: "" } }
+  let e: Result <Unit, Text> = emit_log_record(1, rec, 0, 0)
+  ret match e { ok(_) -> 0, err(m) -> if m eq "STD-E-LOG-01" then 501 else 1 }
+end

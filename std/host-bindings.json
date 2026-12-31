@@ -110,6 +110,20 @@
         "params": [],
         "result": "i64"
       }
+    },
+    {
+      "module_id": "std.log.trace",
+      "function": "rt_log_write_raw",
+      "host_symbol": "themis_rt_log_write",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i32"
+      }
     }
   ]
 }

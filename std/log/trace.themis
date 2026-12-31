@@ -1,0 +1,121 @@
+module log_trace id "std.log.trace" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.log.trace (THEMIS-STDLIB-001 section 6.1).
+  // Purpose: structured log records, trace span records and a caller-supplied
+  // sink (section 6.1). No OS capability is required (section 6.4); the sink is
+  // an explicit parameter of every emitting operation and the module holds no
+  // global or ambient sink.
+  //
+  // Design choices of this module:
+  // - Hybrid module (design note section 2): one private intrinsic
+  //   rt_log_write_raw binds the ABI 3.4 host symbol `_themis_rt_log_write`
+  //   (sink:i64, severity:i64, ptr:i64, len:i64) -> i32 through
+  //   std/host-bindings.json (module_id std.log.trace, function
+  //   rt_log_write_raw, signature params [i64, i64, i64, i64] result i32). Its
+  //   source body is type-checked and never executed: the binder rewrites every
+  //   intra-module call site to the host call. Reopening: skip intrinsic bodies
+  //   when stdlib sources distinguish intrinsics from ordinary functions.
+  // - Record encoding (design choice of this module; reopening): section 6 does
+  //   not define a canonical record byte encoding and ABI 3.4
+  //   `_themis_rt_log_write` writes the payload bytes verbatim, followed by a
+  //   newline. The canonical payload of an emitted record is the caller-supplied
+  //   byte buffer (payload_ptr, payload_len), passed unmodified to the host; the
+  //   structured record `log_record { severity, event, fields }` carries the
+  //   fields and the caller encodes `event` and `fields` into its own buffer.
+  //   Reason: grammar v1 has no Text concatenation, no Text length or character
+  //   inspection and no address-of-Text/Bytes primitive, so the module cannot
+  //   derive a pointer and length from a Text value. Reopening: encode the
+  //   record inside the module and drop the payload_ptr/payload_len parameters
+  //   when the language provides Text concatenation and a buffer-address
+  //   primitive.
+  // - Severity scale (design choice of this module; reopening): a valid
+  //   severity is an Int in the closed set 0..=5, ordinal 0 trace, 1 debug,
+  //   2 info, 3 warn, 4 error, 5 fatal. ABI 3.4 passes severity as i64 and the
+  //   host does not interpret it. Reason: section 6.3 names an invalid severity
+  //   as STD-E-LOG-02, so the module fixes a closed valid set. Reopening: an
+  //   owning specification or ABI that fixes severity ordinals.
+  // - Field names: section 6.3 names a malformed field name as STD-E-LOG-02.
+  //   Grammar v1 Text supports only eq/ne, so name validation is an emptiness
+  //   check (`name ne ""`) for the event name, the span name and every field
+  //   name passed through `field_name_valid`. Reopening: character-level name
+  //   validation when Text exposes length or character operations.
+  // - Errors (section 6.3, explicit Result values, never a panic): an invalid
+  //   severity or an empty event or span name returns err("STD-E-LOG-02")
+  //   without calling the host; a nonzero host return (unsupported sink handle
+  //   or rejected buffer) returns err("STD-E-LOG-01"); span_close or
+  //   emit_span_record on an inactive span returns err("STD-E-LOG-03").
+  // - Trace spans (section 6.2): a span is the explicit value `span_record`
+  //   carrying its span_id, scope_id (a positive structured task scope handle),
+  //   name, severity and active flag. Span context propagates across task
+  //   boundaries explicitly as this value passed as an argument; the module
+  //   keeps no ambient current-span state. span_start validates the positive
+  //   scope and span handles, the name and the severity; span_close returns a
+  //   new inactive value; a second close or an emit on an inactive span reports
+  //   STD-E-LOG-03.
+  // - Effects: emit_log_record, emit_span_record and the bound intrinsic declare
+  //   the closed `logging` effect (section 6.4 logging and tracing effects); the
+  //   pure validation helpers declare none.
+  // - Gaps deliberately left (recorded, not claimed): the positive fixture emits
+  //   an empty payload (payload_ptr 0, payload_len 0) to sink 0 because grammar
+  //   v1 cannot produce a payload buffer address; the host writes the record
+  //   line with an empty payload. Payload content cannot be asserted until the
+  //   language primitives named in the encoding reopening exist. The span is not
+  //   attached to a live structured task scope runtime (std.sync.task is not
+  //   implemented yet); scope_id is validated as a positive handle only.
+  //   Reopening: payload round-trip fixture and live task-scope span scoping
+  //   with those primitives and std.sync.task.
+
+  // Bound intrinsic: host symbol _themis_rt_log_write (ABI 3.4, signature
+  // (sink:i64, severity:i64, ptr:i64, len:i64) -> i32).
+  fn rt_log_write_raw (sink: Int, severity: Int, ptr: Int, len: Int) -> Int effects logging do
+    ret 1
+  end
+
+  // Structured log record (section 6.2): severity, event and fields.
+  record log_record { severity: Int, event: Text, fields: Text }
+
+  // Trace span record (section 6.2): explicit span context value.
+  record span_record { span_id: Int, scope_id: Int, name: Text, severity: Int, active: Bool }
+
+  // True exactly for the closed severity scale 0..=5.
+  export version 1 fn severity_valid (severity: Int) -> Bool effects none do
+    ret (severity ge 0) and (severity le 5)
+  end
+
+  // True for a non-empty field or event name.
+  export version 1 fn field_name_valid (name: Text) -> Bool effects none do
+    ret name ne ""
+  end
+
+  // Build a structured log record; invalid severity or empty event name is STD-E-LOG-02.
+  export version 1 fn log_record_new (severity: Int, event: Text, fields: Text) -> Result <log_record, Text> effects none do
+    ret if not severity_valid(severity) then err("STD-E-LOG-02") else if not field_name_valid(event) then err("STD-E-LOG-02") else ok({ severity: severity, event: event, fields: fields })
+  end
+
+  // Emit a structured log record to the explicit sink; host rejection is STD-E-LOG-01.
+  export version 1 fn emit_log_record (sink: Int, rec: log_record, payload_ptr: Int, payload_len: Int) -> Result <Unit, Text> effects logging do
+    let valid: Bool = severity_valid(rec.severity) and field_name_valid(rec.event)
+    let rc: Int = if valid then rt_log_write_raw(sink, rec.severity, payload_ptr, payload_len) else 0
+    ret if not valid then err("STD-E-LOG-02") else if rc ne 0 then err("STD-E-LOG-01") else ok(unit)
+  end
+
+  // Start a trace span in a positive structured task scope; invalid input is STD-E-LOG-02.
+  export version 1 fn span_start (scope_id: Int, span_id: Int, name: Text, severity: Int) -> Result <span_record, Text> effects none do
+    ret if (scope_id le 0) or (span_id le 0) or not field_name_valid(name) or not severity_valid(severity) then err("STD-E-LOG-02") else ok({ span_id: span_id, scope_id: scope_id, name: name, severity: severity, active: true })
+  end
+
+  // Close an active span; closing an inactive span is STD-E-LOG-03.
+  export version 1 fn span_close (s: span_record) -> Result <span_record, Text> effects none do
+    ret if not s.active then err("STD-E-LOG-03") else ok({ span_id: s.span_id, scope_id: s.scope_id, name: s.name, severity: s.severity, active: false })
+  end
+
+  // True when the span value is active.
+  export version 1 fn span_active (s: span_record) -> Bool effects none do
+    ret s.active
+  end
+
+  // Emit a trace span record to the explicit sink; inactive span is STD-E-LOG-03.
+  export version 1 fn emit_span_record (sink: Int, s: span_record, payload_ptr: Int, payload_len: Int) -> Result <Unit, Text> effects logging do
+    let rc: Int = if s.active then rt_log_write_raw(sink, s.severity, payload_ptr, payload_len) else 0
+    ret if not s.active then err("STD-E-LOG-03") else if rc ne 0 then err("STD-E-LOG-01") else ok(unit)
+  end
+end
