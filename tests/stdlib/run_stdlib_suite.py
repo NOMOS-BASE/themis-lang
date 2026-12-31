@@ -1021,6 +1021,28 @@ def module_source_rel(document: dict, module_id: str) -> str:
     return "std/%s.themis" % module_id
 
 
+def host_bindings_flag(root: Path) -> list[str]:
+    """Host binding manifest flag shared by harness modes and module object builds."""
+    manifest = root / "std" / "host-bindings.json"
+    if manifest.is_file():
+        return ["--host-bindings", str(manifest)]
+    return []
+
+
+def themis_build_object_command(
+    themis_build: Path, rel_source: str, out: Path, root: Path
+) -> list[str]:
+    return [
+        str(themis_build),
+        "--lib",
+        rel_source,
+        "-o",
+        str(out),
+        "--source-root",
+        str(root),
+    ] + host_bindings_flag(root)
+
+
 def build_module_object(
     root: Path, rel_source: str, themis_build: Path
 ) -> tuple[str | None, str | None]:
@@ -1028,15 +1050,7 @@ def build_module_object(
     out = out_dir / "module.o"
     try:
         proc = subprocess.run(
-            [
-                str(themis_build),
-                "--lib",
-                rel_source,
-                "-o",
-                str(out),
-                "--source-root",
-                str(root),
-            ],
+            themis_build_object_command(themis_build, rel_source, out, root),
             cwd=str(root),
             capture_output=True,
             text=True,
@@ -1154,6 +1168,8 @@ def execute_fixtures(
             args += ["--repo-root", str(root)]
             if options.tir_verify:
                 args += ["--tir-verify", str(options.tir_verify)]
+        if mode in ("call", "check"):
+            args += host_bindings_flag(root)
         try:
             proc = subprocess.run(
                 [str(harness_bin)] + args,
@@ -2094,6 +2110,50 @@ def run_self_test(root: Path) -> int:
             "non-object expected.json is reported as an error",
             document is None and "not a JSON object" in (error or ""),
             str(error),
+        )
+        manifest_root = tmp_root / "manifest_root"
+        (manifest_root / "std").mkdir(parents=True)
+        (manifest_root / "std" / "host-bindings.json").write_text(
+            "{}\n", encoding="utf-8"
+        )
+        expected_flag = [
+            "--host-bindings",
+            str(manifest_root / "std" / "host-bindings.json"),
+        ]
+        record(
+            "host bindings manifest flag is forwarded when std/host-bindings.json exists",
+            host_bindings_flag(manifest_root) == expected_flag
+            and themis_build_object_command(
+                Path("themis-build"),
+                "std/x/y.themis",
+                manifest_root / "m.o",
+                manifest_root,
+            )
+            == [
+                "themis-build",
+                "--lib",
+                "std/x/y.themis",
+                "-o",
+                str(manifest_root / "m.o"),
+                "--source-root",
+                str(manifest_root),
+            ]
+            + expected_flag,
+            "",
+        )
+        empty_root = tmp_root / "empty_root"
+        empty_root.mkdir()
+        record(
+            "host bindings manifest flag is omitted without std/host-bindings.json",
+            host_bindings_flag(empty_root) == []
+            and "--host-bindings"
+            not in themis_build_object_command(
+                Path("themis-build"),
+                "std/x/y.themis",
+                empty_root / "m.o",
+                empty_root,
+            ),
+            "",
         )
     finally:
         shutil.rmtree(tmp_root, ignore_errors=True)

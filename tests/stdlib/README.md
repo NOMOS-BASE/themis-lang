@@ -230,14 +230,15 @@ stdlib-qa-harness load01 --expected <case>/expected.json \
 # archive, execute and compare result/code/exit/stderr/trap
 stdlib-qa-harness call --expected <case>/expected.json \
   --repo-root <repo> --spec-index <spec-index.json> \
-  [--themis-build <bin>] [--work-dir <dir>]
+  [--themis-build <bin>] [--work-dir <dir>] [--host-bindings <path>]
 
 # capability/refusal: compose or take standalone_source, run the named tool,
 # parse its JSON report, compare diagnostic code and forbidden codes
 stdlib-qa-harness check --expected <case>/expected.json \
   --repo-root <repo> --spec-index <spec-index.json> \
   [--themis-check <bin>] [--tir-verify <bin>] \
-  [--themis-build <bin>] [--themis-lower <bin>] [--work-dir <dir>]
+  [--themis-build <bin>] [--themis-lower <bin>] [--work-dir <dir>] \
+  [--host-bindings <path>]
 
 # reloadable load_01..load_04: metadata comparison and the runtime projection
 # scenario (load_01 is also available through the load01 mode)
@@ -253,6 +254,16 @@ stdlib-qa-harness load05 --expected <case>/expected.json \
 Tool binary defaults are `<repo-root>/compiler/target/release/themis-build`,
 `themis-check`, `tir-verify` and `themis-lower`; every flag above overrides
 its default. No network access is used.
+
+Harness `call` and `check` (themis-build tool) accept optional
+`--host-bindings <path>`; when the flag is absent the harness uses
+`<repo-root>/std/host-bindings.json` if that file exists, otherwise builds
+with no bindings; the path is forwarded to
+`themis-build --lib ... --host-bindings <path>`. A binding only takes effect
+when a manifest entry matches both `module_id` and `function` (the
+source-level function name) of the called module function; manifest
+`host_symbol` uses the C identifier without the Darwin leading underscore
+(asm symbol `_themis_rt_*`).
 
 ## Projection limit of LOAD-02 to LOAD-04 (ruling W1)
 
@@ -285,12 +296,16 @@ three cases per module must be redone on a VM or native path.
    - `reloadable` `load_01` uses `load01`, `load_02` to `load_04` use `load`
      and `load_05` uses `load05`.
    Binary overrides given on the runner command line are forwarded to the
-   matching harness flag.
+   matching harness flag. For `call` and `check`, the runner passes
+   `--host-bindings <repo-root>/std/host-bindings.json` when that file
+   exists.
 4. For `load01` and `load`, the runner first builds the module object with
-   `themis-build --lib <source> -o <module.o> --source-root <repo-root>` in a
-   temporary directory, from `source.standalone_source`, `source.module_source`
-   or the derived path `std/<area>/<name>.themis` for the descriptor
-   `module_id`. One object per source is reused across the reloadable cases.
+   `themis-build --lib <source> -o <module.o> --source-root <repo-root>`
+   (plus `--host-bindings <repo-root>/std/host-bindings.json` when that file
+   exists) in a temporary directory, from `source.standalone_source`,
+   `source.module_source` or the derived path `std/<area>/<name>.themis` for
+   the descriptor `module_id`. One object per source is reused across the
+   reloadable cases. An empty manifest (`bindings: []`) is harmless.
 5. Harness exit `0` is outcome `pass`; exit `1` is outcome `fail` with the
    failing checks from the harness JSON report; exit `3` is outcome
    `not_implemented` (never a pass); any other exit, a missing harness binary

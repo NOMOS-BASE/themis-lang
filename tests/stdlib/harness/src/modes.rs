@@ -149,6 +149,18 @@ fn resolve_repo_root(flags: &Flags) -> Result<PathBuf, String> {
         .map_err(|error| format!("cannot resolve repo root {}: {}", raw.display(), error))
 }
 
+fn resolve_host_bindings(flags: &Flags, repo_root: &Path) -> Option<PathBuf> {
+    if let Some(path) = flags.get("--host-bindings") {
+        return Some(PathBuf::from(path));
+    }
+    let default_path = repo_root.join("std/host-bindings.json");
+    if default_path.is_file() {
+        Some(default_path)
+    } else {
+        None
+    }
+}
+
 fn read_repo_file(repo_root: &Path, relative: &str) -> Result<String, String> {
     let path = repo_root.join(relative);
     fs::read_to_string(&path).map_err(|error| format!("cannot read {}: {}", path.display(), error))
@@ -446,6 +458,7 @@ pub fn run_call(args: &[String]) -> i32 {
             "--spec-index",
             "--themis-build",
             "--work-dir",
+            "--host-bindings",
         ],
         &[],
     ) {
@@ -481,6 +494,7 @@ pub fn run_call(args: &[String]) -> i32 {
         Ok(path) => path,
         Err(error) => return fail_report("call", "repo_root", error),
     };
+    let host_bindings = resolve_host_bindings(&flags, &repo_root);
     let themis_build = match flags.get("--themis-build") {
         Some(path) => PathBuf::from(path),
         None => repo_root.join("compiler/target/release/themis-build"),
@@ -502,15 +516,19 @@ pub fn run_call(args: &[String]) -> i32 {
     let _ = composed;
 
     let object_path = work.path.join("fixture.o");
-    let build_output = Command::new(&themis_build)
+    let mut build_command = Command::new(&themis_build);
+    build_command
         .current_dir(&work.path)
         .arg("--lib")
         .arg("composed.themis")
         .arg("-o")
         .arg(&object_path)
         .arg("--source-root")
-        .arg(&repo_root)
-        .output();
+        .arg(&repo_root);
+    if let Some(path) = host_bindings.as_ref() {
+        build_command.arg("--host-bindings").arg(path);
+    }
+    let build_output = build_command.output();
     let build_ok = match build_output {
         Ok(output) => {
             let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
@@ -1119,6 +1137,7 @@ pub fn run_check(args: &[String]) -> i32 {
             "--themis-build",
             "--themis-lower",
             "--work-dir",
+            "--host-bindings",
         ],
         &[],
     ) {
@@ -1153,6 +1172,7 @@ pub fn run_check(args: &[String]) -> i32 {
         Ok(path) => path,
         Err(error) => return fail_report("check", "repo_root", error),
     };
+    let host_bindings = resolve_host_bindings(&flags, &repo_root);
     let work = match prepare_work_dir(flags.get("--work-dir")) {
         Ok(work) => work,
         Err(error) => return fail_report("check", "work_dir", error),
@@ -1309,16 +1329,19 @@ pub fn run_check(args: &[String]) -> i32 {
                 None => repo_root.join("compiler/target/release/themis-build"),
             };
             let object_path = work.path.join("check.o");
-            match Command::new(&bin)
+            let mut build_command = Command::new(&bin);
+            build_command
                 .current_dir(&work.path)
                 .arg("--lib")
                 .arg("composed.themis")
                 .arg("-o")
                 .arg(&object_path)
                 .arg("--source-root")
-                .arg(&repo_root)
-                .output()
-            {
+                .arg(&repo_root);
+            if let Some(path) = host_bindings.as_ref() {
+                build_command.arg("--host-bindings").arg(path);
+            }
+            match build_command.output() {
                 Ok(output) => {
                     exit_nonzero = !output.status.success();
                     codes = tokenize_codes(&String::from_utf8_lossy(&output.stderr));

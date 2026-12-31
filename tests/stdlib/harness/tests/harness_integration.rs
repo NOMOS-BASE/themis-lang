@@ -1506,3 +1506,174 @@ fn check_capability_refusal() {
     let json = harness_json(&output);
     assert_eq!(json.get("ok").and_then(Value::as_bool), Some(false));
 }
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+const CLOCK_MODULE: &str = "module m id \"std.time.clock\" generation 1 aliasing tree_borrows do\n  fn raw_now () -> Int effects none do\n    ret 7\n  end\n  export version 1 fn probe_now () -> Int effects none do\n    let t: Int = raw_now()\n    ret 0\n  end\nend\n";
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+fn clock_probe(label: &str) -> (ProbeRepo, String) {
+    let probe = ProbeRepo::new(label);
+    probe.write_file("std/time/clock.themis", CLOCK_MODULE);
+    let fixture_id = "std.time.clock/positive/fixture_positive";
+    let driver_rel = probe.write_driver(
+        fixture_id,
+        "export version 1 fn fixture_check () -> Int effects none do\n  ret probe_now()\nend\n",
+    );
+    let desc = descriptor(
+        fixture_id,
+        "std.time.clock",
+        "positive",
+        "STD-TIM-01",
+        "build",
+        Some(source_module_driver("std/time/clock.themis", &driver_rel)),
+        None,
+        positive_expected(vec![entry("fixture_check", None, vec!["probe_now"], 0, 0)]),
+    );
+    let desc_path = write_descriptor_file(probe.root(), "positive.json", &desc);
+    (probe, desc_path)
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+fn host_bindings_manifest(function: &str, host_symbol: &str) -> String {
+    format!(
+        "{{\n  \"schema\": \"themis.host_bindings\",\n  \"schema_version\": \"0.0.1\",\n  \"abi_artifact_version\": \"0.1.0\",\n  \"bindings\": [\n    {{\"module_id\": \"std.time.clock\", \"function\": \"{}\", \"host_symbol\": \"{}\", \"signature\": {{\"params\": [], \"result\": \"i64\"}}}}\n  ]\n}}\n",
+        function, host_symbol
+    )
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+fn run_call_probe(
+    probe: &ProbeRepo,
+    desc_path: &str,
+    work: &TempDir,
+    bindings: Option<&Path>,
+) -> Output {
+    let (spec_path, _spec) = make_spec_index(probe.root());
+    let build_bin = real_themis_build();
+    let mut args: Vec<String> = vec![
+        "call".to_string(),
+        "--expected".to_string(),
+        desc_path.to_string(),
+        "--repo-root".to_string(),
+        probe.root_string(),
+        "--spec-index".to_string(),
+        spec_path.to_string_lossy().to_string(),
+        "--themis-build".to_string(),
+        build_bin.to_string_lossy().to_string(),
+        "--work-dir".to_string(),
+        work.path().to_string_lossy().to_string(),
+    ];
+    if let Some(path) = bindings {
+        args.push("--host-bindings".to_string());
+        args.push(path.to_string_lossy().to_string());
+    }
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    run_harness(&refs)
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn call_host_bindings_default_manifest_emits_host_call() {
+    let (probe, desc_path) = clock_probe("call-host-default");
+    probe.write_file(
+        "std/host-bindings.json",
+        &host_bindings_manifest("raw_now", "themis_rt_clock_wall"),
+    );
+    let work = TempDir::new("call-host-default-work");
+    let output = run_call_probe(&probe, &desc_path, &work, None);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json = harness_json(&output);
+    assert_eq!(json.get("ok").and_then(Value::as_bool), Some(true));
+    let asm = fs::read_to_string(work.path().join("std.time.clock.s")).unwrap();
+    assert!(
+        line_calls_symbol(&asm, "_themis_rt_clock_wall"),
+        "asm missing host call:\n{}",
+        asm
+    );
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn call_host_bindings_explicit_flag_emits_host_call() {
+    let (probe, desc_path) = clock_probe("call-host-explicit");
+    let manifest_path = probe.root().join("explicit-bindings.json");
+    fs::write(
+        &manifest_path,
+        host_bindings_manifest("raw_now", "themis_rt_clock_wall"),
+    )
+    .unwrap();
+    let work = TempDir::new("call-host-explicit-work");
+    let output = run_call_probe(&probe, &desc_path, &work, Some(&manifest_path));
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json = harness_json(&output);
+    assert_eq!(json.get("ok").and_then(Value::as_bool), Some(true));
+    let asm = fs::read_to_string(work.path().join("std.time.clock.s")).unwrap();
+    assert!(
+        line_calls_symbol(&asm, "_themis_rt_clock_wall"),
+        "asm missing host call:\n{}",
+        asm
+    );
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn call_without_host_bindings_stays_local() {
+    let (probe, desc_path) = clock_probe("call-host-none");
+    let work = TempDir::new("call-host-none-work");
+    let output = run_call_probe(&probe, &desc_path, &work, None);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json = harness_json(&output);
+    assert_eq!(json.get("ok").and_then(Value::as_bool), Some(true));
+    let asm = fs::read_to_string(work.path().join("std.time.clock.s")).unwrap();
+    assert!(!asm.contains("_themis_rt_clock_wall"));
+    assert!(
+        asm.contains("themis_fn_std_x2etime_x2eclock__std_x2etime_x2eclock_x2ffn_x230"),
+        "asm missing local raw_now function:\n{}",
+        asm
+    );
+    assert!(
+        line_calls_symbol(&asm, "_themis_std_x2etime_x2eclock__probe_x5fnow"),
+        "asm missing local probe_now call:\n{}",
+        asm
+    );
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn call_bad_host_bindings_manifest_fails_build() {
+    let (probe, desc_path) = clock_probe("call-host-bad");
+    let manifest_path = probe.root().join("bad-bindings.json");
+    fs::write(
+        &manifest_path,
+        host_bindings_manifest("raw_now", "themis_rt_no_such_symbol"),
+    )
+    .unwrap();
+    let work = TempDir::new("call-host-bad-work");
+    let output = run_call_probe(&probe, &desc_path, &work, Some(&manifest_path));
+    assert_eq!(output.status.code(), Some(1));
+    let json = harness_json(&output);
+    assert_eq!(json.get("ok").and_then(Value::as_bool), Some(false));
+    assert!(
+        json_text(&json).contains("LLVM-E-BINDINGS-SYMBOL"),
+        "missing build code:\n{}",
+        json_text(&json)
+    );
+}
