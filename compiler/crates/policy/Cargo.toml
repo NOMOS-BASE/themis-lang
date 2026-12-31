@@ -1,0 +1,16 @@
+[package]
+name = "themis-policy"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+name = "themis_policy"
+path = "src/lib.rs"
+
+[[bin]]
+name = "themis-policy"
+path = "src/main.rs"
+
+[dependencies]
+themis-assurance = { path = "../assurance" }

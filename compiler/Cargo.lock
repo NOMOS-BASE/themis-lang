@@ -64,6 +64,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "themis-policy"
+version = "0.0.1"
+dependencies = [
+ "themis-assurance",
+]
+
+[[package]]
 name = "themis-runtime"
 version = "0.0.1"
 dependencies = [
