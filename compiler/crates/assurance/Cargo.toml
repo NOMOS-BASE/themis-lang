@@ -1,0 +1,15 @@
+[package]
+name = "themis-assurance"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+name = "themis_assurance"
+path = "src/lib.rs"
+
+[[bin]]
+name = "themis-assurance"
+path = "src/main.rs"
+
+[dependencies]
