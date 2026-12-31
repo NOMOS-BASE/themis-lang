@@ -59,7 +59,7 @@
       "content_hash": {
         "canonicalization_version": "source-files-sorted",
         "hash_algorithm": "sha-256",
-        "digest": "3c9d3484a0c2028f0efa7d401a6dc98d149096d35f87f8c913fd4a3eae11acf8"
+        "digest": "f3eb6255e9812c6494e48b998664d43397f99f7f0fc7efa181357bc291fd981f"
       },
       "role": "TIR to LLVM IR lowering",
       "justification": "TIR-to-LLVM lowering is an explicit TCB member in every profile and cannot be discharged by TIR-level evidence (D-05). themis-llvm 0.0.1 is implemented in compiler/crates/llvm and lowers canonical TIR 0.0.7 to LLVM IR. content_hash is the sha-256 digest of the component source snapshot (the sorted repository-relative paths and bytes of compiler/crates/llvm/src/**/*.rs, each path NUL bytes NUL) at themis-llvm 0.0.1. No declared preservation mechanism covers the lowering, so coverage stays uncovered and acceptance follows the profile rule.",
@@ -77,7 +77,7 @@
       "content_hash": {
         "canonicalization_version": "source-files-sorted",
         "hash_algorithm": "sha-256",
-        "digest": "3c9d3484a0c2028f0efa7d401a6dc98d149096d35f87f8c913fd4a3eae11acf8"
+        "digest": "f3eb6255e9812c6494e48b998664d43397f99f7f0fc7efa181357bc291fd981f"
       },
       "role": "LLVM passes enabled for the build; baseline -O0 enables an empty optimization pass set",
       "justification": "Every LLVM pass enabled for a build is listed in the TCB manifest (D-05) and the list is frozen with the pinned LLVM toolchain (TCB-LLVM-TOOLCHAIN, ASM-LLVM-PIN). At themis-llvm 0.0.1 the enabled pass set is empty: the build driver invokes the pinned clang with -O0 only (compiler/crates/llvm/src/build.rs) and enables no LLVM optimization pass. content_hash is the sha-256 digest of the themis-llvm 0.0.1 source snapshot (the sorted repository-relative paths and bytes of compiler/crates/llvm/src/**/*.rs, each path NUL bytes NUL), which fixes the pass configuration. No declared preservation mechanism covers the enabled pass list, so coverage stays uncovered and acceptance follows the profile rule.",
@@ -419,6 +419,6 @@
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
     "hash_algorithm": "sha-256",
-    "digest": "f82696077b3cf3b539b83d78c610c73fc13dcbe15aa0c1dc556f56aaf8c855c2"
+    "digest": "9d325960b7b9ff99a72c2a9e55125af2446711231d58651421ba15643f1e62a8"
   }
 }
