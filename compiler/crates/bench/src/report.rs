@@ -8,7 +8,70 @@ use crate::corpus::{Corpus, STRATA};
 use crate::json::{self, Json};
 use crate::metrics::{aggregate, Aggregate};
 
-pub const HARNESS_VERSION: &str = "0.0.2";
+pub const HARNESS_VERSION: &str = "0.0.3";
+
+pub const DECISION_RECORD: &str = "DR-LDS-O15";
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ThresholdRowDef {
+    pub metric: &'static str,
+    pub operator: &'static str,
+    pub threshold: f64,
+    pub measured: bool,
+}
+
+// Fixed threshold table of DR-LDS-O15 ("Thresholds table (fixed)").
+// Constants with a unit test on values/operators; spec 0.0.2 will codify them.
+pub const THRESHOLD_TABLE: [ThresholdRowDef; 8] = [
+    ThresholdRowDef {
+        metric: "first_pass_parse_rate",
+        operator: "ge",
+        threshold: 0.875,
+        measured: false,
+    },
+    ThresholdRowDef {
+        metric: "first_pass_verification_success",
+        operator: "ge",
+        threshold: 0.75,
+        measured: false,
+    },
+    ThresholdRowDef {
+        metric: "generation_tokens",
+        operator: "le",
+        threshold: 60.0,
+        measured: false,
+    },
+    ThresholdRowDef {
+        metric: "context_size",
+        operator: "le",
+        threshold: 800.0,
+        measured: false,
+    },
+    ThresholdRowDef {
+        metric: "repair_iterations",
+        operator: "le",
+        threshold: 0.25,
+        measured: false,
+    },
+    ThresholdRowDef {
+        metric: "regression_rate",
+        operator: "le",
+        threshold: 0.0,
+        measured: false,
+    },
+    ThresholdRowDef {
+        metric: "build_time",
+        operator: "le",
+        threshold: 5.0,
+        measured: true,
+    },
+    ThresholdRowDef {
+        metric: "verification_cost",
+        operator: "le",
+        threshold: 5.0,
+        measured: true,
+    },
+];
 
 // Arms/oracle definition sources; json.rs and report.rs are excluded to avoid
 // self-reference in the digest.
@@ -250,7 +313,7 @@ fn current_limitations(arm_rows: &[(String, Vec<TaskRow>)]) -> Vec<String> {
         "Both arms are deterministic transcript arms: template generators without any model call; they measure the arm strategies, not a language model.".to_string(),
         "build check oracle is in-process themis-llvm lowering of canonical TIR (artifact_hash is the SHA-256 of the LLVM IR) rather than an out-of-process native-arm64 clang link; run check oracle is the deterministic themis-tir-opt reference evaluator over themis-vm rather than a native executable.".to_string(),
         "verification_cost is wall-clock milliseconds around verify_bytes and may be 0 at millisecond resolution; verifier_peak_rss_bytes is recorded as 0 because std has no RSS query.".to_string(),
-        "Thresholds are OPEN under O-15: this report is report-only and AC-12 cannot pass until the decision record closing O-15 is written.".to_string(),
+        "Thresholds are fixed by decision record DR-LDS-O15 and evaluated against the candidate arm (cold_start_arm in report schema version 1.0); syntax_reference_arm is the reference baseline only.".to_string(),
     ];
     if arm_rows.len() == 1 {
         limitations.push(format!(
@@ -268,6 +331,59 @@ pub fn report_content_digest(report: &Json) -> String {
     }
     let stripped = json::strip_measured(&body);
     sha256_hex(json::to_jcs(&stripped).as_bytes())
+}
+
+fn candidate_metric_value(arm: &Json, def: &ThresholdRowDef) -> Option<f64> {
+    let value = if def.measured {
+        arm.get("measured")
+            .and_then(|measured| measured.get("metrics"))
+            .and_then(|metrics| metrics.get(def.metric))
+            .and_then(|metric| metric.get("value"))
+    } else {
+        arm.get("metrics")
+            .and_then(|metrics| metrics.get(def.metric))
+            .and_then(|metric| metric.get("aggregate"))
+            .and_then(|aggregate| aggregate.get("value"))
+    };
+    match value {
+        Some(Json::Num(number)) => Some(*number),
+        _ => None,
+    }
+}
+
+pub fn build_thresholds(arms: &[Json]) -> Json {
+    let candidate = arms
+        .iter()
+        .find(|arm| arm.get("arm_id").and_then(Json::as_str) == Some(COLD_START_ARM));
+    let mut rows = Vec::with_capacity(THRESHOLD_TABLE.len());
+    let mut all_pass = true;
+    for def in &THRESHOLD_TABLE {
+        let value = candidate.and_then(|arm| candidate_metric_value(arm, def));
+        let passed = match (value, def.operator) {
+            (Some(value), "ge") => value >= def.threshold,
+            (Some(value), "le") => value <= def.threshold,
+            _ => false,
+        };
+        if !passed {
+            all_pass = false;
+        }
+        rows.push(json::obj(vec![
+            ("metric", json::str_(def.metric)),
+            ("operator", json::str_(def.operator)),
+            ("threshold", Json::Num(def.threshold)),
+            ("value", value.map(Json::Num).unwrap_or(Json::Null)),
+            ("outcome", json::str_(if passed { "pass" } else { "fail" })),
+        ]));
+    }
+    json::obj(vec![
+        ("threshold_state", json::str_("fixed")),
+        ("decision_record", json::str_(DECISION_RECORD)),
+        ("rows", Json::Arr(rows)),
+        (
+            "ac12_outcome",
+            json::str_(if all_pass { "pass" } else { "fail" }),
+        ),
+    ])
 }
 
 pub fn build_report(corpus: &Corpus, seed: u32, arm_rows: &[(String, Vec<TaskRow>)]) -> Json {
@@ -311,17 +427,12 @@ pub fn build_report(corpus: &Corpus, seed: u32, arm_rows: &[(String, Vec<TaskRow
         ),
     ]);
 
-    let thresholds = json::obj(vec![
-        ("threshold_state", json::str_("open_report_only")),
-        ("decision_record", Json::Null),
-        ("ac12_outcome", json::str_("report_only")),
-        ("rows", Json::Arr(Vec::new())),
-    ]);
-
     let arms: Vec<Json> = arm_rows
         .iter()
         .map(|(arm, rows)| build_arm_row(corpus, arm, rows))
         .collect();
+
+    let thresholds = build_thresholds(&arms);
 
     let mut strata_counts = BTreeMap::new();
     for stratum in STRATA {

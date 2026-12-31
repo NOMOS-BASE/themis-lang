@@ -12,7 +12,7 @@ use themis_bench::oracle::{all_checks_pass, evaluate, seed_candidate, Candidate,
 use themis_bench::prng::{task_seed, XorShift32};
 use themis_bench::report::{
     build_report, deterministic_report, harness_digest, harness_sha256, report_content_digest,
-    TaskRow, HARNESS_SOURCES, HARNESS_VERSION,
+    TaskRow, DECISION_RECORD, HARNESS_SOURCES, HARNESS_VERSION, THRESHOLD_TABLE,
 };
 use themis_bench::runner::{run_corpus, summarize_report};
 
@@ -501,14 +501,17 @@ fn runner_both_arms_report_template_and_aggregates() {
     let thresholds = report.get("thresholds").unwrap();
     assert_eq!(
         thresholds.get("threshold_state").unwrap().as_str(),
-        Some("open_report_only")
+        Some("fixed")
     );
-    assert_eq!(thresholds.get("decision_record"), Some(&Json::Null));
+    assert_eq!(
+        thresholds.get("decision_record").unwrap().as_str(),
+        Some(DECISION_RECORD)
+    );
     assert_eq!(
         thresholds.get("ac12_outcome").unwrap().as_str(),
-        Some("report_only")
+        Some("pass")
     );
-    assert_eq!(thresholds.get("rows").unwrap().as_array().unwrap().len(), 0);
+    assert_eq!(thresholds.get("rows").unwrap().as_array().unwrap().len(), 8);
 
     let summary = report.get("summary").unwrap();
     assert_eq!(summary.get("corpus_task_count").unwrap().as_i64(), Some(24));
@@ -571,26 +574,99 @@ fn report_deterministic_across_two_runs() {
 }
 
 #[test]
-fn thresholds_report_only_while_o15_open() {
+fn thresholds_fixed_under_dr_lds_o15() {
+    let expected: [(&str, &str, f64); 8] = [
+        ("first_pass_parse_rate", "ge", 0.875),
+        ("first_pass_verification_success", "ge", 0.75),
+        ("generation_tokens", "le", 60.0),
+        ("context_size", "le", 800.0),
+        ("repair_iterations", "le", 0.25),
+        ("regression_rate", "le", 0.0),
+        ("build_time", "le", 5.0),
+        ("verification_cost", "le", 5.0),
+    ];
+    assert_eq!(DECISION_RECORD, "DR-LDS-O15");
+    assert_eq!(THRESHOLD_TABLE.len(), 8);
+    for (index, (metric, operator, threshold)) in expected.iter().enumerate() {
+        let row = &THRESHOLD_TABLE[index];
+        assert_eq!(row.metric, *metric);
+        assert_eq!(row.operator, *operator);
+        assert_eq!(row.threshold, *threshold);
+    }
+
     let corpus = load_default();
+    let rows = make_rows(&corpus, true);
+    let report = build_report(
+        &corpus,
+        1,
+        &[
+            (SYNTAX_REFERENCE_ARM.to_string(), make_rows(&corpus, true)),
+            (COLD_START_ARM.to_string(), rows),
+        ],
+    );
+    let thresholds = report.get("thresholds").unwrap();
+    assert_eq!(
+        thresholds.get("threshold_state").unwrap().as_str(),
+        Some("fixed")
+    );
+    assert_eq!(
+        thresholds.get("decision_record").unwrap().as_str(),
+        Some("DR-LDS-O15")
+    );
+    let threshold_rows = thresholds.get("rows").unwrap().as_array().unwrap();
+    assert_eq!(threshold_rows.len(), 8);
+    for row in threshold_rows {
+        assert_eq!(row.get("outcome").unwrap().as_str(), Some("pass"));
+    }
+    assert_eq!(
+        thresholds.get("ac12_outcome").unwrap().as_str(),
+        Some("pass")
+    );
+
+    let mut failing = make_rows(&corpus, true);
+    for (task, row) in corpus.tasks.iter().zip(failing.iter_mut()) {
+        row.attempt1_parsed = false;
+        row.regressed_checks = 1;
+        row.repair_iterations = task.max_repair_iterations;
+    }
+    let report = build_report(
+        &corpus,
+        1,
+        &[
+            (SYNTAX_REFERENCE_ARM.to_string(), make_rows(&corpus, true)),
+            (COLD_START_ARM.to_string(), failing),
+        ],
+    );
+    let thresholds = report.get("thresholds").unwrap();
+    assert_eq!(
+        thresholds.get("ac12_outcome").unwrap().as_str(),
+        Some("fail")
+    );
+    let threshold_rows = thresholds.get("rows").unwrap().as_array().unwrap();
+    let outcome_of = |metric: &str| {
+        threshold_rows
+            .iter()
+            .find(|row| row.get("metric").and_then(Json::as_str) == Some(metric))
+            .and_then(|row| row.get("outcome"))
+            .and_then(Json::as_str)
+    };
+    assert_eq!(outcome_of("first_pass_parse_rate"), Some("fail"));
+    assert_eq!(outcome_of("repair_iterations"), Some("fail"));
+    assert_eq!(outcome_of("regression_rate"), Some("fail"));
+
     let rows = make_rows(&corpus, true);
     let report = build_report(&corpus, 1, &[(SYNTAX_REFERENCE_ARM.to_string(), rows)]);
     let thresholds = report.get("thresholds").unwrap();
     assert_eq!(
-        thresholds.get("threshold_state").unwrap().as_str(),
-        Some("open_report_only")
-    );
-    assert_eq!(thresholds.get("decision_record"), Some(&Json::Null));
-    assert_eq!(
         thresholds.get("ac12_outcome").unwrap().as_str(),
-        Some("report_only")
+        Some("fail")
     );
-    assert!(thresholds
-        .get("rows")
-        .unwrap()
-        .as_array()
-        .unwrap()
-        .is_empty());
+    let threshold_rows = thresholds.get("rows").unwrap().as_array().unwrap();
+    assert_eq!(threshold_rows.len(), 8);
+    for row in threshold_rows {
+        assert_eq!(row.get("value"), Some(&Json::Null));
+        assert_eq!(row.get("outcome").unwrap().as_str(), Some("fail"));
+    }
     let limitations = report
         .get("summary")
         .unwrap()
@@ -598,10 +674,45 @@ fn thresholds_report_only_while_o15_open() {
         .unwrap()
         .as_array()
         .unwrap();
-    assert!(limitations.iter().any(|item| item
-        .as_str()
-        .unwrap()
-        .contains("Thresholds are OPEN under O-15")));
+    assert!(limitations
+        .iter()
+        .any(|item| item.as_str().unwrap().contains("DR-LDS-O15")));
+}
+
+#[test]
+fn cold_start_arm_meets_dr_lds_o15_thresholds() {
+    let corpus = load_default();
+    let both = vec![COLD_START_ARM.to_string(), SYNTAX_REFERENCE_ARM.to_string()];
+    let (report, _) = run_corpus(&corpus, 1, &both).unwrap();
+    let thresholds = report.get("thresholds").unwrap();
+    let rows = thresholds.get("rows").unwrap().as_array().unwrap();
+    assert_eq!(rows.len(), 8);
+    assert!(rows
+        .iter()
+        .all(|row| row.get("outcome").unwrap().as_str() == Some("pass")));
+    assert_eq!(
+        thresholds.get("ac12_outcome").unwrap().as_str(),
+        Some("pass")
+    );
+
+    for seed in [2u32, 3u32] {
+        let (report, _) = run_corpus(&corpus, seed, &[COLD_START_ARM.to_string()]).unwrap();
+        let thresholds = report.get("thresholds").unwrap();
+        let rows = thresholds.get("rows").unwrap().as_array().unwrap();
+        assert_eq!(rows.len(), 8, "seed {}", seed);
+        assert!(
+            rows.iter()
+                .all(|row| row.get("outcome").unwrap().as_str() == Some("pass")),
+            "seed {}",
+            seed
+        );
+        assert_eq!(
+            thresholds.get("ac12_outcome").unwrap().as_str(),
+            Some("pass"),
+            "seed {}",
+            seed
+        );
+    }
 }
 
 #[test]
@@ -800,7 +911,7 @@ fn jcs_rejects_non_finite_numbers() {
 
 #[test]
 fn harness_sha256_is_source_definition_digest() {
-    assert_eq!(HARNESS_VERSION, "0.0.2");
+    assert_eq!(HARNESS_VERSION, "0.0.3");
     let left = harness_digest(HARNESS_VERSION, &[("arms.rs", "fn a() {}")]);
     let right = harness_digest(HARNESS_VERSION, &[("arms.rs", "fn a() { }")]);
     assert_ne!(left, right);

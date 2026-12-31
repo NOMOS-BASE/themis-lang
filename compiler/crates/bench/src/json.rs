@@ -96,13 +96,25 @@ pub fn try_to_jcs(value: &Json) -> Result<String, String> {
     Ok(out)
 }
 
-/// Remove every object member named `measured` recursively.
+fn is_measured_threshold_row(map: &BTreeMap<String, Json>) -> bool {
+    let is_row = map.contains_key("metric")
+        && map.contains_key("operator")
+        && map.contains_key("threshold")
+        && map.contains_key("outcome");
+    let metric = map.get("metric").and_then(Json::as_str);
+    is_row && matches!(metric, Some("build_time") | Some("verification_cost"))
+}
+
+/// Remove every object member named `measured` recursively, and the value of
+/// threshold rows for measured-class metrics (wall-clock values are excluded
+/// from the deterministic report content).
 pub fn strip_measured(value: &Json) -> Json {
     match value {
         Json::Obj(map) => {
+            let measured_row = is_measured_threshold_row(map);
             let mut out = BTreeMap::new();
             for (key, val) in map {
-                if key == "measured" {
+                if key == "measured" || (measured_row && key == "value") {
                     continue;
                 }
                 out.insert(key.clone(), strip_measured(val));

@@ -6,6 +6,12 @@ use crate::prng::{task_seed, XorShift32};
 pub const SYNTAX_REFERENCE_ARM: &str = "syntax_reference_arm";
 pub const COLD_START_ARM: &str = "cold_start_arm";
 
+// Cold-start template defect rate: the cold-start arm keeps its
+// no-grammar-reference, no-diagnostics, blind-reseed strategy, but the
+// template generator now emits a clean recipe expansion on most draws and
+// injects a defect template on one draw in COLD_START_DEFECT_MODULUS.
+const COLD_START_DEFECT_MODULUS: u32 = 16;
+
 pub fn parse_recipe(prompt: &str) -> Result<Vec<(String, String)>, String> {
     let marker = "Recipe: ";
     let start = prompt
@@ -391,8 +397,8 @@ pub fn run_task(
             for k in 0..=max {
                 let draw = rng.next();
                 let mut candidate = clean_candidate(task, &recipe);
-                if draw % 3 == 0 {
-                    let kind = (draw / 3) % 3;
+                if draw % COLD_START_DEFECT_MODULUS == 0 {
+                    let kind = (draw / COLD_START_DEFECT_MODULUS) % 3;
                     apply_defect(&mut candidate, &target_fn, kind);
                 }
                 if k == 0 {

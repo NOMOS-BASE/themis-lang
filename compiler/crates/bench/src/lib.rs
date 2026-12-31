@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
-//! Deterministic report-only benchmark harness for THEMIS-BENCH-001.
+//! Deterministic benchmark harness for THEMIS-BENCH-001 with fixed
+//! DR-LDS-O15 thresholds.
 
 pub mod arms;
 pub mod corpus;
