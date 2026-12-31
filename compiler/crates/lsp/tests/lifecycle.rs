@@ -80,6 +80,7 @@ fn unknown_request_method() {
     let mut state = ServerState {
         initialized: true,
         shutdown: false,
+        ..ServerState::default()
     };
     let v = respond(&mut state, r#"{"jsonrpc":"2.0","id":3,"method":"bogus"}"#);
     assert_eq!(
@@ -95,6 +96,7 @@ fn unknown_notification_ignored() {
     let mut state = ServerState {
         initialized: true,
         shutdown: false,
+        ..ServerState::default()
     };
     let action = handle_message(&mut state, &json(r#"{"jsonrpc":"2.0","method":"bogus"}"#));
     assert!(matches!(action, Action::None));
@@ -119,6 +121,7 @@ fn shutdown_and_exit() {
     let mut state = ServerState {
         initialized: true,
         shutdown: false,
+        ..ServerState::default()
     };
     let v = respond(
         &mut state,

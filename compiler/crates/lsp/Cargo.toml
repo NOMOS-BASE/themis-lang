@@ -13,3 +13,7 @@ path = "src/bin/themis_lsp.rs"
 
 [dependencies]
 themis-tir = { path = "../tir" }
+themis-typeck = { path = "../typeck" }
+
+[dev-dependencies]
+themis-diag-adapt = { path = "../diag-adapt" }

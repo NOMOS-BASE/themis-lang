@@ -6,17 +6,21 @@ use std::io::{BufRead, Write};
 
 use themis_tir::Value;
 
+use crate::diagnostics::{diagnostics_for_source, publish_diagnostics};
+use crate::document::{uri_to_path, DocumentStore};
 use crate::transport::{read_message, write_message, FrameError};
 
 #[derive(Debug, Default, Clone)]
 pub struct ServerState {
     pub initialized: bool,
     pub shutdown: bool,
+    pub documents: DocumentStore,
 }
 
 #[derive(Debug)]
 pub enum Action {
     Respond(Value),
+    Notify(Value),
     Exit(i32),
     None,
 }
@@ -53,6 +57,10 @@ fn valid_id(msg: &Value) -> Value {
 }
 
 pub fn handle_message(state: &mut ServerState, msg: &Value) -> Action {
+    handle_message_log(state, msg, &mut std::io::sink())
+}
+
+pub fn handle_message_log(state: &mut ServerState, msg: &Value, log: &mut dyn Write) -> Action {
     let obj = match msg.as_object() {
         Some(obj) => obj,
         None => return Action::Respond(error_response(Value::Null, -32600, "Invalid Request")),
@@ -109,11 +117,172 @@ pub fn handle_message(state: &mut ServerState, msg: &Value) -> Action {
         }
         return Action::None;
     }
+    if state.initialized {
+        match method {
+            "textDocument/didOpen" => return handle_did_open(state, msg, log),
+            "textDocument/didChange" => return handle_did_change(state, msg, log),
+            "textDocument/didClose" => return handle_did_close(state, msg, log),
+            _ => {}
+        }
+    }
     // After shutdown, non-exit requests are not specially rejected in LSP-1 (deferred; LSP-2 may add).
     if has_id {
         return Action::Respond(error_response(id, -32601, "Method not found"));
     }
     Action::None
+}
+
+fn handle_did_open(state: &mut ServerState, msg: &Value, log: &mut dyn Write) -> Action {
+    let doc = match msg.get("params").and_then(|p| p.get("textDocument")) {
+        Some(doc) => doc,
+        None => {
+            let _ = writeln!(log, "themis-lsp: didOpen missing textDocument");
+            return Action::None;
+        }
+    };
+    let uri = match doc.get("uri").and_then(Value::as_str) {
+        Some(uri) => uri,
+        None => {
+            let _ = writeln!(log, "themis-lsp: didOpen missing uri");
+            return Action::None;
+        }
+    };
+    let version = match doc.get("version").and_then(Value::as_i64) {
+        Some(version) => version,
+        None => {
+            let _ = writeln!(log, "themis-lsp: didOpen missing version");
+            return Action::None;
+        }
+    };
+    let text = match doc.get("text").and_then(Value::as_str) {
+        Some(text) => text.to_string(),
+        None => {
+            let _ = writeln!(log, "themis-lsp: didOpen missing text");
+            return Action::None;
+        }
+    };
+    let fs_path = match uri_to_path(uri) {
+        Some(path) => path,
+        None => {
+            let _ = writeln!(log, "themis-lsp: non-file uri ignored: {uri}");
+            return Action::None;
+        }
+    };
+    state
+        .documents
+        .insert(uri, version, text.clone(), fs_path.clone());
+    let diagnostics = diagnostics_for_source(&fs_path, &text);
+    Action::Notify(publish_diagnostics(uri, Value::Int(version), diagnostics))
+}
+
+fn handle_did_change(state: &mut ServerState, msg: &Value, log: &mut dyn Write) -> Action {
+    let params = match msg.get("params") {
+        Some(params) => params,
+        None => {
+            let _ = writeln!(log, "themis-lsp: didChange missing params");
+            return Action::None;
+        }
+    };
+    let doc = match params.get("textDocument") {
+        Some(doc) => doc,
+        None => {
+            let _ = writeln!(log, "themis-lsp: didChange missing textDocument");
+            return Action::None;
+        }
+    };
+    let uri = match doc.get("uri").and_then(Value::as_str) {
+        Some(uri) => uri,
+        None => {
+            let _ = writeln!(log, "themis-lsp: didChange missing uri");
+            return Action::None;
+        }
+    };
+    let version = match doc.get("version").and_then(Value::as_i64) {
+        Some(version) => version,
+        None => {
+            let _ = writeln!(log, "themis-lsp: didChange missing version");
+            return Action::None;
+        }
+    };
+    let changes = match params.get("contentChanges").and_then(Value::as_array) {
+        Some(changes) => changes,
+        None => {
+            let _ = writeln!(log, "themis-lsp: didChange missing contentChanges");
+            return Action::None;
+        }
+    };
+    let fs_path = match uri_to_path(uri) {
+        Some(path) => path,
+        None => {
+            let _ = writeln!(log, "themis-lsp: non-file uri ignored: {uri}");
+            return Action::None;
+        }
+    };
+    if state.documents.get(uri).is_none() {
+        let _ = writeln!(log, "themis-lsp: didChange for unopened uri: {uri}");
+        return Action::None;
+    }
+    let mut last_text: Option<String> = None;
+    for change in changes {
+        let obj = match change.as_object() {
+            Some(obj) => obj,
+            None => {
+                let _ = writeln!(log, "themis-lsp: didChange change is not an object");
+                return Action::None;
+            }
+        };
+        if obj.contains_key("range") {
+            let _ = writeln!(
+                log,
+                "themis-lsp: incremental change unsupported; draft skipped"
+            );
+            return Action::None;
+        }
+        let text = match change.get("text").and_then(Value::as_str) {
+            Some(text) => text.to_string(),
+            None => {
+                let _ = writeln!(log, "themis-lsp: didChange change missing text");
+                return Action::None;
+            }
+        };
+        last_text = Some(text);
+    }
+    let text = match last_text {
+        Some(text) => text,
+        None => {
+            let _ = writeln!(log, "themis-lsp: didChange has no changes");
+            return Action::None;
+        }
+    };
+    state
+        .documents
+        .insert(uri, version, text.clone(), fs_path.clone());
+    let diagnostics = diagnostics_for_source(&fs_path, &text);
+    Action::Notify(publish_diagnostics(uri, Value::Int(version), diagnostics))
+}
+
+fn handle_did_close(state: &mut ServerState, msg: &Value, log: &mut dyn Write) -> Action {
+    let uri = match msg
+        .get("params")
+        .and_then(|p| p.get("textDocument"))
+        .and_then(|d| d.get("uri"))
+        .and_then(Value::as_str)
+    {
+        Some(uri) => uri,
+        None => {
+            let _ = writeln!(log, "themis-lsp: didClose missing uri");
+            return Action::None;
+        }
+    };
+    if uri_to_path(uri).is_none() {
+        let _ = writeln!(log, "themis-lsp: non-file uri ignored: {uri}");
+        return Action::None;
+    }
+    let version = match state.documents.remove(uri) {
+        Some(doc) => Value::Int(doc.version),
+        None => Value::Null,
+    };
+    Action::Notify(publish_diagnostics(uri, version, Vec::new()))
 }
 
 pub fn serve(mut input: impl BufRead, mut output: impl Write, mut log: impl Write) -> i32 {
@@ -122,8 +291,8 @@ pub fn serve(mut input: impl BufRead, mut output: impl Write, mut log: impl Writ
         match read_message(&mut input) {
             // Clean EOF before exit: treat as 0 so a closed pipe is not an error.
             Ok(None) => return 0,
-            Ok(Some(msg)) => match handle_message(&mut state, &msg) {
-                Action::Respond(value) => {
+            Ok(Some(msg)) => match handle_message_log(&mut state, &msg, &mut log) {
+                Action::Respond(value) | Action::Notify(value) => {
                     if let Err(e) = write_message(&mut output, &value).and_then(|_| output.flush())
                     {
                         let _ = writeln!(log, "themis-lsp: write error: {e}");

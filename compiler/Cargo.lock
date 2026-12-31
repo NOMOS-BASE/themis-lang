@@ -36,7 +36,9 @@ dependencies = [
 name = "themis-lsp"
 version = "0.0.1"
 dependencies = [
+ "themis-diag-adapt",
  "themis-tir",
+ "themis-typeck",
 ]
 
 [[package]]
