@@ -433,6 +433,84 @@ silently claimed as covered):
 - (i) `load_02` to `load_04` run as the W1 projection scenario recorded
   above, not as VM or native execution of rich-typed values.
 
+## WP-24 QA gate record (GATE-13 scope WP-24)
+
+WP-24 covers the three network-layer clusters (Network transport, Network
+protocols, HTTP framework) and the nine modules `std.net.socket`,
+`std.net.tls`, `std.net.dns`, `std.proto.http`, `std.proto.websocket`,
+`std.proto.codec`, `std.http.router`, `std.http.middleware` and
+`std.http.server`. QA measured the gate for this scope on the recorded run:
+
+- 9/9 modules meet the gate criteria (one passing positive, one passing
+  negative, all five passing reloadable cases each); 138 fixture rows, all in
+  outcome `pass`: 93 behavioral rows (20 positive, 58 negative, 15 capability,
+  0 refusal) and 45 reloadable rows (9 x 5);
+- the 15 conformance IDs of sections 11.5 to 13.5 (`STD-NET-01` to
+  `STD-NET-05`, `STD-PRO-01` to `STD-PRO-05`, `STD-HTT-01` to `STD-HTT-05`) all
+  have a `FEATURE-MAP.md` row (14 rows `partial` with a recorded gap, the
+  reloadable row `STD-HTT-05` `implemented`), every listed fixture path exists
+  and every row has at least one passing fixture row in `RESULTS.json`;
+- the seven network API MUST rows of section 11.6 each map to fixture rows
+  with passing fixtures: `streaming` (`STD-PRO-01`, `STD-PRO-04`),
+  `cancellation` (`STD-NET-04`, `STD-PRO-04`, `STD-HTT-04`), `timeouts`
+  (`STD-NET-04`, `STD-PRO-04`, `STD-HTT-04`), `pooling` (`STD-PRO-01`,
+  `STD-PRO-04`), `body limits` (`STD-PRO-04`), `certificate verification by
+  default` (`STD-NET-01`, `STD-NET-04`) and `graceful shutdown` (`STD-HTT-01`,
+  `STD-HTT-04`);
+- the suite total is 288/288 pass with `fixtures_failed: 0` and
+  `not_implemented: 0`; the runner still exits `1` (`status: incomplete`)
+  only because the 2 modules `std.agent.tool` and `std.agent.policy` and the
+  6 conformance IDs `STD-AGT-01` to `STD-AGT-06` of WP-25 have no module yet.
+
+QA verdict for WP-24 is partial: the gate stays `incomplete` on the recorded
+gap clauses below (design note sections 2.5 and 6.11, ruling Q11); the MUSTs
+are not lowered or reworded and no clause is claimed as covered. The
+plan-level gate GATE-13 stays `Not passed` because WP-25 is not done.
+Accepted QA notes and design choices for WP-24 (known gaps, not silently
+claimed as covered):
+
+- (a) TLS is policy-only in V1 (Q3): the `STD-NET-01` positive handshake
+  clause, the `STD-NET-02` `STD-E-NET-07` untrusted-chain clause and the
+  `STD-NET-04` certificate-verification-by-default rejection clause are
+  recorded gaps (no TLS provider in the host runtime, no in-process peer, no
+  certificate generator); no fixture fakes a handshake. The policy clauses
+  (`STD-E-NET-09`, `-10`, `-05`, `-08`, `-03`, `-04`, verify-default and
+  opt-in parameter shape, effect `random` rejection) carry passing fixtures.
+- (b) Q6 `STD-NET-01` DNS elements: name resolution returns a scalar bounded
+  address count (cap 8); the address list contents and the address
+  formatting clause of section 11.1 are a recorded gap.
+- (c) `STD-PRO-01`/`STD-PRO-04` WebSocket gaps (design 5.8 items 2 and 4):
+  payload masking and frame encode, `Sec-WebSocket-Accept` SHA-1/base64
+  derivation and server-to-client frame byte observability are recorded gaps;
+  upgrade head parsing, frame header parsing, close codes and bounds pass.
+- (d) `STD-PRO-01`/`STD-PRO-04` codec encode gap: the encode side is blocked
+  by the missing byte-to-Text constructor / `Bytes` literal; decode, selector
+  and size surface and bounded varint decode carry passing fixtures.
+- (e) `STD-HTT-01`/`STD-HTT-04` server concurrent in-flight drain: the host
+  task runtime creates no thread, executes no child body and `task_checkpoint`
+  never returns 2 (no deadline setter), so graceful shutdown is asserted
+  structurally (state transitions, drain 0 -> `STD-E-HTT-08`, request during
+  or after shutdown -> `STD-E-HTT-09`, handler timeout -> `STD-E-HTT-10`,
+  cancelled scope at a checkpoint -> `STD-E-NET-04`).
+- (f) Received stream bytes are not observable in module code (Q7): the
+  loopback round trip asserts byte counts only; byte-exact echo is host-runtime
+  Rust unit test evidence, not a module-level fixture.
+- (g) Q6 `STD-NET-03`/`STD-PRO-03`/`STD-HTT-03` read-only attenuated right
+  refusal: no static per-operation right rule and no `capability_derive`
+  lowering exist, so that clause is a recorded gap; no-capability,
+  scope-escape and rights-widening clauses pass.
+- (h) Language additions of design 5.8 are deferred, not done: a byte-to-Text
+  constructor or `Bytes` literal (item 2) and first-class function values
+  with TIR indirect-call lowering (item 3); the router returns a closed
+  handler tag and the middleware chain takes a caller-supplied handler
+  `Result` value (Q5 ruling).
+- (i) Harness allocator provisioning is closed by W4 (ruling Q4): a call-mode
+  entry of signature `(allocator)->i64` runs with host heap handle 0
+  (`expected.entry_allocator: true`); the remaining blocked items are the
+  language gaps above, and the `std.http.server` serve export carries no
+  allocator parameter so response bodies are a closed static table
+  (`0`/`2`/`5` bytes; other values `STD-E-HTT-06`).
+
 ## Files
 
 - `run_stdlib_suite.py` -- runner (SPDX Apache-2.0).
