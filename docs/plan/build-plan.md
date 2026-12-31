@@ -1,7 +1,7 @@
 # Themis Lang Build Plan
 
-**Status:** Draft — 0.0.8
-**Version:** 0.0.8
+**Status:** Draft — 0.0.9
+**Version:** 0.0.9
 **Date:** 31 December 2026
 **Scope:** V1 implementation program for Themis Lang: work packages, stage gates, decision gates, agent operating model, Definition of Ready, risks and change control.
 **Normative owners:** [THEMIS-LANG-LDS-001](../../spec/language/themis-language-design-spec.md) §3, §19, §20, §21; [THEMIS-ARCH-LANG-001](../../spec/architecture/themis-architecture-spec.md) §18, §19, §20, §23; [THEMIS-ASSURANCE-SPEC-001](../../spec/assurance/themis-assurance-spec.md) §20; [THEMIS-TRANSLATION-SPEC-001](../../spec/translation/themis-translation-spec.md) §14; [THEMIS-INDEX-001](../../spec/documentation-index.md) §3, §6, §8.
@@ -10,13 +10,13 @@ This plan is non-normative. Where it conflicts with a normative specification, t
 
 ## Purpose and status
 
-This plan turns the specification set at version 0.0.36 into an ordered, completion-driven implementation program. It states what the V1 program delivers, in which order, what makes each step complete and how a completion claim is checked. It is a planning companion to the specification set and is not normative.
+This plan turns the specification set at version 0.0.44 into an ordered, completion-driven implementation program. It states what the V1 program delivers, in which order, what makes each step complete and how a completion claim is checked. It is a planning companion to the specification set and is not normative.
 
 - [THEMIS-ARCH-LANG-001 §19] is the authoritative technical implementation order. Where this plan and that section differ in stage order or stage exit criteria, [THEMIS-ARCH-LANG-001 §19] governs ([THEMIS-INDEX-001 §8]).
 - [THEMIS-LANG-LDS-001 §20], [THEMIS-ARCH-LANG-001 §20], [THEMIS-ASSURANCE-SPEC-001 §20] and [THEMIS-TRANSLATION-SPEC-001 §14] own the acceptance criteria that the gates in this plan require.
 - The authoritative decision register remains [THEMIS-INDEX-001 §3]. This plan references OPEN rows and changes none of them.
 
-Status is Draft — 0.0.8. A stage completes only when the gate that closes it passes with its evidence attached (see Stage gates). The gate records in Gate records state the current status: GATE-03 (Stage A) is `Passed` at revision `9e90d495532c7cba83bec16cb3bb5704cc46d6e7`; GATE-04 (Stage B) is `Passed` at revision `3755fdc7c3445e61cb8deaa93683ff11f742d76b`; GATE-05 (Stage C) is `Passed` at revision `6631d406d85d20bd5cc29c9f57ad8aaa8c09caad`; GATE-01 (Readiness) and GATE-02 (Stage 0) are `Not passed` with their reasons; no later stage gate has passed.
+Status is Draft — 0.0.9. A stage completes only when the gate that closes it passes with its evidence attached (see Stage gates). The gate records in Gate records state the current status: GATE-03 (Stage A) is `Passed` at revision `9e90d495532c7cba83bec16cb3bb5704cc46d6e7`; GATE-04 (Stage B) is `Passed` at revision `3755fdc7c3445e61cb8deaa93683ff11f742d76b`; GATE-05 (Stage C) is `Passed` at revision `6631d406d85d20bd5cc29c9f57ad8aaa8c09caad`; GATE-01 (Readiness) and GATE-02 (Stage 0) are `Not passed` with their reasons; no later stage gate has passed.
 
 Companion plans, all non-normative and at version 0.0.1:
 
@@ -48,7 +48,7 @@ The V1 implementation profile is fixed by [THEMIS-ARCH-LANG-001 §18] and is not
 | Packages | Local packages only; manifest and lock record required | X-02; D-09 |
 | Runtime evolution | Hot-load, hot-reload and hot-swap all in V1; generation and swap contract frozen from Slice 1; hot-swap execution inside V1 before V1 acceptance (D-13, record DR-ARCH-D13) | [THEMIS-ARCH-LANG-001 §11, §18, §19] |
 
-A V1 release is reached only when the acceptance gates GATE-09, GATE-10, GATE-11 and GATE-12 pass. No 1.0.0 version of any specification exists, and this plan does not set one.
+A V1 release is reached only when the acceptance gates GATE-09, GATE-10, GATE-11 and GATE-12 pass and the standard-library gate GATE-13 (proposed at plan level; see BP-Q-09) passes. No 1.0.0 version of any specification exists, and this plan does not set one.
 
 ### Non-goals
 
@@ -114,10 +114,11 @@ Companion normative artifacts required by the specifications ([THEMIS-INDEX-001 
 | V1 package manifest and lock record schema | [THEMIS-ARCH-LANG-001 §13] | not yet published | Schema decided by D-09 (record [DR-ARCH-D09](../../docs/decisions/DR-ARCH-D09.md)); artifact not yet published (WP-20) |
 | Promotion policy and decision record schema | [THEMIS-ASSURANCE-SPEC-001 §17.1] | not yet published | Schema and audit location decided by D-08 (record [DR-ASR-D08](../../docs/decisions/DR-ASR-D08.md)); artifact not yet published (WP-18) |
 | TCB and assumption records per assurance profile | [THEMIS-ASSURANCE-SPEC-001 §11] | not yet published | Composition decided by D-06 (record [DR-ASR-D06](../../docs/decisions/DR-ASR-D06.md)); artifact not yet published (WP-16) |
+| Standard library artifact | [THEMIS-LANG-LDS-001 §11]; [THEMIS-ARCH-LANG-001 §14] | `spec/stdlib/themis-stdlib.md` | Not yet published; companion artifact THEMIS-STDLIB-001, work package WP-22; every standard-library module delivered in V1 is a reloadable unit (D-13, record [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)) |
 
 ## Work packages
 
-The plan has 21 work packages, WP-01 to WP-21, across Stage 0 to Stage F and the cross-cutting documentation and packaging work. Each work package is one unit of work with a single goal, named deliverables, declared dependencies, measurable exit criteria and named evidence. A work package is complete when its exit criteria pass with evidence attached; a work package is not complete because time passed or because code was merged. Stage gates are in Stage gates; open decisions that block an exit criterion are listed per work package and mapped in Decision gates.
+The plan has 25 work packages, WP-01 to WP-25, across Stage 0 to Stage F and the cross-cutting documentation, packaging and standard-library work. Each work package is one unit of work with a single goal, named deliverables, declared dependencies, measurable exit criteria and named evidence. A work package is complete when its exit criteria pass with evidence attached; a work package is not complete because time passed or because code was merged. Stage gates are in Stage gates; open decisions that block an exit criterion are listed per work package and mapped in Decision gates.
 
 | WP | Stage | Deliverable in one line | Depends on | Gate |
 |---|---|---|---|---|
@@ -142,6 +143,10 @@ The plan has 21 work packages, WP-01 to WP-21, across Stage 0 to Stage F and the
 | WP-19 | Stage F | Runtime evolution, state migration and external supervisor | WP-11, WP-12, WP-18 | GATE-08 |
 | WP-20 | Cross-cutting | Package manifest, lock record and reproducible builds | WP-05 | GATE-05, GATE-11 |
 | WP-21 | Cross-cutting | Documentation, community files and continuous integration check | none | GATE-01; all gates |
+| WP-22 | V1 standard library | Published companion artifact THEMIS-STDLIB-001 and the six foundation cluster module sets (Core and collections, Memory and allocators, Sync and task, Time, Logging and tracing, Test and introspection), each module a reloadable unit | WP-05, WP-10, WP-11, WP-12 | GATE-13 |
+| WP-23 | V1 standard library | System layer cluster module sets (Filesystem, Process and OS, Crypto), each module a reloadable unit | WP-22 | GATE-13 |
+| WP-24 | V1 standard library | Network layer cluster module sets (Network transport, Network protocols, HTTP framework) carrying the network API MUST set of [THEMIS-LANG-LDS-001 §11], each module a reloadable unit | WP-22, WP-23, WP-19 | GATE-13 |
+| WP-25 | V1 standard library | Agent SDK cluster (structured tools, typed inputs and capability policies) with its normative section written in THEMIS-STDLIB-001 first, each module a reloadable unit | WP-24 | GATE-13 |
 
 ### WP-01 — Grammar selection experiment
 
@@ -375,6 +380,50 @@ The plan has 21 work packages, WP-01 to WP-21, across Stage 0 to Stage F and the
 - **Open decisions that block exit:** D-10, D-11, D-18, D-20, D-25, D-26, D-27, D-28.
 - **Gate:** GATE-01; precondition to every later gate.
 
+### WP-22 — Standard library foundation
+
+- **Stage:** V1 standard library (proposed plan-level stage; not a stage of [THEMIS-ARCH-LANG-001 §19], whose stage order and exit criteria are unchanged).
+- **Goal:** Publish the standard-library companion artifact THEMIS-STDLIB-001 and deliver the six foundation clusters of [THEMIS-ARCH-LANG-001 §14]: Core and collections, Memory and allocators, Sync and task, Time, Logging and tracing, Test and introspection. The requirement source is [THEMIS-LANG-LDS-001 §11]; the thirteen-cluster division is [THEMIS-ARCH-LANG-001 §14].
+- **Deliverables:** the companion normative artifact THEMIS-STDLIB-001 at `spec/stdlib/themis-stdlib.md` (module inventory, API surface requirements, error codes, capability rules), published before any cluster implementation starts; at least one module for each of the six foundation clusters; module metadata with a stable module ID, a generation ID and a versioned export table per D-13 (record [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)); positive and negative fixtures per module; reloadable-unit fixtures in the form of LOAD-01 to LOAD-05 of DR-ARCH-D13.
+- **Depends on:** WP-05, WP-10, WP-11, WP-12 (all done).
+- **Exit criteria (measurable):** THEMIS-STDLIB-001 is published with a version and names every module of the six foundation clusters before implementation begins; every cluster has at least one module; every module has at least one positive fixture and at least one negative fixture, and both pass; every module builds as a reloadable unit with a stable module ID, a generation ID and a versioned export table and passes the LOAD-01 to LOAD-05 fixtures of DR-ARCH-D13; any missing module or fixture is recorded as a fail of GATE-13.
+- **Evidence:** THEMIS-STDLIB-001 path and version; module inventory; per-cluster positive and negative fixture results; reloadable-unit report.
+- **Open decisions that block exit:** none.
+- **Gate:** GATE-13.
+
+### WP-23 — Standard library system layer
+
+- **Stage:** V1 standard library (proposed plan-level stage; not a stage of [THEMIS-ARCH-LANG-001 §19]).
+- **Goal:** Deliver the three system-layer clusters of [THEMIS-ARCH-LANG-001 §14]: Filesystem, Process and OS, Crypto, as modules over the foundation clusters of WP-22 ([THEMIS-LANG-LDS-001 §11]).
+- **Deliverables:** at least one module for each of the three clusters; module metadata with a stable module ID, a generation ID and a versioned export table per D-13 (record [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)); positive and negative fixtures per module, including refusal fixtures for a missing or insufficient capability where the module requires one ([THEMIS-LANG-LDS-001 §8]); reloadable-unit fixtures in the form of LOAD-01 to LOAD-05 of DR-ARCH-D13.
+- **Depends on:** WP-22.
+- **Exit criteria (measurable):** every one of the three clusters has at least one module; every module has at least one positive fixture and at least one negative fixture, and both pass; every module builds as a reloadable unit with a stable module ID, a generation ID and a versioned export table and passes the LOAD-01 to LOAD-05 fixtures of DR-ARCH-D13; any missing module or fixture is recorded as a fail of GATE-13.
+- **Evidence:** module inventory for the three clusters; positive and negative fixture results; reloadable-unit report.
+- **Open decisions that block exit:** none.
+- **Gate:** GATE-13.
+
+### WP-24 — Standard library network layer
+
+- **Stage:** V1 standard library (proposed plan-level stage; not a stage of [THEMIS-ARCH-LANG-001 §19]).
+- **Goal:** Deliver the three network-layer clusters of [THEMIS-ARCH-LANG-001 §14] over the foundation and system layers: Network transport (TCP, UDP, TLS, DNS), Network protocols (HTTP, WebSocket, codecs) and HTTP framework (routing, middleware, server lifecycle), carrying the network API MUST set of [THEMIS-LANG-LDS-001 §11].
+- **Deliverables:** at least one module for each of the three clusters, layered as transport, protocol and framework ([THEMIS-LANG-LDS-001 §11]); network APIs that expose streaming, cancellation, timeouts, pooling, body limits, certificate verification by default and graceful shutdown ([THEMIS-LANG-LDS-001 §11]; [THEMIS-ARCH-LANG-001 §14]); HTTP as a standard-library capability, not an optional third-party layer ([THEMIS-ARCH-LANG-001 §14]); module metadata with a stable module ID, a generation ID and a versioned export table per D-13 (record [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)); positive and negative fixtures per module, including a fixture for each network API MUST; reloadable-unit fixtures in the form of LOAD-01 to LOAD-05 of DR-ARCH-D13.
+- **Depends on:** WP-22, WP-23, WP-19.
+- **Exit criteria (measurable):** every one of the three clusters has at least one module; every module has at least one positive fixture and at least one negative fixture, and both pass; each network API MUST of [THEMIS-LANG-LDS-001 §11] (streaming, cancellation, timeouts, pooling, body limits, certificate verification by default, graceful shutdown) has at least one fixture that passes; every module builds as a reloadable unit with a stable module ID, a generation ID and a versioned export table and passes the LOAD-01 to LOAD-05 fixtures of DR-ARCH-D13; any missing module, fixture or MUST is recorded as a fail of GATE-13.
+- **Evidence:** module inventory for the three clusters; network API MUST to fixture map; positive and negative fixture results; reloadable-unit report.
+- **Open decisions that block exit:** none.
+- **Gate:** GATE-13.
+
+### WP-25 — Standard library Agent SDK
+
+- **Stage:** V1 standard library (proposed plan-level stage; not a stage of [THEMIS-ARCH-LANG-001 §19]).
+- **Goal:** Deliver the Agent SDK cluster of [THEMIS-ARCH-LANG-001 §14]: structured tools, typed inputs and capability policies ([THEMIS-LANG-LDS-001 §11]). The specification set states this cluster in one line only, so the normative section for the cluster MUST be written into THEMIS-STDLIB-001 before any implementation starts.
+- **Deliverables:** the normative Agent SDK section in THEMIS-STDLIB-001 (module inventory, API surface requirements, error codes and capability rules for structured tools, typed inputs and capability policies), published before implementation; at least one Agent SDK module; module metadata with a stable module ID, a generation ID and a versioned export table per D-13 (record [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md)); positive and negative fixtures per module, including a refusal fixture for a tool call outside its capability policy; reloadable-unit fixtures in the form of LOAD-01 to LOAD-05 of DR-ARCH-D13.
+- **Depends on:** WP-24.
+- **Exit criteria (measurable):** the Agent SDK normative section is published in THEMIS-STDLIB-001 with a version before implementation begins; the Agent SDK cluster has at least one module; the module has at least one positive fixture and at least one negative fixture, and both pass; the module builds as a reloadable unit with a stable module ID, a generation ID and a versioned export table and passes the LOAD-01 to LOAD-05 fixtures of DR-ARCH-D13; a missing module or fixture is recorded as a fail of GATE-13.
+- **Evidence:** THEMIS-STDLIB-001 Agent SDK section path and version; module inventory; positive and negative fixture results; reloadable-unit report.
+- **Open decisions that block exit:** none.
+- **Gate:** GATE-13.
+
 ## Stage gates
 
 Each gate has a measurable pass condition and a fail condition. A gate fails closed: missing, stale, invalid or unresolved evidence fails the gate. A gate passes only when its pass condition is demonstrated and a conformance record with the evidence artifact, the revision identity and the check output is attached. A partial pass is a fail. The verification gates `VGATE-01` to `VGATE-10` and the acceptance traceability matrix are defined in `docs/plan/verification-and-test-plan.md`; the stage labels `GATE-00`, `GATE-A` to `GATE-F` and `GATE-DOC` proposed in `docs/plan/open-decisions.md` map to GATE-02 to GATE-08 and to GATE-01 as recorded in the Stage column.
@@ -393,12 +442,13 @@ Each gate has a measurable pass condition and a fail condition. A gate fails clo
 | GATE-10 | V1 acceptance | all | All 10 criteria of [THEMIS-ARCH-LANG-001 §20] pass with the stated verification method. | Any criterion without its verification evidence. | [THEMIS-ARCH-LANG-001 §20] |
 | GATE-11 | V1 acceptance | all | All 12 items of [THEMIS-ASSURANCE-SPEC-001 §20] are demonstrated, and unsupported domains and known limitations are published. | Any item missing; any claim of universal verification. | `VGATE-04`, `VGATE-06`; [THEMIS-ASSURANCE-SPEC-001 §20] |
 | GATE-12 | V1 acceptance | all | All 12 items of [THEMIS-TRANSLATION-SPEC-001 §14] are demonstrated. | Any item missing; any report that fails validation presented as a trusted review artifact. | `VGATE-07`; [THEMIS-TRANSLATION-SPEC-001 §14] |
+| GATE-13 | V1 standard library (proposed at plan level) | WP-22, WP-23, WP-24, WP-25 | Every exit criterion of WP-22, WP-23, WP-24 and WP-25 passes with tracked evidence: all 13 standard-library clusters of [THEMIS-ARCH-LANG-001 §14] have at least one module; every module has at least one positive fixture and at least one negative fixture that pass; every module is a reloadable unit with a stable module ID, a generation ID and a versioned export table and passes the LOAD-01 to LOAD-05 fixtures of DR-ARCH-D13; THEMIS-STDLIB-001 is published under `spec/stdlib/` before implementation; the network layer demonstrates each network API MUST of [THEMIS-LANG-LDS-001 §11]. | Any cluster without a module or fixture; any module that is not a reloadable unit; any network API MUST without a fixture; THEMIS-STDLIB-001 unpublished when implementation starts. | new plan-level gate; see BP-Q-09; [THEMIS-ARCH-LANG-001 §14, §18]; [THEMIS-LANG-LDS-001 §11]; DR-ARCH-D13 |
 
 Gate rules:
 
 - Where a numeric threshold is required, it is recorded in a decision record before the stage is declared complete ([THEMIS-ARCH-LANG-001 §19]). A gate that depends on an unfixed threshold reports its metrics and cannot pass.
 - A failed gate blocks every work package that depends on it. The gate re-runs after the defect is fixed, on a new revision, with a new conformance record; the old record is not edited.
-- A gate at V1 acceptance (GATE-09 to GATE-12) is cumulative: all earlier stage gates GATE-01 to GATE-08 must pass first.
+- A gate at V1 acceptance (GATE-09 to GATE-13) is cumulative: all earlier stage gates GATE-01 to GATE-08 must pass first. GATE-13 is a new plan-level gate proposed by this revision; its normative status is tracked in BP-Q-09.
 - A gate record names the artifact, the revision identity, the check output and any limitation declared by the verification plan.
 
 ## Gate records
@@ -749,12 +799,13 @@ The following items need an owner decision before the affected part of this plan
 | BP-Q-06 | Is the documentation-governance label `GATE-DOC` of `docs/plan/open-decisions.md` accepted as the readiness gate GATE-01 plus the documentation work package WP-21? | Adopt: fold documentation-governance decisions D-18 and D-25 to D-28 into GATE-01 and WP-21. | WP-21; GATE-01; D-18, D-25 to D-28 |
 | BP-Q-07 | Proposal: publish one conformance record per gate that names the evidence artifact, the revision identity and the check output, and treat a gate pass without that record as a fail. | Adopt. | GATE-01 to GATE-12; WP-21 |
 | BP-Q-08 | Proposal: keep this plan at 0.0.1 and revise it by a change record after each stage gate instead of re-issuing it at every decision closure. | Adopt; decision closures update the decision-gate tables and the affected work packages in the next revision. | This document; change control |
+| BP-Q-09 | Proposal: raise the standard-library acceptance criteria to normative text in [THEMIS-LANG-LDS-001 §20] and [THEMIS-ARCH-LANG-001 §20] by a new decision record (D-31) and bump the release set in the next plan revision. This plan revision (0.0.9) adds WP-22 to WP-25, the companion artifact THEMIS-STDLIB-001 and the plan-level gate GATE-13; it changes no specification and no decision row. | Accept: [THEMIS-LANG-LDS-001 §11] states the standard-library requirements as MUST, but no acceptance criterion and no gate of the specification set covers them, so a V1 release could pass GATE-09 to GATE-12 without a standard library. | WP-22, WP-23, WP-24, WP-25; GATE-13; LDS §20 and ARCH §20 (proposed D-31); release set |
 
 ## Revision history
 
 | Version | Status | Change | Authority |
 |---|---|---|---|
-| 0.0.1 | Draft | Initial build plan: goals and scope, planning principles, baseline and versioning, 21 work packages, 12 stage gates, decision gates for the 44 open decisions, agent operating model, Definition of Ready, risks and change control. | This document; non-normative |
+| 0.0.1 | Draft | Initial build plan: goals and scope, planning principles, baseline and versioning, the initial 21 work-package rows, 12 stage gates, decision gates for the 44 open decisions, agent operating model, Definition of Ready, risks and change control. | This document; non-normative |
 | 0.0.2 | Draft | D-11 and D-13 closed by records DR-ARCH-D11 and DR-ARCH-D13: V1 target runtime-evolution row places hot-load, hot-reload and hot-swap in V1; non-goals define self-evolve in V1 and require the TCB manifest to name every pass without a declared preservation check; Definition of Ready items 13 to 16 added (reloadable module boundary, live hot-load and hot-reload, reachability-guarded unload, rollback by generation switch); WP-19 re-mapped with unchanged content. | This document; non-normative |
 | 0.0.3 | Draft | D-29 closed by record DR-ARCH-D29: the V1 target Execution row states the two execution modes at the change-frequency tiers L0–L4 (AOT native for L0–L3 and performance-critical code; validated bytecode on the verified VM, interpreter tier 0, for the dynamic tier L4, hot-load and hot-swap, no JIT in V1); WP-12 names the interpreter as tier 0 and bytecode as the carrier of L4 hot-load, hot-reload and hot-swap and may proceed before or in parallel with WP-11 without changing its dependencies or GATE-05. | This document; non-normative |
 | 0.0.4 | Draft | Wired the published bytecode companion artifact into the plan: the companion normative artifacts table gains the Themis VM bytecode format row (required by D-02, record DR-ARCH-D02; location `spec/bytecode/`; published v0.0.1; work package WP-12); WP-12 names the published artifact THEMIS-BYTECODE-001, the decoder, the load-time validator and the interpreter as execution tier 0 of the dynamic tier L4, with bytecode as the carrier of hot-load, hot-reload and hot-swap (D-29, D-02); the specification-set version in Purpose and status is aligned to 0.0.34. No decision changed. | This document; non-normative |
@@ -762,3 +813,4 @@ The following items need an owner decision before the affected part of this plan
 | 0.0.6 | Draft | Recorded gate conformance records on revision `9e90d495532c7cba83bec16cb3bb5704cc46d6e7` (30 December 2026) in a new Gate records section: GATE-03 (Stage A) Passed with evidence artifacts, check output, supported subset mapping and declared limitations; GATE-01 (Readiness) Not passed because Definition of Ready item 4 is false and its automatic path check is not implemented; GATE-02 (Stage 0) Not passed because required metrics have no measured value at Stage 0 and the selection is provisional pending O-15. Status line updated to state the current gate status. No gate condition, work package or decision value changed. | This document; non-normative |
 | 0.0.7 | Draft | Recorded the GATE-04 (Stage B) conformance record on revision `3755fdc7c3445e61cb8deaa93683ff11f742d76b` (31 December 2026): Passed with evidence artifacts (grammar v1.1 at version 0.0.38, TIR schema and canonical form 0.0.7, diagnostics schema 1.2 and registry 0.0.4 with 120 codes, the ownership, effects and errors suites plus the grammar, type, TIR and diagnostics suites, verifier release record, fuzz report and dependency check), check output, clause-by-clause mapping of the ten pass-condition clauses, WP-07 to WP-10 exit criteria and declared limitations. Status line now states GATE-03 and GATE-04 passed, GATE-01 and GATE-02 Not passed, no later gate passed; Gate records intro names the measured revision of each record. No gate condition, work package or decision value changed. | This document; non-normative |
 | 0.0.8 | Draft | Recorded the GATE-05 (Stage C) conformance record on revision `6631d406d85d20bd5cc29c9f57ad8aaa8c09caad` (31 December 2026): Passed with evidence artifacts (THEMIS-ABI-001 0.0.2, THEMIS-PRES-001 0.0.2, THEMIS-PKG-001 0.0.1, THEMIS-BYTECODE-001 0.0.1, `themis-llvm`/`themis-bytecode`/`themis-vm` 0.0.1, `themis-tir-opt`/`themis-pkg` 0.1.0, three 18-entry per-profile TCB manifests, `tir-opt` preservation contract and corpus and fuzz reports, `tests/native`, `tests/preservation` and `tests/packages` RESULTS), check output, clause-by-clause mapping of the six pass-condition clauses, WP-11, WP-12, WP-13 and WP-20 exit criteria and declared limitations (TCB uncovered entries incl. TIR-to-LLVM lowering and LLVM passes, pinned Apple clang 21.0.0 assumption, `DB-0.1` subset limits, empirical preservation evidence, Mach-O UUID executable non-reproducibility, packaging scope limits). Status line now states GATE-03, GATE-04 and GATE-05 passed, GATE-01 and GATE-02 Not passed, no later gate passed; Gate records intro names the GATE-05 revision. No gate condition, work package or decision value changed. | This document; non-normative |
+| 0.0.9 | Draft | Added the standard-library delivery to the plan to close the gap between [THEMIS-LANG-LDS-001 §11] and [THEMIS-ARCH-LANG-001 §14] and the plan: the companion normative artifacts table gains the Standard library artifact row (THEMIS-STDLIB-001, location `spec/stdlib/themis-stdlib.md`, not yet published, WP-22); four work packages added (WP-22 Standard library foundation, WP-23 Standard library system layer, WP-24 Standard library network layer, WP-25 Standard library Agent SDK) covering exactly the 13 clusters of [THEMIS-ARCH-LANG-001 §14] (6 + 3 + 3 + 1; each module a reloadable unit per D-13, record DR-ARCH-D13); the work package count sentence now states 25 work packages, WP-01 to WP-25, and the work package table gains the four rows (Stage column V1 standard library, Gate GATE-13); new plan-level gate GATE-13 (Standard library, proposed at plan level) with its pass and fail conditions; the V1 target sentence and the cumulative V1-acceptance gate rule now include GATE-13; new open item BP-Q-09 proposes raising the standard-library acceptance criteria to normative text by a new decision record D-31 and bumping the release set in the next revision, and records that this revision changes no specification; the specification-set version in Purpose and status is aligned to 0.0.44. No existing gate condition, work package exit criterion, decision value or decision status changed; the stage order and exit criteria of [THEMIS-ARCH-LANG-001 §19] are unchanged. | This document; non-normative |
