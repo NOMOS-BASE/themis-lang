@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `5ee22129dc6775cf83b65b9c036c21481e49f84c`.
+- Repository HEAD at the recorded run: `74cfe9dde42179d5b9388afa524f132590571447`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 47 host runtime symbols (parsed at run time).
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh).
@@ -20,8 +20,8 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.5
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 269, passed 269, failed 0, not implemented 0
-- Modules: 27, missing coverage: 3
+- Fixtures: total 288, passed 288, failed 0, not implemented 0
+- Modules: 27, missing coverage: 2
 - Error codes parsed: 80
 - Conformance IDs: 53, missing fixture rows: 6
 - ABI host runtime symbols: 47
@@ -55,7 +55,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.proto.codec` | 2 | 5 | 0 | 0 | 5 |
 | `std.http.router` | 2 | 5 | 0 | 0 | 5 |
 | `std.http.middleware` | 2 | 3 | 0 | 0 | 5 |
-| `std.http.server` | 0 | 0 | 0 | 0 | 0 |
+| `std.http.server` | 3 | 9 | 2 | 0 | 5 |
 | `std.agent.tool` | 0 | 0 | 0 | 0 | 0 |
 | `std.agent.policy` | 0 | 0 | 0 | 0 | 0 |
 
@@ -332,12 +332,30 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.http.middleware/reloadable/load_03` | pass | load | 0 | ok |
 | `std.http.middleware/reloadable/load_04` | pass | load | 0 | ok |
 | `std.http.middleware/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.http.server/positive/dispatch_head` | pass | call | 0 | ok |
+| `std.http.server/positive/must_graceful_timeout_cancel` | pass | call | 0 | ok |
+| `std.http.server/positive/serve_lifecycle` | pass | call | 0 | ok |
+| `std.http.server/negative/cancelled_scope` | pass | call | 0 | ok |
+| `std.http.server/negative/handler_timeout` | pass | call | 0 | ok |
+| `std.http.server/negative/lifecycle_invalid` | pass | call | 0 | ok |
+| `std.http.server/negative/malformed_head` | pass | call | 0 | ok |
+| `std.http.server/negative/method_not_allowed` | pass | call | 0 | ok |
+| `std.http.server/negative/must_graceful_timeout_cancel` | pass | call | 0 | ok |
+| `std.http.server/negative/route_not_found` | pass | call | 0 | ok |
+| `std.http.server/negative/shutdown_in_progress` | pass | call | 0 | ok |
+| `std.http.server/negative/shutdown_timeout` | pass | call | 0 | ok |
+| `std.http.server/capability/no_capability_absent` | pass | check | 0 | ok |
+| `std.http.server/capability/scope_escape` | pass | check | 0 | ok |
+| `std.http.server/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.http.server/reloadable/load_02` | pass | load | 0 | ok |
+| `std.http.server/reloadable/load_03` | pass | load | 0 | ok |
+| `std.http.server/reloadable/load_04` | pass | load | 0 | ok |
+| `std.http.server/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
-- `std.http.server`
 - `std.agent.tool`
 - `std.agent.policy`
 

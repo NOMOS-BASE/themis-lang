@@ -1,0 +1,25 @@
+fn fx_int_err (r: Result <Int, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_st_err (r: Result <server_state, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+export version 1 fn fixture_check () -> Int effects clock do
+  let s0: server_state = server_new()
+  let s1: server_state = match server_start(s0) { ok(v) -> v, err(_) -> s0 }
+  let draining: server_state = { phase: 2, drain_ms: 500, started: true }
+  let stopped: server_state = { phase: 3, drain_ms: 500, started: true }
+  let a: Bool = fx_st_err(server_start(s1), "STD-E-HTT-07")
+  let b: Bool = fx_st_err(server_start(stopped), "STD-E-HTT-07")
+  let c: Bool = fx_st_err(server_stop(s0, 500), "STD-E-HTT-07")
+  let d: Bool = fx_st_err(server_stop(draining, 500), "STD-E-HTT-07")
+  let e: Bool = fx_st_err(server_stop(stopped, 500), "STD-E-HTT-07")
+  let f: Bool = fx_int_err(server_await(s0), "STD-E-HTT-07")
+  let g: Bool = fx_int_err(server_await(s1), "STD-E-HTT-07")
+  let h: Bool = fx_int_err(server_await(draining), "STD-E-HTT-07")
+  let i: Bool = fx_int_err(server_readiness(s0), "STD-E-HTT-07")
+  let j: Bool = fx_st_err(server_graceful(s0, 500), "STD-E-HTT-07")
+  ret if a and b and c and d and e and f and g and h and i and j then 1207 else 1
+end

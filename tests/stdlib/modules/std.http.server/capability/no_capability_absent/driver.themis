@@ -1,0 +1,6 @@
+export version 1 fn fixture_check () -> Int effects network, task_control, cancel, clock do
+  let s0: server_state = server_new()
+  let s1: server_state = match server_start(s0) { ok(v) -> v, err(_) -> s0 }
+  let r: Result <Int, Text> = server_serve_one(s1, 0, 1000, 0, 2)
+  ret match r { ok(_) -> 0, err(_) -> 1 }
+end

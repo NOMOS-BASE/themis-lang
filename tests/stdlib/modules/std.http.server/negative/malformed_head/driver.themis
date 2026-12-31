@@ -1,0 +1,37 @@
+fn fx_int_err (r: Result <Int, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_derr (r: Result <server_response, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_perr (r: Result <server_request, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network, task_control, cancel, clock do
+  let h17: Text = "GET / HTTP/1.1u{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}u{D}u{A}"
+  let over: Text = "GET /aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa HTTP/1.1u{D}u{A}u{D}u{A}"
+  let p1: Bool = fx_perr(server_parse_head(""), "STD-E-PRO-01")
+  let p2: Bool = fx_perr(server_parse_head("GET / HTTP/1.1"), "STD-E-PRO-01")
+  let p3: Bool = fx_perr(server_parse_head(h17), "STD-E-PRO-01")
+  let p4: Bool = fx_perr(server_parse_head(over), "STD-E-PRO-01")
+  let d1: Bool = fx_derr(server_dispatch_head("", 2), "STD-E-PRO-01")
+  let d2: Bool = fx_derr(server_dispatch_head("GET / HTTP/1.1", 2), "STD-E-PRO-01")
+  let s0: server_state = server_new()
+  let s1: server_state = match server_start(s0) { ok(v) -> v, err(_) -> s0 }
+  let rb: Int = rt_net_bind_raw("127.0.0.1", 0, 1)
+  let prepared: Bool = rb ge 0
+  let port: Int = int_shr(rb, 32)
+  let listener: Int = int_and(rb, 4294967295)
+  let rl: Int = if prepared then rt_net_listen_raw(listener, 8, 1000, 0) else 0 sub 99
+  let rc: Int = if rl ge 0 then rt_net_connect_raw("127.0.0.1", port, 1000, 0) else 0 sub 99
+  let client: Int = if rc gt 0 then rc else 0
+  let cclient: Int = if client gt 0 then rt_net_close_raw(client) else 0 sub 99
+  let wire_ok: Bool = prepared and (rl ge 0) and (client gt 0) and (cclient ge 0)
+  let served: Result <Int, Text> = if wire_ok then server_serve_one(s1, listener, 1000, 0, 2) else err("STD-E-NET-01")
+  let w: Bool = fx_int_err(served, "STD-E-PRO-01")
+  let clisten: Int = if prepared then rt_net_close_raw(listener) else 0
+  ret if p1 and p2 and p3 and p4 and d1 and d2 and w and (clisten ge 0) then 1101 else 1
+end

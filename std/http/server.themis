@@ -1,0 +1,424 @@
+module http_server id "std.http.server" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.http.server (THEMIS-STDLIB-001 section
+  // 13.1-13.5; WP-24 design note sections 5.7, 6.9 and 7.2).
+  //
+  // Design choices of this module:
+  // - Capability and effect (section 13.4 MUST): the module exports
+  //   `capability net_cap network` (attenuable class, no audit marker) with
+  //   `grant net_cap at boundary main`. `server_serve_one` takes an explicit
+  //   `grant c: capability net_cap` parameter (accept + serve) and declares
+  //   the effects network, task_control, cancel and clock: network for the
+  //   transport symbols, task_control + cancel because the request runs
+  //   inside the structured task scope and observes the cancel token at
+  //   declared checkpoints, clock for the handler timeout deadline
+  //   (design 5.7 binds `themis_rt_clock_monotonic`). Lifecycle values
+  //   (`server_new`, `server_phase`, `server_start`, `server_readiness`,
+  //   `server_await`) are pure `effects none`; `server_stop`/`server_drain`/
+  //   `server_graceful` declare `clock` because they read the drain deadline.
+  // - Lifecycle state (design 5.7): an explicit immutable record value
+  //   `server_state { phase, drain_ms, started }`. The closed phase set is
+  //   0 never-started (new state, started false), 1 started, 2 shutting-down,
+  //   3 stopped. A start on an already started server, or a stop/await on a
+  //   never-started server -> STD-E-HTT-07 (section 13.3 condition); stop on
+  //   a shutting-down or stopped server and await on a running or
+  //   shutting-down server also return STD-E-HTT-07 (closest listed code,
+  //   design choice). `drain_ms <= 0` -> STD-E-HTT-08 (WP-24 Q10 ruling).
+  //   A request presented while phase is 2 or 3 -> STD-E-HTT-09 (new request
+  //   after shutdown was requested); `server_readiness` reports ok(1) for
+  //   phase 1, STD-E-HTT-09 for phase 2/3 and STD-E-HTT-07 never started.
+  // - Single-request lifecycle (design 5.7 FEASIBLE verdict): `server_serve_one`
+  //   accepts one connection from the caller's listening handle, receives the
+  //   request head byte count, sends a static response through the bound net
+  //   symbols and closes the connection. The accepted connection is closed on
+  //   every path after accept; the listener stays caller-owned.
+  // - Handler timeout (design 5.7; Q10): the deadline is computed once from
+  //   `themis_rt_clock_monotonic()` plus `handler_timeout_ms` nanoseconds and
+  //   compared against the clock at the declared checkpoints before accept,
+  //   after accept and before send. A `handler_timeout_ms <= 0` returns
+  //   STD-E-HTT-10 deterministically before any host call (precedent
+  //   std/sync/task.themis:148-158).
+  // - Cancellation: the cancel token is observed through
+  //   `themis_rt_task_checkpoint(cancel_scope)` at the same checkpoints. A
+  //   checkpoint return 1 (cancelled scope) aborts the request with the
+  //   transport cancelled code STD-E-NET-04: section 13.3 has no cancelled
+  //   code of its own and section 13.2 returns transport-layer failures
+  //   unchanged (design choice; reopening: an owning specification that
+  //   assigns an HTT code to cancellation). Checkpoint return 2 (deadline, not
+  //   produced by the current host) maps to STD-E-HTT-10.
+  // - Protocol parse helpers are duplicated in-file from std.proto.http
+  //   (design 5.7: no cross-module import): same bounds (request line and
+  //   header line 256 bytes, 16 headers, header block 1024 bytes, total head
+  //   1284 bytes), same closed method tags 1..9 (GET POST PUT DELETE HEAD
+  //   OPTIONS CONNECT TRACE PATCH), HTTP/1.0-1.1, RFC 7230 header-name token
+  //   check; malformed/beyond-bound -> STD-E-PRO-01, unsupported method or
+  //   version -> STD-E-PRO-03, invalid header name -> STD-E-PRO-10. This is
+  //   the "STD-E-NET-* / STD-E-PRO-* returned unchanged" rule of section 13.2.
+  // - Inline route table (closed, duplicated in-file; design 5.7 "handler tag
+  //   inline"): GET "/" -> handler tag 1, POST "/echo" -> handler tag 2; a
+  //   path matching a route with an unadmitted method -> STD-E-HTT-02; any
+  //   other path -> STD-E-HTT-01.
+  // - Response bodies (closed static table; no allocator parameter, so no
+  //   dynamic text): `response_body_len` selects 0 -> empty body, 2 -> "ok",
+  //   5 -> "hello"; the static response Text is
+  //   `HTTP/1.1 200 OK CRLF Content-Length: N CRLF CRLF body`. Any other
+  //   value -> STD-E-HTT-06 (handler failed: no closed response exists for
+  //   the declared body length). `server_response_len` exposes the response
+  //   byte count; `server_dispatch_head` parses a head Text, routes it and
+  //   selects the response.
+  // - RECORDED GAP (not faked; design 5.7 and 5.9): genuine concurrent
+  //   in-flight drain is impossible on V1 because the host task runtime
+  //   creates no thread and executes no child body, and `task_checkpoint`
+  //   never returns 2 (no deadline setter, host-runtime src/lib.rs:687-696).
+  //   The graceful-shutdown clauses are therefore asserted structurally:
+  //   state transitions, zero-drain timeout (STD-E-HTT-08), request after
+  //   shutdown (STD-E-HTT-09), handler timeout (STD-E-HTT-10) and cancelled
+  //   scope at a checkpoint (STD-E-NET-04). Reopening: host task runtime
+  //   with thread execution and a deadline setter, then a concurrent
+  //   in-flight drain fixture.
+  // - SECOND RECORDED GAP (Q7 precedent, not faked): received bytes are not
+  //   observable in module code through `net_recv` (it returns the byte count
+  //   only; no Bytes/Text constructor from a host buffer). `server_serve_one`
+  //   therefore validates the observable receive count (1..1284, zero or
+  //   beyond the head bound -> STD-E-PRO-01) and cannot parse the wire head
+  //   end-to-end; the duplicated parser and the inline route table are
+  //   exercised over a caller-supplied head Text through `server_parse_head`,
+  //   `server_route_request` and `server_dispatch_head`. Reopening: a
+  //   host-buffer-to-Text constructor (design 5.8 item 2), then serve_one
+  //   parses the received head directly.
+
+  // Exported capability: the host provisions the root network grant from the
+  // metadata entry_grants record (ABI 0.3.5 grant model).
+  export version 1 capability net_cap network
+  grant net_cap at boundary main
+
+  // Bound intrinsics: host symbols themis_rt_net_* (ABI 0.4.0 section 3.4).
+  // Exported so a fixture driver in this module can set up the loopback
+  // listener and drive the client side (design 6.9).
+  export version 1 fn rt_net_bind_raw (grant cap: capability net_cap, host: Text, port: Int, transport: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_listen_raw (grant cap: capability net_cap, listener: Int, backlog: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_accept_raw (grant cap: capability net_cap, listener: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_connect_raw (grant cap: capability net_cap, host: Text, port: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_send_raw (grant cap: capability net_cap, handle: Int, data: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_recv_raw (grant cap: capability net_cap, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_close_raw (grant cap: capability net_cap, handle: Int) -> Int effects network do
+    ret 0
+  end
+
+  // Private intrinsic bound to themis_rt_task_cancel (ABI 0.3.0 task runtime)
+  // for the cancelled_scope fixture recipe; no capability, effect task_control.
+  fn rt_task_cancel_raw (scope_id: Int) -> Int effects task_control do
+    ret 0
+  end
+
+  // Private intrinsic bound to themis_rt_task_checkpoint (ABI 0.1.0 symbol);
+  // observes the cancel token at declared checkpoints.
+  fn rt_task_checkpoint_raw (scope_id: Int) -> Int effects task_control do
+    ret 0
+  end
+
+  // Private intrinsic bound to themis_rt_clock_monotonic (ABI 0.1.0 symbol);
+  // reads the monotonic clock for the handler timeout and drain deadlines.
+  fn rt_clock_monotonic_raw () -> Int effects clock do
+    ret 0
+  end
+
+  record server_state { phase: Int, drain_ms: Int, started: Bool }
+  record server_request { method: Int, base: Text, target_start: Int, target_finish: Int, header_count: Int }
+  record server_response { handler_tag: Int, byte_len: Int }
+
+  // Maps a negative host status ordinal -1..-10 to the section 11.3 code; any
+  // other negative status returns the closest listed code STD-E-NET-10.
+  fn net_error_code (status: Int) -> Text effects none do
+    ret if status eq (0 sub 1) then "STD-E-NET-01" else if status eq (0 sub 2) then "STD-E-NET-02" else if status eq (0 sub 3) then "STD-E-NET-03" else if status eq (0 sub 4) then "STD-E-NET-04" else if status eq (0 sub 5) then "STD-E-NET-05" else if status eq (0 sub 6) then "STD-E-NET-06" else if status eq (0 sub 7) then "STD-E-NET-07" else if status eq (0 sub 8) then "STD-E-NET-08" else if status eq (0 sub 9) then "STD-E-NET-09" else "STD-E-NET-10"
+  end
+
+  // Saturating addition for deadline computation (i64 max clamp).
+  fn sat_add (a: Int, b: Int) -> Int effects none do
+    ret if a gt (9223372036854775807 sub b) then 9223372036854775807 else a add b
+  end
+
+  // Milliseconds to nanoseconds, clamped at the i64 maximum.
+  fn timeout_ns (ms: Int) -> Int effects none do
+    ret if ms gt 9223372036854 then 9223372036854775807 else ms mul 1000000
+  end
+
+  // -----------------------------------------------------------------
+  // Inline protocol parse helpers, duplicated from std.proto.http
+  // (design 5.7: no cross-module import; same bounds and codes).
+  // -----------------------------------------------------------------
+
+  // Unsigned byte at index or `d` when out of range.
+  fn sv_byte_or (t: Text, i: Int, d: Int) -> Int effects none do
+    ret match text_byte_at(t, i) { some(b) -> b, none -> d }
+  end
+
+  // ASCII token character (RFC 7230 tchar).
+  fn sv_token_char (b: Int) -> Bool effects none do
+    ret if (b ge 48) and (b le 57) then true else if (b ge 65) and (b le 90) then true else if (b ge 97) and (b le 122) then true else (b eq 33) or (b eq 35) or (b eq 36) or (b eq 37) or (b eq 38) or (b eq 39) or (b eq 42) or (b eq 43) or (b eq 45) or (b eq 46) or (b eq 94) or (b eq 95) or (b eq 96) or (b eq 124) or (b eq 126)
+  end
+
+  fn sv_digit_ok (b: Int) -> Bool effects none do
+    ret (b ge 48) and (b le 57)
+  end
+
+  // Recursive equality scan over bytes [0, m) of t at `start` against expected.
+  fn sv_scan_span_eq (t: Text, start: Int, expected: Text, i: Int, m: Int) -> Bool effects none do
+    ret if i ge m then true else if sv_byte_or(t, start add i, 0) eq sv_byte_or(expected, i, 0) then sv_scan_span_eq(t, start, expected, i add 1, m) else false
+  end
+
+  // True when t[start..finish) equals expected exactly.
+  fn sv_span_eq (t: Text, start: Int, finish: Int, expected: Text) -> Bool effects none do
+    let m: Int = finish sub start
+    ret if m ne text_len(expected) then false else sv_scan_span_eq(t, start, expected, 0, m)
+  end
+
+  // Recursive token-character scan of t[i..finish).
+  fn sv_name_tokens_ok (t: Text, i: Int, finish: Int) -> Bool effects none do
+    ret if i ge finish then true else if sv_token_char(sv_byte_or(t, i, 0)) then sv_name_tokens_ok(t, i add 1, finish) else false
+  end
+
+  // Recursive request-target byte scan: every byte in 0x21..0x7E.
+  fn sv_val_ok (t: Text, i: Int, finish: Int) -> Bool effects none do
+    ret if i ge finish then true else if (sv_byte_or(t, i, 0) ge 33) and (sv_byte_or(t, i, 0) le 126) then sv_val_ok(t, i add 1, finish) else false
+  end
+
+  // Recursive header value byte scan: HTAB or printable ASCII 0x20..0x7E.
+  fn sv_header_value_ok (t: Text, i: Int, finish: Int) -> Bool effects none do
+    ret if i ge finish then true else if (sv_byte_or(t, i, 0) eq 9) or ((sv_byte_or(t, i, 0) ge 32) and (sv_byte_or(t, i, 0) le 126)) then sv_header_value_ok(t, i add 1, finish) else false
+  end
+
+  // Index of target byte in t[i..finish) or -1 when absent.
+  fn sv_find_byte (t: Text, i: Int, finish: Int, target: Int) -> Int effects none do
+    ret if i ge finish then 0 sub 1 else if sv_byte_or(t, i, 0) eq target then i else sv_find_byte(t, i add 1, finish, target)
+  end
+
+  // Index of LF in t[i..limit) or -1 when absent.
+  fn sv_find_lf (t: Text, i: Int, limit: Int) -> Int effects none do
+    ret if i ge limit then 0 sub 1 else if sv_byte_or(t, i, 0) eq 10 then i else sv_find_lf(t, i add 1, limit)
+  end
+
+  // Content end of the line whose LF is at `lf` (strips one trailing CR).
+  fn sv_content_end (t: Text, lf: Int) -> Int effects none do
+    ret if lf le 0 then lf else if sv_byte_or(t, lf sub 1, 0) eq 13 then lf sub 1 else lf
+  end
+
+  // Closed method tag for a token span; 0 when outside the closed set.
+  fn sv_method_tag_span (t: Text, start: Int, finish: Int) -> Int effects none do
+    ret if sv_span_eq(t, start, finish, "GET") then 1 else if sv_span_eq(t, start, finish, "POST") then 2 else if sv_span_eq(t, start, finish, "PUT") then 3 else if sv_span_eq(t, start, finish, "DELETE") then 4 else if sv_span_eq(t, start, finish, "HEAD") then 5 else if sv_span_eq(t, start, finish, "OPTIONS") then 6 else if sv_span_eq(t, start, finish, "CONNECT") then 7 else if sv_span_eq(t, start, finish, "TRACE") then 8 else if sv_span_eq(t, start, finish, "PATCH") then 9 else 0
+  end
+
+  // Version span shape: exactly "HTTP/" D "." D.
+  fn sv_version_shape_ok (t: Text, start: Int, finish: Int) -> Bool effects none do
+    let m: Int = finish sub start
+    ret if m ne 8 then false else if not sv_span_eq(t, start, start add 5, "HTTP/") then false else if sv_byte_or(t, start add 6, 0) ne 46 then false else sv_digit_ok(sv_byte_or(t, start add 5, 0)) and sv_digit_ok(sv_byte_or(t, start add 7, 0))
+  end
+
+  fn sv_version_major (t: Text, start: Int, finish: Int) -> Int effects none do
+    ret sv_byte_or(t, start add 5, 0) sub 48
+  end
+
+  fn sv_version_minor (t: Text, start: Int, finish: Int) -> Int effects none do
+    ret sv_byte_or(t, start add 7, 0) sub 48
+  end
+
+  // Parses the request line span t[start..finish). Malformed returns
+  // STD-E-PRO-01; valid token outside the closed method set or an unsupported
+  // HTTP version returns STD-E-PRO-03.
+  fn sv_parse_request_line_span (line: Text, start: Int, finish: Int) -> Result <server_request, Text> effects none do
+    let p1: Int = sv_find_byte(line, start, finish, 32)
+    let p2: Int = if p1 lt 0 then 0 sub 1 else sv_find_byte(line, p1 add 1, finish, 32)
+    ret if (finish le start) or (p1 lt 0) or (p1 eq start) then err("STD-E-PRO-01") else if not sv_name_tokens_ok(line, start, p1) then err("STD-E-PRO-01") else if (p2 lt 0) or (p2 eq (p1 add 1)) then err("STD-E-PRO-01") else if not sv_val_ok(line, p1 add 1, p2) then err("STD-E-PRO-01") else if not sv_version_shape_ok(line, p2 add 1, finish) then err("STD-E-PRO-01") else if sv_method_tag_span(line, start, p1) eq 0 then err("STD-E-PRO-03") else if (sv_version_major(line, p2 add 1, finish) ne 1) or (sv_version_minor(line, p2 add 1, finish) gt 1) then err("STD-E-PRO-03") else ok({ method: sv_method_tag_span(line, start, p1), base: line, target_start: p1 add 1, target_finish: p2, header_count: 0 })
+  end
+
+  // Validates one header line span t[start..finish): "" when valid, else the
+  // section 12.3 error code (STD-E-PRO-10 invalid/forbidden name, STD-E-PRO-01
+  // malformed syntax or value byte).
+  fn sv_check_header_line (t: Text, start: Int, finish: Int) -> Text effects none do
+    let b0: Int = sv_byte_or(t, start, 0)
+    let colon: Int = if (b0 eq 32) or (b0 eq 9) then 0 sub 1 else sv_find_byte(t, start, finish, 58)
+    let nm_ok: Bool = if colon le start then false else sv_name_tokens_ok(t, start, colon)
+    let vl_ok: Bool = if colon lt 0 then false else sv_header_value_ok(t, colon add 1, finish)
+    ret if (finish le start) then "STD-E-PRO-01" else if (b0 eq 32) or (b0 eq 9) then "STD-E-PRO-10" else if colon lt 0 then "STD-E-PRO-01" else if not nm_ok then "STD-E-PRO-10" else if not vl_ok then "STD-E-PRO-01" else ""
+  end
+
+  // Walks header lines starting at `pos`: a blank line terminates the head.
+  fn sv_parse_headers (t: Text, pos: Int, n: Int, hstart: Int, count: Int, acc: server_request) -> Result <server_request, Text> effects none do
+    let lim: Int = if (pos add 258) gt n then n else pos add 258
+    let lf: Int = if pos ge n then 0 sub 1 else sv_find_lf(t, pos, lim)
+    let ce: Int = if lf lt 0 then 0 else sv_content_end(t, lf)
+    let ll: Int = ce sub pos
+    let c: Text = if (lf lt 0) or (ll le 0) then "" else sv_check_header_line(t, pos, ce)
+    ret if lf lt 0 then err("STD-E-PRO-01") else if (ll lt 0) or (ll gt 256) then err("STD-E-PRO-01") else if (lf add 1 sub hstart) gt 1024 then err("STD-E-PRO-01") else if ll eq 0 then ok({ method: acc.method, base: acc.base, target_start: acc.target_start, target_finish: acc.target_finish, header_count: count }) else if count ge 16 then err("STD-E-PRO-01") else if c eq "" then sv_parse_headers(t, lf add 1, n, hstart, count add 1, acc) else err(c)
+  end
+
+  // Parses a complete request head (request line, header lines, terminating
+  // blank line). Bounded per design note 7.2; malformed or beyond a bound
+  // returns STD-E-PRO-01, unsupported method/version STD-E-PRO-03, invalid
+  // header name STD-E-PRO-10.
+  export version 1 fn server_parse_head (head: Text) -> Result <server_request, Text> effects none do
+    let n: Int = text_len(head)
+    let lim: Int = if n gt 258 then 258 else n
+    let lf: Int = if (n eq 0) or (n gt 1284) then 0 sub 1 else sv_find_lf(head, 0, lim)
+    let ce: Int = if lf lt 0 then 0 else sv_content_end(head, lf)
+    ret if lf lt 0 then err("STD-E-PRO-01") else if ce gt 256 then err("STD-E-PRO-01") else match sv_parse_request_line_span(head, 0, ce) { ok(r) -> sv_parse_headers(head, lf add 1, n, lf add 1, 0, r), err(m) -> err(m) }
+  end
+
+  // True when the request target span equals `path` exactly.
+  fn sv_path_eq (req: server_request, path: Text) -> Bool effects none do
+    ret sv_span_eq(req.base, req.target_start, req.target_finish, path)
+  end
+
+  // Closed inline route table (design 5.7 handler tag inline): GET "/" tag 1,
+  // POST "/echo" tag 2. A matched path with an unadmitted method ->
+  // STD-E-HTT-02; any other path -> STD-E-HTT-01.
+  export version 1 fn server_route_request (req: server_request) -> Result <Int, Text> effects none do
+    let p_root: Bool = sv_path_eq(req, "/")
+    let p_echo: Bool = sv_path_eq(req, "/echo")
+    ret if p_root and (req.method eq 1) then ok(1) else if p_echo and (req.method eq 2) then ok(2) else if p_root or p_echo then err("STD-E-HTT-02") else err("STD-E-HTT-01")
+  end
+
+  // True when `response_body_len` selects a closed static response body
+  // (0 empty, 2 "ok", 5 "hello").
+  fn closed_response_ok (response_body_len: Int) -> Bool effects none do
+    ret (response_body_len eq 0) or (response_body_len eq 2) or (response_body_len eq 5)
+  end
+
+  // Static response Text of the closed body table (empty outside the table).
+  fn response_text (response_body_len: Int) -> Text effects none do
+    ret if response_body_len eq 0 then "HTTP/1.1 200 OKu{D}u{A}Content-Length: 0u{D}u{A}u{D}u{A}" else if response_body_len eq 2 then "HTTP/1.1 200 OKu{D}u{A}Content-Length: 2u{D}u{A}u{D}u{A}ok" else if response_body_len eq 5 then "HTTP/1.1 200 OKu{D}u{A}Content-Length: 5u{D}u{A}u{D}u{A}hello" else ""
+  end
+
+  // Byte length of the static response selected by `response_body_len`; a
+  // value outside the closed table -> STD-E-HTT-06 (handler failed: no closed
+  // response exists for the declared body length).
+  export version 1 fn server_response_len (response_body_len: Int) -> Result <Int, Text> effects none do
+    ret if closed_response_ok(response_body_len) then ok(text_len(response_text(response_body_len))) else err("STD-E-HTT-06")
+  end
+
+  // Pure parse + inline route + response selection over a caller-supplied
+  // head Text (the wire-side head bytes are not observable through net_recv,
+  // Q7 gap recorded in the header). Parse codes STD-E-PRO-01/03/10,
+  // dispatch codes STD-E-HTT-01/02, response selection STD-E-HTT-06.
+  export version 1 fn server_dispatch_head (head: Text, response_body_len: Int) -> Result <server_response, Text> effects none do
+    let pres: Result <server_request, Text> = server_parse_head(head)
+    ret match pres { ok(req) -> match server_route_request(req) { ok(tag) -> match server_response_len(response_body_len) { ok(bl) -> ok({ handler_tag: tag, byte_len: bl }), err(m) -> err(m) }, err(m) -> err(m) }, err(m) -> err(m) }
+  end
+
+  // -----------------------------------------------------------------
+  // Lifecycle state value (design 5.7).
+  // -----------------------------------------------------------------
+
+  // New never-started lifecycle state: phase 0, drain_ms 0, started false.
+  export version 1 fn server_new () -> server_state effects none do
+    ret { phase: 0, drain_ms: 0, started: false }
+  end
+
+  // Closed phase value of the lifecycle state (0 never-started, 1 started,
+  // 2 shutting-down, 3 stopped).
+  export version 1 fn server_phase (s: server_state) -> Int effects none do
+    ret s.phase
+  end
+
+  // Starts a never-started server: phase 1, started true. A start on a server
+  // that is already started, shutting down or stopped -> STD-E-HTT-07.
+  export version 1 fn server_start (s: server_state) -> Result <server_state, Text> effects none do
+    ret if (s.phase eq 0) and (not s.started) then ok({ phase: 1, drain_ms: s.drain_ms, started: true }) else err("STD-E-HTT-07")
+  end
+
+  // Readiness probe: ok(1) while started and accepting, STD-E-HTT-09 after
+  // shutdown was requested (phase 2 shutting-down, phase 3 stopped),
+  // STD-E-HTT-07 when never started.
+  export version 1 fn server_readiness (s: server_state) -> Result <Int, Text> effects none do
+    ret if (s.phase eq 2) or (s.phase eq 3) then err("STD-E-HTT-09") else if (s.phase eq 1) and s.started then ok(1) else err("STD-E-HTT-07")
+  end
+
+  // Graceful drain: ok only from a started server with a positive drain
+  // budget; phase 2 is entered and, with no concurrent in-flight request
+  // possible on V1 (recorded gap), the drain completes immediately and the
+  // returned state is phase 3 stopped. drain_ms <= 0 or the elapsed clock
+  // reading past the deadline -> STD-E-HTT-08 (Q10 ruling). Any other state
+  // (never-started, shutting-down, stopped) -> STD-E-HTT-07.
+  export version 1 fn server_stop (s: server_state, drain_ms: Int) -> Result <server_state, Text> effects clock do
+    let live: Bool = s.started and (s.phase eq 1)
+    let now: Int = if live and (drain_ms gt 0) then rt_clock_monotonic_raw() else 0
+    let deadline: Int = if live and (drain_ms gt 0) then sat_add(now, timeout_ns(drain_ms)) else now
+    let after: Int = if live and (drain_ms gt 0) then rt_clock_monotonic_raw() else deadline
+    ret if not live then err("STD-E-HTT-07") else if drain_ms le 0 then err("STD-E-HTT-08") else if after ge deadline then err("STD-E-HTT-08") else ok({ phase: 3, drain_ms: drain_ms, started: true })
+  end
+
+  // Drain entry alias of server_stop (card wording server_drain; design 5.7
+  // server_stop); same conditions and result.
+  export version 1 fn server_drain (s: server_state, drain_ms: Int) -> Result <server_state, Text> effects clock do
+    ret server_stop(s, drain_ms)
+  end
+
+  // Awaits a stopped server: ok(0) for phase 3. Never-started, running or
+  // shutting-down -> STD-E-HTT-07 (lifecycle state invalid).
+  export version 1 fn server_await (s: server_state) -> Result <Int, Text> effects none do
+    ret if not s.started then err("STD-E-HTT-07") else if s.phase eq 3 then ok(0) else err("STD-E-HTT-07")
+  end
+
+  // Graceful shutdown composition: drain within the declared drain_ms then
+  // await the stopped server; returns the final phase 3 state or the
+  // server_stop/server_await code unchanged.
+  export version 1 fn server_graceful (s: server_state, drain_ms: Int) -> Result <server_state, Text> effects clock do
+    let drained: Result <server_state, Text> = server_stop(s, drain_ms)
+    let r: Result <server_state, Text> = match drained { ok(next) -> match server_await(next) { ok(_) -> ok(next), err(m) -> err(m) }, err(m) -> err(m) }
+    ret r
+  end
+
+  // Single-request lifecycle over loopback (design 5.7):
+  // accept -> receive head count -> send static response -> close connection.
+  // Checks in order:
+  //   1. lifecycle: never-started -> STD-E-HTT-07; phase 2/3 (shutdown
+  //      requested / stopped) -> STD-E-HTT-09;
+  //   2. handler_timeout_ms <= 0 -> STD-E-HTT-10 deterministically (before any
+  //      host call);
+  //   3. response_body_len outside the closed response table -> STD-E-HTT-06;
+  //   4. cancellation checkpoint (task_checkpoint) == 1 -> STD-E-NET-04,
+  //      == 2 -> STD-E-HTT-10, then monotonic clock >= deadline -> STD-E-HTT-10;
+  //   5. net_accept; post-accept checkpoint and clock; net_recv of at most
+  //      1284 head bytes (host negatives mapped STD-E-NET-*; count 0 or above
+  //      the head bound -> STD-E-PRO-01 malformed head);
+  //   6. pre-send checkpoint and clock; net_send of the static response;
+  //   7. close the accepted connection (any failure path after accept closes
+  //      it too); returns ok(bytes sent).
+  export version 1 fn server_serve_one (grant c: capability net_cap, s: server_state, listener: Int, handler_timeout_ms: Int, cancel_scope: Int, response_body_len: Int) -> Result <Int, Text> effects network, task_control, cancel, clock do
+    let live: Bool = s.started and (s.phase eq 1)
+    let shutdown: Bool = (s.phase eq 2) or (s.phase eq 3)
+    let resp_ok: Bool = closed_response_ok(response_body_len)
+    let timed: Bool = live and resp_ok and (handler_timeout_ms gt 0)
+    let now0: Int = if timed then rt_clock_monotonic_raw() else 0
+    let deadline: Int = if timed then sat_add(now0, timeout_ns(handler_timeout_ms)) else now0
+    let cp0: Int = if timed then rt_task_checkpoint_raw(cancel_scope) else 0
+    let now1: Int = if timed and (cp0 eq 0) then rt_clock_monotonic_raw() else now0
+    let pre_code: Text = if not live then if shutdown then "STD-E-HTT-09" else "STD-E-HTT-07" else if handler_timeout_ms le 0 then "STD-E-HTT-10" else if not resp_ok then "STD-E-HTT-06" else if cp0 eq 1 then "STD-E-NET-04" else if cp0 eq 2 then "STD-E-HTT-10" else if now1 ge deadline then "STD-E-HTT-10" else ""
+    let acc: Int = if pre_code eq "" then rt_net_accept_raw(listener, handler_timeout_ms, cancel_scope) else 0 sub 99
+    let accepted: Bool = (pre_code eq "") and (acc ge 0)
+    let post_acc_code: Text = if pre_code ne "" then pre_code else if acc lt 0 then net_error_code(acc) else ""
+    let cp1: Int = if accepted then rt_task_checkpoint_raw(cancel_scope) else 0
+    let now2: Int = if accepted then rt_clock_monotonic_raw() else deadline
+    let code1: Text = if post_acc_code ne "" then post_acc_code else if cp1 eq 1 then "STD-E-NET-04" else if cp1 eq 2 then "STD-E-HTT-10" else if now2 ge deadline then "STD-E-HTT-10" else ""
+    let rcv: Int = if code1 eq "" then rt_net_recv_raw(acc, 0, 1284, handler_timeout_ms, cancel_scope) else 0 sub 99
+    let code2: Text = if code1 ne "" then code1 else if rcv lt 0 then net_error_code(rcv) else if (rcv le 0) or (rcv gt 1284) then "STD-E-PRO-01" else ""
+    let cp2: Int = if code2 eq "" then rt_task_checkpoint_raw(cancel_scope) else 0
+    let now3: Int = if code2 eq "" then rt_clock_monotonic_raw() else deadline
+    let code3: Text = if code2 ne "" then code2 else if cp2 eq 1 then "STD-E-NET-04" else if cp2 eq 2 then "STD-E-HTT-10" else if now3 ge deadline then "STD-E-HTT-10" else ""
+    let snd: Int = if code3 eq "" then rt_net_send_raw(acc, response_text(response_body_len), handler_timeout_ms, cancel_scope) else 0 sub 99
+    let code4: Text = if code3 ne "" then code3 else if snd lt 0 then net_error_code(snd) else ""
+    let cl: Int = if accepted then rt_net_close_raw(acc) else 0
+    ret if code4 ne "" then err(code4) else if cl lt 0 then err(net_error_code(cl)) else ok(snd)
+  end
+end

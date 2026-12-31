@@ -1,0 +1,14 @@
+fn fx_st_err (r: Result <server_state, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+export version 1 fn fixture_check () -> Int effects clock do
+  let s0: server_state = server_new()
+  let s1: server_state = match server_start(s0) { ok(v) -> v, err(_) -> s0 }
+  let a: Bool = fx_st_err(server_stop(s1, 0), "STD-E-HTT-08")
+  let b: Bool = fx_st_err(server_stop(s1, 0 sub 5), "STD-E-HTT-08")
+  let c: Bool = fx_st_err(server_drain(s1, 0), "STD-E-HTT-08")
+  let d: Bool = fx_st_err(server_graceful(s1, 0), "STD-E-HTT-08")
+  let e: Bool = match server_stop(s1, 1) { ok(v) -> v.phase eq 3, err(_) -> false }
+  ret if a and b and c and d and e then 1208 else 1
+end

@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.server/negative/must_graceful_timeout_cancel",
+  "module_id": "std.http.server",
+  "kind": "negative",
+  "conformance_id": "STD-HTT-04",
+  "phase": "build",
+  "description": "STD-HTT-04 rows as a negative descriptor: drain_ms 0 -> STD-E-HTT-08, a request during shutdown (phase 2) -> STD-E-HTT-09, handler_timeout_ms 0 -> STD-E-HTT-10 (the descriptor result 1210) and a cancelled cancel scope 7 -> STD-E-NET-04 at the declared checkpoint; the concurrent in-flight drain clause is the recorded gap (design 5.7/5.9).",
+  "source": {
+    "module_source": "std/http/server.themis",
+    "driver": "tests/stdlib/modules/std.http.server/negative/must_graceful_timeout_cancel/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2eserver__fixture_x5fcheck",
+        "exercises": [
+          "server_new",
+          "server_start",
+          "server_stop",
+          "server_serve_one"
+        ],
+        "arguments": [],
+        "expected_result": 1210,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-HTT-10"
+  }
+}

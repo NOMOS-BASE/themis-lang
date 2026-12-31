@@ -1,0 +1,13 @@
+fn fx_int_err (r: Result <Int, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network, task_control, cancel, clock do
+  let draining: server_state = { phase: 2, drain_ms: 500, started: true }
+  let stopped: server_state = { phase: 3, drain_ms: 500, started: true }
+  let a: Bool = fx_int_err(server_serve_one(draining, 0, 1000, 0, 2), "STD-E-HTT-09")
+  let b: Bool = fx_int_err(server_serve_one(stopped, 0, 1000, 0, 2), "STD-E-HTT-09")
+  let c: Bool = fx_int_err(server_readiness(draining), "STD-E-HTT-09")
+  let d: Bool = fx_int_err(server_readiness(stopped), "STD-E-HTT-09")
+  ret if a and b and c and d then 1209 else 1
+end

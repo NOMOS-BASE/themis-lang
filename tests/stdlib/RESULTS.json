@@ -219,20 +219,20 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 269,
-  "fixtures_total": 269,
-  "fixtures_run": 269,
-  "fixtures_passed": 269,
+  "fixtures_found": 288,
+  "fixtures_total": 288,
+  "fixtures_run": 288,
+  "fixtures_passed": 288,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 269,
+  "expected_files": 288,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.06s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s"
   },
   "fixture_results": [
     {
@@ -3193,6 +3193,215 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/positive/dispatch_head",
+      "conformance_id": "STD-HTT-01",
+      "module_id": "std.http.server",
+      "kind": "positive",
+      "case": "dispatch_head",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/positive/must_graceful_timeout_cancel",
+      "conformance_id": "STD-HTT-04",
+      "module_id": "std.http.server",
+      "kind": "positive",
+      "case": "must_graceful_timeout_cancel",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/positive/serve_lifecycle",
+      "conformance_id": "STD-HTT-01",
+      "module_id": "std.http.server",
+      "kind": "positive",
+      "case": "serve_lifecycle",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/negative/cancelled_scope",
+      "conformance_id": "STD-HTT-04",
+      "module_id": "std.http.server",
+      "kind": "negative",
+      "case": "cancelled_scope",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/negative/handler_timeout",
+      "conformance_id": "STD-HTT-02",
+      "module_id": "std.http.server",
+      "kind": "negative",
+      "case": "handler_timeout",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/negative/lifecycle_invalid",
+      "conformance_id": "STD-HTT-02",
+      "module_id": "std.http.server",
+      "kind": "negative",
+      "case": "lifecycle_invalid",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/negative/malformed_head",
+      "conformance_id": "STD-HTT-02",
+      "module_id": "std.http.server",
+      "kind": "negative",
+      "case": "malformed_head",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/negative/method_not_allowed",
+      "conformance_id": "STD-HTT-02",
+      "module_id": "std.http.server",
+      "kind": "negative",
+      "case": "method_not_allowed",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/negative/must_graceful_timeout_cancel",
+      "conformance_id": "STD-HTT-04",
+      "module_id": "std.http.server",
+      "kind": "negative",
+      "case": "must_graceful_timeout_cancel",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/negative/route_not_found",
+      "conformance_id": "STD-HTT-02",
+      "module_id": "std.http.server",
+      "kind": "negative",
+      "case": "route_not_found",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/negative/shutdown_in_progress",
+      "conformance_id": "STD-HTT-02",
+      "module_id": "std.http.server",
+      "kind": "negative",
+      "case": "shutdown_in_progress",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/negative/shutdown_timeout",
+      "conformance_id": "STD-HTT-02",
+      "module_id": "std.http.server",
+      "kind": "negative",
+      "case": "shutdown_timeout",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/capability/no_capability_absent",
+      "conformance_id": "STD-HTT-03",
+      "module_id": "std.http.server",
+      "kind": "capability",
+      "case": "no_capability_absent",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/capability/scope_escape",
+      "conformance_id": "STD-HTT-03",
+      "module_id": "std.http.server",
+      "kind": "capability",
+      "case": "scope_escape",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/reloadable/load_01",
+      "conformance_id": "STD-HTT-05",
+      "module_id": "std.http.server",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/reloadable/load_02",
+      "conformance_id": "STD-HTT-05",
+      "module_id": "std.http.server",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/reloadable/load_03",
+      "conformance_id": "STD-HTT-05",
+      "module_id": "std.http.server",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/reloadable/load_04",
+      "conformance_id": "STD-HTT-05",
+      "module_id": "std.http.server",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.http.server/reloadable/load_05",
+      "conformance_id": "STD-HTT-05",
+      "module_id": "std.http.server",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -3533,12 +3742,18 @@
       ]
     },
     "std.http.server": {
-      "positive": 0,
-      "negative": 0,
-      "capability": 0,
+      "positive": 3,
+      "negative": 9,
+      "capability": 2,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.agent.tool": {
       "positive": 0,
@@ -3558,7 +3773,6 @@
     }
   },
   "missing_modules": [
-    "std.http.server",
     "std.agent.tool",
     "std.agent.policy"
   ],
@@ -3579,6 +3793,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "5ee22129dc6775cf83b65b9c036c21481e49f84c",
+  "commit": "74cfe9dde42179d5b9388afa524f132590571447",
   "date": "2027-01-01"
 }

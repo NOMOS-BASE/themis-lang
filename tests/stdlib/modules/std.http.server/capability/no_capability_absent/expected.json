@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.server/capability/no_capability_absent",
+  "module_id": "std.http.server",
+  "kind": "capability",
+  "conformance_id": "STD-HTT-03",
+  "phase": "check",
+  "description": "A server serve operation (server_serve_one) called with no network capability on the call path is rejected by themis-check with CAP-ABSENT.",
+  "source": {
+    "module_source": "std/http/server.themis",
+    "driver": "tests/stdlib/modules/std.http.server/capability/no_capability_absent/driver.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "CAP-ABSENT",
+    "exit_status_nonzero": true
+  }
+}

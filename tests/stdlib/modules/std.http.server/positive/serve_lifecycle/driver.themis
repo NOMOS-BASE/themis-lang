@@ -1,0 +1,49 @@
+fn fx_err (r: Result <Int, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_st_err (r: Result <server_state, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_ok_int (r: Result <Int, Text>, want: Int) -> Bool effects none do
+  ret match r { ok(v) -> v eq want, err(_) -> false }
+end
+
+fn fx_state (r: Result <server_state, Text>, phase: Int, started: Bool) -> Bool effects none do
+  ret match r { ok(s) -> (s.phase eq phase) and (s.started eq started), err(_) -> false }
+end
+
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network, task_control, cancel, clock do
+  let s0: server_state = server_new()
+  let fresh_ok: Bool = (server_phase(s0) eq 0) and (not s0.started)
+  let s1: server_state = match server_start(s0) { ok(v) -> v, err(_) -> s0 }
+  let started_ok: Bool = (server_phase(s1) eq 1) and s1.started
+  let restart_err: Bool = fx_st_err(server_start(s1), "STD-E-HTT-07")
+  let ready_ok: Bool = fx_ok_int(server_readiness(s1), 1)
+  let rb: Int = rt_net_bind_raw("127.0.0.1", 0, 1)
+  let prepared: Bool = rb ge 0
+  let port: Int = int_shr(rb, 32)
+  let listener: Int = int_and(rb, 4294967295)
+  let rl: Int = if prepared then rt_net_listen_raw(listener, 8, 1000, 0) else 0 sub 99
+  let rc: Int = if rl ge 0 then rt_net_connect_raw("127.0.0.1", port, 1000, 0) else 0 sub 99
+  let client: Int = if rc gt 0 then rc else 0
+  let req: Text = "GET / HTTP/1.1u{D}u{A}Host: au{D}u{A}u{D}u{A}"
+  let rs: Int = if client gt 0 then rt_net_send_raw(client, req, 1000, 0) else 0 sub 99
+  let rbl: Int = match server_response_len(2) { ok(v) -> v, err(_) -> 0 sub 1 }
+  let exchange_ok: Bool = prepared and (rl ge 0) and (client gt 0) and (rs eq text_len(req))
+  let served: Result <Int, Text> = if exchange_ok then server_serve_one(s1, listener, 1000, 0, 2) else err("STD-E-NET-01")
+  let served_ok: Bool = fx_ok_int(served, rbl)
+  let rcv: Int = if served_ok then rt_net_recv_raw(client, 0, 128, 1000, 0) else 0 sub 99
+  let rcv_ok: Bool = rcv eq rbl
+  let cclient: Int = if client gt 0 then rt_net_close_raw(client) else 0
+  let clisten: Int = if prepared then rt_net_close_raw(listener) else 0
+  let closed_ok: Bool = (cclient ge 0) and (clisten ge 0)
+  let drained: Result <server_state, Text> = server_stop(s1, 500)
+  let drain_ok: Bool = fx_state(drained, 3, true)
+  let stopped: server_state = match drained { ok(v) -> v, err(_) -> s1 }
+  let await_ok: Bool = fx_ok_int(server_await(stopped), 0)
+  let post_ready: Bool = fx_err(server_readiness(stopped), "STD-E-HTT-09")
+  let stop_again: Bool = fx_st_err(server_stop(stopped, 500), "STD-E-HTT-07")
+  ret if fresh_ok and started_ok and restart_err and ready_ok and served_ok and rcv_ok and closed_ok and drain_ok and await_ok and post_ready and stop_again then 0 else 1
+end

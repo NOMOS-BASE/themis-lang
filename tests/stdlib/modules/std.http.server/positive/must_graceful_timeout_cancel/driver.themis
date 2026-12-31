@@ -1,0 +1,34 @@
+fn fx_int_err (r: Result <Int, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_st_err (r: Result <server_state, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_st (r: Result <server_state, Text>, phase: Int, drain: Int, started: Bool) -> Bool effects none do
+  ret match r { ok(s) -> (s.phase eq phase) and (s.drain_ms eq drain) and (s.started eq started), err(_) -> false }
+end
+
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network, task_control, cancel, clock do
+  let s0: server_state = server_new()
+  let s1: server_state = match server_start(s0) { ok(v) -> v, err(_) -> s0 }
+  let live: Bool = (server_phase(s1) eq 1) and s1.started
+  let drain_ok: Bool = fx_st(server_stop(s1, 500), 3, 500, true)
+  let drain_alias: Bool = fx_st(server_drain(s1, 250), 3, 250, true)
+  let graceful_ok: Bool = fx_st(server_graceful(s1, 400), 3, 400, true)
+  let drain_zero: Bool = fx_st_err(server_stop(s1, 0), "STD-E-HTT-08")
+  let draining: server_state = { phase: 2, drain_ms: 500, started: true }
+  let stopped: server_state = { phase: 3, drain_ms: 500, started: true }
+  let req_during: Bool = fx_int_err(server_serve_one(draining, 0, 1000, 0, 2), "STD-E-HTT-09")
+  let req_after: Bool = fx_int_err(server_serve_one(stopped, 0, 1000, 0, 2), "STD-E-HTT-09")
+  let ready_during: Bool = fx_int_err(server_readiness(draining), "STD-E-HTT-09")
+  let ready_after: Bool = fx_int_err(server_readiness(stopped), "STD-E-HTT-09")
+  let htimeout_zero: Bool = fx_int_err(server_serve_one(s1, 0, 0, 0, 2), "STD-E-HTT-10")
+  let htimeout_neg: Bool = fx_int_err(server_serve_one(s1, 0, 0 sub 1, 0, 2), "STD-E-HTT-10")
+  let c7: Int = rt_task_cancel_raw(7)
+  let cp7: Int = rt_task_checkpoint_raw(7)
+  let cp12: Int = rt_task_checkpoint_raw(12)
+  let cancelled: Bool = (c7 eq 0) and (cp7 eq 1) and (cp12 eq 0) and fx_int_err(server_serve_one(s1, 0, 1000, 7, 2), "STD-E-NET-04")
+  ret if live and drain_ok and drain_alias and graceful_ok and drain_zero and req_during and req_after and ready_during and ready_after and htimeout_zero and htimeout_neg and cancelled then 0 else 1
+end

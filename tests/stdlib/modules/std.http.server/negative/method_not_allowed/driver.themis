@@ -1,0 +1,15 @@
+fn fx_derr (r: Result <server_response, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+export version 1 fn fixture_check () -> Int effects none do
+  let post_root: Text = "POST / HTTP/1.1u{D}u{A}Host: au{D}u{A}u{D}u{A}"
+  let get_echo: Text = "GET /echo HTTP/1.1u{D}u{A}Host: au{D}u{A}u{D}u{A}"
+  let delete_echo: Text = "DELETE /echo HTTP/1.1u{D}u{A}u{D}u{A}"
+  let put_root: Text = "PUT / HTTP/1.1u{D}u{A}u{D}u{A}"
+  let a: Bool = fx_derr(server_dispatch_head(post_root, 2), "STD-E-HTT-02")
+  let b: Bool = fx_derr(server_dispatch_head(get_echo, 2), "STD-E-HTT-02")
+  let c: Bool = fx_derr(server_dispatch_head(delete_echo, 2), "STD-E-HTT-02")
+  let d: Bool = fx_derr(server_dispatch_head(put_root, 2), "STD-E-HTT-02")
+  ret if a and b and c and d then 1202 else 1
+end

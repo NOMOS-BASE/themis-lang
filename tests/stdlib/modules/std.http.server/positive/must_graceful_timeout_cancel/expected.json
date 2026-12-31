@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.server/positive/must_graceful_timeout_cancel",
+  "module_id": "std.http.server",
+  "kind": "positive",
+  "conformance_id": "STD-HTT-04",
+  "phase": "build",
+  "description": "STD-HTT-04 network API rows for std.http.server: graceful shutdown drains within the declared drain_ms (server_stop / server_drain / server_graceful return phase 3 stopped with the stored drain_ms), drain_ms 0 returns STD-E-HTT-08; a request presented while phase is 2 (shutting-down) or 3 (stopped) returns STD-E-HTT-09 and server_readiness reports STD-E-HTT-09 for both; a handler_timeout_ms of 0 and a negative handler timeout return STD-E-HTT-10 deterministically at the pre-accept checkpoint; a cancelled cancel scope (host task_cancel scope 7, checkpoint returns 1) cancels the request at the declared checkpoint with STD-E-NET-04 while an uncancelled scope 12 checkpoints 0; result 0. Genuine concurrent in-flight drain remains the recorded gap (design 5.7/5.9, host task runtime has no thread execution or deadline setter).",
+  "source": {
+    "module_source": "std/http/server.themis",
+    "driver": "tests/stdlib/modules/std.http.server/positive/must_graceful_timeout_cancel/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2eserver__fixture_x5fcheck",
+        "exercises": [
+          "server_new",
+          "server_phase",
+          "server_start",
+          "server_readiness",
+          "server_stop",
+          "server_drain",
+          "server_graceful",
+          "server_serve_one"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

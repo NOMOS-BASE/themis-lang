@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.server/positive/serve_lifecycle",
+  "module_id": "std.http.server",
+  "kind": "positive",
+  "conformance_id": "STD-HTT-01",
+  "phase": "build",
+  "description": "Design 6.9 serve_lifecycle row: server_new -> server_start gives phase 1 started; server_readiness ok(1); a second server_start is STD-E-HTT-07; loopback listener bound at 127.0.0.1:0, listen backlog 8 and a client connection driven with the module's own bound net symbols inside the driver; client sends GET / HTTP/1.1 head; server_serve_one accepts, receives the head count, sends the static response selected by response_body_len 2 (built-in response byte length) and closes the accepted connection; the client reads exactly the response byte count; then server_stop drains within drain_ms 500 to phase 3 stopped, server_await returns ok(0) and server_readiness reports STD-E-HTT-09; result 0. Concurrent in-flight drain is the recorded gap (design 5.7/5.9) and is not claimed by this fixture.",
+  "source": {
+    "module_source": "std/http/server.themis",
+    "driver": "tests/stdlib/modules/std.http.server/positive/serve_lifecycle/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2eserver__fixture_x5fcheck",
+        "exercises": [
+          "server_response_len",
+          "server_new",
+          "server_phase",
+          "server_start",
+          "server_readiness",
+          "server_stop",
+          "server_await",
+          "server_serve_one"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

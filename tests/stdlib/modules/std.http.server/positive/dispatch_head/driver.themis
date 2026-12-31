@@ -1,0 +1,62 @@
+fn fx_disp (r: Result <server_response, Text>, tag: Int, bl: Int) -> Bool effects none do
+  ret match r { ok(v) -> (v.handler_tag eq tag) and (v.byte_len eq bl), err(_) -> false }
+end
+
+fn fx_derr (r: Result <server_response, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_parse (r: Result <server_request, Text>, method: Int, headers: Int) -> Bool effects none do
+  ret match r { ok(v) -> (v.method eq method) and (v.header_count eq headers) and (v.target_start lt v.target_finish), err(_) -> false }
+end
+
+fn fx_perr (r: Result <server_request, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_rlen (r: Result <Int, Text>, want: Int) -> Bool effects none do
+  ret match r { ok(v) -> v eq want, err(_) -> false }
+end
+
+fn fx_rerr (r: Result <Int, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_route (head: Text, want: Int) -> Bool effects none do
+  ret match server_parse_head(head) { ok(req) -> match server_route_request(req) { ok(tag) -> tag eq want, err(_) -> false }, err(_) -> false }
+end
+
+export version 1 fn fixture_check () -> Int effects none do
+  let get_root: Text = "GET / HTTP/1.1u{D}u{A}Host: au{D}u{A}u{D}u{A}"
+  let post_echo: Text = "POST /echo HTTP/1.1u{D}u{A}Host: au{D}u{A}Content-Length: 0u{D}u{A}u{D}u{A}"
+  let get_echo: Text = "GET /echo HTTP/1.1u{D}u{A}Host: au{D}u{A}u{D}u{A}"
+  let post_root: Text = "POST / HTTP/1.1u{D}u{A}Host: au{D}u{A}u{D}u{A}"
+  let get_missing: Text = "GET /missing HTTP/1.1u{D}u{A}Host: au{D}u{A}u{D}u{A}"
+  let h17: Text = "GET / HTTP/1.1u{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}H: vu{D}u{A}u{D}u{A}"
+  let over: Text = "GET /aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa HTTP/1.1u{D}u{A}u{D}u{A}"
+  let a: Bool = fx_disp(server_dispatch_head(get_root, 2), 1, 40)
+  let b: Bool = fx_disp(server_dispatch_head(post_echo, 5), 2, 43)
+  let c: Bool = fx_disp(server_dispatch_head(get_root, 0), 1, 38)
+  let d: Bool = fx_derr(server_dispatch_head(get_echo, 2), "STD-E-HTT-02")
+  let e: Bool = fx_derr(server_dispatch_head(post_root, 2), "STD-E-HTT-02")
+  let f: Bool = fx_derr(server_dispatch_head(get_missing, 2), "STD-E-HTT-01")
+  let g: Bool = fx_derr(server_dispatch_head(get_root, 3), "STD-E-HTT-06")
+  let g2: Bool = fx_derr(server_dispatch_head(get_root, 0 sub 1), "STD-E-HTT-06") and fx_derr(server_dispatch_head(get_root, 1), "STD-E-HTT-06")
+  let bl0: Bool = fx_rlen(server_response_len(0), 38)
+  let bl2: Bool = fx_rlen(server_response_len(2), 40)
+  let bl5: Bool = fx_rlen(server_response_len(5), 43)
+  let blx: Bool = fx_rerr(server_response_len(4), "STD-E-HTT-06")
+  let p1: Bool = fx_parse(server_parse_head(post_echo), 2, 2)
+  let p2: Bool = fx_parse(server_parse_head("HEAD / HTTP/1.0u{D}u{A}u{D}u{A}"), 5, 0)
+  let rt1: Bool = fx_route(get_root, 1)
+  let rt2: Bool = fx_route(post_echo, 2)
+  let pe1: Bool = fx_perr(server_parse_head(""), "STD-E-PRO-01")
+  let pe2: Bool = fx_perr(server_parse_head("GET / HTTP/1.1"), "STD-E-PRO-01")
+  let pe3: Bool = fx_perr(server_parse_head("BREW / HTTP/1.1u{D}u{A}u{D}u{A}"), "STD-E-PRO-03")
+  let pe4: Bool = fx_perr(server_parse_head("GET / HTTP/2.0u{D}u{A}u{D}u{A}"), "STD-E-PRO-03")
+  let pe5: Bool = fx_perr(server_parse_head("GET / HTTP/1.1u{D}u{A}Bad Name: xu{D}u{A}u{D}u{A}"), "STD-E-PRO-10")
+  let pe6: Bool = fx_perr(server_parse_head("GET / HTTP/1.1u{D}u{A}NoColonu{D}u{A}u{D}u{A}"), "STD-E-PRO-01")
+  let pe7: Bool = fx_perr(server_parse_head(h17), "STD-E-PRO-01")
+  let pe8: Bool = fx_perr(server_parse_head(over), "STD-E-PRO-01")
+  ret if a and b and c and d and e and f and g and g2 and bl0 and bl2 and bl5 and blx and p1 and p2 and rt1 and rt2 and pe1 and pe2 and pe3 and pe4 and pe5 and pe6 and pe7 and pe8 then 0 else 1
+end

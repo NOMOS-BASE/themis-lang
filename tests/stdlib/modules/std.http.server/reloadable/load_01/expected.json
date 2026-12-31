@@ -1,0 +1,123 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.server/reloadable/load_01",
+  "module_id": "std.http.server",
+  "kind": "reloadable",
+  "conformance_id": "STD-HTT-05",
+  "phase": "run",
+  "case": "load_01",
+  "description": "LOAD-01: metadata exports of std.http.server match the descriptor order and the runtime module_meta round trip succeeds.",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.http.server",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "net_cap",
+          "native_symbol": "",
+          "visibility": "none"
+        },
+        {
+          "export_name": "rt_net_bind_raw",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__rt_x5fnet_x5fbind_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_listen_raw",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__rt_x5fnet_x5flisten_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_accept_raw",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__rt_x5fnet_x5faccept_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_connect_raw",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__rt_x5fnet_x5fconnect_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_send_raw",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__rt_x5fnet_x5fsend_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_recv_raw",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__rt_x5fnet_x5frecv_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_close_raw",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__rt_x5fnet_x5fclose_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "server_parse_head",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5fparse_x5fhead",
+          "visibility": "global"
+        },
+        {
+          "export_name": "server_route_request",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5froute_x5frequest",
+          "visibility": "global"
+        },
+        {
+          "export_name": "server_response_len",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5fresponse_x5flen",
+          "visibility": "global"
+        },
+        {
+          "export_name": "server_dispatch_head",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5fdispatch_x5fhead",
+          "visibility": "global"
+        },
+        {
+          "export_name": "server_new",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5fnew",
+          "visibility": "global"
+        },
+        {
+          "export_name": "server_phase",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5fphase",
+          "visibility": "global"
+        },
+        {
+          "export_name": "server_start",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5fstart",
+          "visibility": "global"
+        },
+        {
+          "export_name": "server_readiness",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5freadiness",
+          "visibility": "global"
+        },
+        {
+          "export_name": "server_stop",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5fstop",
+          "visibility": "global"
+        },
+        {
+          "export_name": "server_drain",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5fdrain",
+          "visibility": "global"
+        },
+        {
+          "export_name": "server_await",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5fawait",
+          "visibility": "global"
+        },
+        {
+          "export_name": "server_graceful",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5fgraceful",
+          "visibility": "global"
+        },
+        {
+          "export_name": "server_serve_one",
+          "native_symbol": "themis_std_x2ehttp_x2eserver__server_x5fserve_x5fone",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

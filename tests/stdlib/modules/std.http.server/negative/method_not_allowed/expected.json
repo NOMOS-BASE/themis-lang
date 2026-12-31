@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.server/negative/method_not_allowed",
+  "module_id": "std.http.server",
+  "kind": "negative",
+  "conformance_id": "STD-HTT-02",
+  "phase": "build",
+  "description": "Design 6.9 method_not_allowed row (delegated inline dispatch codes as in 6.7): POST /, PUT /, GET /echo and DELETE /echo match a route path but no registered route admits the method, returning STD-E-HTT-02 (1202).",
+  "source": {
+    "module_source": "std/http/server.themis",
+    "driver": "tests/stdlib/modules/std.http.server/negative/method_not_allowed/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2eserver__fixture_x5fcheck",
+        "exercises": [
+          "server_dispatch_head"
+        ],
+        "arguments": [],
+        "expected_result": 1202,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-HTT-02"
+  }
+}

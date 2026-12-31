@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.server/negative/cancelled_scope",
+  "module_id": "std.http.server",
+  "kind": "negative",
+  "conformance_id": "STD-HTT-04",
+  "phase": "build",
+  "description": "Cancellation clause (section 13.4, design 6.10): cancel scopes 7 and 11 via the bound task cancel symbol then call server_serve_one with that cancel_scope; the declared pre-accept cancellation checkpoint (task_checkpoint return 1) aborts the request with the transport cancelled code STD-E-NET-04 (1004) unchanged (section 13.2); the cancelled scope checkpoints 1 while an uncancelled scope 12 checkpoints 0.",
+  "source": {
+    "module_source": "std/http/server.themis",
+    "driver": "tests/stdlib/modules/std.http.server/negative/cancelled_scope/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2eserver__fixture_x5fcheck",
+        "exercises": [
+          "server_new",
+          "server_start",
+          "server_serve_one"
+        ],
+        "arguments": [],
+        "expected_result": 1004,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-NET-04"
+  }
+}

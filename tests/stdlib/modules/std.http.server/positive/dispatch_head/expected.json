@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.server/positive/dispatch_head",
+  "module_id": "std.http.server",
+  "kind": "positive",
+  "conformance_id": "STD-HTT-01",
+  "phase": "build",
+  "description": "Inline protocol parse and inline route dispatch helpers duplicated in server.themis (design 5.7): server_parse_head parses 'POST /echo HTTP/1.1' with Host and Content-Length into method tag 2 with 2 headers and a non-empty target span, and 'HEAD / HTTP/1.0' into method tag 5 with 0 headers; server_route_request maps GET / to handler tag 1 and POST /echo to tag 2; server_dispatch_head returns the server_response record for the closed static response table: response_body_len 0 -> byte_len 38, 2 -> 40, 5 -> 43; server_response_len reports the same byte counts; parse failures return STD-E-PRO-01 (empty, unterminated head, 17 headers above the 16-header bound, request line above the 256-byte bound, missing colon), STD-E-PRO-03 (method BREW outside the closed set, HTTP/2.0) and STD-E-PRO-10 (invalid header name); dispatch failures return STD-E-HTT-01 (no route) and STD-E-HTT-02 (method not admitted for a matched path); a response_body_len outside the closed table returns STD-E-HTT-06; result 0.",
+  "source": {
+    "module_source": "std/http/server.themis",
+    "driver": "tests/stdlib/modules/std.http.server/positive/dispatch_head/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2eserver__fixture_x5fcheck",
+        "exercises": [
+          "server_parse_head",
+          "server_route_request",
+          "server_response_len",
+          "server_dispatch_head"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

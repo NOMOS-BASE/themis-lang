@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.server/negative/lifecycle_invalid",
+  "module_id": "std.http.server",
+  "kind": "negative",
+  "conformance_id": "STD-HTT-02",
+  "phase": "build",
+  "description": "Design 6.9 lifecycle_invalid row: a start on an already started (or stopped) server, a stop on a never-started, shutting-down or stopped server, an await on a never-started, running or shutting-down server, a readiness probe on a never-started server and server_graceful on a never-started server all return STD-E-HTT-07 (1207).",
+  "source": {
+    "module_source": "std/http/server.themis",
+    "driver": "tests/stdlib/modules/std.http.server/negative/lifecycle_invalid/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2eserver__fixture_x5fcheck",
+        "exercises": [
+          "server_new",
+          "server_start",
+          "server_readiness",
+          "server_stop",
+          "server_await",
+          "server_graceful"
+        ],
+        "arguments": [],
+        "expected_result": 1207,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-HTT-07"
+  }
+}

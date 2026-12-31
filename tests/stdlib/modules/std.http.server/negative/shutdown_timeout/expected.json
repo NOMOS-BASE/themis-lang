@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.http.server/negative/shutdown_timeout",
+  "module_id": "std.http.server",
+  "kind": "negative",
+  "conformance_id": "STD-HTT-02",
+  "phase": "build",
+  "description": "Design 6.9 shutdown_timeout row with the WP-24 Q10 ruling: a graceful drain with drain_ms 0 or a negative drain_ms returns STD-E-HTT-08 (1208) from server_stop, server_drain and server_graceful; a positive drain_ms 1 still drains to phase 3.",
+  "source": {
+    "module_source": "std/http/server.themis",
+    "driver": "tests/stdlib/modules/std.http.server/negative/shutdown_timeout/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ehttp_x2eserver__fixture_x5fcheck",
+        "exercises": [
+          "server_new",
+          "server_start",
+          "server_stop",
+          "server_drain",
+          "server_graceful"
+        ],
+        "arguments": [],
+        "expected_result": 1208,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-HTT-08"
+  }
+}

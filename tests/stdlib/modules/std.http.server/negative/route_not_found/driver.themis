@@ -1,0 +1,13 @@
+fn fx_derr (r: Result <server_response, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+export version 1 fn fixture_check () -> Int effects none do
+  let missing: Text = "GET /missing HTTP/1.1u{D}u{A}Host: au{D}u{A}u{D}u{A}"
+  let missing2: Text = "POST /api/v1/users HTTP/1.1u{D}u{A}Host: au{D}u{A}u{D}u{A}"
+  let root_extra: Text = "GET /users HTTP/1.1u{D}u{A}u{D}u{A}"
+  let a: Bool = fx_derr(server_dispatch_head(missing, 2), "STD-E-HTT-01")
+  let b: Bool = fx_derr(server_dispatch_head(missing2, 2), "STD-E-HTT-01")
+  let c: Bool = fx_derr(server_dispatch_head(root_extra, 2), "STD-E-HTT-01")
+  ret if a and b and c then 1201 else 1
+end
