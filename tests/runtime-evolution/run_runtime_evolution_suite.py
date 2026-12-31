@@ -77,12 +77,11 @@ def run_cargo(args: list[str], cwd: Path) -> None:
 
 
 def ensure_binaries() -> None:
-    missing = [p for p in (RUNTIME_DEMO, SUPERVISOR_BIN, STUB_BIN) if not p.exists()]
-    if missing:
-        run_cargo(
-            ["build", "-p", "themis-runtime", "-p", "themis-supervisor"],
-            COMPILER_DIR,
-        )
+    # Always build (incremental, fast) so the suite never tests a stale binary.
+    run_cargo(
+        ["build", "-p", "themis-runtime", "-p", "themis-supervisor"],
+        COMPILER_DIR,
+    )
     for path in (RUNTIME_DEMO, SUPERVISOR_BIN, STUB_BIN):
         if not path.exists():
             raise SystemExit("missing binary after build: %s" % path)
