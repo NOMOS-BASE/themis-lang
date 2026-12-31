@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "gate": "GATE-13",
   "spec_version": "0.0.4",
-  "abi_profile_symbol_count": 18,
+  "abi_profile_symbol_count": 36,
   "abi_symbols": [
     "_themis_rt_init",
     "_themis_rt_fini",
@@ -21,7 +21,25 @@
     "_themis_rt_task_checkpoint",
     "_themis_rt_module_meta",
     "_themis_rt_module_meta_self",
-    "_themis_rt_module_meta_value"
+    "_themis_rt_module_meta_value",
+    "_themis_rt_fs_open",
+    "_themis_rt_fs_read",
+    "_themis_rt_fs_write",
+    "_themis_rt_fs_seek",
+    "_themis_rt_fs_stat",
+    "_themis_rt_fs_close",
+    "_themis_rt_fs_dir_open",
+    "_themis_rt_fs_dir_next",
+    "_themis_rt_fs_dir_create",
+    "_themis_rt_fs_dir_remove",
+    "_themis_rt_process_init",
+    "_themis_rt_process_arg_count",
+    "_themis_rt_process_args",
+    "_themis_rt_process_env",
+    "_themis_rt_process_identity",
+    "_themis_rt_process_terminate",
+    "_themis_rt_random",
+    "_themis_rt_capability_grant"
   ],
   "error_codes": [
     "STD-E-COR-01",
@@ -1389,6 +1407,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "b0361c95c4b04486a0ff2abcb0dc962effad991b",
+  "commit": "6e6eca8feaa2873dc8049db0ec109994eaf1fd46",
   "date": "2026-12-31"
 }

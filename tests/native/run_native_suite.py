@@ -534,6 +534,8 @@ def abi_expected_text(expected: dict, title: str) -> str:
             parts.append("static assembly/IR/nm checks for %s" % probe["source"])
     if expected.get("id") == "ABI-14":
         parts.append("all sp adjustments are multiples of 16 bytes")
+    if expected.get("id") == "ABI-24":
+        parts.append("startup sequence _themis_rt_init, _themis_rt_process_init, _themis_main, _themis_rt_fini")
     return "; ".join(parts) or title
 
 

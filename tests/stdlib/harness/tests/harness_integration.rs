@@ -578,7 +578,8 @@ Path(sys.argv[2]).write_text(json.dumps(doc), encoding="utf-8")
     let spec = stdlib_qa_harness::specindex::load_file(&out_path).expect("load spec index");
     assert_eq!(spec.modules.len(), 27);
     assert_eq!(spec.error_codes.len(), 80);
-    assert_eq!(spec.abi_symbols.len(), 18);
+    // ABI 0.3.0 closed host runtime symbol set has 36 symbols.
+    assert_eq!(spec.abi_symbols.len(), 36);
     (out_path, spec)
 }
 
@@ -648,10 +649,16 @@ impl ProbeRepo {
         let dir = TempDir::new(label);
         let repo = ProbeRepo { dir };
         repo.write_file("std/core/types.themis", PROBE_MODULE);
-        let host_src = real_repo_root().join("compiler/crates/host-runtime/src/lib.rs");
-        let host_dst = repo.root().join("compiler/crates/host-runtime/src/lib.rs");
-        fs::create_dir_all(host_dst.parent().unwrap()).unwrap();
-        fs::copy(&host_src, &host_dst).expect("copy host runtime source");
+        let host_src_dir = real_repo_root().join("compiler/crates/host-runtime/src");
+        let host_dst_dir = repo.root().join("compiler/crates/host-runtime/src");
+        fs::create_dir_all(&host_dst_dir).unwrap();
+        for entry in fs::read_dir(&host_src_dir).expect("read host runtime source dir") {
+            let entry = entry.expect("host runtime source entry");
+            if entry.path().is_file() {
+                fs::copy(entry.path(), host_dst_dir.join(entry.file_name()))
+                    .expect("copy host runtime source");
+            }
+        }
         repo
     }
 
@@ -974,6 +981,10 @@ fn call_positive_build_and_run() {
             .collect::<Vec<_>>()
             .join("\n")
     );
+    let launcher_c = fs::read_to_string(work.path().join("launcher.c")).unwrap();
+    assert!(launcher_c.contains("int main(int argc, char **argv)"));
+    assert!(launcher_c.contains("themis_rt_process_init"));
+    assert!(launcher_c.contains("return 125;"));
 }
 
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
@@ -1536,7 +1547,7 @@ fn clock_probe(label: &str) -> (ProbeRepo, String) {
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
 fn host_bindings_manifest(function: &str, host_symbol: &str) -> String {
     format!(
-        "{{\n  \"schema\": \"themis.host_bindings\",\n  \"schema_version\": \"0.0.1\",\n  \"abi_artifact_version\": \"0.1.0\",\n  \"bindings\": [\n    {{\"module_id\": \"std.time.clock\", \"function\": \"{}\", \"host_symbol\": \"{}\", \"signature\": {{\"params\": [], \"result\": \"i64\"}}}}\n  ]\n}}\n",
+        "{{\n  \"schema\": \"themis.host_bindings\",\n  \"schema_version\": \"0.0.2\",\n  \"abi_artifact_version\": \"0.3.0\",\n  \"bindings\": [\n    {{\"module_id\": \"std.time.clock\", \"function\": \"{}\", \"host_symbol\": \"{}\", \"signature\": {{\"params\": [], \"result\": \"i64\"}}}}\n  ]\n}}\n",
         function, host_symbol
     )
 }

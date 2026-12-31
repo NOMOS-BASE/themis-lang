@@ -52,7 +52,7 @@ to the tests in this directory.
 | ABI-21 | fat text value in two x registers | `abi/abi21_fat_text` | pass |
 | ABI-22 | atomic seq_cst and monotonic lowering | `abi/abi22_atomic` (seq and relaxed probes, IR and assembly) | pass |
 | ABI-23 | runtime-check and panic lowering | `abi/abi23_panic` reuses the panic abort/trap TIR cases; exact record, SIGABRT/SIGTRAP, `bl _themis_rt_panic` | pass |
-| ABI-24 | entry point and startup sequence | `abi/abi24_entry` (`_main` and `_themis_main` symbols, call order, exit 44 for 300) | pass |
+| ABI-24 | entry point and startup sequence | `abi/abi24_entry` (`_main` and `_themis_main` symbols, startup call order _themis_rt_init / _themis_rt_process_init / _themis_main / _themis_rt_fini, exit 44 for 300) | pass |
 | ABI-25 | varargs outside the profile | `abi/abi25_varargs` (source rejected `SYN-EXPECTED-IDENT`, no exe) | pass |
 
 ## Debug and provenance map

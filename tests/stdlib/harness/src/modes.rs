@@ -792,7 +792,7 @@ pub fn run_call(args: &[String]) -> i32 {
         return descriptor_case_fail("call", checks, extra);
     }
 
-    let observation = match launcher::run_with_timeout(&launcher_bin, 10) {
+    let observation = match launcher::run_with_timeout(&launcher_bin, &work.path, 10) {
         Ok(observation) => observation,
         Err(error) => {
             checks.push(Check::new("launch", false, error));

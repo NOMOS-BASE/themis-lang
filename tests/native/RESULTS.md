@@ -91,7 +91,8 @@ ABI-13, ABI-16 and ABI-17 are aggregate checks computed across every probe assem
 - `cases`: 25 (ABI-01..ABI-25 ascending), each with `id`, `title`, `status`, `expected`, `observed`, `evidence_ref`.
 - `evidence_ref`: `tests/native/RESULTS.json#/abi_cases/<id>`; each locator resolves to the recorded case object in `tests/native/RESULTS.json` (`abi_cases` map).
 - `summary`: total 25, passed 25, failed 0.
-- `suite_hash`: `0761cdc76dbe7e5bca9185b83e2ae3b86819d81694206d8adb3f5c09144c5095` (sha-256 over the canonical JSON of the record without `suite_hash`; the runner recomputes and verifies it).
+- `suite_hash`: `770866912b59d34297bf7bdf41c78a0a17441c1c11b7cf20a1fa3e55a4069538` (sha-256 over the canonical JSON of the record without `suite_hash`; the runner recomputes and verifies it).
+- ABI-24 expected observation re-derived for startup step 1b: the startup sequence is `_themis_rt_init`, `_themis_rt_process_init`, `_themis_main`, `_themis_rt_fini` (startup object and harness launcher both carry `int main(int argc, char **argv)`).
 - For the whole-name check in ABI-18, the expected `nm -m` lines are exact symbol lines ending at the symbol name, using the C9c escaping rule (`qa_abi_names` -> `qa_x5fabi_x5fnames`).
 
 ## Debug / source map / DWARF table (CMP-MAP-01)
@@ -137,7 +138,7 @@ Full arith artifact tuple (stable across runs):
 - `e2e/arith/provenance_sha256`: `dd2c79a3657f03f3daed1da076e6df2177e497299a2dd674d6c9d082e022cfff`
 - `e2e/arith/source_map_sha256`: `b379449716f63ff58034e79b948365d8722b6a99a1f1243a47565b87f449feed`
 - `e2e/arith/span_table_sha256`: `401fd2fc85408fdc290acb2738008a35829986fec077293acc95ea0523fea199`
-- `abi_suite/sha256`: `9a0a8f7b9f2aa5d19e55e584497e18c626764224a29c629dfd15ca3948d5c71b`
+- `abi_suite/sha256`: `ebc6939a3b0beb16f52dc8795b47497537aff63f34bba296c8749de68aad2fb6`
 
 Span table SHA-256 for every e2e case:
 

@@ -162,7 +162,7 @@
       "title": "runtime-check and panic lowering"
     },
     "ABI-24": {
-      "expected": "exit=44 and static assembly/IR/nm checks for probe.themis",
+      "expected": "exit=44 and static assembly/IR/nm checks for probe.themis; startup sequence _themis_rt_init, _themis_rt_process_init, _themis_main, _themis_rt_fini",
       "id": "ABI-24",
       "observed": "runtime+static checks ok",
       "status": "pass",
@@ -176,7 +176,7 @@
       "title": "varargs is outside the profile"
     }
   },
-  "abi_suite_hash": "0761cdc76dbe7e5bca9185b83e2ae3b86819d81694206d8adb3f5c09144c5095",
+  "abi_suite_hash": "770866912b59d34297bf7bdf41c78a0a17441c1c11b7cf20a1fa3e55a4069538",
   "cases": [
     {
       "case": "arith",
@@ -474,7 +474,7 @@
     },
     {
       "case": "CMP-ABI-01 suite record (themis.abi_suite.v1)",
-      "detail": "25 cases ABI-01..ABI-25, evidence_ref and suite_hash 0761cdc76dbe7e5b recomputed",
+      "detail": "25 cases ABI-01..ABI-25, evidence_ref and suite_hash 770866912b59d342 recomputed",
       "group": "abi",
       "status": "pass"
     },
@@ -770,7 +770,7 @@
   "record_kind": "native_suite_report",
   "schema_version": "1.0",
   "stable_hashes": {
-    "abi_suite/sha256": "9a0a8f7b9f2aa5d19e55e584497e18c626764224a29c629dfd15ca3948d5c71b",
+    "abi_suite/sha256": "ebc6939a3b0beb16f52dc8795b47497537aff63f34bba296c8749de68aad2fb6",
     "e2e/arith/ir_sha256": "dda97eb3ce43b42419d836b2effc303ff38f18343255ea7bb8236ee794304bf4",
     "e2e/arith/provenance_sha256": "dd2c79a3657f03f3daed1da076e6df2177e497299a2dd674d6c9d082e022cfff",
     "e2e/arith/source_map_sha256": "b379449716f63ff58034e79b948365d8722b6a99a1f1243a47565b87f449feed",

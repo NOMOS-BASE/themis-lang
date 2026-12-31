@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::io::Read;
-use std::os::unix::process::ExitStatusExt;
+use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread;
@@ -10,6 +10,20 @@ use std::time::{Duration, Instant};
 
 pub const CLANG: &str = "/usr/bin/clang";
 pub const TARGET_TRIPLE: &str = "arm64-apple-macosx14.0.0";
+pub const FIXTURE_ARGV: [&str; 2] = ["stdlib-fixture", "themis-fixture-arg"];
+pub const FIXTURE_ENV_KEY: &str = "THEMIS_STDLIB_FIXTURE";
+pub const FIXTURE_ENV_VALUE: &str = "fixture-value";
+
+pub fn fixture_command(cmd: &Path, work_dir: &Path) -> Command {
+    let mut command = Command::new(cmd);
+    command.current_dir(work_dir);
+    // argv[0] is set explicitly so the child sees exactly two arguments
+    // ("stdlib-fixture", "themis-fixture-arg") in main(argc, argv).
+    command.arg0(FIXTURE_ARGV[0]);
+    command.arg(FIXTURE_ARGV[1]);
+    command.env(FIXTURE_ENV_KEY, FIXTURE_ENV_VALUE);
+    command
+}
 
 #[derive(Debug, Clone)]
 pub struct Entry {
@@ -85,6 +99,7 @@ pub fn generate_launcher_c(meta_bytes: &[u8], entries: &[Entry]) -> String {
     out.push_str("#include <stdio.h>\n#include <stdint.h>\n\n");
     out.push_str("extern int themis_rt_init(long, long);\n");
     out.push_str("extern int themis_rt_fini(long);\n");
+    out.push_str("extern int themis_rt_process_init(long, long);\n");
     for entry in entries {
         out.push_str(&format!("extern long {}(void);\n", entry.native_symbol));
     }
@@ -97,10 +112,14 @@ pub fn generate_launcher_c(meta_bytes: &[u8], entries: &[Entry]) -> String {
         out.push('\n');
     }
     out.push_str("};\n\n");
-    out.push_str("int main(void) {\n");
+    out.push_str("int main(int argc, char **argv) {\n");
     out.push_str(
         "  if (themis_rt_init((long)(intptr_t)themis_meta, (long)sizeof themis_meta) != 0) {\n",
     );
+    out.push_str("    fprintf(stderr, \"themis-runtime-check: init failed\\n\");\n");
+    out.push_str("    return 125;\n");
+    out.push_str("  }\n");
+    out.push_str("  if (themis_rt_process_init((long)argc, (long)argv) != 0) {\n");
     out.push_str("    fprintf(stderr, \"themis-runtime-check: init failed\\n\");\n");
     out.push_str("    return 125;\n");
     out.push_str("  }\n");
@@ -145,8 +164,12 @@ pub fn link_launcher(
     Ok(())
 }
 
-pub fn run_with_timeout(cmd: &Path, timeout_secs: u64) -> Result<ProcessObservation, String> {
-    let mut child = Command::new(cmd)
+pub fn run_with_timeout(
+    cmd: &Path,
+    work_dir: &Path,
+    timeout_secs: u64,
+) -> Result<ProcessObservation, String> {
+    let mut child = fixture_command(cmd, work_dir)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -238,5 +261,60 @@ mod tests {
         assert!(c.contains("extern long themis_std_x2ecore_x2etypes__probe_x5fcall(void);"));
         assert!(c.contains("printf(\"themis-result: %ld\\n\", r0);"));
         assert!(c.contains("return themis_rt_fini(0);"));
+        assert!(c.contains("int main(int argc, char **argv) {"));
+        assert!(c.contains("extern int themis_rt_process_init(long, long);"));
+        assert!(c.contains("themis_rt_process_init((long)argc, (long)argv) != 0"));
+        assert!(c.contains("return 125;"));
+    }
+
+    #[test]
+    fn fixture_command_sets_argv_env_and_work_dir() {
+        let command = fixture_command(Path::new("/bin/true"), Path::new("/tmp/fixture-work"));
+        let args: Vec<&std::ffi::OsStr> = command.get_args().collect();
+        assert_eq!(args, vec![std::ffi::OsStr::new("themis-fixture-arg")]);
+        assert!(command.get_envs().any(|(key, value)| {
+            key == FIXTURE_ENV_KEY && value == Some(std::ffi::OsStr::new(FIXTURE_ENV_VALUE))
+        }));
+        assert_eq!(
+            command.get_current_dir(),
+            Some(Path::new("/tmp/fixture-work"))
+        );
+    }
+
+    #[test]
+    fn run_with_timeout_passes_fixture_environment() {
+        let work_dir =
+            std::env::temp_dir().join(format!("stdlib-launcher-probe-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&work_dir);
+        fs::create_dir_all(&work_dir).expect("create probe dir");
+        let probe_c = work_dir.join("probe.c");
+        let probe_bin = work_dir.join("probe");
+        fs::write(
+            &probe_c,
+            "#include <stdio.h>\n#include <stdlib.h>\n#include <unistd.h>\nint main(int argc, char **argv) {\n  char cwd[4096];\n  printf(\"argc=%d\\n\", argc);\n  printf(\"arg0=%s\\n\", argv[0]);\n  printf(\"arg1=%s\\n\", argc > 1 ? argv[1] : \"\");\n  printf(\"env=%s\\n\", getenv(\"THEMIS_STDLIB_FIXTURE\") ? getenv(\"THEMIS_STDLIB_FIXTURE\") : \"\");\n  printf(\"cwd=%s\\n\", getcwd(cwd, sizeof cwd) ? cwd : \"\");\n  return 0;\n}\n",
+        )
+        .expect("write probe source");
+        let compile = Command::new(CLANG)
+            .arg(&probe_c)
+            .arg("-o")
+            .arg(&probe_bin)
+            .output()
+            .expect("run clang");
+        assert!(
+            compile.status.success(),
+            "clang failed: {}",
+            String::from_utf8_lossy(&compile.stderr)
+        );
+        let observation = run_with_timeout(&probe_bin, &work_dir, 5).expect("run probe");
+        let canonical = fs::canonicalize(&work_dir).expect("canonicalize work dir");
+        let _ = fs::remove_dir_all(&work_dir);
+        let lines: Vec<&str> = observation.stdout.lines().collect();
+        assert_eq!(lines.len(), 5, "stdout={:?}", observation.stdout);
+        // A real C main sees exactly two arguments like the fixture launcher.
+        assert_eq!(lines[0], "argc=2");
+        assert_eq!(lines[1], "arg0=stdlib-fixture");
+        assert_eq!(lines[2], "arg1=themis-fixture-arg");
+        assert_eq!(lines[3], "env=fixture-value");
+        assert_eq!(lines[4], format!("cwd={}", canonical.display()));
     }
 }

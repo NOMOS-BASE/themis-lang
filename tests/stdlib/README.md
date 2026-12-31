@@ -265,6 +265,19 @@ source-level function name) of the called module function; manifest
 `host_symbol` uses the C identifier without the Darwin leading underscore
 (asm symbol `_themis_rt_*`).
 
+## Fixture run environment (call mode)
+
+In `call` mode the generated C launcher child is spawned with
+`current_dir` set to the harness temp work directory (never the repository),
+fixed argv `["stdlib-fixture", "themis-fixture-arg"]` (arg count 2, `arg[1]`
+length 18), and one variable `THEMIS_STDLIB_FIXTURE=fixture-value` (value
+length 13) added to the inherited environment. The descriptor schema and
+runner flags are unchanged.
+
+The generated launcher C uses `int main(int argc, char **argv)` and calls
+`themis_rt_init`, then `themis_rt_process_init` (a nonzero return prints
+`themis-runtime-check: init failed` to stderr and exits 125), then the entry.
+
 ## Projection limit of LOAD-02 to LOAD-04 (ruling W1)
 
 The LOAD-02, LOAD-03 and LOAD-04 fixtures exercise the module load, dispatch,

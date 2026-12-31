@@ -4,6 +4,7 @@
     {
       "disasm_order": [
         "bl\\t_themis_rt_init",
+        "bl\\t_themis_rt_process_init",
         "bl\\t_themis_main",
         "bl\\t_themis_rt_fini"
       ],

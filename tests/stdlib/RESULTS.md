@@ -2,9 +2,9 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `b0361c95c4b04486a0ff2abcb0dc962effad991b`.
+- Repository HEAD at the recorded run: `6e6eca8feaa2873dc8049db0ec109994eaf1fd46`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.4 (parsed at run time).
-- ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 18 host runtime symbols (parsed at run time).
+- ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 36 host runtime symbols (parsed at run time).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
 
 ## Replay
@@ -24,7 +24,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Modules: 27, missing coverage: 18
 - Error codes parsed: 80
 - Conformance IDs: 53, missing fixture rows: 32
-- ABI host runtime symbols: 18
+- ABI host runtime symbols: 36
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
 ### Per-module fixture counts
