@@ -443,6 +443,46 @@ fn unsupported_function_in_supported_module_untouched() {
 }
 
 #[test]
+fn br_terminator_is_outside_db01() {
+    let bytes = fs::read(fixtures_dir().join("TIR-04.json")).unwrap();
+    let output = optimize_bytes(&bytes).unwrap();
+    assert_eq!(canonical_json(&output.document).unwrap(), bytes);
+    assert_eq!(output.metadata.supported_functions, 0);
+    assert!(output.metadata.unsupported_functions >= 1);
+    assert!(!output.metadata.changed());
+}
+
+#[test]
+fn cond_br_edge_with_block_args_is_outside_db01() {
+    let mut doc = load_fixture("TIR-02.json");
+    let root = object_mut(&mut doc);
+    let module = object_mut(root.get_mut("module").unwrap());
+    let functions = array_mut(module.get_mut("functions").unwrap());
+    let f0 = object_mut(&mut functions[0]);
+    let regions = array_mut(f0.get_mut("regions").unwrap());
+    let region = object_mut(&mut regions[0]);
+    let blocks = array_mut(region.get_mut("blocks").unwrap());
+    let terminator = object_mut(object_mut(&mut blocks[0]).get_mut("terminator").unwrap());
+    let then_edge = object_mut(terminator.get_mut("then").unwrap());
+    then_edge.insert("args".to_string(), Value::Array(vec![s("v2")]));
+    let bytes = canonical_json(&doc).unwrap();
+    let output = optimize_bytes(&bytes).unwrap();
+    assert_eq!(canonical_json(&output.document).unwrap(), bytes);
+    assert_eq!(output.metadata.supported_functions, 0);
+    assert!(output.metadata.unsupported_functions >= 1);
+    assert!(!output.metadata.changed());
+}
+
+#[test]
+fn cond_br_over_return_blocks_stays_supported() {
+    let bytes = fs::read(fixtures_dir().join("TIR-02.json")).unwrap();
+    let output = optimize_bytes(&bytes).unwrap();
+    assert!(output.metadata.supported_functions >= 1);
+    let canonical = canonical_json(&output.document).unwrap();
+    check_bytes("out", &canonical).unwrap();
+}
+
+#[test]
 fn optimize_deterministic() {
     for name in ["TIR-01.json", "TIR-03.json"] {
         let bytes = fs::read(fixtures_dir().join(name)).unwrap();

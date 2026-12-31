@@ -543,6 +543,36 @@ fn docs_design_artifacts_ascii() {
     }
 }
 
+fn source_digest(repo_root: &PathBuf, crate_dir: &str, recursive: bool) -> (usize, String) {
+    let src_dir = repo_root.join(crate_dir).join("src");
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    collect_rs(&src_dir, &format!("{crate_dir}/src"), recursive, &mut files);
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut data = Vec::new();
+    for (rel, bytes) in &files {
+        data.extend_from_slice(rel.as_bytes());
+        data.push(0);
+        data.extend_from_slice(bytes);
+        data.push(0);
+    }
+    (files.len(), sha256_hex(&data))
+}
+
+fn collect_rs(dir: &PathBuf, rel_prefix: &str, recursive: bool, out: &mut Vec<(String, Vec<u8>)>) {
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        let rel = format!("{rel_prefix}/{name}");
+        if path.is_dir() {
+            if recursive {
+                collect_rs(&path, &rel, recursive, out);
+            }
+        } else if rel.ends_with(".rs") {
+            out.push((rel, fs::read(&path).unwrap()));
+        }
+    }
+}
+
 #[test]
 fn source_hash_bound_to_manifest() {
     let manifest = load("tcb-manifest.development.json");
@@ -561,26 +591,91 @@ fn source_hash_bound_to_manifest() {
         .unwrap();
 
     let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    let src_dir = repo_root.join("compiler/crates/tir-opt/src");
-    let mut files: Vec<(String, Vec<u8>)> = fs::read_dir(&src_dir)
-        .unwrap()
-        .map(|entry| {
-            let path = entry.unwrap().path();
-            let name = path.file_name().unwrap().to_string_lossy().to_string();
-            let rel = format!("compiler/crates/tir-opt/src/{name}");
-            (rel, fs::read(&path).unwrap())
-        })
-        .filter(|(rel, _)| rel.ends_with(".rs"))
-        .collect();
-    files.sort_by(|a, b| a.0.cmp(&b.0));
-    assert_eq!(files.len(), 7);
+    let (count, digest) = source_digest(&repo_root, "compiler/crates/tir-opt", false);
+    assert_eq!(count, 7);
+    assert_eq!(recorded, digest);
+}
 
-    let mut data = Vec::new();
-    for (rel, bytes) in &files {
-        data.extend_from_slice(rel.as_bytes());
-        data.push(0);
-        data.extend_from_slice(bytes);
-        data.push(0);
+#[test]
+fn llvm_tcb_entries_bind_real_version_and_source_hash() {
+    let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let (count, digest) = source_digest(&repo_root, "compiler/crates/llvm", true);
+    assert!(
+        count >= 11,
+        "expected the themis-llvm source files, got {count}"
+    );
+
+    for profile in ["development", "staging", "production"] {
+        let manifest = load(&format!("tcb-manifest.{profile}.json"));
+        let entries = manifest
+            .get("tcb_entries")
+            .and_then(Value::as_array)
+            .unwrap();
+        for entry_id in ["TCB-LLVM-LOWER", "TCB-LLVM-PASSES"] {
+            let entry = entries
+                .iter()
+                .find(|e| e.get("entry_id").and_then(Value::as_str) == Some(entry_id))
+                .unwrap();
+            let text = String::from_utf8(canonical_json(entry).unwrap()).unwrap();
+            assert!(
+                !text.contains("unimplemented"),
+                "{profile} {entry_id} still records version unimplemented"
+            );
+            assert!(
+                !text.contains("\"pending\""),
+                "{profile} {entry_id} still records a pending placeholder"
+            );
+            assert_eq!(
+                entry.get("version").and_then(Value::as_str),
+                Some("0.0.1"),
+                "{profile} {entry_id} version"
+            );
+            assert_eq!(
+                entry.get("coverage").and_then(Value::as_str),
+                Some("uncovered"),
+                "{profile} {entry_id} coverage"
+            );
+            let content_hash = entry
+                .get("content_hash")
+                .and_then(Value::as_object)
+                .unwrap_or_else(|| panic!("{profile} {entry_id} content_hash must be an object"));
+            assert_eq!(
+                content_hash
+                    .get("canonicalization_version")
+                    .and_then(Value::as_str),
+                Some("source-files-sorted")
+            );
+            assert_eq!(
+                content_hash.get("hash_algorithm").and_then(Value::as_str),
+                Some("sha-256")
+            );
+            assert_eq!(
+                content_hash.get("digest").and_then(Value::as_str),
+                Some(digest.as_str()),
+                "{profile} {entry_id} content_hash must equal the themis-llvm 0.0.1 source digest"
+            );
+            let acceptance = entry.get("acceptance").unwrap();
+            if profile == "development" {
+                assert_eq!(
+                    acceptance.get("state").and_then(Value::as_str),
+                    Some("development_only")
+                );
+                assert_nonempty_str(acceptance, "justification");
+            } else {
+                assert_eq!(
+                    acceptance.get("state").and_then(Value::as_str),
+                    Some("explicitly_accepted")
+                );
+                assert_nonempty_str(acceptance, "justification");
+                assert_eq!(
+                    acceptance
+                        .get("independent_approval")
+                        .and_then(Value::as_bool),
+                    Some(true)
+                );
+                assert_nonempty_str(acceptance, "approver_role");
+                assert_nonempty_str(acceptance, "approval_record_ref");
+            }
+        }
     }
-    assert_eq!(recorded, sha256_hex(&data));
 }

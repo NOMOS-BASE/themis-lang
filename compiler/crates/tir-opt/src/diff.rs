@@ -275,7 +275,7 @@ pub fn run_frozen_corpus(dir: &Path, inject_mismatch: bool) -> Result<RunResult,
 
     let duration_ms = started.elapsed().as_millis() as u64;
     let defect_count = defects.len();
-    let limitations = "Empirical differential execution over the frozen positive TIR fixtures; cases counts all inspected corpus documents; unsupported_count documents outside DB-0.1 or not representable by the available vm::Module API (no br and no cond_br branch args) are never approximated; the run checks original versus tir-opt optimized output by tir-opt only, since the vm path and native path are not implemented.";
+    let limitations = "Empirical differential execution over the frozen positive TIR fixtures; cases counts all inspected corpus documents; unsupported_count documents outside DB-0.1 or not representable by the reference projection to the themis-vm interpreter (no br and no cond_br branch args) are never approximated; the run compares original versus tir-opt optimized output through themis-tir-opt.eval on both sides (the reference TIR evaluator path only); the bytecode compiler path and the native path are not exercised by this differential run.";
     let record = build_record(
         "PRES-RUN-TIR-OPT-FROZEN-001",
         "frozen_corpus",

@@ -1793,7 +1793,7 @@ impl<'a> Emitter<'a> {
         let signature = req(export, "signature")?;
         let params = req_array(signature, "params")?.clone();
         let result_ty = req(signature, "result")?.clone();
-        let slot_symbol = metadata::dispatch_slot_symbol(&self.module_id, callee);
+        let slot_symbol = metadata::dispatch_slot_symbol(&self.module_id, callee)?;
         let fp = self.fresh_temp();
         buf.push_str(&format!(
             "  {} = load ptr, ptr {}, align 8\n",
@@ -2924,7 +2924,7 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
     let meta_bytes = module_meta.as_bytes();
     let meta_global_line = format!(
         "{} = private unnamed_addr constant [{} x i8] c\"{}\", align 1\n",
-        llvm_symbol_ref(&format!("themis_meta_{}", module_id)),
+        llvm_symbol_ref(&metadata::module_meta_symbol(&module_id)?),
         meta_bytes.len(),
         escape_llvm_bytes(meta_bytes)
     );
@@ -2945,7 +2945,7 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
                 format!("export target function {} has no symbol", target_id),
             )
         })?;
-        let slot_symbol = metadata::dispatch_slot_symbol(&module_id, export_name);
+        let slot_symbol = metadata::dispatch_slot_symbol(&module_id, export_name)?;
         dispatch_global_lines.push(format!(
             "{} = global ptr {}\n",
             llvm_symbol_ref(&slot_symbol),
@@ -3058,7 +3058,7 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         let bytes = provenance.as_bytes();
         lines.push_str(&format!(
             "{} = private unnamed_addr constant [{} x i8] c\"{}\", align 1\n",
-            llvm_symbol_ref(&format!("themis_pv_{}", module_id)),
+            llvm_symbol_ref(&metadata::provenance_symbol(&module_id)?),
             bytes.len(),
             escape_llvm_bytes(bytes)
         ));

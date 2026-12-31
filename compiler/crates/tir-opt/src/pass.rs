@@ -162,21 +162,25 @@ pub(crate) fn module_outside_db01(module: &Value) -> bool {
 }
 
 fn edge_supported(edge: &Value) -> bool {
+    // DB-0.1 5.1 allows cond_br targets with no block arguments; 5.3 places
+    // block arguments on a terminator edge outside the subset.
     edge.get("target").and_then(Value::as_str).is_some()
-        && edge.get("args").and_then(Value::as_array).is_some()
+        && edge
+            .get("args")
+            .and_then(Value::as_array)
+            .is_some_and(|args| args.is_empty())
 }
 
 fn terminator_supported(terminator: &Value) -> bool {
+    // DB-0.1 5.1 terminators are the closed pair return and cond_br; 5.3 places
+    // br, block arguments and block parameters outside DB-0.1, and 5.4 says a
+    // gate accepting them violates PRES-04.
     match terminator.get("kind").and_then(Value::as_str) {
         Some("return") => terminator.get("value").and_then(Value::as_str).is_some(),
         Some("cond_br") => {
             terminator.get("cond").and_then(Value::as_str).is_some()
                 && terminator.get("then").map(edge_supported).unwrap_or(false)
                 && terminator.get("else").map(edge_supported).unwrap_or(false)
-        }
-        Some("br") => {
-            terminator.get("target").and_then(Value::as_str).is_some()
-                && terminator.get("args").and_then(Value::as_array).is_some()
         }
         _ => false,
     }

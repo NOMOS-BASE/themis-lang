@@ -669,6 +669,96 @@ fn test_determinism_two_builds_identical_ir_and_provenance() {
     assert_eq!(first.lowered.module_meta, second.lowered.module_meta);
 }
 
+#[test]
+fn escaped_symbols_clean_in_nm() {
+    let dir = TmpDir::new("nm-escape");
+    let document = DocBuilder::new("pkg.c1")
+        .export(export_fn("themis_main", "pkg.c1/fn#0", vec![], t_i64()))
+        .export(export_fn("main", "pkg.c1/fn#1", vec![], t_i64()))
+        .add_fn(
+            "f0",
+            "pkg.c1/fn#0",
+            "themis_main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block("b0", vec![], vec![const_i64("v0", 0)], ret("v0"))],
+            vec![],
+        )
+        .add_fn(
+            "f1",
+            "pkg.c1/fn#1",
+            "main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block("b0", vec![], vec![const_i64("v1", 0)], ret("v1"))],
+            vec![],
+        )
+        .add_fn(
+            "f2",
+            "pkg.c1/fn#2",
+            "priv",
+            "private",
+            vec![],
+            t_i64(),
+            vec![block("b0", vec![], vec![const_i64("v2", 0)], ret("v2"))],
+            vec![],
+        )
+        .build();
+    let exe = dir.path().join("app");
+    let artifacts = build_doc(&document, &exe, None);
+    let out = Command::new("/usr/bin/nm")
+        .arg("-m")
+        .arg(&artifacts.exe)
+        .output()
+        .expect("run nm");
+    assert!(
+        out.status.success(),
+        "nm failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let mut saw_main = false;
+    let mut saw_private = false;
+    let mut checked = 0usize;
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.ends_with(':') {
+            continue;
+        }
+        let first = trimmed.chars().next().unwrap();
+        if !(first.is_ascii_hexdigit() || first == '(') {
+            continue;
+        }
+        let without_from = trimmed
+            .split_once(" (from ")
+            .map(|(left, _)| left)
+            .unwrap_or(trimmed);
+        let token = without_from.split_whitespace().last().unwrap();
+        assert!(
+            token
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_'),
+            "non-plain nm symbol {:?} in line {:?}",
+            token,
+            line
+        );
+        if token == "_themis_pkg_x2ec1__main" {
+            saw_main = true;
+        }
+        if token == "_themis_fn_pkg_x2ec1__pkg_x2ec1_x2ffn_x232"
+            || token == "themis_fn_pkg_x2ec1__pkg_x2ec1_x2ffn_x232"
+        {
+            saw_private = true;
+        }
+        checked += 1;
+    }
+    assert!(checked > 0, "nm produced no symbols");
+    assert!(saw_main, "missing _themis_pkg_x2ec1__main in nm output");
+    assert!(saw_private, "missing escaped private symbol in nm output");
+}
+
 // ---------------------------------------------------------------------------
 // Differential corpus: native vs reference evaluator (themis-vm)
 // ---------------------------------------------------------------------------
@@ -2098,7 +2188,7 @@ fn test_dwarf5_debug_info_on_object() {
     );
     assert!(
         text.contains(
-            "DW_AT_linkage_name\t(\"themis_fn_themis.debug.probe_themis.debug.probe/fn#1\")"
+            "DW_AT_linkage_name\t(\"themis_fn_themis_x2edebug_x2eprobe__themis_x2edebug_x2eprobe_x2ffn_x231\")"
         ),
         "{}",
         text

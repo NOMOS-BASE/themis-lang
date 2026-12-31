@@ -24,32 +24,32 @@ fn fail(code: &str, message: impl Into<String>) -> LowerError {
     LowerError::new(code, message)
 }
 
+pub(crate) fn escape_segment(segment: &str) -> Result<String, LowerError> {
+    if segment.is_empty() {
+        return Err(fail("LLVM-E-ABI", "empty identifier segment"));
+    }
+    let mut out = String::with_capacity(segment.len());
+    for byte in segment.bytes() {
+        if byte.is_ascii_alphanumeric() {
+            out.push(byte as char);
+        } else {
+            out.push_str(&format!("_x{:02x}", byte));
+        }
+    }
+    Ok(out)
+}
+
 pub(crate) fn validate_abi_names(module: &Value) -> Result<(), LowerError> {
     let module_id = req_str(module, "module_id")?;
-    // Decision: TIR-lower module ids contain '.', which ABI 3.3's [A-Za-z0-9_]
-    // grammar excludes. Accept '[A-Za-z0-9_.]' here and document the divergence.
-    if module_id.is_empty()
-        || !module_id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'.')
-    {
-        return Err(fail(
-            "LLVM-E-ABI",
-            format!("module_id {:?} is outside [A-Za-z0-9_.]", module_id),
-        ));
+    if module_id.is_empty() {
+        return Err(fail("LLVM-E-ABI", "module_id must not be empty"));
     }
     let export_table = req(module, "export_table")?;
     let exports = req_array(export_table, "exports")?;
     for export in exports {
         let export_name = req_str(export, "export_name")?;
-        if !is_export_identifier(export_name) {
-            return Err(fail(
-                "LLVM-E-ABI",
-                format!(
-                    "export_name {:?} does not match ^[A-Za-z_][A-Za-z0-9_]*$",
-                    export_name
-                ),
-            ));
+        if export_name.is_empty() {
+            return Err(fail("LLVM-E-ABI", "export_name must not be empty"));
         }
         let kind = req_str(export, "kind")?;
         if kind == "fn" && export_name == "themis_main" {
@@ -72,17 +72,6 @@ pub(crate) fn validate_abi_names(module: &Value) -> Result<(), LowerError> {
         }
     }
     Ok(())
-}
-
-fn is_export_identifier(name: &str) -> bool {
-    let mut bytes = name.bytes();
-    let Some(first) = bytes.next() else {
-        return false;
-    };
-    if !(first.is_ascii_alphabetic() || first == b'_') {
-        return false;
-    }
-    bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
 pub(crate) fn find_function_by_symbol<'a>(
@@ -140,7 +129,11 @@ fn export_native_symbol(
     let module_id = req_str(module, "module_id")?;
     match kind {
         "fn" if export_name == "themis_main" => Ok("themis_main".to_string()),
-        "fn" | "const" => Ok(format!("themis_{}_{}", module_id, export_name)),
+        "fn" | "const" => Ok(format!(
+            "themis_{}__{}",
+            escape_segment(module_id)?,
+            escape_segment(export_name)?
+        )),
         "capability" => Ok(String::new()),
         _ => Err(fail(
             "LLVM-E-ABI",
@@ -163,12 +156,24 @@ pub(crate) fn function_symbols(module: &Value) -> Result<BTreeMap<String, String
             if export_name == "themis_main" {
                 "themis_main".to_string()
             } else {
-                format!("themis_{}_{}", module_id, export_name)
+                format!(
+                    "themis_{}__{}",
+                    escape_segment(module_id)?,
+                    escape_segment(export_name)?
+                )
             }
         } else if visibility == "public" {
-            format!("themis_{}_{}", module_id, display_name)
+            format!(
+                "themis_{}__{}",
+                escape_segment(module_id)?,
+                escape_segment(display_name)?
+            )
         } else {
-            format!("themis_fn_{}_{}", module_id, symbol_id)
+            format!(
+                "themis_fn_{}__{}",
+                escape_segment(module_id)?,
+                escape_segment(symbol_id)?
+            )
         };
         out.insert(id, symbol);
     }
@@ -184,14 +189,47 @@ pub(crate) fn const_global(module: &Value, decl: &Value) -> Result<(String, bool
             && export.get("symbol_id").and_then(Value::as_str) == Some(symbol_id)
         {
             let export_name = req_str(export, "export_name")?;
-            return Ok((format!("themis_{}_{}", module_id, export_name), true));
+            return Ok((
+                format!(
+                    "themis_{}__{}",
+                    escape_segment(module_id)?,
+                    escape_segment(export_name)?
+                ),
+                true,
+            ));
         }
     }
-    Ok((format!("themis_const_{}", symbol_id), false))
+    Ok((
+        format!("themis_const_{}", escape_segment(symbol_id)?),
+        false,
+    ))
 }
 
-pub(crate) fn dispatch_slot_symbol(module_id: &str, export_name: &str) -> String {
-    format!("themis_slot_{}_{}", module_id, export_name)
+pub(crate) fn dispatch_slot_symbol(
+    module_id: &str,
+    export_name: &str,
+) -> Result<String, LowerError> {
+    Ok(format!(
+        "themis_slot_{}__{}",
+        escape_segment(module_id)?,
+        escape_segment(export_name)?
+    ))
+}
+
+pub(crate) fn runtime_check_symbol(module_id: &str, ordinal: usize) -> Result<String, LowerError> {
+    Ok(format!(
+        "themis_rc_{}__{}",
+        escape_segment(module_id)?,
+        ordinal
+    ))
+}
+
+pub(crate) fn provenance_symbol(module_id: &str) -> Result<String, LowerError> {
+    Ok(format!("themis_pv_{}", escape_segment(module_id)?))
+}
+
+pub(crate) fn module_meta_symbol(module_id: &str) -> Result<String, LowerError> {
+    Ok(format!("themis_meta_{}", escape_segment(module_id)?))
 }
 
 pub(crate) fn export_fn_entry_by_name<'a>(
@@ -452,7 +490,7 @@ pub(crate) fn build_runtime_check_plan(
     pending.sort_by(|a, b| a.0.cmp(&b.0));
     let mut out = Vec::with_capacity(pending.len());
     for (ordinal, (_check_id, seed)) in pending.into_iter().enumerate() {
-        let record_symbol = format!("themis_rc_{}_{}", module_id, ordinal);
+        let record_symbol = runtime_check_symbol(&module_id, ordinal)?;
         let bytes = seed.record.as_bytes();
         out.push(RuntimeCheckInfo {
             check_id: seed.check_id,
@@ -604,7 +642,7 @@ pub(crate) fn build_module_meta(
             continue;
         }
         let export_name = req_str(export, "export_name")?.to_string();
-        let slot_symbol = dispatch_slot_symbol(module_id, &export_name);
+        let slot_symbol = dispatch_slot_symbol(module_id, &export_name)?;
         let target_symbol = export_native_symbol(module, "fn", &export_name)?;
         let mut map = BTreeMap::new();
         map.insert(
@@ -677,7 +715,7 @@ pub(crate) fn build_module_meta(
     );
     record.insert(
         "provenance_symbol".to_string(),
-        Value::String(format!("themis_pv_{}", module_id)),
+        Value::String(provenance_symbol(module_id)?),
     );
     // Zero when no provenance record is embedded (bare themis-llc lowering);
     // the build driver passes the canonical provenance record byte length.

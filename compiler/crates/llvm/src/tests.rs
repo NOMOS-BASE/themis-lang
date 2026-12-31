@@ -611,7 +611,7 @@ fn test_return_i64_golden() {
     assert!(lowered.ir.starts_with(&header));
     assert!(lowered
         .ir
-        .contains("define i64 @themis_m_f(i64 %v0) #0 {\nb0:\n  ret i64 %v0\n}\n"));
+        .contains("define i64 @themis_m__f(i64 %v0) #0 {\nb0:\n  ret i64 %v0\n}\n"));
     assert!(lowered.ir.ends_with('\n'));
     assert!(!lowered.ir.ends_with("\n\n"));
     assert!(!lowered.ir.contains("declare void @themis_rt_panic"));
@@ -825,13 +825,13 @@ fn test_call_between_functions_golden() {
     let lowered = lower_document(&doc).unwrap();
     assert!(lowered
         .ir
-        .contains("define i64 @themis_m_callee(i64 %v0) #0 {"));
+        .contains("define i64 @themis_m__callee(i64 %v0) #0 {"));
     assert!(lowered
         .ir
-        .contains("define i64 @themis_m_caller(i64 %v0) #0 {"));
+        .contains("define i64 @themis_m__caller(i64 %v0) #0 {"));
     assert!(lowered
         .ir
-        .contains("  %v1 = call i64 @themis_m_callee(i64 %v0)\n"));
+        .contains("  %v1 = call i64 @themis_m__callee(i64 %v0)\n"));
 }
 
 #[test]
@@ -1714,13 +1714,13 @@ fn test_panic_runtime_check_golden() {
         .ir
         .contains("declare void @themis_rt_panic(i64, i64)\n"));
     let global_line = format!(
-        "@themis_rc_m_0 = private unnamed_addr constant [{} x i8] c\"{}\", align 1\n",
+        "@themis_rc_m__0 = private unnamed_addr constant [{} x i8] c\"{}\", align 1\n",
         record.len(),
         record
     );
     assert!(lowered.ir.contains(&global_line));
     let call_line = format!(
-        "  call void @themis_rt_panic(i64 ptrtoint (ptr @themis_rc_m_0 to i64), i64 {})\n",
+        "  call void @themis_rt_panic(i64 ptrtoint (ptr @themis_rc_m__0 to i64), i64 {})\n",
         record.len()
     );
     assert!(lowered.ir.contains(&call_line));
@@ -1816,13 +1816,13 @@ fn test_export_symbols_const_and_dispatch_golden() {
     let lowered = lower_document(&doc).unwrap();
     assert!(lowered
         .ir
-        .contains("define i64 @themis_m.x_target(i64 %v0) #0 {"));
-    assert!(lowered.ir.contains("@themis_m.x_k = constant i64 7\n"));
+        .contains("define i64 @themis_m_x2ex__target(i64 %v0) #0 {"));
+    assert!(lowered.ir.contains("@themis_m_x2ex__k = constant i64 7\n"));
     assert!(lowered
         .ir
-        .contains("@themis_slot_m.x_target = global ptr @themis_m.x_target\n"));
+        .contains("@themis_slot_m_x2ex__target = global ptr @themis_m_x2ex__target\n"));
     assert!(lowered.ir.contains(
-        "  %t0 = load ptr, ptr @themis_slot_m.x_target, align 8\n  %v1 = call i64 %t0(i64 1)\n"
+        "  %t0 = load ptr, ptr @themis_slot_m_x2ex__target, align 8\n  %v1 = call i64 %t0(i64 1)\n"
     ));
 }
 
@@ -2091,25 +2091,19 @@ fn test_bad_export_name_identifier_is_abi_error() {
             vec![],
         )
         .build();
-    let error = lower_document(&doc).unwrap_err();
-    assert_eq!(error.code, "LLVM-E-ABI");
+    let lowered = lower_document(&doc).unwrap();
+    assert!(lowered
+        .ir
+        .contains("define i64 @themis_m__bad_x2dname(i64 %v0) #0 {"));
 }
 
 #[test]
 fn test_bad_module_id_is_abi_error() {
-    let doc = DocBuilder::new("bad-id")
-        .add_fn(
-            "f0",
-            "mod/f0",
-            "f",
-            "public",
-            vec![t_i64()],
-            t_i64(),
-            vec![block("b0", vec![], vec![], ret("v0"))],
-            vec![],
-        )
-        .build();
-    let error = lower_document(&doc).unwrap_err();
+    let module = obj(vec![
+        ("module_id", s("")),
+        ("export_table", obj(vec![("exports", arr(vec![]))])),
+    ]);
+    let error = crate::metadata::validate_abi_names(&module).unwrap_err();
     assert_eq!(error.code, "LLVM-E-ABI");
 }
 
@@ -2418,7 +2412,7 @@ fn test_module_meta_shape_and_hash() {
     );
     assert_eq!(
         entry.get("record_symbol").and_then(Value::as_str),
-        Some("themis_rc_m_0")
+        Some("themis_rc_m__0")
     );
     assert_eq!(
         entry.get("record_len").and_then(Value::as_i64),
@@ -2444,7 +2438,7 @@ fn test_module_meta_shape_and_hash() {
     );
     assert_eq!(
         bindings[0].get("native_symbol").and_then(Value::as_str),
-        Some("themis_m_a")
+        Some("themis_m__a")
     );
     assert_eq!(
         bindings[1].get("binding").and_then(Value::as_str),
@@ -2452,7 +2446,7 @@ fn test_module_meta_shape_and_hash() {
     );
     assert_eq!(
         bindings[1].get("native_symbol").and_then(Value::as_str),
-        Some("themis_fn_m_mod/z")
+        Some("themis_fn_m__mod_x2fz")
     );
 }
 
@@ -2767,13 +2761,13 @@ fn test_private_symbol_local_binding_and_quoted_identifiers() {
     let lowered = lower_document(&doc).unwrap();
     assert!(lowered
         .ir
-        .contains("define internal i64 @\"themis_fn_m_mod/priv#0\"(i64 %v0) #0 {"));
+        .contains("define internal i64 @themis_fn_m__mod_x2fpriv_x230(i64 %v0) #0 {"));
     assert!(lowered
         .ir
-        .contains("@\"themis_const_c/1#x\" = private unnamed_addr constant i64 5\n"));
+        .contains("@themis_const_c_x2f1_x23x = private unnamed_addr constant i64 5\n"));
     assert!(lowered
         .ir
-        .contains("  %v1 = load i64, ptr @\"themis_const_c/1#x\", align 8\n"));
+        .contains("  %v1 = load i64, ptr @themis_const_c_x2f1_x23x, align 8\n"));
     let meta = parse_json(&lowered.module_meta);
     let bindings = meta
         .get("symbol_bindings")
@@ -2786,7 +2780,7 @@ fn test_private_symbol_local_binding_and_quoted_identifiers() {
     );
     assert_eq!(
         bindings[0].get("native_symbol").and_then(Value::as_str),
-        Some("themis_fn_m_mod/priv#0")
+        Some("themis_fn_m__mod_x2fpriv_x230")
     );
 }
 
@@ -2913,13 +2907,13 @@ fn test_const_ref_text_and_bytes_golden() {
         "@themis_str_1 = private unnamed_addr constant [2 x i8] c\"\\00\\FF\", align 1\n"
     ));
     assert!(lowered.ir.contains(
-        "@\"themis_const_c/text#0\" = private unnamed_addr constant { ptr, i64 } { ptr @themis_str_0, i64 2 }\n"
+        "@themis_const_c_x2ftext_x230 = private unnamed_addr constant { ptr, i64 } { ptr @themis_str_0, i64 2 }\n"
     ));
     assert!(lowered.ir.contains(
-        "@\"themis_const_c/bytes#1\" = private unnamed_addr constant { ptr, i64 } { ptr @themis_str_1, i64 2 }\n"
+        "@themis_const_c_x2fbytes_x231 = private unnamed_addr constant { ptr, i64 } { ptr @themis_str_1, i64 2 }\n"
     ));
     assert!(lowered.ir.contains(
-        "  %t0 = load { ptr, i64 }, ptr @\"themis_const_c/text#0\", align 8\n  store { ptr, i64 } %t0, ptr %v0.slot, align 8\n"
+        "  %t0 = load { ptr, i64 }, ptr @themis_const_c_x2ftext_x230, align 8\n  store { ptr, i64 } %t0, ptr %v0.slot, align 8\n"
     ));
 }
 
@@ -3489,4 +3483,278 @@ fn test_module_meta_carries_overflow_and_depth_records() {
         Some(themis_tir::sha256_hex(record.as_bytes()).as_str())
     );
     assert!(lowered.ir.contains("llvm.sadd.with.overflow.i64"));
+}
+
+fn ir_at_tokens(ir: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = ir;
+    while let Some(idx) = rest.find('@') {
+        rest = &rest[idx + 1..];
+        if let Some(quoted) = rest.strip_prefix('"') {
+            let end = quoted.find('"').unwrap_or(quoted.len());
+            out.push(quoted[..end].to_string());
+            rest = &quoted[(end + 1).min(quoted.len())..];
+            continue;
+        }
+        let end = rest
+            .find(|c: char| {
+                !(c.is_ascii_alphanumeric()
+                    || c == '_'
+                    || c == '.'
+                    || c == '/'
+                    || c == '#'
+                    || c == '$'
+                    || c == '-')
+            })
+            .unwrap_or(rest.len());
+        out.push(rest[..end].to_string());
+        rest = &rest[end..];
+    }
+    out
+}
+
+fn is_plain_symbol(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    matches!(bytes.next(), Some(b) if b.is_ascii_alphabetic() || b == b'_')
+        && bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+#[test]
+fn escaping_rule_abi_3_3_examples() {
+    for (input, expected) in [
+        ("pkg.c1", "pkg_x2ec1"),
+        ("run_one", "run_x5fone"),
+        ("pkg.c1/fn#2", "pkg_x2ec1_x2ffn_x232"),
+        ("m.themis.fixture.hello", "m_x2ethemis_x2efixture_x2ehello"),
+    ] {
+        assert_eq!(
+            crate::metadata::escape_segment(input).unwrap(),
+            expected,
+            "esc({:?})",
+            input
+        );
+    }
+    let fn_value = |id: &str, symbol_id: &str, display_name: &str, visibility: &str| {
+        obj(vec![
+            ("id", s(id)),
+            ("symbol_id", s(symbol_id)),
+            ("display_name", s(display_name)),
+            ("visibility", s(visibility)),
+        ])
+    };
+    let export_fn_value = |export_name: &str, symbol_id: &str| {
+        obj(vec![
+            ("kind", s("fn")),
+            ("export_name", s(export_name)),
+            ("symbol_id", s(symbol_id)),
+        ])
+    };
+    let module = obj(vec![
+        ("module_id", s("pkg.c1")),
+        (
+            "export_table",
+            obj(vec![(
+                "exports",
+                arr(vec![
+                    export_fn_value("main", "s0"),
+                    export_fn_value("run_one", "s1"),
+                ]),
+            )]),
+        ),
+        (
+            "functions",
+            arr(vec![
+                fn_value("f0", "s0", "main", "public"),
+                fn_value("f1", "s1", "run_one", "public"),
+                fn_value("f2", "pkg.c1/fn#2", "priv", "private"),
+            ]),
+        ),
+    ]);
+    let symbols = crate::metadata::function_symbols(&module).unwrap();
+    assert_eq!(
+        symbols.get("f0").map(String::as_str),
+        Some("themis_pkg_x2ec1__main")
+    );
+    assert_eq!(
+        symbols.get("f1").map(String::as_str),
+        Some("themis_pkg_x2ec1__run_x5fone")
+    );
+    assert_eq!(
+        symbols.get("f2").map(String::as_str),
+        Some("themis_fn_pkg_x2ec1__pkg_x2ec1_x2ffn_x232")
+    );
+    assert_eq!(
+        crate::metadata::dispatch_slot_symbol("pkg.c1", "run").unwrap(),
+        "themis_slot_pkg_x2ec1__run"
+    );
+    assert_eq!(
+        crate::metadata::runtime_check_symbol("pkg.c1", 3).unwrap(),
+        "themis_rc_pkg_x2ec1__3"
+    );
+    assert_eq!(
+        crate::metadata::provenance_symbol("pkg.c1").unwrap(),
+        "themis_pv_pkg_x2ec1"
+    );
+    assert_eq!(
+        crate::metadata::module_meta_symbol("pkg.c1").unwrap(),
+        "themis_meta_pkg_x2ec1"
+    );
+    let main_module = obj(vec![
+        ("module_id", s("m.themis.fixture.hello")),
+        (
+            "export_table",
+            obj(vec![(
+                "exports",
+                arr(vec![export_fn_value("themis_main", "s0")]),
+            )]),
+        ),
+        (
+            "functions",
+            arr(vec![fn_value("f0", "s0", "themis_main", "public")]),
+        ),
+    ]);
+    let main_symbols = crate::metadata::function_symbols(&main_module).unwrap();
+    assert_eq!(
+        main_symbols.get("f0").map(String::as_str),
+        Some("themis_main")
+    );
+}
+
+#[test]
+fn empty_segment_rejected() {
+    assert_eq!(
+        crate::metadata::escape_segment("").unwrap_err().code,
+        "LLVM-E-ABI"
+    );
+    let empty_module = obj(vec![
+        ("module_id", s("")),
+        ("export_table", obj(vec![("exports", arr(vec![]))])),
+        (
+            "functions",
+            arr(vec![obj(vec![
+                ("id", s("f0")),
+                ("symbol_id", s("s0")),
+                ("display_name", s("f")),
+                ("visibility", s("private")),
+            ])]),
+        ),
+    ]);
+    assert_eq!(
+        crate::metadata::validate_abi_names(&empty_module)
+            .unwrap_err()
+            .code,
+        "LLVM-E-ABI"
+    );
+    assert_eq!(
+        crate::metadata::function_symbols(&empty_module)
+            .unwrap_err()
+            .code,
+        "LLVM-E-ABI"
+    );
+    let empty_symbol = obj(vec![
+        ("module_id", s("m")),
+        ("export_table", obj(vec![("exports", arr(vec![]))])),
+        (
+            "functions",
+            arr(vec![obj(vec![
+                ("id", s("f0")),
+                ("symbol_id", s("")),
+                ("display_name", s("f")),
+                ("visibility", s("private")),
+            ])]),
+        ),
+    ]);
+    assert_eq!(
+        crate::metadata::function_symbols(&empty_symbol)
+            .unwrap_err()
+            .code,
+        "LLVM-E-ABI"
+    );
+}
+
+#[test]
+fn pkg_c1_document_emits_only_plain_symbols() {
+    let doc = DocBuilder::new("pkg.c1")
+        .export(export_fn("main", "pkg.c1/fn#0", vec![], t_i64()))
+        .add_fn(
+            "f0",
+            "pkg.c1/fn#0",
+            "main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block("b0", vec![], vec![const_i64("v0", 0)], ret("v0"))],
+            vec![],
+        )
+        .add_fn(
+            "f1",
+            "pkg.c1/fn#2",
+            "priv",
+            "private",
+            vec![],
+            t_i64(),
+            vec![block("b0", vec![], vec![const_i64("v1", 1)], ret("v1"))],
+            vec![],
+        )
+        .build();
+    let lowered = lower_document(&doc).unwrap();
+    assert!(lowered.ir.contains("@themis_pkg_x2ec1__main"));
+    assert!(lowered
+        .ir
+        .contains("@themis_fn_pkg_x2ec1__pkg_x2ec1_x2ffn_x232"));
+    for token in ir_at_tokens(&lowered.ir) {
+        assert!(
+            !token.contains('.') && !token.contains('/') && !token.contains('#'),
+            "bad symbol token @{}",
+            token
+        );
+    }
+    let meta = parse_json(&lowered.module_meta);
+    let mut checked = 0usize;
+    let exports = meta
+        .get("export_table")
+        .and_then(|table| table.get("exports"))
+        .and_then(Value::as_array)
+        .unwrap();
+    for export in exports {
+        let native = export.get("native_symbol").and_then(Value::as_str).unwrap();
+        if !native.is_empty() {
+            assert!(is_plain_symbol(native), "bad native_symbol {:?}", native);
+            checked += 1;
+        }
+    }
+    for binding in meta
+        .get("symbol_bindings")
+        .and_then(Value::as_array)
+        .unwrap()
+    {
+        let native = binding
+            .get("native_symbol")
+            .and_then(Value::as_str)
+            .unwrap();
+        assert!(is_plain_symbol(native), "bad native_symbol {:?}", native);
+        checked += 1;
+    }
+    for slot in meta
+        .get("dispatch_slots")
+        .and_then(Value::as_array)
+        .unwrap()
+    {
+        for key in ["slot_symbol", "target_symbol"] {
+            let symbol = slot.get(key).and_then(Value::as_str).unwrap();
+            assert!(is_plain_symbol(symbol), "bad {} {:?}", key, symbol);
+            checked += 1;
+        }
+    }
+    let provenance = meta
+        .get("provenance_symbol")
+        .and_then(Value::as_str)
+        .unwrap();
+    assert!(
+        is_plain_symbol(provenance),
+        "bad provenance_symbol {:?}",
+        provenance
+    );
+    checked += 1;
+    assert!(checked >= 5);
 }
