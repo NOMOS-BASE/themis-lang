@@ -25,6 +25,31 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.64] - 2026-12-31
+
+Aligned THEMIS-LANG-LDS-001 §1, §19.1 and §20 AC-12 to revision 1 of decision record `docs/decisions/DR-LDS-O15.md` (harness `0.0.3`, RFC 8785 `report_content_hash` `1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9`, candidate proxy arm `cold_start_arm` 8 of 8 rows on the recorded seed-1 baseline, AC-12 outcome `pass`) and aligned the public pages to the release set (the release set moves to 0.0.64, PATCH, compatible; the decision register still counts 79 rows, 79 DECIDED and 0 OPEN).
+
+### Changed
+
+- `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001, version 0.0.64): §19.1 row O-15 and §20 AC-12 record the revision-1 baseline of [DR-LDS-O15](docs/decisions/DR-LDS-O15.md): the seed-1 run `report-seed-1-arm-both` of harness `0.0.3` (`harness_sha256` `37b6dc6f841030cb712671849462f70bff8a5143de7ba8f3d5fe28bc2a53d718`) at `report_content_hash` `1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9`; the candidate proxy arm `cold_start_arm` meets 8 of 8 threshold rows on the seed-1 baseline (seeds 2 and 3 also 8 of 8) and the recorded AC-12 outcome is `pass`, with the GATE-06 gate verdict recorded by the gate process in the build plan; every threshold row, operator, the corpus `v1`, the seeds and the metric set are unchanged; §1 cross-reference unchanged; revision history row added.
+- `docs/feature-roadmap.md`: the agent benchmark row records the revision-1 baseline (candidate proxy arm 8 of 8 rows, AC-12 outcome `pass`, GATE-06 not passed) and the page is aligned to release set 0.0.64.
+- `spec/documentation-index.md` (THEMIS-INDEX-001, version 0.0.64): §10 changes and §11 revision-history row added; version header, release-set line and §1 inventory versions aligned to 0.0.64.
+- Release set 0.0.64: the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.64.
+- `README.md`, `docs/landing.md` and `docs/technical-roadmap.md`: aligned to release set 0.0.64.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.64 |
+| Date | 2026-12-31 |
+| Change class | PATCH (compatible, specification text aligned to a decision-record revision) |
+| Approval | maintainer |
+
+- Incompatible changes: none. No language rule, MUST rule, decision value, decision status, threshold row, operator, seed, corpus manifest, metric definition, TIR field, bytecode field or ABI field is removed or changed; the specification text now records the revision-1 baseline and AC-12 outcome of DR-LDS-O15.
+- Affected specification documents: `spec/language/themis-language-design-spec.md` (THEMIS-LANG-LDS-001), `spec/documentation-index.md` (THEMIS-INDEX-001), and the `Version` header lines of THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.64.
+- Removed or deprecated elements: none.
+
 ## [0.0.55] - 2026-12-31
 
 Published the runtime evolution and supervisor companion artifact THEMIS-REVEVO-001 (version 0.0.1) under `spec/runtime/` for WP-19 and Stage F: reloadable units and generations, reachability registry with the unload prohibition, state migration contract, external supervisor contract with the rollback limitation, the D-13 fixtures `LOAD-01` to `LOAD-05` plus `MIG-01` and `SUP-01`, runtime evidence and a JSON Schema with example records (the specification set moves to 0.0.55, PATCH, compatible).

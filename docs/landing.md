@@ -1,6 +1,6 @@
 # Themis Lang
 
-**Release set:** 0.0.63
+**Release set:** 0.0.64
 **Updated:** 31 December 2026
 
 Themis Lang is an agent-native programming language and software assurance system. AI agents write source in Agent-Native Source (ANS); a compiler lowers it to versioned canonical TIR (Themis Intermediate Representation); an independent verifier establishes bounded assurance claims; and an independent policy engine controls promotion.
@@ -9,7 +9,7 @@ Themis Lang is a specification-first project. This repository holds the normativ
 
 ## What you can read today
 
-The release set at version 0.0.63 contains six normative documents:
+The release set at version 0.0.64 contains six normative documents:
 
 - [Language Design Specification](../spec/language/themis-language-design-spec.md) (THEMIS-LANG-LDS-001) — source syntax, types, memory, effects and concurrency.
 - [Architecture Specification](../spec/architecture/themis-architecture-spec.md) (THEMIS-ARCH-LANG-001) — components, compiler, TIR, execution and agent interface.
@@ -44,7 +44,7 @@ Each statement below names the document that owns it. Where the specification an
 ## Status and scope
 
 - **Phase:** Stage A, Stage B and Stage C complete at gates GATE-03, GATE-04 and GATE-05 — the Stage A front end (WP-02 to WP-06), the Stage B checks (WP-07, WP-08, WP-09 and WP-10) and the Stage C work packages (WP-11, WP-12, WP-13 and WP-20) are complete with tracked evidence, and the gate records in the [build plan](plan/build-plan.md) record GATE-03 as `Passed` at revision `9e90d495532c7cba83bec16cb3bb5704cc46d6e7` (30 December 2026), GATE-04 as `Passed` at revision `3755fdc7c3445e61cb8deaa93683ff11f742d76b` (31 December 2026) and GATE-05 as `Passed` at revision `6631d406d85d20bd5cc29c9f57ad8aaa8c09caad` (31 December 2026). The Stage B evidence covers grammar v1.1, TIR 0.0.7, type checker ownership/borrowing/region/scope/effects/capability/error-model checks, the independent verifier with release record and fuzz report, and the ownership, effects and errors suites plus the re-baselined grammar, type, TIR and diagnostics suites. The Stage C evidence covers the native ARM64 LLVM path (`spec/abi/` 0.0.2, native suite 98 of 98 cases with 25 ABI suite cases), the validated bytecode VM and reference TIR evaluator (`spec/bytecode/` 0.0.1, 35 of 35 WP-12 cases), the preservation mechanism and three per-profile TCB manifests for `tir-opt` (`spec/preservation/` 0.0.2, preservation suite 21 of 21 cases, 49-fixture corpus and 2000-case fuzz both defect count 0) and the package tool (`spec/packaging/` 0.0.1, packages suite 41 of 41 cases). GATE-01 (Readiness) is recorded as `Passed` at revision `2e9b86f9537de0f11448b7bceba87a5a269545c1` (31 December 2026) after Definition of Ready item 4 was re-based on the tracked layout of record and the `repository-layout` rule of `scripts/check-docs.py` was added; GATE-02 (Stage 0) is recorded as `Not passed` with its reason, and no stage gate after GATE-05 has passed. The [technical roadmap](technical-roadmap.md) records the work package and gate status.
-- **Release set:** version 0.0.63. All six normative documents share this version; the release history is in [CHANGELOG.md](../CHANGELOG.md).
+- **Release set:** version 0.0.64. All six normative documents share this version; the release history is in [CHANGELOG.md](../CHANGELOG.md).
 - **Decision register:** 79 DECIDED rows and 0 OPEN rows at this release, counted from [Documentation Index §3](../spec/documentation-index.md); the last open row O-15 is closed by record [DR-LDS-O15](decisions/DR-LDS-O15.md). The count and its method are recorded in the [technical roadmap](technical-roadmap.md).
 - **Capability status:** a capability marked Specified (V1) in the [feature roadmap](feature-roadmap.md) has normative text and, where an open decision governed it, a decision record. It is not running software.
 - **Schedule:** the work is completion-driven. A stage completes when its gate passes with its evidence attached; the project publishes no calendar dates.
