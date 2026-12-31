@@ -1,0 +1,25 @@
+{
+  "capability_requirements": [],
+  "content_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "395d9fc43317e68f3e359865a97dd9c4101d66d1aae524282e99266f4c6a8b6b",
+    "hash_algorithm": "sha-256"
+  },
+  "dependencies": [],
+  "license": "Apache-2.0",
+  "name": "lib_c",
+  "policy_metadata": null,
+  "provenance": null,
+  "record_kind": "package_manifest",
+  "schema_version": "1.0",
+  "source_revision": "rev-lib-c-1-4-0",
+  "targets": [
+    {
+      "abi_profile_version": "0.0.1",
+      "cpu": "generic",
+      "features": [],
+      "triple": "arm64-apple-macosx14.0.0"
+    }
+  ],
+  "version": "1.4.0"
+}

@@ -1,0 +1,58 @@
+# Packages conformance feature map
+
+## Requirement to case
+
+| Requirement (THEMIS-PKG-001 / WP-20) | Case(s) |
+|---|---|
+| Resolve twice over the same manifest graph produces byte-identical lock bytes (PKG-LOCK-01, PKG-MVS-01) | `pkg_resolve_release_exit0`, `pkg_resolve_twice_byte_identical`, `pkg_lock_canonical_bytes` |
+| Resolver identity, version, policy `mvs` and fixed tie-break recorded in the lock | `pkg_lock_resolver_echo` |
+| Lock root binds manifest body hash and `source_revision` | `pkg_lock_root_binding` |
+| Exact pins with digest-record content hashes, sorted ascending by name | `pkg_lock_pins_shape_sorted` |
+| MVS max lower bound pick (not newest available) | `pkg_mvs_max_lower_bound_pick` |
+| MVS smallest available at or above the lower bound | `pkg_mvs_smallest_available` |
+| Exact requirement selection | `pkg_mvs_exact_requirement` |
+| Distinct exact requirements conflict (`PKG-ERR-MVS-CONFLICT`) | `pkg_mvs_exact_conflict` |
+| `^0.2.0` upper bound rejects `0.3.0` and selects `0.2.5`; conflict when only `0.3.0` is offered | `pkg_mvs_caret_zero_major`, `pkg_mvs_caret_zero_major_conflict` |
+| Ambiguous source: same name and version with different content hash (`PKG-ERR-AMBIGUOUS-SOURCE`) | `pkg_mvs_ambiguous_source` |
+| Valid release lock verification | `pkg_verify_lock_release_ok` |
+| Hash mismatch on content mutation, store entry mutation, local_path drift (`PKG-ERR-HASH-MISMATCH`) | `pkg_verify_lock_content_hash_mismatch`, `pkg_verify_lock_store_entry_mismatch`, `pkg_resolve_local_path_hash_mismatch` |
+| Release profile rejects `local_path` dependency (`PKG-ERR-MUTABLE-DEP`) | `pkg_release_mutable_dep_fail` |
+| Development profile resolves a `local_path` pin | `pkg_development_local_path_resolve` |
+| Release build rejects a development lock (`PKG-ERR-UNPINNED-DEP`) | `pkg_release_lock_development_profile_fail` |
+| Release build rejects a dependency absent from pins (`PKG-ERR-UNPINNED-DEP`) | `pkg_release_unpinned_dep_fail` |
+| Changed manifest without lock regeneration (`PKG-ERR-LOCK-STALE`) | `pkg_lock_stale_fail` |
+| Yank: new exact resolution fails (`PKG-ERR-YANKED-EXACT`) | `pkg_yanked_exact_new_resolve_fail` |
+| Yank: existing lock pin warns `PKG-WARN-YANKED-PIN` and resolves (exit 0) | `pkg_yanked_pin_verify_lock_warning`, `pkg_yanked_pin_resolve_existing_warning` |
+| Yank: caret resolution skips yanked version and picks the next available | `pkg_yanked_caret_hides_version` |
+| Store entry path convention, canonical manifest, content copy | `pkg_store_entry_layout` |
+| Store write-once: identical re-add no-op, differing payload rejected (`PKG-ERR-STORE-IMMUTABLE`) | `pkg_store_add_idempotent`, `pkg_store_overwrite_rejected` |
+| Build provenance fields: builder, recipe, pinned toolchain clang 21.0.0, seed compiler, host, target, inputs/outputs, epoch, attestation null | `pkg_provenance_fields_required` |
+| Provenance bindings to manifest, lock, input artifacts and output content hash | `pkg_provenance_bindings` |
+| Provenance deterministic across identical runs | `pkg_provenance_deterministic` |
+| Digest record shape `{canonicalization_version, hash_algorithm, digest}`; bare digest rejected | `pkg_provenance_digest_record_shape`, `pkg_bare_digest_manifest_rejected`, `pkg_bare_digest_lock_rejected` |
+| Reproducibility: two builds equal content hash, report `identical` | `pkg_repro_identical_equal_hash` |
+| Reproducibility report fields and fixed `source_date_epoch` | `pkg_repro_report_fields`, `pkg_repro_deterministic` |
+| Seed evidence records and seed package hashes from `example-evidence/` and `example-package/` | `pkg_example_evidence_repro_report`, `pkg_example_package_lock_canonical`, `pkg_example_package_content_hash` |
+
+## Fixture map
+
+| Fixture directory | Package | Versions and role |
+|---|---|---|
+| `fixtures/packages/lib_c_100` | `lib_c` | 1.0.0, base library candidate |
+| `fixtures/packages/lib_c_110` | `lib_c` | 1.1.0, smallest-available upper candidate |
+| `fixtures/packages/lib_c_120` | `lib_c` | 1.2.0, base release pin and yanked version |
+| `fixtures/packages/lib_c_140` | `lib_c` | 1.4.0, newer available candidate |
+| `fixtures/packages/lib_c_025` | `lib_c` | 0.2.5, zero-major caret candidate |
+| `fixtures/packages/lib_c_030` | `lib_c` | 0.3.0, zero-major caret exclusion candidate |
+| `fixtures/packages/lib_c_100_alt` | `lib_c` | 1.0.0 with different content hash, ambiguous source probe |
+| `fixtures/packages/pkg_x_100` | `pkg_x` | requires `lib_c ^1.0.0` from the 1.0.0 store entry |
+| `fixtures/packages/pkg_y_100` | `pkg_y` | requires `lib_c ^1.2.0` from the 1.2.0 store entry |
+| `fixtures/packages/pkg_z_100` | `pkg_z` | requires `lib_c ^1.0.0` from the 1.4.0 store entry |
+| `fixtures/packages/pkg_w1_100` | `pkg_w1` | requires `lib_c ^1.0.0` from the 1.0.0 entry |
+| `fixtures/packages/pkg_w2_100` | `pkg_w2` | requires `lib_c ^1.0.0` from the 1.1.0 entry |
+| `fixtures/packages/pkg_e1_100` | `pkg_e1` | requires `lib_c =1.0.0` |
+| `fixtures/packages/pkg_e2_100` | `pkg_e2` | requires `lib_c =1.1.0` |
+| `fixtures/packages/pkg_amb_100` | `pkg_amb` | requires `lib_c =1.0.0` from the alternate content |
+| `fixtures/packages/pkg_0x_100` | `pkg_0x` | requires `lib_c ^0.2.0` from the 0.3.0 entry |
+| `fixtures/packages/pkg_0x2_100` | `pkg_0x2` | requires `lib_c ^0.2.0` from the 0.2.5 entry |
+| `fixtures/root/src/main.ans` | `cert_root` | root content template for generated scenario manifests |

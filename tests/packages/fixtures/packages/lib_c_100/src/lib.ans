@@ -1,0 +1,3 @@
+fn lib() -> i64 {
+    return 100
+}

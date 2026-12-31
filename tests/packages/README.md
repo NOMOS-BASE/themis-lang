@@ -1,0 +1,78 @@
+# Package manifest, resolver, store and provenance conformance suite (WP-20)
+
+Tracked conformance suite for the package tool `themis-pkg` and the record
+formats of `spec/packaging/themis-package-manifest.md` (THEMIS-PKG-001).
+
+The suite drives the released `themis-pkg` binary over tracked package
+fixtures, checks lock determinism, MVS selection, hard errors, yank handling,
+store immutability, build provenance and reproducibility, and cross-checks the
+seed records under `spec/packaging/example-package/` and
+`spec/packaging/example-evidence/`. It never modifies compiler sources, specs
+or recorded evidence.
+
+## Layout
+
+```
+tests/packages/run_packages_suite.py          runner (python3 stdlib)
+tests/packages/fixtures/packages/<name>/      package fixtures with manifests
+tests/packages/fixtures/root/src/main.ans     root package content template
+tests/packages/RESULTS.md                     recorded run results
+tests/packages/FEATURE-MAP.md                 requirement to case map
+```
+
+The fixture packages cover library versions `lib_c` 1.0.0, 1.1.0, 1.2.0,
+1.4.0, 0.2.5, 0.3.0 plus an alternate content for 1.0.0, and intermediate
+packages (`pkg_x`, `pkg_y`, `pkg_z`, `pkg_w1`, `pkg_w2`, `pkg_e1`, `pkg_e2`,
+`pkg_amb`, `pkg_0x`, `pkg_0x2`) whose dependency entries reference store
+locators. The runner populates a temporary content-addressed store from these
+fixtures and generates root manifests per scenario from the root content
+template; manifest body hashes and package content hashes are recomputed in
+Python independently of the tool.
+
+## Runner
+
+```text
+export PATH="$HOME/.cargo/bin:$PATH"
+python3 tests/packages/run_packages_suite.py
+```
+
+The runner builds `themis-pkg` with `cargo build --release -p themis-pkg` and
+works from any working directory. Temporary stores and workspaces live in a
+scratch directory removed at exit.
+
+Checks:
+
+- Release resolution over a multi-package graph: exit 0, two runs produce
+  byte-identical canonical lock bytes, resolver identity/version/policy and
+  tie-break are recorded, pins are exact and sorted, and root/manifest hashes
+  bind.
+- MVS scenarios: max lower bound wins over newer available versions; smallest
+  available at or above the bound is selected; exact requirements pin; distinct
+  exact requirements conflict; `^0.2.0` rejects `0.3.0`; ambiguous same
+  name/version with different content hash fails.
+- Hard errors: content mutation and store-entry mutation fail `verify-lock`
+  with `PKG-ERR-HASH-MISMATCH`; local_path drift fails resolve; release profile
+  rejects mutable dependencies (`PKG-ERR-MUTABLE-DEP`), a development lock
+  (`PKG-ERR-UNPINNED-DEP`), a missing pin (`PKG-ERR-UNPINNED-DEP`) and a stale
+  lock (`PKG-ERR-LOCK-STALE`); development profile resolves a local_path pin.
+- Yank handling: exact requirement on a yanked version fails for a new
+  resolution (`PKG-ERR-YANKED-EXACT`); an existing lock pin warns
+  `PKG-WARN-YANKED-PIN` and still resolves; resolve with an existing lock keeps
+  the pin with `yank_status: yanked`; a caret requirement skips the yanked
+  version for the next available one.
+- Store: entry path `<algorithm>/<first-two>/<digest>`, canonical
+  `manifest.json`, `content/` copy, identical re-add is a no-op, overwrite
+  attempt is rejected (`PKG-ERR-STORE-IMMUTABLE`).
+- Provenance: closed record with builder, recipe, pinned toolchain
+  (`llvm_pin` 21.0.0, `clang-2100.5.3.3`, seed compiler with minimum), host,
+  target, input/output bindings, fixed `source_date_epoch`, null `recorded_at`,
+  reproducible true, null attestation, byte-identical across runs; every hash
+  is the three-member digest record and a bare digest is rejected in manifests
+  and locks.
+- Reproducibility: `repro` returns `identical` with equal content hashes on
+  both builds, report fields bind manifest and lock hashes, fixed
+  `source_date_epoch`, deterministic report bytes; seed evidence records from
+  `spec/packaging/example-evidence/` and `example-package/` are cross-checked,
+  including the recomputed seed content hash.
+
+See `RESULTS.md` for the recorded run and `FEATURE-MAP.md` for the mapping.

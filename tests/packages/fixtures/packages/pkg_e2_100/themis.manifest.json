@@ -1,0 +1,34 @@
+{
+  "capability_requirements": [],
+  "content_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "6995f126b7b6a95fe252fde88d7550655bc1a4a699b7281bdff91848c26398a0",
+    "hash_algorithm": "sha-256"
+  },
+  "dependencies": [
+    {
+      "name": "lib_c",
+      "requirement": "=1.1.0",
+      "source": {
+        "kind": "store",
+        "locator": "sha-256:3bf896fb1bb9a9906b815f3fa8a4e0c2a252acc020e27211025d3e58183c0fe3"
+      }
+    }
+  ],
+  "license": "Apache-2.0",
+  "name": "pkg_e2",
+  "policy_metadata": null,
+  "provenance": null,
+  "record_kind": "package_manifest",
+  "schema_version": "1.0",
+  "source_revision": "rev-pkg-e2-1-0-0",
+  "targets": [
+    {
+      "abi_profile_version": "0.0.1",
+      "cpu": "generic",
+      "features": [],
+      "triple": "arm64-apple-macosx14.0.0"
+    }
+  ],
+  "version": "1.0.0"
+}
