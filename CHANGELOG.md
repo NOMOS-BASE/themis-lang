@@ -25,6 +25,31 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.65] - 2026-12-31
+
+Republished the agent benchmark companion artifact THEMIS-BENCH-001 at version 0.0.3 under `spec/benchmark/` so that the artifact side is canonical RFC 8785 (report template fixture and check tool) and the recorded template digest matches an RFC 8785 recompute (the release set moves to 0.0.65, PATCH, compatible; the decision register still counts 79 rows, 79 DECIDED and 0 OPEN).
+
+### Changed
+
+- `spec/benchmark/themis-benchmark.md` (THEMIS-BENCH-001, version 0.0.3, record schema version 1.0 unchanged): the JSON example of §9.7 and the fixture `spec/benchmark/fixtures/report.template.fixed.json` are canonical RFC 8785 (integral numbers written without a fractional part; `report_content_hash.digest` `49b4a38ef9ffaf18976f21457f0d9205af0996dcf55f4f9957373d8341916877`); §7.3 states the serializer, the pinned digest and the rejected superseded digest; `BR-VR-16` states the live parse of the threshold table from `docs/decisions/DR-LDS-O15.md`; §10 decision 15 and the revision history row added.
+- `spec/benchmark/check-benchmark.py`: `jcs()` and `report_content_hash()` serialize numbers under ECMAScript `Number::toString` (UTF-16 key order, string escaping of RFC 8785); the BR-VR-16 fixed threshold table is parsed live from `docs/decisions/DR-LDS-O15.md`; canonicalization probes cover the RFC 8785 number vectors (including `1e-7`), the pinned template digest and the superseded Python `json.dumps` digest `08e74c13597795341171dd83ecfa9773e1113ada311f47965dfc8938056cba4d` as a negative vector; 122 checks pass.
+- `spec/documentation-index.md` (THEMIS-INDEX-001, version 0.0.65): §1.1 and §1.2 updated for THEMIS-BENCH-001 v0.0.3; §10 changes and §11 revision-history row added; version header, release-set line and §1 inventory versions aligned to 0.0.65.
+- Release set 0.0.65: the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.65.
+- `README.md`, `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md`: aligned to release set 0.0.65 and record THEMIS-BENCH-001 at version 0.0.3.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.65 |
+| Date | 2026-12-31 |
+| Change class | PATCH (compatible fix of the benchmark artifact serialization and check tool) |
+| Approval | maintainer |
+
+- Incompatible changes: none. No record kind, record member, record schema version, threshold row, operator, seed, corpus manifest, seed manifest, metric definition or decision row is removed or changed; the report template fixture keeps the same record content with canonical RFC 8785 numbers.
+- Affected specification documents: `spec/benchmark/themis-benchmark.md` (THEMIS-BENCH-001, version 0.0.3), `spec/benchmark/fixtures/report.template.fixed.json`, `spec/benchmark/check-benchmark.py`, `spec/documentation-index.md` (THEMIS-INDEX-001), and the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.65.
+- Removed or deprecated elements: none.
+
 ## [0.0.64] - 2026-12-31
 
 Aligned THEMIS-LANG-LDS-001 §1, §19.1 and §20 AC-12 to revision 1 of decision record `docs/decisions/DR-LDS-O15.md` (harness `0.0.3`, RFC 8785 `report_content_hash` `1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9`, candidate proxy arm `cold_start_arm` 8 of 8 rows on the recorded seed-1 baseline, AC-12 outcome `pass`) and aligned the public pages to the release set (the release set moves to 0.0.64, PATCH, compatible; the decision register still counts 79 rows, 79 DECIDED and 0 OPEN).

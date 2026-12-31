@@ -41,20 +41,20 @@
         "metric": "first_pass_verification_success",
         "operator": "ge",
         "threshold": 0.75,
-        "value": 0.0,
+        "value": 0,
         "outcome": "fail"
       },
       {
         "metric": "generation_tokens",
         "operator": "le",
-        "threshold": 60.0,
-        "value": 128.0,
+        "threshold": 60,
+        "value": 128,
         "outcome": "fail"
       },
       {
         "metric": "context_size",
         "operator": "le",
-        "threshold": 800.0,
+        "threshold": 800,
         "value": 111.75,
         "outcome": "pass"
       },
@@ -68,21 +68,21 @@
       {
         "metric": "regression_rate",
         "operator": "le",
-        "threshold": 0.0,
+        "threshold": 0,
         "value": 0.222222,
         "outcome": "fail"
       },
       {
         "metric": "build_time",
         "operator": "le",
-        "threshold": 5.0,
+        "threshold": 5,
         "value": 10.5,
         "outcome": "fail"
       },
       {
         "metric": "verification_cost",
         "operator": "le",
-        "threshold": 5.0,
+        "threshold": 5,
         "value": 22.75,
         "outcome": "fail"
       }
@@ -102,7 +102,7 @@
           "aggregate": {
             "numerator": 4,
             "denominator": 4,
-            "value": 1.0
+            "value": 1
           }
         },
         "first_pass_verification_success": {
@@ -147,7 +147,7 @@
           "aggregate": {
             "numerator": 0,
             "denominator": 9,
-            "value": 0.0
+            "value": 0
           }
         },
         "build_time": {
@@ -193,7 +193,7 @@
           "regression_rate": {
             "numerator": 0,
             "denominator": 2,
-            "value": 0.0
+            "value": 0
           },
           "measured": {
             "build_time_ms": 0,
@@ -221,7 +221,7 @@
           "regression_rate": {
             "numerator": 0,
             "denominator": 2,
-            "value": 0.0
+            "value": 0
           },
           "measured": {
             "build_time_ms": 14,
@@ -247,7 +247,7 @@
           "regression_rate": {
             "numerator": 0,
             "denominator": 1,
-            "value": 0.0
+            "value": 0
           },
           "measured": {
             "build_time_ms": 11,
@@ -273,7 +273,7 @@
           "regression_rate": {
             "numerator": 0,
             "denominator": 4,
-            "value": 0.0
+            "value": 0
           },
           "measured": {
             "build_time_ms": 9,
@@ -306,7 +306,7 @@
           "aggregate": {
             "numerator": 0,
             "denominator": 4,
-            "value": 0.0
+            "value": 0
           }
         },
         "generation_tokens": {
@@ -315,7 +315,7 @@
           "aggregate": {
             "numerator": 512,
             "denominator": 4,
-            "value": 128.0
+            "value": 128
           }
         },
         "context_size": {
@@ -444,7 +444,7 @@
           "regression_rate": {
             "numerator": 0,
             "denominator": 1,
-            "value": 0.0
+            "value": 0
           },
           "measured": {
             "build_time_ms": 13,
@@ -472,7 +472,7 @@
           "regression_rate": {
             "numerator": 0,
             "denominator": 4,
-            "value": 0.0
+            "value": 0
           },
           "measured": {
             "build_time_ms": 10,
@@ -504,6 +504,6 @@
   "report_content_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
     "hash_algorithm": "sha-256",
-    "digest": "08e74c13597795341171dd83ecfa9773e1113ada311f47965dfc8938056cba4d"
+    "digest": "49b4a38ef9ffaf18976f21457f0d9205af0996dcf55f4f9957373d8341916877"
   }
 }

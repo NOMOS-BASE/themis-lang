@@ -13,6 +13,15 @@ semantic checks (task hashes, corpus and seed hashes, metric aggregates, report
 content hash, summary derivation, measured separation) and run the negative
 probes (one per MUST rule of BR-VR-01 to BR-VR-20). The --self-test mode prints
 every probe result.
+
+Canonical serialization is RFC 8785 (JCS): UTF-16 code-unit key order, ECMAScript
+`Number::toString` number serialization (an integral number carries no fraction,
+negative zero serializes as `0`, exponent form only outside the RFC 8785 range),
+and the RFC 8785 string escaping. The Monte Carlo / JCS serializer of this tool is
+checked against the published RFC 8785 test vectors and against the pinned digest of
+the report template fixture. The fixed threshold table of BR-VR-16 is parsed live
+from docs/decisions/DR-LDS-O15.md so that a decision-record edit cannot leave the
+checker stale.
 """
 
 from __future__ import annotations
@@ -26,9 +35,11 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 SCHEMA_PATH = os.path.join(HERE, "themis-benchmark.schema.json")
 MD_PATH = os.path.join(HERE, "themis-benchmark.md")
 FIXTURE_DIR = os.path.join(HERE, "fixtures")
+DR_PATH = os.path.join(REPO_ROOT, "docs", "decisions", "DR-LDS-O15.md")
 
 FIXTURES = (
     "task-contest-0001.json",
@@ -55,19 +66,60 @@ METRICS = (
     "verification_cost",
 )
 MEASURED_METRICS = ("build_time", "verification_cost")
-# Fixed threshold table of DR-LDS-O15 ("Thresholds table (fixed)"): metric,
-# operator, threshold. The artifact publishes the table; a change needs a new
-# decision record and a revision of this artifact.
-THRESHOLD_TABLE = (
-    ("first_pass_parse_rate", "ge", 0.875),
-    ("first_pass_verification_success", "ge", 0.75),
-    ("generation_tokens", "le", 60.0),
-    ("context_size", "le", 800.0),
-    ("repair_iterations", "le", 0.25),
-    ("regression_rate", "le", 0.0),
-    ("build_time", "le", 5.0),
-    ("verification_cost", "le", 5.0),
+
+# Pinned RFC 8785 digest of the report template fixture body with the
+# report_content_hash exclusions of BR-VR-17 stripped. It is the oracle of the
+# serializer of this tool: it was computed with an implementation outside this
+# file and it changes only when the report template fixture changes.
+TEMPLATE_REPORT_DIGEST = "49b4a38ef9ffaf18976f21457f0d9205af0996dcf55f4f9957373d8341916877"
+
+# The superseded Python json.dumps digest of the same template body. It is kept
+# only as a negative vector: the fixture must never record it again.
+SUPERSEDED_TEMPLATE_DIGEST = "08e74c13597795341171dd83ecfa9773e1113ada311f47965dfc8938056cba4d"
+
+# RFC 8785 number serialization vectors (ECMAScript Number::toString).
+ES6_NUMBER_VECTORS = (
+    (0.0, "0"),
+    (-0.0, "0"),
+    (1.0, "1"),
+    (128.0, "128"),
+    (1e-7, "1e-7"),
+    (1e-6, "0.000001"),
+    (1e20, "100000000000000000000"),
+    (1e21, "1e+21"),
+    (1e-27, "1e-27"),
+    (-2.5, "-2.5"),
+    (333333333.33333329, "333333333.3333333"),
+    (0.5, "0.5"),
 )
+
+
+def load_threshold_table():
+    """Parse the fixed threshold table live from DR-LDS-O15.
+
+    Returns the eight (metric, operator, threshold) rows of the
+    "### Thresholds table" section of docs/decisions/DR-LDS-O15.md. A decision
+    record edit is read here, so the checker cannot hold a stale threshold table.
+    """
+    with open(DR_PATH, "r", encoding="utf-8") as fh:
+        lines = fh.read().splitlines()
+    rows = []
+    in_section = False
+    for line in lines:
+        if line.startswith("## ") or line.startswith("### "):
+            in_section = line.strip().startswith("### Thresholds table")
+            continue
+        if not in_section:
+            continue
+        match = re.match(
+            r"^\|\s*`([a-z_]+)`\s*\|\s*`(ge|le|lt|gt|eq)`\s*\|\s*([0-9.]+)\s*\|",
+            line,
+        )
+        if match:
+            rows.append((match.group(1), match.group(2), float(match.group(3))))
+    return tuple(rows)
+
+
 DERIVATION_SAMPLES = (
     (101, 0, 1810039634),
     (101, 1, 1810039635),
@@ -81,8 +133,95 @@ def load_json(path):
         return json.load(fh)
 
 
+_ESCAPES = {
+    '"': '\\"',
+    "\\": "\\\\",
+    "\b": "\\b",
+    "\f": "\\f",
+    "\n": "\\n",
+    "\r": "\\r",
+    "\t": "\\t",
+}
+
+
+def es6_number(value):
+    """RFC 8785 number serialization: ECMAScript Number::toString."""
+    if isinstance(value, bool):
+        raise TypeError("bool is not a number")
+    if isinstance(value, int):
+        return str(value)
+    x = float(value)
+    if x != x or x in (float("inf"), float("-inf")):
+        raise ValueError("non-finite number has no canonical form")
+    if x == 0:
+        return "0"
+    sign = "-" if x < 0 else ""
+    x = abs(x)
+    text = repr(x)
+    if "e" in text or "E" in text:
+        mantissa, exponent = text.lower().split("e")
+        exp = int(exponent)
+    else:
+        mantissa, exp = text, 0
+    if "." in mantissa:
+        int_part, frac_part = mantissa.split(".")
+    else:
+        int_part, frac_part = mantissa, ""
+    raw = int_part + frac_part
+    leading = len(raw) - len(raw.lstrip("0"))
+    digits = raw[leading:].rstrip("0") or "0"
+    k = len(digits)
+    n = len(int_part) - leading + exp
+    if k <= n <= 21:
+        out = digits + "0" * (n - k)
+    elif 0 < n <= 21:
+        out = digits[:n] + "." + digits[n:]
+    elif -6 < n <= 0:
+        out = "0." + "0" * (-n) + digits
+    else:
+        exponent_text = ("+" if n - 1 >= 0 else "-") + str(abs(n - 1))
+        if k == 1:
+            out = digits + "e" + exponent_text
+        else:
+            out = digits[0] + "." + digits[1:] + "e" + exponent_text
+    return sign + out
+
+
+def es6_string(value):
+    out = ['"']
+    for ch in value:
+        if ch in _ESCAPES:
+            out.append(_ESCAPES[ch])
+        elif ord(ch) < 0x20:
+            out.append("\\u%04x" % ord(ch))
+        else:
+            out.append(ch)
+    out.append('"')
+    return "".join(out)
+
+
+def rfc8785(value):
+    """RFC 8785 (JCS) serializer: UTF-16 key order and ECMAScript numbers."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return es6_number(value)
+    if isinstance(value, str):
+        return es6_string(value)
+    if isinstance(value, list):
+        return "[" + ",".join(rfc8785(item) for item in value) + "]"
+    if isinstance(value, dict):
+        items = sorted(value.items(), key=lambda item: item[0].encode("utf-16-be"))
+        return "{" + ",".join(
+            es6_string(key) + ":" + rfc8785(item) for key, item in items
+        ) + "}"
+    raise TypeError("unsupported JSON value: %r" % (type(value),))
+
+
 def jcs(obj):
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    return rfc8785(obj).encode("utf-8")
 
 
 def sha_hex(data):
@@ -302,9 +441,14 @@ def semantic_checks(fixtures):
     if sorted(r["metric"] for r in rows) != sorted(METRICS):
         failures.append("BR-VR-16 thresholds rows do not cover the eight metric names")
     candidate = next((a for a in report["arms"] if a["arm_id"] == CANDIDATE_ARM), None)
+    threshold_table = load_threshold_table()
+    if len(threshold_table) != 8:
+        failures.append(
+            f"BR-VR-16 DR-LDS-O15 threshold table yields {len(threshold_table)} rows, expected 8"
+        )
     by_metric = {r["metric"]: r for r in rows}
     all_pass = True
-    for metric, operator, threshold in THRESHOLD_TABLE:
+    for metric, operator, threshold in threshold_table:
         row = by_metric.get(metric)
         if row is None:
             failures.append(f"BR-VR-16 thresholds table is missing {metric}")
@@ -530,6 +674,76 @@ def negative_probes(validator, fixtures):
     return schema_probes, semantic_probes, semantic_mutation
 
 
+def canonicalization_probes(fixtures):
+    """BR-VR-17 serializer vectors, the template digest pin and superseded digest."""
+    report = fixtures["report.template.fixed.json"]
+    results = []
+    for value, expected in ES6_NUMBER_VECTORS:
+        results.append(
+            (
+                "BR-VR-17 ES6 number %r serializes as %s" % (value, expected),
+                es6_number(value) == expected,
+            )
+        )
+    results.append(
+        (
+            "BR-VR-17 JCS sorts keys and serializes ES6 numbers",
+            rfc8785({"b": 1.0, "a": [0.0, 1.0, 1e-7]}) == '{"a":[0,1,1e-7],"b":1}',
+        )
+    )
+    results.append(
+        (
+            "BR-VR-17 exponent number 1e-7 keeps the RFC 8785 form in the canonical bytes",
+            jcs({"x": 1e-7}) == b'{"x":1e-7}',
+        )
+    )
+    results.append(
+        (
+            "BR-VR-17 exponent number 1e-7 does not take the Python json.dumps form 1e-07",
+            jcs({"x": 1e-7}) != json.dumps({"x": 1e-7}, separators=(",", ":")).encode("utf-8"),
+        )
+    )
+    digest = sha_hex(jcs(report_hash_body(report)))
+    results.append(
+        (
+            "BR-VR-17 template digest equals the pinned independent RFC 8785 digest",
+            digest == TEMPLATE_REPORT_DIGEST,
+        )
+    )
+    results.append(
+        (
+            "BR-VR-17 template fixture records the pinned RFC 8785 digest",
+            report["report_content_hash"]["digest"] == TEMPLATE_REPORT_DIGEST,
+        )
+    )
+    results.append(
+        (
+            "BR-VR-17 template fixture does not record the superseded json.dumps digest",
+            report["report_content_hash"]["digest"] != SUPERSEDED_TEMPLATE_DIGEST,
+        )
+    )
+    results.append(
+        (
+            "BR-VR-17 template digest differs from the superseded json.dumps digest",
+            digest != SUPERSEDED_TEMPLATE_DIGEST,
+        )
+    )
+    stale = copy.deepcopy(report)
+    stale["report_content_hash"]["digest"] = SUPERSEDED_TEMPLATE_DIGEST
+    stale_fixtures = dict(fixtures)
+    stale_fixtures["report.template.fixed.json"] = stale
+    results.append(
+        (
+            "BR-VR-17 report recording the superseded json.dumps digest is rejected",
+            any(
+                "BR-VR-17" in failure
+                for failure in semantic_checks(stale_fixtures)
+            ),
+        )
+    )
+    return results
+
+
 def run(verbose=False):
     validator, schema = get_validator()
     failures = []
@@ -572,6 +786,13 @@ def run(verbose=False):
             failures.append(f"probe failed: {label} (expected valid={expected}, got {actual})")
         if verbose:
             print(f"{'PASS' if actual == expected else 'FAIL'} probe: {label}")
+
+    for label, ok in canonicalization_probes(fixtures):
+        checks += 1
+        if not ok:
+            failures.append(f"canonicalization probe failed: {label}")
+        if verbose:
+            print(f"{'PASS' if ok else 'FAIL'} canonicalization probe: {label}")
 
     semantic_probes = negative_probes(validator, fixtures)[1]
     semantic_mutation = negative_probes(validator, fixtures)[2]
