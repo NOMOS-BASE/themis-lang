@@ -1,0 +1,30 @@
+fn fx_decl (name: Text) -> tool_decl effects none do
+  ret { name: name, param_kind: 1, min_value: 0, max_value: 10, max_text_len: 0, result_kind: 1, handler_tag: 1, handler_effects: 1, policy: { class_tag: 1, rights_mask: 3, audit: 0 } }
+end
+
+fn fx_reg_err (t: tool_table, d: tool_decl, code: Text) -> Bool effects none do
+  ret match tool_register(t, d) { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_reg_ok (t: tool_table, d: tool_decl) -> Bool effects none do
+  ret match tool_register(t, d) { ok(_) -> true, err(_) -> false }
+end
+
+fn fx_add (t: tool_table, d: tool_decl) -> tool_table effects none do
+  ret match tool_register(t, d) { ok(v) -> v, err(_) -> t }
+end
+
+export version 1 fn fixture_check () -> Int effects none do
+  let t0: tool_table = tool_new()
+  let e_empty: Bool = fx_reg_err(t0, fx_decl(""), "STD-E-AGT-02")
+  let e_digit: Bool = fx_reg_err(t0, fx_decl("1abc"), "STD-E-AGT-02")
+  let e_dash: Bool = fx_reg_err(t0, fx_decl("a-b"), "STD-E-AGT-02")
+  let e_long: Bool = fx_reg_err(t0, fx_decl("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), "STD-E-AGT-02")
+  let e_nonascii: Bool = fx_reg_err(t0, fx_decl("au{E9}"), "STD-E-AGT-02")
+  let ok_short: Bool = fx_reg_ok(t0, fx_decl("a"))
+  let ok_32: Bool = fx_reg_ok(t0, fx_decl("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"))
+  let t1: tool_table = fx_add(t0, fx_decl("a"))
+  let t2: tool_table = fx_add(t1, fx_decl("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"))
+  let c2: Bool = tool_count(t2) eq 2
+  ret if e_empty and e_digit and e_dash and e_long and e_nonascii and ok_short and ok_32 and c2 then 1302 else 1
+end

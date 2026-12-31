@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/positive/register_and_invoke",
+  "module_id": "std.agent.tool",
+  "kind": "positive",
+  "conformance_id": "STD-AGT-01",
+  "phase": "build",
+  "description": "Closed tool table registration and deterministic dispatch (section 14.2, design 4.1): register echo_int (Int, handler tag 1 echo, policy class 1 rights 3), zero_bool (Bool, tag 2 zero, policy class 1 rights 1) and fail_text (Text, tag 3 fail, policy class 0 rights 0); tool_count is 3; tool_find and tool_decl_at return the stored declarations; dispatch echo_int with valid Int input 42 returns ok(tool_result handler tag 1, result kind 1, ival 42, empty text); dispatch zero_bool with Bool 1 returns ok(handler tag 2, result kind 2, ival 0); dispatch fail_text with Text \"hello\" returns err(\"handler-failure\") unchanged; tool_decl_at at index 3 returns STD-E-AGT-03; repeating the same table and name dispatch returns the same result.",
+  "source": {
+    "module_source": "std/agent/tool.themis",
+    "driver": "tests/stdlib/modules/std.agent.tool/positive/register_and_invoke/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2etool__fixture_x5fcheck",
+        "exercises": [
+          "tool_new",
+          "tool_count",
+          "tool_decl_at",
+          "tool_register",
+          "tool_find",
+          "tool_invoke"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

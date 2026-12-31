@@ -1,0 +1,31 @@
+fn fx_decl (name: Text, pk: Int, minv: Int, maxv: Int, maxlen: Int, rk: Int) -> tool_decl effects none do
+  ret { name: name, param_kind: pk, min_value: minv, max_value: maxv, max_text_len: maxlen, result_kind: rk, handler_tag: 1, handler_effects: 1, policy: { class_tag: 1, rights_mask: 3, audit: 0 } }
+end
+
+fn fx_add (t: tool_table, d: tool_decl) -> tool_table effects none do
+  ret match tool_register(t, d) { ok(v) -> v, err(_) -> t }
+end
+
+fn fx_res_err (r: Result <tool_result, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_res_ok (r: Result <tool_result, Text>, htag: Int, rk: Int, ival: Int, tval: Text) -> Bool effects none do
+  ret match r { ok(v) -> (v.handler_tag eq htag) and (v.result_kind eq rk) and (v.ival eq ival) and (v.tval eq tval), err(_) -> false }
+end
+
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects task_control, cancel do
+  let t0: tool_table = tool_new()
+  let t1: tool_table = fx_add(t0, fx_decl("int_tool", 1, 0, 10, 0, 1))
+  let t2: tool_table = fx_add(t1, fx_decl("text_tool", 3, 0, 0, 16, 3))
+  let t3: tool_table = fx_add(t2, fx_decl("bool_tool", 2, 0, 1, 0, 2))
+  let int_text: tool_input = { kind: 3, present: 1, ival: 0, tval: "x", encoded_size: 1 }
+  let text_int: tool_input = { kind: 1, present: 1, ival: 5, tval: "", encoded_size: 1 }
+  let bool_int: tool_input = { kind: 1, present: 1, ival: 5, tval: "", encoded_size: 1 }
+  let e1: Bool = fx_res_err(tool_invoke(t3, "int_tool", int_text, 64, 1000, 0), "STD-E-AGT-04")
+  let e2: Bool = fx_res_err(tool_invoke(t3, "text_tool", text_int, 64, 1000, 0), "STD-E-AGT-04")
+  let e3: Bool = fx_res_err(tool_invoke(t3, "bool_tool", bool_int, 64, 1000, 0), "STD-E-AGT-04")
+  let int_ok: tool_input = { kind: 1, present: 1, ival: 5, tval: "", encoded_size: 1 }
+  let control: Bool = fx_res_ok(tool_invoke(t3, "int_tool", int_ok, 64, 1000, 0), 1, 1, 5, "")
+  ret if e1 and e2 and e3 and control then 1304 else 1
+end

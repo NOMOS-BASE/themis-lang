@@ -1,0 +1,24 @@
+fn fx_pol_decl (name: Text, cls: Int, rights: Int, audit: Int) -> tool_decl effects none do
+  ret { name: name, param_kind: 1, min_value: 0, max_value: 10, max_text_len: 0, result_kind: 1, handler_tag: 1, handler_effects: 1, policy: { class_tag: cls, rights_mask: rights, audit: audit } }
+end
+
+fn fx_reg_err (t: tool_table, d: tool_decl, code: Text) -> Bool effects none do
+  ret match tool_register(t, d) { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_reg_ok (t: tool_table, d: tool_decl) -> Bool effects none do
+  ret match tool_register(t, d) { ok(_) -> true, err(_) -> false }
+end
+
+export version 1 fn fixture_check () -> Int effects none do
+  let t0: tool_table = tool_new()
+  let e_class6: Bool = fx_reg_err(t0, fx_pol_decl("p1", 6, 0, 0), "STD-E-AGT-09")
+  let e_class_neg: Bool = fx_reg_err(t0, fx_pol_decl("p2", 0 sub 1, 0, 0), "STD-E-AGT-09")
+  let e_rights16: Bool = fx_reg_err(t0, fx_pol_decl("p3", 1, 16, 0), "STD-E-AGT-09")
+  let e_rights_neg: Bool = fx_reg_err(t0, fx_pol_decl("p4", 1, 0 sub 1, 0), "STD-E-AGT-09")
+  let e_class3: Bool = fx_reg_err(t0, fx_pol_decl("p5", 3, 15, 0), "STD-E-AGT-09")
+  let e_class4: Bool = fx_reg_err(t0, fx_pol_decl("p6", 4, 15, 0), "STD-E-AGT-09")
+  let e_class5: Bool = fx_reg_err(t0, fx_pol_decl("p7", 5, 15, 0), "STD-E-AGT-09")
+  let ok_audit: Bool = fx_reg_ok(t0, fx_pol_decl("p_ok", 3, 15, 1))
+  ret if e_class6 and e_class_neg and e_rights16 and e_rights_neg and e_class3 and e_class4 and e_class5 and ok_audit then 1309 else 1
+end

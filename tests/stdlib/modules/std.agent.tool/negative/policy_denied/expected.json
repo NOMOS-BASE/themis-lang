@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/negative/policy_denied",
+  "module_id": "std.agent.tool",
+  "kind": "negative",
+  "conformance_id": "STD-AGT-04",
+  "phase": "build",
+  "description": "Runtime capability policy refusal at dispatch -> STD-E-AGT-08 (1308): tools with policies requiring rights mask 4 (call), 8 (attenuate), 12 (call|attenuate) on the filesystem class and class 3 process_control mask 15 audit 1 are each denied at dispatch with STD-E-AGT-08 on the filesystem boundary grant carrying rights 3, with the handler not invoked (no ok); the tool table count stays unchanged at 4 after the denied dispatches; contrast policies with rights masks 0, 1, 2 and 3 are satisfied and return ok(tool_result) with the echoed handler value 7; the table reaches count 8 after the four admitted tools are added.",
+  "source": {
+    "module_source": "std/agent/tool.themis",
+    "driver": "tests/stdlib/modules/std.agent.tool/negative/policy_denied/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2etool__fixture_x5fcheck",
+        "exercises": [
+          "tool_new",
+          "tool_register",
+          "tool_count",
+          "tool_invoke"
+        ],
+        "arguments": [],
+        "expected_result": 1308,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-AGT-08"
+  }
+}

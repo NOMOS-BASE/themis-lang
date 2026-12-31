@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/negative/invalid_policy_declaration",
+  "module_id": "std.agent.tool",
+  "kind": "negative",
+  "conformance_id": "STD-AGT-02",
+  "phase": "build",
+  "description": "Invalid capability policy declaration -> STD-E-AGT-09 (1309) at registration: class tag 6 and -1, rights mask 16 and -1, and non-attenuable root-grant classes 3, 4 and 5 with audit 0 are rejected at tool_register with STD-E-AGT-09; contrast class 3 with audit 1 registers ok.",
+  "source": {
+    "module_source": "std/agent/tool.themis",
+    "driver": "tests/stdlib/modules/std.agent.tool/negative/invalid_policy_declaration/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2etool__fixture_x5fcheck",
+        "exercises": [
+          "tool_new",
+          "tool_register"
+        ],
+        "arguments": [],
+        "expected_result": 1309,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-AGT-09"
+  }
+}

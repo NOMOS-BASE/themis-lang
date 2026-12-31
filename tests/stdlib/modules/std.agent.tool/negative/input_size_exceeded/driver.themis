@@ -1,0 +1,29 @@
+fn fx_decl (name: Text) -> tool_decl effects none do
+  ret { name: name, param_kind: 1, min_value: 0, max_value: 100, max_text_len: 0, result_kind: 1, handler_tag: 1, handler_effects: 1, policy: { class_tag: 1, rights_mask: 3, audit: 0 } }
+end
+
+fn fx_add (t: tool_table, d: tool_decl) -> tool_table effects none do
+  ret match tool_register(t, d) { ok(v) -> v, err(_) -> t }
+end
+
+fn fx_res_err (r: Result <tool_result, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_res_ok (r: Result <tool_result, Text>, htag: Int, rk: Int, ival: Int, tval: Text) -> Bool effects none do
+  ret match r { ok(v) -> (v.handler_tag eq htag) and (v.result_kind eq rk) and (v.ival eq ival) and (v.tval eq tval), err(_) -> false }
+end
+
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects task_control, cancel do
+  let t0: tool_table = tool_new()
+  let t1: tool_table = fx_add(t0, fx_decl("int_tool"))
+  let in_65: tool_input = { kind: 1, present: 1, ival: 5, tval: "", encoded_size: 65 }
+  let in_1: tool_input = { kind: 1, present: 1, ival: 5, tval: "", encoded_size: 1 }
+  let in_0: tool_input = { kind: 1, present: 1, ival: 5, tval: "", encoded_size: 0 }
+  let e_65: Bool = fx_res_err(tool_invoke(t1, "int_tool", in_65, 64, 1000, 0), "STD-E-AGT-07")
+  let e_zero_limit: Bool = fx_res_err(tool_invoke(t1, "int_tool", in_1, 0, 1000, 0), "STD-E-AGT-07")
+  let e_neg_limit: Bool = fx_res_err(tool_invoke(t1, "int_tool", in_0, 0 sub 1, 1000, 0), "STD-E-AGT-07")
+  let in_ok: tool_input = { kind: 1, present: 1, ival: 5, tval: "", encoded_size: 8 }
+  let control: Bool = fx_res_ok(tool_invoke(t1, "int_tool", in_ok, 64, 1000, 0), 1, 1, 5, "")
+  ret if e_65 and e_zero_limit and e_neg_limit and control then 1307 else 1
+end

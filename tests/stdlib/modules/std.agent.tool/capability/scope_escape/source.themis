@@ -1,0 +1,12 @@
+module agent_tool_cap_scope id "themis.stdlib.agent.tool.cap_scope" generation 1 aliasing tree_borrows do
+  capability policy_cap filesystem
+  grant policy_cap at boundary main
+  export version 1 fn fixture_check (grant c: capability policy_cap) -> capability policy_cap effects filesystem do
+    let mut d: capability policy_cap = attenuate c { read }
+    scope s do
+      let e: capability policy_cap = attenuate d { read }
+      d = e
+    end
+    ret d
+  end
+end

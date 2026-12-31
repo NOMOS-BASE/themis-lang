@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/capability/scope_escape",
+  "module_id": "std.agent.tool",
+  "kind": "capability",
+  "conformance_id": "STD-AGT-03",
+  "phase": "check",
+  "description": "A filesystem capability that escapes the scope that granted it is rejected by themis-check with CAP-SCOPE-ESCAPE (lexical revocation).",
+  "source": {
+    "standalone_source": "tests/stdlib/modules/std.agent.tool/capability/scope_escape/source.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "CAP-SCOPE-ESCAPE",
+    "exit_status_nonzero": true
+  }
+}

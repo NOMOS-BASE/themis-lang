@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/negative/tool_not_found",
+  "module_id": "std.agent.tool",
+  "kind": "negative",
+  "conformance_id": "STD-AGT-02",
+  "phase": "build",
+  "description": "Unregistered tool -> STD-E-AGT-03 (1303): tool_find on a well-formed unregistered name in an empty or populated table returns STD-E-AGT-03; tool_decl_at at an index at or above count and at a negative index returns STD-E-AGT-03; tool_invoke of an unregistered name returns STD-E-AGT-03; contrast find of the registered name and tool_decl_at at index 0 succeed.",
+  "source": {
+    "module_source": "std/agent/tool.themis",
+    "driver": "tests/stdlib/modules/std.agent.tool/negative/tool_not_found/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2etool__fixture_x5fcheck",
+        "exercises": [
+          "tool_new",
+          "tool_register",
+          "tool_find",
+          "tool_decl_at",
+          "tool_invoke"
+        ],
+        "arguments": [],
+        "expected_result": 1303,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-AGT-03"
+  }
+}

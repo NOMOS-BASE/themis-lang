@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/negative/invalid_tool_name",
+  "module_id": "std.agent.tool",
+  "kind": "negative",
+  "conformance_id": "STD-AGT-02",
+  "phase": "build",
+  "description": "Tool name outside the declared bounded ASCII identifier form -> STD-E-AGT-02 (1302): empty name, leading digit 1abc, hyphen a-b, a 33-byte name and a non-ASCII character (a followed by u{E9}) are rejected; contrast valid names a (1 byte) and a 32-byte name are accepted and the table reaches count 2.",
+  "source": {
+    "module_source": "std/agent/tool.themis",
+    "driver": "tests/stdlib/modules/std.agent.tool/negative/invalid_tool_name/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2etool__fixture_x5fcheck",
+        "exercises": [
+          "tool_new",
+          "tool_register",
+          "tool_count"
+        ],
+        "arguments": [],
+        "expected_result": 1302,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-AGT-02"
+  }
+}

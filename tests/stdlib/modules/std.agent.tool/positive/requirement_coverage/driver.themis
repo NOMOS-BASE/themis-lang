@@ -1,0 +1,33 @@
+fn fx_decl (name: Text, pk: Int, minv: Int, maxv: Int, maxlen: Int, rk: Int, htag: Int, heff: Int, pc: Int, pr: Int, pa: Int) -> tool_decl effects none do
+  ret { name: name, param_kind: pk, min_value: minv, max_value: maxv, max_text_len: maxlen, result_kind: rk, handler_tag: htag, handler_effects: heff, policy: { class_tag: pc, rights_mask: pr, audit: pa } }
+end
+
+fn fx_add (t: tool_table, d: tool_decl) -> tool_table effects none do
+  ret match tool_register(t, d) { ok(v) -> v, err(_) -> t }
+end
+
+fn fx_find_fields (t: tool_table, name: Text, pk: Int, rk: Int, htag: Int, heff: Int, pc: Int, pr: Int, pa: Int) -> Bool effects none do
+  ret match tool_find(t, name) { ok(d) -> (d.name eq name) and (d.param_kind eq pk) and (d.result_kind eq rk) and (d.handler_tag eq htag) and (d.handler_effects eq heff) and (d.policy.class_tag eq pc) and (d.policy.rights_mask eq pr) and (d.policy.audit eq pa), err(_) -> false }
+end
+
+fn fx_res_ok (r: Result <tool_result, Text>, htag: Int, rk: Int, ival: Int, tval: Text) -> Bool effects none do
+  ret match r { ok(v) -> (v.handler_tag eq htag) and (v.result_kind eq rk) and (v.ival eq ival) and (v.tval eq tval), err(_) -> false }
+end
+
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects task_control, cancel do
+  let t0: tool_table = tool_new()
+  let t1: tool_table = fx_add(t0, fx_decl("int_tool", 1, 0 sub 100, 100, 0, 1, 1, 1, 1, 3, 0))
+  let t2: tool_table = fx_add(t1, fx_decl("bool_tool", 2, 0, 1, 0, 2, 1, 2, 1, 1, 0))
+  let t3: tool_table = fx_add(t2, fx_decl("text_tool", 3, 0, 0, 16, 3, 1, 4, 0, 0, 0))
+  let f_int: Bool = fx_find_fields(t3, "int_tool", 1, 1, 1, 1, 1, 3, 0)
+  let f_bool: Bool = fx_find_fields(t3, "bool_tool", 2, 2, 1, 2, 1, 1, 0)
+  let f_text: Bool = fx_find_fields(t3, "text_tool", 3, 3, 1, 4, 0, 0, 0)
+  let in_int: tool_input = { kind: 1, present: 1, ival: 42, tval: "", encoded_size: 8 }
+  let in_bool: tool_input = { kind: 2, present: 1, ival: 1, tval: "", encoded_size: 1 }
+  let in_text: tool_input = { kind: 3, present: 1, ival: 0, tval: "hello", encoded_size: 5 }
+  let d_int: Bool = fx_res_ok(tool_invoke(t3, "int_tool", in_int, 64, 1000, 0), 1, 1, 42, "")
+  let d_int2: Bool = fx_res_ok(tool_invoke(t3, "int_tool", in_int, 64, 1000, 0), 1, 1, 42, "")
+  let d_bool: Bool = fx_res_ok(tool_invoke(t3, "bool_tool", in_bool, 64, 1000, 0), 1, 2, 1, "")
+  let d_text: Bool = fx_res_ok(tool_invoke(t3, "text_tool", in_text, 64, 1000, 0), 1, 3, 0, "hello")
+  ret if f_int and f_bool and f_text and d_int and d_int2 and d_bool and d_text then 0 else 1
+end

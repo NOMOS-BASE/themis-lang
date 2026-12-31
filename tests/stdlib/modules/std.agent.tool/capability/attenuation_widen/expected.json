@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/capability/attenuation_widen",
+  "module_id": "std.agent.tool",
+  "kind": "capability",
+  "conformance_id": "STD-AGT-03",
+  "phase": "check",
+  "description": "An attenuation step that adds rights (attenuate a { read } filesystem capability to { read, write, call }) is rejected by themis-check with CAP-RIGHTS-WIDEN.",
+  "source": {
+    "standalone_source": "tests/stdlib/modules/std.agent.tool/capability/attenuation_widen/source.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "CAP-RIGHTS-WIDEN",
+    "exit_status_nonzero": true
+  }
+}

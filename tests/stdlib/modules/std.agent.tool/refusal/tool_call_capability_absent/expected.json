@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/refusal/tool_call_capability_absent",
+  "module_id": "std.agent.tool",
+  "kind": "refusal",
+  "conformance_id": "STD-AGT-04",
+  "phase": "check",
+  "description": "Static compile-and-verification refusal of a tool call whose handler capability requirement is absent from the call path: a tool handler with an explicit filesystem capability grant and filesystem effect is called from dispatch_without_cap which has no capability of that class on the call path; themis-check rejects it with CAP-ABSENT.",
+  "source": {
+    "standalone_source": "tests/stdlib/modules/std.agent.tool/refusal/tool_call_capability_absent/source.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "CAP-ABSENT",
+    "exit_status_nonzero": true
+  }
+}

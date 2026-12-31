@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/negative/input_out_of_bound",
+  "module_id": "std.agent.tool",
+  "kind": "negative",
+  "conformance_id": "STD-AGT-02",
+  "phase": "build",
+  "description": "Typed input outside the declared bound -> STD-E-AGT-06 (1306): an Int value below the declared min (-101 for range -100..100) and above max 101, a Bool value 2 outside {0,1} and a Text of 17 bytes above the declared max_text_len 16 each return STD-E-AGT-06; contrast boundary values -100 and 100, Bool 0 and a 16-byte Text return ok.",
+  "source": {
+    "module_source": "std/agent/tool.themis",
+    "driver": "tests/stdlib/modules/std.agent.tool/negative/input_out_of_bound/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2etool__fixture_x5fcheck",
+        "exercises": [
+          "tool_new",
+          "tool_register",
+          "tool_invoke"
+        ],
+        "arguments": [],
+        "expected_result": 1306,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-AGT-06"
+  }
+}

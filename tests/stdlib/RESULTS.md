@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `eda6bd5b4e64261749e08d99b44368e28e4c2ed9`.
+- Repository HEAD at the recorded run: `0f486d1753e171fd9b6587a43c4b933ad8ccc59e`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 47 host runtime symbols (parsed at run time).
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh).
@@ -20,10 +20,10 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.5
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 288, passed 288, failed 0, not implemented 0
-- Modules: 27, missing coverage: 2
+- Fixtures: total 310, passed 310, failed 0, not implemented 0
+- Modules: 27, missing coverage: 1
 - Error codes parsed: 80
-- Conformance IDs: 53, missing fixture rows: 6
+- Conformance IDs: 53, missing fixture rows: 0
 - ABI host runtime symbols: 47
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
@@ -56,7 +56,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.http.router` | 2 | 5 | 0 | 0 | 5 |
 | `std.http.middleware` | 2 | 3 | 0 | 0 | 5 |
 | `std.http.server` | 3 | 9 | 2 | 0 | 5 |
-| `std.agent.tool` | 0 | 0 | 0 | 0 | 0 |
+| `std.agent.tool` | 2 | 11 | 3 | 1 | 5 |
 | `std.agent.policy` | 0 | 0 | 0 | 0 | 0 |
 
 ### Fixture results
@@ -351,19 +351,35 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.http.server/reloadable/load_03` | pass | load | 0 | ok |
 | `std.http.server/reloadable/load_04` | pass | load | 0 | ok |
 | `std.http.server/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.agent.tool/positive/register_and_invoke` | pass | call | 0 | ok |
+| `std.agent.tool/positive/requirement_coverage` | pass | call | 0 | ok |
+| `std.agent.tool/negative/cancelled_token` | pass | call | 0 | ok |
+| `std.agent.tool/negative/duplicate_tool_name` | pass | call | 0 | ok |
+| `std.agent.tool/negative/input_missing_argument` | pass | call | 0 | ok |
+| `std.agent.tool/negative/input_out_of_bound` | pass | call | 0 | ok |
+| `std.agent.tool/negative/input_size_exceeded` | pass | call | 0 | ok |
+| `std.agent.tool/negative/input_type_mismatch` | pass | call | 0 | ok |
+| `std.agent.tool/negative/invalid_policy_declaration` | pass | call | 0 | ok |
+| `std.agent.tool/negative/invalid_tool_name` | pass | call | 0 | ok |
+| `std.agent.tool/negative/policy_denied` | pass | call | 0 | ok |
+| `std.agent.tool/negative/timeout_expired` | pass | call | 0 | ok |
+| `std.agent.tool/negative/tool_not_found` | pass | call | 0 | ok |
+| `std.agent.tool/capability/attenuation_widen` | pass | check | 0 | ok |
+| `std.agent.tool/capability/root_grant_without_audit` | pass | check | 0 | ok |
+| `std.agent.tool/capability/scope_escape` | pass | check | 0 | ok |
+| `std.agent.tool/refusal/tool_call_capability_absent` | pass | check | 0 | ok |
+| `std.agent.tool/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.agent.tool/reloadable/load_02` | pass | load | 0 | ok |
+| `std.agent.tool/reloadable/load_03` | pass | load | 0 | ok |
+| `std.agent.tool/reloadable/load_04` | pass | load | 0 | ok |
+| `std.agent.tool/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
-- `std.agent.tool`
 - `std.agent.policy`
 
 ### Conformance IDs without a fixture row
 
-- `STD-AGT-01`
-- `STD-AGT-02`
-- `STD-AGT-03`
-- `STD-AGT-04`
-- `STD-AGT-05`
-- `STD-AGT-06`
+- none

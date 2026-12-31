@@ -1,0 +1,41 @@
+fn fx_decl (name: Text) -> tool_decl effects none do
+  ret { name: name, param_kind: 1, min_value: 0, max_value: 100, max_text_len: 0, result_kind: 1, handler_tag: 1, handler_effects: 1, policy: { class_tag: 1, rights_mask: 3, audit: 0 } }
+end
+
+fn fx_add (t: tool_table, d: tool_decl) -> tool_table effects none do
+  ret match tool_register(t, d) { ok(v) -> v, err(_) -> t }
+end
+
+fn fx_find_err (t: tool_table, name: Text, code: Text) -> Bool effects none do
+  ret match tool_find(t, name) { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_find_ok (t: tool_table, name: Text) -> Bool effects none do
+  ret match tool_find(t, name) { ok(_) -> true, err(_) -> false }
+end
+
+fn fx_decl_err (t: tool_table, i: Int, code: Text) -> Bool effects none do
+  ret match tool_decl_at(t, i) { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_decl_ok (t: tool_table, i: Int) -> Bool effects none do
+  ret match tool_decl_at(t, i) { ok(_) -> true, err(_) -> false }
+end
+
+fn fx_res_err (r: Result <tool_result, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects task_control, cancel do
+  let t0: tool_table = tool_new()
+  let empty_find: Bool = fx_find_err(t0, "missing", "STD-E-AGT-03")
+  let t1: tool_table = fx_add(t0, fx_decl("known_tool"))
+  let miss_find: Bool = fx_find_err(t1, "missing", "STD-E-AGT-03")
+  let known_find: Bool = fx_find_ok(t1, "known_tool")
+  let idx_out: Bool = fx_decl_err(t1, 1, "STD-E-AGT-03")
+  let idx_neg: Bool = fx_decl_err(t1, 0 sub 1, "STD-E-AGT-03")
+  let idx_ok: Bool = fx_decl_ok(t1, 0)
+  let in_missing: tool_input = { kind: 1, present: 1, ival: 0, tval: "", encoded_size: 0 }
+  let inv_missing: Bool = fx_res_err(tool_invoke(t1, "missing", in_missing, 64, 1000, 0), "STD-E-AGT-03")
+  ret if empty_find and miss_find and known_find and idx_out and idx_neg and idx_ok and inv_missing then 1303 else 1
+end

@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/reloadable/load_01",
+  "module_id": "std.agent.tool",
+  "kind": "reloadable",
+  "conformance_id": "STD-AGT-05",
+  "phase": "run",
+  "case": "load_01",
+  "description": "LOAD-01: metadata exports of std.agent.tool match the descriptor order and the runtime module_meta round trip succeeds.",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.agent.tool",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "policy_cap",
+          "native_symbol": "",
+          "visibility": "none"
+        },
+        {
+          "export_name": "rt_capability_check_raw",
+          "native_symbol": "themis_std_x2eagent_x2etool__rt_x5fcapability_x5fcheck_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tool_new",
+          "native_symbol": "themis_std_x2eagent_x2etool__tool_x5fnew",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tool_count",
+          "native_symbol": "themis_std_x2eagent_x2etool__tool_x5fcount",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tool_decl_at",
+          "native_symbol": "themis_std_x2eagent_x2etool__tool_x5fdecl_x5fat",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tool_register",
+          "native_symbol": "themis_std_x2eagent_x2etool__tool_x5fregister",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tool_find",
+          "native_symbol": "themis_std_x2eagent_x2etool__tool_x5ffind",
+          "visibility": "global"
+        },
+        {
+          "export_name": "tool_invoke",
+          "native_symbol": "themis_std_x2eagent_x2etool__tool_x5finvoke",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

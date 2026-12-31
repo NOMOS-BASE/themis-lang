@@ -1,0 +1,7 @@
+module agent_tool_root_audit id "themis.stdlib.agent.tool.root_audit" generation 1 aliasing tree_borrows do
+  export version 1 capability root_cap process_control
+  grant root_cap at boundary main
+  export version 1 fn fixture_check (grant c: capability root_cap) -> Int effects process_control do
+    ret 0
+  end
+end

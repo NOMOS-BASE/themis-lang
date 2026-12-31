@@ -1,0 +1,262 @@
+module agent_tool id "std.agent.tool" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.agent.tool (THEMIS-STDLIB-001 section
+  // 14.1-14.6; WP-25 design note sections 1, 2.2, 2.3, 3 and 4.1).
+  //
+  // Purpose: structured tool declaration, closed tool table registration and
+  // deterministic dispatch by name, typed input validation with declared
+  // bounds and declared maximum encoded input size, and capability policy
+  // evaluation at dispatch inside the structured task scope (DR-LDS-O10).
+  //
+  // Design choices of this module:
+  // - Capability and effect encoding (design 2.2, 2.3, Q2): the module exports
+  //   `capability policy_cap filesystem` with `grant policy_cap at boundary
+  //   main` as the V1 capability carrier for the runtime policy evaluation,
+  //   because a capability value cannot cross a call boundary or be cast to
+  //   Int (design P2, P6). The module binds the existing ABI 3.4 host symbols
+  //   `themis_rt_capability_check` (exported intrinsic `rt_capability_check_raw`
+  //   with the boundary grant parameter, effects none), `themis_rt_task_cancel`
+  //   and `themis_rt_task_checkpoint` (private intrinsics, effects
+  //   task_control). It holds no filesystem host symbol and performs no host
+  //   access. `tool_invoke` declares effects `task_control, cancel` (section
+  //   14.4) and takes the boundary grant parameter; all other exports are
+  //   `effects none`.
+  // - RECORDED GAP class absence (design 2.3, Q3): `themis_rt_capability_check`
+  //   checks liveness and the rights mask only, not the capability class; the
+  //   capability class is not queryable from module code. A class-mismatched
+  //   policy with a subset rights mask would pass; the observable refusal is
+  //   the missing-right clause (policy masks 4/8/12/15 denied on the
+  //   provisioned filesystem boundary grant rights 3).
+  // - RECORDED GAP attenuated rights (design 2.3, Q6): no capability_derive
+  //   lowering exists, so an attenuated capability cannot be executed; the
+  //   attenuated-rights clause of the refusal is not exercisable and the
+  //   rights-missing clause carries STD-E-AGT-08.
+  // - RECORDED GAP elapsed timeout (design 2.3, Q6): section 14.4 fixes the
+  //   module effects as `task_control` and `cancel` only (no `clock`), and the
+  //   host task runtime has no deadline setter so a checkpoint never returns
+  //   2 today. `timeout_ms <= 0` is refused deterministically before any host
+  //   call and checkpoint return 2 maps to STD-E-AGT-10; a wall-clock
+  //   expired invocation is not measurable here.
+  // - RECORDED GAP built-in handler tags (design 1.1, Q4): grammar v1 / TIR
+  //   0.0.8 has no indirect-call lowering, so a handler is a closed built-in
+  //   tag 1..3 (1 echo, 2 zero, 3 fail) and `tool_result` carries the tag that
+  //   ran; an application handler dispatches that tag itself.
+  // - RECORDED GAP scalar typed input (design 1.1, Q5): one scalar parameter
+  //   per tool (Int, Bool carried as 0/1, or Text) with caller-supplied
+  //   encoded_size; no multi-field record, list or encoded byte input.
+  // - Bounds (design 3.2): tool name 1..32 bytes ASCII identifier; 8-slot
+  //   table; bounded recursion well inside the 1024-frame budget; explicit
+  //   Result values, no panic.
+
+  export version 1 capability policy_cap filesystem
+  grant policy_cap at boundary main
+
+  // Bound intrinsic: host symbol themis_rt_capability_check (ABI 3.4). Exported
+  // because a grant parameter is admitted only on an entry function (P1);
+  // effects none (P3); right mask checked against the live boundary grant.
+  export version 1 fn rt_capability_check_raw (grant cap: capability policy_cap, rights_mask: Int) -> Int effects none do
+    ret 0
+  end
+
+  // Private intrinsic bound to themis_rt_task_cancel (ABI 3.4); effect
+  // task_control maps to no capability class.
+  fn rt_task_cancel_raw (scope_id: Int) -> Int effects task_control do
+    ret 0
+  end
+
+  // Private intrinsic bound to themis_rt_task_checkpoint (ABI 3.4).
+  fn rt_task_checkpoint_raw (scope_id: Int) -> Int effects task_control do
+    ret 0
+  end
+
+  // Capability policy: class tag 0 generic default (attenuable), 1 filesystem,
+  // 2 network, 3 process_control, 4 ffi, 5 device; rights mask bits read 1,
+  // write 2, call 4, attenuate 8 (subset of 15, 0 allowed); audit 0/1 and
+  // MUST be 1 for class tags 3, 4, 5 (non-attenuable root-grant classes).
+  record tool_policy { class_tag: Int, rights_mask: Int, audit: Int }
+
+  // Structured tool declaration: bounded ASCII name, typed parameter kind 1
+  // Int / 2 Bool / 3 Text with declared closed range or text length bound,
+  // result kind 1..3, built-in handler tag 1 echo / 2 zero / 3 fail, handler
+  // effect set bit mask subset of 31 and capability policy.
+  record tool_decl { name: Text, param_kind: Int, min_value: Int, max_value: Int, max_text_len: Int, result_kind: Int, handler_tag: Int, handler_effects: Int, policy: tool_policy }
+
+  // Closed tool table, cap 8 tools; empty slots carry handler_tag 0.
+  record tool_table { count: Int, t0: tool_decl, t1: tool_decl, t2: tool_decl, t3: tool_decl, t4: tool_decl, t5: tool_decl, t6: tool_decl, t7: tool_decl }
+
+  // Invocation input: kind tag 1..3, present 1/0, scalar ival (Int or Bool
+  // 0/1), text tval, and caller-supplied encoded size in bytes.
+  record tool_input { kind: Int, present: Int, ival: Int, tval: Text, encoded_size: Int }
+
+  // Structured result: closed handler tag that ran, declared result kind, the
+  // result scalar Int/Bool in ival and result Text in tval.
+  record tool_result { handler_tag: Int, result_kind: Int, ival: Int, tval: Text }
+
+  // Empty policy value used by the empty slot declaration.
+  fn empty_policy () -> tool_policy effects none do
+    ret { class_tag: 0, rights_mask: 0, audit: 0 }
+  end
+
+  // Empty slot declaration: handler_tag 0 is never a valid tool.
+  fn empty_decl () -> tool_decl effects none do
+    ret { name: "", param_kind: 0, min_value: 0, max_value: 0, max_text_len: 0, result_kind: 0, handler_tag: 0, handler_effects: 0, policy: empty_policy() }
+  end
+
+  // Name first byte: ASCII letter A-Z/a-z or '_'.
+  fn name_start (b: Int) -> Bool effects none do
+    ret if (b ge 65) and (b le 90) then true else if (b ge 97) and (b le 122) then true else b eq 95
+  end
+
+  // Name remaining byte: ASCII letter, digit or '_'. Any byte above 127 is
+  // rejected.
+  fn name_char (b: Int) -> Bool effects none do
+    ret if (b ge 65) and (b le 90) then true else if (b ge 97) and (b le 122) then true else if (b ge 48) and (b le 57) then true else b eq 95
+  end
+
+  // Byte scan of name[i..n) against the name byte set.
+  fn name_scan (t: Text, i: Int, n: Int) -> Bool effects none do
+    ret if i ge n then true else match text_byte_at(t, i) { some(b) -> if name_char(b) then name_scan(t, i add 1, n) else false, none -> false }
+  end
+
+  // Tool name form: 1..32 bytes, first byte ASCII letter or '_', remaining
+  // bytes letter, digit or '_'.
+  fn tool_name_ok (name: Text) -> Bool effects none do
+    let n: Int = text_len(name)
+    ret if n lt 1 then false else if n gt 32 then false else match text_byte_at(name, 0) { some(b) -> if name_start(b) then name_scan(name, 1, n) else false, none -> false }
+  end
+
+  // Policy class tag in the closed set 0..5.
+  fn policy_class_ok (c: Int) -> Bool effects none do
+    ret (c ge 0) and (c le 5)
+  end
+
+  // Policy rights mask a subset of bits 0..3 (0..15, 0 allowed).
+  fn policy_rights_ok (r: Int) -> Bool effects none do
+    ret (r ge 0) and (int_and(r, 15) eq r)
+  end
+
+  // Policy audit marker 0/1.
+  fn policy_audit_ok (a: Int) -> Bool effects none do
+    ret (a eq 0) or (a eq 1)
+  end
+
+  // True for the non-attenuable root-grant classes 3, 4, 5.
+  fn policy_audit_required (class_tag: Int) -> Bool effects none do
+    ret (class_tag ge 3) and (class_tag le 5)
+  end
+
+  // Policy validation: class, rights mask and audit marker in their closed
+  // sets, and audit required for class 3/4/5.
+  fn policy_valid (p: tool_policy) -> Bool effects none do
+    let base_ok: Bool = policy_class_ok(p.class_tag) and policy_rights_ok(p.rights_mask) and policy_audit_ok(p.audit)
+    ret base_ok and ((not policy_audit_required(p.class_tag)) or (p.audit eq 1))
+  end
+
+  // Declaration attribute validation: closed kinds and handler tag, handler
+  // effect mask subset of 31, non-inverted range, non-negative text bound.
+  fn tool_attr_ok (decl: tool_decl) -> Bool effects none do
+    let kind_ok: Bool = ((decl.param_kind ge 1) and (decl.param_kind le 3)) and ((decl.result_kind ge 1) and (decl.result_kind le 3))
+    let tag_ok: Bool = (decl.handler_tag ge 1) and (decl.handler_tag le 3)
+    let effects_ok: Bool = (decl.handler_effects ge 0) and (decl.handler_effects le 31)
+    let range_ok: Bool = decl.min_value le decl.max_value
+    let text_ok: Bool = decl.max_text_len ge 0
+    ret kind_ok and tag_ok and effects_ok and range_ok and text_ok
+  end
+
+  // Empty tool table: count 0 and eight empty slots.
+  export version 1 fn tool_new () -> tool_table effects none do
+    ret { count: 0, t0: empty_decl(), t1: empty_decl(), t2: empty_decl(), t3: empty_decl(), t4: empty_decl(), t5: empty_decl(), t6: empty_decl(), t7: empty_decl() }
+  end
+
+  // Number of registered tools (0..8).
+  export version 1 fn tool_count (table: tool_table) -> Int effects none do
+    ret table.count
+  end
+
+  // Slot i of the tool table or the empty declaration when i is outside 0..7.
+  fn tool_slot_get (table: tool_table, i: Int) -> tool_decl effects none do
+    ret if i eq 0 then table.t0 else if i eq 1 then table.t1 else if i eq 2 then table.t2 else if i eq 3 then table.t3 else if i eq 4 then table.t4 else if i eq 5 then table.t5 else if i eq 6 then table.t6 else if i eq 7 then table.t7 else empty_decl()
+  end
+
+  // Appends decl into the first empty slot (count < 8 checked by caller).
+  fn tool_append (t: tool_table, decl: tool_decl) -> tool_table effects none do
+    ret if t.count eq 0 then { count: 1, t0: decl, t1: t.t1, t2: t.t2, t3: t.t3, t4: t.t4, t5: t.t5, t6: t.t6, t7: t.t7 } else if t.count eq 1 then { count: 2, t0: t.t0, t1: decl, t2: t.t2, t3: t.t3, t4: t.t4, t5: t.t5, t6: t.t6, t7: t.t7 } else if t.count eq 2 then { count: 3, t0: t.t0, t1: t.t1, t2: decl, t3: t.t3, t4: t.t4, t5: t.t5, t6: t.t6, t7: t.t7 } else if t.count eq 3 then { count: 4, t0: t.t0, t1: t.t1, t2: t.t2, t3: decl, t4: t.t4, t5: t.t5, t6: t.t6, t7: t.t7 } else if t.count eq 4 then { count: 5, t0: t.t0, t1: t.t1, t2: t.t2, t3: t.t3, t4: decl, t5: t.t5, t6: t.t6, t7: t.t7 } else if t.count eq 5 then { count: 6, t0: t.t0, t1: t.t1, t2: t.t2, t3: t.t3, t4: t.t4, t5: decl, t6: t.t6, t7: t.t7 } else if t.count eq 6 then { count: 7, t0: t.t0, t1: t.t1, t2: t.t2, t3: t.t3, t4: t.t4, t5: t.t5, t6: decl, t7: t.t7 } else if t.count eq 7 then { count: 8, t0: t.t0, t1: t.t1, t2: t.t2, t3: t.t3, t4: t.t4, t5: t.t5, t6: t.t6, t7: decl } else t
+  end
+
+  // True when a registered slot carries the same name Text.
+  fn tool_dup (table: tool_table, name: Text, i: Int) -> Bool effects none do
+    let d: tool_decl = tool_slot_get(table, i)
+    ret if i ge table.count then false else if d.name eq name then true else tool_dup(table, name, i add 1)
+  end
+
+  // Registered tool at index; index outside 0..count-1 -> STD-E-AGT-03.
+  export version 1 fn tool_decl_at (table: tool_table, index: Int) -> Result <tool_decl, Text> effects none do
+    let d: tool_decl = tool_slot_get(table, index)
+    ret if (index lt 0) or (index ge table.count) then err("STD-E-AGT-03") else ok(d)
+  end
+
+  // Registers a tool declaration and returns the new tool table. Check order:
+  // name form -> STD-E-AGT-02; policy validation (class, rights, audit marker,
+  // audit required for class 3/4/5) -> STD-E-AGT-09; declaration attributes ->
+  // STD-E-AGT-02; duplicate name among registered slots -> STD-E-AGT-01
+  // (before capacity); ninth tool -> STD-E-AGT-02.
+  export version 1 fn tool_register (table: tool_table, decl: tool_decl) -> Result <tool_table, Text> effects none do
+    ret if not tool_name_ok(decl.name) then err("STD-E-AGT-02") else if not policy_valid(decl.policy) then err("STD-E-AGT-09") else if not tool_attr_ok(decl) then err("STD-E-AGT-02") else if tool_dup(table, decl.name, 0) then err("STD-E-AGT-01") else if table.count ge 8 then err("STD-E-AGT-02") else ok(tool_append(table, decl))
+  end
+
+  // Ordered scan of slots 0..count-1 for a name match; earliest slot wins.
+  fn tool_find_scan (table: tool_table, name: Text, i: Int) -> Result <tool_decl, Text> effects none do
+    let d: tool_decl = tool_slot_get(table, i)
+    ret if i ge table.count then err("STD-E-AGT-03") else if d.name eq name then ok(d) else tool_find_scan(table, name, i add 1)
+  end
+
+  // Finds a registered tool by exact name Text; unregistered -> STD-E-AGT-03.
+  export version 1 fn tool_find (table: tool_table, name: Text) -> Result <tool_decl, Text> effects none do
+    ret tool_find_scan(table, name, 0)
+  end
+
+  // Typed input bounds: kind 1 Int within [min_value, max_value]; kind 2 Bool
+  // in {0, 1}; kind 3 Text length at most max_text_len.
+  fn tool_bounds_ok (decl: tool_decl, input: tool_input) -> Bool effects none do
+    ret if decl.param_kind eq 1 then (input.ival ge decl.min_value) and (input.ival le decl.max_value) else if decl.param_kind eq 2 then (input.ival eq 0) or (input.ival eq 1) else if decl.param_kind eq 3 then text_len(input.tval) le decl.max_text_len else false
+  end
+
+  // Runs the closed built-in handler: 1 echo returns the validated input value
+  // in the declared result kind; 2 zero returns 0/empty; 3 fail returns
+  // err("handler-failure") unchanged (section 14.2 handler failure).
+  fn tool_run_handler (decl: tool_decl, input: tool_input) -> Result <tool_result, Text> effects none do
+    let echo_ival: Int = if decl.result_kind eq 3 then 0 else input.ival
+    let echo_tval: Text = if decl.result_kind eq 3 then input.tval else ""
+    let res: tool_result = if decl.handler_tag eq 1 then { handler_tag: decl.handler_tag, result_kind: decl.result_kind, ival: echo_ival, tval: echo_tval } else if decl.handler_tag eq 2 then { handler_tag: decl.handler_tag, result_kind: decl.result_kind, ival: 0, tval: "" } else { handler_tag: decl.handler_tag, result_kind: decl.result_kind, ival: 0, tval: "" }
+    ret if decl.handler_tag eq 3 then err("handler-failure") else ok(res)
+  end
+
+  // Input validation in declared order: present 0 -> STD-E-AGT-05; kind
+  // mismatch -> STD-E-AGT-04; bounds -> STD-E-AGT-06; max_input_bytes negative
+  // or encoded_size above it -> STD-E-AGT-07; then run the handler.
+  fn tool_validate_input (decl: tool_decl, input: tool_input, max_input_bytes: Int) -> Result <tool_result, Text> effects none do
+    ret if input.present eq 0 then err("STD-E-AGT-05") else if input.kind ne decl.param_kind then err("STD-E-AGT-04") else if not tool_bounds_ok(decl, input) then err("STD-E-AGT-06") else if (max_input_bytes lt 0) or (input.encoded_size gt max_input_bytes) then err("STD-E-AGT-07") else tool_run_handler(decl, input)
+  end
+
+  // Cancellation and deadline checkpoint under the structured task scope:
+  // checkpoint 1 cancelled -> STD-E-AGT-11; checkpoint 2 deadline expired ->
+  // STD-E-AGT-10; otherwise ok.
+  fn tool_cancel_check (cancel_scope: Int) -> Result <Int, Text> effects task_control do
+    let rc: Int = rt_task_checkpoint_raw(cancel_scope)
+    ret if rc eq 1 then err("STD-E-AGT-11") else if rc eq 2 then err("STD-E-AGT-10") else ok(0)
+  end
+
+  // Timeout check before the checkpoint (timeout_ms <= 0 -> STD-E-AGT-10)
+  // then cancellation check, then the input validation and handler dispatch.
+  fn tool_invoke_checked (decl: tool_decl, input: tool_input, max_input_bytes: Int, timeout_ms: Int, cancel_scope: Int) -> Result <tool_result, Text> effects task_control do
+    ret if timeout_ms le 0 then err("STD-E-AGT-10") else match tool_cancel_check(cancel_scope) { ok(_) -> tool_validate_input(decl, input, max_input_bytes), err(m) -> err(m) }
+  end
+
+  // Dispatches a registered tool by name under the policy, timeout and cancel
+  // scope. Check order: tool_find -> STD-E-AGT-03; capability policy via
+  // rt_capability_check_raw(rights_mask) -> 0 refuses closed with
+  // STD-E-AGT-08 without invoking the handler; timeout/cancel -> STD-E-AGT-10
+  // / -11; then input presence, kind, bounds, size and the handler.
+  export version 1 fn tool_invoke (grant c: capability policy_cap, table: tool_table, name: Text, input: tool_input, max_input_bytes: Int, timeout_ms: Int, cancel_scope: Int) -> Result <tool_result, Text> effects task_control, cancel do
+    ret match tool_find(table, name) { ok(decl) -> if rt_capability_check_raw(decl.policy.rights_mask) eq 0 then err("STD-E-AGT-08") else tool_invoke_checked(decl, input, max_input_bytes, timeout_ms, cancel_scope), err(m) -> err(m) }
+  end
+end

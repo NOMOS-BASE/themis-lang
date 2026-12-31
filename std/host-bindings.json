@@ -1038,6 +1038,40 @@
         "params": [],
         "result": "i64"
       }
+    },
+    {
+      "module_id": "std.agent.tool",
+      "function": "rt_capability_check_raw",
+      "host_symbol": "themis_rt_capability_check",
+      "signature": {
+        "params": [
+          "i64",
+          "i64"
+        ],
+        "result": "i32"
+      }
+    },
+    {
+      "module_id": "std.agent.tool",
+      "function": "rt_task_checkpoint_raw",
+      "host_symbol": "themis_rt_task_checkpoint",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i32"
+      }
+    },
+    {
+      "module_id": "std.agent.tool",
+      "function": "rt_task_cancel_raw",
+      "host_symbol": "themis_rt_task_cancel",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i32"
+      }
     }
   ]
 }

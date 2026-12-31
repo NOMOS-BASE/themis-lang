@@ -1,0 +1,39 @@
+fn fx_decl (name: Text, rights: Int, cls: Int, audit: Int) -> tool_decl effects none do
+  ret { name: name, param_kind: 1, min_value: 0, max_value: 100, max_text_len: 0, result_kind: 1, handler_tag: 1, handler_effects: 1, policy: { class_tag: cls, rights_mask: rights, audit: audit } }
+end
+
+fn fx_add (t: tool_table, d: tool_decl) -> tool_table effects none do
+  ret match tool_register(t, d) { ok(v) -> v, err(_) -> t }
+end
+
+fn fx_res_err (r: Result <tool_result, Text>, code: Text) -> Bool effects none do
+  ret match r { ok(_) -> false, err(m) -> m eq code }
+end
+
+fn fx_res_ok (r: Result <tool_result, Text>, htag: Int, rk: Int, ival: Int, tval: Text) -> Bool effects none do
+  ret match r { ok(v) -> (v.handler_tag eq htag) and (v.result_kind eq rk) and (v.ival eq ival) and (v.tval eq tval), err(_) -> false }
+end
+
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects task_control, cancel do
+  let t0: tool_table = tool_new()
+  let t1: tool_table = fx_add(t0, fx_decl("p4", 4, 1, 0))
+  let t2: tool_table = fx_add(t1, fx_decl("p8", 8, 1, 0))
+  let t3: tool_table = fx_add(t2, fx_decl("p15", 15, 3, 1))
+  let t4: tool_table = fx_add(t3, fx_decl("p12", 12, 1, 0))
+  let in_ok: tool_input = { kind: 1, present: 1, ival: 7, tval: "", encoded_size: 4 }
+  let d4: Bool = fx_res_err(tool_invoke(t4, "p4", in_ok, 64, 1000, 0), "STD-E-AGT-08")
+  let d8: Bool = fx_res_err(tool_invoke(t4, "p8", in_ok, 64, 1000, 0), "STD-E-AGT-08")
+  let d15: Bool = fx_res_err(tool_invoke(t4, "p15", in_ok, 64, 1000, 0), "STD-E-AGT-08")
+  let d12: Bool = fx_res_err(tool_invoke(t4, "p12", in_ok, 64, 1000, 0), "STD-E-AGT-08")
+  let count4: Bool = tool_count(t4) eq 4
+  let t5: tool_table = fx_add(t4, fx_decl("m0", 0, 1, 0))
+  let t6: tool_table = fx_add(t5, fx_decl("m1", 1, 1, 0))
+  let t7: tool_table = fx_add(t6, fx_decl("m2", 2, 1, 0))
+  let t8: tool_table = fx_add(t7, fx_decl("m3", 3, 1, 0))
+  let count8: Bool = tool_count(t8) eq 8
+  let a0: Bool = fx_res_ok(tool_invoke(t8, "m0", in_ok, 64, 1000, 0), 1, 1, 7, "")
+  let a1: Bool = fx_res_ok(tool_invoke(t8, "m1", in_ok, 64, 1000, 0), 1, 1, 7, "")
+  let a2: Bool = fx_res_ok(tool_invoke(t8, "m2", in_ok, 64, 1000, 0), 1, 1, 7, "")
+  let a3: Bool = fx_res_ok(tool_invoke(t8, "m3", in_ok, 64, 1000, 0), 1, 1, 7, "")
+  ret if d4 and d8 and d15 and d12 and count4 and count8 and a0 and a1 and a2 and a3 then 1308 else 1
+end

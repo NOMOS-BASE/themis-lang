@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/negative/duplicate_tool_name",
+  "module_id": "std.agent.tool",
+  "kind": "negative",
+  "conformance_id": "STD-AGT-02",
+  "phase": "build",
+  "description": "Duplicate tool name -> STD-E-AGT-01 (1301): registering dup_tool twice returns STD-E-AGT-01; after filling the closed table to its 8-tool capacity with distinct names, re-registering an existing name still reports STD-E-AGT-01 (duplicate before capacity) while a ninth distinct name returns STD-E-AGT-02; tool_count is 8 at the cap.",
+  "source": {
+    "module_source": "std/agent/tool.themis",
+    "driver": "tests/stdlib/modules/std.agent.tool/negative/duplicate_tool_name/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2etool__fixture_x5fcheck",
+        "exercises": [
+          "tool_new",
+          "tool_count",
+          "tool_register"
+        ],
+        "arguments": [],
+        "expected_result": 1301,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-AGT-01"
+  }
+}

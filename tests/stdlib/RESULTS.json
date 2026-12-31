@@ -219,20 +219,20 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 288,
-  "fixtures_total": 288,
-  "fixtures_run": 288,
-  "fixtures_passed": 288,
+  "fixtures_found": 310,
+  "fixtures_total": 310,
+  "fixtures_run": 310,
+  "fixtures_passed": 310,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 288,
+  "expected_files": 310,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s"
   },
   "fixture_results": [
     {
@@ -3402,6 +3402,248 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/positive/register_and_invoke",
+      "conformance_id": "STD-AGT-01",
+      "module_id": "std.agent.tool",
+      "kind": "positive",
+      "case": "register_and_invoke",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/positive/requirement_coverage",
+      "conformance_id": "STD-AGT-06",
+      "module_id": "std.agent.tool",
+      "kind": "positive",
+      "case": "requirement_coverage",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/negative/cancelled_token",
+      "conformance_id": "STD-AGT-02",
+      "module_id": "std.agent.tool",
+      "kind": "negative",
+      "case": "cancelled_token",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/negative/duplicate_tool_name",
+      "conformance_id": "STD-AGT-02",
+      "module_id": "std.agent.tool",
+      "kind": "negative",
+      "case": "duplicate_tool_name",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/negative/input_missing_argument",
+      "conformance_id": "STD-AGT-02",
+      "module_id": "std.agent.tool",
+      "kind": "negative",
+      "case": "input_missing_argument",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/negative/input_out_of_bound",
+      "conformance_id": "STD-AGT-02",
+      "module_id": "std.agent.tool",
+      "kind": "negative",
+      "case": "input_out_of_bound",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/negative/input_size_exceeded",
+      "conformance_id": "STD-AGT-02",
+      "module_id": "std.agent.tool",
+      "kind": "negative",
+      "case": "input_size_exceeded",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/negative/input_type_mismatch",
+      "conformance_id": "STD-AGT-02",
+      "module_id": "std.agent.tool",
+      "kind": "negative",
+      "case": "input_type_mismatch",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/negative/invalid_policy_declaration",
+      "conformance_id": "STD-AGT-02",
+      "module_id": "std.agent.tool",
+      "kind": "negative",
+      "case": "invalid_policy_declaration",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/negative/invalid_tool_name",
+      "conformance_id": "STD-AGT-02",
+      "module_id": "std.agent.tool",
+      "kind": "negative",
+      "case": "invalid_tool_name",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/negative/policy_denied",
+      "conformance_id": "STD-AGT-04",
+      "module_id": "std.agent.tool",
+      "kind": "negative",
+      "case": "policy_denied",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/negative/timeout_expired",
+      "conformance_id": "STD-AGT-02",
+      "module_id": "std.agent.tool",
+      "kind": "negative",
+      "case": "timeout_expired",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/negative/tool_not_found",
+      "conformance_id": "STD-AGT-02",
+      "module_id": "std.agent.tool",
+      "kind": "negative",
+      "case": "tool_not_found",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/capability/attenuation_widen",
+      "conformance_id": "STD-AGT-03",
+      "module_id": "std.agent.tool",
+      "kind": "capability",
+      "case": "attenuation_widen",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/capability/root_grant_without_audit",
+      "conformance_id": "STD-AGT-03",
+      "module_id": "std.agent.tool",
+      "kind": "capability",
+      "case": "root_grant_without_audit",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/capability/scope_escape",
+      "conformance_id": "STD-AGT-03",
+      "module_id": "std.agent.tool",
+      "kind": "capability",
+      "case": "scope_escape",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/refusal/tool_call_capability_absent",
+      "conformance_id": "STD-AGT-04",
+      "module_id": "std.agent.tool",
+      "kind": "refusal",
+      "case": "tool_call_capability_absent",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/reloadable/load_01",
+      "conformance_id": "STD-AGT-05",
+      "module_id": "std.agent.tool",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/reloadable/load_02",
+      "conformance_id": "STD-AGT-05",
+      "module_id": "std.agent.tool",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/reloadable/load_03",
+      "conformance_id": "STD-AGT-05",
+      "module_id": "std.agent.tool",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/reloadable/load_04",
+      "conformance_id": "STD-AGT-05",
+      "module_id": "std.agent.tool",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.tool/reloadable/load_05",
+      "conformance_id": "STD-AGT-05",
+      "module_id": "std.agent.tool",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -3756,12 +3998,18 @@
       ]
     },
     "std.agent.tool": {
-      "positive": 0,
-      "negative": 0,
-      "capability": 0,
-      "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "positive": 2,
+      "negative": 11,
+      "capability": 3,
+      "refusal": 1,
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.agent.policy": {
       "positive": 0,
@@ -3773,17 +4021,9 @@
     }
   },
   "missing_modules": [
-    "std.agent.tool",
     "std.agent.policy"
   ],
-  "missing_conformance_ids": [
-    "STD-AGT-01",
-    "STD-AGT-02",
-    "STD-AGT-03",
-    "STD-AGT-04",
-    "STD-AGT-05",
-    "STD-AGT-06"
-  ],
+  "missing_conformance_ids": [],
   "fixture_errors": [],
   "feature_map": {
     "conformance_ids": 53,
@@ -3793,6 +4033,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "eda6bd5b4e64261749e08d99b44368e28e4c2ed9",
+  "commit": "0f486d1753e171fd9b6587a43c4b933ad8ccc59e",
   "date": "2027-01-01"
 }

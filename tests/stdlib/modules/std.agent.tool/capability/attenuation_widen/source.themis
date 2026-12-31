@@ -1,0 +1,9 @@
+module agent_tool_cap_widen id "themis.stdlib.agent.tool.cap_widen" generation 1 aliasing tree_borrows do
+  capability policy_cap filesystem
+  grant policy_cap at boundary main
+  fn f (c: capability policy_cap) -> capability policy_cap effects filesystem do
+    let d: capability policy_cap = attenuate c { read }
+    let e: capability policy_cap = attenuate d { read, write, call }
+    ret e
+  end
+end

@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.tool/positive/requirement_coverage",
+  "module_id": "std.agent.tool",
+  "kind": "positive",
+  "conformance_id": "STD-AGT-06",
+  "phase": "build",
+  "description": "Agent SDK requirement coverage (section 14.6, design 4.1): three structured tool declarations int_tool, bool_tool and text_tool registered with typed parameters Int, Bool and Text, distinct result kinds, handler effect sets and capability policies (class 1 rights 3, class 1 rights 1, class 0 rights 0) are carried intact by tool_find (name, param_kind, result_kind, handler_tag, handler_effects and policy class, rights and audit); closed table deterministic dispatch by name returns the matching handler result for each tool and repeating the same name dispatch returns the same result; typed input validation succeeds for valid Int, Bool and Text inputs; all three policies (rights masks 3, 1 and 0) are satisfied on the filesystem boundary grant with rights 3.",
+  "source": {
+    "module_source": "std/agent/tool.themis",
+    "driver": "tests/stdlib/modules/std.agent.tool/positive/requirement_coverage/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eagent_x2etool__fixture_x5fcheck",
+        "exercises": [
+          "tool_new",
+          "tool_register",
+          "tool_find",
+          "tool_invoke"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}
