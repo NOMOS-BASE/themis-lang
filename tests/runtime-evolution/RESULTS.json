@@ -800,11 +800,15 @@
         "ok: recovery keeps @g1 as current",
         "ok: pending flag cleared, current stays @g1",
         "ok: recovery advances write_seq past the crash record",
-        "ok: no pending.json appears after recovery"
+        "ok: no pending.json appears after recovery",
+        "ok: c50 evidence validates against schema",
+        "ok: evidence records aborted replacement repl-0099 from @g1",
+        "ok: evidence records fault injection naming the missing pending.json",
+        "ok: evidence records recovery discarding repl-0099"
       ],
-      "failure": "c50 evidence invalid: $: expected exactly one matching branch, got 0 ($.replacement_events[0].to_generation: does not match pattern `^[A-Za-z0-9._-]+@g[1-9][0-9]*$`)",
+      "failure": null,
       "id": "C50",
-      "passed": false,
+      "passed": true,
       "spec": "THEMIS-REVEVO-001 4.5; 4.6; 7",
       "title": "Crash window: state pending flag without pending.json aborts on recovery with evidence"
     },
@@ -884,8 +888,8 @@
   ],
   "suite": "runtime-evolution",
   "summary": {
-    "failed": 1,
-    "passed": 53,
+    "failed": 0,
+    "passed": 54,
     "total": 54
   }
 }

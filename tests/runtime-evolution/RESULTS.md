@@ -3,8 +3,8 @@
 Deterministic record of the last run; no timestamps, paths or process ids.
 
 - Total: 54
-- Passed: 53
-- Failed: 1
+- Passed: 54
+- Failed: 0
 
 | Case | Title | Result | Checks | Spec |
 |---|---|---|---|---|
@@ -57,7 +57,7 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | C47 | POL-ROLLBACK-READINESS fails closed on missing conditions | PASS | 5 | THEMIS-REVEVO-001 5; POL-ROLLBACK-READINESS |
 | C48 | POL-ROLLBACK-READINESS fails closed on unsupported version or hash mismatch | PASS | 2 | THEMIS-REVEVO-001 5; POL-ROLLBACK-READINESS |
 | C49 | Negative: migration direction outside the closed set rejected REVO-ERR-MIGRATION, no durable write | PASS | 13 | THEMIS-REVEVO-001 3.1; 8 REVO-ERR-MIGRATION |
-| C50 | Crash window: state pending flag without pending.json aborts on recovery with evidence | FAIL | 7 | THEMIS-REVEVO-001 4.5; 4.6; 7 |
+| C50 | Crash window: state pending flag without pending.json aborts on recovery with evidence | PASS | 11 | THEMIS-REVEVO-001 4.5; 4.6; 7 |
 | C51 | Crash window: pending.json without state flag aborts on recovery with evidence | PASS | 10 | THEMIS-REVEVO-001 4.5; 4.6; 7 |
 | C52 | Supervisor slow-start readiness within worker_start_timeout_ms avoids restart loop | PASS | 10 | THEMIS-REVEVO-001 4.2; 4.3; 4.6 |
 | C53 | LOAD-05 layout scope: abi_profile.structures change REVO-ERR-ABI; field layout limitation | PASS | 10 | THEMIS-REVEVO-001 6.2 LOAD-05; 9.3 item 7 |
@@ -572,7 +572,10 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 - ok: pending flag cleared, current stays @g1
 - ok: recovery advances write_seq past the crash record
 - ok: no pending.json appears after recovery
-- FAILED: c50 evidence invalid: $: expected exactly one matching branch, got 0 ($.replacement_events[0].to_generation: does not match pattern `^[A-Za-z0-9._-]+@g[1-9][0-9]*$`)
+- ok: c50 evidence validates against schema
+- ok: evidence records aborted replacement repl-0099 from @g1
+- ok: evidence records fault injection naming the missing pending.json
+- ok: evidence records recovery discarding repl-0099
 
 ### C51 - Crash window: pending.json without state flag aborts on recovery with evidence
 
