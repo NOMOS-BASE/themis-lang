@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `680faac05be266ea14f11234db5d03db08aae6da`.
+- Repository HEAD at the recorded run: `eda6bd5b4e64261749e08d99b44368e28e4c2ed9`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 47 host runtime symbols (parsed at run time).
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh).
