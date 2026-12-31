@@ -1,0 +1,112 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.dir/reloadable/load_01",
+  "module_id": "std.fs.dir",
+  "kind": "reloadable",
+  "conformance_id": "STD-FS-04",
+  "phase": "run",
+  "case": "load_01",
+  "description": "LOADS-01: module metadata record of std.fs.dir matches the expected module_id, generation and export table and round-trips through the host module_meta lookup.",
+  "source": {
+    "module_source": "std/fs/dir.themis",
+    "driver": "tests/stdlib/modules/std.fs.dir/reloadable/load_01/driver.themis"
+  },
+  "expected": {
+    "module_meta": {
+      "module_id": "std.fs.dir",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "filesystem_cap",
+          "native_symbol": "",
+          "visibility": "none"
+        },
+        {
+          "export_name": "rt_fs_dir_open_raw",
+          "native_symbol": "themis_std_x2efs_x2edir__rt_x5ffs_x5fdir_x5fopen_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_fs_dir_next_raw",
+          "native_symbol": "themis_std_x2efs_x2edir__rt_x5ffs_x5fdir_x5fnext_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_fs_dir_create_raw",
+          "native_symbol": "themis_std_x2efs_x2edir__rt_x5ffs_x5fdir_x5fcreate_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_fs_dir_remove_raw",
+          "native_symbol": "themis_std_x2efs_x2edir__rt_x5ffs_x5fdir_x5fremove_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_fs_stat_raw",
+          "native_symbol": "themis_std_x2efs_x2edir__rt_x5ffs_x5fstat_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_fs_close_raw",
+          "native_symbol": "themis_std_x2efs_x2edir__rt_x5ffs_x5fclose_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "dir_open",
+          "native_symbol": "themis_std_x2efs_x2edir__dir_x5fopen",
+          "visibility": "global"
+        },
+        {
+          "export_name": "dir_next",
+          "native_symbol": "themis_std_x2efs_x2edir__dir_x5fnext",
+          "visibility": "global"
+        },
+        {
+          "export_name": "dir_create",
+          "native_symbol": "themis_std_x2efs_x2edir__dir_x5fcreate",
+          "visibility": "global"
+        },
+        {
+          "export_name": "dir_remove",
+          "native_symbol": "themis_std_x2efs_x2edir__dir_x5fremove",
+          "visibility": "global"
+        },
+        {
+          "export_name": "dir_entry_stat",
+          "native_symbol": "themis_std_x2efs_x2edir__dir_x5fentry_x5fstat",
+          "visibility": "global"
+        },
+        {
+          "export_name": "dir_entry_kind",
+          "native_symbol": "themis_std_x2efs_x2edir__dir_x5fentry_x5fkind",
+          "visibility": "global"
+        },
+        {
+          "export_name": "dir_entry_size",
+          "native_symbol": "themis_std_x2efs_x2edir__dir_x5fentry_x5fsize",
+          "visibility": "global"
+        },
+        {
+          "export_name": "dir_entry_mtime_ns",
+          "native_symbol": "themis_std_x2efs_x2edir__dir_x5fentry_x5fmtime_x5fns",
+          "visibility": "global"
+        },
+        {
+          "export_name": "dir_entry_mode",
+          "native_symbol": "themis_std_x2efs_x2edir__dir_x5fentry_x5fmode",
+          "visibility": "global"
+        },
+        {
+          "export_name": "dir_entry_name_length",
+          "native_symbol": "themis_std_x2efs_x2edir__dir_x5fentry_x5fname_x5flength",
+          "visibility": "global"
+        },
+        {
+          "export_name": "dir_close",
+          "native_symbol": "themis_std_x2efs_x2edir__dir_x5fclose",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

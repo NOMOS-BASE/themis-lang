@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.dir/negative/closed_handle",
+  "module_id": "std.fs.dir",
+  "kind": "negative",
+  "conformance_id": "STD-FS-02",
+  "phase": "build",
+  "description": "dir_next and a second dir_close on a closed directory handle return STD-E-FS-05.",
+  "source": {
+    "module_source": "std/fs/dir.themis",
+    "driver": "tests/stdlib/modules/std.fs.dir/negative/closed_handle/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2efs_x2edir__fixture_x5fcheck",
+        "exercises": [
+          "dir_create",
+          "dir_open",
+          "dir_close",
+          "dir_next",
+          "dir_remove"
+        ],
+        "arguments": [],
+        "expected_result": 705,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-FS-05"
+  }
+}

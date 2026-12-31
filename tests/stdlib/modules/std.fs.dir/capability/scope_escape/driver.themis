@@ -1,0 +1,8 @@
+export version 1 fn fixture_check (grant c: capability filesystem_cap) -> capability filesystem_cap effects filesystem do
+  let mut d: capability filesystem_cap = attenuate c { read }
+  scope s do
+    let e: capability filesystem_cap = attenuate d { read }
+    d = e
+  end
+  ret d
+end

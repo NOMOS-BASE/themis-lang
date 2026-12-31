@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.dir/negative/absent_dir",
+  "module_id": "std.fs.dir",
+  "kind": "negative",
+  "conformance_id": "STD-FS-02",
+  "phase": "build",
+  "description": "dir_open and dir_remove on an absent directory path return STD-E-FS-02.",
+  "source": {
+    "module_source": "std/fs/dir.themis",
+    "driver": "tests/stdlib/modules/std.fs.dir/negative/absent_dir/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2efs_x2edir__fixture_x5fcheck",
+        "exercises": [
+          "dir_open",
+          "dir_remove"
+        ],
+        "arguments": [],
+        "expected_result": 702,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-FS-02"
+  }
+}

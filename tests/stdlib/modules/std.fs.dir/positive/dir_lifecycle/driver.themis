@@ -1,0 +1,38 @@
+export version 1 fn lifecycle_close (grant c: capability filesystem_cap, token: Int, handle: Int) -> Int effects filesystem do
+  let rt: Result <Unit, Text> = dir_close(token)
+  let rh: Result <Unit, Text> = dir_close(handle)
+  ret if (match rt { ok(_) -> true, err(_) -> false }) and (match rh { ok(_) -> true, err(_) -> false }) then lifecycle_remove_child() else 1
+end
+export version 1 fn lifecycle_exhausted (grant c: capability filesystem_cap, token: Int, handle: Int) -> Int effects filesystem do
+  let rn: Result <Int, Text> = dir_next(handle)
+  let exhausted: Bool = match rn { ok(v) -> v eq 0, err(_) -> false }
+  ret if exhausted then lifecycle_close(token, handle) else 1
+end
+export version 1 fn lifecycle_name (grant c: capability filesystem_cap, token: Int, handle: Int) -> Int effects filesystem do
+  let rn: Result <Int, Text> = dir_entry_name_length(token)
+  let rk: Result <Int, Text> = dir_entry_kind(token)
+  let name_ok: Bool = match rn { ok(n) -> n eq 9, err(_) -> false }
+  let kind_ok: Bool = match rk { ok(k) -> k eq 2, err(_) -> false }
+  ret if name_ok and kind_ok then lifecycle_exhausted(token, handle) else 1
+end
+export version 1 fn lifecycle_next (grant c: capability filesystem_cap, handle: Int) -> Int effects filesystem do
+  let rn: Result <Int, Text> = dir_next(handle)
+  ret match rn { ok(token) -> if token gt 0 then lifecycle_name(token, handle) else 1, err(_) -> 1 }
+end
+export version 1 fn lifecycle_remove_child (grant c: capability filesystem_cap) -> Int effects filesystem do
+  let rc: Result <Unit, Text> = dir_remove("wp23dir/entry.tmp", 0)
+  ret if match rc { ok(_) -> true, err(_) -> false } then lifecycle_remove_parent() else 1
+end
+export version 1 fn lifecycle_remove_root (grant c: capability filesystem_cap) -> Int effects filesystem do
+  let rc: Result <Unit, Text> = dir_remove("wp23dir", 0)
+  ret if match rc { ok(_) -> true, err(_) -> false } then 0 else 1
+end
+export version 1 fn lifecycle_remove_parent (grant c: capability filesystem_cap) -> Int effects filesystem do
+  ret lifecycle_remove_root()
+end
+export version 1 fn fixture_check (grant c: capability filesystem_cap) -> Int effects filesystem do
+  let r1: Result <Unit, Text> = dir_create("wp23dir")
+  let r2: Result <Unit, Text> = dir_create("wp23dir/entry.tmp")
+  let r3: Result <Int, Text> = dir_open("wp23dir")
+  ret if (match r1 { ok(_) -> true, err(_) -> false }) and (match r2 { ok(_) -> true, err(_) -> false }) then (match r3 { ok(h) -> lifecycle_next(h), err(_) -> 1 }) else 1
+end

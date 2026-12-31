@@ -1,0 +1,8 @@
+export version 1 fn fixture_check (grant c: capability filesystem_cap) -> Int effects filesystem do
+  let r1: Result <Unit, Text> = dir_create("wp23dir_mm")
+  let r2: Result <Unit, Text> = dir_remove("wp23dir_mm", 1)
+  let e2: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-FS-06" }
+  let r3: Result <Unit, Text> = dir_remove("wp23dir_mm", 0)
+  let clean: Bool = match r3 { ok(_) -> true, err(_) -> false }
+  ret if (match r1 { ok(_) -> true, err(_) -> false }) and e2 and clean then 706 else 1
+end

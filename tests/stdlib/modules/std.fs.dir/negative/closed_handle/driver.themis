@@ -1,0 +1,15 @@
+export version 1 fn fixture_check (grant c: capability filesystem_cap) -> Int effects filesystem do
+  let r1: Result <Unit, Text> = dir_create("wp23dir_closed")
+  let r2: Result <Int, Text> = dir_open("wp23dir_closed")
+  ret if match r1 { ok(_) -> true, err(_) -> false } then (match r2 { ok(h) -> closed_handle_check(h), err(_) -> 1 }) else 1
+end
+export version 1 fn closed_handle_check (grant c: capability filesystem_cap, handle: Int) -> Int effects filesystem do
+  let rc: Result <Unit, Text> = dir_close(handle)
+  let rn: Result <Int, Text> = dir_next(handle)
+  let en: Bool = match rn { ok(_) -> false, err(m) -> m eq "STD-E-FS-05" }
+  let rc2: Result <Unit, Text> = dir_close(handle)
+  let ec2: Bool = match rc2 { ok(_) -> false, err(m) -> m eq "STD-E-FS-05" }
+  let rr: Result <Unit, Text> = dir_remove("wp23dir_closed", 0)
+  let clean: Bool = match rr { ok(_) -> true, err(_) -> false }
+  ret if (match rc { ok(_) -> true, err(_) -> false }) and en and ec2 and clean then 705 else 1
+end

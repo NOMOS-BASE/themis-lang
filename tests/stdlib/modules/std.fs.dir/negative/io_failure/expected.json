@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.dir/negative/io_failure",
+  "module_id": "std.fs.dir",
+  "kind": "negative",
+  "conformance_id": "STD-FS-02",
+  "phase": "build",
+  "description": "Removing a non-empty directory and dir_remove with a mode outside the closed set (2) return STD-E-FS-04.",
+  "source": {
+    "module_source": "std/fs/dir.themis",
+    "driver": "tests/stdlib/modules/std.fs.dir/negative/io_failure/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2efs_x2edir__fixture_x5fcheck",
+        "exercises": [
+          "dir_create",
+          "dir_remove"
+        ],
+        "arguments": [],
+        "expected_result": 704,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-FS-04"
+  }
+}

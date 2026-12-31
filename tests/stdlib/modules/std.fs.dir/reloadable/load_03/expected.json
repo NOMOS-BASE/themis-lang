@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.dir/reloadable/load_03",
+  "module_id": "std.fs.dir",
+  "kind": "reloadable",
+  "conformance_id": "STD-FS-04",
+  "phase": "run",
+  "case": "load_03",
+  "description": "LOAD-03: a third load while the old generation is still reachable fails closed with RT-03.",
+  "source": {
+    "module_source": "std/fs/dir.themis",
+    "driver": "tests/stdlib/modules/std.fs.dir/reloadable/load_03/driver.themis"
+  },
+  "expected": {
+    "error_code": "RT-03",
+    "state": {
+      "current_generation": 2,
+      "old_generation": 1,
+      "live_frame_result": 1,
+      "call_result": 2
+    },
+    "reachable_handle_kinds": [
+      "Frame",
+      "Thread"
+    ]
+  }
+}

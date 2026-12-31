@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.dir/positive/dir_lifecycle",
+  "module_id": "std.fs.dir",
+  "kind": "positive",
+  "conformance_id": "STD-FS-01",
+  "phase": "build",
+  "description": "Directory lifecycle under a granted filesystem capability: create a directory and one nested entry, open, next returns a token then 0 when exhausted, stat the token name length (9 bytes, entry.tmp) and kind (directory), close token and handle, remove the nested entry and the directory.",
+  "source": {
+    "module_source": "std/fs/dir.themis",
+    "driver": "tests/stdlib/modules/std.fs.dir/positive/dir_lifecycle/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2efs_x2edir__fixture_x5fcheck",
+        "exercises": [
+          "dir_create",
+          "dir_open",
+          "dir_next",
+          "dir_entry_name_length",
+          "dir_entry_kind",
+          "dir_close",
+          "dir_remove"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.dir/reloadable/load_02",
+  "module_id": "std.fs.dir",
+  "kind": "reloadable",
+  "conformance_id": "STD-FS-04",
+  "phase": "run",
+  "case": "load_02",
+  "description": "LOAD-02: a live frame on generation 1 keeps dispatching and a reload to generation 2 dispatches the new generation.",
+  "source": {
+    "module_source": "std/fs/dir.themis",
+    "driver": "tests/stdlib/modules/std.fs.dir/reloadable/load_02/driver.themis"
+  },
+  "expected": {
+    "generations": {
+      "g1": 1,
+      "g2": 2
+    },
+    "export_name": "dir_open",
+    "live_frame_result": 1,
+    "dispatch_result": 2
+  }
+}
