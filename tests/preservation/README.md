@@ -16,6 +16,7 @@ modifies compiler sources, specs or recorded evidence.
 tests/preservation/run_preservation_suite.py   runner (python3 stdlib)
 tests/preservation/RESULTS.md                  recorded run results
 tests/preservation/FEATURE-MAP.md              requirement to case map
+tests/preservation/cases/negative-preserve-check-removal/  negative preservation fixtures
 ```
 
 ## Runner
@@ -59,6 +60,19 @@ Checks:
   fields, mechanisms, evidence fields, digest-record shape, and binding of the
   evidence digest to the recorded corpus report and of the TCB justification
   to the corpus and fuzz reports.
+- Negative preservation `pres_negative_preserve_check_removal`: fixture
+  `cases/negative-preserve-check-removal/TIR-90-check-control.json` carries a
+  mandatory `overflow` runtime check (`rc.f0.b0.0`, `trap`) inside DB-0.1.
+  Control: `tir-opt --diff-corpus` over that fixture exits 0 with
+  `defect_count=0` and `result=no_disagreement`, and the real optimized output
+  keeps the check. Mutant A (`TIR-91-check-removed.json`) removes the check
+  record and its function reference, stays schema-valid (`tir-opt <file>` exits
+  0), and the suite differential oracle reports the defect
+  `PRES-DEFECT-MANDATORY-CHECK-REMOVED rc.f0.b0.0`. Mutant B
+  (`TIR-92-check-dangling.json`) removes the record while the function
+  reference survives; the released differential harness exits 1 with
+  `defect_count=1`, `result=disagreement` and the diagnostic `unresolved
+  runtime check rc.f0.b0.0`.
 - Negative probes: the local validators reject a planned production entry, an
   explicitly accepted staging entry without independent approval, an assumption
   record without review trigger or expiry, validated coverage without

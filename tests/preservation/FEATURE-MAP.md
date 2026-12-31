@@ -14,6 +14,7 @@
 | P-03/P-04 themis-llvm, LLVM passes and pinned LLVM 21.0.0 in the TCB; development justification, staging/production validated or explicitly accepted (PRES-05, PRES-12) | `tcb_llvm_members_per_profile` |
 | Assumption records: host toolchain, LLVM pin, seed compiler, OS, hardware, crypto; pins and production acceptance (PRES-13) | `tcb_assumption_records_complete` |
 | Per-profile rules: profile delta partition, planned forbidden in staging/production, production assurance package ref and distinct reviewer | `tcb_profile_rules` |
+| Negative preservation: removing a mandatory `runtime_checks` record (overflow) must be detected while the unremoved control passes (PRES-02, GATE-11 item 4) | `pres_negative_preserve_check_removal` |
 | Negative TCB probes: planned production entry, missing independent approval, assumption without trigger/expiry, validated coverage mismatch, unknown field, hash mismatch | `tcb_negative_probes_rejected` |
 | Preservation contract fields: pass id, version, contract, mechanism, evidence (PRES-01) | `contract_schema_fields` |
 | Contract evidence bound to recorded corpus report and TCB justification bound to corpus/fuzz reports | `contract_evidence_binding` |
@@ -28,4 +29,5 @@
 - `docs/design/tcb-manifest.staging.json`
 - `docs/design/tcb-manifest.production.json`
 - `spec/tir/fixtures/` (frozen TIR corpus)
+- `tests/preservation/cases/negative-preserve-check-removal/` (control and removed-check TIR fixtures)
 - `spec/preservation/themis-preservation-and-tcb.md` (presence check)

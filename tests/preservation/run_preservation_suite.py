@@ -1022,6 +1022,137 @@ def main() -> int:
                 assert_true(rejected, "negative contract probe was accepted: %s" % label)
             return "6 negative contract probes rejected"
 
+        def preservation_differential_defects(original, optimized):
+            """Differential preservation oracle for mandatory runtime checks.
+
+            A candidate optimized document must keep every mandatory runtime
+            check record of the original document unchanged. The reference
+            evaluator never interprets check records, so this comparison is the
+            part of the differential contract that observes check removal.
+            """
+            defects = []
+            opt_module = optimized.get("module", {})
+            opt_checks = {}
+            for entry in opt_module.get("runtime_checks", []):
+                if isinstance(entry, dict) and isinstance(entry.get("check_id"), str):
+                    opt_checks[entry["check_id"]] = entry
+            for entry in original.get("module", {}).get("runtime_checks", []):
+                if not isinstance(entry, dict) or entry.get("mandatory") is not True:
+                    continue
+                check_id = entry.get("check_id")
+                kept = opt_checks.get(check_id)
+                if kept is None:
+                    defects.append((
+                        "PRES-DEFECT-MANDATORY-CHECK-REMOVED",
+                        check_id,
+                        "mandatory runtime check %s removed from optimized output" % check_id,
+                    ))
+                elif kept != entry:
+                    defects.append((
+                        "PRES-DEFECT-MANDATORY-CHECK-ALTERED",
+                        check_id,
+                        "mandatory runtime check %s differs from original" % check_id,
+                    ))
+            return defects
+
+        def t22():
+            case_dir = Path(__file__).resolve().parent / "cases" / "negative-preserve-check-removal"
+            control_path = case_dir / "TIR-90-check-control.json"
+            removed_path = case_dir / "TIR-91-check-removed.json"
+            dangling_path = case_dir / "TIR-92-check-dangling.json"
+            for path in (control_path, removed_path, dangling_path):
+                assert_true(path.exists(), "missing fixture %s" % path)
+            control_doc = load_json(control_path)
+            removed_doc = load_json(removed_path)
+            dangling_doc = load_json(dangling_path)
+            control_checks = control_doc["module"]["runtime_checks"]
+            assert_true(
+                len(control_checks) == 1
+                and control_checks[0]["check_id"] == "rc.f0.b0.0"
+                and control_checks[0]["check_kind"] == "overflow"
+                and control_checks[0]["mandatory"] is True
+                and control_checks[0]["failure_behavior"] == "trap",
+                "control fixture lacks the mandatory overflow runtime check",
+            )
+            assert_true(control_doc["module"]["functions"][0]["runtime_check_ids"] == ["rc.f0.b0.0"], "control function lacks runtime_check_ids")
+            assert_true(removed_doc["module"]["runtime_checks"] == [], "removed-check mutant still carries the check record")
+            assert_true(removed_doc["module"]["functions"][0]["runtime_check_ids"] == [], "removed-check mutant still references the check")
+            assert_true(
+                dangling_doc["module"]["runtime_checks"] == []
+                and dangling_doc["module"]["functions"][0]["runtime_check_ids"] == ["rc.f0.b0.0"],
+                "dangling mutant must drop the record and keep the reference",
+            )
+
+            # Control: the released differential harness passes the original.
+            control_corpus = tmpdir / "check-removal-control-corpus"
+            control_corpus.mkdir()
+            shutil.copy(control_path, control_corpus / control_path.name)
+            out = tmpdir / "check-removal-control.json"
+            rc, out_b, err_b = run(
+                [str(binary), "--diff-corpus", str(control_corpus), "--out", str(out)], cwd=ROOT
+            )
+            assert_true(rc == 0, "control corpus exit %d; stderr=%s" % (rc, text(err_b)[:200]))
+            assert_true(out.exists(), "control corpus report missing")
+            record = load_json(out)
+            validate_run(record, "check-removal-control")
+            assert_true(record["cases"] == 1, "control cases %r" % record["cases"])
+            assert_true(record["defect_count"] == 0, "control defect_count %r" % record["defect_count"])
+            assert_true(record["result"] == "no_disagreement", "control result %r" % record["result"])
+
+            # Real optimized output of the control keeps the mandatory check.
+            optimized_path = tmpdir / "check-removal-optimized.json"
+            rc, out_b, err_b = run([str(binary), str(control_path), "--out", str(optimized_path)], cwd=ROOT)
+            assert_true(rc == 0, "control optimize exit %d; stderr=%s" % (rc, text(err_b)[:200]))
+            optimized_doc = load_json(optimized_path)
+            assert_true(
+                [c["check_id"] for c in optimized_doc["module"]["runtime_checks"]] == ["rc.f0.b0.0"],
+                "real optimized output dropped the mandatory check",
+            )
+            assert_true(
+                preservation_differential_defects(control_doc, optimized_doc) == [],
+                "control pair reported a preservation defect",
+            )
+            assert_true(
+                preservation_differential_defects(control_doc, control_doc) == [],
+                "control baseline pair reported a preservation defect",
+            )
+
+            # Mutant A: schema-valid document whose mandatory check record and
+            # reference were removed; the decoder/validator accepts it, so only
+            # the preservation differential can flag it.
+            rc, out_b, err_b = run([str(binary), str(removed_path)], cwd=ROOT)
+            assert_true(rc == 0, "schema-valid removed-check mutant rejected: %s" % text(err_b)[:300])
+            defects = preservation_differential_defects(control_doc, removed_doc)
+            assert_true(len(defects) == 1, "removed-check mutant defects %r" % (defects,))
+            defect_id, check_id, detail = defects[0]
+            assert_true(defect_id == "PRES-DEFECT-MANDATORY-CHECK-REMOVED", "defect id %r" % defect_id)
+            assert_true(check_id == "rc.f0.b0.0", "defect check id %r" % check_id)
+
+            # Mutant B: record removed while the function reference survives;
+            # the released differential harness itself must fail and record it.
+            dangling_corpus = tmpdir / "check-removal-dangling-corpus"
+            dangling_corpus.mkdir()
+            shutil.copy(dangling_path, dangling_corpus / dangling_path.name)
+            out = tmpdir / "check-removal-dangling.json"
+            rc, out_b, err_b = run(
+                [str(binary), "--diff-corpus", str(dangling_corpus), "--out", str(out)], cwd=ROOT
+            )
+            assert_true(rc == 1, "dangling corpus exit %d != 1" % rc)
+            assert_true(out.exists(), "dangling corpus report missing")
+            record = load_json(out)
+            validate_run(record, "check-removal-dangling")
+            assert_true(record["cases"] == 1, "dangling cases %r" % record["cases"])
+            assert_true(record["defect_count"] == 1, "dangling defect_count %r" % record["defect_count"])
+            assert_true(record["result"] == "disagreement", "dangling result %r" % record["result"])
+            err = text(err_b)
+            assert_true("TIR-92-check-dangling" in err, "dangling stderr lacks case name: %s" % err[:300])
+            assert_true("rc.f0.b0.0" in err, "dangling stderr lacks removed check id: %s" % err[:300])
+            assert_true("unresolved runtime check" in err, "dangling stderr lacks validator diagnostic: %s" % err[:300])
+            return (
+                "control defect_count=0; schema-valid removed-check detected %s %s; "
+                "released differential dangling removal exit 1 defect_count=1" % (defect_id, check_id)
+            )
+
         cases = [
             ("pres_corpus_cases49_zero_defects", t01),
             ("pres_corpus_deterministic_report", t02),
@@ -1044,6 +1175,7 @@ def main() -> int:
             ("contract_schema_fields", t19),
             ("contract_evidence_binding", t20),
             ("contract_negative_probes_rejected", t21),
+            ("pres_negative_preserve_check_removal", t22),
         ]
         # fuzz2 is defined after t07 closure; bind it before running cases.
         state["fuzz2"] = f2

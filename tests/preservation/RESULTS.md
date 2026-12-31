@@ -5,8 +5,8 @@
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh)
 - Command (from the repository root):
   `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/preservation/run_preservation_suite.py`
-- Cases: 21, all pass (`ALL 21 PRESERVATION CASES PASS`, exit 0)
-- Repeat run: same 21 pass results.
+- Cases: 22, all pass (`ALL 22 PRESERVATION CASES PASS`, exit 0)
+- Repeat run: same 22 pass results.
 
 ## Group summary
 
@@ -17,7 +17,8 @@
 | inject-mismatch | 2 | 2 | 0 |
 | TCB manifests and rules | 9 | 9 | 0 |
 | preservation contract | 3 | 3 | 0 |
-| total | 21 | 21 | 0 |
+| negative preservation | 1 | 1 | 0 |
+| total | 22 | 22 | 0 |
 
 ## Case results
 
@@ -44,6 +45,7 @@
 | `contract_schema_fields` | PASS | pass_id/version/contract/mechanisms/evidence valid |
 | `contract_evidence_binding` | PASS | corpus report sha256 5ebc0c2778ae4d44a66dfadf95801c759076a639c3ecc2d2e518c45d62f50fb0; fuzz report sha256 0eb2cb9739bbad0e9b163b716e43dcdd1fffac0b4b3354acd15c6ac0d4b65e33 |
 | `contract_negative_probes_rejected` | PASS | 6 negative contract probes rejected |
+| `pres_negative_preserve_check_removal` | PASS | control defect_count=0; schema-valid removed-check mutant detected as `PRES-DEFECT-MANDATORY-CHECK-REMOVED rc.f0.b0.0`; dangling removal differential exit 1 defect_count=1 |
 
 ## Numerical notes
 
@@ -53,6 +55,10 @@
   is recorded per run and excluded from the determinism comparison.
 - Inject-mismatch: corpus defect_count 5 on 49 cases; fuzz (200 cases, seed 1)
   defect_count 43; both exit 1.
+- Negative preservation: control fixture exits 0 with defect_count 0; the
+  schema-valid removed-check mutant is flagged with defect
+  `PRES-DEFECT-MANDATORY-CHECK-REMOVED rc.f0.b0.0`; the dangling-reference
+  removal exits 1 with defect_count 1 and result `disagreement`.
 
 ## Replay
 
