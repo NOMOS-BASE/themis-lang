@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.crypto.random/reloadable/load_02",
+  "module_id": "std.crypto.random",
+  "kind": "reloadable",
+  "conformance_id": "STD-CRY-03",
+  "phase": "run",
+  "case": "load_02",
+  "description": "LOAD-02: a live frame on generation 1 keeps dispatching and a reload to generation 2 dispatches the new generation.",
+  "expected": {
+    "generations": {
+      "g1": 1,
+      "g2": 2
+    },
+    "export_name": "rand_bytes",
+    "live_frame_result": 1,
+    "dispatch_result": 2
+  }
+}

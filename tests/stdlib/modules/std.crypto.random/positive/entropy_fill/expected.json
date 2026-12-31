@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.crypto.random/positive/entropy_fill",
+  "module_id": "std.crypto.random",
+  "kind": "positive",
+  "conformance_id": "STD-CRY-01",
+  "phase": "build",
+  "description": "Random byte generation from the caller-supplied entropy source selector 0 (platform OS entropy) with the explicit allocator handle 0: two fills of 16 bytes and one fill of 32 bytes each return ok(bytes_filled) equal to the requested length. Buffer content distinctness and non-zero content are not observable from module code (recorded gap); only the filled byte count is asserted.",
+  "source": {
+    "module_source": "std/crypto/random.themis",
+    "driver": "tests/stdlib/modules/std.crypto.random/positive/entropy_fill/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ecrypto_x2erandom__fixture_x5fcheck",
+        "exercises": [
+          "rand_bytes"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

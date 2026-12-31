@@ -1,0 +1,88 @@
+module crypto_random id "std.crypto.random" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.crypto.random (THEMIS-STDLIB-001 section 10.1).
+  // Purpose: random byte generation from a caller-supplied entropy source with an
+  // explicit allocator (section 10.2, 10.4). Hybrid module: no capability value in
+  // V1 (grammar v1.1 attaches no capability class to the `random` effect), one
+  // bound host symbol themis_rt_random (ABI 0.3.0 section 3.4, module_id
+  // std.crypto.random, function rt_random_raw) and the two allocator symbols
+  // themis_rt_alloc/themis_rt_free.
+  //
+  // Design choices of this module:
+  // - Entropy source parameter (section 10.2 MUST): every random operation takes
+  //   an explicit entropy source parameter `source: Int` supplied by the caller
+  //   at a declared boundary. The selector is closed by the ABI 0.3.0 contract:
+  //   0 is platform OS entropy; any other value is unavailable and returns
+  //   STD-E-CRY-04. The entropy source is an explicit parameter and not a
+  //   capability value (section 10.4 design choice); no ambient entropy is
+  //   acquired.
+  // - Effect (section 10.2 MUST): rand_bytes declares the closed effect `random`
+  //   (LDS section 8.1). A caller whose declared effect set omits `random` is
+  //   rejected by themis-check with EFX-OUTSIDE-SET (STD-CRY-02 effect rule).
+  // - Allocation (section 10.2 MUST): rand_bytes takes an explicit allocator
+  //   handle `heap: Int` (the ABI 3.4 allocator handle convention of
+  //   std.mem.allocator: 0 is the host default heap, a non-zero handle is an
+  //   arena or region handle) and allocates its output buffer through the bound
+  //   themis_rt_alloc symbol, releasing it with themis_rt_free before returning.
+  //   It acquires no ambient heap. The Int handle form matches std.fs.file
+  //   file_read because a bound ABI 4 symbol takes the allocator handle as an
+  //   i64 argument (reopening: use an Allocator value type when TIR lowers one
+  //   to a host call argument).
+  // - Error model (section 10.2 MUST): every failure is an explicit Result
+  //   value carrying a section 10.3 code; no operation panics. The host symbol
+  //   themis_rt_random returns the number of bytes filled on success, -1 when
+  //   the entropy source is unavailable (STD-E-CRY-04) and -2 when the buffer
+  //   length is not accepted (STD-E-CRY-03). A length below 1 or a failed
+  //   allocation returns STD-E-CRY-03 without filling; any other negative host
+  //   status maps to STD-E-CRY-03 (closest listed code, section 1.3). STD-E-CRY-01,
+  //   STD-E-CRY-02 and STD-E-CRY-05 belong to std.crypto.digest and are not
+  //   raised here.
+  // - Known gap (same Q7 gap as std.fs.file file_read and std.os.process): module
+  //   code cannot observe bytes written by a host call into the buffer, so
+  //   rand_bytes reports the number of bytes filled and the content itself (two
+  //   fills being different, a fill not being all zero) is not observable from
+  //   Themis source today; the host contract supplies OS entropy on source 0.
+  //   Reopening: language Bytes/Text construction from a host buffer.
+  // - Recursion: no recursion in this module; the active-frame bound is the
+  //   call depth of rand_bytes plus its bound intrinsics (<= 2 frames).
+  // - Deferred (not claimed): std.net.tls handshake randomness is a different
+  //   module and reuses this module's entropy source parameter and effect.
+
+  // Bound intrinsic: host symbol themis_rt_random (ABI 0.3.0 section 3.4).
+  // The source body is type-checked and never executed: the binder rewrites
+  // every intra-module call site to the host call.
+  fn rt_random_raw (source: Int, buf_ptr: Int, buf_len: Int) -> Int effects random do
+    ret 0
+  end
+
+  // Bound allocator intrinsics: host symbols themis_rt_alloc / themis_rt_free
+  // (ABI 0.3.0 section 3.4).
+  fn rt_alloc_raw (heap: Int, size: Int, align: Int) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_free_raw (heap: Int, ptr: Int, size: Int, align: Int) -> Unit effects memory_mutate do
+    ret unit
+  end
+
+  // Maps a negative host status to the section 10.3 error code: -1 (entropy
+  // source unavailable) returns STD-E-CRY-04; -2 (buffer length not accepted)
+  // and any other negative status return STD-E-CRY-03 (closest listed code).
+  fn random_error_code (status: Int) -> Text effects none do
+    ret if status eq (0 sub 1) then "STD-E-CRY-04" else "STD-E-CRY-03"
+  end
+
+  // Fill `length` random bytes into a buffer allocated from the explicit
+  // allocator handle `heap` and released before return, drawing from the
+  // caller-supplied entropy source selector `source` (0 = platform OS entropy).
+  // Returns ok(bytes_filled) (the host returns `length` on success), STD-E-CRY-04
+  // when the entropy source is unavailable, or STD-E-CRY-03 when the length is
+  // not accepted (length < 1 or allocation failure) or the host reports an
+  // invalid buffer. Declares effects random and memory_mutate.
+  export version 1 fn rand_bytes (source: Int, heap: Int, length: Int) -> Result <Int, Text> effects random, memory_mutate do
+    let length_ok: Bool = length gt 0
+    let buf: Int = if length_ok then rt_alloc_raw(heap, length, 1) else 0
+    let buf_ok: Bool = buf ne 0
+    let status: Int = if length_ok then (if buf_ok then rt_random_raw(source, buf, length) else 0 sub 2) else 0 sub 2
+    let released: Unit = if buf_ok then rt_free_raw(heap, buf, length, 1) else unit
+    ret if length_ok and buf_ok then (if status lt 0 then err(random_error_code(status)) else ok(status)) else err("STD-E-CRY-03")
+  end
+end

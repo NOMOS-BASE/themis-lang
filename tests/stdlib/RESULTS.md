@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `6a1d12bb72b4a55f95ac1c6ad8537b25b28a4236`.
+- Repository HEAD at the recorded run: `d59c96a9f837b005f7ee2ef876b8c00e0b3e79b0`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 36 host runtime symbols (parsed at run time).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
@@ -20,8 +20,8 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.5
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 141, passed 141, failed 0, not implemented 0
-- Modules: 27, missing coverage: 12
+- Fixtures: total 150, passed 150, failed 0, not implemented 0
+- Modules: 27, missing coverage: 11
 - Error codes parsed: 80
 - Conformance IDs: 53, missing fixture rows: 21
 - ABI host runtime symbols: 36
@@ -46,7 +46,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.os.process` | 1 | 4 | 3 | 0 | 5 |
 | `std.os.system` | 1 | 2 | 0 | 0 | 5 |
 | `std.crypto.digest` | 1 | 4 | 0 | 0 | 5 |
-| `std.crypto.random` | 0 | 0 | 0 | 0 | 0 |
+| `std.crypto.random` | 1 | 2 | 1 | 0 | 5 |
 | `std.net.socket` | 0 | 0 | 0 | 0 | 0 |
 | `std.net.tls` | 0 | 0 | 0 | 0 | 0 |
 | `std.net.dns` | 0 | 0 | 0 | 0 | 0 |
@@ -204,12 +204,20 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.crypto.digest/reloadable/load_03` | pass | load | 0 | ok |
 | `std.crypto.digest/reloadable/load_04` | pass | load | 0 | ok |
 | `std.crypto.digest/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.crypto.random/positive/entropy_fill` | pass | call | 0 | ok |
+| `std.crypto.random/negative/entropy_unavailable` | pass | call | 0 | ok |
+| `std.crypto.random/negative/invalid_length` | pass | call | 0 | ok |
+| `std.crypto.random/capability/effect_random_missing` | pass | check | 0 | ok |
+| `std.crypto.random/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.crypto.random/reloadable/load_02` | pass | load | 0 | ok |
+| `std.crypto.random/reloadable/load_03` | pass | load | 0 | ok |
+| `std.crypto.random/reloadable/load_04` | pass | load | 0 | ok |
+| `std.crypto.random/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
-- `std.crypto.random`
 - `std.net.socket`
 - `std.net.tls`
 - `std.net.dns`

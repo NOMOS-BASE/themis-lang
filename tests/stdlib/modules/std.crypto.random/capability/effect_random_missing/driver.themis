@@ -1,0 +1,4 @@
+export version 1 fn fixture_check () -> Int effects memory_mutate do
+  let r: Result <Int, Text> = rand_bytes(0, 0, 16)
+  ret match r { ok(_) -> 0, err(_) -> 1 }
+end

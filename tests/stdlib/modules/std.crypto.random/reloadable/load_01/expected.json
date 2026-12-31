@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.crypto.random/reloadable/load_01",
+  "module_id": "std.crypto.random",
+  "kind": "reloadable",
+  "conformance_id": "STD-CRY-03",
+  "phase": "run",
+  "case": "load_01",
+  "description": "LOAD-01: metadata exports of std.crypto.random match the descriptor order and the runtime module_meta round trip succeeds.",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.crypto.random",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "rand_bytes",
+          "native_symbol": "themis_std_x2ecrypto_x2erandom__rand_x5fbytes",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

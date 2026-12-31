@@ -1,0 +1,9 @@
+export version 1 fn fixture_check () -> Int effects random, memory_mutate do
+  let r1: Result <Int, Text> = rand_bytes(0, 0, 16)
+  let ok1: Bool = match r1 { ok(n) -> n eq 16, err(_) -> false }
+  let r2: Result <Int, Text> = rand_bytes(0, 0, 32)
+  let ok2: Bool = match r2 { ok(n) -> n eq 32, err(_) -> false }
+  let r3: Result <Int, Text> = rand_bytes(0, 0, 16)
+  let ok3: Bool = match r3 { ok(n) -> n eq 16, err(_) -> false }
+  ret if ok1 and ok2 and ok3 then 0 else 1
+end

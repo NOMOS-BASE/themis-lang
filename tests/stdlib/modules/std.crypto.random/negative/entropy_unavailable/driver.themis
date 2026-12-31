@@ -1,0 +1,9 @@
+export version 1 fn fixture_check () -> Int effects random, memory_mutate do
+  let r1: Result <Int, Text> = rand_bytes(1, 0, 16)
+  let e1: Bool = match r1 { ok(_) -> false, err(m) -> m eq "STD-E-CRY-04" }
+  let r2: Result <Int, Text> = rand_bytes(2, 0, 32)
+  let e2: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-CRY-04" }
+  let r3: Result <Int, Text> = rand_bytes(0 sub 1, 0, 8)
+  let e3: Bool = match r3 { ok(_) -> false, err(m) -> m eq "STD-E-CRY-04" }
+  ret if e1 and e2 and e3 then 904 else 1
+end
