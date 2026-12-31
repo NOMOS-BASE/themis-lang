@@ -1,7 +1,7 @@
 # Themis Language and AI-Native Systems Architecture
 
 **Document ID:** THEMIS-ARCH-LANG-001  
-**Version:** 0.0.67  
+**Version:** 0.0.68  
 **Status:** Architecture baseline aligned to Themis Language Design Specification 0.0.1  
 **Date:** 29 December 2026  
 **Authority:** System architecture, compiler, TIR, runtime and agent protocol

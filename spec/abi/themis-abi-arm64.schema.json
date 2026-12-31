@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://themis-lang.example/spec/abi/themis-abi-arm64.schema.json",
-  "title": "Themis Apple ARM64 ABI Profile record schemas, version 0.4.0",
-  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-ABI-001, ABI profile version 0.0.1: build provenance, module metadata, span table, transformation record and assembly conformance suite report. Every object is closed (additionalProperties false). TIR schema consumed: 0.0.7. Target triple: arm64-apple-macosx14.0.0. Symbol names follow the escaped naming rule of THEMIS-ABI-001 §3.3: [A-Za-z0-9_] only.",
+  "title": "Themis Apple ARM64 ABI Profile record schemas, version 0.4.1",
+  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-ABI-001, ABI profile version 0.0.1: build provenance, module metadata, span table, transformation record and assembly conformance suite report. Every object is closed (additionalProperties false). TIR schema consumed: 0.0.8. Target triple: arm64-apple-macosx14.0.0. Symbol names follow the escaped naming rule of THEMIS-ABI-001 §3.3: [A-Za-z0-9_] only.",
   "description_detail": "A document validates against exactly one record schema in oneOf; each record schema is a closed object with its own required keys.",
   "oneOf": [
     { "$ref": "#/$defs/build_provenance" },
@@ -157,14 +157,14 @@
         "module_id": { "type": "string", "minLength": 1 },
         "generation_id": { "type": "string", "minLength": 1 },
         "module_name": { "type": "string", "minLength": 1 },
-        "tir_schema_version": { "const": "0.0.7" },
+        "tir_schema_version": { "const": "0.0.8" },
         "tir_hash": { "$ref": "#/$defs/sha_record" },
         "export_table": {
           "type": "object",
           "additionalProperties": false,
           "required": ["schema_version", "exports"],
           "properties": {
-            "schema_version": { "const": "0.0.7" },
+            "schema_version": { "const": "0.0.8" },
             "exports": { "type": "array", "items": { "$ref": "#/$defs/export_entry" } }
           }
         },
@@ -286,7 +286,7 @@
         "schema_version": { "const": "1.0" },
         "record_kind": { "const": "span_table" },
         "abi_profile_version": { "$ref": "#/$defs/abi_profile_version" },
-        "tir_schema_version": { "const": "0.0.7" },
+        "tir_schema_version": { "const": "0.0.8" },
         "source_revision": { "type": "string", "minLength": 1 },
         "module_id": { "type": "string", "minLength": 1 },
         "rows": { "type": "array", "items": { "$ref": "#/$defs/span_row" } }

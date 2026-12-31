@@ -25,6 +25,32 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.68] - 2026-12-31
+
+Republished the Apple ARM64 ABI profile and execution model companion artifact THEMIS-ABI-001 at version 0.4.1 under `spec/abi/` (PATCH correction, compatible, ABI profile version 0.0.1 unchanged) to correct the TIR schema version the artifact records as consumed: the artifact pinned TIR schema version 0.0.7 while the published TIR schema is 0.0.8 and [THEMIS-TIR-SCHEMA-001 §1.1](spec/tir/themis-tir-schema.md) requires `tir_schema_version` `"0.0.8"` and rejects every earlier version tuple (TIR-21), so the pin and the literals the artifact bound to it were unimplementable; the release set moves to 0.0.68, PATCH, compatible; the decision register still counts 79 rows, 79 DECIDED and 0 OPEN.
+
+### Changed
+
+- `spec/abi/themis-abi-arm64.md` (THEMIS-ABI-001, version 0.4.1, ABI profile version 0.0.1 unchanged): the §9.1 version-field table records TIR schema version consumed `0.0.8`; every literal the artifact binds to the consumed TIR schema version is aligned to `0.0.8` — the §0 boundary statement, recorded limitation 1 of §9.3 (per-instruction source spans are not TIR 0.0.8 fields, TIR-12 coverage fact still partial), the §5.1 span-table narrative and the `themis.span_table.v1` example `tir_schema_version`, the §5.2 `DW_AT_producer` compile-unit version (`Themis TIR 0.0.8`) and the §7.1 `themis.module_meta.v1` `tir_schema_version`; the §0 TIR ownership line records the 47 instruction kinds of TIR schema 0.0.8; §9.1 adds the consumed-version-pin correction sentence and §9.3 adds recorded limitation 9 (the tracked native conformance evidence of §8 was captured on the TIR 0.0.7 tuple and its fixtures and producer expectation are re-baselined to 0.0.8 under the Stage C work packages); the §10 revision-history row 0.4.1 is added.
+- `spec/abi/themis-abi-arm64.schema.json`: title 0.4.1, description TIR schema consumed 0.0.8, `tir_schema_version` const `0.0.8` in the `module_meta` and `span_table` records and `export_table.schema_version` const `0.0.8` (ABI profile version const 0.0.1 unchanged).
+- `spec/documentation-index.md` (THEMIS-INDEX-001, version 0.0.68): the §1.1 Apple ARM64 ABI profile row and the `spec/abi/` entry in §1.2 record artifact version 0.4.1 and consumed TIR schema version 0.0.8; §10 changes and §11 revision-history row added; version header, release-set line and §1 inventory versions aligned to 0.0.68.
+- Release set 0.0.68: the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.68.
+- `docs/plan/build-plan.md` (version 0.0.22): the ABI companion artifact row records version 0.4.1 with consumed TIR schema version 0.0.8; the TIR schema companion artifact row records schema version 0.0.8, canonical form version 0.0.8 and 47 instruction kinds; the specification-set version in Purpose and status is aligned to 0.0.68; revision-history row added.
+- `README.md`, `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md`: aligned to release set 0.0.68 and record THEMIS-ABI-001 at version 0.4.1.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.68 |
+| Date | 2026-12-31 |
+| Change class | PATCH (compatible; the ABI artifact is a PATCH correction of its own text under its §9.1) |
+| Approval | maintainer |
+
+- Incompatible changes: none. No layout, register rule, passing rule, tag value, symbol grammar or entry/exit contract of the ABI profile changed; the ABI profile version remains 0.0.1 and no existing host runtime symbol row, record shape or record schema version changed.
+- Affected specification documents: `spec/abi/themis-abi-arm64.md` (THEMIS-ABI-001, version 0.4.1), `spec/abi/themis-abi-arm64.schema.json`, `spec/documentation-index.md` (THEMIS-INDEX-001), `docs/plan/build-plan.md` (version 0.0.22), and the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.68.
+- Removed or deprecated elements: none.
+
 ## [0.0.67] - 2026-12-31
 
 Republished the Apple ARM64 ABI profile and execution model companion artifact THEMIS-ABI-001 at version 0.4.0 under `spec/abi/` (MINOR, compatible, ABI profile version 0.0.1 unchanged) to add the eleven WP-24 network-layer host runtime symbols of `std.net.socket`, `std.net.tls` and `std.net.dns` — `_themis_rt_net_bind` (packed success return `(bound_port << 32) | handle`), `_themis_rt_net_listen`, `_themis_rt_net_accept`, `_themis_rt_net_connect`, `_themis_rt_net_send`, `_themis_rt_net_recv`, `_themis_rt_net_close`, `_themis_rt_net_udp_send`, `_themis_rt_net_udp_recv`, `_themis_rt_tls_handshake` (V1 policy-only: closed `verify_mode` and `entropy_source`, anchors guard, host returns `-8` for any real handshake attempt with no fabricated handshake) and `_themis_rt_net_resolve` (bounded address count, cap 8) — extending the closed host runtime symbol set from thirty-six to forty-seven symbols; the release set moves to 0.0.67, PATCH, compatible; the decision register still counts 79 rows, 79 DECIDED and 0 OPEN.
