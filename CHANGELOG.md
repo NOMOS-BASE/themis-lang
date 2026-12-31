@@ -25,6 +25,32 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.67] - 2026-12-31
+
+Republished the Apple ARM64 ABI profile and execution model companion artifact THEMIS-ABI-001 at version 0.4.0 under `spec/abi/` (MINOR, compatible, ABI profile version 0.0.1 unchanged) to add the eleven WP-24 network-layer host runtime symbols of `std.net.socket`, `std.net.tls` and `std.net.dns` — `_themis_rt_net_bind` (packed success return `(bound_port << 32) | handle`), `_themis_rt_net_listen`, `_themis_rt_net_accept`, `_themis_rt_net_connect`, `_themis_rt_net_send`, `_themis_rt_net_recv`, `_themis_rt_net_close`, `_themis_rt_net_udp_send`, `_themis_rt_net_udp_recv`, `_themis_rt_tls_handshake` (V1 policy-only: closed `verify_mode` and `entropy_source`, anchors guard, host returns `-8` for any real handshake attempt with no fabricated handshake) and `_themis_rt_net_resolve` (bounded address count, cap 8) — extending the closed host runtime symbol set from thirty-six to forty-seven symbols; the release set moves to 0.0.67, PATCH, compatible; the decision register still counts 79 rows, 79 DECIDED and 0 OPEN.
+
+### Changed
+
+- `spec/abi/themis-abi-arm64.md` (THEMIS-ABI-001, version 0.4.0, ABI profile version 0.0.1 unchanged): §3.4 adds the eleven network-layer host runtime rows with their AAPCS64 integer-class signatures and contracts, the common rules paragraph for the eleven rows (integer class only, failure ordinals `-1` to `-10` matching `STD-E-NET-01` to `STD-E-NET-10`, the `network` capability right-mask rule (`call` for bind, listen, accept, connect, resolve and handshake; `write` for send and udp_send; `read` for recv and udp_recv; refused capability `-10`), the text argument convention `(ptr, len)`, the timeout and cancellation parameter pair (`timeout_ms`, `cancel_scope`; zero timeout `-3`, cancelled `-4`) and the host runtime handle-table rule) and updates the closed-set sentence to forty-seven rows; adds recorded limitation 8 of §9.3 (V1 TLS boundary is policy-only, the DNS symbol returns the bounded address count only); updates §9.1 artifact version and adds the §10 revision-history row.
+- `spec/abi/themis-abi-arm64.schema.json`: title 0.4.0 (ABI profile version const 0.0.1 unchanged).
+- `spec/documentation-index.md` (THEMIS-INDEX-001, version 0.0.67): §1.1 and §1.2 updated for THEMIS-ABI-001 v0.4.0; §10 changes and §11 revision-history row added; version header, release-set line and §1 inventory versions aligned to 0.0.67.
+- Release set 0.0.67: the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.67.
+- `README.md`, `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md`: aligned to release set 0.0.67 and record THEMIS-ABI-001 at version 0.4.0 with the forty-seven-symbol host runtime set.
+- `docs/plan/build-plan.md` (version 0.0.21): the ABI companion artifact row records version 0.4.0 and the forty-seven-symbol host runtime set; the specification-set version in Purpose and status is aligned to 0.0.67; revision-history row added.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.67 |
+| Date | 2026-12-31 |
+| Change class | PATCH (compatible release-set bump; the ABI artifact itself is a MINOR bump of its own version under its §9.1) |
+| Approval | maintainer |
+
+- Incompatible changes: none. No layout, register rule, passing rule, tag value, symbol grammar or entry/exit contract of the ABI profile changed; the ABI profile version remains 0.0.1 and no existing host runtime symbol row was altered.
+- Affected specification documents: `spec/abi/themis-abi-arm64.md` (THEMIS-ABI-001, version 0.4.0), `spec/abi/themis-abi-arm64.schema.json`, `spec/documentation-index.md` (THEMIS-INDEX-001), `docs/plan/build-plan.md` (version 0.0.21), and the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.67.
+- Removed or deprecated elements: none.
+
 ## [0.0.66] - 2026-12-31
 
 Republished the agent benchmark companion artifact THEMIS-BENCH-001 at version 0.0.4 under `spec/benchmark/` to close the single-arm run gap: a single-arm harness run (`themis-bench run --arm <arm_id>`) is a partial run artifact and not a `themis.benchmark_report.v1` record, and a valid report schema version 1.0 record never carries a `null` threshold row `value` (the release set moves to 0.0.66, PATCH, compatible; the decision register still counts 79 rows, 79 DECIDED and 0 OPEN).
