@@ -115,5 +115,7 @@ Locked by this suite (evidence in `RESULTS.md`):
   they are excluded from deterministic equality.
   `verifier_peak_rss_bytes` is recorded as 0.
 - Seed-1 both arms solve 24 of 24 tasks.
-- A single-arm run uses `report_id` `report-seed-1-arm-cold-start-arm` and
+- A single-arm run (`--arm <arm_id>`) is a partial run artifact, not a
+  `themis.benchmark_report.v1` record (THEMIS-BENCH-001 0.0.4 sections 5.1 and
+  6.1, BR-VR-14); it uses `report_id` `report-seed-1-arm-cold-start-arm` and
   appends a single-arm limitation line.

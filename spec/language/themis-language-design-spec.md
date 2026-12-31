@@ -1,7 +1,7 @@
 # Themis Language Design Specification
 
 **Document ID:** THEMIS-LANG-LDS-001  
-**Version:** 0.0.65  
+**Version:** 0.0.66  
 **Status:** Normative design baseline for prototype implementation  
 **Date:** 29 December 2026  
 **Authority:** Source language and language semantics
@@ -901,3 +901,4 @@ The governing principle is:
 | 0.0.62 | 31 December 2026 | PATCH: closed the last open decision O-15 (record [DR-LDS-O15](../../docs/decisions/DR-LDS-O15.md)); §1 records the metric set, corpus, seeds, baseline and pass thresholds as fixed; §19.1 records the closure with the eight threshold rows, the candidate-arm pass rule and the reference baseline; §20 AC-12 replaces the OPEN wording with the fixed thresholds and the recorded `fail` outcome. No DECIDED value changed and the version header is aligned to 0.0.62. | THEMIS-LANG-LDS-001 |
 | 0.0.64 | 31 December 2026 | PATCH: aligned §1, §19.1 and §20 AC-12 to revision 1 of [DR-LDS-O15](../../docs/decisions/DR-LDS-O15.md): the seed-1 baseline is the `report-seed-1-arm-both` run of harness `0.0.3` (`harness_sha256` `37b6dc6f841030cb712671849462f70bff8a5143de7ba8f3d5fe28bc2a53d718`) at `report_content_hash` `1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9`, the candidate proxy arm `cold_start_arm` meets 8 of 8 rows on the seed-1 baseline (seeds 2 and 3 also 8 of 8) and the recorded AC-12 outcome is `pass`; every threshold row, operator, the corpus `v1`, the seeds and the metric set are unchanged; the version header is aligned to the 0.0.65 release set. | THEMIS-LANG-LDS-001 |
 | 0.0.65 | 31 December 2026 | PATCH: version header aligned to the 0.0.65 release set (THEMIS-BENCH-001 0.0.3 RFC 8785 artifact-side fix); no language rule, §1, §19.1 or §20 AC-12 value changed | THEMIS-LANG-LDS-001 |
+| 0.0.66 | 31 December 2026 | PATCH: version header aligned to the 0.0.66 release set (THEMIS-BENCH-001 0.0.4 single-arm run clarification); no language rule, §1, §19.1 or §20 AC-12 value changed | THEMIS-LANG-LDS-001 |

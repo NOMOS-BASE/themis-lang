@@ -98,8 +98,12 @@ six decimal places using round-half-to-even.
 - `report.seeds` is the array of run seed(s) used for this report, namely one
   element for the selected single seed. It does not copy all three fixed
   manifest seeds.
-- A single-arm report contains one arm row only and adds a limitation naming
-  the arm that was not run. A two-arm report has `report_id` suffix `both`.
+- A single-arm run (`--arm <arm_id>`) is a partial run artifact: it contains
+  one arm row only and adds a limitation naming the arm that was not run. It is
+  not a `themis.benchmark_report.v1` record (THEMIS-BENCH-001 0.0.4 sections
+  5.1 and 6.1, BR-VR-14): it fails report schema version 1.0 validation and is
+  not published as an AC-12 report. A two-arm report (`--both`) has `report_id`
+  suffix `both` and is the report record shape.
 - Build oracle proxy: the build check runs in-process `themis-llvm`
   `lower_document` on canonical TIR and treats success with non-empty LLVM IR
   as a build pass; the reported artifact hash is the SHA-256 of those IR bytes.

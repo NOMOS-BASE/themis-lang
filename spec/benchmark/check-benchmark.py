@@ -616,6 +616,7 @@ def negative_probes(validator, fixtures):
         ("BR-VR-16 ac12_outcome pass while a row fails", "report.thresholds.ac12"),
         ("BR-VR-16 threshold row differs from the DR-LDS-O15 table", "report.thresholds.table"),
         ("BR-VR-16 row value differs from the candidate arm value", "report.thresholds.value"),
+        ("BR-VR-16 null threshold row value rejected in a two-arm report", "report.thresholds.null_value"),
         ("BR-VR-16 row outcome flipped", "report.thresholds.outcome"),
         ("BR-VR-16 thresholds state not fixed", "report.thresholds.state"),
         ("BR-VR-12 report run seed not in the seed manifest", "report.seeds"),
@@ -652,6 +653,9 @@ def negative_probes(validator, fixtures):
             out["thresholds"]["rows"][0]["threshold"] = 0.5
         elif key == "report.thresholds.value":
             out["thresholds"]["rows"][0]["value"] = 1.0
+        elif key == "report.thresholds.null_value":
+            out["thresholds"]["rows"][0]["value"] = None
+            out["thresholds"]["rows"][0]["outcome"] = "fail"
         elif key == "report.thresholds.outcome":
             row = out["thresholds"]["rows"][0]
             row["outcome"] = "fail" if row["outcome"] == "pass" else "pass"

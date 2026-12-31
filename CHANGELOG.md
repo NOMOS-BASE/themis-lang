@@ -25,6 +25,32 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.66] - 2026-12-31
+
+Republished the agent benchmark companion artifact THEMIS-BENCH-001 at version 0.0.4 under `spec/benchmark/` to close the single-arm run gap: a single-arm harness run (`themis-bench run --arm <arm_id>`) is a partial run artifact and not a `themis.benchmark_report.v1` record, and a valid report schema version 1.0 record never carries a `null` threshold row `value` (the release set moves to 0.0.66, PATCH, compatible; the decision register still counts 79 rows, 79 DECIDED and 0 OPEN).
+
+### Changed
+
+- `spec/benchmark/themis-benchmark.md` (THEMIS-BENCH-001, version 0.0.4, record schema version 1.0 unchanged): §5.1, §6.1, §6.2, `BR-VR-14` and `BR-VR-16` state that the closed two-arm report record is the only report shape, that a single-arm harness run (`--arm <arm_id>`) is a partial run artifact which fails report schema version 1.0 validation and `BR-VR-14` and MUST NOT be published as an AC-12 report, and that the `null` threshold row `value` clause of `BR-VR-16` cannot occur in a valid schema version 1.0 report; §10 decision 16 and the revision history row added.
+- `spec/benchmark/check-benchmark.py`: negative semantic probe rejecting a `null` threshold row `value` in a two-arm report; 123 checks pass.
+- `spec/documentation-index.md` (THEMIS-INDEX-001, version 0.0.66): §1.1 and §1.2 updated for THEMIS-BENCH-001 v0.0.4; §10 changes and §11 revision-history row added; version header, release-set line and §1 inventory versions aligned to 0.0.66.
+- Release set 0.0.66: the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.66.
+- `README.md`, `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md`: aligned to release set 0.0.66 and record THEMIS-BENCH-001 at version 0.0.4.
+- `compiler/crates/bench/README.md` and `tests/bench/README.md`: the single-arm `--arm` output is documented as a partial run artifact, not a `themis.benchmark_report.v1` record.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.66 |
+| Date | 2026-12-31 |
+| Change class | PATCH (compatible clarification of the benchmark artifact; no record shape change) |
+| Approval | maintainer |
+
+- Incompatible changes: none. No record kind, record member, record schema version, threshold row, operator, seed, corpus manifest, seed manifest, metric definition, fixture or decision row is removed or changed.
+- Affected specification documents: `spec/benchmark/themis-benchmark.md` (THEMIS-BENCH-001, version 0.0.4), `spec/benchmark/check-benchmark.py`, `spec/documentation-index.md` (THEMIS-INDEX-001), and the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.66.
+- Removed or deprecated elements: none.
+
 ## [0.0.65] - 2026-12-31
 
 Republished the agent benchmark companion artifact THEMIS-BENCH-001 at version 0.0.3 under `spec/benchmark/` so that the artifact side is canonical RFC 8785 (report template fixture and check tool) and the recorded template digest matches an RFC 8785 recompute (the release set moves to 0.0.65, PATCH, compatible; the decision register still counts 79 rows, 79 DECIDED and 0 OPEN).
