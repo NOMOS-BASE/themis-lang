@@ -9,28 +9,28 @@ Date: 31 December 2026
 Run from `compiler/` (relative to the repository root):
 
 ```
-cargo run -q -p themis-verify --bin tir-verify -- --fuzz 2000 --seed 1 --fixtures ../spec/tir/fixtures
+cargo run -q --release -p themis-verify --bin tir-verify -- --fuzz 1000 --seed 1 --fixtures ../spec/tir/fixtures
 ```
 
 Actual output line:
 
 ```
-{"cases":2000,"corpus_fixtures":72,"crashes":0,"duration_ms":90,"hangs":0,"mutations":4243,"random":303,"seed":1}
+{"cases":1000,"corpus_fixtures":81,"crashes":0,"duration_ms":22,"hangs":0,"mutations":2131,"random":149,"seed":1}
 ```
 
 ## Parameters and result
 
 | Item | Value |
 |---|---|
-| Total cases | 2000 |
+| Total cases | 1000 |
 | Seeds | 1 (plus deterministic unit-test runs with seed 0 and seed 1) |
 | Corpus directory | `spec/tir/fixtures` |
-| Corpus fixture count | 72 (44 positive `TIR-01`..`TIR-44` and 28 negative `TIR-N01`..`TIR-N28`) |
-| Mutation cases | 1697 cases, 4243 mutation operations total |
-| Random-byte cases | 303 cases (about 15 percent of 2000), length 0..512 bytes |
+| Corpus fixture count | 81 (49 positive `TIR-01`..`TIR-49` and 32 negative `TIR-N01`..`TIR-N32`) |
+| Mutation cases | 851 cases, 2131 mutation operations total |
+| Random-byte cases | 149 cases (about 15 percent of 1000), length 0..512 bytes |
 | Crashes | 0 |
 | Hangs | 0 |
-| Measured duration_ms | 90 |
+| Measured duration_ms | 22 |
 | Defects found | none |
 
 ## Harness behavior

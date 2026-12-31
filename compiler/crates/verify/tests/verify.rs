@@ -64,6 +64,10 @@ fn negative_fixtures_reject_with_stable_codes_and_agree() {
         ("TIR-N26.json", "TIR-21"),
         ("TIR-N27.json", "TIR-21"),
         ("TIR-N28.json", "TIR-21"),
+        ("TIR-N29.json", "TIR-22"),
+        ("TIR-N30.json", "TIR-22"),
+        ("TIR-N31.json", "TIR-22"),
+        ("TIR-N32.json", "TIR-20"),
     ] {
         let bytes = read_fixture(name);
         let report = verify_bytes(&bytes);

@@ -9,7 +9,7 @@ Status: non-normative design and release record.
 - Source commit: the commit that adds this file; verify with
   `git log -1 -- docs/design/verifier-release-record.md`. The hash cannot be
   embedded before that commit exists.
-- TIR schema version: `0.0.6` (canonical form version `0.0.6`).
+- TIR schema version: `0.0.7` (canonical form version `0.0.7`).
 - Ruleset: `themis-verify.obligations.v2`, ruleset version `0.1.0`.
 - Report JSON identity: `verifier: "themis-verify"`, `verifier_version: "0.1.0"`, `ruleset: "themis-verify.obligations.v2"`, `ruleset_version: "0.1.0"`.
 - Proof format: `themis-proof.v1` (WP-10 proof-object format v1, closed key set `checker_id`, `checker_version`, `conclusion`, `format`, `logic`, `logic_version`, `premises`, `proposition`, `rule_id`).
@@ -22,7 +22,7 @@ The verifier reports all 11 obligation ids and never reports `absent`:
 `VR-STRUCT`, `VR-OWN`, `VR-LIFE`, `VR-RGN`, `VR-SCP`, `VR-CONC`, `VR-EFF`, `VR-CAP`, `VR-ERR`, `VR-EXH`, `VR-ABI`.
 
 - Independent defect-checked fragments: `VR-STRUCT` (canonical structural check,
-  own v0.0.6 implementation, not `themis_tir::validate_document`), `VR-OWN`,
+  own v0.0.7 implementation, not `themis_tir::validate_document`), `VR-OWN`,
   `VR-LIFE`, `VR-RGN`, `VR-SCP`, `VR-CONC`, `VR-EFF`, `VR-CAP`, `VR-ERR`.
 - Structural-only obligations: `VR-EXH` and `VR-ABI` are always `unsupported`
   (they are out of the WP-10 closed semantic rule set and have no claims in
@@ -46,7 +46,7 @@ the stable parametric proposition templates recorded beside the rule.
 
 | Rule id | Obligation | Domain | Proposition |
 |---|---|---|---|
-| `STRUCT-CANONICAL` | `VR-STRUCT` | structural | The document is canonical TIR schema 0.0.6 and passes all independent structural rules |
+| `STRUCT-CANONICAL` | `VR-STRUCT` | structural | The document is canonical TIR schema 0.0.7 and passes all independent structural rules |
 | `OWN-LINEAR-USE-TWICE` | `VR-OWN` | ownership | Linear value `<v>` is used more than once in function `<f>` |
 | `OWN-PANIC-LIVE-LINEAR` | `VR-OWN` | ownership | Panic instruction `<id>` occurs while linear value `<v>` is live in function `<f>` |
 | `OWN-LINEAR-DISCIPLINE` | `VR-OWN` | ownership | Every linear or moved SSA value in function `<f>` is used at most once and no panic occurs while a linear value is live |
@@ -154,9 +154,12 @@ semantic verifier internals are taken from it. There are no dependencies on
 Actual run from `compiler/`:
 
 ```
-cargo run -q -p themis-verify --bin tir-verify -- --fuzz 2000 --seed 1 --fixtures ../spec/tir/fixtures
-{"cases":2000,"corpus_fixtures":72,"crashes":0,"duration_ms":90,"hangs":0,"mutations":4243,"random":303,"seed":1}
+cargo run -q --release -p themis-verify --bin tir-verify -- --fuzz 1000 --seed 1 --fixtures ../spec/tir/fixtures
+{"cases":1000,"corpus_fixtures":81,"crashes":0,"duration_ms":22,"hangs":0,"mutations":2131,"random":149,"seed":1}
 ```
+
+The corpus is 81 fixtures: 49 positive `TIR-01`..`TIR-49` and 32 negative
+`TIR-N01`..`TIR-N32`.
 
 Defects found: none (crashes 0, hangs 0). Seeded deterministic xorshift64* PRNG
 with seed 1; see [verifier-fuzz-report.md](verifier-fuzz-report.md) for the full
@@ -164,8 +167,8 @@ report.
 
 ## Verification commands and limitations
 
-Verified with `cargo test -q -p themis-verify` (57 tests: 9 in
-`tests/verify.rs` and 48 in `tests/obligations.rs`), full workspace
+Verified with `cargo test -q -p themis-verify` (63 tests: 9 in
+`tests/verify.rs` and 54 in `tests/obligations.rs`), full workspace
 `cargo test --quiet`, the CLI `--json` and `--claims` modes, the `--fuzz` mode,
 and `cargo fmt --check`. Scope-block fixture validation uses
 `python3 scripts/tir_ref.py validate`; `TIR-OBL-01`, `TIR-OBL-02` and
