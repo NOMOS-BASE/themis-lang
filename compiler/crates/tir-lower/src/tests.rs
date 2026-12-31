@@ -4300,3 +4300,112 @@ fn task_scope_ret_dead_lowers_joins_on_task_unreachable_exit() {
         });
     assert!(!dead_other, "dead statement after ret must not be lowered");
 }
+
+fn sibling_inner_scope_ret_items() -> &'static str {
+    r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    let mut other: Int = 0
+    scope outer fail_fast timeout 10 milliseconds cancel tok do
+      task t1 do
+        ret unit
+      end
+      scope inner fail_fast timeout 10 milliseconds cancel tok do
+        task t2 do
+          ret unit
+        end
+        ret unit
+        other = 2
+        join
+      end
+      ret unit
+      join
+    end
+    ret unit
+  end"#
+}
+
+#[test]
+fn sibling_inner_scope_ret_print_round_trip_is_byte_identical() {
+    assert_round_trip(sibling_inner_scope_ret_items());
+}
+
+#[test]
+fn sibling_inner_scope_ret_no_duplicate_scope_join_in_dead_block() {
+    let outcome = assert_ok(sibling_inner_scope_ret_items());
+    let document = outcome.tir.as_ref().expect("tir");
+    let function = &functions(document)[0];
+    let regions = function
+        .get("regions")
+        .and_then(Value::as_array)
+        .expect("regions");
+    let count_join = |kind: &str, field: &str, name: &str| -> usize {
+        regions
+            .iter()
+            .flat_map(blocks)
+            .flat_map(instructions)
+            .filter(|instr| {
+                instr.get("kind").and_then(Value::as_str) == Some(kind)
+                    && instr.get(field).and_then(Value::as_str) == Some(name)
+            })
+            .count()
+    };
+    assert_eq!(count_join("scope_join", "scope", "outer"), 1);
+    assert_eq!(count_join("scope_join", "scope", "inner"), 1);
+    assert_eq!(count_join("task_join", "task", "t1"), 1);
+    assert_eq!(count_join("task_join", "task", "t2"), 1);
+
+    let inner = scope_region_by_name(function, "inner").expect("scope inner");
+    let inner_exit = blocks(inner)
+        .iter()
+        .find(|block| {
+            block
+                .get("terminator")
+                .and_then(|term| term.get("kind"))
+                .and_then(Value::as_str)
+                == Some("return")
+        })
+        .expect("inner return block");
+    assert_eq!(
+        join_pairs(inner_exit),
+        vec![
+            "task_join:t2",
+            "scope_join:inner",
+            "task_join:t1",
+            "scope_join:outer",
+        ]
+    );
+
+    let outer = scope_region_by_name(function, "outer").expect("scope outer");
+    assert_eq!(blocks(outer).len(), 3);
+    for block in blocks(outer) {
+        assert!(join_pairs(block).is_empty(), "outer scope has dead joins");
+        let dead_other = instructions(block).iter().any(|instr| {
+            instr.get("kind").and_then(Value::as_str) == Some("let")
+                && instr.get("name").and_then(Value::as_str) == Some("other")
+        });
+        assert!(!dead_other, "outer scope has dead let other");
+    }
+
+    let body = region(function, 0);
+    assert_eq!(blocks(body).len(), 2);
+    let dead_continuation = &blocks(body)[1];
+    assert_eq!(
+        dead_continuation
+            .get("terminator")
+            .and_then(|term| term.get("kind"))
+            .and_then(Value::as_str),
+        Some("unreachable")
+    );
+    assert!(
+        instructions(dead_continuation).is_empty(),
+        "dead function continuation must have no instructions"
+    );
+    let let_other_count = blocks(body)
+        .iter()
+        .flat_map(instructions)
+        .filter(|instr| {
+            instr.get("kind").and_then(Value::as_str) == Some("let")
+                && instr.get("name").and_then(Value::as_str) == Some("other")
+        })
+        .count();
+    assert_eq!(let_other_count, 1, "only the initial let other is lowered");
+}

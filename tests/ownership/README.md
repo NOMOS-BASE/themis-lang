@@ -46,9 +46,12 @@ Optional keys used by the runner:
   `scope_exit`, and the other keys implemented in
   `run_ownership_suite.py`). `scope_exit` checks the exit block selected by
   `terminator` (tail instructions, `task_join` tasks, `scope_join`), plus
-  optional `block_count` (no dead block) and `single_joins` (exactly one join
-  per task and one scope_join across the whole region, none outside the exit
-  block).
+  optional `block_count` (no dead block), optional `joins` (expected
+  `scope_join` names in order; defaults to `[scope]`), and `single_joins`
+  (exactly one join per task and one scope_join per expected join name
+  across the whole region, none outside the exit block). Optional
+  `scope_join_counts` is a scope-name to expected count map checked across
+  every function region and block.
 - `verify`: `pass` requires `tir-verify --json <doc>` to exit 0 with verdict
   `pass` on the lowered document.
 - `verify_mutations`: list of negative witnesses applied to a copy of the

@@ -26,6 +26,12 @@
   (dead-block joins are gone), no other expected file changed. The runner
   now also requires `themis-print` round-trip exit 0 for every lowered
   fixture and asserts exit-block joins plus no dead-block/duplicate joins.
+- Re-run for the sibling inner scope `ret` fix on HEAD `2e68317`: a nested
+  scope whose body always returns stops lowering dead enclosing statements
+  that would register a duplicate dead exit block and `scope_join`; added 1
+  concurrency fixture `cc_positive_sibling_inner_scope_ret`, and the runner
+  now accepts optional `scope_exit.joins` and `scope_join_counts`
+  assertions; no earlier expected file changed.
 
 ## Replay
 
@@ -46,10 +52,10 @@ cd tests/ownership/<group>/<name>
 Last line of the runner output:
 
 ```
-ALL 59 CASES PASS
+ALL 60 CASES PASS
 ```
 
-Run twice in a row with the same result (both runs ended with `ALL 59 CASES
+Run twice in a row with the same result (both runs ended with `ALL 60 CASES
 PASS`, identical logs, exit code 0). Determinism: for every fixture the
 runner executes `themis-check` twice and, where requested, `themis-lower
 --json` twice, and requires byte-identical stdout, stderr and exit codes.
@@ -59,8 +65,8 @@ runner executes `themis-check` twice and, where requested, `themis-lower
 | positive | 10 | 10 | 0 |
 | prohibition | 16 | 16 | 0 |
 | rule_boundary | 13 | 13 | 0 |
-| concurrency | 20 | 20 | 0 |
-| total | 59 | 59 | 0 |
+| concurrency | 21 | 21 | 0 |
+| total | 60 | 60 | 0 |
 
 Every expected and emitted diagnostic code was checked against
 `spec/diagnostics/registry.json` (membership, category and severity), and
@@ -128,6 +134,7 @@ source form and are library-only per tests/diagnostics/library-only.json.
 | cc_positive_scope_ret_before_join | scope body `ret` before `join` with a spawned task: `task_join` then `scope_join` before the `return` terminator; `tir-verify` pass | none |
 | cc_positive_scope_ret_mid_block | scope body `ret unit` in the middle of the block with a spawned task: `task_join` then `scope_join` before the `return` terminator, statements after the `ret` dead, no dead block or duplicate joins; `tir-verify` pass | none |
 | cc_positive_scope_in_task_ret_mid_block | `scope inner` nested inside `task t1` exits through a mid-block `ret`: exit block (terminator `unreachable`) has `task_join` t2 then `scope_join` inner (asserted: `block_count` 2, `single_joins`, no dead-block joins); outer `s` joins t1 before `return`; derived tokens `tok`/`tok2`; `themis-print` rc=0; `tir-verify` pass | none |
+| cc_positive_sibling_inner_scope_ret | sibling `scope inner` inside `scope outer` exits through a mid-block `ret`: inner `return` block joins t2/inner then t1/outer once, outer scope has 3 blocks with no dead-block joins, function continuation is empty `unreachable` (asserted: `scope_exit` `block_count` 2, `joins`, `single_joins`, `scope_join_counts` 1/1); derived tokens `tok`/`tok_2`; `themis-print` rc=0; `tir-verify` pass plus `task_join`/`scope_join` drop mutations `SCP-JOIN-MISSING` | none |
 | cc_negative_forged_cancel_token | nested scope uses forged derived token `tok_9` (not the next canonical derived token) | SCP-CANCEL-MISUSE |
 | cc_positive_task_ret_unit_int_fn | task body `ret unit` in a fn returning `Int` is accepted: task-local return lowers to `unreachable` in the task region, task joined at scope exit; `tir-verify` pass | none |
 | cc_out_of_subset_spawn | `spawn` reserved excluded construct | SYN-EXCLUDED-CONSTRUCT |

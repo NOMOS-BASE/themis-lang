@@ -380,9 +380,10 @@ def check_tir(doc: dict, expected: dict, failures: list[str], label: str) -> Non
                     if tasks != spec["tasks"]:
                         failures.append("tir scope_exit task_join expected %r, got %r" % (spec["tasks"], tasks))
                 joins = [instr.get("scope") for instr in instrs if instr.get("kind") == "scope_join"]
-                if joins != [spec.get("scope")]:
+                want_joins = spec["joins"] if "joins" in spec else [spec.get("scope")]
+                if joins != want_joins:
                     failures.append(
-                        "tir scope_exit scope_join expected [%r], got %r" % (spec.get("scope"), joins)
+                        "tir scope_exit scope_join expected %r, got %r" % (want_joins, joins)
                     )
                 if "block_count" in spec:
                     got_blocks = len(target.get("blocks", []))
@@ -404,10 +405,10 @@ def check_tir(doc: dict, expected: dict, failures: list[str], label: str) -> Non
                             % (want_tasks, all_tasks)
                         )
                     all_scopes = [i.get("scope") for i in all_instrs if i.get("kind") == "scope_join"]
-                    if all_scopes != [spec.get("scope")]:
+                    if all_scopes != want_joins:
                         failures.append(
-                            "tir scope_exit join duplicate or dead-block scope_join: expected [%r] across region, got %r"
-                            % (spec.get("scope"), all_scopes)
+                            "tir scope_exit join duplicate or dead-block scope_join: expected %r across region, got %r"
+                            % (want_joins, all_scopes)
                         )
                     dead_joins = [
                         instr.get("kind")
@@ -420,6 +421,25 @@ def check_tir(doc: dict, expected: dict, failures: list[str], label: str) -> Non
                         failures.append(
                             "tir scope_exit dead-block joins expected none, got %r" % dead_joins
                         )
+
+    if "scope_join_counts" in expected:
+        got_counts: dict[str, int] = {}
+        for _, _, instr in collect_instructions(module):
+            if instr.get("kind") == "scope_join":
+                scope = instr.get("scope")
+                got_counts[scope] = got_counts.get(scope, 0) + 1
+        want_counts = expected["scope_join_counts"]
+        for scope, want_count in want_counts.items():
+            got = got_counts.get(scope, 0)
+            if got != want_count:
+                failures.append(
+                    "tir scope_join_counts[%s] expected %d, got %d" % (scope, want_count, got)
+                )
+        for scope, got in got_counts.items():
+            if scope not in want_counts:
+                failures.append(
+                    "tir scope_join_counts unexpected scope %r with %d scope_join" % (scope, got)
+                )
 
     del label
 

@@ -1,0 +1,76 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "note": "nested inner scope ret in outer scope: the inner return block joins t2/inner then t1/outer once, no dead-block joins or duplicate scope joins exist, dead outer continuation is empty and unreachable, and themis-print round-trips the lowered TIR (rc=0)",
+  "ok": true,
+  "tir": {
+    "function_coverage": {
+      "run": {
+        "capabilities": "absent",
+        "effects": "present",
+        "obligations": "proven"
+      }
+    },
+    "function_effects": {
+      "run": [
+        "cancel"
+      ]
+    },
+    "no_runtime_checks": true,
+    "scope_exit": {
+      "block_count": 2,
+      "joins": [
+        "inner",
+        "outer"
+      ],
+      "scope": "inner",
+      "single_joins": true,
+      "tail": [
+        "task_join",
+        "scope_join",
+        "task_join",
+        "scope_join"
+      ],
+      "tasks": [
+        "t2",
+        "t1"
+      ],
+      "terminator": "return"
+    },
+    "scope_join_counts": {
+      "inner": 1,
+      "outer": 1
+    },
+    "scope_regions": [
+      {
+        "cancel_token": "tok",
+        "scope": "outer"
+      },
+      {
+        "cancel_token": "tok_2",
+        "scope": "inner"
+      }
+    ],
+    "task_parents": {
+      "t1": "outer",
+      "t2": "inner"
+    }
+  },
+  "verify": "pass",
+  "verify_mutations": [
+    {
+      "drop_instruction_kinds": [
+        "task_join"
+      ],
+      "expect": "SCP-JOIN-MISSING",
+      "timeout_unit": "seconds"
+    },
+    {
+      "drop_instruction_kinds": [
+        "scope_join"
+      ],
+      "expect": "SCP-JOIN-MISSING",
+      "timeout_unit": "seconds"
+    }
+  ]
+}

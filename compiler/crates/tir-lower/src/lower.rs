@@ -1685,6 +1685,9 @@ struct Lowerer<'a> {
     /// its lexical source cancel token and effective (possibly derived) token.
     scope_stack: Vec<ScopeFrame>,
     task_body_depth: usize,
+    /// Set when a scope statement's body had no normal exit (every path
+    /// returned), leaving the enclosing continuation block dead.
+    scope_terminated: bool,
     /// Effective cancel tokens already claimed by scopes in this function.
     used_cancel_tokens: BTreeSet<String>,
     /// Per enclosing scope, task names awaiting `task_join` at scope exit in
@@ -1738,6 +1741,7 @@ impl<'a> Lowerer<'a> {
             region_stack: Vec::new(),
             scope_stack: Vec::new(),
             task_body_depth: 0,
+            scope_terminated: false,
             used_cancel_tokens: BTreeSet::new(),
             pending_task_joins: Vec::new(),
             runtime_checks: Vec::new(),
@@ -1926,12 +1930,14 @@ impl<'a> Lowerer<'a> {
     fn lower_stmts(&mut self, stmts: &[TypedStmt]) -> Result<(), String> {
         self.env.push(HashMap::new());
         for stmt in stmts {
+            self.scope_terminated = false;
             self.lower_stmt(stmt)?;
             // Ponytail: statements after a `ret` in a scope body are dead;
             // lowering them would create an unreachable block that the
             // printer cannot reconstruct and that would receive duplicate
-            // scope-exit joins. Stop at the first terminating statement.
-            if self.block_terminated() {
+            // scope-exit joins. Stop at the first terminating statement,
+            // including a scope statement whose body has no normal exit.
+            if self.block_terminated() || self.scope_terminated {
                 break;
             }
         }
@@ -2144,6 +2150,7 @@ impl<'a> Lowerer<'a> {
         });
         self.pending_task_joins.push(Vec::new());
         self.lower_stmts(body)?;
+        let body_terminated = self.block_terminated() || self.scope_terminated;
         let frame = self.scope_stack.pop().expect("scope frame");
         let pending = self.pending_task_joins.pop().unwrap_or_default();
         let mut emitted_blocks: Vec<(usize, usize)> = Vec::new();
@@ -2167,6 +2174,7 @@ impl<'a> Lowerer<'a> {
             self.terminate_br(continuation_id, Vec::new())?;
         }
         self.current = (enclosing, continuation);
+        self.scope_terminated = body_terminated;
         Ok(())
     }
 
@@ -2195,13 +2203,14 @@ impl<'a> Lowerer<'a> {
         self.task_body_depth += 1;
         let mut lower_error: Result<(), String> = Ok(());
         for stmt in body {
+            self.scope_terminated = false;
             if let Err(err) = self.lower_stmt(stmt) {
                 lower_error = Err(err);
                 break;
             }
             // Task-local `ret` terminates the task body; trailing statements
             // are dead and would form an unreachable block.
-            if self.block_terminated() {
+            if self.block_terminated() || self.scope_terminated {
                 break;
             }
         }
@@ -2214,6 +2223,7 @@ impl<'a> Lowerer<'a> {
             self.terminate_br(continuation_id, Vec::new())?;
         }
         self.current = (enclosing, continuation);
+        self.scope_terminated = false;
         Ok(())
     }
 
@@ -2274,6 +2284,7 @@ impl<'a> Lowerer<'a> {
             self.terminate_br(continuation_id, Vec::new())?;
         }
         self.current = (enclosing, continuation);
+        self.scope_terminated = false;
         Ok(())
     }
 
@@ -3488,7 +3499,13 @@ impl<'a> Lowerer<'a> {
             }
         }
         for stmt in &self.function.body.stmts {
+            self.scope_terminated = false;
             self.lower_stmt(stmt)?;
+            // A top-level scope whose body always returns leaves the function
+            // continuation dead; stop so trailing statements are not lowered.
+            if self.block_terminated() || self.scope_terminated {
+                break;
+            }
         }
         self.finish(function_id)
     }
