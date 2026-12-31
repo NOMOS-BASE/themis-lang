@@ -8,7 +8,7 @@ use themis_tir::{canonical_json, check_bytes, sha256_hex, Value};
 use crate::eval;
 use crate::generator;
 use crate::pass;
-use crate::{DEFINED_BEHAVIOUR_SUBSET, PASS_ID, PASS_VERSION};
+use crate::{DEFINED_BEHAVIOUR_SUBSET, PASS_ID, PASS_VERSION, TIR_SCHEMA_VERSION};
 
 pub struct Defect {
     pub case: String,
@@ -109,7 +109,7 @@ fn build_record(
                 ("evaluator_version", s("0.1.0")),
                 ("vm_path", Value::Bool(false)),
                 ("native_path", Value::Bool(false)),
-                ("tir_schema_version", s("0.0.7")),
+                ("tir_schema_version", s(TIR_SCHEMA_VERSION)),
             ]),
         ),
         ("output_digest", hash_record(output_digest)),
@@ -279,7 +279,7 @@ pub fn run_frozen_corpus(dir: &Path, inject_mismatch: bool) -> Result<RunResult,
     let record = build_record(
         "PRES-RUN-TIR-OPT-FROZEN-001",
         "frozen_corpus",
-        "frozen-corpus-tir-fixtures-0.0.7-db01",
+        "frozen-corpus-tir-fixtures-0.0.8-db01",
         digest_cases(&corpus_cases),
         "frozen_corpus",
         None,

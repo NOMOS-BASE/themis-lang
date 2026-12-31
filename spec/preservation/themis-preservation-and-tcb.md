@@ -1,9 +1,9 @@
-# Themis Preservation Contract and Trusted Computing Base Manifest Companion Artifact, version 0.0.2
+# Themis Preservation Contract and Trusted Computing Base Manifest Companion Artifact, version 0.0.3
 
 ## Companion artifact: critical pass inventory, per-pass preservation contracts, differential compiler fuzzing, defined-behaviour TIR subset and per-profile TCB manifests with assumption records
 
 **Document ID:** THEMIS-PRES-001  
-**Version:** 0.0.2  
+**Version:** 0.0.3  
 **Status:** Normative companion artifact to THEMIS-ARCH-LANG-001 §6.3; §19 Stage C; THEMIS-ASSURANCE-SPEC-001 §10, §11, §12  
 **Date:** 31 December 2026  
 **Owner:** Assurance Specification ([THEMIS-ASSURANCE-SPEC-001 §11](../assurance/themis-assurance-spec.md)) and Architecture Specification ([THEMIS-ARCH-LANG-001 §6.3](../architecture/themis-architecture-spec.md))  
@@ -29,11 +29,11 @@ Authority boundaries:
 - [DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md) owns the `jcs-rfc8785-1` canonical JSON profile and the versioned hash record `{canonicalization_version, hash_algorithm, digest}` reused for the manifest content hash of section 3.7.
 - [DR-ASR-D03](../../docs/decisions/DR-ASR-D03.md), [DR-ASR-D16](../../docs/decisions/DR-ASR-D16.md) and [DR-ASR-D17](../../docs/decisions/DR-ASR-D17.md) own the independent verifier obligation split, the error-path coverage definition and the proof-carrying split; this artifact only names those components as TCB base members.
 
-Scope limits of version 0.0.2 are stated in section 8.
+Scope limits of version 0.0.3 are stated in section 8.
 
 ## 1. Critical pass inventory
 
-This section is the V1 critical-pass inventory for the pipeline from TIR down to execution, at the release set that contains this publication. It is derived from the crate list actually tracked under `compiler/crates/**` at this revision (themis-tir, themis-tir-lower, themis-verify, themis-bytecode, themis-vm, themis-runtime and the Stage A/B front-end crates) and from the published TIR 0.0.7, bytecode 0.0.1 and ABI 0.0.1 artifacts. A pass or component that is required by D-05 or D-06 but not yet implemented is listed with status `not implemented` rather than omitted; a future release records it as built and must attach its preservation contract before promotion.
+This section is the V1 critical-pass inventory for the pipeline from TIR down to execution, at the release set that contains this publication. It is derived from the crate list actually tracked under `compiler/crates/**` at this revision (themis-tir, themis-tir-lower, themis-verify, themis-bytecode, themis-vm, themis-runtime and the Stage A/B front-end crates) and from the published TIR 0.0.8, bytecode 0.0.1 and ABI 0.0.1 artifacts. A pass or component that is required by D-05 or D-06 but not yet implemented is listed with status `not implemented` rather than omitted; a future release records it as built and must attach its preservation contract before promotion.
 
 ### 1.1 Classification keys
 
@@ -41,15 +41,15 @@ This section is the V1 critical-pass inventory for the pipeline from TIR down to
 - **Disposition.** `differential-contract` (must carry a per-pass preservation contract with differential execution as the mandatory baseline, section 2), `tcb-member` (explicit TCB member in every profile manifest, D-05 or D-06), `producer-boundary` (untrusted producer whose output is consumed only after the canonical decoder and the independent verifier).
 - **Preservation evidence.** `required` when the component is a critical TIR-to-TIR pass; `not applicable` for the others, with the stated reason.
 
-### 1.2 Inventory (THEMIS-PRES-001 v0.0.2)
+### 1.2 Inventory (THEMIS-PRES-001 v0.0.3)
 
 | Pass ID | Component | Input -> Output | Kind | Status at this revision | Disposition | Preservation evidence |
 |---|---|---|---|---|---|---|
-| P-01 | `themis-tir-lower` (ANS typed AST -> canonical TIR) | typed AST of grammar v1.1 -> canonical TIR 0.0.7 | producer | implemented (`compiler/crates/tir-lower`) | producer-boundary; output consumed only after TIR decoder (P-08) and verifier (P-09) | not applicable: source-to-TIR construction is not a TIR-to-TIR transformation |
-| P-02 | `tir-opt` (constant folding and dead-code elimination on canonical TIR) | canonical TIR 0.0.7 -> canonical TIR 0.0.7 | tir-pass | **not implemented**; designated critical TIR-to-TIR pass for WP-13 (dev card after this publication) | differential-contract; until validated it is listed in the TCB manifest (section 3; entry `TCB-TIR-OPT`) | required: `differential-execution` on the frozen corpus plus the fuzz corpus of section 4; `bounded-translation-validation` where a validator exists |
-| P-03 | `themis-llvm` (TIR -> LLVM IR lowering) | canonical TIR 0.0.7 -> LLVM IR text | lowering | not implemented (WP-11) | tcb-member in every profile (D-05); alive-tv run in CI is bounded translation-validation evidence, never proof | not applicable at TIR level; TCB entry `TCB-LLVM-LOWER` |
+| P-01 | `themis-tir-lower` (ANS typed AST -> canonical TIR) | typed AST of grammar v1.1 -> canonical TIR 0.0.8 | producer | implemented (`compiler/crates/tir-lower`) | producer-boundary; output consumed only after TIR decoder (P-08) and verifier (P-09) | not applicable: source-to-TIR construction is not a TIR-to-TIR transformation |
+| P-02 | `tir-opt` (constant folding and dead-code elimination on canonical TIR) | canonical TIR 0.0.8 -> canonical TIR 0.0.8 | tir-pass | **not implemented**; designated critical TIR-to-TIR pass for WP-13 (dev card after this publication) | differential-contract; until validated it is listed in the TCB manifest (section 3; entry `TCB-TIR-OPT`) | required: `differential-execution` on the frozen corpus plus the fuzz corpus of section 4; `bounded-translation-validation` where a validator exists |
+| P-03 | `themis-llvm` (TIR -> LLVM IR lowering) | canonical TIR 0.0.8 -> LLVM IR text | lowering | not implemented (WP-11) | tcb-member in every profile (D-05); alive-tv run in CI is bounded translation-validation evidence, never proof | not applicable at TIR level; TCB entry `TCB-LLVM-LOWER` |
 | P-04 | LLVM passes enabled for the build | LLVM IR -> LLVM IR | toolchain-pass | not implemented (WP-11); baseline `-O0` enables an empty optimization pass set | tcb-member; the enabled pass names and the pinned toolchain are frozen by WP-11 and recorded per release | not applicable; TCB entry `TCB-LLVM-PASSES` |
-| P-05 | `themis-bytecode` compiler (TIR -> VM bytecode container) | canonical TIR 0.0.7 -> bytecode 0.0.1 container | lowering | not implemented (WP-12) | tcb-member unless a declared mechanism covers it; the load-time validator checks bytecode safety, not compiler semantic preservation | not applicable at TIR level; TCB entry `TCB-BYTECODE-LOWER` |
+| P-05 | `themis-bytecode` compiler (TIR -> VM bytecode container) | canonical TIR 0.0.8 -> bytecode 0.0.1 container | lowering | not implemented (WP-12) | tcb-member unless a declared mechanism covers it; the load-time validator checks bytecode safety, not compiler semantic preservation | not applicable at TIR level; TCB entry `TCB-BYTECODE-LOWER` |
 | P-06 | VM bytecode decoder and one-pass load-time validator (`themis-bytecode`) | bytecode bytes -> validated container | base-tcb | decoder and validator implemented in `compiler/crates/bytecode` for the bytecode 0.0.1 subset | tcb-member in every profile (D-06 base; D-02) | not applicable; TCB entry `TCB-BYTECODE-DECODER` |
 | P-07 | VM interpreter, execution tier 0 (`themis-vm`) | validated container -> value or deterministic trap | runtime | minimal-subset evaluator implemented in `compiler/crates/vm` (`i64`, `bool`, `unit`; `const`, `let`, `binop`, `call`; `return`, `cond_br`) | tcb-member in every profile (D-06; D-29); cross-checked against the reference evaluator (`VM-DIFF-01`) | not applicable: runtime cross-check, not a TIR-to-TIR pass; TCB entry `TCB-VM-INTERP` |
 | P-08 | Canonical TIR decoder and canonical-form check (`themis-tir`, bounded decoder in `themis-verify`) | TIR bytes -> canonical TIR document | base-tcb | decoder and canonical check implemented | tcb-member in every profile (D-06 base) | not applicable; TCB entry `TCB-TIR-DECODER` |
@@ -66,7 +66,7 @@ This section is the V1 critical-pass inventory for the pipeline from TIR down to
 
 ### 1.3 The designated critical TIR-to-TIR pass
 
-At this revision the repository contains **zero** implemented TIR-to-TIR transformation passes: `compiler/crates/` has the producer (`themis-tir-lower`), the TIR model and decoder (`themis-tir`), the verifier (`themis-verify`), the bytecode decoder/validator (`themis-bytecode`) and the minimal VM evaluator (`themis-vm`). To give WP-13 a concrete object, this publication designates **P-02 `tir-opt`** as the first critical TIR-to-TIR pass, with the minimal transformation set `constant-fold` and `dce` over canonical TIR 0.0.7. The pass is implemented by a later development card under WP-13; until it has preservation evidence it appears in the TCB manifest with coverage `uncovered` and is not promoted. The pass identity and version are recorded in the manifest entry and in every preservation contract and run record for it.
+At this revision the repository contains **zero** implemented TIR-to-TIR transformation passes: `compiler/crates/` has the producer (`themis-tir-lower`), the TIR model and decoder (`themis-tir`), the verifier (`themis-verify`), the bytecode decoder/validator (`themis-bytecode`) and the minimal VM evaluator (`themis-vm`). To give WP-13 a concrete object, this publication designates **P-02 `tir-opt`** as the first critical TIR-to-TIR pass, with the minimal transformation set `constant-fold` and `dce` over canonical TIR 0.0.8. The pass is implemented by a later development card under WP-13; until it has preservation evidence it appears in the TCB manifest with coverage `uncovered` and is not promoted. The pass identity and version are recorded in the manifest entry and in every preservation contract and run record for it.
 
 ### 1.4 Rule
 
@@ -89,7 +89,7 @@ A preservation contract is the standalone record `themis.preservation_contract.v
 | `contract` | string | The exact claim: `"preserves observable behaviour on the defined-behaviour TIR subset of section 5, for every input in that subset"`. |
 | `defined_behaviour_subset` | string | Versioned identifier of the subset used, `DB-0.1` for this publication. |
 | `mechanisms` | array | Non-empty; MUST contain `"differential-execution"` (mandatory baseline, D-05); MAY also contain `"bounded-translation-validation"` where a validator exists. Closed values: `differential-execution`, `bounded-translation-validation`. |
-| `tir_schema_version` | string | TIR schema version the contract ranges over; `"0.0.7"` at this publication. |
+| `tir_schema_version` | string | TIR schema version the contract ranges over; `"0.0.8"` at this publication. |
 | `evidence` | object | Required evidence record of the run that discharges the contract: `run_id`, `run_record_hash` (D-01 hash record of the referenced `themis.preservation_run.v1` record), `corpus_id`, `seeds` (non-empty integer array), `duration_ms` (integer >= 0), `defect_count` (MUST be 0), `result` (`"no_disagreement"`). |
 | `validator` | object or null | Present when `bounded-translation-validation` is in `mechanisms`: `{validator_id, validator_version, bound}` where `bound` names the resource bound. Null otherwise. |
 | `limits` | string | Non-empty; states that differential execution is an empirical oracle over the exercised inputs and bounded validation is incomplete (D-05). |
@@ -113,7 +113,7 @@ The TCB manifest is the standalone record `themis.tcb_manifest.v1`. Each assuran
 | `manifest_id` | string | `^TCB-MAN-[A-Z0-9][A-Z0-9-]*$`; unique. |
 | `manifest_version` | string | Version of the manifest record, for example `"0.0.1"`. |
 | `assurance_profile` | string | Closed set `development`, `staging`, `production` (D-07). |
-| `tir_schema_version` | string | TIR schema version the manifest ranges over; `"0.0.7"` at this publication. |
+| `tir_schema_version` | string | TIR schema version the manifest ranges over; `"0.0.8"` at this publication. |
 | `release_set` | string | Release-set version of the publication; `"0.0.42"` for the seed manifests. |
 | `tcb_entries` | array | Non-empty; each entry per section 3.2. |
 | `assumption_records` | array | Non-empty; each assumption record per section 3.3. |
@@ -259,11 +259,11 @@ Each preservation run, corpus run or fuzz run, records the fields required by WP
 
 ## 5. Defined-behaviour TIR subset for differential execution
 
-The defined-behaviour subset is the part of TIR 0.0.7 on which the reference evaluator is total and deterministic and on which the reference evaluator, the VM path and the native path can be compared. The oracle only receives programs inside this subset; a program or construct outside it is `unsupported` and is never approximated ([DR-ARCH-D05](../../docs/decisions/DR-ARCH-D05.md); [THEMIS-ASSURANCE-SPEC-001 §10](../assurance/themis-assurance-spec.md)). The subset identifier is `DB-0.1`.
+The defined-behaviour subset is the part of TIR 0.0.8 on which the reference evaluator is total and deterministic and on which the reference evaluator, the VM path and the native path can be compared. The oracle only receives programs inside this subset; a program or construct outside it is `unsupported` and is never approximated ([DR-ARCH-D05](../../docs/decisions/DR-ARCH-D05.md); [THEMIS-ASSURANCE-SPEC-001 §10](../assurance/themis-assurance-spec.md)). The subset identifier is `DB-0.1`.
 
 ### 5.1 Closed DB-0.1 (version 0.1)
 
-DB-0.1 is the intersection of TIR 0.0.7 with the executable subset of bytecode 0.0.1 ([THEMIS-BYTECODE-001 §10 to §14, §18](../bytecode/themis-bytecode.md)), so the same program can be executed by all three paths.
+DB-0.1 is the intersection of TIR 0.0.8 with the executable subset of bytecode 0.0.1 ([THEMIS-BYTECODE-001 §10 to §14, §18](../bytecode/themis-bytecode.md)), so the same program can be executed by all three paths.
 
 Types (closed three): `i64`, `bool`, `unit`.
 
@@ -288,11 +288,11 @@ Terminators (closed): `return`, `cond_br`. `cond_br` carries a `bool` condition 
 
 ### 5.3 Outside DB-0.1 (unsupported, never approximated)
 
-Every construct of TIR 0.0.7 not listed in section 5.1 is outside DB-0.1 at this version, including: terminators `br`, `switch` and `unreachable`; block arguments on a terminator edge and block parameters (including the join block parameter of an `if` expression); `f64`, `text`, `bytes`, `allocator`, `region`, `arena`, `capability`, `result`, `option`, `record`, `enum`, `tuple`, `array`, `slice`, `linear`, `atomic`, `borrow`, `fn`, `param`; instructions `unary`, `const_ref` to a non-scalar, `tuple`, `record_literal`, `variant`, `field`, `array_literal`, `borrow`, `atomic`, `move`, `load_atomic`, `store_atomic`, `cas`, `dispatch`, `region_alloc`, `variant_payload`, `scrutinee_field`, `payload`, `unsupported_construct`, `alloc`, `task_spawn`, `task_join`, `scope_join`, `cancel`, `propagate`, `convert`, `ok`, `err`, `some`, `none`, `capability_grant`, `capability_derive`, `capability_revoke`, `panic`; switch patterns `variant`, `int`, `text`, `bool`, `wildcard`, `ident`, `record`, `ok`, `err`, `some`, `none`; regions `function_body` outside plain block structure with `scope`, `region_alloc`, `arena`, `task`; modules marked `low_level` or carrying `runtime_checks`; generic parameters and specialization identities; `f64` edge semantics. A later version (`DB-0.x` or `DB-1.0`) promotes a construct only after the reference evaluator, the VM path and the native path agree on its deterministic semantics in a recorded run.
+Every construct of TIR 0.0.8 not listed in section 5.1 is outside DB-0.1 at this version, including: terminators `br`, `switch` and `unreachable`; block arguments on a terminator edge and block parameters (including the join block parameter of an `if` expression); `f64`, `text`, `bytes`, `allocator`, `region`, `arena`, `capability`, `result`, `option`, `record`, `enum`, `tuple`, `array`, `slice`, `linear`, `atomic`, `borrow`, `fn`, `param`; instructions `unary`, `const_ref` to a non-scalar, `tuple`, `record_literal`, `variant`, `field`, `array_literal`, `borrow`, `atomic`, `move`, `load_atomic`, `store_atomic`, `cas`, `dispatch`, `region_alloc`, `variant_payload`, `scrutinee_field`, `payload`, `unsupported_construct`, `alloc`, `task_spawn`, `task_join`, `scope_join`, `cancel`, `propagate`, `convert`, `ok`, `err`, `some`, `none`, `capability_grant`, `capability_derive`, `capability_revoke`, `panic`; switch patterns `variant`, `int`, `text`, `bool`, `wildcard`, `ident`, `record`, `ok`, `err`, `some`, `none`; regions `function_body` outside plain block structure with `scope`, `region_alloc`, `arena`, `task`; modules marked `low_level` or carrying `runtime_checks`; generic parameters and specialization identities; `f64` edge semantics. A later version (`DB-0.x` or `DB-1.0`) promotes a construct only after the reference evaluator, the VM path and the native path agree on its deterministic semantics in a recorded run.
 
 ### 5.4 Subset rejection rule
 
-The harness validates each input document against TIR 0.0.7 and then against DB-0.1. A document that validates against TIR 0.0.7 but fails DB-0.1 is recorded as `unsupported` (never executed, never approximated, never counted as a defect); a document that fails TIR 0.0.7 is rejected. The subset is a declared input boundary of the differential oracle, as D-05 requires. A pass or harness gate that classifies a document as inside DB-0.1 while the document uses a construct of section 5.3 (for example `br`, a block argument on a terminator edge or a block parameter) returns a false `supported` decision and violates `PRES-04`; the gate MUST agree with the reference evaluator, the VM path and the bytecode projection on the same document.
+The harness validates each input document against TIR 0.0.8 and then against DB-0.1. A document that validates against TIR 0.0.8 but fails DB-0.1 is recorded as `unsupported` (never executed, never approximated, never counted as a defect); a document that fails TIR 0.0.8 is rejected. The subset is a declared input boundary of the differential oracle, as D-05 requires. A pass or harness gate that classifies a document as inside DB-0.1 while the document uses a construct of section 5.3 (for example `br`, a block argument on a terminator edge or a block parameter) returns a false `supported` decision and violates `PRES-04`; the gate MUST agree with the reference evaluator, the VM path and the bytecode projection on the same document.
 
 ## 6. Conformance test IDs
 
@@ -335,10 +335,10 @@ The evidence artifacts for these IDs (preservation report, TCB manifest instance
 | Field | Value |
 |---|---|
 | Document ID | `THEMIS-PRES-001` |
-| Artifact version | `0.0.2` |
+| Artifact version | `0.0.3` |
 | Schema version of the record family | `1.0` (`themis.preservation_contract.v1`, `themis.preservation_run.v1`, `themis.assumption_record.v1`, `themis.tcb_manifest.v1`) |
 | Defined-behaviour subset version | `DB-0.1` |
-| TIR schema consumed | `0.0.7` |
+| TIR schema consumed | `0.0.8` |
 | Bytecode format consumed | `0.0.1` |
 | ABI profile consumed | `0.0.1` |
 | Decision records implemented | DR-ARCH-D05 (D-05), DR-ASR-D06 (D-06), DR-ASR-D17 (D-17 link), DR-TRL-D19 canonical JSON |
@@ -349,8 +349,9 @@ The evidence artifacts for these IDs (preservation report, TCB manifest instance
 - Adding a construct to DB-0.1 bumps the subset identifier and requires a recorded run demonstrating that the reference evaluator, the VM path and the native path agree; a subset change does not change the record kinds.
 - Changing the manifest content hash rule bumps the schema version and the `canonicalization_version` if the canonical JSON profile changes.
 - Adding a pass to the critical-pass inventory that is a TIR-to-TIR pass requires a contract (or an `uncovered` manifest entry) in the same release.
+- The TIR schema version consumed by this artifact MUST equal the published schema version of [THEMIS-TIR-SCHEMA-001](../tir/themis-tir-schema.md), because that schema requires `tir_schema_version` `"0.0.8"` and rejects every earlier version tuple (TIR-21); a consumed-version pin that falls behind the published schema is corrected in a PATCH publication that updates every literal bound to the pin and re-baselines the seed manifest hashes.
 
-### 8.3 Out of scope for artifact version 0.0.2
+### 8.3 Out of scope for artifact version 0.0.3
 
 - Concrete preservation evidence records, fuzz reports and TCB manifest instances for a built compiler; they are produced by the WP-11, WP-12 and WP-13 implementation cards.
 - A TIR-to-TIR optimizer beyond the designated P-02 `tir-opt` minimal pass.
@@ -373,3 +374,4 @@ The evidence artifacts for these IDs (preservation report, TCB manifest instance
 |---|---|---|---|
 | 0.0.1 | 31 December 2026 | Initial publication of THEMIS-PRES-001: critical pass inventory for the V1 pipeline from TIR down to execution with the designated critical TIR-to-TIR pass `tir-opt`; per-pass preservation contract record `themis.preservation_contract.v1`; TCB manifest record `themis.tcb_manifest.v1` with per-profile rules for development, staging and production, base members, assumption record `themis.assumption_record.v1` and manifest content hash rule; differential compiler fuzzing contract and run record `themis.preservation_run.v1`; defined-behaviour TIR subset `DB-0.1`; JSON Schema `themis-preservation-and-tcb.schema.json`, three seed manifests and the check tool. | THEMIS-PRES-001 |
 | 0.0.2 | 31 December 2026 | PATCH correction, compatible: removed `br` and block parameters from DB-0.1 (section 5.1 terminators are now the closed pair `return` and `cond_br` over blocks with no block arguments and no block parameters; section 5.3 names `br`, `switch`, `unreachable`, block arguments and block parameters as outside the subset, with the reason that the executable subset of bytecode 0.0.1 has no block parameters and no block results) and added the rule of section 5.4 that a gate reporting a document with those constructs as inside DB-0.1 violates `PRES-04`. The correction restores the definition already stated in section 5.1 (DB-0.1 is the intersection of TIR 0.0.7 with the executable subset of bytecode 0.0.1, whose terminators are `return` and `cond_br`); no record kind, field, manifest rule or subset identifier changed and no evidence record exists for the removed text. | THEMIS-PRES-001 |
+| 0.0.3 | 31 December 2026 | PATCH correction, compatible: corrected the TIR schema version this artifact records as consumed from `0.0.7` to the live `0.0.8` in every place the artifact binds it — section 1 introductory paragraph, the P-01, P-02, P-03 and P-05 inventory rows, section 1.3, the `tir_schema_version` field rows of sections 2.1 and 3.1, sections 5, 5.1, 5.3 and 5.4 and the section 8.1 version-field table — and in the three seed manifests (`tir_schema_version` and the `TCB-TIR-DECODER` entry version), the JSON Schema description and the seed records of the check tool, with the seed `manifest_hash` digests recomputed. The pin was set at the first publication (release set 0.0.42) and was not moved when the TIR schema went to 0.0.8 (release set 0.0.54), while [THEMIS-TIR-SCHEMA-001 §1.1](../tir/themis-tir-schema.md) requires `tir_schema_version` `"0.0.8"` and rejects every earlier version tuple (TIR-21), so the pin and the records bound to it were unimplementable. Section 8.2 adds the consumed-version-pin rule. The tracked WP-13 evidence records under `docs/design/` (the `tir-opt` corpus, fuzz and contract reports and the three TCB manifest instances) and the `themis-tir-opt` 0.1.0 harness are re-baselined to the 0.0.8 tuple in the same change. No record kind, field, manifest rule, subset identifier or schema version changed. | THEMIS-PRES-001 |

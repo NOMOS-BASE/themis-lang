@@ -2,11 +2,11 @@
 
 ## Recorded run
 
-- Date: 2026-12-31 (Asia/Ho_Chi_Minh), F14 re-baseline on TIR schema 0.0.7
+- Date: 2027-01-01 (Asia/Ho_Chi_Minh), re-baseline on TIR schema 0.0.8
 - Command: `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/tir/run_tir_suite.py`
 - Fixture count: 46 (`find tests/tir -name expected.json | wc -l` = 46)
 - Expected versions: read dynamically from `spec/tir/themis-tir-schema.md` at
-  run time (`schema=0.0.7 canonical=0.0.7` on this run). A missing or
+  run time (`schema=0.0.8 canonical=0.0.8` on this run). A missing or
   unreadable schema artifact or missing header line aborts the run with a
   `FAIL:` message.
 
@@ -22,16 +22,18 @@
 The runner exits 0 and prints `ALL 46 FIXTURES PASS`. Two consecutive runs
 produced the same result.
 
-## TIR 0.0.7 re-baseline
+## TIR 0.0.8 re-baseline
 
-Under TIR 0.0.7 (F12 `be9b6c0`, F13 `18208cc`) all 46 fixtures lower, print
-and round-trip without fixture edits: the runner reads the schema/canonical
-version pair from the spec, the tracked per-fixture `expected.json` files hold
-symbols/codes rather than version strings, and the negative TIR documents are
-rebuilt from the current lowering output through their schema-neutral
-`mutation` (the tracked `document.json` files stay as historical inputs).
-Fixture count is unchanged at 46; the F12/F13 test additions live in the
-compiler crates and in tests/ownership, tests/effects and tests/errors.
+Under TIR 0.0.8 (re-recorded for release set 0.0.68; the tiered history is the
+TIR 0.0.6 Stage B fixture re-baseline kept in the next section and the TIR
+0.0.7 re-baseline of F12 `be9b6c0` and F13 `18208cc`, which this section
+replaces) all 46 fixtures lower, print and round-trip without fixture edits:
+the runner reads the schema/canonical version pair from the spec, the tracked
+per-fixture `expected.json` files hold symbols/codes rather than version
+strings, and the negative TIR documents are rebuilt from the current lowering
+output through their schema-neutral `mutation` (the tracked `document.json`
+files stay as historical inputs). Fixture count is unchanged at 46; the run
+records `schema=0.0.8 canonical=0.0.8`.
 
 ## Stage B fixture re-baseline (0.0.6, kept for history)
 
@@ -73,7 +75,7 @@ updated; no fixture was dropped and the expected symbol sets are unchanged:
 
 ## Related checks
 
-- `python3 scripts/check-docs.py`: `11/11 rules passed, 0 failed, 0 warnings`
+- `python3 scripts/check-docs.py`: `12/12 rules passed, 0 failed, 0 warnings`
 
 ## Replay
 

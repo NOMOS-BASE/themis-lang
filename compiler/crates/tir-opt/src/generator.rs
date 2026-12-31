@@ -461,7 +461,7 @@ fn generate_case(rng: &mut Rng, seed: u64, case: usize) -> Value {
             "export_table",
             obj(vec![
                 ("exports", Value::Array(vec![])),
-                ("schema_version", s("0.0.7")),
+                ("schema_version", s("0.0.8")),
             ]),
         ),
         ("functions", Value::Array(functions)),
@@ -471,10 +471,10 @@ fn generate_case(rng: &mut Rng, seed: u64, case: usize) -> Value {
         ("module_name", s("fuzz")),
     ]);
     obj(vec![
-        ("canonical_form_version", s("0.0.7")),
+        ("canonical_form_version", s("0.0.8")),
         ("module", module),
         ("source_revision", s(&format!("fuzz:{}:{}", seed, case))),
-        ("tir_schema_version", s("0.0.7")),
+        ("tir_schema_version", s("0.0.8")),
     ])
 }
 

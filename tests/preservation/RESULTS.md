@@ -2,7 +2,7 @@
 
 ## Recorded run
 
-- Date: 2026-12-31 (Asia/Ho_Chi_Minh)
+- Date: 2027-01-01 (Asia/Ho_Chi_Minh)
 - Command (from the repository root):
   `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/preservation/run_preservation_suite.py`
 - Cases: 21, all pass (`ALL 21 PRESERVATION CASES PASS`, exit 0)
@@ -32,17 +32,17 @@
 | `pres_fuzz_matches_recorded_artifact` | PASS | equals `docs/design/preservation-report-tir-opt-fuzz-2000-s1.json` apart from `duration_ms` |
 | `pres_inject_mismatch_corpus_detected` | PASS | exit 1, defect_count=5, result=disagreement |
 | `pres_inject_mismatch_fuzz_detected` | PASS | 200 cases seed 1, exit 1, defect_count=43, result=disagreement |
-| `tcb_development_manifest_valid` | PASS | manifest hash recomputed 9d325960b7b9ff99a72c2a9e55125af2446711231d58651421ba15643f1e62a8 |
-| `tcb_staging_manifest_valid` | PASS | manifest hash recomputed e291f9fc37d7989dba6982dfbeb768da8d5de3243d1119bc1020824b29fc6526 |
-| `tcb_production_manifest_valid` | PASS | manifest hash recomputed af568a9849e3eba1e5ff1a9d07f1a036e81b8ca7423c6b4eb405e47054ba54d5 |
+| `tcb_development_manifest_valid` | PASS | manifest hash recomputed 098b24f05a609996ea0ad453f000fc8dcccece123151e9633ec2ac7d4c502c65 |
+| `tcb_staging_manifest_valid` | PASS | manifest hash recomputed 8cf71dbba0a2daa4355c95ca7ce971612dca7a0e7b0e97b8495250435610bd8f |
+| `tcb_production_manifest_valid` | PASS | manifest hash recomputed 87a093a1725ded690db9e4c9e2e13e15b373bbe13a5ad9e72279d26cd38dfe1d |
 | `tcb_base_members_present` | PASS | decoder, verifier+ruleset, policy, decision emitter, proof kernel, bytecode decoder, VM, five runtime-evolution entries in 3 profiles |
 | `tcb_tir_opt_validated_evidence` | PASS | TCB-TIR-OPT coverage validated, acceptance validated, contract and report references in 3 profiles |
-| `tcb_llvm_members_per_profile` | PASS | themis-llvm 0.0.1 source digest f3eb6255e981 bound to TCB-LLVM-LOWER/PASSES in 3 profiles; pinned LLVM 21.0.0 in TCB with profile rules (t15 asserts real version, non-null content_hash recomputed from `compiler/crates/llvm/src/**/*.rs`, coverage uncovered, development_only vs explicitly_accepted) |
+| `tcb_llvm_members_per_profile` | PASS | themis-llvm 0.0.1 source digest ae5e75bea122 bound to TCB-LLVM-LOWER/PASSES in 3 profiles; pinned LLVM 21.0.0 in TCB with profile rules (t15 asserts real version, non-null content_hash recomputed from `compiler/crates/llvm/src/**/*.rs`, coverage uncovered, development_only vs explicitly_accepted) |
 | `tcb_assumption_records_complete` | PASS | six assumption classes with pins; production all accepted |
 | `tcb_profile_rules` | PASS | profile delta partitions non-base entries; production package ref and distinct reviewer |
 | `tcb_negative_probes_rejected` | PASS | 6 negative TCB probes rejected |
 | `contract_schema_fields` | PASS | pass_id/version/contract/mechanisms/evidence valid |
-| `contract_evidence_binding` | PASS | corpus report sha256 67e20de033571cf08748f8b62ed3da38f5885a21b51a60eed14bb5c7a1055def; fuzz report sha256 bdb77f0ca326a5040d488edd81ee2e0f62f4e53e93dc7bd4f99e8601bc71205a |
+| `contract_evidence_binding` | PASS | corpus report sha256 5ebc0c2778ae4d44a66dfadf95801c759076a639c3ecc2d2e518c45d62f50fb0; fuzz report sha256 0eb2cb9739bbad0e9b163b716e43dcdd1fffac0b4b3354acd15c6ac0d4b65e33 |
 | `contract_negative_probes_rejected` | PASS | 6 negative contract probes rejected |
 
 ## Numerical notes

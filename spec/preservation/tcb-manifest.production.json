@@ -5,7 +5,7 @@
   "manifest_id": "TCB-MAN-PRD-SEED-001",
   "manifest_version": "0.0.1",
   "assurance_profile": "production",
-  "tir_schema_version": "0.0.7",
+  "tir_schema_version": "0.0.8",
   "release_set": "0.0.42",
   "tcb_entries": [
     {
@@ -29,7 +29,7 @@
       "entry_id": "TCB-TIR-DECODER",
       "component": "themis-tir",
       "component_kind": "tir_decoder",
-      "version": "0.0.7",
+      "version": "0.0.8",
       "content_hash": {
         "canonicalization_version": "file-bytes",
         "hash_algorithm": "sha-256",
@@ -205,6 +205,6 @@
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
     "hash_algorithm": "sha-256",
-    "digest": "7d230b38c4fbc58a1bf69cbe1077190c5ec3deb58af955aa8ef024383feec50b"
+    "digest": "533a87d2d1996c9395fd65a82e971b665a7eca1f617b473ec8b7e48a21e6a47a"
   }
 }

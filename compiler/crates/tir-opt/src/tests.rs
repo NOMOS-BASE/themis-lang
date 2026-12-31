@@ -536,7 +536,7 @@ fn metadata_contains_pass_identity() {
     );
     assert_eq!(
         map.get("tir_schema_version").and_then(Value::as_str),
-        Some("0.0.7")
+        Some("0.0.8")
     );
     assert_eq!(map.get("changed").and_then(Value::as_bool), Some(false));
 }

@@ -106,7 +106,7 @@ fn tcb_manifests_shape_and_hash() {
         );
         assert_eq!(
             manifest.get("tir_schema_version").and_then(Value::as_str),
-            Some("0.0.7")
+            Some("0.0.8")
         );
         assert_eq!(
             manifest.get("release_set").and_then(Value::as_str),
@@ -351,7 +351,7 @@ fn preservation_contract_record() {
     );
     assert_eq!(
         contract.get("tir_schema_version").and_then(Value::as_str),
-        Some("0.0.7")
+        Some("0.0.8")
     );
     let mechanisms = contract
         .get("mechanisms")

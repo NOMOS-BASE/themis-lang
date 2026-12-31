@@ -627,7 +627,7 @@ def main() -> int:
             assert_true(record["seeds"] == [1], "seeds %r" % record["seeds"])
             assert_true(record["input_source"] == "frozen_corpus", "input_source")
             assert_true(record["generator_id"] is None and record["generator_version"] is None, "generator fields")
-            assert_true(record["oracle"]["tir_schema_version"] == "0.0.7", "oracle tir schema")
+            assert_true(record["oracle"]["tir_schema_version"] == "0.0.8", "oracle tir schema")
             assert_true("clang" in record["environment"]["llvm_pin"], "llvm_pin missing clang")
             assert_true(record["limitations"], "limitations empty")
             return "closed run record shape valid"

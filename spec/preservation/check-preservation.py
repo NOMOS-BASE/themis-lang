@@ -86,7 +86,7 @@ def main() -> int:
         "contract": "preserves observable behaviour on the defined-behaviour TIR subset of section 5, for every input in that subset",
         "defined_behaviour_subset": "DB-0.1",
         "mechanisms": ["differential-execution"],
-        "tir_schema_version": "0.0.7",
+        "tir_schema_version": "0.0.8",
         "evidence": {
             "run_id": "PRES-RUN-TIR-OPT-0001",
             "run_record_hash": {
@@ -115,7 +115,7 @@ def main() -> int:
         "mechanism": "differential-execution",
         "corpus_id": "frozen-corpus-db01-v1",
         "corpus_digest": {
-            "canonicalization_version": "0.0.7",
+            "canonicalization_version": "jcs-rfc8785-1",
             "hash_algorithm": "sha-256",
             "digest": "1" * 64,
         },
@@ -133,7 +133,7 @@ def main() -> int:
             "evaluator_version": "0.0.1",
             "vm_path": True,
             "native_path": False,
-            "tir_schema_version": "0.0.7",
+            "tir_schema_version": "0.0.8",
         },
         "output_digest": {
             "canonicalization_version": "jcs-rfc8785-1",

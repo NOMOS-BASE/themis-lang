@@ -10,23 +10,23 @@
   "mechanisms": [
     "differential-execution"
   ],
-  "tir_schema_version": "0.0.7",
+  "tir_schema_version": "0.0.8",
   "evidence": {
     "run_id": "PRES-RUN-TIR-OPT-FROZEN-001",
     "run_record_hash": {
       "canonicalization_version": "jcs-rfc8785-1",
       "hash_algorithm": "sha-256",
-      "digest": "e3b180516f0a071cab73ce69951406ebc53c3085a1ff5a0d107443bb74e45733"
+      "digest": "5ebc0c2778ae4d44a66dfadf95801c759076a639c3ecc2d2e518c45d62f50fb0"
     },
-    "corpus_id": "frozen-corpus-tir-fixtures-0.0.7-db01",
+    "corpus_id": "frozen-corpus-tir-fixtures-0.0.8-db01",
     "seeds": [
       1
     ],
-    "duration_ms": 12,
+    "duration_ms": 20,
     "defect_count": 0,
     "result": "no_disagreement"
   },
   "validator": null,
-  "limits": "Differential execution is an empirical oracle over the exercised frozen corpus (49 positive TIR fixtures, 5 executable in DB-0.1, 44 unsupported, defect_count 0) and the 2000-case deterministic fuzz run PRES-RUN-TIR-OPT-FUZZ-2000-S1 (report docs/design/preservation-report-tir-opt-fuzz-2000-s1.json, digest 964545d1ebe8c2a32758ee85197eaf45ded2fb63d5549eeb26a243d80b83a7a1). Oracle paths exercised at this revision: the reference TIR evaluator path only (themis-tir-opt.eval projects both the original and the tir-opt optimized document onto the themis-vm interpreter and compares the outcomes); the bytecode-compiler path and the native path are not exercised by this differential run, and bounded translation validation is not implemented. Empirical agreement is never a proof.",
+  "limits": "Differential execution is an empirical oracle over the exercised frozen corpus (49 positive TIR fixtures, 5 executable in DB-0.1, 44 unsupported, defect_count 0) and the 2000-case deterministic fuzz run PRES-RUN-TIR-OPT-FUZZ-2000-S1 (report docs/design/preservation-report-tir-opt-fuzz-2000-s1.json, digest 0eb2cb9739bbad0e9b163b716e43dcdd1fffac0b4b3354acd15c6ac0d4b65e33). Oracle paths exercised at this revision: the reference TIR evaluator path only (themis-tir-opt.eval projects both the original and the tir-opt optimized document onto the themis-vm interpreter and compares the outcomes); the bytecode-compiler path and the native path are not exercised by this differential run, and bounded translation validation is not implemented. Empirical agreement is never a proof.",
   "promotion_eligible": true
 }

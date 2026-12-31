@@ -5,7 +5,7 @@
   "manifest_id": "TCB-MAN-STG-SEED-001",
   "manifest_version": "0.0.1",
   "assurance_profile": "staging",
-  "tir_schema_version": "0.0.7",
+  "tir_schema_version": "0.0.8",
   "release_set": "0.0.42",
   "tcb_entries": [
     {
@@ -29,7 +29,7 @@
       "entry_id": "TCB-TIR-DECODER",
       "component": "themis-tir",
       "component_kind": "tir_decoder",
-      "version": "0.0.7",
+      "version": "0.0.8",
       "content_hash": {
         "canonicalization_version": "file-bytes",
         "hash_algorithm": "sha-256",
@@ -197,6 +197,6 @@
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
     "hash_algorithm": "sha-256",
-    "digest": "5631d7de50eade49f990874a09598efd45720de375bbfe76cd0a73616da3f213"
+    "digest": "a09a0fedc4d492ea92edf65245386b61eff90291a6e58859549cd31d70b0fb3c"
   }
 }

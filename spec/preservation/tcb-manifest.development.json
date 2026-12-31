@@ -5,7 +5,7 @@
   "manifest_id": "TCB-MAN-DEV-SEED-001",
   "manifest_version": "0.0.1",
   "assurance_profile": "development",
-  "tir_schema_version": "0.0.7",
+  "tir_schema_version": "0.0.8",
   "release_set": "0.0.42",
   "tcb_entries": [
     {
@@ -62,7 +62,7 @@
         "digest": "ae5e75bea12214e7acd8f4819392bc4416fb47a0dcc20b4eb65423bf4b8a3365"
       },
       "role": "TIR to LLVM IR lowering",
-      "justification": "TIR-to-LLVM lowering is an explicit TCB member in every profile and cannot be discharged by TIR-level evidence (D-05). themis-llvm 0.0.1 is implemented in compiler/crates/llvm and lowers canonical TIR 0.0.7 to LLVM IR. content_hash is the sha-256 digest of the component source snapshot (the sorted repository-relative paths and bytes of compiler/crates/llvm/src/**/*.rs, each path NUL bytes NUL) at themis-llvm 0.0.1. No declared preservation mechanism covers the lowering, so coverage stays uncovered and acceptance follows the profile rule.",
+      "justification": "TIR-to-LLVM lowering is an explicit TCB member in every profile and cannot be discharged by TIR-level evidence (D-05). themis-llvm 0.0.1 is implemented in compiler/crates/llvm and lowers canonical TIR 0.0.8 to LLVM IR. content_hash is the sha-256 digest of the component source snapshot (the sorted repository-relative paths and bytes of compiler/crates/llvm/src/**/*.rs, each path NUL bytes NUL) at themis-llvm 0.0.1. No declared preservation mechanism covers the lowering, so coverage stays uncovered and acceptance follows the profile rule.",
       "coverage": "uncovered",
       "acceptance": {
         "state": "development_only",
@@ -200,7 +200,7 @@
       "entry_id": "TCB-TIR-DECODER",
       "component": "themis-tir",
       "component_kind": "tir_decoder",
-      "version": "0.0.7",
+      "version": "0.0.8",
       "content_hash": {
         "canonicalization_version": "file-bytes",
         "hash_algorithm": "sha-256",
@@ -395,6 +395,6 @@
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
     "hash_algorithm": "sha-256",
-    "digest": "b69e03ab62a8bd67514f0bb8e103ea853405730f26f73aae44ba3e4b1d12b2dd"
+    "digest": "c33282bca27f5f685984ac40dfc4b49e32a97a9478287e76e3ec9e405d781b16"
   }
 }
