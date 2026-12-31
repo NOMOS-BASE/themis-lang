@@ -33,7 +33,7 @@
       "content_hash": {
         "canonicalization_version": "file-bytes",
         "hash_algorithm": "sha-256",
-        "digest": "5cf848fc5991031c17b7073dac0e3458a37e6ab31969f9c573777cb11aac67e5"
+        "digest": "a4b26649e378998d1746090e01f0cedc450113c081c89118d8436239556dbc6a"
       },
       "role": "canonical TIR decoding, bounded decoding and canonical-form check",
       "justification": "D-06 base member; the canonical TIR decoder is trusted in every profile and guarantees that the verifier consumes canonical TIR only.",
@@ -205,6 +205,6 @@
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
     "hash_algorithm": "sha-256",
-    "digest": "a35e27698684a8ee0080c3405fe3c3eefc3b570bfad864c657b734b666a1ccf4"
+    "digest": "7d230b38c4fbc58a1bf69cbe1077190c5ec3deb58af955aa8ef024383feec50b"
   }
 }

@@ -653,6 +653,24 @@ impl<'a> FnCtx<'a> {
                     arg_regions.push(self.walk_expr(arg));
                 }
                 if let ExprKind::Ident(name) = &callee.kind {
+                    if let Some(sig) = crate::builtins::lookup(&name.name) {
+                        if let Some(index) = sig.allocator_param {
+                            match args.get(index).map(|arg| &arg.kind) {
+                                Some(ExprKind::Ident(alloc)) => {
+                                    let _ = self.check_alloc(expr, alloc);
+                                }
+                                _ => self.emit_allocator_mismatch(
+                                    &expr.span,
+                                    "an explicit allocator identifier argument in a lexical region or arena block".to_string(),
+                                    format!(
+                                        "{} call without an explicit allocator identifier argument",
+                                        name.name
+                                    ),
+                                    "the allocating predeclared functions take the allocator value as an explicit argument (DR-LDS-O06)".to_string(),
+                                ),
+                            }
+                        }
+                    }
                     self.check_call_regions(&name.name, &arg_regions, &expr.span);
                 }
                 None

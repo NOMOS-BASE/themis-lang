@@ -328,11 +328,51 @@ impl Checker {
             .unwrap_or_else(|| "abort".to_string())
     }
 
-    fn builtin_name_free(&self, name: &str) -> bool {
+    pub(crate) fn builtin_name_free(&self, name: &str) -> bool {
         if self.lookup_local(name).is_some() {
             return false;
         }
         !self.local().values.contains_key(name)
+    }
+
+    /// Type a predeclared core function call of THEMIS-LANG-LDS-001 section
+    /// 4.5 using its fixed signature. The call keeps the ordinary call syntax;
+    /// the typed target records `Builtin` so tir-lower emits the matching
+    /// primitive instruction.
+    pub(crate) fn check_builtin_call(
+        &mut self,
+        sig: &crate::builtins::PredeclaredSig,
+        args: &[Expr],
+        span: &Span,
+    ) -> Ty {
+        if args.len() != sig.params.len() {
+            self.emit_one(
+                diag::C_ARITY_MISMATCH,
+                span,
+                vec![format!("{} arguments", sig.params.len())],
+                format!("{} arguments", args.len()),
+                "call argument count must equal the predeclared function signature",
+                Vec::new(),
+            );
+            for a in args {
+                self.check_expr(a, None, diag::C_MISMATCH);
+            }
+            return Ty::Error;
+        }
+        for (arg, param) in args.iter().zip(sig.params.iter()) {
+            self.resolve_arg_for_param(arg, param);
+        }
+        let param_types: Vec<Ty> = sig.params.iter().map(|p| self.resolve_ty(p)).collect();
+        let ret = self.resolve_ty(&sig.ret);
+        self.record_call_target(
+            span,
+            crate::typed::TypedCallTarget::Builtin {
+                name: sig.name.to_string(),
+                param_types,
+                ret: ret.clone(),
+            },
+        );
+        ret
     }
 
     /// Type `ok(x)`, `err(e)`, `some(x)` and the `none` keyword atom as builtin

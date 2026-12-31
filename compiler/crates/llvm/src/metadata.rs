@@ -446,7 +446,15 @@ pub(crate) fn build_runtime_check_plan(
     // 256-frame call bound (VM-08). A hand-written TIR input may omit the
     // runtime_checks records for those rules; synthesize deterministic
     // mandatory trap records so native lowering still traps with a traceable
-    // themis.runtime_check.v1 record.
+    // themis.runtime_check.v1 record. When the document carries the schema
+    // 0.0.8 recursion_budget metadata the synthesized record uses the
+    // resource_exhaustion panic_record failure behavior.
+    let recursion_budget_present = module
+        .get("metadata")
+        .and_then(|meta| meta.get("recursion_budget"))
+        .and_then(|budget| budget.get("limit"))
+        .and_then(Value::as_i64)
+        .is_some();
     let functions = req_array(module, "functions")?;
     for function in functions {
         let function_id = req_str(function, "id")?.to_string();
@@ -515,9 +523,14 @@ pub(crate) fn build_runtime_check_plan(
             let check_id = next_check_id(&used_ids, &function_id, &entry_block);
             used_ids.insert(check_id.clone());
             let program_point = format!("{}.{}", function_id, entry_block);
+            let behavior = if recursion_budget_present {
+                "panic_record"
+            } else {
+                "trap"
+            };
             let record = format!(
-                "themis.runtime_check.v1;check_id={};check_kind=resource_quota;failure_behavior=trap;program_point={};mandatory=1",
-                check_id, program_point
+                "themis.runtime_check.v1;check_id={};check_kind=resource_quota;failure_behavior={};program_point={};mandatory=1",
+                check_id, behavior, program_point
             );
             pending.push((
                 check_id.clone(),

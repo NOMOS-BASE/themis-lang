@@ -16,6 +16,8 @@ mod metadata;
 mod span;
 
 #[cfg(test)]
+mod prim_tests;
+#[cfg(test)]
 mod tests;
 
 #[cfg(test)]

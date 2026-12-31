@@ -51,7 +51,7 @@ fn cli_json_output_is_canonical_valid_tir() {
     let stdout = output.stdout;
     let document = parse_json_strict(&stdout).expect("json parses");
     let value: &Value = document.get("tir_schema_version").expect("version");
-    assert_eq!(value.as_str(), Some("0.0.7"));
+    assert_eq!(value.as_str(), Some("0.0.8"));
     assert_eq!(
         document.get("source_revision").and_then(Value::as_str),
         Some("cli:json")
@@ -78,7 +78,7 @@ fn cli_hash_and_default_digest_are_deterministic() {
     assert_eq!(first.stdout, second.stdout);
     let text = String::from_utf8(first.stdout.clone()).expect("utf8");
     assert!(text.contains("\"hash_algorithm\":\"sha-256\""));
-    assert!(text.contains("\"canonicalization_version\":\"0.0.7\""));
+    assert!(text.contains("\"canonicalization_version\":\"0.0.8\""));
 
     let default = run_lower(&[path]);
     assert_eq!(default.status.code(), Some(0));

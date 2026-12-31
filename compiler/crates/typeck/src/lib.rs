@@ -9,6 +9,7 @@ use themis_parser::Module;
 
 mod borrow;
 pub mod budget;
+mod builtins;
 mod call;
 mod capability;
 mod check;
@@ -43,6 +44,8 @@ mod tests_b7;
 mod tests_b8;
 #[cfg(test)]
 mod tests_budget;
+#[cfg(test)]
+mod tests_builtins;
 #[cfg(test)]
 mod tests_coherence;
 #[cfg(test)]

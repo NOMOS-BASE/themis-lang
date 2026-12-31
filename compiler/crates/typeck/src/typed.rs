@@ -570,6 +570,13 @@ pub enum TypedCallTarget {
         param_types: Vec<Ty>,
         ret: Ty,
     },
+    /// Predeclared core function of THEMIS-LANG-LDS-001 section 4.5 written
+    /// with the existing call syntax.
+    Builtin {
+        name: String,
+        param_types: Vec<Ty>,
+        ret: Ty,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -14,6 +14,17 @@ use crate::ImplSelectionEntry;
 impl Checker {
     pub(crate) fn check_call(&mut self, callee: &Expr, args: &[Expr], span: &Span) -> Ty {
         if let ExprKind::Ident(id) = &callee.kind {
+            if let Some(sig) = crate::builtins::lookup(&id.name) {
+                if self.builtin_name_free(&id.name) {
+                    let result = self.check_builtin_call(&sig, args, span);
+                    let fn_ty = Ty::Fn {
+                        params: sig.params.clone(),
+                        ret: Box::new(sig.ret.clone()),
+                    };
+                    self.record_expr_ty(&callee.span, fn_ty);
+                    return result;
+                }
+            }
             match self.lookup_value(&id.name, &id.span) {
                 Lookup::Found(ValueDef::Variant {
                     enum_name,
@@ -620,7 +631,7 @@ impl Checker {
         }
     }
 
-    fn resolve_arg_for_param(&mut self, arg: &Expr, param: &Ty) {
+    pub(crate) fn resolve_arg_for_param(&mut self, arg: &Expr, param: &Ty) {
         if !contains_var(param) {
             self.check_expr(arg, Some(param), diag::C_MISMATCH);
         } else if matches!(param, Ty::Var(_)) {

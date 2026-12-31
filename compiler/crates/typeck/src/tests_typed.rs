@@ -322,6 +322,7 @@ fn typed_rich_module_all_nodes_typed() {
                             assert!(!variant_symbol_id.is_empty());
                         }
                         TypedCallTarget::Indirect { .. } => {}
+                        TypedCallTarget::Builtin { name, .. } => assert!(!name.is_empty()),
                     }
                 }
                 _ => {}

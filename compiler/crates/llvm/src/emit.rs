@@ -12,6 +12,10 @@ use crate::{
 
 const TEXT_EQ_HELPER: &str = "define internal i8 @themis_text_eq(ptr %a.ptr, i64 %a.len, ptr %b.ptr, i64 %b.len) #0 {\nentry:\n  %len.eq = icmp eq i64 %a.len, %b.len\n  br i1 %len.eq, label %cmp, label %ne\ncmp:\n  %i = phi i64 [ 0, %entry ], [ %i.next, %cont ]\n  %done = icmp eq i64 %i, %a.len\n  br i1 %done, label %eq, label %loop\nloop:\n  %ap = getelementptr i8, ptr %a.ptr, i64 %i\n  %bp = getelementptr i8, ptr %b.ptr, i64 %i\n  %ab = load i8, ptr %ap, align 1\n  %bb = load i8, ptr %bp, align 1\n  %same = icmp eq i8 %ab, %bb\n  br i1 %same, label %cont, label %ne\ncont:\n  %i.next = add i64 %i, 1\n  br label %cmp\neq:\n  ret i8 1\nne:\n  ret i8 0\n}\n";
 
+// Byte copy helper for text_slice/bytes_slice/text_concat/bytes_concat: copies
+// `len` bytes from `src` to `dst`; a non-positive length copies nothing.
+const BYTES_COPY_HELPER: &str = "define internal void @themis_bytes_copy(ptr %dst, ptr %src, i64 %len) #0 {\nentry:\n  %empty = icmp sle i64 %len, 0\n  br i1 %empty, label %done, label %loop\nloop:\n  %i = phi i64 [ 0, %entry ], [ %i.next, %cont ]\n  %sp = getelementptr i8, ptr %src, i64 %i\n  %dp = getelementptr i8, ptr %dst, i64 %i\n  %b = load i8, ptr %sp, align 1\n  store i8 %b, ptr %dp, align 1\n  %i.next = add i64 %i, 1\n  %more = icmp slt i64 %i.next, %len\n  br i1 %more, label %cont, label %done\ncont:\n  br label %loop\ndone:\n  ret void\n}\n";
+
 fn fail(code: &str, message: impl Into<String>) -> LowerError {
     LowerError::new(code, message)
 }
@@ -293,6 +297,8 @@ struct Emitter<'a> {
     meta_global_line: String,
     functions_lines: Vec<String>,
     text_eq_used: bool,
+    bytes_copy_used: bool,
+    depth_budget: Option<i64>,
     panic_used: bool,
     sadd_used: bool,
     ssub_used: bool,
@@ -1267,6 +1273,373 @@ impl<'a> Emitter<'a> {
         Ok(())
     }
 
+    /// `text_len` / `bytes_len`: byte length of a text/bytes fat pointer.
+    fn lower_text_len(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        _block_id: &str,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let text_id = req_str(instr, "text")?;
+        let slot = self.place_ptr(text_id, buf)?;
+        let (_ptr, len) = self.load_text_parts(&slot, buf)?;
+        self.insert_repr(id, Repr::Val(len));
+        Ok(())
+    }
+
+    fn lower_bytes_len(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        _block_id: &str,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let bytes_id = req_str(instr, "bytes")?;
+        let slot = self.place_ptr(bytes_id, buf)?;
+        let (_ptr, len) = self.load_text_parts(&slot, buf)?;
+        self.insert_repr(id, Repr::Val(len));
+        Ok(())
+    }
+
+    /// `text_byte_at` / `bytes_get`: `some(b)` with the unsigned byte value
+    /// for `0 <= index < len`, `none` for every other index.
+    fn lower_index_read(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        block_id: &str,
+        buf: &mut String,
+        field: &str,
+    ) -> Result<(), LowerError> {
+        let base_id = req_str(instr, field)?;
+        let index_id = req_str(instr, "index")?;
+        let base_slot = self.place_ptr(base_id, buf)?;
+        let (base_ptr, len) = self.load_text_parts(&base_slot, buf)?;
+        let index = self.scalar_operand(index_id)?;
+        let ty = req(instr, "type")?.clone();
+        let l = self.layout(&ty)?;
+        let llty = self.llty(&ty)?;
+        let slot = format!("%{}.slot", id);
+        buf.push_str(&format!(
+            "  {} = alloca {}, align {}\n",
+            slot, llty, l.align
+        ));
+        let ge = self.fresh_temp();
+        let lt = self.fresh_temp();
+        let ok = self.fresh_temp();
+        let k = self.trap_counter;
+        self.trap_counter += 1;
+        buf.push_str(&format!("  {} = icmp sge i64 {}, 0\n", ge, index));
+        buf.push_str(&format!("  {} = icmp slt i64 {}, {}\n", lt, index, len));
+        buf.push_str(&format!("  {} = and i1 {}, {}\n", ok, ge, lt));
+        buf.push_str(&format!(
+            "  br i1 {}, label %prim.some.{}, label %prim.none.{}\n",
+            ok, k, k
+        ));
+        buf.push_str(&format!("prim.some.{}:\n", k));
+        let byte_ptr = self.fresh_temp();
+        let byte8 = self.fresh_temp();
+        let byte64 = self.fresh_temp();
+        buf.push_str(&format!(
+            "  {} = getelementptr i8, ptr {}, i64 {}\n",
+            byte_ptr, base_ptr, index
+        ));
+        buf.push_str(&format!(
+            "  {} = load i8, ptr {}, align 1\n",
+            byte8, byte_ptr
+        ));
+        buf.push_str(&format!("  {} = zext i8 {} to i64\n", byte64, byte8));
+        buf.push_str(&format!("  store i64 1, ptr {}, align 8\n", slot));
+        let pay_ok = self.fresh_temp();
+        buf.push_str(&format!(
+            "  {} = getelementptr inbounds i8, ptr {}, i64 8\n",
+            pay_ok, slot
+        ));
+        buf.push_str(&format!(
+            "  store i64 {}, ptr {}, align 8\n",
+            byte64, pay_ok
+        ));
+        buf.push_str(&format!("  br label %prim.end.{}\n", k));
+        buf.push_str(&format!("prim.none.{}:\n", k));
+        buf.push_str(&format!("  store i64 0, ptr {}, align 8\n", slot));
+        let pay_none = self.fresh_temp();
+        buf.push_str(&format!(
+            "  {} = getelementptr inbounds i8, ptr {}, i64 8\n",
+            pay_none, slot
+        ));
+        buf.push_str(&format!("  store i64 0, ptr {}, align 8\n", pay_none));
+        buf.push_str(&format!("  br label %prim.end.{}\n", k));
+        buf.push_str(&format!("prim.end.{}:\n", k));
+        let _ = block_id;
+        self.insert_repr(id, Repr::Slot(slot));
+        Ok(())
+    }
+
+    fn store_fat_pointer(
+        &mut self,
+        slot: &str,
+        base_offset: u64,
+        ptr_operand: &str,
+        len_operand: &str,
+        buf: &mut String,
+    ) {
+        let p = self.fresh_temp();
+        buf.push_str(&format!(
+            "  {} = getelementptr inbounds i8, ptr {}, i64 {}\n",
+            p, slot, base_offset
+        ));
+        buf.push_str(&format!(
+            "  store ptr {}, ptr {}, align 8\n",
+            ptr_operand, p
+        ));
+        let l = self.fresh_temp();
+        buf.push_str(&format!(
+            "  {} = getelementptr inbounds i8, ptr {}, i64 {}\n",
+            l,
+            slot,
+            base_offset + 8
+        ));
+        buf.push_str(&format!(
+            "  store i64 {}, ptr {}, align 8\n",
+            len_operand, l
+        ));
+    }
+
+    fn allocator_handle_for(
+        &mut self,
+        allocator_ident: &str,
+        region_name: &str,
+        buf: &mut String,
+    ) -> Result<String, LowerError> {
+        let region_id = self.regions_info.iter().find_map(|(rid, info)| {
+            if info.name.as_deref() == Some(region_name)
+                && matches!(info.kind.as_str(), "region_alloc" | "arena")
+            {
+                Some(rid.clone())
+            } else {
+                None
+            }
+        });
+        if let Some(rid) = region_id {
+            if let Some(slot) = self.region_handle_slots.get(&rid).cloned() {
+                let tmp = self.fresh_temp();
+                buf.push_str(&format!("  {} = load i64, ptr {}, align 8\n", tmp, slot));
+                return Ok(tmp);
+            }
+        }
+        if let Some(arg_id) = self.allocator_args.get(allocator_ident).cloned() {
+            return self.scalar_operand(&arg_id);
+        }
+        Ok("0".to_string())
+    }
+
+    /// `text_slice` / `bytes_slice`: `some(s)` with a fresh allocated copy of
+    /// the bytes `[start, end)` when `0 <= start <= end <= len`, `none`
+    /// otherwise. The result option is a tagged aggregate `{i64, [payload]}`.
+    fn lower_slice(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        block_id: &str,
+        buf: &mut String,
+        field: &str,
+    ) -> Result<(), LowerError> {
+        let base_id = req_str(instr, field)?;
+        let start_id = req_str(instr, "start")?;
+        let end_id = req_str(instr, "end")?;
+        let allocator_ident = req_str(instr, "allocator")?.to_string();
+        let region_name = req_str(instr, "region")?.to_string();
+        let base_slot = self.place_ptr(base_id, buf)?;
+        let (base_ptr, len) = self.load_text_parts(&base_slot, buf)?;
+        let start = self.scalar_operand(start_id)?;
+        let end = self.scalar_operand(end_id)?;
+        let ty = req(instr, "type")?.clone();
+        let l = self.layout(&ty)?;
+        let llty = self.llty(&ty)?;
+        let slot = format!("%{}.slot", id);
+        buf.push_str(&format!(
+            "  {} = alloca {}, align {}\n",
+            slot, llty, l.align
+        ));
+        let c1 = self.fresh_temp();
+        let c2 = self.fresh_temp();
+        let c3 = self.fresh_temp();
+        let c12 = self.fresh_temp();
+        let valid = self.fresh_temp();
+        buf.push_str(&format!("  {} = icmp sle i64 0, {}\n", c1, start));
+        buf.push_str(&format!("  {} = icmp sle i64 {}, {}\n", c2, start, end));
+        buf.push_str(&format!("  {} = icmp sle i64 {}, {}\n", c3, end, len));
+        buf.push_str(&format!("  {} = and i1 {}, {}\n", c12, c1, c2));
+        buf.push_str(&format!("  {} = and i1 {}, {}\n", valid, c12, c3));
+        let k = self.trap_counter;
+        self.trap_counter += 1;
+        buf.push_str(&format!(
+            "  br i1 {}, label %prim.ok.{}, label %prim.no.{}\n",
+            valid, k, k
+        ));
+        buf.push_str(&format!("prim.ok.{}:\n", k));
+        let sublen = self.fresh_temp();
+        let src = self.fresh_temp();
+        let allocator = self.allocator_handle_for(&allocator_ident, &region_name, buf)?;
+        let size = self.fresh_temp();
+        let raw = self.fresh_temp();
+        let dst = self.fresh_temp();
+        buf.push_str(&format!("  {} = sub i64 {}, {}\n", sublen, end, start));
+        buf.push_str(&format!(
+            "  {} = getelementptr i8, ptr {}, i64 {}\n",
+            src, base_ptr, start
+        ));
+        buf.push_str(&format!("  {} = add i64 {}, 1\n", size, sublen));
+        buf.push_str(&format!(
+            "  {} = call i64 @themis_rt_alloc(i64 {}, i64 {}, i64 1)\n",
+            raw, allocator, size
+        ));
+        self.alloc_used = true;
+        buf.push_str(&format!("  {} = inttoptr i64 {} to ptr\n", dst, raw));
+        buf.push_str(&format!(
+            "  call void @themis_bytes_copy(ptr {}, ptr {}, i64 {})\n",
+            dst, src, sublen
+        ));
+        self.bytes_copy_used = true;
+        buf.push_str(&format!("  store i64 1, ptr {}, align 8\n", slot));
+        self.store_fat_pointer(&slot, 8, &dst, &sublen, buf);
+        buf.push_str(&format!("  br label %prim.end.{}\n", k));
+        buf.push_str(&format!("prim.no.{}:\n", k));
+        buf.push_str(&format!("  store i64 0, ptr {}, align 8\n", slot));
+        self.store_fat_pointer(&slot, 8, "null", "0", buf);
+        buf.push_str(&format!("  br label %prim.end.{}\n", k));
+        buf.push_str(&format!("prim.end.{}:\n", k));
+        let _ = block_id;
+        self.insert_repr(id, Repr::Slot(slot));
+        Ok(())
+    }
+
+    /// `text_concat` / `bytes_concat`: fresh allocated value of left followed
+    /// by right bytes.
+    fn lower_concat(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        block_id: &str,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let left_id = req_str(instr, "left")?;
+        let right_id = req_str(instr, "right")?;
+        let allocator_ident = req_str(instr, "allocator")?.to_string();
+        let region_name = req_str(instr, "region")?.to_string();
+        let left_slot = self.place_ptr(left_id, buf)?;
+        let (left_ptr, left_len) = self.load_text_parts(&left_slot, buf)?;
+        let right_slot = self.place_ptr(right_id, buf)?;
+        let (right_ptr, right_len) = self.load_text_parts(&right_slot, buf)?;
+        let ty = req(instr, "type")?.clone();
+        let l = self.layout(&ty)?;
+        let llty = self.llty(&ty)?;
+        let slot = format!("%{}.slot", id);
+        buf.push_str(&format!(
+            "  {} = alloca {}, align {}\n",
+            slot, llty, l.align
+        ));
+        let total = self.fresh_temp();
+        buf.push_str(&format!(
+            "  {} = add i64 {}, {}\n",
+            total, left_len, right_len
+        ));
+        let allocator = self.allocator_handle_for(&allocator_ident, &region_name, buf)?;
+        let size = self.fresh_temp();
+        let raw = self.fresh_temp();
+        let dst = self.fresh_temp();
+        buf.push_str(&format!("  {} = add i64 {}, 1\n", size, total));
+        buf.push_str(&format!(
+            "  {} = call i64 @themis_rt_alloc(i64 {}, i64 {}, i64 1)\n",
+            raw, allocator, size
+        ));
+        self.alloc_used = true;
+        buf.push_str(&format!("  {} = inttoptr i64 {} to ptr\n", dst, raw));
+        buf.push_str(&format!(
+            "  call void @themis_bytes_copy(ptr {}, ptr {}, i64 {})\n",
+            dst, left_ptr, left_len
+        ));
+        let dst2 = self.fresh_temp();
+        buf.push_str(&format!(
+            "  {} = getelementptr i8, ptr {}, i64 {}\n",
+            dst2, dst, left_len
+        ));
+        buf.push_str(&format!(
+            "  call void @themis_bytes_copy(ptr {}, ptr {}, i64 {})\n",
+            dst2, right_ptr, right_len
+        ));
+        self.bytes_copy_used = true;
+        self.store_fat_pointer(&slot, 0, &dst, &total, buf);
+        let _ = block_id;
+        self.insert_repr(id, Repr::Slot(slot));
+        Ok(())
+    }
+
+    /// `int_bitwise`: wrapping 64-bit two's-complement bitwise operations with
+    /// a shift count reduced modulo 64 (low 6 bits) and arithmetic `shr`.
+    fn lower_int_bitwise(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        block_id: &str,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let op = req_str(instr, "op")?;
+        let operands = req_array(instr, "operands")?;
+        match op {
+            "not" => {
+                if operands.len() != 1 {
+                    return Err(fail("LLVM-E-VALIDATION", "int_bitwise not arity"));
+                }
+                let operand_id = operands[0]
+                    .as_str()
+                    .ok_or_else(|| fail("LLVM-E-VALIDATION", "int_bitwise operand id"))?;
+                let operand = self.scalar_operand(operand_id)?;
+                buf.push_str(&format!("  %{} = xor i64 {}, -1\n", id, operand));
+            }
+            "xor" | "and" | "or" => {
+                if operands.len() != 2 {
+                    return Err(fail("LLVM-E-VALIDATION", "int_bitwise binary arity"));
+                }
+                let left_id = operands[0]
+                    .as_str()
+                    .ok_or_else(|| fail("LLVM-E-VALIDATION", "int_bitwise operand id"))?;
+                let right_id = operands[1]
+                    .as_str()
+                    .ok_or_else(|| fail("LLVM-E-VALIDATION", "int_bitwise operand id"))?;
+                let left = self.scalar_operand(left_id)?;
+                let right = self.scalar_operand(right_id)?;
+                buf.push_str(&format!("  %{} = {} i64 {}, {}\n", id, op, left, right));
+            }
+            "shl" | "shr" => {
+                if operands.len() != 2 {
+                    return Err(fail("LLVM-E-VALIDATION", "int_bitwise shift arity"));
+                }
+                let left_id = operands[0]
+                    .as_str()
+                    .ok_or_else(|| fail("LLVM-E-VALIDATION", "int_bitwise operand id"))?;
+                let shift_id = operands[1]
+                    .as_str()
+                    .ok_or_else(|| fail("LLVM-E-VALIDATION", "int_bitwise operand id"))?;
+                let left = self.scalar_operand(left_id)?;
+                let shift = self.scalar_operand(shift_id)?;
+                let mask = self.fresh_temp();
+                buf.push_str(&format!("  {} = and i64 {}, 63\n", mask, shift));
+                let ins = if op == "shl" { "shl" } else { "ashr" };
+                buf.push_str(&format!("  %{} = {} i64 {}, {}\n", id, ins, left, mask));
+            }
+            other => {
+                return Err(unsupported(format!(
+                    "unsupported int_bitwise op {} at {}.{}.{}",
+                    other, self.current_fn_id, block_id, id
+                )))
+            }
+        }
+        self.insert_repr(id, Repr::Val(format!("%{}", id)));
+        Ok(())
+    }
+
     fn lower_capability_grant(
         &mut self,
         id: &str,
@@ -1553,6 +1926,15 @@ impl<'a> Emitter<'a> {
                 self.insert_repr(&id, Repr::Unit);
             }
             "alloc" => self.lower_alloc(&id, instr, block_id, buf)?,
+            "text_len" => self.lower_text_len(&id, instr, block_id, buf)?,
+            "text_byte_at" => self.lower_index_read(&id, instr, block_id, buf, "text")?,
+            "bytes_len" => self.lower_bytes_len(&id, instr, block_id, buf)?,
+            "bytes_get" => self.lower_index_read(&id, instr, block_id, buf, "bytes")?,
+            "text_slice" => self.lower_slice(&id, instr, block_id, buf, "text")?,
+            "bytes_slice" => self.lower_slice(&id, instr, block_id, buf, "bytes")?,
+            "text_concat" => self.lower_concat(&id, instr, block_id, buf)?,
+            "bytes_concat" => self.lower_concat(&id, instr, block_id, buf)?,
+            "int_bitwise" => self.lower_int_bitwise(&id, instr, block_id, buf)?,
             "capability_grant" => self.lower_capability_grant(&id, instr, block_id, buf)?,
             "convert" => self.lower_convert(&id, instr, block_id, buf)?,
             "propagate" => self.lower_propagate(&id, instr, block_id, buf)?,
@@ -2378,7 +2760,19 @@ impl<'a> Emitter<'a> {
             "  store i64 {}, ptr @themis_rt_call_depth, align 8\n",
             next
         ));
-        buf.push_str(&format!("  {} = icmp sge i64 {}, 256\n", over, next));
+        match self.depth_budget {
+            Some(limit) => {
+                // THEMIS-LANG-LDS-001 section 4.6: a call that would exceed
+                // the declared recursion depth budget fails closed as a
+                // resource_exhaustion panic.
+                buf.push_str(&format!("  {} = icmp sgt i64 {}, {}\n", over, next, limit));
+            }
+            None => {
+                // Legacy DB-0.1 5.2 call-depth bound (256 nested frames) for
+                // hand-written TIR without recursion_budget metadata.
+                buf.push_str(&format!("  {} = icmp sge i64 {}, 256\n", over, next));
+            }
+        }
         buf.push_str(&format!(
             "  br i1 {}, label %depth.trap.{}, label %depth.ok.{}\n",
             over, k, k
@@ -3988,6 +4382,12 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         ));
     }
 
+    let depth_budget = module
+        .get("metadata")
+        .and_then(|meta| meta.get("recursion_budget"))
+        .and_then(|budget| budget.get("limit"))
+        .and_then(Value::as_i64);
+
     let mut emitter = Emitter {
         module,
         module_id: module_id.clone(),
@@ -4012,6 +4412,8 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         meta_global_line,
         functions_lines: Vec::new(),
         text_eq_used: false,
+        bytes_copy_used: false,
+        depth_budget,
         panic_used: false,
         sadd_used: false,
         ssub_used: false,
@@ -4141,6 +4543,9 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
     }
     if emitter.text_eq_used {
         lines.push_str(TEXT_EQ_HELPER);
+    }
+    if emitter.bytes_copy_used {
+        lines.push_str(BYTES_COPY_HELPER);
     }
     lines.push_str("attributes #0 = { \"frame-pointer\"=\"non-leaf\" }\n");
     lines.push_str("!themis.module_meta = !{!0}\n");

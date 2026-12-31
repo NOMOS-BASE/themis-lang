@@ -22,6 +22,9 @@ use crate::types::{
     parse_type_text, render_tir_type, ty_to_tir, ty_to_tir_annotated, InstIndex, RecordAlias,
 };
 
+/// THEMIS-LANG-LDS-001 section 4.6 provisional default recursion depth budget.
+const RECURSION_BUDGET_DEFAULT: i64 = 1024;
+
 fn object(pairs: Vec<(&str, Value)>) -> Value {
     let mut map = BTreeMap::new();
     for (key, value) in pairs {
@@ -1576,6 +1579,13 @@ pub(crate) fn lower_typed(
             ]),
         ),
         ("specializations", specializations_value(specializations)?),
+        (
+            "recursion_budget",
+            object(vec![
+                ("limit", Value::Int(RECURSION_BUDGET_DEFAULT)),
+                ("source", string("default")),
+            ]),
+        ),
     ]);
 
     let mut module_pairs = vec![
@@ -1860,11 +1870,14 @@ impl<'a> Lowerer<'a> {
         ]));
     }
 
-    /// DB-0.1 5.2 bounds call depth at 256 nested frames (trap VM-08). The
-    /// bound is a resource quota, so check_kind is `resource_quota`; the
-    /// capacity input is left empty because TIR 0.0.7 requires `inputs.value`
-    /// to name an SSA value and the bound 256 is a constant, not a value.
+    /// THEMIS-LANG-LDS-001 section 4.6 recursion depth budget: the provisional
+    /// default is 1024 active frames, recorded in module metadata under
+    /// `recursion_budget` as `{limit, source: "default"}`. Exhaustion is a
+    /// `resource_exhaustion` panic reported by a `resource_quota` runtime check
+    /// with failure behavior `panic_record` (DR-LDS-O09). The capacity input is
+    /// left empty because the limit is a constant, not an SSA value.
     fn push_depth_check(&mut self, block_id: &str) {
+        let limit = RECURSION_BUDGET_DEFAULT;
         let check_index = self.runtime_checks.len();
         let check_id = format!("rc.{}.{}.{}", self.function_id, block_id, check_index);
         self.runtime_check_ids.push(check_id.clone());
@@ -1873,7 +1886,10 @@ impl<'a> Lowerer<'a> {
             ("check_kind", string("resource_quota")),
             (
                 "condition",
-                string("call depth stays at or below 256 nested frames"),
+                string(&format!(
+                    "call depth stays at or below {} nested frames",
+                    limit
+                )),
             ),
             (
                 "program_point",
@@ -1883,7 +1899,7 @@ impl<'a> Lowerer<'a> {
                 ]),
             ),
             ("inputs", Value::Array(Vec::new())),
-            ("failure_behavior", string("trap")),
+            ("failure_behavior", string("panic_record")),
             ("mandatory", Value::Bool(true)),
             ("policy_selected", Value::Bool(false)),
             ("removable_under", Value::Null),
@@ -1891,7 +1907,10 @@ impl<'a> Lowerer<'a> {
                 "evidence_ref",
                 object(vec![
                     ("artifact", string("themis-tir-lower")),
-                    ("section", string("DB-0.1 5.2 call-depth bound 256")),
+                    (
+                        "section",
+                        string("THEMIS-LANG-LDS-001 4.6 recursion budget"),
+                    ),
                 ]),
             ),
         ]));
@@ -2415,6 +2434,178 @@ impl<'a> Lowerer<'a> {
         Ok(())
     }
 
+    /// Lower one predeclared core function call of THEMIS-LANG-LDS-001 section
+    /// 4.5 to its schema 0.0.8 primitive instruction. Allocating primitives
+    /// carry the explicit allocator identifier and the enclosing region
+    /// (region_alloc or arena) under the same rules as the `alloc` instruction.
+    fn lower_builtin_call(
+        &mut self,
+        name: &str,
+        args: &[TypedExpr],
+        ty: &Ty,
+    ) -> Result<String, String> {
+        let result_ty = ty_to_tir(ty)?;
+        match name {
+            "text_len" => {
+                let text = self.lower_expr(&args[0])?;
+                Ok(self.emit_instr("text_len", vec![("text", string(&text))], result_ty))
+            }
+            "text_byte_at" => {
+                let text = self.lower_expr(&args[0])?;
+                let index = self.lower_expr(&args[1])?;
+                Ok(self.emit_instr(
+                    "text_byte_at",
+                    vec![("text", string(&text)), ("index", string(&index))],
+                    result_ty,
+                ))
+            }
+            "text_slice" => {
+                let text = self.lower_expr(&args[0])?;
+                let start = self.lower_expr(&args[1])?;
+                let end = self.lower_expr(&args[2])?;
+                let allocator = Self::allocator_ident(&args[3], name)?;
+                let region = self.allocating_region(&allocator, name)?;
+                Ok(self.emit_instr(
+                    "text_slice",
+                    vec![
+                        ("text", string(&text)),
+                        ("start", string(&start)),
+                        ("end", string(&end)),
+                        ("allocator", string(&allocator)),
+                        ("region", string(&region)),
+                    ],
+                    result_ty,
+                ))
+            }
+            "text_concat" => {
+                let left = self.lower_expr(&args[0])?;
+                let right = self.lower_expr(&args[1])?;
+                let allocator = Self::allocator_ident(&args[2], name)?;
+                let region = self.allocating_region(&allocator, name)?;
+                Ok(self.emit_instr(
+                    "text_concat",
+                    vec![
+                        ("left", string(&left)),
+                        ("right", string(&right)),
+                        ("allocator", string(&allocator)),
+                        ("region", string(&region)),
+                    ],
+                    result_ty,
+                ))
+            }
+            "bytes_len" => {
+                let bytes = self.lower_expr(&args[0])?;
+                Ok(self.emit_instr("bytes_len", vec![("bytes", string(&bytes))], result_ty))
+            }
+            "bytes_get" => {
+                let bytes = self.lower_expr(&args[0])?;
+                let index = self.lower_expr(&args[1])?;
+                Ok(self.emit_instr(
+                    "bytes_get",
+                    vec![("bytes", string(&bytes)), ("index", string(&index))],
+                    result_ty,
+                ))
+            }
+            "bytes_slice" => {
+                let bytes = self.lower_expr(&args[0])?;
+                let start = self.lower_expr(&args[1])?;
+                let end = self.lower_expr(&args[2])?;
+                let allocator = Self::allocator_ident(&args[3], name)?;
+                let region = self.allocating_region(&allocator, name)?;
+                Ok(self.emit_instr(
+                    "bytes_slice",
+                    vec![
+                        ("bytes", string(&bytes)),
+                        ("start", string(&start)),
+                        ("end", string(&end)),
+                        ("allocator", string(&allocator)),
+                        ("region", string(&region)),
+                    ],
+                    result_ty,
+                ))
+            }
+            "bytes_concat" => {
+                let left = self.lower_expr(&args[0])?;
+                let right = self.lower_expr(&args[1])?;
+                let allocator = Self::allocator_ident(&args[2], name)?;
+                let region = self.allocating_region(&allocator, name)?;
+                Ok(self.emit_instr(
+                    "bytes_concat",
+                    vec![
+                        ("left", string(&left)),
+                        ("right", string(&right)),
+                        ("allocator", string(&allocator)),
+                        ("region", string(&region)),
+                    ],
+                    result_ty,
+                ))
+            }
+            "int_not" => {
+                let operand = self.lower_expr(&args[0])?;
+                Ok(self.emit_instr(
+                    "int_bitwise",
+                    vec![
+                        ("op", string("not")),
+                        ("operands", Value::Array(vec![string(&operand)])),
+                    ],
+                    result_ty,
+                ))
+            }
+            "int_xor" | "int_and" | "int_or" | "int_shl" | "int_shr" => {
+                let op = name
+                    .strip_prefix("int_")
+                    .ok_or_else(|| format!("unknown bitwise primitive {:?}", name))?;
+                let left = self.lower_expr(&args[0])?;
+                let right = self.lower_expr(&args[1])?;
+                Ok(self.emit_instr(
+                    "int_bitwise",
+                    vec![
+                        ("op", string(op)),
+                        (
+                            "operands",
+                            Value::Array(vec![string(&left), string(&right)]),
+                        ),
+                    ],
+                    result_ty,
+                ))
+            }
+            other => Err(format!(
+                "unknown predeclared primitive {:?} reached TIR lowering",
+                other
+            )),
+        }
+    }
+
+    fn allocator_ident(arg: &TypedExpr, what: &str) -> Result<String, String> {
+        match &arg.kind {
+            TypedExprKind::Ident { name, .. } => Ok(name.clone()),
+            _ => Err(format!(
+                "{} allocator argument must be an allocator identifier",
+                what
+            )),
+        }
+    }
+
+    fn allocating_region(&self, allocator: &str, what: &str) -> Result<String, String> {
+        let (kind, region_name, region_allocator) =
+            self.region_stack.last().cloned().ok_or_else(|| {
+                format!("{} call is not inside a region_alloc or arena block", what)
+            })?;
+        if kind != "region_alloc" && kind != "arena" {
+            return Err(format!(
+                "{} call is not inside a region_alloc or arena block",
+                what
+            ));
+        }
+        if allocator != region_allocator {
+            return Err(format!(
+                "{} allocator {:?} does not match enclosing region allocator {:?}",
+                what, allocator, region_allocator
+            ));
+        }
+        Ok(region_name)
+    }
+
     fn lower_place(&mut self, place: &TypedPlace) -> Result<String, String> {
         let mut value_id = self
             .env_lookup(&place.binding.name)
@@ -2786,8 +2977,11 @@ impl<'a> Lowerer<'a> {
                             ty_to_tir(&expr.ty)?,
                         ))
                     }
+                    themis_typeck::TypedCallTarget::Builtin { name, .. } => {
+                        self.lower_builtin_call(name, args, &expr.ty)
+                    }
                     themis_typeck::TypedCallTarget::Indirect { .. } => Err(
-                        "indirect call through a function value is not representable in TIR v0.0.7"
+                        "indirect call through a function value is not representable in TIR 0.0.8"
                             .to_string(),
                     ),
                 }

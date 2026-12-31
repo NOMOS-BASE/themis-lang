@@ -75,7 +75,7 @@
       "content_hash": {
         "canonicalization_version": "source-files-sorted",
         "hash_algorithm": "sha-256",
-        "digest": "4ccb1a147b95e40b80443eaac8866826c000ca9499c6a5e562a4d485b0c5c87d"
+        "digest": "6e8d606b65e0c860d4fb613ec10d27109821b3edd5589b38a0645fb894a06ca3"
       },
       "role": "TIR to LLVM IR lowering",
       "justification": "TIR-to-LLVM lowering is an explicit TCB member in every profile and cannot be discharged by TIR-level evidence (D-05). themis-llvm 0.0.1 is implemented in compiler/crates/llvm and lowers canonical TIR 0.0.7 to LLVM IR. content_hash is the sha-256 digest of the component source snapshot (the sorted repository-relative paths and bytes of compiler/crates/llvm/src/**/*.rs, each path NUL bytes NUL) at themis-llvm 0.0.1. No declared preservation mechanism covers the lowering, so coverage stays uncovered and acceptance follows the profile rule.",
@@ -96,7 +96,7 @@
       "content_hash": {
         "canonicalization_version": "source-files-sorted",
         "hash_algorithm": "sha-256",
-        "digest": "4ccb1a147b95e40b80443eaac8866826c000ca9499c6a5e562a4d485b0c5c87d"
+        "digest": "6e8d606b65e0c860d4fb613ec10d27109821b3edd5589b38a0645fb894a06ca3"
       },
       "role": "LLVM passes enabled for the build; baseline -O0 enables an empty optimization pass set",
       "justification": "Every LLVM pass enabled for a build is listed in the TCB manifest (D-05) and the list is frozen with the pinned LLVM toolchain (TCB-LLVM-TOOLCHAIN, ASM-LLVM-PIN). At themis-llvm 0.0.1 the enabled pass set is empty: the build driver invokes the pinned clang with -O0 only (compiler/crates/llvm/src/build.rs) and enables no LLVM optimization pass. content_hash is the sha-256 digest of the themis-llvm 0.0.1 source snapshot (the sorted repository-relative paths and bytes of compiler/crates/llvm/src/**/*.rs, each path NUL bytes NUL), which fixes the pass configuration. No declared preservation mechanism covers the enabled pass list, so coverage stays uncovered and acceptance follows the profile rule.",
@@ -285,7 +285,7 @@
       "content_hash": {
         "canonicalization_version": "file-bytes",
         "hash_algorithm": "sha-256",
-        "digest": "5cf848fc5991031c17b7073dac0e3458a37e6ab31969f9c573777cb11aac67e5"
+        "digest": "a4b26649e378998d1746090e01f0cedc450113c081c89118d8436239556dbc6a"
       },
       "role": "canonical TIR decoding, bounded decoding and canonical-form check",
       "justification": "D-06 base member; the canonical TIR decoder is trusted in every profile and guarantees that the verifier consumes canonical TIR only.",
@@ -302,7 +302,7 @@
       "content_hash": {
         "canonicalization_version": "source-files-sorted",
         "hash_algorithm": "sha-256",
-        "digest": "d7d996aae51a947ab194b4c203cd0e76e48fe511ccd9052246eac48ded884487"
+        "digest": "8f906771a03b38f19beef9da2947147b6484a5701886e55d7a53b5e8116a0c6f"
       },
       "role": "producer of canonical TIR 0.0.7 from the typed grammar v1.1 AST",
       "justification": "THEMIS-PRES-001 P-01 classifies themis-tir-lower as an untrusted producer boundary, not a TIR-to-TIR transformation: its output is consumed only after the canonical TIR decoder (TCB-TIR-DECODER) and independent verifier (TCB-VERIFIER). Listed for TCB composition visibility as required by WP-13 C4; the profile does not rely on it as trusted.",
@@ -323,10 +323,10 @@
       "content_hash": {
         "canonicalization_version": "source-files-sorted",
         "hash_algorithm": "sha-256",
-        "digest": "fa72a89a0d8e2fda55eec6b227dc8ba1a383d28adb4191885d75f65368f6a2fb"
+        "digest": "21bd3aa6e212ca583651363ada1c9389b4f3c90a2993ddacc58e4efca5737024"
       },
       "role": "critical TIR-to-TIR pass: constant folding (add, sub, mul, eq, lt without overflow folding) and dead const/let instruction elimination on canonical TIR 0.0.7 in DB-0.1",
-      "justification": "Validated, not a trusted TCB member for DB-0.1 inputs: preservation contract PRES-CONTRACT-TIR-OPT-01 (docs/design/preservation-report-tir-opt-contract.json) with differential-execution evidence PRES-RUN-TIR-OPT-FROZEN-001 (49 corpus documents, 5 executable, defect_count 0, run record digest 67e20de033571cf08748f8b62ed3da38f5885a21b51a60eed14bb5c7a1055def) and PRES-RUN-TIR-OPT-FUZZ-2000-S1 (2000 generated DB-0.1 programs, defect_count 0, run record digest bdb77f0ca326a5040d488edd81ee2e0f62f4e53e93dc7bd4f99e8601bc71205a). Functions outside DB-0.1 are left untouched; the pass still appears here with coverage validated so the TCB manifest records its presence and evidence.",
+      "justification": "Validated, not a trusted TCB member for DB-0.1 inputs: preservation contract PRES-CONTRACT-TIR-OPT-01 (docs/design/preservation-report-tir-opt-contract.json) with differential-execution evidence PRES-RUN-TIR-OPT-FROZEN-001 (49 corpus documents, 5 executable, defect_count 0, run record digest e3b180516f0a071cab73ce69951406ebc53c3085a1ff5a0d107443bb74e45733) and PRES-RUN-TIR-OPT-FUZZ-2000-S1 (2000 generated DB-0.1 programs, defect_count 0, run record digest bdb77f0ca326a5040d488edd81ee2e0f62f4e53e93dc7bd4f99e8601bc71205a). Functions outside DB-0.1 are left untouched; the pass still appears here with coverage validated so the TCB manifest records its presence and evidence.",
       "coverage": "validated",
       "acceptance": {
         "state": "validated"
@@ -503,6 +503,6 @@
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
     "hash_algorithm": "sha-256",
-    "digest": "1ec066e2d1cb4c8e444bf589427b9d35749cf2c2bc4d2117149c0652dbf28254"
+    "digest": "aa2d3318347d05283e2a9a968aaedb3b1dfddb58035fd1be3aa20ad23bbc44d1"
   }
 }

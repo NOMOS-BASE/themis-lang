@@ -6,14 +6,12 @@ use crate::error::ValidationError;
 use crate::json::Value;
 
 // Dual acceptance is an intentional ponytail compatibility window for
-// out-of-scope producer/consumer crates (themis-tir-lower, themis-llvm,
-// tir-opt, native and diagnostics fixtures) that still emit and consume the
-// 0.0.7 tuple. The constants stay 0.0.7 so the out-of-scope tir-lower printer
-// keeps round-tripping; the 0.0.8 schema rules (new instruction kinds and the
-// optional recursion_budget metadata) are accepted for both version tuples
-// and the COMP card flips these constants when tir-lower migrates to 0.0.8.
-pub const TIR_SCHEMA_VERSION: &str = "0.0.7";
-pub const CANONICAL_FORM_VERSION: &str = "0.0.7";
+// out-of-scope producer/consumer crates (themis-llvm, tir-opt, native and
+// diagnostics fixtures) that still emit and consume the 0.0.7 tuple. The
+// constants are the 0.0.8 tuple since themis-tir-lower migrated to the 0.0.8
+// schema (primitive instruction kinds and recursion_budget metadata).
+pub const TIR_SCHEMA_VERSION: &str = "0.0.8";
+pub const CANONICAL_FORM_VERSION: &str = "0.0.8";
 const ACCEPTED_SCHEMA_VERSIONS: [&str; 2] = ["0.0.7", "0.0.8"];
 pub const I64_MIN: i64 = i64::MIN;
 pub const I64_MAX: i64 = i64::MAX;

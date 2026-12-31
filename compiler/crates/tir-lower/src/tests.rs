@@ -164,7 +164,7 @@ fn record_literal_and_field_access_lower() {
     assert!(kinds.contains(&"record_literal".to_string()));
     assert!(kinds.contains(&"field".to_string()));
     assert!(kinds.contains(&"binop".to_string()));
-    assert_eq!(schema_version(document), "0.0.7");
+    assert_eq!(schema_version(document), "0.0.8");
 }
 
 fn schema_version(document: &Value) -> &str {
@@ -4509,7 +4509,7 @@ fn db01_every_function_emits_entry_depth_check() {
         assert!(point.get("instruction").is_none());
         assert_eq!(
             check.get("failure_behavior").and_then(Value::as_str),
-            Some("trap")
+            Some("panic_record")
         );
         assert_eq!(check.get("mandatory").and_then(Value::as_bool), Some(true));
         let check_id = check.get("check_id").and_then(Value::as_str).unwrap();

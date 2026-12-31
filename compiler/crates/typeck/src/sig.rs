@@ -50,7 +50,8 @@ impl Checker {
                     }
                     for v in e.variants.iter() {
                         let variant_symbol_id = self.item_symbol("variant", &v.name.span);
-                        if self.register_value(&v.name, item_idx) {
+                        let reserved = self.reject_reserved_predeclared_value(&v.name);
+                        if !reserved && self.register_value(&v.name, item_idx) {
                             self.local_mut().values.insert(
                                 v.name.name.clone(),
                                 ValueDef::Variant {
@@ -83,7 +84,9 @@ impl Checker {
                 Item::Fn(f) => self.register_fn_placeholder(f, item_idx),
                 Item::Const(c) => {
                     let symbol_id = self.item_symbol("const", &c.name.span);
-                    if self.register_value(&c.name, item_idx) {
+                    if !self.reject_reserved_predeclared_value(&c.name)
+                        && self.register_value(&c.name, item_idx)
+                    {
                         self.local_mut().values.insert(
                             c.name.name.clone(),
                             ValueDef::Const {
@@ -102,7 +105,9 @@ impl Checker {
                     }
                     Exportable::Const(c) => {
                         let symbol_id = self.item_symbol("const", &c.name.span);
-                        if self.register_value(&c.name, item_idx) {
+                        if !self.reject_reserved_predeclared_value(&c.name)
+                            && self.register_value(&c.name, item_idx)
+                        {
                             self.local_mut().values.insert(
                                 c.name.name.clone(),
                                 ValueDef::Const {
@@ -140,7 +145,9 @@ impl Checker {
     }
 
     fn register_capability(&mut self, c: &CapabilityDecl, item_idx: usize) {
-        if self.register_value(&c.name, item_idx) {
+        if !self.reject_reserved_predeclared_value(&c.name)
+            && self.register_value(&c.name, item_idx)
+        {
             self.local_mut().values.insert(
                 c.name.name.clone(),
                 ValueDef::Capability {
@@ -339,6 +346,35 @@ impl Checker {
         }
     }
 
+    /// A source declaration that redeclares a predeclared core function name
+    /// with a different signature is rejected with the duplicate-declaration
+    /// diagnostic (THEMIS-LANG-LDS-001 section 4.5). Non-function values have
+    /// no call signature, so every such declaration differs from the
+    /// predeclared function signature.
+    fn reject_reserved_predeclared_value(&mut self, name: &Ident) -> bool {
+        let Some(sig) = crate::builtins::lookup(&name.name) else {
+            return false;
+        };
+        let expected: Vec<String> = sig.params.iter().map(type_text).collect();
+        let expected = format!(
+            "{}({}) -> {}",
+            sig.name,
+            expected.join(", "),
+            type_text(&sig.ret)
+        );
+        self.emit(
+            C_DUPLICATE_DECL,
+            &name.span,
+            vec![expected],
+            format!("source declaration named {}", name.name),
+            vec![
+                "predeclared core function names are reserved; a source declaration may only redeclare one with the identical signature".to_string(),
+            ],
+            Vec::new(),
+        );
+        true
+    }
+
     pub(crate) fn resolve_value_signatures(&mut self, module: &Module) {
         for (item_idx, item) in module.items.iter().enumerate() {
             match item {
@@ -414,6 +450,37 @@ impl Checker {
             .collect();
         let ret = self.resolve_type(&f.ret, &genv);
         let effects = crate::resolve::effects_to_vec(&f.effects);
+        if let Some(sig) = crate::builtins::lookup(&f.name.name) {
+            let same = f.generic_params.is_empty()
+                && params.len() == sig.params.len()
+                && params
+                    .iter()
+                    .zip(sig.params.iter())
+                    .all(|(a, b)| types_equal(a, b))
+                && types_equal(&ret, &sig.ret);
+            if !same {
+                let expected: Vec<String> = sig.params.iter().map(type_text).collect();
+                let declared: Vec<String> = params.iter().map(type_text).collect();
+                self.emit_one(
+                    C_DUPLICATE_DECL,
+                    &f.name.span,
+                    vec![format!(
+                        "predeclared signature {}({}) -> {}",
+                        sig.name,
+                        expected.join(", "),
+                        type_text(&sig.ret)
+                    )],
+                    format!(
+                        "fn {}({}) -> {}",
+                        f.name.name,
+                        declared.join(", "),
+                        type_text(&ret)
+                    ),
+                    "a source declaration that redeclares a predeclared core function name with a different signature is rejected with the duplicate-declaration diagnostic",
+                    Vec::new(),
+                );
+            }
+        }
         self.record_fn_header(
             &f.name.span,
             crate::typed::TypedFunctionHeader {

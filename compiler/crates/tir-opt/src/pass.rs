@@ -129,7 +129,14 @@ fn db01_implied_check(entry: &Value) -> bool {
     let behavior = entry.get("failure_behavior").and_then(Value::as_str);
     let mandatory = entry.get("mandatory").and_then(Value::as_bool);
     let policy = entry.get("policy_selected").and_then(Value::as_bool);
-    if behavior != Some("trap") || mandatory != Some(true) || policy != Some(false) {
+    // THEMIS-LANG-LDS-001 section 4.6 adds the recursion depth budget as a
+    // resource_quota check with failure behavior panic_record; the reference
+    // evaluator keeps executing DB-0.1 functions and never interprets the
+    // check record itself, so the mandatory resource_quota record stays inside
+    // the executed subset for either failure behavior.
+    let behavior_implied = behavior == Some("trap")
+        || (kind == Some("resource_quota") && behavior == Some("panic_record"));
+    if !behavior_implied || mandatory != Some(true) || policy != Some(false) {
         return false;
     }
     let point = entry.get("program_point");
