@@ -6,6 +6,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 use crate::util::{
     as_str, canonical_json, decision_record_hash, digest_equal, is_timestamp, Value,
@@ -123,44 +126,45 @@ pub fn write_decision_store(root: &Path, record: &Value) -> Result<String, Store
         ));
     }
 
-    if target.exists() {
-        let existing = fs::read(&target).map_err(|error| {
-            StoreError::new(
-                "POL-E-AUDIT-CONFLICT",
-                format!("cannot read existing record: {}", error),
-            )
-        })?;
-        if existing != bytes {
-            return Err(StoreError::new(
-                "POL-E-AUDIT-CONFLICT",
-                format!("existing audit path '{}' holds different bytes", relative),
-            ));
-        }
-    } else {
-        if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent).map_err(|error| {
-                StoreError::new(
-                    "POL-E-FIELD",
-                    format!("cannot create audit directory: {}", error),
-                )
-            })?;
-        }
-        let mut file = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&target)
-            .map_err(|error| {
+    let parent = target.parent().unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent).map_err(|error| {
+        StoreError::new(
+            "POL-E-FIELD",
+            format!("cannot create audit directory: {}", error),
+        )
+    })?;
+    let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = parent.join(format!(".tmp-{}-{}", std::process::id(), seq));
+    fs::write(&tmp, &bytes).map_err(|error| {
+        StoreError::new(
+            "POL-E-FIELD",
+            format!("cannot write audit record: {}", error),
+        )
+    })?;
+    let link_result = fs::hard_link(&tmp, &target);
+    let _ = fs::remove_file(&tmp);
+    match link_result {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            let existing = fs::read(&target).map_err(|error| {
                 StoreError::new(
                     "POL-E-AUDIT-CONFLICT",
-                    format!("cannot create audit record: {}", error),
+                    format!("cannot read existing record: {}", error),
                 )
             })?;
-        file.write_all(&bytes).map_err(|error| {
-            StoreError::new(
-                "POL-E-FIELD",
-                format!("cannot write audit record: {}", error),
-            )
-        })?;
+            if existing != bytes {
+                return Err(StoreError::new(
+                    "POL-E-AUDIT-CONFLICT",
+                    format!("existing audit path '{}' holds different bytes", relative),
+                ));
+            }
+        }
+        Err(error) => {
+            return Err(StoreError::new(
+                "POL-E-AUDIT-CONFLICT",
+                format!("cannot create audit record: {}", error),
+            ));
+        }
     }
 
     append_index(root, record, &relative)?;
@@ -191,7 +195,13 @@ fn append_index(root: &Path, record: &Value, relative: &str) -> Result<(), Store
                 format!("cannot read index: {}", error),
             )
         })?;
-        for line in text.lines() {
+        let mut segments: Vec<&str> = text.split('\n').collect();
+        let trailing_partial = if text.ends_with('\n') {
+            None
+        } else {
+            segments.pop()
+        };
+        for line in segments {
             if line.trim().is_empty() {
                 continue;
             }
@@ -201,23 +211,19 @@ fn append_index(root: &Path, record: &Value, relative: &str) -> Result<(), Store
                     format!("malformed index line: {}", error),
                 )
             })?;
-            if as_str(&existing, "decision_id") == Some(decision_id) {
-                let same_hash = existing
-                    .get("record_content_hash")
-                    .map(|h| digest_equal(h, &content_hash))
-                    .unwrap_or(false);
-                let same_path = as_str(&existing, "audit_path") == Some(relative);
-                if same_hash && same_path {
-                    // Idempotent replay: the index already names this record.
-                    return Ok(());
+            if check_index_entry(&existing, decision_id, &content_hash, relative)? {
+                return Ok(());
+            }
+        }
+        if let Some(partial) = trailing_partial {
+            if !partial.trim().is_empty() {
+                // A trailing line without newline may be a concurrent append in
+                // flight, not a complete line, so ignore a parse failure.
+                if let Ok(existing) = crate::util::parse_json(partial.as_bytes()) {
+                    if check_index_entry(&existing, decision_id, &content_hash, relative)? {
+                        return Ok(());
+                    }
                 }
-                return Err(StoreError::new(
-                    "POL-E-AUDIT-CONFLICT",
-                    format!(
-                        "index already contains a conflicting entry for {}",
-                        decision_id
-                    ),
-                ));
             }
         }
     }
@@ -231,19 +237,44 @@ fn append_index(root: &Path, record: &Value, relative: &str) -> Result<(), Store
                 format!("cannot open index for append: {}", error),
             )
         })?;
-    file.write_all(&entry_bytes).map_err(|error| {
+    // Duplicate identical index lines under a concurrent race are acceptable;
+    // intentionally no lock is taken.
+    let mut line_bytes = entry_bytes;
+    line_bytes.push(b'\n');
+    file.write_all(&line_bytes).map_err(|error| {
         StoreError::new(
             "POL-E-FIELD",
             format!("cannot append index entry: {}", error),
         )
     })?;
-    file.write_all(b"\n").map_err(|error| {
-        StoreError::new(
-            "POL-E-FIELD",
-            format!("cannot append index newline: {}", error),
-        )
-    })?;
     Ok(())
+}
+
+fn check_index_entry(
+    existing: &Value,
+    decision_id: &str,
+    content_hash: &Value,
+    relative: &str,
+) -> Result<bool, StoreError> {
+    if as_str(existing, "decision_id") != Some(decision_id) {
+        return Ok(false);
+    }
+    let same_hash = existing
+        .get("record_content_hash")
+        .map(|h| digest_equal(h, content_hash))
+        .unwrap_or(false);
+    let same_path = as_str(existing, "audit_path") == Some(relative);
+    if same_hash && same_path {
+        // Idempotent replay: the index already names this record.
+        return Ok(true);
+    }
+    Err(StoreError::new(
+        "POL-E-AUDIT-CONFLICT",
+        format!(
+            "index already contains a conflicting entry for {}",
+            decision_id
+        ),
+    ))
 }
 
 /// Reads the audit store index entries for verification (tests and probes).

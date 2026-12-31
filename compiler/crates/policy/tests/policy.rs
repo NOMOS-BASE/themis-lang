@@ -6,6 +6,8 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::{Arc, Barrier};
+use std::thread;
 
 use themis_policy::util::{
     canonical_json, digest_record, manifest_content_hash, refresh_package_hash,
@@ -1547,7 +1549,11 @@ fn validate_decision_record_rejects_tampering() {
 // ---------------------------------------------------------------------------
 
 fn test_dir(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("policy-{}", name));
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!(
+        "policy-{}-{}",
+        name,
+        std::process::id()
+    ));
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::create_dir_all(&dir);
     dir
@@ -1625,6 +1631,94 @@ fn audit_store_conflicting_bytes_and_hash_refusal() {
     let error = write_decision_store(&root, &tampered).unwrap_err();
     assert_eq!(error.code, "POL-VR-04");
     let _: Result<(), StoreError> = Ok(());
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn audit_store_concurrent_identical_writers_replay_without_conflict() {
+    let policy = fixture("policy.development.json");
+    let input = dev_input_with_tcb();
+    let result = evaluate_at(&policy, &input, "2026-12-31T12:10:00Z");
+    let record = result.decision_record.clone();
+    let root = test_dir("store-concurrent-identical");
+    let barrier = Arc::new(Barrier::new(2));
+    let mut handles = Vec::new();
+    for _ in 0..2 {
+        let root = root.clone();
+        let record = record.clone();
+        let barrier = Arc::clone(&barrier);
+        handles.push(thread::spawn(move || {
+            barrier.wait();
+            write_decision_store(&root, &record)
+        }));
+    }
+    let mut paths = Vec::new();
+    for handle in handles {
+        let path = handle
+            .join()
+            .unwrap()
+            .expect("identical writer must succeed");
+        paths.push(path);
+    }
+    assert_eq!(paths[0], paths[1]);
+    let stored = fs::read(root.join(&paths[0])).unwrap();
+    assert_eq!(stored, canonical_json(&record));
+    let entries = themis_policy::store::read_index(&root).unwrap();
+    assert!(entries.iter().any(|entry| {
+        entry.get("decision_id") == record.get("decision_id")
+            && entry.get("record_content_hash") == record.get("record_content_hash")
+    }));
+    let again = write_decision_store(&root, &record).unwrap();
+    assert_eq!(again, paths[0]);
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn audit_store_concurrent_conflicting_writer_is_rejected() {
+    let policy = fixture("policy.development.json");
+    let input = dev_input_with_tcb();
+    let first = evaluate_at(&policy, &input, "2026-12-31T12:10:00Z");
+    let decision_id = first
+        .decision_record
+        .get("decision_id")
+        .and_then(Value::as_str)
+        .unwrap()
+        .to_string();
+    let mut options = options("2026-12-31T12:11:00Z");
+    options.decision_id = Some(decision_id);
+    let second = evaluate(&policy, &input, &options);
+    let root = test_dir("store-concurrent-conflict");
+    let barrier = Arc::new(Barrier::new(2));
+    let first_record = first.decision_record.clone();
+    let second_record = second.decision_record.clone();
+    let root1 = root.clone();
+    let barrier1 = Arc::clone(&barrier);
+    let h1 = thread::spawn(move || {
+        barrier1.wait();
+        write_decision_store(&root1, &first_record)
+    });
+    let root2 = root.clone();
+    let barrier2 = Arc::clone(&barrier);
+    let h2 = thread::spawn(move || {
+        barrier2.wait();
+        write_decision_store(&root2, &second_record)
+    });
+    let results = [h1.join().unwrap(), h2.join().unwrap()];
+    let ok_count = results.iter().filter(|r| r.is_ok()).count();
+    assert_eq!(ok_count, 1);
+    let conflict = results
+        .iter()
+        .find_map(|r| r.as_ref().err())
+        .expect("one writer must conflict");
+    assert_eq!(conflict.code, "POL-E-AUDIT-CONFLICT");
+    let winning_record = if results[0].is_ok() {
+        &first.decision_record
+    } else {
+        &second.decision_record
+    };
+    let relative = results.iter().find_map(|r| r.as_ref().ok()).unwrap();
+    let stored = fs::read(root.join(relative)).unwrap();
+    assert_eq!(stored, canonical_json(winning_record));
     let _ = fs::remove_dir_all(&root);
 }
 
