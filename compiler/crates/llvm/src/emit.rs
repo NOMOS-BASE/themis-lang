@@ -1489,6 +1489,8 @@ impl<'a> Emitter<'a> {
                 self.insert_repr(&id, Repr::Unit);
             }
             "alloc" => self.lower_alloc(&id, instr, block_id, buf)?,
+            "convert" => self.lower_convert(&id, instr, block_id, buf)?,
+            "propagate" => self.lower_propagate(&id, instr, block_id, buf)?,
             "panic" => self.lower_panic(&id, instr, block_id, buf)?,
             _ => {
                 return Err(unsupported(format!(
@@ -2969,6 +2971,327 @@ impl<'a> Emitter<'a> {
         self.panic_used = true;
         self.insert_repr(id, Repr::Unit);
         let _ = block_id;
+        Ok(())
+    }
+
+    /// Resolve a module `conversion_relations` entry by id (TIR 0.0.7 §1.2.5).
+    fn conversion_relation(&self, rel_id: &str) -> Result<(Value, Value), LowerError> {
+        let entries = self
+            .module
+            .get("conversion_relations")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let entry = entries
+            .iter()
+            .find(|entry| entry.get("id").and_then(Value::as_str) == Some(rel_id))
+            .ok_or_else(|| {
+                fail(
+                    "LLVM-E-VALIDATION",
+                    format!("conversion relation {} not found", rel_id),
+                )
+            })?;
+        Ok((req(entry, "from")?.clone(), req(entry, "to")?.clone()))
+    }
+
+    /// Lower `convert` (TIR 0.0.7 §1.6.2, DR-LDS-O08). Only identity relations
+    /// (`from == to`) are lowered: the value is unchanged and the result takes
+    /// the target-type `Repr` form (scalar value, aggregate slot pointer or
+    /// Unit). Aggregates reuse the operand slot pointer exactly like `let`
+    /// and `move` (TIR values are immutable SSA values), so text/Result fat
+    /// values are copied by representation rather than re-materialised.
+    /// A non-identity relation is declared user code (`impl Convert ...
+    /// convert_err`) and has no lowering yet, so it fails closed with
+    /// `LLVM-E-CONVERT-UNSUPPORTED` instead of silently acting as identity.
+    /// Reopening: emit the declared `convert_err` call when lowering gains
+    /// cross-function conversion calls.
+    fn lower_convert(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        block_id: &str,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let operand_id = req_str(instr, "operand")?;
+        let rel_id = req_str(instr, "conversion_relation_id")?;
+        let ty = req(instr, "type")?.clone();
+        let (from, to) = self.conversion_relation(rel_id)?;
+        if from != to {
+            return Err(fail(
+                "LLVM-E-CONVERT-UNSUPPORTED",
+                format!(
+                    "non-identity conversion relation {} is not supported at {}.{}.{}",
+                    rel_id, self.current_fn_id, block_id, id
+                ),
+            ));
+        }
+        let operand_ty = self.value_type(operand_id)?;
+        if operand_ty != from || ty != to {
+            return Err(fail(
+                "LLVM-E-VALIDATION",
+                format!(
+                    "identity conversion types do not match relation {} at {}.{}.{}",
+                    rel_id, self.current_fn_id, block_id, id
+                ),
+            ));
+        }
+        let l = self.layout(&ty)?;
+        if l.size == 0 {
+            self.insert_repr(id, Repr::Unit);
+            return Ok(());
+        }
+        let repr = self.normalize_identity_repr(operand_id, &ty, l.align, buf)?;
+        self.insert_repr(id, repr);
+        Ok(())
+    }
+
+    /// Normalise an identity-converted value into the `Repr` form of the
+    /// target type: scalar operands stay scalar, aggregate operands stay slot
+    /// pointers, zero-sized targets are `Unit`. The defensive Scalar/Slot and
+    /// Aggregate/Val pairs materialise the missing form so the result always
+    /// matches the target-type representation.
+    fn normalize_identity_repr(
+        &mut self,
+        operand_id: &str,
+        ty: &Value,
+        align: u64,
+        buf: &mut String,
+    ) -> Result<Repr, LowerError> {
+        let repr = self.get_repr(operand_id)?;
+        match self.regex_kind(ty)? {
+            ReprKind::Scalar => match repr {
+                Repr::Val(value) => Ok(Repr::Val(value)),
+                Repr::Slot(ptr) => {
+                    let llty = self.llty(ty)?;
+                    let tmp = self.fresh_temp();
+                    buf.push_str(&format!(
+                        "  {} = load {}, ptr {}, align {}\n",
+                        tmp, llty, ptr, align
+                    ));
+                    Ok(Repr::Val(tmp))
+                }
+                Repr::Unit => Err(fail(
+                    "LLVM-E-VALIDATION",
+                    format!("zero-sized operand {} for scalar target", operand_id),
+                )),
+            },
+            ReprKind::Aggregate => match repr {
+                Repr::Slot(ptr) => Ok(Repr::Slot(ptr)),
+                Repr::Val(_) => {
+                    let ptr = self.place_ptr(operand_id, buf)?;
+                    Ok(Repr::Slot(ptr))
+                }
+                Repr::Unit => Err(fail(
+                    "LLVM-E-VALIDATION",
+                    format!("zero-sized operand {} for aggregate target", operand_id),
+                )),
+            },
+            ReprKind::None => Ok(Repr::Unit),
+        }
+    }
+
+    /// Lower `propagate` (TIR 0.0.7 §1.6.2, DR-ASR-D16): the operand carries a
+    /// `Result<T, E>` or `Option<T>`. The success tag (ok = 0, some = 1) loads
+    /// the ok/element payload as the instruction result; the failure tag
+    /// returns from the enclosing function through the D-16
+    /// `result_failure_return` path, building the `Err`/`None` value of the
+    /// function return type with the identity-converted error payload (bytes
+    /// copied from operand slot offset 8, mirrored from `lower_constructor`).
+    /// Only identity relations (`from == to`) are lowered; a declared
+    /// non-identity relation fails closed with `LLVM-E-CONVERT-UNSUPPORTED`
+    /// (reopening: emit the `convert_err` call when lowering supports it).
+    /// An early return inside a handle-owning region destroys the region
+    /// handle first, mirroring the region-exit `arena_destroy` emitted for a
+    /// `return` terminator.
+    fn lower_propagate(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        block_id: &str,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let operand_id = req_str(instr, "operand")?;
+        let rel_id = req_str(instr, "conversion_relation_id")?;
+        let ty = req(instr, "type")?.clone();
+        let (from, to) = self.conversion_relation(rel_id)?;
+        if from != to {
+            return Err(fail(
+                "LLVM-E-CONVERT-UNSUPPORTED",
+                format!(
+                    "non-identity conversion relation {} is not supported at {}.{}.{}",
+                    rel_id, self.current_fn_id, block_id, id
+                ),
+            ));
+        }
+        let operand_ty = self.value_type(operand_id)?;
+        let operand_kind = req_str(&operand_ty, "kind")?.to_string();
+        let return_ty = self.current_result_ty.clone();
+        let return_kind = req_str(&return_ty, "kind")?.to_string();
+        let ok_tag = match operand_kind.as_str() {
+            "result" => {
+                if return_kind != "result"
+                    || req(&return_ty, "ok")? != &ty
+                    || req(&operand_ty, "ok")? != &ty
+                    || req(&operand_ty, "error")? != &from
+                    || req(&return_ty, "error")? != &to
+                {
+                    return Err(fail(
+                        "LLVM-E-VALIDATION",
+                        format!(
+                            "propagate return types do not match the operand at {}.{}.{}",
+                            self.current_fn_id, block_id, id
+                        ),
+                    ));
+                }
+                0i64
+            }
+            "option" => {
+                if return_kind != "option"
+                    || req(&return_ty, "element")? != &ty
+                    || req(&operand_ty, "element")? != &ty
+                    || req(&operand_ty, "element")? != &from
+                {
+                    return Err(fail(
+                        "LLVM-E-VALIDATION",
+                        format!(
+                            "propagate return types do not match the operand at {}.{}.{}",
+                            self.current_fn_id, block_id, id
+                        ),
+                    ));
+                }
+                1i64
+            }
+            _ => {
+                return Err(fail(
+                    "LLVM-E-VALIDATION",
+                    format!(
+                        "propagate operand {} is not a Result or Option at {}.{}.{}",
+                        operand_id, self.current_fn_id, block_id, id
+                    ),
+                ))
+            }
+        };
+        let operand_slot = match self.get_repr(operand_id)? {
+            Repr::Slot(ptr) => ptr,
+            _ => {
+                return Err(fail(
+                    "LLVM-E-VALIDATION",
+                    format!(
+                        "propagate operand {} is not a sum slot at {}.{}.{}",
+                        operand_id, self.current_fn_id, block_id, id
+                    ),
+                ))
+            }
+        };
+        let k = self.trap_counter;
+        self.trap_counter += 1;
+        let tag = self.fresh_temp();
+        buf.push_str(&format!(
+            "  {} = load i64, ptr {}, align 8\n",
+            tag, operand_slot
+        ));
+        let is_ok = self.fresh_temp();
+        buf.push_str(&format!("  {} = icmp eq i64 {}, {}\n", is_ok, tag, ok_tag));
+        buf.push_str(&format!(
+            "  br i1 {}, label %prop.ok.{}, label %prop.fail.{}\n",
+            is_ok, k, k
+        ));
+        buf.push_str(&format!("prop.fail.{}:\n", k));
+        let l = self.layout(&return_ty)?;
+        let llty = self.llty(&return_ty)?;
+        let fail_slot = format!("%{}.fail", id);
+        buf.push_str(&format!(
+            "  {} = alloca {}, align {}\n",
+            fail_slot, llty, l.align
+        ));
+        let fail_tag: i64 = if operand_kind == "result" { 1 } else { 0 };
+        buf.push_str(&format!(
+            "  store i64 {}, ptr {}, align 8\n",
+            fail_tag, fail_slot
+        ));
+        if operand_kind == "result" {
+            let error_ty = req(&return_ty, "error")?.clone();
+            let el = self.layout(&error_ty)?;
+            if el.size > 0 {
+                let elty = self.llty(&error_ty)?;
+                let src = self.fresh_temp();
+                buf.push_str(&format!(
+                    "  {} = getelementptr inbounds i8, ptr {}, i64 8\n",
+                    src, operand_slot
+                ));
+                let payload = self.fresh_temp();
+                buf.push_str(&format!(
+                    "  {} = load {}, ptr {}, align {}\n",
+                    payload, elty, src, el.align
+                ));
+                let dst = self.fresh_temp();
+                buf.push_str(&format!(
+                    "  {} = getelementptr inbounds i8, ptr {}, i64 8\n",
+                    dst, fail_slot
+                ));
+                buf.push_str(&format!(
+                    "  store {} {}, ptr {}, align {}\n",
+                    elty, payload, dst, el.align
+                ));
+            }
+        }
+        self.emit_region_exit_destroy(block_id, buf);
+        self.emit_return_from_slot(&fail_slot, buf)?;
+        buf.push_str(&format!("prop.ok.{}:\n", k));
+        self.load_payload_at(id, operand_id, 8, &ty, block_id, buf)
+    }
+
+    /// Mirror the region-exit `arena_destroy` that `lower_function` emits
+    /// before a block terminator when the block's region owns a handle slot.
+    fn emit_region_exit_destroy(&mut self, block_id: &str, buf: &mut String) {
+        if let Some(region_id) = self.block_region.get(block_id).cloned() {
+            if let Some(slot) = self.region_handle_slots.get(&region_id).cloned() {
+                let handle = self.fresh_temp();
+                buf.push_str(&format!("  {} = load i64, ptr {}, align 8\n", handle, slot));
+                buf.push_str(&format!(
+                    "  call void @themis_rt_arena_destroy(i64 {})\n",
+                    handle
+                ));
+                self.arena_used = true;
+            }
+        }
+    }
+
+    /// Emit a function return from an aggregate slot, mirroring the `return`
+    /// terminator lowering (direct value or the Apple ARM64 x8 sret buffer).
+    fn emit_return_from_slot(&mut self, slot: &str, buf: &mut String) -> Result<(), LowerError> {
+        let result_ty = self.current_result_ty.clone();
+        let l = self.layout(&result_ty)?;
+        if l.size == 0 {
+            buf.push_str("  ret void\n");
+            return Ok(());
+        }
+        match self.ret_abi(&result_ty)? {
+            RetAbi::Sret(llty) => {
+                let sret_ptr = self
+                    .current_sret
+                    .clone()
+                    .ok_or_else(|| fail("LLVM-E-ABI", "sret return without x8 slot"))?;
+                let value = self.fresh_temp();
+                buf.push_str(&format!(
+                    "  {} = load {}, ptr {}, align {}\n",
+                    value, llty, slot, l.align
+                ));
+                buf.push_str(&format!(
+                    "  store {} {}, ptr {}, align {}\n",
+                    llty, value, sret_ptr, l.align
+                ));
+                buf.push_str("  ret void\n");
+            }
+            RetAbi::Native(llty) => {
+                let value = self.fresh_temp();
+                buf.push_str(&format!(
+                    "  {} = load {}, ptr {}, align {}\n",
+                    value, llty, slot, l.align
+                ));
+                buf.push_str(&format!("  ret {} {}\n", llty, value));
+            }
+        }
         Ok(())
     }
 
