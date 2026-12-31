@@ -216,6 +216,7 @@ ARITH_NUMERIC_OPS = frozenset({"add", "sub", "mul", "div"})
 EQUALS_OPS = frozenset({"eq", "ne"})
 ORDER_OPS = frozenset({"lt", "le", "gt", "ge"})
 LOGICAL_OPS = frozenset({"and", "or"})
+INT_BITWISE_OPS = frozenset({"xor", "and", "or", "not", "shl", "shr"})
 TERMINATOR_KINDS = frozenset({"return", "br", "cond_br", "switch", "unreachable"})
 INSTRUCTION_KINDS = frozenset(
     {
@@ -257,6 +258,15 @@ INSTRUCTION_KINDS = frozenset(
         "err",
         "some",
         "none",
+        "text_len",
+        "text_byte_at",
+        "text_slice",
+        "text_concat",
+        "bytes_len",
+        "bytes_get",
+        "bytes_slice",
+        "bytes_concat",
+        "int_bitwise",
     }
 )
 
@@ -1554,7 +1564,7 @@ def validate_document(document) -> list:
     if _check_optional_keys(
         metadata,
         ("compile_time_budgets", "monomorphization_caps", "specializations"),
-        (),
+        ("recursion_budget",),
         "document.module.metadata",
         errors,
     ):
@@ -1571,6 +1581,15 @@ def validate_document(document) -> list:
                 epath = "%s.%s" % (gpath, kind_name)
                 if not _check_keys(entry, ("limit", "source"), epath, errors):
                     continue
+                limit = entry["limit"]
+                if not _is_int(limit) or limit < 0 or limit > U64_MAX:
+                    errors.append("%s.limit: expected integer in [0, 2^64 - 1]" % epath)
+                if entry["source"] not in SOURCE_KINDS:
+                    errors.append("%s.source: value is not in the closed set" % epath)
+        if "recursion_budget" in metadata:
+            epath = "document.module.metadata.recursion_budget"
+            entry = metadata["recursion_budget"]
+            if _check_keys(entry, ("limit", "source"), epath, errors):
                 limit = entry["limit"]
                 if not _is_int(limit) or limit < 0 or limit > U64_MAX:
                     errors.append("%s.limit: expected integer in [0, 2^64 - 1]" % epath)
@@ -2507,6 +2526,17 @@ def _validate_function(function, context, errors):
             return None
         return relation
 
+    def check_allocator_and_region(instruction, instr_path):
+        if not _is_ident(instruction["allocator"]):
+            errors.append("%s.allocator: expected identifier" % instr_path)
+        region = instruction["region"]
+        if not _is_ident(region):
+            errors.append("%s.region: expected identifier" % instr_path)
+        elif region not in {name for name, _ in region_alloc_regions}:
+            errors.append(
+                "%s.region: no region_alloc or arena region named %r" % (instr_path, region)
+            )
+
     for instr_path, instruction in instruction_defs:
         kind = instruction["kind"]
         t = instruction.get("type")
@@ -3208,6 +3238,154 @@ def _validate_function(function, context, errors):
                         "%s.type: does not match the conversion relation target type"
                         % instr_path
                     )
+        elif kind == "text_len":
+            if not _check_keys(
+                instruction, ("kind", "id", "text", "type"), instr_path, errors
+            ):
+                continue
+            get_value(instruction["text"], instr_path + ".text", {"kind": "text"})
+            if t is not None and not types_equal(t, {"kind": "i64"}):
+                errors.append("%s.type: text_len yields i64" % instr_path)
+        elif kind == "text_byte_at":
+            if not _check_keys(
+                instruction, ("kind", "id", "text", "index", "type"), instr_path, errors
+            ):
+                continue
+            get_value(instruction["text"], instr_path + ".text", {"kind": "text"})
+            get_value(instruction["index"], instr_path + ".index", {"kind": "i64"})
+            if t is not None and not types_equal(
+                t, {"kind": "option", "element": {"kind": "i64"}}
+            ):
+                errors.append("%s.type: text_byte_at yields option<i64>" % instr_path)
+        elif kind == "text_slice":
+            if not _check_keys(
+                instruction,
+                (
+                    "kind",
+                    "id",
+                    "text",
+                    "start",
+                    "end",
+                    "allocator",
+                    "region",
+                    "type",
+                ),
+                instr_path,
+                errors,
+            ):
+                continue
+            get_value(instruction["text"], instr_path + ".text", {"kind": "text"})
+            get_value(instruction["start"], instr_path + ".start", {"kind": "i64"})
+            get_value(instruction["end"], instr_path + ".end", {"kind": "i64"})
+            check_allocator_and_region(instruction, instr_path)
+            if t is not None and not types_equal(
+                t, {"kind": "option", "element": {"kind": "text"}}
+            ):
+                errors.append("%s.type: text_slice yields option<text>" % instr_path)
+        elif kind == "text_concat":
+            if not _check_keys(
+                instruction,
+                ("kind", "id", "left", "right", "allocator", "region", "type"),
+                instr_path,
+                errors,
+            ):
+                continue
+            get_value(instruction["left"], instr_path + ".left", {"kind": "text"})
+            get_value(instruction["right"], instr_path + ".right", {"kind": "text"})
+            check_allocator_and_region(instruction, instr_path)
+            if t is not None and not types_equal(t, {"kind": "text"}):
+                errors.append("%s.type: text_concat yields text" % instr_path)
+        elif kind == "bytes_len":
+            if not _check_keys(
+                instruction, ("kind", "id", "bytes", "type"), instr_path, errors
+            ):
+                continue
+            get_value(instruction["bytes"], instr_path + ".bytes", {"kind": "bytes"})
+            if t is not None and not types_equal(t, {"kind": "i64"}):
+                errors.append("%s.type: bytes_len yields i64" % instr_path)
+        elif kind == "bytes_get":
+            if not _check_keys(
+                instruction, ("kind", "id", "bytes", "index", "type"), instr_path, errors
+            ):
+                continue
+            get_value(instruction["bytes"], instr_path + ".bytes", {"kind": "bytes"})
+            get_value(instruction["index"], instr_path + ".index", {"kind": "i64"})
+            if t is not None and not types_equal(
+                t, {"kind": "option", "element": {"kind": "i64"}}
+            ):
+                errors.append("%s.type: bytes_get yields option<i64>" % instr_path)
+        elif kind == "bytes_slice":
+            if not _check_keys(
+                instruction,
+                (
+                    "kind",
+                    "id",
+                    "bytes",
+                    "start",
+                    "end",
+                    "allocator",
+                    "region",
+                    "type",
+                ),
+                instr_path,
+                errors,
+            ):
+                continue
+            get_value(instruction["bytes"], instr_path + ".bytes", {"kind": "bytes"})
+            get_value(instruction["start"], instr_path + ".start", {"kind": "i64"})
+            get_value(instruction["end"], instr_path + ".end", {"kind": "i64"})
+            check_allocator_and_region(instruction, instr_path)
+            if t is not None and not types_equal(
+                t, {"kind": "option", "element": {"kind": "bytes"}}
+            ):
+                errors.append("%s.type: bytes_slice yields option<bytes>" % instr_path)
+        elif kind == "bytes_concat":
+            if not _check_keys(
+                instruction,
+                ("kind", "id", "left", "right", "allocator", "region", "type"),
+                instr_path,
+                errors,
+            ):
+                continue
+            get_value(instruction["left"], instr_path + ".left", {"kind": "bytes"})
+            get_value(instruction["right"], instr_path + ".right", {"kind": "bytes"})
+            check_allocator_and_region(instruction, instr_path)
+            if t is not None and not types_equal(t, {"kind": "bytes"}):
+                errors.append("%s.type: bytes_concat yields bytes" % instr_path)
+        elif kind == "int_bitwise":
+            if not _check_keys(
+                instruction,
+                ("kind", "id", "op", "operands", "type"),
+                instr_path,
+                errors,
+            ):
+                continue
+            op = instruction["op"]
+            if not isinstance(op, str) or op not in INT_BITWISE_OPS:
+                errors.append("%s.op: value is not in the closed set" % instr_path)
+                continue
+            operands = instruction["operands"]
+            if not isinstance(operands, list):
+                errors.append("%s.operands: expected two values" % instr_path)
+                continue
+            expected_operands = 1 if op == "not" else 2
+            if len(operands) != expected_operands:
+                errors.append(
+                    "%s.operands: %s"
+                    % (
+                        instr_path,
+                        "not takes exactly one operand"
+                        if op == "not"
+                        else "expected two values",
+                    )
+                )
+                continue
+            for index, operand in enumerate(operands):
+                get_value(
+                    operand, "%s.operands[%d]" % (instr_path, index), {"kind": "i64"}
+                )
+            if t is not None and not types_equal(t, {"kind": "i64"}):
+                errors.append("%s.type: int_bitwise yields i64" % instr_path)
         elif kind == "ok":
             if not _check_keys(instruction, ("kind", "id", "value", "type"), instr_path, errors):
                 continue
@@ -4351,6 +4529,25 @@ def run_self_test() -> int:
         ),
     )
     mutation(
+        "validate-metadata-recursion-budget-optional-valid",
+        lambda d: d["module"]["metadata"].__setitem__(
+            "recursion_budget", {"limit": 128, "source": "default"}
+        ),
+        expect_rejected=False,
+    )
+    mutation(
+        "validate-metadata-recursion-budget-limit-negative",
+        lambda d: d["module"]["metadata"].__setitem__(
+            "recursion_budget", {"limit": -1, "source": "default"}
+        ),
+    )
+    mutation(
+        "validate-metadata-recursion-budget-source-closed-set",
+        lambda d: d["module"]["metadata"].__setitem__(
+            "recursion_budget", {"limit": 128, "source": "unknown"}
+        ),
+    )
+    mutation(
         "validate-type-kind-closed-set",
         lambda d: d["module"]["functions"][0]["signature"]["result"].__setitem__("kind", "i32"),
     )
@@ -4496,6 +4693,81 @@ def run_self_test() -> int:
         term["default"] = {"target": "b1", "args": []}
 
     mutation("validate-switch-default-absent-when-exhaustive", exhaustive_switch_with_default)
+
+    def exhaustive_switch_document():
+        d = _sample_document()
+        color = {"kind": "enum", "name": "Color", "args": []}
+        d["module"]["declarations"].append(
+            {
+                "kind": "enum",
+                "symbol_id": "sym.enum.color",
+                "name": "Color",
+                "generic_params": [],
+                "variants": [
+                    {"name": "red", "payload": []},
+                    {"name": "blue", "payload": []},
+                ],
+            }
+        )
+        fn = d["module"]["functions"][0]
+        fn["signature"]["result"] = color
+        blocks = fn["regions"][0]["blocks"]
+        blocks[0]["instructions"].append(
+            {
+                "kind": "variant",
+                "id": "v2",
+                "enum": "Color",
+                "variant": "red",
+                "payload": [],
+                "type": color,
+            }
+        )
+        blocks.append(
+            {
+                "id": "b1",
+                "params": [],
+                "instructions": [],
+                "terminator": {"kind": "return", "value": "v2"},
+            }
+        )
+        blocks[0]["terminator"] = {
+            "kind": "switch",
+            "scrutinee": "v2",
+            "arms": [
+                {
+                    "pattern_kind": "variant",
+                    "variant": "red",
+                    "payload_count": 0,
+                    "target": "b1",
+                    "args": [],
+                },
+                {
+                    "pattern_kind": "variant",
+                    "variant": "blue",
+                    "payload_count": 0,
+                    "target": "b1",
+                    "args": [],
+                },
+            ],
+        }
+        return d
+
+    expect(
+        "validate-switch-exhaustive-no-default-valid",
+        validate_document(exhaustive_switch_document()) == [],
+    )
+
+    def exhaustive_switch_default_document():
+        d = exhaustive_switch_document()
+        d["module"]["functions"][0]["regions"][0]["blocks"][0]["terminator"][
+            "default"
+        ] = {"target": "b1", "args": []}
+        return d
+
+    expect(
+        "validate-switch-exhaustive-with-default-rejected",
+        bool(validate_document(exhaustive_switch_default_document())),
+    )
 
     # Case 5b: schema 0.0.3 additions - argument names, record aliases,
     # scrutinee_field and record switch patterns.
@@ -5506,6 +5778,113 @@ def run_self_test() -> int:
         {},
     )
     expect("validate-nested-result-pattern-mismatch", bool(nested_errors))
+
+    # Case 5f: schema 0.0.8 primitive instruction kinds and recursion_budget.
+    def primitive_document():
+        d = _sample_document()
+        t = _sample_types()
+        i64 = t["i64"]
+        text = t["text"]
+        bytes_type = t["bytes"]
+        option_i64 = {"kind": "option", "element": i64}
+        option_text = {"kind": "option", "element": text}
+        option_bytes = {"kind": "option", "element": bytes_type}
+        fn = d["module"]["functions"][0]
+        fn["regions"].append(
+            {
+                "id": "r1",
+                "kind": "region_alloc",
+                "name": "scratch",
+                "allocator": "arena_alloc",
+                "coverage": {"effects": "absent", "capabilities": "absent"},
+                "blocks": [
+                    {
+                        "id": "b1",
+                        "params": [],
+                        "instructions": [],
+                        "terminator": {"kind": "unreachable"},
+                    }
+                ],
+            }
+        )
+        fn["regions"][0]["blocks"][0]["instructions"] += [
+            {"kind": "const", "id": "v2", "type": text, "value": "hello"},
+            {"kind": "const", "id": "v3", "type": bytes_type, "value": "6869"},
+            {"kind": "text_len", "id": "v4", "text": "v2", "type": i64},
+            {"kind": "text_byte_at", "id": "v5", "text": "v2", "index": "v1", "type": option_i64},
+            {
+                "kind": "text_slice",
+                "id": "v6",
+                "text": "v2",
+                "start": "v1",
+                "end": "v1",
+                "allocator": "arena_alloc",
+                "region": "scratch",
+                "type": option_text,
+            },
+            {
+                "kind": "text_concat",
+                "id": "v7",
+                "left": "v2",
+                "right": "v2",
+                "allocator": "arena_alloc",
+                "region": "scratch",
+                "type": text,
+            },
+            {"kind": "bytes_len", "id": "v8", "bytes": "v3", "type": i64},
+            {"kind": "bytes_get", "id": "v9", "bytes": "v3", "index": "v1", "type": option_i64},
+            {
+                "kind": "bytes_slice",
+                "id": "v10",
+                "bytes": "v3",
+                "start": "v1",
+                "end": "v1",
+                "allocator": "arena_alloc",
+                "region": "scratch",
+                "type": option_bytes,
+            },
+            {
+                "kind": "bytes_concat",
+                "id": "v11",
+                "left": "v3",
+                "right": "v3",
+                "allocator": "arena_alloc",
+                "region": "scratch",
+                "type": bytes_type,
+            },
+            {"kind": "int_bitwise", "id": "v12", "op": "not", "operands": ["v1"], "type": i64},
+        ]
+        fn["regions"][0]["blocks"][0]["terminator"] = {"kind": "return", "value": "v4"}
+        return d
+
+    expect(
+        "validate-primitive-instructions-valid",
+        validate_document(primitive_document()) == [],
+    )
+
+    def primitive_mutation(name, mutate, expect_rejected=True):
+        doc = primitive_document()
+        mutate(doc)
+        rejected = bool(validate_document(doc))
+        expect(name, rejected if expect_rejected else not rejected)
+
+    def primitive_instr(doc, value_id):
+        return doc["module"]["functions"][0]["regions"][0]["blocks"][0][
+            "instructions"
+        ][int(value_id[1:]) - 1]
+
+    primitive_mutation(
+        "validate-int-bitwise-op-closed-set",
+        lambda d: primitive_instr(d, "v12").__setitem__("op", "pow"),
+    )
+    primitive_mutation(
+        "validate-int-bitwise-not-operands-count",
+        lambda d: primitive_instr(d, "v12").__setitem__("operands", ["v1", "v1"]),
+    )
+    primitive_mutation(
+        "validate-text-len-type-mismatch",
+        lambda d: primitive_instr(d, "v4").__setitem__("type", {"kind": "bool"}),
+    )
 
     # Case 6: type substitution and specialization identity rendering.
     t = _sample_types()
