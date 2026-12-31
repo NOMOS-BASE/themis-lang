@@ -1,0 +1,7 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let e1: Bool = match ws_parse_upgrade_request("GET /chat HTTP/1.1u{D}u{A}Up grade: websocketu{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-10" }
+  let e2: Bool = match ws_parse_upgrade_request("GET /chat HTTP/1.1u{D}u{A}Upgrade(: websocketu{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-10" }
+  let e3: Bool = match ws_parse_upgrade_request("GET /chat HTTP/1.1u{D}u{A}Upgrade: websocketu{D}u{A} Host: au{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-10" }
+  let e4: Bool = match ws_parse_upgrade_request("GET /chat HTTP/1.1u{D}u{A}Sec-WebSocket-Key!(x): dGhlIHNhbXBsZSBub25jZQ==u{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-10" }
+  ret if e1 and e2 and e3 and e4 then 1110 else 1
+end

@@ -1,0 +1,18 @@
+fn fixt_frame (t: Text, s: Int, e: Int, frame_max: Int, allocator heap: Allocator) -> Result <ws_frame, Text> effects memory_mutate do
+  region rf alloc heap do
+    ret match text_slice(t, s, e, heap) { some(x) -> ws_parse_frame_header(x, frame_max), none -> err("STD-E-PRO-01") }
+  end
+end
+export version 1 fn fixture_check (allocator heap: Allocator) -> Int effects memory_mutate do
+  let e1: Bool = match fixt_frame("u{81}", 1, 2, 16, heap) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-01" }
+  let e2: Bool = match ws_parse_frame_header("", 16) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-01" }
+  let e3: Bool = match fixt_frame("u{81}u{7E}u{0}", 1, 4, 16, heap) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-01" }
+  let e4: Bool = match fixt_frame("u{81}u{7F}u{0}u{0}u{0}", 1, 6, 65536, heap) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-01" }
+  let e5: Bool = match ws_parse_frame_header("u{80}", 16) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-01" }
+  let e6: Bool = match ws_parse_frame_header("u{11}u{5}", 16) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-01" }
+  let e7: Bool = match ws_parse_upgrade_request("") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-01" }
+  let e8: Bool = match ws_parse_upgrade_request("GET /chat HTTP/1.1u{D}u{A}Host: au{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-01" }
+  let e9: Bool = match ws_parse_upgrade_request("GET /aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa HTTP/1.1u{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-01" }
+  let e10: Bool = match ws_close_code_parse("u{3}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-01" }
+  ret if e1 and e2 and e3 and e4 and e5 and e6 and e7 and e8 and e9 and e10 then 1101 else 1
+end

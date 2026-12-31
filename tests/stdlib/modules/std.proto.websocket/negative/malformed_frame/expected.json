@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.proto.websocket/negative/malformed_frame",
+  "module_id": "std.proto.websocket",
+  "kind": "negative",
+  "conformance_id": "STD-PRO-02",
+  "phase": "build",
+  "description": "Malformed WebSocket inputs return STD-E-PRO-01 (1101): truncated 7-bit, 16-bit and 64-bit frame headers, empty frame header, non-zero RSV1/RSV3 bits, empty upgrade head, upgrade head without terminating blank line, request line longer than 256 bytes, and a one-byte close payload.",
+  "source": {
+    "module_source": "std/proto/websocket.themis",
+    "driver": "tests/stdlib/modules/std.proto.websocket/negative/malformed_frame/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eproto_x2ewebsocket__fixture_x5fcheck",
+        "exercises": [
+          "ws_parse_frame_header",
+          "ws_parse_upgrade_request",
+          "ws_close_code_parse"
+        ],
+        "arguments": [],
+        "expected_result": 1101,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-PRO-01",
+    "entry_allocator": true
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.proto.websocket/reloadable/load_02",
+  "module_id": "std.proto.websocket",
+  "kind": "reloadable",
+  "conformance_id": "STD-PRO-05",
+  "phase": "run",
+  "case": "load_02",
+  "description": "LOAD-02: a live frame on generation 1 keeps dispatching and a reload to generation 2 dispatches the new generation.",
+  "expected": {
+    "generations": {
+      "g1": 1,
+      "g2": 2
+    },
+    "export_name": "ws_close_code_valid",
+    "live_frame_result": 1,
+    "dispatch_result": 2
+  }
+}

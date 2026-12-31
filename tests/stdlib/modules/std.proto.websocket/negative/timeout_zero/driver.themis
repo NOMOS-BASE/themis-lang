@@ -1,0 +1,5 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network do
+  let r: Result <Int, Text> = ws_client_upgrade(1, "127.0.0.1", 1, "GET /chat HTTP/1.1u{D}u{A}Host: au{D}u{A}Upgrade: websocketu{D}u{A}Connection: Upgradeu{D}u{A}Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==u{D}u{A}Sec-WebSocket-Version: 13u{D}u{A}u{D}u{A}", 16, 0, 0)
+  let e: Bool = match r { ok(_) -> false, err(m) -> m eq "STD-E-PRO-04" }
+  ret if e then 1104 else 1
+end

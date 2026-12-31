@@ -1,0 +1,9 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let a: Bool = match ws_frame_bound_ok(5, 5) { ok(v) -> v eq 5, err(_) -> false }
+  let b: Bool = match ws_frame_bound_ok(100, 16) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let c: Bool = match ws_stream_chunk_ok(5, 5, 8) { ok(v) -> v eq 5, err(_) -> false }
+  let d: Bool = match ws_stream_chunk_ok(5, 6, 8) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let e: Bool = match ws_stream_chunk_ok(0, 0, 8) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let f: Bool = ws_close_code_valid(1000)
+  ret if a and b and c and d and e and f then 0 else 1
+end

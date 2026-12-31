@@ -1,0 +1,11 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network, task_control do
+  let a: Bool = match ws_frame_bound_ok(6, 5) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let b: Bool = match ws_stream_chunk_ok(5, 6, 8) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let cc: Bool = match ws_stream_chunk_ok(0, 0, 8) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let r1: Result <Int, Text> = ws_client_upgrade(1, "127.0.0.1", 1, "GET /chat HTTP/1.1u{D}u{A}Host: au{D}u{A}Upgrade: websocketu{D}u{A}Connection: Upgradeu{D}u{A}Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==u{D}u{A}Sec-WebSocket-Version: 13u{D}u{A}u{D}u{A}", 16, 0, 0)
+  let d: Bool = match r1 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-04" }
+  let cancelled: Int = rt_task_cancel_raw(7)
+  let r2: Result <Int, Text> = ws_client_upgrade(1, "127.0.0.1", 1, "GET /chat HTTP/1.1u{D}u{A}Host: au{D}u{A}Upgrade: websocketu{D}u{A}Connection: Upgradeu{D}u{A}Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==u{D}u{A}Sec-WebSocket-Version: 13u{D}u{A}u{D}u{A}", 16, 1000, 7)
+  let e: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-05" }
+  ret if a and b and cc and d and e and (cancelled eq 0) then 1104 else 1
+end

@@ -1,0 +1,20 @@
+fn fixt_frame (t: Text, s: Int, e: Int, frame_max: Int, allocator heap: Allocator) -> Result <ws_frame, Text> effects memory_mutate do
+  region rf alloc heap do
+    ret match text_slice(t, s, e, heap) { some(x) -> ws_parse_frame_header(x, frame_max), none -> err("STD-E-PRO-01") }
+  end
+end
+fn fixt_close (t: Text, s: Int, e: Int, allocator heap: Allocator) -> Result <Int, Text> effects memory_mutate do
+  region rc alloc heap do
+    ret match text_slice(t, s, e, heap) { some(x) -> ws_close_code_parse(x), none -> err("STD-E-PRO-01") }
+  end
+end
+export version 1 fn fixture_check (allocator heap: Allocator) -> Int effects memory_mutate do
+  let e1: Bool = match fixt_frame("u{81}u{5}", 1, 3, 4, heap) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let e2: Bool = match fixt_frame("u{82}u{7E}u{0}u{7D}", 1, 5, 124, heap) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let e3: Bool = match fixt_frame("u{82}u{7F}u{80}u{0}u{0}u{0}u{0}u{0}u{0}", 1, 11, 65536, heap) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let e4: Bool = match ws_parse_frame_header("u{1}u{80}", 16) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let e5: Bool = match ws_frame_bound_ok(6, 5) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let e6: Bool = match ws_stream_chunk_ok(5, 6, 8) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let e7: Bool = match fixt_close("u{3}u{D000}", 0, 2, heap) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  ret if e1 and e2 and e3 and e4 and e5 and e6 and e7 then 1109 else 1
+end

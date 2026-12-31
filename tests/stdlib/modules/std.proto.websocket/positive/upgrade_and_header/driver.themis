@@ -1,0 +1,21 @@
+fn fixt_frame (t: Text, s: Int, e: Int, frame_max: Int, allocator heap: Allocator) -> Result <ws_frame, Text> effects memory_mutate do
+  region rf alloc heap do
+    ret match text_slice(t, s, e, heap) { some(x) -> ws_parse_frame_header(x, frame_max), none -> err("STD-E-PRO-01") }
+  end
+end
+fn fixt_close (t: Text, s: Int, e: Int, allocator heap: Allocator) -> Result <Int, Text> effects memory_mutate do
+  region rc alloc heap do
+    ret match text_slice(t, s, e, heap) { some(x) -> ws_close_code_parse(x), none -> err("STD-E-PRO-01") }
+  end
+end
+export version 1 fn fixture_check (allocator heap: Allocator) -> Int effects memory_mutate do
+  let up: Result <ws_upgrade, Text> = ws_parse_upgrade_request("GET /chat HTTP/1.1u{D}u{A}Host: au{D}u{A}Upgrade: websocketu{D}u{A}Connection: Upgradeu{D}u{A}Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==u{D}u{A}Sec-WebSocket-Version: 13u{D}u{A}u{D}u{A}")
+  let a: Bool = match up { ok(u) -> (u.method eq 1) and (u.version_num eq 13) and (u.header_count eq 5) and ((u.key_finish sub u.key_start) eq 24), err(_) -> false }
+  let f1: Bool = match fixt_frame("u{81}u{5}", 1, 3, 16, heap) { ok(f) -> (f.fin eq 1) and (f.opcode eq 1) and (f.masked eq 0) and (f.payload_len eq 5) and (f.header_len eq 2), err(_) -> false }
+  let f2: Bool = match fixt_frame("u{82}u{7E}u{0}u{7D}", 1, 5, 125, heap) { ok(f) -> (f.opcode eq 2) and (f.payload_len eq 125) and (f.header_len eq 4), err(_) -> false }
+  let f3: Bool = match fixt_frame("u{81}u{7F}u{0}u{0}u{0}u{0}u{0}u{1}u{0}u{0}", 1, 11, 65536, heap) { ok(f) -> (f.fin eq 1) and (f.opcode eq 1) and (f.payload_len eq 65536) and (f.header_len eq 10), err(_) -> false }
+  let cc: Bool = match fixt_close("u{3}u{8000}", 0, 2, heap) { ok(v) -> v eq 1000, err(_) -> false }
+  let cv: Bool = ws_close_code_valid(1000) and ws_close_code_valid(1008) and ws_close_code_valid(3000) and ws_close_code_valid(4999) and (not ws_close_code_valid(1004)) and (not ws_close_code_valid(2999)) and (not ws_close_code_valid(5000))
+  let bd: Bool = match ws_frame_bound_ok(5, 5) { ok(v) -> v eq 5, err(_) -> false }
+  ret if not a then 11 else if not f1 then 12 else if not f2 then 13 else if not f3 then 14 else if not cc then 15 else if not cv then 16 else if not bd then 17 else 0
+end

@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.proto.websocket/negative/cancelled_scope",
+  "module_id": "std.proto.websocket",
+  "kind": "negative",
+  "conformance_id": "STD-PRO-02",
+  "phase": "build",
+  "description": "A cancelled cancel token (scope 7 cancelled through rt_task_cancel_raw) observed at the WebSocket upgrade operation checkpoint maps host -4 to STD-E-PRO-05 (1105).",
+  "source": {
+    "module_source": "std/proto/websocket.themis",
+    "driver": "tests/stdlib/modules/std.proto.websocket/negative/cancelled_scope/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eproto_x2ewebsocket__fixture_x5fcheck",
+        "exercises": [
+          "ws_client_upgrade"
+        ],
+        "arguments": [],
+        "expected_result": 1105,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-PRO-05"
+  }
+}

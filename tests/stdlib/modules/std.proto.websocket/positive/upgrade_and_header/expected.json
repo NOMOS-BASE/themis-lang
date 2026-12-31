@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.proto.websocket/positive/upgrade_and_header",
+  "module_id": "std.proto.websocket",
+  "kind": "positive",
+  "conformance_id": "STD-PRO-01",
+  "phase": "build",
+  "description": "Parses a valid WebSocket upgrade head (GET /chat HTTP/1.1, Host, Upgrade: websocket, Connection: Upgrade, 24-byte Sec-WebSocket-Key and Sec-WebSocket-Version: 13) to method 1, version 13, header_count 5 and key length 24; parses unmasked server->client frame headers in 7-bit, 16-bit and 64-bit extended length forms; parses close code 1000 and validates the closed close-code set; frame bound admits payload at frame_max 5; result 0. The ws_upgrade field is named version_num because version is a reserved V1 keyword.",
+  "source": {
+    "module_source": "std/proto/websocket.themis",
+    "driver": "tests/stdlib/modules/std.proto.websocket/positive/upgrade_and_header/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eproto_x2ewebsocket__fixture_x5fcheck",
+        "exercises": [
+          "ws_parse_upgrade_request",
+          "ws_parse_frame_header",
+          "ws_close_code_parse",
+          "ws_close_code_valid",
+          "ws_frame_bound_ok"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null,
+    "entry_allocator": true
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.proto.websocket/negative/must_stream_timeout_cancel",
+  "module_id": "std.proto.websocket",
+  "kind": "negative",
+  "conformance_id": "STD-PRO-04",
+  "phase": "build",
+  "description": "STD-PRO-04 WebSocket network API rows in one fixture: frame bound violation and streaming chunk bound violation return STD-E-PRO-09, the expired timeout returns STD-E-PRO-04 and the cancelled token returns STD-E-PRO-05; the descriptor result is the timeout code 1104. Streaming payload bytes remain the recorded Q7 gap.",
+  "source": {
+    "module_source": "std/proto/websocket.themis",
+    "driver": "tests/stdlib/modules/std.proto.websocket/negative/must_stream_timeout_cancel/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eproto_x2ewebsocket__fixture_x5fcheck",
+        "exercises": [
+          "ws_frame_bound_ok",
+          "ws_stream_chunk_ok",
+          "ws_client_upgrade"
+        ],
+        "arguments": [],
+        "expected_result": 1104,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-PRO-04"
+  }
+}

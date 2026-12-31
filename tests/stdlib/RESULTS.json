@@ -219,20 +219,20 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 218,
-  "fixtures_total": 218,
-  "fixtures_run": 218,
-  "fixtures_passed": 218,
+  "fixtures_found": 235,
+  "fixtures_total": 235,
+  "fixtures_run": 235,
+  "fixtures_passed": 235,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 218,
+  "expected_files": 235,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s"
   },
   "fixture_results": [
     {
@@ -2632,6 +2632,193 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/positive/must_stream_timeout_cancel",
+      "conformance_id": "STD-PRO-04",
+      "module_id": "std.proto.websocket",
+      "kind": "positive",
+      "case": "must_stream_timeout_cancel",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/positive/upgrade_and_header",
+      "conformance_id": "STD-PRO-01",
+      "module_id": "std.proto.websocket",
+      "kind": "positive",
+      "case": "upgrade_and_header",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/negative/cancelled_scope",
+      "conformance_id": "STD-PRO-02",
+      "module_id": "std.proto.websocket",
+      "kind": "negative",
+      "case": "cancelled_scope",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/negative/frame_too_large",
+      "conformance_id": "STD-PRO-02",
+      "module_id": "std.proto.websocket",
+      "kind": "negative",
+      "case": "frame_too_large",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/negative/invalid_header_name",
+      "conformance_id": "STD-PRO-02",
+      "module_id": "std.proto.websocket",
+      "kind": "negative",
+      "case": "invalid_header_name",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/negative/malformed_frame",
+      "conformance_id": "STD-PRO-02",
+      "module_id": "std.proto.websocket",
+      "kind": "negative",
+      "case": "malformed_frame",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/negative/must_stream_timeout_cancel",
+      "conformance_id": "STD-PRO-04",
+      "module_id": "std.proto.websocket",
+      "kind": "negative",
+      "case": "must_stream_timeout_cancel",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/negative/timeout_zero",
+      "conformance_id": "STD-PRO-02",
+      "module_id": "std.proto.websocket",
+      "kind": "negative",
+      "case": "timeout_zero",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/negative/unsupported_opcode",
+      "conformance_id": "STD-PRO-02",
+      "module_id": "std.proto.websocket",
+      "kind": "negative",
+      "case": "unsupported_opcode",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/negative/upgrade_rejected",
+      "conformance_id": "STD-PRO-02",
+      "module_id": "std.proto.websocket",
+      "kind": "negative",
+      "case": "upgrade_rejected",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/capability/no_capability_absent",
+      "conformance_id": "STD-PRO-03",
+      "module_id": "std.proto.websocket",
+      "kind": "capability",
+      "case": "no_capability_absent",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/capability/scope_escape",
+      "conformance_id": "STD-PRO-03",
+      "module_id": "std.proto.websocket",
+      "kind": "capability",
+      "case": "scope_escape",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/reloadable/load_01",
+      "conformance_id": "STD-PRO-05",
+      "module_id": "std.proto.websocket",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/reloadable/load_02",
+      "conformance_id": "STD-PRO-05",
+      "module_id": "std.proto.websocket",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/reloadable/load_03",
+      "conformance_id": "STD-PRO-05",
+      "module_id": "std.proto.websocket",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/reloadable/load_04",
+      "conformance_id": "STD-PRO-05",
+      "module_id": "std.proto.websocket",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.websocket/reloadable/load_05",
+      "conformance_id": "STD-PRO-05",
+      "module_id": "std.proto.websocket",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -2916,12 +3103,18 @@
       ]
     },
     "std.proto.websocket": {
-      "positive": 0,
-      "negative": 0,
-      "capability": 0,
+      "positive": 2,
+      "negative": 8,
+      "capability": 2,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.proto.codec": {
       "positive": 0,
@@ -2973,7 +3166,6 @@
     }
   },
   "missing_modules": [
-    "std.proto.websocket",
     "std.proto.codec",
     "std.http.router",
     "std.http.middleware",
@@ -3003,6 +3195,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "331b82e0b818e0d003d2f41d4966f371493ba215",
+  "commit": "e32f8dafa941b92023a599050e92e2c55a3ce695",
   "date": "2027-01-01"
 }

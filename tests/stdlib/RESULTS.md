@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `331b82e0b818e0d003d2f41d4966f371493ba215`.
+- Repository HEAD at the recorded run: `e32f8dafa941b92023a599050e92e2c55a3ce695`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 47 host runtime symbols (parsed at run time).
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh).
@@ -20,8 +20,8 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.5
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 218, passed 218, failed 0, not implemented 0
-- Modules: 27, missing coverage: 7
+- Fixtures: total 235, passed 235, failed 0, not implemented 0
+- Modules: 27, missing coverage: 6
 - Error codes parsed: 80
 - Conformance IDs: 53, missing fixture rows: 11
 - ABI host runtime symbols: 47
@@ -51,7 +51,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.net.tls` | 2 | 6 | 4 | 0 | 5 |
 | `std.net.dns` | 2 | 6 | 2 | 0 | 5 |
 | `std.proto.http` | 3 | 9 | 2 | 0 | 5 |
-| `std.proto.websocket` | 0 | 0 | 0 | 0 | 0 |
+| `std.proto.websocket` | 2 | 8 | 2 | 0 | 5 |
 | `std.proto.codec` | 0 | 0 | 0 | 0 | 0 |
 | `std.http.router` | 0 | 0 | 0 | 0 | 0 |
 | `std.http.middleware` | 0 | 0 | 0 | 0 | 0 |
@@ -281,12 +281,28 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.proto.http/reloadable/load_03` | pass | load | 0 | ok |
 | `std.proto.http/reloadable/load_04` | pass | load | 0 | ok |
 | `std.proto.http/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.proto.websocket/positive/must_stream_timeout_cancel` | pass | call | 0 | ok |
+| `std.proto.websocket/positive/upgrade_and_header` | pass | call | 0 | ok |
+| `std.proto.websocket/negative/cancelled_scope` | pass | call | 0 | ok |
+| `std.proto.websocket/negative/frame_too_large` | pass | call | 0 | ok |
+| `std.proto.websocket/negative/invalid_header_name` | pass | call | 0 | ok |
+| `std.proto.websocket/negative/malformed_frame` | pass | call | 0 | ok |
+| `std.proto.websocket/negative/must_stream_timeout_cancel` | pass | call | 0 | ok |
+| `std.proto.websocket/negative/timeout_zero` | pass | call | 0 | ok |
+| `std.proto.websocket/negative/unsupported_opcode` | pass | call | 0 | ok |
+| `std.proto.websocket/negative/upgrade_rejected` | pass | call | 0 | ok |
+| `std.proto.websocket/capability/no_capability_absent` | pass | check | 0 | ok |
+| `std.proto.websocket/capability/scope_escape` | pass | check | 0 | ok |
+| `std.proto.websocket/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.proto.websocket/reloadable/load_02` | pass | load | 0 | ok |
+| `std.proto.websocket/reloadable/load_03` | pass | load | 0 | ok |
+| `std.proto.websocket/reloadable/load_04` | pass | load | 0 | ok |
+| `std.proto.websocket/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
-- `std.proto.websocket`
 - `std.proto.codec`
 - `std.http.router`
 - `std.http.middleware`

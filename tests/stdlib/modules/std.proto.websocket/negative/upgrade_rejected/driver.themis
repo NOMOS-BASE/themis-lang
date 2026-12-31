@@ -1,0 +1,9 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let e1: Bool = match ws_parse_upgrade_request("GET /chat HTTP/1.1u{D}u{A}Host: au{D}u{A}Upgrade: websocketu{D}u{A}Connection: Upgradeu{D}u{A}Sec-WebSocket-Version: 13u{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let e2: Bool = match ws_parse_upgrade_request("GET /chat HTTP/1.1u{D}u{A}Host: au{D}u{A}Upgrade: websocketu{D}u{A}Connection: Upgradeu{D}u{A}Sec-WebSocket-Key: shortu{D}u{A}Sec-WebSocket-Version: 13u{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let e3: Bool = match ws_parse_upgrade_request("GET /chat HTTP/1.1u{D}u{A}Host: au{D}u{A}Upgrade: websocketu{D}u{A}Connection: Upgradeu{D}u{A}Sec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAA-==u{D}u{A}Sec-WebSocket-Version: 13u{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let e4: Bool = match ws_parse_upgrade_request("GET /chat HTTP/1.1u{D}u{A}Host: au{D}u{A}Upgrade: h2cu{D}u{A}Connection: Upgradeu{D}u{A}Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==u{D}u{A}Sec-WebSocket-Version: 13u{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let e5: Bool = match ws_parse_upgrade_request("GET /chat HTTP/1.1u{D}u{A}Host: au{D}u{A}Upgrade: websocketu{D}u{A}Connection: keep-aliveu{D}u{A}Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==u{D}u{A}Sec-WebSocket-Version: 13u{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  let e6: Bool = match ws_parse_upgrade_request("GET /chat HTTP/1.1u{D}u{A}Host: au{D}u{A}Upgrade: websocketu{D}u{A}Connection: Upgradeu{D}u{A}Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==u{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-09" }
+  ret if e1 and e2 and e3 and e4 and e5 and e6 then 1109 else 1
+end
