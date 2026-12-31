@@ -20,21 +20,30 @@ Parsing rules (anchored table rows, never prose):
   sections 2.5 to 14.5); prose mentions such as "a conformance ID follows
   STD-COR-01" are not table rows and are excluded;
 - ABI symbols: table rows of section 3.4 whose first cell is a backticked
-  ``_themis_rt_*`` token, bounded by the next section heading.
+  ``_themis_rt_*`` token, bounded by the next section heading;
+- diagnostic codes: the ``code`` field of every entry of
+  spec/diagnostics/registry.json.
 
 Fixture discovery layout (see README.md):
 tests/stdlib/modules/<module_id>/<kind>/<case>/ with <kind> in
-positive, negative, capability, refusal, reloadable. A reloadable fixture set
-passes the GATE-13 check only when the case directories load_01, load_02,
-load_03, load_04 and load_05 are all present. A case directory may carry an
-expected.json descriptor; the scaffold reads and JSON-checks it only when it is
-present, because the descriptor schema is fixed by the harness design card.
+positive, negative, capability, refusal, reloadable.
 
-Status: the gate passes only when every module has at least one positive
-fixture, at least one negative fixture and the five reloadable cases
-load_01 to load_05, and every conformance ID has a fixture row in
-FEATURE-MAP.md (Status is not ``not yet implemented`` and Fixtures is not
-``none``). Otherwise the runner exits 1 and records status ``incomplete``.
+Each case directory carries an expected.json descriptor validated against the
+closed field sets of tests/stdlib/expected.schema.json (pure standard-library
+Python, no third-party schema library). A valid descriptor is executed through
+tests/stdlib/harness (binary stdlib-qa-harness) with the mode of its kind and
+case. A case directory without expected.json, a descriptor that fails
+validation, a missing harness binary or a build failure is never reported as a
+pass: the fixture row records outcome error or fail and the gate stays
+incomplete.
+
+Status: the gate passes (exit 0) only when every module has at least one
+passing positive fixture, at least one passing negative fixture and the five
+passing reloadable cases load_01 to load_05, every conformance ID has a
+fixture row in FEATURE-MAP.md (Status is not ``not yet implemented`` and
+Fixtures is not ``none``), the harness built, and no fixture row is failed,
+errored or not implemented. Otherwise the runner exits 1 and records status
+``incomplete``.
 """
 
 from __future__ import annotations
@@ -42,19 +51,59 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 KINDS = ("positive", "negative", "capability", "refusal", "reloadable")
 RELOADABLE_CASES = ("load_01", "load_02", "load_03", "load_04", "load_05")
+PHASES = ("build", "run", "verify", "check")
+HANDLE_KINDS = ("Frame", "Callback", "FunctionRef", "ExternalHandle", "Thread", "Task")
+CHECK_TOOLS = ("themis-check", "tir-verify", "themis-build")
+TRAP_EXIT = {"SIGTRAP": 133, "SIGABRT": 134}
+
 BASELINE_COUNTS = {
     "modules": 27,
     "codes": 80,
     "conformance_ids": 53,
     "abi_symbols": 16,
 }
+
+TOP_LEVEL_REQUIRED = (
+    "schema_version",
+    "fixture_id",
+    "module_id",
+    "kind",
+    "conformance_id",
+    "phase",
+    "expected",
+)
+TOP_LEVEL_ALLOWED = set(TOP_LEVEL_REQUIRED) | {"description", "source", "case"}
+
+ENTRY_REQUIRED = (
+    "export_name",
+    "exercises",
+    "arguments",
+    "expected_result",
+    "expected_exit_status",
+)
+ENTRY_ALLOWED = set(ENTRY_REQUIRED) | {"native_symbol"}
+
+RESULT_EXPECTED_REQUIRED = ("entries", "error_code")
+RESULT_EXPECTED_ALLOWED = set(RESULT_EXPECTED_REQUIRED) | {
+    "trap",
+    "allowed_stderr",
+    "expected_stderr",
+}
+
+CHECK_EXPECTED_REQUIRED = ("tool", "diagnostic_code", "exit_status_nonzero")
+CHECK_EXPECTED_ALLOWED = set(CHECK_EXPECTED_REQUIRED) | {"forbidden_codes"}
+
+EXPORT_META_FIELDS = ("export_name", "native_symbol", "visibility")
 
 VERSION_LINE_RE = re.compile(
     r"^\*\*Version:\*\*[ \t]*([0-9]+\.[0-9]+\.[0-9]+)[ \t]*$", re.MULTILINE
@@ -84,6 +133,9 @@ EXPECTATION_KIND_MAP = {
     "reloadable": ["reloadable"],
     "requirement coverage": ["positive"],
 }
+
+HARNESS_BIN_REL = "tests/stdlib/harness/target/debug/stdlib-qa-harness"
+HARNESS_MANIFEST_REL = "tests/stdlib/harness/Cargo.toml"
 
 
 def repo_root() -> Path:
@@ -142,6 +194,43 @@ def parse_spec(root: Path) -> dict:
         "conformance_ids": conf_ids,
         "conformance_expect": conf_expect,
     }
+
+
+def error_code_numbers(codes: list[str]) -> dict[str, int]:
+    """Map each STD-E-<AREA>-NN code to area_index * 100 + NN.
+
+    area_index is the 1-based position of the area in the order areas first
+    appear in the parsed error-code list, the same rule the harness spec index
+    validator enforces.
+    """
+    areas: list[str] = []
+    numbers: dict[str, int] = {}
+    for code in codes:
+        rest = code[len("STD-E-"):]
+        area, ordinal = rest.split("-", 1)
+        if area not in areas:
+            areas.append(area)
+        numbers[code] = (areas.index(area) + 1) * 100 + int(ordinal)
+    return numbers
+
+
+def parse_diag_registry(root: Path) -> set[str]:
+    path = root / "spec" / "diagnostics" / "registry.json"
+    text = read_text(path)
+    try:
+        document = json.loads(text)
+    except ValueError as exc:
+        raise SystemExit("FAIL: diagnostics registry is not valid JSON: %s" % exc)
+    entries = document.get("codes") if isinstance(document, dict) else None
+    if not isinstance(entries, list):
+        raise SystemExit("FAIL: diagnostics registry has no codes list")
+    codes: set[str] = set()
+    for entry in entries:
+        if isinstance(entry, dict) and isinstance(entry.get("code"), str):
+            codes.add(entry["code"])
+    if not codes:
+        raise SystemExit("FAIL: diagnostics registry parsed no diagnostic codes")
+    return codes
 
 
 def parse_abi(root: Path) -> dict:
@@ -289,57 +378,810 @@ def feature_map_errors(spec: dict, feature_map: dict) -> list[str]:
     return errors
 
 
-def discover_fixtures(root: Path, modules: list[str]) -> dict:
+# ---------------------------------------------------------------------------
+# Descriptor validation (closed field sets of expected.schema.json)
+# ---------------------------------------------------------------------------
+
+
+def _is_int(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_nonempty_str(value) -> bool:
+    return isinstance(value, str) and len(value) > 0
+
+
+def _object_errors(value, path: str, allowed, required) -> list[str]:
+    if not isinstance(value, dict):
+        return ["%s must be an object" % path]
+    errors: list[str] = []
+    unknown = sorted(set(value) - set(allowed))
+    if unknown:
+        errors.append("%s has unknown field(s): %s" % (path, ", ".join(unknown)))
+    missing = sorted(set(required) - set(value))
+    if missing:
+        errors.append("%s missing required field(s): %s" % (path, ", ".join(missing)))
+    return errors
+
+
+def _source_errors(source) -> list[str]:
+    path = "source"
+    if not isinstance(source, dict):
+        return ["%s must be an object" % path]
+    keys = set(source)
+    if keys == {"module_source", "driver"}:
+        errors = []
+        for field in ("module_source", "driver"):
+            if not _is_nonempty_str(source[field]):
+                errors.append("%s.%s must be a non-empty string" % (path, field))
+        return errors
+    if keys == {"standalone_source"}:
+        if not _is_nonempty_str(source["standalone_source"]):
+            return ["%s.standalone_source must be a non-empty string" % path]
+        return []
+    return [
+        "%s must be either {module_source, driver} or {standalone_source}" % path
+    ]
+
+
+def _entry_errors(kind, entry, path, spec, trap_exit, error_code) -> list[str]:
+    errors = _object_errors(entry, path, ENTRY_ALLOWED, ENTRY_REQUIRED)
+    if not isinstance(entry, dict):
+        return errors
+    if "export_name" in entry:
+        export_name = entry["export_name"]
+        if not _is_nonempty_str(export_name):
+            errors.append("%s.export_name must be a non-empty string" % path)
+        elif export_name == "themis_main":
+            errors.append("%s.export_name must not be themis_main" % path)
+    if "native_symbol" in entry and not _is_nonempty_str(entry["native_symbol"]):
+        errors.append("%s.native_symbol must be a non-empty string" % path)
+    if "exercises" in entry:
+        exercises = entry["exercises"]
+        if not isinstance(exercises, list) or not all(
+            _is_nonempty_str(item) for item in exercises
+        ):
+            errors.append("%s.exercises must be an array of non-empty strings" % path)
+        elif trap_exit is None and not exercises:
+            errors.append("%s.exercises must be non-empty without trap" % path)
+    if "arguments" in entry and entry["arguments"] != []:
+        errors.append("%s.arguments must be []" % path)
+    if "expected_result" in entry:
+        result = entry["expected_result"]
+        if not _is_int(result):
+            errors.append("%s.expected_result must be an integer" % path)
+        elif kind == "positive":
+            if result != 0:
+                errors.append("%s.expected_result must be 0 for positive" % path)
+        elif (
+            _is_nonempty_str(error_code) and error_code in spec["code_numbers"]
+        ):
+            number = spec["code_numbers"][error_code]
+            if result != number:
+                errors.append(
+                    "%s.expected_result %d does not equal code number %d of %s"
+                    % (path, result, number, error_code)
+                )
+    if "expected_exit_status" in entry:
+        exit_status = entry["expected_exit_status"]
+        if not _is_int(exit_status):
+            errors.append("%s.expected_exit_status must be an integer" % path)
+        elif trap_exit is not None:
+            if exit_status != trap_exit:
+                errors.append(
+                    "%s.expected_exit_status must be %d for trap signal"
+                    % (path, trap_exit)
+                )
+        elif exit_status != 0:
+            errors.append("%s.expected_exit_status must be 0 without trap" % path)
+    return errors
+
+
+def _result_expected_errors(kind, expected, phase, spec) -> list[str]:
+    errors: list[str] = []
+    if phase != "build":
+        errors.append("%s descriptor requires phase \"build\"" % kind)
+    errors += _object_errors(
+        expected, "expected", RESULT_EXPECTED_ALLOWED, RESULT_EXPECTED_REQUIRED
+    )
+    trap = expected.get("trap")
+    trap_exit = None
+    if trap is not None:
+        errors += _object_errors(trap, "expected.trap", ("signal", "record"), ("signal", "record"))
+        if isinstance(trap, dict):
+            signal = trap.get("signal")
+            if signal in TRAP_EXIT:
+                trap_exit = TRAP_EXIT[signal]
+            else:
+                errors.append("expected.trap.signal must be SIGTRAP or SIGABRT")
+            if not _is_nonempty_str(trap.get("record")):
+                errors.append("expected.trap.record must be a non-empty string")
+    error_code = expected.get("error_code")
+    if kind == "positive":
+        if error_code is not None:
+            errors.append("positive descriptor requires error_code null")
+    else:
+        if not _is_nonempty_str(error_code):
+            errors.append("negative descriptor requires a non-empty string error_code")
+        elif error_code not in spec["code_numbers"]:
+            errors.append("error_code `%s` is not in the parsed spec" % error_code)
+    entries = expected.get("entries")
+    if not isinstance(entries, list):
+        errors.append("expected.entries must be an array")
+        entries = []
+    elif not entries:
+        errors.append("expected.entries must be non-empty")
+    for index, entry in enumerate(entries):
+        errors += _entry_errors(
+            kind,
+            entry,
+            "expected.entries[%d]" % index,
+            spec,
+            trap_exit,
+            error_code,
+        )
+    for field in ("allowed_stderr", "expected_stderr"):
+        if field in expected:
+            value = expected[field]
+            if not isinstance(value, list) or not all(
+                isinstance(item, str) for item in value
+            ):
+                errors.append("expected.%s must be an array of strings" % field)
+    return errors
+
+
+def _check_expected_errors(expected, phase, diag_codes) -> list[str]:
+    errors: list[str] = []
+    if phase not in ("check", "verify"):
+        errors.append("capability/refusal descriptor requires phase check or verify")
+    errors += _object_errors(
+        expected, "expected", CHECK_EXPECTED_ALLOWED, CHECK_EXPECTED_REQUIRED
+    )
+    if "tool" in expected and expected["tool"] not in CHECK_TOOLS:
+        errors.append(
+            "expected.tool must be one of %s" % ", ".join(CHECK_TOOLS)
+        )
+    if "diagnostic_code" in expected:
+        code = expected["diagnostic_code"]
+        if not _is_nonempty_str(code):
+            errors.append("expected.diagnostic_code must be a non-empty string")
+        elif code not in diag_codes:
+            errors.append(
+                "diagnostic_code `%s` is not in the diagnostics registry" % code
+            )
+    if "exit_status_nonzero" in expected and expected["exit_status_nonzero"] is not True:
+        errors.append("expected.exit_status_nonzero must be true")
+    if "forbidden_codes" in expected:
+        value = expected["forbidden_codes"]
+        if not isinstance(value, list) or not all(
+            _is_nonempty_str(item) for item in value
+        ):
+            errors.append("expected.forbidden_codes must be an array of non-empty strings")
+        else:
+            unknown = sorted(code for code in value if code not in diag_codes)
+            if unknown:
+                errors.append(
+                    "expected.forbidden_codes has codes outside the diagnostics registry: %s"
+                    % ", ".join(unknown)
+                )
+    return errors
+
+
+def _reloadable_expected_errors(
+    expected, phase, case, module_id, diag_codes
+) -> list[str]:
+    errors: list[str] = []
+    if phase not in ("run", "verify"):
+        errors.append("reloadable descriptor requires phase run or verify")
+    if case not in RELOADABLE_CASES:
+        return errors
+    if case == "load_01":
+        errors += _object_errors(expected, "expected", ("module_meta",), ("module_meta",))
+        if "module_meta" in expected:
+            meta = expected["module_meta"]
+            fields = ("module_id", "generation_id", "exports")
+            errors += _object_errors(meta, "expected.module_meta", fields, fields)
+            if isinstance(meta, dict):
+                if "module_id" in meta:
+                    value = meta["module_id"]
+                    if not _is_nonempty_str(value):
+                        errors.append("expected.module_meta.module_id must be a non-empty string")
+                    elif value != module_id:
+                        errors.append(
+                            "expected.module_meta.module_id must equal descriptor module_id"
+                        )
+                if "generation_id" in meta and not _is_nonempty_str(meta["generation_id"]):
+                    errors.append(
+                        "expected.module_meta.generation_id must be a non-empty string"
+                    )
+                if "exports" in meta:
+                    exports = meta["exports"]
+                    if not isinstance(exports, list) or not exports:
+                        errors.append("expected.module_meta.exports must be a non-empty array")
+                    else:
+                        for index, export in enumerate(exports):
+                            path = "expected.module_meta.exports[%d]" % index
+                            errors += _object_errors(
+                                export, path, EXPORT_META_FIELDS, EXPORT_META_FIELDS
+                            )
+                            if not isinstance(export, dict):
+                                continue
+                            for field in ("export_name", "native_symbol"):
+                                if field in export and not _is_nonempty_str(export[field]):
+                                    errors.append("%s.%s must be a non-empty string" % (path, field))
+                            if "visibility" in export and export["visibility"] not in (
+                                "global",
+                                "none",
+                            ):
+                                errors.append("%s.visibility must be global or none" % path)
+    elif case == "load_02":
+        fields = ("generations", "export_name", "live_frame_result", "dispatch_result")
+        errors += _object_errors(expected, "expected", fields, fields)
+        if "generations" in expected:
+            generations = expected["generations"]
+            errors += _object_errors(
+                generations, "expected.generations", ("g1", "g2"), ("g1", "g2")
+            )
+            if isinstance(generations, dict):
+                for field in ("g1", "g2"):
+                    if field in generations and not _is_int(generations[field]):
+                        errors.append("expected.generations.%s must be an integer" % field)
+        if "export_name" in expected and not _is_nonempty_str(expected["export_name"]):
+            errors.append("expected.export_name must be a non-empty string")
+        for field in ("live_frame_result", "dispatch_result"):
+            if field in expected and not _is_int(expected[field]):
+                errors.append("expected.%s must be an integer" % field)
+    elif case == "load_03":
+        fields = ("error_code", "state", "reachable_handle_kinds")
+        errors += _object_errors(expected, "expected", fields, fields)
+        if "error_code" in expected and expected["error_code"] != "RT-03":
+            errors.append("expected.error_code must be RT-03")
+        if "state" in expected:
+            state_fields = (
+                "current_generation",
+                "old_generation",
+                "live_frame_result",
+                "call_result",
+            )
+            state = expected["state"]
+            errors += _object_errors(state, "expected.state", state_fields, state_fields)
+            if isinstance(state, dict):
+                for field in state_fields:
+                    if field in state and not _is_int(state[field]):
+                        errors.append("expected.state.%s must be an integer" % field)
+        if "reachable_handle_kinds" in expected:
+            kinds = expected["reachable_handle_kinds"]
+            if not isinstance(kinds, list) or not kinds:
+                errors.append("expected.reachable_handle_kinds must be a non-empty array")
+            else:
+                for item in kinds:
+                    if item not in HANDLE_KINDS:
+                        errors.append(
+                            "expected.reachable_handle_kinds has unknown kind %r" % (item,)
+                        )
+    elif case == "load_04":
+        fields = (
+            "error_code_while_reachable",
+            "handle_kinds",
+            "unload_after_release",
+            "old_generation_after_unload",
+        )
+        errors += _object_errors(expected, "expected", fields, fields)
+        if (
+            "error_code_while_reachable" in expected
+            and expected["error_code_while_reachable"] != "RT-04"
+        ):
+            errors.append("expected.error_code_while_reachable must be RT-04")
+        if "handle_kinds" in expected:
+            kinds = expected["handle_kinds"]
+            if not isinstance(kinds, list) or not all(
+                item in HANDLE_KINDS for item in kinds
+            ):
+                errors.append("expected.handle_kinds must list handle kinds only")
+            elif len(kinds) != len(HANDLE_KINDS) or set(kinds) != set(HANDLE_KINDS):
+                errors.append(
+                    "expected.handle_kinds must cover all six handle kinds exactly"
+                )
+        if "unload_after_release" in expected and expected["unload_after_release"] is not True:
+            errors.append("expected.unload_after_release must be true")
+        if "old_generation_after_unload" in expected and (
+            expected["old_generation_after_unload"] is not None
+        ):
+            errors.append("expected.old_generation_after_unload must be null")
+    elif case == "load_05":
+        fields = ("tool", "documents", "change_class", "diagnostic_code", "control")
+        errors += _object_errors(expected, "expected", fields, fields)
+        if "tool" in expected and expected["tool"] != "tir-verify":
+            errors.append("expected.tool must be tir-verify")
+        if "change_class" in expected and expected["change_class"] not in (
+            "layout",
+            "export",
+            "signature",
+        ):
+            errors.append("expected.change_class must be layout, export or signature")
+        if "diagnostic_code" in expected:
+            code = expected["diagnostic_code"]
+            if not _is_nonempty_str(code):
+                errors.append("expected.diagnostic_code must be a non-empty string")
+            elif code not in diag_codes:
+                errors.append(
+                    "diagnostic_code `%s` is not in the diagnostics registry" % code
+                )
+        for label, owner, required in (
+            ("documents", expected, True),
+            ("control", expected, True),
+        ):
+            if label == "documents":
+                if "documents" in owner:
+                    _document_pair_errors(owner["documents"], "expected.documents", errors)
+            else:
+                if "control" in owner:
+                    control = owner["control"]
+                    # The schema lists control as optional; the harness
+                    # descriptor validator requires it (ruling on the
+                    # body-only control pair) and the runner matches it.
+                    errors += _object_errors(
+                        control, "expected.control", ("documents", "verdict"), ("documents", "verdict")
+                    )
+                    if isinstance(control, dict):
+                        if "documents" in control:
+                            _document_pair_errors(
+                                control["documents"], "expected.control.documents", errors
+                            )
+                        if "verdict" in control and control["verdict"] != "allowed":
+                            errors.append("expected.control.verdict must be allowed")
+                    del required
+    return errors
+
+
+def _document_pair_errors(value, path: str, errors: list[str]) -> None:
+    if not isinstance(value, list) or len(value) != 2:
+        errors.append("%s must be an array of 2 non-empty strings" % path)
+        return
+    for index, item in enumerate(value):
+        if not _is_nonempty_str(item):
+            errors.append("%s[%d] must be a non-empty string" % (path, index))
+
+
+def validate_descriptor(
+    document,
+    *,
+    spec: dict,
+    diag_codes: set[str],
+    module_dir: str,
+    kind_dir: str,
+    case_dir: str,
+) -> list[str]:
+    if not isinstance(document, dict):
+        return ["descriptor must be a JSON object"]
+    errors = _object_errors(document, "descriptor", TOP_LEVEL_ALLOWED, TOP_LEVEL_REQUIRED)
+    if document.get("schema_version") != "1.0":
+        errors.append("schema_version must be \"1.0\"")
+    for field in ("fixture_id", "module_id", "conformance_id"):
+        if field in document and not _is_nonempty_str(document[field]):
+            errors.append("%s must be a non-empty string" % field)
+    if "description" in document and not _is_nonempty_str(document["description"]):
+        errors.append("description must be a non-empty string")
+    kind = document.get("kind")
+    if kind not in KINDS:
+        errors.append("kind must be one of %s" % ", ".join(KINDS))
+    elif kind != kind_dir:
+        errors.append("kind `%s` does not match fixture directory `%s`" % (kind, kind_dir))
+    module_id = document.get("module_id")
+    if isinstance(module_id, str):
+        if module_id != module_dir:
+            errors.append(
+                "module_id `%s` does not match fixture directory `%s`"
+                % (module_id, module_dir)
+            )
+        if module_id not in spec["modules"]:
+            errors.append("module_id `%s` is not in the parsed spec" % module_id)
+    conformance_id = document.get("conformance_id")
+    if isinstance(conformance_id, str) and conformance_id not in spec["conformance_ids"]:
+        errors.append(
+            "conformance_id `%s` is not in the parsed spec" % conformance_id
+        )
+    phase = document.get("phase")
+    if phase not in PHASES:
+        errors.append("phase must be one of %s" % ", ".join(PHASES))
+    fixture_id = document.get("fixture_id")
+    if isinstance(fixture_id, str):
+        expected_fixture = "%s/%s/%s" % (module_dir, kind_dir, case_dir)
+        if fixture_id != expected_fixture:
+            errors.append(
+                "fixture_id `%s` does not equal `%s`" % (fixture_id, expected_fixture)
+            )
+    case = document.get("case")
+    if kind == "reloadable":
+        if case not in RELOADABLE_CASES:
+            errors.append("reloadable descriptor requires case in %s" % ", ".join(RELOADABLE_CASES))
+        elif case != case_dir:
+            errors.append("case `%s` does not match case directory `%s`" % (case, case_dir))
+    elif "case" in document:
+        errors.append("case is only allowed for kind reloadable")
+    if "source" in document:
+        errors += _source_errors(document["source"])
+    elif kind in KINDS and kind != "reloadable":
+        errors.append("source is required for kind %s" % kind)
+    expected = document.get("expected")
+    if not isinstance(expected, dict):
+        errors.append("expected must be an object")
+        return errors
+    if kind in ("positive", "negative"):
+        errors += _result_expected_errors(kind, expected, phase, spec)
+    elif kind in ("capability", "refusal"):
+        errors += _check_expected_errors(expected, phase, diag_codes)
+    elif kind == "reloadable":
+        errors += _reloadable_expected_errors(expected, phase, case, module_id, diag_codes)
+    return errors
+
+
+def build_spec_index(spec: dict, abi: dict) -> dict:
+    return {
+        "schema_version": "1.0",
+        "spec_version": spec["version"],
+        "modules": spec["modules"],
+        "error_codes": spec["codes"],
+        "error_code_number": spec["code_numbers"],
+        "conformance_ids": spec["conformance_ids"],
+        "abi_symbols": abi["symbols"],
+    }
+
+
+# ---------------------------------------------------------------------------
+# Discovery and harness execution
+# ---------------------------------------------------------------------------
+
+
+def discover_cases(root: Path, spec: dict) -> dict:
     modules_dir = root / "tests" / "stdlib" / "modules"
-    per_module: dict[str, dict] = {}
-    fixtures_found = 0
-    expected_files = 0
+    cases: list[dict] = []
     fixture_errors: list[str] = []
-    for module in modules:
-        counts = {kind: 0 for kind in KINDS}
-        reloadable_cases: list[str] = []
-        module_dir = modules_dir / module
-        if module_dir.is_dir():
+    if modules_dir.is_dir():
+        known_modules = set(spec["modules"])
+        for entry in sorted(path for path in modules_dir.iterdir() if path.is_dir()):
+            if entry.name not in known_modules:
+                fixture_errors.append(
+                    "%s: module directory is not in the parsed spec"
+                    % entry.relative_to(root)
+                )
+        for module in spec["modules"]:
+            module_dir = modules_dir / module
+            if not module_dir.is_dir():
+                continue
+            for entry in sorted(
+                path for path in module_dir.iterdir() if path.is_dir()
+            ):
+                if entry.name not in KINDS:
+                    fixture_errors.append(
+                        "%s: kind directory is not a known kind"
+                        % entry.relative_to(root)
+                    )
             for kind in KINDS:
                 kind_dir = module_dir / kind
                 if not kind_dir.is_dir():
                     continue
-                case_dirs = sorted(p for p in kind_dir.iterdir() if p.is_dir())
-                counts[kind] = len(case_dirs)
-                if kind == "reloadable":
-                    reloadable_cases = [p.name for p in case_dirs]
-                for case_dir in case_dirs:
-                    fixtures_found += 1
-                    expected_path = case_dir / "expected.json"
-                    if expected_path.is_file():
-                        expected_files += 1
-                        try:
-                            document = json.loads(expected_path.read_text(encoding="utf-8"))
-                        except (OSError, ValueError) as exc:
-                            fixture_errors.append(
-                                "%s: expected.json is not valid JSON: %s"
-                                % (expected_path.relative_to(root), exc)
-                            )
-                            continue
-                        if not isinstance(document, dict):
-                            fixture_errors.append(
-                                "%s: expected.json is not a JSON object"
-                                % expected_path.relative_to(root)
-                            )
-        per_module[module] = {
-            "positive": counts["positive"],
-            "negative": counts["negative"],
-            "capability": counts["capability"],
-            "refusal": counts["refusal"],
-            "reloadable": counts["reloadable"],
-            "reloadable_cases": reloadable_cases,
+                for case_dir in sorted(
+                    path for path in kind_dir.iterdir() if path.is_dir()
+                ):
+                    cases.append(
+                        {
+                            "module_id": module,
+                            "kind": kind,
+                            "case": case_dir.name,
+                            "dir": case_dir,
+                        }
+                    )
+    return {"cases": cases, "fixture_errors": fixture_errors}
+
+
+def read_descriptor(case_dir: Path):
+    path = case_dir / "expected.json"
+    if not path.is_file():
+        return None, "missing expected.json"
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return None, "expected.json is not valid JSON: %s" % exc
+    if not isinstance(document, dict):
+        return None, "expected.json is not a JSON object"
+    return document, None
+
+
+def module_coverage_missing(modules: list[str], fixture_results: list[dict]) -> list[str]:
+    missing: list[str] = []
+    for module in modules:
+        rows = [row for row in fixture_results if row["module_id"] == module]
+        positive = any(
+            row["kind"] == "positive" and row["outcome"] == "pass" for row in rows
+        )
+        negative = any(
+            row["kind"] == "negative" and row["outcome"] == "pass" for row in rows
+        )
+        reloadable = {
+            row["case"]
+            for row in rows
+            if row["kind"] == "reloadable" and row["outcome"] == "pass"
         }
-    return {
-        "per_module": per_module,
-        "fixtures_found": fixtures_found,
-        "expected_files": expected_files,
-        "fixture_errors": fixture_errors,
+        if (
+            not positive
+            or not negative
+            or not all(case in reloadable for case in RELOADABLE_CASES)
+        ):
+            missing.append(module)
+    return missing
+
+
+def resolve_cargo(cargo_override) -> str | None:
+    if cargo_override:
+        return cargo_override
+    env_cargo = os.environ.get("CARGO")
+    if env_cargo:
+        return env_cargo
+    found = shutil.which("cargo")
+    if found:
+        return found
+    candidate = Path.home() / ".cargo" / "bin" / "cargo"
+    if candidate.is_file():
+        return str(candidate)
+    return None
+
+
+def build_harness(root: Path, cargo_override) -> dict:
+    manifest = root / HARNESS_MANIFEST_REL
+    cargo = resolve_cargo(cargo_override)
+    if cargo is None:
+        return {"status": "cargo_missing", "cargo": None, "exit": None,
+                "detail": "cargo binary not found"}
+    env = dict(os.environ)
+    cargo_dir = str(Path(cargo).parent)
+    env["PATH"] = cargo_dir + os.pathsep + env.get("PATH", "")
+    try:
+        proc = subprocess.run(
+            [cargo, "build", "--manifest-path", str(manifest)],
+            cwd=str(root),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"status": "build_failed", "cargo": cargo, "exit": None,
+                "detail": "cannot run cargo: %s" % exc}
+    detail = (proc.stderr or proc.stdout or "").strip()[-400:]
+    if proc.returncode != 0:
+        return {"status": "build_failed", "cargo": cargo,
+                "exit": proc.returncode, "detail": detail}
+    return {"status": "built", "cargo": cargo, "exit": 0, "detail": detail}
+
+
+def prepare_harness(root: Path, options) -> tuple[Path, bool, dict]:
+    default_bin = root / HARNESS_BIN_REL
+    if options.harness:
+        path = Path(options.harness)
+        if not path.is_absolute():
+            path = root / path
+        present = path.is_file()
+        info = {
+            "binary": str(path),
+            "present": present,
+            "status": "override",
+            "exit": None,
+            "detail": "build skipped: binary supplied by --harness",
+        }
+        return path, present, info
+    build = build_harness(root, options.cargo)
+    present = default_bin.is_file()
+    info = {
+        "binary": HARNESS_BIN_REL,
+        "present": present,
+        "status": build["status"],
+        "exit": build["exit"],
+        "detail": build["detail"],
     }
+    return default_bin, build["status"] == "built" and present, info
+
+
+def report_detail(proc: subprocess.CompletedProcess) -> str:
+    lines = (proc.stdout or "").strip().splitlines()
+    for line in reversed(lines):
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            document = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(document, dict):
+            checks = document.get("checks")
+            if isinstance(checks, list):
+                failed = [
+                    "%s: %s" % (check.get("name", "?"), check.get("detail", ""))
+                    for check in checks
+                    if isinstance(check, dict) and not check.get("ok")
+                ]
+                if failed:
+                    return "; ".join(failed[:4])[:400]
+            if "ok" in document:
+                return "harness report ok=%s" % document.get("ok")
+    tail = ((proc.stderr or "") or (proc.stdout or "")).strip()
+    return tail[-400:] if tail else "no harness output"
+
+
+def module_source_rel(document: dict, module_id: str) -> str:
+    source = document.get("source")
+    if isinstance(source, dict):
+        for field in ("standalone_source", "module_source"):
+            value = source.get(field)
+            if isinstance(value, str) and value:
+                return value
+    parts = module_id.split(".")
+    if len(parts) == 3 and parts[0] == "std":
+        return "std/%s/%s.themis" % (parts[1], parts[2])
+    return "std/%s.themis" % module_id
+
+
+def build_module_object(
+    root: Path, rel_source: str, themis_build: Path
+) -> tuple[str | None, str | None]:
+    out_dir = Path(tempfile.mkdtemp(prefix="themis-stdlib-object-"))
+    out = out_dir / "module.o"
+    try:
+        proc = subprocess.run(
+            [
+                str(themis_build),
+                "--lib",
+                rel_source,
+                "-o",
+                str(out),
+                "--source-root",
+                str(root),
+            ],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return None, "cannot run themis-build: %s" % exc
+    if proc.returncode != 0:
+        tail = ((proc.stderr or "") or (proc.stdout or "")).strip()[-300:]
+        return None, "module object build failed (exit %d): %s" % (proc.returncode, tail)
+    if not out.is_file():
+        return None, "module object build produced no file"
+    return str(out), None
+
+
+def mode_for(kind: str, case) -> str:
+    if kind in ("positive", "negative"):
+        return "call"
+    if kind in ("capability", "refusal"):
+        return "check"
+    if case == "load_01":
+        return "load01"
+    if case in ("load_02", "load_03", "load_04"):
+        return "load"
+    return "load05"
+
+
+def execute_fixtures(
+    root: Path,
+    spec: dict,
+    diag_codes: set[str],
+    layout: dict,
+    spec_index_path: Path,
+    harness_bin: Path,
+    harness_ok: bool,
+    harness_info: dict,
+    options,
+) -> list[dict]:
+    results: list[dict] = []
+    default_themis_build = root / "compiler" / "target" / "release" / "themis-build"
+    themis_build = (
+        Path(options.themis_build) if options.themis_build else default_themis_build
+    )
+    object_cache: dict[str, tuple[str | None, str | None]] = {}
+    for case in layout["cases"]:
+        fixture_id = "%s/%s/%s" % (case["module_id"], case["kind"], case["case"])
+        row = {
+            "fixture_id": fixture_id,
+            "conformance_id": None,
+            "module_id": case["module_id"],
+            "kind": case["kind"],
+            "case": case["case"],
+            "outcome": "error",
+            "detail": "",
+            "mode": None,
+            "exit": None,
+        }
+        document, error = read_descriptor(case["dir"])
+        if error is not None:
+            row["detail"] = error
+            results.append(row)
+            continue
+        conformance_id = document.get("conformance_id")
+        if _is_nonempty_str(conformance_id):
+            row["conformance_id"] = conformance_id
+        errors = validate_descriptor(
+            document,
+            spec=spec,
+            diag_codes=diag_codes,
+            module_dir=case["module_id"],
+            kind_dir=case["kind"],
+            case_dir=case["case"],
+        )
+        if errors:
+            row["outcome"] = "fail"
+            row["detail"] = "descriptor invalid: " + "; ".join(errors[:4])
+            results.append(row)
+            continue
+        expected_path = case["dir"] / "expected.json"
+        mode = mode_for(case["kind"], document.get("case"))
+        row["mode"] = mode
+        if not harness_ok:
+            row["detail"] = "harness unavailable (%s)" % harness_info.get("status", "missing")
+            results.append(row)
+            continue
+        args = [mode, "--expected", str(expected_path), "--spec-index", str(spec_index_path)]
+        if mode == "call":
+            args += ["--repo-root", str(root)]
+            if options.themis_build:
+                args += ["--themis-build", str(themis_build)]
+        elif mode == "check":
+            args += ["--repo-root", str(root)]
+            for flag, value in (
+                ("--themis-check", options.themis_check),
+                ("--tir-verify", options.tir_verify),
+                ("--themis-build", options.themis_build),
+                ("--themis-lower", options.themis_lower),
+            ):
+                if value:
+                    args += [flag, str(value)]
+        elif mode in ("load01", "load"):
+            rel_source = module_source_rel(document, case["module_id"])
+            if rel_source not in object_cache:
+                object_cache[rel_source] = build_module_object(
+                    root, rel_source, themis_build
+                )
+            obj, build_error = object_cache[rel_source]
+            if build_error is not None:
+                row["outcome"] = "error"
+                row["detail"] = build_error
+                results.append(row)
+                continue
+            args += ["--module-object", obj]
+        else:
+            args += ["--repo-root", str(root)]
+            if options.tir_verify:
+                args += ["--tir-verify", str(options.tir_verify)]
+        try:
+            proc = subprocess.run(
+                [str(harness_bin)] + args,
+                cwd=str(root),
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            row["outcome"] = "error"
+            row["detail"] = "harness invocation failed: %s" % exc
+            results.append(row)
+            continue
+        row["exit"] = proc.returncode
+        if proc.returncode == 0:
+            row["outcome"] = "pass"
+            row["detail"] = "ok"
+        elif proc.returncode == 1:
+            row["outcome"] = "fail"
+            row["detail"] = report_detail(proc)
+        elif proc.returncode == 3:
+            row["outcome"] = "not_implemented"
+            row["detail"] = "harness mode not implemented: %s" % report_detail(proc)
+        else:
+            row["outcome"] = "error"
+            row["detail"] = "harness exit %d: %s" % (proc.returncode, report_detail(proc))
+        results.append(row)
+    return results
 
 
 def git_head(root: Path) -> str | None:
@@ -356,20 +1198,64 @@ def git_head(root: Path) -> str | None:
     return sha if proc.returncode == 0 and sha else None
 
 
-def build_results(root: Path) -> dict:
+def build_results(root: Path, options=None) -> dict:
+    if options is None:
+        options = parse_options([])
     spec = parse_spec(root)
+    diag_codes = parse_diag_registry(root)
+    spec["code_numbers"] = error_code_numbers(spec["codes"])
     abi = parse_abi(root)
     feature_map = parse_feature_map(root / "tests" / "stdlib" / "FEATURE-MAP.md")
     map_errors = feature_map_errors(spec, feature_map)
-    discovery = discover_fixtures(root, spec["modules"])
+    layout = discover_cases(root, spec)
 
-    missing_modules: list[str] = []
-    for module in spec["modules"]:
-        entry = discovery["per_module"][module]
-        cases = entry["reloadable_cases"]
-        reloadable_complete = all(case in cases for case in RELOADABLE_CASES)
-        if entry["positive"] < 1 or entry["negative"] < 1 or not reloadable_complete:
-            missing_modules.append(module)
+    per_module: dict[str, dict] = {module: {
+        "positive": 0,
+        "negative": 0,
+        "capability": 0,
+        "refusal": 0,
+        "reloadable": 0,
+        "reloadable_cases": [],
+    } for module in spec["modules"]}
+    for case in layout["cases"]:
+        entry = per_module[case["module_id"]]
+        entry[case["kind"]] += 1
+        if case["kind"] == "reloadable":
+            entry["reloadable_cases"].append(case["case"])
+
+    harness_bin, harness_built, harness_info = prepare_harness(root, options)
+    temp_root = Path(tempfile.mkdtemp(prefix="themis-stdlib-run-"))
+    try:
+        spec_index_path = temp_root / "spec-index.json"
+        spec_index_path.write_text(
+            json.dumps(build_spec_index(spec, abi), indent=2, ensure_ascii=True) + "\n",
+            encoding="utf-8",
+        )
+        fixture_results = execute_fixtures(
+            root,
+            spec,
+            diag_codes,
+            layout,
+            spec_index_path,
+            harness_bin,
+            harness_built,
+            harness_info,
+            options,
+        )
+    finally:
+        shutil.rmtree(temp_root, ignore_errors=True)
+
+    fixtures_total = len(fixture_results)
+    fixtures_passed = sum(1 for row in fixture_results if row["outcome"] == "pass")
+    fixtures_failed = sum(
+        1 for row in fixture_results if row["outcome"] in ("fail", "error")
+    )
+    fixtures_not_implemented = sum(
+        1 for row in fixture_results if row["outcome"] == "not_implemented"
+    )
+    fixtures_run = sum(1 for row in fixture_results if row["mode"] is not None)
+
+    missing_modules = module_coverage_missing(spec["modules"], fixture_results)
 
     missing_conformance: list[str] = []
     for conf_id in spec["conformance_ids"]:
@@ -385,7 +1271,12 @@ def build_results(root: Path) -> dict:
         not missing_modules
         and not missing_conformance
         and not map_errors
-        and not discovery["fixture_errors"]
+        and not layout["fixture_errors"]
+        and harness_built
+        and fixtures_total > 0
+        and fixtures_failed == 0
+        and fixtures_not_implemented == 0
+        and fixtures_passed == fixtures_total
     )
 
     return {
@@ -397,12 +1288,23 @@ def build_results(root: Path) -> dict:
         "error_codes": spec["codes"],
         "modules": spec["modules"],
         "conformance_ids": spec["conformance_ids"],
-        "fixtures_found": discovery["fixtures_found"],
-        "expected_files": discovery["expected_files"],
-        "per_module": discovery["per_module"],
+        "diagnostic_codes_count": len(diag_codes),
+        "fixtures_found": fixtures_total,
+        "fixtures_total": fixtures_total,
+        "fixtures_run": fixtures_run,
+        "fixtures_passed": fixtures_passed,
+        "fixtures_failed": fixtures_failed,
+        "fixtures_not_implemented": fixtures_not_implemented,
+        "expected_files": fixtures_total - sum(
+            1 for row in fixture_results if row["detail"] == "missing expected.json"
+        ),
+        "harness_built": harness_built,
+        "harness": harness_info,
+        "fixture_results": fixture_results,
+        "per_module": per_module,
         "missing_modules": missing_modules,
         "missing_conformance_ids": missing_conformance,
-        "fixture_errors": discovery["fixture_errors"],
+        "fixture_errors": layout["fixture_errors"],
         "feature_map": {
             "conformance_ids": len(feature_map["conformance"]),
             "modules": len(feature_map["modules"]),
@@ -454,7 +1356,26 @@ def write_results(root: Path, results: dict) -> None:
     lines.append("- Gate: %s (WP-22 to WP-25 standard-library fixtures)" % results["gate"])
     lines.append("- Status: `%s`" % results["status"])
     lines.append("- Spec version: %s" % results["spec_version"])
-    lines.append("- Fixtures found: %d" % results["fixtures_found"])
+    lines.append(
+        "- Harness: `%s`, built: %s (build status: %s)"
+        % (
+            results["harness"]["binary"],
+            "yes" if results["harness_built"] else "no",
+            results["harness"]["status"],
+        )
+    )
+    if results["harness"]["status"] in ("build_failed", "cargo_missing"):
+        detail = results["harness"]["detail"] or "(no detail)"
+        lines.append("- Harness build detail: %s" % detail.replace("\n", " "))
+    lines.append(
+        "- Fixtures: total %d, passed %d, failed %d, not implemented %d"
+        % (
+            results["fixtures_total"],
+            results["fixtures_passed"],
+            results["fixtures_failed"],
+            results["fixtures_not_implemented"],
+        )
+    )
     lines.append(
         "- Modules: %d, missing coverage: %d"
         % (len(results["modules"]), len(results["missing_modules"]))
@@ -494,6 +1415,28 @@ def write_results(root: Path, results: dict) -> None:
             )
         )
     lines.append("")
+    lines.append("### Fixture results")
+    lines.append("")
+    if results["fixture_results"]:
+        lines.append("| Fixture | Outcome | Mode | Exit | Detail |")
+        lines.append("|---|---|---|---:|---|")
+        for row in results["fixture_results"]:
+            detail = (row["detail"] or "").replace("|", "/").replace("\n", " ")
+            if len(detail) > 200:
+                detail = detail[:200] + "..."
+            lines.append(
+                "| `%s` | %s | %s | %s | %s |"
+                % (
+                    row["fixture_id"],
+                    row["outcome"],
+                    row["mode"] or "-",
+                    "-" if row["exit"] is None else row["exit"],
+                    detail,
+                )
+            )
+    else:
+        lines.append("- none (no fixture case directories found)")
+    lines.append("")
     lines.append("## Missing")
     lines.append("")
     lines.append("### Modules without full fixture coverage")
@@ -512,6 +1455,12 @@ def write_results(root: Path, results: dict) -> None:
     else:
         lines.append("- none")
     lines.append("")
+    if results["fixture_errors"]:
+        lines.append("### Fixture errors")
+        lines.append("")
+        for error in results["fixture_errors"]:
+            lines.append("- %s" % error)
+        lines.append("")
     if results["feature_map"]["errors"]:
         lines.append("### FEATURE-MAP errors")
         lines.append("")
@@ -544,7 +1493,25 @@ def print_summary(results: dict) -> None:
             "yes" if fm["modules_match_spec"] else "no",
         )
     )
-    print("fixtures found: %d" % results["fixtures_found"])
+    print(
+        "harness: binary=%s built=%s status=%s"
+        % (
+            results["harness"]["binary"],
+            "yes" if results["harness_built"] else "no",
+            results["harness"]["status"],
+        )
+    )
+    if results["harness"]["status"] in ("build_failed", "cargo_missing"):
+        print("HARNESS ERROR: %s" % (results["harness"]["detail"] or "")[-400:])
+    print(
+        "fixtures: total=%d passed=%d failed=%d not_implemented=%d"
+        % (
+            results["fixtures_total"],
+            results["fixtures_passed"],
+            results["fixtures_failed"],
+            results["fixtures_not_implemented"],
+        )
+    )
     print(
         "modules missing coverage: %d/%d"
         % (len(results["missing_modules"]), len(results["modules"]))
@@ -553,6 +1520,9 @@ def print_summary(results: dict) -> None:
         "conformance IDs missing fixture rows: %d/%d"
         % (len(results["missing_conformance_ids"]), len(results["conformance_ids"]))
     )
+    for row in results["fixture_results"]:
+        if row["outcome"] != "pass":
+            print("FIXTURE %s: %s" % (row["outcome"].upper(), row["fixture_id"]))
     for error in results["feature_map"]["errors"]:
         print("FEATURE-MAP ERROR: %s" % error)
     for error in results["fixture_errors"]:
@@ -560,10 +1530,179 @@ def print_summary(results: dict) -> None:
     print("status: %s" % results["status"])
 
 
+# ---------------------------------------------------------------------------
+# Self-test
+# ---------------------------------------------------------------------------
+
+
+def sample_descriptors(spec: dict, diag_codes: set[str]) -> dict:
+    module = "std.core.types" if "std.core.types" in spec["modules"] else spec["modules"][0]
+    conf_id = spec["conformance_ids"][0]
+    error_code = spec["codes"][0]
+    number = spec["code_numbers"][error_code]
+    diag_code = sorted(diag_codes)[0]
+
+    def fixture_id(kind: str, case: str) -> str:
+        return "%s/%s/%s" % (module, kind, case)
+
+    def driver_source() -> dict:
+        return {
+            "module_source": "std/core/types.themis",
+            "driver": "tests/stdlib/modules/%s/positive/case_pos/driver.themis"
+            % module,
+        }
+
+    def entry(result: int = 0) -> dict:
+        return {
+            "export_name": "fixture_check",
+            "exercises": ["probe_call"],
+            "arguments": [],
+            "expected_result": result,
+            "expected_exit_status": 0,
+        }
+
+    positive = {
+        "schema_version": "1.0",
+        "fixture_id": fixture_id("positive", "case_pos"),
+        "module_id": module,
+        "kind": "positive",
+        "conformance_id": conf_id,
+        "phase": "build",
+        "source": driver_source(),
+        "expected": {"entries": [entry(0)], "error_code": None},
+    }
+    negative = {
+        "schema_version": "1.0",
+        "fixture_id": fixture_id("negative", "case_neg"),
+        "module_id": module,
+        "kind": "negative",
+        "conformance_id": conf_id,
+        "phase": "build",
+        "source": driver_source(),
+        "expected": {"entries": [entry(number)], "error_code": error_code},
+    }
+    capability = {
+        "schema_version": "1.0",
+        "fixture_id": fixture_id("capability", "case_cap"),
+        "module_id": module,
+        "kind": "capability",
+        "conformance_id": conf_id,
+        "phase": "check",
+        "source": {"standalone_source": "std/core/types.themis"},
+        "expected": {
+            "tool": "themis-check",
+            "diagnostic_code": diag_code,
+            "exit_status_nonzero": True,
+        },
+    }
+    refusal = {
+        "schema_version": "1.0",
+        "fixture_id": fixture_id("refusal", "case_ref"),
+        "module_id": module,
+        "kind": "refusal",
+        "conformance_id": conf_id,
+        "phase": "check",
+        "source": {"standalone_source": "std/core/types.themis"},
+        "expected": {
+            "tool": "tir-verify",
+            "diagnostic_code": diag_code,
+            "exit_status_nonzero": True,
+            "forbidden_codes": [diag_code],
+        },
+    }
+
+    def reloadable(case: str, expected: dict, phase: str = "run") -> dict:
+        return {
+            "schema_version": "1.0",
+            "fixture_id": fixture_id("reloadable", case),
+            "module_id": module,
+            "kind": "reloadable",
+            "conformance_id": conf_id,
+            "phase": phase,
+            "case": case,
+            "expected": expected,
+        }
+
+    load_01 = reloadable(
+        "load_01",
+        {
+            "module_meta": {
+                "module_id": module,
+                "generation_id": "1",
+                "exports": [
+                    {
+                        "export_name": "probe_call",
+                        "native_symbol": "themis_probe",
+                        "visibility": "global",
+                    }
+                ],
+            }
+        },
+    )
+    load_02 = reloadable(
+        "load_02",
+        {
+            "generations": {"g1": 1, "g2": 2},
+            "export_name": "probe_call",
+            "live_frame_result": 10,
+            "dispatch_result": 20,
+        },
+    )
+    load_03 = reloadable(
+        "load_03",
+        {
+            "error_code": "RT-03",
+            "state": {
+                "current_generation": 2,
+                "old_generation": 1,
+                "live_frame_result": 10,
+                "call_result": 20,
+            },
+            "reachable_handle_kinds": ["Frame"],
+        },
+    )
+    load_04 = reloadable(
+        "load_04",
+        {
+            "error_code_while_reachable": "RT-04",
+            "handle_kinds": list(HANDLE_KINDS),
+            "unload_after_release": True,
+            "old_generation_after_unload": None,
+        },
+    )
+    load_05 = reloadable(
+        "load_05",
+        {
+            "tool": "tir-verify",
+            "documents": ["gen1.tir.json", "gen2.tir.json"],
+            "change_class": "layout",
+            "diagnostic_code": diag_code,
+            "control": {
+                "documents": ["ctrl1.tir.json", "ctrl2.tir.json"],
+                "verdict": "allowed",
+            },
+        },
+        phase="verify",
+    )
+    return {
+        "positive": positive,
+        "negative": negative,
+        "capability": capability,
+        "refusal": refusal,
+        "load_01": load_01,
+        "load_02": load_02,
+        "load_03": load_03,
+        "load_04": load_04,
+        "load_05": load_05,
+    }
+
+
 def run_self_test(root: Path) -> int:
     spec = parse_spec(root)
     abi = parse_abi(root)
     feature_map = parse_feature_map(root / "tests" / "stdlib" / "FEATURE-MAP.md")
+    diag_codes = parse_diag_registry(root)
+    spec["code_numbers"] = error_code_numbers(spec["codes"])
 
     checks: list[tuple[str, bool, str]] = []
 
@@ -625,6 +1764,14 @@ def run_self_test(root: Path) -> int:
         "error codes and conformance IDs do not overlap",
         not (set(codes) & set(conf_ids)),
         "",
+    )
+    numbers = spec["code_numbers"]
+    record(
+        "error code numbers encode area index * 100 + ordinal uniquely",
+        len(numbers) == len(codes)
+        and len(set(numbers.values())) == len(codes)
+        and all(value % 100 == int(code.rsplit("-", 1)[1]) for code, value in numbers.items()),
+        "codes=%d" % len(codes),
     )
 
     # Anchored table-row parsing excludes prose tokens and error-code rows.
@@ -710,10 +1857,284 @@ def run_self_test(root: Path) -> int:
         "",
     )
 
+    # Descriptor validation accept/reject cases.
+    samples = sample_descriptors(spec, diag_codes)
+    module = samples["positive"]["module_id"]
+
+    def validate(kind_dir: str, case_dir: str, document, module_dir: str = module):
+        return validate_descriptor(
+            document,
+            spec=spec,
+            diag_codes=diag_codes,
+            module_dir=module_dir,
+            kind_dir=kind_dir,
+            case_dir=case_dir,
+        )
+
+    for name in ("positive", "negative", "capability", "refusal"):
+        errors = validate(name, "case_%s" % name[:3], samples[name])
+        record("descriptor accepts %s sample" % name, not errors, "; ".join(errors[:2]))
+    for case in RELOADABLE_CASES:
+        errors = validate("reloadable", case, samples[case])
+        record("descriptor accepts reloadable %s sample" % case, not errors, "; ".join(errors[:2]))
+
+    def mutate(name: str, fn):
+        document = json.loads(json.dumps(samples[name]))
+        fn(document)
+        return document
+
+    reject_cases = [
+        (
+            "reject missing required field",
+            mutate("positive", lambda d: d.pop("phase")),
+            "positive",
+            "case_pos",
+            "missing required field",
+        ),
+        (
+            "reject unknown top-level field",
+            mutate("positive", lambda d: d.__setitem__("surprise", 1)),
+            "positive",
+            "case_pos",
+            "unknown field",
+        ),
+        (
+            "reject unknown nested entry field",
+            mutate("positive", lambda d: d["expected"]["entries"][0].__setitem__("bogus", 1)),
+            "positive",
+            "case_pos",
+            "unknown field",
+        ),
+        (
+            "reject unknown conformance ID",
+            mutate("positive", lambda d: d.__setitem__("conformance_id", "STD-ZZZ-99")),
+            "positive",
+            "case_pos",
+            "conformance_id",
+        ),
+        (
+            "reject unknown module ID",
+            mutate("positive", lambda d: d.__setitem__("module_id", "std.zzz.zzz")),
+            "positive",
+            "case_pos",
+            "module_id",
+        ),
+        (
+            "reject unknown kind",
+            mutate("positive", lambda d: d.__setitem__("kind", "bogus")),
+            "positive",
+            "case_pos",
+            "kind",
+        ),
+        (
+            "reject case not matching case directory",
+            mutate("load_01", lambda d: d.__setitem__("case", "load_02")),
+            "reloadable",
+            "load_01",
+            "case",
+        ),
+        (
+            "reject negative error code outside parsed spec",
+            mutate(
+                "negative",
+                lambda d: (
+                    d["expected"].__setitem__("error_code", "STD-E-ZZZ-99"),
+                    d["expected"]["entries"][0].__setitem__("expected_result", 9999),
+                ),
+            ),
+            "negative",
+            "case_neg",
+            "error_code",
+        ),
+        (
+            "reject negative expected_result mismatching code number",
+            mutate(
+                "negative",
+                lambda d: d["expected"]["entries"][0].__setitem__(
+                    "expected_result",
+                    d["expected"]["entries"][0]["expected_result"] + 1,
+                ),
+            ),
+            "negative",
+            "case_neg",
+            "expected_result",
+        ),
+        (
+            "reject positive with non-null error_code",
+            mutate(
+                "positive",
+                lambda d: d["expected"].__setitem__("error_code", codes[0]),
+            ),
+            "positive",
+            "case_pos",
+            "error_code",
+        ),
+        (
+            "reject capability diagnostic code outside registry",
+            mutate(
+                "capability",
+                lambda d: d["expected"].__setitem__("diagnostic_code", "ZZZ-NOT-A-CODE"),
+            ),
+            "capability",
+            "case_cap",
+            "diagnostic_code",
+        ),
+        (
+            "reject capability exit_status_nonzero false",
+            mutate(
+                "capability",
+                lambda d: d["expected"].__setitem__("exit_status_nonzero", False),
+            ),
+            "capability",
+            "case_cap",
+            "exit_status_nonzero",
+        ),
+        (
+            "reject source mixing module_source and standalone_source",
+            mutate(
+                "positive",
+                lambda d: d["source"].__setitem__(
+                    "standalone_source", "std/core/types.themis"
+                ),
+            ),
+            "positive",
+            "case_pos",
+            "source",
+        ),
+        (
+            "reject positive entries arguments not empty",
+            mutate(
+                "positive",
+                lambda d: d["expected"]["entries"][0].__setitem__("arguments", [1]),
+            ),
+            "positive",
+            "case_pos",
+            "arguments",
+        ),
+        (
+            "reject positive trap with non-trap exit status",
+            mutate(
+                "positive",
+                lambda d: d["expected"].__setitem__(
+                    "trap", {"signal": "SIGTRAP", "record": "triggered"}
+                ),
+            ),
+            "positive",
+            "case_pos",
+            "expected_exit_status",
+        ),
+        (
+            "reject load_04 handle_kinds incomplete",
+            mutate(
+                "load_04",
+                lambda d: d["expected"].__setitem__("handle_kinds", list(HANDLE_KINDS[:5])),
+            ),
+            "reloadable",
+            "load_04",
+            "handle_kinds",
+        ),
+        (
+            "reject load_05 missing control",
+            mutate("load_05", lambda d: d["expected"].pop("control")),
+            "reloadable",
+            "load_05",
+            "control",
+        ),
+        (
+            "reject load_05 bad change_class",
+            mutate(
+                "load_05",
+                lambda d: d["expected"].__setitem__("change_class", "body"),
+            ),
+            "reloadable",
+            "load_05",
+            "change_class",
+        ),
+        (
+            "reject fixture_id mismatching directory path",
+            mutate(
+                "positive",
+                lambda d: d.__setitem__("fixture_id", "%s/positive/other" % module),
+            ),
+            "positive",
+            "case_pos",
+            "fixture_id",
+        ),
+    ]
+    for name, document, kind_dir, case_dir, needle in reject_cases:
+        errors = validate(kind_dir, case_dir, document)
+        joined = "; ".join(errors)
+        record(name, bool(errors) and needle in joined, joined[:160])
+
+    # Discovery records a missing descriptor as an error row, never a pass.
+    tmp_root = Path(tempfile.mkdtemp(prefix="themis-stdlib-selftest-"))
+    try:
+        missing_dir = tmp_root / "empty_case"
+        missing_dir.mkdir()
+        document, error = read_descriptor(missing_dir)
+        record(
+            "missing expected.json is reported as an error",
+            document is None and error == "missing expected.json",
+            str(error),
+        )
+        bad_json = tmp_root / "bad_json"
+        bad_json.mkdir()
+        (bad_json / "expected.json").write_text("{not json\n", encoding="utf-8")
+        document, error = read_descriptor(bad_json)
+        record(
+            "invalid expected.json is reported as an error",
+            document is None and "not valid JSON" in (error or ""),
+            str(error),
+        )
+        non_object = tmp_root / "non_object"
+        non_object.mkdir()
+        (non_object / "expected.json").write_text("[1, 2]\n", encoding="utf-8")
+        document, error = read_descriptor(non_object)
+        record(
+            "non-object expected.json is reported as an error",
+            document is None and "not a JSON object" in (error or ""),
+            str(error),
+        )
+    finally:
+        shutil.rmtree(tmp_root, ignore_errors=True)
+
+    # Gate coverage logic: empty results leave every module missing; one set of
+    # pass rows covers a single module.
+    one_module = [modules[0]]
+    empty_missing = module_coverage_missing(one_module, [])
+    rows = []
+    for kind, case in (
+        ("positive", "case_pos"),
+        ("negative", "case_neg"),
+    ):
+        rows.append({"module_id": modules[0], "kind": kind, "case": case, "outcome": "pass"})
+    for case in RELOADABLE_CASES:
+        rows.append(
+            {"module_id": modules[0], "kind": "reloadable", "case": case, "outcome": "pass"}
+        )
+    covered_missing = module_coverage_missing(one_module, rows)
+    failed_rows = [dict(row, outcome="fail") for row in rows]
+    failed_missing = module_coverage_missing(one_module, failed_rows)
+    record(
+        "coverage gate marks modules missing without passing fixtures",
+        empty_missing == one_module,
+        "",
+    )
+    record(
+        "coverage gate accepts a module with positive, negative and load_01..05 pass",
+        covered_missing == [],
+        "",
+    )
+    record(
+        "coverage gate rejects a module whose fixtures fail",
+        failed_missing == one_module,
+        "",
+    )
+
     print("stdlib suite self-test")
     print(
-        "modules=%d codes=%d conformance_ids=%d abi_symbols=%d"
-        % (len(modules), len(codes), len(conf_ids), len(symbols))
+        "modules=%d codes=%d conformance_ids=%d abi_symbols=%d diagnostic_codes=%d"
+        % (len(modules), len(codes), len(conf_ids), len(symbols), len(diag_codes))
     )
     print(
         "FEATURE-MAP: conformance_ids=%d modules=%d"
@@ -739,27 +2160,56 @@ def run_self_test(root: Path) -> int:
     return 0 if passed == len(checks) else 1
 
 
-def main() -> int:
+def parse_options(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="tests/stdlib fixture coverage runner (GATE-13)"
     )
     parser.add_argument(
         "--self-test",
         action="store_true",
-        help="check spec parsing invariants and FEATURE-MAP consistency, exit 0/1",
+        help="check spec parsing invariants, FEATURE-MAP consistency and descriptors, exit 0/1",
     )
     parser.add_argument(
         "--json",
         action="store_true",
         help="print the RESULTS.json document to stdout instead of writing report files",
     )
-    args = parser.parse_args()
+    parser.add_argument(
+        "--harness",
+        help="harness binary path override; skips cargo build when given",
+    )
+    parser.add_argument(
+        "--cargo",
+        help="cargo binary path override used for the harness build",
+    )
+    parser.add_argument(
+        "--themis-build",
+        help="themis-build binary override passed to harness modes and module object builds",
+    )
+    parser.add_argument(
+        "--themis-check",
+        help="themis-check binary override passed to harness check mode",
+    )
+    parser.add_argument(
+        "--tir-verify",
+        help="tir-verify binary override passed to harness check and load05 modes",
+    )
+    parser.add_argument(
+        "--themis-lower",
+        help="themis-lower binary override passed to harness check mode",
+    )
+    return parser.parse_args(argv)
+
+
+def main() -> int:
+    args = parse_options(sys.argv[1:])
 
     root = repo_root()
     if args.self_test:
         return run_self_test(root)
 
-    results = build_results(root)
+    results = build_results(root, args)
+    stream = sys.stderr if args.json else sys.stdout
     if args.json:
         print(json.dumps(results, indent=2, ensure_ascii=True))
     else:
@@ -767,9 +2217,9 @@ def main() -> int:
         print_summary(results)
         print("wrote tests/stdlib/RESULTS.json and tests/stdlib/RESULTS.md")
     if results["status"] == "complete":
-        print("PASS: GATE-13 fixture coverage complete")
+        print("PASS: GATE-13 fixture coverage complete", file=stream)
         return 0
-    print("FAIL: GATE-13 fixture coverage incomplete (exit 1)")
+    print("FAIL: GATE-13 fixture coverage incomplete (exit 1)", file=stream)
     return 1
 
 

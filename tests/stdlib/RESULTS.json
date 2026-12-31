@@ -187,8 +187,23 @@
     "STD-AGT-05",
     "STD-AGT-06"
   ],
+  "diagnostic_codes_count": 121,
   "fixtures_found": 0,
+  "fixtures_total": 0,
+  "fixtures_run": 0,
+  "fixtures_passed": 0,
+  "fixtures_failed": 0,
+  "fixtures_not_implemented": 0,
   "expected_files": 0,
+  "harness_built": true,
+  "harness": {
+    "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
+    "present": true,
+    "status": "built",
+    "exit": 0,
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s"
+  },
+  "fixture_results": [],
   "per_module": {
     "std.core.types": {
       "positive": 0,
@@ -500,6 +515,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "108dea86a0e9c34d83c0ff01f6306dc6846375b7",
+  "commit": "418c1248a4be785b0d19fe13811a6258e2988195",
   "date": "2026-12-31"
 }

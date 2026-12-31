@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `108dea86a0e9c34d83c0ff01f6306dc6846375b7`.
+- Repository HEAD at the recorded run: `418c1248a4be785b0d19fe13811a6258e2988195`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.4 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 16 host runtime symbols (parsed at run time).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
@@ -19,7 +19,8 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Gate: GATE-13 (WP-22 to WP-25 standard-library fixtures)
 - Status: `incomplete`
 - Spec version: 0.0.4
-- Fixtures found: 0
+- Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
+- Fixtures: total 0, passed 0, failed 0, not implemented 0
 - Modules: 27, missing coverage: 27
 - Error codes parsed: 80
 - Conformance IDs: 53, missing fixture rows: 53
@@ -57,6 +58,10 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.http.server` | 0 | 0 | 0 | 0 | 0 |
 | `std.agent.tool` | 0 | 0 | 0 | 0 | 0 |
 | `std.agent.policy` | 0 | 0 | 0 | 0 | 0 |
+
+### Fixture results
+
+- none (no fixture case directories found)
 
 ## Missing
 
