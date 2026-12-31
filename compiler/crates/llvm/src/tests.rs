@@ -611,7 +611,7 @@ fn test_return_i64_golden() {
     assert!(lowered.ir.starts_with(&header));
     assert!(lowered
         .ir
-        .contains("define i64 @themis_m_f(i64 %v0) {\nb0:\n  ret i64 %v0\n}\n"));
+        .contains("define i64 @themis_m_f(i64 %v0) #0 {\nb0:\n  ret i64 %v0\n}\n"));
     assert!(lowered.ir.ends_with('\n'));
     assert!(!lowered.ir.ends_with("\n\n"));
     assert!(!lowered.ir.contains("declare void @themis_rt_panic"));
@@ -808,10 +808,10 @@ fn test_call_between_functions_golden() {
     let lowered = lower_document(&doc).unwrap();
     assert!(lowered
         .ir
-        .contains("define i64 @themis_m_callee(i64 %v0) {"));
+        .contains("define i64 @themis_m_callee(i64 %v0) #0 {"));
     assert!(lowered
         .ir
-        .contains("define i64 @themis_m_caller(i64 %v0) {"));
+        .contains("define i64 @themis_m_caller(i64 %v0) #0 {"));
     assert!(lowered
         .ir
         .contains("  %v1 = call i64 @themis_m_callee(i64 %v0)\n"));
@@ -1478,7 +1478,7 @@ fn test_text_const_and_eq_helper_golden() {
         .contains("  %v2 = call i8 @themis_text_eq(ptr %t5, i64 %t7, ptr %t9, i64 %t11)\n"));
     assert!(lowered
         .ir
-        .contains("define internal i8 @themis_text_eq(ptr %a.ptr, i64 %a.len, ptr %b.ptr, i64 %b.len) {\nentry:\n"));
+        .contains("define internal i8 @themis_text_eq(ptr %a.ptr, i64 %a.len, ptr %b.ptr, i64 %b.len) #0 {\nentry:\n"));
     assert_eq!(
         lowered
             .ir
@@ -1728,7 +1728,7 @@ fn test_themis_main_valid_and_bad_signature() {
     let lowered = lower_document(&doc).unwrap();
     assert!(lowered
         .ir
-        .contains("define i64 @themis_main() {\nb0:\n  ret i64 0\n}\n"));
+        .contains("define i64 @themis_main() #0 {\nb0:\n  ret i64 0\n}\n"));
     assert!(!lowered.ir.contains("internal"));
 
     let bad = DocBuilder::new("m")
@@ -1799,7 +1799,7 @@ fn test_export_symbols_const_and_dispatch_golden() {
     let lowered = lower_document(&doc).unwrap();
     assert!(lowered
         .ir
-        .contains("define i64 @themis_m.x_target(i64 %v0) {"));
+        .contains("define i64 @themis_m.x_target(i64 %v0) #0 {"));
     assert!(lowered.ir.contains("@themis_m.x_k = constant i64 7\n"));
     assert!(lowered
         .ir
@@ -2750,7 +2750,7 @@ fn test_private_symbol_local_binding_and_quoted_identifiers() {
     let lowered = lower_document(&doc).unwrap();
     assert!(lowered
         .ir
-        .contains("define internal i64 @\"themis_fn_m_mod/priv#0\"(i64 %v0) {"));
+        .contains("define internal i64 @\"themis_fn_m_mod/priv#0\"(i64 %v0) #0 {"));
     assert!(lowered
         .ir
         .contains("@\"themis_const_c/1#x\" = private unnamed_addr constant i64 5\n"));

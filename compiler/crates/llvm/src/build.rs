@@ -44,6 +44,7 @@ pub const IR_COMPILE_FLAGS: &[&str] = &[
     "-gdwarf-5",
     "-O0",
     "-fno-color-diagnostics",
+    "-fno-omit-frame-pointer",
 ];
 pub const LINK_FLAGS: &[&str] = &["-target", TARGET_TRIPLE, "-fno-color-diagnostics"];
 

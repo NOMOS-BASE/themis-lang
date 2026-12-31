@@ -9,7 +9,7 @@ use crate::{
     DATA_LAYOUT, PASS_VERSION, TARGET_TRIPLE, TIR_SCHEMA_VERSION,
 };
 
-const TEXT_EQ_HELPER: &str = "define internal i8 @themis_text_eq(ptr %a.ptr, i64 %a.len, ptr %b.ptr, i64 %b.len) {\nentry:\n  %len.eq = icmp eq i64 %a.len, %b.len\n  br i1 %len.eq, label %cmp, label %ne\ncmp:\n  %i = phi i64 [ 0, %entry ], [ %i.next, %cont ]\n  %done = icmp eq i64 %i, %a.len\n  br i1 %done, label %eq, label %loop\nloop:\n  %ap = getelementptr i8, ptr %a.ptr, i64 %i\n  %bp = getelementptr i8, ptr %b.ptr, i64 %i\n  %ab = load i8, ptr %ap, align 1\n  %bb = load i8, ptr %bp, align 1\n  %same = icmp eq i8 %ab, %bb\n  br i1 %same, label %cont, label %ne\ncont:\n  %i.next = add i64 %i, 1\n  br label %cmp\neq:\n  ret i8 1\nne:\n  ret i8 0\n}\n";
+const TEXT_EQ_HELPER: &str = "define internal i8 @themis_text_eq(ptr %a.ptr, i64 %a.len, ptr %b.ptr, i64 %b.len) #0 {\nentry:\n  %len.eq = icmp eq i64 %a.len, %b.len\n  br i1 %len.eq, label %cmp, label %ne\ncmp:\n  %i = phi i64 [ 0, %entry ], [ %i.next, %cont ]\n  %done = icmp eq i64 %i, %a.len\n  br i1 %done, label %eq, label %loop\nloop:\n  %ap = getelementptr i8, ptr %a.ptr, i64 %i\n  %bp = getelementptr i8, ptr %b.ptr, i64 %i\n  %ab = load i8, ptr %ap, align 1\n  %bb = load i8, ptr %bp, align 1\n  %same = icmp eq i8 %ab, %bb\n  br i1 %same, label %cont, label %ne\ncont:\n  %i.next = add i64 %i, 1\n  br label %cmp\neq:\n  ret i8 1\nne:\n  ret i8 0\n}\n";
 
 fn fail(code: &str, message: impl Into<String>) -> LowerError {
     LowerError::new(code, message)
@@ -785,7 +785,7 @@ impl<'a> Emitter<'a> {
             .and_then(|debug| debug.subprogram(&fn_id));
         if let Some(sub_id) = subprogram {
             out.push_str(&format!(
-                "define {}{} {}({}) !dbg !{} {{\n",
+                "define {}{} {}({}) #0 !dbg !{} {{\n",
                 linkage,
                 ret_type,
                 llvm_symbol_ref(&symbol),
@@ -794,7 +794,7 @@ impl<'a> Emitter<'a> {
             ));
         } else {
             out.push_str(&format!(
-                "define {}{} {}({}) {{\n",
+                "define {}{} {}({}) #0 {{\n",
                 linkage,
                 ret_type,
                 llvm_symbol_ref(&symbol),
@@ -2864,6 +2864,7 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
     if emitter.text_eq_used {
         lines.push_str(TEXT_EQ_HELPER);
     }
+    lines.push_str("attributes #0 = { \"frame-pointer\"=\"non-leaf\" }\n");
     lines.push_str("!themis.module_meta = !{!0}\n");
     lines.push_str("!themis.span_table = !{!1}\n");
     lines.push_str("!themis.transform = !{!2}\n");
