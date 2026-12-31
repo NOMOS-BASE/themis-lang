@@ -1,0 +1,2195 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::os::unix::process::ExitStatusExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use themis_tir::Value;
+
+use crate::build::{
+    build, load_source_document, verify_clang_version, verify_opt_level, BuildRequest,
+    CLANG_PIN_TEXT,
+};
+use crate::sourcemap::{decode_mappings, verify_trace};
+
+fn s(text: &str) -> Value {
+    Value::String(text.to_string())
+}
+fn i(n: i64) -> Value {
+    Value::Int(n)
+}
+fn b(flag: bool) -> Value {
+    Value::Bool(flag)
+}
+fn arr(items: Vec<Value>) -> Value {
+    Value::Array(items)
+}
+fn obj(entries: Vec<(&str, Value)>) -> Value {
+    let mut map = BTreeMap::new();
+    for (key, value) in entries {
+        map.insert(key.to_string(), value);
+    }
+    Value::Object(map)
+}
+fn t_i64() -> Value {
+    obj(vec![("kind", s("i64"))])
+}
+fn t_bool() -> Value {
+    obj(vec![("kind", s("bool"))])
+}
+fn t_unit() -> Value {
+    obj(vec![("kind", s("unit"))])
+}
+
+fn inst(kind: &str, id: &str, ty: Value, extra: Vec<(&str, Value)>) -> Value {
+    let mut entries = vec![("kind", s(kind)), ("id", s(id)), ("type", ty)];
+    entries.extend(extra);
+    obj(entries)
+}
+fn const_i64(id: &str, n: i64) -> Value {
+    inst("const", id, t_i64(), vec![("value", i(n))])
+}
+fn binop(id: &str, op: &str, ty: Value, left: &str, right: &str) -> Value {
+    inst(
+        "binop",
+        id,
+        ty,
+        vec![("op", s(op)), ("operands", arr(vec![s(left), s(right)]))],
+    )
+}
+fn call(id: &str, callee: &str, ty: Value, args: Vec<&str>) -> Value {
+    inst(
+        "call",
+        id,
+        ty,
+        vec![
+            ("callee", s(callee)),
+            ("arguments", arr(args.into_iter().map(s).collect())),
+        ],
+    )
+}
+fn block(
+    id: &str,
+    params: Vec<(&str, Value)>,
+    instructions: Vec<Value>,
+    terminator: Value,
+) -> Value {
+    let params = params
+        .into_iter()
+        .map(|(pid, ty)| obj(vec![("id", s(pid)), ("type", ty)]))
+        .collect();
+    obj(vec![
+        ("id", s(id)),
+        ("params", arr(params)),
+        ("instructions", arr(instructions)),
+        ("terminator", terminator),
+    ])
+}
+fn edge(target: &str, args: Vec<&str>) -> Value {
+    obj(vec![
+        ("target", s(target)),
+        ("args", arr(args.into_iter().map(s).collect())),
+    ])
+}
+fn ret(value: &str) -> Value {
+    obj(vec![("kind", s("return")), ("value", s(value))])
+}
+fn cond_br(cond: &str, then_block: &str, else_block: &str) -> Value {
+    obj(vec![
+        ("kind", s("cond_br")),
+        ("cond", s(cond)),
+        ("then", edge(then_block, vec![])),
+        ("else", edge(else_block, vec![])),
+    ])
+}
+fn unreachable() -> Value {
+    obj(vec![("kind", s("unreachable"))])
+}
+fn standard_region(blocks: Vec<Value>) -> Value {
+    obj(vec![
+        ("id", s("r0")),
+        ("kind", s("function_body")),
+        ("blocks", arr(blocks)),
+        (
+            "coverage",
+            obj(vec![
+                ("effects", s("incomplete")),
+                ("capabilities", s("incomplete")),
+            ]),
+        ),
+    ])
+}
+fn make_function(
+    id: &str,
+    symbol_id: &str,
+    display_name: &str,
+    visibility: &str,
+    params: Vec<Value>,
+    result: Value,
+    blocks: Vec<Value>,
+    extra: Vec<(&str, Value)>,
+) -> Value {
+    let arguments = params
+        .iter()
+        .enumerate()
+        .map(|(index, ty)| {
+            obj(vec![
+                ("id", s(&format!("v{}", index))),
+                ("name", s(&format!("a{}", index))),
+                ("type", ty.clone()),
+            ])
+        })
+        .collect();
+    let entry_block = blocks[0]
+        .get("id")
+        .and_then(Value::as_str)
+        .unwrap_or("b0")
+        .to_string();
+    let mut entries = vec![
+        ("id", s(id)),
+        ("symbol_id", s(symbol_id)),
+        ("display_name", s(display_name)),
+        ("visibility", s(visibility)),
+        (
+            "signature",
+            obj(vec![("params", arr(params)), ("result", result)]),
+        ),
+        ("arguments", arr(arguments)),
+        ("entry_block", s(&entry_block)),
+        ("regions", arr(vec![standard_region(blocks)])),
+        (
+            "coverage",
+            obj(vec![
+                ("effects", s("absent")),
+                ("capabilities", s("absent")),
+                ("regions", s("absent")),
+                ("obligations", s("absent")),
+            ]),
+        ),
+        ("effects", arr(vec![])),
+        ("generic_params", arr(vec![])),
+        ("lifetime_params", arr(vec![])),
+    ];
+    entries.extend(extra);
+    obj(entries)
+}
+fn export_fn(export_name: &str, symbol_id: &str, params: Vec<Value>, result: Value) -> Value {
+    obj(vec![
+        ("version", i(1)),
+        ("kind", s("fn")),
+        ("symbol_id", s(symbol_id)),
+        ("export_name", s(export_name)),
+        (
+            "signature",
+            obj(vec![("params", arr(params)), ("result", result)]),
+        ),
+    ])
+}
+
+struct DocBuilder {
+    module_id: String,
+    source_revision: String,
+    functions: Vec<Value>,
+    fn_decls: Vec<Value>,
+    exports: Vec<Value>,
+    runtime_checks: Vec<Value>,
+    termination: Option<String>,
+}
+
+impl DocBuilder {
+    fn new(module_id: &str) -> Self {
+        DocBuilder {
+            module_id: module_id.to_string(),
+            source_revision: "sha256:test-revision".to_string(),
+            functions: Vec::new(),
+            fn_decls: Vec::new(),
+            exports: Vec::new(),
+            runtime_checks: Vec::new(),
+            termination: None,
+        }
+    }
+    fn revision(mut self, value: &str) -> Self {
+        self.source_revision = value.to_string();
+        self
+    }
+    fn export(mut self, export: Value) -> Self {
+        self.exports.push(export);
+        self
+    }
+    fn check(mut self, check: Value) -> Self {
+        self.runtime_checks.push(check);
+        self
+    }
+    fn termination(mut self, value: &str) -> Self {
+        self.termination = Some(value.to_string());
+        self
+    }
+    fn add_fn(
+        mut self,
+        id: &str,
+        symbol_id: &str,
+        display_name: &str,
+        visibility: &str,
+        params: Vec<Value>,
+        result: Value,
+        blocks: Vec<Value>,
+        extra: Vec<(&str, Value)>,
+    ) -> Self {
+        self.functions.push(make_function(
+            id,
+            symbol_id,
+            display_name,
+            visibility,
+            params,
+            result,
+            blocks,
+            extra,
+        ));
+        self.fn_decls.push(obj(vec![
+            ("kind", s("fn")),
+            ("symbol_id", s(symbol_id)),
+            ("name", s(display_name)),
+            ("function_id", s(id)),
+        ]));
+        self
+    }
+    fn build(self) -> Value {
+        let mut declarations = self.fn_decls;
+        declarations.extend(Vec::new());
+        let metadata = obj(vec![
+            (
+                "compile_time_budgets",
+                obj(vec![
+                    (
+                        "recursion_depth",
+                        obj(vec![("limit", i(128)), ("source", s("default"))]),
+                    ),
+                    (
+                        "type_length",
+                        obj(vec![("limit", i(1048576)), ("source", s("default"))]),
+                    ),
+                    (
+                        "const_eval_fuel",
+                        obj(vec![("limit", i(1000000)), ("source", s("default"))]),
+                    ),
+                ]),
+            ),
+            (
+                "monomorphization_caps",
+                obj(vec![
+                    (
+                        "instantiation_depth",
+                        obj(vec![("limit", i(128)), ("source", s("default"))]),
+                    ),
+                    (
+                        "specializations_per_item",
+                        obj(vec![("limit", i(1024)), ("source", s("default"))]),
+                    ),
+                    (
+                        "code_size_bytes",
+                        obj(vec![("limit", i(67108864)), ("source", s("default"))]),
+                    ),
+                    (
+                        "build_time_seconds",
+                        obj(vec![("limit", i(300)), ("source", s("default"))]),
+                    ),
+                ]),
+            ),
+            ("specializations", arr(vec![])),
+        ]);
+        let mut module_entries = vec![
+            ("module_id", s(&self.module_id)),
+            ("generation_id", s("1")),
+            ("module_name", s("m")),
+            ("aliasing", s("tree_borrows")),
+            (
+                "export_table",
+                obj(vec![
+                    ("schema_version", s("0.0.7")),
+                    ("exports", arr(self.exports)),
+                ]),
+            ),
+            ("declarations", arr(declarations)),
+            ("metadata", metadata),
+            ("functions", arr(self.functions)),
+        ];
+        if let Some(termination) = self.termination {
+            module_entries.push(("termination", s(&termination)));
+        }
+        if !self.runtime_checks.is_empty() {
+            module_entries.push(("runtime_checks", arr(self.runtime_checks)));
+        }
+        let document = obj(vec![
+            ("tir_schema_version", s("0.0.7")),
+            ("canonical_form_version", s("0.0.7")),
+            ("source_revision", s(&self.source_revision)),
+            ("module", obj(module_entries)),
+        ]);
+        let errors = themis_tir::validate_document(&document);
+        assert!(
+            errors.is_empty(),
+            "test fixture must be valid TIR: {:?}",
+            errors
+                .iter()
+                .map(|e| (e.path.clone(), e.message.clone()))
+                .collect::<Vec<_>>()
+        );
+        document
+    }
+}
+
+static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+struct TmpDir {
+    path: PathBuf,
+}
+
+impl TmpDir {
+    fn new(label: &str) -> TmpDir {
+        let n = TMP_COUNTER.fetch_add(1, Ordering::SeqCst);
+        let path = std::env::temp_dir().join(format!(
+            "themis-build-test-{}-{}-{}",
+            label,
+            std::process::id(),
+            n
+        ));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).expect("create temp dir");
+        TmpDir { path }
+    }
+    fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for TmpDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
+
+fn entry_ret_doc(module_id: &str, value: i64) -> Value {
+    DocBuilder::new(module_id)
+        .export(export_fn(
+            "themis_main",
+            &format!("{}/fn#0", module_id),
+            vec![],
+            t_i64(),
+        ))
+        .add_fn(
+            "f0",
+            &format!("{}/fn#0", module_id),
+            "themis_main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block("b0", vec![], vec![const_i64("v0", value)], ret("v0"))],
+            vec![],
+        )
+        .build()
+}
+
+fn build_doc(
+    document: &Value,
+    output: &Path,
+    span_table: Option<Value>,
+) -> crate::build::BuildArtifacts {
+    build(BuildRequest {
+        document: document.clone(),
+        span_table,
+        output: output.to_path_buf(),
+        driver_version: crate::PASS_VERSION.to_string(),
+    })
+    .expect("build succeeds")
+}
+
+fn run_exe(path: &Path) -> std::process::Output {
+    Command::new(path).output().expect("run executable")
+}
+
+// ---------------------------------------------------------------------------
+// Pin and option checks
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_clang_pin_verify_accept_reject() {
+    assert!(verify_clang_version(CLANG_PIN_TEXT).is_ok());
+    assert!(
+        verify_clang_version("Apple clang version 21.0.0 (clang-2100.5.3.3)\nTarget: arm64")
+            .is_ok()
+    );
+    let error = verify_clang_version("Apple clang version 21.0.0 (clang-9999.0.0)").unwrap_err();
+    assert_eq!(error.code, "BUILD-E-TOOLCHAIN-PIN");
+    let floating = verify_clang_version("Apple clang version latest").unwrap_err();
+    assert_eq!(floating.code, "BUILD-E-TOOLCHAIN-PIN");
+}
+
+#[test]
+fn test_opt_level_only_o0() {
+    assert!(verify_opt_level("O0").is_ok());
+    let error = verify_opt_level("O2").unwrap_err();
+    assert_eq!(error.code, "BUILD-E-UNSUPPORTED-OPT");
+}
+
+// ---------------------------------------------------------------------------
+// Source-mode pipeline
+// ---------------------------------------------------------------------------
+
+const SOURCE_RET7: &str = "module m id \"themis.e2e.ret7\" generation 1 aliasing tree_borrows do\n  export version 1 fn themis_main () -> Int effects none do\n    ret 7\n  end\nend\n";
+
+#[test]
+fn test_span_table_from_source_has_real_coordinates() {
+    let dir = TmpDir::new("span-src");
+    let src = dir.path().join("main.themis");
+    fs::write(&src, SOURCE_RET7).unwrap();
+    let (document, table) = load_source_document(&src, dir.path(), None).unwrap();
+    let table = table.expect("source mode derives a span table");
+    let rows = table.get("rows").and_then(Value::as_array).unwrap();
+    assert!(!rows.is_empty());
+    let mut non_generated = 0;
+    for row in rows {
+        let kind = row.get("node_kind").and_then(Value::as_str).unwrap();
+        let generated = row.get("generated").and_then(Value::as_bool).unwrap();
+        if kind == "block" {
+            assert!(generated, "compiler-introduced block row must be generated");
+        }
+        if !generated {
+            non_generated += 1;
+            assert_eq!(
+                row.get("source_file").and_then(Value::as_str),
+                Some("main.themis")
+            );
+            let byte_start = row.get("byte_start").and_then(Value::as_i64).unwrap();
+            let byte_end = row.get("byte_end").and_then(Value::as_i64).unwrap();
+            assert!(byte_start >= 0 && byte_end > byte_start);
+            assert!(row.get("line_start").and_then(Value::as_i64).unwrap() >= 1);
+        }
+    }
+    assert!(
+        non_generated >= 3,
+        "function, instruction and terminator rows"
+    );
+    // Coordinates resolve in the real source text.
+    let bytes = SOURCE_RET7.as_bytes();
+    for row in rows {
+        if row.get("generated").and_then(Value::as_bool) == Some(false) {
+            let start = row.get("byte_start").and_then(Value::as_i64).unwrap() as usize;
+            let end = row.get("byte_end").and_then(Value::as_i64).unwrap() as usize;
+            assert!(end <= bytes.len());
+            let slice = std::str::from_utf8(&bytes[start..end]).unwrap();
+            assert!(!slice.is_empty());
+        }
+    }
+    let _ = document;
+}
+
+#[test]
+fn test_build_source_runs_and_emits_sidecars() {
+    let dir = TmpDir::new("src-build");
+    let src = dir.path().join("main.themis");
+    fs::write(&src, SOURCE_RET7).unwrap();
+    let (document, table) = load_source_document(&src, dir.path(), None).unwrap();
+    let exe = dir.path().join("app");
+    let artifacts = build_doc(&document, &exe, table);
+    assert!(exe.exists());
+    assert!(artifacts.provenance_path.exists());
+    assert!(artifacts.build_record_path.exists());
+    assert!(artifacts.span_table_path.exists());
+    assert!(artifacts.source_map_path.exists());
+    assert!(artifacts.object_path.exists());
+    assert!(artifacts.assembly_path.exists());
+    let out = run_exe(&exe);
+    assert_eq!(out.status.code(), Some(7));
+    let file_out = Command::new("/usr/bin/file").arg(&exe).output().unwrap();
+    let file_text = String::from_utf8_lossy(&file_out.stdout);
+    assert!(
+        file_text.contains("Mach-O 64-bit executable arm64"),
+        "file output: {}",
+        file_text
+    );
+    // Provenance carries the pinned toolchain version.
+    let provenance =
+        themis_tir::parse_json_strict(&fs::read(&artifacts.provenance_path).unwrap()).unwrap();
+    assert_eq!(
+        provenance
+            .get("toolchain")
+            .and_then(|t| t.get("version"))
+            .and_then(Value::as_str),
+        Some("21.0.0")
+    );
+    assert_eq!(
+        provenance
+            .get("toolchain")
+            .and_then(|t| t.get("build"))
+            .and_then(Value::as_str),
+        Some("clang-2100.5.3.3")
+    );
+    // All three projections hash the same span table.
+    assert!(!artifacts.span_table_sha256.is_empty());
+    assert!(artifacts.ir_text.contains("span_table_sha256="));
+    assert!(artifacts.ir_text.contains(&artifacts.span_table_sha256));
+}
+
+// ---------------------------------------------------------------------------
+// Provenance record
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_provenance_record_abi_shape_and_pins() {
+    let dir = TmpDir::new("prov");
+    let exe = dir.path().join("app");
+    let artifacts = build_doc(&entry_ret_doc("themis.prov.probe", 3), &exe, None);
+    let value =
+        themis_tir::parse_json_strict(&fs::read(&artifacts.provenance_path).unwrap()).unwrap();
+    let keys: Vec<String> = value.as_object().unwrap().keys().cloned().collect();
+    assert_eq!(
+        keys,
+        vec![
+            "abi_profile_version",
+            "attestation",
+            "builder",
+            "inputs",
+            "lock",
+            "recipe_version",
+            "record_kind",
+            "reproducible",
+            "schema_version",
+            "seed_compiler",
+            "target",
+            "toolchain"
+        ]
+    );
+    assert_eq!(
+        value.get("record_kind").and_then(Value::as_str),
+        Some("build_provenance")
+    );
+    assert_eq!(
+        value.get("schema_version").and_then(Value::as_str),
+        Some("1.0")
+    );
+    let toolchain = value.get("toolchain").unwrap();
+    assert_eq!(
+        toolchain.get("bundle").and_then(Value::as_str),
+        Some("Apple clang")
+    );
+    assert_eq!(
+        toolchain.get("version").and_then(Value::as_str),
+        Some("21.0.0")
+    );
+    assert_eq!(
+        toolchain.get("build").and_then(Value::as_str),
+        Some("clang-2100.5.3.3")
+    );
+    assert_eq!(
+        toolchain.get("triple").and_then(Value::as_str),
+        Some("arm64-apple-macosx14.0.0")
+    );
+    assert_eq!(
+        toolchain.get("pin_form").and_then(Value::as_str),
+        Some("major.minor.patch")
+    );
+    let tir_hash = value
+        .get("inputs")
+        .and_then(|inputs| inputs.get("tir_hash"))
+        .unwrap();
+    let digest = tir_hash.get("digest").and_then(Value::as_str).unwrap();
+    assert_eq!(digest.len(), 64);
+    assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    assert_eq!(
+        tir_hash.get("hash_algorithm").and_then(Value::as_str),
+        Some("sha-256")
+    );
+    // No host path or timestamp in the provenance record.
+    let text = String::from_utf8_lossy(&fs::read(&artifacts.provenance_path).unwrap()).to_string();
+    assert!(!text.contains("/Users/"));
+    assert!(!text.contains("/var/"));
+    assert!(!text.contains("recorded_at"));
+}
+
+#[test]
+fn test_build_record_flags_and_output_digest() {
+    let dir = TmpDir::new("record");
+    let exe = dir.path().join("app");
+    let artifacts = build_doc(&entry_ret_doc("themis.rec.probe", 1), &exe, None);
+    let record =
+        themis_tir::parse_json_strict(&fs::read(&artifacts.build_record_path).unwrap()).unwrap();
+    let flags: Vec<String> = record
+        .get("ir_compile_flags")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .collect();
+    assert!(flags.contains(&"-O0".to_string()));
+    assert!(flags.contains(&"-g".to_string()));
+    assert!(flags.contains(&"-gdwarf-5".to_string()));
+    assert!(flags.contains(&"arm64-apple-macosx14.0.0".to_string()));
+    assert_eq!(record.get("opt_level").and_then(Value::as_str), Some("O0"));
+    let output_digest = record
+        .get("outputs")
+        .and_then(|outputs| outputs.get("output_digest"))
+        .and_then(|digest| digest.get("digest"))
+        .and_then(Value::as_str)
+        .unwrap();
+    let exe_bytes = fs::read(&exe).unwrap();
+    assert_eq!(output_digest, themis_tir::sha256_hex(&exe_bytes));
+    assert_eq!(
+        record
+            .get("outputs")
+            .and_then(|outputs| outputs.get("source_map_sha256"))
+            .and_then(Value::as_str),
+        Some(artifacts.source_map_sha256.as_str())
+    );
+    // Provenance sidecar bytes hash matches the recorded provenance_sha256.
+    assert_eq!(
+        record
+            .get("outputs")
+            .and_then(|outputs| outputs.get("provenance_sha256"))
+            .and_then(Value::as_str),
+        Some(artifacts.provenance_sha256.as_str())
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Determinism
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_determinism_two_builds_identical_ir_and_provenance() {
+    let dir = TmpDir::new("determinism");
+    let document = entry_ret_doc("themis.det.probe", 12);
+    let first = build_doc(&document, &dir.path().join("a"), None);
+    let second = build_doc(&document, &dir.path().join("b"), None);
+    assert_eq!(first.ir_text, second.ir_text);
+    assert_eq!(first.span_table_text, second.span_table_text);
+    assert_eq!(first.provenance_text, second.provenance_text);
+    assert_eq!(first.span_table_sha256, second.span_table_sha256);
+    assert_eq!(first.module_meta_sha256, second.module_meta_sha256);
+    assert_eq!(first.lowered.module_meta, second.lowered.module_meta);
+}
+
+// ---------------------------------------------------------------------------
+// Differential corpus: native vs reference evaluator (themis-vm)
+// ---------------------------------------------------------------------------
+
+fn scalar_entry(module_id: &str, fns: Vec<(String, Value)>, exports: Value) -> Value {
+    let mut builder = DocBuilder::new(module_id).export(exports);
+    for (id, function) in fns {
+        let _ = id;
+        let function_id = function
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap()
+            .to_string();
+        let symbol_id = function
+            .get("symbol_id")
+            .and_then(Value::as_str)
+            .unwrap()
+            .to_string();
+        let display_name = function
+            .get("display_name")
+            .and_then(Value::as_str)
+            .unwrap()
+            .to_string();
+        let visibility = function
+            .get("visibility")
+            .and_then(Value::as_str)
+            .unwrap()
+            .to_string();
+        let params = function
+            .get("signature")
+            .and_then(|sig| sig.get("params"))
+            .and_then(Value::as_array)
+            .unwrap()
+            .clone();
+        let result = function
+            .get("signature")
+            .and_then(|sig| sig.get("result"))
+            .unwrap()
+            .clone();
+        let blocks = function.get("regions").and_then(Value::as_array).unwrap()[0]
+            .get("blocks")
+            .and_then(Value::as_array)
+            .unwrap()
+            .clone();
+        builder = builder.add_fn(
+            &function_id,
+            &symbol_id,
+            &display_name,
+            &visibility,
+            params,
+            result,
+            blocks,
+            vec![],
+        );
+    }
+    builder.build()
+}
+
+fn fn_value(
+    id: &str,
+    symbol_id: &str,
+    display_name: &str,
+    visibility: &str,
+    params: Vec<Value>,
+    result: Value,
+    blocks: Vec<Value>,
+) -> Value {
+    make_function(
+        id,
+        symbol_id,
+        display_name,
+        visibility,
+        params,
+        result,
+        blocks,
+        vec![],
+    )
+}
+
+fn differential_programs() -> Vec<(&'static str, Value)> {
+    let mut programs = Vec::new();
+    let mk = |module_id: &str, fns: Vec<Value>, export: Value| {
+        scalar_entry(
+            module_id,
+            vec![("f0".to_string(), fns[0].clone())],
+            export.clone(),
+        )
+    };
+
+    // 1. const return.
+    programs.push((
+        "const_ret",
+        mk(
+            "diff.t01",
+            vec![fn_value(
+                "f0",
+                "diff.t01/fn#0",
+                "themis_main",
+                "public",
+                vec![],
+                t_i64(),
+                vec![block("b0", vec![], vec![const_i64("v0", 42)], ret("v0"))],
+            )],
+            export_fn("themis_main", "diff.t01/fn#0", vec![], t_i64()),
+        ),
+    ));
+
+    // 2. arithmetic.
+    programs.push((
+        "arith",
+        mk(
+            "diff.t02",
+            vec![fn_value(
+                "f0",
+                "diff.t02/fn#0",
+                "themis_main",
+                "public",
+                vec![],
+                t_i64(),
+                vec![block(
+                    "b0",
+                    vec![],
+                    vec![
+                        const_i64("v0", 7),
+                        const_i64("v1", 5),
+                        binop("v2", "add", t_i64(), "v0", "v1"),
+                        binop("v3", "sub", t_i64(), "v2", "v1"),
+                        binop("v4", "mul", t_i64(), "v3", "v0"),
+                    ],
+                    ret("v4"),
+                )],
+            )],
+            export_fn("themis_main", "diff.t02/fn#0", vec![], t_i64()),
+        ),
+    ));
+
+    // 3. comparison + if/else.
+    programs.push((
+        "cond_br",
+        mk(
+            "diff.t03",
+            vec![fn_value(
+                "f0",
+                "diff.t03/fn#0",
+                "themis_main",
+                "public",
+                vec![],
+                t_i64(),
+                vec![
+                    block(
+                        "b0",
+                        vec![],
+                        vec![
+                            const_i64("v0", 3),
+                            const_i64("v1", 9),
+                            binop("v2", "lt", t_bool(), "v0", "v1"),
+                        ],
+                        cond_br("v2", "b1", "b2"),
+                    ),
+                    block("b1", vec![], vec![const_i64("v3", 11)], ret("v3")),
+                    block("b2", vec![], vec![const_i64("v4", 22)], ret("v4")),
+                ],
+            )],
+            export_fn("themis_main", "diff.t03/fn#0", vec![], t_i64()),
+        ),
+    ));
+
+    // 4. direct call to helper.
+    programs.push(("call_helper", {
+        let f1 = fn_value(
+            "f1",
+            "diff.t04/fn#1",
+            "inc",
+            "private",
+            vec![t_i64()],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![const_i64("v1", 9), binop("v2", "add", t_i64(), "v0", "v1")],
+                ret("v2"),
+            )],
+        );
+        let f0 = fn_value(
+            "f0",
+            "diff.t04/fn#0",
+            "themis_main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![const_i64("v0", 5), call("v1", "f1", t_i64(), vec!["v0"])],
+                ret("v1"),
+            )],
+        );
+        let mut builder = DocBuilder::new("diff.t04").export(export_fn(
+            "themis_main",
+            "diff.t04/fn#0",
+            vec![],
+            t_i64(),
+        ));
+        for (id, f) in [("f0", f0), ("f1", f1)] {
+            let params = f
+                .get("signature")
+                .unwrap()
+                .get("params")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .clone();
+            let result = f.get("signature").unwrap().get("result").unwrap().clone();
+            let blocks = f.get("regions").unwrap().as_array().unwrap()[0]
+                .get("blocks")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .clone();
+            builder = builder.add_fn(
+                id,
+                f.get("symbol_id").unwrap().as_str().unwrap(),
+                f.get("display_name").unwrap().as_str().unwrap(),
+                f.get("visibility").unwrap().as_str().unwrap(),
+                params,
+                result,
+                blocks,
+                vec![],
+            );
+        }
+        builder.build()
+    }));
+
+    // 5. recursive factorial(5) = 120.
+    programs.push(("recursive_factorial", {
+        let f1_blocks = vec![
+            block(
+                "b0",
+                vec![],
+                vec![const_i64("v1", 1), binop("v2", "lt", t_bool(), "v0", "v1")],
+                cond_br("v2", "b1", "b2"),
+            ),
+            block("b1", vec![], vec![const_i64("v3", 1)], ret("v3")),
+            block(
+                "b2",
+                vec![],
+                vec![
+                    const_i64("v4", 1),
+                    binop("v5", "sub", t_i64(), "v0", "v4"),
+                    call("v6", "f1", t_i64(), vec!["v5"]),
+                    binop("v7", "mul", t_i64(), "v0", "v6"),
+                ],
+                ret("v7"),
+            ),
+        ];
+        let f1 = fn_value(
+            "f1",
+            "diff.t05/fn#1",
+            "fact",
+            "private",
+            vec![t_i64()],
+            t_i64(),
+            f1_blocks,
+        );
+        let f0 = fn_value(
+            "f0",
+            "diff.t05/fn#0",
+            "themis_main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![const_i64("v0", 5), call("v1", "f1", t_i64(), vec!["v0"])],
+                ret("v1"),
+            )],
+        );
+        let mut builder = DocBuilder::new("diff.t05").export(export_fn(
+            "themis_main",
+            "diff.t05/fn#0",
+            vec![],
+            t_i64(),
+        ));
+        for (id, f) in [("f0", f0), ("f1", f1)] {
+            let params = f
+                .get("signature")
+                .unwrap()
+                .get("params")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .clone();
+            let result = f.get("signature").unwrap().get("result").unwrap().clone();
+            let blocks = f.get("regions").unwrap().as_array().unwrap()[0]
+                .get("blocks")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .clone();
+            builder = builder.add_fn(
+                id,
+                f.get("symbol_id").unwrap().as_str().unwrap(),
+                f.get("display_name").unwrap().as_str().unwrap(),
+                f.get("visibility").unwrap().as_str().unwrap(),
+                params,
+                result,
+                blocks,
+                vec![],
+            );
+        }
+        builder.build()
+    }));
+
+    // 6. equality path false.
+    programs.push((
+        "bool_eq_false",
+        mk(
+            "diff.t06",
+            vec![fn_value(
+                "f0",
+                "diff.t06/fn#0",
+                "themis_main",
+                "public",
+                vec![],
+                t_i64(),
+                vec![
+                    block(
+                        "b0",
+                        vec![],
+                        vec![
+                            const_i64("v0", 4),
+                            const_i64("v1", 4),
+                            binop("v2", "eq", t_bool(), "v0", "v1"),
+                        ],
+                        cond_br("v2", "b1", "b2"),
+                    ),
+                    block("b1", vec![], vec![const_i64("v3", 1)], ret("v3")),
+                    block("b2", vec![], vec![const_i64("v4", 0)], ret("v4")),
+                ],
+            )],
+            export_fn("themis_main", "diff.t06/fn#0", vec![], t_i64()),
+        ),
+    ));
+
+    // 7. three-level call chain.
+    programs.push(("call_chain3", {
+        let f1 = fn_value(
+            "f1",
+            "diff.t07/fn#1",
+            "inc1",
+            "private",
+            vec![t_i64()],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![const_i64("v1", 1), binop("v2", "add", t_i64(), "v0", "v1")],
+                ret("v2"),
+            )],
+        );
+        let f2 = fn_value(
+            "f2",
+            "diff.t07/fn#2",
+            "inc2",
+            "private",
+            vec![t_i64()],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![
+                    const_i64("v1", 2),
+                    call("v2", "f1", t_i64(), vec!["v0"]),
+                    binop("v3", "add", t_i64(), "v2", "v1"),
+                ],
+                ret("v3"),
+            )],
+        );
+        let f0 = fn_value(
+            "f0",
+            "diff.t07/fn#0",
+            "themis_main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![const_i64("v0", 10), call("v1", "f2", t_i64(), vec!["v0"])],
+                ret("v1"),
+            )],
+        );
+        let mut builder = DocBuilder::new("diff.t07").export(export_fn(
+            "themis_main",
+            "diff.t07/fn#0",
+            vec![],
+            t_i64(),
+        ));
+        for (id, f) in [("f0", f0), ("f1", f1), ("f2", f2)] {
+            let params = f
+                .get("signature")
+                .unwrap()
+                .get("params")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .clone();
+            let result = f.get("signature").unwrap().get("result").unwrap().clone();
+            let blocks = f.get("regions").unwrap().as_array().unwrap()[0]
+                .get("blocks")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .clone();
+            builder = builder.add_fn(
+                id,
+                f.get("symbol_id").unwrap().as_str().unwrap(),
+                f.get("display_name").unwrap().as_str().unwrap(),
+                f.get("visibility").unwrap().as_str().unwrap(),
+                params,
+                result,
+                blocks,
+                vec![],
+            );
+        }
+        builder.build()
+    }));
+
+    // 8. exit status masks to low 8 bits (300 -> 44).
+    programs.push((
+        "exit_mask_300",
+        mk(
+            "diff.t08",
+            vec![fn_value(
+                "f0",
+                "diff.t08/fn#0",
+                "themis_main",
+                "public",
+                vec![],
+                t_i64(),
+                vec![block("b0", vec![], vec![const_i64("v0", 300)], ret("v0"))],
+            )],
+            export_fn("themis_main", "diff.t08/fn#0", vec![], t_i64()),
+        ),
+    ));
+
+    // 9. zero exit status.
+    programs.push((
+        "exit_zero",
+        mk(
+            "diff.t09",
+            vec![fn_value(
+                "f0",
+                "diff.t09/fn#0",
+                "themis_main",
+                "public",
+                vec![],
+                t_i64(),
+                vec![block("b0", vec![], vec![const_i64("v0", 0)], ret("v0"))],
+            )],
+            export_fn("themis_main", "diff.t09/fn#0", vec![], t_i64()),
+        ),
+    ));
+
+    // 10. boolean comparison passes values through a call.
+    programs.push(("bool_via_call", {
+        let f1 = fn_value(
+            "f1",
+            "diff.t10/fn#1",
+            "is_low",
+            "private",
+            vec![t_i64()],
+            t_bool(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![const_i64("v1", 6), binop("v2", "lt", t_bool(), "v0", "v1")],
+                ret("v2"),
+            )],
+        );
+        let f0 = fn_value(
+            "f0",
+            "diff.t10/fn#0",
+            "themis_main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![
+                block(
+                    "b0",
+                    vec![],
+                    vec![const_i64("v0", 2), call("v1", "f1", t_bool(), vec!["v0"])],
+                    cond_br("v1", "b1", "b2"),
+                ),
+                block("b1", vec![], vec![const_i64("v2", 55)], ret("v2")),
+                block("b2", vec![], vec![const_i64("v3", 66)], ret("v3")),
+            ],
+        );
+        let mut builder = DocBuilder::new("diff.t10").export(export_fn(
+            "themis_main",
+            "diff.t10/fn#0",
+            vec![],
+            t_i64(),
+        ));
+        for (id, f) in [("f0", f0), ("f1", f1)] {
+            let params = f
+                .get("signature")
+                .unwrap()
+                .get("params")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .clone();
+            let result = f.get("signature").unwrap().get("result").unwrap().clone();
+            let blocks = f.get("regions").unwrap().as_array().unwrap()[0]
+                .get("blocks")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .clone();
+            builder = builder.add_fn(
+                id,
+                f.get("symbol_id").unwrap().as_str().unwrap(),
+                f.get("display_name").unwrap().as_str().unwrap(),
+                f.get("visibility").unwrap().as_str().unwrap(),
+                params,
+                result,
+                blocks,
+                vec![],
+            );
+        }
+        builder.build()
+    }));
+
+    // 11. arithmetic with subtraction producing small positive result.
+    programs.push((
+        "arith_negative_operand",
+        mk(
+            "diff.t11",
+            vec![fn_value(
+                "f0",
+                "diff.t11/fn#0",
+                "themis_main",
+                "public",
+                vec![],
+                t_i64(),
+                vec![block(
+                    "b0",
+                    vec![],
+                    vec![
+                        const_i64("v0", 100),
+                        const_i64("v1", 250),
+                        binop("v2", "sub", t_i64(), "v0", "v1"),
+                        binop("v3", "add", t_i64(), "v2", "v0"),
+                    ],
+                    ret("v3"),
+                )],
+            )],
+            export_fn("themis_main", "diff.t11/fn#0", vec![], t_i64()),
+        ),
+    ));
+
+    // 12. two helper calls summed.
+    programs.push(("two_helpers", {
+        let f1 = fn_value(
+            "f1",
+            "diff.t12/fn#1",
+            "double",
+            "private",
+            vec![t_i64()],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![const_i64("v1", 2), binop("v2", "mul", t_i64(), "v0", "v1")],
+                ret("v2"),
+            )],
+        );
+        let f2 = fn_value(
+            "f2",
+            "diff.t12/fn#2",
+            "triple",
+            "private",
+            vec![t_i64()],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![const_i64("v1", 3), binop("v2", "mul", t_i64(), "v0", "v1")],
+                ret("v2"),
+            )],
+        );
+        let f0 = fn_value(
+            "f0",
+            "diff.t12/fn#0",
+            "themis_main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![
+                    const_i64("v0", 4),
+                    const_i64("v1", 5),
+                    call("v2", "f1", t_i64(), vec!["v0"]),
+                    call("v3", "f2", t_i64(), vec!["v1"]),
+                    binop("v4", "add", t_i64(), "v2", "v3"),
+                ],
+                ret("v4"),
+            )],
+        );
+        let mut builder = DocBuilder::new("diff.t12").export(export_fn(
+            "themis_main",
+            "diff.t12/fn#0",
+            vec![],
+            t_i64(),
+        ));
+        for (id, f) in [("f0", f0), ("f1", f1), ("f2", f2)] {
+            let params = f
+                .get("signature")
+                .unwrap()
+                .get("params")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .clone();
+            let result = f.get("signature").unwrap().get("result").unwrap().clone();
+            let blocks = f.get("regions").unwrap().as_array().unwrap()[0]
+                .get("blocks")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .clone();
+            builder = builder.add_fn(
+                id,
+                f.get("symbol_id").unwrap().as_str().unwrap(),
+                f.get("display_name").unwrap().as_str().unwrap(),
+                f.get("visibility").unwrap().as_str().unwrap(),
+                params,
+                result,
+                blocks,
+                vec![],
+            );
+        }
+        builder.build()
+    }));
+
+    // 13. six-function module with calls and conditions.
+    programs.push(("module_multi_fn", {
+        let mut builder = DocBuilder::new("diff.t13").export(export_fn(
+            "themis_main",
+            "diff.t13/fn#0",
+            vec![],
+            t_i64(),
+        ));
+        let mut fns = Vec::new();
+        fns.push(fn_value(
+            "f0",
+            "diff.t13/fn#0",
+            "themis_main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![const_i64("v0", 7), call("v1", "f1", t_i64(), vec!["v0"])],
+                ret("v1"),
+            )],
+        ));
+        for index in 1..=5 {
+            let id = format!("f{}", index);
+            let symbol = format!("diff.t13/fn#{}", index);
+            let display = format!("h{}", index);
+            let blocks = vec![
+                block(
+                    "b0",
+                    vec![],
+                    vec![const_i64("v1", 3), binop("v2", "lt", t_bool(), "v0", "v1")],
+                    cond_br("v2", "b1", "b2"),
+                ),
+                block(
+                    "b1",
+                    vec![],
+                    vec![const_i64("v3", 0), binop("v4", "add", t_i64(), "v0", "v3")],
+                    ret("v4"),
+                ),
+                block(
+                    "b2",
+                    vec![],
+                    vec![const_i64("v5", 1), binop("v6", "add", t_i64(), "v0", "v5")],
+                    ret("v6"),
+                ),
+            ];
+            fns.push(fn_value(
+                &id,
+                &symbol,
+                &display,
+                "private",
+                vec![t_i64()],
+                t_i64(),
+                blocks,
+            ));
+        }
+        for f in &fns {
+            let params = f
+                .get("signature")
+                .unwrap()
+                .get("params")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .clone();
+            let result = f.get("signature").unwrap().get("result").unwrap().clone();
+            let blocks = f.get("regions").unwrap().as_array().unwrap()[0]
+                .get("blocks")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .clone();
+            builder = builder.add_fn(
+                f.get("id").unwrap().as_str().unwrap(),
+                f.get("symbol_id").unwrap().as_str().unwrap(),
+                f.get("display_name").unwrap().as_str().unwrap(),
+                f.get("visibility").unwrap().as_str().unwrap(),
+                params,
+                result,
+                blocks,
+                vec![],
+            );
+        }
+        builder.build()
+    }));
+
+    programs
+}
+
+#[test]
+fn test_differential_corpus_native_vs_vm() {
+    let dir = TmpDir::new("diff");
+    let programs = differential_programs();
+    assert!(programs.len() >= 12);
+    let mut cases = Vec::new();
+    let mut passed = 0usize;
+    println!("corpus                 | vm outcome          | native exit | status");
+    for (name, document) in &programs {
+        let exec = themis_tir_opt::eval::document_to_vm(document)
+            .unwrap_or_else(|e| panic!("{} not in DB-0.1: {}", name, e));
+        let outcomes = themis_tir_opt::eval::evaluate(&exec).unwrap();
+        assert_eq!(outcomes.len(), 1, "{}: single zero-arg vector", name);
+        let vm_outcome = outcomes[0].clone();
+        let expected_i64: i64 = vm_outcome
+            .strip_prefix("value:i64:")
+            .unwrap_or_else(|| panic!("{}: unexpected vm outcome {}", name, vm_outcome))
+            .parse()
+            .unwrap();
+        let exe = dir.path().join(format!("{}.exe", name));
+        build_doc(document, &exe, None);
+        let out = run_exe(&exe);
+        let code = out.status.code().expect("native exit code");
+        let expected_exit = (expected_i64 & 0xFF) as i32;
+        let equal = code == expected_exit;
+        if equal {
+            passed += 1;
+        }
+        println!(
+            "{:<22} | {:<19} | {:<11} | {}",
+            name,
+            vm_outcome,
+            code,
+            if equal { "equal" } else { "MISMATCH" }
+        );
+        cases.push(obj(vec![
+            ("name", s(name)),
+            ("vm_outcome", s(&vm_outcome)),
+            ("native_exit", i(code as i64)),
+            ("expected_exit", i(expected_exit as i64)),
+            ("equal", b(equal)),
+        ]));
+    }
+    assert_eq!(passed, programs.len(), "differential mismatch in corpus");
+    let report = obj(vec![
+        ("schema_version", s("1.0")),
+        ("record_kind", s("differential_report")),
+        ("evaluator_id", s("themis-vm.reference-tir-eval")),
+        ("native_driver", s("themis-build")),
+        ("tir_schema_version", s("0.0.7")),
+        ("defined_behaviour_subset", s("DB-0.1")),
+        ("cases", arr(cases)),
+        (
+            "summary",
+            obj(vec![
+                ("total", i(programs.len() as i64)),
+                ("passed", i(passed as i64)),
+                ("failed", i(0)),
+            ]),
+        ),
+    ]);
+    let report_path = dir.path().join("differential_report.json");
+    fs::write(&report_path, crate::build::canonical_text(&report).unwrap()).unwrap();
+    let parsed = themis_tir::parse_json_strict(&fs::read(&report_path).unwrap()).unwrap();
+    assert_eq!(
+        parsed
+            .get("summary")
+            .and_then(|s| s.get("passed"))
+            .and_then(Value::as_i64),
+        Some(programs.len() as i64)
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Panic / runtime-check trace and unsupported constructs
+// ---------------------------------------------------------------------------
+
+fn panic_check(check_id: &str, failure_behavior: &str, instruction: &str) -> Value {
+    obj(vec![
+        ("check_id", s(check_id)),
+        ("check_kind", s("external_condition")),
+        ("condition", s("panic condition")),
+        (
+            "program_point",
+            obj(vec![
+                ("function", s("f0")),
+                ("block", s("b0")),
+                ("instruction", s(instruction)),
+            ]),
+        ),
+        (
+            "inputs",
+            arr(vec![obj(vec![("value", s("v0")), ("role", s("operand"))])]),
+        ),
+        ("failure_behavior", s(failure_behavior)),
+        ("mandatory", b(true)),
+        ("policy_selected", b(false)),
+        ("removable_under", Value::Null),
+        (
+            "evidence_ref",
+            obj(vec![("artifact", s("test")), ("section", s("s"))]),
+        ),
+    ])
+}
+
+fn panic_doc(failure_behavior: &str) -> Value {
+    let check = panic_check("rc.f0.b0.0", failure_behavior, "v1");
+    DocBuilder::new("themis.panic.probe")
+        .check(check)
+        .export(export_fn(
+            "themis_main",
+            "themis.panic.probe/fn#0",
+            vec![],
+            t_i64(),
+        ))
+        .add_fn(
+            "f0",
+            "themis.panic.probe/fn#0",
+            "themis_main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![
+                    const_i64("v0", 1),
+                    inst(
+                        "panic",
+                        "v1",
+                        t_unit(),
+                        vec![
+                            ("class", s("invariant_violation")),
+                            ("operand", s("v0")),
+                            ("path_id", s("p.panic.1")),
+                            ("runtime_check_id", s("rc.f0.b0.0")),
+                            ("termination", s("abort")),
+                        ],
+                    ),
+                ],
+                unreachable(),
+            )],
+            vec![("runtime_check_ids", arr(vec![s("rc.f0.b0.0")]))],
+        )
+        .build()
+}
+
+#[test]
+fn test_panic_abort_runtime_check_traceable() {
+    let dir = TmpDir::new("panic-abort");
+    let exe = dir.path().join("panic");
+    let artifacts = build_doc(&panic_doc("abort"), &exe, None);
+    let out = run_exe(&exe);
+    // abort() -> SIGABRT.
+    assert_eq!(
+        out.status.signal(),
+        Some(6),
+        "expected SIGABRT, got {:?}",
+        out.status
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let record_prefix = "themis.runtime_check.v1;check_id=rc.f0.b0.0;check_kind=external_condition;failure_behavior=abort;program_point=f0.b0.v1;mandatory=1";
+    assert!(
+        stderr.starts_with("themis-runtime-check: "),
+        "stderr: {}",
+        stderr
+    );
+    assert!(stderr.contains("check_id=rc.f0.b0.0"), "stderr: {}", stderr);
+    assert!(
+        stderr.contains(record_prefix),
+        "stderr: {} (expected record {})",
+        stderr,
+        record_prefix
+    );
+    assert!(artifacts
+        .ir_text
+        .contains("themis.runtime_check.v1;check_id=rc.f0.b0.0"));
+    let meta = themis_tir::parse_json_strict(&artifacts.lowered.module_meta.as_bytes()).unwrap();
+    let checks = meta
+        .get("runtime_checks")
+        .and_then(Value::as_array)
+        .unwrap();
+    assert_eq!(checks.len(), 1);
+    assert_eq!(
+        checks[0].get("check_id").and_then(Value::as_str),
+        Some("rc.f0.b0.0")
+    );
+}
+
+#[test]
+fn test_panic_trap_runtime_check_signals_trap() {
+    let dir = TmpDir::new("panic-trap");
+    let exe = dir.path().join("trap");
+    build_doc(&panic_doc("trap"), &exe, None);
+    let out = run_exe(&exe);
+    assert_eq!(out.status.signal(), Some(5), "expected SIGTRAP (brk #0)");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("failure_behavior=trap;"));
+    assert!(stderr.contains("check_id=rc.f0.b0.0"));
+}
+
+#[test]
+fn test_unsupported_construct_rejected_not_silent() {
+    let dir = TmpDir::new("unsupported");
+    let document = DocBuilder::new("themis.unsupported.probe")
+        .termination("unwind")
+        .export(export_fn(
+            "themis_main",
+            "themis.unsupported.probe/fn#0",
+            vec![],
+            t_i64(),
+        ))
+        .add_fn(
+            "f0",
+            "themis.unsupported.probe/fn#0",
+            "themis_main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block("b0", vec![], vec![const_i64("v0", 1)], ret("v0"))],
+            vec![],
+        )
+        .build();
+    let exe = dir.path().join("bad");
+    let error = build(BuildRequest {
+        document,
+        span_table: None,
+        output: exe.clone(),
+        driver_version: crate::PASS_VERSION.to_string(),
+    })
+    .unwrap_err();
+    assert_eq!(error.code, "LLVM-E-UNSUPPORTED");
+    assert!(!exe.exists());
+    assert!(error.message.contains("unwind"));
+}
+
+#[test]
+fn test_missing_entry_rejected() {
+    let dir = TmpDir::new("no-entry");
+    let document = DocBuilder::new("themis.noentry.probe")
+        .add_fn(
+            "f0",
+            "themis.noentry.probe/fn#0",
+            "not_main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block("b0", vec![], vec![const_i64("v0", 1)], ret("v0"))],
+            vec![],
+        )
+        .build();
+    let error = build(BuildRequest {
+        document,
+        span_table: None,
+        output: dir.path().join("lib"),
+        driver_version: crate::PASS_VERSION.to_string(),
+    })
+    .unwrap_err();
+    assert_eq!(error.code, "BUILD-E-ENTRY");
+}
+
+// ---------------------------------------------------------------------------
+// Debug projection and single-table trace
+// ---------------------------------------------------------------------------
+
+fn file_span(
+    content: &str,
+    line: usize,
+    col_start: usize,
+    len: usize,
+) -> (i64, i64, i64, i64, i64, i64) {
+    // line is 1-based, col_start is 1-based, len is bytes.
+    let mut offset = 0usize;
+    for (index, text_line) in content.split_inclusive('\n').enumerate() {
+        if index + 1 == line {
+            break;
+        }
+        offset += text_line.len();
+    }
+    let byte_start = offset + (col_start - 1);
+    let byte_end = byte_start + len;
+    (
+        byte_start as i64,
+        byte_end as i64,
+        line as i64,
+        col_start as i64,
+        line as i64,
+        (col_start + len) as i64,
+    )
+}
+
+fn table_row(
+    ordinal: i64,
+    node_id: &str,
+    node_kind: &str,
+    placement: Option<(&str, &str, usize, usize, usize)>,
+) -> Value {
+    // placement: (file, content, line, col_start, len)
+    let mut row = BTreeMap::new();
+    row.insert("ordinal".to_string(), i(ordinal));
+    row.insert("tir_node_id".to_string(), s(node_id));
+    row.insert("node_kind".to_string(), s(node_kind));
+    if let Some((file, content, line, col, len)) = placement {
+        let (byte_start, byte_end, line_start, col_start, line_end, col_end) =
+            file_span(content, line, col, len);
+        row.insert("source_file".to_string(), s(file));
+        row.insert("byte_start".to_string(), i(byte_start));
+        row.insert("byte_end".to_string(), i(byte_end));
+        row.insert("line_start".to_string(), i(line_start));
+        row.insert("col_start".to_string(), i(col_start));
+        row.insert("line_end".to_string(), i(line_end));
+        row.insert("col_end".to_string(), i(col_end));
+        row.insert("generated".to_string(), b(false));
+    } else {
+        row.insert("source_file".to_string(), s(""));
+        for key in [
+            "byte_start",
+            "byte_end",
+            "line_start",
+            "col_start",
+            "line_end",
+            "col_end",
+        ] {
+            row.insert(key.to_string(), i(0));
+        }
+        row.insert("generated".to_string(), b(true));
+    }
+    Value::Object(row)
+}
+
+fn table_from_placements(
+    document: &Value,
+    placements: &[(&str, Option<(&str, &str, usize, usize, usize)>)],
+) -> Value {
+    let source_revision = document
+        .get("source_revision")
+        .and_then(Value::as_str)
+        .unwrap();
+    let module_id = document
+        .get("module")
+        .and_then(|m| m.get("module_id"))
+        .and_then(Value::as_str)
+        .unwrap();
+    let mut rows = Vec::new();
+    let mut ordinal = 0i64;
+    let functions = document
+        .get("module")
+        .and_then(|m| m.get("functions"))
+        .and_then(Value::as_array)
+        .unwrap();
+    let find = |node: &str| -> Option<(&str, &str, usize, usize, usize)> {
+        placements
+            .iter()
+            .find(|(id, _)| *id == node)
+            .and_then(|(_, placement)| *placement)
+    };
+    for function in functions {
+        let fn_id = function.get("id").and_then(Value::as_str).unwrap();
+        rows.push(table_row(ordinal, fn_id, "function", find(fn_id)));
+        ordinal += 1;
+        for region in function.get("regions").and_then(Value::as_array).unwrap() {
+            for block in region.get("blocks").and_then(Value::as_array).unwrap() {
+                let block_id = block.get("id").and_then(Value::as_str).unwrap();
+                let block_node = format!("{}.{}", fn_id, block_id);
+                rows.push(table_row(ordinal, &block_node, "block", find(&block_node)));
+                ordinal += 1;
+                for instr in block.get("instructions").and_then(Value::as_array).unwrap() {
+                    let instr_id = instr.get("id").and_then(Value::as_str).unwrap();
+                    let node = format!("{}.{}", block_node, instr_id);
+                    rows.push(table_row(ordinal, &node, "instruction", find(&node)));
+                    ordinal += 1;
+                }
+                let term_node = format!("{}.term", block_node);
+                rows.push(table_row(
+                    ordinal,
+                    &term_node,
+                    "terminator",
+                    find(&term_node),
+                ));
+                ordinal += 1;
+            }
+        }
+    }
+    obj(vec![
+        ("schema_version", s("1.0")),
+        ("record_kind", s("span_table")),
+        ("abi_profile_version", s("0.0.1")),
+        ("tir_schema_version", s("0.0.7")),
+        ("source_revision", s(source_revision)),
+        ("module_id", s(module_id)),
+        ("rows", arr(rows)),
+    ])
+}
+
+const SRC_A: &str =
+    "// primary source file\nfn themis_main() -> Int do\n  let n = 5\n  ret inc(n)\nend\n";
+const SRC_B: &str = "// helper source file\nfn inc(x: Int) -> Int do\n  let y = x add 1\n  let z = y mul 2\n  ret z\nend\n";
+
+fn debug_fixture() -> (Value, Value, TmpDir) {
+    let dir = TmpDir::new("debugfx");
+    fs::create_dir_all(dir.path().join("src")).unwrap();
+    fs::write(dir.path().join("src/a.themis"), SRC_A).unwrap();
+    fs::write(dir.path().join("src/b.themis"), SRC_B).unwrap();
+    let document = DocBuilder::new("themis.debug.probe")
+        .revision("sha256:debug-fixture")
+        .export(export_fn(
+            "themis_main",
+            "themis.debug.probe/fn#0",
+            vec![],
+            t_i64(),
+        ))
+        .add_fn(
+            "f0",
+            "themis.debug.probe/fn#0",
+            "themis_main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![const_i64("v0", 5), call("v1", "f1", t_i64(), vec!["v0"])],
+                ret("v1"),
+            )],
+            vec![],
+        )
+        .add_fn(
+            "f1",
+            "themis.debug.probe/fn#1",
+            "inc",
+            "private",
+            vec![t_i64()],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![
+                    const_i64("v1", 1),
+                    binop("v2", "add", t_i64(), "v0", "v1"),
+                    const_i64("v3", 2),
+                    binop("v4", "mul", t_i64(), "v2", "v3"),
+                ],
+                ret("v4"),
+            )],
+            vec![],
+        )
+        .build();
+    let placements = vec![
+        ("f0", Some(("src/a.themis", SRC_A, 2, 3, 4))),
+        // f0.b0 block row is synthetic (no placement -> generated: true)
+        ("f0.b0.v0", Some(("src/a.themis", SRC_A, 3, 3, 9))),
+        ("f0.b0.v1", Some(("src/a.themis", SRC_A, 4, 3, 11))),
+        ("f0.b0.term", Some(("src/a.themis", SRC_A, 4, 3, 11))),
+        ("f1", Some(("src/b.themis", SRC_B, 2, 3, 4))),
+        ("f1.b0.v1", Some(("src/b.themis", SRC_B, 3, 3, 10))),
+        ("f1.b0.v2", Some(("src/b.themis", SRC_B, 3, 3, 10))),
+        ("f1.b0.v3", Some(("src/b.themis", SRC_B, 4, 3, 10))),
+        ("f1.b0.v4", Some(("src/b.themis", SRC_B, 4, 3, 10))),
+        ("f1.b0.term", Some(("src/b.themis", SRC_B, 5, 3, 3))),
+    ];
+    let table = table_from_placements(&document, &placements);
+    (document, table, dir)
+}
+
+#[test]
+fn test_source_map_projection_and_trace_resolve() {
+    let (document, table, dir) = debug_fixture();
+    let exe = dir.path().join("app");
+    let artifacts = build_doc(&document, &exe, Some(table));
+    let map_value = themis_tir::parse_json_strict(&artifacts.source_map_text.as_bytes()).unwrap();
+    assert_eq!(map_value.get("version").and_then(Value::as_i64), Some(3));
+    assert!(map_value.get("sourceRoot").is_none());
+    assert!(map_value.get("sourcesContent").is_none());
+    assert_eq!(
+        map_value.get("file").and_then(Value::as_str),
+        Some("themis.debug.probe.s")
+    );
+    let sources: Vec<&str> = map_value
+        .get("sources")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert_eq!(sources, vec!["src/a.themis", "src/b.themis"]);
+    let names: Vec<&str> = map_value
+        .get("names")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    assert_eq!(names, vec!["themis_main", "inc"]);
+    let segments =
+        decode_mappings(map_value.get("mappings").and_then(Value::as_str).unwrap()).unwrap();
+    let located_rows = artifacts
+        .span_table_text
+        .as_str()
+        .len()
+        .checked_sub(0)
+        .map(|_| ())
+        .unwrap();
+    let _ = located_rows;
+    let span_value = themis_tir::parse_json_strict(artifacts.span_table_text.as_bytes()).unwrap();
+    let non_generated = span_value
+        .get("rows")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .filter(|row| row.get("generated").and_then(Value::as_bool) == Some(false))
+        .count();
+    assert_eq!(segments.len(), non_generated);
+    // Trace from source map through span table to the real source files.
+    let entries = verify_trace(
+        &artifacts.span_table_text,
+        &artifacts.source_map_text,
+        Some(&artifacts.provenance_text),
+        dir.path(),
+    )
+    .expect("trace resolves");
+    assert_eq!(entries.len(), non_generated);
+    assert!(entries.iter().any(|e| e.source_file == "src/a.themis"));
+    assert!(entries.iter().any(|e| e.source_file == "src/b.themis"));
+    // Generated rows appear in neither projection.
+    let generated_ids: Vec<String> = span_value
+        .get("rows")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .filter(|row| row.get("generated").and_then(Value::as_bool) == Some(true))
+        .map(|row| {
+            row.get("tir_node_id")
+                .and_then(Value::as_str)
+                .unwrap()
+                .to_string()
+        })
+        .collect();
+    assert!(generated_ids.contains(&"f0.b0".to_string()));
+    assert!(!entries.iter().any(|e| e.tir_node_id == "f0.b0"));
+}
+
+#[test]
+fn test_negative_mutated_span_row_detected() {
+    let (document, table, dir) = debug_fixture();
+    let exe = dir.path().join("app");
+    let artifacts = build_doc(&document, &exe, Some(table));
+    // Mutate one row's line_start without regenerating the source map.
+    let span_value = themis_tir::parse_json_strict(artifacts.span_table_text.as_bytes()).unwrap();
+    let mut root = span_value.as_object().unwrap().clone();
+    let mut rows = root.get("rows").unwrap().as_array().unwrap().clone();
+    let mut changed = false;
+    for row in rows.iter_mut() {
+        if row.get("generated").and_then(Value::as_bool) == Some(false)
+            && row.get("node_kind").and_then(Value::as_str) == Some("instruction")
+        {
+            let mut map = row.as_object().unwrap().clone();
+            let line = map.get("line_start").and_then(Value::as_i64).unwrap();
+            map.insert("line_start".to_string(), i(line + 1));
+            *row = Value::Object(map);
+            changed = true;
+            break;
+        }
+    }
+    assert!(changed);
+    root.insert("rows".to_string(), arr(rows));
+    let mutated = crate::build::canonical_text(&Value::Object(root)).unwrap();
+    // No provenance: the map itself disagrees with the mutated row.
+    let error = verify_trace(&mutated, &artifacts.source_map_text, None, dir.path()).unwrap_err();
+    assert!(
+        error.contains("trace mismatch") || error.contains("coordinates"),
+        "unexpected error: {}",
+        error
+    );
+    // With provenance: the span-table hash mismatch is detected too.
+    let error = verify_trace(
+        &mutated,
+        &artifacts.source_map_text,
+        Some(&artifacts.provenance_text),
+        dir.path(),
+    )
+    .unwrap_err();
+    assert!(
+        error.contains("span_table_sha256 mismatch"),
+        "unexpected: {}",
+        error
+    );
+}
+
+#[test]
+fn test_negative_dropped_and_mutated_hash_binding_detected() {
+    let (document, table, dir) = debug_fixture();
+    let exe = dir.path().join("app");
+    let artifacts = build_doc(&document, &exe, Some(table));
+    let provenance_value =
+        themis_tir::parse_json_strict(artifacts.provenance_text.as_bytes()).unwrap();
+    // Drop the span_table_sha256 input from the provenance record.
+    let mut root = provenance_value.as_object().unwrap().clone();
+    let mut inputs = root.get("inputs").unwrap().as_object().unwrap().clone();
+    inputs.remove("span_table_sha256");
+    root.insert("inputs".to_string(), Value::Object(inputs));
+    let dropped = crate::build::canonical_text(&Value::Object(root)).unwrap();
+    let error = verify_trace(
+        &artifacts.span_table_text,
+        &artifacts.source_map_text,
+        Some(&dropped),
+        dir.path(),
+    )
+    .unwrap_err();
+    assert!(error.contains("span_table_sha256"), "unexpected: {}", error);
+    // Mutate the recorded hash.
+    let mut root = provenance_value.as_object().unwrap().clone();
+    let mut inputs = root.get("inputs").unwrap().as_object().unwrap().clone();
+    inputs.insert("span_table_sha256".to_string(), s(&"0".repeat(64)));
+    root.insert("inputs".to_string(), Value::Object(inputs));
+    let mutated = crate::build::canonical_text(&Value::Object(root)).unwrap();
+    let error = verify_trace(
+        &artifacts.span_table_text,
+        &artifacts.source_map_text,
+        Some(&mutated),
+        dir.path(),
+    )
+    .unwrap_err();
+    assert!(
+        error.contains("span_table_sha256 mismatch"),
+        "unexpected: {}",
+        error
+    );
+}
+
+#[test]
+fn test_dwarf5_debug_info_on_object() {
+    let (document, table, dir) = debug_fixture();
+    let exe = dir.path().join("app");
+    let artifacts = build_doc(&document, &exe, Some(table));
+    let out = Command::new("/usr/bin/dwarfdump")
+        .arg("--debug-info")
+        .arg(&artifacts.object_path)
+        .output()
+        .expect("run dwarfdump");
+    assert!(out.status.success());
+    let raw_text = String::from_utf8_lossy(&out.stdout).to_string();
+    let text = raw_text
+        .split_once(".debug_info contents:")
+        .map(|(_, rest)| rest.to_string())
+        .unwrap_or_else(|| raw_text.clone());
+    assert!(
+        text.contains("version = 0x0005"),
+        "DWARF version 5 missing: {}",
+        text
+    );
+    assert!(text.contains("DW_TAG_compile_unit"));
+    assert!(text.contains(&format!(
+        "DW_AT_producer\t(\"themis-llvm 0.0.1; Themis TIR 0.0.7; Themis ABI 0.0.1; clang {}; span_table_sha256={}\")",
+        crate::emit::PINNED_CLANG_VERSION, artifacts.span_table_sha256
+    )) || text.contains(&artifacts.span_table_sha256));
+    assert!(
+        text.contains("DW_AT_language\t(0x8000)"),
+        "language 0x8000 missing: {}",
+        text
+    );
+    assert!(
+        text.contains("DW_AT_name\t(\"src/a.themis\")"),
+        "primary file missing: {}",
+        text
+    );
+    // clang omits DW_AT_comp_dir when the DIFile directory is empty; what the
+    // profile forbids is a host path, so assert none is present.
+    assert!(
+        !text.contains("/Users/"),
+        "host path leaked into DWARF: {}",
+        text
+    );
+    assert!(
+        !text.contains("/var/"),
+        "host path leaked into DWARF: {}",
+        text
+    );
+    // Subprogram names: symbol_id and bare linkage name.
+    assert!(
+        text.contains("DW_AT_linkage_name\t(\"themis_main\")"),
+        "{}",
+        text
+    );
+    assert!(
+        text.contains("DW_AT_name\t(\"themis.debug.probe/fn#0\")"),
+        "{}",
+        text
+    );
+    assert!(
+        text.contains(
+            "DW_AT_linkage_name\t(\"themis_fn_themis.debug.probe_themis.debug.probe/fn#1\")"
+        ),
+        "{}",
+        text
+    );
+    // Base types.
+    assert!(text.contains("DW_AT_name\t(\"i64\")"), "{}", text);
+    assert!(text.contains("DW_AT_name\t(\"bool\")"), "{}", text);
+    assert!(text.contains("DW_AT_name\t(\"f64\")"), "{}", text);
+}
+
+#[test]
+fn test_dwarf5_debug_line_rows_match_span_table() {
+    let (document, table, dir) = debug_fixture();
+    let exe = dir.path().join("app");
+    let artifacts = build_doc(&document, &exe, Some(table));
+    let out = Command::new("/usr/bin/dwarfdump")
+        .arg("--debug-line")
+        .arg(&artifacts.object_path)
+        .output()
+        .expect("run dwarfdump");
+    assert!(out.status.success());
+    let raw_text = String::from_utf8_lossy(&out.stdout).to_string();
+    let text = raw_text
+        .split_once(".debug_line contents:")
+        .map(|(_, rest)| rest.to_string())
+        .unwrap_or_else(|| raw_text.clone());
+    assert!(
+        text.contains("version: 5"),
+        "debug_line version 5 missing: {}",
+        text
+    );
+    assert!(text.contains("include_directories[  0] = \"\""), "{}", text);
+    assert!(text.contains("name: \"src/a.themis\""), "{}", text);
+    // clang splits a slash path into directory + basename for the DWARF file
+    // table ("src" + "b.themis"); the source map keeps the full relative path.
+    assert!(text.contains("name: \"b.themis\""), "{}", text);
+    assert!(
+        !text.contains("/Users/"),
+        "host path leaked into DWARF: {}",
+        text
+    );
+    // At least one emitted line row matches a span-table instruction row.
+    let span_value = themis_tir::parse_json_strict(artifacts.span_table_text.as_bytes()).unwrap();
+    let mut matched = 0usize;
+    for row in span_value.get("rows").and_then(Value::as_array).unwrap() {
+        if row.get("generated").and_then(Value::as_bool) == Some(true) {
+            continue;
+        }
+        if row.get("node_kind").and_then(Value::as_str) != Some("instruction") {
+            continue;
+        }
+        let line = row.get("line_start").and_then(Value::as_i64).unwrap();
+        let col = row.get("col_start").and_then(Value::as_i64).unwrap();
+        for dwarf_line in text.lines() {
+            let fields: Vec<&str> = dwarf_line.split_whitespace().collect();
+            if fields.len() >= 4
+                && fields[0].starts_with("0x")
+                && fields[1] == line.to_string()
+                && fields[2] == col.to_string()
+            {
+                matched += 1;
+                break;
+            }
+        }
+    }
+    assert!(
+        matched >= 1,
+        "no DWARF line row matched a span-table instruction row: {}",
+        text
+    );
+}
+
+#[test]
+fn test_source_mode_span_table_trace_resolves() {
+    let dir = TmpDir::new("src-trace");
+    fs::write(dir.path().join("main.themis"), SOURCE_RET7).unwrap();
+    let src = dir.path().join("main.themis");
+    let (document, table) = load_source_document(&src, dir.path(), None).unwrap();
+    let exe = dir.path().join("app");
+    let artifacts = build_doc(&document, &exe, table);
+    let entries = verify_trace(
+        &artifacts.span_table_text,
+        &artifacts.source_map_text,
+        Some(&artifacts.provenance_text),
+        dir.path(),
+    )
+    .expect("source-derived trace resolves");
+    assert!(!entries.is_empty());
+    for entry in &entries {
+        assert_eq!(entry.source_file, "main.themis");
+        assert!(entry.line_start >= 1);
+        assert!(entry.col_start >= 1);
+    }
+}

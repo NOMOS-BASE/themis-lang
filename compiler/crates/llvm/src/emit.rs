@@ -253,6 +253,7 @@ struct Emitter<'a> {
     functions_lines: Vec<String>,
     text_eq_used: bool,
     panic_used: bool,
+    debug: Option<crate::debug::DebugInfo>,
     // Current function lowering state.
     current_fn_id: String,
     current_result_ty: Value,
@@ -647,9 +648,26 @@ impl<'a> Emitter<'a> {
                 String::new()
             };
             for instr in &block.instructions {
+                let start = body.len();
                 self.lower_instruction(instr, &block.id, &mut body)?;
+                if let Some(debug) = &self.debug {
+                    let instr_id = req_str(instr, "id")?;
+                    let node = format!("{}.{}.{}", self.current_fn_id, block.id, instr_id);
+                    if let Some(meta_id) = debug.location(&node) {
+                        attach_debug(&mut body, start, meta_id);
+                    }
+                }
             }
-            self.lower_terminator(&block.id, block.decl_idx, &block.terminator, &mut body)?;
+            {
+                let start = body.len();
+                self.lower_terminator(&block.id, block.decl_idx, &block.terminator, &mut body)?;
+                if let Some(debug) = &self.debug {
+                    let node = format!("{}.{}.term", self.current_fn_id, block.id);
+                    if let Some(meta_id) = debug.location(&node) {
+                        attach_debug(&mut body, start, meta_id);
+                    }
+                }
+            }
             self.block_bodies.insert(block.id.clone(), body);
         }
 
@@ -660,13 +678,28 @@ impl<'a> Emitter<'a> {
             self.llty(&result_ty)?
         };
         let linkage = if is_internal { "internal " } else { "" };
-        out.push_str(&format!(
-            "define {}{} {}({}) {{\n",
-            linkage,
-            ret_type,
-            llvm_symbol_ref(&symbol),
-            param_list.join(", ")
-        ));
+        let subprogram = self
+            .debug
+            .as_ref()
+            .and_then(|debug| debug.subprogram(&fn_id));
+        if let Some(sub_id) = subprogram {
+            out.push_str(&format!(
+                "define {}{} {}({}) !dbg !{} {{\n",
+                linkage,
+                ret_type,
+                llvm_symbol_ref(&symbol),
+                param_list.join(", "),
+                sub_id
+            ));
+        } else {
+            out.push_str(&format!(
+                "define {}{} {}({}) {{\n",
+                linkage,
+                ret_type,
+                llvm_symbol_ref(&symbol),
+                param_list.join(", ")
+            ));
+        }
         for block_id in &order {
             let index = *self.block_index.get(block_id).unwrap();
             let block = self.blocks[index].clone();
@@ -2440,6 +2473,30 @@ impl<'a> Emitter<'a> {
     }
 }
 
+fn attach_debug(buf: &mut String, start: usize, meta_id: u32) {
+    // Append `, !dbg !<id>` to every LLVM instruction line emitted in the
+    // slice `buf[start..]`. Labels (ending ':') and blank lines are skipped.
+    if start >= buf.len() {
+        return;
+    }
+    let slice = buf[start..].to_string();
+    let mut rebuilt = String::new();
+    for line in slice.split_inclusive('\n') {
+        let trimmed = line.trim_end_matches('\n');
+        let is_instruction = trimmed.starts_with("  ") && !trimmed.trim_end().ends_with(':');
+        if is_instruction && !trimmed.contains("!dbg") {
+            rebuilt.push_str(trimmed);
+            rebuilt.push_str(&format!(", !dbg !{}\n", meta_id));
+        } else {
+            rebuilt.push_str(line);
+        }
+    }
+    buf.truncate(start);
+    buf.push_str(&rebuilt);
+}
+
+pub(crate) const PINNED_CLANG_VERSION: &str = "Apple clang 21.0.0 (clang-2100.5.3.3)";
+
 pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Lowered, LowerError> {
     let module = req(document, "module")?;
     metadata::validate_abi_names(module)?;
@@ -2452,8 +2509,35 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
     }
     let (span_table, span_table_sha256) = crate::span::build_span_table(document, options)?;
     let runtime_infos = metadata::build_runtime_check_plan(module)?;
-    let module_meta =
-        metadata::build_module_meta(document, module, &span_table_sha256, &runtime_infos)?;
+    let provenance_len = options
+        .provenance
+        .as_ref()
+        .map(|text| text.len() as i64)
+        .unwrap_or(0);
+    let module_meta = metadata::build_module_meta(
+        document,
+        module,
+        &span_table_sha256,
+        &runtime_infos,
+        provenance_len,
+    )?;
+    let debug_info = if options.debug_info {
+        let table_value = themis_tir::parse_json_strict(span_table.as_bytes())
+            .map_err(|e| fail("LLVM-E-INPUT", format!("span table parse failed: {}", e)))?;
+        let driver_version = options
+            .driver_version
+            .clone()
+            .unwrap_or_else(|| PASS_VERSION.to_string());
+        crate::debug::DebugInfo::build(
+            document,
+            &table_value,
+            &span_table_sha256,
+            &driver_version,
+            PINNED_CLANG_VERSION,
+        )?
+    } else {
+        None
+    };
     let transform_base = metadata::build_transform_base(document, &span_table_sha256)?;
     let transform_meta_json = metadata::canonical_json_string(&transform_base)?;
     let module_id = req_str(module, "module_id")?.to_string();
@@ -2521,6 +2605,7 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         functions_lines: Vec::new(),
         text_eq_used: false,
         panic_used: false,
+        debug: debug_info,
         current_fn_id: String::new(),
         current_result_ty: Value::Null,
         blocks: Vec::new(),
@@ -2576,6 +2661,15 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         lines.push_str(line);
     }
     lines.push_str(&emitter.meta_global_line);
+    if let Some(provenance) = &options.provenance {
+        let bytes = provenance.as_bytes();
+        lines.push_str(&format!(
+            "{} = private unnamed_addr constant [{} x i8] c\"{}\", align 1\n",
+            llvm_symbol_ref(&format!("themis_pv_{}", module_id)),
+            bytes.len(),
+            escape_llvm_bytes(bytes)
+        ));
+    }
     for function in &emitter.functions_lines {
         lines.push_str(function);
     }
@@ -2597,6 +2691,9 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         "!2 = !{{!\"{}\"}}\n",
         escape_llvm_bytes(transform_meta_json.as_bytes())
     ));
+    if let Some(debug) = &emitter.debug {
+        lines.push_str(&debug.metadata_text());
+    }
 
     let transform_record = metadata::transform_with_output_hash(&transform_base, &lines)?;
     let runtime_check_records = runtime_infos

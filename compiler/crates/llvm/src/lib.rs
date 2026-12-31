@@ -5,6 +5,9 @@ use std::fmt;
 use themis_tir::Value;
 
 pub mod abi;
+pub mod build;
+pub mod debug;
+pub mod sourcemap;
 
 mod emit;
 mod metadata;
@@ -12,6 +15,9 @@ mod span;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod build_tests;
 
 pub use abi::{
     classify, classify_in_module, field_offsets, layout, layout_in_module, tuple_offsets, AbiClass,
@@ -53,6 +59,11 @@ impl std::error::Error for LowerError {}
 pub struct Options {
     pub driver_version: Option<String>,
     pub span_table: Option<Value>,
+    /// Emit DWARF 5 debug metadata (`!dbg`) projected from the span table.
+    pub debug_info: bool,
+    /// Canonical `themis.build_provenance.v1` record bytes to embed in the
+    /// module metadata record (provenance_symbol / provenance_len).
+    pub provenance: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,6 +95,26 @@ pub fn lower_tir_bytes(bytes: &[u8]) -> Result<Lowered, LowerError> {
     let document = themis_tir::parse_json_strict(bytes)
         .map_err(|error| LowerError::new("LLVM-E-INPUT", error.to_string()))?;
     lower_document(&document)
+}
+
+/// Compute the canonical `themis.span_table.v1` JSON and its SHA-256 without
+/// lowering the module. `external` is the optional companion table.
+pub fn span_table_for(
+    document: &Value,
+    external: &Option<Value>,
+) -> Result<(String, String), LowerError> {
+    let errors = themis_tir::validate_document(document);
+    if let Some(first) = errors.first() {
+        return Err(LowerError::new(
+            "LLVM-E-VALIDATION",
+            format!("{}: {}", first.path, first.message),
+        ));
+    }
+    let options = Options {
+        span_table: external.clone(),
+        ..Options::default()
+    };
+    span::build_span_table(document, &options)
 }
 
 pub(crate) fn req<'a>(value: &'a Value, key: &str) -> Result<&'a Value, LowerError> {

@@ -321,6 +321,7 @@ pub(crate) fn build_module_meta(
     module: &Value,
     span_table_sha256: &str,
     runtime_checks: &[RuntimeCheckInfo],
+    provenance_len: i64,
 ) -> Result<String, LowerError> {
     let module_id = req_str(module, "module_id")?;
     let tir_hash = themis_tir::tir_hash_record(document)
@@ -465,8 +466,9 @@ pub(crate) fn build_module_meta(
         "provenance_symbol".to_string(),
         Value::String(format!("themis_pv_{}", module_id)),
     );
-    // Placeholder: the C2 driver produces the pinned-toolchain provenance record.
-    record.insert("provenance_len".to_string(), Value::Int(0));
+    // Zero when no provenance record is embedded (bare themis-llc lowering);
+    // the build driver passes the canonical provenance record byte length.
+    record.insert("provenance_len".to_string(), Value::Int(provenance_len));
     let without_meta = Value::Object(record.clone());
     let meta_bytes = themis_tir::canonical_json(&without_meta).map_err(|e| {
         fail(

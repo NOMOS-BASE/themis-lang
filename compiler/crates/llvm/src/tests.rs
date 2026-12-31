@@ -2241,6 +2241,7 @@ fn test_span_table_external_valid_and_malformed() {
     let options = Options {
         driver_version: None,
         span_table: Some(external.clone()),
+        ..Options::default()
     };
     let lowered = lower_document_with(&doc, &options).unwrap();
     let expected = String::from_utf8(themis_tir::canonical_json(&external).unwrap()).unwrap();
@@ -2257,6 +2258,7 @@ fn test_span_table_external_valid_and_malformed() {
     let bad_options = Options {
         driver_version: None,
         span_table: Some(Value::Object(truncated)),
+        ..Options::default()
     };
     let error = lower_document_with(&doc, &bad_options).unwrap_err();
     assert_eq!(error.code, "LLVM-E-INPUT");
@@ -2279,6 +2281,7 @@ fn test_span_table_external_valid_and_malformed() {
         &Options {
             driver_version: None,
             span_table: Some(Value::Object(bad_path_table)),
+            ..Options::default()
         },
     )
     .unwrap_err();
