@@ -62,7 +62,7 @@ the stable parametric proposition templates recorded beside the rule.
 | `RGN-REGION-DISCIPLINE` | `VR-RGN` | region | Allocations in function `<f>` use the declared region allocator and no allocated value escapes its region |
 | `SCP-TIMEOUT-UNIT-UNKNOWN` | `VR-SCP` | scope | Scope timeouts of function `<f>` use the modeled millisecond unit |
 | `SCP-SCOPE-REGION-FIELDS` | `VR-SCP` | scope | Scope region of function `<f>` declares policy, timeout and cancel token / Task region `<t>` in function `<f>` names a declared parent scope / `<op>` instruction `<id>` in function `<f>` names a task region / scope_join instruction `<id>` in function `<f>` names a declared scope |
-| `SCP-JOIN-MISSING` | `VR-SCP` | scope | task_join instruction `<id>` in function `<f>` joins a spawned task / Task region `<t>` in function `<f>` is joined by a task_join instruction |
+| `SCP-JOIN-MISSING` | `VR-SCP` | scope | task_join instruction `<id>` in function `<f>` joins a spawned task / Task region `<t>` in function `<f>` is joined by a task_join instruction / Scope `<s>` exit block leaves the scope without task_join for task `<t>` / Scope `<s>` exit block leaves the scope without scope_join |
 | `SCP-CANCEL-MISUSE` | `VR-SCP` | scope | cancel instruction `<id>` in function `<f>` names a declared cancel token |
 | `SCP-STRUCTURED-DISCIPLINE` | `VR-SCP` | scope | Structured scope and task regions of function `<f>` declare policy, timeout, cancel token and parent scope and every task is spawned and joined |
 | `CONC-INTERPROCEDURAL-UNKNOWN` | `VR-CONC` | concurrency | Concurrency of function `<f>` is analyzed without calls or dispatch inside task regions |
@@ -167,8 +167,8 @@ report.
 
 ## Verification commands and limitations
 
-Verified with `cargo test -q -p themis-verify` (63 tests: 9 in
-`tests/verify.rs` and 54 in `tests/obligations.rs`), full workspace
+Verified with `cargo test -q -p themis-verify` (79 tests: 9 in
+`tests/verify.rs` and 70 in `tests/obligations.rs`), full workspace
 `cargo test --quiet`, the CLI `--json` and `--claims` modes, the `--fuzz` mode,
 and `cargo fmt --check`. Scope-block fixture validation uses
 `python3 scripts/tir_ref.py validate`; `TIR-OBL-01`, `TIR-OBL-02` and

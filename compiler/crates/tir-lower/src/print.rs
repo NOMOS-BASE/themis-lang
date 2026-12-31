@@ -1703,22 +1703,33 @@ impl<'a> FunctionPrinter<'a> {
                 ));
             }
             self.visit_block(&current)?;
-            // A task-local `ret unit` lowers to an `unreachable` terminator in
-            // the task region (TIR `return` requires the function result type);
-            // the last instruction is that ret value and prints as `ret <expr>`.
-            let task_ret_value = if self.function.region(region_idx)?.kind == "task"
-                && FunctionData::terminator_kind(&snap.terminator)? == "unreachable"
-            {
-                snap.instructions
-                    .last()
-                    .and_then(|instr| instr.get("id"))
-                    .and_then(Value::as_str)
-                    .map(str::to_string)
+            // A task-local `ret` lowers to an `unreachable` terminator in the
+            // task region (and in a scope region nested inside that task),
+            // because TIR `return` requires the function result type. The ret
+            // value instruction (last non-join instruction) prints as
+            // `ret <expr>`.
+            let region_kind = self.function.region(region_idx)?.kind.clone();
+            let unreachable = FunctionData::terminator_kind(&snap.terminator)? == "unreachable";
+            let ret_value_index = if unreachable {
+                match region_kind.as_str() {
+                    "task" => snap.instructions.len().checked_sub(1),
+                    "scope" => snap.instructions.iter().rposition(|instr| {
+                        !matches!(
+                            instr.get("kind").and_then(Value::as_str),
+                            Some("task_join" | "scope_join")
+                        )
+                    }),
+                    _ => None,
+                }
             } else {
                 None
             };
+            let ret_value = ret_value_index
+                .and_then(|index| snap.instructions[index].get("id"))
+                .and_then(Value::as_str)
+                .map(str::to_string);
             for (index, instruction) in snap.instructions.iter().enumerate() {
-                if task_ret_value.is_some() && index + 1 == snap.instructions.len() {
+                if ret_value_index == Some(index) {
                     continue;
                 }
                 self.process_instruction(instruction, ctx, outer_region)?;
@@ -1736,14 +1747,23 @@ impl<'a> FunctionPrinter<'a> {
                     // A task-local `ret unit` lowers to an `unreachable`
                     // terminator in the task region (TIR `return` requires
                     // the enclosing function result type).
-                    if self.function.region(region_idx)?.kind == "task" {
-                        if let Some(value_id) = &task_ret_value {
+                    if region_kind == "task" {
+                        if let Some(value_id) = &ret_value {
                             let expr = self.expr_for_value(value_id, ctx)?;
                             self.push_line(format!("ret {}", expr));
                         } else {
                             self.push_line("ret unit".to_string());
                         }
                         return Ok(BodyEnd::Returned);
+                    }
+                    if region_kind == "scope" {
+                        // A scope nested inside a task inherits the same
+                        // task-local `ret` lowering.
+                        if let Some(value_id) = &ret_value {
+                            let expr = self.expr_for_value(value_id, ctx)?;
+                            self.push_line(format!("ret {}", expr));
+                            return Ok(BodyEnd::Returned);
+                        }
                     }
                     if snap.instructions.is_empty() {
                         return Ok(BodyEnd::Ended);

@@ -1293,23 +1293,27 @@ fn eval_scope_exit_joins(model: &FnModel, claims: &mut Vec<Claim>) -> bool {
         else {
             continue;
         };
-        let Some(region_id) = str_field(region, "id") else {
-            continue;
-        };
         let Some(tasks) = tasks_by_scope.get(scope_name) else {
             continue;
         };
         if tasks.is_empty() {
             continue;
         }
+        let Some(entry_id) = region
+            .get("blocks")
+            .and_then(Value::as_array)
+            .and_then(|blocks| blocks.first())
+            .and_then(|block| str_field(block, "id"))
+        else {
+            continue;
+        };
+        let Some(entry_index) = block_index.get(entry_id).copied() else {
+            continue;
+        };
+        // Seed from the scope entry block only: dead blocks after a mid-block
+        // exit are not exit paths of the scope.
         let mut visited: BTreeSet<usize> = BTreeSet::new();
-        let mut worklist: Vec<usize> = model
-            .blocks
-            .iter()
-            .enumerate()
-            .filter(|(_, block)| block.region_id == region_id)
-            .map(|(index, _)| index)
-            .collect();
+        let mut worklist: Vec<usize> = vec![entry_index];
         let mut exit_blocks: Vec<usize> = Vec::new();
         while let Some(index) = worklist.pop() {
             if !visited.insert(index) {
@@ -1319,27 +1323,65 @@ fn eval_scope_exit_joins(model: &FnModel, claims: &mut Vec<Claim>) -> bool {
             let Some(terminator) = block.terminator else {
                 continue;
             };
-            if str_field(terminator, "kind") == Some("return") {
+            let kind = str_field(terminator, "kind");
+            if kind == Some("return") {
                 exit_blocks.push(index);
                 continue;
             }
+            if kind == Some("unreachable") {
+                // A task-local `ret` lowers to `unreachable`; the scope entry
+                // block itself keeps the pre-existing empty-body behaviour
+                // (TIR-39 fixture).
+                if index != entry_index {
+                    exit_blocks.push(index);
+                }
+                continue;
+            }
+            let continuation = if index + 1 < model.blocks.len()
+                && model.blocks[index + 1].region_id == block.region_id
+            {
+                Some(index + 1)
+            } else {
+                None
+            };
             let mut exits = false;
             for target in branch_targets(terminator) {
-                let Some(target_index) = block_index.get(&target) else {
+                let Some(target_index) = block_index.get(&target).copied() else {
                     continue;
                 };
-                let target_block = &model.blocks[*target_index];
-                if target_block.region_kind == "task" {
-                    continue;
-                }
+                let target_block = &model.blocks[target_index];
                 let target_region = region_index
                     .get(&target_block.region_id)
                     .copied()
                     .unwrap_or(scope_idx);
+                if target_block.region_kind == "task" {
+                    let parent_scope = model
+                        .regions
+                        .get(target_region)
+                        .and_then(|region| str_field(region, "parent_scope"))
+                        .unwrap_or("");
+                    if parent_scope == scope_name {
+                        // Task child of this scope: the task body runs
+                        // separately; the enclosing flow continues in the
+                        // block following the spawn.
+                        if let Some(next) = continuation {
+                            worklist.push(next);
+                        }
+                    } else if target_region < scope_idx {
+                        // Outside this scope (task owned by an enclosing
+                        // scope): leaving the scope is an exit path.
+                        exits = true;
+                    } else if let Some(next) = continuation {
+                        // Task owned by a nested scope; its body is skipped
+                        // here and the nested flow continues after it.
+                        worklist.push(next);
+                    }
+                    continue;
+                }
                 if target_region < scope_idx {
                     exits = true;
-                } else if target_region >= scope_idx {
-                    worklist.push(*target_index);
+                } else {
+                    worklist.push(target_index);
                 }
             }
             if exits {

@@ -3899,7 +3899,13 @@ fn scope_ret_mid_block_emits_joins_before_return() {
         })
         .expect("scope s region");
     let scope_blocks = blocks(scope);
-    assert!(scope_blocks.len() >= 2, "expected dead block after return");
+    // Statements after the mid-block `ret` are dead and no longer lowered:
+    // the scope region holds only the entry block and the return block.
+    assert_eq!(
+        scope_blocks.len(),
+        2,
+        "dead block after return must not exist"
+    );
     let return_index = scope_blocks
         .iter()
         .position(|block| {
@@ -3939,38 +3945,24 @@ fn scope_ret_mid_block_emits_joins_before_return() {
         return_scope_join.get("scope").and_then(Value::as_str),
         Some("s")
     );
-    let dead_block = scope_blocks
+    assert_eq!(return_index, 1, "return block follows the entry block");
+    let let_other = scope_blocks.iter().flat_map(instructions).any(|instr| {
+        instr.get("kind").and_then(Value::as_str) == Some("let")
+            && instr.get("name").and_then(Value::as_str) == Some("other")
+    });
+    assert!(!let_other, "dead statement after ret must not be lowered");
+    let scope_joins = scope_blocks
         .iter()
-        .enumerate()
-        .find(|(index, block)| {
-            *index > return_index
-                && instructions(block).iter().any(|instr| {
-                    instr.get("kind").and_then(Value::as_str) == Some("let")
-                        && instr.get("name").and_then(Value::as_str) == Some("other")
-                })
-        })
-        .map(|(_, block)| block)
-        .expect("dead other store block");
-    let dead_kinds: Vec<String> = instructions(dead_block)
+        .flat_map(instructions)
+        .filter(|instr| instr.get("kind").and_then(Value::as_str) == Some("scope_join"))
+        .count();
+    assert_eq!(scope_joins, 1, "no duplicate scope_join in a dead block");
+    let task_joins = scope_blocks
         .iter()
-        .map(|instr| {
-            instr
-                .get("kind")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_string()
-        })
-        .collect();
-    assert!(dead_kinds.contains(&"let".to_string()));
-    assert!(dead_kinds.contains(&"task_join".to_string()));
-    assert!(dead_kinds.contains(&"scope_join".to_string()));
-    assert_eq!(
-        dead_block
-            .get("terminator")
-            .and_then(|term| term.get("kind"))
-            .and_then(Value::as_str),
-        Some("br")
-    );
+        .flat_map(instructions)
+        .filter(|instr| instr.get("kind").and_then(Value::as_str) == Some("task_join"))
+        .count();
+    assert_eq!(task_joins, 1, "no duplicate task_join in a dead block");
 }
 
 #[test]
@@ -4043,6 +4035,30 @@ fn nested_scope_ret_mid_block_emits_inner_then_outer_joins() {
             "scope_join:outer",
         ]
     );
+    let outer_scope_names = 1usize;
+    let outer_scope_joins = regions
+        .iter()
+        .flat_map(blocks)
+        .flat_map(instructions)
+        .filter(|instr| {
+            instr.get("kind").and_then(Value::as_str) == Some("scope_join")
+                && instr.get("scope").and_then(Value::as_str) == Some("outer")
+        })
+        .count();
+    assert_eq!(
+        outer_scope_joins, outer_scope_names,
+        "no duplicate scope_join for outer"
+    );
+    let inner_scope_joins = regions
+        .iter()
+        .flat_map(blocks)
+        .flat_map(instructions)
+        .filter(|instr| {
+            instr.get("kind").and_then(Value::as_str) == Some("scope_join")
+                && instr.get("scope").and_then(Value::as_str) == Some("inner")
+        })
+        .count();
+    assert_eq!(inner_scope_joins, 1, "no duplicate scope_join for inner");
 }
 
 #[test]
@@ -4111,4 +4127,176 @@ fn scope_ret_mid_block_without_tasks_still_emits_scope_join() {
         .and_then(Value::as_str);
     assert_eq!(last, Some("scope_join"));
     assert_eq!(region_task_values(scope, "task_join"), Vec::<String>::new());
+}
+
+fn scope_region_by_name<'a>(function: &'a Value, scope_name: &str) -> Option<&'a Value> {
+    function
+        .get("regions")
+        .and_then(Value::as_array)?
+        .iter()
+        .find(|region| {
+            region.get("kind").and_then(Value::as_str) == Some("scope")
+                && blocks(region)
+                    .first()
+                    .and_then(|block| block.get("scope_name"))
+                    .and_then(Value::as_str)
+                    == Some(scope_name)
+        })
+}
+
+fn join_pairs(block: &Value) -> Vec<String> {
+    instructions(block)
+        .iter()
+        .filter_map(|instr| {
+            let kind = instr.get("kind").and_then(Value::as_str)?;
+            match kind {
+                "task_join" => instr
+                    .get("task")
+                    .and_then(Value::as_str)
+                    .map(|task| format!("task_join:{}", task)),
+                "scope_join" => instr
+                    .get("scope")
+                    .and_then(Value::as_str)
+                    .map(|scope| format!("scope_join:{}", scope)),
+                _ => None,
+            }
+        })
+        .collect()
+}
+
+fn scope_ret_then_stmt_items() -> &'static str {
+    r#"  fn f (cancel tok: CancelToken) -> Unit effects cancel, task_control do
+    let mut other: Int = 0
+    scope s fail_fast timeout 1 milliseconds cancel tok do
+      task t1 do
+        ret unit
+      end
+      ret unit
+      other = 2
+      join
+    end
+    ret unit
+  end"#
+}
+
+#[test]
+fn scope_ret_then_stmt_print_round_trip_is_byte_identical() {
+    let printed = assert_round_trip(scope_ret_then_stmt_items());
+    assert!(printed.contains("ret unit"));
+    let outcome = assert_ok(scope_ret_then_stmt_items());
+    let document = outcome.tir.as_ref().expect("tir");
+    let function = &functions(document)[0];
+    let scope = scope_region_by_name(function, "s").expect("scope s");
+    assert_eq!(blocks(scope).len(), 2);
+    let scope_joins = blocks(scope)
+        .iter()
+        .flat_map(instructions)
+        .filter(|instr| instr.get("kind").and_then(Value::as_str) == Some("scope_join"))
+        .count();
+    assert_eq!(scope_joins, 1);
+    let task_joins = blocks(scope)
+        .iter()
+        .flat_map(instructions)
+        .filter(|instr| instr.get("kind").and_then(Value::as_str) == Some("task_join"))
+        .count();
+    assert_eq!(task_joins, 1);
+}
+
+fn nested_ret_mid_items() -> &'static str {
+    r#"  fn f (cancel tok: CancelToken, cancel inner_tok: CancelToken) -> Unit effects cancel, task_control do
+    let mut other: Int = 0
+    scope outer fail_fast timeout 1 milliseconds cancel tok do
+      task t1 do
+        ret unit
+      end
+      scope inner fail_fast timeout 1 milliseconds cancel inner_tok do
+        task t2 do
+          ret unit
+        end
+        ret unit
+        other = 2
+        join
+      end
+      join
+    end
+    ret unit
+  end"#
+}
+
+#[test]
+fn nested_scope_ret_mid_print_round_trip_is_byte_identical() {
+    let printed = assert_round_trip(nested_ret_mid_items());
+    assert!(printed.contains("scope inner"));
+}
+
+fn task_scope_ret_dead_items() -> &'static str {
+    r#"  fn run (cancel tok: CancelToken, cancel tok2: CancelToken) -> Unit effects cancel, task_control do
+    let mut other: Int = 0
+    scope s fail_fast timeout 1 milliseconds cancel tok do
+      task t1 do
+        scope inner fail_fast timeout 1 milliseconds cancel tok2 do
+          task t2 do
+            ret unit
+          end
+          ret unit
+          other = 2
+          join
+        end
+        ret unit
+      end
+      ret unit
+      join
+    end
+    ret unit
+  end"#
+}
+
+#[test]
+fn task_scope_ret_dead_print_round_trip_is_byte_identical() {
+    assert_round_trip(task_scope_ret_dead_items());
+}
+
+#[test]
+fn task_scope_ret_dead_lowers_joins_on_task_unreachable_exit() {
+    let outcome = assert_ok(task_scope_ret_dead_items());
+    let document = outcome.tir.as_ref().expect("tir");
+    let function = &functions(document)[0];
+    let inner = scope_region_by_name(function, "inner").expect("scope inner");
+    assert_eq!(blocks(inner).len(), 2, "no dead block in inner scope");
+    let inner_exit = blocks(inner)
+        .iter()
+        .find(|block| {
+            block
+                .get("terminator")
+                .and_then(|term| term.get("kind"))
+                .and_then(Value::as_str)
+                == Some("unreachable")
+        })
+        .expect("inner unreachable exit block");
+    assert_eq!(
+        join_pairs(inner_exit),
+        vec!["task_join:t2", "scope_join:inner"]
+    );
+    let outer = scope_region_by_name(function, "s").expect("scope s");
+    assert_eq!(blocks(outer).len(), 2, "no dead block in outer scope");
+    let outer_exit = blocks(outer)
+        .iter()
+        .find(|block| {
+            block
+                .get("terminator")
+                .and_then(|term| term.get("kind"))
+                .and_then(Value::as_str)
+                == Some("return")
+        })
+        .expect("outer return exit block");
+    assert_eq!(join_pairs(outer_exit), vec!["task_join:t1", "scope_join:s"]);
+    let dead_other = blocks(inner)
+        .iter()
+        .chain(blocks(outer).iter())
+        .flat_map(instructions)
+        .any(|instr| {
+            instr.get("kind").and_then(Value::as_str) == Some("let")
+                && instr.get("name").and_then(Value::as_str) == Some("other")
+        });
+    assert!(!dead_other, "dead statement after ret must not be lowered");
 }

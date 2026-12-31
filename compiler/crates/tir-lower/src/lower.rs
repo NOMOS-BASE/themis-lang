@@ -1927,6 +1927,13 @@ impl<'a> Lowerer<'a> {
         self.env.push(HashMap::new());
         for stmt in stmts {
             self.lower_stmt(stmt)?;
+            // Ponytail: statements after a `ret` in a scope body are dead;
+            // lowering them would create an unreachable block that the
+            // printer cannot reconstruct and that would receive duplicate
+            // scope-exit joins. Stop at the first terminating statement.
+            if self.block_terminated() {
+                break;
+            }
         }
         self.env.pop();
         Ok(())
@@ -2140,6 +2147,7 @@ impl<'a> Lowerer<'a> {
         let frame = self.scope_stack.pop().expect("scope frame");
         let pending = self.pending_task_joins.pop().unwrap_or_default();
         let mut emitted_blocks: Vec<(usize, usize)> = Vec::new();
+        let had_ret_blocks = !frame.ret_blocks.is_empty();
         for loc in frame.ret_blocks {
             if !emitted_blocks.contains(&loc) {
                 self.emit_scope_exit_joins_at(loc, &pending, frame.structured, &frame.name);
@@ -2147,7 +2155,10 @@ impl<'a> Lowerer<'a> {
             }
         }
         let current = self.current;
-        if !emitted_blocks.contains(&current) {
+        // When the scope body already exited through `ret` (possibly from a
+        // nested scope), the enclosing continuation block is unreachable; do
+        // not duplicate the exit joins there.
+        if !had_ret_blocks && !emitted_blocks.contains(&current) {
             self.emit_scope_exit_joins_at(current, &pending, frame.structured, &frame.name);
         }
         let continuation = self.new_block(enclosing);
@@ -2186,6 +2197,11 @@ impl<'a> Lowerer<'a> {
         for stmt in body {
             if let Err(err) = self.lower_stmt(stmt) {
                 lower_error = Err(err);
+                break;
+            }
+            // Task-local `ret` terminates the task body; trailing statements
+            // are dead and would form an unreachable block.
+            if self.block_terminated() {
                 break;
             }
         }

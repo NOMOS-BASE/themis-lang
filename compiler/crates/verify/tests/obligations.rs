@@ -379,6 +379,106 @@ fn scp_proven_ok_tir_39() {
     assert_proven(&report, "VR-SCP", "SCP-STRUCTURED-DISCIPLINE");
 }
 
+fn task_scope_ret_dead_document() -> Value {
+    // Shape produced by tir-lower for a structured scope inside a task whose
+    // nested scope exits through a mid-block task-local `ret` (lowered to an
+    // `unreachable` terminator), with a dead continuation block carrying joins
+    // and branching into the enclosing task region:
+    // r1 scope s (b1 entry br->task t1, b8 exit joins + return)
+    // r2 task t1 parent s (b2 entry br->inner scope b3, b7 exit unreachable)
+    // r3 scope inner (b3 entry br->task t2, b5 exit joins + unreachable,
+    //                 b6 dead block with joins br->b7 outer task region)
+    // r4 task t2 parent inner (b4 unreachable)
+    let mut document = load_spec_value("TIR-39.json");
+    let function = func_mut(&mut document, 0);
+    let regions = regions_mut(function);
+    regions.clear();
+    regions.push(parse_value(
+        r#"{"blocks":[{"id":"b0","instructions":[{"id":"v0","kind":"const","type":{"kind":"unit"},"value":null}],"terminator":{"kind":"return","value":"v0"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r0","kind":"function_body"}"#,
+    ));
+    regions.push(parse_value(
+        r#"{"blocks":[{"id":"b1","instructions":[{"id":"v1","kind":"task_spawn","task":"t1","type":{"kind":"unit"}}],"scope_name":"s","terminator":{"args":[],"kind":"br","target":"b2"}},{"id":"b8","instructions":[{"id":"v2","kind":"const","type":{"kind":"unit"},"value":null},{"id":"v3","kind":"task_join","task":"t1","type":{"kind":"unit"}},{"id":"v4","kind":"scope_join","scope":"s","type":{"kind":"unit"}}],"terminator":{"kind":"return","value":"v2"}}],"cancel_token":"tok_s","coverage":{"capabilities":"absent","effects":"absent"},"id":"r1","kind":"scope","policy":"collect_all","timeout":{"unit":"milliseconds","value":250}}"#,
+    ));
+    regions.push(parse_value(
+        r#"{"blocks":[{"id":"b2","instructions":[],"terminator":{"args":[],"kind":"br","target":"b3"}},{"id":"b7","instructions":[],"terminator":{"kind":"unreachable"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r2","kind":"task","name":"t1","parent_scope":"s"}"#,
+    ));
+    regions.push(parse_value(
+        r#"{"blocks":[{"id":"b3","instructions":[{"id":"v5","kind":"task_spawn","task":"t2","type":{"kind":"unit"}}],"scope_name":"inner","terminator":{"args":[],"kind":"br","target":"b4"}},{"id":"b5","instructions":[{"id":"v6","kind":"task_join","task":"t2","type":{"kind":"unit"}},{"id":"v7","kind":"scope_join","scope":"inner","type":{"kind":"unit"}}],"terminator":{"kind":"unreachable"}},{"id":"b6","instructions":[{"id":"v8","kind":"task_join","task":"t2","type":{"kind":"unit"}},{"id":"v9","kind":"scope_join","scope":"inner","type":{"kind":"unit"}}],"terminator":{"args":[],"kind":"br","target":"b7"}}],"cancel_token":"tok_inner","coverage":{"capabilities":"absent","effects":"absent"},"id":"r3","kind":"scope","policy":"collect_all","timeout":{"unit":"milliseconds","value":250}}"#,
+    ));
+    regions.push(parse_value(
+        r#"{"blocks":[{"id":"b4","instructions":[],"terminator":{"kind":"unreachable"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r4","kind":"task","name":"t2","parent_scope":"inner"}"#,
+    ));
+    document
+}
+
+fn remove_instruction_kind(function: &mut Value, region: usize, block: usize, kind: &str) {
+    let instructions = instructions_mut(function, region, block);
+    instructions
+        .retain(|instruction| instruction.get("kind").and_then(Value::as_str) != Some(kind));
+}
+
+#[test]
+fn scp_task_scope_ret_dead_proven() {
+    let document = task_scope_ret_dead_document();
+    let report = report_for(&document);
+    assert_proven(&report, "VR-SCP", "SCP-STRUCTURED-DISCIPLINE");
+}
+
+#[test]
+fn scp_task_scope_ret_dead_missing_task_join_fails() {
+    let mut document = task_scope_ret_dead_document();
+    remove_instruction_kind(func_mut(&mut document, 0), 3, 1, "task_join");
+    assert_fail(&document, "SCP-JOIN-MISSING");
+}
+
+#[test]
+fn scp_task_scope_ret_dead_missing_scope_join_fails() {
+    let mut document = task_scope_ret_dead_document();
+    remove_instruction_kind(func_mut(&mut document, 0), 3, 1, "scope_join");
+    assert_fail(&document, "SCP-JOIN-MISSING");
+}
+
+#[test]
+fn scp_task_scope_ret_dead_missing_both_joins_fails() {
+    let mut document = task_scope_ret_dead_document();
+    let function = func_mut(&mut document, 0);
+    remove_instruction_kind(function, 3, 1, "task_join");
+    remove_instruction_kind(function, 3, 1, "scope_join");
+    assert_fail(&document, "SCP-JOIN-MISSING");
+}
+
+#[test]
+fn scp_task_scope_ret_dead_block_joins_ignored_proven() {
+    let mut document = task_scope_ret_dead_document();
+    let function = func_mut(&mut document, 0);
+    remove_instruction_kind(function, 3, 2, "task_join");
+    remove_instruction_kind(function, 3, 2, "scope_join");
+    let report = report_for(&document);
+    assert_proven(&report, "VR-SCP", "SCP-STRUCTURED-DISCIPLINE");
+}
+
+#[test]
+fn scp_task_scope_ret_dead_outer_exit_join_missing_fails() {
+    let mut document = task_scope_ret_dead_document();
+    let function = func_mut(&mut document, 0);
+    remove_instruction_kind(function, 1, 1, "task_join");
+    assert_fail(&document, "SCP-JOIN-MISSING");
+}
+
+#[test]
+fn scp_task_scope_ret_dead_branch_into_outer_task_is_exit() {
+    let mut document = task_scope_ret_dead_document();
+    let function = func_mut(&mut document, 0);
+    remove_instruction_kind(function, 3, 1, "task_join");
+    remove_instruction_kind(function, 3, 1, "scope_join");
+    set_field(
+        block_mut(function, 3, 1),
+        "terminator",
+        parse_value(r#"{"args":[],"kind":"br","target":"b7"}"#),
+    );
+    assert_fail(&document, "SCP-JOIN-MISSING");
+}
+
 #[test]
 fn scp_fails_join_missing() {
     let mut document = load_spec_value("TIR-39.json");
