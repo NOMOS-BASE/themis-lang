@@ -325,8 +325,6 @@ class Ctx:
         self.report2 = None
         self.det1_bytes = None
         self.det2_bytes = None
-        shutil.copyfile(DR_PATH, tmp_dir / "dr.md")
-        shutil.copyfile(BENCH_SPEC, tmp_dir / "bench.md")
 
     def chk(self, condition: bool, label: str) -> bool:
         self.checks.append((label, bool(condition)))

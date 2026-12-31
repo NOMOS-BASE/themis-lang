@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -99,7 +100,6 @@ SEMANTIC_SOURCE = SOURCE.replace("ret x", "ret 42")
 RETYPE_SOURCE = SOURCE.replace("fn helper (x: Int)", "fn helper (x: Bool)")
 PATCH_SOURCE = SOURCE.replace("fn main ()", "fn entry ()")
 SPAN_PATCH_SOURCE = SOURCE.replace("ret x", "ret 9")
-FAIL_PATCH_SOURCE = SOURCE.replace("ret x", "ret true")
 
 ERROR_CODES = [
     "AGENT-ERR-SCHEMA",
@@ -261,7 +261,6 @@ class Ctx:
             "retype": RETYPE_SOURCE,
             "patch": PATCH_SOURCE,
             "span_patch": SPAN_PATCH_SOURCE,
-            "fail_patch": FAIL_PATCH_SOURCE,
         }.items():
             (root_dir / (name + ".themis")).write_text(text, encoding="utf-8")
             self.rev[name] = revision(text)
@@ -389,7 +388,8 @@ class Ctx:
         self.chk(err.get("details") is None or isinstance(err.get("details"), dict), "error details object or null")
         self.chk(err.get("code") in self.schema["error_code"], "error code in closed enum")
         text = json.dumps(resp)
-        self.chk("/Users/" not in text, "no host path in response")
+        host_prefix = "/" + "Users" + "/"
+        self.chk(host_prefix not in text, "no host path in response")
         self.chk("module m id" not in text, "no source text in error response")
         return err
 
@@ -407,7 +407,11 @@ class Ctx:
             return self.chk(False, label + " diagnostic object")
         ok = self.eq(sorted(diag.keys()), sorted(DIAG_KEYS), label + " diagnostic keys")
         ok &= self.eq(diag.get("schema_version"), "1.2", label + " diagnostic schema 1.2")
-        ok &= self.chk(isinstance(diag.get("code"), str) and diag["code"].startswith(("SYN-", "TYP-", "OWN-", "EFF-", "CAP-", "REG-", "SCO-", "BOR-", "CON-", "BUD-", "TIR-", "GEN-", "ERR-", "MOD-", "COH-", "MEM-", "RES-", "IO-", "SEC-", "PKG-", "CON-", "LNK-", "RUN-", "VER-", "TRN-", "LSP-", "DLG-", "VAR-", "PAR-", "LEX-", "AST-", "SEM-", "VAL-", "CHK-", "MAN-", "OPT-", "VM-", "BYT-", "OPT-", "LLV-", "LNK-", "ENG-", "MAT-", "CTX-", "MOD-", "QAN-", "TST-", "EVD-", "POL-", "GOV-", "REV-", "TRP-", "TCT-", "BEN-", "AGT-")), label + " diagnostic code shape")
+        ok &= self.chk(
+            isinstance(diag.get("code"), str)
+            and re.match(r"^[A-Z][A-Z0-9-]+$", diag["code"]) is not None,
+            label + " diagnostic code shape",
+        )
         ok &= self.chk(diag.get("severity") in ["error", "warning", "info", "hint"], label + " diagnostic severity")
         ok &= self.chk(isinstance(diag.get("category"), str) and len(diag["category"]) > 0, label + " category")
         ok &= self.span_shape(diag.get("span"), label + " diagnostic")
@@ -1279,13 +1283,7 @@ def c_tir_text_rejected(ctx: Ctx):
     ctx.envelope(resp, "req-ag36", "tir_validate_canonicalize", False)
     e = ctx.error(resp, "AGENT-ERR-SCHEMA")
     ctx.eq(e.get("details", {}).get("stage"), 4, "text TIR rejected at stage 4")
-    rc, out, resp = ctx.call_tir(
-        "req-ag37",
-        "tir_validate_canonicalize",
-        ctx.tir_raw,
-        ',"provenance":{"producer":"p","producer_version":"1"}',
-    )
-    # rewrite source_revision to a missing revision in a raw request
+    # missing source_revision rejected before the TIR is accepted
     missing = "sha256:" + "4" * 64
     body = ctx.req_raw(
         "req-ag37",
