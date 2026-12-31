@@ -511,6 +511,190 @@ claimed as covered):
   allocator parameter so response bodies are a closed static table
   (`0`/`2`/`5` bytes; other values `STD-E-HTT-06`).
 
+## WP-25 QA gate record (GATE-13 closure, all 13 clusters)
+
+WP-25 closes the standard-library suite: after `std.agent.tool` (22 fixtures)
+and `std.agent.policy` (8 fixtures) the QA run measured the full GATE-13
+scope (`RESULTS.json` / `RESULTS.md`, repository revision
+`92f44456e1d81b1c0d2a63fe3353a72daa85c2f4`, `spec_version` 0.0.5, date
+2027-01-01). Every number below was re-measured from the recorded run output,
+not copied from the design note:
+
+- Runner: `python3 tests/stdlib/run_stdlib_suite.py` exit `0`, `status:
+  complete`, `harness_built: true`; `fixtures_total` 318, `fixtures_passed`
+  318, `fixtures_failed` 0, `fixtures_not_implemented` 0, `missing_modules:
+  []`, `missing_conformance_ids: []`, `fixture_errors: []`.
+- 27/27 modules meet the gate criteria (one passing positive, one passing
+  negative and all five reloadable cases `load_01` to `load_05` in `pass`
+  outcome each); the `per_module` table shows positive >= 1, negative >= 1 and
+  reloadable 5 with `load_01`..`load_05` for every module.
+- 318 fixture rows, all in outcome `pass`: 39 positive, 117 negative, 26
+  capability, 1 refusal = **183 behavioral** rows and 135 reloadable rows
+  (27 x 5 = **135 LOAD**); totals 183 + 135 = **318**.
+- 53/53 conformance IDs: `FEATURE-MAP.md` has 53 rows in artifact order with
+  the module and conformance sets matching the parsed artifact
+  (`feature_map.conformance_ids_match_spec: true`,
+  `modules_match_spec: true`, `errors: []`); every listed fixture path exists
+  and every row has at least one passing fixture row in `RESULTS.json`. Row
+  statuses: 32 `implemented` and 21 `partial` with the recorded gap clause
+  note (`STD-NET-01`..`STD-HTT-05` as recorded in the WP-24 section below,
+  and `STD-AGT-01`..`STD-AGT-06` whose implemented clauses and recorded gaps
+  are listed in their status cells and module notes); no row is `not yet
+  implemented` and no `Fixtures` cell is `none`.
+- 13/13 clusters of THEMIS-ARCH-LANG-001 section 14 have at least one module:
+  Core and collections, Memory and allocators, Sync and task, Time, Logging
+  and tracing, Test and introspection, Filesystem, Process and OS, Crypto,
+  Network transport, Network protocols, HTTP framework, Agent SDK.
+- 7/7 network API MUST rows of section 11.6 still map to the WP-24
+  conformance rows with passing fixtures: `streaming` (`STD-PRO-01`,
+  `STD-PRO-04`), `cancellation` (`STD-NET-04`, `STD-PRO-04`, `STD-HTT-04`),
+  `timeouts` (`STD-NET-04`, `STD-PRO-04`, `STD-HTT-04`), `pooling`
+  (`STD-PRO-01`, `STD-PRO-04`), `body limits` (`STD-PRO-04`), `certificate
+  verification by default` (`STD-NET-01`, `STD-NET-04`) and `graceful
+  shutdown` (`STD-HTT-01`, `STD-HTT-04`).
+- Refusal evidence: the one `refusal` fixture
+  `std.agent.tool/refusal/tool_call_capability_absent` passes (`kind`
+  refusal, conformance `STD-AGT-04`, static `CAP-ABSENT` via `themis-check`)
+  and both runtime `STD-E-AGT-08` (1308) negatives pass as kind `negative`:
+  `std.agent.tool/negative/policy_denied` (handler not invoked) and
+  `std.agent.policy/negative/policy_check_denied`; the `STD-AGT-04` row and
+  the `std.agent.tool` / `std.agent.policy` module rows list all three fixture
+  paths.
+- `FEATURE-MAP.md`: `STD-AGT-01`..`STD-AGT-06` rows present with fixtures and
+  clause notes; both duplicated "## Module map" blocks are identical (27
+  module rows each) and carry the `std.agent.tool` and `std.agent.policy` rows.
+- Parsed artifact sets: 80 error codes (AGT `STD-E-AGT-01`..`STD-E-AGT-11` =
+  1301..1311), 47 ABI symbols, 121 diagnostics codes.
+- Regression suites at the same revision, all green: `tests/native` 98/98;
+  `tests/grammar` `ALL 5 SUITES PASS`; `tests/type` `ALL 100 FIXTURES PASS`;
+  `tests/tir` `ALL 46 FIXTURES PASS`; `tests/diagnostics` `ALL 131 CASES
+  PASS`; `tests/preservation` 22/22 (`ALL 22 PRESERVATION CASES PASS`);
+  `spec/preservation/check-preservation.py` PASS (3 seed manifests valid and
+  hash-checked, 2 seed records valid, 7 negative probes rejected);
+  `spec/packaging/check-package.py` PASS (8 seed records schema-valid, 21
+  negative probes rejected); TCB manifest tests `cargo test -p themis-tir-opt
+  --test manifests` 7/7; harness crate tests `cargo test --manifest-path
+  tests/stdlib/harness/Cargo.toml` 24 + 24 passed; runner `--self-test` 59/59;
+  `scripts/check-docs.py` 12/12 rules and `--self-test` 38/38;
+  `cd compiler && cargo test --quiet` exit 0, 1700 tests passed, 0 failed, 0
+  ignored across 123 binaries.
+
+QA verdict: partial-on-gaps style, as for WP-23 and WP-24. The measured
+artifacts satisfy every closure item of the WP-25 design note section 4.4, so
+GATE-13 is eligible at plan level to move to `Passed`; the PO card
+`STD-GATE13-RECORD` records `Passed` at this measured revision. The recorded
+gaps below are known limits carried honestly, not lowered MUSTs and not
+claimed as covered; no clause is reworded or dropped.
+
+Recorded gaps carried from WP-22 to WP-25:
+
+- WP-22 (core, memory, sync, time, log, test clusters): (a) `load_02` to
+  `load_04` run as the W1 projection scenario recorded above, not as VM or
+  native execution of rich-typed values (accepted as GATE-13 evidence; redo
+  on a VM or native path if GATE-13 is read strictly); (b) `STD-COR-04`
+  closest-match design choice in `std.core.types`; (c) `Bytes` comparison gap
+  in V1: `eq`/`ne` on `Bytes` type-check but TIR-22 rejects them, so no
+  `Bytes` equality fixture exists; (d) host-runtime `task_spawn` is bookkeeping
+  only, so `STD-SYN-03` `child_failed` exercises the reachable rejected-join
+  status path; (e) `std.log.trace` computes its record encoding itself rather
+  than calling `themis_rt_log_write`; (f) `std.test.introspect` reads metadata
+  through the ABI 0.2.0 self/value symbols, uses FNV-1a-64 digests and keeps
+  the keyed `themis_rt_module_meta` symbol for `introspect_meta`; grammar v1
+  has no buffer byte read.
+- WP-23 (filesystem, process and OS, crypto clusters): (a) Q6 `STD-FS-03`
+  read-only attenuated right refusal cannot be triggered by a fixture (no
+  `capability_derive` lowering and no static operation-right diagnostic); the
+  no-capability and scope-escape clauses pass; (b) `STD-CRY-02` effect
+  rejection uses `themis-check` diagnostic `EFX-OUTSIDE-SET` (kind
+  `capability`, not `refusal`); (c) `fs.path.join` takes an allocator
+  parameter and cannot be called from the zero-argument call-mode driver
+  (`path_join` still type-checks and builds; load and validation fixtures
+  pass); (d) `std.crypto.digest` input and `std.crypto.random` output are hex
+  `Text`; reopening to `Bytes` when a `Bytes` constructor exists; (e)
+  `process_terminate` V1 is self-request only; (f) `os.system` API scope
+  follows section 9.2 of the artifact; (g) the ABI 0.3.0 transition sync is
+  closed (LLVM metadata signature, harness `entry_grants`, schema
+  `native_symbol` ""); (h) a `process_control` grant with `audit: false` is
+  not provisioned; (i) Q7 byte observability: directory entry name bytes and
+  process argument/environment value bytes are not observable in module code,
+  so `dir_entry_name_length` and the ABI 0.3.0 length-query forms are exposed
+  and no buffer is allocated; (j) `STD-E-OS-06` system-error unmappable clause
+  and the host `process_terminate` status 4 path are unreachable in the V1
+  host runtime.
+- WP-24 (network transport, network protocols, HTTP framework clusters):
+  (a) TLS is policy-only in V1 (Q3): the `STD-NET-01` positive handshake
+  clause, the `STD-NET-02` `STD-E-NET-07` untrusted-chain clause and the
+  `STD-NET-04` certificate-verification-by-default rejection clause are
+  recorded gaps (no TLS provider, no in-process peer, no certificate
+  generator); no fixture fakes a handshake; (b) Q6 `STD-NET-01` DNS elements:
+  name resolution returns a scalar bounded address count (cap 8); address
+  list contents and the section 11.1 address formatting clause are gaps;
+  (c) `STD-PRO-01`/`STD-PRO-04` WebSocket gaps: payload masking and frame
+  encoding, `Sec-WebSocket-Accept` SHA-1/base64 derivation and
+  server-to-client frame byte observability are gaps; upgrade head parsing,
+  frame header parsing, close codes and bounds pass; (d) `STD-PRO-01`/
+  `STD-PRO-04` codec encode gap: the encode side is blocked by the missing
+  byte-to-Text constructor / `Bytes` literal; decode, selector and size
+  surface and bounded varint decode pass; (e) `STD-HTT-01`/`STD-HTT-04` server
+  concurrent in-flight drain: the host task runtime creates no thread, executes
+  no child body and `task_checkpoint` never returns 2 (no deadline setter), so
+  graceful shutdown is asserted structurally (state transitions, drain 0 ->
+  `STD-E-HTT-08`, request during or after shutdown -> `STD-E-HTT-09`, handler
+  timeout -> `STD-E-HTT-10`, cancelled scope at a checkpoint -> `STD-E-NET-04`);
+  (f) received stream bytes are not observable in module code (Q7): the
+  loopback round trip asserts byte counts only; byte-exact echo is
+  host-runtime Rust unit test evidence, not a module-level fixture; (g) Q6
+  `STD-NET-03`/`STD-PRO-03`/`STD-HTT-03` read-only attenuated right refusal:
+  no static per-operation right rule and no `capability_derive` lowering exist,
+  so that clause is a recorded gap; no-capability, scope-escape and
+  rights-widening clauses pass; (h) language additions deferred, not done: a
+  byte-to-Text constructor or `Bytes` literal and first-class function values
+  with TIR indirect-call lowering; the router returns a closed handler tag and
+  the middleware chain takes a caller-supplied handler `Result` value; (i)
+  harness allocator provisioning is closed by W4 (call-mode entry
+  `(allocator)->i64` runs with host heap handle 0); `std.http.server`'s serve
+  export carries no allocator parameter so response bodies are a closed
+  static table (`0`/`2`/`5` bytes; other values `STD-E-HTT-06`); (j)
+  `http_serialize_request` is compiled and type-checked but its LLVM region
+  lowering resolves the `text_concat` allocator to the lexical region arena
+  handle, so the serializer runtime is not exercised by a fixture.
+- WP-25 (agent SDK cluster): (a) capability value carrier (design note Q2):
+  both modules declare `export version 1 capability policy_cap filesystem`
+  with `grant policy_cap at boundary main` (metadata `entry_grants` record
+  class `filesystem`, boundary `main`, audit false) as the V1 encoding of a
+  capability value supplied at the declared call boundary; the modules bind no
+  filesystem host symbol and perform no host access (they bind only
+  `themis_rt_capability_check`, plus `themis_rt_task_checkpoint` and
+  `themis_rt_task_cancel` in `std.agent.tool`); (b) class identity gap (Q3):
+  `themis_rt_capability_check` checks liveness and the rights mask only, so
+  class absence is not observable; the missing-right clause of `STD-E-AGT-08`
+  is asserted by masks 4/8/12/15 denied on granted rights 3; reopening when a
+  capability class query exists; (c) attenuated-rights clause not exercisable
+  (no `capability_derive` lowering); (d) elapsed invocation timeout gap (Q6):
+  section 14.4 fixes `std.agent.tool` effects to `task_control` and `cancel`
+  (no `clock`) and the host task runtime has no deadline setter, so elapsed
+  time is not measurable; `timeout_ms <= 0` and checkpoint return 2 map to
+  `STD-E-AGT-10`; (e) handler representation gap (Q4): closed built-in
+  handler tags 1..3 (echo/zero/fail) with `handler_tag` and `handler_effects`
+  in `tool_decl`, because grammar v1 / TIR 0.0.8 has no indirect-call
+  lowering; (f) typed input gap (Q5): one scalar parameter per tool (Int,
+  Bool, Text) with caller-supplied `encoded_size` compared to explicit
+  `max_input_bytes` and `max_text_len`; no serialization format and no
+  multi-field record or list parameter; (g) `std.agent.policy` has no
+  capability or refusal fixture of its own (design section 4.2: no
+  class-mapped effect); its boundary grant `policy_cap` carries the runtime
+  policy evaluation and the non-attenuable policy-without-audit-marker clause
+  is a result code (`STD-E-AGT-09`) asserted by negative
+  `invalid_policy_declaration`, not a capability fixture; (h) `STD-E-AGT-08`
+  is a result code, not a diagnostics-registry code, so it cannot be a
+  `refusal`-kind expectation; the static refusal fixture is standalone-source
+  (`CAP-ABSENT` at the tool-call path) and the two runtime refusals are
+  `negative` fixtures; call-mode drivers declare `grant c: capability
+  policy_cap` because a `module_source + driver` refusal fixture cannot
+  produce `CAP-ABSENT` for these modules; (i) the duplicated "## Module map"
+  block in `FEATURE-MAP.md` is updated identically in both copies and not
+  deduplicated in WP-25 cards (recorded for a later docs card).
+
 ## Files
 
 - `run_stdlib_suite.py` -- runner (SPDX Apache-2.0).
