@@ -1,0 +1,9 @@
+[package]
+name = "runtime-evolution-qa-probe"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+themis-runtime = { path = "../../../compiler/crates/runtime" }
+themis-supervisor = { path = "../../../compiler/crates/supervisor" }
