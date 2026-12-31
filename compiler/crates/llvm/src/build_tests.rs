@@ -309,7 +309,7 @@ impl DocBuilder {
             (
                 "export_table",
                 obj(vec![
-                    ("schema_version", s("0.0.7")),
+                    ("schema_version", s("0.0.8")),
                     ("exports", arr(self.exports)),
                 ]),
             ),
@@ -324,8 +324,8 @@ impl DocBuilder {
             module_entries.push(("runtime_checks", arr(self.runtime_checks)));
         }
         let document = obj(vec![
-            ("tir_schema_version", s("0.0.7")),
-            ("canonical_form_version", s("0.0.7")),
+            ("tir_schema_version", s("0.0.8")),
+            ("canonical_form_version", s("0.0.8")),
             ("source_revision", s(&self.source_revision)),
             ("module", obj(module_entries)),
         ]);
@@ -1563,7 +1563,7 @@ fn test_differential_corpus_native_vs_vm() {
         ("record_kind", s("differential_report")),
         ("evaluator_id", s("themis-vm.reference-tir-eval")),
         ("native_driver", s("themis-build")),
-        ("tir_schema_version", s("0.0.7")),
+        ("tir_schema_version", s("0.0.8")),
         ("defined_behaviour_subset", s("DB-0.1")),
         ("cases", arr(cases)),
         (
@@ -1907,7 +1907,7 @@ fn table_from_placements(
         ("schema_version", s("1.0")),
         ("record_kind", s("span_table")),
         ("abi_profile_version", s("0.0.1")),
-        ("tir_schema_version", s("0.0.7")),
+        ("tir_schema_version", s("0.0.8")),
         ("source_revision", s(source_revision)),
         ("module_id", s(module_id)),
         ("rows", arr(rows)),
@@ -2176,7 +2176,7 @@ fn test_dwarf5_debug_info_on_object() {
     );
     assert!(text.contains("DW_TAG_compile_unit"));
     assert!(text.contains(&format!(
-        "DW_AT_producer\t(\"themis-llvm 0.0.1; Themis TIR 0.0.7; Themis ABI 0.0.1; clang {}; span_table_sha256={}\")",
+        "DW_AT_producer\t(\"themis-llvm 0.0.1; Themis TIR 0.0.8; Themis ABI 0.0.1; clang {}; span_table_sha256={}\")",
         crate::emit::PINNED_CLANG_VERSION, artifacts.span_table_sha256
     )) || text.contains(&artifacts.span_table_sha256));
     assert!(

@@ -204,7 +204,7 @@ fn document(
         (
             "export_table",
             obj(vec![
-                ("schema_version", s("0.0.7")),
+                ("schema_version", s("0.0.8")),
                 ("exports", arr(exports)),
             ]),
         ),
@@ -216,8 +216,8 @@ fn document(
         module_entries.push(("runtime_checks", arr(runtime_checks)));
     }
     let doc = obj(vec![
-        ("tir_schema_version", s("0.0.7")),
-        ("canonical_form_version", s("0.0.7")),
+        ("tir_schema_version", s("0.0.8")),
+        ("canonical_form_version", s("0.0.8")),
         ("source_revision", s("sha256:test-revision")),
         ("module", obj(module_entries)),
     ]);

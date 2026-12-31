@@ -716,8 +716,8 @@ fn clock_tir_document() -> Value {
     let main_symbol = "std.time.clock/fn#0";
     let clock_symbol = "std.time.clock/fn#1";
     obj(vec![
-        ("tir_schema_version", s("0.0.7")),
-        ("canonical_form_version", s("0.0.7")),
+        ("tir_schema_version", s("0.0.8")),
+        ("canonical_form_version", s("0.0.8")),
         ("source_revision", s("sha256:test-revision")),
         (
             "module",
@@ -729,7 +729,7 @@ fn clock_tir_document() -> Value {
                 (
                     "export_table",
                     obj(vec![
-                        ("schema_version", s("0.0.7")),
+                        ("schema_version", s("0.0.8")),
                         ("exports", arr(vec![export_fn("themis_main", main_symbol)])),
                     ]),
                 ),

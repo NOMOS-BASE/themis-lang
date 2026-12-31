@@ -51,7 +51,7 @@ tests/native/FEATURE-MAP.md              spec clause and exit-criteria coverage 
 |---|---|
 | `e2e` | 21 programs (17 ANS sources, 4 TIR documents): `themis-build` -> Mach-O arm64 exe -> native exit; two builds equal in IR text, span table, source map, provenance and object; exit or trap equals the TIR reference evaluator and the validated bytecode VM on the same TIR. Trap cases: `overflow_add`, `overflow_mul`, `overflow_sub` (VM-07) and `call_depth_exceed` (VM-08); `call_depth_ok` recurses 250 frames, `no_overflow_normal` stays on the normal exit path |
 | `abi` | 25 ABI suite cases: static checks on the emitted assembly and runtime value checks on the macOS arm64 executable; aggregate checks across all probe listings; plus one check that the `themis.abi_suite.v1` record has 25 cases and a recomputing `suite_hash` |
-| `debug` | ECMA-426 source map schema and trace to the span table, single-table agreement with DWARF 5, two-file fixture, three negative broken-link cases, DWARF sections in `app.o` (3 checks currently fail on the recorded `themis-llvm` 0.0.7 pin; see Current state) |
+| `debug` | ECMA-426 source map schema and trace to the span table, single-table agreement with DWARF 5, two-file fixture, three negative broken-link cases, DWARF sections in `app.o` |
 | `provenance` | `themis.build_provenance.v1` closed record, pinned Apple clang 21.0.0 toolchain, digest bindings, negative floating/minor/missing pins, two-build determinism |
 | `negative` | Unsupported TIR rejected with a deterministic code; panic lowers to `_themis_rt_panic` with the exact runtime-check record string, SIGABRT or SIGTRAP |
 | `wp12` | Shared differential corpus (reference evaluator vs VM on the same TIR) and malformed/unvalidated/unsupported bytecode rejection before execution |
@@ -159,13 +159,10 @@ that register, and the `ptr sret({ i64, i64, i64 })` shape in `app.ll`.
 
 ## Current state
 
-The fixtures, span-table fixture and DWARF producer expectation are on the TIR
-schema 0.0.8 tuple. The suite records 98 cases: 95 pass and 3 debug checks fail
-with a recorded gap because `themis-llvm` still pins its crate constant
-`TIR_SCHEMA_VERSION = "0.0.7"` (it emits `Themis TIR 0.0.7` in `DW_AT_producer`
-and rejects the 0.0.8 multifile span table); follow-up card `STD-LLVM-TIRPIN`
-tracks that constant bump. The other groups are green: e2e 21, abi 26,
-provenance 3, negative 3, wp12 35, debug 7. Two consecutive runs write identical
+The fixtures, span-table fixture, DWARF producer expectation and the
+`themis-llvm` crate constant (`TIR_SCHEMA_VERSION = "0.0.8"`) are on the TIR
+schema 0.0.8 tuple. The suite records 98 cases: 98 pass, 0 fail — e2e 21, abi 26,
+debug 10, provenance 3, negative 3, wp12 35. Two consecutive runs write identical
 `RESULTS.json` bytes; `ABI_SUITE.json` carries the unchanged canonical
 `themis.abi_suite.v1` record (`suite_hash` re-verified). See `RESULTS.md` for the
-full tables, the recorded gap, the `suite_hash` and stable hashes.
+full tables, the `suite_hash` and stable hashes.

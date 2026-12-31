@@ -247,7 +247,7 @@ fn library_build_emits_object_with_metadata_and_provenance() {
     );
     assert_eq!(
         meta.get("tir_schema_version").and_then(Value::as_str),
-        Some("0.0.7")
+        Some("0.0.8")
     );
     let tir_hash = themis_tir::tir_hash_record(&document).unwrap().to_value();
     assert_eq!(meta.get("tir_hash"), Some(&tir_hash));
