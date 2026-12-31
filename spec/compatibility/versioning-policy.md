@@ -1,7 +1,7 @@
 # Themis Lang Versioning and Compatibility Policy
 
 **Document ID:** THEMIS-VERSION-001  
-**Version:** 0.0.45  
+**Version:** 0.0.46  
 **Status:** Normative compatibility and release policy  
 **Date:** 29 December 2026  
 **Authority:** Versioning and release policy for all Themis Lang artifacts

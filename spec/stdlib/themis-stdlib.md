@@ -1,20 +1,20 @@
-# Themis Language Standard Library, version 0.0.1
+# Themis Language Standard Library, version 0.0.2
 
-## Companion artifact: part 1, the six foundation clusters of the V1 standard library
+## Companion artifact: parts 1 and 2, the nine foundation and system clusters of the V1 standard library
 
 **Document ID:** THEMIS-STDLIB-001  
-**Version:** 0.0.1  
-**Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §11 and THEMIS-ARCH-LANG-001 §14 (part 1: foundation clusters)  
+**Version:** 0.0.2  
+**Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §11 and THEMIS-ARCH-LANG-001 §14 (part 1: foundation clusters; part 2: system-layer clusters)  
 **Date:** 31 December 2026  
 **Owner:** Language Design and Architecture ([THEMIS-LANG-LDS-001 §11](../language/themis-language-design-spec.md); [THEMIS-ARCH-LANG-001 §14](../architecture/themis-architecture-spec.md))  
-**Decision records:** [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md), [DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md), [DR-LDS-O10](../../docs/decisions/DR-LDS-O10.md), [DR-LDS-O06](../../docs/decisions/DR-LDS-O06.md), [DR-LDS-D04](../../docs/decisions/DR-LDS-D04.md), [DR-ARCH-D30](../../docs/decisions/DR-ARCH-D30.md)  
-**Work package:** WP-22 of the [build plan](../../docs/plan/build-plan.md)
+**Decision records:** [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md), [DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md), [DR-LDS-O10](../../docs/decisions/DR-LDS-O10.md), [DR-LDS-O06](../../docs/decisions/DR-LDS-O06.md), [DR-LDS-D04](../../docs/decisions/DR-LDS-D04.md), [DR-LDS-O09](../../docs/decisions/DR-LDS-O09.md), [DR-ARCH-D30](../../docs/decisions/DR-ARCH-D30.md)  
+**Work packages:** WP-22 and WP-23 of the [build plan](../../docs/plan/build-plan.md)
 
 ## 0. Authority and scope
 
 This document is the versioned normative companion artifact for the standard library required by [THEMIS-LANG-LDS-001 §11](../language/themis-language-design-spec.md) and divided into clusters by [THEMIS-ARCH-LANG-001 §14](../architecture/themis-architecture-spec.md). The requirement source is the list of core primitives that the standard library MUST provide in [THEMIS-LANG-LDS-001 §11] (bullets "Core types and collections" through "Networking and HTTP"), and the cluster division is the thirteen-cluster list of [THEMIS-ARCH-LANG-001 §14]. The reloadable-unit rule for every standard-library module delivered in V1 is stated by [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md) and repeated by [THEMIS-ARCH-LANG-001 §18](../architecture/themis-architecture-spec.md).
 
-Version 0.0.1 is **part 1** of this artifact and covers exactly the six foundation clusters assigned to WP-22 by the build plan:
+Version 0.0.2 is **part 1 and part 2** of this artifact. Part 1 covers the six foundation clusters assigned to WP-22 by the build plan:
 
 - **§2** Core and collections.
 - **§3** Memory and allocators.
@@ -23,10 +23,16 @@ Version 0.0.1 is **part 1** of this artifact and covers exactly the six foundati
 - **§6** Logging and tracing.
 - **§7** Test and introspection.
 
-Scope limits of part 1:
+Part 2 covers the three system-layer clusters assigned to WP-23 by the build plan:
 
-- Part 1 does **not** define the API of the remaining seven clusters: Filesystem, Process and OS, Crypto (WP-23); Network transport, Network protocols, HTTP framework (WP-24); and Agent SDK (WP-25). Those clusters are published by later parts of this same artifact and this version MUST NOT be read as an API definition for them. The network API MUST set of [THEMIS-LANG-LDS-001 §11] (streaming, cancellation, timeouts, pooling, body limits, certificate verification by default, graceful shutdown) is out of scope of part 1.
-- Part 1 defines no source syntax, no TIR field, no diagnostic record and no machine-readable schema file. Module identifiers, error codes and conformance IDs defined here are normative names for implementation and fixtures; the companion artifact owns them.
+- **§8** Filesystem.
+- **§9** Process and OS.
+- **§10** Crypto.
+
+Scope limits of this version:
+
+- This version does **not** define the API of the remaining four clusters: Network transport, Network protocols, HTTP framework (WP-24) and Agent SDK (WP-25). Those clusters are published by later parts of this same artifact (part 3 and part 4) and this version MUST NOT be read as an API definition for them. The network API MUST set of [THEMIS-LANG-LDS-001 §11] (streaming, cancellation, timeouts, pooling, body limits, certificate verification by default, graceful shutdown) is out of scope of this version.
+- This artifact defines no source syntax, no TIR field, no diagnostic record and no machine-readable schema file. Module identifiers, error codes and conformance IDs defined here are normative names for implementation and fixtures; the companion artifact owns them.
 - Where this artifact and an owning specification differ, the owning specification wins. In particular, language semantics remain owned by [THEMIS-LANG-LDS-001], the cluster division and runtime evolution remain owned by [THEMIS-ARCH-LANG-001], the capability model remains owned by [DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md), and the system error diagnostic registry remains owned by [THEMIS-DIAG-REG-001](../diagnostics/themis-diagnostics-registry.md).
 
 Authority boundaries:
@@ -34,11 +40,11 @@ Authority boundaries:
 - [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md) owns the reloadable-unit model: module ID, generation ID, two-generation `current` and `old` contract, dispatch indirection, reachability-guarded unload and the conformance IDs `LOAD-01` to `LOAD-05`. This artifact applies that model to standard-library modules and defines no second module model.
 - [THEMIS-LANG-LDS-001 §11](../language/themis-language-design-spec.md) owns the requirement that the standard library provides the core primitives named above. Delivery phasing is owned by the build plan work packages WP-22 to WP-25, not by §11.
 - [DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md) owns the capability grant, attenuation and revocation model; [DR-LDS-D04](../../docs/decisions/DR-LDS-D04.md) owns the aliasing model, the atomic ordering set and the verified concurrency subset; [DR-LDS-O10](../../docs/decisions/DR-LDS-O10.md) owns the structured task scope; [DR-LDS-O06](../../docs/decisions/DR-LDS-O06.md) owns region and allocator syntax; [DR-ARCH-D30](../../docs/decisions/DR-ARCH-D30.md) owns the generation-scoped arena lifetime and the prohibition of runtime ownership and reference counting. This artifact consumes that vocabulary and does not redefine it.
-- [THEMIS-DIAG-REG-001](../diagnostics/themis-diagnostics-registry.md) owns the closed diagnostic code registry. The error codes of §2 to §7 are standard-library result codes returned through `Result`, not compiler diagnostic codes, and MUST NOT collide with the registry.
+- [THEMIS-DIAG-REG-001](../diagnostics/themis-diagnostics-registry.md) owns the closed diagnostic code registry. The error codes of §2 to §10 are standard-library result codes returned through `Result`, not compiler diagnostic codes, and MUST NOT collide with the registry.
 
 ## 1. Common conventions for every standard-library module
 
-These conventions apply to every module listed in §2 to §7. Every MUST in this section traces to one of [THEMIS-LANG-LDS-001 §11], [THEMIS-ARCH-LANG-001 §14, §18] or [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md); a rule that is a choice of this artifact is labelled "design choice of this artifact" with its reason and reopening condition.
+These conventions apply to every module listed in §2 to §10. Every MUST in this section traces to one of [THEMIS-LANG-LDS-001 §11], [THEMIS-ARCH-LANG-001 §14, §18] or [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md); a rule that is a choice of this artifact is labelled "design choice of this artifact" with its reason and reopening condition.
 
 ### 1.1 Module identity and metadata
 
@@ -55,7 +61,7 @@ These conventions apply to every module listed in §2 to §7. Every MUST in this
 
 ### 1.3 Error-code convention
 
-- Standard-library error codes are a closed namespace owned by this artifact: `STD-E-<AREA>-NN`, where `<AREA>` is the cluster code of §2 to §7 (`COR`, `MEM`, `SYN`, `TIM`, `LOG`, `TST`) and `NN` is a two-digit ordinal. Codes are unique within the artifact and additive-only across artifact versions; a code is never reused with a different meaning.
+- Standard-library error codes are a closed namespace owned by this artifact: `STD-E-<AREA>-NN`, where `<AREA>` is the cluster code of §2 to §10 (`COR`, `MEM`, `SYN`, `TIM`, `LOG`, `TST`, `FS`, `OS`, `CRY`) and `NN` is a two-digit ordinal. Codes are unique within the artifact and additive-only across artifact versions; a code is never reused with a different meaning.
 - Design choice of this artifact: standard-library failures are returned as explicit `Result` values with one of these codes, never as a panic. Reason: the explicit `Result` and `Option` error model of [THEMIS-LANG-LDS-001 §7.1] and the rule that panic is reserved to the three panic classes of [DR-LDS-O09](../../docs/decisions/DR-LDS-O09.md). Reopening condition: a panic-class assignment for a standard-library failure chosen by a later decision record.
 - The `STD-E-` namespace MUST NOT overlap the diagnostic code registry of [THEMIS-DIAG-REG-001](../diagnostics/themis-diagnostics-registry.md). Cross-check: the `codes[].code` set of `spec/diagnostics/registry.json` (registry version 0.0.4, 120 codes) shares no code with the `STD-E-*` codes of this artifact. The check is a set intersection in the conformance review of this artifact.
 - Every cluster section carries the closed error table `CODE | meaning | condition`. A condition that is not listed returns the closest matching listed code or is a defect.
@@ -63,14 +69,15 @@ These conventions apply to every module listed in §2 to §7. Every MUST in this
 ### 1.4 Capability and effect declaration
 
 - A foundation module of part 1 declares **no OS capability requirement**. Read against the capability model of [DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md), a module that needs a host service (a clock reading, a log sink, an allocator backing store) receives it as an explicit parameter or an explicit grant passed by the caller; the module performs no ambient acquisition.
-- Design choice of this artifact: no foundation module requires an OS capability because the host-facing clusters (Filesystem, Process and OS, Crypto, Network) arrive in WP-23 and WP-24 and are the first clusters expected to request capabilities. Reopening condition: an implementation finding that a foundation primitive cannot be supplied by an explicit parameter without an ambient capability; the exception is then recorded in the affected cluster section and reported to the owning decision record.
+- Design choice of this artifact: no foundation module requires an OS capability because the host-facing clusters (Filesystem, Process and OS, Crypto, Network) are the clusters expected to request capabilities. Reopening condition: an implementation finding that a foundation primitive cannot be supplied by an explicit parameter without an ambient capability; the exception is then recorded in the affected cluster section and reported to the owning decision record.
+- The system-layer modules of §8 to §10 declare their capability requirements in their load-time metadata and in every operation signature: the Filesystem modules require a capability of class `filesystem` ([THEMIS-GRAMMAR-001](../grammar/themis-grammar-v1.md) capability classes; [DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md)); the process module requires a `process_control` non-attenuable root grant with an audit marker ([DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md)); the Crypto modules require no capability value in V1. Each cluster section states its requirement and its source.
 - Every module MUST declare its effect set and capability requirements explicitly in its load-time metadata. A module whose metadata omits the declaration is not a valid reloadable unit of this artifact.
 - An operation that allocates takes an explicit allocator or region parameter ([THEMIS-LANG-LDS-001 §6.4](../language/themis-language-design-spec.md); [DR-LDS-O06](../../docs/decisions/DR-LDS-O06.md)). An operation that waits on or cancels tasks uses the structured scope, timeout and cancel token of [DR-LDS-O10](../../docs/decisions/DR-LDS-O10.md).
 
 ### 1.5 Conformance IDs and fixture rule
 
-- Conformance IDs follow the scheme `STD-<AREA>-NN`, where `<AREA>` is the cluster code (`COR`, `MEM`, `SYN`, `TIM`, `LOG`, `TST`) and `NN` is a two-digit ordinal. Design choice of this artifact: the scheme mirrors the error-code area codes so that a fixture and its expected error code stay in the same cluster namespace. Reopening condition: a cross-artifact conformance-ID registry introduced by a later decision record.
-- Every module of §2 to §7 MUST have at least one positive fixture, at least one negative fixture and at least one reloadable-unit fixture. This is the WP-22 exit criterion of the [build plan](../../docs/plan/build-plan.md) (WP-22 exit criteria: every module has at least one positive fixture and at least one negative fixture, and passes `LOAD-01` to `LOAD-05`).
+- Conformance IDs follow the scheme `STD-<AREA>-NN`, where `<AREA>` is the cluster code (`COR`, `MEM`, `SYN`, `TIM`, `LOG`, `TST`, `FS`, `OS`, `CRY`) and `NN` is a two-digit ordinal. Design choice of this artifact: the scheme mirrors the error-code area codes so that a fixture and its expected error code stay in the same cluster namespace. Reopening condition: a cross-artifact conformance-ID registry introduced by a later decision record.
+- Every module of §2 to §10 MUST have at least one positive fixture, at least one negative fixture and at least one reloadable-unit fixture. This is the WP-22 and WP-23 exit criterion of the [build plan](../../docs/plan/build-plan.md) (WP-22 and WP-23 exit criteria: every module has at least one positive fixture and at least one negative fixture, and passes `LOAD-01` to `LOAD-05`). A negative fixture asserts the declared error code in the cluster error table; where a cluster module requires a capability, the cluster section also names the capability refusal fixture, which asserts a compile and verification rejection and not a standard-library result code.
 - The reloadable-unit fixture expectation for every module is the five fixtures `LOAD-01` to `LOAD-05` of [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md): `LOAD-01` load with stable module ID, generation ID and versioned export table; `LOAD-02` two generations `current` and `old` with a new call entering the new generation while a live frame completes on the old one; `LOAD-03` a third load while the old generation is still reachable fails closed with no purge-kill; `LOAD-04` unload only when the reachability registry confirms no frame, callback, thread, task, function reference or external handle reaches the old generation; `LOAD-05` a layout, export or signature change is rejected by the verifier with a stable error code.
 - A negative fixture asserts that the declared error code in the cluster error table is returned, not a trap. A positive fixture asserts the happy path and its result shape.
 
@@ -115,7 +122,7 @@ No OS capability is required (§1.4). The modules declare no capability requirem
 |---|---|
 | `STD-COR-01` | positive: core type conversions and comparisons over the core types |
 | `STD-COR-02` | positive: sequence, map and set operations with an explicit allocator |
-| `STD-COR-03` | negative: out-of-bounds index returns `STD-E-COR-01`, absent key returns `STD-E-COR-03`, invalid range returns `STD-E-COR-04` |
+| `STD-COR-03` | negative: out-of-bounds index returns `STD-E-COR-01`, absent key returns `STD-E-COR-03`, invalid range returns `STD-E-COR-04`, and an allocator that reports that it cannot satisfy the request returns `STD-E-COR-02` |
 | `STD-COR-04` | reloadable: both modules pass `LOAD-01` to `LOAD-05` of DR-ARCH-D13 |
 
 ## 3. Memory and allocators
@@ -156,7 +163,7 @@ No OS capability is required (§1.4); the backing store is supplied by the calle
 |---|---|
 | `STD-MEM-01` | positive: allocate and release through the allocator interface with a valid alignment |
 | `STD-MEM-02` | positive: region and arena allocation with the lexical and generation lifetime |
-| `STD-MEM-03` | negative: unsupported alignment returns `STD-E-MEM-02`, exhausted region returns `STD-E-MEM-04`, use after release returns `STD-E-MEM-03` |
+| `STD-MEM-03` | negative: unsupported alignment returns `STD-E-MEM-02`, exhausted region returns `STD-E-MEM-04`, use after release returns `STD-E-MEM-03`, and a backing allocator that cannot satisfy the requested size returns `STD-E-MEM-01` |
 | `STD-MEM-04` | reloadable: both modules pass `LOAD-01` to `LOAD-05`, including the fail-closed refusal of a third load while the old generation is reachable |
 
 ## 4. Sync and task
@@ -198,7 +205,7 @@ No OS capability is required (§1.4); the task runtime is supplied by the host r
 |---|---|
 | `STD-SYN-01` | positive: atomic operations across the declared ordering set |
 | `STD-SYN-02` | positive: structured scope with spawn, join, cancel token and timeout |
-| `STD-SYN-03` | negative: cancelled token returns `STD-E-SYN-01`, scope timeout returns `STD-E-SYN-03`, rejected cross-task value returns `STD-E-SYN-04` |
+| `STD-SYN-03` | negative: cancelled token returns `STD-E-SYN-01`, scope timeout returns `STD-E-SYN-03`, rejected cross-task value returns `STD-E-SYN-04`, a joined child task that ended in failure returns `STD-E-SYN-02`, and a non-blocking acquisition on a held lock returns `STD-E-SYN-05` |
 | `STD-SYN-04` | reloadable: both modules pass `LOAD-01` to `LOAD-05`; a live frame on the old generation completes while new calls enter the new generation |
 
 ## 5. Time
@@ -312,21 +319,157 @@ No OS capability is required (§1.4). Introspection reads the load-time metadata
 | `STD-TST-02` | negative: failed assertion returns `STD-E-TST-01`, invalid declaration returns `STD-E-TST-02`, unavailable metadata returns `STD-E-TST-03` |
 | `STD-TST-03` | reloadable: the module passes `LOAD-01` to `LOAD-05` |
 
-## 8. Limitations and open items
+## 8. Filesystem
 
-Part 1 limitations and open items are stated here; no open decision row is created in [THEMIS-INDEX-001 §3](../documentation-index.md).
+Source: [THEMIS-LANG-LDS-001 §11](../language/themis-language-design-spec.md) bullet "Filesystem"; [THEMIS-LANG-LDS-001 §6.4](../language/themis-language-design-spec.md); [THEMIS-LANG-LDS-001 §8.2](../language/themis-language-design-spec.md); [THEMIS-ARCH-LANG-001 §14](../architecture/themis-architecture-spec.md) cluster "Filesystem"; [THEMIS-ARCH-LANG-001 §18](../architecture/themis-architecture-spec.md); [DR-LDS-O06](../../docs/decisions/DR-LDS-O06.md); [DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md); [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md).
 
-- **Cluster coverage.** Part 1 covers the six foundation clusters only. The seven clusters of WP-23 (Filesystem, Process and OS, Crypto), WP-24 (Network transport, Network protocols, HTTP framework) and WP-25 (Agent SDK) are published by later parts of this artifact; this version defines no API for them and MUST NOT be cited for them.
-- **Module inventory is additive-only.** The concrete module list of §2 to §7 (nine modules) is a design choice of part 1 with the minimum fixed by the WP-22 exit criterion "every cluster has at least one module" ([build plan](../../docs/plan/build-plan.md)). Later versions may add modules to a foundation cluster without changing a published module ID or error code; removing or renaming a published module ID requires a new version with a recorded compatibility note.
+### 8.1 Module inventory
+
+| Module ID | Cluster | Purpose | Capabilities required | Reloadable unit |
+|---|---|---|---|---|
+| `std.fs.path` | Filesystem | Path values, lexical validation, join and parent and name queries over the V1 path form | none | yes |
+| `std.fs.file` | Filesystem | File handles with open, read, write, seek, close and metadata query | `filesystem` capability (class `filesystem`; `read` and `write` rights) | yes |
+| `std.fs.dir` | Filesystem | Directory listing, directory create and remove and entry metadata | `filesystem` capability (class `filesystem`; `read` and `write` rights) | yes |
+
+### 8.2 API surface requirements
+
+- MUST provide path, file-handle and directory primitives satisfying the bullet "Filesystem" of [THEMIS-LANG-LDS-001 §11].
+- MUST declare the capability requirement explicitly on every file and directory operation: the operation takes a capability value of class `filesystem`, one of the closed capability classes of grammar v1.1 ([THEMIS-GRAMMAR-001](../grammar/themis-grammar-v1.md)), as an explicit parameter, with the grant at a declared boundary, attenuation as a rights subset and revocation at the end of the lexical scope stated by [DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md). No file or directory operation acquires authority ambiently, and an operation whose capability is not present on the call path is rejected at compile and verification time ([THEMIS-LANG-LDS-001 §8.2]). A read operation requires the `read` right and a write operation requires the `write` right (design choice of this artifact; reason: the closed rights set `read`, `write`, `call`, `attenuate` of grammar v1.1; reopening condition: a decision record that assigns filesystem-specific rights).
+- MUST make every operation that allocates take an explicit allocator or region parameter ([THEMIS-LANG-LDS-001 §6.4](../language/themis-language-design-spec.md); [DR-LDS-O06](../../docs/decisions/DR-LDS-O06.md)); path join, directory listing and buffer operations acquire no ambient heap.
+- MUST return every filesystem failure as an explicit `Result` value carrying a code of §8.3 (design choice of this artifact; reason: the explicit `Result` error model of [THEMIS-LANG-LDS-001 §7.1] and the panic classes of [DR-LDS-O09](../../docs/decisions/DR-LDS-O09.md); reopening condition: a panic-class assignment of a later decision record).
+- Design choice of this artifact: a path is a `text` value validated lexically (non-empty, no NUL byte, separator `/`); reason: the source policy is ASCII and no owning specification or ABI profile defines a path type; reopening condition: an owning specification or ABI profile that fixes a path type.
+- Design choice of this artifact: path syntax and host filesystem behavior follow the macOS behavior of the V1 profile, which [THEMIS-ARCH-LANG-001 §18](../architecture/themis-architecture-spec.md) fixes as macOS on Apple Silicon ARM64; no Linux or Windows path rule is defined; reopening condition: a platform added to [THEMIS-ARCH-LANG-001 §18].
+
+### 8.3 Error codes
+
+| CODE | meaning | condition |
+|---|---|---|
+| `STD-E-FS-01` | invalid path | an empty path, an embedded NUL byte or a path outside the V1 path form |
+| `STD-E-FS-02` | path not found | the host reports that the file or directory does not exist |
+| `STD-E-FS-03` | permission denied | the host refuses the operation on the granted path |
+| `STD-E-FS-04` | I/O failure | the host reports a read or write failure other than not found or permission denied |
+| `STD-E-FS-05` | handle closed | use of a file handle after close |
+| `STD-E-FS-06` | operation not supported on object kind | a directory operation on a file or a file operation on a directory |
+
+### 8.4 Capability and effect requirements
+
+`std.fs.file` and `std.fs.dir` require a capability of class `filesystem` and declare the effect `filesystem` of [THEMIS-LANG-LDS-001 §8.1]; the capability is attenuable and revoked lexically with the scope that granted it ([DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md)). `std.fs.path` requires no capability and declares no host effect. Capability refusal is a compile and verification rejection under [DR-LDS-O13] and [THEMIS-LANG-LDS-001 §8.2]; it is not a standard-library result code.
+
+### 8.5 Conformance IDs and fixture expectations
+
+| Conformance ID | Fixture expectation |
+|---|---|
+| `STD-FS-01` | positive: path validation and join, file open, read, write, seek, close and metadata query, and directory listing and create and remove under a granted `filesystem` capability and an explicit allocator |
+| `STD-FS-02` | negative: an empty or malformed path returns `STD-E-FS-01`, an absent path returns `STD-E-FS-02`, a refused path returns `STD-E-FS-03`, a host I/O failure returns `STD-E-FS-04`, use of a closed handle returns `STD-E-FS-05`, a directory operation on a file returns `STD-E-FS-06` |
+| `STD-FS-03` | capability: a file or directory operation with no `filesystem` capability on the call path is rejected at compile and verification time, an attenuated capability with only the `read` right rejects a write operation, and a capability that escapes the scope that granted it is rejected (lexical revocation) |
+| `STD-FS-04` | reloadable: all three modules pass `LOAD-01` to `LOAD-05` of [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md) |
+
+## 9. Process and OS
+
+Source: [THEMIS-LANG-LDS-001 §11](../language/themis-language-design-spec.md) bullet "Process and OS interfaces"; [THEMIS-LANG-LDS-001 §8.1; §8.2](../language/themis-language-design-spec.md); [THEMIS-ARCH-LANG-001 §14](../architecture/themis-architecture-spec.md) cluster "Process and OS"; [THEMIS-ARCH-LANG-001 §18](../architecture/themis-architecture-spec.md); [DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md); [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md).
+
+### 9.1 Module inventory
+
+| Module ID | Cluster | Purpose | Capabilities required | Reloadable unit |
+|---|---|---|---|---|
+| `std.os.process` | Process and OS | Process arguments, environment variables, process identity, exit status and termination request | `process_control` root grant (class `process_control`, non-attenuable, with audit marker) | yes |
+| `std.os.system` | Process and OS | Mapping of a caller-supplied host system error value to the closed error codes, and reporting of the V1 platform profile | none | yes |
+
+### 9.2 API surface requirements
+
+- MUST provide process arguments, environment variables, exit status and system error mapping, satisfying the bullet "Process and OS interfaces" of [THEMIS-LANG-LDS-001 §11].
+- MUST declare the capability requirement explicitly on every operation that reads process arguments or environment, reports process identity or requests termination: the operation takes a `process_control` capability as an explicit parameter under [DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md). Process control is one of the three non-attenuable root-grant classes of [DR-LDS-O13]; the grant originates at a declared boundary, carries the audit marker, and a derived capability of that root grant is rejected ([DR-LDS-O13]; [THEMIS-GRAMMAR-001](../grammar/themis-grammar-v1.md)).
+- Design choice of this artifact: process arguments and environment access are gated by the same `process_control` root grant; reason: grammar v1.1 declares the `environment` effect with no capability class in V1; reopening condition: a decision record that introduces an environment capability class.
+- Design choice of this artifact: the cluster defines behavior for the V1 profile only, macOS on Apple Silicon ARM64 ([THEMIS-ARCH-LANG-001 §18](../architecture/themis-architecture-spec.md)); no Linux or Windows process or environment rule is defined. A process or environment operation outside the V1 profile returns `STD-E-OS-04` rather than approximating another platform; reopening condition: a platform added to [THEMIS-ARCH-LANG-001 §18].
+- MUST report an absent environment variable, an out-of-range argument index, an invalid variable name, an unavailable process operation, an invalid exit status and an unmappable host error as explicit `Result` codes of §9.3, and MUST NOT panic ([THEMIS-LANG-LDS-001 §7.1]; [DR-LDS-O09](../../docs/decisions/DR-LDS-O09.md)).
+- Design choice of this artifact: an exit status is an integer in the range 0 to 255 and maps to the host exit status under the `_themis_main` exit-status rule of [THEMIS-ABI-001](../abi/themis-abi-arm64.md); reason: the V1 profile host is macOS and the ABI profile fixes the entry boundary; reopening condition: an ABI revision that defines a different exit-status range.
+
+### 9.3 Error codes
+
+| CODE | meaning | condition |
+|---|---|---|
+| `STD-E-OS-01` | environment variable not present | a query of an environment variable that is not set |
+| `STD-E-OS-02` | argument index out of range | a process argument query with an index at or beyond the argument count |
+| `STD-E-OS-03` | invalid environment variable name | an empty name or a name containing `=` or a NUL byte |
+| `STD-E-OS-04` | process operation unavailable | the host refuses the process operation or the operation is outside the V1 profile |
+| `STD-E-OS-05` | invalid exit status | an exit status outside the range 0 to 255 of the V1 profile |
+| `STD-E-OS-06` | system error not mappable | a host system error value outside the mapping of the module |
+
+### 9.4 Capability and effect requirements
+
+`std.os.process` requires a `process_control` capability as a non-attenuable root grant with an audit marker at a declared boundary and declares the effects `process_control` and `environment` of [THEMIS-LANG-LDS-001 §8.1]; a derived capability of that root grant is rejected under [DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md). `std.os.system` requires no capability: it maps a host error value supplied by the caller. Capability refusal is a compile and verification rejection under [DR-LDS-O13] and is not a standard-library result code.
+
+### 9.5 Conformance IDs and fixture expectations
+
+| Conformance ID | Fixture expectation |
+|---|---|
+| `STD-OS-01` | positive: process arguments and environment query, exit-status value and system error mapping under a granted `process_control` root grant with an audit marker |
+| `STD-OS-02` | negative: an absent environment variable returns `STD-E-OS-01`, an out-of-range argument index returns `STD-E-OS-02`, an invalid environment variable name returns `STD-E-OS-03`, a refused or out-of-profile process operation returns `STD-E-OS-04`, an exit status outside 0 to 255 returns `STD-E-OS-05`, an unmappable host error returns `STD-E-OS-06` |
+| `STD-OS-03` | capability: a process operation with no `process_control` capability on the call path is rejected, a `process_control` root grant without the audit marker is rejected, and an attenuated capability of that root grant is rejected ([DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md)) |
+| `STD-OS-04` | reloadable: both modules pass `LOAD-01` to `LOAD-05` of [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md) |
+
+## 10. Crypto
+
+Source: [THEMIS-LANG-LDS-001 §11](../language/themis-language-design-spec.md) bullet "Cryptography"; [THEMIS-LANG-LDS-001 §8.1; §8.2](../language/themis-language-design-spec.md); [THEMIS-ARCH-LANG-001 §14](../architecture/themis-architecture-spec.md) cluster "Crypto"; [DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md); [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md).
+
+### 10.1 Module inventory
+
+| Module ID | Cluster | Purpose | Capabilities required | Reloadable unit |
+|---|---|---|---|---|
+| `std.crypto.digest` | Crypto | Cryptographic hash and keyed message authentication over caller-supplied byte slices, and tag verification | none | yes |
+| `std.crypto.random` | Crypto | Random byte generation from a caller-supplied entropy source | none in V1 (explicit entropy source parameter; effect `random`) | yes |
+
+### 10.2 API surface requirements
+
+- MUST provide cryptography primitives satisfying the bullet "Cryptography" of [THEMIS-LANG-LDS-001 §11].
+- Design choice of this artifact: the primitive families provided are cryptographic hash, keyed message authentication, authentication-tag verification and random byte generation, and this version fixes no concrete algorithm, standard or key-size suite; reason: no owning specification or decision record names an algorithm or a standard, and naming one here would invent a normative requirement; reopening condition: a decision record or an owning specification section that fixes algorithm suites, key sizes and parameters.
+- MUST make every random operation take an explicit entropy source parameter supplied from a declared boundary and declare the effect `random` of [THEMIS-LANG-LDS-001 §8.1]; a caller that calls a random operation without `random` in its declared effect set is rejected ([THEMIS-LANG-LDS-001 §8.1]). Design choice of this artifact: the entropy source is an explicit parameter and not a capability value, because grammar v1.1 declares the `random` effect with no capability class in V1; reopening condition: a decision record that introduces a capability class for randomness.
+- Design choice of this artifact: authentication-tag verification compares tags in constant time and returns a code of §10.3 rather than aborting; reason: no owning specification states a side-channel requirement and a tag mismatch is an expected result; reopening condition: a decision record or assurance obligation that fixes side-channel requirements.
+- MUST make every operation that allocates take an explicit allocator or region parameter ([THEMIS-LANG-LDS-001 §6.4](../language/themis-language-design-spec.md); [DR-LDS-O06](../../docs/decisions/DR-LDS-O06.md)); no primitive acquires memory or entropy ambiently.
+- MUST return failures as explicit `Result` values carrying a code of §10.3 and MUST NOT panic ([THEMIS-LANG-LDS-001 §7.1]; [DR-LDS-O09](../../docs/decisions/DR-LDS-O09.md)).
+
+### 10.3 Error codes
+
+| CODE | meaning | condition |
+|---|---|---|
+| `STD-E-CRY-01` | unsupported primitive | a requested primitive or parameter set not offered by the module |
+| `STD-E-CRY-02` | invalid key | a key whose length is outside the accepted range of the selected primitive |
+| `STD-E-CRY-03` | invalid input length | an input or output buffer length not accepted by the selected primitive |
+| `STD-E-CRY-04` | entropy source unavailable | the caller-supplied entropy source returns failure |
+| `STD-E-CRY-05` | authentication tag mismatch | authentication-tag verification does not match |
+
+### 10.4 Capability and effect requirements
+
+No module of this cluster requires a capability value in V1: grammar v1.1 attaches no capability class to the `random` effect, so the entropy source is an explicit parameter supplied at a declared boundary under [DR-LDS-O13](../../docs/decisions/DR-LDS-O13.md); the random operations declare the effect `random`, and no ambient entropy acquisition is permitted. `std.crypto.digest` declares no host effect.
+
+### 10.5 Conformance IDs and fixture expectations
+
+| Conformance ID | Fixture expectation |
+|---|---|
+| `STD-CRY-01` | positive: hash, keyed message authentication, tag verification and random byte generation from a caller-supplied entropy source with an explicit allocator |
+| `STD-CRY-02` | negative: an unsupported primitive returns `STD-E-CRY-01`, an invalid key length returns `STD-E-CRY-02`, an invalid input or output length returns `STD-E-CRY-03`, a failing entropy source returns `STD-E-CRY-04`, a mismatching authentication tag returns `STD-E-CRY-05`; a caller without `random` in its declared effect set is rejected |
+| `STD-CRY-03` | reloadable: both modules pass `LOAD-01` to `LOAD-05` of [DR-ARCH-D13](../../docs/decisions/DR-ARCH-D13.md) |
+
+## 11. Limitations and open items
+
+Limitations and open items of this artifact are stated here; no open decision row is created in [THEMIS-INDEX-001 §3](../documentation-index.md).
+
+- **Cluster coverage.** This version 0.0.2 covers the nine clusters of part 1 and part 2: the six foundation clusters of WP-22 (§2 to §7) and the three system-layer clusters of WP-23 (§8 Filesystem, §9 Process and OS, §10 Crypto). The four remaining clusters of WP-24 (Network transport, Network protocols, HTTP framework) and WP-25 (Agent SDK) are published by later parts of this artifact (part 3 and part 4); this version defines no API for them and MUST NOT be cited for them.
+- **Module inventory is additive-only.** The concrete module list of §2 to §10 (sixteen modules: nine foundation modules, three Filesystem, two Process and OS, two Crypto) is a design choice of this artifact with the minimum fixed by the WP-22 and WP-23 exit criteria "every cluster has at least one module" ([build plan](../../docs/plan/build-plan.md)). Later versions may add modules without changing a published module ID or error code; removing or renaming a published module ID requires a new version with a recorded compatibility note.
 - **Collection family list.** The collection families fixed in §2.2 (sequence, map, set) are a design choice of this artifact; the owning specification names only "core types and collections".
 - **Clock semantics.** The monotonic and wall-clock rules of §5.2 are a design choice of this artifact; no owning specification fixes clock semantics beyond the bullet "Time and clocks" of [THEMIS-LANG-LDS-001 §11].
 - **Task runtime surface.** The task runtime surface is limited to the structured scope of [DR-LDS-O10](../../docs/decisions/DR-LDS-O10.md); the exact async surface beyond the scope family and the concrete task runtime implementation remain open in [THEMIS-LANG-LDS-001 §10] and [§19](../language/themis-language-design-spec.md), and are left for a later part.
-- **No machine-readable record.** Part 1 publishes no JSON schema file and no check tool: no machine-readable record is defined in this version. A later part decides whether a machine-readable module-inventory or error-code record is published.
+- **Filesystem path form and platform behavior.** The path form of §8.2 (a validated `text` value with separator `/`) and the host filesystem behavior of the V1 profile are design choices of this artifact; no owning specification or ABI profile fixes a path type, and [THEMIS-ARCH-LANG-001 §18](../architecture/themis-architecture-spec.md) fixes the platform as macOS on Apple Silicon ARM64 only.
+- **Process capability for environment access.** Gating process arguments and environment variables with the `process_control` root grant of §9 is a design choice of this artifact, because grammar v1.1 declares the `environment` effect with no capability class in V1; reopening condition: a decision record that introduces an environment capability class.
+- **Exit-status range.** The 0 to 255 exit-status range of §9.2 is a design choice of this artifact over the `_themis_main` exit-status rule of [THEMIS-ABI-001](../abi/themis-abi-arm64.md).
+- **Crypto primitive families and algorithms.** The primitive families of §10.2 (hash, keyed message authentication, tag verification, random byte generation) are a design choice of this artifact; no concrete algorithm, standard or key size is fixed by this version, because no owning specification or decision record names one. The explicit entropy-source parameter standing in place of a capability class and the constant-time tag comparison are design choices of this artifact, with the reasons and reopening conditions stated in §10.2 and §10.4.
+- **No machine-readable record.** This version publishes no JSON schema file and no check tool: no machine-readable record is defined. A later part decides whether a machine-readable module-inventory or error-code record is published.
 - **Error codes are result codes.** The `STD-E-*` codes are returned through `Result`; they are not compiler diagnostic codes and are not added to the diagnostic registry of [THEMIS-DIAG-REG-001](../diagnostics/themis-diagnostics-registry.md).
-- **Gate status.** Publishing part 1 of this artifact does not pass GATE-13; GATE-13 passes only when every exit criterion of WP-22, WP-23, WP-24 and WP-25 passes with tracked evidence ([build plan](../../docs/plan/build-plan.md)).
+- **Gate status.** Publishing part 2 of this artifact does not pass GATE-13; GATE-13 passes only when every exit criterion of WP-22, WP-23, WP-24 and WP-25 passes with tracked evidence ([build plan](../../docs/plan/build-plan.md)).
 
-## 9. Revision history
+## 12. Revision history
 
 | Version | Date | Change | Authority |
 |---|---|---|---|
 | 0.0.1 | 31 December 2026 | Initial publication: part 1 of THEMIS-STDLIB-001 covering the six foundation clusters of WP-22 (Core and collections, Memory and allocators, Sync and task, Time, Logging and tracing, Test and introspection); common conventions for module metadata, naming, error codes, capability rules and conformance IDs; nine modules; closed error-code table per cluster; conformance IDs `STD-COR-01` to `STD-TST-03`; traceability to THEMIS-LANG-LDS-001 §11, THEMIS-ARCH-LANG-001 §14 and DR-ARCH-D13. | THEMIS-STDLIB-001 |
+| 0.0.2 | 31 December 2026 | Part 2 published additively: the three system-layer clusters of WP-23 (Filesystem §8, Process and OS §9, Crypto §10) with seven new modules (`std.fs.path`, `std.fs.file`, `std.fs.dir`, `std.os.process`, `std.os.system`, `std.crypto.digest`, `std.crypto.random`), seventeen new closed error codes (`STD-E-FS-01` to `STD-E-CRY-05`) and eleven new conformance IDs (`STD-FS-01` to `STD-CRY-03`); scope, common conventions, limitations and counts updated (sixteen modules, thirty-nine error codes, thirty-two conformance IDs); the negative fixture expectations completed for the four part-1 codes `STD-E-COR-02`, `STD-E-MEM-01`, `STD-E-SYN-02` and `STD-E-SYN-05`; no published module ID, error code or conformance ID of part 1 removed or renamed. | THEMIS-STDLIB-001 |
