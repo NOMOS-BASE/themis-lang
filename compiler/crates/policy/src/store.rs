@@ -188,47 +188,9 @@ fn append_index(root: &Path, record: &Value, relative: &str) -> Result<(), Store
     let entry = build_index_entry(record, relative);
     let entry_bytes = canonical_json(&entry);
 
-    if index_path.exists() {
-        let text = fs::read_to_string(&index_path).map_err(|error| {
-            StoreError::new(
-                "POL-E-AUDIT-CONFLICT",
-                format!("cannot read index: {}", error),
-            )
-        })?;
-        let mut segments: Vec<&str> = text.split('\n').collect();
-        let trailing_partial = if text.ends_with('\n') {
-            None
-        } else {
-            segments.pop()
-        };
-        for line in segments {
-            if line.trim().is_empty() {
-                continue;
-            }
-            let existing = crate::util::parse_json(line.as_bytes()).map_err(|error| {
-                StoreError::new(
-                    "POL-E-AUDIT-CONFLICT",
-                    format!("malformed index line: {}", error),
-                )
-            })?;
-            if check_index_entry(&existing, decision_id, &content_hash, relative)? {
-                return Ok(());
-            }
-        }
-        if let Some(partial) = trailing_partial {
-            if !partial.trim().is_empty() {
-                // A trailing line without newline may be a concurrent append in
-                // flight, not a complete line, so ignore a parse failure.
-                if let Ok(existing) = crate::util::parse_json(partial.as_bytes()) {
-                    if check_index_entry(&existing, decision_id, &content_hash, relative)? {
-                        return Ok(());
-                    }
-                }
-            }
-        }
-    }
     let mut file = fs::OpenOptions::new()
         .create(true)
+        .read(true)
         .append(true)
         .open(&index_path)
         .map_err(|error| {
@@ -237,8 +199,49 @@ fn append_index(root: &Path, record: &Value, relative: &str) -> Result<(), Store
                 format!("cannot open index for append: {}", error),
             )
         })?;
-    // Duplicate identical index lines under a concurrent race are acceptable;
-    // intentionally no lock is taken.
+    // The lock covers read-check-append; the record file write above stays
+    // outside the lock (an orphan record on index conflict is pre-existing
+    // sequential behavior).
+    file.lock()
+        .map_err(|error| StoreError::new("POL-E-FIELD", format!("cannot lock index: {}", error)))?;
+
+    let text = fs::read_to_string(&index_path).map_err(|error| {
+        StoreError::new(
+            "POL-E-AUDIT-CONFLICT",
+            format!("cannot read index: {}", error),
+        )
+    })?;
+    let mut segments: Vec<&str> = text.split('\n').collect();
+    let trailing_partial = if text.ends_with('\n') {
+        None
+    } else {
+        segments.pop()
+    };
+    for line in segments {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let existing = crate::util::parse_json(line.as_bytes()).map_err(|error| {
+            StoreError::new(
+                "POL-E-AUDIT-CONFLICT",
+                format!("malformed index line: {}", error),
+            )
+        })?;
+        if check_index_entry(&existing, decision_id, &content_hash, relative)? {
+            return Ok(());
+        }
+    }
+    if let Some(partial) = trailing_partial {
+        if !partial.trim().is_empty() {
+            // A trailing line without newline may be a concurrent append in
+            // flight, not a complete line, so ignore a parse failure.
+            if let Ok(existing) = crate::util::parse_json(partial.as_bytes()) {
+                if check_index_entry(&existing, decision_id, &content_hash, relative)? {
+                    return Ok(());
+                }
+            }
+        }
+    }
     let mut line_bytes = entry_bytes;
     line_bytes.push(b'\n');
     file.write_all(&line_bytes).map_err(|error| {

@@ -1728,6 +1728,69 @@ fn audit_store_concurrent_conflicting_writer_is_rejected() {
 }
 
 #[test]
+fn audit_store_concurrent_cross_date_conflicting_writer_is_rejected() {
+    let policy = fixture("policy.development.json");
+    let input = dev_input_with_tcb();
+    let first = evaluate_at(&policy, &input, "2026-12-31T12:10:00Z");
+    let decision_id = first
+        .decision_record
+        .get("decision_id")
+        .and_then(Value::as_str)
+        .unwrap()
+        .to_string();
+    let mut options = options("2026-12-30T12:10:00Z");
+    options.decision_id = Some(decision_id.clone());
+    let second = evaluate(&policy, &input, &options);
+    let first_record = first.decision_record.clone();
+    let second_record = second.decision_record.clone();
+    for round in 0..8 {
+        let root = test_dir(&format!("store-concurrent-cross-date-{}", round));
+        let barrier = Arc::new(Barrier::new(2));
+        let root1 = root.clone();
+        let barrier1 = Arc::clone(&barrier);
+        let record1 = first_record.clone();
+        let h1 = thread::spawn(move || {
+            barrier1.wait();
+            write_decision_store(&root1, &record1)
+        });
+        let root2 = root.clone();
+        let barrier2 = Arc::clone(&barrier);
+        let record2 = second_record.clone();
+        let h2 = thread::spawn(move || {
+            barrier2.wait();
+            write_decision_store(&root2, &record2)
+        });
+        let results = [h1.join().unwrap(), h2.join().unwrap()];
+        let ok_count = results.iter().filter(|r| r.is_ok()).count();
+        assert_eq!(ok_count, 1, "round {}", round);
+        let conflict = results
+            .iter()
+            .find_map(|r| r.as_ref().err())
+            .expect("one writer must conflict");
+        assert_eq!(conflict.code, "POL-E-AUDIT-CONFLICT");
+        let relative = results.iter().find_map(|r| r.as_ref().ok()).unwrap();
+        let index_text = fs::read_to_string(root.join("decisions/index.jsonl")).unwrap();
+        let lines: Vec<&str> = index_text
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .collect();
+        assert_eq!(lines.len(), 1, "round {}", round);
+        let entry = parse_json_strict(lines[0].as_bytes()).unwrap();
+        assert_eq!(
+            entry.get("decision_id").and_then(Value::as_str),
+            Some(decision_id.as_str())
+        );
+        assert_eq!(
+            entry.get("audit_path").and_then(Value::as_str),
+            Some(relative.as_str())
+        );
+        let entries = themis_policy::store::read_index(&root).unwrap();
+        assert_eq!(entries.len(), 1);
+        let _ = fs::remove_dir_all(&root);
+    }
+}
+
+#[test]
 fn audit_path_naming_rejects_bad_timestamp_or_decision_id() {
     let record = Value::Object(BTreeMap::new());
     assert_eq!(
