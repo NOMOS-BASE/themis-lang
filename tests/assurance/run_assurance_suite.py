@@ -808,6 +808,17 @@ def a29_campaign_report_declared_facts_valid(ctx: Context, case: Case) -> None:
         re.fullmatch(r"[0-9a-f]{40}", report.get("measured_revision", "")) is not None,
         str(report.get("measured_revision")),
     )
+    case.require(
+        "tracked report sha256 matches DR-ASR-D15 revision 2 Annex A",
+        hashlib.sha256(CAMPAIGN_REPORT.read_bytes()).hexdigest()
+        == "9bdc222ce8b54c2c25e2abaf417e2631c7742aa48dff3cc14340438291010376",
+        hashlib.sha256(CAMPAIGN_REPORT.read_bytes()).hexdigest(),
+    )
+    case.require(
+        "report measured revision matches DR-ASR-D15 revision 2 Annex A",
+        report.get("measured_revision") == "518dfb3f03c5991202f256fb92f87bec91e0ecb2",
+        str(report.get("measured_revision")),
+    )
     operator_set = report["mutation_operator_set"]
     case.require(
         "operator set is ops-assurance-v1 version 1.0",
@@ -862,6 +873,11 @@ def a29_campaign_report_declared_facts_valid(ctx: Context, case: Case) -> None:
         all("application_code" not in target for target in report.get("scope_targets", [])),
         str(report.get("scope_targets")),
     )
+    case.require(
+        "every class domain is the legal E0a code trans",
+        all(item.get("domain") == "trans" for item in classes),
+        str({item["target_class"]: item.get("domain") for item in classes}),
+    )
     generated = sum(item["mutants_generated"] for item in classes)
     killed = sum(item["mutants_killed"] for item in classes)
     survived = sum(item["mutants_survived"] for item in classes)
@@ -897,14 +913,14 @@ def a29_campaign_report_declared_facts_valid(ctx: Context, case: Case) -> None:
     durations = [item["duration_ms"] for item in classes]
     case.require("class durations are positive", all(value > 0 for value in durations), str(durations))
     case.require(
-        "class durations match DR Annex A: 17767, 64286, 88520",
+        "class durations match DR rev 2 Annex A: 17215, 62926, 80009",
         {item["target_class"]: item["duration_ms"] for item in classes}
-        == {"verifier_rules": 17767, "tctl_validator_rules": 64286, "claim_mapping_rules": 88520},
+        == {"verifier_rules": 17215, "tctl_validator_rules": 62926, "claim_mapping_rules": 80009},
         str({item["target_class"]: item["duration_ms"] for item in classes}),
     )
     case.require(
         "campaign duration covers the class durations and totals.duration_ms",
-        report["duration_ms"] == totals["duration_ms"] == 170593 and report["duration_ms"] >= sum(durations),
+        report["duration_ms"] == totals["duration_ms"] == 160163 and report["duration_ms"] >= sum(durations),
         "%s vs %s vs %s" % (report["duration_ms"], sum(durations), totals["duration_ms"]),
     )
     for item in classes:
@@ -940,7 +956,11 @@ def a29_campaign_report_declared_facts_valid(ctx: Context, case: Case) -> None:
 def a30_campaign_evidence_records_e0a(ctx: Context, case: Case) -> None:
     report = campaign_report()
     classes = {item["target_class"]: item for item in report["classes"]}
-    expected = {"claim_mapping_rules": (22, 13, 9, 0), "tctl_validator_rules": (17, 13, 4, 0)}
+    expected = {
+        "claim_mapping_rules": (22, 13, 9, 0),
+        "tctl_validator_rules": (17, 13, 4, 0),
+        "verifier_rules": (13, 11, 2, 0),
+    }
     paths = []
     for klass, (gen, kill, surv, equiv) in sorted(expected.items()):
         payload = project_mutation_payload(classes[klass])
@@ -948,6 +968,11 @@ def a30_campaign_evidence_records_e0a(ctx: Context, case: Case) -> None:
             "%s projected payload carries every E0a required field" % klass,
             all(field in payload for field in MUTATION_RECORD_REQUIRED),
             str(sorted(payload.keys())),
+        )
+        case.require(
+            "%s projected payload uses the legal E0a domain trans" % klass,
+            payload.get("domain") == "trans",
+            str(payload.get("domain")),
         )
         path = ctx.write_raw("evd-" + klass, mutation_evidence_record("evd_mut_e14_" + klass, payload))
         paths.append(path)
@@ -966,13 +991,19 @@ def a30_campaign_evidence_records_e0a(ctx: Context, case: Case) -> None:
     case.require("real campaign records aggregate exit 0", rc == 0 and result.get("valid") is True, str(result.get("errors")))
     total = result["total"]
     case.require(
-        "aggregate counts from the real translator classes",
-        (total["generated"], total["killed"], total["survived"], total["equivalent"]) == (39, 26, 13, 0),
+        "aggregate counts across all three V1 classes",
+        (total["generated"], total["killed"], total["survived"], total["equivalent"]) == (52, 37, 15, 0),
         str(total),
     )
     score = result["mutation_score"]
-    case.require("aggregate score is 26/39", (score["numerator"], score["denominator"]) == (26, 39), str(score))
-    case.require("two records reported", len(result.get("records", [])) == 2, str(result.get("records")))
+    case.require("aggregate score is 37/52", (score["numerator"], score["denominator"]) == (37, 52), str(score))
+    records = result.get("records", [])
+    case.require("three records reported", len(records) == 3, str(records))
+    case.require(
+        "records cover all three V1 classes",
+        sorted(record.get("source") for record in records) == ["evd_mut_e14_claim_mapping_rules", "evd_mut_e14_tctl_validator_rules", "evd_mut_e14_verifier_rules"],
+        str([record.get("source") for record in records]),
+    )
 
 
 def a31_campaign_score_formula_mismatch_invalid(ctx: Context, case: Case) -> None:
@@ -1062,6 +1093,65 @@ def a33_campaign_scope_application_code_invalid(ctx: Context, case: Case) -> Non
     )
 
 
+def a34_campaign_scope_targets_application_code_invalid(ctx: Context, case: Case) -> None:
+    report = campaign_report()
+    class_scope = copy.deepcopy(report)
+    find(class_scope["classes"], "target_class", "verifier_rules")["scope_targets"] = [
+        "application_code:compiler/crates/verify"
+    ]
+    result = validate_campaign_report(ctx, class_scope)
+    case.require("report class scope_targets naming application_code is rejected", result.get("valid") is False, str(result))
+    case.require(
+        "validator error names the offending class scope_targets entry",
+        any(
+            "V1 report scope_targets must not name application_code" in message
+            and "application_code:compiler/crates/verify" in message
+            for message in result.get("errors", [])
+        ),
+        str(result.get("errors")),
+    )
+    root_scope = copy.deepcopy(report)
+    root_scope["scope_targets"] = ["themis-verify:ruleset:v2", "APPLICATION_CODE:compiler/crates/verify"]
+    result = validate_campaign_report(ctx, root_scope)
+    case.require("report root scope_targets naming application_code is rejected", result.get("valid") is False, str(result))
+    case.require(
+        "root scope_targets rejection is case-insensitive",
+        any(
+            "V1 report scope_targets must not name application_code" in message
+            and "APPLICATION_CODE:compiler/crates/verify" in message
+            for message in result.get("errors", [])
+        ),
+        str(result.get("errors")),
+    )
+    klass = find(report["classes"], "target_class", "verifier_rules")
+    base = project_mutation_payload(klass)
+    for label, entry in (
+        ("pure", "application_code:compiler/crates/verify"),
+        ("mixed", "themis-verify:ruleset:v2"),
+        ("upper", "Application_Code:obc"),
+    ):
+        payload = copy.deepcopy(base)
+        payload["scope_targets"] = [entry] if label != "mixed" else [entry, "application_code:obc"]
+        path = ctx.write_raw("scope-" + label, mutation_evidence_record("evd_scope_" + label, payload))
+        rc, result, _ = run_json(ASSURANCE_BIN, ["mutation-report", str(path)])
+        case.require("assurance payload with application_code scope_targets %s exits 1" % label, rc == 1, "rc=%s errors=%s" % (rc, result.get("errors")))
+        case.require("assurance payload with application_code scope_targets %s valid false" % label, result.get("valid") is False)
+        case.require(
+            "assurance payload with application_code scope_targets %s reports EVP-VR-13" % label,
+            "EVP-VR-13" in codes(result),
+            str(codes(result)),
+        )
+        case.require(
+            "assurance payload with application_code scope_targets %s message names the entry" % label,
+            any(
+                "scope_targets entry" in error.get("message", "")
+                and "names application_code" in error.get("message", "")
+                for error in result.get("errors", [])
+            ),
+            str(result.get("errors")),
+        )
+
+
 CASES = [
     (a01_seed_valid_and_hash_reproducible, "A01", "Seed fixture validates; package hash reproduces and is stable", "THEMIS-EVIDENCE-001 13 EVP-01, EVP-11; GATE-07"),
     (a02_eight_statuses_roundtrip, "A02", "All eight statuses roundtrip with declared status equal to effective", "THEMIS-EVIDENCE-001 4, 5; THEMIS-ASSURANCE-SPEC-001 20.5"),
@@ -1091,11 +1181,12 @@ CASES = [
     (a26_mutation_score_record_valid, "A26", "Mutation score record validates with exact rational aggregates", "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; D-15; 13 EVP-12"),
     (a27_mutation_score_record_invalid, "A27", "Mutation score record with inconsistent counts rejected", "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; D-15"),
     (a28_evidence_digest_binding, "A28", "Substituted evidence_ref output_digest rejected", "THEMIS-EVIDENCE-001 12 EVP-VR-07; 13 EVP-07"),
-    (a29_campaign_report_declared_facts_valid, "A29", "Tracked E14 campaign report validates; operator set, equivalent policy, counts, score formula, scope and duration match DR Annex A", "THEMIS-EVIDENCE-001 7.3; DR-ASR-D15 rev 1 A.1; D-15; MUT-16"),
-    (a30_campaign_evidence_records_e0a, "A30", "Real campaign mutation payloads of the translator-derived classes validate as E0a mutation evidence records", "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 A.1; MUT-01, MUT-03, MUT-06"),
+    (a29_campaign_report_declared_facts_valid, "A29", "Tracked E14 campaign report validates; operator set, equivalent policy, counts, score formula, scope and duration match DR-ASR-D15 revision 2 Annex A and the report hash is pinned", "THEMIS-EVIDENCE-001 7.3; DR-ASR-D15 rev 2 A.1; D-15; MUT-16"),
+    (a30_campaign_evidence_records_e0a, "A30", "Real campaign mutation payloads of all three V1 classes validate as E0a mutation evidence records and aggregate to 37/52", "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 rev 2 A.1; MUT-01, MUT-03, MUT-06"),
     (a31_campaign_score_formula_mismatch_invalid, "A31", "Campaign payload with score numerator or denominator off the killed/(generated-equivalent) formula rejected", "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 MUT-06"),
     (a32_campaign_equivalent_without_justification_invalid, "A32", "Equivalent mutant excluded without a non-empty justification rejected", "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 MUT-03, MUT-04"),
     (a33_campaign_scope_application_code_invalid, "A33", "Campaign report naming application_code as a target class rejected for the V1 gate", "DR-ASR-D15 V1 mutation scope, MUT-11; THEMIS-EVIDENCE-001 7.3"),
+    (a34_campaign_scope_targets_application_code_invalid, "A34", "Campaign report class or root scope_targets naming application_code rejected by the report validator and by the E0a mutation payload validator (EVP-VR-13)", "DR-ASR-D15 rev 2 V1 mutation scope, MUT-11; THEMIS-EVIDENCE-001 7.3"),
 ]
 
 

@@ -226,19 +226,19 @@
     },
     {
       "case_id": "A29",
-      "checks": 44,
+      "checks": 47,
       "error": "",
       "result": "PASS",
-      "spec": "THEMIS-EVIDENCE-001 7.3; DR-ASR-D15 rev 1 A.1; D-15; MUT-16",
-      "title": "Tracked E14 campaign report validates; operator set, equivalent policy, counts, score formula, scope and duration match DR Annex A"
+      "spec": "THEMIS-EVIDENCE-001 7.3; DR-ASR-D15 rev 2 A.1; D-15; MUT-16",
+      "title": "Tracked E14 campaign report validates; operator set, equivalent policy, counts, score formula, scope and duration match DR-ASR-D15 revision 2 Annex A and the report hash is pinned"
     },
     {
       "case_id": "A30",
-      "checks": 14,
+      "checks": 23,
       "error": "",
       "result": "PASS",
-      "spec": "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 A.1; MUT-01, MUT-03, MUT-06",
-      "title": "Real campaign mutation payloads of the translator-derived classes validate as E0a mutation evidence records"
+      "spec": "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 rev 2 A.1; MUT-01, MUT-03, MUT-06",
+      "title": "Real campaign mutation payloads of all three V1 classes validate as E0a mutation evidence records and aggregate to 37/52"
     },
     {
       "case_id": "A31",
@@ -263,10 +263,18 @@
       "result": "PASS",
       "spec": "DR-ASR-D15 V1 mutation scope, MUT-11; THEMIS-EVIDENCE-001 7.3",
       "title": "Campaign report naming application_code as a target class rejected for the V1 gate"
+    },
+    {
+      "case_id": "A34",
+      "checks": 16,
+      "error": "",
+      "result": "PASS",
+      "spec": "DR-ASR-D15 rev 2 V1 mutation scope, MUT-11; THEMIS-EVIDENCE-001 7.3",
+      "title": "Campaign report class or root scope_targets naming application_code rejected by the report validator and by the E0a mutation payload validator (EVP-VR-13)"
     }
   ],
   "failed": 0,
-  "passed": 33,
+  "passed": 34,
   "suite": "assurance",
-  "total": 33
+  "total": 34
 }

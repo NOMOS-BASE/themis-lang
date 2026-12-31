@@ -2,8 +2,8 @@
 
 Deterministic record of the last run; no timestamps, paths or process ids.
 
-- Total: 33
-- Passed: 33
+- Total: 34
+- Passed: 34
 - Failed: 0
 
 | Case | Title | Result | Checks | Spec |
@@ -36,8 +36,9 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | A26 | Mutation score record validates with exact rational aggregates | PASS | 10 | THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; D-15; 13 EVP-12 |
 | A27 | Mutation score record with inconsistent counts rejected | PASS | 3 | THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; D-15 |
 | A28 | Substituted evidence_ref output_digest rejected | PASS | 4 | THEMIS-EVIDENCE-001 12 EVP-VR-07; 13 EVP-07 |
-| A29 | Tracked E14 campaign report validates; operator set, equivalent policy, counts, score formula, scope and duration match DR Annex A | PASS | 44 | THEMIS-EVIDENCE-001 7.3; DR-ASR-D15 rev 1 A.1; D-15; MUT-16 |
-| A30 | Real campaign mutation payloads of the translator-derived classes validate as E0a mutation evidence records | PASS | 14 | THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 A.1; MUT-01, MUT-03, MUT-06 |
+| A29 | Tracked E14 campaign report validates; operator set, equivalent policy, counts, score formula, scope and duration match DR-ASR-D15 revision 2 Annex A and the report hash is pinned | PASS | 47 | THEMIS-EVIDENCE-001 7.3; DR-ASR-D15 rev 2 A.1; D-15; MUT-16 |
+| A30 | Real campaign mutation payloads of all three V1 classes validate as E0a mutation evidence records and aggregate to 37/52 | PASS | 23 | THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 rev 2 A.1; MUT-01, MUT-03, MUT-06 |
 | A31 | Campaign payload with score numerator or denominator off the killed/(generated-equivalent) formula rejected | PASS | 10 | THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 MUT-06 |
 | A32 | Equivalent mutant excluded without a non-empty justification rejected | PASS | 8 | THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 MUT-03, MUT-04 |
 | A33 | Campaign report naming application_code as a target class rejected for the V1 gate | PASS | 3 | DR-ASR-D15 V1 mutation scope, MUT-11; THEMIS-EVIDENCE-001 7.3 |
+| A34 | Campaign report class or root scope_targets naming application_code rejected by the report validator and by the E0a mutation payload validator (EVP-VR-13) | PASS | 16 | DR-ASR-D15 rev 2 V1 mutation scope, MUT-11; THEMIS-EVIDENCE-001 7.3 |

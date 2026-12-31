@@ -35,9 +35,10 @@ D-15, and the Stage E QA acceptance criteria.
 | Mutation score record validates with exact rational aggregate (D-15, EVP-12) | A26 |
 | Mutation score record with inconsistent counts rejected (EVP-VR-13) | A27 |
 | Evidence digest binding rejects substituted output_digest (EVP-VR-07, EVP-07) | A28 |
-| Tracked E14 campaign report validates; operator set, equivalent policy, counts, score formula, three-class scope and duration match DR-ASR-D15 A.1 (MUT-01, MUT-02, MUT-03, MUT-16) | A29 |
-| Real campaign class payloads validate as E0a mutation evidence records (EVP-VR-13, MUT-01, MUT-03, MUT-06) | A30 |
+| Tracked E14 campaign report validates; operator set, equivalent policy, counts, score formula, three-class scope and duration match DR-ASR-D15 revision 2 A.1 and report hash/metrics are pinned (MUT-01, MUT-02, MUT-03, MUT-16) | A29 |
+| Real campaign class payloads of all three V1 classes validate as E0a mutation evidence records and aggregate to 37/52 (EVP-VR-13, MUT-01, MUT-03, MUT-06) | A30 |
 | Score formula numerator or denominator mismatch rejected (EVP-VR-13, MUT-06) | A31 |
 | Equivalent mutant exclusion without non-empty justification rejected (EVP-VR-13, MUT-03, MUT-04) | A32 |
 | Campaign report naming application_code as a target class rejected for the V1 gate (MUT-11) | A33 |
+| Campaign report class or root scope_targets naming application_code (case-insensitive) rejected by the report validator and the E0a mutation payload validator (EVP-VR-13, MUT-11) | A34 |
 | ASCII/English tracked, python3 stdlib runner | suite files are ASCII; runner imports stdlib only |
