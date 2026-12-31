@@ -1,0 +1,1146 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Independent benchmark suite for the Themis agent benchmark (THEMIS-BENCH-001
+and decision record DR-LDS-O15).
+
+Drives the released `themis-bench` binary (`run`, `verify`, `--help`) and
+checks:
+
+- sealed corpus v1 and fixed seed manifest v1: recomputed hashes, task records
+  and 24-task four-strata coverage;
+- seed-1 report reproducibility: two runs produce byte-identical deterministic
+  sections and the recorded report_content_hash;
+- the eight-metric set with aggregates recomputed from per-task rows;
+- threshold evaluation against the eight fixed rows of DR-LDS-O15 for both
+  arms (`syntax_reference_arm` reference baseline, `cold_start_arm` candidate
+  proxy), parsed live from the decision record;
+- report template conformance: record kinds, closed members, thresholds shape,
+  per-task rows, summary derivation and content hash;
+- negative inputs: wrong corpus path, tampered task record, tampered corpus
+  manifest and invalid CLI usage are rejected;
+- cross-seed reproducibility at seeds 2 and 3.
+
+Run from any directory:
+
+    python3 tests/bench/run_bench_suite.py
+
+ASCII only, Python standard library only. Writes deterministic RESULTS.json
+and RESULTS.md next to this script (no timestamps, no absolute paths).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+COMPILER_DIR = ROOT / "compiler"
+BIN = COMPILER_DIR / "target" / "release" / "themis-bench"
+CORPUS_DIR = COMPILER_DIR / "crates" / "bench" / "corpus"
+BENCH_SPEC = ROOT / "spec" / "benchmark" / "themis-benchmark.md"
+DR_PATH = ROOT / "docs" / "decisions" / "DR-LDS-O15.md"
+RESULTS_JSON = HERE / "RESULTS.json"
+RESULTS_MD = HERE / "RESULTS.md"
+
+METRICS = [
+    "first_pass_parse_rate",
+    "first_pass_verification_success",
+    "generation_tokens",
+    "context_size",
+    "repair_iterations",
+    "regression_rate",
+    "build_time",
+    "verification_cost",
+]
+DETERMINISTIC_METRICS = METRICS[:6]
+MEASURED_METRICS = METRICS[6:]
+METRIC_META = {
+    "first_pass_parse_rate": ("fraction", "deterministic"),
+    "first_pass_verification_success": ("fraction", "deterministic"),
+    "generation_tokens": ("tokens", "deterministic"),
+    "context_size": ("tokens", "deterministic"),
+    "repair_iterations": ("count", "deterministic"),
+    "regression_rate": ("fraction", "deterministic"),
+    "build_time": ("milliseconds", "measured"),
+    "verification_cost": ("milliseconds", "measured"),
+}
+STRATA_MIN = {
+    "unit_level": 8,
+    "repository_level": 6,
+    "contamination_free_contest": 4,
+    "terminal_agentic": 4,
+}
+REFERENCE_ARM = "syntax_reference_arm"
+CANDIDATE_ARM = "cold_start_arm"
+REPORT_KEYS = [
+    "arms",
+    "canonicalization_version",
+    "corpus_sha256",
+    "corpus_version",
+    "record_kind",
+    "report_content_hash",
+    "report_id",
+    "run_record",
+    "schema_version",
+    "seed_manifest_sha256",
+    "seed_manifest_version",
+    "seeds",
+    "summary",
+    "thresholds",
+]
+THRESHOLD_KEYS = ["ac12_outcome", "decision_record", "rows", "threshold_state"]
+TASK_ROW_KEYS = [
+    "attempt1",
+    "baseline_checks",
+    "context_size",
+    "generation_tokens",
+    "measured",
+    "regressed_checks",
+    "regression_rate",
+    "repair_iterations",
+    "solved",
+    "stratum",
+    "task_id",
+]
+ARM_KEYS = ["arm_definition", "arm_id", "measured", "metrics", "tasks"]
+CALLOUT_SEPARATORS = (",", ":")
+
+
+def sha256_hex(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def jcs(value) -> str:
+    return json.dumps(value, sort_keys=True, separators=CALLOUT_SEPARATORS, ensure_ascii=False)
+
+
+def is_ascii(text: str) -> bool:
+    return all(ord(ch) <= 0x7E and (ord(ch) >= 0x20 or ch in "\t\n\r") for ch in text)
+
+
+def is_hex64(text) -> bool:
+    return (
+        isinstance(text, str)
+        and len(text) == 64
+        and all(ch in "0123456789abcdef" for ch in text)
+    )
+
+
+def find_cargo() -> str:
+    found = shutil.which("cargo")
+    if found:
+        return found
+    home = Path.home() / ".cargo" / "bin" / "cargo"
+    if home.exists():
+        return str(home)
+    return "cargo"
+
+
+def build_binary() -> None:
+    manifest = COMPILER_DIR / "Cargo.toml"
+    cmd = [
+        find_cargo(),
+        "build",
+        "--release",
+        "--manifest-path",
+        str(manifest),
+        "-p",
+        "themis-bench",
+    ]
+    proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
+    if proc.returncode != 0:
+        sys.stdout.write(proc.stdout)
+        sys.stderr.write(proc.stderr)
+        raise SystemExit("FAIL: cargo build -p themis-bench failed (rc=%d)" % proc.returncode)
+    if not BIN.exists():
+        raise SystemExit("FAIL: missing release binary %s" % BIN)
+
+
+# ---------------------------------------------------------------------------
+# Decision record parsing (live source of thresholds and baseline)
+# ---------------------------------------------------------------------------
+
+
+def parse_dr(text: str) -> dict:
+    data = {
+        "thresholds": [],
+        "baseline": {},
+        "inputs": {},
+        "baseline_report_id": None,
+        "baseline_report_hash": None,
+        "cross_seed": {},
+        "seeds": [],
+        "status": None,
+        "rows_met": {},
+    }
+    lines = text.splitlines()
+    section = ""
+    for line in lines:
+        if line.startswith("## ") or line.startswith("### "):
+            section = line.strip()
+            continue
+        if line.startswith("Status:"):
+            data["status"] = line.split(":", 1)[1].strip()
+        if section.startswith("### Thresholds table"):
+            m = re.match(
+                r"^\|\s*`([a-z_]+)`\s*\|\s*`(ge|le|lt|gt|eq)`\s*\|\s*([0-9.]+)\s*\|",
+                line,
+            )
+            if m:
+                data["thresholds"].append(
+                    {
+                        "metric": m.group(1),
+                        "operator": m.group(2),
+                        "threshold": float(m.group(3)),
+                    }
+                )
+        elif section.startswith("### Recorded baseline"):
+            m = re.match(
+                r"^\|\s*`([a-z_]+)`\s*\|\s*([0-9.]+)\s*\(([0-9]+)/([0-9]+)\)\s*\|\s*([0-9.]+)\s*\(([0-9]+)/([0-9]+)\)\s*\|",
+                line,
+            )
+            if m:
+                data["baseline"][m.group(1)] = {
+                    "syntax": float(m.group(2)),
+                    "syntax_num": int(m.group(3)),
+                    "syntax_den": int(m.group(4)),
+                    "cold": float(m.group(5)),
+                    "cold_num": int(m.group(6)),
+                    "cold_den": int(m.group(7)),
+                }
+            m2 = re.match(
+                r"^\|\s*`([a-z_]+)`\s*\(measured\)\s*\|\s*([0-9.]+)\s*\|\s*([0-9.]+)\s*\|",
+                line,
+            )
+            if m2:
+                data["baseline"][m2.group(1)] = {
+                    "syntax": float(m2.group(2)),
+                    "cold": float(m2.group(3)),
+                }
+        elif section.startswith("### Corpus version"):
+            m_row = re.match(r"^\|\s*`([a-z][a-z0-9_]*)`\s*\|\s*`([^`]+)`\s*\|", line)
+            if m_row:
+                data["inputs"][m_row.group(1)] = m_row.group(2)
+            else:
+                for key, value in re.findall(r"`([a-z][a-z0-9_]*)`\s+`([^`]+)`", line):
+                    data["inputs"][key] = value
+            m_harness = re.search(r"`themis-bench` version `([0-9.]+)`", line)
+            if m_harness:
+                data["inputs"]["harness_version"] = m_harness.group(1)
+            m_seeds = re.match(r"^\|\s*Fixed seeds\s*\|\s*(.+?)\s*\|", line)
+            if m_seeds:
+                data["seeds"] = [int(x) for x in re.findall(r"`(\d+)`", m_seeds.group(1))]
+    identity = re.search(
+        r"Report identity: `report_id` `([^`]+)`,\s*`report_content_hash`\s*`([0-9a-f]{64})`",
+        text,
+        re.S,
+    )
+    if identity:
+        data["baseline_report_id"] = identity.group(1)
+        data["baseline_report_hash"] = identity.group(2)
+    for seed in ("2", "3"):
+        m = re.search(
+            r"`report-seed-%s-arm-both`,?\s*`report_content_hash`\s*`([0-9a-f]{64})`"
+            % seed,
+            text,
+            re.S,
+        )
+        if m:
+            data["cross_seed"][seed] = m.group(1)
+    for arm, key in (("syntax_reference_arm", "syntax"), ("cold_start_arm", "cold")):
+        m = re.search(r"`%s` meets (\d+) of 8" % arm, text)
+        if m:
+            data["rows_met"][key] = int(m.group(1))
+    return data
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def strip_measured(value):
+    if isinstance(value, dict):
+        return {
+            key: strip_measured(item)
+            for key, item in value.items()
+            if key != "measured"
+        }
+    if isinstance(value, list):
+        return [strip_measured(item) for item in value]
+    return value
+
+
+def report_digest(report: dict) -> str:
+    body = dict(report)
+    body.pop("report_content_hash", None)
+    stripped = strip_measured(body)
+    return sha256_hex(jcs(stripped).encode("utf-8"))
+
+
+def task_seed(seed: int, index: int) -> int:
+    return 1 + ((seed * 2654435761 + index) % 2147483647)
+
+
+def metric_value(arm: dict, metric: str):
+    if metric in MEASURED_METRICS:
+        return arm.get("measured", {}).get("metrics", {}).get(metric, {}).get("value")
+    return arm.get("metrics", {}).get(metric, {}).get("aggregate", {}).get("value")
+
+
+def metric_aggregate(arm: dict, metric: str):
+    if metric in MEASURED_METRICS:
+        return arm.get("measured", {}).get("metrics", {}).get(metric)
+    return arm.get("metrics", {}).get(metric, {}).get("aggregate")
+
+
+def compare(value, operator: str, threshold: float) -> bool:
+    if operator == "ge":
+        return value >= threshold
+    if operator == "le":
+        return value <= threshold
+    if operator == "gt":
+        return value > threshold
+    if operator == "lt":
+        return value < threshold
+    if operator == "eq":
+        return value == threshold
+    return False
+
+
+class Ctx:
+    def __init__(self, tmp_dir: Path, dr: dict):
+        self.tmp = tmp_dir
+        self.dr = dr
+        self.checks: list[tuple[str, bool]] = []
+        self.counter = 0
+        self.report1 = None
+        self.report2 = None
+        self.det1_bytes = None
+        self.det2_bytes = None
+        shutil.copyfile(DR_PATH, tmp_dir / "dr.md")
+        shutil.copyfile(BENCH_SPEC, tmp_dir / "bench.md")
+
+    def chk(self, condition: bool, label: str) -> bool:
+        self.checks.append((label, bool(condition)))
+        return bool(condition)
+
+    def eq(self, actual, expected, label: str) -> bool:
+        try:
+            shown = json.dumps(actual)
+        except TypeError:
+            shown = repr(actual)
+        return self.chk(actual == expected, "%s [%s]" % (label, shown))
+
+    def run(self, args: list[str]) -> tuple[int, str, str]:
+        proc = subprocess.run([str(BIN)] + args, capture_output=True)
+        return (
+            proc.returncode,
+            proc.stdout.decode("utf-8", errors="replace"),
+            proc.stderr.decode("utf-8", errors="replace"),
+        )
+
+    def run_capture(
+        self, args: list[str], prefix: str
+    ) -> tuple[int, str, str, dict | None, dict | None]:
+        self.counter += 1
+        report_path = self.tmp / ("%s-report-%d.json" % (prefix, self.counter))
+        det_path = self.tmp / ("%s-det-%d.json" % (prefix, self.counter))
+        rc, out, err = self.run(args + ["--out", str(report_path), "--deterministic-out", str(det_path)])
+        report = None
+        det = None
+        if report_path.exists():
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        if det_path.exists():
+            det = json.loads(det_path.read_text(encoding="utf-8"))
+        return rc, out, err, report, det
+
+    # -- shared derived helpers -------------------------------------------
+    def seed1_runs(self):
+        if self.report1 is None:
+            rc1, out1, err1, report1, det1 = self.run_capture(
+                ["run", "--seed", "1", "--both"], "seed1a"
+            )
+            rc2, out2, err2, report2, det2 = self.run_capture(
+                ["run", "--seed", "1", "--both"], "seed1b"
+            )
+            self.report1, self.report2 = report1, report2
+            self.det1_bytes = jcs(det1) if det1 is not None else None
+            self.det2_bytes = jcs(det2) if det2 is not None else None
+            self.det1 = det1
+            self.seed1_rc = (rc1, rc2, err1, err2, out1)
+        return self.report1, self.report2
+
+    def arms(self) -> dict:
+        report = self.seed1_runs()[0]
+        return {arm["arm_id"]: arm for arm in report.get("arms", [])}
+
+    def thresholds(self) -> list[dict]:
+        return self.dr["thresholds"]
+
+    def evaluate(self) -> dict:
+        arms = self.arms()
+        rows = []
+        for row in self.thresholds():
+            metric = row["metric"]
+            arm_results = {}
+            for arm_id in (REFERENCE_ARM, CANDIDATE_ARM):
+                value = metric_value(arms[arm_id], metric)
+                arm_results[arm_id] = {
+                    "value": value,
+                    "pass": isinstance(value, (int, float))
+                    and compare(value, row["operator"], row["threshold"]),
+                }
+            rows.append({**row, "arms": arm_results})
+        return rows
+
+    def task_records(self) -> list[dict]:
+        manifest = json.loads((CORPUS_DIR / "corpus.json").read_text(encoding="utf-8"))
+        records = []
+        for ref in manifest["tasks"]:
+            path = CORPUS_DIR / "tasks" / (ref["task_id"] + ".json")
+            records.append(json.loads(path.read_text(encoding="utf-8")))
+        return records
+
+
+# ---------------------------------------------------------------------------
+# Cases
+# ---------------------------------------------------------------------------
+
+CASES = []
+
+
+def case(cid: str, title: str, spec: str, fn):
+    CASES.append({"id": cid, "title": title, "spec": spec, "fn": fn})
+
+
+def b_help(ctx: Ctx):
+    rc, out, err = ctx.run(["--help"])
+    ctx.eq(rc, 0, "--help exit 0")
+    ctx.chk("themis-bench" in out and "Usage:" in out, "help prints usage")
+    ctx.chk("syntax_reference_arm" in out and "cold_start_arm" in out, "help lists both arms")
+
+
+def b_verify(ctx: Ctx):
+    rc, out, err = ctx.run(["verify"])
+    ctx.eq(rc, 0, "verify exit 0")
+    ctx.eq(err, "", "verify stderr empty")
+    fields = {}
+    for line in out.strip().splitlines():
+        if ":" in line:
+            key, value = line.split(":", 1)
+            fields[key.strip()] = value.strip()
+    ctx.eq(fields.get("task_count"), "24", "verify task_count 24")
+    ctx.eq(
+        fields.get("strata_counts"),
+        "unit_level=8 repository_level=6 contamination_free_contest=5 terminal_agentic=5",
+        "verify strata_counts",
+    )
+    ctx.chk(is_hex64(fields.get("corpus_sha256")), "verify corpus_sha256 64 hex")
+    ctx.chk(is_hex64(fields.get("seed_manifest_sha256")), "verify seed_manifest_sha256 64 hex")
+
+
+def b_corpus_seal(ctx: Ctx):
+    manifest = json.loads((CORPUS_DIR / "corpus.json").read_text(encoding="utf-8"))
+    ctx.eq(manifest.get("record_kind"), "themis.benchmark_corpus.v1", "corpus record_kind")
+    ctx.eq(manifest.get("schema_version"), "1.0", "corpus schema_version")
+    ctx.eq(manifest.get("canonicalization_version"), "jcs-rfc8785-1", "corpus canonicalization")
+    ctx.eq(manifest.get("corpus_version"), ctx.dr["inputs"].get("corpus_version"), "corpus_version matches DR")
+    ctx.eq(manifest.get("sealed"), True, "corpus sealed true")
+    ctx.eq(manifest.get("decision_record"), None, "corpus decision_record null for v1")
+    ctx.eq(manifest.get("task_count"), len(manifest.get("tasks", [])), "task_count equals tasks length")
+    ctx.eq(manifest.get("task_count"), 24, "task_count 24")
+    body = dict(manifest)
+    declared = body.pop("corpus_sha256", None)
+    ctx.chk(is_hex64(declared), "corpus_sha256 64 lowercase hex")
+    computed = sha256_hex(jcs(body).encode("utf-8"))
+    ctx.eq(declared, computed, "corpus_sha256 recomputes over JCS manifest")
+    ctx.eq(computed, ctx.dr["inputs"].get("corpus_sha256"), "corpus_sha256 equals DR value")
+    ids = [t.get("task_id") for t in manifest["tasks"]]
+    ctx.eq(ids, sorted(ids), "tasks sorted ascending by task_id")
+    ctx.eq(len(ids), len(set(ids)), "task ids unique")
+    for ref in manifest["tasks"]:
+        path = CORPUS_DIR / "tasks" / (ref["task_id"] + ".json")
+        record = json.loads(path.read_text(encoding="utf-8"))
+        ctx.eq(
+            ref.get("task_sha256"),
+            sha256_hex(jcs(record).encode("utf-8")),
+            "task_sha256 recomputes for " + ref["task_id"],
+        )
+
+
+def b_seed_manifest(ctx: Ctx):
+    manifest = json.loads((CORPUS_DIR / "seed_manifest.json").read_text(encoding="utf-8"))
+    ctx.eq(manifest.get("record_kind"), "themis.benchmark_seed_manifest.v1", "seed record_kind")
+    ctx.eq(manifest.get("schema_version"), "1.0", "seed schema_version")
+    ctx.eq(manifest.get("canonicalization_version"), "jcs-rfc8785-1", "seed canonicalization")
+    ctx.eq(manifest.get("seed_manifest_version"), ctx.dr["inputs"].get("seed_manifest_version"), "seed_manifest_version matches DR")
+    seeds = manifest.get("seeds")
+    ctx.eq(seeds, ctx.dr["seeds"], "seeds match DR fixed seeds")
+    ctx.eq(len(seeds), len(set(seeds)), "seeds distinct")
+    ctx.eq(manifest.get("derivation", {}).get("rule_id"), "task-seed-v1", "derivation rule_id")
+    ctx.eq(
+        manifest.get("derivation", {}).get("formula"),
+        "task_seed = 1 + ((seed * 2654435761 + task_index) mod 2147483647)",
+        "derivation formula",
+    )
+    ctx.eq(manifest.get("prng", {}).get("rule_id"), "xorshift32-v1", "prng rule_id")
+    ctx.eq(manifest.get("prng", {}).get("shifts"), [13, 17, 5], "prng shifts")
+    computed = sha256_hex(jcs(manifest).encode("utf-8"))
+    ctx.eq(computed, ctx.dr["inputs"].get("seed_manifest_sha256"), "seed_manifest_sha256 equals DR value")
+
+
+def b_report_reproducible(ctx: Ctx):
+    report1, report2 = ctx.seed1_runs()
+    rc1, rc2, err1, err2, _ = ctx.seed1_rc
+    ctx.eq(rc1, 0, "first run exit 0")
+    ctx.eq(rc2, 0, "second run exit 0")
+    ctx.eq(err1, "", "first run stderr empty")
+    ctx.eq(err2, "", "second run stderr empty")
+    ctx.chk(report1 is not None and report2 is not None, "both reports written")
+    ctx.chk(ctx.det1_bytes == ctx.det2_bytes, "deterministic-out files byte-identical across runs")
+    ctx.eq(
+        report1.get("report_content_hash"),
+        report2.get("report_content_hash"),
+        "report_content_hash identical across runs",
+    )
+    ctx.eq(
+        jcs(strip_measured(report1)),
+        ctx.det1_bytes,
+        "deterministic-out equals report with every measured member stripped",
+    )
+    ctx.eq(strip_measured(report1), strip_measured(report2), "deterministic section identical across runs")
+
+
+def b_baseline_identity(ctx: Ctx):
+    report1, _ = ctx.seed1_runs()
+    ctx.eq(report1.get("report_id"), ctx.dr["baseline_report_id"], "report_id matches DR baseline")
+    ctx.eq(report1.get("corpus_version"), ctx.dr["inputs"].get("corpus_version"), "corpus_version echo")
+    ctx.eq(report1.get("corpus_sha256"), ctx.dr["inputs"].get("corpus_sha256"), "corpus_sha256 echo")
+    ctx.eq(report1.get("seed_manifest_version"), ctx.dr["inputs"].get("seed_manifest_version"), "seed_manifest_version echo")
+    ctx.eq(report1.get("seed_manifest_sha256"), ctx.dr["inputs"].get("seed_manifest_sha256"), "seed_manifest_sha256 echo")
+    ctx.eq(report1.get("seeds"), [1], "report seeds [1] for seed-1 run")
+    solved = report1.get("summary", {}).get("solved_counts")
+    ctx.eq(solved, {REFERENCE_ARM: 24, CANDIDATE_ARM: 23}, "solved_counts baseline")
+    digest = report1.get("report_content_hash")
+    ctx.eq(sorted(digest.keys()), ["canonicalization_version", "digest", "hash_algorithm"], "report_content_hash record keys")
+    ctx.eq(digest.get("canonicalization_version"), "jcs-rfc8785-1", "report_content_hash canonicalization")
+    ctx.eq(digest.get("hash_algorithm"), "sha-256", "report_content_hash algorithm")
+    ctx.chk(is_hex64(digest.get("digest")), "report_content_hash digest 64 hex")
+    ctx.eq(digest.get("digest"), report_digest(report1), "report_content_hash digest recomputes")
+    ctx.eq(digest.get("digest"), ctx.dr["baseline_report_hash"], "report_content_hash equals DR baseline hash")
+    # deterministic metric values equal the recorded DR seed-1 baseline table
+    arms = ctx.arms()
+    for metric in DETERMINISTIC_METRICS:
+        row = ctx.dr["baseline"].get(metric)
+        ctx.chk(row is not None, "DR baseline row present for " + metric)
+        if row:
+            ctx.eq(metric_value(arms[REFERENCE_ARM], metric), row["syntax"], metric + " syntax arm equals DR baseline")
+            ctx.eq(metric_value(arms[CANDIDATE_ARM], metric), row["cold"], metric + " cold arm equals DR baseline")
+    for metric in MEASURED_METRICS:
+        row = ctx.dr["baseline"].get(metric)
+        ctx.chk(row is not None, "DR baseline row present for " + metric)
+        if row:
+            value = metric_value(arms[REFERENCE_ARM], metric)
+            ctx.chk(isinstance(value, (int, float)) and value <= 5.0, metric + " syntax measured within tolerance")
+
+
+def b_metrics_complete(ctx: Ctx):
+    report, _ = ctx.seed1_runs()
+    arms = report.get("arms")
+    ctx.chk(isinstance(arms, list) and len(arms) == 2, "report has exactly two arm rows")
+    ctx.eq(sorted(a["arm_id"] for a in arms), sorted([REFERENCE_ARM, CANDIDATE_ARM]), "arm ids closed to both arms")
+    for arm in arms:
+        ctx.eq(sorted(arm.keys()), sorted(ARM_KEYS), "arm row closed keys for " + arm["arm_id"])
+        metrics = arm.get("metrics", {})
+        ctx.eq(sorted(metrics.keys()), sorted(METRICS), "eight metrics present for " + arm["arm_id"])
+        for metric in METRICS:
+            unit, klass = METRIC_META[metric]
+            entry = metrics.get(metric, {})
+            ctx.eq(sorted(entry.keys()), ["aggregate", "class", "unit"], metric + " metric keys")
+            ctx.eq(entry.get("unit"), unit, metric + " unit")
+            ctx.eq(entry.get("class"), klass, metric + " class")
+            if klass == "deterministic":
+                agg = entry.get("aggregate")
+                ctx.eq(sorted(agg.keys()), ["denominator", "numerator", "value"], metric + " aggregate keys")
+                ctx.chk(isinstance(agg.get("numerator"), int) and isinstance(agg.get("denominator"), int), metric + " aggregate ints")
+                ctx.chk(isinstance(agg.get("value"), (int, float)), metric + " aggregate value")
+                ctx.chk(abs(agg["value"] - agg["numerator"] / agg["denominator"]) < 1e-6, metric + " aggregate value matches rational")
+            else:
+                ctx.eq(entry.get("aggregate"), None, metric + " measured aggregate null")
+        measured = arm.get("measured")
+        ctx.eq(sorted(measured.keys()), ["metrics"], "measured object keys for " + arm["arm_id"])
+        ctx.eq(sorted(measured["metrics"].keys()), sorted(MEASURED_METRICS), "measured.metrics keys")
+
+
+def b_metric_recompute(ctx: Ctx):
+    arms = ctx.arms()
+    for arm_id, arm in arms.items():
+        rows = arm.get("tasks", [])
+        n = len(rows)
+        ctx.chk(n > 0, arm_id + " task rows non-empty")
+        computed = {
+            "first_pass_parse_rate": (sum(1 for r in rows if r["attempt1"]["parsed"]), n),
+            "first_pass_verification_success": (sum(1 for r in rows if r["attempt1"]["verified"]), n),
+            "generation_tokens": (sum(r["generation_tokens"] for r in rows), n),
+            "context_size": (sum(r["context_size"] for r in rows), n),
+            "repair_iterations": (sum(r["repair_iterations"] for r in rows), n),
+            "regression_rate": (
+                sum(r["regressed_checks"] for r in rows),
+                sum(r["baseline_checks"] for r in rows),
+            ),
+        }
+        for metric in DETERMINISTIC_METRICS:
+            numerator, denominator = computed[metric]
+            agg = metric_aggregate(arm, metric)
+            ctx.eq(agg.get("numerator"), numerator, arm_id + " " + metric + " numerator")
+            ctx.eq(agg.get("denominator"), denominator, arm_id + " " + metric + " denominator")
+            ctx.chk(
+                abs(agg.get("value", -1) - numerator / denominator) < 1e-6,
+                arm_id + " " + metric + " value recomputed",
+            )
+        build_total = sum(r["measured"]["build_time_ms"] for r in rows)
+        verify_total = sum(r["measured"]["verifier_cpu_ms"] for r in rows)
+        for metric, total in (("build_time", build_total), ("verification_cost", verify_total)):
+            agg = metric_aggregate(arm, metric)
+            ctx.chk(
+                agg.get("numerator") == total,
+                arm_id + " " + metric + " numerator equals sum of row measured values",
+            )
+            ctx.chk(
+                agg.get("denominator") == n,
+                arm_id + " " + metric + " denominator equals task count",
+            )
+            ctx.chk(abs(agg.get("value", -1) - total / n) < 1e-6, arm_id + " " + metric + " value recomputed")
+
+
+def b_threshold_table(ctx: Ctx):
+    rows = ctx.thresholds()
+    ctx.eq(len(rows), 8, "DR-LDS-O15 fixes eight threshold rows")
+    ctx.eq(sorted(r["metric"] for r in rows), sorted(METRICS), "threshold metrics equal the eight metric names")
+    ctx.eq(len({r["metric"] for r in rows}), 8, "threshold metrics distinct")
+    for row in rows:
+        ctx.chk(row["operator"] in ["ge", "le", "lt", "gt", "eq"], row["metric"] + " operator in closed set")
+        ctx.chk(isinstance(row["threshold"], (int, float)), row["metric"] + " threshold numeric")
+    ops = {r["metric"]: r["operator"] for r in rows}
+    ctx.eq(ops.get("first_pass_parse_rate"), "ge", "parse rate uses ge")
+    ctx.eq(ops.get("first_pass_verification_success"), "ge", "verification success uses ge")
+    for metric in ["generation_tokens", "context_size", "repair_iterations", "regression_rate", "build_time", "verification_cost"]:
+        ctx.eq(ops.get(metric), "le", metric + " uses le")
+    ctx.eq(ctx.dr.get("status"), "DECIDED", "DR-LDS-O15 status DECIDED")
+
+
+def b_threshold_eval(ctx: Ctx):
+    evaluated = ctx.evaluate()
+    ctx.eq(len(evaluated), 8, "eight threshold rows evaluated")
+    for row in evaluated:
+        for arm_id in (REFERENCE_ARM, CANDIDATE_ARM):
+            result = row["arms"][arm_id]
+            ctx.chk(
+                isinstance(result["value"], (int, float)),
+                "%s %s value numeric" % (row["metric"], arm_id),
+            )
+            ctx.eq(
+                result["pass"],
+                compare(result["value"], row["operator"], row["threshold"]),
+                "%s %s pass equals comparison" % (row["metric"], arm_id),
+            )
+    syntax_passed = sum(1 for r in evaluated if r["arms"][REFERENCE_ARM]["pass"])
+    cold_passed = sum(1 for r in evaluated if r["arms"][CANDIDATE_ARM]["pass"])
+    ctx.eq(syntax_passed, 8, "syntax_reference_arm meets 8 of 8 rows")
+    ctx.eq(syntax_passed, ctx.dr["rows_met"].get("syntax"), "syntax pass count equals DR statement")
+    ctx.eq(cold_passed, 3, "cold_start_arm meets 3 of 8 rows")
+    ctx.eq(cold_passed, ctx.dr["rows_met"].get("cold"), "cold pass count equals DR statement")
+    cold_failed = {r["metric"] for r in evaluated if not r["arms"][CANDIDATE_ARM]["pass"]}
+    ctx.eq(
+        sorted(cold_failed),
+        sorted(
+            [
+                "first_pass_parse_rate",
+                "first_pass_verification_success",
+                "generation_tokens",
+                "repair_iterations",
+                "regression_rate",
+            ]
+        ),
+        "cold_start_arm failed rows equal DR statement",
+    )
+    cold_passed_names = sorted(r["metric"] for r in evaluated if r["arms"][CANDIDATE_ARM]["pass"])
+    ctx.eq(
+        cold_passed_names,
+        ["build_time", "context_size", "verification_cost"],
+        "cold_start_arm passed rows equal DR statement",
+    )
+
+
+def b_corpus_coverage(ctx: Ctx):
+    report, _ = ctx.seed1_runs()
+    manifest = json.loads((CORPUS_DIR / "corpus.json").read_text(encoding="utf-8"))
+    summary = report.get("summary", {})
+    ctx.chk(summary.get("corpus_task_count", 0) >= 24, "task count at least 24")
+    ctx.eq(summary.get("corpus_task_count"), 24, "corpus_task_count 24")
+    strata = summary.get("strata_task_counts", {})
+    ctx.eq(sorted(strata.keys()), sorted(STRATA_MIN.keys()), "four closed strata present")
+    for stratum, minimum in STRATA_MIN.items():
+        ctx.chk(strata.get(stratum, 0) >= minimum, "%s count at least %d" % (stratum, minimum))
+    ctx.eq(strata, manifest.get("strata_counts"), "strata counts equal manifest")
+    manifest_ids = [t["task_id"] for t in manifest["tasks"]]
+    for arm in report["arms"]:
+        rows = arm["tasks"]
+        ctx.eq([r["task_id"] for r in rows], manifest_ids, arm["arm_id"] + " task rows follow manifest order")
+        for row in rows:
+            ctx.eq(sorted(row.keys()), sorted(TASK_ROW_KEYS), "task row closed keys")
+            record = json.loads((CORPUS_DIR / "tasks" / (row["task_id"] + ".json")).read_text(encoding="utf-8"))
+            ctx.eq(row["stratum"], record["stratum"], "task row stratum matches task record for " + row["task_id"])
+
+
+def b_task_checks(ctx: Ctx):
+    records = ctx.task_records()
+    closed_keys = {
+        "record_kind",
+        "schema_version",
+        "canonicalization_version",
+        "task_id",
+        "stratum",
+        "prompt",
+        "seed_program",
+        "expected_checks",
+        "max_repair_iterations",
+    }
+    kinds = {"parse", "typecheck", "tir_verify", "build", "run"}
+    for task in records:
+        tid = task["task_id"]
+        ctx.chk(set(task.keys()) <= closed_keys | {"seed_files", "held_out"}, "closed task members for " + tid)
+        ctx.eq(task.get("record_kind"), "themis.benchmark_task.v1", tid + " record_kind")
+        ctx.eq(task.get("schema_version"), "1.0", tid + " schema_version")
+        ctx.eq(task.get("canonicalization_version"), "jcs-rfc8785-1", tid + " canonicalization_version")
+        ctx.chk(is_ascii(task.get("prompt", "")), tid + " prompt ASCII")
+        ctx.chk(is_ascii(task.get("seed_program", "")), tid + " seed_program ASCII")
+        ctx.chk(0 <= task.get("max_repair_iterations", -1) <= 5, tid + " max_repair_iterations range")
+        checks = task.get("expected_checks", [])
+        ctx.chk(isinstance(checks, list) and len(checks) > 0, tid + " expected_checks non-empty")
+        ids = [c.get("check_id") for c in checks]
+        ctx.eq(len(ids), len(set(ids)), tid + " check ids unique")
+        ctx.chk(any(c.get("expect") == "pass" for c in checks), tid + " at least one pass check")
+        for check in checks:
+            ctx.eq(
+                sorted(check.keys()),
+                ["check_id", "expect", "expected_exit_code", "expected_stdout", "kind"],
+                tid + " check closed keys",
+            )
+            ctx.chk(check.get("kind") in kinds, tid + " check kind closed")
+            ctx.chk(check.get("expect") in ["pass", "fail"], tid + " check expect closed")
+            if check.get("kind") == "run":
+                ctx.chk(isinstance(check.get("expected_exit_code"), int), tid + " run check exit code int")
+            else:
+                ctx.eq(check.get("expected_exit_code"), None, tid + " non-run check exit code null")
+            stdout = check.get("expected_stdout")
+            ctx.chk(stdout is None or (isinstance(stdout, str) and is_ascii(stdout)), tid + " expected_stdout ASCII or null")
+            if stdout is not None:
+                ctx.eq(check.get("kind"), "run", tid + " expected_stdout only on run check")
+        stratum = task["stratum"]
+        check_kinds = {c.get("kind") for c in checks}
+        if stratum == "unit_level":
+            ctx.chk(checks and {"parse", "typecheck", "tir_verify", "build", "run"} <= check_kinds, tid + " unit stratum check chain")
+        elif stratum == "repository_level":
+            seed_files = task.get("seed_files")
+            ctx.chk(isinstance(seed_files, list) and 1 <= len(seed_files) <= 8, tid + " repository seed_files 1..8")
+            for seed_file in seed_files or []:
+                path = seed_file.get("path", "")
+                ctx.chk(path.endswith(".themis") and not path.startswith("/") and ".." not in path.split("/"), tid + " seed_files path relative .themis")
+                ctx.chk(is_ascii(seed_file.get("source", "")), tid + " seed_file source ASCII")
+            ctx.chk({"build", "run"} <= check_kinds, tid + " repository build and run checks")
+        elif stratum == "contamination_free_contest":
+            ctx.eq(task.get("held_out"), True, tid + " contest held_out true")
+            ctx.chk("parse" in check_kinds, tid + " contest parse check")
+        elif stratum == "terminal_agentic":
+            ctx.chk(task.get("max_repair_iterations", 0) >= 1, tid + " agentic max_repair_iterations at least 1")
+            ctx.chk(len(checks) >= 2, tid + " agentic at least two checks")
+        else:
+            ctx.chk(False, tid + " stratum in closed enum")
+
+
+def b_held_out_and_task_seeds(ctx: Ctx):
+    records = ctx.task_records()
+    manifest = json.loads((CORPUS_DIR / "corpus.json").read_text(encoding="utf-8"))
+    ctx.eq(len(records), manifest["task_count"], "one task record per manifest entry")
+    ids = [t["task_id"] for t in records]
+    ctx.eq(len(ids), len(set(ids)), "task ids unique")
+    for task in records:
+        if task["stratum"] == "contamination_free_contest":
+            ctx.eq(task.get("held_out"), True, task["task_id"] + " held_out true")
+        else:
+            ctx.chk("held_out" not in task, task["task_id"] + " held_out absent outside contest stratum")
+    contest_ids = {t["task_id"] for t in records if t["stratum"] == "contamination_free_contest"}
+    ctx.chk(len(contest_ids) >= 4, "held-out contest tasks at least 4")
+    seed_manifest = json.loads((CORPUS_DIR / "seed_manifest.json").read_text(encoding="utf-8"))
+    seeds = seed_manifest["seeds"]
+    ctx.eq(len(seeds), 3, "three fixed seeds")
+    ctx.eq(len(set(seeds)), 3, "fixed seeds distinct")
+    derived_per_seed = {}
+    for seed in seeds:
+        derived = [task_seed(seed, index) for index in range(len(records))]
+        ctx.eq(len(derived), len(set(derived)), "task seeds distinct within seed %d" % seed)
+        derived_per_seed[seed] = derived
+    # the three seed columns produce different task seed sequences (no reuse)
+    ctx.chk(derived_per_seed[seeds[0]] != derived_per_seed[seeds[1]], "seed 1 and 2 task seeds differ")
+    ctx.chk(derived_per_seed[seeds[1]] != derived_per_seed[seeds[2]], "seed 2 and 3 task seeds differ")
+    ctx.chk(derived_per_seed[seeds[0]] != derived_per_seed[seeds[2]], "seed 1 and 3 task seeds differ")
+    for seed in seeds[1:]:
+        overlap = set(derived_per_seed[seeds[0]]) & set(derived_per_seed[seed])
+        ctx.eq(overlap, set(), "no task seed value reused between seed %d and seed %d" % (seeds[0], seed))
+
+
+def b_report_template(ctx: Ctx):
+    report, _ = ctx.seed1_runs()
+    ctx.eq(sorted(report.keys()), sorted(REPORT_KEYS), "report closed top-level members")
+    ctx.eq(report.get("record_kind"), "themis.benchmark_report.v1", "report record_kind")
+    ctx.eq(report.get("schema_version"), "1.0", "report schema_version")
+    ctx.eq(report.get("canonicalization_version"), "jcs-rfc8785-1", "report canonicalization_version")
+    ctx.chk(
+        re.match(r"^report-seed-[0-9]+-arm-(both|syntax-reference|cold-start)$", report.get("report_id", ""))
+        is not None,
+        "report_id pattern",
+    )
+    run_record = report.get("run_record", {})
+    ctx.eq(sorted(run_record.keys()), ["harness_sha256", "harness_version", "measured", "oracle"], "run_record keys")
+    ctx.eq(run_record.get("harness_version"), ctx.dr["inputs"].get("harness_version"), "harness_version matches DR")
+    ctx.eq(run_record.get("harness_sha256"), ctx.dr["inputs"].get("harness_sha256"), "harness_sha256 matches DR")
+    oracle = run_record.get("oracle", {})
+    ctx.eq(
+        sorted(oracle.keys()),
+        ["agent_api_schema_version", "compiler_revision", "diagnostics_schema_version", "tir_schema_version", "verifier_ruleset"],
+        "oracle pins keys",
+    )
+    ctx.eq(oracle.get("tir_schema_version"), "0.0.8", "oracle tir_schema_version 0.0.8")
+    ctx.eq(oracle.get("diagnostics_schema_version"), "1.2", "oracle diagnostics_schema_version 1.2")
+    ctx.eq(oracle.get("agent_api_schema_version"), "1.0", "oracle agent_api_schema_version 1.0")
+    ctx.eq(oracle.get("compiler_revision"), ctx.dr["inputs"].get("compiler_revision"), "oracle compiler_revision matches DR")
+    ctx.eq(oracle.get("verifier_ruleset"), ctx.dr["inputs"].get("verifier_ruleset"), "oracle verifier_ruleset matches DR")
+    ctx.eq(sorted(run_record.get("measured", {}).keys()), ["host", "recorded_at_utc"], "run_record.measured keys")
+    ctx.chk(
+        re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$", run_record["measured"].get("recorded_at_utc", "")) is not None,
+        "recorded_at_utc format",
+    )
+    thresholds = report.get("thresholds", {})
+    ctx.eq(sorted(thresholds.keys()), sorted(THRESHOLD_KEYS), "thresholds closed keys")
+    ctx.eq(thresholds.get("threshold_state"), "open_report_only", "threshold_state open_report_only while harness report-only")
+    ctx.eq(thresholds.get("decision_record"), None, "open state decision_record null")
+    ctx.eq(thresholds.get("rows"), [], "open state rows empty")
+    ctx.eq(thresholds.get("ac12_outcome"), "report_only", "open state ac12_outcome report_only")
+    # the decision record that fixes the thresholds is DR-LDS-O15
+    ctx.eq(ctx.dr.get("status"), "DECIDED", "DR-LDS-O15 exists and is DECIDED")
+    ctx.chk(
+        "DR-LDS-O15" in BENCH_SPEC.read_text(encoding="utf-8"),
+        "benchmark spec names DR-LDS-O15 as the decision record",
+    )
+    summary = report.get("summary", {})
+    ctx.eq(
+        sorted(summary.keys()),
+        ["corpus_task_count", "limitations", "solved_counts", "strata_task_counts"],
+        "summary closed keys",
+    )
+    limitations = summary.get("limitations")
+    ctx.chk(isinstance(limitations, list) and len(limitations) > 0, "limitations non-empty")
+    for item in limitations or []:
+        ctx.chk(isinstance(item, str) and is_ascii(item), "limitation ASCII string")
+    ctx.chk(
+        any("O-15" in item and "report-only" in item for item in limitations or []),
+        "limitations names O-15 report-only state",
+    )
+    solved = summary.get("solved_counts", {})
+    for arm in report["arms"]:
+        arm_id = arm["arm_id"]
+        computed = sum(1 for row in arm["tasks"] if row["solved"])
+        ctx.eq(solved.get(arm_id), computed, "solved_counts derived for " + arm_id)
+        definition = arm.get("arm_definition", {})
+        ctx.eq(
+            sorted(definition.keys()),
+            ["context_contains_syntax_reference", "diagnostics_available_for_repair"],
+            "arm_definition closed keys",
+        )
+        if arm_id == REFERENCE_ARM:
+            ctx.eq(definition, {"context_contains_syntax_reference": True, "diagnostics_available_for_repair": True}, "reference arm definition")
+        else:
+            ctx.eq(definition, {"context_contains_syntax_reference": False, "diagnostics_available_for_repair": False}, "cold arm definition")
+    ctx.eq(report_digest(report), report["report_content_hash"]["digest"], "report_content_hash recomputes")
+
+
+def b_negative_corpus_path(ctx: Ctx):
+    rc, out, err = ctx.run(["run", "--corpus", str(ctx.tmp / "no-such-corpus"), "--seed", "1", "--both"])
+    ctx.eq(rc, 1, "missing corpus path exit 1")
+    ctx.eq(out, "", "missing corpus path stdout empty")
+    ctx.chk("cannot read" in err and "corpus.json" in err, "error names unreadable corpus.json")
+
+
+def b_negative_tampered_corpus(ctx: Ctx):
+    base = ctx.tmp / "bad-task"
+    shutil.copytree(CORPUS_DIR, base)
+    task_path = base / "tasks" / "task-unit-0001.json"
+    task = json.loads(task_path.read_text(encoding="utf-8"))
+    task["unexpected_member"] = True
+    task_path.write_text(jcs(task), encoding="utf-8")
+    rc, out, err = ctx.run(["run", "--corpus", str(base), "--seed", "1", "--both"])
+    ctx.eq(rc, 1, "tampered task record exit 1")
+    ctx.eq(out, "", "tampered task record stdout empty")
+    ctx.chk("task-unit-0001" in err or "unexpected" in err or "task" in err, "error identifies tampered task")
+    base2 = ctx.tmp / "bad-manifest"
+    shutil.copytree(CORPUS_DIR, base2)
+    manifest_path = base2 / "corpus.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["task_count"] = 23
+    manifest_path.write_text(jcs(manifest), encoding="utf-8")
+    rc, out, err = ctx.run(["run", "--corpus", str(base2), "--seed", "1", "--both"])
+    ctx.eq(rc, 1, "tampered corpus manifest exit 1")
+    ctx.eq(out, "", "tampered corpus manifest stdout empty")
+    ctx.chk("task_count" in err or "corpus_sha256" in err, "error names manifest inconsistency")
+    base3 = ctx.tmp / "bad-seed-manifest"
+    shutil.copytree(CORPUS_DIR, base3)
+    seed_path = base3 / "seed_manifest.json"
+    seed_manifest = json.loads(seed_path.read_text(encoding="utf-8"))
+    seed_manifest["seeds"] = [1, 1, 3]
+    seed_path.write_text(jcs(seed_manifest), encoding="utf-8")
+    rc, out, err = ctx.run(["run", "--corpus", str(base3), "--seed", "1", "--both"])
+    ctx.eq(rc, 1, "duplicate seed exit 1")
+    ctx.chk("duplicate seed" in err, "error names duplicate seed")
+
+
+def b_negative_cli(ctx: Ctx):
+    rc, out, err = ctx.run(["run", "--seed", "not-a-number"])
+    ctx.eq(rc, 2, "non-numeric seed exit 2")
+    ctx.chk("invalid seed" in err, "error names invalid seed")
+    rc, out, err = ctx.run(["run", "--arm", "no_such_arm"])
+    ctx.eq(rc, 2, "unknown arm exit 2")
+    ctx.chk("unknown arm" in err, "error names unknown arm")
+    rc, out, err = ctx.run(["run", "--unknown-flag"])
+    ctx.eq(rc, 2, "unknown flag exit 2")
+    ctx.chk("unknown argument" in err, "error names unknown argument")
+    rc, out, err = ctx.run(["no-such-command"])
+    ctx.eq(rc, 2, "unknown command exit 2")
+
+
+def b_cross_seed(ctx: Ctx):
+    for seed in ("2", "3"):
+        rc, out, err, report, det = ctx.run_capture(["run", "--seed", seed, "--both"], "seed" + seed)
+        ctx.eq(rc, 0, "seed %s exit 0" % seed)
+        ctx.eq(err, "", "seed %s stderr empty" % seed)
+        ctx.chk(report is not None, "seed %s report written" % seed)
+        if report is None:
+            continue
+        ctx.eq(report.get("report_id"), "report-seed-%s-arm-both" % seed, "seed %s report_id" % seed)
+        ctx.eq(report.get("seeds"), [int(seed)], "seed %s seeds echo" % seed)
+        ctx.eq(report.get("corpus_sha256"), ctx.dr["inputs"].get("corpus_sha256"), "seed %s corpus_sha256 echo" % seed)
+        digest = report.get("report_content_hash", {}).get("digest")
+        ctx.eq(digest, report_digest(report), "seed %s report_content_hash recomputes" % seed)
+        ctx.eq(digest, ctx.dr["cross_seed"].get(seed), "seed %s report_content_hash equals DR cross-seed value" % seed)
+        ctx.eq(report.get("thresholds", {}).get("threshold_state"), "open_report_only", "seed %s thresholds open_report_only" % seed)
+
+
+def b_single_arm(ctx: Ctx):
+    rc, out, err, report, det = ctx.run_capture(["run", "--seed", "1", "--arm", CANDIDATE_ARM], "cold")
+    ctx.eq(rc, 0, "single-arm exit 0")
+    ctx.eq(err, "", "single-arm stderr empty")
+    ctx.chk(report is not None, "single-arm report written")
+    if report is None:
+        return
+    ctx.eq(report.get("report_id"), "report-seed-1-arm-cold-start-arm", "single-arm report_id")
+    ctx.eq(len(report.get("arms", [])), 1, "single arm row")
+    ctx.eq(report["arms"][0].get("arm_id"), CANDIDATE_ARM, "single arm id")
+    ctx.chk(
+        any("Single-arm run" in item for item in report["summary"]["limitations"]),
+        "single-arm limitation recorded",
+    )
+    ctx.eq(report_digest(report), report["report_content_hash"]["digest"], "single-arm report_content_hash recomputes")
+    ctx.eq(jcs(strip_measured(report)), jcs(det), "single-arm deterministic-out equals stripped report")
+
+
+case("B01", "themis-bench --help prints usage with both arms", "THEMIS-BENCH-001 5; CLI contract", b_help)
+case("B02", "themis-bench verify reports 24 tasks, four strata and both hashes", "THEMIS-BENCH-001 3; BR-VR-09", b_verify)
+case("B03", "sealed corpus manifest hash recomputes and matches DR-LDS-O15", "THEMIS-BENCH-001 3.3; BR-VR-09; GATE-06", b_corpus_seal)
+case("B04", "fixed seed manifest hash, seeds and rules match DR-LDS-O15", "THEMIS-BENCH-001 4; BR-VR-11", b_seed_manifest)
+case("B05", "seed-1 report reproducible twice with identical deterministic section", "THEMIS-BENCH-001 7; BR-VR-17", b_report_reproducible)
+case("B06", "seed-1 baseline report identity, content hash and DR metric values", "DR-LDS-O15; THEMIS-BENCH-001 7", b_baseline_identity)
+case("B07", "eight metrics present per arm with units, classes and aggregates", "THEMIS-BENCH-001 4, 6.3", b_metrics_complete)
+case("B08", "eight metric aggregates and measured metrics recompute from task rows", "THEMIS-BENCH-001 6.3; BR-VR-15", b_metric_recompute)
+case("B09", "DR-LDS-O15 fixes exactly eight threshold rows over the eight metrics", "DR-LDS-O15 thresholds table; THEMIS-BENCH-001 6.2", b_threshold_table)
+case("B10", "threshold evaluation per metric and arm matches DR-LDS-O15 baseline", "DR-LDS-O15 pass rule; AC-12; GATE-06", b_threshold_eval)
+case("B11", "24 tasks cover four strata and both arms carry ordered task rows", "THEMIS-BENCH-001 2, 6; BR-VR-19", b_corpus_coverage)
+case("B12", "every task has expected_checks and stratum shape rules", "THEMIS-BENCH-001 2, 3.1, 3.2; BR-VR-02", b_task_checks)
+case("B13", "held-out strata flagged and task seed derivation distinct per seed", "THEMIS-BENCH-001 2, 4; BR-VR-10", b_held_out_and_task_seeds)
+case("B14", "report template conformance with O-15 reference and per-task rows", "THEMIS-BENCH-001 6, 6.2, 7; BR-VR-16, 19", b_report_template)
+case("B15", "negative: wrong corpus path rejected with exit 1", "THEMIS-BENCH-001 3; GATE-06", b_negative_corpus_path)
+case("B16", "negative: tampered task record, manifest and duplicate seed rejected", "THEMIS-BENCH-001 3.3, 4; BR-VR-09, 11", b_negative_tampered_corpus)
+case("B17", "negative: invalid seed, unknown arm and unknown flag exit 2", "THEMIS-BENCH-001 5; CLI contract", b_negative_cli)
+case("B18", "seeds 2 and 3 reproduce the DR-LDS-O15 cross-seed report hashes", "DR-LDS-O15 seed stability; THEMIS-BENCH-001 7", b_cross_seed)
+case("B19", "single-arm cold_start_arm run records limitation and recomputes hash", "THEMIS-BENCH-001 5.4, 6.3; BR-VR-07", b_single_arm)
+
+
+# ---------------------------------------------------------------------------
+# Runner
+# ---------------------------------------------------------------------------
+
+
+def run() -> int:
+    build_binary()
+    dr = parse_dr(DR_PATH.read_text(encoding="utf-8"))
+    with tempfile.TemporaryDirectory(prefix="themis-bench-suite-") as tmp:
+        ctx = Ctx(Path(tmp), dr)
+        results = []
+        for entry in CASES:
+            ctx.checks = []
+            error = None
+            try:
+                entry["fn"](ctx)
+            except Exception as exc:  # noqa: BLE001
+                error = "%s: %s" % (type(exc).__name__, exc)
+                ctx.chk(False, "unexpected exception: " + error)
+            passed = len(ctx.checks) > 0 and all(ok for _, ok in ctx.checks) and error is None
+            results.append(
+                {
+                    "id": entry["id"],
+                    "title": entry["title"],
+                    "spec": entry["spec"],
+                    "passed": passed,
+                    "checks": [{"check": label, "ok": bool(ok)} for label, ok in ctx.checks],
+                    "error": error,
+                }
+            )
+            failed = [label for label, ok in ctx.checks if not ok]
+            if passed:
+                print("PASS %s %s (%d checks)" % (entry["id"], entry["title"], len(ctx.checks)))
+            else:
+                print("FAIL %s %s" % (entry["id"], entry["title"]))
+                for label in failed:
+                    print("    check failed: %s" % label)
+                if error:
+                    print("    error: %s" % error)
+        evaluations = ctx.evaluate()
+        metrics_summary = {
+            row["metric"]: {
+                "threshold": row["threshold"],
+                "operator": row["operator"],
+                "arms": {
+                    arm_id: {
+                        "value": None
+                        if row["metric"] in MEASURED_METRICS
+                        else row["arms"][arm_id]["value"],
+                        "pass": row["arms"][arm_id]["pass"],
+                        "class": METRIC_META[row["metric"]][1],
+                    }
+                    for arm_id in (REFERENCE_ARM, CANDIDATE_ARM)
+                },
+            }
+            for row in evaluations
+        }
+        candidate_met = sum(
+            1 for m in METRICS if metrics_summary[m]["arms"][CANDIDATE_ARM]["pass"]
+        )
+        reference_met = sum(
+            1 for m in METRICS if metrics_summary[m]["arms"][REFERENCE_ARM]["pass"]
+        )
+        metrics_summary["_meta"] = {
+            "decision_record": "DR-LDS-O15",
+            "candidate_arm": CANDIDATE_ARM,
+            "reference_arm": REFERENCE_ARM,
+            "report_content_hash": (ctx.report1 or {}).get("report_content_hash", {}).get("digest"),
+            "corpus_sha256": (ctx.report1 or {}).get("corpus_sha256"),
+            "seed_manifest_sha256": (ctx.report1 or {}).get("seed_manifest_sha256"),
+            "ac12_outcome_from_thresholds": "pass" if candidate_met == 8 else "fail",
+            "reference_rows_met": reference_met,
+            "candidate_rows_met": candidate_met,
+        }
+    total = len(results)
+    passed = sum(1 for r in results if r["passed"])
+    write_results(results, metrics_summary)
+    if passed == total:
+        print("ALL %d CASES PASS" % total)
+        return 0
+    print("%d/%d CASES PASS, %d FAILED" % (passed, total, total - passed))
+    return 1
+
+
+def write_results(results: list[dict], metrics_summary: dict) -> None:
+    total = len(results)
+    passed = sum(1 for r in results if r["passed"])
+    deterministic = {
+        "suite": "themis-bench",
+        "total": total,
+        "passed": passed,
+        "failed": total - passed,
+        "metrics_vs_dr_lds_o15": metrics_summary,
+        "cases": results,
+    }
+    RESULTS_JSON.write_text(jcs(deterministic) + "\n", encoding="utf-8")
+    lines = [
+        "# Benchmark suite results",
+        "",
+        "Deterministic record of the last run; no timestamps, paths or process ids.",
+        "",
+        "- Total: %d" % total,
+        "- Passed: %d" % passed,
+        "- Failed: %d" % (total - passed),
+        "",
+        "## Metric x arm x threshold (DR-LDS-O15, seed 1)",
+        "",
+        "| Metric | Operator | Threshold | syntax_reference_arm | syntax pass | cold_start_arm | cold pass |",
+        "|---|---|---:|---:|---|---:|---|",
+    ]
+    for metric in METRICS:
+        entry = metrics_summary[metric]
+        syntax = entry["arms"][REFERENCE_ARM]
+        cold = entry["arms"][CANDIDATE_ARM]
+        syntax_value = "measured-class" if syntax["value"] is None else str(syntax["value"])
+        cold_value = "measured-class" if cold["value"] is None else str(cold["value"])
+        lines.append(
+            "| %s | %s | %s | %s | %s | %s | %s |"
+            % (
+                metric,
+                entry["operator"],
+                entry["threshold"],
+                syntax_value,
+                "PASS" if syntax["pass"] else "FAIL",
+                cold_value,
+                "PASS" if cold["pass"] else "FAIL",
+            )
+        )
+    meta = metrics_summary["_meta"]
+    lines.extend(
+        [
+            "",
+            "- Reference arm rows met: %d/8 (`syntax_reference_arm`)" % meta["reference_rows_met"],
+            "- Candidate arm rows met: %d/8 (`cold_start_arm`)" % meta["candidate_rows_met"],
+            "- AC-12 outcome implied by the fixed rows: `%s`" % meta["ac12_outcome_from_thresholds"],
+            "- report_content_hash (seed 1): `%s`" % meta["report_content_hash"],
+            "- corpus_sha256: `%s`" % meta["corpus_sha256"],
+            "- seed_manifest_sha256: `%s`" % meta["seed_manifest_sha256"],
+            "",
+            "## Cases",
+            "",
+            "| Case | Title | Result | Checks | Spec |",
+            "|---|---|---|---|---|",
+        ]
+    )
+    for r in results:
+        lines.append(
+            "| %s | %s | %s | %d | %s |"
+            % (
+                r["id"],
+                r["title"],
+                "PASS" if r["passed"] else "FAIL",
+                len(r["checks"]),
+                r["spec"],
+            )
+        )
+    lines.append("")
+    RESULTS_MD.write_text("\n".join(lines), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    sys.exit(run())
