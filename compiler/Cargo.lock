@@ -3,6 +3,10 @@
 version = 4
 
 [[package]]
+name = "themis-assurance"
+version = "0.0.1"
+
+[[package]]
 name = "themis-bytecode"
 version = "0.0.1"
 
@@ -66,6 +70,10 @@ dependencies = [
  "themis-bytecode",
  "themis-vm",
 ]
+
+[[package]]
+name = "themis-supervisor"
+version = "0.0.1"
 
 [[package]]
 name = "themis-tir"

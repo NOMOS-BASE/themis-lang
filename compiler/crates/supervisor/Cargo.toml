@@ -1,0 +1,18 @@
+[package]
+name = "themis-supervisor"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "themis-supervisor"
+path = "src/bin/themis-supervisor.rs"
+
+[[bin]]
+name = "themis-supervisor-stub"
+path = "src/bin/themis-supervisor-stub.rs"
+
+[dependencies]
