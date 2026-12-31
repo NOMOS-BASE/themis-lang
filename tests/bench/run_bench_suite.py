@@ -651,12 +651,23 @@ def b_report_reproducible(ctx: Ctx):
         "deterministic-out is the independent RFC 8785 bytes of the report with hash exclusions stripped",
     )
     ctx.eq(strip_measured(report1), strip_measured(report2), "deterministic section identical across runs")
-    ctx.chk(
-        report1 is not None
-        and report2 is not None
-        and rfc8785(report1).encode("utf-8") == rfc8785(report2).encode("utf-8"),
-        "full report bytes identical across two seed-1 runs (only measured walls may vary)",
-    )
+    # THEMIS-BENCH-001 7.2/7.5: only members named `measured` may differ between
+    # two runs, and `recorded_at_utc` lives in `run_record.measured`. Full report
+    # bytes are therefore allowed to differ at a second boundary; the check is
+    # that the deterministic comparison ignores such a difference while the full
+    # bytes do carry it.
+    if report1 is not None and report2 is not None:
+        bumped = json.loads(json.dumps(report1))
+        bumped["run_record"]["measured"]["recorded_at_utc"] = "2000-01-01T00:00:00Z"
+        ctx.eq(
+            strip_measured(bumped),
+            strip_measured(report2),
+            "deterministic section unchanged when only run_record.measured.recorded_at_utc differs",
+        )
+        ctx.chk(
+            rfc8785(bumped).encode("utf-8") != rfc8785(report1).encode("utf-8"),
+            "full report bytes change when only run_record.measured.recorded_at_utc differs (measured member, excluded from hash)",
+        )
 
 
 def b_baseline_identity(ctx: Ctx):
