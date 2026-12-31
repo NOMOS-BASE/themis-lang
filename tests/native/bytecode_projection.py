@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Projection from a canonical TIR 0.0.7 document (DB-0.1 subset) to a
+"""Projection from a canonical TIR 0.0.8 document (DB-0.1 subset) to a
 THEMIS-BYTECODE-001 container in the JSON framing projection of spec 2.
 
 Only the closed DB-0.1 execution subset of the reference TIR evaluator is

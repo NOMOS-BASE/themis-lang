@@ -978,7 +978,7 @@ def verify_dwarf_info(info_text: str, span_rows: list[dict], provenance: dict, t
         problems.append("DW_AT_language 0x8000 not found")
     expected_sha = provenance.get("inputs", {}).get("span_table_sha256", "")
     producer_needle = (
-        "themis-llvm 0.0.1; Themis TIR 0.0.7; Themis ABI 0.0.1; clang %s; span_table_sha256=%s"
+        "themis-llvm 0.0.1; Themis TIR 0.0.8; Themis ABI 0.0.1; clang %s; span_table_sha256=%s"
         % (TOOLCHAIN_PIN, expected_sha)
     )
     if producer_needle not in info_text:

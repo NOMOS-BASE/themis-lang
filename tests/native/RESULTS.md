@@ -2,14 +2,34 @@
 
 ## Recorded run
 
-- Date: 2026-12-31 (Asia/Ho_Chi_Minh)
+- Date: 2027-01-01 (Asia/Ho_Chi_Minh)
 - Command: `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/native/run_native_suite.py --report tests/native/RESULTS.json`
 - Host: macOS 27.3.1 (26C91), Apple Silicon arm64
 - Toolchain pin verified: Apple clang 21.0.0 (clang-2100.5.3.3), target arm64-apple-macosx14.0.0
 - Tools: `/usr/bin/file`, `/usr/bin/otool`, `/usr/bin/nm`, `/usr/bin/dwarfdump`
-- Cases: 98 total, 98 passed, 0 failed
+- Cases: 98 total, 95 passed, 3 failed (see "Recorded gap" below)
+- TIR tuple: every `tests/native/cases/*/tir.json` and `tests/native/negative/*/tir.json` fixture and `tests/native/debug/multifile/span_table.json` is re-baselined to TIR schema 0.0.8 (`tir_schema_version`, `canonical_form_version`, `module.export_table.schema_version`); the DWARF producer expectation in `run_native_suite.py` is `Themis TIR 0.0.8`.
 - New in C9d: e2e overflow_add/overflow_mul/overflow_sub (VM-07), call_depth_ok/call_depth_exceed (VM-08), no_overflow_normal; `themis.abi_suite.v1` record in `tests/native/ABI_SUITE.json`; ABI-18 checks full escaped symbol names; ABI fixtures updated to the frame-record codegen introduced by the checked-arithmetic and call-depth traps.
-- Two consecutive runner invocations produced identical RESULTS.json bytes and identical summary counts.
+- Two consecutive runner invocations produced identical RESULTS.json bytes and identical summary counts (`98 / 95 passed / 3 failed`).
+
+## Recorded gap (3 failing debug checks)
+
+The compiler crate `themis-llvm` still pins `TIR_SCHEMA_VERSION = "0.0.7"`
+(`compiler/crates/llvm/src/lib.rs`), so it still emits `Themis TIR 0.0.7` in
+`DW_AT_producer`/`module_meta`/span tables and rejects a 0.0.8 external span
+table. That crate is outside this card's scope (the native suite is read-only
+against compiler sources), so the re-baselined fixtures expose the drift:
+
+- `DWARF5 compile unit metadata (app.o)`: the emitted producer string carries
+  `Themis TIR 0.0.7` while the ABI 0.4.1 §5.2 expectation is `Themis TIR 0.0.8`.
+- `CMP-MAP-01 multifile trace` and `CMP-MAP-01 multifile source-map schema`:
+  `themis-build` rejects the re-baselined 0.0.8 external span table with
+  `LLVM-E-INPUT: span_table tir_schema_version mismatch` because its crate
+  constant is still 0.0.7.
+
+Follow-up card `STD-LLVM-TIRPIN` tracks the `themis-llvm` constant bump; once it
+lands, these three checks pass with no further fixture edits. All other 95
+checks (e2e 21, abi 26, provenance 3, negative 3, wp12 35, debug 7) pass.
 
 ## Group summary
 
@@ -17,12 +37,12 @@
 |---|---|---|---|
 | e2e | 21 | 21 | 0 |
 | abi | 26 | 26 | 0 |
-| debug | 10 | 10 | 0 |
+| debug | 10 | 7 | 3 |
 | provenance | 3 | 3 | 0 |
 | negative | 3 | 3 | 0 |
 | wp12 | 35 | 35 | 0 |
 
-| total | 98 | 98 | 0 |
+| total | 98 | 95 | 3 |
 
 ## e2e group (native vs reference vs VM)
 
@@ -101,10 +121,10 @@ ABI-13, ABI-16 and ABI-17 are aggregate checks computed across every probe assem
 |---|---|---|
 | CMP-MAP-01 source-map schema (single file) | pass | version=3 sources=[main.themis] mappings non-empty; byte/line/col coordinates match main.themis |
 | CMP-MAP-01 source-map trace to span rows (single file) | pass | every segment resolves to the same span row (line/col/source) |
-| DWARF5 compile unit metadata (app.o) | pass | version 0x0005, language 0x8000, pinned producer, span_table_sha256 match |
+| DWARF5 compile unit metadata (app.o) | fail | DW_AT_producer does not match expected pinned producer string (themis-llvm still emits Themis TIR 0.0.7; gap recorded above) |
 | DWARF5 line rows equal non-generated span rows (app.o) | pass | ok |
-| CMP-MAP-01 multifile source-map schema | pass | sources=[a.themis, sub/b.themis] sorted; coordinates match both files |
-| CMP-MAP-01 multifile trace (map and DWARF agree) | pass | both projections resolve to the same span rows across two files |
+| CMP-MAP-01 multifile source-map schema | fail | build failed: themis-build: LLVM-E-INPUT: span_table tir_schema_version mismatch (themis-llvm crate constant is 0.0.7; gap recorded above) |
+| CMP-MAP-01 multifile trace (map and DWARF agree) | fail | build failed (same themis-llvm 0.0.7 span-table pin) |
 | CMP-MAP-01 negative mutated span row detected | pass | sha256(mutated span table) != provenance span_table_sha256 |
 | CMP-MAP-01 negative corrupted source map detected | pass | segment 0 line 3 != 2 |
 | CMP-MAP-01 negative dropped provenance hash detected | pass | span_table_sha256 binding mismatch detected |
@@ -134,8 +154,8 @@ Cases: 35, pass: 35, fail: 0. Reference-vs-VM corpus: 21/21 equal (includes over
 
 Full arith artifact tuple (stable across runs):
 
-- `e2e/arith/ir_sha256`: `dda97eb3ce43b42419d836b2effc303ff38f18343255ea7bb8236ee794304bf4`
-- `e2e/arith/provenance_sha256`: `dd2c79a3657f03f3daed1da076e6df2177e497299a2dd674d6c9d082e022cfff`
+- `e2e/arith/ir_sha256`: `562782647112df7812f949529b1f501ae1701b883ff7073c6e2b7a0c3f17eca5`
+- `e2e/arith/provenance_sha256`: `48173a188dd7d8db3fe9c10a29e44747c0d01885a50e8d0da9516458f5006f9d`
 - `e2e/arith/source_map_sha256`: `b379449716f63ff58034e79b948365d8722b6a99a1f1243a47565b87f449feed`
 - `e2e/arith/span_table_sha256`: `401fd2fc85408fdc290acb2738008a35829986fec077293acc95ea0523fea199`
 - `abi_suite/sha256`: `ebc6939a3b0beb16f52dc8795b47497537aff63f34bba296c8749de68aad2fb6`
@@ -170,4 +190,5 @@ Span table SHA-256 for every e2e case:
 
 - `RESULTS.json` carries `abi_cases` (25 entries keyed by ABI id) and `abi_suite_hash`; `ABI_SUITE.json` is the canonical `themis.abi_suite.v1` record.
 - The checked arithmetic (VM-07) and call-depth (VM-08) lowering adds frame records and trap blocks at `-O0`; ABI fixtures assert the resulting valid shapes: incoming stack arguments are read through `[x29, #16]`, composite arguments stay in x0/x1, the sret result buffer address is formed in x8 with `sub x8, x29, #N` before `bl`, and callee-saved clamping matches the save/restore pairs.
-- The runner exits zero on a clean tree; two consecutive runs produced byte-identical `RESULTS.json`.
+- The runner exits zero on a clean tree; two consecutive runs produced byte-identical `RESULTS.json`. On this re-baselined run the runner exits 1 because of the 3 recorded gap checks in the debug group.
+- Stable hashes were recomputed by the runner on this run; `ABI_SUITE.json` is unchanged (all 25 ABI cases pass, `suite_hash` unchanged and re-verified by the runner).
