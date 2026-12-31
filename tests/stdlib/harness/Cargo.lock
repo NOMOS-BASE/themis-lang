@@ -7,6 +7,7 @@ name = "stdlib-qa-harness"
 version = "0.0.1"
 dependencies = [
  "themis-bytecode",
+ "themis-host-runtime",
  "themis-runtime",
  "themis-tir",
  "themis-vm",
@@ -18,6 +19,10 @@ version = "0.0.1"
 
 [[package]]
 name = "themis-diag"
+version = "0.0.1"
+
+[[package]]
+name = "themis-host-runtime"
 version = "0.0.1"
 
 [[package]]

@@ -1,0 +1,355 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "fixture_id",
+    "module_id",
+    "kind",
+    "conformance_id",
+    "phase",
+    "expected"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "fixture_id": { "type": "string", "minLength": 1 },
+    "module_id": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["positive", "negative", "capability", "refusal", "reloadable"] },
+    "conformance_id": { "type": "string", "minLength": 1 },
+    "description": { "type": "string", "minLength": 1 },
+    "phase": { "enum": ["build", "run", "verify", "check"] },
+    "source": { "$ref": "#/$defs/source" },
+    "expected": { "type": "object" },
+    "case": { "enum": ["load_01", "load_02", "load_03", "load_04", "load_05"] }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["source"],
+      "not": { "required": ["case"] },
+      "properties": {
+        "kind": { "const": "positive" },
+        "phase": { "const": "build" },
+        "expected": { "$ref": "#/$defs/positiveExpected" }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["source"],
+      "not": { "required": ["case"] },
+      "properties": {
+        "kind": { "const": "negative" },
+        "phase": { "const": "build" },
+        "expected": { "$ref": "#/$defs/negativeExpected" }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["source"],
+      "not": { "required": ["case"] },
+      "properties": {
+        "kind": { "enum": ["capability", "refusal"] },
+        "phase": { "enum": ["check", "verify"] },
+        "expected": { "$ref": "#/$defs/checkExpected" }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["case"],
+      "properties": {
+        "kind": { "const": "reloadable" },
+        "phase": { "enum": ["run", "verify"] },
+        "case": { "const": "load_01" },
+        "expected": { "$ref": "#/$defs/load01Expected" }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["case"],
+      "properties": {
+        "kind": { "const": "reloadable" },
+        "phase": { "enum": ["run", "verify"] },
+        "case": { "const": "load_02" },
+        "expected": { "$ref": "#/$defs/load02Expected" }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["case"],
+      "properties": {
+        "kind": { "const": "reloadable" },
+        "phase": { "enum": ["run", "verify"] },
+        "case": { "const": "load_03" },
+        "expected": { "$ref": "#/$defs/load03Expected" }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["case"],
+      "properties": {
+        "kind": { "const": "reloadable" },
+        "phase": { "enum": ["run", "verify"] },
+        "case": { "const": "load_04" },
+        "expected": { "$ref": "#/$defs/load04Expected" }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["case"],
+      "properties": {
+        "kind": { "const": "reloadable" },
+        "phase": { "enum": ["run", "verify"] },
+        "case": { "const": "load_05" },
+        "expected": { "$ref": "#/$defs/load05Expected" }
+      }
+    }
+  ],
+  "$defs": {
+    "source": {
+      "type": "object",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["module_source", "driver"],
+          "properties": {
+            "module_source": { "type": "string", "minLength": 1 },
+            "driver": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["standalone_source"],
+          "properties": {
+            "standalone_source": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "export_name",
+        "exercises",
+        "arguments",
+        "expected_result",
+        "expected_exit_status"
+      ],
+      "properties": {
+        "export_name": { "type": "string", "minLength": 1 },
+        "native_symbol": { "type": "string", "minLength": 1 },
+        "exercises": {
+          "type": "array",
+          "minItems": 0,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "arguments": { "type": "array", "maxItems": 0 },
+        "expected_result": { "type": "integer" },
+        "expected_exit_status": { "type": "integer" }
+      }
+    },
+    "trap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["signal", "record"],
+      "properties": {
+        "signal": { "enum": ["SIGTRAP", "SIGABRT"] },
+        "record": { "type": "string", "minLength": 1 }
+      }
+    },
+    "positiveExpected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entries", "error_code"],
+      "properties": {
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/entry" }
+        },
+        "error_code": { "type": "null" },
+        "trap": { "$ref": "#/$defs/trap" },
+        "allowed_stderr": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "expected_stderr": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "negativeExpected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entries", "error_code"],
+      "properties": {
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/entry" }
+        },
+        "error_code": { "type": "string", "minLength": 1 },
+        "trap": { "$ref": "#/$defs/trap" },
+        "allowed_stderr": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "expected_stderr": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "checkExpected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "diagnostic_code", "exit_status_nonzero"],
+      "properties": {
+        "tool": { "enum": ["themis-check", "tir-verify", "themis-build"] },
+        "diagnostic_code": { "type": "string", "minLength": 1 },
+        "exit_status_nonzero": { "const": true },
+        "forbidden_codes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "exportMeta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["export_name", "native_symbol", "visibility"],
+      "properties": {
+        "export_name": { "type": "string", "minLength": 1 },
+        "native_symbol": { "type": "string", "minLength": 1 },
+        "visibility": { "enum": ["global", "none"] }
+      }
+    },
+    "load01Expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["module_meta"],
+      "properties": {
+        "module_meta": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["module_id", "generation_id", "exports"],
+          "properties": {
+            "module_id": { "type": "string", "minLength": 1 },
+            "generation_id": { "type": "string", "minLength": 1 },
+            "exports": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/exportMeta" }
+            }
+          }
+        }
+      }
+    },
+    "load02Expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generations", "export_name", "live_frame_result", "dispatch_result"],
+      "properties": {
+        "generations": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["g1", "g2"],
+          "properties": {
+            "g1": { "type": "integer" },
+            "g2": { "type": "integer" }
+          }
+        },
+        "export_name": { "type": "string", "minLength": 1 },
+        "live_frame_result": { "type": "integer" },
+        "dispatch_result": { "type": "integer" }
+      }
+    },
+    "load03Expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error_code", "state", "reachable_handle_kinds"],
+      "properties": {
+        "error_code": { "const": "RT-03" },
+        "state": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "current_generation",
+            "old_generation",
+            "live_frame_result",
+            "call_result"
+          ],
+          "properties": {
+            "current_generation": { "type": "integer" },
+            "old_generation": { "type": "integer" },
+            "live_frame_result": { "type": "integer" },
+            "call_result": { "type": "integer" }
+          }
+        },
+        "reachable_handle_kinds": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/handleKind" }
+        }
+      }
+    },
+    "handleKind": {
+      "enum": ["Frame", "Callback", "FunctionRef", "ExternalHandle", "Thread", "Task"]
+    },
+    "load04Expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "error_code_while_reachable",
+        "handle_kinds",
+        "unload_after_release",
+        "old_generation_after_unload"
+      ],
+      "properties": {
+        "error_code_while_reachable": { "const": "RT-04" },
+        "handle_kinds": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/handleKind" }
+        },
+        "unload_after_release": { "const": true },
+        "old_generation_after_unload": { "type": "null" }
+      }
+    },
+    "load05Expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "documents", "change_class", "diagnostic_code"],
+      "properties": {
+        "tool": { "const": "tir-verify" },
+        "documents": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "change_class": { "enum": ["layout", "export", "signature"] },
+        "diagnostic_code": { "type": "string", "minLength": 1 },
+        "control": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["documents", "verdict"],
+          "properties": {
+            "documents": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "string", "minLength": 1 }
+            },
+            "verdict": { "const": "allowed" }
+          }
+        }
+      }
+    }
+  }
+}

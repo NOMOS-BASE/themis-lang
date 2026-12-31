@@ -13,3 +13,4 @@ themis-runtime = { path = "../../../compiler/crates/runtime" }
 themis-tir = { path = "../../../compiler/crates/tir" }
 themis-bytecode = { path = "../../../compiler/crates/bytecode" }
 themis-vm = { path = "../../../compiler/crates/vm" }
+themis-host-runtime = { path = "../../../compiler/crates/host-runtime" }
