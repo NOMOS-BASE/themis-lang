@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.dns/reloadable/load_01",
+  "module_id": "std.net.dns",
+  "kind": "reloadable",
+  "conformance_id": "STD-NET-05",
+  "phase": "run",
+  "case": "load_01",
+  "description": "LOAD-01: metadata exports of std.net.dns match the descriptor order and the runtime module_meta round trip succeeds.",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.net.dns",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "net_cap",
+          "native_symbol": "",
+          "visibility": "none"
+        },
+        {
+          "export_name": "rt_net_resolve_raw",
+          "native_symbol": "themis_std_x2enet_x2edns__rt_x5fnet_x5fresolve_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "dns_name_valid",
+          "native_symbol": "themis_std_x2enet_x2edns__dns_x5fname_x5fvalid",
+          "visibility": "global"
+        },
+        {
+          "export_name": "dns_resolve",
+          "native_symbol": "themis_std_x2enet_x2edns__dns_x5fresolve",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

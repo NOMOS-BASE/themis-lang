@@ -1,0 +1,111 @@
+module net_dns id "std.net.dns" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.net.dns (THEMIS-STDLIB-001 section
+  // 11.1, 11.2, 11.4; WP-24 design note M2 section 4). Hybrid module: a
+  // granted `network` capability plus one DNS host symbol of ABI 0.4.0
+  // section 3.4 (row 11 `themis_rt_net_resolve`) bound through
+  // std/host-bindings.json (module_id std.net.dns).
+  //
+  // Design choices of this module:
+  // - Capability requirement (section 11.2 MUST): `dns_resolve` takes an
+  //   explicit `grant c: capability net_cap` parameter of class `network`
+  //   (attenuable, no audit marker; the host provisions the root network grant
+  //   from the metadata entry_grants record). The grant parameter is excluded
+  //   from caller-visible call arity. The host requires the `call` right
+  //   (spec section 11.3 dns lists call and read).
+  // - Response shape (WP-24 Q6 ruling): the single symbol returns the bounded
+  //   address count `>= 1` (host cap 8; more than 8 reported as 8), or a
+  //   negative STD-E-NET-NN ordinal. The module additionally clamps any
+  //   positive status above 8 to 8 so `ok(count)` is always in 1..8. Address
+  //   elements themselves are not returned (recorded gap, section 4.3).
+  // - `dns_name_valid` is a pure-source lexical check (effect none): non-empty,
+  //   length at most 253, no NUL byte, ASCII host characters only
+  //   (alphanumeric, '-', '.', '_', ':' -- the same set the host accepts).
+  // - `dns_resolve` validates the closed family set {0 = default IPv4+IPv6,
+  //   1 = IPv4 only, 2 = IPv6 only} and the lexical name in module source
+  //   before calling the bound intrinsic: family outside the set ->
+  //   STD-E-NET-10; invalid name -> STD-E-NET-05. The host keeps the check
+  //   order capability -> argument validation -> cancellation checkpoint (-4)
+  //   -> timeout (`timeout_ms <= 0` means the declared timeout is already
+  //   expired, -3) -> resolution (WP-24 Q9/Q10).
+  // - Error model: every failure is an explicit Result <Int, Text> value
+  //   carrying a section 11.3 code; no operation panics. The host returns
+  //   negative ordinals -3 (timeout), -4 (cancelled), -5 (invalid name),
+  //   -6 (name resolution failed), -10 (unsupported parameter / refused
+  //   capability); dns_error_code maps -1..-10 to STD-E-NET-01..10 and any
+  //   other negative status to STD-E-NET-10 (closest listed code).
+  // - Recorded gap (section 4.3, NOT fabricated): address formatting needs
+  //   the address values and a Text builder with an allocator, neither
+  //   carried by the closed scalar ABI; no 12th symbol and no formatting
+  //   helper is added. The `STD-NET-01` address-list cardinality is the only
+  //   observable property.
+  // - Recursion bound: the lexical scan iterates by function recursion (V1 has
+  //   no loop); the name length bound 253 keeps the scan well inside the 1024
+  //   active-frame budget.
+  // - Intrinsics: rt_net_resolve_raw is exported because the grant parameter
+  //   model admits a grant parameter only at an entry boundary; its source
+  //   body is never executed and the binder rewrites every intra-module call
+  //   site to the host call. rt_task_cancel_raw is a private intrinsic bound
+  //   to themis_rt_task_cancel for the cancelled_scope fixture recipe (design
+  //   note section 2.3).
+  // - Deferred: std.proto.*, std.http.*.
+
+  // Exported capability: the host provisions the root network grant from the
+  // metadata entry_grants record (ABI 0.3.5 grant model).
+  export version 1 capability net_cap network
+  grant net_cap at boundary main
+
+  // Bound intrinsic: host symbol themis_rt_net_resolve (ABI 0.4.0 3.4).
+  // Manifest params [i64, text, i64, i64, i64].
+  export version 1 fn rt_net_resolve_raw (grant cap: capability net_cap, name: Text, family: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+
+  // Private intrinsic bound to themis_rt_task_cancel (ABI 0.3.0 task runtime)
+  // for the cancellation fixture recipe; no capability, effect task_control.
+  fn rt_task_cancel_raw (scope_id: Int) -> Int effects task_control do
+    ret 0
+  end
+
+  // Maps a negative host status ordinal -1..-10 to the section 11.3 code; any
+  // other negative status returns the closest listed code STD-E-NET-10.
+  fn dns_error_code (status: Int) -> Text effects none do
+    ret if status eq (0 sub 1) then "STD-E-NET-01" else if status eq (0 sub 2) then "STD-E-NET-02" else if status eq (0 sub 3) then "STD-E-NET-03" else if status eq (0 sub 4) then "STD-E-NET-04" else if status eq (0 sub 5) then "STD-E-NET-05" else if status eq (0 sub 6) then "STD-E-NET-06" else if status eq (0 sub 7) then "STD-E-NET-07" else if status eq (0 sub 8) then "STD-E-NET-08" else if status eq (0 sub 9) then "STD-E-NET-09" else "STD-E-NET-10"
+  end
+
+  // True when byte `b` is an ASCII host character: alphanumeric, '-', '.',
+  // '_' or ':' (the byte set the host resolver accepts; NUL is rejected).
+  fn host_char_ok (b: Int) -> Bool effects none do
+    ret if (b ge 48) and (b le 57) then true else if (b ge 65) and (b le 90) then true else if (b ge 97) and (b le 122) then true else (b eq 45) or (b eq 46) or (b eq 95) or (b eq 58)
+  end
+
+  // Recursive lexical scan of name[0..n) over the ASCII host character set.
+  fn scan_name (name: Text, i: Int, n: Int) -> Bool effects none do
+    ret if i ge n then true else match text_byte_at(name, i) { some(b) -> if host_char_ok(b) then scan_name(name, i add 1, n) else false, none -> false }
+  end
+
+  // Pure-source lexical name check: non-empty, length at most 253, no NUL
+  // byte, ASCII host characters only.
+  export version 1 fn dns_name_valid (name: Text) -> Bool effects none do
+    let n: Int = text_len(name)
+    ret if (n eq 0) or (n gt 253) then false else scan_name(name, 0, n)
+  end
+
+  // Maps a host status of the bound intrinsic to the Result shape: negative
+  // status -> err(section 11.3 code), >= 0 -> ok(count) clamped to the cap 8.
+  fn code_dns_status (status: Int) -> Result <Int, Text> effects none do
+    ret if status lt 0 then err(dns_error_code(status)) else ok(if status gt 8 then 8 else status)
+  end
+
+  // Resolves a host name or numeric literal to the bounded address count.
+  // Closed family {0 = default IPv4+IPv6, 1 = IPv4 only, 2 = IPv6 only}
+  // outside the set -> STD-E-NET-10; invalid lexical name -> STD-E-NET-05.
+  // Host failures map to section 11.3 codes: -3 -> 03 timeout, -4 -> 04
+  // cancelled, -5 -> 05 invalid name, -6 -> 06 resolution failed, -10 -> 10
+  // unsupported parameter or refused capability. Success returns ok(count)
+  // with 1 <= count <= 8 (cap 8 enforced by the host and clamped here).
+  export version 1 fn dns_resolve (grant c: capability net_cap, name: Text, family: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+    let family_ok: Bool = (family eq 0) or (family eq 1) or (family eq 2)
+    let bad: Int = if not family_ok then 10 else if not dns_name_valid(name) then 5 else 0
+    ret match bad { 0 -> code_dns_status(rt_net_resolve_raw(name, family, timeout_ms, cancel_scope)), 10 -> err("STD-E-NET-10"), _ -> err("STD-E-NET-05") }
+  end
+end

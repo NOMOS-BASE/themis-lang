@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `3012ada2f41a24ae9d70fc35956c53a58493e0fd`.
+- Repository HEAD at the recorded run: `e32bc3c84dc38f279955bf7ab90e706e1f30a103`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 47 host runtime symbols (parsed at run time).
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh).
@@ -20,8 +20,8 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.5
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 184, passed 184, failed 0, not implemented 0
-- Modules: 27, missing coverage: 9
+- Fixtures: total 199, passed 199, failed 0, not implemented 0
+- Modules: 27, missing coverage: 8
 - Error codes parsed: 80
 - Conformance IDs: 53, missing fixture rows: 16
 - ABI host runtime symbols: 47
@@ -49,7 +49,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.crypto.random` | 1 | 2 | 1 | 0 | 5 |
 | `std.net.socket` | 2 | 7 | 3 | 0 | 5 |
 | `std.net.tls` | 2 | 6 | 4 | 0 | 5 |
-| `std.net.dns` | 0 | 0 | 0 | 0 | 0 |
+| `std.net.dns` | 2 | 6 | 2 | 0 | 5 |
 | `std.proto.http` | 0 | 0 | 0 | 0 | 0 |
 | `std.proto.websocket` | 0 | 0 | 0 | 0 | 0 |
 | `std.proto.codec` | 0 | 0 | 0 | 0 | 0 |
@@ -247,12 +247,26 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.net.tls/reloadable/load_03` | pass | load | 0 | ok |
 | `std.net.tls/reloadable/load_04` | pass | load | 0 | ok |
 | `std.net.tls/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.net.dns/positive/must_timeouts_cancel` | pass | call | 0 | ok |
+| `std.net.dns/positive/resolve_localhost` | pass | call | 0 | ok |
+| `std.net.dns/negative/cancelled_scope` | pass | call | 0 | ok |
+| `std.net.dns/negative/invalid_name` | pass | call | 0 | ok |
+| `std.net.dns/negative/must_timeouts_cancel` | pass | call | 0 | ok |
+| `std.net.dns/negative/timeout_zero` | pass | call | 0 | ok |
+| `std.net.dns/negative/unresolved` | pass | call | 0 | ok |
+| `std.net.dns/negative/unsupported_family` | pass | call | 0 | ok |
+| `std.net.dns/capability/no_capability_absent` | pass | check | 0 | ok |
+| `std.net.dns/capability/scope_escape` | pass | check | 0 | ok |
+| `std.net.dns/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.net.dns/reloadable/load_02` | pass | load | 0 | ok |
+| `std.net.dns/reloadable/load_03` | pass | load | 0 | ok |
+| `std.net.dns/reloadable/load_04` | pass | load | 0 | ok |
+| `std.net.dns/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
-- `std.net.dns`
 - `std.proto.http`
 - `std.proto.websocket`
 - `std.proto.codec`

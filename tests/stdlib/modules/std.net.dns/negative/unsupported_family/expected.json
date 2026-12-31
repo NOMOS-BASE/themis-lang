@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.dns/negative/unsupported_family",
+  "module_id": "std.net.dns",
+  "kind": "negative",
+  "conformance_id": "STD-NET-02",
+  "phase": "build",
+  "description": "Closed family set {0 default, 1 IPv4, 2 IPv6}: dns_resolve with family 7 returns STD-E-NET-10 (unsupported parameter, 1010) without a host resolution.",
+  "source": {
+    "module_source": "std/net/dns.themis",
+    "driver": "tests/stdlib/modules/std.net.dns/negative/unsupported_family/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2enet_x2edns__fixture_x5fcheck",
+        "exercises": [
+          "dns_resolve"
+        ],
+        "arguments": [],
+        "expected_result": 1010,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-NET-10"
+  }
+}

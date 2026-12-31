@@ -1,0 +1,12 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network do
+  let r1: Result <Int, Text> = dns_resolve("", 0, 1000, 0)
+  let e1: Bool = match r1 { ok(_) -> false, err(m) -> m eq "STD-E-NET-05" }
+  let r2: Result <Int, Text> = dns_resolve("bad name", 0, 1000, 0)
+  let e2: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-NET-05" }
+  let r3: Result <Int, Text> = dns_resolve("a\u{0}b", 0, 1000, 0)
+  let e3: Bool = match r3 { ok(_) -> false, err(m) -> m eq "STD-E-NET-05" }
+  let v1: Bool = not dns_name_valid("")
+  let v2: Bool = not dns_name_valid("bad name")
+  let v3: Bool = not dns_name_valid("a\u{0}b")
+  ret if e1 and e2 and e3 and v1 and v2 and v3 then 1005 else 1
+end

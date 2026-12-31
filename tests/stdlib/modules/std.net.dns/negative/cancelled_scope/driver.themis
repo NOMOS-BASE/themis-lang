@@ -1,0 +1,6 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network, task_control do
+  let cancelled: Int = rt_task_cancel_raw(7)
+  let r: Result <Int, Text> = dns_resolve("localhost", 0, 1000, 7)
+  let e: Bool = match r { ok(_) -> false, err(m) -> m eq "STD-E-NET-04" }
+  ret if e and (cancelled eq 0) then 1004 else 1
+end

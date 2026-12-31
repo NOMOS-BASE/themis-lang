@@ -1,0 +1,5 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network do
+  let r: Result <Int, Text> = dns_resolve("nonexistent.invalid", 0, 2000, 0)
+  let e: Bool = match r { ok(_) -> false, err(m) -> m eq "STD-E-NET-06" }
+  ret if e then 1006 else 1
+end

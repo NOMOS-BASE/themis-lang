@@ -219,20 +219,20 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 184,
-  "fixtures_total": 184,
-  "fixtures_run": 184,
-  "fixtures_passed": 184,
+  "fixtures_found": 199,
+  "fixtures_total": 199,
+  "fixtures_run": 199,
+  "fixtures_passed": 199,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 184,
+  "expected_files": 199,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s"
   },
   "fixture_results": [
     {
@@ -2258,6 +2258,171 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/positive/must_timeouts_cancel",
+      "conformance_id": "STD-NET-04",
+      "module_id": "std.net.dns",
+      "kind": "positive",
+      "case": "must_timeouts_cancel",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/positive/resolve_localhost",
+      "conformance_id": "STD-NET-01",
+      "module_id": "std.net.dns",
+      "kind": "positive",
+      "case": "resolve_localhost",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/negative/cancelled_scope",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.dns",
+      "kind": "negative",
+      "case": "cancelled_scope",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/negative/invalid_name",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.dns",
+      "kind": "negative",
+      "case": "invalid_name",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/negative/must_timeouts_cancel",
+      "conformance_id": "STD-NET-04",
+      "module_id": "std.net.dns",
+      "kind": "negative",
+      "case": "must_timeouts_cancel",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/negative/timeout_zero",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.dns",
+      "kind": "negative",
+      "case": "timeout_zero",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/negative/unresolved",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.dns",
+      "kind": "negative",
+      "case": "unresolved",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/negative/unsupported_family",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.dns",
+      "kind": "negative",
+      "case": "unsupported_family",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/capability/no_capability_absent",
+      "conformance_id": "STD-NET-03",
+      "module_id": "std.net.dns",
+      "kind": "capability",
+      "case": "no_capability_absent",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/capability/scope_escape",
+      "conformance_id": "STD-NET-03",
+      "module_id": "std.net.dns",
+      "kind": "capability",
+      "case": "scope_escape",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/reloadable/load_01",
+      "conformance_id": "STD-NET-05",
+      "module_id": "std.net.dns",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/reloadable/load_02",
+      "conformance_id": "STD-NET-05",
+      "module_id": "std.net.dns",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/reloadable/load_03",
+      "conformance_id": "STD-NET-05",
+      "module_id": "std.net.dns",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/reloadable/load_04",
+      "conformance_id": "STD-NET-05",
+      "module_id": "std.net.dns",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/reloadable/load_05",
+      "conformance_id": "STD-NET-05",
+      "module_id": "std.net.dns",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -2514,12 +2679,18 @@
       ]
     },
     "std.net.dns": {
-      "positive": 0,
-      "negative": 0,
-      "capability": 0,
+      "positive": 2,
+      "negative": 6,
+      "capability": 2,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.proto.http": {
       "positive": 0,
@@ -2587,7 +2758,6 @@
     }
   },
   "missing_modules": [
-    "std.net.dns",
     "std.proto.http",
     "std.proto.websocket",
     "std.proto.codec",
@@ -2624,6 +2794,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "3012ada2f41a24ae9d70fc35956c53a58493e0fd",
+  "commit": "e32bc3c84dc38f279955bf7ab90e706e1f30a103",
   "date": "2027-01-01"
 }

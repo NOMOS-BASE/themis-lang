@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.dns/negative/unresolved",
+  "module_id": "std.net.dns",
+  "kind": "negative",
+  "conformance_id": "STD-NET-02",
+  "phase": "build",
+  "description": "dns_resolve of the reserved .invalid name nonexistent.invalid with family 0 and timeout 2000 fails resolution and returns STD-E-NET-06 (name resolution failed, 1006); the timeout of 2000 ms is the resolver-latency mitigation of design note section 7.2.",
+  "source": {
+    "module_source": "std/net/dns.themis",
+    "driver": "tests/stdlib/modules/std.net.dns/negative/unresolved/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2enet_x2edns__fixture_x5fcheck",
+        "exercises": [
+          "dns_resolve"
+        ],
+        "arguments": [],
+        "expected_result": 1006,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-NET-06"
+  }
+}

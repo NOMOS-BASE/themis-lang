@@ -758,6 +758,32 @@
         ],
         "result": "i32"
       }
+    },
+    {
+      "module_id": "std.net.dns",
+      "function": "rt_net_resolve_raw",
+      "host_symbol": "themis_rt_net_resolve",
+      "signature": {
+        "params": [
+          "i64",
+          "text",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.dns",
+      "function": "rt_task_cancel_raw",
+      "host_symbol": "themis_rt_task_cancel",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i32"
+      }
     }
   ]
 }

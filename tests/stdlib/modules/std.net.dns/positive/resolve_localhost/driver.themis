@@ -1,0 +1,11 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network do
+  let nv1: Bool = dns_name_valid("localhost")
+  let nv2: Bool = dns_name_valid("127.0.0.1")
+  let nv3: Bool = dns_name_valid("")
+  let nv4: Bool = dns_name_valid("bad name")
+  let r1: Result <Int, Text> = dns_resolve("localhost", 0, 1000, 0)
+  let ok1: Bool = match r1 { ok(n) -> (n ge 1) and (n le 8), err(_) -> false }
+  let r2: Result <Int, Text> = dns_resolve("127.0.0.1", 1, 1000, 0)
+  let ok2: Bool = match r2 { ok(n) -> n eq 1, err(_) -> false }
+  ret if nv1 and nv2 and (not nv3) and (not nv4) and ok1 and ok2 then 0 else 1
+end

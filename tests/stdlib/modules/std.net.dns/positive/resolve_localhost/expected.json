@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.dns/positive/resolve_localhost",
+  "module_id": "std.net.dns",
+  "kind": "positive",
+  "conformance_id": "STD-NET-01",
+  "phase": "build",
+  "description": "Positive DNS resolution (STD-NET-01 cardinality clause, scalar response shape WP-24 Q6): dns_name_valid accepts localhost and 127.0.0.1 and rejects the empty and space names; dns_resolve under the granted network capability returns ok(n) with 1 <= n <= 8 for localhost (family 0) and ok(1) for the numeric literal 127.0.0.1 with family 1; result 0. Address elements are a recorded gap (design note 4.3).",
+  "source": {
+    "module_source": "std/net/dns.themis",
+    "driver": "tests/stdlib/modules/std.net.dns/positive/resolve_localhost/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2enet_x2edns__fixture_x5fcheck",
+        "exercises": [
+          "dns_resolve",
+          "dns_name_valid"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

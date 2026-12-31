@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.dns/positive/must_timeouts_cancel",
+  "module_id": "std.net.dns",
+  "kind": "positive",
+  "conformance_id": "STD-NET-04",
+  "phase": "build",
+  "description": "Positive STD-NET-04 timeout and cancellation clause shape: dns_resolve with timeout_ms 0 (declared timeout already expired under the host check order) returns STD-E-NET-03 and dns_resolve with cancel_scope 7 after cancelling scope 7 through the bound themis_rt_task_cancel intrinsic returns STD-E-NET-04; result 0.",
+  "source": {
+    "module_source": "std/net/dns.themis",
+    "driver": "tests/stdlib/modules/std.net.dns/positive/must_timeouts_cancel/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2enet_x2edns__fixture_x5fcheck",
+        "exercises": [
+          "dns_resolve"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}
