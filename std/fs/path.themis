@@ -1,0 +1,88 @@
+module fs_path id "std.fs.path" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.fs.path (THEMIS-STDLIB-001 section 8.1).
+  // Purpose: path values, lexical validation, join and parent and name queries
+  // over the V1 path form (macOS V1 profile, separator '/'). Pure source module:
+  // no OS capability, no host symbol, no effect besides allocation in path_join.
+  //
+  // Design choices of this module:
+  // - A path is a Text value validated lexically (section 8.2 design choice):
+  //   non-empty, no NUL byte, separator '/'. path_validate returns ok(p) on
+  //   success without allocating; an empty path or an embedded NUL byte returns
+  //   err("STD-E-FS-01").
+  // - Parent and name queries are zero-copy views over the original text:
+  //   record path_part { base, start, finish } with byte offsets into base.
+  //   No allocation, so these queries need no allocator parameter. Reopening:
+  //   return copied Text values when a fixture entry can receive an allocator.
+  // - path_join allocates the joined text and therefore takes the explicit
+  //   allocator parameter `allocator heap: Allocator` and a lexical region
+  //   block (section 8.2, LDS section 6.4, LDS section 4.5 text_concat). It
+  //   acquires no ambient heap. Join rule: if b is absolute the result is b;
+  //   if a ends with '/' the result is a concatenated with b; otherwise a '/' b.
+  //   No separator collapsing or dot-segment normalization is performed (not a
+  //   section 8.2 MUST); reopening: add normalization when the artifact asks.
+  // - Harness note (recorded gap, not claimed): the stdlib harness call entry
+  //   is a zero-parameter fn () -> i64 and an Allocator value can only be a
+  //   function parameter, so path_join cannot be called from a call-mode
+  //   fixture driver. The positive fixture exercises the non-allocating
+  //   validation, absolute, parent and name queries; path_join is compiled and
+  //   type-checked by the module build. Reopening: allow a fixture entry with an
+  //   allocator parameter in the harness.
+  // - Recursion: byte scans iterate by function recursion under LDS section 4.6;
+  //   a path longer than the recursion budget is a resource_exhaustion panic
+  //   (reopening: bounded loop construct).
+  // - Error codes (section 8.3): only STD-E-FS-01 applies to this pure module
+  //   (invalid path). STD-E-FS-02..06 are host file/directory failures owned by
+  //   std.fs.file and std.fs.dir, not raised here.
+  record path_part { base: Text, start: Int, finish: Int }
+
+  fn scan_nul (t: Text, i: Int, n: Int) -> Bool effects none do
+    ret if i ge n then false else match text_byte_at(t, i) { some(b) -> if b eq 0 then true else scan_nul(t, i add 1, n), none -> false }
+  end
+  fn scan_last_sep (t: Text, i: Int, n: Int, best: Int) -> Int effects none do
+    ret if i ge n then best else match text_byte_at(t, i) { some(b) -> if b eq 47 then scan_last_sep(t, i add 1, n, i) else scan_last_sep(t, i add 1, n, best), none -> best }
+  end
+  fn scan_eq_at (part: path_part, expected: Text, i: Int, m: Int) -> Bool effects none do
+    ret if i ge m then true else match text_byte_at(part.base, part.start add i) { some(b) -> match text_byte_at(expected, i) { some(c) -> if b eq c then scan_eq_at(part, expected, i add 1, m) else false, none -> false }, none -> false }
+  end
+  fn ends_with_sep (t: Text) -> Bool effects none do
+    let n: Int = text_len(t)
+    ret if n eq 0 then false else match text_byte_at(t, n sub 1) { some(b) -> b eq 47, none -> false }
+  end
+
+  export version 1 fn path_validate (p: Text) -> Result <Text, Text> effects none do
+    let n: Int = text_len(p)
+    ret if n eq 0 then err("STD-E-FS-01") else if scan_nul(p, 0, n) then err("STD-E-FS-01") else ok(p)
+  end
+  export version 1 fn path_is_absolute (p: Text) -> Bool effects none do
+    ret if text_len(p) eq 0 then false else match text_byte_at(p, 0) { some(b) -> b eq 47, none -> false }
+  end
+  export version 1 fn path_part_len (part: path_part) -> Int effects none do
+    ret part.finish sub part.start
+  end
+  export version 1 fn path_part_eq (part: path_part, expected: Text) -> Bool effects none do
+    let m: Int = part.finish sub part.start
+    ret if m ne text_len(expected) then false else scan_eq_at(part, expected, 0, m)
+  end
+  export version 1 fn path_name (p: Text) -> Result <path_part, Text> effects none do
+    let n: Int = text_len(p)
+    let v: Result <Text, Text> = path_validate(p)
+    let k: Int = scan_last_sep(p, 0, n, 0 sub 1)
+    ret match v { ok(_) -> ok({ base: p, start: k add 1, finish: n }), err(m) -> err(m) }
+  end
+  export version 1 fn path_parent (p: Text) -> Result <path_part, Text> effects none do
+    let n: Int = text_len(p)
+    let v: Result <Text, Text> = path_validate(p)
+    let k: Int = scan_last_sep(p, 0, n, 0 sub 1)
+    let finish: Int = if k lt 0 then 0 else if k eq 0 then 1 else k
+    ret match v { ok(_) -> ok({ base: p, start: 0, finish: finish }), err(m) -> err(m) }
+  end
+  export version 1 fn path_join (a: Text, b: Text, allocator heap: Allocator) -> Result <Text, Text> effects memory_mutate do
+    let va: Result <Text, Text> = path_validate(a)
+    let vb: Result <Text, Text> = path_validate(b)
+    let abs_b: Bool = path_is_absolute(b)
+    let sep_a: Bool = ends_with_sep(a)
+    region rj alloc heap do
+      ret match va { ok(_) -> match vb { ok(_) -> if abs_b then ok(b) else if sep_a then ok(text_concat(a, b, heap)) else ok(text_concat(text_concat(a, "/", heap), b, heap)), err(m) -> err(m) }, err(m) -> err(m) }
+    end
+  end
+end

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "gate": "GATE-13",
-  "spec_version": "0.0.4",
+  "spec_version": "0.0.5",
   "abi_profile_symbol_count": 36,
   "abi_symbols": [
     "_themis_rt_init",
@@ -208,13 +208,13 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 77,
-  "fixtures_total": 77,
-  "fixtures_run": 77,
-  "fixtures_passed": 77,
+  "fixtures_found": 84,
+  "fixtures_total": 84,
+  "fixtures_run": 84,
+  "fixtures_passed": 84,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 77,
+  "expected_files": 84,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
@@ -1070,6 +1070,83 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.fs.path/positive/path_validate_join",
+      "conformance_id": "STD-FS-01",
+      "module_id": "std.fs.path",
+      "kind": "positive",
+      "case": "path_validate_join",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.fs.path/negative/invalid_path",
+      "conformance_id": "STD-FS-02",
+      "module_id": "std.fs.path",
+      "kind": "negative",
+      "case": "invalid_path",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.fs.path/reloadable/load_01",
+      "conformance_id": "STD-FS-04",
+      "module_id": "std.fs.path",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.fs.path/reloadable/load_02",
+      "conformance_id": "STD-FS-04",
+      "module_id": "std.fs.path",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.fs.path/reloadable/load_03",
+      "conformance_id": "STD-FS-04",
+      "module_id": "std.fs.path",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.fs.path/reloadable/load_04",
+      "conformance_id": "STD-FS-04",
+      "module_id": "std.fs.path",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.fs.path/reloadable/load_05",
+      "conformance_id": "STD-FS-04",
+      "module_id": "std.fs.path",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -1200,12 +1277,18 @@
       ]
     },
     "std.fs.path": {
-      "positive": 0,
-      "negative": 0,
+      "positive": 1,
+      "negative": 1,
       "capability": 0,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.fs.file": {
       "positive": 0,
@@ -1345,7 +1428,6 @@
     }
   },
   "missing_modules": [
-    "std.fs.path",
     "std.fs.file",
     "std.fs.dir",
     "std.os.process",
@@ -1365,8 +1447,6 @@
     "std.agent.policy"
   ],
   "missing_conformance_ids": [
-    "STD-FS-01",
-    "STD-FS-02",
     "STD-FS-03",
     "STD-FS-04",
     "STD-OS-01",
@@ -1407,6 +1487,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "6e6eca8feaa2873dc8049db0ec109994eaf1fd46",
+  "commit": "3707606bb880e69d2de0488286de2261e3a0aa58",
   "date": "2026-12-31"
 }

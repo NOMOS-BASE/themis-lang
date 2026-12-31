@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.path/positive/path_validate_join",
+  "module_id": "std.fs.path",
+  "kind": "positive",
+  "conformance_id": "STD-FS-01",
+  "phase": "build",
+  "description": "Lexical path validation, absolute check and zero-copy parent and name views over the V1 path form.",
+  "source": {
+    "module_source": "std/fs/path.themis",
+    "driver": "tests/stdlib/modules/std.fs.path/positive/path_validate_join/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2efs_x2epath__fixture_x5fcheck",
+        "exercises": [
+          "path_validate",
+          "path_is_absolute",
+          "path_part_len",
+          "path_part_eq",
+          "path_name",
+          "path_parent"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

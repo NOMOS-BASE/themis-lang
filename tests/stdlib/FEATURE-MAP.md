@@ -47,10 +47,10 @@ of the artifact maps as follows: `positive:` to `positive`; `negative:` to
 | `STD-TST-01` | Test and introspection | `std.test.introspect` | positive | implemented | `tests/stdlib/modules/std.test.introspect/positive/introspect_and_assert/driver.themis` |
 | `STD-TST-02` | Test and introspection | `std.test.introspect` | negative | implemented | `tests/stdlib/modules/std.test.introspect/negative/assertion_failed/driver.themis`, `tests/stdlib/modules/std.test.introspect/negative/invalid_declaration/driver.themis`, `tests/stdlib/modules/std.test.introspect/negative/unavailable_metadata/driver.themis` |
 | `STD-TST-03` | Test and introspection | `std.test.introspect` | reloadable | implemented | `tests/stdlib/modules/std.test.introspect/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.test.introspect/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.test.introspect/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.test.introspect/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.test.introspect/reloadable/load_05/expected.json` |
-| `STD-FS-01` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | positive | not yet implemented | none |
-| `STD-FS-02` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | negative | not yet implemented | none |
+| `STD-FS-01` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | positive | implemented | `tests/stdlib/modules/std.fs.path/positive/path_validate_join/driver.themis` |
+| `STD-FS-02` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | negative | implemented | `tests/stdlib/modules/std.fs.path/negative/invalid_path/driver.themis` |
 | `STD-FS-03` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | capability | not yet implemented | none |
-| `STD-FS-04` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | reloadable | not yet implemented | none |
+| `STD-FS-04` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | reloadable | not yet implemented | `tests/stdlib/modules/std.fs.path/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.fs.path/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.fs.path/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.fs.path/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.fs.path/reloadable/load_05/expected.json` |
 | `STD-OS-01` | Process and OS | `std.os.process`, `std.os.system` | positive | not yet implemented | none |
 | `STD-OS-02` | Process and OS | `std.os.process`, `std.os.system` | negative | not yet implemented | none |
 | `STD-OS-03` | Process and OS | `std.os.process`, `std.os.system` | capability | not yet implemented | none |
@@ -127,6 +127,26 @@ Note on `STD-SYN-04`: the row requires both sync modules to pass `load_01` to
 `load_05`. `std.sync.atomic` and `std.sync.task` each pass their five
 reloadable cases.
 
+Note on `STD-FS-01` and `STD-FS-02`: the two rows are shared by
+`std.fs.path`, `std.fs.file` and `std.fs.dir`. `std.fs.path` supplies the
+lexical path part: `STD-FS-01` positive
+`tests/stdlib/modules/std.fs.path/positive/path_validate_join/driver.themis`
+(path validation, absolute check and zero-copy parent and name views) and
+`STD-FS-02` negative
+`tests/stdlib/modules/std.fs.path/negative/invalid_path/driver.themis` (empty
+path and NUL byte return `STD-E-FS-01`). The harness call entry is a
+zero-parameter fn and an `Allocator` value can only be a parameter, so the
+allocating `path_join` export is compiled and type-checked by the module build
+but is not called from a call-mode driver (recorded gap in the module
+doc-comment). The file and directory clauses of the two rows arrive with the
+`std.fs.file` and `std.fs.dir` module cards.
+
+Note on `STD-FS-04`: the row requires all three filesystem modules to pass
+`load_01` to `load_05`. `std.fs.path` supplies its five reloadable cases
+(`tests/stdlib/modules/std.fs.path/reloadable/load_01/expected.json` to
+`load_05/expected.json`); the row stays `not yet implemented` until
+`std.fs.file` and `std.fs.dir` supply theirs.
+
 ## Module map
 
 Every module requires `positive`, `negative` and `reloadable`. A module that
@@ -144,7 +164,7 @@ named by a capability refusal conformance row also requires a `refusal` fixture.
 | `std.time.clock` | Time | none | positive, negative, reloadable | implemented |
 | `std.log.trace` | Logging and tracing | none | positive, negative, reloadable | implemented |
 | `std.test.introspect` | Test and introspection | none | positive, negative, reloadable | implemented |
-| `std.fs.path` | Filesystem | none | positive, negative, reloadable | not yet implemented |
+| `std.fs.path` | Filesystem | none | positive, negative, reloadable | implemented |
 | `std.fs.file` | Filesystem | `filesystem` capability (class `filesystem`; `read` and `write` rights) | positive, negative, reloadable, capability | not yet implemented |
 | `std.fs.dir` | Filesystem | `filesystem` capability (class `filesystem`; `read` and `write` rights) | positive, negative, reloadable, capability | not yet implemented |
 | `std.os.process` | Process and OS | `process_control` root grant (class `process_control`, non-attenuable, with audit marker) | positive, negative, reloadable, capability | not yet implemented |

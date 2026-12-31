@@ -2,8 +2,8 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `6e6eca8feaa2873dc8049db0ec109994eaf1fd46`.
-- Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.4 (parsed at run time).
+- Repository HEAD at the recorded run: `3707606bb880e69d2de0488286de2261e3a0aa58`.
+- Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 36 host runtime symbols (parsed at run time).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
 
@@ -18,12 +18,12 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 - Gate: GATE-13 (WP-22 to WP-25 standard-library fixtures)
 - Status: `incomplete`
-- Spec version: 0.0.4
+- Spec version: 0.0.5
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 77, passed 77, failed 0, not implemented 0
-- Modules: 27, missing coverage: 18
+- Fixtures: total 84, passed 84, failed 0, not implemented 0
+- Modules: 27, missing coverage: 17
 - Error codes parsed: 80
-- Conformance IDs: 53, missing fixture rows: 32
+- Conformance IDs: 53, missing fixture rows: 30
 - ABI host runtime symbols: 36
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
@@ -40,7 +40,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.time.clock` | 1 | 2 | 0 | 0 | 5 |
 | `std.log.trace` | 1 | 3 | 0 | 0 | 5 |
 | `std.test.introspect` | 1 | 3 | 0 | 0 | 5 |
-| `std.fs.path` | 0 | 0 | 0 | 0 | 0 |
+| `std.fs.path` | 1 | 1 | 0 | 0 | 5 |
 | `std.fs.file` | 0 | 0 | 0 | 0 | 0 |
 | `std.fs.dir` | 0 | 0 | 0 | 0 | 0 |
 | `std.os.process` | 0 | 0 | 0 | 0 | 0 |
@@ -140,12 +140,18 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.test.introspect/reloadable/load_03` | pass | load | 0 | ok |
 | `std.test.introspect/reloadable/load_04` | pass | load | 0 | ok |
 | `std.test.introspect/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.fs.path/positive/path_validate_join` | pass | call | 0 | ok |
+| `std.fs.path/negative/invalid_path` | pass | call | 0 | ok |
+| `std.fs.path/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.fs.path/reloadable/load_02` | pass | load | 0 | ok |
+| `std.fs.path/reloadable/load_03` | pass | load | 0 | ok |
+| `std.fs.path/reloadable/load_04` | pass | load | 0 | ok |
+| `std.fs.path/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
-- `std.fs.path`
 - `std.fs.file`
 - `std.fs.dir`
 - `std.os.process`
@@ -166,8 +172,6 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 ### Conformance IDs without a fixture row
 
-- `STD-FS-01`
-- `STD-FS-02`
 - `STD-FS-03`
 - `STD-FS-04`
 - `STD-OS-01`

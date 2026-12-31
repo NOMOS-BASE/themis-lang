@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.path/reloadable/load_01",
+  "module_id": "std.fs.path",
+  "kind": "reloadable",
+  "conformance_id": "STD-FS-04",
+  "phase": "run",
+  "case": "load_01",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.fs.path",
+      "generation_id": "1",
+      "exports": [
+        {"export_name": "path_validate", "native_symbol": "themis_std_x2efs_x2epath__path_x5fvalidate", "visibility": "global"},
+        {"export_name": "path_is_absolute", "native_symbol": "themis_std_x2efs_x2epath__path_x5fis_x5fabsolute", "visibility": "global"},
+        {"export_name": "path_part_len", "native_symbol": "themis_std_x2efs_x2epath__path_x5fpart_x5flen", "visibility": "global"},
+        {"export_name": "path_part_eq", "native_symbol": "themis_std_x2efs_x2epath__path_x5fpart_x5feq", "visibility": "global"},
+        {"export_name": "path_name", "native_symbol": "themis_std_x2efs_x2epath__path_x5fname", "visibility": "global"},
+        {"export_name": "path_parent", "native_symbol": "themis_std_x2efs_x2epath__path_x5fparent", "visibility": "global"},
+        {"export_name": "path_join", "native_symbol": "themis_std_x2efs_x2epath__path_x5fjoin", "visibility": "global"}
+      ]
+    }
+  }
+}

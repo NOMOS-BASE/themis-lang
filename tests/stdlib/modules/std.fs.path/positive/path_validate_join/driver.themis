@@ -1,0 +1,22 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let v1: Result <Text, Text> = path_validate("a/b")
+  let ok1: Bool = match v1 { ok(p) -> p eq "a/b", err(_) -> false }
+  let v2: Result <Text, Text> = path_validate("/")
+  let ok2: Bool = match v2 { ok(p) -> p eq "/", err(_) -> false }
+  let abs_ok: Bool = path_is_absolute("/a/b") and (not path_is_absolute("a/b")) and (not path_is_absolute(""))
+  let pn: Result <path_part, Text> = path_name("a/b")
+  let name_ok: Bool = match pn { ok(part) -> path_part_eq(part, "b") and (path_part_len(part) eq 1), err(_) -> false }
+  let pp: Result <path_part, Text> = path_parent("a/b")
+  let parent_ok: Bool = match pp { ok(part) -> path_part_eq(part, "a") and (path_part_len(part) eq 1), err(_) -> false }
+  let pp2: Result <path_part, Text> = path_parent("/a/b")
+  let parent_abs_ok: Bool = match pp2 { ok(part) -> path_part_eq(part, "/a"), err(_) -> false }
+  let pn2: Result <path_part, Text> = path_name("/a/b")
+  let name_abs_ok: Bool = match pn2 { ok(part) -> path_part_eq(part, "b"), err(_) -> false }
+  let pp3: Result <path_part, Text> = path_parent("a")
+  let parent_leaf_ok: Bool = match pp3 { ok(part) -> path_part_len(part) eq 0, err(_) -> false }
+  let pn3: Result <path_part, Text> = path_name("a/b/")
+  let name_trail_ok: Bool = match pn3 { ok(part) -> path_part_len(part) eq 0, err(_) -> false }
+  let pp4: Result <path_part, Text> = path_parent("a/b/")
+  let parent_trail_ok: Bool = match pp4 { ok(part) -> path_part_eq(part, "a/b"), err(_) -> false }
+  ret if ok1 and ok2 and abs_ok and name_ok and parent_ok and parent_abs_ok and name_abs_ok and parent_leaf_ok and name_trail_ok and parent_trail_ok then 0 else 1
+end
