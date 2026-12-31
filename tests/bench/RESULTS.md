@@ -2,8 +2,8 @@
 
 Deterministic record of the last run; no timestamps, paths or process ids.
 
-- Total: 21
-- Passed: 21
+- Total: 23
+- Passed: 23
 - Failed: 0
 
 ## Metric x arm x threshold (DR-LDS-O15, seed 1)
@@ -51,3 +51,5 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | B19 | single-arm cold_start_arm run records limitation and recomputes hash | PASS | 31 | THEMIS-BENCH-001 5.4, 6.3; BR-VR-07 |
 | B20 | independent RFC 8785 recompute and hash exclusion rules match the recorded digest | PASS | 17 | THEMIS-BENCH-001 7.3; BR-VR-17; DR-LDS-O15 A.1 |
 | B21 | harness_sha256 is the DR-LDS-O15 Annex A.2 definition digest, sensitive to version and sources | PASS | 9 | THEMIS-BENCH-001 7.6; BR-VR-20; DR-LDS-O15 A.2 |
+| B22 | template fixture recomputes under independent RFC 8785, agrees with check-benchmark.py and covers the 1e-7 exponent form | PASS | 16 | THEMIS-BENCH-001 7.3; BR-VR-17; DR-LDS-O15 A.1 |
+| B23 | syntax_reference_arm single-arm report has no candidate: null values, fail outcomes, ac12_outcome fail | PASS | 38 | THEMIS-BENCH-001 5.4, 6.2; BR-VR-16 |

@@ -18,7 +18,12 @@ checks:
   per-task rows, summary derivation and content hash;
 - negative inputs: wrong corpus path, tampered task record, tampered corpus
   manifest and invalid CLI usage are rejected;
-- cross-seed reproducibility at seeds 2 and 3.
+- cross-seed reproducibility at seeds 2 and 3;
+- the report template fixture recomputed by the independent RFC 8785
+  serializer, agreed by spec/benchmark/check-benchmark.py, with the 1e-7
+  exponent form exercised;
+- a single-arm syntax_reference_arm report (no candidate arm): threshold row
+  values null, row outcomes fail and ac12_outcome fail (spec 6.2, BR-VR-16).
 
 Run from any directory:
 
@@ -48,12 +53,18 @@ BENCH_SRC = COMPILER_DIR / "crates" / "bench" / "src"
 HARNESS_SOURCES = ["arms.rs", "metrics.rs", "oracle.rs", "prng.rs", "corpus.rs", "runner.rs"]
 BENCH_SPEC = ROOT / "spec" / "benchmark" / "themis-benchmark.md"
 DR_PATH = ROOT / "docs" / "decisions" / "DR-LDS-O15.md"
+TEMPLATE_FIXTURE = ROOT / "spec" / "benchmark" / "fixtures" / "report.template.fixed.json"
+CHECK_BENCHMARK = ROOT / "spec" / "benchmark" / "check-benchmark.py"
 RESULTS_JSON = HERE / "RESULTS.json"
 RESULTS_MD = HERE / "RESULTS.md"
 
 DECISION_RECORD = "DR-LDS-O15"
 EXPECTED_CORPUS_SHA256 = "0be5c9931ca3ba9249f001c7d961ceb393f35533cb9a17fbd7d4b3d4850cee3d"
 EXPECTED_SEED_MANIFEST_SHA256 = "5f7aba63bf1dd1cdcf0a39fa57cce5f196066aec7a4a958c3858ef9eb3a5be22"
+# Pinned RFC 8785 digest of the report template fixture body (BR-VR-17).
+TEMPLATE_FIXTURE_DIGEST = "49b4a38ef9ffaf18976f21457f0d9205af0996dcf55f4f9957373d8341916877"
+# Superseded Python json.dumps digest of the same body; must never reappear.
+SUPERSEDED_TEMPLATE_DIGEST = "08e74c13597795341171dd83ecfa9773e1113ada311f47965dfc8938056cba4d"
 THRESHOLD_ROW_KEYS = ["metric", "operator", "outcome", "threshold", "value"]
 
 METRICS = [
@@ -1265,6 +1276,106 @@ def b_harness_digest_definition(ctx: Ctx):
     ctx.eq(sha256_hex(layout), recomputed, "definition byte layout matches DR-LDS-O15 Annex A.2")
 
 
+def b_template_fixture_rfc8785(ctx: Ctx):
+    fixture = json.loads(TEMPLATE_FIXTURE.read_text(encoding="utf-8"))
+    ctx.eq(fixture.get("record_kind"), "themis.benchmark_report.v1", "template fixture record_kind")
+    ctx.eq(fixture.get("canonicalization_version"), "jcs-rfc8785-1", "template fixture canonicalization_version")
+    recorded = fixture.get("report_content_hash", {}).get("digest")
+    ctx.eq(recorded, TEMPLATE_FIXTURE_DIGEST, "template fixture records the pinned RFC 8785 digest")
+    digest = report_digest(fixture)
+    ctx.eq(digest, recorded, "independent RFC 8785 recompute of template fixture equals recorded digest")
+    ctx.eq(digest, TEMPLATE_FIXTURE_DIGEST, "independent RFC 8785 recompute equals pinned template digest")
+    ctx.chk(
+        digest != SUPERSEDED_TEMPLATE_DIGEST,
+        "template fixture digest differs from the superseded json.dumps digest",
+    )
+    # 1e-7 exponent form in the independent serializer and in canonical bytes.
+    ctx.eq(es6_number(1e-7), "1e-7", "ES6 1e-7 serializes in exponent form")
+    ctx.eq(es6_number(1e-6), "0.000001", "ES6 1e-6 stays plain decimal")
+    ctx.eq(es6_number(1e-27), "1e-27", "ES6 1e-27 serializes in exponent form")
+    exponent_bytes = rfc8785({"value": 1e-7}).encode("utf-8")
+    ctx.eq(exponent_bytes, b'{"value":1e-7}', "canonical bytes of 1e-7 keep the RFC 8785 exponent form")
+    ctx.chk(
+        exponent_bytes != json.dumps({"value": 1e-7}, separators=(",", ":")).encode("utf-8"),
+        "1e-7 canonical bytes differ from the Python json.dumps 1e-07 form",
+    )
+    # check-benchmark.py must agree with the fixture and the independent digest.
+    proc = subprocess.run(
+        [sys.executable, str(CHECK_BENCHMARK)],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+    )
+    ctx.eq(proc.returncode, 0, "check-benchmark.py exit 0")
+    ctx.chk("FAIL " not in proc.stdout, "check-benchmark.py reports no failure line")
+    summary = re.search(r"SUMMARY: (\d+)/(\d+) checks passed, 0 failed", proc.stdout)
+    ctx.chk(summary is not None, "check-benchmark.py prints a passing summary")
+    if summary is not None:
+        ctx.eq(summary.group(1), summary.group(2), "check-benchmark.py passed all of its checks")
+        ctx.chk(int(summary.group(1)) > 0, "check-benchmark.py ran at least one check")
+
+
+def b_no_candidate_arm(ctx: Ctx):
+    rc, out, err, report, det, det_bytes = ctx.run_capture(
+        ["run", "--seed", "1", "--arm", REFERENCE_ARM], "syntax"
+    )
+    ctx.eq(rc, 0, "syntax-only arm exit 0")
+    ctx.eq(err, "", "syntax-only arm stderr empty")
+    ctx.chk(report is not None, "syntax-only arm report written")
+    if report is None:
+        return
+    ctx.eq(
+        report.get("report_id"),
+        "report-seed-1-arm-syntax-reference-arm",
+        "syntax-only arm report_id",
+    )
+    arms = report.get("arms", [])
+    ctx.eq(len(arms), 1, "syntax-only report has one arm row")
+    ctx.eq(arms[0].get("arm_id"), REFERENCE_ARM, "syntax-only arm id")
+    ctx.chk(
+        any("Single-arm run" in item for item in report["summary"]["limitations"]),
+        "syntax-only limitation recorded",
+    )
+    thresholds = report.get("thresholds", {})
+    ctx.eq(thresholds.get("threshold_state"), "fixed", "syntax-only thresholds fixed")
+    ctx.eq(thresholds.get("decision_record"), DECISION_RECORD, "syntax-only decision_record DR-LDS-O15")
+    rows = thresholds.get("rows", [])
+    ctx.eq(len(rows), 8, "syntax-only carries eight threshold rows")
+    ctx.eq(sorted(r.get("metric") for r in rows), sorted(METRICS), "syntax-only rows cover the eight metrics")
+    for row in rows:
+        metric = row.get("metric", "?")
+        ctx.chk(
+            "value" in row and row.get("value") is None,
+            "syntax-only " + metric + " row value null (no candidate arm)",
+        )
+        ctx.eq(row.get("outcome"), "fail", "syntax-only " + metric + " row outcome fail")
+    ctx.eq(thresholds.get("ac12_outcome"), "fail", "syntax-only ac12_outcome fail")
+    # the reference arm metrics are still measured, only the threshold rows lack a candidate
+    both_reference = ctx.arms()[REFERENCE_ARM]
+    for metric in DETERMINISTIC_METRICS:
+        ctx.eq(
+            metric_value(arms[0], metric),
+            metric_value(both_reference, metric),
+            "syntax-only reference arm " + metric + " equals the two-arm reference value",
+        )
+    ctx.eq(
+        report_digest(report),
+        report["report_content_hash"]["digest"],
+        "syntax-only report_content_hash recomputes under RFC 8785",
+    )
+    ctx.eq(
+        jcs(strip_measured(report)),
+        jcs(det),
+        "syntax-only deterministic-out equals stripped report",
+    )
+    ctx.eq(det_bytes is not None, True, "syntax-only deterministic-out written")
+    if det_bytes is not None:
+        ctx.chk(
+            rfc8785(strip_measured(report)).encode("utf-8") == det_bytes.rstrip(b"\n"),
+            "syntax-only deterministic-out raw bytes equal RFC 8785 stripped report",
+        )
+
+
 case("B01", "themis-bench --help prints usage with both arms", "THEMIS-BENCH-001 5; CLI contract", b_help)
 case("B02", "themis-bench verify reports 24 tasks, four strata and both hashes", "THEMIS-BENCH-001 3; BR-VR-09", b_verify)
 case("B03", "sealed corpus manifest hash recomputes and matches DR-LDS-O15", "THEMIS-BENCH-001 3.3; BR-VR-09; GATE-06", b_corpus_seal)
@@ -1286,6 +1397,8 @@ case("B18", "seeds 2 and 3 reproduce the DR-LDS-O15 cross-seed report hashes", "
 case("B19", "single-arm cold_start_arm run records limitation and recomputes hash", "THEMIS-BENCH-001 5.4, 6.3; BR-VR-07", b_single_arm)
 case("B20", "independent RFC 8785 recompute and hash exclusion rules match the recorded digest", "THEMIS-BENCH-001 7.3; BR-VR-17; DR-LDS-O15 A.1", b_independent_rfc8785)
 case("B21", "harness_sha256 is the DR-LDS-O15 Annex A.2 definition digest, sensitive to version and sources", "THEMIS-BENCH-001 7.6; BR-VR-20; DR-LDS-O15 A.2", b_harness_digest_definition)
+case("B22", "template fixture recomputes under independent RFC 8785, agrees with check-benchmark.py and covers the 1e-7 exponent form", "THEMIS-BENCH-001 7.3; BR-VR-17; DR-LDS-O15 A.1", b_template_fixture_rfc8785)
+case("B23", "syntax_reference_arm single-arm report has no candidate: null values, fail outcomes, ac12_outcome fail", "THEMIS-BENCH-001 5.4, 6.2; BR-VR-16", b_no_candidate_arm)
 
 
 # ---------------------------------------------------------------------------
