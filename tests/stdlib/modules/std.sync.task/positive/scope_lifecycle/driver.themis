@@ -1,0 +1,16 @@
+export version 1 fn fixture_check () -> Int effects task_control, clock do
+  let opened: Result <task_scope, Text> = scope_open(11, 1, 10000000000)
+  let s: task_scope = match opened { ok(x) -> x, err(_) -> { scope_id: 0, policy: 0, timeout_ns: 0, deadline_ns: 0 } }
+  let spawned: Result <Int, Text> = scope_spawn(s, 1, 0, 0)
+  let h: Int = match spawned { ok(x) -> x, err(_) -> 0 }
+  let joined: Result <Int, Text> = scope_join(h)
+  let status: Int = match joined { ok(x) -> x, err(_) -> 1 }
+  let normal: Result <Unit, Text> = scope_checkpoint(s)
+  let was_normal: Bool = match normal { ok(_) -> true, err(_) -> false }
+  let cancelled: Result <Unit, Text> = scope_cancel(11)
+  let was_cancelled: Bool = match cancelled { ok(_) -> true, err(_) -> false }
+  let at_cp: Result <Unit, Text> = scope_checkpoint(s)
+  let observes_cancel: Bool = match at_cp { ok(_) -> false, err(m) -> m eq "STD-E-SYN-01" }
+  let ok_all: Bool = scope_id_valid(11) and (not scope_id_valid(0)) and policy_valid(1) and (not policy_valid(3)) and value_class_valid(2) and (not value_class_valid(5)) and value_class_sendable(1) and value_class_sendable(2) and (not value_class_sendable(3)) and (scope_id_of(s) eq 11) and (scope_policy_of(s) eq 1) and (scope_deadline(s) gt 0) and (not scope_expired(s)) and (h gt 0) and (status eq 0) and was_normal and was_cancelled and observes_cancel
+  ret if ok_all then 0 else 1
+end

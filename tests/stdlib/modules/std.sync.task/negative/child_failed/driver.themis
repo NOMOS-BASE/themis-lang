@@ -1,0 +1,4 @@
+export version 1 fn fixture_check () -> Int effects task_control do
+  let joined: Result <Int, Text> = scope_join(424242)
+  ret match joined { ok(_) -> 0, err(m) -> if m eq "STD-E-SYN-02" then 302 else 1 }
+end

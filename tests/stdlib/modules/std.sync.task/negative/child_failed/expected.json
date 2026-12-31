@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.sync.task/negative/child_failed",
+  "module_id": "std.sync.task",
+  "kind": "negative",
+  "conformance_id": "STD-SYN-03",
+  "phase": "build",
+  "description": "Joining a child handle the host rejects (never-spawned handle, host status -1) returns STD-E-SYN-02; the host runtime records no distinct child-failure status yet.",
+  "source": {
+    "module_source": "std/sync/task.themis",
+    "driver": "tests/stdlib/modules/std.sync.task/negative/child_failed/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "scope_join"
+        ],
+        "arguments": [],
+        "expected_result": 302,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-SYN-02"
+  }
+}

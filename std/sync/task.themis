@@ -1,0 +1,215 @@
+module sync_task id "std.sync.task" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.sync.task (THEMIS-STDLIB-001 section 4.1).
+  // Purpose: structured task scope, child task spawn and join, cancel token,
+  // cancellation checkpoint and scope deadline/timeout (sections 4.1 and 4.2,
+  // DR-LDS-O10). No OS capability is required (section 4.4); the task runtime
+  // is supplied by the host runtime and the scope, policy and timeout are
+  // explicit values passed by the caller, never acquired ambiently.
+  //
+  // Design choices of this module:
+  // - Hybrid module (design note section 2): five private intrinsics bind the
+  //   ABI 3.4 host symbols `_themis_rt_task_spawn` (scope:i64, fn_ptr:i64,
+  //   env_ptr:i64) -> i64, `_themis_rt_task_join` (handle:i64) -> i64,
+  //   `_themis_rt_task_cancel` (scope:i64) -> i32, `_themis_rt_task_checkpoint`
+  //   (scope:i64) -> i32 and `_themis_rt_clock_monotonic` () -> i64 through
+  //   std/host-bindings.json (module_id std.sync.task, functions
+  //   rt_task_spawn_raw, rt_task_join_raw, rt_task_cancel_raw,
+  //   rt_task_checkpoint_raw and rt_clock_monotonic_raw). Their source bodies
+  //   are type-checked and never executed: the binder rewrites every
+  //   intra-module call site to the host call. Reopening: skip intrinsic bodies
+  //   when stdlib sources distinguish intrinsics from ordinary functions.
+  // - Host runtime limits (host-runtime crate, task_spawn/task_join/
+  //   task_cancel/task_checkpoint): spawn only registers a child handle in the
+  //   scope/task table and creates no thread; the bound fn_ptr and env_ptr are
+  //   stored but never executed. join returns the recorded child status: 0
+  //   success, -1 invalid or unknown handle; the host records no distinct
+  //   child-failure status. cancel returns 0 on success and 1 for a
+  //   non-positive scope. checkpoint returns 1 for a cancelled positive scope
+  //   and 0 otherwise; the host has no deadline setter, so it never returns 2.
+  //   The module therefore reflects the host behaviour honestly: a structured
+  //   scope is single-threaded scope bookkeeping (spawn gives a handle owned by
+  //   the scope, join reports the host status, cancel sets the token and a
+  //   checkpoint observes it); it does not execute a child task body.
+  //   Reopening: launch and execute child bodies when the host runtime grows
+  //   thread execution and a task-failure status surface.
+  // - Scope value (design choice of this module): the module holds no mutable
+  //   state across calls, so the scope is an explicit record value
+  //   `task_scope { scope_id, policy, timeout_ns, deadline_ns }` created by
+  //   `scope_open` and passed to every scope operation. `scope_id` is the
+  //   positive Int handle the host task symbols use; `policy` is the closed
+  //   failure-policy set 1 fail_fast and 2 collect_all (the grammar v1.1 scope
+  //   policies of DR-LDS-O10); `timeout_ns` is the declared timeout in
+  //   nanoseconds and `deadline_ns` the absolute monotonic instant it expires
+  //   at. Reopening: hold the scope record on the host handle when the language
+  //   provides a stateful handle value.
+  // - Deadline implementation (design choice of this module; reopening): the
+  //   host checkpoint has no deadline setter and can never return 2. The module
+  //   therefore implements the declared timeout itself: `scope_open` reads the
+  //   bound monotonic clock `_themis_rt_clock_monotonic` once to compute
+  //   `deadline_ns = now + timeout_ns` (saturating at the i64 maximum, and
+  //   rejecting a sum that would overflow with err("STD-E-SYN-03")), and
+  //   `scope_checkpoint` compares the current monotonic reading against
+  //   `deadline_ns` and reports the timeout-expired path (STD-E-SYN-03) when
+  //   the clock has reached or passed the deadline. A host checkpoint return of
+  //   2 is also mapped to STD-E-SYN-03 so the module stays correct when the
+  //   host gains a deadline setter. A timeout_ns of 0 is admitted as a bounded
+  //   zero-length timeout whose deadline is already reached at the next
+  //   checkpoint (used by the timeout negative fixture; deterministic without a
+  //   sleep primitive). Reopening: drop the module-side clock comparison and
+  //   pass deadline_ns to a host deadline setter when ABI 3.4 adds one.
+  // - Errors (section 4.3, explicit Result values, never a panic):
+  //   * cancellation observed at a checkpoint or a refused spawn/cancel
+  //     returns STD-E-SYN-01;
+  //   * join of a handle whose host status is non-zero (invalid or never
+  //     spawned handle, host status -1) returns STD-E-SYN-02; the host records
+  //     no distinct child-failure status, so this is the only reachable join
+  //     failure path. Reopening: report child failure from a host status when
+  //     the runtime executes children and distinguishes failure from an
+  //     invalid handle;
+  //   * an expired declared timeout (deadline reached at a checkpoint) or a
+  //     negative or overflowing timeout declaration returns STD-E-SYN-03;
+  //   * spawn of a value whose explicit Send/Sync-like class is not admitted
+  //     returns STD-E-SYN-04 without calling the host;
+  //   * STD-E-SYN-05 (try-lock would block) is the atomic lock condition owned
+  //     by std.sync.atomic; this module creates no lock and raises none.
+  //   A non-positive scope handle or an invalid failure policy is not a listed
+  //   condition of section 4.3 and returns the closest listed code
+  //   STD-E-SYN-01 (section 1.3), without calling the host. Reopening: a
+  //   dedicated stable code when the artifact lists one.
+  // - Task-boundary classification (section 4.2 MUST, design choice of this
+  //   module): grammar v1 has no Send/Sync trait and the module cannot inspect
+  //   TIR, so the classification is an explicit closed Int class argument:
+  //   1 scalar (Int, Float, Bool), 2 atomic cell (atomic<T>), 3 shared mutable
+  //   non-atomic place, 4 external handle or capability value. Classes 1 and 2
+  //   are admitted (Send/Sync-like); classes 3 and 4 are rejected at spawn with
+  //   STD-E-SYN-04. The compiler re-derives the same classification from TIR
+  //   (typeck concurrency task-boundary classification); the module mirrors the
+  //   admitted set and never lets an unadmitted class reach the host. Reopening:
+  //   query a language Send/Sync property directly when one exists.
+  // - Effects (section 4.4): scope_open and scope_expired declare `clock`;
+  //   scope_spawn, scope_join, scope_cancel and scope_checkpoint declare
+  //   `task_control` (the concurrency effect); scope_checkpoint also declares
+  //   `clock` because it reads the deadline clock. Pure validation and accessor
+  //   helpers declare none.
+  // - Gaps deliberately left (recorded, not claimed): child bodies are not
+  //   executed (host limitation above), a genuinely failed child cannot be
+  //   produced by any host symbol (the STD-E-SYN-02 fixture exercises the
+  //   reachable rejected-join path), and the failure policy is carried in the
+  //   scope value but no sibling-cancellation runner consumes it yet because no
+  //   child ever runs. Reopening: the host task runtime card that adds child
+  //   execution, failure status and sibling propagation.
+
+  // Bound intrinsics: host symbols _themis_rt_task_spawn /
+  // _themis_rt_task_join / _themis_rt_task_cancel / _themis_rt_task_checkpoint
+  // and _themis_rt_clock_monotonic (ABI 3.4).
+  fn rt_task_spawn_raw (scope_id: Int, fn_ptr: Int, env_ptr: Int) -> Int effects task_control do
+    ret 0
+  end
+  fn rt_task_join_raw (handle: Int) -> Int effects task_control do
+    ret 0
+  end
+  fn rt_task_cancel_raw (scope_id: Int) -> Int effects task_control do
+    ret 0
+  end
+  fn rt_task_checkpoint_raw (scope_id: Int) -> Int effects task_control do
+    ret 0
+  end
+  fn rt_clock_monotonic_raw () -> Int effects clock do
+    ret 0
+  end
+
+  // Structured task scope value: scope handle, failure policy, declared
+  // timeout and absolute monotonic deadline (all nanosecond instants).
+  record task_scope { scope_id: Int, policy: Int, timeout_ns: Int, deadline_ns: Int }
+
+  // True when the scope handle is a positive Int (usable by the host symbols).
+  export version 1 fn scope_id_valid (scope_id: Int) -> Bool effects none do
+    ret scope_id gt 0
+  end
+
+  // True exactly for the closed failure-policy set: 1 fail_fast, 2 collect_all.
+  export version 1 fn policy_valid (policy: Int) -> Bool effects none do
+    ret (policy eq 1) or (policy eq 2)
+  end
+
+  // True exactly for the closed value-class set 1..=4.
+  export version 1 fn value_class_valid (class_code: Int) -> Bool effects none do
+    ret (class_code ge 1) and (class_code le 4)
+  end
+
+  // True when the Send/Sync-like class is admitted to cross a task boundary:
+  // scalar (1) and atomic cell (2) only; classes 3 and 4 are rejected.
+  export version 1 fn value_class_sendable (class_code: Int) -> Bool effects none do
+    ret (class_code eq 1) or (class_code eq 2)
+  end
+
+  // Open a structured scope: validates the handle, policy and timeout, and
+  // computes the monotonic deadline from the bound clock.
+  export version 1 fn scope_open (scope_id: Int, policy: Int, timeout_ns: Int) -> Result <task_scope, Text> effects clock do
+    let id_ok: Bool = scope_id_valid(scope_id)
+    let pol_ok: Bool = policy_valid(policy)
+    let timeout_ok: Bool = timeout_ns ge 0
+    let args_ok: Bool = id_ok and pol_ok and timeout_ok
+    let now: Int = if args_ok then rt_clock_monotonic_raw() else 0
+    let fits: Bool = if args_ok then now le (9223372036854775807 sub timeout_ns) else false
+    let deadline: Int = if fits then now add timeout_ns else 9223372036854775807
+    ret if not id_ok then err("STD-E-SYN-01") else if not pol_ok then err("STD-E-SYN-01") else if not timeout_ok then err("STD-E-SYN-03") else if not fits then err("STD-E-SYN-03") else ok({ scope_id: scope_id, policy: policy, timeout_ns: timeout_ns, deadline_ns: deadline })
+  end
+
+  // Read the scope handle carried by a scope value.
+  export version 1 fn scope_id_of (s: task_scope) -> Int effects none do
+    ret s.scope_id
+  end
+
+  // Read the declared failure policy carried by a scope value.
+  export version 1 fn scope_policy_of (s: task_scope) -> Int effects none do
+    ret s.policy
+  end
+
+  // Read the absolute monotonic deadline of a scope value.
+  export version 1 fn scope_deadline (s: task_scope) -> Int effects none do
+    ret s.deadline_ns
+  end
+
+  // True when the monotonic clock has reached or passed the scope deadline.
+  export version 1 fn scope_expired (s: task_scope) -> Bool effects clock do
+    ret rt_clock_monotonic_raw() ge s.deadline_ns
+  end
+
+  // Spawn a child task in the scope; an unadmitted value class is STD-E-SYN-04
+  // without a host call, a host refusal (0) or invalid scope is STD-E-SYN-01.
+  export version 1 fn scope_spawn (s: task_scope, class_code: Int, fn_ptr: Int, env_ptr: Int) -> Result <Int, Text> effects task_control do
+    let id_ok: Bool = scope_id_valid(s.scope_id)
+    let admitted: Bool = value_class_sendable(class_code)
+    let call_ok: Bool = id_ok and admitted
+    let handle: Int = if call_ok then rt_task_spawn_raw(s.scope_id, fn_ptr, env_ptr) else 0
+    ret if not id_ok then err("STD-E-SYN-01") else if not admitted then err("STD-E-SYN-04") else if handle le 0 then err("STD-E-SYN-01") else ok(handle)
+  end
+
+  // Join a child task handle; a non-zero host status (invalid handle, -1) is
+  // reported as STD-E-SYN-02.
+  export version 1 fn scope_join (handle: Int) -> Result <Int, Text> effects task_control do
+    let live: Bool = handle gt 0
+    let status: Int = if live then rt_task_join_raw(handle) else 0
+    ret if not live then err("STD-E-SYN-02") else if status ne 0 then err("STD-E-SYN-02") else ok(status)
+  end
+
+  // Cancel the scope cancel token; a non-positive scope or host return 1 is
+  // STD-E-SYN-01.
+  export version 1 fn scope_cancel (scope_id: Int) -> Result <Unit, Text> effects task_control do
+    let id_ok: Bool = scope_id_valid(scope_id)
+    let rc: Int = if id_ok then rt_task_cancel_raw(scope_id) else 1
+    ret if not id_ok then err("STD-E-SYN-01") else if rc ne 0 then err("STD-E-SYN-01") else ok(unit)
+  end
+
+  // Declared cancellation/deadline checkpoint: a cancelled scope (host 1) is
+  // STD-E-SYN-01; an expired deadline (host 2 or module clock >= deadline) is
+  // STD-E-SYN-03; otherwise ok(unit).
+  export version 1 fn scope_checkpoint (s: task_scope) -> Result <Unit, Text> effects task_control, clock do
+    let id_ok: Bool = scope_id_valid(s.scope_id)
+    let host_rc: Int = if id_ok then rt_task_checkpoint_raw(s.scope_id) else 2
+    let now: Int = rt_clock_monotonic_raw()
+    let expired: Bool = now ge s.deadline_ns
+    ret if not id_ok then err("STD-E-SYN-01") else if host_rc eq 1 then err("STD-E-SYN-01") else if host_rc eq 2 then err("STD-E-SYN-03") else if expired then err("STD-E-SYN-03") else ok(unit)
+  end
+end

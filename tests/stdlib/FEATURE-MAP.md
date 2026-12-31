@@ -35,9 +35,9 @@ of the artifact maps as follows: `positive:` to `positive`; `negative:` to
 | `STD-MEM-03` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | negative | implemented | `tests/stdlib/modules/std.mem.region/negative/use_after_release/driver.themis`, `tests/stdlib/modules/std.mem.region/negative/capacity_exceeded/driver.themis`, `tests/stdlib/modules/std.mem.region/negative/invalid_alignment/driver.themis`, `tests/stdlib/modules/std.mem.region/negative/alloc_failed/driver.themis`, `tests/stdlib/modules/std.mem.allocator/negative/invalid_alignment/driver.themis` |
 | `STD-MEM-04` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | reloadable | implemented | `tests/stdlib/modules/std.mem.allocator/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.mem.allocator/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.mem.allocator/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.mem.allocator/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.mem.allocator/reloadable/load_05/expected.json`, `tests/stdlib/modules/std.mem.region/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.mem.region/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.mem.region/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.mem.region/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.mem.region/reloadable/load_05/expected.json` |
 | `STD-SYN-01` | Sync and task | `std.sync.atomic`, `std.sync.task` | positive | implemented | `tests/stdlib/modules/std.sync.atomic/positive/atomic_tiers/driver.themis` |
-| `STD-SYN-02` | Sync and task | `std.sync.atomic`, `std.sync.task` | positive | not yet implemented | none |
-| `STD-SYN-03` | Sync and task | `std.sync.atomic`, `std.sync.task` | negative | implemented | `tests/stdlib/modules/std.sync.atomic/negative/try_lock_held/driver.themis` |
-| `STD-SYN-04` | Sync and task | `std.sync.atomic`, `std.sync.task` | reloadable | implemented | `tests/stdlib/modules/std.sync.atomic/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.sync.atomic/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.sync.atomic/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.sync.atomic/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.sync.atomic/reloadable/load_05/expected.json` |
+| `STD-SYN-02` | Sync and task | `std.sync.atomic`, `std.sync.task` | positive | implemented | `tests/stdlib/modules/std.sync.task/positive/scope_lifecycle/driver.themis` |
+| `STD-SYN-03` | Sync and task | `std.sync.atomic`, `std.sync.task` | negative | implemented | `tests/stdlib/modules/std.sync.atomic/negative/try_lock_held/driver.themis`, `tests/stdlib/modules/std.sync.task/negative/checkpoint_cancelled/driver.themis`, `tests/stdlib/modules/std.sync.task/negative/child_failed/driver.themis`, `tests/stdlib/modules/std.sync.task/negative/scope_timeout/driver.themis`, `tests/stdlib/modules/std.sync.task/negative/cross_task_value/driver.themis` |
+| `STD-SYN-04` | Sync and task | `std.sync.atomic`, `std.sync.task` | reloadable | implemented | `tests/stdlib/modules/std.sync.atomic/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.sync.atomic/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.sync.atomic/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.sync.atomic/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.sync.atomic/reloadable/load_05/expected.json`, `tests/stdlib/modules/std.sync.task/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.sync.task/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.sync.task/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.sync.task/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.sync.task/reloadable/load_05/expected.json` |
 | `STD-TIM-01` | Time | `std.time.clock` | positive | implemented | `tests/stdlib/modules/std.time.clock/positive/clock_reading/driver.themis` |
 | `STD-TIM-02` | Time | `std.time.clock` | negative | implemented | `tests/stdlib/modules/std.time.clock/negative/negative_duration/driver.themis`, `tests/stdlib/modules/std.time.clock/negative/deadline_overflow/driver.themis` |
 | `STD-TIM-03` | Time | `std.time.clock` | reloadable | implemented | `tests/stdlib/modules/std.time.clock/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.time.clock/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.time.clock/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.time.clock/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.time.clock/reloadable/load_05/expected.json` |
@@ -101,22 +101,31 @@ Note on `STD-SYN-01`: `std.sync.atomic` supplies the positive fixture
 `tests/stdlib/modules/std.sync.atomic/positive/atomic_tiers/driver.themis`
 (load, store and cas across the `seq` and `relaxed` tiers for Int, Float and
 Bool). `STD-SYN-02` (structured scope with spawn, join, cancel token and
-timeout) belongs to `std.sync.task` and stays `not yet implemented` until the
-task module card lands its fixture; the atomic module has no structured scope.
+timeout) is supplied by `std.sync.task` with its positive fixture
+`tests/stdlib/modules/std.sync.task/positive/scope_lifecycle/driver.themis`
+(scope open with fail_fast policy and bounded timeout, spawn, join with status
+0, normal checkpoint, cancel and a cancelled checkpoint); the atomic module has
+no structured scope.
 
-Note on `STD-SYN-03`: the row is shared by `std.sync.atomic` and
-`std.sync.task`. `std.sync.atomic` supplies the `STD-E-SYN-05` try-lock fixture
+Note on `STD-SYN-03`: the row is shared by `std.sync.atomic` and `std.sync.task`.
+`std.sync.atomic` supplies the `STD-E-SYN-05` try-lock fixture
 (`tests/stdlib/modules/std.sync.atomic/negative/try_lock_held/driver.themis`:
 a non-blocking acquisition on a held atomic Bool lock returns `STD-E-SYN-05`).
-The remaining codes of the row (`STD-E-SYN-01` cancelled token,
-`STD-E-SYN-02` child task failed, `STD-E-SYN-03` scope timeout and
-`STD-E-SYN-04` task boundary rejected) are conditions of the structured task
-scope and cancel token owned by `std.sync.task`, which supplies their fixtures
-in its module card.
+`std.sync.task` supplies the four remaining codes of the row: cancelled token
+returns `STD-E-SYN-01`
+(`tests/stdlib/modules/std.sync.task/negative/checkpoint_cancelled/driver.themis`),
+scope timeout returns `STD-E-SYN-03`
+(`tests/stdlib/modules/std.sync.task/negative/scope_timeout/driver.themis`),
+rejected cross-task value returns `STD-E-SYN-04`
+(`tests/stdlib/modules/std.sync.task/negative/cross_task_value/driver.themis`),
+and the joined child join-failure path returns `STD-E-SYN-02`
+(`tests/stdlib/modules/std.sync.task/negative/child_failed/driver.themis`;
+the host runtime records no distinct child-failure status, so the fixture
+exercises the reachable rejected-join status path).
 
 Note on `STD-SYN-04`: the row requires both sync modules to pass `load_01` to
-`load_05`. `std.sync.atomic` passes its five reloadable cases; the
-`std.sync.task` half of the row is supplied by the task module card.
+`load_05`. `std.sync.atomic` and `std.sync.task` each pass their five
+reloadable cases.
 
 ## Module map
 
@@ -131,7 +140,7 @@ named by a capability refusal conformance row also requires a `refusal` fixture.
 | `std.mem.allocator` | Memory and allocators | none | positive, negative, reloadable | implemented |
 | `std.mem.region` | Memory and allocators | none | positive, negative, reloadable | implemented |
 | `std.sync.atomic` | Sync and task | none | positive, negative, reloadable | implemented |
-| `std.sync.task` | Sync and task | none | positive, negative, reloadable | not yet implemented |
+| `std.sync.task` | Sync and task | none | positive, negative, reloadable | implemented |
 | `std.time.clock` | Time | none | positive, negative, reloadable | implemented |
 | `std.log.trace` | Logging and tracing | none | positive, negative, reloadable | implemented |
 | `std.test.introspect` | Test and introspection | none | positive, negative, reloadable | not yet implemented |

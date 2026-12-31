@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.sync.task/positive/scope_lifecycle",
+  "module_id": "std.sync.task",
+  "kind": "positive",
+  "conformance_id": "STD-SYN-02",
+  "phase": "build",
+  "description": "Open a structured scope with fail_fast policy and bounded timeout, spawn a child with an admitted value class, join it with status 0, checkpoint normal, cancel the scope and observe cancellation at the next checkpoint.",
+  "source": {
+    "module_source": "std/sync/task.themis",
+    "driver": "tests/stdlib/modules/std.sync.task/positive/scope_lifecycle/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "scope_id_valid",
+          "policy_valid",
+          "value_class_valid",
+          "value_class_sendable",
+          "scope_open",
+          "scope_id_of",
+          "scope_policy_of",
+          "scope_deadline",
+          "scope_expired",
+          "scope_spawn",
+          "scope_join",
+          "scope_cancel",
+          "scope_checkpoint"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

@@ -124,6 +124,61 @@
         ],
         "result": "i32"
       }
+    },
+    {
+      "module_id": "std.sync.task",
+      "function": "rt_task_spawn_raw",
+      "host_symbol": "themis_rt_task_spawn",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.sync.task",
+      "function": "rt_task_join_raw",
+      "host_symbol": "themis_rt_task_join",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.sync.task",
+      "function": "rt_task_cancel_raw",
+      "host_symbol": "themis_rt_task_cancel",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i32"
+      }
+    },
+    {
+      "module_id": "std.sync.task",
+      "function": "rt_task_checkpoint_raw",
+      "host_symbol": "themis_rt_task_checkpoint",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i32"
+      }
+    },
+    {
+      "module_id": "std.sync.task",
+      "function": "rt_clock_monotonic_raw",
+      "host_symbol": "themis_rt_clock_monotonic",
+      "signature": {
+        "params": [],
+        "result": "i64"
+      }
     }
   ]
 }

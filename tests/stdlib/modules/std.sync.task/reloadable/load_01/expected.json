@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.sync.task/reloadable/load_01",
+  "module_id": "std.sync.task",
+  "kind": "reloadable",
+  "conformance_id": "STD-SYN-04",
+  "phase": "run",
+  "case": "load_01",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.sync.task",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "scope_id_valid",
+          "native_symbol": "themis_std_x2esync_x2etask__scope_x5fid_x5fvalid",
+          "visibility": "global"
+        },
+        {
+          "export_name": "policy_valid",
+          "native_symbol": "themis_std_x2esync_x2etask__policy_x5fvalid",
+          "visibility": "global"
+        },
+        {
+          "export_name": "value_class_valid",
+          "native_symbol": "themis_std_x2esync_x2etask__value_x5fclass_x5fvalid",
+          "visibility": "global"
+        },
+        {
+          "export_name": "value_class_sendable",
+          "native_symbol": "themis_std_x2esync_x2etask__value_x5fclass_x5fsendable",
+          "visibility": "global"
+        },
+        {
+          "export_name": "scope_open",
+          "native_symbol": "themis_std_x2esync_x2etask__scope_x5fopen",
+          "visibility": "global"
+        },
+        {
+          "export_name": "scope_id_of",
+          "native_symbol": "themis_std_x2esync_x2etask__scope_x5fid_x5fof",
+          "visibility": "global"
+        },
+        {
+          "export_name": "scope_policy_of",
+          "native_symbol": "themis_std_x2esync_x2etask__scope_x5fpolicy_x5fof",
+          "visibility": "global"
+        },
+        {
+          "export_name": "scope_deadline",
+          "native_symbol": "themis_std_x2esync_x2etask__scope_x5fdeadline",
+          "visibility": "global"
+        },
+        {
+          "export_name": "scope_expired",
+          "native_symbol": "themis_std_x2esync_x2etask__scope_x5fexpired",
+          "visibility": "global"
+        },
+        {
+          "export_name": "scope_spawn",
+          "native_symbol": "themis_std_x2esync_x2etask__scope_x5fspawn",
+          "visibility": "global"
+        },
+        {
+          "export_name": "scope_join",
+          "native_symbol": "themis_std_x2esync_x2etask__scope_x5fjoin",
+          "visibility": "global"
+        },
+        {
+          "export_name": "scope_cancel",
+          "native_symbol": "themis_std_x2esync_x2etask__scope_x5fcancel",
+          "visibility": "global"
+        },
+        {
+          "export_name": "scope_checkpoint",
+          "native_symbol": "themis_std_x2esync_x2etask__scope_x5fcheckpoint",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.sync.task/negative/cross_task_value",
+  "module_id": "std.sync.task",
+  "kind": "negative",
+  "conformance_id": "STD-SYN-03",
+  "phase": "build",
+  "description": "Spawning a value whose explicit Send/Sync-like class is not admitted (shared mutable non-atomic class 3) returns STD-E-SYN-04 without calling the host.",
+  "source": {
+    "module_source": "std/sync/task.themis",
+    "driver": "tests/stdlib/modules/std.sync.task/negative/cross_task_value/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "scope_open",
+          "scope_spawn"
+        ],
+        "arguments": [],
+        "expected_result": 304,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-SYN-04"
+  }
+}

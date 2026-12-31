@@ -188,20 +188,20 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 58,
-  "fixtures_total": 58,
-  "fixtures_run": 58,
-  "fixtures_passed": 58,
+  "fixtures_found": 68,
+  "fixtures_total": 68,
+  "fixtures_run": 68,
+  "fixtures_passed": 68,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 58,
+  "expected_files": 68,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.06s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s"
   },
   "fixture_results": [
     {
@@ -656,6 +656,116 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.sync.task/positive/scope_lifecycle",
+      "conformance_id": "STD-SYN-02",
+      "module_id": "std.sync.task",
+      "kind": "positive",
+      "case": "scope_lifecycle",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.task/negative/checkpoint_cancelled",
+      "conformance_id": "STD-SYN-03",
+      "module_id": "std.sync.task",
+      "kind": "negative",
+      "case": "checkpoint_cancelled",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.task/negative/child_failed",
+      "conformance_id": "STD-SYN-03",
+      "module_id": "std.sync.task",
+      "kind": "negative",
+      "case": "child_failed",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.task/negative/cross_task_value",
+      "conformance_id": "STD-SYN-03",
+      "module_id": "std.sync.task",
+      "kind": "negative",
+      "case": "cross_task_value",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.task/negative/scope_timeout",
+      "conformance_id": "STD-SYN-03",
+      "module_id": "std.sync.task",
+      "kind": "negative",
+      "case": "scope_timeout",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.task/reloadable/load_01",
+      "conformance_id": "STD-SYN-04",
+      "module_id": "std.sync.task",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.task/reloadable/load_02",
+      "conformance_id": "STD-SYN-04",
+      "module_id": "std.sync.task",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.task/reloadable/load_03",
+      "conformance_id": "STD-SYN-04",
+      "module_id": "std.sync.task",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.task/reloadable/load_04",
+      "conformance_id": "STD-SYN-04",
+      "module_id": "std.sync.task",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.task/reloadable/load_05",
+      "conformance_id": "STD-SYN-04",
+      "module_id": "std.sync.task",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.time.clock/positive/clock_reading",
       "conformance_id": "STD-TIM-01",
       "module_id": "std.time.clock",
@@ -915,12 +1025,18 @@
       ]
     },
     "std.sync.task": {
-      "positive": 0,
-      "negative": 0,
+      "positive": 1,
+      "negative": 4,
       "capability": 0,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.time.clock": {
       "positive": 1,
@@ -1104,7 +1220,6 @@
     }
   },
   "missing_modules": [
-    "std.sync.task",
     "std.test.introspect",
     "std.fs.path",
     "std.fs.file",
@@ -1126,7 +1241,6 @@
     "std.agent.policy"
   ],
   "missing_conformance_ids": [
-    "STD-SYN-02",
     "STD-TST-01",
     "STD-TST-02",
     "STD-TST-03",
@@ -1172,6 +1286,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "201f054401e781fdcfe58d38bbf0f476303cac1c",
+  "commit": "74b48bdb2138cc7e951723c74d3f07dada7bc917",
   "date": "2026-12-31"
 }

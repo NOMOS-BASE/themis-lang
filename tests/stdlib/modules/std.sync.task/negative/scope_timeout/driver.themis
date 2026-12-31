@@ -1,0 +1,6 @@
+export version 1 fn fixture_check () -> Int effects task_control, clock do
+  let opened: Result <task_scope, Text> = scope_open(31, 2, 0)
+  let s: task_scope = match opened { ok(x) -> x, err(_) -> { scope_id: 0, policy: 0, timeout_ns: 0, deadline_ns: 0 } }
+  let at_cp: Result <Unit, Text> = scope_checkpoint(s)
+  ret match at_cp { ok(_) -> 0, err(m) -> if m eq "STD-E-SYN-03" then 303 else 1 }
+end

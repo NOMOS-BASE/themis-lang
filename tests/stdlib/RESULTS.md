@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `201f054401e781fdcfe58d38bbf0f476303cac1c`.
+- Repository HEAD at the recorded run: `74b48bdb2138cc7e951723c74d3f07dada7bc917`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.4 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 16 host runtime symbols (parsed at run time).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
@@ -20,10 +20,10 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.4
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 58, passed 58, failed 0, not implemented 0
-- Modules: 27, missing coverage: 20
+- Fixtures: total 68, passed 68, failed 0, not implemented 0
+- Modules: 27, missing coverage: 19
 - Error codes parsed: 80
-- Conformance IDs: 53, missing fixture rows: 36
+- Conformance IDs: 53, missing fixture rows: 35
 - ABI host runtime symbols: 16
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
@@ -36,7 +36,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.mem.allocator` | 1 | 1 | 0 | 0 | 5 |
 | `std.mem.region` | 1 | 4 | 0 | 0 | 5 |
 | `std.sync.atomic` | 1 | 1 | 0 | 0 | 5 |
-| `std.sync.task` | 0 | 0 | 0 | 0 | 0 |
+| `std.sync.task` | 1 | 4 | 0 | 0 | 5 |
 | `std.time.clock` | 1 | 2 | 0 | 0 | 5 |
 | `std.log.trace` | 1 | 3 | 0 | 0 | 5 |
 | `std.test.introspect` | 0 | 0 | 0 | 0 | 0 |
@@ -104,6 +104,16 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.sync.atomic/reloadable/load_03` | pass | load | 0 | ok |
 | `std.sync.atomic/reloadable/load_04` | pass | load | 0 | ok |
 | `std.sync.atomic/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.sync.task/positive/scope_lifecycle` | pass | call | 0 | ok |
+| `std.sync.task/negative/checkpoint_cancelled` | pass | call | 0 | ok |
+| `std.sync.task/negative/child_failed` | pass | call | 0 | ok |
+| `std.sync.task/negative/cross_task_value` | pass | call | 0 | ok |
+| `std.sync.task/negative/scope_timeout` | pass | call | 0 | ok |
+| `std.sync.task/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.sync.task/reloadable/load_02` | pass | load | 0 | ok |
+| `std.sync.task/reloadable/load_03` | pass | load | 0 | ok |
+| `std.sync.task/reloadable/load_04` | pass | load | 0 | ok |
+| `std.sync.task/reloadable/load_05` | pass | load05 | 0 | ok |
 | `std.time.clock/positive/clock_reading` | pass | call | 0 | ok |
 | `std.time.clock/negative/deadline_overflow` | pass | call | 0 | ok |
 | `std.time.clock/negative/negative_duration` | pass | call | 0 | ok |
@@ -126,7 +136,6 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 ### Modules without full fixture coverage
 
-- `std.sync.task`
 - `std.test.introspect`
 - `std.fs.path`
 - `std.fs.file`
@@ -149,7 +158,6 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 ### Conformance IDs without a fixture row
 
-- `STD-SYN-02`
 - `STD-TST-01`
 - `STD-TST-02`
 - `STD-TST-03`
