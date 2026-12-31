@@ -287,7 +287,8 @@ impl Supervisor {
                 event_id: pending_id.clone(),
                 module_id: current_module_id,
                 from_generation: self.state.current_generation.generation.clone(),
-                to_generation: String::new(),
+                // pending.json absent -> no target known; current/from generation keeps the record schema-valid (spec leaves this field undefined for the missing-pending row)
+                to_generation: self.state.current_generation.generation.clone(),
                 migration_id: None,
                 outcome: ReplacementOutcome::Aborted,
                 rejection_code: None,

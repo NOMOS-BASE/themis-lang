@@ -1043,6 +1043,11 @@ fn crash_window_state_pending_flag_without_pending_record_aborts_on_recovery() {
         .expect("pending abort event");
     assert_eq!(pending_event.outcome, ReplacementOutcome::Aborted);
     assert_eq!(pending_event.from_generation, "fixture.revevo.order@g1");
+    assert_eq!(pending_event.to_generation, "fixture.revevo.order@g1");
+    assert!(themis_supervisor::records::is_valid_generation_id(
+        &pending_event.to_generation
+    ));
+    assert_eq!(pending_event.module_id, "fixture.revevo.order");
     assert!(ev
         .supervisor_events
         .iter()
