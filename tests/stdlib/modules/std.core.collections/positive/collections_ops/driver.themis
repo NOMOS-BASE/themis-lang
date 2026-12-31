@@ -1,0 +1,33 @@
+export version 1 fn fixture_check () -> Int effects memory_mutate do
+  let s0: sequence = seq_new()
+  let r1: Result <sequence, Text> = seq_push(0, s0, 11)
+  let s1: sequence = match r1 { ok(v) -> v, err(_) -> s0 }
+  let r2: Result <sequence, Text> = seq_push(0, s1, 22)
+  let s2: sequence = match r2 { ok(v) -> v, err(_) -> s1 }
+  let r3: Result <sequence, Text> = seq_push(0, s2, 33)
+  let s3: sequence = match r3 { ok(v) -> v, err(_) -> s2 }
+  let m0: map = map_new()
+  let r4: Result <map, Text> = map_insert(0, m0, "alpha", 5)
+  let m1: map = match r4 { ok(v) -> v, err(_) -> m0 }
+  let r5: Result <map, Text> = map_insert(0, m1, "beta", 7)
+  let m2: map = match r5 { ok(v) -> v, err(_) -> m1 }
+  let t0: set = set_new()
+  let r6: Result <set, Text> = set_insert(0, t0, "x")
+  let t1: set = match r6 { ok(v) -> v, err(_) -> t0 }
+  let g0: Bool = match seq_get(s3, 0) { ok(x) -> x eq 11, err(_) -> false }
+  let g1: Bool = match seq_get(s3, 1) { ok(x) -> x eq 22, err(_) -> false }
+  let g2: Bool = match seq_get(s3, 2) { ok(x) -> x eq 33, err(_) -> false }
+  let bad0: Bool = match seq_get(s3, 9) { ok(_) -> false, err(m) -> m eq "STD-E-COR-01" }
+  let len_ok: Bool = (seq_len(s3) eq 3) and (not seq_is_empty(s3))
+  let range_ok: Bool = match seq_range_check(s3, 1, 3) { ok(n) -> n eq 2, err(_) -> false }
+  let rel: Result <Unit, Text> = seq_release(0, s3)
+  let rel_ok: Bool = match rel { ok(_) -> true, err(_) -> false }
+  let mlook: Bool = match map_lookup(m2, "beta") { ok(v) -> v eq 7, err(_) -> false }
+  let mcon: Bool = map_contains(m2, "alpha") and (not map_contains(m2, "gamma"))
+  let badk: Bool = match map_lookup(m2, "gamma") { ok(_) -> false, err(m) -> m eq "STD-E-COR-03" }
+  let mrel: Result <Unit, Text> = map_release(0, m2)
+  let tcon: Bool = set_contains(t1, "x") and (not set_contains(t1, "y"))
+  let tget: Bool = match set_get(t1, "x") { ok(k) -> k eq "x", err(_) -> false }
+  let trel: Result <Unit, Text> = set_release(0, t1)
+  ret if g0 and g1 and g2 and bad0 and len_ok and range_ok and rel_ok and mlook and mcon and badk and tcon and tget then 0 else 1
+end

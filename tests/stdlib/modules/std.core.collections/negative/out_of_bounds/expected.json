@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.core.collections/negative/out_of_bounds",
+  "module_id": "std.core.collections",
+  "kind": "negative",
+  "conformance_id": "STD-COR-03",
+  "phase": "build",
+  "description": "Indexed access at or beyond the sequence length returns STD-E-COR-01.",
+  "source": {
+    "module_source": "std/core/collections.themis",
+    "driver": "tests/stdlib/modules/std.core.collections/negative/out_of_bounds/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "seq_get"
+        ],
+        "arguments": [],
+        "expected_result": 101,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-COR-01"
+  }
+}

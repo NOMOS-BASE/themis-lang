@@ -1,0 +1,5 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let m: map = map_new()
+  let r: Result <Int, Text> = map_lookup(m, "missing")
+  ret match r { ok(_) -> 0, err(m) -> if m eq "STD-E-COR-03" then 103 else 1 }
+end

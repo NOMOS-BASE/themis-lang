@@ -1,0 +1,7 @@
+export version 1 fn fixture_check () -> Int effects memory_mutate do
+  let s0: sequence = seq_new()
+  let r1: Result <sequence, Text> = seq_push(0, s0, 11)
+  let s1: sequence = match r1 { ok(v) -> v, err(_) -> s0 }
+  let r: Result <Int, Text> = seq_get(s1, 1)
+  ret match r { ok(_) -> 0, err(m) -> if m eq "STD-E-COR-01" then 101 else 1 }
+end

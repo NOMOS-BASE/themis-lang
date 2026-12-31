@@ -1,0 +1,5 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let s: sequence = seq_new()
+  let r: Result <Int, Text> = seq_range_check(s, 1, 0)
+  ret match r { ok(_) -> 0, err(m) -> if m eq "STD-E-COR-04" then 104 else 1 }
+end

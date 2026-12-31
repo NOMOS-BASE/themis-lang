@@ -188,13 +188,13 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 24,
-  "fixtures_total": 24,
-  "fixtures_run": 24,
-  "fixtures_passed": 24,
+  "fixtures_found": 34,
+  "fixtures_total": 34,
+  "fixtures_run": 34,
+  "fixtures_passed": 34,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 24,
+  "expected_files": 34,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
@@ -274,6 +274,116 @@
       "fixture_id": "std.core.types/reloadable/load_05",
       "conformance_id": "STD-COR-04",
       "module_id": "std.core.types",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.collections/positive/collections_ops",
+      "conformance_id": "STD-COR-02",
+      "module_id": "std.core.collections",
+      "kind": "positive",
+      "case": "collections_ops",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.collections/negative/absent_key",
+      "conformance_id": "STD-COR-03",
+      "module_id": "std.core.collections",
+      "kind": "negative",
+      "case": "absent_key",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.collections/negative/alloc_failed",
+      "conformance_id": "STD-COR-03",
+      "module_id": "std.core.collections",
+      "kind": "negative",
+      "case": "alloc_failed",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.collections/negative/invalid_range",
+      "conformance_id": "STD-COR-03",
+      "module_id": "std.core.collections",
+      "kind": "negative",
+      "case": "invalid_range",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.collections/negative/out_of_bounds",
+      "conformance_id": "STD-COR-03",
+      "module_id": "std.core.collections",
+      "kind": "negative",
+      "case": "out_of_bounds",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.collections/reloadable/load_01",
+      "conformance_id": "STD-COR-04",
+      "module_id": "std.core.collections",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.collections/reloadable/load_02",
+      "conformance_id": "STD-COR-04",
+      "module_id": "std.core.collections",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.collections/reloadable/load_03",
+      "conformance_id": "STD-COR-04",
+      "module_id": "std.core.collections",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.collections/reloadable/load_04",
+      "conformance_id": "STD-COR-04",
+      "module_id": "std.core.collections",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.collections/reloadable/load_05",
+      "conformance_id": "STD-COR-04",
+      "module_id": "std.core.collections",
       "kind": "reloadable",
       "case": "load_05",
       "outcome": "pass",
@@ -485,12 +595,18 @@
       ]
     },
     "std.core.collections": {
-      "positive": 0,
-      "negative": 0,
+      "positive": 1,
+      "negative": 4,
       "capability": 0,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.mem.allocator": {
       "positive": 1,
@@ -706,7 +822,6 @@
     }
   },
   "missing_modules": [
-    "std.core.collections",
     "std.sync.atomic",
     "std.sync.task",
     "std.time.clock",
@@ -732,9 +847,6 @@
     "std.agent.policy"
   ],
   "missing_conformance_ids": [
-    "STD-COR-02",
-    "STD-COR-03",
-    "STD-COR-04",
     "STD-SYN-01",
     "STD-SYN-02",
     "STD-SYN-03",
@@ -790,6 +902,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "20d71b1c3b4c6eade6a0623906a53b3f955582d7",
+  "commit": "c3cce67227e8b26f1950bee3d0a46aa8105a8b20",
   "date": "2026-12-31"
 }

@@ -1,0 +1,169 @@
+module collections id "std.core.collections" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.core.collections (THEMIS-STDLIB-001 section 2.1).
+  // Purpose: sequence, map and set collection primitives with an explicit
+  // allocator parameter on every allocating operation. No OS capability is
+  // required (section 2.4); the backing store is the explicit allocator handle
+  // supplied by the caller (0 is the host default heap, a nonzero handle is an
+  // arena handle), never an ambient source.
+  //
+  // Design choices of this module:
+  // - Representation: V1 grammar has no pointer dereference and no address
+  //   load/store, so collection values are held in a bounded linear record with
+  //   four inline element slots (sequence: e0..e3; map: k0..k3/v0..v3; set:
+  //   k0..k3) plus a backing block pointer `ptr` (`len` is the logical length).
+  //   Every growth allocates a new block through the bound host allocator with
+  //   `size = new_len * 8` at align 8, frees the previous block when present,
+  //   and records the new pointer; release frees the backing block. The inline
+  //   slots carry the observable element and key values. Reopening: replace the
+  //   inline slots with pointer-addressed element storage when a low-level host
+  //   address load/store construct exists.
+  // - Explicit allocator: every allocating or releasing operation takes the
+  //   allocator handle as an explicit `heap: Int` parameter (section 2.2,
+  //   DR-LDS-O06). No operation depends on an ambient allocator. The bound
+  //   intrinsics `rt_alloc_raw` -> `_themis_rt_alloc` and `rt_free_raw` ->
+  //   `_themis_rt_free` (ABI 3.4) are bound through std/host-bindings.json
+  //   (module_id std.core.collections). The TIR `alloc` instruction is NOT
+  //   used for persistent buffers because it frees the block after copying the
+  //   value (known limitation); all persistent storage goes through the bound
+  //   host allocator intrinsics.
+  // - Capacity bound: the linear record holds at most four entries. Requesting
+  //   an append or insert beyond that bound returns err("STD-E-COR-04") without
+  //   calling the host (closest code of section 2.3: the requested end is
+  //   beyond the supported length range). Reopening: remove the bound when
+  //   pointer-addressed storage exists.
+  // - Failure model (section 2.3): failures are returned as explicit Result
+  //   values and never abort. STD-E-COR-01 for an index at or beyond the
+  //   length or negative; STD-E-COR-02 when the caller-supplied allocator
+  //   returns 0 (unknown or dead allocator handle, or exhaustion); STD-E-COR-03
+  //   for lookup of an absent map key or set member; STD-E-COR-04 for an
+  //   invalid range (negative start, start after end, or end beyond length) and
+  //   for the capacity bound above.
+  // - Queries: seq_len/seq_is_empty/seq_get (Result<Int, Text>), map_len/
+  //   map_is_empty, set_len/set_is_empty; indexed access on the sequence family
+  //   returns Result and reports STD-E-COR-01 out of bounds.
+  // - Effects: allocating and releasing operations declare the closed memory
+  //   effect `memory_mutate`; pure queries and constructors declare none.
+  // - Gaps deliberately left (recorded, not claimed): values and keys are held
+  //   in inline record slots, not written into the allocated backing block,
+  //   because grammar v1 has no pointer dereference or address write. Not a
+  //   spec MUST. Reopening: add the backing-block write/read assertion when a
+  //   low-level host-address load/store construct exists.
+
+  // Bound intrinsics: host symbols _themis_rt_alloc / _themis_rt_free (ABI 3.4).
+  fn rt_alloc_raw (heap: Int, size: Int, align: Int) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_free_raw (heap: Int, ptr: Int, size: Int, align: Int) -> Unit effects memory_mutate do
+    ret unit
+  end
+  record sequence { ptr: Int, len: Int, e0: Int, e1: Int, e2: Int, e3: Int }
+  record map { ptr: Int, len: Int, k0: Text, k1: Text, k2: Text, k3: Text, v0: Int, v1: Int, v2: Int, v3: Int }
+  record set { ptr: Int, len: Int, k0: Text, k1: Text, k2: Text, k3: Text }
+
+  export version 1 fn seq_new () -> sequence effects none do
+    ret { ptr: 0, len: 0, e0: 0, e1: 0, e2: 0, e3: 0 }
+  end
+  export version 1 fn seq_len (s: sequence) -> Int effects none do
+    ret s.len
+  end
+  export version 1 fn seq_is_empty (s: sequence) -> Bool effects none do
+    ret s.len eq 0
+  end
+  export version 1 fn seq_get (s: sequence, index: Int) -> Result <Int, Text> effects none do
+    let in_bounds: Bool = (index ge 0) and (index lt s.len)
+    ret if not in_bounds then err("STD-E-COR-01") else ok(if index eq 0 then s.e0 else if index eq 1 then s.e1 else if index eq 2 then s.e2 else s.e3)
+  end
+  export version 1 fn seq_push (heap: Int, s: sequence, value: Int) -> Result <sequence, Text> effects memory_mutate do
+    let slot_ok: Bool = (s.len ge 0) and (s.len lt 4)
+    let new_len: Int = s.len add 1
+    let size: Int = new_len mul 8
+    let ptr: Int = if slot_ok then rt_alloc_raw(heap, size, 8) else 0
+    let freed: Unit = if (ptr ne 0) and (s.ptr ne 0) then rt_free_raw(heap, s.ptr, s.len mul 8, 8) else unit
+    ret if not slot_ok then err("STD-E-COR-04") else if ptr eq 0 then err("STD-E-COR-02") else ok({ ptr: ptr, len: new_len, e0: if s.len eq 0 then value else s.e0, e1: if s.len eq 1 then value else s.e1, e2: if s.len eq 2 then value else s.e2, e3: if s.len eq 3 then value else s.e3 })
+  end
+  export version 1 fn seq_range_check (s: sequence, start: Int, stop: Int) -> Result <Int, Text> effects none do
+    let valid: Bool = (start ge 0) and (stop ge start) and (stop le s.len)
+    ret if valid then ok(stop sub start) else err("STD-E-COR-04")
+  end
+  export version 1 fn seq_release (heap: Int, s: sequence) -> Result <Unit, Text> effects memory_mutate do
+    let has_block: Bool = s.ptr ne 0
+    let freed: Unit = if has_block then rt_free_raw(heap, s.ptr, s.len mul 8, 8) else unit
+    ret ok(unit)
+  end
+
+  export version 1 fn map_new () -> map effects none do
+    ret { ptr: 0, len: 0, k0: "", k1: "", k2: "", k3: "", v0: 0, v1: 0, v2: 0, v3: 0 }
+  end
+  export version 1 fn map_len (m: map) -> Int effects none do
+    ret m.len
+  end
+  export version 1 fn map_is_empty (m: map) -> Bool effects none do
+    ret m.len eq 0
+  end
+  export version 1 fn map_insert (heap: Int, m: map, key: Text, value: Int) -> Result <map, Text> effects memory_mutate do
+    let at0: Bool = (m.len gt 0) and (m.k0 eq key)
+    let at1: Bool = (m.len gt 1) and (m.k1 eq key)
+    let at2: Bool = (m.len gt 2) and (m.k2 eq key)
+    let at3: Bool = (m.len gt 3) and (m.k3 eq key)
+    let present: Bool = at0 or at1 or at2 or at3
+    let has_room: Bool = present or (m.len lt 4)
+    let new_len: Int = if present then m.len else m.len add 1
+    let size: Int = new_len mul 8
+    let ptr: Int = if has_room then rt_alloc_raw(heap, size, 8) else 0
+    let freed: Unit = if (ptr ne 0) and (m.ptr ne 0) then rt_free_raw(heap, m.ptr, m.len mul 8, 8) else unit
+    ret if not has_room then err("STD-E-COR-04") else if ptr eq 0 then err("STD-E-COR-02") else ok({ ptr: ptr, len: new_len, k0: if (not present) and (m.len eq 0) then key else m.k0, k1: if (not present) and (m.len eq 1) then key else m.k1, k2: if (not present) and (m.len eq 2) then key else m.k2, k3: if (not present) and (m.len eq 3) then key else m.k3, v0: if at0 then value else if (not present) and (m.len eq 0) then value else m.v0, v1: if at1 then value else if (not present) and (m.len eq 1) then value else m.v1, v2: if at2 then value else if (not present) and (m.len eq 2) then value else m.v2, v3: if at3 then value else if (not present) and (m.len eq 3) then value else m.v3 })
+  end
+  export version 1 fn map_lookup (m: map, key: Text) -> Result <Int, Text> effects none do
+    let at0: Bool = (m.len gt 0) and (m.k0 eq key)
+    let at1: Bool = (m.len gt 1) and (m.k1 eq key)
+    let at2: Bool = (m.len gt 2) and (m.k2 eq key)
+    let at3: Bool = (m.len gt 3) and (m.k3 eq key)
+    ret if at0 then ok(m.v0) else if at1 then ok(m.v1) else if at2 then ok(m.v2) else if at3 then ok(m.v3) else err("STD-E-COR-03")
+  end
+  export version 1 fn map_contains (m: map, key: Text) -> Bool effects none do
+    ret match map_lookup(m, key) { ok(_) -> true, err(_) -> false }
+  end
+  export version 1 fn map_release (heap: Int, m: map) -> Result <Unit, Text> effects memory_mutate do
+    let has_block: Bool = (m.ptr ne 0) and (m.len gt 0)
+    let freed: Unit = if has_block then rt_free_raw(heap, m.ptr, m.len mul 8, 8) else unit
+    ret ok(unit)
+  end
+
+  export version 1 fn set_new () -> set effects none do
+    ret { ptr: 0, len: 0, k0: "", k1: "", k2: "", k3: "" }
+  end
+  export version 1 fn set_len (s: set) -> Int effects none do
+    ret s.len
+  end
+  export version 1 fn set_is_empty (s: set) -> Bool effects none do
+    ret s.len eq 0
+  end
+  export version 1 fn set_insert (heap: Int, s: set, key: Text) -> Result <set, Text> effects memory_mutate do
+    let at0: Bool = (s.len gt 0) and (s.k0 eq key)
+    let at1: Bool = (s.len gt 1) and (s.k1 eq key)
+    let at2: Bool = (s.len gt 2) and (s.k2 eq key)
+    let at3: Bool = (s.len gt 3) and (s.k3 eq key)
+    let present: Bool = at0 or at1 or at2 or at3
+    let has_room: Bool = present or (s.len lt 4)
+    let new_len: Int = if present then s.len else s.len add 1
+    let size: Int = new_len mul 8
+    let ptr: Int = if has_room then rt_alloc_raw(heap, size, 8) else 0
+    let freed: Unit = if (ptr ne 0) and (s.ptr ne 0) then rt_free_raw(heap, s.ptr, s.len mul 8, 8) else unit
+    ret if not has_room then err("STD-E-COR-04") else if ptr eq 0 then err("STD-E-COR-02") else ok({ ptr: ptr, len: new_len, k0: if (not present) and (s.len eq 0) then key else s.k0, k1: if (not present) and (s.len eq 1) then key else s.k1, k2: if (not present) and (s.len eq 2) then key else s.k2, k3: if (not present) and (s.len eq 3) then key else s.k3 })
+  end
+  export version 1 fn set_get (s: set, key: Text) -> Result <Text, Text> effects none do
+    let at0: Bool = (s.len gt 0) and (s.k0 eq key)
+    let at1: Bool = (s.len gt 1) and (s.k1 eq key)
+    let at2: Bool = (s.len gt 2) and (s.k2 eq key)
+    let at3: Bool = (s.len gt 3) and (s.k3 eq key)
+    ret if at0 or at1 or at2 or at3 then ok(key) else err("STD-E-COR-03")
+  end
+  export version 1 fn set_contains (s: set, key: Text) -> Bool effects none do
+    ret match set_get(s, key) { ok(_) -> true, err(_) -> false }
+  end
+  export version 1 fn set_release (heap: Int, s: set) -> Result <Unit, Text> effects memory_mutate do
+    let has_block: Bool = (s.ptr ne 0) and (s.len gt 0)
+    let freed: Unit = if has_block then rt_free_raw(heap, s.ptr, s.len mul 8, 8) else unit
+    ret ok(unit)
+  end
+end

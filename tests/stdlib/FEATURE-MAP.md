@@ -27,9 +27,9 @@ of the artifact maps as follows: `positive:` to `positive`; `negative:` to
 | Conformance ID | Cluster | Module(s) | Fixture kinds required | Status | Fixtures |
 |---|---|---|---|---|---|
 | `STD-COR-01` | Core and collections | `std.core.types`, `std.core.collections` | positive | implemented | `tests/stdlib/modules/std.core.types/positive/compare_and_convert/driver.themis`, `tests/stdlib/modules/std.core.types/negative/out_of_domain_int_to_bool/driver.themis` |
-| `STD-COR-02` | Core and collections | `std.core.types`, `std.core.collections` | positive | not yet implemented | none |
-| `STD-COR-03` | Core and collections | `std.core.types`, `std.core.collections` | negative | not yet implemented | none |
-| `STD-COR-04` | Core and collections | `std.core.types`, `std.core.collections` | reloadable | not yet implemented | none |
+| `STD-COR-02` | Core and collections | `std.core.types`, `std.core.collections` | positive | implemented | `tests/stdlib/modules/std.core.collections/positive/collections_ops/driver.themis` |
+| `STD-COR-03` | Core and collections | `std.core.types`, `std.core.collections` | negative | implemented | `tests/stdlib/modules/std.core.collections/negative/out_of_bounds/driver.themis`, `tests/stdlib/modules/std.core.collections/negative/absent_key/driver.themis`, `tests/stdlib/modules/std.core.collections/negative/invalid_range/driver.themis`, `tests/stdlib/modules/std.core.collections/negative/alloc_failed/driver.themis` |
+| `STD-COR-04` | Core and collections | `std.core.types`, `std.core.collections` | reloadable | implemented | `tests/stdlib/modules/std.core.types/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.core.types/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.core.types/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.core.types/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.core.types/reloadable/load_05/expected.json`, `tests/stdlib/modules/std.core.collections/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.core.collections/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.core.collections/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.core.collections/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.core.collections/reloadable/load_05/expected.json` |
 | `STD-MEM-01` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | positive | implemented | `tests/stdlib/modules/std.mem.allocator/positive/allocate_and_release/driver.themis`, `tests/stdlib/modules/std.mem.allocator/negative/invalid_alignment/driver.themis` |
 | `STD-MEM-02` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | positive | implemented | `tests/stdlib/modules/std.mem.region/positive/arena_lifecycle/driver.themis`, `tests/stdlib/modules/std.mem.allocator/positive/allocate_and_release/driver.themis` |
 | `STD-MEM-03` | Memory and allocators | `std.mem.allocator`, `std.mem.region` | negative | implemented | `tests/stdlib/modules/std.mem.region/negative/use_after_release/driver.themis`, `tests/stdlib/modules/std.mem.region/negative/capacity_exceeded/driver.themis`, `tests/stdlib/modules/std.mem.region/negative/invalid_alignment/driver.themis`, `tests/stdlib/modules/std.mem.region/negative/alloc_failed/driver.themis`, `tests/stdlib/modules/std.mem.allocator/negative/invalid_alignment/driver.themis` |
@@ -80,9 +80,9 @@ of the artifact maps as follows: `positive:` to `positive`; `negative:` to
 | `STD-AGT-05` | Agent SDK | `std.agent.tool`, `std.agent.policy` | reloadable | not yet implemented | none |
 | `STD-AGT-06` | Agent SDK | `std.agent.tool`, `std.agent.policy` | positive | not yet implemented | none |
 
-Note on `STD-COR-04`: the row covers both core modules. `std.core.types`
-passes its `load_01` to `load_05` fixtures, but `std.core.collections` has no
-fixtures yet, so the row keeps status `not yet implemented` and fixtures `none`.
+Note on `STD-COR-04`: the row covers both core modules. Both `std.core.types`
+and `std.core.collections` pass their `load_01` to `load_05` fixtures, so the
+row is implemented.
 
 Note on `STD-MEM-01`: the `std.mem.allocator` positive fixture and its negative
 `STD-E-MEM-02` alignment fixture carry this row for the explicit allocator
@@ -106,7 +106,7 @@ named by a capability refusal conformance row also requires a `refusal` fixture.
 | Module ID | Cluster | Capabilities required | Required fixture kinds | Status |
 |---|---|---|---|---|
 | `std.core.types` | Core and collections | none | positive, negative, reloadable | implemented |
-| `std.core.collections` | Core and collections | none | positive, negative, reloadable | not yet implemented |
+| `std.core.collections` | Core and collections | none | positive, negative, reloadable | implemented |
 | `std.mem.allocator` | Memory and allocators | none | positive, negative, reloadable | implemented |
 | `std.mem.region` | Memory and allocators | none | positive, negative, reloadable | implemented |
 | `std.sync.atomic` | Sync and task | none | positive, negative, reloadable | not yet implemented |

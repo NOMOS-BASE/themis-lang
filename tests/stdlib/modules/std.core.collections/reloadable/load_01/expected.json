@@ -1,0 +1,122 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.core.collections/reloadable/load_01",
+  "module_id": "std.core.collections",
+  "kind": "reloadable",
+  "conformance_id": "STD-COR-04",
+  "phase": "run",
+  "case": "load_01",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.core.collections",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "seq_new",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__seq_x5fnew",
+          "visibility": "global"
+        },
+        {
+          "export_name": "seq_len",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__seq_x5flen",
+          "visibility": "global"
+        },
+        {
+          "export_name": "seq_is_empty",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__seq_x5fis_x5fempty",
+          "visibility": "global"
+        },
+        {
+          "export_name": "seq_get",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__seq_x5fget",
+          "visibility": "global"
+        },
+        {
+          "export_name": "seq_push",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__seq_x5fpush",
+          "visibility": "global"
+        },
+        {
+          "export_name": "seq_range_check",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__seq_x5frange_x5fcheck",
+          "visibility": "global"
+        },
+        {
+          "export_name": "seq_release",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__seq_x5frelease",
+          "visibility": "global"
+        },
+        {
+          "export_name": "map_new",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__map_x5fnew",
+          "visibility": "global"
+        },
+        {
+          "export_name": "map_len",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__map_x5flen",
+          "visibility": "global"
+        },
+        {
+          "export_name": "map_is_empty",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__map_x5fis_x5fempty",
+          "visibility": "global"
+        },
+        {
+          "export_name": "map_insert",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__map_x5finsert",
+          "visibility": "global"
+        },
+        {
+          "export_name": "map_lookup",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__map_x5flookup",
+          "visibility": "global"
+        },
+        {
+          "export_name": "map_contains",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__map_x5fcontains",
+          "visibility": "global"
+        },
+        {
+          "export_name": "map_release",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__map_x5frelease",
+          "visibility": "global"
+        },
+        {
+          "export_name": "set_new",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__set_x5fnew",
+          "visibility": "global"
+        },
+        {
+          "export_name": "set_len",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__set_x5flen",
+          "visibility": "global"
+        },
+        {
+          "export_name": "set_is_empty",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__set_x5fis_x5fempty",
+          "visibility": "global"
+        },
+        {
+          "export_name": "set_insert",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__set_x5finsert",
+          "visibility": "global"
+        },
+        {
+          "export_name": "set_get",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__set_x5fget",
+          "visibility": "global"
+        },
+        {
+          "export_name": "set_contains",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__set_x5fcontains",
+          "visibility": "global"
+        },
+        {
+          "export_name": "set_release",
+          "native_symbol": "themis_std_x2ecore_x2ecollections__set_x5frelease",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

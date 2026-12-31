@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.core.collections/positive/collections_ops",
+  "module_id": "std.core.collections",
+  "kind": "positive",
+  "conformance_id": "STD-COR-02",
+  "phase": "build",
+  "description": "Sequence, map and set operations with an explicit allocator parameter.",
+  "source": {
+    "module_source": "std/core/collections.themis",
+    "driver": "tests/stdlib/modules/std.core.collections/positive/collections_ops/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "seq_new",
+          "seq_push",
+          "seq_get",
+          "seq_len",
+          "seq_is_empty",
+          "seq_range_check",
+          "seq_release",
+          "map_new",
+          "map_insert",
+          "map_lookup",
+          "map_contains",
+          "map_release",
+          "set_new",
+          "set_insert",
+          "set_get",
+          "set_contains",
+          "set_release"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}
