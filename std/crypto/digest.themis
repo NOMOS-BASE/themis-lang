@@ -1,0 +1,320 @@
+module crypto_digest id "std.crypto.digest" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.crypto.digest (THEMIS-STDLIB-001 section 10.1).
+  // Purpose: cryptographic hash, keyed message authentication and authentication-tag
+  // verification. Pure source module: no capability value, no host symbol and no host
+  // effect (section 10.2, section 10.4). The algorithm suite is fixed by DR-LDS-D31:
+  // SHA-256 (FIPS 180-4) and HMAC-SHA-256 (RFC 2104) over the 64-byte SHA-256 block
+  // with inner pad 0x36 (54) and outer pad 0x5c (92); the key length accepted is
+  // 0 to 64 bytes and the authentication tag length is exactly 32 bytes (64 hex
+  // characters). The primitive selectors are closed to "sha256" and "hmac-sha256".
+  //
+  // Representation design choice (source grammar v1 has no Bytes constructor or
+  // Bytes literal, so a Bytes value can only arrive as a parameter or a TIR const):
+  // - The message, the HMAC key and the authentication tag are Text values read
+  //   through the byte-oriented text primitives text_len / text_byte_at of
+  //   THEMIS-LANG-LDS-001 section 4.5. Non-ASCII bytes are passed as their UTF-8
+  //   bytes; every fixture vector is ASCII.
+  // - The digest and the HMAC tag are exposed as the record digest32 (eight 32-bit
+  //   words h0..h7, each held in an Int in 0..4294967295) and, on the allocating
+  //   operations, as a lowercase 64-character hex Text. The hex Text form is the
+  //   textual representation of the same 32 bytes. Reopening: when a Bytes literal
+  //   or Bytes constructor exists in source, add Bytes-returning operations and
+  //   keep the hex Text wrappers.
+  // - SHA-256 over the 64-byte block, HMAC-SHA-256 with ipad/opad, the hex form and
+  //   tag verification are implemented with the Int bitwise primitives int_and,
+  //   int_xor, int_or, int_not, int_shl and int_shr (THEMIS-LANG-LDS-001 section
+  //   4.5); every 32-bit word is kept masked to 0xffffffff (4294967295) so an
+  //   arithmetic right shift of a masked word is a logical shift.
+  // - Error codes (section 10.3): STD-E-CRY-01 for an unsupported primitive
+  //   selector (primitive_select); STD-E-CRY-02 for a key whose length is outside
+  //   0..64 bytes (hmac_sha256_digest, hmac_sha256_hex, verify_tag); STD-E-CRY-03
+  //   for an authentication-tag length other than 64 hex characters (verify_tag)
+  //   and for a hex-character index outside 0..63 (digest_hex_char); STD-E-CRY-05
+  //   for a tag that does not match the recomputed HMAC-SHA-256 tag (verify_tag).
+  //   STD-E-CRY-04 belongs to the caller-supplied entropy source of
+  //   std.crypto.random and is not raised by this module. Failures are explicit
+  //   Result values; no operation panics.
+  // - Authentication-tag verification compares tags in constant time (section 10.2
+  //   design choice): tag_diff walks all 64 tag bytes and accumulates the OR of the
+  //   bytewise XOR difference without an early return, then compares the accumulator
+  //   with 0. A tag with a flipped bit therefore returns STD-E-CRY-05.
+  // - Allocation: the hex-Text operations sha256_hex and hmac_sha256_hex allocate a
+  //   Text through the predeclared text_concat primitive (LDS section 4.5), so each
+  //   takes an explicit `allocator heap: Allocator` parameter and builds the result
+  //   inside a lexical `region` block, declaring effects memory_mutate; no ambient
+  //   heap is acquired. The digest32, hex-character, selector and verify operations
+  //   allocate nothing and declare effects none.
+  // - Harness note (recorded gap, not claimed): the stdlib call entry is a
+  //   zero-parameter fn () -> i64 and an Allocator value can only be a function
+  //   parameter, so the allocating hex operations sha256_hex and hmac_sha256_hex
+  //   are compiled and type-checked by the module build but cannot be called from a
+  //   call-mode fixture driver (the same limit recorded in std.fs.path path_join).
+  //   Call-mode fixtures check the same 32-byte digest and tag through digest32 and
+  //   all 64 lowercase hex characters through digest_hex_char. Reopening: allow a
+  //   fixture entry with an allocator parameter in the harness.
+  // - Recursion (LDS section 4.6): iteration is function recursion under the
+  //   default recursion budget of 1024 active frames. Block iteration recurses once
+  //   per 64-byte block and the compression rounds recurse 64 times inside one block
+  //   (the block caller frame stays active), so the maximum active depth is
+  //   blocks + 68 frames for one SHA-256 call: a 200-byte message is 4 blocks and
+  //   stays near 72 frames, and a message up to 956 blocks (about 61 KiB) stays
+  //   within 1024 frames. A longer message exhausts the recursion budget with the
+  //   resource_exhaustion panic of LDS section 4.6 (never a truncated digest).
+  //   Reopening: bounded loop construct.
+  // - Input length limit: the message length must satisfy len * 8 <= 2^63 - 1
+  //   (len <= 2^60 bytes) so the 64-bit big-endian bit length fits a non-negative
+  //   Int; a longer Text is beyond this implementation's accepted length.
+  // - Deferred (not claimed): std.crypto.random (entropy source, effect random,
+  //   STD-E-CRY-04) is a different module and is not part of this file.
+
+  record digest32 { h0: Int, h1: Int, h2: Int, h3: Int, h4: Int, h5: Int, h6: Int, h7: Int }
+  record win16 { w0: Int, w1: Int, w2: Int, w3: Int, w4: Int, w5: Int, w6: Int, w7: Int, w8: Int, w9: Int, w10: Int, w11: Int, w12: Int, w13: Int, w14: Int, w15: Int }
+  record sha_state { a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int }
+
+  // SHA-256 round constant K[t] (FIPS 180-4 section 4.2.2), t in 0..63.
+  fn k_of (t: Int) -> Int effects none do
+    ret if t eq 0 then 1116352408 else if t eq 1 then 1899447441 else if t eq 2 then 3049323471 else if t eq 3 then 3921009573 else if t eq 4 then 961987163 else if t eq 5 then 1508970993 else if t eq 6 then 2453635748 else if t eq 7 then 2870763221 else if t eq 8 then 3624381080 else if t eq 9 then 310598401 else if t eq 10 then 607225278 else if t eq 11 then 1426881987 else if t eq 12 then 1925078388 else if t eq 13 then 2162078206 else if t eq 14 then 2614888103 else if t eq 15 then 3248222580 else if t eq 16 then 3835390401 else if t eq 17 then 4022224774 else if t eq 18 then 264347078 else if t eq 19 then 604807628 else if t eq 20 then 770255983 else if t eq 21 then 1249150122 else if t eq 22 then 1555081692 else if t eq 23 then 1996064986 else if t eq 24 then 2554220882 else if t eq 25 then 2821834349 else if t eq 26 then 2952996808 else if t eq 27 then 3210313671 else if t eq 28 then 3336571891 else if t eq 29 then 3584528711 else if t eq 30 then 113926993 else if t eq 31 then 338241895 else if t eq 32 then 666307205 else if t eq 33 then 773529912 else if t eq 34 then 1294757372 else if t eq 35 then 1396182291 else if t eq 36 then 1695183700 else if t eq 37 then 1986661051 else if t eq 38 then 2177026350 else if t eq 39 then 2456956037 else if t eq 40 then 2730485921 else if t eq 41 then 2820302411 else if t eq 42 then 3259730800 else if t eq 43 then 3345764771 else if t eq 44 then 3516065817 else if t eq 45 then 3600352804 else if t eq 46 then 4094571909 else if t eq 47 then 275423344 else if t eq 48 then 430227734 else if t eq 49 then 506948616 else if t eq 50 then 659060556 else if t eq 51 then 883997877 else if t eq 52 then 958139571 else if t eq 53 then 1322822218 else if t eq 54 then 1537002063 else if t eq 55 then 1747873779 else if t eq 56 then 1955562222 else if t eq 57 then 2024104815 else if t eq 58 then 2227730452 else if t eq 59 then 2361852424 else if t eq 60 then 2428436474 else if t eq 61 then 2756734187 else if t eq 62 then 3204031479 else if t eq 63 then 3329325298 else 0
+  end
+
+  // SHA-256 initial hash value H0[idx] (FIPS 180-4 section 5.3.3), idx in 0..7.
+  fn h_of (idx: Int) -> Int effects none do
+    ret if idx eq 0 then 1779033703 else if idx eq 1 then 3144134277 else if idx eq 2 then 1013904242 else if idx eq 3 then 2773480762 else if idx eq 4 then 1359893119 else if idx eq 5 then 2600822924 else if idx eq 6 then 528734635 else if idx eq 7 then 1541459225 else 0
+  end
+
+  // The zero digest32 constant (padding placeholder when no digest segment is used).
+  fn zero_digest () -> digest32 effects none do
+    ret { h0: 0, h1: 0, h2: 0, h3: 0, h4: 0, h5: 0, h6: 0, h7: 0 }
+  end
+
+  // Keeps the low 32 bits of an Int word.
+  fn mask32 (x: Int) -> Int effects none do
+    ret int_and(x, 4294967295)
+  end
+
+  // Unsigned byte at index i of t, or 0 when i is outside 0..text_len(t).
+  fn byte_or0 (t: Text, i: Int, n: Int) -> Int effects none do
+    ret if (i lt 0) or (i ge n) then 0 else match text_byte_at(t, i) { some(b) -> b, none -> 0 }
+  end
+
+  // Logical right shift of a masked 32-bit word (masked word is non-negative).
+  fn shr32 (x: Int, n: Int) -> Int effects none do
+    ret int_shr(mask32(x), n)
+  end
+
+  // 32-bit rotate right of a masked word by n (1..31; n = 0 returns x masked).
+  fn rotr32 (x: Int, n: Int) -> Int effects none do
+    let m: Int = mask32(x)
+    ret if n eq 0 then m else mask32(int_or(int_shr(m, n), int_shl(m, 32 sub n)))
+  end
+
+  // SHA-256 Sigma0 and Sigma1 (FIPS 180-4 section 4.1.2).
+  fn big_sigma0 (x: Int) -> Int effects none do
+    ret int_xor(int_xor(rotr32(x, 2), rotr32(x, 13)), rotr32(x, 22))
+  end
+  fn big_sigma1 (x: Int) -> Int effects none do
+    ret int_xor(int_xor(rotr32(x, 6), rotr32(x, 11)), rotr32(x, 25))
+  end
+  // SHA-256 sigma0 and sigma1 (FIPS 180-4 section 4.1.2).
+  fn small_sigma0 (x: Int) -> Int effects none do
+    ret int_xor(int_xor(rotr32(x, 7), rotr32(x, 18)), shr32(x, 3))
+  end
+  fn small_sigma1 (x: Int) -> Int effects none do
+    ret int_xor(int_xor(rotr32(x, 17), rotr32(x, 19)), shr32(x, 10))
+  end
+
+  // SHA-256 Ch and Maj functions (FIPS 180-4 section 4.1.2).
+  fn ch (e: Int, f: Int, g: Int) -> Int effects none do
+    ret mask32(int_xor(int_and(e, f), int_and(mask32(int_not(e)), g)))
+  end
+  fn maj (a: Int, b: Int, c: Int) -> Int effects none do
+    ret mask32(int_xor(int_xor(int_and(a, b), int_and(a, c)), int_and(b, c)))
+  end
+
+  // Selects word idx (0..7) of a digest32.
+  fn dig_get (d: digest32, idx: Int) -> Int effects none do
+    ret if idx eq 0 then d.h0 else if idx eq 1 then d.h1 else if idx eq 2 then d.h2 else if idx eq 3 then d.h3 else if idx eq 4 then d.h4 else if idx eq 5 then d.h5 else if idx eq 6 then d.h6 else if idx eq 7 then d.h7 else d.h7
+  end
+
+  // Selects slot idx (0..15) of a win16 window.
+  fn win_get (w: win16, idx: Int) -> Int effects none do
+    ret if idx eq 0 then w.w0 else if idx eq 1 then w.w1 else if idx eq 2 then w.w2 else if idx eq 3 then w.w3 else if idx eq 4 then w.w4 else if idx eq 5 then w.w5 else if idx eq 6 then w.w6 else if idx eq 7 then w.w7 else if idx eq 8 then w.w8 else if idx eq 9 then w.w9 else if idx eq 10 then w.w10 else if idx eq 11 then w.w11 else if idx eq 12 then w.w12 else if idx eq 13 then w.w13 else if idx eq 14 then w.w14 else if idx eq 15 then w.w15 else w.w15
+  end
+
+  // Byte q (0..31) of the big-endian digest32 byte sequence.
+  fn digest_byte (d: digest32, q: Int) -> Int effects none do
+    let wi: Int = shr32(q, 2)
+    let off: Int = int_and(q, 3)
+    let word: Int = dig_get(d, wi)
+    ret int_and(int_shr(word, (3 sub off) mul 8), 255)
+  end
+
+  // Key byte p, or 0 past key_len (key block zero padding of RFC 2104).
+  fn key_byte (key: Text, key_len: Int, p: Int) -> Int effects none do
+    ret if (p ge 0) and (p lt key_len) then byte_or0(key, p, key_len) else 0
+  end
+
+  // Byte p of the virtual message the current SHA-256 call hashes.
+  // mode 0: data; mode 1: (key xor pad) 64 bytes then data;
+  // mode 2: (key xor pad) 64 bytes then the 32 digest bytes of xdig.
+  fn msg_byte (mode: Int, key: Text, key_len: Int, pad: Int, data: Text, data_len: Int, xdig: digest32, p: Int) -> Int effects none do
+    ret if mode eq 0 then byte_or0(data, p, data_len) else if p lt 64 then int_and(int_xor(key_byte(key, key_len, p), pad), 255) else if mode eq 1 then byte_or0(data, p sub 64, data_len) else digest_byte(xdig, p sub 64)
+  end
+
+  // Message length of the virtual message for a mode.
+  fn virtual_len (mode: Int, data_len: Int) -> Int effects none do
+    ret if mode eq 0 then data_len else if mode eq 1 then 64 add data_len else 96
+  end
+
+  // Byte p of the padded message (0x80 marker, zero fill, 64-bit big-endian bit length).
+  fn padded_byte (mode: Int, key: Text, key_len: Int, pad: Int, data: Text, data_len: Int, xdig: digest32, mlen: Int, padded_len: Int, p: Int) -> Int effects none do
+    let bit_len: Int = mlen mul 8
+    let k: Int = p sub (padded_len sub 8)
+    ret if p lt mlen then msg_byte(mode, key, key_len, pad, data, data_len, xdig, p) else if p eq mlen then 128 else if p ge (padded_len sub 8) then int_and(int_shr(bit_len, (7 sub k) mul 8), 255) else 0
+  end
+
+  // Big-endian word at byte offset off of one 64-byte block.
+  fn block_word (mode: Int, key: Text, key_len: Int, pad: Int, data: Text, data_len: Int, xdig: digest32, mlen: Int, padded_len: Int, base: Int, off: Int) -> Int effects none do
+    let b0: Int = padded_byte(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base add off)
+    let b1: Int = padded_byte(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base add off add 1)
+    let b2: Int = padded_byte(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base add off add 2)
+    let b3: Int = padded_byte(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base add off add 3)
+    ret int_or(int_shl(b0, 24), int_or(int_shl(b1, 16), int_or(int_shl(b2, 8), b3)))
+  end
+
+  // Loads the 16 big-endian words of the block starting at byte offset base.
+  fn block_window (mode: Int, key: Text, key_len: Int, pad: Int, data: Text, data_len: Int, xdig: digest32, mlen: Int, padded_len: Int, base: Int) -> win16 effects none do
+    ret { w0: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 0), w1: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 4), w2: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 8), w3: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 12), w4: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 16), w5: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 20), w6: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 24), w7: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 28), w8: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 32), w9: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 36), w10: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 40), w11: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 44), w12: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 48), w13: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 52), w14: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 56), w15: block_word(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base, 60) }
+  end
+
+  // One compression round (t in 0..63) recursing to round t+1.
+  // Before round t >= 16 the window w holds W[t-16..t-1] in w0..w15; the round
+  // word W[t] is sigma1(W[t-2]) + W[t-7] + sigma0(W[t-15]) + W[t-16], then the
+  // window shifts by one word. Rounds 0..15 use the loaded block words directly.
+  fn sha_round (s: sha_state, w: win16, t: Int) -> sha_state effects none do
+    let ww: Int = if t lt 16 then 0 else mask32(small_sigma1(w.w14) add w.w9 add small_sigma0(w.w1) add w.w0)
+    let word: Int = if t lt 16 then win_get(w, t) else ww
+    let wn: win16 = if t lt 16 then w else { w0: w.w1, w1: w.w2, w2: w.w3, w3: w.w4, w4: w.w5, w5: w.w6, w6: w.w7, w7: w.w8, w8: w.w9, w9: w.w10, w10: w.w11, w11: w.w12, w12: w.w13, w13: w.w14, w14: w.w15, w15: ww }
+    let t1: Int = mask32(s.h add big_sigma1(s.e) add ch(s.e, s.f, s.g) add k_of(t) add word)
+    let t2: Int = mask32(big_sigma0(s.a) add maj(s.a, s.b, s.c))
+    let nxt: sha_state = { a: mask32(t1 add t2), b: s.a, c: s.b, d: s.c, e: mask32(s.d add t1), f: s.e, g: s.f, h: s.g }
+    ret if t eq 63 then nxt else sha_round(nxt, wn, t add 1)
+  end
+
+  // One block: load its window, run the 64 rounds, add the working state to H.
+  fn sha_block_apply (mode: Int, key: Text, key_len: Int, pad: Int, data: Text, data_len: Int, xdig: digest32, mlen: Int, padded_len: Int, base: Int, s: sha_state) -> sha_state effects none do
+    let w: win16 = block_window(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, base)
+    let s1: sha_state = sha_round(s, w, 0)
+    ret { a: mask32(s.a add s1.a), b: mask32(s.b add s1.b), c: mask32(s.c add s1.c), d: mask32(s.d add s1.d), e: mask32(s.e add s1.e), f: mask32(s.f add s1.f), g: mask32(s.g add s1.g), h: mask32(s.h add s1.h) }
+  end
+
+  // Compression over all blocks, recursing one frame per 64-byte block.
+  fn sha_blocks (mode: Int, key: Text, key_len: Int, pad: Int, data: Text, data_len: Int, xdig: digest32, mlen: Int, padded_len: Int, block: Int, nblocks: Int, s: sha_state) -> sha_state effects none do
+    ret if block ge nblocks then s else sha_blocks(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, block add 1, nblocks, sha_block_apply(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, block mul 64, s))
+  end
+
+  // Initial SHA-256 state H0.
+  fn init_state () -> sha_state effects none do
+    ret { a: h_of(0), b: h_of(1), c: h_of(2), d: h_of(3), e: h_of(4), f: h_of(5), g: h_of(6), h: h_of(7) }
+  end
+
+  fn state_to_digest (s: sha_state) -> digest32 effects none do
+    ret { h0: s.a, h1: s.b, h2: s.c, h3: s.d, h4: s.e, h5: s.f, h6: s.g, h7: s.h }
+  end
+
+  // SHA-256 over the virtual message of a mode; returns the 8-word digest.
+  fn sha_virtual (mode: Int, key: Text, key_len: Int, pad: Int, data: Text, data_len: Int, xdig: digest32) -> digest32 effects none do
+    let mlen: Int = virtual_len(mode, data_len)
+    let nblocks: Int = (mlen add 72) div 64
+    let padded_len: Int = nblocks mul 64
+    let s: sha_state = sha_blocks(mode, key, key_len, pad, data, data_len, xdig, mlen, padded_len, 0, nblocks, init_state())
+    ret state_to_digest(s)
+  end
+
+  // HMAC-SHA-256 inner/outer computation (key length already checked).
+  fn hmac_digest_raw (key: Text, key_len: Int, data: Text, data_len: Int) -> digest32 effects none do
+    let inner: digest32 = sha_virtual(1, key, key_len, 54, data, data_len, zero_digest())
+    ret sha_virtual(2, key, key_len, 92, data, data_len, inner)
+  end
+
+  // ASCII byte of the lowercase hex character at index i (0..63) of a digest32.
+  fn hex_ascii_txt (d: digest32, i: Int) -> Int effects none do
+    let q: Int = i div 2
+    let b: Int = digest_byte(d, q)
+    let nib: Int = if (i rem 2) eq 0 then int_and(int_shr(b, 4), 15) else int_and(b, 15)
+    ret if nib lt 10 then 48 add nib else 87 add nib
+  end
+
+  // Text literal of one lowercase hex character (ASCII byte 48..57, 97..102).
+  fn hex_digit_text (b: Int) -> Text effects none do
+    ret if b eq (48) then "0" else if b eq (49) then "1" else if b eq (50) then "2" else if b eq (51) then "3" else if b eq (52) then "4" else if b eq (53) then "5" else if b eq (54) then "6" else if b eq (55) then "7" else if b eq (56) then "8" else if b eq (57) then "9" else if b eq (58) then "a" else if b eq (59) then "b" else if b eq (60) then "c" else if b eq (61) then "d" else if b eq (62) then "e" else if b eq (63) then "f" else "0"
+  end
+
+  // Recursively builds the 64-character lowercase hex Text of a digest32, one
+  // text_concat per character inside a lexical region over the explicit allocator.
+  fn hex_build (d: digest32, i: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rh alloc heap do
+      ret if i ge 64 then "" else text_concat(hex_digit_text(hex_ascii_txt(d, i)), hex_build(d, i add 1, heap), heap)
+    end
+  end
+
+  // Lexical check of the closed primitive selector set of the module.
+  export version 1 fn primitive_select (selector: Text) -> Result <Text, Text> effects none do
+    ret if selector eq "sha256" then ok("sha256") else if selector eq "hmac-sha256" then ok("hmac-sha256") else err("STD-E-CRY-01")
+  end
+
+  // SHA-256 digest of data as eight 32-bit words (non-allocating).
+  export version 1 fn sha256_digest (data: Text) -> Result <digest32, Text> effects none do
+    ret ok(sha_virtual(0, "", 0, 0, data, text_len(data), zero_digest()))
+  end
+
+  // HMAC-SHA-256 tag of data under key as eight 32-bit words (non-allocating).
+  // A key longer than 64 bytes returns STD-E-CRY-02; the accepted key length is
+  // 0 to 64 bytes (DR-LDS-D31). The key is never hashed first: keys outside the
+  // accepted range are rejected.
+  export version 1 fn hmac_sha256_digest (key: Text, data: Text) -> Result <digest32, Text> effects none do
+    let kl: Int = text_len(key)
+    ret if kl gt 64 then err("STD-E-CRY-02") else ok(hmac_digest_raw(key, kl, data, text_len(data)))
+  end
+
+  // ASCII byte of the lowercase hex character at index 0..63 of a digest32;
+  // any other index returns STD-E-CRY-03 (invalid output length/index).
+  export version 1 fn digest_hex_char (d: digest32, index: Int) -> Result <Int, Text> effects none do
+    ret if (index lt 0) or (index ge 64) then err("STD-E-CRY-03") else ok(hex_ascii_txt(d, index))
+  end
+
+  // SHA-256 digest of data as a 64-character lowercase hex Text allocated through
+  // the explicit allocator parameter (section 10.2 allocation rule).
+  export version 1 fn sha256_hex (data: Text, allocator heap: Allocator) -> Result <Text, Text> effects memory_mutate do
+    region rh alloc heap do
+      let d: digest32 = sha_virtual(0, "", 0, 0, data, text_len(data), zero_digest())
+      ret ok(hex_build(d, 0, heap))
+    end
+  end
+
+  // HMAC-SHA-256 tag as a 64-character lowercase hex Text allocated through the
+  // explicit allocator parameter; a key longer than 64 bytes returns STD-E-CRY-02.
+  export version 1 fn hmac_sha256_hex (key: Text, data: Text, allocator heap: Allocator) -> Result <Text, Text> effects memory_mutate do
+    region rh alloc heap do
+      let kl: Int = text_len(key)
+      let d: digest32 = if kl gt 64 then zero_digest() else hmac_digest_raw(key, kl, data, text_len(data))
+      ret if kl gt 64 then err("STD-E-CRY-02") else ok(hex_build(d, 0, heap))
+    end
+  end
+
+  // Constant-time-ish tag comparison: walks all 64 bytes and accumulates the OR
+  // of the bytewise XOR difference, with no early return.
+  fn tag_diff (d: digest32, expected: Text, i: Int, acc: Int) -> Int effects none do
+    ret if i ge 64 then acc else match text_byte_at(expected, i) { some(b) -> tag_diff(d, expected, i add 1, int_or(acc, int_xor(b, hex_ascii_txt(d, i)))), none -> tag_diff(d, expected, i add 1, int_or(acc, 1)) }
+  end
+
+  // Verifies an authentication tag given as 64 lowercase hex characters against
+  // the HMAC-SHA-256 tag of data under key. A key longer than 64 bytes returns
+  // STD-E-CRY-02; an expected tag of a length other than 64 hex characters
+  // returns STD-E-CRY-03; a mismatch returns STD-E-CRY-05; a match returns ok(unit).
+  export version 1 fn verify_tag (expected_hex: Text, data: Text, key: Text) -> Result <Unit, Text> effects none do
+    let kl: Int = text_len(key)
+    let el: Int = text_len(expected_hex)
+    let d: digest32 = if (kl gt 64) or (el ne 64) then zero_digest() else hmac_digest_raw(key, kl, data, text_len(data))
+    ret if kl gt 64 then err("STD-E-CRY-02") else if el ne 64 then err("STD-E-CRY-03") else if tag_diff(d, expected_hex, 0, 0) eq 0 then ok(unit) else err("STD-E-CRY-05")
+  end
+end

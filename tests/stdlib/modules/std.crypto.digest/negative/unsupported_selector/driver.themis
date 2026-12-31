@@ -1,0 +1,7 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let a: Bool = match primitive_select("md5") { ok(_) -> false, err(m) -> m eq "STD-E-CRY-01" }
+  let b: Bool = match primitive_select("sha512") { ok(_) -> false, err(m) -> m eq "STD-E-CRY-01" }
+  let c: Bool = match primitive_select("") { ok(_) -> false, err(m) -> m eq "STD-E-CRY-01" }
+  let d: Bool = match primitive_select("sha256-hmac-sha256") { ok(_) -> false, err(m) -> m eq "STD-E-CRY-01" }
+  ret if a and b and c and d then 901 else 1
+end

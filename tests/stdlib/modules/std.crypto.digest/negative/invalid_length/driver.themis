@@ -1,0 +1,12 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let z63: Text = "000000000000000000000000000000000000000000000000000000000000000"
+  let z65: Text = "00000000000000000000000000000000000000000000000000000000000000000"
+  let a: Bool = match verify_tag(z63, "abc", "Jefe") { ok(_) -> false, err(m) -> m eq "STD-E-CRY-03" }
+  let b: Bool = match verify_tag(z65, "abc", "Jefe") { ok(_) -> false, err(m) -> m eq "STD-E-CRY-03" }
+  let c: Bool = match verify_tag("", "abc", "Jefe") { ok(_) -> false, err(m) -> m eq "STD-E-CRY-03" }
+  let r: Result <digest32, Text> = sha256_digest("abc")
+  let d: digest32 = match r { ok(v) -> v, err(_) -> { h0: 0, h1: 0, h2: 0, h3: 0, h4: 0, h5: 0, h6: 0, h7: 0 } }
+  let e: Bool = match digest_hex_char(d, 64) { ok(_) -> false, err(m) -> m eq "STD-E-CRY-03" }
+  let f: Bool = match digest_hex_char(d, 0 sub 1) { ok(_) -> false, err(m) -> m eq "STD-E-CRY-03" }
+  ret if a and b and c and e and f then 903 else 1
+end

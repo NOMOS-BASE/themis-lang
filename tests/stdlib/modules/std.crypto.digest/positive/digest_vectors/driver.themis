@@ -1,0 +1,26 @@
+fn chk_hex (d: digest32, exp: Text, i: Int) -> Bool effects none do
+  ret if i ge 64 then true else match digest_hex_char(d, i) { ok(c) -> match text_byte_at(exp, i) { some(b) -> if c eq b then chk_hex(d, exp, i add 1) else false, none -> false }, err(_) -> false }
+end
+fn chk_sha (data: Text, exp: Text) -> Bool effects none do
+  ret match sha256_digest(data) { ok(d) -> chk_hex(d, exp, 0), err(_) -> false }
+end
+fn chk_hmac (key: Text, data: Text, exp: Text) -> Bool effects none do
+  ret match hmac_sha256_digest(key, data) { ok(d) -> chk_hex(d, exp, 0), err(_) -> false }
+end
+export version 1 fn fixture_check () -> Int effects none do
+  let p1: Bool = match primitive_select("sha256") { ok(s) -> s eq "sha256", err(_) -> false }
+  let p2: Bool = match primitive_select("hmac-sha256") { ok(s) -> s eq "hmac-sha256", err(_) -> false }
+  let sha_empty: Bool = chk_sha("", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+  let sha_abc: Bool = chk_sha("abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+  let sha_56: Bool = chk_sha("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq", "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")
+  let sha_130: Bool = chk_sha("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "1e3c4f4750c8c29bbfa9ced317788176b156d342e57f7777f62fd7221a44312f")
+  let sha_200: Bool = chk_sha("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "c2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae5")
+  let hmac_tc2: Bool = chk_hmac("Jefe", "what do ya want for nothing?", "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843")
+  let hmac_empty_key: Bool = chk_hmac("", "abc", "fd7adb152c05ef80dccf50a1fa4c05d5a3ec6da95575fc312ae7c5d091836351")
+  let hmac_key64: Bool = chk_hmac("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "abc", "6608ac82dca1cb1fddbb5d81e3d9877642b744f565cd9697ac27daa250c80d28")
+  let hmac_key63: Bool = chk_hmac("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "abc", "0a261b1a2941dfb294b904f925c4fafa1746eaa1f1d2318964ab2650b8908777")
+  let vt_tc2: Bool = match verify_tag("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", "what do ya want for nothing?", "Jefe") { ok(_) -> true, err(_) -> false }
+  let vt_empty_key: Bool = match verify_tag("fd7adb152c05ef80dccf50a1fa4c05d5a3ec6da95575fc312ae7c5d091836351", "abc", "") { ok(_) -> true, err(_) -> false }
+  let vt_key64: Bool = match verify_tag("6608ac82dca1cb1fddbb5d81e3d9877642b744f565cd9697ac27daa250c80d28", "abc", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") { ok(_) -> true, err(_) -> false }
+  ret if p1 and p2 and sha_empty and sha_abc and sha_56 and sha_130 and sha_200 and hmac_tc2 and hmac_empty_key and hmac_key64 and hmac_key63 and vt_tc2 and vt_empty_key and vt_key64 then 0 else 1
+end

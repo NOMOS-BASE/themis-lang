@@ -208,20 +208,20 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 131,
-  "fixtures_total": 131,
-  "fixtures_run": 131,
-  "fixtures_passed": 131,
+  "fixtures_found": 141,
+  "fixtures_total": 141,
+  "fixtures_run": 141,
+  "fixtures_passed": 141,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 131,
+  "expected_files": 141,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s"
   },
   "fixture_results": [
     {
@@ -1664,6 +1664,116 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.crypto.digest/positive/digest_vectors",
+      "conformance_id": "STD-CRY-01",
+      "module_id": "std.crypto.digest",
+      "kind": "positive",
+      "case": "digest_vectors",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.crypto.digest/negative/invalid_key",
+      "conformance_id": "STD-CRY-02",
+      "module_id": "std.crypto.digest",
+      "kind": "negative",
+      "case": "invalid_key",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.crypto.digest/negative/invalid_length",
+      "conformance_id": "STD-CRY-02",
+      "module_id": "std.crypto.digest",
+      "kind": "negative",
+      "case": "invalid_length",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.crypto.digest/negative/tag_mismatch",
+      "conformance_id": "STD-CRY-02",
+      "module_id": "std.crypto.digest",
+      "kind": "negative",
+      "case": "tag_mismatch",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.crypto.digest/negative/unsupported_selector",
+      "conformance_id": "STD-CRY-02",
+      "module_id": "std.crypto.digest",
+      "kind": "negative",
+      "case": "unsupported_selector",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.crypto.digest/reloadable/load_01",
+      "conformance_id": "STD-CRY-03",
+      "module_id": "std.crypto.digest",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.crypto.digest/reloadable/load_02",
+      "conformance_id": "STD-CRY-03",
+      "module_id": "std.crypto.digest",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.crypto.digest/reloadable/load_03",
+      "conformance_id": "STD-CRY-03",
+      "module_id": "std.crypto.digest",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.crypto.digest/reloadable/load_04",
+      "conformance_id": "STD-CRY-03",
+      "module_id": "std.crypto.digest",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.crypto.digest/reloadable/load_05",
+      "conformance_id": "STD-CRY-03",
+      "module_id": "std.crypto.digest",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -1864,12 +1974,18 @@
       ]
     },
     "std.crypto.digest": {
-      "positive": 0,
-      "negative": 0,
+      "positive": 1,
+      "negative": 4,
       "capability": 0,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.crypto.random": {
       "positive": 0,
@@ -1969,7 +2085,6 @@
     }
   },
   "missing_modules": [
-    "std.crypto.digest",
     "std.crypto.random",
     "std.net.socket",
     "std.net.tls",
@@ -1984,9 +2099,6 @@
     "std.agent.policy"
   ],
   "missing_conformance_ids": [
-    "STD-CRY-01",
-    "STD-CRY-02",
-    "STD-CRY-03",
     "STD-NET-01",
     "STD-NET-02",
     "STD-NET-03",
@@ -2018,6 +2130,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "1beb09102d5f09ce3ceef6583050c553f95d3f0d",
+  "commit": "6a1d12bb72b4a55f95ac1c6ad8537b25b28a4236",
   "date": "2026-12-31"
 }

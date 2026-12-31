@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.crypto.digest/negative/invalid_length",
+  "module_id": "std.crypto.digest",
+  "kind": "negative",
+  "conformance_id": "STD-CRY-02",
+  "phase": "build",
+  "description": "An authentication tag that is not exactly 32 bytes (63 hex characters, 65 hex characters, empty) returns STD-E-CRY-03 from verify_tag, and a hex-character index outside 0 to 63 returns STD-E-CRY-03 from digest_hex_char.",
+  "source": {
+    "module_source": "std/crypto/digest.themis",
+    "driver": "tests/stdlib/modules/std.crypto.digest/negative/invalid_length/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ecrypto_x2edigest__fixture_x5fcheck",
+        "exercises": [
+          "verify_tag",
+          "digest_hex_char"
+        ],
+        "arguments": [],
+        "expected_result": 903,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-CRY-03"
+  }
+}

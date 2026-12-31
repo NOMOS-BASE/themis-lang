@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.crypto.digest/reloadable/load_01",
+  "module_id": "std.crypto.digest",
+  "kind": "reloadable",
+  "conformance_id": "STD-CRY-03",
+  "phase": "run",
+  "case": "load_01",
+  "description": "LOAD-01: metadata exports of std.crypto.digest match the descriptor order and the runtime module_meta round trip succeeds.",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.crypto.digest",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "primitive_select",
+          "native_symbol": "themis_std_x2ecrypto_x2edigest__primitive_x5fselect",
+          "visibility": "global"
+        },
+        {
+          "export_name": "sha256_digest",
+          "native_symbol": "themis_std_x2ecrypto_x2edigest__sha256_x5fdigest",
+          "visibility": "global"
+        },
+        {
+          "export_name": "hmac_sha256_digest",
+          "native_symbol": "themis_std_x2ecrypto_x2edigest__hmac_x5fsha256_x5fdigest",
+          "visibility": "global"
+        },
+        {
+          "export_name": "digest_hex_char",
+          "native_symbol": "themis_std_x2ecrypto_x2edigest__digest_x5fhex_x5fchar",
+          "visibility": "global"
+        },
+        {
+          "export_name": "sha256_hex",
+          "native_symbol": "themis_std_x2ecrypto_x2edigest__sha256_x5fhex",
+          "visibility": "global"
+        },
+        {
+          "export_name": "hmac_sha256_hex",
+          "native_symbol": "themis_std_x2ecrypto_x2edigest__hmac_x5fsha256_x5fhex",
+          "visibility": "global"
+        },
+        {
+          "export_name": "verify_tag",
+          "native_symbol": "themis_std_x2ecrypto_x2edigest__verify_x5ftag",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

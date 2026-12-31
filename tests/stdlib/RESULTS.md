@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `1beb09102d5f09ce3ceef6583050c553f95d3f0d`.
+- Repository HEAD at the recorded run: `6a1d12bb72b4a55f95ac1c6ad8537b25b28a4236`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 36 host runtime symbols (parsed at run time).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
@@ -20,10 +20,10 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.5
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 131, passed 131, failed 0, not implemented 0
-- Modules: 27, missing coverage: 13
+- Fixtures: total 141, passed 141, failed 0, not implemented 0
+- Modules: 27, missing coverage: 12
 - Error codes parsed: 80
-- Conformance IDs: 53, missing fixture rows: 24
+- Conformance IDs: 53, missing fixture rows: 21
 - ABI host runtime symbols: 36
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
@@ -45,7 +45,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.fs.dir` | 1 | 5 | 2 | 0 | 5 |
 | `std.os.process` | 1 | 4 | 3 | 0 | 5 |
 | `std.os.system` | 1 | 2 | 0 | 0 | 5 |
-| `std.crypto.digest` | 0 | 0 | 0 | 0 | 0 |
+| `std.crypto.digest` | 1 | 4 | 0 | 0 | 5 |
 | `std.crypto.random` | 0 | 0 | 0 | 0 | 0 |
 | `std.net.socket` | 0 | 0 | 0 | 0 | 0 |
 | `std.net.tls` | 0 | 0 | 0 | 0 | 0 |
@@ -194,12 +194,21 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.os.system/reloadable/load_03` | pass | load | 0 | ok |
 | `std.os.system/reloadable/load_04` | pass | load | 0 | ok |
 | `std.os.system/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.crypto.digest/positive/digest_vectors` | pass | call | 0 | ok |
+| `std.crypto.digest/negative/invalid_key` | pass | call | 0 | ok |
+| `std.crypto.digest/negative/invalid_length` | pass | call | 0 | ok |
+| `std.crypto.digest/negative/tag_mismatch` | pass | call | 0 | ok |
+| `std.crypto.digest/negative/unsupported_selector` | pass | call | 0 | ok |
+| `std.crypto.digest/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.crypto.digest/reloadable/load_02` | pass | load | 0 | ok |
+| `std.crypto.digest/reloadable/load_03` | pass | load | 0 | ok |
+| `std.crypto.digest/reloadable/load_04` | pass | load | 0 | ok |
+| `std.crypto.digest/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
-- `std.crypto.digest`
 - `std.crypto.random`
 - `std.net.socket`
 - `std.net.tls`
@@ -215,9 +224,6 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 ### Conformance IDs without a fixture row
 
-- `STD-CRY-01`
-- `STD-CRY-02`
-- `STD-CRY-03`
 - `STD-NET-01`
 - `STD-NET-02`
 - `STD-NET-03`

@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.crypto.digest/positive/digest_vectors",
+  "module_id": "std.crypto.digest",
+  "kind": "positive",
+  "conformance_id": "STD-CRY-01",
+  "phase": "build",
+  "description": "SHA-256 digests (empty, abc, 56-byte two-block, 130-byte and 200-byte multi-block inputs) and HMAC-SHA-256 tags (RFC 4231 TC2, empty key, 64-byte and 63-byte keys) checked against the published FIPS 180-4 and RFC 4231 vectors, all 64 lowercase hex characters of the digest and tag, the closed primitive selectors sha256 and hmac-sha256, and matching tag verification.",
+  "source": {
+    "module_source": "std/crypto/digest.themis",
+    "driver": "tests/stdlib/modules/std.crypto.digest/positive/digest_vectors/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ecrypto_x2edigest__fixture_x5fcheck",
+        "exercises": [
+          "primitive_select",
+          "sha256_digest",
+          "hmac_sha256_digest",
+          "digest_hex_char",
+          "verify_tag"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

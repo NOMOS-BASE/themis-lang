@@ -1,0 +1,9 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let k65: Text = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  let k80: Text = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  let z: Text = "0000000000000000000000000000000000000000000000000000000000000000"
+  let a: Bool = match hmac_sha256_digest(k65, "abc") { ok(_) -> false, err(m) -> m eq "STD-E-CRY-02" }
+  let b: Bool = match hmac_sha256_digest(k80, "abc") { ok(_) -> false, err(m) -> m eq "STD-E-CRY-02" }
+  let c: Bool = match verify_tag(z, "abc", k65) { ok(_) -> false, err(m) -> m eq "STD-E-CRY-02" }
+  ret if a and b and c then 902 else 1
+end
