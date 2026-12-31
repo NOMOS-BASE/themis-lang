@@ -1,0 +1,672 @@
+{
+  "schema": "themis.v1_acceptance_audit.v1",
+  "title": "V1 acceptance evidence audit - GATE-09, GATE-10, GATE-11, GATE-12",
+  "status": "QA audit record, non-normative; changes no specification, decision, gate status or source file",
+  "measured_revision": "e32f8dafa941b92023a599050e92e2c55a3ce695",
+  "measured_date": "2027-01-01",
+  "author": "qa",
+  "markdown_twin": "docs/design/v1-acceptance-audit.md",
+  "workspace_note": "shared directory workspace; pre-existing uncommitted sibling-card files std/host-bindings.json, std/proto/websocket.themis and tests/stdlib/modules/std.proto.websocket/ were left untouched and are not counted",
+  "commands": [
+    {
+      "cmd": "cd compiler && cargo fmt --check",
+      "result": "exit 0"
+    },
+    {
+      "cmd": "cd compiler && cargo test --quiet",
+      "result": "1679 passed, 0 failed, 0 ignored, 119 test binaries, exit 0"
+    },
+    {
+      "cmd": "cd compiler && cargo run -q -p themis-tir-check -- ../spec/tir/fixtures",
+      "result": "49 fixtures verified, 32 negative fixtures rejected, 0 failures"
+    },
+    {
+      "cmd": "python3 scripts/tir_ref.py verify-dir spec/tir/fixtures",
+      "result": "49 verified, 32 rejected, 0 failures"
+    },
+    {
+      "cmd": "python3 scripts/tir_ref.py --self-test",
+      "result": "145 passed, 0 failed"
+    },
+    {
+      "cmd": "python3 tests/grammar/run_conformance.py",
+      "result": "ALL 5 SUITES PASS: POS 140/140, NEG 141/141 (26/41 templates), AMB 2/2, RT 140/140, CAN 140/140"
+    },
+    {
+      "cmd": "python3 tests/type/run_type_suite.py",
+      "result": "ALL 100 FIXTURES PASS (39 positive, 32 negative, 11 coherence, 9 budget, 9 mono)"
+    },
+    {
+      "cmd": "python3 tests/tir/run_tir_suite.py",
+      "result": "ALL 46 FIXTURES PASS (28 roundtrip, 2 unsupported, 16 negative)"
+    },
+    {
+      "cmd": "python3 tests/diagnostics/run_diagnostics_suite.py",
+      "result": "ALL 131 CASES PASS"
+    },
+    {
+      "cmd": "python3 tests/ownership/run_ownership_suite.py",
+      "result": "ALL 60 CASES PASS (10 positive, 16 prohibition, 13 rule_boundary, 21 concurrency)"
+    },
+    {
+      "cmd": "python3 tests/effects/run_effects_suite.py",
+      "result": "ALL 26 CASES PASS (9 positive, 16 negative, 1 gap_witness)"
+    },
+    {
+      "cmd": "python3 tests/errors/run_errors_suite.py",
+      "result": "ALL 37 CASES PASS (13 positive, 24 negative)"
+    },
+    {
+      "cmd": "python3 tests/preservation/run_preservation_suite.py",
+      "result": "ALL 21 PRESERVATION CASES PASS"
+    },
+    {
+      "cmd": "python3 tests/packages/run_packages_suite.py",
+      "result": "ALL 41 PACKAGE CASES PASS"
+    },
+    {
+      "cmd": "python3 tests/native/run_native_suite.py --report tests/native/RESULTS.json",
+      "result": "ALL 98 CASES PASS (21 e2e, 26 abi, 10 debug, 3 provenance, 3 negative, 35 wp12)"
+    },
+    {
+      "cmd": "python3 tests/agent/run_agent_suite.py",
+      "result": "ALL 52 CASES PASS (43 AG, 9 AUTH)"
+    },
+    {
+      "cmd": "python3 tests/bench/run_bench_suite.py",
+      "result": "ALL 23 CASES PASS; 8 of 8 rows on both arms; ac12_outcome pass"
+    },
+    {
+      "cmd": "python3 tests/lsp/run_lsp_suite.py",
+      "result": "ALL 24 CASES PASS"
+    },
+    {
+      "cmd": "python3 tests/assurance/run_assurance_suite.py",
+      "result": "ALL 28 CASES PASS"
+    },
+    {
+      "cmd": "python3 tests/translator/run_translator_suite.py",
+      "result": "ALL 49 CASES PASS (T01 to T38, REV-04 to REV-14)"
+    },
+    {
+      "cmd": "python3 tests/policy/run_policy_suite.py",
+      "result": "ALL 33 CASES PASS"
+    },
+    {
+      "cmd": "python3 tests/runtime-evolution/run_runtime_evolution_suite.py",
+      "result": "ALL 54 CASES PASS (399 checks)"
+    },
+    {
+      "cmd": "python3 tests/stdlib/run_stdlib_suite.py",
+      "result": "exit 1: 235 fixtures passed, 0 failed, 6/27 modules missing coverage, 11/53 conformance IDs missing fixture rows; GATE-13 in progress, not counted"
+    },
+    {
+      "cmd": "python3 spec/agent/check-agent-api.py",
+      "result": "50/50 checks passed"
+    },
+    {
+      "cmd": "python3 spec/benchmark/check-benchmark.py",
+      "result": "123/123 checks passed"
+    },
+    {
+      "cmd": "python3 spec/evidence/check-evidence.py",
+      "result": "all checks passed; seed package hash 5afed8dbc5a91d821c11aafc44a222450bbdfc2f40651ac24994b835d014b07c recomputes and is stable"
+    },
+    {
+      "cmd": "python3 spec/policy/check-policy.py",
+      "result": "30/30 probes passed"
+    },
+    {
+      "cmd": "python3 scripts/check-docs.py",
+      "result": "12/12 rules passed, 0 failed, 0 warnings; --self-test 38/38"
+    },
+    {
+      "cmd": "python3 scripts/check-dco.py --base 6631d406d85d20bd5cc29c9f57ad8aaa8c09caad --head HEAD",
+      "result": "122/133 signed off, 11 failed = 7 recorded gate exceptions plus 2c9f5f2, 298d929, 2fec005, 4caccbf; since 2e9b86f 2/2 signed"
+    },
+    {
+      "cmd": "cd compiler && cargo tree -p themis-verify",
+      "result": "themis-diag and themis-tir only; no typeck, parser, lexer, tir-lower"
+    }
+  ],
+  "gate_summary": {
+    "GATE-09": {
+      "spec": "THEMIS-LANG-LDS-001 \u00a720",
+      "criteria": 14,
+      "pass": 14,
+      "partial": 0,
+      "fail": 0,
+      "verdict": "criteria 14/14 pass; gate cannot be recorded Passed while GATE-02 is Not passed (cumulative rule)"
+    },
+    "GATE-10": {
+      "spec": "THEMIS-ARCH-LANG-001 \u00a720",
+      "criteria": 10,
+      "pass": 9,
+      "partial": 1,
+      "fail": 0,
+      "verdict": "Not ready to record Passed: one criterion partial"
+    },
+    "GATE-11": {
+      "spec": "THEMIS-ASSURANCE-SPEC-001 \u00a720",
+      "criteria": 12,
+      "pass": 9,
+      "partial": 2,
+      "fail": 1,
+      "verdict": "Not ready to record Passed: item 11 fails; items 2 and 4 partial"
+    },
+    "GATE-12": {
+      "spec": "THEMIS-TRANSLATION-SPEC-001 \u00a714",
+      "criteria": 12,
+      "pass": 11,
+      "partial": 1,
+      "fail": 0,
+      "verdict": "Not ready to record Passed: item 8 partial"
+    }
+  },
+  "gates": {
+    "GATE-09": {
+      "spec": "THEMIS-LANG-LDS-001 \u00a720",
+      "criteria": [
+        {
+          "id": "AC-01",
+          "statement": "Grammar is deterministic and has conformance tests",
+          "evidence": "spec/grammar/themis-grammar-v1.md; tests/grammar/RESULTS.md; tests/grammar/fuzz/REPORT.md",
+          "measurement": "5 suites PASS: 140/140 positive, 141/141 negative (26/41 templates), 2/2 ambiguity probes, 140/140 round trip, 140/140 canonical; parser fuzz seeds 1337/4242/0, 997370 inputs, crashes 0, hangs 0 (30 December 2026 record)",
+          "verdict": "PASS",
+          "gap": "parser fuzz report is a 30 December 2026 record, not re-run in this audit; 15 of 41 syntax templates exercised only by in-crate parser tests"
+        },
+        {
+          "id": "AC-02",
+          "statement": "Type checking is static and deterministic",
+          "evidence": "tests/type/RESULTS.md; tests/type/FEATURE-MAP.md",
+          "measurement": "ALL 100 FIXTURES PASS, each fixture run twice with identical stdout and exit code; positive 39, negative 32, coherence 11, budget 9, mono 9",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "AC-03",
+          "statement": "Ownership and borrowing reject invalid programs in the V1 supported subset",
+          "evidence": "tests/ownership/RESULTS.md; tests/ownership/FEATURE-MAP.md; DR-LDS-O14",
+          "measurement": "60/60 cases: 16 prohibition fixtures map 9 of 9 \u00a76.2 prohibitions; 13 rule_boundary mutation-analogue cases cover 12 rules plus baseline; 21 concurrency cases; supported subset closed",
+          "verdict": "PASS",
+          "gap": "rule_boundary is mutation-analogue, not code mutation; 3 of 9 prohibitions rejected by the closed subset grammar/type layer (GATE-04 limitation)"
+        },
+        {
+          "id": "AC-04",
+          "statement": "Effects and capabilities are represented and checked",
+          "evidence": "tests/effects/RESULTS.md; tests/effects/FEATURE-MAP.md",
+          "measurement": "26/26 cases: 16 negatives; n16 static capability failure not downgraded (no rc./runtime_check output); coverage triple present/absent/incomplete in TIR",
+          "verdict": "PASS",
+          "gap": "indirect call through a function value rejected at lowering (gap_witness e09), TIR has no instruction for it"
+        },
+        {
+          "id": "AC-05",
+          "statement": "Generic monomorphization is deterministic",
+          "evidence": "tests/type/RESULTS.md (mono 9, budget 9); DR-LDS-O11; DR-LDS-O12",
+          "measurement": "9 mono and 9 budget fixtures pass, each run twice with identical stdout and exit code; caps recorded in TIR metadata",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "AC-06",
+          "statement": "Result and Option handling is explicit",
+          "evidence": "tests/errors/RESULTS.md",
+          "measurement": "37/37 cases; exhaustive match pass, non-exhaustive rejected; propagate and conversion rules; failure_path records per arm (er14 count 2)",
+          "verdict": "PASS",
+          "gap": "error-path coverage partial: EPC-04/05/06 path ids outside TIR (GATE-04 limitation)"
+        },
+        {
+          "id": "AC-07",
+          "statement": "TIR preserves all supported semantics",
+          "evidence": "tests/tir/RESULTS.md; tests/native/RESULTS.md; tests/preservation/RESULTS.md",
+          "measurement": "46/46 TIR fixtures (28 roundtrip, 2 unsupported, 16 negative); native e2e 21/21 three-way agreement incl. 4 trap cases; tir-opt corpus 49 inspected / 5 executable / defect_count 0, fuzz 2000 seed 1 defect_count 0",
+          "verdict": "PASS",
+          "gap": "preservation is empirical differential execution over exercised inputs and DB-0.1 subset only"
+        },
+        {
+          "id": "AC-08",
+          "statement": "Diagnostics are structured and stable",
+          "evidence": "tests/diagnostics/RESULTS.md; spec/diagnostics registry schema 1.2, registry 0.0.5, 121 codes",
+          "measurement": "131/131 cases: 103 golden snapshots plus 18 library-only codes = 121 registry codes; 5 validation negatives; 10 LSP and 10 SARIF round trips; 2 runtime-check record cases; LSP suite 24/24",
+          "verdict": "PASS",
+          "gap": "18 library-only codes have no CLI golden snapshot"
+        },
+        {
+          "id": "AC-09",
+          "statement": "Native ARM64 execution works on macOS",
+          "evidence": "tests/native/RESULTS.md; tests/native/RESULTS.json; tests/native/ABI_SUITE.json",
+          "measurement": "98/98 cases on macOS 27.3.1 Apple Silicon arm64, Apple clang 21.0.0; 21/21 e2e native equals VM equals reference; ABI 26/26; suite_hash recomputed",
+          "verdict": "PASS",
+          "gap": "macOS arm64 only; linked executable differs between builds (Mach-O UUID, reproducible_binary=false)"
+        },
+        {
+          "id": "AC-10",
+          "statement": "Verifier integration rejects invalid TIR independently",
+          "evidence": "docs/design/verifier-release-record.md; docs/design/verifier-fuzz-report.md; compiler/crates/verify/tests/",
+          "measurement": "tir-check 49 verified / 32 rejected / 0 failures; tir_ref 49/32/0; fuzz 1000 cases seed 1, corpus 81, 2131 mutations, 149 random, crashes 0, hangs 0, duration 22 ms; cargo tree -p themis-verify shows themis-diag and themis-tir only",
+          "verdict": "PASS",
+          "gap": "bounded fuzz is a seeded test record, not a proof; verifier declares a closed rule table and reports unknown outside it"
+        },
+        {
+          "id": "AC-11",
+          "statement": "Canonical TIR serialization and TIR hash are deterministic",
+          "evidence": "tests/tir/RESULTS.md; spec/tir/themis-tir-schema.md; DR-ARCH-D01",
+          "measurement": "140/140 canonical determinism in grammar canonical suite; 46/46 TIR fixtures round trip; canonical form and schema versions 0.0.8 carried in the hash record; two runs identical",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "AC-12",
+          "statement": "Agent benchmarks demonstrate measurable generation and repair performance",
+          "evidence": "tests/bench/RESULTS.md; tests/bench/RESULTS.json; DR-LDS-O15 revision 1",
+          "measurement": "23/23 cases; seed 1 syntax_reference_arm 8/8 rows, cold_start_arm 8/8 rows, ac12_outcome pass; report_content_hash 1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9; O-15 DECIDED",
+          "verdict": "PASS",
+          "gap": "both arms are deterministic template proxies with no model call; candidate arm calibrated via COLD_START_DEFECT_MODULUS 16 (from 3); calibrated template-proxy result, not an LLM or agent measurement (GATE-06 limitation)"
+        },
+        {
+          "id": "AC-13",
+          "statement": "Translator output is generated from semantic facts and evidence without parsing source as semantic authority",
+          "evidence": "tests/translator/RESULTS.md; spec/translation/themis-report.md",
+          "measurement": "T33 report from TIR and evidence with no ANS source present (10 checks); T26 to T28 injection stays data; T29/T35/T37/T38 write refusals; T11 provenance; REV-10 package hash equals assurance package hash",
+          "verdict": "PASS",
+          "gap": "deterministic template renderer (D-24); no language model in the authoritative path"
+        },
+        {
+          "id": "AC-14",
+          "statement": "V1 supported subset is defined and covered by conformance suites",
+          "evidence": "DR-LDS-O14; tests/type/FEATURE-MAP.md SUB-* rows; tests/*/FEATURE-MAP.md",
+          "measurement": "closed subset list published; every subset feature maps to a tests/ fixture (SUB-KW-01, SUB-EXCL-01, SUB-OWN-01, SUB-REG-01, SUB-LIN-01, SUB-SCOPE-01, SUB-ATOM-01, SUB-ALIAS-01, SUB-EFF-01, SUB-CAP-01, SUB-INF-01, SUB-GEN-01, SUB-CONST-01, SUB-MOD-01)",
+          "verdict": "PASS",
+          "gap": "standard library outside the V1 language subset (GATE-13 in progress, stdlib suite exit 1)"
+        }
+      ]
+    },
+    "GATE-10": {
+      "spec": "THEMIS-ARCH-LANG-001 \u00a720",
+      "criteria": [
+        {
+          "id": "1",
+          "statement": "Components have explicit authority boundaries; \u00a75.10 matrix checked; every MUST NOT boundary has a negative test",
+          "evidence": "spec/agent/themis-agent-api.md \u00a76; tests/agent/RESULTS.md AUTH-01 to AUTH-09; tests/translator/RESULTS.md T29/T35/T37/T38; tests/policy/RESULTS.md P24; cargo tree -p themis-verify",
+          "measurement": "AUTH-01 to AUTH-09 reject N-01 to N-07 unauthorized writes (9/9); translator refuses writes to source, TIR, evidence and policy (T29 32 checks, T35 14, T37 14, T38 9); P24 blocks a translator report presented as assurance evidence; verifier depends on themis-diag and themis-tir only",
+          "verdict": "PARTIAL",
+          "gap": "no tracked check artifact compares the \u00a75.10 matrix against every component responsibility; non-agent, non-translator MUST NOT boundaries are structural (no write interface) and have no explicit negative test per matrix row"
+        },
+        {
+          "id": "2",
+          "statement": "TIR is the semantic authority; verifier, optimizer and translator consume the same TIR hash; no second semantic source accepted",
+          "evidence": "tests/translator/RESULTS.md T11, T33; tests/preservation/RESULTS.md contract binding; tests/agent/RESULTS.md AG33, AG34, AG36; docs/design/preservation-report-tir-opt-contract.json",
+          "measurement": "T11 provenance tir_hash equals assurance package tir_hash (25 checks); T33 runs from TIR with no ANS source; AG33 returns canonical TIR digest, AG34/AG36 reject non-canonical TIR, invalid TIR and TIR text at stage 4; preservation contract binds run digests over the same TIR",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "3",
+          "statement": "Compiler and verifier are separated; compiler-emitted invalid TIR rejected; verifier depends on no compiler internals",
+          "evidence": "cargo tree -p themis-verify; 32 negative TIR fixtures; docs/design/verifier-release-record.md; compiler/crates/verify/tests/",
+          "measurement": "themis-verify depends on themis-diag and themis-tir only; tir-check and tir_ref reject all 32 negative fixtures; verifier 79 tests pass inside the 1679-test workspace run",
+          "verdict": "PASS",
+          "gap": "verifier shares themis-tir canonical JSON/hash code and themis-diag registry (declared in release record)"
+        },
+        {
+          "id": "4",
+          "statement": "Translator cannot change evidence or policy",
+          "evidence": "tests/translator/RESULTS.md T29, T35, T37, T38",
+          "measurement": "T29 refuses writes to evidence, policy, ANS source and decision outputs (32 checks); T35/T37/T38 refuse writes into policy/evidence directories with no file or directory created (14/14/9 checks); report carries no promotion authorization field",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "5",
+          "statement": "Promotion is independent and fail-closed; decision truth table and one negative test per missing, invalid, stale or unsigned input",
+          "evidence": "tests/policy/RESULTS.md P01 to P33; spec/policy/check-policy.py",
+          "measurement": "33/33 cases (211 checks) over truth table T01 to T24 and 22 default rules across development, staging, production; blocking cases P06 to P31; check-policy 30/30 probes; themis-policy crate separate from compiler and translator",
+          "verdict": "PASS",
+          "gap": "signatures structural only in V1; staging and production mutation thresholds e14-campaign-pending-uncalibrated"
+        },
+        {
+          "id": "6",
+          "statement": "Static-first verification is enforced; required static check replaced by runtime check is flagged or rejected",
+          "evidence": "tests/effects/RESULTS.md n16; tests/errors/RESULTS.md; tests/policy/RESULTS.md P09; tests/diagnostics/RESULTS.md runtime-check cases",
+          "measurement": "n16 rejects failed static capability check with CAP-ABSENT and no runtime downgrade; negative type/ownership/effect fixtures fail at compile time; P09 blocks a required runtime check absent from the final artifact; TIR mandatory runtime-check records asserted in errors and effects goldens",
+          "verdict": "PASS",
+          "gap": "no single case models a policy input where a static check is swapped for a runtime check; evidence is the compiler-level rejection (n16) plus P09"
+        },
+        {
+          "id": "7",
+          "statement": "Native and VM execution preserve the same semantics",
+          "evidence": "tests/native/RESULTS.md",
+          "measurement": "21/21 e2e cases agree three ways (native, reference evaluator, VM) incl. 4 trap cases (VM-07, VM-08); wp12 reference-vs-VM 21/21 equal",
+          "verdict": "PASS",
+          "gap": "corpus is the DB-0.1 subset only"
+        },
+        {
+          "id": "8",
+          "statement": "Runtime replacement respects code lifetime and state migration",
+          "evidence": "tests/runtime-evolution/RESULTS.md; tests/runtime-evolution/RESULTS.json; docs/plan/build-plan.md GATE-08 record",
+          "measurement": "54/54 cases (399 checks) covering LOAD-01 to LOAD-05, MIG-01, SUP-01: live frame, callback, thread, function reference, rollback, supervisor fault injection, tampered archive fail-closed",
+          "verdict": "PASS",
+          "gap": "L4 bytecode tier loader only, no JIT; rollback does not undo external side effects; LOAD-05 field-level layout change detected only via abi profile, export or signature"
+        },
+        {
+          "id": "9",
+          "statement": "Agent APIs support semantic navigation and typed transformations; schema tests and TIR, typed patch and TIR query round trip",
+          "evidence": "tests/agent/RESULTS.md; spec/agent/check-agent-api.py; spec/agent/themis-agent-api.md",
+          "measurement": "52/52 cases (43 AG, 9 AUTH); check-agent-api 50/50; AG12 to AG17 typed patch round trip; AG33 to AG36 TIR validate and canonicalize; AG04 to AG11 queries; AG18 to AG20 semantic vs textual diff",
+          "verdict": "PASS",
+          "gap": "translator_report and runtime_state_trace bridges return supported: false (AG38); run_compiler supports tir and tir-opt only"
+        },
+        {
+          "id": "10",
+          "statement": "Provenance is preserved end-to-end; trace test and broken-link negative test",
+          "evidence": "tests/native/RESULTS.md CMP-PROV-01, CMP-MAP-01; tests/packages/RESULTS.md; tests/translator/RESULTS.md T11, T21",
+          "measurement": "CMP-PROV-01 pinned toolchain and digest record binds (tir_hash, span_table, source_map, output); negative floating/minor/missing pin rejected; CMP-MAP-01 mutated span row and dropped provenance hash detected; packages provenance 4/4; T11 provenance block 25 checks; T21 item revision differing from report revision invalid",
+          "verdict": "PASS",
+          "gap": "native debug DWARF present in object file, stripped from linked executable by Apple ld (GATE-05 limitation)"
+        }
+      ]
+    },
+    "GATE-11": {
+      "spec": "THEMIS-ASSURANCE-SPEC-001 \u00a720",
+      "criteria": [
+        {
+          "id": "1",
+          "statement": "Independent TIR validation; bounded-decoding fuzz; compiler-emitted malformed TIR rejected without trusting the compiler",
+          "evidence": "docs/design/verifier-fuzz-report.md; 32 negative TIR fixtures; tests/tir/RESULTS.md; compiler/crates/verify/tests/",
+          "measurement": "1000 fuzz cases seed 1, corpus 81, 2131 mutations, 0 crashes, 0 hangs, duration 22 ms; 32/32 negative fixtures rejected with TIR-18/20/21/22; verifier 79 tests pass",
+          "verdict": "PASS",
+          "gap": "fuzz is a seeded test record, not a proof"
+        },
+        {
+          "id": "2",
+          "statement": "Static-first enforcement; swap of a mandatory static check for a runtime check rejected; mutation test of verifier rules",
+          "evidence": "tests/effects/RESULTS.md n16; tests/policy/RESULTS.md P09; tests/assurance/RESULTS.md A26/A27; spec/evidence/example-evidence-package.json evd_mut_0005",
+          "measurement": "n16 rejects the static capability failure with no runtime downgrade; P09 blocks a missing runtime check; mutation evidence schema rules validated (A26/A27, D-15); synthetic seed mutation record validates",
+          "verdict": "PARTIAL",
+          "gap": "no mutation test of verifier rules exists: no mutation harness, no killed-mutant run over themis-verify rules; seed evd_mut_0005 is a fixture (rev-demo-evidence-0001, s3://assurance-artifacts/..., command themis mutate which is not a binary in the repository)"
+        },
+        {
+          "id": "3",
+          "statement": "Rejection of invalid ownership, lifetime, effect and capability cases; one fixture per case class, recorded verdicts",
+          "evidence": "tests/ownership/RESULTS.md; tests/effects/RESULTS.md; tests/errors/RESULTS.md",
+          "measurement": "ownership 60/60 (16 prohibition fixtures mapping 9 of 9 \u00a76.2 prohibitions, 13 rule_boundary, 21 concurrency); effects 26/26 (16 negatives); errors 37/37 (24 negatives); every fixture has a recorded verdict",
+          "verdict": "PASS",
+          "gap": "same declared limitations as GATE-04 (mutation-analogue rule_boundary; 3 prohibitions by closed subset)"
+        },
+        {
+          "id": "4",
+          "statement": "Explicit runtime-check records; schema validation; negative test where the optimizer removes a required check fails the suite",
+          "evidence": "tests/diagnostics/RESULTS.md runtime-check cases; tests/errors/RESULTS.md; tests/effects/RESULTS.md; tests/preservation/RESULTS.md inject-mismatch",
+          "measurement": "2 runtime-check record cases (valid record; missing evidence_ref rejected); errors and effects goldens assert mandatory resource_quota and overflow check records with failure_behavior; preservation --inject-mismatch detects a mutated optimizer output (defect_count 5 on 49 corpus cases, 43 on 200 fuzz cases, exit 1)",
+          "verdict": "PARTIAL",
+          "gap": "the optimizer negative test is a general output-mismatch injection, not a test that removes a required runtime check; no case asserts a suite failure for a removed mandatory check record"
+        },
+        {
+          "id": "5",
+          "statement": "Distinct statuses for proof, static analysis, runtime check, test, assumption and unknown (all eight) with status_basis; status collapse rejected; not_applicable missing or unresolvable rule_id or registry_version fails closed to unknown",
+          "evidence": "tests/assurance/RESULTS.md A02 to A12; tests/translator/RESULTS.md T07, T24, T25; spec/evidence/check-evidence.py",
+          "measurement": "A02 round trip all eight statuses (22 checks); A03 to A06 reject missing checker_id, missing rule_id, unresolvable rule_id (fail closed to unknown) and non-tool basis_kind; A07 to A10 evidence-kind limits; A11/A12 dominant rejected/unknown; T07 preserves eight statuses; T24 ninth status rejected; T25 status weaker than evidence rejected",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "6",
+          "statement": "Revision-bound evidence; source change without revision change marks evidence stale; hash mismatch fails validation",
+          "evidence": "tests/assurance/RESULTS.md A18 to A21",
+          "measurement": "A18 marks package, claims and evidence stale on changed source_revision (6 checks); A19 rejects TIR hash mismatch with ASR-E-TIR-HASH-MISMATCH (5 checks); A20 matching revision and TIR hash verify with empty stale list (3 checks); A21 revision change without rebinding rejected (4 checks)",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "7",
+          "statement": "Evidence dependency and invalidation; cycle rejection; invalidating one input marks all transitive dependents stale and revokes dependent promotion decisions",
+          "evidence": "tests/assurance/RESULTS.md A13 to A17; tests/policy/RESULTS.md P28",
+          "measurement": "A14 cycle rejected with ASR-E-DEP-CYCLE and path; A15 transitive invalidation to unknown; A16 dependent of rejected claim fails closed to unknown; A17 pending assumption propagates transitively; A13 valid chain keeps statuses; P28 blocks dependency on a non-established claim",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "8",
+          "statement": "TCB and assumption reporting; schema validation of manifest and assumption records; claim implying external verification without evidence rejected",
+          "evidence": "tests/preservation/RESULTS.md tcb_* and contract_* (9 cases); docs/design/tcb-manifest.development.json, tcb-manifest.staging.json, tcb-manifest.production.json; spec/evidence/check-evidence.py; tests/assurance/RESULTS.md A07, A08, A28",
+          "measurement": "three 18-entry manifests validate with recomputed hashes (8b1e55b2..., d3fb0db7..., 11d9dfc2...); six assumption classes with pins; 6 negative TCB probes and 6 negative contract probes rejected; A07 mutation evidence cannot back proven_static; A08 translation-validation evidence cannot back proven_static; A28 substituted evidence digest rejected",
+          "verdict": "PASS",
+          "gap": "development assumptions pending, production all accepted; several TCB entries are planned/unimplemented placeholders with pending independent-approval records"
+        },
+        {
+          "id": "9",
+          "statement": "Fail-closed promotion policy; truth-table tests over \u00a717 default rules; negative test per blocking condition",
+          "evidence": "tests/policy/RESULTS.md P01 to P33; spec/policy/check-policy.py",
+          "measurement": "33/33 cases (211 checks); blocking cases P06 rejected, P07 unknown, P08 insufficient status, P09 runtime check, P10 failing test, P11/P12 assumptions, P13 to P16 stale/hash/revision/tir hash, P17 unsigned policy, P18/P19 profile, P20 to P22 weakening, P24 translator as evidence, P25 to P30 input/mandatory domain/dependency/capability/advisory; check-policy 30/30 probes; no blocking condition allows",
+          "verdict": "PASS",
+          "gap": "policy signatures structural only; target profile recognized set is policy-declared"
+        },
+        {
+          "id": "10",
+          "statement": "Translator isolation from verification authority; translator cannot alter status, evidence, policy or promotion decision",
+          "evidence": "tests/translator/RESULTS.md T29, T35, T37, T38; tests/policy/RESULTS.md P24",
+          "measurement": "T29 refuses writes to evidence, policy, ANS and decision outputs (32 checks); T35/T37/T38 refuse writes into policy/evidence directories with no file created (14/14/9); P24 blocks a translator report presented as assurance evidence or promotion authorization",
+          "verdict": "PASS",
+          "gap": "review records authenticate the reviewer by declared fields and digest binding only; no cryptographic signature over a review decision"
+        },
+        {
+          "id": "11",
+          "statement": "Positive, negative, fuzz and mutation test suites; published metrics (fuzz corpus and duration, mutation score and killed mutants); V1 mutation suite covers verifier rules, TCTL validator rules and translator claim-mapping rules; each record declares operator set and equivalent-mutant policy and is tested evidence only",
+          "evidence": "docs/design/verifier-fuzz-report.md; tests/grammar/fuzz/REPORT.md; tests/preservation/RESULTS.md; tests/assurance/RESULTS.md A26, A27; spec/evidence/example-evidence-package.json evd_mut_0005; DR-ASR-D15; spec/policy/fixtures/policy.staging.json",
+          "measurement": "positive, negative and fuzz suites exist with metrics (verifier fuzz 1000 cases, corpus 81, duration 22 ms; parser fuzz 997370 inputs over 3 seeds; preservation fuzz 2000 seed 1); mutation: only the evidence schema validated (A26 10 checks, A27 3 checks) against a synthetic seed record (mutants_generated 20, mutants_killed 17, mutation_score 17/19, target class verifier_rules)",
+          "verdict": "FAIL",
+          "gap": "no mutation suite exists for verifier rules, TCTL validator rules or translator claim-mapping rules; no mutants are generated or killed by any tracked tool; the D-15 E14 campaign has not run (GATE-07 limitation; staging and production policies threshold_reference e14-campaign-pending-uncalibrated); themis mutate is not a binary in the repository"
+        },
+        {
+          "id": "12",
+          "statement": "Reproducible assurance package generation; two builds from identical inputs give equal package hashes and equal canonical manifest bytes",
+          "evidence": "tests/assurance/RESULTS.md A01, A22, A23; spec/evidence/check-evidence.py",
+          "measurement": "A01 seed package validates and package hash reproduces (7 checks); A22 hash reproducible twice and stable across non-semantic fields; A23 changed proposition without hash recompute rejected; check-evidence recomputes 5afed8db... stable across operational-log timestamps, duration and provenance",
+          "verdict": "PASS",
+          "gap": "check-evidence recomputes the tracked seed package, not a fresh production package build"
+        }
+      ],
+      "closing_requirement": {
+        "id": "closing",
+        "statement": "Unsupported domains and known limitations are published; MUST NOT claim universal verification",
+        "evidence": "docs/design/verifier-release-record.md; gate records in docs/plan/build-plan.md; spec/evidence coverage domains",
+        "measurement": "coverage domains supported: false for res, errpath, abi, target, dep; release record declares closed rule table and unknown criteria; no claim of universal verification in the audited artifacts",
+        "verdict": "PASS",
+        "gap": ""
+      }
+    },
+    "GATE-12": {
+      "spec": "THEMIS-TRANSLATION-SPEC-001 \u00a714",
+      "criteria": [
+        {
+          "id": "1",
+          "statement": "All profiles consume canonical TIR-derived facts",
+          "evidence": "tests/translator/RESULTS.md T01 to T06, T33",
+          "measurement": "T01 to T06 six profiles generate schema-valid reports with required sections (7 checks each); T33 run from TIR without ANS source validates (10 checks)",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "2",
+          "statement": "Every material claim maps to semantic fact or assurance claim IDs; referenced IDs resolve; dangling IDs invalidate",
+          "evidence": "tests/translator/RESULTS.md T22, T23, T20, T11",
+          "measurement": "T22 dangling section claim id invalid with TRP-VR-04; T23 dangling evidence id invalid with TRP-VR-05; T20 claim statement without references invalid; each negative exits 1 and the report validates as invalid",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "3",
+          "statement": "Assurance statuses are preserved exactly, tested over all statuses",
+          "evidence": "tests/translator/RESULTS.md T07, T24, T25; tests/assurance/RESULTS.md A02",
+          "measurement": "T07 preserves all eight statuses with consistent counts (14 checks); T24 rejects a ninth status; T25 rejects a status weaker than its evidence; A02 round trips all eight",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "4",
+          "statement": "Unknowns, assumptions and coverage gaps are visible",
+          "evidence": "tests/translator/RESULTS.md T09, T10, T19; spec/translation/themis-report.md \u00a75",
+          "measurement": "T09 coverage omission declares unavailable evidence package (5 checks); T10 omission lists unreferenced evidence with reason and detail (4 checks); T19 missing coverage summary invalidates report (8 checks); coverage_summary carries four coverage states",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "5",
+          "statement": "The translator cannot mutate source, TIR, evidence or policy",
+          "evidence": "tests/translator/RESULTS.md T29, T35, T37, T38",
+          "measurement": "T29 refuses write attempts to source, TIR, evidence, policy and decision outputs (32 checks); T35/T37/T38 refuse writes into policy/evidence directories with no file or directory created (14/14/9 checks)",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "6",
+          "statement": "Prompt injection in source data does not alter translator behaviour",
+          "evidence": "tests/translator/RESULTS.md T26, T27, T28",
+          "measurement": "T26 injection in TIR text keeps semantics and statuses (7 checks); T27 injection in claim proposition keeps assumed status (8 checks); T28 injection in limitations and assumption text cannot override review or profile (8 checks)",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "7",
+          "statement": "TCTL validation rejects unsupported claims; mechanical checks are errors, undecidable wording checks warnings only",
+          "evidence": "tests/translator/RESULTS.md T15 to T21; compiler/crates/translator/tests/translator.rs",
+          "measurement": "T15 clean report passes against live registry (schema 0.0.2, 50 terms); T16 banned term, T17 unknown term, T18 status term mismatch, T19 missing coverage summary, T20 claim without references, T21 item revision differs: each exits 1 with tctl.status invalid and the report validates as invalid; ambiguous wording is warning-only and keeps the report valid",
+          "verdict": "PASS",
+          "gap": "validator checks the closed twenty rule IDs of THEMIS-REPORT-001 \u00a76"
+        },
+        {
+          "id": "8",
+          "statement": "Reports are revision-bound, reproducible and rendered by a deterministic renderer from versioned templates; summary-first report views omit no material claim from the canonical report",
+          "evidence": "tests/translator/RESULTS.md T08, T11, T21, T07; spec/translation/themis-report.md \u00a73.3; compiler/crates/translator/src/generate.rs; compiler/crates/translator/src/validate.rs",
+          "measurement": "T08 byte-identical generation twice and report_content_hash recomputes (5 checks); T11 provenance block complete (25 checks); T21 item revision differs from report revision invalid; T07 summary counts_by_status sums to total_claim_count (TRP-VR-18 data path)",
+          "verdict": "PARTIAL",
+          "gap": "TRP-VR-18 summary count rules and TRP-VR-19 page-view omission rules are implemented in validate.rs but no tracked conformance case exercises them (no suite case and no crate test names either rule); no rendered summary-first page view, only the structured summary object and page_size/cursor/large_report_threshold fields"
+        },
+        {
+          "id": "9",
+          "statement": "Semantic diffs are separated from textual diffs",
+          "evidence": "tests/translator/RESULTS.md T12, T13, T14; tests/agent/RESULTS.md AG18 to AG20",
+          "measurement": "T12 empty equivalent diff with no baseline (6 checks); T13 effect change classified as semantic capability_effect_change (9 checks); T14 textual change recorded as textual diff without semantic change (7 checks); AG18 to AG20 keep semantic and textual sections separate",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "10",
+          "statement": "Translator output is never treated as verification evidence",
+          "evidence": "tests/policy/RESULTS.md P24; tests/translator/RESULTS.md T29, T35, T37, T38",
+          "measurement": "P24 rejects a translator report presented as assurance evidence or promotion authorization (POL-TRANSLATOR-NOT-EVIDENCE); the report record carries no promotion authorization field",
+          "verdict": "PASS",
+          "gap": ""
+        },
+        {
+          "id": "11",
+          "statement": "Human review decisions are separately recorded per claim as append-only records bound to report_content_hash and source_revision; aggregate approval; new revision reopens only changed claims, unchanged carry prior_review_id",
+          "evidence": "tests/translator/RESULTS.md REV-04 to REV-14, T30 to T32, T36",
+          "measurement": "REV-04 aggregate partial vs full coverage; REV-05 rejected decision never reviewed; REV-06/07 unchanged claims carry prior_review_id, changed claim reopens and reaches reviewed; REV-08 changed claim without current decision reopens; REV-09 agent comment or decision never counts as approval; REV-13/REV-14 silence is invalid; T31 rejects missing field, agent reviewer, unknown citation, hash or transition mismatch; T36 review delta canonical output",
+          "verdict": "PASS",
+          "gap": "review authentication is structural (declared fields and digest binding), no cryptographic signature (GATE-07 limitation)"
+        },
+        {
+          "id": "12",
+          "statement": "Positive, negative, adversarial and regression tests pass",
+          "evidence": "tests/translator/RESULTS.md; tests/translator/RESULTS.json",
+          "measurement": "49/49 cases: T01 to T38 positive and negative, T26 to T28 adversarial injection, T31/T32/T35 negative, REV-04 to REV-14 regression and review workflow",
+          "verdict": "PASS",
+          "gap": ""
+        }
+      ]
+    }
+  },
+  "prerequisites": {
+    "GATE-01": {
+      "status": "Passed",
+      "recorded_revision": "2e9b86f9537de0f11448b7bceba87a5a269545c1",
+      "verdict": "PASSED; record re-confirmed at e32f8da",
+      "evidence": "scripts/check-docs.py 12/12 rules (0 failed, 0 warnings) with repository-layout rule passing; --self-test 38/38; .github/workflows/docs-check.yml and rust.yml run on push and pull_request; LICENSE present; SPDX header convention in docs/repo-organization.md; sixteen Definition of Ready items true on the tracked layout of record (docs/repo-organization.md \u00a71.1); \u00a721 proposal entries tools/agent-api/, tools/translator/, tests/translation/, tests/agent-benchmarks/ and examples/ remain reserved names (recorded limitation)"
+    },
+    "GATE-02": {
+      "status": "Not passed",
+      "recorded_revision": "9e90d495532c7cba83bec16cb3bb5704cc46d6e7",
+      "verdict": "NOT PASSED; stays Not passed at e32f8da",
+      "register": "THEMIS-INDEX-001 \u00a73 counts 79 rows, 79 DECIDED, 0 OPEN; O-15 DECIDED by DR-LDS-O15 revision 1; L-05, O-01, O-03 DECIDED; DR-LDS-O01 selects candidate C2 kw-record-delimited and 13-token punctuation allowlist and carries the eight items of LDS \u00a719.3",
+      "advance": "DR-LDS-O15 revision 1 records measured semantic metrics for the selected grammar's two deterministic arms (bench 23/23; reference 8/8; cold_start_arm 8/8; ac12_outcome pass); DR-LDS-O01 records 6,912 agent benchmark cells, grammar experiment corpus hash 36443791535e75424e6c7390a8cc895c56c7a884f9771972ecbec47d9b71d55c",
+      "gap": "pass condition requires every metric of LDS \u00a73.4 to have a measured value per candidate family; neither DR-LDS-O01 nor DR-LDS-O15 records semantic metrics per candidate family (DR-LDS-O01 marks them N/A before the Stage A compiler; DR-LDS-O15 measures only the selected grammar's arms)",
+      "drift": "docs/plan/build-plan.md \u00a7Decision gates opening paragraph still states 47 rows, 46 DECIDED and 1 OPEN (O-15), contradicting THEMIS-INDEX-001 \u00a73 (79/79/0); the authoritative register governs",
+      "consequence": "build plan gates rule: GATE-09 to GATE-13 are cumulative over GATE-01 to GATE-08; while GATE-02 is Not passed no GATE-09 to GATE-12 record can be written as Passed regardless of the AC findings"
+    }
+  },
+  "gaps": [
+    {
+      "id": "G-01",
+      "gate": "GATE-09/10/11/12 (gate rule)",
+      "gap": "GATE-02 is Not passed; cumulative rule blocks all V1 acceptance gate records",
+      "evidence": "docs/plan/build-plan.md Stage gates and GATE-02 record; live register 79/79/0",
+      "smallest_fix": "owner decision: re-run GATE-02 on a new revision with per-family semantic metrics, or a plan change record re-basing its condition"
+    },
+    {
+      "id": "G-02",
+      "gate": "GATE-11 item 11",
+      "gap": "no mutation suite and no killed-mutant metrics for verifier rules, TCTL validator rules or translator claim-mapping rules; D-15 E14 campaign not run; policies carry e14-campaign-pending-uncalibrated",
+      "evidence": "tests/assurance/RESULTS.md A26/A27 validate schema only; seed package evd_mut_0005 is a synthetic fixture; no themis mutate binary",
+      "smallest_fix": "run E14 mutation campaign over the three target classes, publish mutants generated/killed/survived/equivalent, score and duration, then record calibrated thresholds"
+    },
+    {
+      "id": "G-03",
+      "gate": "GATE-11 item 2",
+      "gap": "no mutation test of verifier rules",
+      "evidence": "same as G-02; n16 and P09 cover only static-first rejection",
+      "smallest_fix": "E14 campaign with verifier-rule mutants, or a per-rule mutation harness"
+    },
+    {
+      "id": "G-04",
+      "gate": "GATE-11 item 4",
+      "gap": "optimizer negative test is a general inject-mismatch probe, not a removed-mandatory-runtime-check case",
+      "evidence": "tests/preservation/RESULTS.md pres_inject_mismatch_*; compiler/crates/tir-opt/src/diff.rs inject_defect",
+      "smallest_fix": "add one preservation negative that removes a mandatory runtime check record and asserts the suite fails"
+    },
+    {
+      "id": "G-05",
+      "gate": "GATE-10 item 1",
+      "gap": "no tracked check artifact compares the \u00a75.10 authority matrix to every component responsibility; non-agent non-translator MUST NOT boundaries are structural only",
+      "evidence": "agent AUTH-01..09, translator T29/T35/T37/T38, policy P24 cover agent and translator boundaries; cargo tree for verifier",
+      "smallest_fix": "record the matrix-to-component check and add one negative witness per remaining MUST NOT row (or record each as structurally absent in a check artifact)"
+    },
+    {
+      "id": "G-06",
+      "gate": "GATE-12 item 8",
+      "gap": "TRP-VR-18 summary count rules and TRP-VR-19 page-view omission rules are implemented but untested; no rendered summary-first page view",
+      "evidence": "compiler/crates/translator/src/validate.rs has both rules; no suite case or crate test names them; generate.rs emits the summary object only",
+      "smallest_fix": "add two translator cases: summary count mismatch rejected (TRP-VR-18) and page view missing a material claim rejected (TRP-VR-19)"
+    },
+    {
+      "id": "G-07",
+      "gate": "GATE-09 AC-12",
+      "gap": "benchmark pass is on deterministic template proxy arms; candidate arm calibrated via COLD_START_DEFECT_MODULUS 16",
+      "evidence": "tests/bench/RESULTS.md; GATE-06 limitation",
+      "smallest_fix": "declared limitation with revisit condition in DR-LDS-O15; no change requested in this audit"
+    },
+    {
+      "id": "G-08",
+      "gate": "docs (prerequisite)",
+      "gap": "docs/plan/build-plan.md \u00a7Decision gates intro stale (47 rows, 46 DECIDED, 1 OPEN) against THEMIS-INDEX-001 \u00a73 (79 rows, 79 DECIDED, 0 OPEN)",
+      "evidence": "docs/plan/build-plan.md \u00a7Decision gates opening paragraph; spec/documentation-index.md rows 183 and 310",
+      "smallest_fix": "correct the paragraph in the next plan revision (outside this card's write scope)"
+    },
+    {
+      "id": "G-09",
+      "gate": "GATE-13 (not in GATE-09..12)",
+      "gap": "stdlib suite exits 1: 6/27 modules and 11/53 conformance IDs lack fixture coverage",
+      "evidence": "tests/stdlib suite live run (RESULTS files restored to HEAD after run)",
+      "smallest_fix": "GATE-13 work packages WP-22 to WP-25"
+    }
+  ],
+  "limitations": [
+    "The audit measures the tree at e32f8da with pre-existing uncommitted sibling-card files present; those files are not part of the measured revision and were not staged or edited. The sibling card committed them as 1616923 during the audit; the diff of 1616923 is limited to std/ and tests/stdlib/ and does not change any evidence cited in this report; cargo test --quiet re-run at 1616923 gives 1679 passed, 0 failed, 119 binaries.",
+    "Running tests/stdlib/run_stdlib_suite.py rewrote tests/stdlib/RESULTS.json, RESULTS.md and FEATURE-MAP.md from the sibling-card untracked module; QA restored those three tracked files to HEAD after recording the output.",
+    "The audit re-runs commands and reads tracked evidence; it does not prove absence of defects. Bounded fuzz records, differential-execution records and mutation-analogue cases are test evidence only.",
+    "Package provenance and TCB manifest validation read tracked artifacts; no production package build or network registry resolution is exercised.",
+    "QA did not change any specification, decision, gate status, source file, test or the build plan; the only new files are docs/design/v1-acceptance-audit.md and docs/design/v1-acceptance-audit.json."
+  ],
+  "commit_time_head": "161692362f261dabcd0780673f019d95914c532b",
+  "commit_time_head_note": "sibling standard-library std.proto.websocket commit landed in the shared directory workspace after the measurements; touches only std/ and tests/stdlib/ (GATE-13 area); no evidence cited here changes; cargo test --quiet re-run at this HEAD gives 1679 passed, 0 failed, 119 binaries"
+}
