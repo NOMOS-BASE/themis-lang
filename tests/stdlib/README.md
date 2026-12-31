@@ -363,6 +363,53 @@ harness state, the per-module counts, the fixture result table and the
 missing lists. Both files are rewritten by every default run and use only the
 repository date (no timestamps beyond the day).
 
+## WP-23 QA gate record (GATE-13 scope WP-23)
+
+WP-23 covers the three system-layer clusters (Filesystem, Process and OS,
+Crypto) and the seven modules `std.fs.path`, `std.fs.file`, `std.fs.dir`,
+`std.os.process`, `std.os.system`, `std.crypto.digest` and
+`std.crypto.random`. QA measured the gate for this scope on the recorded run:
+
+- 7/7 modules meet the gate criteria (one passing positive, one passing
+  negative, all five passing reloadable cases each); 73 fixture rows, all in
+  outcome `pass`: 38 behavioral rows (7 positive, 23 negative, 8 capability,
+  0 refusal) and 35 reloadable rows (7 x 5);
+- the 11 conformance IDs of sections 8.5 to 10.5 (`STD-FS-01` to `STD-FS-04`,
+  `STD-OS-01` to `STD-OS-04`, `STD-CRY-01` to `STD-CRY-03`) all have a
+  `FEATURE-MAP.md` row in status `implemented` with fixture paths and at least
+  one passing fixture row in `RESULTS.json`;
+- the suite total is 150/150 pass with `fixtures_failed: 0` and
+  `not_implemented: 0`; the runner still exits `1` (`status: incomplete`)
+  only because the 11 modules and 21 conformance IDs of WP-24 and WP-25
+  (network, protocol, HTTP, agent clusters) have no module yet.
+
+The plan-level gate GATE-13 stays `Not passed` because WP-24 and WP-25 are
+not done. Accepted QA notes and design choices for WP-23 (known gaps, not
+silently claimed as covered):
+
+- (a) Q6 `STD-FS-03`: the attenuated read-only refusal clause cannot be
+  triggered by a fixture because the compiler does not lower
+  `capability_derive` yet; the no-capability and scope-escape clauses are
+  covered by passing capability fixtures.
+- (b) `STD-CRY-02` effect rejection: the random capability fixture uses
+  `themis-check` diagnostic `EFX-OUTSIDE-SET` (kind `capability`, design note
+  section 5.7) instead of a `refusal` kind, because the artifact does not
+  prefix that clause as a capability refusal.
+- (c) `fs.path.join`: the allocator parameter cannot be called from the
+  call-mode driver (the driver is zero-arg); the module `path_join` still
+  type-checks and builds and its load and validation fixtures pass.
+- (d) `std.crypto.digest` input and `std.crypto.random` output representation
+  is hex `Text`; reopening to `Bytes` is recorded for when a `Bytes`
+  constructor exists.
+- (e) `process_terminate` V1 is self-request only (ruling Q10).
+- (f) `os.system` API scope follows section 9.2 of the artifact.
+- (g) The ABI 0.3.0 transition sync is closed: LLVM metadata signature,
+  harness `entry_grants` and schema `native_symbol` "".
+- (h) Grant provisioning and audit: a `process_control` grant with
+  `audit: false` is not provisioned.
+- (i) `load_02` to `load_04` run as the W1 projection scenario recorded
+  above, not as VM or native execution of rich-typed values.
+
 ## Files
 
 - `run_stdlib_suite.py` -- runner (SPDX Apache-2.0).
