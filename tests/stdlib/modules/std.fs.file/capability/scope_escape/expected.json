@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.file/capability/scope_escape",
+  "module_id": "std.fs.file",
+  "kind": "capability",
+  "conformance_id": "STD-FS-03",
+  "phase": "check",
+  "description": "A filesystem capability that escapes the scope that granted it is rejected by themis-check with CAP-SCOPE-ESCAPE (lexical revocation).",
+  "source": {
+    "module_source": "std/fs/file.themis",
+    "driver": "tests/stdlib/modules/std.fs.file/capability/scope_escape/driver.themis"
+  },
+  "expected": {
+    "tool": "themis-check",
+    "diagnostic_code": "CAP-SCOPE-ESCAPE",
+    "exit_status_nonzero": true
+  }
+}

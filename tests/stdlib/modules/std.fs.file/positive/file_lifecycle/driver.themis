@@ -1,0 +1,27 @@
+export version 1 fn lifecycle_close (grant c: capability filesystem_cap, handle: Int) -> Int effects filesystem do
+  let rc: Result <Unit, Text> = file_close(handle)
+  ret match rc { ok(_) -> 0, err(_) -> 1 }
+end
+export version 1 fn lifecycle_stat (grant c: capability filesystem_cap, handle: Int) -> Int effects filesystem do
+  let rk: Result <Int, Text> = file_stat_kind(handle)
+  let rsz: Result <Int, Text> = file_stat_size(handle)
+  let kind_ok: Bool = match rk { ok(k) -> k eq 1, err(_) -> false }
+  let size_ok: Bool = match rsz { ok(sz) -> sz eq 6, err(_) -> false }
+  ret if kind_ok and size_ok then lifecycle_close(handle) else 1
+end
+export version 1 fn lifecycle_read (grant c: capability filesystem_cap, handle: Int) -> Int effects filesystem, memory_mutate do
+  let rr: Result <Int, Text> = file_read(handle, 0, 16)
+  ret match rr { ok(n) -> if n eq 6 then lifecycle_stat(handle) else 1, err(_) -> 1 }
+end
+export version 1 fn lifecycle_seek (grant c: capability filesystem_cap, handle: Int) -> Int effects filesystem, memory_mutate do
+  let rs: Result <Int, Text> = file_seek(handle, 0, 0)
+  ret match rs { ok(pos) -> if pos eq 0 then lifecycle_read(handle) else 1, err(_) -> 1 }
+end
+export version 1 fn lifecycle_write (grant c: capability filesystem_cap, handle: Int) -> Int effects filesystem, memory_mutate do
+  let rw: Result <Int, Text> = file_write(handle, "themis")
+  ret match rw { ok(n) -> if n eq 6 then lifecycle_seek(handle) else 1, err(_) -> 1 }
+end
+export version 1 fn fixture_check (grant c: capability filesystem_cap) -> Int effects filesystem, memory_mutate do
+  let ro: Result <Int, Text> = file_open("wp23_file.tmp", 15)
+  ret match ro { ok(h) -> lifecycle_write(h), err(_) -> 1 }
+end

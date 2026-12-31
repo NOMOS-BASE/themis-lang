@@ -1,0 +1,5 @@
+export version 1 fn fixture_check (grant c: capability filesystem_cap) -> Int effects filesystem do
+  let r: Result <Int, Text> = file_open(".", 2)
+  let e: Bool = match r { ok(_) -> false, err(m) -> m eq "STD-E-FS-06" }
+  ret if e then 706 else 1
+end

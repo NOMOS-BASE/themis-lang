@@ -208,20 +208,20 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 84,
-  "fixtures_total": 84,
-  "fixtures_run": 84,
-  "fixtures_passed": 84,
-  "fixtures_failed": 0,
+  "fixtures_found": 97,
+  "fixtures_total": 97,
+  "fixtures_run": 96,
+  "fixtures_passed": 87,
+  "fixtures_failed": 10,
   "fixtures_not_implemented": 0,
-  "expected_files": 84,
+  "expected_files": 97,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.00s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s"
   },
   "fixture_results": [
     {
@@ -1147,6 +1147,149 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.fs.file/positive/file_lifecycle",
+      "conformance_id": "STD-FS-01",
+      "module_id": "std.fs.file",
+      "kind": "positive",
+      "case": "file_lifecycle",
+      "outcome": "fail",
+      "detail": "entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "mode": "call",
+      "exit": 1
+    },
+    {
+      "fixture_id": "std.fs.file/negative/absent_path",
+      "conformance_id": "STD-FS-02",
+      "module_id": "std.fs.file",
+      "kind": "negative",
+      "case": "absent_path",
+      "outcome": "fail",
+      "detail": "entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "mode": "call",
+      "exit": 1
+    },
+    {
+      "fixture_id": "std.fs.file/negative/closed_handle",
+      "conformance_id": "STD-FS-02",
+      "module_id": "std.fs.file",
+      "kind": "negative",
+      "case": "closed_handle",
+      "outcome": "fail",
+      "detail": "entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "mode": "call",
+      "exit": 1
+    },
+    {
+      "fixture_id": "std.fs.file/negative/invalid_path",
+      "conformance_id": "STD-FS-02",
+      "module_id": "std.fs.file",
+      "kind": "negative",
+      "case": "invalid_path",
+      "outcome": "fail",
+      "detail": "entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "mode": "call",
+      "exit": 1
+    },
+    {
+      "fixture_id": "std.fs.file/negative/io_failure",
+      "conformance_id": "STD-FS-02",
+      "module_id": "std.fs.file",
+      "kind": "negative",
+      "case": "io_failure",
+      "outcome": "fail",
+      "detail": "entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "mode": "call",
+      "exit": 1
+    },
+    {
+      "fixture_id": "std.fs.file/negative/kind_mismatch",
+      "conformance_id": "STD-FS-02",
+      "module_id": "std.fs.file",
+      "kind": "negative",
+      "case": "kind_mismatch",
+      "outcome": "fail",
+      "detail": "entry_grants: entry_grants must be [] for a library module; entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "mode": "call",
+      "exit": 1
+    },
+    {
+      "fixture_id": "std.fs.file/capability/no_capability_absent",
+      "conformance_id": "STD-FS-03",
+      "module_id": "std.fs.file",
+      "kind": "capability",
+      "case": "no_capability_absent",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.fs.file/capability/scope_escape",
+      "conformance_id": "STD-FS-03",
+      "module_id": "std.fs.file",
+      "kind": "capability",
+      "case": "scope_escape",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.fs.file/reloadable/load_01",
+      "conformance_id": "STD-FS-04",
+      "module_id": "std.fs.file",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "fail",
+      "detail": "descriptor invalid: expected.module_meta.exports[0].native_symbol must be a non-empty string",
+      "mode": null,
+      "exit": null
+    },
+    {
+      "fixture_id": "std.fs.file/reloadable/load_02",
+      "conformance_id": "STD-FS-04",
+      "module_id": "std.fs.file",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "fail",
+      "detail": "entry_grants: entry_grants must be [] for a library module",
+      "mode": "load",
+      "exit": 1
+    },
+    {
+      "fixture_id": "std.fs.file/reloadable/load_03",
+      "conformance_id": "STD-FS-04",
+      "module_id": "std.fs.file",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "fail",
+      "detail": "entry_grants: entry_grants must be [] for a library module",
+      "mode": "load",
+      "exit": 1
+    },
+    {
+      "fixture_id": "std.fs.file/reloadable/load_04",
+      "conformance_id": "STD-FS-04",
+      "module_id": "std.fs.file",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "fail",
+      "detail": "entry_grants: entry_grants must be [] for a library module",
+      "mode": "load",
+      "exit": 1
+    },
+    {
+      "fixture_id": "std.fs.file/reloadable/load_05",
+      "conformance_id": "STD-FS-04",
+      "module_id": "std.fs.file",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -1291,12 +1434,18 @@
       ]
     },
     "std.fs.file": {
-      "positive": 0,
-      "negative": 0,
-      "capability": 0,
+      "positive": 1,
+      "negative": 5,
+      "capability": 2,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.fs.dir": {
       "positive": 0,
@@ -1487,6 +1636,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "3707606bb880e69d2de0488286de2261e3a0aa58",
+  "commit": "5cb2ea1b6562285240110c2f3f6a817492cb7050",
   "date": "2026-12-31"
 }

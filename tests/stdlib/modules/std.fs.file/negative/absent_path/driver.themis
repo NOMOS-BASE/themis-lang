@@ -1,0 +1,5 @@
+export version 1 fn fixture_check (grant c: capability filesystem_cap) -> Int effects filesystem do
+  let r: Result <Int, Text> = file_open("wp23_missing.tmp", 1)
+  let e: Bool = match r { ok(_) -> false, err(m) -> m eq "STD-E-FS-02" }
+  ret if e then 702 else 1
+end

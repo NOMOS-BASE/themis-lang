@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.file/negative/closed_handle",
+  "module_id": "std.fs.file",
+  "kind": "negative",
+  "conformance_id": "STD-FS-02",
+  "phase": "build",
+  "description": "Use of a file handle after close (read and second close) returns STD-E-FS-05.",
+  "source": {
+    "module_source": "std/fs/file.themis",
+    "driver": "tests/stdlib/modules/std.fs.file/negative/closed_handle/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2efs_x2efile__fixture_x5fcheck",
+        "exercises": [
+          "file_open"
+        ],
+        "arguments": [],
+        "expected_result": 705,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-FS-05"
+  }
+}

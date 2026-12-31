@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.fs.file/positive/file_lifecycle",
+  "module_id": "std.fs.file",
+  "kind": "positive",
+  "conformance_id": "STD-FS-01",
+  "phase": "build",
+  "description": "File lifecycle under a granted filesystem capability: open (create, write, read, truncate), write the text payload, seek back to start, read into an explicit allocator buffer, stat kind and size, close.",
+  "source": {
+    "module_source": "std/fs/file.themis",
+    "driver": "tests/stdlib/modules/std.fs.file/positive/file_lifecycle/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2efs_x2efile__fixture_x5fcheck",
+        "exercises": [
+          "file_open",
+          "file_write",
+          "file_seek",
+          "file_read",
+          "file_stat_kind",
+          "file_stat_size",
+          "file_close"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

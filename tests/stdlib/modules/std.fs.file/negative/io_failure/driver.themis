@@ -1,0 +1,16 @@
+export version 1 fn io_close (grant c: capability filesystem_cap, handle: Int) -> Int effects filesystem do
+  let rc: Result <Unit, Text> = file_close(handle)
+  ret match rc { ok(_) -> 0, err(_) -> 1 }
+end
+export version 1 fn io_seed (grant c: capability filesystem_cap, handle: Int) -> Int effects filesystem do
+  let rw: Result <Int, Text> = file_write(handle, "wp23")
+  ret match rw { ok(_) -> io_close(handle), err(_) -> 1 }
+end
+export version 1 fn io_readonly (grant c: capability filesystem_cap) -> Int effects filesystem do
+  let ro: Result <Int, Text> = file_open("wp23_io.tmp", 1)
+  ret match ro { ok(h) -> match file_write(h, "x") { ok(_) -> 1, err(m) -> if m eq "STD-E-FS-04" then 704 else 1 }, err(_) -> 1 }
+end
+export version 1 fn fixture_check (grant c: capability filesystem_cap) -> Int effects filesystem do
+  let ro: Result <Int, Text> = file_open("wp23_io.tmp", 6)
+  ret match ro { ok(h) -> match io_seed(h) { 0 -> io_readonly(), _ -> 1 }, err(_) -> 1 }
+end

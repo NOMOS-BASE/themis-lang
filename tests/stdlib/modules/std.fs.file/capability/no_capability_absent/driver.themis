@@ -1,0 +1,4 @@
+export version 1 fn fixture_check () -> Int effects filesystem do
+  let r: Result <Int, Text> = file_open("wp23_nocap.tmp", 1)
+  ret match r { ok(_) -> 0, err(_) -> 1 }
+end
