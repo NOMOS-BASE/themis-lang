@@ -425,10 +425,10 @@ fn host_symbol_table_matches_abi_spec_and_stdlib_count() {
     let live = abi_section_3_4_symbols(&abi_text);
     let live_list: Vec<&str> = live.iter().map(String::as_str).collect();
     let expected: BTreeSet<String> = HOST_SYMBOLS.iter().map(|s| s.to_string()).collect();
-    assert_eq!(HOST_SYMBOLS.len(), 36);
+    assert_eq!(HOST_SYMBOLS.len(), 47);
     assert_eq!(
         live.len(),
-        36,
+        47,
         "live ABI section 3.4 symbols: {:?}",
         live_list
     );
@@ -540,7 +540,7 @@ fn host_runtime_archive_exports_exact_abi_names() {
     let expected: BTreeSet<String> = HOST_SYMBOLS.iter().map(|s| format!("_{s}")).collect();
     assert_eq!(
         symbols.len(),
-        36,
+        47,
         "archive T symbols: {:?}\n{stdout}",
         live_list
     );

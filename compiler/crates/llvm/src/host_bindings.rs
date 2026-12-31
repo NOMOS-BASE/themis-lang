@@ -12,7 +12,7 @@
 //! - `function`: source-level function name, ASCII identifier
 //!   `^[A-Za-z_][A-Za-z0-9_]*$`, matched against TIR `function.display_name`
 //!   together with the current module id;
-//! - `host_symbol`: one of the thirty-six C identifiers of ABI section 3.4
+//! - `host_symbol`: one of the forty-seven C identifiers of ABI section 3.4 (0.4.0 symbol set)
 //!   without the Darwin leading underscore;
 //! - `signature`: closed object `{ "params": [<type>, ...], "result": <type> }`
 //!   where params are `i64`/`i32`/`text` and the result is `i64`/`i32`/`void`.
@@ -60,8 +60,8 @@ pub const BINDINGS_SCHEMA: &str = "themis.host_bindings";
 pub const BINDINGS_SCHEMA_VERSION: &str = "0.0.2";
 pub const BINDINGS_ABI_ARTIFACT_VERSION: &str = "0.3.0";
 
-/// Closed thirty-six C identifiers of ABI 0.3.0 section 3.4 (single source in crate).
-pub const HOST_SYMBOLS: [&str; 36] = [
+/// Closed forty-seven C identifiers of ABI 0.4.0 section 3.4 (single source in crate).
+pub const HOST_SYMBOLS: [&str; 47] = [
     "themis_rt_init",
     "themis_rt_fini",
     "themis_rt_alloc",
@@ -98,6 +98,17 @@ pub const HOST_SYMBOLS: [&str; 36] = [
     "themis_rt_process_terminate",
     "themis_rt_random",
     "themis_rt_capability_grant",
+    "themis_rt_net_bind",
+    "themis_rt_net_listen",
+    "themis_rt_net_accept",
+    "themis_rt_net_connect",
+    "themis_rt_net_send",
+    "themis_rt_net_recv",
+    "themis_rt_net_close",
+    "themis_rt_net_udp_send",
+    "themis_rt_net_udp_recv",
+    "themis_rt_tls_handshake",
+    "themis_rt_net_resolve",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

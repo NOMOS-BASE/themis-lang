@@ -623,8 +623,8 @@ Path(sys.argv[2]).write_text(json.dumps(doc), encoding="utf-8")
     let spec = stdlib_qa_harness::specindex::load_file(&out_path).expect("load spec index");
     assert_eq!(spec.modules.len(), 27);
     assert_eq!(spec.error_codes.len(), 80);
-    // ABI 0.3.0 closed host runtime symbol set has 36 symbols.
-    assert_eq!(spec.abi_symbols.len(), 36);
+    // ABI 0.4.0 closed host runtime symbol set has 47 symbols.
+    assert_eq!(spec.abi_symbols.len(), 47);
     (out_path, spec)
 }
 
