@@ -1,0 +1,14 @@
+{
+  "code": "TIR-CHANGE-CLASS-01",
+  "tool": "tir-verify",
+  "argv": [
+    "--pair",
+    "spec/tir/fixtures/TIR-05.json",
+    "tests/diagnostics/fixtures/tir_change_class_gen2.json"
+  ],
+  "files": [
+    "spec/tir/fixtures/TIR-05.json",
+    "tests/diagnostics/fixtures/tir_change_class_gen2.json"
+  ],
+  "note": "Two canonical TIR documents of the same module_id differ in an export-table entry name."
+}

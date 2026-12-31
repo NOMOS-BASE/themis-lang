@@ -1,0 +1,22 @@
+{
+  "actual": "two tir documents of the same module_id differ in a layout, export or signature change class",
+  "category": "tir",
+  "code": "TIR-CHANGE-CLASS-01",
+  "constraints": [],
+  "expected": [],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 1:1: TIR-CHANGE-CLASS-01: found two tir documents of the same module_id differ in a layout, export or signature change class",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 1505,
+    "end_col": 1506,
+    "end_line": 1,
+    "file": "tests/diagnostics/fixtures/tir_change_class_gen2.json",
+    "start_byte": 0,
+    "start_col": 1,
+    "start_line": 1
+  },
+  "subject": null
+}

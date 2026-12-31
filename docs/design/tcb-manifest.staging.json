@@ -340,7 +340,7 @@
       "content_hash": {
         "canonicalization_version": "file-bytes",
         "hash_algorithm": "sha-256",
-        "digest": "44bba859fcc803b50d79c14911d618ab7c1a4e8494249b67808b1a1e6938d915"
+        "digest": "9bfd98166c2241ec25c701c7acd60a7481afa06d0bd971075b9618b057bf506f"
       },
       "role": "independent obligation checking of canonical TIR and emission of claims and evidence",
       "justification": "D-06 base member (independent verifier with rule set and version; D-03, DR-ASR-D03).",
@@ -503,6 +503,6 @@
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
     "hash_algorithm": "sha-256",
-    "digest": "e5270368c28ed1846d836cb42483c40be8769149180d9f5094c609b706bf9c85"
+    "digest": "5413e81a776a152745e0cb9c131fcbd9b690e6b1781568dfb7cc82f1494b22ae"
   }
 }

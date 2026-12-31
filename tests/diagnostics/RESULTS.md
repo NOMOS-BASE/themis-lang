@@ -2,8 +2,8 @@
 
 ## Recorded run
 
-- Date: 2026-12-31 (Asia/Ho_Chi_Minh), Stage B re-baseline (schema 1.2,
-  120-code registry)
+- Date: 2026-12-31 (Asia/Ho_Chi_Minh), TIR-CHANGE-CLASS-01 CLI case (schema
+  1.2, 121-code registry 0.0.5)
 - Command:
 
 ```
@@ -13,9 +13,9 @@ find tests/diagnostics/snapshots -name '*.json' | wc -l
 python3 scripts/check-docs.py
 ```
 
-- Registered codes: 120 (`spec/diagnostics/registry.json`, schema `1.2`)
-- Snapshot files: 102 (`find tests/diagnostics/snapshots -name '*.json' | wc -l`
-  = 102); case files: 102; library-only codes: 18; total 102 + 18 = 120
+- Registered codes: 121 (`spec/diagnostics/registry.json` 0.0.5, schema `1.2`)
+- Snapshot files: 103 (`find tests/diagnostics/snapshots -name '*.json' | wc -l`
+  = 103); case files: 103; library-only codes: 18; total 103 + 18 = 121
 
 ## Category summary
 
@@ -32,9 +32,9 @@ python3 scripts/check-docs.py
 | region | 4 | 2 | 2 |
 | scope | 4 | 3 | 1 |
 | syntax | 41 | 36 | 5 |
-| tir | 8 | 5 | 3 |
+| tir | 9 | 6 | 3 |
 | type | 20 | 20 | 0 |
-| total | 120 | 102 | 18 |
+| total | 121 | 103 | 18 |
 
 ## Stage B additions
 
@@ -83,18 +83,21 @@ Reasons and file locations are in `tests/diagnostics/library-only.json`.
 
 | Check | Cases |
 |---|---|
-| snapshot regeneration plus validate (one per snapshot) | 102 |
+| snapshot regeneration plus validate (one per snapshot) | 103 |
 | validation negatives (code, severity, category, rendered, schema_version) | 5 |
 | remediation four-grade fixture and diagnostics | 1 |
 | LSP 3.17 project/unproject round-trip | 10 |
 | SARIF 2.1.0 project/unproject round-trip | 10 |
 | runtime-check record valid and missing `evidence_ref` | 2 |
-| total | 130 |
+| total | 131 |
 
-The runner exits 0 and prints `ALL 130 CASES PASS`.
+The runner exits 0 and prints `ALL 131 CASES PASS`.
 
 ## Notes
 
+- `TIR-CHANGE-CLASS-01` is CLI-reachable through `tir-verify --pair` with
+  the new case and snapshot: `spec/tir/fixtures/TIR-05.json` versus
+  `tests/diagnostics/fixtures/tir_change_class_gen2.json`.
 - `themis-parse --json` prints `{"ok":..,"diagnostics":[..],"symbols":[..]}` and
   carries `schema_version` `1.2` on each diagnostic; `themis-check --json` and
   `tir-check --document --json` also carry a document-level `schema_version`

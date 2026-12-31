@@ -53,9 +53,10 @@ PACKAGES = [
     "themis-typeck",
     "themis-tir-check",
     "themis-diag-adapt",
+    "themis-verify",
 ]
-TOOLS = ["themis-parse", "themis-check", "tir-check", "themis-diag"]
-CASE_TOOLS = ("themis-parse", "themis-check", "tir-check")
+TOOLS = ["themis-parse", "themis-check", "tir-check", "tir-verify", "themis-diag"]
+CASE_TOOLS = ("themis-parse", "themis-check", "tir-check", "tir-verify")
 
 CATEGORIES = (
     "borrow",

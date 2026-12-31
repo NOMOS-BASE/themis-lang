@@ -1,11 +1,11 @@
 # Diagnostics conformance suite
 
-Tracked conformance suite for the diagnostics schema `1.2` and the 120-code
+Tracked conformance suite for the diagnostics schema `1.2` and the 121-code
 registry (`spec/diagnostics/registry.json`, THEMIS-DIAG-REG-001). The suite
 reads the expected `schema_version` and the code set dynamically from the
 registry and runs the release command line tools only: `themis-parse`,
-`themis-check`, `tir-check` and `themis-diag`. It never modifies compiler
-sources.
+`themis-check`, `tir-check`, `tir-verify` and `themis-diag`. It never
+modifies compiler sources.
 
 ## Layout
 
@@ -14,6 +14,7 @@ tests/diagnostics/cases/<category>/<CODE>.json      how to generate the code
 tests/diagnostics/snapshots/<category>/<CODE>.json  golden diagnostic snapshot
 tests/diagnostics/fixtures/*.themis                 small sources for Stage B codes
 tests/diagnostics/fixtures/tir_19_document.json     TIR-01 with a bad terminator (0.0.7)
+tests/diagnostics/fixtures/tir_change_class_gen2.json  TIR-05 with export_name answer_v2
 tests/diagnostics/library-only.json                 codes with no CLI path
 tests/diagnostics/run_diagnostics_suite.py          runner (python3 stdlib)
 tests/diagnostics/RESULTS.md                        recorded run
@@ -25,7 +26,7 @@ tests/diagnostics/FEATURE-MAP.md                    DIAG-* to test and snapshot
 Each case file is JSON with:
 
 - `code`: registry code (same as the file name without `.json`).
-- `tool`: `themis-parse`, `themis-check` or `tir-check`.
+- `tool`: `themis-parse`, `themis-check`, `tir-check` or `tir-verify`.
 - `argv`: arguments passed to the release binary, relative to the repository
   root.
 - `files`: repository-relative fixture paths the case reads (read-only reuse of
@@ -54,7 +55,7 @@ codes (`CAP-ANALYSIS-PARTIAL`, `EFX-ANALYSIS-PARTIAL`,
 `RGN-GENERATION-EXPIRED`, `RGN-RELEASE-LIVE-VALUE`, `SCP-TASK-ESCAPE`,
 `SYN-AMBIGUOUS-LIFETIME`, `SYN-CHILD-HANDLE-ESCAPE`,
 `SYN-LIFETIME-UNDECLARED`, `SYN-MISSING-LIFETIME-PARAM`,
-`SYN-REGION-HANDLE-OUT-OF-SCOPE`). The other 102 codes have a case and a
+`SYN-REGION-HANDLE-OUT-OF-SCOPE`). The other 103 codes have a case and a
 snapshot.
 
 ## What the runner checks
@@ -97,11 +98,12 @@ any working directory. It builds the release binaries with:
 
 ```
 cargo build --release --manifest-path compiler/Cargo.toml \
-  -p themis-parser -p themis-typeck -p themis-tir-check -p themis-diag-adapt
+  -p themis-parser -p themis-typeck -p themis-tir-check -p themis-diag-adapt \
+  -p themis-verify
 ```
 
 The run prints a per-category table (registry codes, snapshots, library-only),
-the library-only list, and ends with `ALL 130 CASES PASS` on success or
+the library-only list, and ends with `ALL 131 CASES PASS` on success or
 `FAIL ...` lines and exit 1 on any failure.
 
 ## Replay one case by hand
