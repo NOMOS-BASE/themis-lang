@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.proto.http/positive/pool_reuse",
+  "module_id": "std.proto.http",
+  "kind": "positive",
+  "conformance_id": "STD-PRO-01",
+  "phase": "build",
+  "description": "Pool reuse: conn > 0 reuses the released connection without opening a new one (open_count unchanged at 1); conn == 0 with open_count 1 below max_conns 2 opens a new connection (open_count 2); stream state and chunk admission at the buffer bound; result 0.",
+  "source": {
+    "module_source": "std/proto/http.themis",
+    "driver": "tests/stdlib/modules/std.proto.http/positive/pool_reuse/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eproto_x2ehttp__fixture_x5fcheck",
+        "exercises": [
+          "http_pool_reuse",
+          "http_pool_open",
+          "http_stream_state",
+          "http_stream_chunk_ok"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

@@ -1,0 +1,7 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let e1: Bool = match http_parse_request("GET /x HTTP/1.1u{D}u{A}Bad Name: au{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-10" }
+  let e2: Bool = match http_parse_request("GET /x HTTP/1.1u{D}u{A} Host: au{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-10" }
+  let e3: Bool = match http_parse_request("GET /x HTTP/1.1u{D}u{A}: vu{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-10" }
+  let e4: Bool = match http_parse_request("GET /x HTTP/1.1u{D}u{A}Content-Length: 5xu{D}u{A}u{D}u{A}") { ok(h) -> match http_content_length(h.header_block) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-10" }, err(_) -> false }
+  ret if e1 and e2 and e3 and e4 then 1110 else 1
+end

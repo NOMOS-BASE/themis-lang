@@ -1,0 +1,6 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let e1: Bool = match http_parse_request("BREW /x HTTP/1.1u{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-03" }
+  let e2: Bool = match http_parse_request("GET /x HTTP/2.0u{D}u{A}u{D}u{A}") { ok(_) -> false, err(m) -> m eq "STD-E-PRO-03" }
+  let e3: Bool = match http_body_limit_check(1, 0 sub 1) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-03" }
+  ret if e1 and e2 and e3 then 1103 else 1
+end

@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.proto.http/positive/parse_head_limits",
+  "module_id": "std.proto.http",
+  "kind": "positive",
+  "conformance_id": "STD-PRO-01",
+  "phase": "build",
+  "description": "Parses the request head 'GET /x HTTP/1.1' with Host and Content-Length: 5 headers: method tag 1, target view /x, major/minor 1/1, header_count 2, content_length 5, header views exact, ASCII case-insensitive header name match; body limit admits a body of 5 at limit 5; single request line parse; result 0.",
+  "source": {
+    "module_source": "std/proto/http.themis",
+    "driver": "tests/stdlib/modules/std.proto.http/positive/parse_head_limits/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eproto_x2ehttp__fixture_x5fcheck",
+        "exercises": [
+          "http_parse_request",
+          "http_parse_request_line",
+          "http_header_view",
+          "http_header_eq",
+          "http_content_length",
+          "http_body_limit_check"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

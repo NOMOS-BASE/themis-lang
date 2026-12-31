@@ -1,0 +1,7 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network do
+  let e1: Bool = match http_stream_state(0, false) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-07" }
+  let e2: Bool = match http_stream_state(5, true) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-07" }
+  let e3: Bool = match http_stream_read(1, 0, 8, 0, 1000, 0) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-07" }
+  let e4: Bool = match http_stream_read(1, 0, 8, 0 sub 1, 1000, 0) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-07" }
+  ret if e1 and e2 and e3 and e4 then 1107 else 1
+end

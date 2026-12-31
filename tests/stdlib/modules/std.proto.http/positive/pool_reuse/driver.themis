@@ -1,0 +1,14 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let p: http_pool = { max_conns: 2, idle_timeout_ms: 1000 }
+  let r1: Result <Int, Text> = http_pool_reuse(7, p, 1)
+  let b1: Bool = match r1 { ok(v) -> v eq 1, err(_) -> false }
+  let r2: Result <Int, Text> = http_pool_reuse(0, p, 1)
+  let b2: Bool = match r2 { ok(v) -> v eq 2, err(_) -> false }
+  let r3: Result <Int, Text> = http_pool_open(p, 0)
+  let b3: Bool = match r3 { ok(v) -> v eq 1, err(_) -> false }
+  let r4: Result <Int, Text> = http_stream_state(5, false)
+  let b4: Bool = match r4 { ok(v) -> v eq 5, err(_) -> false }
+  let r5: Result <Int, Text> = http_stream_chunk_ok(5, 3, 8)
+  let b5: Bool = match r5 { ok(v) -> v eq 3, err(_) -> false }
+  ret if b1 and b2 and b3 and b4 and b5 then 0 else 1
+end

@@ -1,0 +1,7 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let a: Bool = match http_body_limit_check(5, 5) { ok(v) -> v eq 5, err(_) -> false }
+  let b: Bool = match http_stream_chunk_ok(5, 5, 8) { ok(v) -> v eq 5, err(_) -> false }
+  let c: Bool = match http_pool_open({ max_conns: 1, idle_timeout_ms: 1000 }, 0) { ok(v) -> v eq 1, err(_) -> false }
+  let d: Bool = match http_stream_state(1, false) { ok(v) -> v eq 1, err(_) -> false }
+  ret if a and b and c and d then 0 else 1
+end

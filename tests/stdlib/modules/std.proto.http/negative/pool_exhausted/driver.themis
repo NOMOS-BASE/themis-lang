@@ -1,0 +1,8 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network do
+  let p: http_pool = { max_conns: 2, idle_timeout_ms: 1000 }
+  let r1: Result <Int, Text> = http_pool_open(p, 2)
+  let e1: Bool = match r1 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-06" }
+  let r2: Result <Int, Text> = http_client_send(0, p, 2, "127.0.0.1", 1, "GET /x HTTP/1.1u{D}u{A}Content-Length: 0u{D}u{A}u{D}u{A}", 16, 1000, 0)
+  let e2: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-06" }
+  ret if e1 and e2 then 1106 else 1
+end

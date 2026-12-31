@@ -219,20 +219,20 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 199,
-  "fixtures_total": 199,
-  "fixtures_run": 199,
-  "fixtures_passed": 199,
+  "fixtures_found": 218,
+  "fixtures_total": 218,
+  "fixtures_run": 218,
+  "fixtures_passed": 218,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 199,
+  "expected_files": 218,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s"
   },
   "fixture_results": [
     {
@@ -2423,6 +2423,215 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/positive/must_stream_pool_limit_timeout_cancel",
+      "conformance_id": "STD-PRO-04",
+      "module_id": "std.proto.http",
+      "kind": "positive",
+      "case": "must_stream_pool_limit_timeout_cancel",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/positive/parse_head_limits",
+      "conformance_id": "STD-PRO-01",
+      "module_id": "std.proto.http",
+      "kind": "positive",
+      "case": "parse_head_limits",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/positive/pool_reuse",
+      "conformance_id": "STD-PRO-01",
+      "module_id": "std.proto.http",
+      "kind": "positive",
+      "case": "pool_reuse",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/negative/body_limit_exceeded",
+      "conformance_id": "STD-PRO-02",
+      "module_id": "std.proto.http",
+      "kind": "negative",
+      "case": "body_limit_exceeded",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/negative/cancelled_scope",
+      "conformance_id": "STD-PRO-02",
+      "module_id": "std.proto.http",
+      "kind": "negative",
+      "case": "cancelled_scope",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/negative/invalid_header_name",
+      "conformance_id": "STD-PRO-02",
+      "module_id": "std.proto.http",
+      "kind": "negative",
+      "case": "invalid_header_name",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/negative/malformed_request",
+      "conformance_id": "STD-PRO-02",
+      "module_id": "std.proto.http",
+      "kind": "negative",
+      "case": "malformed_request",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/negative/must_stream_pool_limit_timeout_cancel",
+      "conformance_id": "STD-PRO-04",
+      "module_id": "std.proto.http",
+      "kind": "negative",
+      "case": "must_stream_pool_limit_timeout_cancel",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/negative/pool_exhausted",
+      "conformance_id": "STD-PRO-02",
+      "module_id": "std.proto.http",
+      "kind": "negative",
+      "case": "pool_exhausted",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/negative/stream_closed",
+      "conformance_id": "STD-PRO-02",
+      "module_id": "std.proto.http",
+      "kind": "negative",
+      "case": "stream_closed",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/negative/timeout_zero",
+      "conformance_id": "STD-PRO-02",
+      "module_id": "std.proto.http",
+      "kind": "negative",
+      "case": "timeout_zero",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/negative/unsupported_method",
+      "conformance_id": "STD-PRO-02",
+      "module_id": "std.proto.http",
+      "kind": "negative",
+      "case": "unsupported_method",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/capability/no_capability_absent",
+      "conformance_id": "STD-PRO-03",
+      "module_id": "std.proto.http",
+      "kind": "capability",
+      "case": "no_capability_absent",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/capability/scope_escape",
+      "conformance_id": "STD-PRO-03",
+      "module_id": "std.proto.http",
+      "kind": "capability",
+      "case": "scope_escape",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "check",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/reloadable/load_01",
+      "conformance_id": "STD-PRO-05",
+      "module_id": "std.proto.http",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/reloadable/load_02",
+      "conformance_id": "STD-PRO-05",
+      "module_id": "std.proto.http",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/reloadable/load_03",
+      "conformance_id": "STD-PRO-05",
+      "module_id": "std.proto.http",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/reloadable/load_04",
+      "conformance_id": "STD-PRO-05",
+      "module_id": "std.proto.http",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.proto.http/reloadable/load_05",
+      "conformance_id": "STD-PRO-05",
+      "module_id": "std.proto.http",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -2693,12 +2902,18 @@
       ]
     },
     "std.proto.http": {
-      "positive": 0,
-      "negative": 0,
-      "capability": 0,
+      "positive": 3,
+      "negative": 9,
+      "capability": 2,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.proto.websocket": {
       "positive": 0,
@@ -2758,7 +2973,6 @@
     }
   },
   "missing_modules": [
-    "std.proto.http",
     "std.proto.websocket",
     "std.proto.codec",
     "std.http.router",
@@ -2768,11 +2982,6 @@
     "std.agent.policy"
   ],
   "missing_conformance_ids": [
-    "STD-PRO-01",
-    "STD-PRO-02",
-    "STD-PRO-03",
-    "STD-PRO-04",
-    "STD-PRO-05",
     "STD-HTT-01",
     "STD-HTT-02",
     "STD-HTT-03",
@@ -2794,6 +3003,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "2fec0052b58d884a71eae3123d36e2aefa90de1f",
+  "commit": "331b82e0b818e0d003d2f41d4966f371493ba215",
   "date": "2027-01-01"
 }

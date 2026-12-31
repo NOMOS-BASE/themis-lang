@@ -1,0 +1,6 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let e1: Bool = match http_body_limit_check(6, 5) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-02" }
+  let e2: Bool = match http_stream_chunk_ok(5, 6, 8) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-02" }
+  let e3: Bool = match http_stream_chunk_ok(100, 9, 8) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-02" }
+  ret if e1 and e2 and e3 then 1102 else 1
+end

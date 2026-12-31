@@ -1,0 +1,11 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let hd: Result <http_request_head, Text> = http_parse_request("GET /x HTTP/1.1u{D}u{A}Host: au{D}u{A}Content-Length: 5u{D}u{A}u{D}u{A}")
+  let base: Bool = match hd { ok(h) -> (h.method eq 1) and (h.major eq 1) and (h.minor eq 1) and (h.header_count eq 2) and http_view_eq(h.target, "/x"), err(_) -> false }
+  let cl_ok: Bool = match hd { ok(h) -> match http_content_length(h.header_block) { ok(v) -> v eq 5, err(_) -> false }, err(_) -> false }
+  let lim: Bool = match http_body_limit_check(5, 5) { ok(v) -> v eq 5, err(_) -> false }
+  let hv: Bool = match hd { ok(h) -> match http_header_view(h.header_block, 0) { ok(v) -> http_view_eq(v, "Host: a"), err(_) -> false }, err(_) -> false }
+  let hv2: Bool = match hd { ok(h) -> match http_header_view(h.header_block, 1) { ok(v) -> http_view_eq(v, "Content-Length: 5"), err(_) -> false }, err(_) -> false }
+  let heq: Bool = http_header_eq({ base: "Content-Length: 5", start: 0, finish: 14 }, "content-length")
+  let line_ok: Bool = match http_parse_request_line("GET /x HTTP/1.1") { ok(h) -> (h.method eq 1) and http_view_eq(h.target, "/x"), err(_) -> false }
+  ret if base and cl_ok and lim and hv and hv2 and heq and line_ok then 0 else 1
+end

@@ -1,0 +1,400 @@
+module proto_http id "std.proto.http" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.proto.http (THEMIS-STDLIB-001 section
+  // 12.1-12.5; WP-24 design note section 5.2). Source module: the HTTP request
+  // head parser, limits, stream/pool state and serializer are pure module
+  // source; the network operations bind the ABI 0.4.0 net client symbols
+  // (themis_rt_net_connect/send/recv/close) through std/host-bindings.json
+  // (module_id std.proto.http).
+  //
+  // Design choices of this module:
+  // - Capability and effect (section 12.4 MUST): the module exports
+  //   `capability net_cap network` (attenuable class, no audit marker) with
+  //   `grant net_cap at boundary main`; every operation that performs network
+  //   access (`http_client_send`, `http_stream_read`) takes an explicit
+  //   `grant c: capability net_cap` parameter and declares effect `network`.
+  //   Pure parsing, header views, limits, pool accounting and serialization
+  //   need no capability and declare no host effect (serialization allocates
+  //   through the explicit `allocator heap: Allocator` parameter only).
+  // - Zero-copy views: `byte_view` holds a base Text plus start/finish byte
+  //   offsets; parsing, header lookup and the target view never allocate.
+  // - Request head representation: `http_request_head.method` is a closed tag
+  //   {1 GET, 2 POST, 3 PUT, 4 DELETE, 5 HEAD, 6 OPTIONS, 7 CONNECT, 8 TRACE,
+  //   9 PATCH}; a syntactically valid token outside this closed set returns
+  //   STD-E-PRO-03. Version is HTTP/1.x (major 1, minor 0 or 1); any other
+  //   well-formed version returns STD-E-PRO-03. `header_block` spans the
+  //   header region between the request line and the terminating blank line;
+  //   `body_start` is the byte offset of the first body byte (== head length
+  //   for a head-only input).
+  // - Bounded parsing (section 12.2 body/stream bounds; design note 7.2):
+  //   request line and every header line at most 256 bytes, at most 16
+  //   headers, header block at most 1024 bytes, total head at most 1284 bytes.
+  //   A larger or unterminated input returns STD-E-PRO-01 (malformed), never
+  //   a recursion-budget exhaustion: each line scan recurses at most 258
+  //   frames and header lines are walked sequentially, so the maximum active
+  //   depth stays well under the 1024-frame budget.
+  // - Header name validation (STD-E-PRO-10): names must be non-empty RFC 7230
+  //   token characters; a line starting with SP or HTAB (obs-fold continuation
+  //   in a forbidden position) or with an invalid name character returns
+  //   STD-E-PRO-10. Malformed header syntax (no colon, invalid value byte)
+  //   returns STD-E-PRO-01. Header matching is ASCII case-insensitive.
+  // - Body limit (STD-E-PRO-02): `http_body_limit_check` admits a body at the
+  //   limit (declared_len == limit is ok) and fails closed above it; a
+  //   negative limit returns STD-E-PRO-03.
+  // - Pool (section 12.2 pooling MUST, explicit pool parameter value): the
+  //   module holds no state across calls; the declared maximum
+  //   `pool.max_conns` is checked against the caller-supplied `open_count`.
+  //   `conn > 0` reuses a released connection without opening a new one;
+  //   `conn == 0` opens a new connection unless `open_count >= max_conns`
+  //   returns STD-E-PRO-06. `http_client_send` returns the connection handle
+  //   on success so the caller can reuse it on the next request.
+  // - Stream state (STD-E-PRO-07): the caller-supplied `remaining` byte count
+  //   encodes the stream state; `remaining <= 0` is a closed or already
+  //   consumed body stream and any read on it returns STD-E-PRO-07 without a
+  //   host call. A received chunk larger than `remaining` or larger than the
+  //   declared buffer bound `buf_len` fails closed with STD-E-PRO-02. The
+  //   received bytes are not observable in module code (Q7 gap): only the
+  //   byte count is returned.
+  // - Host error mapping: `proto_error_code` maps host status -3 -> timeout
+  //   STD-E-PRO-04, -4 -> cancelled STD-E-PRO-05, -10/-5 -> unsupported
+  //   parameter/capability STD-E-PRO-03, any other negative -> STD-E-PRO-01.
+  // - Serializer (STD-PRO-01 explicit allocator clause): `http_serialize_request`
+  //   takes the explicit `allocator heap: Allocator` parameter and builds the
+  //   Text inside a lexical region (same rule as std.fs.path path_join); no
+  //   ambient heap. Serialized form: `METHOD SP target SP HTTP/1.1 CRLF
+  //   Content-Length: N CRLF CRLF` (no Host header because no host parameter
+  //   exists; recorded design choice). Recorded runtime gap (not faked): the
+  //   LLVM lowering resolves the text_concat allocator to the lexical region
+  //   arena handle (compiler/crates/llvm/src/emit.rs:1424-1429) and destroys
+  //   that arena on the return terminator of the region block
+  //   (compiler/crates/llvm/src/emit.rs:891-899), so an allocated Text returned
+  //   past the region is freed before the caller reads it (use-after-free, the
+  //   same shape as std.fs.path path_join). The serializer is compiled and
+  //   type-checked; no call-mode fixture claims it as passing until the
+  //   compiler keeps returned region values alive.
+  // - Deferred: std.proto.websocket, std.proto.codec, std.http.*.
+
+  // Exported capability: the host provisions the root network grant from the
+  // metadata entry_grants record (ABI 0.3.5 grant model).
+  export version 1 capability net_cap network
+  grant net_cap at boundary main
+
+  // Bound intrinsics: host symbols themis_rt_net_* (ABI 0.4.0 section 3.4).
+  export version 1 fn rt_net_connect_raw (grant cap: capability net_cap, host: Text, port: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_send_raw (grant cap: capability net_cap, handle: Int, data: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_recv_raw (grant cap: capability net_cap, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_close_raw (grant cap: capability net_cap, handle: Int) -> Int effects network do
+    ret 0
+  end
+
+  // Private intrinsic bound to themis_rt_task_cancel (ABI 0.3.0 task runtime)
+  // for the cancellation fixture recipe; no capability, effect task_control.
+  fn rt_task_cancel_raw (scope_id: Int) -> Int effects task_control do
+    ret 0
+  end
+
+  record byte_view { base: Text, start: Int, finish: Int }
+  record http_request_head { method: Int, target: byte_view, major: Int, minor: Int, header_count: Int, header_block: byte_view, body_start: Int }
+  record http_pool { max_conns: Int, idle_timeout_ms: Int }
+
+  // Maps a negative host status ordinal to a section 12.3 code.
+  fn proto_error_code (status: Int) -> Text effects none do
+    ret if status eq (0 sub 4) then "STD-E-PRO-05" else if status eq (0 sub 3) then "STD-E-PRO-04" else if status eq (0 sub 10) then "STD-E-PRO-03" else if status eq (0 sub 5) then "STD-E-PRO-03" else "STD-E-PRO-01"
+  end
+
+  // Unsigned byte at index or `d` when out of range.
+  fn byte_or (t: Text, i: Int, d: Int) -> Int effects none do
+    ret match text_byte_at(t, i) { some(b) -> b, none -> d }
+  end
+
+  // ASCII token character (RFC 7230 tchar).
+  fn token_char (b: Int) -> Bool effects none do
+    ret if (b ge 48) and (b le 57) then true else if (b ge 65) and (b le 90) then true else if (b ge 97) and (b le 122) then true else (b eq 33) or (b eq 35) or (b eq 36) or (b eq 37) or (b eq 38) or (b eq 39) or (b eq 42) or (b eq 43) or (b eq 45) or (b eq 46) or (b eq 94) or (b eq 95) or (b eq 96) or (b eq 124) or (b eq 126)
+  end
+
+  fn digit_ok (b: Int) -> Bool effects none do
+    ret (b ge 48) and (b le 57)
+  end
+
+  fn lower_ascii (b: Int) -> Int effects none do
+    ret if (b ge 65) and (b le 90) then b add 32 else b
+  end
+
+  // Recursive equality scan over bytes [0, m) of t at `start` against expected.
+  fn scan_span_eq (t: Text, start: Int, expected: Text, i: Int, m: Int) -> Bool effects none do
+    ret if i ge m then true else if byte_or(t, start add i, 0) eq byte_or(expected, i, 0) then scan_span_eq(t, start, expected, i add 1, m) else false
+  end
+
+  // True when t[start..finish) equals expected exactly.
+  fn span_eq (t: Text, start: Int, finish: Int, expected: Text) -> Bool effects none do
+    let m: Int = finish sub start
+    ret if m ne text_len(expected) then false else scan_span_eq(t, start, expected, 0, m)
+  end
+
+  // Recursive token-character scan of t[start..finish).
+  fn name_tokens_ok (t: Text, i: Int, finish: Int) -> Bool effects none do
+    ret if i ge finish then true else if token_char(byte_or(t, i, 0)) then name_tokens_ok(t, i add 1, finish) else false
+  end
+
+  // Recursive request-target byte scan: every byte in 0x21..0x7E.
+  fn val_ok (t: Text, i: Int, finish: Int) -> Bool effects none do
+    ret if i ge finish then true else if (byte_or(t, i, 0) ge 33) and (byte_or(t, i, 0) le 126) then val_ok(t, i add 1, finish) else false
+  end
+
+  // Recursive header value byte scan: HTAB or printable ASCII 0x20..0x7E.
+  fn header_value_ok (t: Text, i: Int, finish: Int) -> Bool effects none do
+    ret if i ge finish then true else if (byte_or(t, i, 0) eq 9) or ((byte_or(t, i, 0) ge 32) and (byte_or(t, i, 0) le 126)) then header_value_ok(t, i add 1, finish) else false
+  end
+
+  // Index of target byte in t[i..finish) or -1 when absent.
+  fn find_byte (t: Text, i: Int, finish: Int, target: Int) -> Int effects none do
+    ret if i ge finish then 0 sub 1 else if byte_or(t, i, 0) eq target then i else find_byte(t, i add 1, finish, target)
+  end
+
+  // Index of LF in t[i..limit) or -1 when absent.
+  fn find_lf (t: Text, i: Int, limit: Int) -> Int effects none do
+    ret if i ge limit then 0 sub 1 else if byte_or(t, i, 0) eq 10 then i else find_lf(t, i add 1, limit)
+  end
+
+  // Content end of the line whose LF is at `lf` (strips one trailing CR).
+  fn content_end (t: Text, lf: Int) -> Int effects none do
+    ret if lf le 0 then lf else if byte_or(t, lf sub 1, 0) eq 13 then lf sub 1 else lf
+  end
+
+  // Closed method tag for a token span; 0 when outside the closed set.
+  fn method_tag_span (t: Text, start: Int, finish: Int) -> Int effects none do
+    ret if span_eq(t, start, finish, "GET") then 1 else if span_eq(t, start, finish, "POST") then 2 else if span_eq(t, start, finish, "PUT") then 3 else if span_eq(t, start, finish, "DELETE") then 4 else if span_eq(t, start, finish, "HEAD") then 5 else if span_eq(t, start, finish, "OPTIONS") then 6 else if span_eq(t, start, finish, "CONNECT") then 7 else if span_eq(t, start, finish, "TRACE") then 8 else if span_eq(t, start, finish, "PATCH") then 9 else 0
+  end
+
+  // Method token Text for a closed method tag; empty text outside 1..9.
+  fn method_name_text (tag: Int) -> Text effects none do
+    ret if tag eq 1 then "GET" else if tag eq 2 then "POST" else if tag eq 3 then "PUT" else if tag eq 4 then "DELETE" else if tag eq 5 then "HEAD" else if tag eq 6 then "OPTIONS" else if tag eq 7 then "CONNECT" else if tag eq 8 then "TRACE" else if tag eq 9 then "PATCH" else ""
+  end
+
+  // Version span shape: exactly "HTTP/" D "." D.
+  fn version_shape_ok (t: Text, start: Int, finish: Int) -> Bool effects none do
+    let m: Int = finish sub start
+    ret if m ne 8 then false else if not span_eq(t, start, start add 5, "HTTP/") then false else if byte_or(t, start add 6, 0) ne 46 then false else digit_ok(byte_or(t, start add 5, 0)) and digit_ok(byte_or(t, start add 7, 0))
+  end
+
+  fn version_major (t: Text, start: Int, finish: Int) -> Int effects none do
+    ret byte_or(t, start add 5, 0) sub 48
+  end
+
+  fn version_minor (t: Text, start: Int, finish: Int) -> Int effects none do
+    ret byte_or(t, start add 7, 0) sub 48
+  end
+
+  // Parses the request line span t[start..finish). Malformed returns
+  // STD-E-PRO-01; valid token outside the closed method set or an unsupported
+  // HTTP version returns STD-E-PRO-03.
+  fn parse_request_line_span (line: Text, start: Int, finish: Int) -> Result <http_request_head, Text> effects none do
+    let p1: Int = find_byte(line, start, finish, 32)
+    let p2: Int = if p1 lt 0 then 0 sub 1 else find_byte(line, p1 add 1, finish, 32)
+    ret if (finish le start) or (p1 lt 0) or (p1 eq start) then err("STD-E-PRO-01") else if not name_tokens_ok(line, start, p1) then err("STD-E-PRO-01") else if (p2 lt 0) or (p2 eq (p1 add 1)) then err("STD-E-PRO-01") else if not val_ok(line, p1 add 1, p2) then err("STD-E-PRO-01") else if not version_shape_ok(line, p2 add 1, finish) then err("STD-E-PRO-01") else if method_tag_span(line, start, p1) eq 0 then err("STD-E-PRO-03") else if (version_major(line, p2 add 1, finish) ne 1) or (version_minor(line, p2 add 1, finish) gt 1) then err("STD-E-PRO-03") else ok({ method: method_tag_span(line, start, p1), target: { base: line, start: p1 add 1, finish: p2 }, major: version_major(line, p2 add 1, finish), minor: version_minor(line, p2 add 1, finish), header_count: 0, header_block: { base: line, start: finish, finish: finish }, body_start: finish })
+  end
+
+  // Validates one header line span t[start..finish): "" when valid, else the
+  // section 12.3 error code (STD-E-PRO-10 invalid/forbidden name, STD-E-PRO-01
+  // malformed syntax or value byte).
+  fn check_header_line (t: Text, start: Int, finish: Int) -> Text effects none do
+    let b0: Int = byte_or(t, start, 0)
+    let colon: Int = if (b0 eq 32) or (b0 eq 9) then 0 sub 1 else find_byte(t, start, finish, 58)
+    let nm_ok: Bool = if colon le start then false else name_tokens_ok(t, start, colon)
+    let vl_ok: Bool = if colon lt 0 then false else header_value_ok(t, colon add 1, finish)
+    ret if (finish le start) then "STD-E-PRO-01" else if (b0 eq 32) or (b0 eq 9) then "STD-E-PRO-10" else if colon lt 0 then "STD-E-PRO-01" else if not nm_ok then "STD-E-PRO-10" else if not vl_ok then "STD-E-PRO-01" else ""
+  end
+
+  // Walks header lines starting at `pos`: a blank line terminates the head.
+  fn parse_headers (t: Text, pos: Int, n: Int, hstart: Int, count: Int, acc: http_request_head) -> Result <http_request_head, Text> effects none do
+    let lim: Int = if (pos add 258) gt n then n else pos add 258
+    let lf: Int = if pos ge n then 0 sub 1 else find_lf(t, pos, lim)
+    let ce: Int = if lf lt 0 then 0 else content_end(t, lf)
+    let ll: Int = ce sub pos
+    let c: Text = if (lf lt 0) or (ll le 0) then "" else check_header_line(t, pos, ce)
+    ret if lf lt 0 then err("STD-E-PRO-01") else if (ll lt 0) or (ll gt 256) then err("STD-E-PRO-01") else if (lf add 1 sub hstart) gt 1024 then err("STD-E-PRO-01") else if ll eq 0 then ok({ method: acc.method, target: acc.target, major: acc.major, minor: acc.minor, header_count: count, header_block: { base: t, start: hstart, finish: pos }, body_start: lf add 1 }) else if count ge 16 then err("STD-E-PRO-01") else if c eq "" then parse_headers(t, lf add 1, n, hstart, count add 1, acc) else err(c)
+  end
+
+  // Parses one request line (trailing CRLF or LF stripped). Returns the head
+  // record with an empty header block and body_start at the line end.
+  export version 1 fn http_parse_request_line (line: Text) -> Result <http_request_head, Text> effects none do
+    let n0: Int = text_len(line)
+    let n1: Int = if (n0 gt 0) and (byte_or(line, n0 sub 1, 0) eq 10) then n0 sub 1 else n0
+    let e: Int = if (n1 gt 0) and (byte_or(line, n1 sub 1, 0) eq 13) then n1 sub 1 else n1
+    ret if e gt 256 then err("STD-E-PRO-01") else parse_request_line_span(line, 0, e)
+  end
+
+  // Parses a complete request head (request line, header lines, terminating
+  // blank line). Bounded per design note 7.2; malformed or beyond a bound
+  // returns STD-E-PRO-01, unsupported method/version STD-E-PRO-03, invalid
+  // header name STD-E-PRO-10.
+  export version 1 fn http_parse_request (head: Text) -> Result <http_request_head, Text> effects none do
+    let n: Int = text_len(head)
+    let lim: Int = if n gt 258 then 258 else n
+    let lf: Int = if (n eq 0) or (n gt 1284) then 0 sub 1 else find_lf(head, 0, lim)
+    let ce: Int = if lf lt 0 then 0 else content_end(head, lf)
+    ret if lf lt 0 then err("STD-E-PRO-01") else if (ce gt 256) then err("STD-E-PRO-01") else match parse_request_line_span(head, 0, ce) { ok(r) -> parse_headers(head, lf add 1, n, lf add 1, 0, r), err(m) -> err(m) }
+  end
+
+  // Walks header lines of a header block view to the index-th header.
+  fn walk_header (block: byte_view, index: Int, pos: Int, idx: Int) -> Result <byte_view, Text> effects none do
+    let lim: Int = if (pos add 258) gt block.finish then block.finish else pos add 258
+    let lf: Int = if pos ge block.finish then 0 sub 1 else find_lf(block.base, pos, lim)
+    let ce: Int = if lf lt 0 then 0 else content_end(block.base, lf)
+    let ll: Int = ce sub pos
+    let c: Text = if (lf lt 0) or (ll le 0) then "" else check_header_line(block.base, pos, ce)
+    ret if lf lt 0 then err("STD-E-PRO-01") else if (ll lt 0) or (ll gt 256) or (ll eq 0) then err("STD-E-PRO-01") else if not (c eq "") then err(c) else if idx eq index then ok({ base: block.base, start: pos, finish: ce }) else walk_header(block, index, lf add 1, idx add 1)
+  end
+
+  // Zero-copy view of the index-th header line of a header block; an
+  // out-of-range index returns STD-E-PRO-01.
+  export version 1 fn http_header_view (block: byte_view, index: Int) -> Result <byte_view, Text> effects none do
+    ret if index lt 0 then err("STD-E-PRO-01") else walk_header(block, index, block.start, 0)
+  end
+
+  // Exact byte equality between a view and expected text.
+  export version 1 fn http_view_eq (view: byte_view, expected: Text) -> Bool effects none do
+    let m: Int = view.finish sub view.start
+    ret if m ne text_len(expected) then false else scan_span_eq(view.base, view.start, expected, 0, m)
+  end
+
+  // ASCII case-insensitive compare of a view with a header name.
+  fn icscan (t: Text, start: Int, name: Text, i: Int, m: Int) -> Bool effects none do
+    ret if i ge m then true else if lower_ascii(byte_or(t, start add i, 0)) eq lower_ascii(byte_or(name, i, 0)) then icscan(t, start, name, i add 1, m) else false
+  end
+
+  export version 1 fn http_header_eq (view: byte_view, name: Text) -> Bool effects none do
+    let m: Int = view.finish sub view.start
+    ret if m ne text_len(name) then false else icscan(view.base, view.start, name, 0, m)
+  end
+
+  // Accumulates decimal digits of a value span; PRO-10 on an empty or
+  // non-decimal value.
+  fn parse_digits (t: Text, i: Int, finish: Int, acc: Int, count: Int) -> Result <Int, Text> effects none do
+    let b: Int = byte_or(t, i, 0)
+    ret if i ge finish then if count eq 0 then err("STD-E-PRO-10") else ok(acc) else if digit_ok(b) then if count ge 18 then err("STD-E-PRO-10") else parse_digits(t, i add 1, finish, acc mul 10 add (b sub 48), count add 1) else if ((b eq 32) or (b eq 9)) and (count gt 0) then if rest_ows_ok(t, i add 1, finish) then ok(acc) else err("STD-E-PRO-10") else err("STD-E-PRO-10")
+  end
+
+  fn rest_ows_ok (t: Text, i: Int, finish: Int) -> Bool effects none do
+    ret if i ge finish then true else if (byte_or(t, i, 0) eq 32) or (byte_or(t, i, 0) eq 9) then rest_ows_ok(t, i add 1, finish) else false
+  end
+
+  // Parses a Content-Length header line, or ok(-1) when the line names another
+  // header; PRO-10 on an empty or non-decimal value.
+  fn content_length_line (t: Text, start: Int, finish: Int) -> Result <Int, Text> effects none do
+    let colon: Int = find_byte(t, start, finish, 58)
+    let nlen: Int = colon sub start
+    let vstart: Int = skip_ows(t, colon add 1, finish)
+    ret if colon lt 0 then err("STD-E-PRO-01") else if (nlen ne 14) or (not icscan(t, start, "Content-Length", 0, 14)) then ok(0 sub 1) else parse_digits(t, vstart, finish, 0, 0)
+  end
+
+  fn skip_ows (t: Text, i: Int, finish: Int) -> Int effects none do
+    ret if i ge finish then finish else if (byte_or(t, i, 0) eq 32) or (byte_or(t, i, 0) eq 9) then skip_ows(t, i add 1, finish) else i
+  end
+
+  // Walks a header block view for a Content-Length header; ok(-1) when absent.
+  fn find_content_length (t: Text, pos: Int, finish: Int) -> Result <Int, Text> effects none do
+    let lim: Int = if (pos add 258) gt finish then finish else pos add 258
+    let lf: Int = if pos ge finish then 0 sub 1 else find_lf(t, pos, lim)
+    let ce: Int = if lf lt 0 then 0 else content_end(t, lf)
+    let ll: Int = ce sub pos
+    let c: Text = if (lf lt 0) or (ll le 0) then "" else check_header_line(t, pos, ce)
+    ret if lf lt 0 then err("STD-E-PRO-01") else if (ll lt 0) or (ll gt 256) or (ll eq 0) then err("STD-E-PRO-01") else if not (c eq "") then err(c) else match content_length_line(t, pos, ce) { ok(v) -> if v lt 0 then find_content_length(t, lf add 1, finish) else ok(v), err(m) -> err(m) }
+  end
+
+  // Content-Length of a header block (decimal digits; invalid -> STD-E-PRO-10;
+  // absent header -> ok(0)).
+  export version 1 fn http_content_length (block: byte_view) -> Result <Int, Text> effects none do
+    ret match find_content_length(block.base, block.start, block.finish) { ok(v) -> if v lt 0 then ok(0) else ok(v), err(m) -> err(m) }
+  end
+
+  // Body limit check: admits a body at the limit; above the limit returns
+  // STD-E-PRO-02 fail-closed; negative limit returns STD-E-PRO-03.
+  export version 1 fn http_body_limit_check (declared_len: Int, limit: Int) -> Result <Int, Text> effects none do
+    ret if limit lt 0 then err("STD-E-PRO-03") else if declared_len lt 0 then err("STD-E-PRO-01") else if declared_len gt limit then err("STD-E-PRO-02") else ok(declared_len)
+  end
+
+  // Opens a pool slot: open_count >= max_conns -> STD-E-PRO-06; invalid pool
+  // parameter (max_conns < 1, idle_timeout_ms < 0, open_count < 0) -> PRO-03.
+  export version 1 fn http_pool_open (pool: http_pool, open_count: Int) -> Result <Int, Text> effects none do
+    ret if (pool.max_conns lt 1) or (pool.idle_timeout_ms lt 0) or (open_count lt 0) then err("STD-E-PRO-03") else if open_count ge pool.max_conns then err("STD-E-PRO-06") else ok(open_count add 1)
+  end
+
+  // Reuses a released connection (conn > 0, open_count unchanged) or opens a
+  // new one through http_pool_open when conn == 0.
+  export version 1 fn http_pool_reuse (conn: Int, pool: http_pool, open_count: Int) -> Result <Int, Text> effects none do
+    ret if conn gt 0 then if (pool.max_conns lt 1) or (pool.idle_timeout_ms lt 0) or (open_count lt 0) then err("STD-E-PRO-03") else ok(open_count) else http_pool_open(pool, open_count)
+  end
+
+  // Stream state: remaining <= 0 or the closed flag is a closed/consumed body
+  // stream -> STD-E-PRO-07; otherwise ok(remaining).
+  export version 1 fn http_stream_state (remaining: Int, closed: Bool) -> Result <Int, Text> effects none do
+    ret if closed then err("STD-E-PRO-07") else if remaining le 0 then err("STD-E-PRO-07") else ok(remaining)
+  end
+
+  // Chunk admission against the declared buffer bound `buf_len` (closed
+  // 1..65536) and the remaining body length: above either -> STD-E-PRO-02.
+  export version 1 fn http_stream_chunk_ok (remaining: Int, chunk: Int, buf_len: Int) -> Result <Int, Text> effects none do
+    ret if (buf_len lt 1) or (buf_len gt 65536) then err("STD-E-PRO-03") else if remaining le 0 then err("STD-E-PRO-07") else if (chunk lt 0) or (chunk gt remaining) or (chunk gt buf_len) then err("STD-E-PRO-02") else ok(chunk)
+  end
+
+  // Streaming body chunk read: remaining <= 0 is a closed/consumed stream ->
+  // STD-E-PRO-07; buf_len is the declared buffer bound (closed 1..65536);
+  // a chunk count above remaining or above buf_len fails closed with
+  // STD-E-PRO-02. Host negatives map via proto_error_code.
+  export version 1 fn http_stream_read (grant c: capability net_cap, conn: Int, heap: Int, buf_len: Int, remaining: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+    let pre_ok: Bool = (remaining gt 0) and (buf_len ge 1) and (buf_len le 65536)
+    let st: Int = if pre_ok then rt_net_recv_raw(conn, heap, buf_len, timeout_ms, cancel_scope) else 0 sub 99
+    ret if remaining le 0 then err("STD-E-PRO-07") else if (buf_len lt 1) or (buf_len gt 65536) then err("STD-E-PRO-03") else if st lt 0 then err(proto_error_code(st)) else if (st gt remaining) or (st gt buf_len) then err("STD-E-PRO-02") else ok(st)
+  end
+
+  // Client request send over an explicit pool parameter: conn > 0 reuses the
+  // released connection; conn == 0 opens one via themis_rt_net_connect unless
+  // open_count >= pool.max_conns -> STD-E-PRO-06. The request head is parsed
+  // first and a body above body_limit returns STD-E-PRO-02 fail-closed before
+  // any network call. Host negatives map -3 timeout PRO-04, -4 cancelled
+  // PRO-05. Success returns ok(connection handle) for reuse; a new connection
+  // is closed when the send fails.
+  export version 1 fn http_client_send (grant c: capability net_cap, conn: Int, pool: http_pool, open_count: Int, host: Text, port: Int, request: Text, body_limit: Int, timeout_ms: Int, cancel_scope: Int) -> Result <Int, Text> effects network do
+    let bad_pool: Bool = (pool.max_conns lt 1) or (pool.idle_timeout_ms lt 0) or (open_count lt 0) or (body_limit lt 0)
+    let hres: Result <http_request_head, Text> = if bad_pool then err("STD-E-PRO-03") else http_parse_request(request)
+    let hcode: Text = match hres { err(m) -> m, ok(hd) -> if (text_len(request) sub hd.body_start) gt body_limit then "STD-E-PRO-02" else "" }
+    let maxed: Bool = (conn le 0) and (open_count ge pool.max_conns)
+    let pre2: Text = if hcode eq "" then if maxed then "STD-E-PRO-06" else "" else hcode
+    let cst: Int = if (pre2 eq "") and (conn le 0) then rt_net_connect_raw(host, port, timeout_ms, cancel_scope) else if pre2 eq "" then conn else 0 sub 99
+    let sst: Int = if (pre2 eq "") and (cst ge 0) then rt_net_send_raw(cst, request, timeout_ms, cancel_scope) else 0 sub 99
+    let cl: Int = if (pre2 eq "") and (cst ge 0) and (sst lt 0) and (conn le 0) then rt_net_close_raw(cst) else 0
+    ret if not (pre2 eq "") then err(pre2) else if cst lt 0 then err(proto_error_code(cst)) else if sst lt 0 then if cl ge 0 then err(proto_error_code(sst)) else err(proto_error_code(sst)) else ok(cst)
+  end
+
+  // Recursively builds the decimal Text of a non-negative Int inside the
+  // lexical region of http_serialize_request.
+  fn digits_text (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rd alloc heap do
+      ret if n lt 10 then digit_text(n) else text_concat(digits_text(n div 10, heap), digit_text(n rem 10), heap)
+    end
+  end
+
+  fn digit_text (d: Int) -> Text effects none do
+    ret if d eq 0 then "0" else if d eq 1 then "1" else if d eq 2 then "2" else if d eq 3 then "3" else if d eq 4 then "4" else if d eq 5 then "5" else if d eq 6 then "6" else if d eq 7 then "7" else if d eq 8 then "8" else "9"
+  end
+
+  // Serializes a request head `METHOD SP target SP HTTP/1.1 CRLF
+  // Content-Length: N CRLF CRLF` through the explicit allocator parameter in
+  // a lexical region. Invalid method tag -> STD-E-PRO-03; empty target or
+  // invalid target byte, negative content_length -> STD-E-PRO-01.
+  export version 1 fn http_serialize_request (method: Int, target: Text, content_length: Int, allocator heap: Allocator) -> Result <Text, Text> effects memory_mutate do
+    let tn: Int = text_len(target)
+    let ok_args: Bool = (method ge 1) and (method le 9) and (tn gt 0) and val_ok(target, 0, tn) and (content_length ge 0)
+    region rs alloc heap do
+      let cl: Text = if ok_args then digits_text(content_length, heap) else "0"
+      let core: Text = if ok_args then text_concat(method_name_text(method), text_concat(" ", text_concat(target, text_concat(" HTTP/1.1u{D}u{A}Content-Length: ", text_concat(cl, "u{D}u{A}u{D}u{A}", heap), heap), heap), heap), heap) else ""
+      ret if not ok_args then err(if (method lt 1) or (method gt 9) then "STD-E-PRO-03" else "STD-E-PRO-01") else ok(core)
+    end
+  end
+end

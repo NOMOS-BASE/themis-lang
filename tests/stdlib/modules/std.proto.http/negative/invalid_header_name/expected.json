@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.proto.http/negative/invalid_header_name",
+  "module_id": "std.proto.http",
+  "kind": "negative",
+  "conformance_id": "STD-PRO-02",
+  "phase": "build",
+  "description": "A header name with an invalid token character, a header line starting with whitespace (obs-fold in a forbidden position), an empty header name and a non-decimal Content-Length value return STD-E-PRO-10 (1110).",
+  "source": {
+    "module_source": "std/proto/http.themis",
+    "driver": "tests/stdlib/modules/std.proto.http/negative/invalid_header_name/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eproto_x2ehttp__fixture_x5fcheck",
+        "exercises": [
+          "http_parse_request",
+          "http_content_length"
+        ],
+        "arguments": [],
+        "expected_result": 1110,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-PRO-10"
+  }
+}

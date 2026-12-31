@@ -1,0 +1,5 @@
+export version 1 fn fixture_check () -> Int effects network do
+  let p: http_pool = { max_conns: 1, idle_timeout_ms: 1000 }
+  let r: Result <Int, Text> = http_client_send(0, p, 0, "127.0.0.1", 1, "GET /x HTTP/1.1u{D}u{A}Content-Length: 0u{D}u{A}u{D}u{A}", 16, 1000, 0)
+  ret match r { ok(_) -> 0, err(_) -> 1 }
+end

@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.proto.http/reloadable/load_01",
+  "module_id": "std.proto.http",
+  "kind": "reloadable",
+  "conformance_id": "STD-PRO-05",
+  "phase": "run",
+  "case": "load_01",
+  "description": "LOAD-01: metadata exports of std.proto.http match the descriptor order and the runtime module_meta round trip succeeds.",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.proto.http",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "net_cap",
+          "native_symbol": "",
+          "visibility": "none"
+        },
+        {
+          "export_name": "rt_net_connect_raw",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__rt_x5fnet_x5fconnect_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_send_raw",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__rt_x5fnet_x5fsend_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_recv_raw",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__rt_x5fnet_x5frecv_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "rt_net_close_raw",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__rt_x5fnet_x5fclose_x5fraw",
+          "visibility": "global"
+        },
+        {
+          "export_name": "http_parse_request_line",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fparse_x5frequest_x5fline",
+          "visibility": "global"
+        },
+        {
+          "export_name": "http_parse_request",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fparse_x5frequest",
+          "visibility": "global"
+        },
+        {
+          "export_name": "http_header_view",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fheader_x5fview",
+          "visibility": "global"
+        },
+        {
+          "export_name": "http_view_eq",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fview_x5feq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "http_header_eq",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fheader_x5feq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "http_content_length",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fcontent_x5flength",
+          "visibility": "global"
+        },
+        {
+          "export_name": "http_body_limit_check",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fbody_x5flimit_x5fcheck",
+          "visibility": "global"
+        },
+        {
+          "export_name": "http_pool_open",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fpool_x5fopen",
+          "visibility": "global"
+        },
+        {
+          "export_name": "http_pool_reuse",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fpool_x5freuse",
+          "visibility": "global"
+        },
+        {
+          "export_name": "http_stream_state",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fstream_x5fstate",
+          "visibility": "global"
+        },
+        {
+          "export_name": "http_stream_chunk_ok",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fstream_x5fchunk_x5fok",
+          "visibility": "global"
+        },
+        {
+          "export_name": "http_stream_read",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fstream_x5fread",
+          "visibility": "global"
+        },
+        {
+          "export_name": "http_client_send",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fclient_x5fsend",
+          "visibility": "global"
+        },
+        {
+          "export_name": "http_serialize_request",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fserialize_x5frequest",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+export version 1 fn fixture_check (grant c: capability net_cap) -> Int effects network, task_control do
+  let p: http_pool = { max_conns: 1, idle_timeout_ms: 1000 }
+  let a: Bool = match http_body_limit_check(6, 5) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-02" }
+  let b: Bool = match http_pool_open(p, 1) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-06" }
+  let cc: Bool = match http_stream_state(0, false) { ok(_) -> false, err(m) -> m eq "STD-E-PRO-07" }
+  let r1: Result <Int, Text> = http_client_send(1, p, 0, "127.0.0.1", 1, "GET /x HTTP/1.1u{D}u{A}Content-Length: 0u{D}u{A}u{D}u{A}", 16, 0, 0)
+  let d: Bool = match r1 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-04" }
+  let cancelled: Int = rt_task_cancel_raw(7)
+  let r2: Result <Int, Text> = http_client_send(1, p, 0, "127.0.0.1", 1, "GET /x HTTP/1.1u{D}u{A}Content-Length: 0u{D}u{A}u{D}u{A}", 16, 1000, 7)
+  let e: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-PRO-05" }
+  ret if a and b and cc and d and e and (cancelled eq 0) then 1104 else 1
+end
