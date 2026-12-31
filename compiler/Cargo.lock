@@ -107,6 +107,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "themis-translator"
+version = "0.1.0"
+dependencies = [
+ "themis-tir",
+]
+
+[[package]]
 name = "themis-typeck"
 version = "0.0.1"
 dependencies = [
