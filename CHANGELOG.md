@@ -25,6 +25,14 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.45] - 2026-12-31
+
+Part 1 of the standard library companion artifact published for the six foundation clusters of the V1 standard library (PATCH, compatible).
+
+- `spec/stdlib/themis-stdlib.md` (THEMIS-STDLIB-001, version 0.0.1, part 1): the normative companion artifact for language design section 11 and architecture section 14, covering the six foundation clusters of WP-22 (Core and collections, Memory and allocators, Sync and task, Time, Logging and tracing, Test and introspection). It publishes the common conventions for every standard-library module (a stable module ID, a generation ID, a versioned export table and the reloadable-unit rule of DR-ARCH-D13; module and API naming; the closed `STD-E-<AREA>-NN` error-code namespace; capability and effect declaration with no OS capability for the foundation clusters; conformance IDs `STD-<AREA>-NN` and the fixture rule of at least one positive, one negative and one reloadable-unit fixture per module against `LOAD-01` to `LOAD-05`), a module inventory of nine modules, API surface requirements traced to the owning sections, closed error-code tables per cluster, capability and effect rules and conformance IDs `STD-COR-01` to `STD-TST-03`. The seven clusters of WP-23, WP-24 and WP-25 are left to later parts; part 1 defines no API for them and publishes no machine-readable schema file or check tool.
+- `spec/documentation-index.md`: added the standard library companion artifact row in section 1.1 and the `spec/stdlib/` entry in section 1.2; updated section 10 and the revision history.
+- Updated the version header, the release-set line and section 1 inventory versions to 0.0.45; aligned the headers of the six specification documents to 0.0.45. No decision row, decision value or status changed (77 DECIDED and 1 OPEN, O-15).
+
 ## [0.0.44] - 2026-12-31
 
 Specification corrections for GATE-05 findings F4 (defined-behaviour subset) and F6 (ABI symbol naming), with
