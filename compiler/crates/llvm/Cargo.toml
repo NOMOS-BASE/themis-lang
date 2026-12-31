@@ -1,0 +1,16 @@
+[package]
+name = "themis-llvm"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+name = "themis_llvm"
+path = "src/lib.rs"
+
+[[bin]]
+name = "themis-llc"
+path = "src/bin/themis_llc.rs"
+
+[dependencies]
+themis-tir = { path = "../tir" }

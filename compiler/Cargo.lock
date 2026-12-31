@@ -23,6 +23,13 @@ name = "themis-lexer"
 version = "0.0.1"
 
 [[package]]
+name = "themis-llvm"
+version = "0.0.1"
+dependencies = [
+ "themis-tir",
+]
+
+[[package]]
 name = "themis-parser"
 version = "0.0.1"
 dependencies = [
