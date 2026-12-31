@@ -147,6 +147,50 @@ fn export_native_symbol(
     }
 }
 
+// ABI 0.3.0 section 7.1: the module_meta export_table mirrors the TIR export
+// table, and the export `signature` is the caller-visible signature of the
+// emitted native symbol. Parameters whose TIR `arguments[]` entry carries
+// modifier "grant" are host-provisioned at module init (section 3.5) and are
+// excluded from the native call signature (emit.rs skips them), so they are
+// dropped here. Decision: metadata-only. The TIR `signature` (and the
+// tir-lower `signature_value`) keeps the grant parameter because the TIR
+// schema requires the export signature to equal the function signature and
+// `arguments` to match `signature.params` in order; the TIR document is not
+// the caller-visible surface.
+fn caller_visible_signature(module: &Value, export: &Value) -> Result<Option<Value>, LowerError> {
+    let Some(signature) = export.get("signature") else {
+        return Ok(None);
+    };
+    let signature_map = signature
+        .as_object()
+        .ok_or_else(|| fail("LLVM-E-INPUT", "export signature is not an object"))?;
+    let symbol_id = req_str(export, "symbol_id")?;
+    let function = find_function_by_symbol(module, symbol_id)?;
+    let arguments = req_array(function, "arguments")?;
+    let params = req_array(signature, "params")?;
+    if arguments.len() != params.len() {
+        return Err(fail(
+            "LLVM-E-INPUT",
+            format!(
+                "export signature for {} has {} params but the function has {} arguments",
+                symbol_id,
+                params.len(),
+                arguments.len()
+            ),
+        ));
+    }
+    let mut filtered = Vec::with_capacity(params.len());
+    for (param, argument) in params.iter().zip(arguments.iter()) {
+        if argument.get("modifier").and_then(Value::as_str) == Some("grant") {
+            continue;
+        }
+        filtered.push(param.clone());
+    }
+    let mut out = signature_map.clone();
+    out.insert("params".to_string(), Value::Array(filtered));
+    Ok(Some(Value::Object(out)))
+}
+
 pub(crate) fn function_symbols(module: &Value) -> Result<BTreeMap<String, String>, LowerError> {
     let module_id = req_str(module, "module_id")?;
     let functions = req_array(module, "functions")?;
@@ -725,6 +769,11 @@ pub(crate) fn build_module_meta(
             "visibility".to_string(),
             Value::String(visibility.to_string()),
         );
+        if kind == "fn" {
+            if let Some(signature) = caller_visible_signature(module, export)? {
+                map.insert("signature".to_string(), signature);
+            }
+        }
         exports_out.push(Value::Object(map));
     }
     let mut export_table_out = BTreeMap::new();

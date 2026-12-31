@@ -2456,6 +2456,99 @@ fn test_module_meta_shape_and_hash() {
 }
 
 #[test]
+fn test_module_meta_export_signature_drops_grant_params() {
+    let source = r#"module m id "themis.test.grant" generation 1 aliasing tree_borrows do
+  capability net network
+  grant net at boundary main audit
+  export version 1 fn op (grant c: capability net, n: Int) -> Int effects network do
+    ret n
+  end
+  export version 1 fn fixture_check (grant c: capability net) -> Int effects network do
+    ret op(7)
+  end
+end"#;
+    let outcome = themis_tir_lower::lower_source("grant_meta.themis", source, None);
+    assert!(
+        outcome.ok,
+        "source must lower: {:?}",
+        outcome
+            .diagnostics
+            .iter()
+            .map(|d| d.rendered.clone())
+            .collect::<Vec<_>>()
+    );
+    let doc = outcome.tir.expect("tir document");
+    let lowered = lower_document(&doc).expect("lower");
+    let meta = parse_json(&lowered.module_meta);
+    let exports = meta
+        .get("export_table")
+        .and_then(|table| table.get("exports"))
+        .and_then(Value::as_array)
+        .expect("exports");
+    let mut by_name: BTreeMap<String, &Value> = BTreeMap::new();
+    for export in exports {
+        let name = export
+            .get("export_name")
+            .and_then(Value::as_str)
+            .expect("export name");
+        by_name.insert(name.to_string(), export);
+    }
+
+    // Caller-visible metadata signature: the host-provisioned grant parameter
+    // is dropped (ABI 0.3.0 section 3.5 / 7.1).
+    let fixture = by_name.get("fixture_check").expect("fixture_check export");
+    let fixture_params = fixture
+        .get("signature")
+        .and_then(|sig| sig.get("params"))
+        .and_then(Value::as_array)
+        .expect("fixture_check params");
+    assert_eq!(fixture_params.len(), 0);
+    assert_eq!(
+        fixture
+            .get("signature")
+            .and_then(|sig| sig.get("result"))
+            .and_then(|result| result.get("kind"))
+            .and_then(Value::as_str),
+        Some("i64")
+    );
+
+    let op = by_name.get("op").expect("op export");
+    let op_params = op
+        .get("signature")
+        .and_then(|sig| sig.get("params"))
+        .and_then(Value::as_array)
+        .expect("op params");
+    assert_eq!(op_params.len(), 1);
+    assert_eq!(
+        op_params[0].get("kind").and_then(Value::as_str),
+        Some("i64")
+    );
+
+    // TIR signature_value keeps the grant parameter: the TIR schema requires
+    // export signature == function signature and arguments == signature.params.
+    let tir_exports = doc
+        .get("module")
+        .and_then(|module| module.get("export_table"))
+        .and_then(|table| table.get("exports"))
+        .and_then(Value::as_array)
+        .expect("tir exports");
+    let tir_fixture = tir_exports
+        .iter()
+        .find(|export| export.get("export_name").and_then(Value::as_str) == Some("fixture_check"))
+        .expect("tir fixture_check export");
+    let tir_params = tir_fixture
+        .get("signature")
+        .and_then(|sig| sig.get("params"))
+        .and_then(Value::as_array)
+        .expect("tir params");
+    assert_eq!(tir_params.len(), 1);
+    assert_eq!(
+        tir_params[0].get("kind").and_then(Value::as_str),
+        Some("capability")
+    );
+}
+
+#[test]
 fn test_transform_record_and_ir_metadata() {
     let doc = simple_i64_doc();
     let lowered = lower_document(&doc).unwrap();
