@@ -37,6 +37,12 @@
   concurrency fixture `cc_positive_sibling_inner_scope_ret`, and the runner
   now accepts optional `scope_exit.joins` and `scope_join_counts`
   assertions; no earlier expected file changed.
+- Re-run for F4f on HEAD `fc9f00d`: the TIR 0.0.8 recursion budget (LDS 4.6)
+  makes the per-function `resource_quota` check fail with `panic_record`; the
+  runner now asserts `failure_behavior` per check_kind (overflow `trap`,
+  resource_quota `panic_record`) instead of forcing `trap` on every mandatory
+  check. No expected file changed. Two consecutive runs `ALL 60 CASES PASS`
+  (registry 1.2, TIR schema and canonical form 0.0.8).
 
 ## Replay
 

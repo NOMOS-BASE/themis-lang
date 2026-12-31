@@ -26,10 +26,11 @@ Same schema as `tests/ownership/README.md`: `ok`, `codes`, optional `lower`
 (`panic_sites`, `module_termination`, `conversion_relation_ids`,
 `propagate_relation_ids`, `convert_relation_ids`, `failure_path_count`,
 `mandatory_runtime_checks`, `function_count`) and an optional `note`.
-`mandatory_runtime_checks` asserts the counts and the mandatory `trap` shape
-of the DB-0.1 overflow (i64 add/sub/mul) and resource_quota (call-depth per
-non-low_level function) runtime checks, their program points and function
-`runtime_check_ids` linkage.
+`mandatory_runtime_checks` asserts the counts, the mandatory shape and the
+per-check_kind `failure_behavior` (overflow `trap`, resource_quota
+`panic_record` per LDS 4.6) of the DB-0.1 overflow (i64 add/sub/mul) and
+resource_quota (call-depth per non-low_level function) runtime checks, their
+program points and function `runtime_check_ids` linkage.
 
 `panic_sites` assertions resolve the instruction `runtime_check_id` into the
 module `runtime_checks` table and check `check_id`, `check_kind`,

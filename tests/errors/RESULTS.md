@@ -15,6 +15,12 @@
   per non-low_level function, overflow check per i64 add/sub/mul binop) via
   mandatory_runtime_checks instead of no_runtime_checks; counts unchanged
   (37/37).
+- Re-run for F4f on HEAD `fc9f00d`: the TIR 0.0.8 recursion budget (LDS 4.6)
+  makes the per-function `resource_quota` check fail with `panic_record`; the
+  runner now asserts `failure_behavior` per check_kind (overflow `trap`,
+  resource_quota `panic_record`) instead of forcing `trap` on every mandatory
+  check. No expected file changed. Two consecutive runs `ALL 37 CASES PASS`
+  (registry 1.2, TIR schema and canonical form 0.0.8).
 
 ## Replay
 

@@ -37,6 +37,10 @@ BINARIES = ("themis-check", "themis-lower", "tir-check", "tir-verify", "themis-p
 TIR_SPEC = "spec/tir/themis-tir-schema.md"
 TIR_SCHEMA_RE = re.compile(r"^\*\*Schema version:\*\*\s*(\S+)\s*$", re.MULTILINE)
 TIR_CANONICAL_RE = re.compile(r"^\*\*Canonical form version:\*\*\s*(\S+)\s*$", re.MULTILINE)
+# Mandatory runtime-check failure behavior per check_kind, taken from the spec:
+# overflow traps (DB-0.1 5.2 checked i64 arithmetic), resource_quota is the
+# LDS 4.6 recursion budget check and fails with panic_record (TIR schema 1.2.3).
+MANDATORY_CHECK_FAILURE_BEHAVIOR = {"overflow": "trap", "resource_quota": "panic_record"}
 
 
 def repo_root() -> Path:
@@ -234,10 +238,11 @@ def check_tir(doc: dict, expected: dict, failures: list[str], label: str) -> Non
                     "tir runtime_check %s mandatory expected true, got %r"
                     % (cid, check.get("mandatory"))
                 )
-            if check.get("failure_behavior") != "trap":
+            want_behavior = MANDATORY_CHECK_FAILURE_BEHAVIOR[kind]
+            if check.get("failure_behavior") != want_behavior:
                 failures.append(
-                    "tir runtime_check %s failure_behavior expected 'trap', got %r"
-                    % (cid, check.get("failure_behavior"))
+                    "tir runtime_check %s failure_behavior expected %r, got %r"
+                    % (cid, want_behavior, check.get("failure_behavior"))
                 )
             if check.get("policy_selected") is not False:
                 failures.append(
