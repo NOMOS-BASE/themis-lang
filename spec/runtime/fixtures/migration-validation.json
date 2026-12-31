@@ -1,0 +1,12 @@
+{
+  "record_kind": "themis.migration_validation.v1",
+  "schema_version": "1.0",
+  "migration_id": "mig.order.g1-g2",
+  "validated": false,
+  "checks": [
+    { "check_id": "CHK-01", "outcome": "pass" },
+    { "check_id": "CHK-02", "outcome": "fail" }
+  ],
+  "failing_check_ids": ["CHK-02"],
+  "action": "abort_keep_old_generation"
+}

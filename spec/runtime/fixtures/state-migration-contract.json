@@ -1,0 +1,19 @@
+{
+  "record_kind": "themis.state_migration_contract.v1",
+  "schema_version": "1.0",
+  "migration_id": "mig.order.g1-g2",
+  "from_generation": "fixture.revevo.order@g1",
+  "to_generation": "fixture.revevo.order@g2",
+  "state_schema_before": "order_state.v1",
+  "state_schema_after": "order_state.v2",
+  "direction": "forward",
+  "transform_rules": [
+    "order_state.v1.cart_items -> order_state.v2.lines with quantity default 1",
+    "order_state.v1.currency -> order_state.v2.currency_code"
+  ],
+  "validation_checks": [
+    { "check_id": "CHK-01", "description": "Every v1 order record maps to exactly one v2 record" },
+    { "check_id": "CHK-02", "description": "Total amount is preserved under the transform" }
+  ],
+  "incompatible_fields": []
+}

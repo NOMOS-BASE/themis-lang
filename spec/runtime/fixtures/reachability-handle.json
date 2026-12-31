@@ -1,0 +1,12 @@
+{
+  "record_kind": "themis.reachability_handle.v1",
+  "schema_version": "1.0",
+  "handle_id": "frame-0007",
+  "module_id": "fixture.revevo.order",
+  "generation": "fixture.revevo.order@g1",
+  "category": "stack_frame",
+  "owner": "worker-thread-03",
+  "state": "held",
+  "registration_seq": 41,
+  "released_seq": null
+}

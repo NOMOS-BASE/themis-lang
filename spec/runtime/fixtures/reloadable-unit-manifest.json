@@ -1,0 +1,26 @@
+{
+  "record_kind": "themis.reloadable_unit_manifest.v1",
+  "schema_version": "1.0",
+  "module_id": "fixture.revevo.order",
+  "generation": "fixture.revevo.order@g2",
+  "tier": "L4",
+  "carrier": "bytecode",
+  "tir_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "hash_algorithm": "sha-256",
+    "digest": "0f3a2b7c9d1e4f5061728394a5b6c7d8e9f00112233445566778899aabbccdde"
+  },
+  "bytecode_version": "0.0.1",
+  "abi_profile": {
+    "abi_profile_version": "0.0.1",
+    "target_triple": "arm64-apple-macosx14.0.0",
+    "structures": ["fat_value", "handle", "scalar"]
+  },
+  "dispatch_slots": [
+    {
+      "export_name": "place_order",
+      "slot_symbol": "themis_slot_fixture_x2erevo_x2eorder__place_x5forder",
+      "target_symbol": "themis_fn_fixture_x2erevo_x2eorder__place_x5forder"
+    }
+  ]
+}

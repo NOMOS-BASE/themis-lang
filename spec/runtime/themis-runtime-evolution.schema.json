@@ -1,0 +1,442 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://themis-lang.example/spec/runtime/themis-runtime-evolution.schema.json",
+  "title": "Themis Runtime Evolution and Supervisor record schemas, version 0.0.1",
+  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-REVEVO-001, version 0.0.1: reloadable unit manifest, reachability handle and report, quiescence record, state migration contract and validation, supervisor health request and response, supervisor restart policy, generation archive, supervisor durable state, deployment record and runtime evidence. Every object is closed (additionalProperties false).",
+  "description_detail": "A document validates against exactly one record schema in oneOf; each record schema is a closed object with its own required keys and its record_kind constant.",
+  "oneOf": [
+    { "$ref": "#/$defs/reloadable_unit_manifest" },
+    { "$ref": "#/$defs/reachability_handle" },
+    { "$ref": "#/$defs/reachability_report" },
+    { "$ref": "#/$defs/quiescence_record" },
+    { "$ref": "#/$defs/state_migration_contract" },
+    { "$ref": "#/$defs/migration_validation" },
+    { "$ref": "#/$defs/supervisor_health_request" },
+    { "$ref": "#/$defs/supervisor_health_response" },
+    { "$ref": "#/$defs/supervisor_restart_policy" },
+    { "$ref": "#/$defs/generation_archive" },
+    { "$ref": "#/$defs/supervisor_state" },
+    { "$ref": "#/$defs/deployment_record" },
+    { "$ref": "#/$defs/runtime_evidence" }
+  ],
+  "$defs": {
+    "schema_version": { "const": "1.0" },
+    "abi_profile_version": { "const": "0.0.1" },
+    "runtime_evidence_version": { "const": "0.0.1" },
+    "module_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+    "generation_id": { "type": "string", "pattern": "^[A-Za-z0-9._-]+@g[1-9][0-9]*$" },
+    "non_empty_string": { "type": "string", "minLength": 1 },
+    "hex64": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "sha_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canonicalization_version", "hash_algorithm", "digest"],
+      "description": "D-01 hash record reused by THEMIS-REVEVO-001; a bare digest is never accepted.",
+      "properties": {
+        "canonicalization_version": { "type": "string", "minLength": 1 },
+        "hash_algorithm": { "type": "string", "enum": ["sha-256", "blake3"] },
+        "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "tier": { "type": "string", "enum": ["L0", "L1", "L2", "L3", "L4"] },
+    "carrier": { "type": "string", "enum": ["aot_native", "bytecode"] },
+    "structure_kind": {
+      "type": "string",
+      "enum": ["scalar", "fat_value", "handle", "record", "tuple", "array", "sum", "slice", "linear", "atomic", "borrow", "fn"]
+    },
+    "abi_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["abi_profile_version", "target_triple", "structures"],
+      "properties": {
+        "abi_profile_version": { "$ref": "#/$defs/abi_profile_version" },
+        "target_triple": { "$ref": "#/$defs/non_empty_string" },
+        "structures": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/structure_kind" },
+          "description": "Sorted list of ABI structure classes the module relies on (THEMIS-ABI-001 section 1.2 and 2.1)."
+        }
+      }
+    },
+    "dispatch_slot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["export_name", "slot_symbol", "target_symbol"],
+      "properties": {
+        "export_name": { "$ref": "#/$defs/non_empty_string" },
+        "slot_symbol": { "$ref": "#/$defs/non_empty_string" },
+        "target_symbol": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "reachable_resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["handle_id", "category"],
+      "properties": {
+        "handle_id": { "$ref": "#/$defs/non_empty_string" },
+        "category": {
+          "type": "string",
+          "enum": ["stack_frame", "callback", "thread", "task", "function_reference", "external_handle"]
+        }
+      }
+    },
+    "generation_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["module_id", "generation"],
+      "properties": {
+        "module_id": { "$ref": "#/$defs/module_id" },
+        "generation": { "$ref": "#/$defs/generation_id" }
+      }
+    },
+    "rollback_target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["module_id", "generation", "archive_digest"],
+      "properties": {
+        "module_id": { "$ref": "#/$defs/module_id" },
+        "generation": { "$ref": "#/$defs/generation_id" },
+        "archive_digest": { "$ref": "#/$defs/sha_record" }
+      }
+    },
+    "reloadable_unit_manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "schema_version", "module_id", "generation", "tier", "carrier", "tir_hash", "bytecode_version", "abi_profile", "dispatch_slots"],
+      "properties": {
+        "record_kind": { "const": "themis.reloadable_unit_manifest.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "module_id": { "$ref": "#/$defs/module_id" },
+        "generation": { "$ref": "#/$defs/generation_id" },
+        "tier": { "$ref": "#/$defs/tier" },
+        "carrier": { "$ref": "#/$defs/carrier" },
+        "tir_hash": { "$ref": "#/$defs/sha_record" },
+        "bytecode_version": {
+          "type": ["string", "null"],
+          "description": "Format version of THEMIS-BYTECODE-001 when the carrier is bytecode; null for an AOT native carrier."
+        },
+        "abi_profile": { "$ref": "#/$defs/abi_profile" },
+        "dispatch_slots": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/dispatch_slot" },
+          "description": "Sorted by export_name; one entry per export entry of kind fn."
+        }
+      }
+    },
+    "reachability_handle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "schema_version", "handle_id", "module_id", "generation", "category", "owner", "state", "registration_seq", "released_seq"],
+      "properties": {
+        "record_kind": { "const": "themis.reachability_handle.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "handle_id": { "$ref": "#/$defs/non_empty_string" },
+        "module_id": { "$ref": "#/$defs/module_id" },
+        "generation": { "$ref": "#/$defs/generation_id" },
+        "category": {
+          "type": "string",
+          "enum": ["stack_frame", "callback", "thread", "task", "function_reference", "external_handle"]
+        },
+        "owner": { "$ref": "#/$defs/non_empty_string" },
+        "state": { "type": "string", "enum": ["held", "released"] },
+        "registration_seq": { "type": "integer", "minimum": 1 },
+        "released_seq": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+    "reachability_report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "schema_version", "module_id", "generation", "query_seq", "reachable_resources", "reclaimable"],
+      "properties": {
+        "record_kind": { "const": "themis.reachability_report.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "module_id": { "$ref": "#/$defs/module_id" },
+        "generation": { "$ref": "#/$defs/generation_id" },
+        "query_seq": { "type": "integer", "minimum": 1 },
+        "reachable_resources": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reachable_resource" },
+          "description": "Every held handle of the module generation, in registration order. Empty means no category can reach the generation."
+        },
+        "reclaimable": { "type": "boolean" }
+      }
+    },
+    "quiescence_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "schema_version", "module_id", "generation", "tier", "quiescence_level", "accepted", "reachable_resources", "accepted_after_seq"],
+      "properties": {
+        "record_kind": { "const": "themis.quiescence_record.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "module_id": { "$ref": "#/$defs/module_id" },
+        "generation": { "$ref": "#/$defs/generation_id" },
+        "tier": { "$ref": "#/$defs/tier" },
+        "quiescence_level": { "type": "string", "enum": ["process", "version", "generation"] },
+        "accepted": { "type": "boolean" },
+        "reachable_resources": { "type": "array", "items": { "$ref": "#/$defs/reachable_resource" } },
+        "accepted_after_seq": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+    "state_migration_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "schema_version", "migration_id", "from_generation", "to_generation", "state_schema_before", "state_schema_after", "direction", "transform_rules", "validation_checks", "incompatible_fields"],
+      "properties": {
+        "record_kind": { "const": "themis.state_migration_contract.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "migration_id": { "$ref": "#/$defs/non_empty_string" },
+        "from_generation": { "$ref": "#/$defs/generation_id" },
+        "to_generation": { "$ref": "#/$defs/generation_id" },
+        "state_schema_before": { "$ref": "#/$defs/non_empty_string" },
+        "state_schema_after": { "$ref": "#/$defs/non_empty_string" },
+        "direction": { "type": "string", "enum": ["forward", "reverse", "irreversible"] },
+        "transform_rules": { "type": "array", "items": { "$ref": "#/$defs/non_empty_string" } },
+        "validation_checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["check_id", "description"],
+            "properties": {
+              "check_id": { "$ref": "#/$defs/non_empty_string" },
+              "description": { "$ref": "#/$defs/non_empty_string" }
+            }
+          }
+        },
+        "incompatible_fields": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/non_empty_string" },
+          "description": "Fields of the before schema that have no representation in the after schema; non-empty requires direction irreversible or a reverse entry."
+        }
+      }
+    },
+    "migration_validation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "schema_version", "migration_id", "validated", "checks", "failing_check_ids", "action"],
+      "properties": {
+        "record_kind": { "const": "themis.migration_validation.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "migration_id": { "$ref": "#/$defs/non_empty_string" },
+        "validated": { "type": "boolean" },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["check_id", "outcome"],
+            "properties": {
+              "check_id": { "$ref": "#/$defs/non_empty_string" },
+              "outcome": { "type": "string", "enum": ["pass", "fail", "skipped"] }
+            }
+          }
+        },
+        "failing_check_ids": { "type": "array", "items": { "$ref": "#/$defs/non_empty_string" } },
+        "action": { "type": "string", "enum": ["proceed", "abort_keep_old_generation", "reject_switch_rollback"] }
+      }
+    },
+    "supervisor_health_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "schema_version", "supervisor_id", "probe_seq", "target_process_id", "target_generation"],
+      "properties": {
+        "record_kind": { "const": "themis.supervisor_health_request.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "supervisor_id": { "$ref": "#/$defs/non_empty_string" },
+        "probe_seq": { "type": "integer", "minimum": 1 },
+        "target_process_id": { "type": "integer", "minimum": 1 },
+        "target_generation": { "$ref": "#/$defs/generation_id" }
+      }
+    },
+    "supervisor_health_response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "schema_version", "supervisor_id", "probe_seq", "target_process_id", "generation", "status", "last_heartbeat_seq", "durable_state_checkpoint", "observed_replacements"],
+      "properties": {
+        "record_kind": { "const": "themis.supervisor_health_response.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "supervisor_id": { "$ref": "#/$defs/non_empty_string" },
+        "probe_seq": { "type": "integer", "minimum": 1 },
+        "target_process_id": { "type": "integer", "minimum": 1 },
+        "generation": { "$ref": "#/$defs/generation_id" },
+        "status": { "type": "string", "enum": ["healthy", "degraded", "unhealthy", "unreachable"] },
+        "last_heartbeat_seq": { "type": "integer", "minimum": 0 },
+        "durable_state_checkpoint": { "$ref": "#/$defs/non_empty_string" },
+        "observed_replacements": { "type": "integer", "minimum": 0 },
+        "detail": { "type": ["string", "null"] }
+      }
+    },
+    "supervisor_restart_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "schema_version", "policy_id", "policy_source", "max_restarts", "period_seconds", "restart_on", "escalation"],
+      "properties": {
+        "record_kind": { "const": "themis.supervisor_restart_policy.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "policy_id": { "$ref": "#/$defs/non_empty_string" },
+        "policy_source": { "$ref": "#/$defs/non_empty_string" },
+        "max_restarts": { "type": "integer", "minimum": 0 },
+        "period_seconds": { "type": "integer", "minimum": 1 },
+        "restart_on": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["unreachable", "unhealthy", "process_exit"] }
+        },
+        "escalation": { "type": "string", "enum": ["parent_supervisor", "fail_closed_stop"] }
+      }
+    },
+    "generation_archive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "schema_version", "module_id", "generation", "tier", "carrier", "tir_hash", "bytecode_version", "abi_profile", "artifacts", "retained_for_rollback"],
+      "properties": {
+        "record_kind": { "const": "themis.generation_archive.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "module_id": { "$ref": "#/$defs/module_id" },
+        "generation": { "$ref": "#/$defs/generation_id" },
+        "tier": { "$ref": "#/$defs/tier" },
+        "carrier": { "$ref": "#/$defs/carrier" },
+        "tir_hash": { "$ref": "#/$defs/sha_record" },
+        "bytecode_version": { "type": ["string", "null"] },
+        "abi_profile": { "$ref": "#/$defs/abi_profile" },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["artifact_kind", "artifact_digest"],
+            "properties": {
+              "artifact_kind": { "type": "string", "enum": ["bytecode_container", "native_object", "module_meta", "tir"] },
+              "artifact_digest": { "$ref": "#/$defs/sha_record" }
+            }
+          }
+        },
+        "retained_for_rollback": { "type": "boolean" }
+      }
+    },
+    "supervisor_state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "schema_version", "supervisor_id", "current_generation", "rollback_target", "durable_state_ref", "committed_replacement_id", "pending_replacement_id", "write_seq"],
+      "properties": {
+        "record_kind": { "const": "themis.supervisor_state.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "supervisor_id": { "$ref": "#/$defs/non_empty_string" },
+        "current_generation": { "$ref": "#/$defs/generation_ref" },
+        "rollback_target": { "$ref": "#/$defs/rollback_target" },
+        "durable_state_ref": { "$ref": "#/$defs/non_empty_string" },
+        "committed_replacement_id": { "type": ["string", "null"] },
+        "pending_replacement_id": { "type": ["string", "null"] },
+        "write_seq": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "deployment_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "schema_version", "deployment_id", "build_artifact_hash", "current_generation", "rollback_target", "external_side_effects", "rollback_limitation_documented", "rollback_limitation"],
+      "properties": {
+        "record_kind": { "const": "themis.deployment_record.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "deployment_id": { "$ref": "#/$defs/non_empty_string" },
+        "build_artifact_hash": { "$ref": "#/$defs/sha_record" },
+        "current_generation": { "$ref": "#/$defs/generation_ref" },
+        "rollback_target": { "$ref": "#/$defs/rollback_target" },
+        "external_side_effects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["side_effect_id", "target", "mechanism", "compensated"],
+            "properties": {
+              "side_effect_id": { "$ref": "#/$defs/non_empty_string" },
+              "target": { "$ref": "#/$defs/non_empty_string" },
+              "mechanism": { "type": "string", "enum": ["transaction", "idempotency_key", "durable_log", "outbox", "compensating_action", "none"] },
+              "compensated": { "type": "boolean" }
+            }
+          }
+        },
+        "rollback_limitation_documented": { "const": true },
+        "rollback_limitation": { "$ref": "#/$defs/non_empty_string" }
+      }
+    },
+    "runtime_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "schema_version", "runtime_evidence_version", "evidence_class", "build_artifact_hash", "module_generations", "replacement_events", "rollback_events", "supervisor_events"],
+      "properties": {
+        "record_kind": { "const": "themis.runtime_evidence.v1" },
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "runtime_evidence_version": { "$ref": "#/$defs/runtime_evidence_version" },
+        "evidence_class": { "type": "string", "enum": ["test"] },
+        "build_artifact_hash": { "$ref": "#/$defs/sha_record" },
+        "module_generations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["module_id", "generation", "tier", "carrier", "state", "tir_hash"],
+            "properties": {
+              "module_id": { "$ref": "#/$defs/module_id" },
+              "generation": { "$ref": "#/$defs/generation_id" },
+              "tier": { "$ref": "#/$defs/tier" },
+              "carrier": { "$ref": "#/$defs/carrier" },
+              "state": { "type": "string", "enum": ["current", "old", "reclaimed", "quarantined"] },
+              "tir_hash": { "$ref": "#/$defs/sha_record" }
+            }
+          }
+        },
+        "replacement_events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["event_id", "module_id", "from_generation", "to_generation", "migration_id", "outcome", "rejection_code"],
+            "properties": {
+              "event_id": { "$ref": "#/$defs/non_empty_string" },
+              "module_id": { "$ref": "#/$defs/module_id" },
+              "from_generation": { "$ref": "#/$defs/generation_id" },
+              "to_generation": { "$ref": "#/$defs/generation_id" },
+              "migration_id": { "type": ["string", "null"] },
+              "outcome": { "type": "string", "enum": ["committed", "aborted", "rolled_back", "rejected_third_generation"] },
+              "rejection_code": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "rollback_events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["event_id", "module_id", "from_generation", "to_generation", "result", "state_migration"],
+            "properties": {
+              "event_id": { "$ref": "#/$defs/non_empty_string" },
+              "module_id": { "$ref": "#/$defs/module_id" },
+              "from_generation": { "$ref": "#/$defs/generation_id" },
+              "to_generation": { "$ref": "#/$defs/generation_id" },
+              "result": { "type": "string", "enum": ["succeeded", "failed_not_available", "failed_validation"] },
+              "state_migration": { "type": "string", "enum": ["none", "reverse_applied", "irreversible_no_reverse"] }
+            }
+          }
+        },
+        "supervisor_events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["event_id", "supervisor_id", "event", "detail"],
+            "properties": {
+              "event_id": { "$ref": "#/$defs/non_empty_string" },
+              "supervisor_id": { "$ref": "#/$defs/non_empty_string" },
+              "event": {
+                "type": "string",
+                "enum": ["health_probe", "restart", "escalation", "fault_injection", "recovery", "generation_archive_retained", "durable_state_restored"]
+              },
+              "detail": { "$ref": "#/$defs/non_empty_string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

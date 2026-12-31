@@ -1,0 +1,10 @@
+{
+  "record_kind": "themis.supervisor_restart_policy.v1",
+  "schema_version": "1.0",
+  "policy_id": "restart-policy.v1",
+  "policy_source": "policy decision record of the deployment",
+  "max_restarts": 3,
+  "period_seconds": 60,
+  "restart_on": ["unreachable", "unhealthy", "process_exit"],
+  "escalation": "parent_supervisor"
+}

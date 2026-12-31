@@ -1,0 +1,11 @@
+{
+  "record_kind": "themis.quiescence_record.v1",
+  "schema_version": "1.0",
+  "module_id": "fixture.revevo.order",
+  "generation": "fixture.revevo.order@g1",
+  "tier": "L4",
+  "quiescence_level": "generation",
+  "accepted": true,
+  "reachable_resources": [],
+  "accepted_after_seq": 58
+}

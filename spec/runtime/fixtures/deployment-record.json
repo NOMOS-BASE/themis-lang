@@ -1,0 +1,33 @@
+{
+  "record_kind": "themis.deployment_record.v1",
+  "schema_version": "1.0",
+  "deployment_id": "deploy-0007",
+  "build_artifact_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "hash_algorithm": "sha-256",
+    "digest": "0000111122223333444455556666777788889999aaaabbbbccccddddeeeeffff"
+  },
+  "current_generation": {
+    "module_id": "fixture.revevo.order",
+    "generation": "fixture.revevo.order@g2"
+  },
+  "rollback_target": {
+    "module_id": "fixture.revevo.order",
+    "generation": "fixture.revevo.order@g1",
+    "archive_digest": {
+      "canonicalization_version": "jcs-rfc8785-1",
+      "hash_algorithm": "sha-256",
+      "digest": "aaaa0000bbbb1111cccc2222dddd3333eeee4444ffff55550000666677778888"
+    }
+  },
+  "external_side_effects": [
+    {
+      "side_effect_id": "payment-capture-001",
+      "target": "external payment provider",
+      "mechanism": "idempotency_key",
+      "compensated": false
+    }
+  ],
+  "rollback_limitation_documented": true,
+  "rollback_limitation": "Rollback restores the previous process generation and reverse-migrated durable state only; the external payment capture is not reversed by rollback and requires a compensating action."
+}

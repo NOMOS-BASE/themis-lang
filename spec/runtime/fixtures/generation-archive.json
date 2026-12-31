@@ -1,0 +1,38 @@
+{
+  "record_kind": "themis.generation_archive.v1",
+  "schema_version": "1.0",
+  "module_id": "fixture.revevo.order",
+  "generation": "fixture.revevo.order@g1",
+  "tier": "L4",
+  "carrier": "bytecode",
+  "tir_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "hash_algorithm": "sha-256",
+    "digest": "1111222233334444555566667777888899990000aaaabbbbccccddddeeeeffff"
+  },
+  "bytecode_version": "0.0.1",
+  "abi_profile": {
+    "abi_profile_version": "0.0.1",
+    "target_triple": "arm64-apple-macosx14.0.0",
+    "structures": ["fat_value", "handle", "scalar"]
+  },
+  "artifacts": [
+    {
+      "artifact_kind": "bytecode_container",
+      "artifact_digest": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "hash_algorithm": "sha-256",
+        "digest": "aaaa0000bbbb1111cccc2222dddd3333eeee4444ffff55550000666677778888"
+      }
+    },
+    {
+      "artifact_kind": "module_meta",
+      "artifact_digest": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "hash_algorithm": "sha-256",
+        "digest": "99990000aaaa1111bbbb2222cccc3333dddd4444eeee5555ffff666600007777"
+      }
+    }
+  ],
+  "retained_for_rollback": true
+}

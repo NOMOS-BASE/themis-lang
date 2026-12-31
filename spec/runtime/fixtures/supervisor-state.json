@@ -1,0 +1,22 @@
+{
+  "record_kind": "themis.supervisor_state.v1",
+  "schema_version": "1.0",
+  "supervisor_id": "supervisor-01",
+  "current_generation": {
+    "module_id": "fixture.revevo.order",
+    "generation": "fixture.revevo.order@g2"
+  },
+  "rollback_target": {
+    "module_id": "fixture.revevo.order",
+    "generation": "fixture.revevo.order@g1",
+    "archive_digest": {
+      "canonicalization_version": "jcs-rfc8785-1",
+      "hash_algorithm": "sha-256",
+      "digest": "aaaa0000bbbb1111cccc2222dddd3333eeee4444ffff55550000666677778888"
+    }
+  },
+  "durable_state_ref": "order-state-2026-12-31-1900",
+  "committed_replacement_id": "repl-0002",
+  "pending_replacement_id": null,
+  "write_seq": 18
+}

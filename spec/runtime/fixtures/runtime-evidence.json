@@ -1,0 +1,72 @@
+{
+  "record_kind": "themis.runtime_evidence.v1",
+  "schema_version": "1.0",
+  "runtime_evidence_version": "0.0.1",
+  "evidence_class": "test",
+  "build_artifact_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "hash_algorithm": "sha-256",
+    "digest": "0000111122223333444455556666777788889999aaaabbbbccccddddeeeeffff"
+  },
+  "module_generations": [
+    {
+      "module_id": "fixture.revevo.order",
+      "generation": "fixture.revevo.order@g2",
+      "tier": "L4",
+      "carrier": "bytecode",
+      "state": "current",
+      "tir_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "hash_algorithm": "sha-256",
+        "digest": "0f3a2b7c9d1e4f5061728394a5b6c7d8e9f00112233445566778899aabbccdde"
+      }
+    },
+    {
+      "module_id": "fixture.revevo.order",
+      "generation": "fixture.revevo.order@g1",
+      "tier": "L4",
+      "carrier": "bytecode",
+      "state": "old",
+      "tir_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "hash_algorithm": "sha-256",
+        "digest": "1111222233334444555566667777888899990000aaaabbbbccccddddeeeeffff"
+      }
+    }
+  ],
+  "replacement_events": [
+    {
+      "event_id": "repl-0002",
+      "module_id": "fixture.revevo.order",
+      "from_generation": "fixture.revevo.order@g1",
+      "to_generation": "fixture.revevo.order@g2",
+      "migration_id": "mig.order.g1-g2",
+      "outcome": "committed",
+      "rejection_code": null
+    }
+  ],
+  "rollback_events": [
+    {
+      "event_id": "rb-0001",
+      "module_id": "fixture.revevo.order",
+      "from_generation": "fixture.revevo.order@g2",
+      "to_generation": "fixture.revevo.order@g1",
+      "result": "succeeded",
+      "state_migration": "reverse_applied"
+    }
+  ],
+  "supervisor_events": [
+    {
+      "event_id": "sup-0001",
+      "supervisor_id": "supervisor-01",
+      "event": "fault_injection",
+      "detail": "SIGKILL worker process 4102 during observe phase of repl-0002"
+    },
+    {
+      "event_id": "sup-0002",
+      "supervisor_id": "supervisor-01",
+      "event": "recovery",
+      "detail": "Supervisor restarted worker from committed generation archive and restored durable_state_checkpoint"
+    }
+  ]
+}

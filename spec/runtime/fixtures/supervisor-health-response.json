@@ -1,0 +1,13 @@
+{
+  "record_kind": "themis.supervisor_health_response.v1",
+  "schema_version": "1.0",
+  "supervisor_id": "supervisor-01",
+  "probe_seq": 12,
+  "target_process_id": 4102,
+  "generation": "fixture.revevo.order@g2",
+  "status": "healthy",
+  "last_heartbeat_seq": 412,
+  "durable_state_checkpoint": "order-state-2026-12-31-1900",
+  "observed_replacements": 1,
+  "detail": null
+}

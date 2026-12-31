@@ -1,0 +1,12 @@
+{
+  "record_kind": "themis.reachability_report.v1",
+  "schema_version": "1.0",
+  "module_id": "fixture.revevo.order",
+  "generation": "fixture.revevo.order@g1",
+  "query_seq": 57,
+  "reachable_resources": [
+    { "handle_id": "frame-0007", "category": "stack_frame" },
+    { "handle_id": "callback-0012", "category": "callback" }
+  ],
+  "reclaimable": false
+}

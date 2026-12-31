@@ -25,6 +25,34 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.55] - 2026-12-31
+
+Published the runtime evolution and supervisor companion artifact THEMIS-REVEVO-001 (version 0.0.1) under `spec/runtime/` for WP-19 and Stage F: reloadable units and generations, reachability registry with the unload prohibition, state migration contract, external supervisor contract with the rollback limitation, the D-13 fixtures `LOAD-01` to `LOAD-05` plus `MIG-01` and `SUP-01`, runtime evidence and a JSON Schema with example records (the specification set moves to 0.0.55, PATCH, compatible).
+
+### Added
+
+- `spec/runtime/themis-runtime-evolution.md` (THEMIS-REVEVO-001, version 0.0.1, record schema version 1.0) and `spec/runtime/themis-runtime-evolution.schema.json` (draft 2020-12, thirteen record definitions, root `oneOf`, every object closed): the reloadable-unit manifest `themis.reloadable_unit_manifest.v1` (`module_id`, `generation`, `tier`, `carrier`, `tir_hash`, `bytecode_version`, `abi_profile` with `abi_profile_version`, `target_triple` and `structures`, `dispatch_slots`), the generation identity format `<module_id>@g<n>`, the tier table read from DR-ARCH-D29 (L0-L1 AOT native blue-green, L2-L3 versioned AOT native version switch, L4 validated bytecode hot-load and hot-swap), the two-generation `current` and `old` bound, the loading order with the verifier change-class check `TIR-CHANGE-CLASS-01` and the quiesce/drain rules; the reachability registry over the six closed handle categories (`stack_frame`, `callback`, `thread`, `task`, `function_reference`, `external_handle`) with `themis.reachability_handle.v1` registration and removal, the `themis.reachability_report.v1` report with `reachable_resources[]`, the unload prohibition (MUST NOT reclaim a resource reachable from any category), the single release gate for code, metadata and the generation arena, reclamation only after an empty report plus an accepted quiescence record, and the quiescence levels `process`, `version` and `generation`; the state migration contract `themis.state_migration_contract.v1` with `direction` `forward`, `reverse` or `irreversible`, `transform_rules`, `validation_checks` and `incompatible_fields`, the validation record `themis.migration_validation.v1` validated before traffic shift, abort replacing the old-generation keep on failure, reject-switch-rollback on state incompatibility and fail-closed irreversible rollback; the external supervisor contract with the health-check request and response records, restart policy, retained generation archives, durable supervisor state written before traffic shift, fault-injection points (SIGKILL supervisor and worker) and recovery behaviour, and the rollback limitation for external side effects recorded in `themis.deployment_record.v1`; the runtime evidence record `themis.runtime_evidence.v1` (`runtime_evidence_version`, `evidence_class` `test`, `build_artifact_hash`, `module_generations`, `replacement_events`, `rollback_events`, `supervisor_events`) and the `POL-ROLLBACK-READINESS` policy input conditions; the D-13 fixtures `LOAD-01` to `LOAD-05` quoted and defined with `MIG-01` and `SUP-01`; the stable `REVO-ERR-*` error codes.
+- `spec/runtime/fixtures/`: thirteen example records, one per record kind, validated against the schema.
+
+### Changed
+
+- Release set 0.0.55: version header, release-set line and §1 inventory versions of `spec/documentation-index.md`; the §1.1 runtime evolution and supervisor companion artifact row and the `spec/runtime/` entry in §1.2; §10 changes, §11 revision history row; headers of the six specification documents aligned.
+- `docs/landing.md`, `docs/feature-roadmap.md` and `docs/technical-roadmap.md`: aligned to release set 0.0.55 and record the published `spec/runtime/` artifact.
+- `README.md`: aligned to release set 0.0.55; runtime evolution and supervisor companion artifact added to the artifact table and the repository layout.
+
+### Compatibility record
+
+| Field | Value |
+|---|---|
+| Release-set version | 0.0.55 |
+| Date | 2026-12-31 |
+| Change class | PATCH (compatible, additive companion artifact) |
+| Approval | maintainer |
+
+- Incompatible changes: none. No existing specification text, MUST rule, decision row, decision value, decision status, TIR field, TIR schema version, bytecode field or ABI field is removed or changed. The published artifact is version 0.0.1 and its record schema version is 1.0.
+- Affected specification documents: `spec/runtime/themis-runtime-evolution.md` (new, THEMIS-REVEVO-001), `spec/runtime/themis-runtime-evolution.schema.json` (new), `spec/runtime/fixtures/` (new), `spec/documentation-index.md` (THEMIS-INDEX-001), and the `Version` header lines of THEMIS-LANG-LDS-001, THEMIS-ARCH-LANG-001, THEMIS-ASSURANCE-SPEC-001, THEMIS-TRANSLATION-SPEC-001 and THEMIS-VERSION-001 aligned to 0.0.55. No decision row, decision value or decision status changed: the register stays at 78 DECIDED and 1 OPEN (O-15).
+- Removed or deprecated elements: none.
+
 ## [0.0.54] - 2026-12-31
 
 V1 language prerequisites for the pure-source standard-library modules `std.fs.path` and `std.crypto.digest` (build plan item BP-Q-11): fourteen predeclared core functions for Text, Bytes and Int bitwise operations, a documented recursion depth budget as the bounded-iteration rule, and TIR schema 0.0.8 with nine primitive instruction kinds (the specification set moves to 0.0.54, PATCH, compatible; TIR schema additive MINOR 0.0.7 to 0.0.8).
