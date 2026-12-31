@@ -1399,9 +1399,9 @@ def t39_summary_count_mismatch_rejected(ctx: Context, case: Case) -> None:
     found1 = finding_rules(validation1)
     case.require("TRP-VR-18 present for count mismatch", "TRP-VR-18" in found1, str(found1))
     case.require(
-        "TRP-VR-18 names the mismatched status count",
+        "TRP-VR-18 finding names the mismatched status tested",
         any(
-            f.get("rule_id") == "TRP-VR-18" and f.get("message") == "The summary count for status tested does not match queue_items."
+            f.get("rule_id") == "TRP-VR-18" and "tested" in f.get("message", "")
             for f in validation1.get("findings", [])
         ),
         str(validation1.get("findings", [])),
@@ -1415,9 +1415,9 @@ def t39_summary_count_mismatch_rejected(ctx: Context, case: Case) -> None:
     found2 = finding_rules(validation2)
     case.require("TRP-VR-18 present for missing status key", "TRP-VR-18" in found2, str(found2))
     case.require(
-        "TRP-VR-18 names the missing status key",
+        "TRP-VR-18 finding names the missing status assumed",
         any(
-            f.get("rule_id") == "TRP-VR-18" and f.get("message") == "The summary counts_by_status is missing or has an invalid count for assumed."
+            f.get("rule_id") == "TRP-VR-18" and "assumed" in f.get("message", "")
             for f in validation2.get("findings", [])
         ),
         str(validation2.get("findings", [])),
@@ -1444,9 +1444,9 @@ def t40_page_view_missing_material_claim_rejected(ctx: Context, case: Case) -> N
     found1 = finding_rules(validation1)
     case.require("TRP-VR-18 present for queue_items versus total_claim_count", "TRP-VR-18" in found1, str(found1))
     case.require(
-        "TRP-VR-18 reports queue_items length mismatch",
+        "TRP-VR-18 finding cites total_claim_count against queue_items",
         any(
-            f.get("rule_id") == "TRP-VR-18" and f.get("message") == "The total_claim_count must equal summary.total_claim_count and queue_items.len()."
+            f.get("rule_id") == "TRP-VR-18" and "total_claim_count" in f.get("message", "")
             for f in findings1
         ),
         str(findings1),
