@@ -24,8 +24,8 @@ probe needs cargo, which the runner also uses to build missing binaries.
 The runner builds `themis-policy` in `compiler/target/debug` when missing
 and builds the probe into a temporary target directory removed at exit.
 
-A passing run prints one line per case and `ALL 33 CASES PASS`; any failure
-prints `N/33 CASES PASS, K FAILED` and exits 1. `RESULTS.json` and
+A passing run prints one line per case and `ALL 38 CASES PASS`; any failure
+prints `N/38 CASES PASS, K FAILED` and exits 1. `RESULTS.json` and
 `RESULTS.md` are deterministic (no timestamps, durations, absolute paths or
 process ids); two consecutive runs produce byte-identical files.
 
@@ -43,7 +43,7 @@ tests/policy/README.md               this file
 
 ## Cases
 
-33 cases, P01-P33:
+38 cases, P01-P38:
 
 - P01-P05: development baseline allow with 22 rule outcomes; decision record
   fields; content hash, decision signature digest and `verify-decision`;
@@ -68,6 +68,16 @@ tests/policy/README.md               this file
   mismatch.
 - P32-P33: append-only audit store keeps earlier record intact and appends
   index entries; tampered decision record rejected by `verify-decision`.
+- P34-P38: staging and production policies declare the calibrated per-domain
+  mutation thresholds (verifier_rules 21/25, tctl_validator_rules 19/25,
+  claim_mapping_rules 59/100, threshold_reference dr-asr-d15-rev1-e14-v1) and
+  a staging evaluation with the real E14 campaign evidence allows; missing or
+  empty thresholds fail closed (`POL-E-WEAKEN`) and absent mutation evidence
+  blocks `POL-MUTATION`; undeclared threshold reference and scores just below
+  a threshold block while the exact threshold allows; an application-code
+  threshold equal to or above a gated class threshold is rejected and a
+  strictly lower 1/2 threshold passes; development requires no mutation
+  evidence and `POL-MUTATION` stays `not_applicable`.
 
 ## Observed behaviour and known limitations
 

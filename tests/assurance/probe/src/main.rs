@@ -8,10 +8,12 @@ use std::fs;
 use std::process::ExitCode;
 
 use themis_assurance::{canonical_json, package_hash_digest, parse_json_strict, Value};
+use themis_mutate::engine::CampaignReport;
 
 fn usage() -> ! {
     eprintln!("usage: assurance-qa-probe refresh <package-in> <package-out>");
     eprintln!("       assurance-qa-probe digest <package-in>");
+    eprintln!("       assurance-qa-probe validate-report <report-in>");
     std::process::exit(2);
 }
 
@@ -65,6 +67,22 @@ fn main() -> ExitCode {
                 eprintln!("cannot write {}: {}", args[2], e);
                 std::process::exit(2);
             });
+            ExitCode::from(0)
+        }
+        "validate-report" => {
+            if args.len() != 2 {
+                usage();
+            }
+            let report = read_package(&args[1]);
+            let errors = CampaignReport::validate_json_value(&report);
+            let valid = errors.is_empty();
+            let mut out = std::collections::BTreeMap::new();
+            out.insert(
+                "errors".to_string(),
+                Value::Array(errors.into_iter().map(Value::String).collect()),
+            );
+            out.insert("valid".to_string(), Value::Bool(valid));
+            println!("{}", String::from_utf8_lossy(&canonical_json(&Value::Object(out))));
             ExitCode::from(0)
         }
         _ => usage(),

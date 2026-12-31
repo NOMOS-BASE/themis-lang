@@ -2,8 +2,8 @@
 
 Deterministic record of the last run; no timestamps, paths or process ids.
 
-- Total: 33
-- Passed: 33
+- Total: 38
+- Passed: 38
 - Failed: 0
 
 | Case | Title | Result | Checks | Spec |
@@ -41,3 +41,8 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | P31 | Policy and input assurance profile mismatch blocks POL-E-PROFILE | PASS | 5 | THEMIS-POLICY-001 6, 8.2; D-07 |
 | P32 | Audit store append-only: second decision keeps first record and appends index | PASS | 9 | THEMIS-POLICY-001 10; D-08 |
 | P33 | Tampered decision record rejected by verify-decision | PASS | 4 | THEMIS-POLICY-001 9.2; D-08 |
+| P34 | Staging and production policies declare calibrated per-domain thresholds; staging allows with real campaign evidence | PASS | 36 | THEMIS-POLICY-001 5.1, 5.2, 5.4; DR-ASR-D15 rev 1 A.2; THEMIS-ASSURANCE-SPEC-001 17.2 |
+| P35 | Missing or empty staging mutation thresholds fail closed and absent mutation evidence blocks POL-MUTATION | PASS | 20 | THEMIS-POLICY-001 5.2, 5.4; DR-ASR-D15; THEMIS-ASSURANCE-SPEC-001 17.2 |
+| P36 | Undeclared threshold reference and scores below declared threshold block; exact threshold allows | PASS | 14 | THEMIS-POLICY-001 5.2; DR-ASR-D15 A.2; THEMIS-ASSURANCE-SPEC-001 17.2 |
+| P37 | Application-code threshold equal to or above a gated class threshold is rejected; strictly lower passes | PASS | 20 | THEMIS-POLICY-001 5.4, 6; DR-ASR-D15 gate relation; D-15 |
+| P38 | Development policy does not require mutation evidence and POL-MUTATION stays not_applicable | PASS | 9 | THEMIS-POLICY-001 5.1, 5.3; DR-ASR-D15 per-profile requirement; THEMIS-ASSURANCE-SPEC-001 17.2 |

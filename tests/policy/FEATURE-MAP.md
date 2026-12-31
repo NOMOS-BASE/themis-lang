@@ -23,6 +23,11 @@ the Stage E QA acceptance criteria.
 | Unknown target profile blocks | P19 |
 | Policy weakening rejected before evaluation (POL-E-WEAKEN) | P20, P21, P22 |
 | Three graded profiles validate; V1 mutation thresholds declared per gated class (D-15) | P23 |
+| Calibrated per-domain thresholds declared; staging allows with real campaign evidence (DR-ASR-D15 A.2) | P34 |
+| Missing or empty mutation thresholds fail closed; absent mutation evidence blocks POL-MUTATION | P35 |
+| Mutation evidence threshold reference and score boundaries (below blocks, exact allows) | P36 |
+| Application-code threshold equal to or above a gated class threshold rejected; strictly lower passes | P37 |
+| Development profile does not require mutation evidence (POL-MUTATION not_applicable) | P38 |
 | Translator report is never assurance evidence | P24 |
 | Missing required input blocks fail closed | P25 |
 | Unevaluable or unknown rule blocks fail closed | P26 |

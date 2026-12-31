@@ -7,8 +7,16 @@ name = "assurance-qa-probe"
 version = "0.0.1"
 dependencies = [
  "themis-assurance",
+ "themis-mutate",
 ]
 
 [[package]]
 name = "themis-assurance"
 version = "0.0.1"
+
+[[package]]
+name = "themis-mutate"
+version = "0.1.0"
+dependencies = [
+ "themis-assurance",
+]

@@ -125,6 +125,77 @@ def input_dev() -> dict:
     return fixture("evaluation-input.development.json")
 
 
+CAMPAIGN_REPORT = ROOT / "docs" / "design" / "mutation-campaign-report.json"
+THRESHOLD_REFERENCE = "dr-asr-d15-rev1-e14-v1"
+MUTATION_RECORD_FIELDS = [
+    "mutation_operator_set",
+    "equivalent_mutant_policy",
+    "mutants_generated",
+    "mutants_killed",
+    "mutants_survived",
+    "mutants_equivalent",
+    "survived_mutant_ids",
+    "excluded_equivalent_mutant_ids",
+    "mutation_score",
+    "scope_targets",
+    "target_class",
+    "domain",
+    "assurance_profile",
+    "test_run_ids",
+    "test_corpus_id",
+    "environment_hashes",
+]
+
+
+def campaign_report() -> dict:
+    return json.loads(CAMPAIGN_REPORT.read_text(encoding="utf-8"))
+
+
+def mutation_rule(policy: dict) -> dict:
+    return next(rule for rule in policy["rules"] if rule["rule_id"] == "POL-MUTATION")
+
+
+def mutation_record(klass: dict, threshold_reference: str | None = THRESHOLD_REFERENCE) -> dict:
+    payload = {key: copy.deepcopy(klass[key]) for key in MUTATION_RECORD_FIELDS if key in klass}
+    payload["threshold_reference"] = threshold_reference
+    return {
+        "evidence_id": "evd_mut_e14_" + klass["target_class"],
+        "evidence_kind": "mutation",
+        "evidence_type": "mutation_test_report",
+        "record_kind": "themis.evidence_record.v1",
+        "status": "valid",
+        "artifact_retrievable": True,
+        "mutation": payload,
+    }
+
+
+def campaign_records() -> list[dict]:
+    return [mutation_record(klass) for klass in campaign_report()["classes"]]
+
+
+def frac_ge(left: tuple[int, int], right: tuple[int, int]) -> bool:
+    return left[0] * right[1] >= right[0] * left[1]
+
+
+def frac_gt(left: tuple[int, int], right: tuple[int, int]) -> bool:
+    return left[0] * right[1] > right[0] * left[1]
+
+
+def staging_data(ctx: "Context", policy: dict, name: str, records: list[dict]) -> dict:
+    data = input_dev()
+    data["assurance_profile"] = "staging"
+    pkg = data["evidence_package"]
+    pkg["assurance_profile"] = "staging"
+    pkg["tcb_manifest_ref"]["assurance_profile"] = "staging"
+    for record in records:
+        pkg["evidence"].append(copy.deepcopy(record))
+    pkg["evidence"].sort(key=lambda item: item["evidence_id"])
+    data["provenance_declaration"] = {"achieved_level": "L2", "declared_level": "L2", "gap": None}
+    ctx.sync_policy_ref(data, policy)
+    ctx.refresh_package_in_input(data, name)
+    return data
+
+
 class Case:
     def __init__(self, case_id: str, title: str, spec: str) -> None:
         self.case_id = case_id
@@ -781,6 +852,312 @@ def p33_verify_decision_rejects_tampered(ctx: Context, case: Case) -> None:
     case.require("verify-decision reports errors", bool(payload.get("errors")), str(payload))
 
 
+def p34_staging_production_thresholds_declared_pass(ctx: Context, case: Case) -> None:
+    expected = {
+        "verifier_rules": (21, 25),
+        "tctl_validator_rules": (19, 25),
+        "claim_mapping_rules": (59, 100),
+    }
+    for name in ("policy.staging.json", "policy.production.json"):
+        policy = fixture(name)
+        rc, payload = ctx.validate_policy(policy)
+        case.require("%s validate-policy exit 0" % name, rc == 0, "rc=%s payload=%s" % (rc, payload))
+        case.require("%s valid true" % name, payload.get("valid") is True and payload.get("errors") == [], str(payload))
+        rule = mutation_rule(policy)
+        parameters = rule["parameters"]
+        case.require(
+            "%s gates the three V1 classes" % name,
+            sorted(parameters["gated_classes"]) == sorted(expected),
+            str(parameters["gated_classes"]),
+        )
+        thresholds = parameters["mutation_thresholds"]
+        case.require(
+            "%s declares a threshold for every gated class" % name,
+            sorted(thresholds.keys()) == sorted(expected),
+            str(sorted(thresholds.keys())),
+        )
+        for klass, (num, den) in sorted(expected.items()):
+            entry = thresholds[klass]
+            score = entry.get("minimum_score", {})
+            case.require(
+                "%s %s minimum_score is %d/%d" % (name, klass, num, den),
+                (score.get("numerator"), score.get("denominator")) == (num, den),
+                str(score),
+            )
+            case.require(
+                "%s %s threshold_reference is the calibrated campaign revision" % (name, klass),
+                entry.get("threshold_reference") == THRESHOLD_REFERENCE,
+                str(entry.get("threshold_reference")),
+            )
+            case.require(
+                "%s %s threshold strictly above the 1/2 application-code baseline" % (name, klass),
+                frac_gt((num, den), (1, 2)),
+                "%d/%d" % (num, den),
+            )
+    measured = {klass["target_class"]: klass["mutation_score"] for klass in campaign_report()["classes"]}
+    thresholds = mutation_rule(fixture("policy.staging.json"))["parameters"]["mutation_thresholds"]
+    for klass, score in sorted(measured.items()):
+        declared = thresholds[klass]["minimum_score"]
+        case.require(
+            "%s threshold is at or below the measured campaign score %d/%d (two-decimal floor)" % (klass, score["numerator"], score["denominator"]),
+            frac_ge((score["numerator"], score["denominator"]), (declared["numerator"], declared["denominator"])),
+            "%d/%d" % (declared["numerator"], declared["denominator"]),
+        )
+    staging = fixture("policy.staging.json")
+    data = staging_data(ctx, staging, "p34", campaign_records())
+    rc, summary, record, out, store = ctx.evaluate(staging, data, store_name="p34")
+    case.require("staging evaluate exit 0", rc == 0)
+    case.require(
+        "staging decision allow with the real campaign mutation evidence",
+        record.get("decision") == "allow" and blocking(record) == [],
+        str(blocking(record)),
+    )
+    case.require("staging POL-MUTATION satisfied", rule_outcome(record, "POL-MUTATION") == "satisfied", str(rule_outcome(record, "POL-MUTATION")))
+    case.require(
+        "staging every rule satisfied or not_applicable",
+        all(entry.get("outcome") in ("satisfied", "not_applicable") for entry in record.get("rules_evaluated", [])),
+        str([(e.get("rule_id"), e.get("outcome")) for e in record.get("rules_evaluated", []) if e.get("outcome") not in ("satisfied", "not_applicable")]),
+    )
+    production = fixture("policy.production.json")
+    data = staging_data(ctx, production, "p34prod", campaign_records())
+    data["assurance_profile"] = "production"
+    data["evidence_package"]["assurance_profile"] = "production"
+    data["evidence_package"]["tcb_manifest_ref"]["assurance_profile"] = "production"
+    ctx.refresh_package_in_input(data, "p34prod")
+    rc, summary, record, out, store = ctx.evaluate(production, data, store_name="p34prod")
+    case.require("production evaluate exit 0", rc == 0)
+    case.require(
+        "production POL-MUTATION satisfied with the real campaign evidence",
+        rule_outcome(record, "POL-MUTATION") == "satisfied",
+        str(rule_outcome(record, "POL-MUTATION")),
+    )
+    case.require("production POL-MUTATION not blocking", not blocking_has(record, "POL-MUTATION"), str(blocking_ids(record)))
+
+
+def p35_staging_missing_or_empty_thresholds_fail_closed(ctx: Context, case: Case) -> None:
+    base = fixture("policy.staging.json")
+    policy = copy.deepcopy(base)
+    del mutation_rule(policy)["parameters"]["mutation_thresholds"]["verifier_rules"]
+    policy = ctx.refresh_policy(policy, "p35a")
+    rc, payload = ctx.validate_policy(policy)
+    case.require("missing verifier_rules threshold validate-policy exit 1", rc == 1, "rc=%s" % rc)
+    case.require("validate-policy valid false", payload.get("valid") is False, str(payload.get("valid")))
+    errors = payload.get("errors", [])
+    case.require("POL-E-WEAKEN present", any(error.get("code") == "POL-E-WEAKEN" for error in errors), str(errors))
+    case.require(
+        "error message names missing threshold for verifier_rules",
+        any("missing threshold for verifier_rules" in error.get("message", "") for error in errors),
+        str(errors),
+    )
+    data = staging_data(ctx, policy, "p35a", campaign_records())
+    rc, summary, record, out, store = ctx.evaluate(policy, data, store_name="p35a")
+    case.require("evaluate exits 0 on a rejected policy", rc == 0)
+    case.require("decision block", record.get("decision") == "block", str(record.get("decision")))
+    case.require("blocking cites POL-E-WEAKEN", blocking_has(record, "POL-E-WEAKEN"), str(blocking_ids(record)))
+    case.require("no rule outcome computed over the rejected policy", record.get("rules_evaluated") == [], str(record.get("rules_evaluated")))
+    case.require("POL-MUTATION never satisfied on a rejected policy", rule_outcome(record, "POL-MUTATION") is None, str(rule_outcome(record, "POL-MUTATION")))
+    policy = copy.deepcopy(base)
+    mutation_rule(policy)["parameters"]["mutation_thresholds"] = {}
+    policy = ctx.refresh_policy(policy, "p35b")
+    rc, payload = ctx.validate_policy(policy)
+    case.require(
+        "empty mutation_thresholds map rejected POL-E-WEAKEN",
+        rc == 1 and any("missing threshold for verifier_rules" in error.get("message", "") for error in payload.get("errors", [])),
+        str(payload),
+    )
+    policy = copy.deepcopy(base)
+    mutation_rule(policy)["parameters"]["gated_classes"] = []
+    policy = ctx.refresh_policy(policy, "p35c")
+    rc, payload = ctx.validate_policy(policy)
+    case.require(
+        "empty gated_classes list rejected POL-E-WEAKEN",
+        rc == 1 and any("gated_classes misses a V1 class" in error.get("message", "") for error in payload.get("errors", [])),
+        str(payload),
+    )
+    data = staging_data(ctx, base, "p35d", [])
+    rc, summary, record, out, store = ctx.evaluate(base, data, store_name="p35d")
+    expect_block(case, record, "POL-MUTATION")
+    case.require(
+        "staging package without mutation evidence blocks with missing_mutation_evidence:verifier_rules",
+        blocking_reason_contains(record, "POL-MUTATION", "missing_mutation_evidence:verifier_rules"),
+        str(blocking(record)),
+    )
+    case.require("POL-MUTATION outcome violated", rule_outcome(record, "POL-MUTATION") == "violated", str(rule_outcome(record, "POL-MUTATION")))
+    partial = [record_item for record_item in campaign_records() if record_item["mutation"]["target_class"] != "claim_mapping_rules"]
+    data = staging_data(ctx, base, "p35e", partial)
+    rc, summary, record, out, store = ctx.evaluate(base, data, store_name="p35e")
+    expect_block(case, record, "POL-MUTATION")
+    case.require(
+        "package missing one gated class blocks with missing_mutation_evidence:claim_mapping_rules",
+        blocking_reason_contains(record, "POL-MUTATION", "missing_mutation_evidence:claim_mapping_rules"),
+        str(blocking(record)),
+    )
+
+
+def p36_staging_mutation_evidence_gaps_and_boundaries(ctx: Context, case: Case) -> None:
+    policy = fixture("policy.staging.json")
+    classes = {klass["target_class"]: klass for klass in campaign_report()["classes"]}
+    records = campaign_records()
+    for record in records:
+        if record["mutation"]["target_class"] == "verifier_rules":
+            record["mutation"]["threshold_reference"] = None
+    data = staging_data(ctx, policy, "p36a", records)
+    rc, summary, record, out, store = ctx.evaluate(policy, data, store_name="p36a")
+    expect_block(case, record, "POL-MUTATION")
+    case.require(
+        "null threshold_reference on a record blocks with missing_threshold:verifier_rules",
+        blocking_reason_contains(record, "POL-MUTATION", "missing_threshold:verifier_rules"),
+        str(blocking(record)),
+    )
+    below = mutation_record(classes["verifier_rules"])
+    below["mutation"]["mutants_generated"] = 4
+    below["mutation"]["mutants_killed"] = 3
+    below["mutation"]["mutants_survived"] = 1
+    below["mutation"]["survived_mutant_ids"] = ["mut_ver_02"]
+    below["mutation"]["mutation_score"] = {"numerator": 3, "denominator": 4}
+    records = [below] + [mutation_record(classes[klass]) for klass in ("tctl_validator_rules", "claim_mapping_rules")]
+    data = staging_data(ctx, policy, "p36b", records)
+    rc, summary, record, out, store = ctx.evaluate(policy, data, store_name="p36b")
+    expect_block(case, record, "POL-MUTATION")
+    case.require(
+        "verifier score 3/4 just below 21/25 blocks mutation_below_threshold:verifier_rules:3/4",
+        blocking_reason_contains(record, "POL-MUTATION", "mutation_below_threshold:verifier_rules:3/4"),
+        str(blocking(record)),
+    )
+    just_below = mutation_record(classes["claim_mapping_rules"])
+    just_below["mutation"]["mutants_generated"] = 100
+    just_below["mutation"]["mutants_killed"] = 58
+    just_below["mutation"]["mutants_survived"] = 42
+    just_below["mutation"]["survived_mutant_ids"] = ["mut_map_s%02d" % index for index in range(42)]
+    just_below["mutation"]["mutation_score"] = {"numerator": 58, "denominator": 100}
+    records = [mutation_record(classes[klass]) for klass in ("verifier_rules", "tctl_validator_rules")] + [just_below]
+    data = staging_data(ctx, policy, "p36c", records)
+    rc, summary, record, out, store = ctx.evaluate(policy, data, store_name="p36c")
+    expect_block(case, record, "POL-MUTATION")
+    case.require(
+        "claim_mapping score 58/100 just below 59/100 blocks mutation_below_threshold:claim_mapping_rules:58/100",
+        blocking_reason_contains(record, "POL-MUTATION", "mutation_below_threshold:claim_mapping_rules:58/100"),
+        str(blocking(record)),
+    )
+    at_threshold = mutation_record(classes["tctl_validator_rules"])
+    at_threshold["mutation"]["mutants_generated"] = 25
+    at_threshold["mutation"]["mutants_killed"] = 19
+    at_threshold["mutation"]["mutants_survived"] = 6
+    at_threshold["mutation"]["survived_mutant_ids"] = ["mut_tctl_s%d" % index for index in range(6)]
+    at_threshold["mutation"]["mutation_score"] = {"numerator": 19, "denominator": 25}
+    records = [mutation_record(classes[klass]) for klass in ("verifier_rules", "claim_mapping_rules")] + [at_threshold]
+    data = staging_data(ctx, policy, "p36d", records)
+    rc, summary, record, out, store = ctx.evaluate(policy, data, store_name="p36d")
+    case.require("score exactly at the declared threshold 19/25 allows", record.get("decision") == "allow" and blocking(record) == [], str(blocking(record)))
+    case.require("POL-MUTATION satisfied at the exact threshold", rule_outcome(record, "POL-MUTATION") == "satisfied", str(rule_outcome(record, "POL-MUTATION")))
+
+
+def p37_application_code_gate_relation(ctx: Context, case: Case) -> None:
+    base = fixture("policy.staging.json")
+
+    def with_app_score(policy: dict, num: int, den: int, reference: str | None = THRESHOLD_REFERENCE) -> dict:
+        policy = copy.deepcopy(policy)
+        entry: dict = {"minimum_score": {"numerator": num, "denominator": den}}
+        if reference is not None:
+            entry["threshold_reference"] = reference
+        mutation_rule(policy)["parameters"]["mutation_thresholds"]["application_code"] = entry
+        return policy
+
+    cases = [
+        ("equal to verifier threshold 21/25", 21, 25),
+        ("higher than verifier threshold 22/25", 22, 25),
+        ("equal to tctl threshold 19/25", 19, 25),
+    ]
+    for label, num, den in cases:
+        policy = ctx.refresh_policy(with_app_score(base, num, den), "p37")
+        rc, payload = ctx.validate_policy(policy)
+        case.require("application_code %s rejected by validate-policy" % label, rc == 1, "rc=%s payload=%s" % (rc, payload))
+        case.require("application_code %s valid false" % label, payload.get("valid") is False, str(payload.get("valid")))
+        errors = payload.get("errors", [])
+        case.require(
+            "application_code %s reports POL-E-WEAKEN" % label,
+            any(error.get("code") == "POL-E-WEAKEN" for error in errors),
+            str(errors),
+        )
+        case.require(
+            "application_code %s message names the gate relation" % label,
+            any("application_code threshold not strictly lower" in error.get("message", "") for error in errors),
+            str(errors),
+        )
+        if num == 21:
+            data = staging_data(ctx, policy, "p37eval", campaign_records())
+            rc, summary, record, out, store = ctx.evaluate(policy, data, store_name="p37eval")
+            case.require("rejected policy evaluates to block", record.get("decision") == "block", str(record.get("decision")))
+            case.require("blocking cites POL-E-WEAKEN", blocking_has(record, "POL-E-WEAKEN"), str(blocking_ids(record)))
+            case.require("no rule outcome computed", record.get("rules_evaluated") == [], str(record.get("rules_evaluated")))
+    policy = ctx.refresh_policy(with_app_score(base, 1, 2, reference=None), "p37noref")
+    rc, payload = ctx.validate_policy(policy)
+    case.require(
+        "application_code threshold without threshold_reference rejected",
+        rc == 1 and any("missing threshold_reference for application_code" in error.get("message", "") for error in payload.get("errors", [])),
+        str(payload),
+    )
+    policy = copy.deepcopy(base)
+    mutation_rule(policy)["parameters"]["gated_classes"].append("application_code")
+    policy = ctx.refresh_policy(policy, "p37gate")
+    rc, payload = ctx.validate_policy(policy)
+    case.require(
+        "gating application_code rejected with application_code must not be gated",
+        rc == 1 and any("application_code must not be gated" in error.get("message", "") for error in payload.get("errors", [])),
+        str(payload),
+    )
+    policy = ctx.refresh_policy(with_app_score(base, 1, 2), "p37ok")
+    rc, payload = ctx.validate_policy(policy)
+    case.require(
+        "application_code threshold 1/2 strictly lower than all three gated classes passes",
+        rc == 0 and payload.get("valid") is True and payload.get("errors") == [],
+        "rc=%s payload=%s" % (rc, payload),
+    )
+    data = staging_data(ctx, policy, "p37ok", campaign_records())
+    rc, summary, record, out, store = ctx.evaluate(policy, data, store_name="p37ok")
+    case.require(
+        "staging policy with a valid lower application_code threshold allows",
+        record.get("decision") == "allow" and blocking(record) == [],
+        str(blocking(record)),
+    )
+    case.require("POL-MUTATION satisfied with the lower application_code threshold", rule_outcome(record, "POL-MUTATION") == "satisfied", str(rule_outcome(record, "POL-MUTATION")))
+
+
+def p38_development_profile_mutation_not_required(ctx: Context, case: Case) -> None:
+    policy = policy_dev()
+    parameters = mutation_rule(policy)["parameters"]
+    case.require("development gated_classes empty", parameters["gated_classes"] == [], str(parameters["gated_classes"]))
+    case.require("development mutation_thresholds empty", parameters["mutation_thresholds"] == {}, str(parameters["mutation_thresholds"]))
+    rc, payload = ctx.validate_policy(policy)
+    case.require("development policy validate-policy exit 0", rc == 0 and payload.get("valid") is True and payload.get("errors") == [], "rc=%s payload=%s" % (rc, payload))
+    data = input_dev()
+    case.require(
+        "development input carries no mutation evidence",
+        all(item.get("evidence_kind") != "mutation" for item in data["evidence_package"]["evidence"]),
+    )
+    rc, summary, record, out, store = ctx.evaluate(policy, data, store_name="p38a")
+    case.require("development evaluate exit 0", rc == 0)
+    case.require("development decision allow without mutation evidence", record.get("decision") == "allow" and blocking(record) == [], str(blocking(record)))
+    case.require("development POL-MUTATION not_applicable", rule_outcome(record, "POL-MUTATION") == "not_applicable", str(rule_outcome(record, "POL-MUTATION")))
+    entry = next(item for item in record.get("rules_evaluated", []) if item.get("rule_id") == "POL-MUTATION")
+    case.require(
+        "development not_applicable reason is profile_excludes_requirement",
+        entry.get("not_applicable_reason") == "profile_excludes_requirement",
+        str(entry),
+    )
+    data = input_dev()
+    pkg = data["evidence_package"]
+    pkg["evidence"].append(mutation_record(campaign_report()["classes"][1]))
+    pkg["evidence"].sort(key=lambda item: item["evidence_id"])
+    ctx.refresh_package_in_input(data, "p38b")
+    rc, summary, record, out, store = ctx.evaluate(policy, data, store_name="p38b")
+    case.require(
+        "development policy with mutation evidence present stays allow and not_applicable",
+        record.get("decision") == "allow" and rule_outcome(record, "POL-MUTATION") == "not_applicable",
+        str((record.get("decision"), rule_outcome(record, "POL-MUTATION"))),
+    )
+
+
 CASES = [
     (p01_development_allow, "P01", "Development baseline evaluates to allow with all rules satisfied or not_applicable", "THEMIS-POLICY-001 5.1, 8.1; THEMIS-ASSURANCE-SPEC-001 17"),
     (p02_decision_record_fields, "P02", "Decision record is machine-readable with all required fields", "THEMIS-POLICY-001 9.1; THEMIS-ASSURANCE-SPEC-001 17.1; D-08"),
@@ -815,6 +1192,11 @@ CASES = [
     (p31_profile_mismatch_blocks, "P31", "Policy and input assurance profile mismatch blocks POL-E-PROFILE", "THEMIS-POLICY-001 6, 8.2; D-07"),
     (p32_append_only_store, "P32", "Audit store append-only: second decision keeps first record and appends index", "THEMIS-POLICY-001 10; D-08"),
     (p33_verify_decision_rejects_tampered, "P33", "Tampered decision record rejected by verify-decision", "THEMIS-POLICY-001 9.2; D-08"),
+    (p34_staging_production_thresholds_declared_pass, "P34", "Staging and production policies declare calibrated per-domain thresholds; staging allows with real campaign evidence", "THEMIS-POLICY-001 5.1, 5.2, 5.4; DR-ASR-D15 rev 1 A.2; THEMIS-ASSURANCE-SPEC-001 17.2"),
+    (p35_staging_missing_or_empty_thresholds_fail_closed, "P35", "Missing or empty staging mutation thresholds fail closed and absent mutation evidence blocks POL-MUTATION", "THEMIS-POLICY-001 5.2, 5.4; DR-ASR-D15; THEMIS-ASSURANCE-SPEC-001 17.2"),
+    (p36_staging_mutation_evidence_gaps_and_boundaries, "P36", "Undeclared threshold reference and scores below declared threshold block; exact threshold allows", "THEMIS-POLICY-001 5.2; DR-ASR-D15 A.2; THEMIS-ASSURANCE-SPEC-001 17.2"),
+    (p37_application_code_gate_relation, "P37", "Application-code threshold equal to or above a gated class threshold is rejected; strictly lower passes", "THEMIS-POLICY-001 5.4, 6; DR-ASR-D15 gate relation; D-15"),
+    (p38_development_profile_mutation_not_required, "P38", "Development policy does not require mutation evidence and POL-MUTATION stays not_applicable", "THEMIS-POLICY-001 5.1, 5.3; DR-ASR-D15 per-profile requirement; THEMIS-ASSURANCE-SPEC-001 17.2"),
 ]
 
 

@@ -6,3 +6,4 @@ publish = false
 
 [dependencies]
 themis-assurance = { path = "../../../compiler/crates/assurance" }
+themis-mutate = { path = "../../../compiler/crates/mutate" }

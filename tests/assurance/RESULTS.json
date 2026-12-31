@@ -223,10 +223,50 @@
       "result": "PASS",
       "spec": "THEMIS-EVIDENCE-001 12 EVP-VR-07; 13 EVP-07",
       "title": "Substituted evidence_ref output_digest rejected"
+    },
+    {
+      "case_id": "A29",
+      "checks": 44,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 7.3; DR-ASR-D15 rev 1 A.1; D-15; MUT-16",
+      "title": "Tracked E14 campaign report validates; operator set, equivalent policy, counts, score formula, scope and duration match DR Annex A"
+    },
+    {
+      "case_id": "A30",
+      "checks": 14,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 A.1; MUT-01, MUT-03, MUT-06",
+      "title": "Real campaign mutation payloads of the translator-derived classes validate as E0a mutation evidence records"
+    },
+    {
+      "case_id": "A31",
+      "checks": 10,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 MUT-06",
+      "title": "Campaign payload with score numerator or denominator off the killed/(generated-equivalent) formula rejected"
+    },
+    {
+      "case_id": "A32",
+      "checks": 8,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 MUT-03, MUT-04",
+      "title": "Equivalent mutant excluded without a non-empty justification rejected"
+    },
+    {
+      "case_id": "A33",
+      "checks": 3,
+      "error": "",
+      "result": "PASS",
+      "spec": "DR-ASR-D15 V1 mutation scope, MUT-11; THEMIS-EVIDENCE-001 7.3",
+      "title": "Campaign report naming application_code as a target class rejected for the V1 gate"
     }
   ],
   "failed": 0,
-  "passed": 28,
+  "passed": 33,
   "suite": "assurance",
-  "total": 28
+  "total": 33
 }

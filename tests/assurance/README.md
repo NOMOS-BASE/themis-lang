@@ -9,7 +9,11 @@ copy of the published seed package), mutates it per case, recomputes the
 package hash through the probe (public library API `package_hash_digest` and
 `canonical_json` only) and asserts the JSON report of
 `themis-assurance verify-package`, `validate-package` and
-`mutation-report`. It never modifies compiler sources, specs or fixtures.
+`mutation-report`. The campaign cases validate the tracked E14 report
+`docs/design/mutation-campaign-report.json` through the probe
+(`themis_mutate::engine::CampaignReport::validate_json_value`) and its class
+payloads through `themis-assurance mutation-report` as E0a mutation evidence
+records. It never modifies compiler sources, specs or fixtures.
 
 ## Run
 
@@ -23,8 +27,8 @@ probe needs cargo, which the runner also uses to build missing binaries.
 The runner builds `themis-assurance` in `compiler/target/debug` when missing
 and builds the probe into a temporary target directory removed at exit.
 
-A passing run prints one line per case and `ALL 28 CASES PASS`; any failure
-prints `N/28 CASES PASS, K FAILED` and exits 1. `RESULTS.json` and
+A passing run prints one line per case and `ALL 33 CASES PASS`; any failure
+prints `N/33 CASES PASS, K FAILED` and exits 1. `RESULTS.json` and
 `RESULTS.md` are deterministic (no timestamps, durations, absolute paths or
 process ids); two consecutive runs produce byte-identical files.
 
@@ -32,8 +36,8 @@ process ids); two consecutive runs produce byte-identical files.
 
 ```text
 tests/assurance/run_assurance_suite.py        runner
-tests/assurance/probe/Cargo.toml              QA probe manifest (path dep only)
-tests/assurance/probe/src/main.rs             QA probe (package hash refresh/digest)
+tests/assurance/probe/Cargo.toml              QA probe manifest (path deps only)
+tests/assurance/probe/src/main.rs             QA probe (package hash refresh/digest, campaign report validation)
 tests/assurance/fixtures/base-package.json    tracked seed evidence package
 tests/assurance/fixtures/mutation-report.valid.json   D-15 mutation record valid
 tests/assurance/fixtures/mutation-report.invalid.json D-15 mutation record with bad counts
@@ -45,7 +49,7 @@ tests/assurance/README.md                     this file
 
 ## Cases
 
-28 cases, A01-A28:
+33 cases, A01-A33:
 
 - A01-A02: seed package validates; `package_hash` reproduces the recorded
   digest across two runs and two probe calls; all eight statuses appear with
@@ -70,6 +74,13 @@ tests/assurance/README.md                     this file
 - A26-A28: D-15 mutation score record validates with exact rational
   aggregates; inconsistent counts rejected; substituted `output_digest`
   rejected.
+- A29-A33: tracked E14 campaign report validates and its declared operator
+  set, equivalent-mutant policy, counts, score formula, three-class scope and
+  duration match DR-ASR-D15 Annex A; real campaign class payloads of the
+  translator-derived classes validate as E0a mutation evidence records;
+  score formula numerator or denominator mismatch rejected; equivalent
+  exclusion with empty or null justification rejected; campaign report naming
+  `application_code` as a target class rejected for the V1 gate.
 
 ## Observed behaviour and known limitations
 

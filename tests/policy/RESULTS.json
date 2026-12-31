@@ -263,10 +263,50 @@
       "result": "PASS",
       "spec": "THEMIS-POLICY-001 9.2; D-08",
       "title": "Tampered decision record rejected by verify-decision"
+    },
+    {
+      "case_id": "P34",
+      "checks": 36,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.1, 5.2, 5.4; DR-ASR-D15 rev 1 A.2; THEMIS-ASSURANCE-SPEC-001 17.2",
+      "title": "Staging and production policies declare calibrated per-domain thresholds; staging allows with real campaign evidence"
+    },
+    {
+      "case_id": "P35",
+      "checks": 20,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.2, 5.4; DR-ASR-D15; THEMIS-ASSURANCE-SPEC-001 17.2",
+      "title": "Missing or empty staging mutation thresholds fail closed and absent mutation evidence blocks POL-MUTATION"
+    },
+    {
+      "case_id": "P36",
+      "checks": 14,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.2; DR-ASR-D15 A.2; THEMIS-ASSURANCE-SPEC-001 17.2",
+      "title": "Undeclared threshold reference and scores below declared threshold block; exact threshold allows"
+    },
+    {
+      "case_id": "P37",
+      "checks": 20,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.4, 6; DR-ASR-D15 gate relation; D-15",
+      "title": "Application-code threshold equal to or above a gated class threshold is rejected; strictly lower passes"
+    },
+    {
+      "case_id": "P38",
+      "checks": 9,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-POLICY-001 5.1, 5.3; DR-ASR-D15 per-profile requirement; THEMIS-ASSURANCE-SPEC-001 17.2",
+      "title": "Development policy does not require mutation evidence and POL-MUTATION stays not_applicable"
     }
   ],
   "failed": 0,
-  "passed": 33,
+  "passed": 38,
   "suite": "policy",
-  "total": 33
+  "total": 38
 }
