@@ -33,6 +33,26 @@ enum ReprKind {
     Aggregate,
 }
 
+/// ABI parameter form for the Apple ARM64 profile (§1.3 rules 4 and 5).
+/// `Native` keeps the raw LLVM type (scalars, HFAs, small integer-only composites).
+/// `IntPair` is the two-x-register form `[2 x i64]` for a non-HFA composite of
+/// 9..16 bytes whose raw struct would otherwise be split into x/d registers.
+/// `ByAddress` is a `ptr` to a caller-owned copy for a non-HFA composite >16 bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ParamAbi {
+    Native(String),
+    IntPair,
+    ByAddress,
+}
+
+/// ABI result form for the Apple ARM64 profile (§1.4): a non-HFA composite
+/// larger than 16 bytes is returned through the `x8` sret buffer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum RetAbi {
+    Native(String),
+    Sret(String),
+}
+
 #[derive(Debug, Clone)]
 struct Incoming {
     block_decl_idx: usize,
@@ -257,6 +277,7 @@ struct Emitter<'a> {
     // Current function lowering state.
     current_fn_id: String,
     current_result_ty: Value,
+    current_sret: Option<String>,
     blocks: Vec<BlockInfo>,
     block_index: BTreeMap<String, usize>,
     entry_block: String,
@@ -275,6 +296,38 @@ impl<'a> Emitter<'a> {
 
     fn llty(&self, ty: &Value) -> Result<String, LowerError> {
         llvm_type_in(ty, Some(self.module))
+    }
+
+    /// Apple ARM64 parameter coercion (THEMIS-ABI-ARM64 §1.3 rules 4 and 5).
+    fn param_abi(&self, ty: &Value) -> Result<ParamAbi, LowerError> {
+        let l = self.layout(ty)?;
+        if l.size == 0 {
+            return Ok(ParamAbi::Native(String::new()));
+        }
+        let llty = self.llty(ty)?;
+        match abi::classify_in_module(ty, self.module)? {
+            abi::AbiClass::CompositeByAddress => Ok(ParamAbi::ByAddress),
+            abi::AbiClass::CompositeRegs => {
+                // A non-HFA 16-byte composite with a double leaf is classified by
+                // LLVM as x0/d0; the profile requires two x registers (ABI-09).
+                if l.size == 16 && llty.contains("double") {
+                    Ok(ParamAbi::IntPair)
+                } else {
+                    Ok(ParamAbi::Native(llty))
+                }
+            }
+            _ => Ok(ParamAbi::Native(llty)),
+        }
+    }
+
+    /// Apple ARM64 result coercion (THEMIS-ABI-ARM64 §1.4, ABI-12).
+    fn ret_abi(&self, ty: &Value) -> Result<RetAbi, LowerError> {
+        let llty = self.llty(ty)?;
+        if abi::classify_in_module(ty, self.module)? == abi::AbiClass::CompositeByAddress {
+            Ok(RetAbi::Sret(llty))
+        } else {
+            Ok(RetAbi::Native(llty))
+        }
     }
 
     fn value_type(&self, id: &str) -> Result<Value, LowerError> {
@@ -508,6 +561,7 @@ impl<'a> Emitter<'a> {
         let result_ty = req(signature, "result")?.clone();
         self.current_fn_id = fn_id.clone();
         self.current_result_ty = result_ty.clone();
+        self.current_sret = None;
         self.temp_counter = 0;
         self.edge_counter = 0;
         self.value_types.clear();
@@ -528,21 +582,49 @@ impl<'a> Emitter<'a> {
                 self.reprs.insert(arg_id, Repr::Unit);
                 continue;
             }
-            let llty = self.llty(&arg_ty)?;
-            param_list.push(format!("{} %{}", llty, arg_id));
-            match self.regex_kind(&arg_ty)? {
-                ReprKind::Scalar => {
-                    self.reprs
-                        .insert(arg_id.clone(), Repr::Val(format!("%{}", arg_id)));
-                }
-                ReprKind::Aggregate => {
+            match self.param_abi(&arg_ty)? {
+                ParamAbi::ByAddress => {
+                    // ABI-07: the caller passes the address of a copy; the callee
+                    // reads its fields through that incoming pointer.
+                    param_list.push(format!("ptr %{}.slot", arg_id));
                     self.reprs
                         .insert(arg_id.clone(), Repr::Slot(format!("%{}.slot", arg_id)));
                 }
-                ReprKind::None => {
-                    self.reprs.insert(arg_id, Repr::Unit);
+                ParamAbi::IntPair => {
+                    // ABI-09: non-HFA 9..16-byte composites arrive in x0/x1.
+                    param_list.push(format!("[2 x i64] %{}", arg_id));
+                    self.reprs
+                        .insert(arg_id.clone(), Repr::Slot(format!("%{}.slot", arg_id)));
+                }
+                ParamAbi::Native(llty) => {
+                    param_list.push(format!("{} %{}", llty, arg_id));
+                    match self.regex_kind(&arg_ty)? {
+                        ReprKind::Scalar => {
+                            self.reprs
+                                .insert(arg_id.clone(), Repr::Val(format!("%{}", arg_id)));
+                        }
+                        ReprKind::Aggregate => {
+                            self.reprs
+                                .insert(arg_id.clone(), Repr::Slot(format!("%{}.slot", arg_id)));
+                        }
+                        ReprKind::None => {
+                            self.reprs.insert(arg_id, Repr::Unit);
+                        }
+                    }
                 }
             }
+        }
+
+        // ABI-12: a composite result larger than 16 bytes is returned through the
+        // x8 sret buffer, so the function takes that buffer pointer first.
+        let result_abi = self.ret_abi(&result_ty)?;
+        if let RetAbi::Sret(llty) = &result_abi {
+            let rl = self.layout(&result_ty)?;
+            param_list.insert(
+                0,
+                format!("ptr sret({}) align {} %abi_sret", llty, rl.align),
+            );
+            self.current_sret = Some("%abi_sret".to_string());
         }
 
         let entry_block = req_str(function, "entry_block")?.to_string();
@@ -617,16 +699,32 @@ impl<'a> Emitter<'a> {
             if l.size == 0 {
                 continue;
             }
-            if self.regex_kind(&arg_ty)? == ReprKind::Aggregate {
-                let llty = self.llty(&arg_ty)?;
-                entry_prelude.push_str(&format!(
-                    "  %{}.slot = alloca {}, align {}\n",
-                    arg_id, llty, l.align
-                ));
-                entry_prelude.push_str(&format!(
-                    "  store {} %{}, ptr %{}.slot, align {}\n",
-                    llty, arg_id, arg_id, l.align
-                ));
+            match self.param_abi(&arg_ty)? {
+                ParamAbi::ByAddress => continue,
+                ParamAbi::IntPair => {
+                    let llty = self.llty(&arg_ty)?;
+                    entry_prelude.push_str(&format!(
+                        "  %{}.slot = alloca {}, align {}\n",
+                        arg_id, llty, l.align
+                    ));
+                    entry_prelude.push_str(&format!(
+                        "  store [2 x i64] %{}, ptr %{}.slot, align {}\n",
+                        arg_id, arg_id, l.align
+                    ));
+                }
+                ParamAbi::Native(_) => {
+                    if self.regex_kind(&arg_ty)? == ReprKind::Aggregate {
+                        let llty = self.llty(&arg_ty)?;
+                        entry_prelude.push_str(&format!(
+                            "  %{}.slot = alloca {}, align {}\n",
+                            arg_id, llty, l.align
+                        ));
+                        entry_prelude.push_str(&format!(
+                            "  store {} %{}, ptr %{}.slot, align {}\n",
+                            llty, arg_id, arg_id, l.align
+                        ));
+                    }
+                }
             }
         }
 
@@ -675,7 +773,10 @@ impl<'a> Emitter<'a> {
         let ret_type = if self.layout(&result_ty)?.size == 0 {
             "void".to_string()
         } else {
-            self.llty(&result_ty)?
+            match &result_abi {
+                RetAbi::Sret(_) => "void".to_string(),
+                RetAbi::Native(llty) => llty.clone(),
+            }
         };
         let linkage = if is_internal { "internal " } else { "" };
         let subprogram = self
@@ -1649,9 +1750,8 @@ impl<'a> Emitter<'a> {
                 .get(index)
                 .and_then(Value::as_str)
                 .ok_or_else(|| fail("LLVM-E-VALIDATION", "dispatch argument missing"))?;
-            let operand = self.operand_val(arg_id, buf)?;
-            let llty = self.llty(param_ty)?;
-            rendered_args.push(format!("{} {}", llty, operand));
+            let operand = self.param_operand(param_ty, arg_id, buf)?;
+            rendered_args.push(operand);
         }
         let args_text = rendered_args.join(", ");
         let ret_layout = self.layout(&result_ty)?;
@@ -1660,36 +1760,50 @@ impl<'a> Emitter<'a> {
             self.insert_repr(id, Repr::Unit);
             return Ok(());
         }
-        let ret_llty = self.llty(&result_ty)?;
-        match self.regex_kind(&result_ty)? {
-            ReprKind::Scalar => {
-                buf.push_str(&format!(
-                    "  %{} = call {} {}({})\n",
-                    id, ret_llty, fp, args_text
-                ));
-                self.insert_repr(id, Repr::Val(format!("%{}", id)));
-            }
-            ReprKind::Aggregate => {
-                let tmp = self.fresh_temp();
-                buf.push_str(&format!(
-                    "  {} = call {} {}({})\n",
-                    tmp, ret_llty, fp, args_text
-                ));
+        match self.ret_abi(&result_ty)? {
+            RetAbi::Sret(ret_llty) => {
                 let slot = format!("%{}.slot", id);
                 buf.push_str(&format!(
                     "  {} = alloca {}, align {}\n",
                     slot, ret_llty, ret_layout.align
                 ));
+                let sep = if args_text.is_empty() { "" } else { ", " };
                 buf.push_str(&format!(
-                    "  store {} {}, ptr {}, align {}\n",
-                    ret_llty, tmp, slot, ret_layout.align
+                    "  call void {}(ptr sret({}) align {} {}{}{})\n",
+                    fp, ret_llty, ret_layout.align, slot, sep, args_text
                 ));
                 self.insert_repr(id, Repr::Slot(slot));
             }
-            ReprKind::None => {
-                buf.push_str(&format!("  call void {}({})\n", fp, args_text));
-                self.insert_repr(id, Repr::Unit);
-            }
+            RetAbi::Native(ret_llty) => match self.regex_kind(&result_ty)? {
+                ReprKind::Scalar => {
+                    buf.push_str(&format!(
+                        "  %{} = call {} {}({})\n",
+                        id, ret_llty, fp, args_text
+                    ));
+                    self.insert_repr(id, Repr::Val(format!("%{}", id)));
+                }
+                ReprKind::Aggregate => {
+                    let tmp = self.fresh_temp();
+                    buf.push_str(&format!(
+                        "  {} = call {} {}({})\n",
+                        tmp, ret_llty, fp, args_text
+                    ));
+                    let slot = format!("%{}.slot", id);
+                    buf.push_str(&format!(
+                        "  {} = alloca {}, align {}\n",
+                        slot, ret_llty, ret_layout.align
+                    ));
+                    buf.push_str(&format!(
+                        "  store {} {}, ptr {}, align {}\n",
+                        ret_llty, tmp, slot, ret_layout.align
+                    ));
+                    self.insert_repr(id, Repr::Slot(slot));
+                }
+                ReprKind::None => {
+                    buf.push_str(&format!("  call void {}({})\n", fp, args_text));
+                    self.insert_repr(id, Repr::Unit);
+                }
+            },
         }
         let _ = block_id;
         Ok(())
@@ -1754,9 +1868,8 @@ impl<'a> Emitter<'a> {
                 .get(index)
                 .and_then(Value::as_str)
                 .ok_or_else(|| fail("LLVM-E-VALIDATION", "call argument missing"))?;
-            let operand = self.operand_val(arg_id, buf)?;
-            let llty = self.llty(param_ty)?;
-            rendered_args.push(format!("{} {}", llty, operand));
+            let operand = self.param_operand(param_ty, arg_id, buf)?;
+            rendered_args.push(operand);
         }
         let args_text = rendered_args.join(", ");
         let result_ty = req(instr, "type")?.clone();
@@ -1767,38 +1880,97 @@ impl<'a> Emitter<'a> {
             self.insert_repr(id, Repr::Unit);
             return Ok(());
         }
-        let ret_llty = self.llty(&result_ty)?;
-        match self.regex_kind(&result_ty)? {
-            ReprKind::Scalar => {
-                buf.push_str(&format!(
-                    "  %{} = call {} {}({})\n",
-                    id, ret_llty, sym_ref, args_text
-                ));
-                self.insert_repr(id, Repr::Val(format!("%{}", id)));
-            }
-            ReprKind::Aggregate => {
-                let tmp = self.fresh_temp();
-                buf.push_str(&format!(
-                    "  {} = call {} {}({})\n",
-                    tmp, ret_llty, sym_ref, args_text
-                ));
+        match self.ret_abi(&result_ty)? {
+            RetAbi::Sret(ret_llty) => {
                 let slot = format!("%{}.slot", id);
                 buf.push_str(&format!(
                     "  {} = alloca {}, align {}\n",
                     slot, ret_llty, ret_layout.align
                 ));
+                let sep = if args_text.is_empty() { "" } else { ", " };
                 buf.push_str(&format!(
-                    "  store {} {}, ptr {}, align {}\n",
-                    ret_llty, tmp, slot, ret_layout.align
+                    "  call void {}(ptr sret({}) align {} {}{}{})\n",
+                    sym_ref, ret_llty, ret_layout.align, slot, sep, args_text
                 ));
                 self.insert_repr(id, Repr::Slot(slot));
             }
-            ReprKind::None => {
-                buf.push_str(&format!("  call void {}({})\n", sym_ref, args_text));
-                self.insert_repr(id, Repr::Unit);
-            }
+            RetAbi::Native(ret_llty) => match self.regex_kind(&result_ty)? {
+                ReprKind::Scalar => {
+                    buf.push_str(&format!(
+                        "  %{} = call {} {}({})\n",
+                        id, ret_llty, sym_ref, args_text
+                    ));
+                    self.insert_repr(id, Repr::Val(format!("%{}", id)));
+                }
+                ReprKind::Aggregate => {
+                    let tmp = self.fresh_temp();
+                    buf.push_str(&format!(
+                        "  {} = call {} {}({})\n",
+                        tmp, ret_llty, sym_ref, args_text
+                    ));
+                    let slot = format!("%{}.slot", id);
+                    buf.push_str(&format!(
+                        "  {} = alloca {}, align {}\n",
+                        slot, ret_llty, ret_layout.align
+                    ));
+                    buf.push_str(&format!(
+                        "  store {} {}, ptr {}, align {}\n",
+                        ret_llty, tmp, slot, ret_layout.align
+                    ));
+                    self.insert_repr(id, Repr::Slot(slot));
+                }
+                ReprKind::None => {
+                    buf.push_str(&format!("  call void {}({})\n", sym_ref, args_text));
+                    self.insert_repr(id, Repr::Unit);
+                }
+            },
         }
         Ok(())
+    }
+
+    /// Render one call argument under the ARM64 ABI profile coercion.
+    fn param_operand(
+        &mut self,
+        param_ty: &Value,
+        arg_id: &str,
+        buf: &mut String,
+    ) -> Result<String, LowerError> {
+        let l = self.layout(param_ty)?;
+        match self.param_abi(param_ty)? {
+            ParamAbi::ByAddress => {
+                // ABI-07: pass the address of a caller-owned copy of the value.
+                let src = self.place_ptr(arg_id, buf)?;
+                let llty = self.llty(param_ty)?;
+                let copy = self.fresh_temp();
+                buf.push_str(&format!(
+                    "  {} = alloca {}, align {}\n",
+                    copy, llty, l.align
+                ));
+                let tmp = self.fresh_temp();
+                buf.push_str(&format!(
+                    "  {} = load {}, ptr {}, align {}\n",
+                    tmp, llty, src, l.align
+                ));
+                buf.push_str(&format!(
+                    "  store {} {}, ptr {}, align {}\n",
+                    llty, tmp, copy, l.align
+                ));
+                Ok(format!("ptr {}", copy))
+            }
+            ParamAbi::IntPair => {
+                let ptr = self.place_ptr(arg_id, buf)?;
+                let tmp = self.fresh_temp();
+                buf.push_str(&format!(
+                    "  {} = load [2 x i64], ptr {}, align {}\n",
+                    tmp, ptr, l.align
+                ));
+                Ok(format!("[2 x i64] {}", tmp))
+            }
+            ParamAbi::Native(llty) => {
+                let operand = self.operand_val(arg_id, buf)?;
+                Ok(format!("{} {}", llty, operand))
+            }
+        }
     }
 
     fn lower_constructor(
@@ -2203,9 +2375,24 @@ impl<'a> Emitter<'a> {
                 if l.size == 0 {
                     buf.push_str("  ret void\n");
                 } else {
-                    let operand = self.operand_val(value_id, buf)?;
-                    let llty = self.llty(&result_ty)?;
-                    buf.push_str(&format!("  ret {} {}\n", llty, operand));
+                    match self.ret_abi(&result_ty)? {
+                        RetAbi::Sret(llty) => {
+                            let sret_ptr = self
+                                .current_sret
+                                .clone()
+                                .ok_or_else(|| fail("LLVM-E-ABI", "sret return without x8 slot"))?;
+                            let operand = self.operand_val(value_id, buf)?;
+                            buf.push_str(&format!(
+                                "  store {} {}, ptr {}, align {}\n",
+                                llty, operand, sret_ptr, l.align
+                            ));
+                            buf.push_str("  ret void\n");
+                        }
+                        RetAbi::Native(llty) => {
+                            let operand = self.operand_val(value_id, buf)?;
+                            buf.push_str(&format!("  ret {} {}\n", llty, operand));
+                        }
+                    }
                 }
             }
             "br" => {
@@ -2608,6 +2795,7 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         debug: debug_info,
         current_fn_id: String::new(),
         current_result_ty: Value::Null,
+        current_sret: None,
         blocks: Vec::new(),
         block_index: BTreeMap::new(),
         entry_block: String::new(),

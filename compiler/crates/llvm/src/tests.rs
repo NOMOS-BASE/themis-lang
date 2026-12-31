@@ -1289,9 +1289,7 @@ fn test_payload_err_case_golden() {
         )
         .build();
     let lowered = lower_document(&doc).unwrap();
-    assert!(lowered
-        .ir
-        .contains("  %v0.slot = alloca { i64, [16 x i8] }, align 8\n"));
+    assert!(lowered.ir.contains("ptr %v0.slot"));
     assert!(lowered
         .ir
         .contains("  %t0 = getelementptr inbounds i8, ptr %v0.slot, i64 8\n  %v1 = load i64, ptr %t0, align 8\n"));
