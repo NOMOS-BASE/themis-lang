@@ -44,10 +44,17 @@ ROOT = HERE.parent.parent
 COMPILER_DIR = ROOT / "compiler"
 BIN = COMPILER_DIR / "target" / "release" / "themis-bench"
 CORPUS_DIR = COMPILER_DIR / "crates" / "bench" / "corpus"
+BENCH_SRC = COMPILER_DIR / "crates" / "bench" / "src"
+HARNESS_SOURCES = ["arms.rs", "metrics.rs", "oracle.rs", "prng.rs", "corpus.rs", "runner.rs"]
 BENCH_SPEC = ROOT / "spec" / "benchmark" / "themis-benchmark.md"
 DR_PATH = ROOT / "docs" / "decisions" / "DR-LDS-O15.md"
 RESULTS_JSON = HERE / "RESULTS.json"
 RESULTS_MD = HERE / "RESULTS.md"
+
+DECISION_RECORD = "DR-LDS-O15"
+EXPECTED_CORPUS_SHA256 = "0be5c9931ca3ba9249f001c7d961ceb393f35533cb9a17fbd7d4b3d4850cee3d"
+EXPECTED_SEED_MANIFEST_SHA256 = "5f7aba63bf1dd1cdcf0a39fa57cce5f196066aec7a4a958c3858ef9eb3a5be22"
+THRESHOLD_ROW_KEYS = ["metric", "operator", "outcome", "threshold", "value"]
 
 METRICS = [
     "first_pass_parse_rate",
@@ -117,8 +124,95 @@ def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+_ESCAPES = {
+    '"': '\\"',
+    "\\": "\\\\",
+    "\b": "\\b",
+    "\f": "\\f",
+    "\n": "\\n",
+    "\r": "\\r",
+    "\t": "\\t",
+}
+
+
+def es6_number(value) -> str:
+    """RFC 8785 number serialization: ECMAScript Number::toString."""
+    if isinstance(value, bool):
+        raise TypeError("bool is not a number")
+    if isinstance(value, int):
+        return str(value)
+    x = float(value)
+    if x != x or x in (float("inf"), float("-inf")):
+        raise ValueError("non-finite number has no canonical form")
+    if x == 0:
+        return "0"
+    sign = "-" if x < 0 else ""
+    x = abs(x)
+    text = repr(x)
+    if "e" in text or "E" in text:
+        mantissa, exponent = text.lower().split("e")
+        exp = int(exponent)
+    else:
+        mantissa, exp = text, 0
+    if "." in mantissa:
+        int_part, frac_part = mantissa.split(".")
+    else:
+        int_part, frac_part = mantissa, ""
+    raw = int_part + frac_part
+    leading = len(raw) - len(raw.lstrip("0"))
+    digits = raw[leading:].rstrip("0") or "0"
+    k = len(digits)
+    n = len(int_part) - leading + exp
+    if k <= n <= 21:
+        out = digits + "0" * (n - k)
+    elif 0 < n <= 21:
+        out = digits[:n] + "." + digits[n:]
+    elif -6 < n <= 0:
+        out = "0." + "0" * (-n) + digits
+    else:
+        exponent_text = ("+" if n - 1 >= 0 else "-") + str(abs(n - 1))
+        if k == 1:
+            out = digits + "e" + exponent_text
+        else:
+            out = digits[0] + "." + digits[1:] + "e" + exponent_text
+    return sign + out
+
+
+def es6_string(value: str) -> str:
+    out = ['"']
+    for ch in value:
+        if ch in _ESCAPES:
+            out.append(_ESCAPES[ch])
+        elif ord(ch) < 0x20:
+            out.append("\\u%04x" % ord(ch))
+        else:
+            out.append(ch)
+    out.append('"')
+    return "".join(out)
+
+
+def rfc8785(value) -> str:
+    """Independent RFC 8785 (JCS) serializer: UTF-16 key sort, ES6 numbers."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return es6_number(value)
+    if isinstance(value, str):
+        return es6_string(value)
+    if isinstance(value, list):
+        return "[" + ",".join(rfc8785(item) for item in value) + "]"
+    if isinstance(value, dict):
+        items = sorted(value.items(), key=lambda item: item[0].encode("utf-16-be"))
+        return "{" + ",".join(
+            es6_string(key) + ":" + rfc8785(item) for key, item in items
+        ) + "}"
+    raise TypeError("unsupported JSON value: %r" % (type(value),))
+
+
 def jcs(value) -> str:
-    return json.dumps(value, sort_keys=True, separators=CALLOUT_SEPARATORS, ensure_ascii=False)
+    return rfc8785(value)
 
 
 def is_ascii(text: str) -> bool:
@@ -267,12 +361,24 @@ def parse_dr(text: str) -> dict:
 
 
 def strip_measured(value):
+    """Remove every member named `measured` at every depth, plus the `value`
+    member of every threshold row whose metric is measured-class (THEMIS-BENCH-001
+    7.3, BR-VR-17)."""
     if isinstance(value, dict):
-        return {
-            key: strip_measured(item)
-            for key, item in value.items()
-            if key != "measured"
-        }
+        is_threshold_row = (
+            "metric" in value
+            and "threshold" in value
+            and "outcome" in value
+            and value.get("metric") in MEASURED_METRICS
+        )
+        out = {}
+        for key, item in value.items():
+            if key == "measured":
+                continue
+            if is_threshold_row and key == "value":
+                continue
+            out[key] = strip_measured(item)
+        return out
     if isinstance(value, list):
         return [strip_measured(item) for item in value]
     return value
@@ -282,7 +388,22 @@ def report_digest(report: dict) -> str:
     body = dict(report)
     body.pop("report_content_hash", None)
     stripped = strip_measured(body)
-    return sha256_hex(jcs(stripped).encode("utf-8"))
+    return sha256_hex(rfc8785(stripped).encode("utf-8"))
+
+
+def harness_definition_digest(version: str, overrides: dict | None = None) -> str:
+    """DR-LDS-O15 Annex A.2 harness_sha256 definition digest."""
+    overrides = overrides or {}
+    parts = [b"themis-bench-harness\n", ("version=%s\n" % version).encode("utf-8")]
+    for name in HARNESS_SOURCES:
+        data = overrides.get(name)
+        if data is None:
+            data = (BENCH_SRC / name).read_bytes()
+        parts.append(("file=%s\n" % name).encode("utf-8"))
+        parts.append(("len=%d\n" % len(data)).encode("utf-8"))
+        parts.append(data)
+        parts.append(b"\n")
+    return sha256_hex(b"".join(parts))
 
 
 def task_seed(seed: int, index: int) -> int:
@@ -347,31 +468,33 @@ class Ctx:
 
     def run_capture(
         self, args: list[str], prefix: str
-    ) -> tuple[int, str, str, dict | None, dict | None]:
+    ) -> tuple[int, str, str, dict | None, dict | None, bytes | None]:
         self.counter += 1
         report_path = self.tmp / ("%s-report-%d.json" % (prefix, self.counter))
         det_path = self.tmp / ("%s-det-%d.json" % (prefix, self.counter))
         rc, out, err = self.run(args + ["--out", str(report_path), "--deterministic-out", str(det_path)])
         report = None
         det = None
+        det_bytes = None
         if report_path.exists():
             report = json.loads(report_path.read_text(encoding="utf-8"))
         if det_path.exists():
-            det = json.loads(det_path.read_text(encoding="utf-8"))
-        return rc, out, err, report, det
+            det_bytes = det_path.read_bytes()
+            det = json.loads(det_bytes.decode("utf-8"))
+        return rc, out, err, report, det, det_bytes
 
     # -- shared derived helpers -------------------------------------------
     def seed1_runs(self):
         if self.report1 is None:
-            rc1, out1, err1, report1, det1 = self.run_capture(
+            rc1, out1, err1, report1, det1, det1_bytes = self.run_capture(
                 ["run", "--seed", "1", "--both"], "seed1a"
             )
-            rc2, out2, err2, report2, det2 = self.run_capture(
+            rc2, out2, err2, report2, det2, det2_bytes = self.run_capture(
                 ["run", "--seed", "1", "--both"], "seed1b"
             )
             self.report1, self.report2 = report1, report2
-            self.det1_bytes = jcs(det1) if det1 is not None else None
-            self.det2_bytes = jcs(det2) if det2 is not None else None
+            self.det1_bytes = det1_bytes
+            self.det2_bytes = det2_bytes
             self.det1 = det1
             self.seed1_rc = (rc1, rc2, err1, err2, out1)
         return self.report1, self.report2
@@ -503,18 +626,27 @@ def b_report_reproducible(ctx: Ctx):
     ctx.eq(err1, "", "first run stderr empty")
     ctx.eq(err2, "", "second run stderr empty")
     ctx.chk(report1 is not None and report2 is not None, "both reports written")
-    ctx.chk(ctx.det1_bytes == ctx.det2_bytes, "deterministic-out files byte-identical across runs")
+    ctx.chk(
+        ctx.det1_bytes is not None and ctx.det1_bytes == ctx.det2_bytes,
+        "deterministic-out files byte-identical across runs",
+    )
     ctx.eq(
         report1.get("report_content_hash"),
         report2.get("report_content_hash"),
         "report_content_hash identical across runs",
     )
-    ctx.eq(
-        jcs(strip_measured(report1)),
-        ctx.det1_bytes,
-        "deterministic-out equals report with every measured member stripped",
+    ctx.chk(
+        ctx.det1_bytes is not None
+        and rfc8785(strip_measured(report1)).encode("utf-8") == ctx.det1_bytes.rstrip(b"\n"),
+        "deterministic-out is the independent RFC 8785 bytes of the report with hash exclusions stripped",
     )
     ctx.eq(strip_measured(report1), strip_measured(report2), "deterministic section identical across runs")
+    ctx.chk(
+        report1 is not None
+        and report2 is not None
+        and rfc8785(report1).encode("utf-8") == rfc8785(report2).encode("utf-8"),
+        "full report bytes identical across two seed-1 runs (only measured walls may vary)",
+    )
 
 
 def b_baseline_identity(ctx: Ctx):
@@ -524,16 +656,28 @@ def b_baseline_identity(ctx: Ctx):
     ctx.eq(report1.get("corpus_sha256"), ctx.dr["inputs"].get("corpus_sha256"), "corpus_sha256 echo")
     ctx.eq(report1.get("seed_manifest_version"), ctx.dr["inputs"].get("seed_manifest_version"), "seed_manifest_version echo")
     ctx.eq(report1.get("seed_manifest_sha256"), ctx.dr["inputs"].get("seed_manifest_sha256"), "seed_manifest_sha256 echo")
+    # corpus and seed manifest hashes are unchanged from revision 0 (fixed literal pins)
+    ctx.eq(report1.get("corpus_sha256"), EXPECTED_CORPUS_SHA256, "corpus_sha256 unchanged literal pin")
+    ctx.eq(
+        report1.get("seed_manifest_sha256"),
+        EXPECTED_SEED_MANIFEST_SHA256,
+        "seed_manifest_sha256 unchanged literal pin",
+    )
     ctx.eq(report1.get("seeds"), [1], "report seeds [1] for seed-1 run")
     solved = report1.get("summary", {}).get("solved_counts")
-    ctx.eq(solved, {REFERENCE_ARM: 24, CANDIDATE_ARM: 23}, "solved_counts baseline")
+    ctx.eq(solved, {REFERENCE_ARM: 24, CANDIDATE_ARM: 24}, "solved_counts baseline 24/24 both arms")
     digest = report1.get("report_content_hash")
     ctx.eq(sorted(digest.keys()), ["canonicalization_version", "digest", "hash_algorithm"], "report_content_hash record keys")
     ctx.eq(digest.get("canonicalization_version"), "jcs-rfc8785-1", "report_content_hash canonicalization")
     ctx.eq(digest.get("hash_algorithm"), "sha-256", "report_content_hash algorithm")
     ctx.chk(is_hex64(digest.get("digest")), "report_content_hash digest 64 hex")
-    ctx.eq(digest.get("digest"), report_digest(report1), "report_content_hash digest recomputes")
+    ctx.eq(digest.get("digest"), report_digest(report1), "report_content_hash digest recomputes under RFC 8785")
     ctx.eq(digest.get("digest"), ctx.dr["baseline_report_hash"], "report_content_hash equals DR baseline hash")
+    thresholds = report1.get("thresholds", {})
+    ctx.eq(thresholds.get("threshold_state"), "fixed", "baseline thresholds fixed")
+    ctx.eq(thresholds.get("decision_record"), DECISION_RECORD, "baseline decision_record DR-LDS-O15")
+    ctx.eq(len(thresholds.get("rows", [])), 8, "baseline carries eight threshold rows")
+    ctx.eq(thresholds.get("ac12_outcome"), "pass", "baseline ac12_outcome pass")
     # deterministic metric values equal the recorded DR seed-1 baseline table
     arms = ctx.arms()
     for metric in DETERMINISTIC_METRICS:
@@ -633,11 +777,29 @@ def b_threshold_table(ctx: Ctx):
     for metric in ["generation_tokens", "context_size", "repair_iterations", "regression_rate", "build_time", "verification_cost"]:
         ctx.eq(ops.get(metric), "le", metric + " uses le")
     ctx.eq(ctx.dr.get("status"), "DECIDED", "DR-LDS-O15 status DECIDED")
+    # the emitted report carries the same fixed table shape
+    report, _ = ctx.seed1_runs()
+    thresholds = report.get("thresholds", {})
+    ctx.eq(sorted(thresholds.keys()), sorted(THRESHOLD_KEYS), "report thresholds closed keys")
+    report_rows = thresholds.get("rows", [])
+    ctx.eq(len(report_rows), 8, "report carries eight threshold rows")
+    for row in report_rows:
+        ctx.eq(sorted(row.keys()), sorted(THRESHOLD_ROW_KEYS), row.get("metric", "?") + " threshold row closed keys")
+    by_metric = {r["metric"]: r for r in report_rows}
+    ctx.eq(sorted(by_metric.keys()), sorted(METRICS), "report row metrics equal the eight metric names")
+    for dr_row in rows:
+        metric = dr_row["metric"]
+        report_row = by_metric.get(metric, {})
+        ctx.eq(report_row.get("operator"), dr_row["operator"], metric + " report operator equals DR row")
+        ctx.eq(report_row.get("threshold"), dr_row["threshold"], metric + " report threshold equals DR row")
+        ctx.eq(report_row.get("metric"), metric, metric + " report row metric")
 
 
 def b_threshold_eval(ctx: Ctx):
     evaluated = ctx.evaluate()
     ctx.eq(len(evaluated), 8, "eight threshold rows evaluated")
+    report, _ = ctx.seed1_runs()
+    report_rows = {r["metric"]: r for r in report.get("thresholds", {}).get("rows", [])}
     for row in evaluated:
         for arm_id in (REFERENCE_ARM, CANDIDATE_ARM):
             result = row["arms"][arm_id]
@@ -650,31 +812,33 @@ def b_threshold_eval(ctx: Ctx):
                 compare(result["value"], row["operator"], row["threshold"]),
                 "%s %s pass equals comparison" % (row["metric"], arm_id),
             )
+        candidate = row["arms"][CANDIDATE_ARM]
+        emitted = report_rows.get(row["metric"], {})
+        ctx.eq(
+            emitted.get("value"),
+            candidate["value"],
+            row["metric"] + " report row value equals candidate arm value",
+        )
+        ctx.eq(
+            emitted.get("outcome"),
+            "pass" if candidate["pass"] else "fail",
+            row["metric"] + " report row outcome equals candidate arm comparison",
+        )
     syntax_passed = sum(1 for r in evaluated if r["arms"][REFERENCE_ARM]["pass"])
     cold_passed = sum(1 for r in evaluated if r["arms"][CANDIDATE_ARM]["pass"])
     ctx.eq(syntax_passed, 8, "syntax_reference_arm meets 8 of 8 rows")
     ctx.eq(syntax_passed, ctx.dr["rows_met"].get("syntax"), "syntax pass count equals DR statement")
-    ctx.eq(cold_passed, 3, "cold_start_arm meets 3 of 8 rows")
+    ctx.eq(cold_passed, 8, "cold_start_arm meets 8 of 8 rows")
     ctx.eq(cold_passed, ctx.dr["rows_met"].get("cold"), "cold pass count equals DR statement")
     cold_failed = {r["metric"] for r in evaluated if not r["arms"][CANDIDATE_ARM]["pass"]}
+    ctx.eq(sorted(cold_failed), [], "cold_start_arm failed rows empty")
+    expected_outcome = "pass" if cold_passed == 8 else "fail"
+    ctx.eq(expected_outcome, "pass", "derived AC-12 outcome pass")
+    ctx.eq(report["thresholds"].get("ac12_outcome"), expected_outcome, "report ac12_outcome equals derived outcome")
     ctx.eq(
-        sorted(cold_failed),
-        sorted(
-            [
-                "first_pass_parse_rate",
-                "first_pass_verification_success",
-                "generation_tokens",
-                "repair_iterations",
-                "regression_rate",
-            ]
-        ),
-        "cold_start_arm failed rows equal DR statement",
-    )
-    cold_passed_names = sorted(r["metric"] for r in evaluated if r["arms"][CANDIDATE_ARM]["pass"])
-    ctx.eq(
-        cold_passed_names,
-        ["build_time", "context_size", "verification_cost"],
-        "cold_start_arm passed rows equal DR statement",
+        all(r.get("outcome") == "pass" for r in report_rows.values()),
+        True,
+        "every emitted threshold row outcome pass on seed-1 baseline",
     )
 
 
@@ -811,6 +975,17 @@ def b_report_template(ctx: Ctx):
     ctx.eq(sorted(run_record.keys()), ["harness_sha256", "harness_version", "measured", "oracle"], "run_record keys")
     ctx.eq(run_record.get("harness_version"), ctx.dr["inputs"].get("harness_version"), "harness_version matches DR")
     ctx.eq(run_record.get("harness_sha256"), ctx.dr["inputs"].get("harness_sha256"), "harness_sha256 matches DR")
+    ctx.eq(run_record.get("harness_version"), "0.0.3", "harness_version 0.0.3")
+    ctx.chk(is_hex64(run_record.get("harness_sha256")), "harness_sha256 64 hex")
+    ctx.chk(
+        run_record.get("harness_sha256") != run_record.get("harness_version"),
+        "harness_sha256 is a digest, not the literal harness version label",
+    )
+    ctx.eq(
+        run_record.get("harness_sha256"),
+        harness_definition_digest(run_record.get("harness_version", "")),
+        "harness_sha256 recomputes from the DR-LDS-O15 Annex A.2 definition sources",
+    )
     oracle = run_record.get("oracle", {})
     ctx.eq(
         sorted(oracle.keys()),
@@ -829,10 +1004,19 @@ def b_report_template(ctx: Ctx):
     )
     thresholds = report.get("thresholds", {})
     ctx.eq(sorted(thresholds.keys()), sorted(THRESHOLD_KEYS), "thresholds closed keys")
-    ctx.eq(thresholds.get("threshold_state"), "open_report_only", "threshold_state open_report_only while harness report-only")
-    ctx.eq(thresholds.get("decision_record"), None, "open state decision_record null")
-    ctx.eq(thresholds.get("rows"), [], "open state rows empty")
-    ctx.eq(thresholds.get("ac12_outcome"), "report_only", "open state ac12_outcome report_only")
+    ctx.eq(thresholds.get("threshold_state"), "fixed", "threshold_state fixed under DR-LDS-O15")
+    ctx.eq(thresholds.get("decision_record"), DECISION_RECORD, "decision_record DR-LDS-O15")
+    rows = thresholds.get("rows", [])
+    ctx.eq(len(rows), 8, "fixed state carries exactly eight rows")
+    ctx.eq(sorted(r["metric"] for r in rows), sorted(METRICS), "fixed rows cover the eight metric names")
+    ctx.eq(len({r["metric"] for r in rows}), 8, "fixed row metrics distinct")
+    for row in rows:
+        ctx.eq(sorted(row.keys()), sorted(THRESHOLD_ROW_KEYS), row.get("metric", "?") + " fixed row closed keys")
+        ctx.chk(isinstance(row.get("value"), (int, float)), row.get("metric", "?") + " fixed row value numeric")
+        ctx.eq(row.get("outcome"), "pass", row.get("metric", "?") + " fixed row outcome pass")
+    outcome = "pass" if all(r.get("outcome") == "pass" for r in rows) else "fail"
+    ctx.eq(thresholds.get("ac12_outcome"), outcome, "ac12_outcome derived from row outcomes")
+    ctx.eq(thresholds.get("ac12_outcome"), "pass", "ac12_outcome pass on seed-1 baseline")
     # the decision record that fixes the thresholds is DR-LDS-O15
     ctx.eq(ctx.dr.get("status"), "DECIDED", "DR-LDS-O15 exists and is DECIDED")
     ctx.chk(
@@ -850,8 +1034,12 @@ def b_report_template(ctx: Ctx):
     for item in limitations or []:
         ctx.chk(isinstance(item, str) and is_ascii(item), "limitation ASCII string")
     ctx.chk(
-        any("O-15" in item and "report-only" in item for item in limitations or []),
-        "limitations names O-15 report-only state",
+        any("DR-LDS-O15" in item and "candidate arm" in item for item in limitations or []),
+        "limitations names DR-LDS-O15 fixed thresholds and the candidate arm",
+    )
+    ctx.chk(
+        not any("report-only" in item or "O-15" in item and "report-only" in item for item in limitations or []),
+        "limitations no longer describe the O-15 report-only state",
     )
     solved = summary.get("solved_counts", {})
     for arm in report["arms"]:
@@ -926,7 +1114,7 @@ def b_negative_cli(ctx: Ctx):
 
 def b_cross_seed(ctx: Ctx):
     for seed in ("2", "3"):
-        rc, out, err, report, det = ctx.run_capture(["run", "--seed", seed, "--both"], "seed" + seed)
+        rc, out, err, report, det, det_bytes = ctx.run_capture(["run", "--seed", seed, "--both"], "seed" + seed)
         ctx.eq(rc, 0, "seed %s exit 0" % seed)
         ctx.eq(err, "", "seed %s stderr empty" % seed)
         ctx.chk(report is not None, "seed %s report written" % seed)
@@ -936,13 +1124,34 @@ def b_cross_seed(ctx: Ctx):
         ctx.eq(report.get("seeds"), [int(seed)], "seed %s seeds echo" % seed)
         ctx.eq(report.get("corpus_sha256"), ctx.dr["inputs"].get("corpus_sha256"), "seed %s corpus_sha256 echo" % seed)
         digest = report.get("report_content_hash", {}).get("digest")
-        ctx.eq(digest, report_digest(report), "seed %s report_content_hash recomputes" % seed)
+        ctx.eq(digest, report_digest(report), "seed %s report_content_hash recomputes under RFC 8785" % seed)
         ctx.eq(digest, ctx.dr["cross_seed"].get(seed), "seed %s report_content_hash equals DR cross-seed value" % seed)
-        ctx.eq(report.get("thresholds", {}).get("threshold_state"), "open_report_only", "seed %s thresholds open_report_only" % seed)
+        thresholds = report.get("thresholds", {})
+        ctx.eq(thresholds.get("threshold_state"), "fixed", "seed %s thresholds fixed" % seed)
+        ctx.eq(thresholds.get("decision_record"), DECISION_RECORD, "seed %s decision_record DR-LDS-O15" % seed)
+        rows = thresholds.get("rows", [])
+        ctx.eq(len(rows), 8, "seed %s carries eight threshold rows" % seed)
+        ctx.eq(thresholds.get("ac12_outcome"), "pass", "seed %s ac12_outcome pass" % seed)
+        ctx.eq(
+            all(r.get("outcome") == "pass" for r in rows),
+            True,
+            "seed %s every threshold row outcome pass" % seed,
+        )
+        # candidate arm is the subject of the pass rule at every fixed seed
+        arms = {arm["arm_id"]: arm for arm in report.get("arms", [])}
+        for row in rows:
+            value = metric_value(arms[CANDIDATE_ARM], row["metric"])
+            ctx.eq(row.get("value"), value, "seed %s %s row value equals candidate arm value" % (seed, row["metric"]))
+        ctx.eq(det_bytes is not None, True, "seed %s deterministic-out written" % seed)
+        if det_bytes is not None:
+            ctx.chk(
+                rfc8785(strip_measured(report)).encode("utf-8") == det_bytes.rstrip(b"\n"),
+                "seed %s deterministic-out equals RFC 8785 stripped report bytes" % seed,
+            )
 
 
 def b_single_arm(ctx: Ctx):
-    rc, out, err, report, det = ctx.run_capture(["run", "--seed", "1", "--arm", CANDIDATE_ARM], "cold")
+    rc, out, err, report, det, det_bytes = ctx.run_capture(["run", "--seed", "1", "--arm", CANDIDATE_ARM], "cold")
     ctx.eq(rc, 0, "single-arm exit 0")
     ctx.eq(err, "", "single-arm stderr empty")
     ctx.chk(report is not None, "single-arm report written")
@@ -957,6 +1166,104 @@ def b_single_arm(ctx: Ctx):
     )
     ctx.eq(report_digest(report), report["report_content_hash"]["digest"], "single-arm report_content_hash recomputes")
     ctx.eq(jcs(strip_measured(report)), jcs(det), "single-arm deterministic-out equals stripped report")
+    thresholds = report.get("thresholds", {})
+    ctx.eq(thresholds.get("threshold_state"), "fixed", "single-arm thresholds fixed")
+    ctx.eq(thresholds.get("decision_record"), DECISION_RECORD, "single-arm decision_record DR-LDS-O15")
+    rows = thresholds.get("rows", [])
+    ctx.eq(len(rows), 8, "single-arm carries eight threshold rows")
+    for row in rows:
+        value = metric_value(report["arms"][0], row["metric"])
+        ctx.eq(row.get("value"), value, "single-arm " + row["metric"] + " row value equals candidate arm value")
+        ctx.eq(
+            row.get("outcome"),
+            "pass" if compare(value, row["operator"], row["threshold"]) else "fail",
+            "single-arm " + row["metric"] + " outcome equals comparison",
+        )
+    ctx.eq(thresholds.get("ac12_outcome"), "pass", "single-arm ac12_outcome pass")
+    ctx.eq(det_bytes is not None, True, "single-arm deterministic-out written")
+    if det_bytes is not None:
+        ctx.chk(
+            rfc8785(strip_measured(report)).encode("utf-8") == det_bytes.rstrip(b"\n"),
+            "single-arm deterministic-out raw bytes equal RFC 8785 stripped report",
+        )
+
+
+def b_independent_rfc8785(ctx: Ctx):
+    report, _ = ctx.seed1_runs()
+    # ES6 number rules, fixed sample values
+    ctx.eq(es6_number(1.0), "1", "ES6 integer-valued float serializes without fraction")
+    ctx.eq(es6_number(0.0), "0", "ES6 zero serializes as 0")
+    ctx.eq(es6_number(-0.0), "0", "ES6 negative zero serializes as 0")
+    ctx.eq(es6_number(105.125), "105.125", "ES6 decimal fraction")
+    ctx.eq(es6_number(1e21), "1e+21", "ES6 upper exponent threshold")
+    ctx.eq(es6_number(1e-7), "1e-7", "ES6 lower exponent threshold")
+    ctx.eq(es6_number(1e-6), "0.000001", "ES6 small decimal stays plain")
+    ctx.eq(es6_number(-2.5), "-2.5", "ES6 negative number")
+    ctx.eq(rfc8785({"b": 1, "a": 2}), '{"a":2,"b":1}', "JCS sorts object keys")
+    ctx.eq(rfc8785([1.0, 0.0, -0.0]), "[1,0,0]", "JCS serializes arrays with ES6 numbers")
+    ctx.eq(rfc8785("a\tb"), '"a\\tb"', "JCS escapes control characters")
+    # recompute from the report gathered by json.loads (separate code path)
+    ctx.eq(report_digest(report), report["report_content_hash"]["digest"], "independent RFC 8785 recompute equals recorded hash")
+    ctx.eq(report_digest(report), ctx.dr["baseline_report_hash"], "independent RFC 8785 recompute equals DR pin")
+    ctx.chk(
+        report_digest(report) != "d139e762b877c2b5e47e9401169eb33c81ab48be4f222e968ecce90ced9ef61f",
+        "RFC 8785 recompute differs from superseded pre-ES6 revision-0 pin",
+    )
+    # measured-class threshold row value is excluded from the hash
+    mutated = json.loads(json.dumps(report))
+    for row in mutated["thresholds"]["rows"]:
+        if row["metric"] in MEASURED_METRICS:
+            row["value"] = 123.456
+    ctx.eq(report_digest(mutated), report_digest(report), "measured-class threshold row value excluded from hash")
+    # deterministic member change alters the hash
+    changed = json.loads(json.dumps(report))
+    for arm in changed["arms"]:
+        if arm["arm_id"] == CANDIDATE_ARM:
+            arm["metrics"]["generation_tokens"]["aggregate"]["value"] = 99.0
+    ctx.chk(report_digest(changed) != report_digest(report), "deterministic metric change alters hash")
+    # member reordering does not alter the hash
+    reordered = json.loads(json.dumps(report), object_pairs_hook=lambda pairs: dict(reversed(pairs)))
+    ctx.eq(report_digest(reordered), report_digest(report), "hash invariant under object member order")
+
+
+def b_harness_digest_definition(ctx: Ctx):
+    report, _ = ctx.seed1_runs()
+    run_record = report.get("run_record", {})
+    version = run_record.get("harness_version", "")
+    recorded = run_record.get("harness_sha256")
+    recomputed = harness_definition_digest(version)
+    ctx.eq(recomputed, recorded, "harness_sha256 recomputes from definition sources")
+    ctx.eq(recomputed, ctx.dr["inputs"].get("harness_sha256"), "recomputed harness_sha256 equals DR pin")
+    ctx.eq(
+        recomputed,
+        "37b6dc6f841030cb712671849462f70bff8a5143de7ba8f3d5fe28bc2a53d718",
+        "recomputed harness_sha256 equals literal revision-1 pin",
+    )
+    ctx.chk(recorded != version, "harness_sha256 is not the harness_version label")
+    ctx.chk(is_hex64(recorded), "harness_sha256 is 64 hex")
+    ctx.chk(
+        harness_definition_digest("9.9.9") != recomputed,
+        "harness_sha256 changes when harness_version changes",
+    )
+    source = (BENCH_SRC / "arms.rs").read_bytes()
+    ctx.chk(
+        harness_definition_digest(version, {"arms.rs": source + b"\n// change"}) != recomputed,
+        "harness_sha256 changes when an arm definition source changes",
+    )
+    ctx.chk(
+        harness_definition_digest(
+            version, {"runner.rs": (BENCH_SRC / "runner.rs").read_bytes()[:-1]}
+        )
+        != recomputed,
+        "harness_sha256 changes when the runner source changes",
+    )
+    # definition digest must match the harness implementation's own layout:
+    # every source is listed with file=<name> and len=<bytes> lines
+    layout = b"themis-bench-harness\nversion=" + version.encode("utf-8") + b"\n"
+    for name in HARNESS_SOURCES:
+        data = (BENCH_SRC / name).read_bytes()
+        layout += ("file=%s\nlen=%d\n" % (name, len(data))).encode("utf-8") + data + b"\n"
+    ctx.eq(sha256_hex(layout), recomputed, "definition byte layout matches DR-LDS-O15 Annex A.2")
 
 
 case("B01", "themis-bench --help prints usage with both arms", "THEMIS-BENCH-001 5; CLI contract", b_help)
@@ -978,6 +1285,8 @@ case("B16", "negative: tampered task record, manifest and duplicate seed rejecte
 case("B17", "negative: invalid seed, unknown arm and unknown flag exit 2", "THEMIS-BENCH-001 5; CLI contract", b_negative_cli)
 case("B18", "seeds 2 and 3 reproduce the DR-LDS-O15 cross-seed report hashes", "DR-LDS-O15 seed stability; THEMIS-BENCH-001 7", b_cross_seed)
 case("B19", "single-arm cold_start_arm run records limitation and recomputes hash", "THEMIS-BENCH-001 5.4, 6.3; BR-VR-07", b_single_arm)
+case("B20", "independent RFC 8785 recompute and hash exclusion rules match the recorded digest", "THEMIS-BENCH-001 7.3; BR-VR-17; DR-LDS-O15 A.1", b_independent_rfc8785)
+case("B21", "harness_sha256 is the DR-LDS-O15 Annex A.2 definition digest, sensitive to version and sources", "THEMIS-BENCH-001 7.6; BR-VR-20; DR-LDS-O15 A.2", b_harness_digest_definition)
 
 
 # ---------------------------------------------------------------------------

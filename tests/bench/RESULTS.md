@@ -2,27 +2,27 @@
 
 Deterministic record of the last run; no timestamps, paths or process ids.
 
-- Total: 19
-- Passed: 19
+- Total: 21
+- Passed: 21
 - Failed: 0
 
 ## Metric x arm x threshold (DR-LDS-O15, seed 1)
 
 | Metric | Operator | Threshold | syntax_reference_arm | syntax pass | cold_start_arm | cold pass |
 |---|---|---:|---:|---|---:|---|
-| first_pass_parse_rate | ge | 0.875 | 0.916667 | PASS | 0.708333 | FAIL |
-| first_pass_verification_success | ge | 0.75 | 0.791667 | PASS | 0.666667 | FAIL |
-| generation_tokens | le | 60.0 | 50.958333 | PASS | 65.25 | FAIL |
+| first_pass_parse_rate | ge | 0.875 | 0.916667 | PASS | 1 | PASS |
+| first_pass_verification_success | ge | 0.75 | 0.791667 | PASS | 0.958333 | PASS |
+| generation_tokens | le | 60.0 | 50.958333 | PASS | 43.333333 | PASS |
 | context_size | le | 800.0 | 798.125 | PASS | 105.125 | PASS |
-| repair_iterations | le | 0.25 | 0.208333 | PASS | 0.541667 | FAIL |
-| regression_rate | le | 0.0 | 0.0 | PASS | 0.028571 | FAIL |
+| repair_iterations | le | 0.25 | 0.208333 | PASS | 0.041667 | PASS |
+| regression_rate | le | 0.0 | 0 | PASS | 0 | PASS |
 | build_time | le | 5.0 | measured-class | PASS | measured-class | PASS |
 | verification_cost | le | 5.0 | measured-class | PASS | measured-class | PASS |
 
 - Reference arm rows met: 8/8 (`syntax_reference_arm`)
-- Candidate arm rows met: 3/8 (`cold_start_arm`)
-- AC-12 outcome implied by the fixed rows: `fail`
-- report_content_hash (seed 1): `d139e762b877c2b5e47e9401169eb33c81ab48be4f222e968ecce90ced9ef61f`
+- Candidate arm rows met: 8/8 (`cold_start_arm`)
+- AC-12 outcome implied by the fixed rows: `pass`
+- report_content_hash (seed 1): `1d65b66eab05f70d954a8e0cd3d765e45bd1b04389ae3a3dfd5451be97c793a9`
 - corpus_sha256: `0be5c9931ca3ba9249f001c7d961ceb393f35533cb9a17fbd7d4b3d4850cee3d`
 - seed_manifest_sha256: `5f7aba63bf1dd1cdcf0a39fa57cce5f196066aec7a4a958c3858ef9eb3a5be22`
 
@@ -34,18 +34,20 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | B02 | themis-bench verify reports 24 tasks, four strata and both hashes | PASS | 6 | THEMIS-BENCH-001 3; BR-VR-09 |
 | B03 | sealed corpus manifest hash recomputes and matches DR-LDS-O15 | PASS | 37 | THEMIS-BENCH-001 3.3; BR-VR-09; GATE-06 |
 | B04 | fixed seed manifest hash, seeds and rules match DR-LDS-O15 | PASS | 11 | THEMIS-BENCH-001 4; BR-VR-11 |
-| B05 | seed-1 report reproducible twice with identical deterministic section | PASS | 9 | THEMIS-BENCH-001 7; BR-VR-17 |
-| B06 | seed-1 baseline report identity, content hash and DR metric values | PASS | 35 | DR-LDS-O15; THEMIS-BENCH-001 7 |
+| B05 | seed-1 report reproducible twice with identical deterministic section | PASS | 10 | THEMIS-BENCH-001 7; BR-VR-17 |
+| B06 | seed-1 baseline report identity, content hash and DR metric values | PASS | 41 | DR-LDS-O15; THEMIS-BENCH-001 7 |
 | B07 | eight metrics present per arm with units, classes and aggregates | PASS | 110 | THEMIS-BENCH-001 4, 6.3 |
 | B08 | eight metric aggregates and measured metrics recompute from task rows | PASS | 50 | THEMIS-BENCH-001 6.3; BR-VR-15 |
-| B09 | DR-LDS-O15 fixes exactly eight threshold rows over the eight metrics | PASS | 28 | DR-LDS-O15 thresholds table; THEMIS-BENCH-001 6.2 |
-| B10 | threshold evaluation per metric and arm matches DR-LDS-O15 baseline | PASS | 39 | DR-LDS-O15 pass rule; AC-12; GATE-06 |
+| B09 | DR-LDS-O15 fixes exactly eight threshold rows over the eight metrics | PASS | 63 | DR-LDS-O15 thresholds table; THEMIS-BENCH-001 6.2 |
+| B10 | threshold evaluation per metric and arm matches DR-LDS-O15 baseline | PASS | 57 | DR-LDS-O15 pass rule; AC-12; GATE-06 |
 | B11 | 24 tasks cover four strata and both arms carry ordered task rows | PASS | 106 | THEMIS-BENCH-001 2, 6; BR-VR-19 |
 | B12 | every task has expected_checks and stratum shape rules | PASS | 758 | THEMIS-BENCH-001 2, 3.1, 3.2; BR-VR-02 |
 | B13 | held-out strata flagged and task seed derivation distinct per seed | PASS | 37 | THEMIS-BENCH-001 2, 4; BR-VR-10 |
-| B14 | report template conformance with O-15 reference and per-task rows | PASS | 37 | THEMIS-BENCH-001 6, 6.2, 7; BR-VR-16, 19 |
+| B14 | report template conformance with O-15 reference and per-task rows | PASS | 69 | THEMIS-BENCH-001 6, 6.2, 7; BR-VR-16, 19 |
 | B15 | negative: wrong corpus path rejected with exit 1 | PASS | 3 | THEMIS-BENCH-001 3; GATE-06 |
 | B16 | negative: tampered task record, manifest and duplicate seed rejected | PASS | 8 | THEMIS-BENCH-001 3.3, 4; BR-VR-09, 11 |
 | B17 | negative: invalid seed, unknown arm and unknown flag exit 2 | PASS | 7 | THEMIS-BENCH-001 5; CLI contract |
-| B18 | seeds 2 and 3 reproduce the DR-LDS-O15 cross-seed report hashes | PASS | 18 | DR-LDS-O15 seed stability; THEMIS-BENCH-001 7 |
-| B19 | single-arm cold_start_arm run records limitation and recomputes hash | PASS | 9 | THEMIS-BENCH-001 5.4, 6.3; BR-VR-07 |
+| B18 | seeds 2 and 3 reproduce the DR-LDS-O15 cross-seed report hashes | PASS | 46 | DR-LDS-O15 seed stability; THEMIS-BENCH-001 7 |
+| B19 | single-arm cold_start_arm run records limitation and recomputes hash | PASS | 31 | THEMIS-BENCH-001 5.4, 6.3; BR-VR-07 |
+| B20 | independent RFC 8785 recompute and hash exclusion rules match the recorded digest | PASS | 17 | THEMIS-BENCH-001 7.3; BR-VR-17; DR-LDS-O15 A.1 |
+| B21 | harness_sha256 is the DR-LDS-O15 Annex A.2 definition digest, sensitive to version and sources | PASS | 9 | THEMIS-BENCH-001 7.6; BR-VR-20; DR-LDS-O15 A.2 |

@@ -36,7 +36,8 @@ tests/bench/README.md              this file
 
 ## Cases
 
-19 cases, B01-B19:
+19 cases in the original sweep plus two independent digest cases: 21 cases,
+B01-B21:
 
 - B01-B02: `--help` usage and `verify` output (24 tasks, four strata counts,
   corpus and seed manifest hashes).
@@ -45,20 +46,21 @@ tests/bench/README.md              this file
   record hashes, sorted unique task ids, `corpus_version` and
   `seed_manifest_version` `v1`, seeds `1`, `2`, `3` and the fixed derivation
   and PRNG rules, all matching DR-LDS-O15.
-- B05-B06: seed-1 run twice: `--deterministic-out` files byte-identical,
-  `report_content_hash` identical, deterministic part equals the report with
-  every `measured` member stripped; baseline identity (`report-seed-1-arm-both`,
-  `report_content_hash` `d139e762...`, solved counts 24 and 23, six
-  deterministic metrics equal the DR baseline table).
+- B05-B06: seed-1 run twice: `--deterministic-out` files byte-identical
+  and equal to the independent RFC 8785 canonical bytes of the report with
+  hash exclusions stripped; `report_content_hash` identical; baseline identity
+  (`report-seed-1-arm-both`, `report_content_hash` `1d65b66e...`, solved counts
+  24 and 24, six deterministic metrics equal the DR baseline table, thresholds
+  `fixed` for `DR-LDS-O15` with eight rows and `ac12_outcome` `pass`).
 - B07-B08: the eight metrics per arm with units and classes; the six
   deterministic aggregates and the two measured aggregates recompute from the
   per-task rows.
 - B09-B10: the eight fixed threshold rows of DR-LDS-O15 (operators and
-  thresholds parsed live), evaluated per metric and per arm: reference arm
-  `syntax_reference_arm` meets 8 of 8, candidate arm `cold_start_arm` meets 3
-  of 8 and fails first-pass parse rate, first-pass verification success,
-  generation tokens, repair iterations and regression rate; the implied AC-12
-  outcome is `fail`, matching the DR baseline.
+  thresholds parsed live), emitted in the report with the closed
+  `{metric, operator, threshold, value, outcome}` shape, evaluated per metric
+  and per arm: both `syntax_reference_arm` and candidate `cold_start_arm` meet
+  8 of 8 rows on the seed-1 baseline, every row `outcome` is `pass` and
+  `ac12_outcome` is `pass`, matching the DR baseline.
 - B11-B13: 24 tasks across four strata (unit 8, repository 6, contamination
   free 5, terminal agentic 5), ordered per-task rows per arm; every task
   record is closed, carries `expected_checks` with closed check records and
@@ -66,36 +68,52 @@ tests/bench/README.md              this file
   stratum; task-seed derivation distinct within each seed and no task seed
   value reused across seeds 1, 2 and 3.
 - B14: report template conformance: closed top-level members, record kinds,
-  `run_record` with harness hash and oracle pins matching DR-LDS-O15,
-  thresholds shape valid for the emitted state, summary derivation and
-  limitations, and `report_content_hash` recomputation.
+  `run_record` with harness version `0.0.3`, the `harness_sha256` definition
+  digest recomputed from the Annex A.2 sources and oracle pins matching
+  DR-LDS-O15, `thresholds` in the `fixed` state (`DR-LDS-O15`, eight rows,
+  `ac12_outcome` `pass`), summary derivation and limitations, and
+  `report_content_hash` recomputation.
 - B15-B17: negatives: wrong corpus path, tampered task record (unknown
   member), tampered corpus manifest (`task_count` mismatch) and duplicate
   seed all rejected with exit 1; invalid seed, unknown arm, unknown flag and
   unknown command exit 2.
 - B18: seeds 2 and 3 reproduce the DR cross-seed `report_content_hash` values
-  `17b3478c...` and `198818f5...`.
+  `14e2d2ac...` and `352e4b0a...`, each with `fixed` thresholds, eight rows
+  evaluated on the candidate arm and `ac12_outcome` `pass`.
 - B19: single-arm `--arm cold_start_arm` run records the single-arm
-  limitation and recomputes its hash.
+  limitation, recomputes its hash and evaluates the eight fixed rows on the
+  remaining candidate arm.
+- B20: independent RFC 8785 serializer (ES6 number rules, UTF-16 key order,
+  control-character escapes): recomputes the recorded `report_content_hash`
+  from the parsed report, checks the pre-ES6 revision-0 pin differs, and
+  checks the hash exclusion rules (measured-class threshold row `value` and
+  every `measured` member excluded, deterministic metric change alters the
+  hash, object member order does not).
+- B21: `harness_sha256` as a definition digest: recomputed from harness
+  version `0.0.3` and the six definition sources (`arms.rs`, `metrics.rs`,
+  `oracle.rs`, `prng.rs`, `corpus.rs`, `runner.rs`) using the exact Annex A.2
+  byte layout; equals the recorded and DR pin `37b6dc6f...`, is not the
+  version label, and changes when the version string or a definition source
+  changes.
 
 ## Observed behaviour and known limitations
 
 Locked by this suite (evidence in `RESULTS.md`):
 
-- The harness at the recorded commit still emits
-  `thresholds.threshold_state` `open_report_only` with a null decision record,
-  empty rows and `ac12_outcome` `report_only`, which is internally consistent
-  with THEMIS-BENCH-001 rule `BR-VR-16`. DR-LDS-O15 records this as a
-  follow-up harness change (emitting the `fixed` state with the eight rows and
-  an evaluator). This suite evaluates the eight fixed rows itself from the
-  decision record and reports the per metric per arm pass/fail table in
-  `RESULTS.md`.
+- Harness version `0.0.3` emits `thresholds.threshold_state` `fixed` with
+  `decision_record` `DR-LDS-O15`, the eight evaluated rows
+  `{metric, operator, threshold, value, outcome}` for the candidate arm
+  `cold_start_arm`, and `ac12_outcome` `pass` on the seed-1 baseline (and at
+  seeds 2 and 3). The measured-class row `value` cells are excluded from
+  `report_content_hash` by THEMIS-BENCH-001 v0.0.2 section 7.3.
+- `harness_sha256` is a definition digest, not a build artifact hash: it
+  changes when the harness version or any of the six definition sources
+  change, and is recorded in `run_record.harness_sha256`.
 - The two measured-class metrics are wall-clock values at 1 ms resolution:
   `build_time` and `verification_cost` read 0.0 on the recorded runs and can
   read small non-zero values across runs (for example mean 0.041667 ms);
   they are excluded from deterministic equality.
   `verifier_peak_rss_bytes` is recorded as 0.
-- Seed-1 `syntax_reference_arm` solves 24 of 24 tasks and `cold_start_arm`
-  solves 23 of 24 (one terminal-agentic task unsolved).
+- Seed-1 both arms solve 24 of 24 tasks.
 - A single-arm run uses `report_id` `report-seed-1-arm-cold-start-arm` and
   appends a single-arm limitation line.

@@ -9,8 +9,10 @@ Sources: `spec/benchmark/themis-benchmark.md` (THEMIS-BENCH-001),
 | Fixed corpus and seeds reproducible by hash (`BR-VR-09`, `BR-VR-11`, GATE-06) | B03, B04 |
 | Sealed corpus manifest structure and task record hashes | B03 |
 | Fixed seed manifest: seeds 1, 2, 3, derivation and PRNG rules | B04, B13 |
-| Seed-1 report reproducible twice, deterministic section identical | B05 |
+| Seed-1 report reproducible twice, deterministic section byte-identical, independent RFC 8785 bytes | B05, B20 |
 | Report identity and content hash equal the DR-LDS-O15 baseline | B06, B14 |
+| Independent RFC 8785 recompute, old pin differs, hash exclusion rules, member order invariance (`BR-VR-17`) | B20 |
+| `harness_sha256` definition digest from Annex A.2 sources, sensitive to version and source changes (`BR-VR-20`) | B21 |
 | Eight-metric set present per arm with units and classes | B07 |
 | Metric aggregates recompute from per-task rows (`BR-VR-15`) | B08 |
 | DR-LDS-O15 fixes exactly eight threshold rows over the eight metrics | B09 |
