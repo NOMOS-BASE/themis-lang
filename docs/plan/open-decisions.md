@@ -1,8 +1,8 @@
 # Themis Lang Open Decisions Plan
 
 **Document ID:** THEMIS-PLAN-OD-001
-**Version:** 0.0.4
-**Status:** Draft — 0.0.4
+**Version:** 0.0.5
+**Status:** Draft — 0.0.5
 **Date:** 30 December 2026
 **Authority:** Planning companion to [THEMIS-INDEX-001 §3] and [THEMIS-LANG-LDS-001 §19]. It restates the open decisions, proposes their closing order and defines the decision record process. It does not change any decision value or status, and it does not define language semantics, the TIR schema, assurance statuses or translation rules.
 
@@ -10,7 +10,7 @@ The authoritative decision register is [THEMIS-INDEX-001 §3]; this file is a wo
 
 ## 0. Scope and how to use this plan
 
-This plan collects the 46 decision rows of the consolidated decision register into one working
+This plan collects the 47 decision rows of the consolidated decision register into one working
 register and assigns each row a research input, a required experiment or analysis, a proposed
 blocking reference and a target gate. The authoritative register remains [THEMIS-INDEX-001 §3];
 language-domain decision values remain owned by [THEMIS-LANG-LDS-001 §18]; owner sections named
@@ -49,7 +49,7 @@ this plan for documentation-only decisions that no architecture stage covers.
 ## 1. Open decision register
 
 Columns: `ID`; `Decision`; `Owner spec`; `Research input`; `Experiment or analysis needed`;
-`Blocks`; `Target gate`; `Status`. Of the 46 rows, 1 is `OPEN` and D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-10, D-11, D-12, D-13, D-14, D-15, D-16, D-17, D-18, D-19, D-20, D-21, D-22, D-23, D-24, D-25, D-26, D-27, D-28, D-29, D-30, L-05, O-01, O-02, O-03, O-04, O-05, O-06, O-07, O-08, O-09, O-10, O-11, O-12, O-13 and O-14 are `DECIDED`; every row keeps the owner specification of [THEMIS-INDEX-001 §3].
+`Blocks`; `Target gate`; `Status`. Of the 47 rows, 1 is `OPEN` and D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-10, D-11, D-12, D-13, D-14, D-15, D-16, D-17, D-18, D-19, D-20, D-21, D-22, D-23, D-24, D-25, D-26, D-27, D-28, D-29, D-30, D-31, L-05, O-01, O-02, O-03, O-04, O-05, O-06, O-07, O-08, O-09, O-10, O-11, O-12, O-13 and O-14 are `DECIDED`; every row keeps the owner specification of [THEMIS-INDEX-001 §3].
 
 | ID | Decision | Owner spec | Research input | Experiment or analysis needed | Blocks | Target gate | Status |
 |---|---|---|---|---|---|---|---|
@@ -99,6 +99,7 @@ Columns: `ID`; `Decision`; `Owner spec`; `Research input`; `Experiment or analys
 | D-28 | Automated manifest and consistency check for the specification set — record DR-IDX-D28 | THEMIS-INDEX-001 | Documentation style and governance | Prototype check for document inventory, document identifiers, cross-references and decision register counts | [THEMIS-INDEX-001 §6]; D-27; release consistency | GATE-DOC | DECIDED |
 | D-29 | Two-tier execution at the change-frequency boundary: AOT native for L0–L3, validated bytecode on the verified VM interpreter (tier 0) for the dynamic tier L4 — record DR-ARCH-D29 | THEMIS-ARCH-LANG-001 | IR and bootstrap; runtime evolution and recovery | Tier fixtures and VM-DIFF-01 differential execution against the reference evaluator; bounded decoder fuzz | [THEMIS-ARCH-LANG-001 §8.1; §8.2; §8.3; §18; §19]; WP-12; AC-07; AC-09; AC-10; Stage C exit | GATE-A | DECIDED |
 | D-30 | Generation-scoped arena lifetime: the reachability registry is the only release gate; no runtime ownership or reference-count promotion — record DR-ARCH-D30 | THEMIS-ARCH-LANG-001 | Ownership, borrowing, lifetimes and regions; runtime evolution and recovery | Generation-arena release corpus and reachability registry handle-class analysis; hot-swap rejection fixtures | [THEMIS-ARCH-LANG-001 §9; §11.3]; WP-07; WP-19; AC-03 | GATE-A | DECIDED |
+| D-31 | Cryptographic digest and keyed message authentication of `std.crypto.digest`: SHA-256 (FIPS 180-4) and HMAC-SHA-256 (RFC 2104) as the V1 algorithm suite, module stays pure source — record DR-LDS-D31 | THEMIS-STDLIB-001 | Cryptographic hash and keyed message authentication standards; IR and bootstrap | Published test-vector check (FIPS 180-4 SHA-256 examples and RFC 4231 HMAC-SHA-256 vectors) against the module fixtures of `STD-CRY-01` and `STD-CRY-02`; language prerequisite analysis for the pure-source implementation | [THEMIS-STDLIB-001 §10.2; §10.5]; WP-23; GATE-13; AC-03 | GATE-13 | DECIDED |
 
 ## 2. Decided baseline summary
 
@@ -110,8 +111,8 @@ from [THEMIS-INDEX-001 §3] and the language-domain register in [THEMIS-LANG-LDS
 | Language-domain decisions L-01 to L-20 | 20 | 20 | 0 | All decided; L-05 closed by record DR-LDS-O01 |
 | Cross-domain decisions X-01 to X-13 | 13 | 13 | 0 | All decided; X-13 records the versioning policy (Semantic Versioning 2.0.0 and the 1.0.0 approval gate) |
 | Open decisions O-01 to O-15 | 15 | 14 | 1 | Language domain, owned by [THEMIS-LANG-LDS-001]; O-01, O-02, O-03, O-04, O-05, O-06, O-07, O-08, O-09, O-10, O-11, O-12, O-13 and O-14 are DECIDED; O-02 and O-03 by records DR-LDS-O02 and DR-LDS-O03; O-15 remains OPEN |
-| Open decisions D-01 to D-30 | 30 | 30 | 0 | Architecture, assurance, translation and cross-document; all 30 are DECIDED, including D-20 (record DR-TRL-D20), D-29 (record DR-ARCH-D29) and D-30 (record DR-ARCH-D30) |
-| Total decision register | 78 | 77 | 1 | 1 open row tracked in Section 1 |
+| Open decisions D-01 to D-31 | 31 | 31 | 0 | Architecture, assurance, translation, cross-document and standard library; all 31 are DECIDED, including D-20 (record DR-TRL-D20), D-29 (record DR-ARCH-D29), D-30 (record DR-ARCH-D30) and D-31 (record DR-LDS-D31) |
+| Total decision register | 79 | 78 | 1 | 1 open row tracked in Section 1 |
 
 Closed groups that MUST NOT be reopened by an open decision without a new specification version:
 the locked direction in [THEMIS-INDEX-001 §2] and the `DECIDED` rows L-01 to L-20
@@ -265,7 +266,7 @@ treated as settled. Each item restates a gap that no owning specification closes
 
 | ID | Question | Recommendation | Affects |
 |---|---|---|---|
-| OD-Q-01 | Does a documentation-governance decision (D-18, D-25, D-26, D-27, D-28) need the full six-component record of [THEMIS-LANG-LDS-001 §19.3], or a lighter record with the alternatives, evidence link and approver only? | Use the full six-component record for all 46 rows; state "not applicable" with a reason for the agent task benchmark where the decision has no source-facing effect | Sections 1 and 3; [THEMIS-LANG-LDS-001 §19.3] |
+| OD-Q-01 | Does a documentation-governance decision (D-18, D-25, D-26, D-27, D-28) need the full six-component record of [THEMIS-LANG-LDS-001 §19.3], or a lighter record with the alternatives, evidence link and approver only? | Use the full six-component record for all 47 rows; state "not applicable" with a reason for the agent task benchmark where the decision has no source-facing effect | Sections 1 and 3; [THEMIS-LANG-LDS-001 §19.3] |
 | OD-Q-02 | This plan proposes the gate code `GATE-DOC`, which has no counterpart in [THEMIS-ARCH-LANG-001 §19]. Is a separate documentation gate accepted, or do D-18 and D-25 to D-28 fold into an existing stage? | Keep `GATE-DOC` as a planning label only; the build plan may fold the rows into Stage E | Section 5; D-18, D-25 to D-28 |
 | OD-Q-03 | Is the proposed early-gate closure order (L-05, O-01, O-02, O-03 first; then O-14 and D-01; then the Stage B safety rows) the order to freeze before implementation starts? | Accept the order and freeze the first eight rows by GATE-00 and GATE-A exit | Section 5; [THEMIS-ARCH-LANG-001 §19 Stage 0 and Stage A] |
 | OD-Q-04 | Who approves a decision record, and does the same approver close D-27 for the documentation set? | Name one approver role in D-27 and use it for all decision records, so D-18 and D-27 close together | D-18, D-27; Section 3.3 |
@@ -276,3 +277,4 @@ treated as settled. Each item restates a gap that no owning specification closes
 | Version | Date | Change | Authority |
 |---|---|---|---|
 | 0.0.4 | 30 December 2026 | Working-plan snapshot aligned to [THEMIS-INDEX-001 §3]: added the note that the authoritative decision register is the Index §3; raised the row count from 44 to 46; added the D-29 and D-30 rows and the D-01 to D-30 summary row (30 rows, all DECIDED); corrected the total register row to 78 rows (77 DECIDED, 1 OPEN: O-15). No decision value or status changed. | THEMIS-PLAN-OD-001 |
+| 0.0.5 | 31 December 2026 | Working-plan snapshot aligned to [THEMIS-INDEX-001 §3] at release set 0.0.53: added the D-31 row (SHA-256 and HMAC-SHA-256 as the V1 algorithm suite of `std.crypto.digest`, record DR-LDS-D31), owner THEMIS-STDLIB-001, target gate GATE-13; raised the row count to 47 and the D-01 to D-31 summary row to 31 rows, all DECIDED; corrected the total register row to 79 rows (78 DECIDED, 1 OPEN: O-15). No decision value or status changed and no existing row changed. | THEMIS-PLAN-OD-001 |
