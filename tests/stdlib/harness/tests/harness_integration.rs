@@ -267,8 +267,8 @@ fn load05_expected() -> Value {
             "documents",
             array(vec![s("gen1.tir.json"), s("gen2.tir.json")]),
         ),
-        ("change_class", s("layout")),
-        ("diagnostic_code", s("TYP-RETURN-MISMATCH")),
+        ("change_class", s("export")),
+        ("diagnostic_code", s("TIR-CHANGE-CLASS-01")),
         (
             "control",
             object(vec![
@@ -706,6 +706,201 @@ fn write_descriptor_file(dir: &Path, name: &str, value: &Value) -> String {
     let path = dir.join(name);
     write_json(&path, value);
     path.to_string_lossy().to_string()
+}
+
+fn array_mut(value: &mut Value) -> &mut Vec<Value> {
+    match value {
+        Value::Array(items) => items,
+        _ => panic!("expected JSON array"),
+    }
+}
+
+fn load05_descriptor() -> Value {
+    descriptor(
+        "std.core.types/reloadable/load_05",
+        "std.core.types",
+        "reloadable",
+        "STD-COR-04",
+        "verify",
+        None,
+        Some("load_05"),
+        load05_expected(),
+    )
+}
+
+fn setup_load05_probe(label: &str) -> (ProbeRepo, PathBuf) {
+    let probe = ProbeRepo::new(label);
+    let fixture_bytes =
+        fs::read(real_repo_root().join("spec/tir/fixtures/TIR-05.json")).expect("read TIR-05");
+    let base = parse_json(&fixture_bytes);
+
+    let mut gen2 = base.clone();
+    let exports = get_mut(
+        get_mut(get_mut(&mut gen2, "module"), "export_table"),
+        "exports",
+    );
+    match exports {
+        Value::Array(items) => set_field(&mut items[0], "export_name", s("answer_v2")),
+        _ => panic!("expected exports array"),
+    }
+
+    let mut ctrl2 = base.clone();
+    let module = get_mut(&mut ctrl2, "module");
+    set_field(module, "generation_id", s("gen-0002"));
+    let first_fn = &mut array_mut(get_mut(module, "functions"))[0];
+    let region = &mut array_mut(get_mut(first_fn, "regions"))[0];
+    let block = &mut array_mut(get_mut(region, "blocks"))[0];
+    let instruction = &mut array_mut(get_mut(block, "instructions"))[0];
+    set_field(instruction, "value", Value::Int(43));
+
+    let case_dir = probe
+        .root()
+        .join("tests/stdlib/modules/std.core.types/reloadable/load_05");
+    fs::create_dir_all(&case_dir).expect("create load_05 case dir");
+    write_json(&case_dir.join("gen1.tir.json"), &base);
+    write_json(&case_dir.join("gen2.tir.json"), &gen2);
+    write_json(&case_dir.join("ctrl1.tir.json"), &base);
+    write_json(&case_dir.join("ctrl2.tir.json"), &ctrl2);
+    let expected_path = case_dir.join("expected.json");
+    write_json(&expected_path, &load05_descriptor());
+    (probe, expected_path)
+}
+
+fn run_load05_harness(probe: &ProbeRepo, expected_path: &Path) -> Output {
+    let verify_bin = real_repo_root().join("compiler/target/release/tir-verify");
+    run_harness(&[
+        "load05",
+        "--expected",
+        &expected_path.to_string_lossy(),
+        "--repo-root",
+        &probe.root_string(),
+        "--tir-verify",
+        &verify_bin.to_string_lossy(),
+    ])
+}
+
+#[test]
+fn load05_passes_on_probe_pair() {
+    let (probe, expected_path) = setup_load05_probe("load05-pass");
+    let output = run_load05_harness(&probe, &expected_path);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json = harness_json(&output);
+    assert_eq!(json.get("ok").and_then(Value::as_bool), Some(true));
+    assert_eq!(json.get("mode").and_then(Value::as_str), Some("load05"));
+}
+
+#[test]
+fn load05_fails_on_mismatch() {
+    let (probe, expected_path) = setup_load05_probe("load05-mismatch");
+    let case_dir = expected_path.parent().expect("case dir").to_path_buf();
+
+    let mut bad_class = load05_descriptor();
+    set_field(
+        get_mut(&mut bad_class, "expected"),
+        "change_class",
+        s("layout"),
+    );
+    let path = case_dir.join("bad_class.json");
+    write_json(&path, &bad_class);
+    let output = run_load05_harness(&probe, &path);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        harness_json(&output).get("ok").and_then(Value::as_bool),
+        Some(false)
+    );
+
+    let mut bad_code = load05_descriptor();
+    set_field(
+        get_mut(&mut bad_code, "expected"),
+        "diagnostic_code",
+        s("TYP-RETURN-MISMATCH"),
+    );
+    let path = case_dir.join("bad_code.json");
+    write_json(&path, &bad_code);
+    let output = run_load05_harness(&probe, &path);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        harness_json(&output).get("ok").and_then(Value::as_bool),
+        Some(false)
+    );
+
+    let mut rejected_control = load05_descriptor();
+    let control = get_mut(get_mut(&mut rejected_control, "expected"), "control");
+    set_field(
+        control,
+        "documents",
+        array(vec![s("gen1.tir.json"), s("gen2.tir.json")]),
+    );
+    let path = case_dir.join("rejected_control.json");
+    write_json(&path, &rejected_control);
+    let output = run_load05_harness(&probe, &path);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        harness_json(&output).get("ok").and_then(Value::as_bool),
+        Some(false)
+    );
+
+    let mut no_control = load05_descriptor();
+    map_mut(get_mut(&mut no_control, "expected")).remove("control");
+    let path = case_dir.join("no_control.json");
+    write_json(&path, &no_control);
+    let output = run_load05_harness(&probe, &path);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        harness_json(&output).get("ok").and_then(Value::as_bool),
+        Some(false)
+    );
+}
+
+#[test]
+fn load05_missing_document_fails() {
+    let (probe, expected_path) = setup_load05_probe("load05-missing");
+    let case_dir = expected_path.parent().expect("case dir").to_path_buf();
+    let mut missing = load05_descriptor();
+    set_field(
+        get_mut(&mut missing, "expected"),
+        "documents",
+        array(vec![s("gen1.tir.json"), s("missing.tir.json")]),
+    );
+    let path = case_dir.join("missing.json");
+    write_json(&path, &missing);
+    let output = run_load05_harness(&probe, &path);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        harness_json(&output).get("ok").and_then(Value::as_bool),
+        Some(false)
+    );
+}
+
+#[test]
+fn load_mode_rejects_load_05_case() {
+    let (probe, expected_path) = setup_load05_probe("load-mode-load05");
+    let (spec_path, _spec) = make_spec_index(probe.root());
+    let module_source = probe.root().join("std/core/types.themis");
+    let output = run_harness(&[
+        "load",
+        "--expected",
+        &expected_path.to_string_lossy(),
+        "--module-object",
+        &module_source.to_string_lossy(),
+        "--spec-index",
+        &spec_path.to_string_lossy(),
+    ]);
+    assert_eq!(
+        output.status.code(),
+        Some(1),
+        "stdout={}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let json = harness_json(&output);
+    assert_eq!(json.get("ok").and_then(Value::as_bool), Some(false));
+    assert!(json_text(&json).contains("load05"));
 }
 
 fn line_calls_symbol(asm: &str, symbol: &str) -> bool {
@@ -1239,51 +1434,6 @@ fn load04_reclaims_after_release() {
     );
     let json = harness_json(&output);
     assert_eq!(json.get("ok").and_then(Value::as_bool), Some(true));
-}
-
-#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
-#[test]
-fn load05_stub_returns_unsupported() {
-    let probe = ProbeRepo::new("load05");
-    let (spec_path, _spec) = make_spec_index(probe.root());
-    let fixture_id = "std.core.types/reloadable/load_05";
-    let desc = descriptor(
-        fixture_id,
-        "std.core.types",
-        "reloadable",
-        "STD-COR-04",
-        "verify",
-        None,
-        Some("load_05"),
-        load05_expected(),
-    );
-    let desc_path = write_descriptor_file(probe.root(), "load05.json", &desc);
-    let output = run_harness(&[
-        "load05",
-        "--expected",
-        &desc_path,
-        "--repo-root",
-        &probe.root_string(),
-    ]);
-    assert_eq!(output.status.code(), Some(3));
-    let json = harness_json(&output);
-    assert_eq!(json.get("ok").and_then(Value::as_bool), Some(false));
-    assert!(json_text(&json).contains("STD-LOAD-05"));
-
-    let module_source = probe.root().join("std/core/types.themis");
-    let output = run_harness(&[
-        "load",
-        "--expected",
-        &desc_path,
-        "--module-object",
-        &module_source.to_string_lossy(),
-        "--spec-index",
-        &spec_path.to_string_lossy(),
-    ]);
-    assert_eq!(output.status.code(), Some(3));
-    let json = harness_json(&output);
-    assert_eq!(json.get("ok").and_then(Value::as_bool), Some(false));
-    assert!(json_text(&json).contains("STD-LOAD-05"));
 }
 
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]

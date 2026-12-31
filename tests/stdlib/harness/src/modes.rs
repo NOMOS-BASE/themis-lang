@@ -18,9 +18,6 @@ use crate::runtime_load;
 use crate::specindex::{self, SpecIndex};
 use crate::Check;
 
-const NOT_IMPLEMENTED_LOAD05: &str =
-    "not implemented: load_05 requires STD-LOAD-05-PO and STD-LOAD-05-IMPL";
-
 static WORK_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 struct Flags {
@@ -103,19 +100,6 @@ fn print_report(mode: &str, checks: &[Check], extra: BTreeMap<String, Value>) ->
 fn fail_report(mode: &str, name: &str, detail: impl Into<String>) -> i32 {
     let checks = vec![Check::new(name, false, detail)];
     print_report(mode, &checks, BTreeMap::new())
-}
-
-fn not_implemented_load05(mode: &str) -> i32 {
-    let mut map = BTreeMap::new();
-    map.insert("mode".to_string(), Value::String(mode.to_string()));
-    map.insert("ok".to_string(), Value::Bool(false));
-    map.insert(
-        "error".to_string(),
-        Value::String(NOT_IMPLEMENTED_LOAD05.to_string()),
-    );
-    map.insert("case".to_string(), Value::String("load_05".to_string()));
-    println!("{}", json_text(&Value::Object(map)));
-    3
 }
 
 struct WorkDir {
@@ -1452,7 +1436,11 @@ pub fn run_load(args: &[String]) -> i32 {
         return fail_report("load", "descriptor_case", "descriptor missing case");
     };
     if case == "load_05" {
-        return not_implemented_load05("load");
+        return fail_report(
+            "load",
+            "descriptor_case",
+            "load_05 is executed by the load05 mode, not the load mode",
+        );
     }
     let object = flags.get("--module-object").expect("checked above");
     let meta_check = metadata::verify_meta(Path::new(object));
@@ -1497,19 +1485,320 @@ pub fn run_load(args: &[String]) -> i32 {
     descriptor_case_fail("load", checks, extra)
 }
 
+fn resolve_document(case_dir: &Path, rel: &str) -> PathBuf {
+    if Path::new(rel).is_absolute() {
+        PathBuf::from(rel)
+    } else {
+        case_dir.join(rel)
+    }
+}
+
+fn run_pair_report(verify_bin: &Path, doc_a: &Path, doc_b: &Path) -> Result<(i32, Value), String> {
+    let output = Command::new(verify_bin)
+        .arg("--pair")
+        .arg(doc_a)
+        .arg(doc_b)
+        .output()
+        .map_err(|error| format!("cannot run {}: {}", verify_bin.display(), error))?;
+    let value = parse_json_strict(&output.stdout).map_err(|error| {
+        format!(
+            "cannot parse tir-verify JSON: {}; stdout: {}",
+            error,
+            String::from_utf8_lossy(&output.stdout)
+        )
+    })?;
+    Ok((output.status.code().unwrap_or(-1), value))
+}
+
+fn pair_check_name(label: &str, base: &str) -> String {
+    if label.is_empty() {
+        base.to_string()
+    } else {
+        format!("{}_{}", label, base)
+    }
+}
+
+fn check_document_pair(
+    verify_bin: &Path,
+    label: &str,
+    doc_a: &Path,
+    doc_b: &Path,
+    checks: &mut Vec<Check>,
+) -> Option<(i32, Value)> {
+    for (base, doc) in [("document_a_exists", doc_a), ("document_b_exists", doc_b)] {
+        checks.push(Check::new(
+            pair_check_name(label, base),
+            doc.exists(),
+            doc.to_string_lossy().to_string(),
+        ));
+    }
+    match run_pair_report(verify_bin, doc_a, doc_b) {
+        Ok((code, report)) => {
+            checks.push(Check::new(
+                pair_check_name(label, "tool_run"),
+                true,
+                format!("exit code {}", code),
+            ));
+            checks.push(Check::new(
+                pair_check_name(label, "report_parse"),
+                true,
+                "tir-verify JSON report parsed",
+            ));
+            Some((code, report))
+        }
+        Err(error) => {
+            checks.push(Check::new(
+                pair_check_name(label, "tool_run"),
+                false,
+                error.clone(),
+            ));
+            checks.push(Check::new(
+                pair_check_name(label, "report_parse"),
+                false,
+                error,
+            ));
+            None
+        }
+    }
+}
+
 pub fn run_load05(args: &[String]) -> i32 {
-    let flags = match parse_flags(args, &["--expected", "--repo-root", "--tir-verify"], &[]) {
+    let flags = match parse_flags(
+        args,
+        &["--expected", "--repo-root", "--tir-verify", "--spec-index"],
+        &[],
+    ) {
         Ok(flags) => flags,
         Err(error) => return usage_error(&error),
     };
-    if flags.get("--expected").is_none() {
+    let Some(expected_path) = flags.get("--expected") else {
         return usage_error("missing required --expected");
-    }
-    if flags.get("--repo-root").is_none() {
+    };
+    let Some(repo_root) = flags.get("--repo-root") else {
         return usage_error("missing required --repo-root");
+    };
+    let spec = match flags.get("--spec-index") {
+        Some(path) => match specindex::load_file(Path::new(path)) {
+            Ok(spec) => Some(spec),
+            Err(error) => return fail_report("load05", "spec_index", error),
+        },
+        None => None,
+    };
+    let descriptor = match descriptor::load_descriptor_with_optional_spec(
+        Path::new(expected_path),
+        spec.as_ref(),
+    ) {
+        Ok(descriptor) => descriptor,
+        Err(error) => return fail_report("load05", "descriptor", error),
+    };
+    if descriptor.kind() != "reloadable" {
+        return fail_report(
+            "load05",
+            "descriptor_kind",
+            format!(
+                "load05 requires kind reloadable, got `{}`",
+                descriptor.kind()
+            ),
+        );
     }
-    let _ = flags.get("--tir-verify");
-    not_implemented_load05("load05")
+    if descriptor.case() != Some("load_05") {
+        return fail_report(
+            "load05",
+            "descriptor_case",
+            format!("load05 requires case load_05, got {:?}", descriptor.case()),
+        );
+    }
+    let expected = descriptor.expected();
+    let diagnostic_code = expected
+        .get("diagnostic_code")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let change_class = expected
+        .get("change_class")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let tool = expected
+        .get("tool")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let verify_bin = match flags.get("--tir-verify") {
+        Some(path) => PathBuf::from(path),
+        None => PathBuf::from(repo_root).join("compiler/target/release/tir-verify"),
+    };
+    let expected_file = Path::new(expected_path);
+    let case_dir = expected_file.parent().unwrap_or_else(|| Path::new("."));
+    let documents = json_string_array(expected, "documents");
+
+    let mut checks = Vec::new();
+    let expected_pair = if documents.len() == 2 {
+        let doc_a = resolve_document(case_dir, &documents[0]);
+        let doc_b = resolve_document(case_dir, &documents[1]);
+        check_document_pair(&verify_bin, "", &doc_a, &doc_b, &mut checks)
+    } else {
+        checks.push(Check::new(
+            "documents",
+            false,
+            format!(
+                "expected.documents must have 2 entries, got {}",
+                documents.len()
+            ),
+        ));
+        None
+    };
+
+    let mut verifier_exit_code = -1i64;
+    let mut exit_nonzero = false;
+    match expected_pair {
+        Some((code, report)) => {
+            verifier_exit_code = code as i64;
+            exit_nonzero = code != 0;
+            checks.push(Check::new(
+                "exit_nonzero",
+                exit_nonzero,
+                format!("tir-verify exit code {}", code),
+            ));
+            let verdict = report.get("verdict").and_then(Value::as_str);
+            checks.push(Check::new(
+                "verdict_rejected",
+                verdict == Some("rejected"),
+                format!("report verdict {:?}", verdict),
+            ));
+            let code_value = report.get("code").and_then(Value::as_str);
+            checks.push(Check::new(
+                "code_matches",
+                code_value == Some(diagnostic_code.as_str()),
+                format!(
+                    "report code {:?}, expected `{}`",
+                    code_value, diagnostic_code
+                ),
+            ));
+            let class_value = report.get("change_class").and_then(Value::as_str);
+            checks.push(Check::new(
+                "change_class_matches",
+                class_value == Some(change_class.as_str()),
+                format!(
+                    "report change_class {:?}, expected `{}`",
+                    class_value, change_class
+                ),
+            ));
+            let classes = report
+                .get("changed_classes")
+                .and_then(Value::as_array)
+                .map(|items| {
+                    items
+                        .iter()
+                        .any(|item| item.as_str() == Some(change_class.as_str()))
+                })
+                .unwrap_or(false);
+            checks.push(Check::new(
+                "changed_classes_contains",
+                classes,
+                format!("report changed_classes {:?}", report.get("changed_classes")),
+            ));
+        }
+        None => {
+            for name in [
+                "exit_nonzero",
+                "verdict_rejected",
+                "code_matches",
+                "change_class_matches",
+                "changed_classes_contains",
+            ] {
+                checks.push(Check::new(name, false, "expected pair was not evaluated"));
+            }
+        }
+    }
+
+    let control = expected.get("control");
+    let control_documents = control.map(|c| json_string_array(c, "documents"));
+    let mut control_exit_code = -1i64;
+    let mut control_verdict = String::new();
+    match control_documents.as_deref() {
+        Some([doc_a, doc_b]) => {
+            let doc_a = resolve_document(case_dir, doc_a);
+            let doc_b = resolve_document(case_dir, doc_b);
+            match check_document_pair(&verify_bin, "control", &doc_a, &doc_b, &mut checks) {
+                Some((code, report)) => {
+                    control_exit_code = code as i64;
+                    control_verdict = report
+                        .get("verdict")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    checks.push(Check::new(
+                        "control_exit_zero",
+                        code == 0,
+                        format!("tir-verify exit code {}", code),
+                    ));
+                    checks.push(Check::new(
+                        "control_verdict_allowed",
+                        control_verdict == "allowed",
+                        format!("report verdict {:?}", report.get("verdict")),
+                    ));
+                    checks.push(Check::new(
+                        "control_code_null",
+                        matches!(report.get("code"), Some(Value::Null)),
+                        format!("report code {:?}", report.get("code")),
+                    ));
+                    checks.push(Check::new(
+                        "control_change_class_null",
+                        matches!(report.get("change_class"), Some(Value::Null)),
+                        format!("report change_class {:?}", report.get("change_class")),
+                    ));
+                }
+                None => {
+                    for name in [
+                        "control_exit_zero",
+                        "control_verdict_allowed",
+                        "control_code_null",
+                        "control_change_class_null",
+                    ] {
+                        checks.push(Check::new(name, false, "control pair was not evaluated"));
+                    }
+                }
+            }
+        }
+        _ => {
+            checks.push(Check::new(
+                "control_documents",
+                false,
+                "expected.control.documents must have 2 entries",
+            ));
+        }
+    }
+
+    let mut extra = BTreeMap::new();
+    extra.insert(
+        "fixture_id".to_string(),
+        Value::String(descriptor.fixture_id().to_string()),
+    );
+    extra.insert(
+        "module_id".to_string(),
+        Value::String(descriptor.module_id().to_string()),
+    );
+    extra.insert("tool".to_string(), Value::String(tool));
+    extra.insert(
+        "diagnostic_code".to_string(),
+        Value::String(diagnostic_code),
+    );
+    extra.insert("change_class".to_string(), Value::String(change_class));
+    extra.insert("exit_nonzero".to_string(), Value::Bool(exit_nonzero));
+    extra.insert(
+        "control_verdict".to_string(),
+        Value::String(control_verdict),
+    );
+    extra.insert(
+        "verifier_exit_code".to_string(),
+        Value::Int(verifier_exit_code),
+    );
+    extra.insert(
+        "control_exit_code".to_string(),
+        Value::Int(control_exit_code),
+    );
+    descriptor_case_fail("load05", checks, extra)
 }
 
 #[cfg(test)]

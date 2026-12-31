@@ -73,6 +73,13 @@ impl Descriptor {
 }
 
 pub fn load_descriptor(path: &Path, spec: &SpecIndex) -> Result<Descriptor, String> {
+    load_descriptor_with_optional_spec(path, Some(spec))
+}
+
+pub fn load_descriptor_with_optional_spec(
+    path: &Path,
+    spec: Option<&SpecIndex>,
+) -> Result<Descriptor, String> {
     let text = fs::read_to_string(path)
         .map_err(|error| format!("cannot read descriptor {}: {}", path.display(), error))?;
     let value = parse_json_strict(text.as_bytes())
@@ -89,17 +96,19 @@ pub fn load_descriptor(path: &Path, spec: &SpecIndex) -> Result<Descriptor, Stri
         .and_then(Value::as_str)
         .map(|text| text.to_string());
 
-    if !spec.has_module(&module_id) {
-        return Err(format!(
-            "module_id `{}` is not in the parsed spec",
-            module_id
-        ));
-    }
-    if !spec.has_conformance_id(&conformance_id) {
-        return Err(format!(
-            "conformance_id `{}` is not in the parsed spec",
-            conformance_id
-        ));
+    if let Some(spec) = spec {
+        if !spec.has_module(&module_id) {
+            return Err(format!(
+                "module_id `{}` is not in the parsed spec",
+                module_id
+            ));
+        }
+        if !spec.has_conformance_id(&conformance_id) {
+            return Err(format!(
+                "conformance_id `{}` is not in the parsed spec",
+                conformance_id
+            ));
+        }
     }
     let expected = value
         .get("expected")
@@ -135,7 +144,7 @@ fn validate_result_descriptor(
     kind: &str,
     module_id: &str,
     expected: &Value,
-    spec: &SpecIndex,
+    spec: Option<&SpecIndex>,
 ) -> Result<(), String> {
     let entries = expected
         .get("entries")
@@ -160,31 +169,47 @@ fn validate_result_descriptor(
             .get("error_code")
             .and_then(Value::as_str)
             .ok_or_else(|| "negative descriptor requires a string error_code".to_string())?;
-        if !spec.has_error_code(error_code) {
-            return Err(format!(
-                "error_code `{}` is not in the parsed spec error codes",
-                error_code
-            ));
+        if error_code.is_empty() {
+            return Err("negative descriptor requires a non-empty error_code".to_string());
         }
-        let number = spec
-            .code_number(error_code)
-            .ok_or_else(|| format!("error_code `{}` has no numeric value", error_code))?;
-        for (index, entry) in entries.iter().enumerate() {
-            let result = entry
-                .get("expected_result")
-                .and_then(Value::as_i64)
-                .ok_or_else(|| format!("entries[{}].expected_result must be an integer", index))?;
-            if result != number {
+        if let Some(spec) = spec {
+            if !spec.has_error_code(error_code) {
                 return Err(format!(
-                    "entries[{}].expected_result {} does not equal code_number({}) = {}",
-                    index, result, error_code, number
+                    "error_code `{}` is not in the parsed spec error codes",
+                    error_code
                 ));
             }
-            if spec.decode_result(result) != Some(error_code) {
-                return Err(format!(
-                    "entries[{}].expected_result {} does not decode to {}",
-                    index, result, error_code
-                ));
+            let number = spec
+                .code_number(error_code)
+                .ok_or_else(|| format!("error_code `{}` has no numeric value", error_code))?;
+            for (index, entry) in entries.iter().enumerate() {
+                let result = entry
+                    .get("expected_result")
+                    .and_then(Value::as_i64)
+                    .ok_or_else(|| {
+                        format!("entries[{}].expected_result must be an integer", index)
+                    })?;
+                if result != number {
+                    return Err(format!(
+                        "entries[{}].expected_result {} does not equal code_number({}) = {}",
+                        index, result, error_code, number
+                    ));
+                }
+                if spec.decode_result(result) != Some(error_code) {
+                    return Err(format!(
+                        "entries[{}].expected_result {} does not decode to {}",
+                        index, result, error_code
+                    ));
+                }
+            }
+        } else {
+            for (index, entry) in entries.iter().enumerate() {
+                entry
+                    .get("expected_result")
+                    .and_then(Value::as_i64)
+                    .ok_or_else(|| {
+                        format!("entries[{}].expected_result must be an integer", index)
+                    })?;
             }
         }
     } else {
@@ -236,11 +261,20 @@ fn validate_result_descriptor(
             .get("expected_result")
             .and_then(Value::as_i64)
             .ok_or_else(|| format!("entries[{}].expected_result must be an integer", index))?;
-        if result != 0 && spec.decode_result(result).is_none() {
-            return Err(format!(
-                "entries[{}].expected_result {} is not 0 and not a parsed STD-E-* code value",
-                index, result
-            ));
+        if result != 0 {
+            if let Some(spec) = spec {
+                if spec.decode_result(result).is_none() {
+                    return Err(format!(
+                        "entries[{}].expected_result {} is not 0 and not a parsed STD-E-* code value",
+                        index, result
+                    ));
+                }
+            } else if kind == "positive" {
+                return Err(format!(
+                    "positive entries[{}].expected_result must be 0, got {}",
+                    index, result
+                ));
+            }
         }
         let exit_status = entry
             .get("expected_exit_status")
@@ -300,7 +334,8 @@ fn validate_reloadable(
                 ));
             }
         }
-        "load_02" | "load_03" | "load_05" => {}
+        "load_02" | "load_03" => {}
+        "load_05" => validate_load05(expected)?,
         "load_04" => {
             let kinds: Vec<&str> = expected
                 .get("handle_kinds")
@@ -327,6 +362,80 @@ fn validate_reloadable(
             }
         }
         other => return Err(format!("unsupported reloadable case `{}`", other)),
+    }
+    Ok(())
+}
+
+fn require_documents(value: &Value, field: &str) -> Result<(), String> {
+    let documents = value
+        .get(field)
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("load_05 {} must be an array of 2 non-empty strings", field))?;
+    if documents.len() != 2 {
+        return Err(format!(
+            "load_05 {} must contain exactly 2 entries, got {}",
+            field,
+            documents.len()
+        ));
+    }
+    for (index, document) in documents.iter().enumerate() {
+        match document.as_str() {
+            Some(text) if !text.is_empty() => {}
+            _ => {
+                return Err(format!(
+                    "load_05 {}[{}] must be a non-empty string",
+                    field, index
+                ))
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validate_load05(expected: &Value) -> Result<(), String> {
+    let control = expected
+        .get("control")
+        .ok_or_else(|| "load_05 expected.control is mandatory".to_string())?;
+    if !matches!(control, Value::Object(_)) {
+        return Err("load_05 expected.control must be an object".to_string());
+    }
+    require_documents(control, "documents")?;
+    match control.get("verdict").and_then(Value::as_str) {
+        Some("allowed") => {}
+        other => {
+            return Err(format!(
+                "load_05 control.verdict must be \"allowed\", got {:?}",
+                other
+            ))
+        }
+    }
+    require_documents(expected, "documents")?;
+    match expected.get("change_class").and_then(Value::as_str) {
+        Some("layout") | Some("export") | Some("signature") => {}
+        other => {
+            return Err(format!(
+                "load_05 change_class must be layout, export or signature, got {:?}",
+                other
+            ))
+        }
+    }
+    match expected.get("tool").and_then(Value::as_str) {
+        Some("tir-verify") => {}
+        other => {
+            return Err(format!(
+                "load_05 tool must be \"tir-verify\", got {:?}",
+                other
+            ))
+        }
+    }
+    match expected.get("diagnostic_code").and_then(Value::as_str) {
+        Some(text) if !text.is_empty() => {}
+        other => {
+            return Err(format!(
+                "load_05 diagnostic_code must be a non-empty string, got {:?}",
+                other
+            ))
+        }
     }
     Ok(())
 }
