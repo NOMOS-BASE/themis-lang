@@ -11,6 +11,10 @@
 //! process-generation replacement, and change classification / hot-swap
 //! (those belong to Slice 4 / Stage F).
 
+pub mod evolution;
+pub mod load_fixtures;
+mod sha256;
+
 use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;

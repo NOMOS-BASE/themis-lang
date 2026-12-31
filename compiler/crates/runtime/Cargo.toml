@@ -10,3 +10,7 @@ path = "src/lib.rs"
 [dependencies]
 themis-bytecode = { path = "../bytecode" }
 themis-vm = { path = "../vm" }
+
+[[bin]]
+name = "themis-runtime-demo"
+path = "src/bin/runtime_demo.rs"
