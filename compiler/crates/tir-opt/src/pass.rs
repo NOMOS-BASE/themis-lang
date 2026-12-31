@@ -124,12 +124,35 @@ fn has_no_generic_params(function: &Value) -> bool {
     }
 }
 
+fn db01_implied_check(entry: &Value) -> bool {
+    let kind = entry.get("check_kind").and_then(Value::as_str);
+    let behavior = entry.get("failure_behavior").and_then(Value::as_str);
+    let mandatory = entry.get("mandatory").and_then(Value::as_bool);
+    let policy = entry.get("policy_selected").and_then(Value::as_bool);
+    if behavior != Some("trap") || mandatory != Some(true) || policy != Some(false) {
+        return false;
+    }
+    let point = entry.get("program_point");
+    let has_instruction = point
+        .map(|p| p.get("instruction").is_some())
+        .unwrap_or(false);
+    match kind {
+        Some("overflow") => has_instruction,
+        Some("resource_quota") => point.is_some() && !has_instruction,
+        _ => false,
+    }
+}
+
 fn map_outside_db01(module: &BTreeMap<String, Value>) -> bool {
     if module.get("low_level").and_then(Value::as_bool) == Some(true) {
         return true;
     }
     match module.get("runtime_checks") {
-        Some(Value::Array(items)) => !items.is_empty(),
+        // DB-0.1 5.2 requires checked i64 arithmetic (VM-07) and the 256-frame
+        // call bound (VM-08); the mandatory trap checks that encode those two
+        // rules stay inside the executable subset. Any other runtime check is
+        // still outside DB-0.1.
+        Some(Value::Array(items)) => !items.iter().all(db01_implied_check),
         _ => false,
     }
 }

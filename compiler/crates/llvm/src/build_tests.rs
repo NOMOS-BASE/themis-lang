@@ -2191,3 +2191,200 @@ fn test_source_mode_span_table_trace_resolves() {
         assert!(entry.col_start >= 1);
     }
 }
+
+// ---------------------------------------------------------------------------
+// DB-0.1 5.2 three-path probes: VM-07 overflow and VM-08 call depth
+// ---------------------------------------------------------------------------
+
+fn c9a_overflow_doc(name: &str, left: i64, right: i64, op: &str) -> Value {
+    let symbol = format!("{}/fn#0", name);
+    let mut instructions = vec![const_i64("v0", left), const_i64("v1", right)];
+    instructions.push(binop("v2", op, t_i64(), "v0", "v1"));
+    DocBuilder::new(name)
+        .export(export_fn("themis_main", &symbol, vec![], t_i64()))
+        .add_fn(
+            "f0",
+            &symbol,
+            "themis_main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block("b0", vec![], instructions, ret("v2"))],
+            vec![],
+        )
+        .build()
+}
+
+fn c9a_countdown_doc(name: &str, start: i64) -> Value {
+    let main_symbol = format!("{}/fn#0", name);
+    let count_symbol = format!("{}/fn#1", name);
+    DocBuilder::new(name)
+        .export(export_fn("themis_main", &main_symbol, vec![], t_i64()))
+        .add_fn(
+            "f0",
+            &main_symbol,
+            "themis_main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![
+                    const_i64("v0", start),
+                    call("v1", "f1", t_i64(), vec!["v0"]),
+                ],
+                ret("v1"),
+            )],
+            vec![],
+        )
+        .add_fn(
+            "f1",
+            &count_symbol,
+            "countdown",
+            "private",
+            vec![t_i64()],
+            t_i64(),
+            vec![
+                block(
+                    "b0",
+                    vec![],
+                    vec![const_i64("v1", 0), binop("v2", "eq", t_bool(), "v0", "v1")],
+                    cond_br("v2", "b1", "b2"),
+                ),
+                block("b1", vec![], vec![const_i64("v3", 0)], ret("v3")),
+                block(
+                    "b2",
+                    vec![],
+                    vec![
+                        const_i64("v4", 1),
+                        binop("v5", "sub", t_i64(), "v0", "v4"),
+                        call("v6", "f1", t_i64(), vec!["v5"]),
+                    ],
+                    ret("v6"),
+                ),
+            ],
+            vec![],
+        )
+        .build()
+}
+
+/// Build the TIR document natively, evaluate it with the reference TIR/VM
+/// oracle, and require the native observable outcome to agree.
+fn assert_three_path(name: &str, document: &Value, expected_trap: Option<&str>) {
+    let dir = TmpDir::new(name);
+    let exec = themis_tir_opt::eval::document_to_vm(document)
+        .unwrap_or_else(|e| panic!("{} not in DB-0.1: {}", name, e));
+    let outcomes = themis_tir_opt::eval::evaluate(&exec).unwrap();
+    assert_eq!(outcomes.len(), 1, "{}: single zero-arg vector", name);
+    let vm_outcome = outcomes[0].clone();
+    let exe = dir.path().join("app");
+    build_doc(document, &exe, None);
+    let out = run_exe(&exe);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    match expected_trap {
+        Some(code) => {
+            assert_eq!(
+                vm_outcome,
+                format!("trap:{}", code),
+                "{}: reference/VM outcome",
+                name
+            );
+            assert_eq!(
+                out.status.signal(),
+                Some(5),
+                "{}: native must trap via themis_rt_panic/SIGTRAP, got {:?}",
+                name,
+                out.status
+            );
+            let kind = if code == "VM-07" {
+                "overflow"
+            } else {
+                "resource_quota"
+            };
+            assert!(
+                stderr.contains(&format!(";check_kind={};", kind)),
+                "{}: stderr record missing check_kind={}: {}",
+                name,
+                kind,
+                stderr
+            );
+            assert!(
+                stderr.contains(";failure_behavior=trap;"),
+                "{}: stderr record missing trap: {}",
+                name,
+                stderr
+            );
+        }
+        None => {
+            let value: i64 = vm_outcome
+                .strip_prefix("value:i64:")
+                .unwrap_or_else(|| panic!("{}: unexpected VM outcome {}", name, vm_outcome))
+                .parse()
+                .unwrap();
+            assert_eq!(
+                out.status.code(),
+                Some((value & 0xFF) as i32),
+                "{}: native exit must equal VM value {}",
+                name,
+                value
+            );
+            assert!(stderr.is_empty(), "{}: unexpected stderr {}", name, stderr);
+        }
+    }
+}
+
+#[test]
+fn test_overflow_add_traps_vm07_three_paths() {
+    let document = c9a_overflow_doc("themis.c9a.overflow.add", i64::MAX, 1, "add");
+    assert_three_path("c9a-ovf-add", &document, Some("VM-07"));
+}
+
+#[test]
+fn test_overflow_sub_and_mul_trap_vm07_three_paths() {
+    let sub = c9a_overflow_doc("themis.c9a.overflow.sub", i64::MIN, 1, "sub");
+    assert_three_path("c9a-ovf-sub", &sub, Some("VM-07"));
+    let mul = c9a_overflow_doc("themis.c9a.overflow.mul", 4611686018427387904, 4, "mul");
+    assert_three_path("c9a-ovf-mul", &mul, Some("VM-07"));
+}
+
+#[test]
+fn test_normal_checked_arithmetic_matches_vm_without_trap() {
+    let name = "themis.c9a.normal";
+    let symbol = format!("{}/fn#0", name);
+    let document = DocBuilder::new(name)
+        .export(export_fn("themis_main", &symbol, vec![], t_i64()))
+        .add_fn(
+            "f0",
+            &symbol,
+            "themis_main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![
+                    const_i64("v0", 7),
+                    const_i64("v1", 5),
+                    binop("v2", "add", t_i64(), "v0", "v1"),
+                    binop("v3", "sub", t_i64(), "v2", "v1"),
+                    binop("v4", "mul", t_i64(), "v3", "v0"),
+                ],
+                ret("v4"),
+            )],
+            vec![],
+        )
+        .build();
+    assert_three_path("c9a-normal", &document, None);
+}
+
+#[test]
+fn test_call_depth_boundary_three_paths() {
+    let ok = c9a_countdown_doc("themis.c9a.depth254", 254);
+    assert_three_path("c9a-depth-ok", &ok, None);
+    let act = c9a_countdown_doc("themis.c9a.depth255", 255);
+    assert_three_path("c9a-depth-255", &act, Some("VM-08"));
+    let deep = c9a_countdown_doc("themis.c9a.depth300", 300);
+    assert_three_path("c9a-depth-300", &deep, Some("VM-08"));
+}

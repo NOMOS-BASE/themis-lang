@@ -323,7 +323,7 @@
       "content_hash": {
         "canonicalization_version": "source-files-sorted",
         "hash_algorithm": "sha-256",
-        "digest": "10332c8bd5e4933a224689650f1c7a97c2fec2899499d425392d5471a291a601"
+        "digest": "a09ac314e27314e22b1fc09dde3980fa35517863d1fe7028c5d15f5c1961b840"
       },
       "role": "critical TIR-to-TIR pass: constant folding (add, sub, mul, eq, lt without overflow folding) and dead const/let instruction elimination on canonical TIR 0.0.7 in DB-0.1",
       "justification": "Validated, not a trusted TCB member for DB-0.1 inputs: preservation contract PRES-CONTRACT-TIR-OPT-01 (docs/design/preservation-report-tir-opt-contract.json) with differential-execution evidence PRES-RUN-TIR-OPT-FROZEN-001 (49 corpus documents, 5 executable, defect_count 0, run record digest 45bb337b92a13f6f29870753397a430738d55b777a480317efdc731da02ed0f2) and PRES-RUN-TIR-OPT-FUZZ-2000-S1 (2000 generated DB-0.1 programs, defect_count 0, run record digest 7af78f0f4182f4e87e8d1ba2135910badd7b68df2a997d2973cf40160a729241). Functions outside DB-0.1 are left untouched; the pass still appears here with coverage validated so the TCB manifest records its presence and evidence.",
@@ -511,6 +511,6 @@
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
     "hash_algorithm": "sha-256",
-    "digest": "dfcf26037a13114c387cd6418f36a8f81ef21e1a8aacd0ca7a78a62b6cf79bbb"
+    "digest": "983fbaa6f6447a6066175c3d770eb155a90b1313227f7b0f1f4adfd487b4a163"
   }
 }

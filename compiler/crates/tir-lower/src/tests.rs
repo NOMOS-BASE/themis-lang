@@ -4409,3 +4409,185 @@ fn sibling_inner_scope_ret_no_duplicate_scope_join_in_dead_block() {
         .count();
     assert_eq!(let_other_count, 1, "only the initial let other is lowered");
 }
+
+// ---------------------------------------------------------------------------
+// DB-0.1 5.2 checked i64 arithmetic (VM-07) and call depth (VM-08)
+// ---------------------------------------------------------------------------
+
+fn module_checks(document: &Value) -> Vec<Value> {
+    module_value(document)
+        .get("runtime_checks")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
+}
+
+#[test]
+fn db01_checked_binops_emit_overflow_runtime_checks() {
+    let outcome = assert_ok(
+        r#"  fn f (a: Int, b: Int) -> Int effects none do
+    let c: Int = a add b
+    let d: Int = c sub b
+    let e: Int = d mul b
+    ret e
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let checks = module_checks(document);
+    let overflow: Vec<&Value> = checks
+        .iter()
+        .filter(|c| c.get("check_kind").and_then(Value::as_str) == Some("overflow"))
+        .collect();
+    assert_eq!(overflow.len(), 3, "one overflow check per i64 add/sub/mul");
+    let f = &functions(document)[0];
+    let ids = f
+        .get("runtime_check_ids")
+        .and_then(Value::as_array)
+        .expect("runtime_check_ids");
+    let binops: Vec<&Value> = blocks(region(f, 0))
+        .iter()
+        .flat_map(instructions)
+        .filter(|i| i.get("kind").and_then(Value::as_str) == Some("binop"))
+        .collect();
+    assert_eq!(binops.len(), 3);
+    for (check, binop) in overflow.iter().zip(binops.iter()) {
+        let check_id = check.get("check_id").and_then(Value::as_str).unwrap();
+        assert!(check_id.starts_with("rc.f0.b0."), "check_id {}", check_id);
+        assert_eq!(
+            check.get("failure_behavior").and_then(Value::as_str),
+            Some("trap")
+        );
+        assert_eq!(check.get("mandatory").and_then(Value::as_bool), Some(true));
+        assert_eq!(
+            check.get("policy_selected").and_then(Value::as_bool),
+            Some(false)
+        );
+        assert_eq!(check.get("removable_under"), Some(&Value::Null));
+        let point = check.get("program_point").unwrap();
+        assert_eq!(point.get("function").and_then(Value::as_str), Some("f0"));
+        assert_eq!(point.get("block").and_then(Value::as_str), Some("b0"));
+        assert_eq!(
+            point.get("instruction").and_then(Value::as_str),
+            binop.get("id").and_then(Value::as_str)
+        );
+        let condition = check.get("condition").and_then(Value::as_str).unwrap();
+        assert!(!condition.is_empty());
+        let inputs = check.get("inputs").and_then(Value::as_array).unwrap();
+        assert_eq!(inputs.len(), 2);
+        let operands = binop.get("operands").and_then(Value::as_array).unwrap();
+        for (input, operand) in inputs.iter().zip(operands.iter()) {
+            assert_eq!(input.get("role").and_then(Value::as_str), Some("operand"));
+            assert_eq!(input.get("value"), Some(operand));
+        }
+        assert!(ids.iter().any(|id| id.as_str() == Some(check_id)));
+    }
+}
+
+#[test]
+fn db01_every_function_emits_entry_depth_check() {
+    let outcome = assert_ok(
+        r#"  fn helper (x: Int) -> Int effects none do
+    ret x
+  end
+  fn f (a: Int) -> Int effects none do
+    ret helper(a)
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let checks = module_checks(document);
+    let depth: Vec<&Value> = checks
+        .iter()
+        .filter(|c| c.get("check_kind").and_then(Value::as_str) == Some("resource_quota"))
+        .collect();
+    assert_eq!(depth.len(), 2, "one depth check per function");
+    for (index, check) in depth.iter().enumerate() {
+        let f = &functions(document)[index];
+        let fn_id = f.get("id").and_then(Value::as_str).unwrap();
+        let point = check.get("program_point").unwrap();
+        assert_eq!(point.get("function").and_then(Value::as_str), Some(fn_id));
+        assert_eq!(point.get("block").and_then(Value::as_str), Some("b0"));
+        assert!(point.get("instruction").is_none());
+        assert_eq!(
+            check.get("failure_behavior").and_then(Value::as_str),
+            Some("trap")
+        );
+        assert_eq!(check.get("mandatory").and_then(Value::as_bool), Some(true));
+        let check_id = check.get("check_id").and_then(Value::as_str).unwrap();
+        let ids = f
+            .get("runtime_check_ids")
+            .and_then(Value::as_array)
+            .expect("runtime_check_ids");
+        assert!(ids.iter().any(|id| id.as_str() == Some(check_id)));
+    }
+}
+
+#[test]
+fn db01_float_arithmetic_emits_no_overflow_check() {
+    let outcome = assert_ok(
+        r#"  fn f (a: Float, b: Float) -> Float effects none do
+    ret a add b
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let checks = module_checks(document);
+    assert!(checks
+        .iter()
+        .all(|c| c.get("check_kind").and_then(Value::as_str) != Some("overflow")));
+    assert_eq!(checks.len(), 1, "only the depth check");
+}
+
+#[test]
+fn db01_comparison_binops_emit_no_overflow_check() {
+    let outcome = assert_ok(
+        r#"  fn f (a: Int, b: Int) -> Bool effects none do
+    let c: Bool = a lt b
+    ret c
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let checks = module_checks(document);
+    assert!(checks
+        .iter()
+        .all(|c| c.get("check_kind").and_then(Value::as_str) != Some("overflow")));
+    assert_eq!(checks.len(), 1, "only the depth check");
+}
+
+#[test]
+fn db01_checked_binops_runtime_checks_round_trip_identically() {
+    let items = r#"  fn f (a: Int, b: Int) -> Int effects none do
+    let c: Int = a add b
+    let d: Int = c mul b
+    ret d
+  end"#;
+    assert_round_trip(items);
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    assert_eq!(module_checks(document).len(), 3, "depth + add + mul");
+}
+
+#[test]
+fn db01_depth_check_id_is_deterministic_and_unique() {
+    let items = r#"  fn f (a: Int) -> Int effects none do
+    let b: Int = a add 1
+    ret b
+  end"#;
+    let first = assert_ok(items);
+    let second = assert_ok(items);
+    assert_eq!(first.tir_json, second.tir_json);
+    let document = first.tir.as_ref().expect("tir");
+    let ids: Vec<String> = module_checks(document)
+        .iter()
+        .map(|c| {
+            c.get("check_id")
+                .and_then(Value::as_str)
+                .unwrap()
+                .to_string()
+        })
+        .collect();
+    let unique: HashSet<&String> = ids.iter().collect();
+    assert_eq!(unique.len(), ids.len());
+    assert_eq!(
+        ids,
+        vec!["rc.f0.b0.0".to_string(), "rc.f0.b0.1".to_string()]
+    );
+}

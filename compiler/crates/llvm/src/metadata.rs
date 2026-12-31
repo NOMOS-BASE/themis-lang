@@ -10,6 +10,10 @@ use crate::{
 #[derive(Debug, Clone)]
 pub(crate) struct RuntimeCheckInfo {
     pub check_id: String,
+    pub check_kind: String,
+    pub function: String,
+    pub block: String,
+    pub instruction: Option<String>,
     pub record: String,
     pub record_symbol: String,
     pub record_len: i64,
@@ -249,7 +253,8 @@ pub(crate) fn build_runtime_check_plan(
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    let mut pending: Vec<(String, String)> = Vec::new();
+    let mut pending: Vec<(String, RuntimeCheckInfoSeed)> = Vec::new();
+    let mut used_ids: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for entry in &entries {
         let behavior = req_str(entry, "failure_behavior")?;
         if behavior == "return_error" {
@@ -262,27 +267,69 @@ pub(crate) fn build_runtime_check_plan(
             ));
         }
         let check_id = req_str(entry, "check_id")?.to_string();
-        let check_kind = req_str(entry, "check_kind")?;
+        let check_kind = req_str(entry, "check_kind")?.to_string();
         let point = req(entry, "program_point")?;
-        let function = req_str(point, "function")?;
-        let block = req_str(point, "block")?;
-        let instruction = point.get("instruction").and_then(Value::as_str);
-        let names_panic = match instruction {
+        let function = req_str(point, "function")?.to_string();
+        let block = req_str(point, "block")?.to_string();
+        let instruction = point
+            .get("instruction")
+            .and_then(Value::as_str)
+            .map(|text| text.to_string());
+        let names_panic = match instruction.as_deref() {
             Some(instruction_id) => {
-                program_point_is_panic(module, function, block, instruction_id)?
+                program_point_is_panic(module, &function, &block, instruction_id)?
             }
             None => false,
         };
         if !names_panic {
-            return Err(fail(
-                "LLVM-E-UNSUPPORTED",
-                format!(
-                    "runtime check {}: TIR 0.0.7 carries no boolean condition operand to test",
-                    check_id
-                ),
-            ));
+            let lowered_kind = if check_kind == "overflow" {
+                let Some(instruction_id) = instruction.as_deref() else {
+                    return Err(fail(
+                        "LLVM-E-UNSUPPORTED",
+                        format!(
+                            "runtime check {}: overflow check requires program_point.instruction on an i64 add/sub/mul binop",
+                            check_id
+                        ),
+                    ));
+                };
+                let instr = find_instruction(module, &function, &block, instruction_id)
+                    .ok_or_else(|| {
+                        fail(
+                            "LLVM-E-VALIDATION",
+                            format!(
+                                "runtime check {} names unresolved instruction {}",
+                                check_id, instruction_id
+                            ),
+                        )
+                    })?;
+                if !is_i64_arith_binop(instr) {
+                    return Err(fail(
+                        "LLVM-E-UNSUPPORTED",
+                        format!(
+                            "runtime check {}: overflow check is not attached to an i64 add/sub/mul binop",
+                            check_id
+                        ),
+                    ));
+                }
+                true
+            } else if check_kind == "resource_quota" && instruction.is_none() {
+                // DB-0.1 5.2 call-depth bound (256 nested frames). Guarded at
+                // each call site entering the function.
+                true
+            } else {
+                false
+            };
+            if !lowered_kind {
+                return Err(fail(
+                    "LLVM-E-UNSUPPORTED",
+                    format!(
+                        "runtime check {}: TIR 0.0.7 carries no boolean condition operand to test",
+                        check_id
+                    ),
+                ));
+            }
         }
-        let program_point = match instruction {
+        let program_point = match &instruction {
             Some(instruction_id) => format!("{}.{}.{}", function, block, instruction_id),
             None => format!("{}.{}", function, block),
         };
@@ -298,22 +345,188 @@ pub(crate) fn build_runtime_check_plan(
             program_point,
             if mandatory { 1 } else { 0 }
         );
-        pending.push((check_id, record));
+        used_ids.insert(check_id.clone());
+        pending.push((
+            check_id.clone(),
+            RuntimeCheckInfoSeed {
+                check_id,
+                check_kind,
+                function,
+                block,
+                instruction,
+                record,
+            },
+        ));
     }
+
+    // DB-0.1 5.2 also requires checked i64 add/sub/mul (VM-07) and the
+    // 256-frame call bound (VM-08). A hand-written TIR input may omit the
+    // runtime_checks records for those rules; synthesize deterministic
+    // mandatory trap records so native lowering still traps with a traceable
+    // themis.runtime_check.v1 record.
+    let functions = req_array(module, "functions")?;
+    for function in functions {
+        let function_id = req_str(function, "id")?.to_string();
+        let entry_block = req_str(function, "entry_block")?.to_string();
+        let mut has_call = false;
+        let mut has_depth_check = false;
+        let mut overflow_zero: std::collections::BTreeMap<(String, String, String), bool> =
+            std::collections::BTreeMap::new();
+        for region in req_array(function, "regions")? {
+            for block in req_array(region, "blocks")? {
+                let block_id = req_str(block, "id")?.to_string();
+                for instruction in req_array(block, "instructions")? {
+                    let kind = instruction.get("kind").and_then(Value::as_str);
+                    let instruction_id = req_str(instruction, "id")?.to_string();
+                    if kind == Some("call") {
+                        has_call = true;
+                    }
+                    if is_i64_arith_binop(instruction) {
+                        overflow_zero.insert(
+                            (function_id.clone(), block_id.clone(), instruction_id),
+                            true,
+                        );
+                    }
+                }
+            }
+        }
+        for (key, _) in &overflow_zero {
+            let covered = pending.iter().any(|(_, seed)| {
+                seed.check_kind == "overflow"
+                    && seed.function == key.0
+                    && seed.block == key.1
+                    && seed.instruction.as_deref() == Some(key.2.as_str())
+            });
+            if !covered {
+                let check_id = next_check_id(&used_ids, &key.0, &key.1);
+                used_ids.insert(check_id.clone());
+                let program_point = format!("{}.{}.{}", key.0, key.1, key.2);
+                let record = format!(
+                    "themis.runtime_check.v1;check_id={};check_kind=overflow;failure_behavior=trap;program_point={};mandatory=1",
+                    check_id, program_point
+                );
+                pending.push((
+                    check_id.clone(),
+                    RuntimeCheckInfoSeed {
+                        check_id,
+                        check_kind: "overflow".to_string(),
+                        function: key.0.clone(),
+                        block: key.1.clone(),
+                        instruction: Some(key.2.clone()),
+                        record,
+                    },
+                ));
+            }
+        }
+        for (check_id, seed) in &pending {
+            if seed.check_kind == "resource_quota"
+                && seed.function == function_id
+                && seed.instruction.is_none()
+            {
+                let _ = check_id;
+                has_depth_check = true;
+            }
+        }
+        if has_call && !has_depth_check {
+            let check_id = next_check_id(&used_ids, &function_id, &entry_block);
+            used_ids.insert(check_id.clone());
+            let program_point = format!("{}.{}", function_id, entry_block);
+            let record = format!(
+                "themis.runtime_check.v1;check_id={};check_kind=resource_quota;failure_behavior=trap;program_point={};mandatory=1",
+                check_id, program_point
+            );
+            pending.push((
+                check_id.clone(),
+                RuntimeCheckInfoSeed {
+                    check_id,
+                    check_kind: "resource_quota".to_string(),
+                    function: function_id.clone(),
+                    block: entry_block,
+                    instruction: None,
+                    record,
+                },
+            ));
+        }
+    }
+
     pending.sort_by(|a, b| a.0.cmp(&b.0));
     let mut out = Vec::with_capacity(pending.len());
-    for (ordinal, (check_id, record)) in pending.into_iter().enumerate() {
+    for (ordinal, (_check_id, seed)) in pending.into_iter().enumerate() {
         let record_symbol = format!("themis_rc_{}_{}", module_id, ordinal);
-        let bytes = record.as_bytes();
+        let bytes = seed.record.as_bytes();
         out.push(RuntimeCheckInfo {
-            check_id,
+            check_id: seed.check_id,
+            check_kind: seed.check_kind,
+            function: seed.function,
+            block: seed.block,
+            instruction: seed.instruction,
             record_len: bytes.len() as i64,
             record_sha256: themis_tir::sha256_hex(bytes),
             record_symbol,
-            record,
+            record: seed.record,
         });
     }
     Ok(out)
+}
+
+struct RuntimeCheckInfoSeed {
+    check_id: String,
+    check_kind: String,
+    function: String,
+    block: String,
+    instruction: Option<String>,
+    record: String,
+}
+
+fn next_check_id(used: &std::collections::BTreeSet<String>, function: &str, block: &str) -> String {
+    let mut ordinal = 0u64;
+    loop {
+        let candidate = format!("rc.{}.{}.{}", function, block, ordinal);
+        if !used.contains(&candidate) {
+            return candidate;
+        }
+        ordinal += 1;
+    }
+}
+
+fn find_instruction<'a>(
+    module: &'a Value,
+    function_id: &str,
+    block_id: &str,
+    instruction_id: &str,
+) -> Option<&'a Value> {
+    let functions = module.get("functions").and_then(Value::as_array)?;
+    for function in functions {
+        if function.get("id").and_then(Value::as_str) != Some(function_id) {
+            continue;
+        }
+        let regions = function.get("regions").and_then(Value::as_array)?;
+        for region in regions {
+            let blocks = region.get("blocks").and_then(Value::as_array)?;
+            for block in blocks {
+                if block.get("id").and_then(Value::as_str) != Some(block_id) {
+                    continue;
+                }
+                let instructions = block.get("instructions").and_then(Value::as_array)?;
+                for instruction in instructions {
+                    if instruction.get("id").and_then(Value::as_str) == Some(instruction_id) {
+                        return Some(instruction);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+fn is_i64_arith_binop(instruction: &Value) -> bool {
+    let kind = instruction.get("kind").and_then(Value::as_str);
+    let op = instruction.get("op").and_then(Value::as_str);
+    let ty = instruction
+        .get("type")
+        .and_then(|ty| ty.get("kind"))
+        .and_then(Value::as_str);
+    kind == Some("binop") && matches!(op, Some("add" | "sub" | "mul")) && ty == Some("i64")
 }
 
 pub(crate) fn build_module_meta(

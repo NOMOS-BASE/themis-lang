@@ -263,6 +263,8 @@ struct Emitter<'a> {
     module_id: String,
     fn_symbols: BTreeMap<String, String>,
     runtime_by_check: BTreeMap<String, RuntimeCheckInfo>,
+    overflow_checks: BTreeMap<(String, String, String), RuntimeCheckInfo>,
+    depth_checks: BTreeMap<String, RuntimeCheckInfo>,
     string_globals: Vec<String>,
     string_counter: usize,
     const_global_lines: Vec<String>,
@@ -273,6 +275,11 @@ struct Emitter<'a> {
     functions_lines: Vec<String>,
     text_eq_used: bool,
     panic_used: bool,
+    sadd_used: bool,
+    ssub_used: bool,
+    smul_used: bool,
+    depth_used: bool,
+    trap_counter: usize,
     debug: Option<crate::debug::DebugInfo>,
     // Current function lowering state.
     current_fn_id: String,
@@ -1243,18 +1250,72 @@ impl<'a> Emitter<'a> {
             let left = self.scalar_operand(left_id)?;
             let right = self.scalar_operand(right_id)?;
             match (left_kind.as_str(), op) {
-                ("i64", "add")
-                | ("i64", "sub")
-                | ("i64", "mul")
-                | ("i64", "div")
-                | ("i64", "rem") => {
-                    let ins = match op {
-                        "add" => "add",
-                        "sub" => "sub",
-                        "mul" => "mul",
-                        "div" => "sdiv",
-                        _ => "srem",
+                ("i64", "add") | ("i64", "sub") | ("i64", "mul") => {
+                    // DB-0.1 5.2: i64 add/sub/mul is checked; an out-of-range
+                    // result traps VM-07 instead of wrapping.
+                    let info = self
+                        .overflow_checks
+                        .get(&(
+                            self.current_fn_id.clone(),
+                            block_id.to_string(),
+                            id.to_string(),
+                        ))
+                        .cloned()
+                        .ok_or_else(|| {
+                            fail(
+                                "LLVM-E-VALIDATION",
+                                format!(
+                                    "no overflow runtime check for {}.{}.{}",
+                                    self.current_fn_id, block_id, id
+                                ),
+                            )
+                        })?;
+                    let intrinsic = match op {
+                        "add" => {
+                            self.sadd_used = true;
+                            "llvm.sadd.with.overflow.i64"
+                        }
+                        "sub" => {
+                            self.ssub_used = true;
+                            "llvm.ssub.with.overflow.i64"
+                        }
+                        _ => {
+                            self.smul_used = true;
+                            "llvm.smul.with.overflow.i64"
+                        }
                     };
+                    let pair = self.fresh_temp();
+                    let flag = self.fresh_temp();
+                    let k = self.trap_counter;
+                    self.trap_counter += 1;
+                    buf.push_str(&format!(
+                        "  {} = call {{ i64, i1 }} @{}(i64 {}, i64 {})\n",
+                        pair, intrinsic, left, right
+                    ));
+                    buf.push_str(&format!(
+                        "  %{} = extractvalue {{ i64, i1 }} {}, 0\n",
+                        id, pair
+                    ));
+                    buf.push_str(&format!(
+                        "  {} = extractvalue {{ i64, i1 }} {}, 1\n",
+                        flag, pair
+                    ));
+                    buf.push_str(&format!(
+                        "  br i1 {}, label %ovf.trap.{}, label %ovf.ok.{}\n",
+                        flag, k, k
+                    ));
+                    buf.push_str(&format!("ovf.trap.{}:\n", k));
+                    buf.push_str(&format!(
+                        "  call void @themis_rt_panic(i64 ptrtoint (ptr {} to i64), i64 {})\n",
+                        llvm_symbol_ref(&info.record_symbol),
+                        info.record_len
+                    ));
+                    buf.push_str("  unreachable\n");
+                    buf.push_str(&format!("ovf.ok.{}:\n", k));
+                    self.panic_used = true;
+                }
+                ("i64", "div") | ("i64", "rem") => {
+                    let ins = if op == "div" { "sdiv" } else { "srem" };
                     buf.push_str(&format!("  %{} = {} i64 {}, {}\n", id, ins, left, right));
                 }
                 ("f64", "add") | ("f64", "sub") | ("f64", "mul") | ("f64", "div") => {
@@ -1834,6 +1895,69 @@ impl<'a> Emitter<'a> {
         ))
     }
 
+    /// DB-0.1 5.2: entering a call beyond 256 nested frames traps VM-08. The
+    /// depth counter is one module global; the guard runs before the call and
+    /// the matching decrement runs after the call returns.
+    fn emit_depth_enter(&mut self, id: &str, buf: &mut String) -> Result<(), LowerError> {
+        let info = self
+            .depth_checks
+            .get(&self.current_fn_id)
+            .cloned()
+            .ok_or_else(|| {
+                fail(
+                    "LLVM-E-VALIDATION",
+                    format!(
+                        "no call-depth runtime check for function {} at call {}",
+                        self.current_fn_id, id
+                    ),
+                )
+            })?;
+        let loaded = self.fresh_temp();
+        let next = self.fresh_temp();
+        let over = self.fresh_temp();
+        let k = self.trap_counter;
+        self.trap_counter += 1;
+        buf.push_str(&format!(
+            "  {} = load i64, ptr @themis_rt_call_depth, align 8\n",
+            loaded
+        ));
+        buf.push_str(&format!("  {} = add i64 {}, 1\n", next, loaded));
+        buf.push_str(&format!(
+            "  store i64 {}, ptr @themis_rt_call_depth, align 8\n",
+            next
+        ));
+        buf.push_str(&format!("  {} = icmp sge i64 {}, 256\n", over, next));
+        buf.push_str(&format!(
+            "  br i1 {}, label %depth.trap.{}, label %depth.ok.{}\n",
+            over, k, k
+        ));
+        buf.push_str(&format!("depth.trap.{}:\n", k));
+        buf.push_str(&format!(
+            "  call void @themis_rt_panic(i64 ptrtoint (ptr {} to i64), i64 {})\n",
+            llvm_symbol_ref(&info.record_symbol),
+            info.record_len
+        ));
+        buf.push_str("  unreachable\n");
+        buf.push_str(&format!("depth.ok.{}:\n", k));
+        self.depth_used = true;
+        self.panic_used = true;
+        Ok(())
+    }
+
+    fn emit_depth_exit(&mut self, buf: &mut String) {
+        let loaded = self.fresh_temp();
+        let prev = self.fresh_temp();
+        buf.push_str(&format!(
+            "  {} = load i64, ptr @themis_rt_call_depth, align 8\n",
+            loaded
+        ));
+        buf.push_str(&format!("  {} = sub i64 {}, 1\n", prev, loaded));
+        buf.push_str(&format!(
+            "  store i64 {}, ptr @themis_rt_call_depth, align 8\n",
+            prev
+        ));
+    }
+
     fn lower_call(
         &mut self,
         id: &str,
@@ -1875,23 +1999,65 @@ impl<'a> Emitter<'a> {
         let result_ty = req(instr, "type")?.clone();
         let ret_layout = self.layout(&result_ty)?;
         let sym_ref = llvm_symbol_ref(&symbol);
-        if ret_layout.size == 0 {
-            buf.push_str(&format!("  call void {}({})\n", sym_ref, args_text));
-            self.insert_repr(id, Repr::Unit);
-            return Ok(());
-        }
-        match self.ret_abi(&result_ty)? {
-            RetAbi::Sret(ret_llty) => {
+        let ret_abi = if ret_layout.size == 0 {
+            None
+        } else {
+            Some(self.ret_abi(&result_ty)?)
+        };
+        // Allocate the sret/aggregate result slot before the depth guard so the
+        // alloca stays in the entry block (fixed frame offset) and only the
+        // call itself follows the guard.
+        let mut sret_llty = None;
+        let mut sret_slot = None;
+        let mut agg_ret_llty = None;
+        let mut agg_slot = None;
+        match &ret_abi {
+            Some(RetAbi::Sret(llty)) => {
                 let slot = format!("%{}.slot", id);
                 buf.push_str(&format!(
                     "  {} = alloca {}, align {}\n",
-                    slot, ret_llty, ret_layout.align
+                    slot, llty, ret_layout.align
                 ));
+                sret_llty = Some(llty.clone());
+                sret_slot = Some(slot);
+            }
+            Some(RetAbi::Native(llty)) => {
+                if self.regex_kind(&result_ty)? == ReprKind::Aggregate {
+                    let slot = format!("%{}.slot", id);
+                    buf.push_str(&format!(
+                        "  {} = alloca {}, align {}\n",
+                        slot, llty, ret_layout.align
+                    ));
+                    agg_ret_llty = Some(llty.clone());
+                    agg_slot = Some(slot);
+                }
+            }
+            None => {}
+        }
+        // The depth guard runs after argument/sret setup and immediately
+        // before the actual call.
+        self.emit_depth_enter(id, buf)?;
+        if ret_layout.size == 0 {
+            buf.push_str(&format!("  call void {}({})\n", sym_ref, args_text));
+            self.emit_depth_exit(buf);
+            self.insert_repr(id, Repr::Unit);
+            return Ok(());
+        }
+        match ret_abi.unwrap() {
+            RetAbi::Sret(ret_llty) => {
+                let slot = sret_slot.unwrap();
                 let sep = if args_text.is_empty() { "" } else { ", " };
                 buf.push_str(&format!(
                     "  call void {}(ptr sret({}) align {} {}{}{})\n",
-                    sym_ref, ret_llty, ret_layout.align, slot, sep, args_text
+                    sym_ref,
+                    sret_llty.unwrap(),
+                    ret_layout.align,
+                    slot,
+                    sep,
+                    args_text
                 ));
+                let _ = ret_llty;
+                self.emit_depth_exit(buf);
                 self.insert_repr(id, Repr::Slot(slot));
             }
             RetAbi::Native(ret_llty) => match self.regex_kind(&result_ty)? {
@@ -1900,6 +2066,7 @@ impl<'a> Emitter<'a> {
                         "  %{} = call {} {}({})\n",
                         id, ret_llty, sym_ref, args_text
                     ));
+                    self.emit_depth_exit(buf);
                     self.insert_repr(id, Repr::Val(format!("%{}", id)));
                 }
                 ReprKind::Aggregate => {
@@ -1908,19 +2075,18 @@ impl<'a> Emitter<'a> {
                         "  {} = call {} {}({})\n",
                         tmp, ret_llty, sym_ref, args_text
                     ));
-                    let slot = format!("%{}.slot", id);
-                    buf.push_str(&format!(
-                        "  {} = alloca {}, align {}\n",
-                        slot, ret_llty, ret_layout.align
-                    ));
+                    let slot = agg_slot.unwrap();
+                    let _ = agg_ret_llty;
                     buf.push_str(&format!(
                         "  store {} {}, ptr {}, align {}\n",
                         ret_llty, tmp, slot, ret_layout.align
                     ));
+                    self.emit_depth_exit(buf);
                     self.insert_repr(id, Repr::Slot(slot));
                 }
                 ReprKind::None => {
                     buf.push_str(&format!("  call void {}({})\n", sym_ref, args_text));
+                    self.emit_depth_exit(buf);
                     self.insert_repr(id, Repr::Unit);
                 }
             },
@@ -2734,6 +2900,26 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         .iter()
         .map(|info| (info.check_id.clone(), info.clone()))
         .collect();
+    let mut overflow_checks = BTreeMap::new();
+    let mut depth_checks = BTreeMap::new();
+    for info in &runtime_infos {
+        if info.check_kind == "overflow" {
+            if let Some(instruction) = &info.instruction {
+                overflow_checks.insert(
+                    (
+                        info.function.clone(),
+                        info.block.clone(),
+                        instruction.clone(),
+                    ),
+                    info.clone(),
+                );
+            }
+        } else if info.check_kind == "resource_quota" && info.instruction.is_none() {
+            depth_checks
+                .entry(info.function.clone())
+                .or_insert_with(|| info.clone());
+        }
+    }
 
     let meta_bytes = module_meta.as_bytes();
     let meta_global_line = format!(
@@ -2782,6 +2968,8 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         module_id: module_id.clone(),
         fn_symbols,
         runtime_by_check,
+        overflow_checks,
+        depth_checks,
         string_globals: Vec::new(),
         string_counter: 0,
         const_global_lines: Vec::new(),
@@ -2792,6 +2980,11 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         functions_lines: Vec::new(),
         text_eq_used: false,
         panic_used: false,
+        sadd_used: false,
+        ssub_used: false,
+        smul_used: false,
+        depth_used: false,
+        trap_counter: 0,
         debug: debug_info,
         current_fn_id: String::new(),
         current_result_ty: Value::Null,
@@ -2835,6 +3028,18 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
     lines.push_str(&format!("target triple = \"{}\"\n", TARGET_TRIPLE));
     if emitter.panic_used {
         lines.push_str("declare void @themis_rt_panic(i64, i64)\n");
+    }
+    if emitter.sadd_used {
+        lines.push_str("declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64)\n");
+    }
+    if emitter.ssub_used {
+        lines.push_str("declare { i64, i1 } @llvm.ssub.with.overflow.i64(i64, i64)\n");
+    }
+    if emitter.smul_used {
+        lines.push_str("declare { i64, i1 } @llvm.smul.with.overflow.i64(i64, i64)\n");
+    }
+    if emitter.depth_used {
+        lines.push_str("@themis_rt_call_depth = internal global i64 0, align 8\n");
     }
     for line in &emitter.string_globals {
         lines.push_str(line);

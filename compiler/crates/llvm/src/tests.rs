@@ -664,14 +664,31 @@ fn test_arith_golden() {
         )
         .build();
     let lowered = lower_document(&doc).unwrap();
+    // DB-0.1 5.2: i64 add/sub/mul lower to checked overflow intrinsics with a
+    // trap branch to the runtime-check record; div/rem stay plain.
     for line in [
-        "  %v2 = add i64 %v0, %v1\n",
-        "  %v3 = sub i64 %v2, %v0\n",
-        "  %v4 = mul i64 %v3, %v1\n",
+        "@llvm.sadd.with.overflow.i64(i64 %v0, i64 %v1)",
+        "@llvm.ssub.with.overflow.i64(",
+        "@llvm.smul.with.overflow.i64(",
+        "  %v2 = extractvalue { i64, i1 }",
+        "  %v3 = extractvalue { i64, i1 }",
+        "  %v4 = extractvalue { i64, i1 }",
+        "  br i1 ",
+        "ovf.trap.",
+        "  call void @themis_rt_panic(",
         "  %v5 = sdiv i64 %v4, %v0\n",
         "  %v6 = srem i64 %v5, %v1\n",
     ] {
-        assert!(lowered.ir.contains(line), "missing {}", line);
+        assert!(
+            lowered.ir.contains(line),
+            "missing {} in:\n{}",
+            line,
+            lowered.ir
+        );
+    }
+    assert_eq!(lowered.runtime_check_records.len(), 3);
+    for record in &lowered.runtime_check_records {
+        assert!(record.contains("check_kind=overflow;failure_behavior=trap;"));
     }
 }
 
@@ -3070,4 +3087,406 @@ fn golden_ir_clang_compiles() {
             String::from_utf8_lossy(&stderr)
         );
     }
+}
+
+// ---------------------------------------------------------------------------
+// DB-0.1 5.2 checked i64 arithmetic (VM-07) and call depth (VM-08)
+// ---------------------------------------------------------------------------
+
+fn overflow_check(check_id: &str, instruction: &str, left: &str, right: &str) -> Value {
+    obj(vec![
+        ("check_id", s(check_id)),
+        ("check_kind", s("overflow")),
+        ("condition", s("exact i64 result in range")),
+        (
+            "program_point",
+            obj(vec![
+                ("function", s("f0")),
+                ("block", s("b0")),
+                ("instruction", s(instruction)),
+            ]),
+        ),
+        (
+            "inputs",
+            arr(vec![
+                obj(vec![("value", s(left)), ("role", s("operand"))]),
+                obj(vec![("value", s(right)), ("role", s("operand"))]),
+            ]),
+        ),
+        ("failure_behavior", s("trap")),
+        ("mandatory", b(true)),
+        ("policy_selected", b(false)),
+        ("removable_under", Value::Null),
+        (
+            "evidence_ref",
+            obj(vec![("artifact", s("test")), ("section", s("s"))]),
+        ),
+    ])
+}
+
+fn depth_check(check_id: &str, function: &str, block: &str) -> Value {
+    obj(vec![
+        ("check_id", s(check_id)),
+        ("check_kind", s("resource_quota")),
+        (
+            "condition",
+            s("call depth stays at or below 256 nested frames"),
+        ),
+        (
+            "program_point",
+            obj(vec![("function", s(function)), ("block", s(block))]),
+        ),
+        ("inputs", arr(vec![])),
+        ("failure_behavior", s("trap")),
+        ("mandatory", b(true)),
+        ("policy_selected", b(false)),
+        ("removable_under", Value::Null),
+        (
+            "evidence_ref",
+            obj(vec![("artifact", s("test")), ("section", s("s"))]),
+        ),
+    ])
+}
+
+#[test]
+fn test_overflow_check_lowers_to_sadd_with_overflow_and_trap_record() {
+    let doc = DocBuilder::new("m")
+        .check(overflow_check("rc.f0.b0.0", "v3", "v0", "v1"))
+        .add_fn(
+            "f0",
+            "mod/f0",
+            "f",
+            "public",
+            vec![t_i64(), t_i64()],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![inst(
+                    "binop",
+                    "v3",
+                    t_i64(),
+                    vec![("op", s("add")), ("operands", arr(vec![s("v0"), s("v1")]))],
+                )],
+                ret("v3"),
+            )],
+            vec![("runtime_check_ids", arr(vec![s("rc.f0.b0.0")]))],
+        )
+        .build();
+    let lowered = lower_document(&doc).unwrap();
+    assert!(lowered
+        .ir
+        .contains("declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64)"));
+    assert!(lowered
+        .ir
+        .contains("call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %v0, i64 %v1)"));
+    assert!(lowered.ir.contains("extractvalue { i64, i1 }"));
+    assert!(lowered.ir.contains("br i1 "));
+    assert!(lowered.ir.contains("ovf.trap."));
+    assert!(lowered.ir.contains("call void @themis_rt_panic("));
+    let record = "themis.runtime_check.v1;check_id=rc.f0.b0.0;check_kind=overflow;failure_behavior=trap;program_point=f0.b0.v3;mandatory=1";
+    assert_eq!(lowered.runtime_check_records, vec![record.to_string()]);
+    let meta = parse_json(&lowered.module_meta);
+    let checks = meta
+        .get("runtime_checks")
+        .and_then(Value::as_array)
+        .unwrap();
+    assert_eq!(checks.len(), 1);
+    assert_eq!(
+        checks[0].get("check_id").and_then(Value::as_str),
+        Some("rc.f0.b0.0")
+    );
+    assert_eq!(
+        checks[0].get("record_sha256").and_then(Value::as_str),
+        Some(themis_tir::sha256_hex(record.as_bytes()).as_str())
+    );
+}
+
+#[test]
+fn test_overflow_ssub_smul_intrinsics_synthesize_records() {
+    let doc = DocBuilder::new("m")
+        .add_fn(
+            "f0",
+            "mod/f0",
+            "f",
+            "public",
+            vec![t_i64(), t_i64()],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![
+                    inst(
+                        "binop",
+                        "v2",
+                        t_i64(),
+                        vec![("op", s("sub")), ("operands", arr(vec![s("v0"), s("v1")]))],
+                    ),
+                    inst(
+                        "binop",
+                        "v3",
+                        t_i64(),
+                        vec![("op", s("mul")), ("operands", arr(vec![s("v2"), s("v1")]))],
+                    ),
+                ],
+                ret("v3"),
+            )],
+            vec![],
+        )
+        .build();
+    let lowered = lower_document(&doc).unwrap();
+    assert!(lowered.ir.contains("@llvm.ssub.with.overflow.i64"));
+    assert!(lowered.ir.contains("@llvm.smul.with.overflow.i64"));
+    assert!(!lowered.ir.contains("@llvm.sadd.with.overflow.i64"));
+    assert_eq!(lowered.runtime_check_records.len(), 2);
+    for record in &lowered.runtime_check_records {
+        assert!(record.contains("check_kind=overflow;failure_behavior=trap;"));
+    }
+    let meta = parse_json(&lowered.module_meta);
+    assert_eq!(
+        meta.get("runtime_checks")
+            .and_then(Value::as_array)
+            .map(|a| a.len()),
+        Some(2)
+    );
+}
+
+#[test]
+fn test_depth_guard_emitted_at_call_site() {
+    let doc = DocBuilder::new("m")
+        .add_fn(
+            "f0",
+            "mod/f0",
+            "main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![
+                    const_i64("v0", 1),
+                    inst(
+                        "call",
+                        "v1",
+                        t_i64(),
+                        vec![("callee", s("f1")), ("arguments", arr(vec![s("v0")]))],
+                    ),
+                ],
+                ret("v1"),
+            )],
+            vec![],
+        )
+        .add_fn(
+            "f1",
+            "mod/f1",
+            "helper",
+            "private",
+            vec![t_i64()],
+            t_i64(),
+            vec![block("b0", vec![], vec![], ret("v0"))],
+            vec![],
+        )
+        .build();
+    let lowered = lower_document(&doc).unwrap();
+    assert!(lowered
+        .ir
+        .contains("@themis_rt_call_depth = internal global i64 0, align 8"));
+    assert!(lowered
+        .ir
+        .contains("load i64, ptr @themis_rt_call_depth, align 8"));
+    assert!(lowered.ir.contains("icmp sge i64 "));
+    assert!(lowered.ir.contains(", 256\n"));
+    assert!(lowered.ir.contains("depth.trap."));
+    assert!(lowered.ir.contains("depth.ok."));
+    assert!(lowered.ir.contains("sub i64 "));
+    let meta = parse_json(&lowered.module_meta);
+    let checks = meta
+        .get("runtime_checks")
+        .and_then(Value::as_array)
+        .unwrap();
+    assert_eq!(checks.len(), 1);
+    assert_eq!(
+        checks[0].get("check_id").and_then(Value::as_str),
+        Some("rc.f0.b0.0")
+    );
+    assert!(lowered.runtime_check_records[0].contains(
+        "check_kind=resource_quota;failure_behavior=trap;program_point=f0.b0;mandatory=1"
+    ));
+    assert!(lowered.ir.contains("call void @themis_rt_panic("));
+}
+
+#[test]
+fn test_explicit_depth_check_record_used_verbatim() {
+    let doc = DocBuilder::new("m")
+        .check(depth_check("rc.f0.b0.7", "f0", "b0"))
+        .add_fn(
+            "f0",
+            "mod/f0",
+            "main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![
+                    const_i64("v0", 1),
+                    inst(
+                        "call",
+                        "v1",
+                        t_i64(),
+                        vec![("callee", s("f1")), ("arguments", arr(vec![s("v0")]))],
+                    ),
+                ],
+                ret("v1"),
+            )],
+            vec![("runtime_check_ids", arr(vec![s("rc.f0.b0.7")]))],
+        )
+        .add_fn(
+            "f1",
+            "mod/f1",
+            "helper",
+            "private",
+            vec![t_i64()],
+            t_i64(),
+            vec![block("b0", vec![], vec![], ret("v0"))],
+            vec![],
+        )
+        .build();
+    let lowered = lower_document(&doc).unwrap();
+    assert_eq!(
+        lowered.runtime_check_records,
+        vec!["themis.runtime_check.v1;check_id=rc.f0.b0.7;check_kind=resource_quota;failure_behavior=trap;program_point=f0.b0;mandatory=1".to_string()]
+    );
+    let meta = parse_json(&lowered.module_meta);
+    let checks = meta
+        .get("runtime_checks")
+        .and_then(Value::as_array)
+        .unwrap();
+    assert_eq!(checks.len(), 1);
+    assert_eq!(
+        checks[0].get("check_id").and_then(Value::as_str),
+        Some("rc.f0.b0.7")
+    );
+}
+
+#[test]
+fn test_i64_div_and_rem_stay_plain_without_overflow_records() {
+    let doc = DocBuilder::new("m")
+        .add_fn(
+            "f0",
+            "mod/f0",
+            "f",
+            "public",
+            vec![t_i64(), t_i64()],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![
+                    inst(
+                        "binop",
+                        "v2",
+                        t_i64(),
+                        vec![("op", s("div")), ("operands", arr(vec![s("v0"), s("v1")]))],
+                    ),
+                    inst(
+                        "binop",
+                        "v3",
+                        t_i64(),
+                        vec![("op", s("rem")), ("operands", arr(vec![s("v2"), s("v1")]))],
+                    ),
+                ],
+                ret("v3"),
+            )],
+            vec![],
+        )
+        .build();
+    let lowered = lower_document(&doc).unwrap();
+    assert!(lowered.ir.contains("sdiv i64 %v0, %v1"));
+    assert!(lowered.ir.contains("srem i64 %v2, %v1"));
+    assert!(!lowered.ir.contains("with.overflow"));
+    assert!(!lowered.ir.contains("themis_rt_panic"));
+    assert!(lowered.runtime_check_records.is_empty());
+}
+
+#[test]
+fn test_overflow_check_attached_to_non_binop_is_unsupported() {
+    let check = overflow_check("rc.f0.b0.0", "v1", "v0", "v0");
+    let doc = DocBuilder::new("m")
+        .check(check)
+        .add_fn(
+            "f0",
+            "mod/f0",
+            "f",
+            "public",
+            vec![t_i64()],
+            t_i64(),
+            vec![block("b0", vec![], vec![const_i64("v1", 1)], ret("v1"))],
+            vec![("runtime_check_ids", arr(vec![s("rc.f0.b0.0")]))],
+        )
+        .build();
+    let error = lower_document(&doc).unwrap_err();
+    assert_eq!(error.code, "LLVM-E-UNSUPPORTED");
+    assert!(error.message.contains("overflow check is not attached"));
+}
+
+#[test]
+fn test_simple_doc_has_no_overflow_or_depth_lowering() {
+    let doc = simple_i64_doc();
+    let lowered = lower_document(&doc).unwrap();
+    assert!(!lowered.ir.contains("with.overflow"));
+    assert!(!lowered.ir.contains("@themis_rt_call_depth"));
+    assert!(!lowered.ir.contains("themis_rt_panic"));
+    assert!(lowered.runtime_check_records.is_empty());
+}
+
+#[test]
+fn test_module_meta_carries_overflow_and_depth_records() {
+    let doc = DocBuilder::new("m")
+        .add_fn(
+            "f0",
+            "mod/f0",
+            "main",
+            "public",
+            vec![],
+            t_i64(),
+            vec![block(
+                "b0",
+                vec![],
+                vec![
+                    const_i64("v0", 9223372036854775807),
+                    const_i64("v1", 1),
+                    inst(
+                        "binop",
+                        "v2",
+                        t_i64(),
+                        vec![("op", s("add")), ("operands", arr(vec![s("v0"), s("v1")]))],
+                    ),
+                ],
+                ret("v2"),
+            )],
+            vec![],
+        )
+        .build();
+    let lowered = lower_document(&doc).unwrap();
+    let meta = parse_json(&lowered.module_meta);
+    let checks = meta
+        .get("runtime_checks")
+        .and_then(Value::as_array)
+        .unwrap();
+    assert_eq!(checks.len(), 1);
+    let record = &lowered.runtime_check_records[0];
+    assert!(record.contains(";check_kind=overflow;"));
+    assert!(record.contains(";failure_behavior=trap;"));
+    assert_eq!(
+        checks[0].get("record_len").and_then(Value::as_i64),
+        Some(record.len() as i64)
+    );
+    assert_eq!(
+        checks[0].get("record_sha256").and_then(Value::as_str),
+        Some(themis_tir::sha256_hex(record.as_bytes()).as_str())
+    );
+    assert!(lowered.ir.contains("llvm.sadd.with.overflow.i64"));
 }

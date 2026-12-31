@@ -1770,6 +1770,93 @@ impl<'a> Lowerer<'a> {
         id
     }
 
+    fn push_overflow_check(
+        &mut self,
+        block_id: &str,
+        instruction_id: &str,
+        op: &str,
+        left: &str,
+        right: &str,
+    ) {
+        let check_index = self.runtime_checks.len();
+        let check_id = format!("rc.{}.{}.{}", self.function_id, block_id, check_index);
+        self.runtime_check_ids.push(check_id.clone());
+        self.runtime_checks.push(object(vec![
+            ("check_id", string(&check_id)),
+            ("check_kind", string("overflow")),
+            (
+                "condition",
+                string(&format!(
+                    "exact i64 {} result lies within the signed 64-bit range",
+                    op
+                )),
+            ),
+            (
+                "program_point",
+                object(vec![
+                    ("function", string(&self.function_id)),
+                    ("block", string(block_id)),
+                    ("instruction", string(instruction_id)),
+                ]),
+            ),
+            (
+                "inputs",
+                Value::Array(vec![
+                    object(vec![("value", string(left)), ("role", string("operand"))]),
+                    object(vec![("value", string(right)), ("role", string("operand"))]),
+                ]),
+            ),
+            ("failure_behavior", string("trap")),
+            ("mandatory", Value::Bool(true)),
+            ("policy_selected", Value::Bool(false)),
+            ("removable_under", Value::Null),
+            (
+                "evidence_ref",
+                object(vec![
+                    ("artifact", string("themis-tir-lower")),
+                    ("section", string("DB-0.1 5.2 checked i64 arithmetic")),
+                ]),
+            ),
+        ]));
+    }
+
+    /// DB-0.1 5.2 bounds call depth at 256 nested frames (trap VM-08). The
+    /// bound is a resource quota, so check_kind is `resource_quota`; the
+    /// capacity input is left empty because TIR 0.0.7 requires `inputs.value`
+    /// to name an SSA value and the bound 256 is a constant, not a value.
+    fn push_depth_check(&mut self, block_id: &str) {
+        let check_index = self.runtime_checks.len();
+        let check_id = format!("rc.{}.{}.{}", self.function_id, block_id, check_index);
+        self.runtime_check_ids.push(check_id.clone());
+        self.runtime_checks.push(object(vec![
+            ("check_id", string(&check_id)),
+            ("check_kind", string("resource_quota")),
+            (
+                "condition",
+                string("call depth stays at or below 256 nested frames"),
+            ),
+            (
+                "program_point",
+                object(vec![
+                    ("function", string(&self.function_id)),
+                    ("block", string(block_id)),
+                ]),
+            ),
+            ("inputs", Value::Array(Vec::new())),
+            ("failure_behavior", string("trap")),
+            ("mandatory", Value::Bool(true)),
+            ("policy_selected", Value::Bool(false)),
+            ("removable_under", Value::Null),
+            (
+                "evidence_ref",
+                object(vec![
+                    ("artifact", string("themis-tir-lower")),
+                    ("section", string("DB-0.1 5.2 call-depth bound 256")),
+                ]),
+            ),
+        ]));
+    }
+
     fn new_block(&mut self, region: usize) -> usize {
         let id = format!("b{}", self.next_block);
         self.next_block += 1;
@@ -2379,7 +2466,8 @@ impl<'a> Lowerer<'a> {
             TypedExprKind::BinOp { op, lhs, rhs } => {
                 let left = self.lower_expr(lhs)?;
                 let right = self.lower_expr(rhs)?;
-                Ok(self.emit_instr(
+                let block_id = self.current_block().id.clone();
+                let instruction_id = self.emit_instr(
                     "binop",
                     vec![
                         ("op", string(op.as_str())),
@@ -2389,7 +2477,24 @@ impl<'a> Lowerer<'a> {
                         ),
                     ],
                     ty_to_tir(&expr.ty)?,
-                ))
+                );
+                // DB-0.1 5.2: i64 add/sub/mul is exact checked arithmetic and
+                // traps VM-07 on overflow. A binop instruction has no
+                // runtime_check_id field in TIR 0.0.7, so the check is linked
+                // through program_point.instruction and the function-level
+                // runtime_check_ids list.
+                if matches!(&expr.ty, Ty::Prim(Prim::Int))
+                    && matches!(op.as_str(), "add" | "sub" | "mul")
+                {
+                    self.push_overflow_check(
+                        &block_id,
+                        &instruction_id,
+                        op.as_str(),
+                        &left,
+                        &right,
+                    );
+                }
+                Ok(instruction_id)
             }
             TypedExprKind::Not { expr: inner } => {
                 let operand = self.lower_expr(inner)?;
@@ -3450,6 +3555,8 @@ impl<'a> Lowerer<'a> {
         let body_region = self.new_region("function_body", None, None);
         let entry_block = self.new_block(body_region);
         self.current = (body_region, entry_block);
+        let entry_block_id = self.block_id(body_region, entry_block);
+        self.push_depth_check(&entry_block_id);
         let mut seen_names: HashSet<String> = HashSet::new();
         if self.function.params.len() != self.ast_fn.params.len() {
             return Err(format!(
