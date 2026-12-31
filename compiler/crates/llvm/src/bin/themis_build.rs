@@ -3,10 +3,10 @@
 use std::path::PathBuf;
 
 use themis_llvm::build::{
-    build, load_source_document, load_tir_document, verify_opt_level, BuildRequest,
+    build, build_library, load_source_document, load_tir_document, verify_opt_level, BuildRequest,
 };
 
-const USAGE: &str = "usage: themis-build <source.themis> -o <exe> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0] [--host-bindings <FILE>]";
+const USAGE: &str = "usage: themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0] [--host-bindings <FILE>]";
 
 fn usage() -> i32 {
     eprintln!("{}", USAGE);
@@ -24,10 +24,12 @@ fn run() -> i32 {
     let mut span_table: Option<PathBuf> = None;
     let mut source_root: Option<PathBuf> = None;
     let mut host_bindings: Option<PathBuf> = None;
+    let mut lib = false;
     let mut opt = "O0".to_string();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--lib" => lib = true,
             "-o" => match args.next() {
                 Some(value) => output = Some(PathBuf::from(value)),
                 None => return usage(),
@@ -144,15 +146,30 @@ fn run() -> i32 {
         driver_version: themis_llvm::PASS_VERSION.to_string(),
         host_bindings,
     };
-    match build(request) {
+    let result = if lib {
+        build_library(request)
+    } else {
+        build(request)
+    };
+    match result {
         Ok(artifacts) => {
-            println!(
-                "themis-build: ok exe={} provenance={} source_map={} span_table={}",
-                artifacts.exe.display(),
-                artifacts.provenance_path.display(),
-                artifacts.source_map_path.display(),
-                artifacts.span_table_path.display()
-            );
+            if lib {
+                println!(
+                    "themis-build: ok object={} provenance={} source_map={} span_table={}",
+                    artifacts.object_path.display(),
+                    artifacts.provenance_path.display(),
+                    artifacts.source_map_path.display(),
+                    artifacts.span_table_path.display()
+                );
+            } else {
+                println!(
+                    "themis-build: ok exe={} provenance={} source_map={} span_table={}",
+                    artifacts.exe.display(),
+                    artifacts.provenance_path.display(),
+                    artifacts.source_map_path.display(),
+                    artifacts.span_table_path.display()
+                );
+            }
             0
         }
         Err(error) => {

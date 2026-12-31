@@ -721,6 +721,33 @@ fn check_entry(document: &Value) -> Result<(), BuildError> {
     ))
 }
 
+/// Library mode (`themis-build --lib`) rejects a program entry: a module with
+/// a `themis_main` fn export is an executable module, not a library module
+/// (ABI section 3.1). Reopening: revisit if the ABI ever allows a module to
+/// carry both a program entry and library exports.
+fn check_library_entry(document: &Value) -> Result<(), BuildError> {
+    let module = document
+        .get("module")
+        .ok_or_else(|| BuildError::new("BUILD-E-INPUT", "document has no module"))?;
+    let exports = module
+        .get("export_table")
+        .and_then(|t| t.get("exports"))
+        .and_then(Value::as_array);
+    if let Some(exports) = exports {
+        for export in exports {
+            if export.get("kind").and_then(Value::as_str) == Some("fn")
+                && export.get("export_name").and_then(Value::as_str) == Some("themis_main")
+            {
+                return Err(BuildError::new(
+                    "BUILD-E-LIB-ENTRY",
+                    "themis-build --lib rejects a module that exports themis_main (a library module must not declare a program entry)",
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 fn meta_sha256_of(module_meta: &str) -> Result<String, BuildError> {
     let value = parse_json_strict(module_meta.as_bytes())
         .map_err(|e| BuildError::new("BUILD-E-INPUT", format!("module_meta parse: {}", e)))?;
@@ -758,10 +785,36 @@ fn flags_strings(flags: &[&str]) -> Value {
     Value::Array(flags.iter().map(|flag| s(flag)).collect())
 }
 
+/// Which artifact the driver produces: an executable (host startup glue,
+/// runtime archive and link) or a library Mach-O object (`--lib`). The two
+/// share the whole compile pipeline; only startup/host-runtime/link differ.
+/// Reopening: add another variant only if the ABI gains a third artifact kind.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Executable,
+    Library,
+}
+
+/// Build a native executable (ABI section 3.1): requires a `themis_main`
+/// export with signature `() -> i64` under `BUILD-E-ENTRY`.
 pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
+    build_mode(request, Mode::Executable)
+}
+
+/// Build a library Mach-O object (ABI section 3.3): no `themis_main` export
+/// allowed, no host startup object, no link, `_themis_rt_*` references stay
+/// undefined.
+pub fn build_library(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
+    build_mode(request, Mode::Library)
+}
+
+fn build_mode(request: BuildRequest, mode: Mode) -> Result<BuildArtifacts, BuildError> {
     let clang_version = clang_version_line()?;
     let document = request.document;
-    check_entry(&document)?;
+    match mode {
+        Mode::Executable => check_entry(&document)?,
+        Mode::Library => check_library_entry(&document)?,
+    }
 
     let (span_table_text, span_table_sha256) =
         span_table_for(&document, &request.span_table).map_err(from_lower)?;
@@ -821,8 +874,8 @@ pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
         .ok_or_else(|| BuildError::new("BUILD-E-INPUT", "module has no module_id"))?
         .to_string();
 
-    let exe = request.output;
-    let parent = match exe.parent() {
+    let output_path = request.output;
+    let parent = match output_path.parent() {
         Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
         _ => PathBuf::from("."),
     };
@@ -832,12 +885,18 @@ pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
             format!("cannot create {}: {}", parent.display(), e),
         )
     })?;
-    let ir_path = sidecar(&exe, ".ll");
-    let object_path = sidecar(&exe, ".o");
-    let provenance_path = sidecar(&exe, ".provenance.json");
-    let build_record_path = sidecar(&exe, ".build.json");
-    let span_table_path = sidecar(&exe, ".span_table.json");
-    let source_map_path = sidecar(&exe, ".sourcemap.json");
+    let ir_path = sidecar(&output_path, ".ll");
+    // Library mode writes the final Mach-O directly at -o; executable mode
+    // keeps the intermediate `<exe>.o` beside the linked executable. Reopening:
+    // change only if the CLI contract for -o changes.
+    let object_path = match mode {
+        Mode::Executable => sidecar(&output_path, ".o"),
+        Mode::Library => output_path.clone(),
+    };
+    let provenance_path = sidecar(&output_path, ".provenance.json");
+    let build_record_path = sidecar(&output_path, ".build.json");
+    let span_table_path = sidecar(&output_path, ".span_table.json");
+    let source_map_path = sidecar(&output_path, ".sourcemap.json");
     let assembly_name = format!("{}.s", module_id);
     let assembly_path = parent.join(&assembly_name);
 
@@ -862,31 +921,35 @@ pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
     let startup_o = temp.path.join("themis_startup.o");
     let host_runtime_a = temp.path.join("libthemis_host_runtime.a");
     let module_o = object_path.clone();
-    let startup_text = startup_c_source(&lowered.module_meta);
-    fs::write(&startup_c, startup_text.as_bytes()).map_err(|e| {
-        BuildError::new(
-            "BUILD-E-IO",
-            format!("write {}: {}", startup_c.display(), e),
-        )
-    })?;
-    fs::write(&host_runtime_a, HOST_RUNTIME_ARCHIVE).map_err(|e| {
-        BuildError::new(
-            "BUILD-E-IO",
-            format!("write {}: {}", host_runtime_a.display(), e),
-        )
-    })?;
+    // Library mode never compiles the host startup object or emits/uses the
+    // host runtime archive: the object is not linked (ABI sections 3.1, 3.3).
+    if mode == Mode::Executable {
+        let startup_text = startup_c_source(&lowered.module_meta);
+        fs::write(&startup_c, startup_text.as_bytes()).map_err(|e| {
+            BuildError::new(
+                "BUILD-E-IO",
+                format!("write {}: {}", startup_c.display(), e),
+            )
+        })?;
+        fs::write(&host_runtime_a, HOST_RUNTIME_ARCHIVE).map_err(|e| {
+            BuildError::new(
+                "BUILD-E-IO",
+                format!("write {}: {}", host_runtime_a.display(), e),
+            )
+        })?;
 
-    let compile_startup: Vec<String> = vec![
-        "-target".to_string(),
-        TARGET_TRIPLE.to_string(),
-        "-O0".to_string(),
-        "-fno-color-diagnostics".to_string(),
-        "-c".to_string(),
-        startup_c.to_string_lossy().to_string(),
-        "-o".to_string(),
-        startup_o.to_string_lossy().to_string(),
-    ];
-    run_clang(&compile_startup)?;
+        let compile_startup: Vec<String> = vec![
+            "-target".to_string(),
+            TARGET_TRIPLE.to_string(),
+            "-O0".to_string(),
+            "-fno-color-diagnostics".to_string(),
+            "-c".to_string(),
+            startup_c.to_string_lossy().to_string(),
+            "-o".to_string(),
+            startup_o.to_string_lossy().to_string(),
+        ];
+        run_clang(&compile_startup)?;
+    }
 
     let mut assemble: Vec<String> = vec!["-target".into(), TARGET_TRIPLE.into()];
     assemble.extend(["-g", "-gdwarf-5", "-O0", "-fno-color-diagnostics"].map(String::from));
@@ -957,43 +1020,61 @@ pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
     ];
     run_clang(&final_object)?;
 
-    let link: Vec<String> = vec![
-        "-target".to_string(),
-        TARGET_TRIPLE.to_string(),
-        "-fno-color-diagnostics".to_string(),
-        module_o.to_string_lossy().to_string(),
-        startup_o.to_string_lossy().to_string(),
-        host_runtime_a.to_string_lossy().to_string(),
-        "-o".to_string(),
-        exe.to_string_lossy().to_string(),
-    ];
-    run_clang(&link)?;
+    if mode == Mode::Executable {
+        let link: Vec<String> = vec![
+            "-target".to_string(),
+            TARGET_TRIPLE.to_string(),
+            "-fno-color-diagnostics".to_string(),
+            module_o.to_string_lossy().to_string(),
+            startup_o.to_string_lossy().to_string(),
+            host_runtime_a.to_string_lossy().to_string(),
+            "-o".to_string(),
+            output_path.to_string_lossy().to_string(),
+        ];
+        run_clang(&link)?;
+    }
 
     let source_map_sha256 = sha256_hex(source_map_text.as_bytes());
     let provenance_sha256 = sha256_hex(provenance_text.as_bytes());
-    let exe_bytes = fs::read(&exe)
-        .map_err(|e| BuildError::new("BUILD-E-IO", format!("read {}: {}", exe.display(), e)))?;
-    let output_digest = sha256_hex(&exe_bytes);
+    let output_bytes = fs::read(&output_path).map_err(|e| {
+        BuildError::new(
+            "BUILD-E-IO",
+            format!("read {}: {}", output_path.display(), e),
+        )
+    })?;
+    let output_digest = sha256_hex(&output_bytes);
 
     let object_name = name_of(&object_path);
-    let recipe_commands = vec![
-        format!(
+    let driver_command = match mode {
+        Mode::Executable => format!(
             "themis-build --target {} -O0 -g -gdwarf-5 --ir {} --assembly {} --object {}",
             TARGET_TRIPLE,
             name_of(&ir_path),
             assembly_name,
             object_name
         ),
+        Mode::Library => format!(
+            "themis-build --lib --target {} -O0 -g -gdwarf-5 --ir {} --assembly {} --object {}",
+            TARGET_TRIPLE,
+            name_of(&ir_path),
+            assembly_name,
+            object_name
+        ),
+    };
+    let mut recipe_commands = vec![
+        driver_command,
         format!("{} {}", CLANG_PATH, compile_ir_ext_flags(&object_name)),
         format!("{} {}", CLANG_PATH, assemble_ext_flags(&assembly_name)),
-        format!(
+    ];
+    if mode == Mode::Executable {
+        recipe_commands.push(format!(
             "{} {} {} <tmp>/themis_startup.o -o {}",
             CLANG_PATH,
             LINK_FLAGS.join(" "),
             object_name,
-            name_of(&exe)
-        ),
-    ];
+            name_of(&output_path)
+        ));
+    }
     let build_record = obj(vec![
         ("schema_version", s("1.0")),
         ("record_kind", s("build_record")),
@@ -1066,7 +1147,7 @@ pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
     })?;
 
     Ok(BuildArtifacts {
-        exe,
+        exe: output_path,
         ir_text: lowered.ir.clone(),
         lowered,
         provenance_text,

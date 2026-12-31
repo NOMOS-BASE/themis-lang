@@ -752,6 +752,10 @@ pub(crate) fn build_module_meta(
     record.insert("export_table".to_string(), Value::Object(export_table_out));
     record.insert("symbol_bindings".to_string(), Value::Array(symbol_bindings));
     record.insert("dispatch_slots".to_string(), Value::Array(dispatch_slots));
+    // Empty for a library module (ABI section 7.1); the host boundary
+    // provisions root capability grants, never the module metadata produced
+    // here. Reopening: populate only when a program-boundary grant source is
+    // added to the driver.
     record.insert("entry_grants".to_string(), Value::Array(Vec::new()));
     record.insert("runtime_checks".to_string(), Value::Array(runtime_out));
     record.insert(
