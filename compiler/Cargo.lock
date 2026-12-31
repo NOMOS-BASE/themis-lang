@@ -33,6 +33,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "themis-lsp"
+version = "0.0.1"
+dependencies = [
+ "themis-tir",
+]
+
+[[package]]
 name = "themis-parser"
 version = "0.0.1"
 dependencies = [

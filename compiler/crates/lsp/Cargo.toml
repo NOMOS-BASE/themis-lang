@@ -1,0 +1,15 @@
+[package]
+name = "themis-lsp"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "themis-lsp"
+path = "src/bin/themis_lsp.rs"
+
+[dependencies]
+themis-tir = { path = "../tir" }
