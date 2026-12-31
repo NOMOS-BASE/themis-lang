@@ -3,6 +3,21 @@
 version = 4
 
 [[package]]
+name = "themis-agent"
+version = "0.0.1"
+dependencies = [
+ "themis-diag",
+ "themis-diag-adapt",
+ "themis-lexer",
+ "themis-parser",
+ "themis-tir",
+ "themis-tir-lower",
+ "themis-tir-opt",
+ "themis-typeck",
+ "themis-verify",
+]
+
+[[package]]
 name = "themis-assurance"
 version = "0.0.1"
 

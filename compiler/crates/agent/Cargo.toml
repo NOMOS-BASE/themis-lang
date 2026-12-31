@@ -1,0 +1,24 @@
+[package]
+name = "themis-agent"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+name = "themis_agent"
+path = "src/lib.rs"
+
+[[bin]]
+name = "themis-agent"
+path = "src/main.rs"
+
+[dependencies]
+themis-parser = { path = "../parser" }
+themis-lexer = { path = "../lexer" }
+themis-typeck = { path = "../typeck" }
+themis-tir = { path = "../tir" }
+themis-tir-lower = { path = "../tir-lower" }
+themis-verify = { path = "../verify" }
+themis-diag = { path = "../diag" }
+themis-diag-adapt = { path = "../diag-adapt" }
+themis-tir-opt = { path = "../tir-opt" }
