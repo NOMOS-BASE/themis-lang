@@ -391,10 +391,26 @@
       "result": "PASS",
       "spec": "THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13",
       "title": "Silence: partial coverage is invalid, full coverage is valid reviewed"
+    },
+    {
+      "case_id": "T39",
+      "checks": 11,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 3.3, 10; D-22",
+      "title": "Summary count mismatch or missing status key rejected with TRP-VR-18"
+    },
+    {
+      "case_id": "T40",
+      "checks": 17,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 3.3, 10; D-22",
+      "title": "Rendered summary-first page view missing a material claim rejected (TRP-VR-19)"
     }
   ],
   "failed": 0,
-  "passed": 49,
+  "passed": 51,
   "suite": "translator",
-  "total": 49
+  "total": 51
 }

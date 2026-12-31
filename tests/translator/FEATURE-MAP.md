@@ -3,7 +3,7 @@
 Sources: `spec/translation/themis-report.md` (THEMIS-REPORT-001),
 `spec/translation/themis-translation-spec.md`
 (THEMIS-TRANSLATION-SPEC-001), `spec/tctl/terminology-registry.json`,
-D-19, D-20, D-21, D-23, and the Stage E QA acceptance criteria.
+D-19, D-20, D-21, D-22, D-23, and the Stage E QA acceptance criteria.
 
 | Requirement | Case ids |
 |---|---|
@@ -39,4 +39,6 @@ D-19, D-20, D-21, D-23, and the Stage E QA acceptance criteria.
 | Reviewed report state without required review invalid (TRP-VR-14) | T32 |
 | Translator run from TIR without ANS source produces valid report | T33 |
 | Profile outside closed enum rejected | T34 |
+| Summary count disagrees with queue_items or total_claim_count, or a status key missing (TRP-VR-18) | T39 |
+| Rendered summary-first page view removes a material claim from queue_items and page view fields present (TRP-VR-19) | T40 |
 | ASCII/English tracked, python3 stdlib runner | suite files are ASCII; runner imports stdlib only |

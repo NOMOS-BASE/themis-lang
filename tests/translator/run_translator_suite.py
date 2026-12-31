@@ -1382,6 +1382,91 @@ def rev14_silence_partial_coverage_invalid_full_valid(ctx: Context, case: Case) 
     case.require("full coverage has no findings", payload2.get("findings") == [], str(payload2.get("findings")))
 
 
+def t39_summary_count_mismatch_rejected(ctx: Context, case: Case) -> None:
+    rc, report, _, _ = ctx.generate("security", EVIDENCE_MOCK, name="summary-count")
+    case.require("baseline generate exit 0", rc == 0)
+    baseline = ctx.write_report(report, "summary-count-baseline")
+    rc0, validation0, _ = ctx.validate(baseline, EVIDENCE_MOCK)
+    case.require("baseline report validates", rc0 == 0 and validation0.get("status") == "valid", str(validation0))
+    counts = report["summary"]["counts_by_status"]
+    case.require("baseline has eight status counts", len(counts) == 8, str(counts))
+    inflated = copy.deepcopy(report)
+    inflated["summary"]["counts_by_status"]["tested"] = counts["tested"] + 1
+    inflated_path = ctx.write_report(inflated, "summary-count-inflated")
+    rc1, validation1, _ = ctx.validate(inflated_path, EVIDENCE_MOCK)
+    case.require("validate exits 1 when a status count disagrees with queue_items", rc1 == 1, "rc=%s" % rc1)
+    case.require("validation status invalid for count mismatch", validation1.get("status") == "invalid", str(validation1.get("status")))
+    found1 = finding_rules(validation1)
+    case.require("TRP-VR-18 present for count mismatch", "TRP-VR-18" in found1, str(found1))
+    case.require(
+        "TRP-VR-18 names the mismatched status count",
+        any(
+            f.get("rule_id") == "TRP-VR-18" and f.get("message") == "The summary count for status tested does not match queue_items."
+            for f in validation1.get("findings", [])
+        ),
+        str(validation1.get("findings", [])),
+    )
+    missing = copy.deepcopy(report)
+    del missing["summary"]["counts_by_status"]["assumed"]
+    missing_path = ctx.write_report(missing, "summary-count-missing-status")
+    rc2, validation2, _ = ctx.validate(missing_path, EVIDENCE_MOCK)
+    case.require("validate exits 1 when a status key is missing", rc2 == 1, "rc=%s" % rc2)
+    case.require("validation status invalid for missing status key", validation2.get("status") == "invalid", str(validation2.get("status")))
+    found2 = finding_rules(validation2)
+    case.require("TRP-VR-18 present for missing status key", "TRP-VR-18" in found2, str(found2))
+    case.require(
+        "TRP-VR-18 names the missing status key",
+        any(
+            f.get("rule_id") == "TRP-VR-18" and f.get("message") == "The summary counts_by_status is missing or has an invalid count for assumed."
+            for f in validation2.get("findings", [])
+        ),
+        str(validation2.get("findings", [])),
+    )
+
+
+def t40_page_view_missing_material_claim_rejected(ctx: Context, case: Case) -> None:
+    rc, report, _, _ = ctx.generate("security", EVIDENCE_MOCK, name="page-view")
+    case.require("baseline generate exit 0", rc == 0)
+    material = [item for item in report["queue_items"] if item.get("rendering_class") == "claim_statement"]
+    case.require("baseline has material claim statements", len(material) > 3, str(len(material)))
+    full_path = ctx.write_report(report, "page-view-full")
+    rc0, validation0, _ = ctx.validate(full_path, EVIDENCE_MOCK)
+    case.require("canonical full report validates", rc0 == 0 and validation0.get("status") == "valid", str(validation0))
+    page = copy.deepcopy(report)
+    page["page_size"] = 3
+    page["cursor"] = None
+    page["queue_items"] = material[:3]
+    page_path = ctx.write_report(page, "page-view-first-page")
+    rc1, validation1, _ = ctx.validate(page_path, EVIDENCE_MOCK)
+    case.require("validate exits 1 on a rendered page view that removes material claims", rc1 == 1, "rc=%s" % rc1)
+    case.require("validation status invalid for page view omission", validation1.get("status") == "invalid", str(validation1.get("status")))
+    findings1 = validation1.get("findings", [])
+    found1 = finding_rules(validation1)
+    case.require("TRP-VR-18 present for queue_items versus total_claim_count", "TRP-VR-18" in found1, str(found1))
+    case.require(
+        "TRP-VR-18 reports queue_items length mismatch",
+        any(
+            f.get("rule_id") == "TRP-VR-18" and f.get("message") == "The total_claim_count must equal summary.total_claim_count and queue_items.len()."
+            for f in findings1
+        ),
+        str(findings1),
+    )
+    case.require("TRP-VR-04 present for claims missing from queue_items", "TRP-VR-04" in found1, str(found1))
+    for item in material[3:]:
+        claim_id = item["claim_id"]
+        case.require(
+            "finding names omitted material claim %s" % claim_id,
+            any(claim_id in f.get("message", "") for f in findings1),
+            str([f.get("message") for f in findings1]),
+        )
+    no_size = copy.deepcopy(report)
+    no_size.pop("page_size", None)
+    no_size_path = ctx.write_report(no_size, "page-view-missing-page-size")
+    rc2, validation2, _ = ctx.validate(no_size_path, EVIDENCE_MOCK)
+    case.require("validate exits 1 when page_size is missing", rc2 == 1, "rc=%s" % rc2)
+    case.require("TRP-VR-19 present for missing page_size", "TRP-VR-19" in finding_rules(validation2), str(finding_rules(validation2)))
+
+
 CASES = [
     (make_profile_case("human_review"), "T01", "Human review profile report valid with required sections", "THEMIS-REPORT-001 3.2, 5; THEMIS-TRANSLATION-SPEC-001 4.1"),
     (make_profile_case("security"), "T02", "Security profile report valid with required sections", "THEMIS-REPORT-001 3.2, 5; THEMIS-TRANSLATION-SPEC-001 4.2"),
@@ -1432,6 +1517,8 @@ CASES = [
     (rev12_review_validate_decisions_directory_aggregate, "REV-12", "review-validate aggregates decisions directory covering all or part of material claims", "THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13"),
     (rev13_silence_zero_decisions_reviewed_invalid, "REV-13", "Silence: reviewed report with zero decisions is invalid, needs_review report stays valid", "THEMIS-REPORT-001 8.1, 10; THEMIS-TRANSLATION-SPEC-001 13"),
     (rev14_silence_partial_coverage_invalid_full_valid, "REV-14", "Silence: partial coverage is invalid, full coverage is valid reviewed", "THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13"),
+    (t39_summary_count_mismatch_rejected, "T39", "Summary count mismatch or missing status key rejected with TRP-VR-18", "THEMIS-REPORT-001 3.3, 10; D-22"),
+    (t40_page_view_missing_material_claim_rejected, "T40", "Rendered summary-first page view missing a material claim rejected (TRP-VR-19)", "THEMIS-REPORT-001 3.3, 10; D-22"),
 ]
 
 

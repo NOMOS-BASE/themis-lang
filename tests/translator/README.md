@@ -25,8 +25,8 @@ probe needs cargo, which the runner also uses to build missing binaries.
 The runner builds `themis-translate` in `compiler/target/debug` when missing
 and builds the probe into a temporary target directory removed at exit.
 
-A passing run prints one line per case and `ALL 49 CASES PASS`; any failure
-prints `N/49 CASES PASS, K FAILED` and exits 1. `RESULTS.json` and
+A passing run prints one line per case and `ALL 51 CASES PASS`; any failure
+prints `N/51 CASES PASS, K FAILED` and exits 1. `RESULTS.json` and
 `RESULTS.md` are deterministic (no timestamps, durations, absolute paths or
 process ids); two consecutive runs produce byte-identical files.
 
@@ -45,7 +45,7 @@ tests/translator/README.md                   this file
 
 ## Cases
 
-49 cases, T01-T38 and REV-04-REV-14:
+51 cases, T01-T40 and REV-04-REV-14:
 
 - T01-T06: one case per translator profile (`human_review`, `security`,
   `performance`, `architecture`, `compliance`, `debug`): report valid with
@@ -108,6 +108,14 @@ tests/translator/README.md                   this file
   `needs_review` report with zero decisions stays valid; partial decision
   coverage is invalid `needs_review` with `TRP-VR-14`, full coverage is
   valid `reviewed`.
+- T39: summary count consistency (`TRP-VR-18`): a `counts_by_status` entry
+  that disagrees with `queue_items` and a missing status key each make the
+  report invalid with `TRP-VR-18`; the clean report validates valid.
+- T40: rendered summary-first page view (`TRP-VR-19`): a page view whose
+  `queue_items` keeps only the first three material claim statements while
+  `page_size` is 3 is rejected (exit 1, status invalid) and every omitted
+  material claim is named in a finding; a rendered page view without
+  `page_size` is rejected with `TRP-VR-19`.
 
 ## Observed behaviour and known limitations
 
@@ -126,3 +134,10 @@ Locked by this suite (evidence in `RESULTS.md`):
 - The report queue contains 18 items for TIR-01 and the mock package (10
   claim statements and 8 evidence digests); counts sum to
   `total_claim_count` and every claim status equals the mock status.
+- A rendered page view that removes a material claim from `queue_items` is
+  rejected through the count and reference rules (`TRP-VR-18`, `TRP-VR-04`,
+  `TRP-VR-02`); the validator does not emit a `TRP-VR-19` finding for that
+  omission. The `TRP-VR-19` finding is emitted for the page view fields
+  (`page_size`, `ordering`, `large_report_threshold`, `cursor`). T40 asserts
+  both: rejection of the omitted page view and `TRP-VR-19` for a page view
+  missing `page_size`.

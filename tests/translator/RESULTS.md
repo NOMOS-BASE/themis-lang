@@ -2,8 +2,8 @@
 
 Deterministic record of the last run; no timestamps, paths or process ids.
 
-- Total: 49
-- Passed: 49
+- Total: 51
+- Passed: 51
 - Failed: 0
 
 | Case | Title | Result | Checks | Spec |
@@ -57,3 +57,5 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | REV-12 | review-validate aggregates decisions directory covering all or part of material claims | PASS | 11 | THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13 |
 | REV-13 | Silence: reviewed report with zero decisions is invalid, needs_review report stays valid | PASS | 9 | THEMIS-REPORT-001 8.1, 10; THEMIS-TRANSLATION-SPEC-001 13 |
 | REV-14 | Silence: partial coverage is invalid, full coverage is valid reviewed | PASS | 14 | THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13 |
+| T39 | Summary count mismatch or missing status key rejected with TRP-VR-18 | PASS | 11 | THEMIS-REPORT-001 3.3, 10; D-22 |
+| T40 | Rendered summary-first page view missing a material claim rejected (TRP-VR-19) | PASS | 17 | THEMIS-REPORT-001 3.3, 10; D-22 |

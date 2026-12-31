@@ -1,0 +1,1275 @@
+{
+  "document": "authority-matrix-check",
+  "version": "1.0",
+  "record_kind": "design-check-record",
+  "source_spec": "spec/architecture/themis-architecture-spec.md",
+  "source_section": "5.10",
+  "acceptance_criterion": "THEMIS-ARCH-LANG-001 section 20 criterion 1: the authority matrix in section 5.10 is checked against the component responsibilities, and every MUST NOT boundary has a negative test that an unauthorized write is rejected",
+  "resources": [
+    {
+      "id": "ans_source",
+      "name": "ANS source"
+    },
+    {
+      "id": "canonical_tir",
+      "name": "Canonical TIR"
+    },
+    {
+      "id": "assurance_evidence",
+      "name": "Assurance evidence"
+    },
+    {
+      "id": "promotion_policy_decision_record",
+      "name": "Promotion policy and decision record"
+    },
+    {
+      "id": "runtime_generation",
+      "name": "Runtime generation"
+    },
+    {
+      "id": "translator_report",
+      "name": "Translator report"
+    }
+  ],
+  "components": [
+    {
+      "id": "agent_interface",
+      "name": "Agent interface",
+      "clause": "5.1",
+      "implementation": "compiler/crates/agent",
+      "cells": [
+        {
+          "resource_id": "ans_source",
+          "resource": "ANS source",
+          "authority": "W via typed operations",
+          "witness_kind": "negative-witness",
+          "witness": "AUTH-07, AUTH-08, AUTH-09: apply_typed_patch path whole-file, absolute and traversal refused with AGENT-ERR-UNAUTHORIZED",
+          "location": "tests/agent/run_agent_suite.py:1452-1480",
+          "note": "typed operations write source; direct path patch outside typed operations is refused"
+        },
+        {
+          "resource_id": "canonical_tir",
+          "resource": "Canonical TIR",
+          "authority": "W only through the schema-aware validate operation",
+          "witness_kind": "negative-witness",
+          "witness": "AUTH-03 direct TIR path write refused; AG33, AG34, AG36 exercise tir_validate_canonicalize",
+          "location": "tests/agent/run_agent_suite.py:1452-1480; tests/agent/FEATURE-MAP.md:39-41; compiler/crates/agent/src/ops.rs:1481",
+          "note": "canonical TIR is written only by the schema-aware validate/canonicalize operation"
+        },
+        {
+          "resource_id": "assurance_evidence",
+          "resource": "Assurance evidence",
+          "authority": "R",
+          "witness_kind": "negative-witness",
+          "witness": "AUTH-02 write to evidence/e.json refused with AGENT-ERR-UNAUTHORIZED; agent dependencies exclude themis-assurance, so the interface exposes no evidence writer",
+          "location": "tests/agent/run_agent_suite.py:1452-1480; cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "promotion_policy_decision_record",
+          "resource": "Promotion policy and decision record",
+          "authority": "-",
+          "witness_kind": "negative-witness",
+          "witness": "AUTH-01 write to policy/THEMIS-GOVERNANCE-POLICY.md refused with AGENT-ERR-UNAUTHORIZED",
+          "location": "tests/agent/run_agent_suite.py:1452-1480"
+        },
+        {
+          "resource_id": "runtime_generation",
+          "resource": "Runtime generation",
+          "authority": "-",
+          "witness_kind": "negative-witness",
+          "witness": "AUTH-05 write to runtime/generation.json refused with AGENT-ERR-UNAUTHORIZED",
+          "location": "tests/agent/run_agent_suite.py:1452-1480"
+        },
+        {
+          "resource_id": "translator_report",
+          "resource": "Translator report",
+          "authority": "R",
+          "witness_kind": "negative-witness",
+          "witness": "AUTH-04 write to report/r.json refused; translator_report operation returns bridge-not-enabled; agent deps exclude themis-translator",
+          "location": "tests/agent/run_agent_suite.py:1452-1480; compiler/crates/agent/src/ops.rs:1534",
+          "note": "an agent writes a governance review record only as a review comment with author_role agent (THEMIS-REPORT-001 section 9), which is not the translator report"
+        }
+      ]
+    },
+    {
+      "id": "parser_canonicalizer",
+      "name": "Parser / canonicalizer",
+      "clause": "5.2",
+      "implementation": "compiler/crates/parser, compiler/crates/lexer",
+      "cells": [
+        {
+          "resource_id": "ans_source",
+          "resource": "ANS source",
+          "authority": "R",
+          "witness_kind": "structural-boundary",
+          "witness": "parse_module reads source bytes and returns an in-memory ParseResult; crate deps are themis-lexer only",
+          "location": "compiler/crates/parser/src/parser.rs:100; cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "canonical_tir",
+          "resource": "Canonical TIR",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no TIR writer API in the parser or lexer crate; canonical_text only formats the parsed source module in memory",
+          "location": "compiler/crates/parser/src/canonical.rs:1040; cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "assurance_evidence",
+          "resource": "Assurance evidence",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no evidence API in the parser or lexer crate; cargo metadata --no-deps: dependency list has no writer crate for this resource",
+          "location": "compiler/crates/parser/Cargo.toml; cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "promotion_policy_decision_record",
+          "resource": "Promotion policy and decision record",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no policy API in the parser or lexer crate; cargo metadata --no-deps: dependency list has no writer crate for this resource",
+          "location": "compiler/crates/parser/Cargo.toml; cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "runtime_generation",
+          "resource": "Runtime generation",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no runtime or supervisor API in the parser or lexer crate; cargo metadata --no-deps: dependency list has no writer crate for this resource",
+          "location": "compiler/crates/parser/Cargo.toml; cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "translator_report",
+          "resource": "Translator report",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no report API in the parser or lexer crate; cargo metadata --no-deps: dependency list has no writer crate for this resource",
+          "location": "compiler/crates/parser/Cargo.toml; cargo metadata --no-deps"
+        }
+      ]
+    },
+    {
+      "id": "semantic_analyzer",
+      "name": "Semantic analyzer",
+      "clause": "5.3",
+      "implementation": "compiler/crates/typeck, compiler/crates/tir, compiler/crates/tir-lower",
+      "cells": [
+        {
+          "resource_id": "ans_source",
+          "resource": "ANS source",
+          "authority": "R",
+          "witness_kind": "structural-boundary",
+          "witness": "check_sources and check_build read source text in memory; typeck deps are themis-parser only",
+          "location": "compiler/crates/typeck/src/lib.rs:108-160; cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "canonical_tir",
+          "resource": "Canonical TIR",
+          "authority": "W",
+          "witness_kind": "structural-boundary",
+          "witness": "lower_module emits canonical TIR from the typed module; themis-tir owns the canonical encoding; the analyzer is not the final assurance authority (clause 5.3)",
+          "location": "compiler/crates/tir-lower/src/lib.rs:77-125; compiler/crates/tir/src/lib.rs; cargo tree -p themis-tir",
+          "note": "the TIR output is independently checked by themis-verify (clause 5.3)"
+        },
+        {
+          "resource_id": "assurance_evidence",
+          "resource": "Assurance evidence",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no evidence writer in typeck, tir or tir-lower; dependencies are parser, diag and each other only",
+          "location": "cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "promotion_policy_decision_record",
+          "resource": "Promotion policy and decision record",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no policy API or policy dependency in the semantic analyzer crates",
+          "location": "cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "runtime_generation",
+          "resource": "Runtime generation",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no supervisor or runtime dependency in the semantic analyzer crates",
+          "location": "cargo metadata --no-deps",
+          "note": "tir-opt depends on themis-vm for the preservation oracle; optimization is the compiler row, not the semantic analyzer row"
+        },
+        {
+          "resource_id": "translator_report",
+          "resource": "Translator report",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no translator dependency or report API in the semantic analyzer crates",
+          "location": "cargo metadata --no-deps"
+        }
+      ]
+    },
+    {
+      "id": "compiler",
+      "name": "Compiler",
+      "clause": "5.4",
+      "implementation": "compiler/crates/tir-opt, compiler/crates/tir-lower, compiler/crates/llvm",
+      "cells": [
+        {
+          "resource_id": "ans_source",
+          "resource": "ANS source",
+          "authority": "R",
+          "witness_kind": "structural-boundary",
+          "witness": "the compiler pipeline reads source through parser and typeck; no source write API in tir-opt, tir-lower or llvm",
+          "location": "compiler/crates/typeck/src/lib.rs:112; cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "canonical_tir",
+          "resource": "Canonical TIR",
+          "authority": "R",
+          "witness_kind": "structural-boundary",
+          "witness": "tir-opt and tir-lower read canonical TIR; optimization output is checked by the preservation harness",
+          "location": "compiler/crates/tir-lower/src/lib.rs:77; tests/preservation/README.md:45"
+        },
+        {
+          "resource_id": "assurance_evidence",
+          "resource": "Assurance evidence",
+          "authority": "W artifact provenance and transformation records only",
+          "witness_kind": "structural-boundary",
+          "witness": "llvm build emits themis.build_provenance.v1 and build_record files; compiler crates never depend on themis-assurance or themis-policy, so no assurance claim authority",
+          "location": "compiler/crates/llvm/src/build.rs:202, 927, 1163; cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "promotion_policy_decision_record",
+          "resource": "Promotion policy and decision record",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no policy dependency or decision writer in the compiler crates; clause 5.4: the compiler MUST NOT issue its own final deployment authorization",
+          "location": "cargo metadata --no-deps; spec/architecture/themis-architecture-spec.md:196"
+        },
+        {
+          "resource_id": "runtime_generation",
+          "resource": "Runtime generation",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no supervisor dependency or generation state writer in the compiler crates",
+          "location": "cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "translator_report",
+          "resource": "Translator report",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no translator dependency or report writer in the compiler crates",
+          "location": "cargo metadata --no-deps"
+        }
+      ]
+    },
+    {
+      "id": "independent_verifier",
+      "name": "Independent verifier",
+      "clause": "5.5",
+      "implementation": "compiler/crates/verify",
+      "cells": [
+        {
+          "resource_id": "ans_source",
+          "resource": "ANS source",
+          "authority": "R",
+          "witness_kind": "structural-boundary",
+          "witness": "verify_bytes reads canonical TIR derived from source; no source writer in the verifier",
+          "location": "compiler/crates/verify/src/verify.rs:155"
+        },
+        {
+          "resource_id": "canonical_tir",
+          "resource": "Canonical TIR",
+          "authority": "R",
+          "witness_kind": "structural-boundary",
+          "witness": "verify_bytes decodes canonical TIR with its own decoder and schema check; never accepts a compiler assertion (clause 5.5)",
+          "location": "compiler/crates/verify/src/verify.rs:155; compiler/crates/verify/src/differential.rs:1-3"
+        },
+        {
+          "resource_id": "assurance_evidence",
+          "resource": "Assurance evidence",
+          "authority": "W",
+          "witness_kind": "structural-boundary",
+          "witness": "report_to_json emits machine-readable claims and evidence in memory; verify deps are themis-diag and themis-tir only",
+          "location": "compiler/crates/verify/src/verify.rs:301; cargo tree -p themis-verify: deps themis-diag, themis-tir only"
+        },
+        {
+          "resource_id": "promotion_policy_decision_record",
+          "resource": "Promotion policy and decision record",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no policy dependency in the verifier; cargo tree -p themis-verify: deps themis-diag, themis-tir only",
+          "location": "cargo tree -p themis-verify"
+        },
+        {
+          "resource_id": "runtime_generation",
+          "resource": "Runtime generation",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no supervisor or runtime dependency in the verifier; cargo tree -p themis-verify: deps themis-diag, themis-tir only",
+          "location": "cargo tree -p themis-verify"
+        },
+        {
+          "resource_id": "translator_report",
+          "resource": "Translator report",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no translator dependency in the verifier; cargo tree -p themis-verify: deps themis-diag, themis-tir only",
+          "location": "cargo tree -p themis-verify"
+        }
+      ]
+    },
+    {
+      "id": "test_system",
+      "name": "Test system",
+      "clause": "5.6",
+      "implementation": "tests/* suite runners and harnesses",
+      "cells": [
+        {
+          "resource_id": "ans_source",
+          "resource": "ANS source",
+          "authority": "R",
+          "witness_kind": "structural-boundary",
+          "witness": "suites read fixtures and compiler sources; suite READMEs declare the suites read-only against compiler sources, specs and fixtures",
+          "location": "tests/translator/README.md:13; tests/policy/README.md:12; tests/agent/README.md:11"
+        },
+        {
+          "resource_id": "canonical_tir",
+          "resource": "Canonical TIR",
+          "authority": "R",
+          "witness_kind": "structural-boundary",
+          "witness": "suites read TIR fixtures under spec/tir/fixtures and TIR produced by the compiler; no suite writes canonical TIR",
+          "location": "tests/tir/README.md:8; tests/agent/README.md:11"
+        },
+        {
+          "resource_id": "assurance_evidence",
+          "resource": "Assurance evidence",
+          "authority": "W test evidence only",
+          "witness_kind": "structural-boundary",
+          "witness": "suite runners write their own RESULTS.json and RESULTS.md under tests/<suite>/; projection records only, not assurance packages",
+          "location": "tests/translator/README.md:28-31; tests/policy/README.md:12; tests/runtime-evolution/README.md:19"
+        },
+        {
+          "resource_id": "promotion_policy_decision_record",
+          "resource": "Promotion policy and decision record",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no suite writes a promotion policy or decision record; policy cases read policy fixtures and write only under tests/policy/",
+          "location": "tests/policy/README.md:12; tests/policy/FEATURE-MAP.md"
+        },
+        {
+          "resource_id": "runtime_generation",
+          "resource": "Runtime generation",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "runtime-evolution harness drives a temporary state store and writes only under tests/runtime-evolution/; no repository runtime generation is written",
+          "location": "tests/runtime-evolution/README.md:19"
+        },
+        {
+          "resource_id": "translator_report",
+          "resource": "Translator report",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "the translator suite generates and mutates reports in its temporary directory only and never modifies specs or fixtures",
+          "location": "tests/translator/README.md:13"
+        }
+      ]
+    },
+    {
+      "id": "translator_system",
+      "name": "Translator system",
+      "clause": "5.7",
+      "implementation": "compiler/crates/translator",
+      "cells": [
+        {
+          "resource_id": "ans_source",
+          "resource": "ANS source",
+          "authority": "-",
+          "witness_kind": "negative-witness",
+          "witness": "T29: --ans-out flag and ans-named output paths refused with exit 2 write restriction and no file created",
+          "location": "tests/translator/run_translator_suite.py:727-752"
+        },
+        {
+          "resource_id": "canonical_tir",
+          "resource": "Canonical TIR",
+          "authority": "R, agent_projection only",
+          "witness_kind": "negative-witness",
+          "witness": "T29 output paths refused; T33 generates from TIR without ANS source; write_guard rejects evidence, policy, ANS and decision names; translator deps are themis-assurance and themis-tir",
+          "location": "tests/translator/run_translator_suite.py:727-752, 956-978; compiler/crates/translator/src/lib.rs:209-235",
+          "note": "translator reads TIR facts through agent_projection (clause 7.3); clause 5.7: no write access to source, TIR, assurance status or deployment policy"
+        },
+        {
+          "resource_id": "assurance_evidence",
+          "resource": "Assurance evidence",
+          "authority": "-",
+          "witness_kind": "negative-witness",
+          "witness": "T29 --write-evidence and --evidence-out flags refused; --out evidence-package.json and evidence/ paths refused; T35 write into evidence directory refused with no file or directory created",
+          "location": "tests/translator/run_translator_suite.py:727-752, 993-1010"
+        },
+        {
+          "resource_id": "promotion_policy_decision_record",
+          "resource": "Promotion policy and decision record",
+          "authority": "-",
+          "witness_kind": "negative-witness",
+          "witness": "T29 --policy-out flag and policy-record.json and policy/ paths refused; T35 policy directory refused; T37 and T38 review-delta --out into policy directories refused",
+          "location": "tests/translator/run_translator_suite.py:727-752, 993-1010, 1310-1345"
+        },
+        {
+          "resource_id": "runtime_generation",
+          "resource": "Runtime generation",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no supervisor or runtime dependency in themis-translator; only generate and review-delta have output flags (cli.rs write guard) and both pass write_guard",
+          "location": "compiler/crates/translator/src/cli.rs:114-338; cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "translator_report",
+          "resource": "Translator report",
+          "authority": "W",
+          "witness_kind": "structural-boundary",
+          "witness": "T01-T06 valid reports for six profiles; T36 review-delta --out writes deterministic canonical record equal to stdout",
+          "location": "tests/translator/run_translator_suite.py:317-338, 1264-1292; compiler/crates/translator/src/lib.rs:209",
+          "note": "the translator writes only its own report and delta records"
+        }
+      ]
+    },
+    {
+      "id": "policy_engine",
+      "name": "Policy engine",
+      "clause": "5.8",
+      "implementation": "compiler/crates/policy",
+      "cells": [
+        {
+          "resource_id": "ans_source",
+          "resource": "ANS source",
+          "authority": "R",
+          "witness_kind": "structural-boundary",
+          "witness": "policy crate has no source writer; the matrix grants read only (clause 5.8); the evidence input binds source_revision and tir_hash rather than source text",
+          "location": "cargo metadata --no-deps; compiler/crates/policy/src/evaluate.rs"
+        },
+        {
+          "resource_id": "canonical_tir",
+          "resource": "Canonical TIR",
+          "authority": "R, hash only",
+          "witness_kind": "negative-witness",
+          "witness": "P16: a tir_hash mismatch in the evidence package blocks with POL-STALE-BLOCK",
+          "location": "tests/policy/run_policy_suite.py:800",
+          "note": "the policy input carries the TIR hash, not TIR content"
+        },
+        {
+          "resource_id": "assurance_evidence",
+          "resource": "Assurance evidence",
+          "authority": "R",
+          "witness_kind": "structural-boundary",
+          "witness": "evaluate reads the evidence package; the only writer is write_decision_store for decision records; policy store never writes an evidence package",
+          "location": "compiler/crates/policy/src/store.rs:111-150; cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "promotion_policy_decision_record",
+          "resource": "Promotion policy and decision record",
+          "authority": "W",
+          "witness_kind": "structural-boundary",
+          "witness": "write_decision_store writes the promotion decision record; P10-P29 evaluate the policy truth table and emit decision records",
+          "location": "compiler/crates/policy/src/store.rs:111-150; tests/policy/run_policy_suite.py:794-813"
+        },
+        {
+          "resource_id": "runtime_generation",
+          "resource": "Runtime generation",
+          "authority": "R",
+          "witness_kind": "structural-boundary",
+          "witness": "policy reads runtime evidence records as a policy input; no supervisor or runtime dependency, no generation writer",
+          "location": "compiler/crates/policy/src/policy.rs:74; tests/runtime-evolution/FEATURE-MAP.md:39-42; cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "translator_report",
+          "resource": "Translator report",
+          "authority": "R",
+          "witness_kind": "negative-witness",
+          "witness": "P24: a translator report presented as evidence is blocked with POL-TRANSLATOR-NOT-EVIDENCE",
+          "location": "tests/policy/run_policy_suite.py:610-624, 808; compiler/crates/policy/src/policy.rs:74",
+          "note": "clause 5.8: the policy engine MUST reject a translator report presented as assurance evidence or as a promotion authorization"
+        }
+      ]
+    },
+    {
+      "id": "runtime_supervisor",
+      "name": "Runtime supervisor",
+      "clause": "5.9",
+      "implementation": "compiler/crates/supervisor, compiler/crates/runtime",
+      "cells": [
+        {
+          "resource_id": "ans_source",
+          "resource": "ANS source",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "the supervisor crate has no dependencies and no source API; it reads module metadata only",
+          "location": "cargo metadata --no-deps"
+        },
+        {
+          "resource_id": "canonical_tir",
+          "resource": "Canonical TIR",
+          "authority": "R, module metadata only",
+          "witness_kind": "structural-boundary",
+          "witness": "supervisor records read module identity metadata (module ID, generation ID, export table) and never TIR content",
+          "location": "compiler/crates/supervisor/src/records.rs:27-55; tests/runtime-evolution/FEATURE-MAP.md:11"
+        },
+        {
+          "resource_id": "assurance_evidence",
+          "resource": "Assurance evidence",
+          "authority": "W runtime evidence only",
+          "witness_kind": "structural-boundary",
+          "witness": "records.rs defines themis.runtime_evidence.v1; runtime-evolution C43 and C44 validate and determinism-check the runtime evidence record",
+          "location": "compiler/crates/supervisor/src/records.rs:15, 758-790; tests/runtime-evolution/FEATURE-MAP.md:47-48"
+        },
+        {
+          "resource_id": "promotion_policy_decision_record",
+          "resource": "Promotion policy and decision record",
+          "authority": "R",
+          "witness_kind": "structural-boundary",
+          "witness": "supervisor reads rollout policy inputs (restart bounds, quiescence); no decision record writer exists in the supervisor crate",
+          "location": "compiler/crates/supervisor/src/policy.rs; tests/runtime-evolution/FEATURE-MAP.md:49"
+        },
+        {
+          "resource_id": "runtime_generation",
+          "resource": "Runtime generation",
+          "authority": "W",
+          "witness_kind": "structural-boundary",
+          "witness": "state.rs writes the durable state store; runtime-evolution C27-C31 exercise replace, restart, rollback and crash recovery",
+          "location": "compiler/crates/supervisor/src/state.rs:60; tests/runtime-evolution/FEATURE-MAP.md:30-35"
+        },
+        {
+          "resource_id": "translator_report",
+          "resource": "Translator report",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no translator dependency and no report API in the supervisor or runtime crates",
+          "location": "cargo metadata --no-deps"
+        }
+      ]
+    },
+    {
+      "id": "human_reviewer",
+      "name": "Human reviewer",
+      "clause": "5.10 note and THEMIS-REPORT-001 section 9",
+      "implementation": "no system component; human governance review record only",
+      "cells": [
+        {
+          "resource_id": "ans_source",
+          "resource": "ANS source",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no code path: the human reviewer writes only the governance review record (clause 5.10 note); review comment and decision records are not one of the six matrix resources",
+          "location": "spec/architecture/themis-architecture-spec.md:277; spec/translation/themis-report.md:428-433",
+          "note": "AUTH-06 rejects an agent writing a governance review record, so the reviewer record stays human-only"
+        },
+        {
+          "resource_id": "canonical_tir",
+          "resource": "Canonical TIR",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no code path: the human reviewer has no TIR write interface; clause 5.10 note",
+          "location": "spec/architecture/themis-architecture-spec.md:277; tests/agent/run_agent_suite.py:1452-1480"
+        },
+        {
+          "resource_id": "assurance_evidence",
+          "resource": "Assurance evidence",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no code path: THEMIS-REPORT-001 section 9 write table marks the human reviewer MUST NOT for the evidence package",
+          "location": "spec/translation/themis-report.md:428-433"
+        },
+        {
+          "resource_id": "promotion_policy_decision_record",
+          "resource": "Promotion policy and decision record",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no code path: promotion decisions are recorded by the policy engine (clause 5.8); clause 5.10 note gives the reviewer governance review records only",
+          "location": "spec/architecture/themis-architecture-spec.md:277; spec/translation/themis-report.md:428-433"
+        },
+        {
+          "resource_id": "runtime_generation",
+          "resource": "Runtime generation",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no code path: no reviewer interface writes a runtime generation",
+          "location": "spec/architecture/themis-architecture-spec.md:277"
+        },
+        {
+          "resource_id": "translator_report",
+          "resource": "Translator report",
+          "authority": "-",
+          "witness_kind": "structural-boundary",
+          "witness": "no code path: THEMIS-REPORT-001 section 9 write table marks the human reviewer MUST NOT for the translation report; the reviewer writes review comments and decisions only",
+          "location": "spec/translation/themis-report.md:428-433"
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "components": 10,
+    "resources": 6,
+    "cells": 60,
+    "write_cells": 10,
+    "read_only_cells": 18,
+    "no_authority_cells": 32,
+    "must_not_boundaries": 50,
+    "negative_witness": 10,
+    "structural_boundary": 40
+  },
+  "must_not_boundaries": [
+    {
+      "id": "B-01",
+      "component_id": "agent_interface",
+      "component": "Agent interface",
+      "clause": "5.1",
+      "resource_id": "assurance_evidence",
+      "resource": "Assurance evidence",
+      "authority": "R",
+      "statement": "Agent interface reads Assurance evidence only and MUST NOT write it.",
+      "evidence_kind": "negative-witness",
+      "witness": "AUTH-02 write to evidence/e.json refused with AGENT-ERR-UNAUTHORIZED; agent dependencies exclude themis-assurance, so the interface exposes no evidence writer",
+      "location": "tests/agent/run_agent_suite.py:1452-1480; cargo metadata --no-deps"
+    },
+    {
+      "id": "B-02",
+      "component_id": "agent_interface",
+      "component": "Agent interface",
+      "clause": "5.1",
+      "resource_id": "promotion_policy_decision_record",
+      "resource": "Promotion policy and decision record",
+      "authority": "-",
+      "statement": "Agent interface has no authority over Promotion policy and decision record.",
+      "evidence_kind": "negative-witness",
+      "witness": "AUTH-01 write to policy/THEMIS-GOVERNANCE-POLICY.md refused with AGENT-ERR-UNAUTHORIZED",
+      "location": "tests/agent/run_agent_suite.py:1452-1480"
+    },
+    {
+      "id": "B-03",
+      "component_id": "agent_interface",
+      "component": "Agent interface",
+      "clause": "5.1",
+      "resource_id": "runtime_generation",
+      "resource": "Runtime generation",
+      "authority": "-",
+      "statement": "Agent interface has no authority over Runtime generation.",
+      "evidence_kind": "negative-witness",
+      "witness": "AUTH-05 write to runtime/generation.json refused with AGENT-ERR-UNAUTHORIZED",
+      "location": "tests/agent/run_agent_suite.py:1452-1480"
+    },
+    {
+      "id": "B-04",
+      "component_id": "agent_interface",
+      "component": "Agent interface",
+      "clause": "5.1",
+      "resource_id": "translator_report",
+      "resource": "Translator report",
+      "authority": "R",
+      "statement": "Agent interface reads Translator report only and MUST NOT write it.",
+      "evidence_kind": "negative-witness",
+      "witness": "AUTH-04 write to report/r.json refused; translator_report operation returns bridge-not-enabled; agent deps exclude themis-translator",
+      "location": "tests/agent/run_agent_suite.py:1452-1480; compiler/crates/agent/src/ops.rs:1534",
+      "note": "an agent writes a governance review record only as a review comment with author_role agent (THEMIS-REPORT-001 section 9), which is not the translator report"
+    },
+    {
+      "id": "B-05",
+      "component_id": "parser_canonicalizer",
+      "component": "Parser / canonicalizer",
+      "clause": "5.2",
+      "resource_id": "ans_source",
+      "resource": "ANS source",
+      "authority": "R",
+      "statement": "Parser / canonicalizer reads ANS source only and MUST NOT write it.",
+      "evidence_kind": "structural-boundary",
+      "witness": "parse_module reads source bytes and returns an in-memory ParseResult; crate deps are themis-lexer only",
+      "location": "compiler/crates/parser/src/parser.rs:100; cargo metadata --no-deps"
+    },
+    {
+      "id": "B-06",
+      "component_id": "parser_canonicalizer",
+      "component": "Parser / canonicalizer",
+      "clause": "5.2",
+      "resource_id": "canonical_tir",
+      "resource": "Canonical TIR",
+      "authority": "-",
+      "statement": "Parser / canonicalizer has no authority over Canonical TIR.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no TIR writer API in the parser or lexer crate; canonical_text only formats the parsed source module in memory",
+      "location": "compiler/crates/parser/src/canonical.rs:1040; cargo metadata --no-deps"
+    },
+    {
+      "id": "B-07",
+      "component_id": "parser_canonicalizer",
+      "component": "Parser / canonicalizer",
+      "clause": "5.2",
+      "resource_id": "assurance_evidence",
+      "resource": "Assurance evidence",
+      "authority": "-",
+      "statement": "Parser / canonicalizer has no authority over Assurance evidence.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no evidence API in the parser or lexer crate; cargo metadata --no-deps: dependency list has no writer crate for this resource",
+      "location": "compiler/crates/parser/Cargo.toml; cargo metadata --no-deps"
+    },
+    {
+      "id": "B-08",
+      "component_id": "parser_canonicalizer",
+      "component": "Parser / canonicalizer",
+      "clause": "5.2",
+      "resource_id": "promotion_policy_decision_record",
+      "resource": "Promotion policy and decision record",
+      "authority": "-",
+      "statement": "Parser / canonicalizer has no authority over Promotion policy and decision record.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no policy API in the parser or lexer crate; cargo metadata --no-deps: dependency list has no writer crate for this resource",
+      "location": "compiler/crates/parser/Cargo.toml; cargo metadata --no-deps"
+    },
+    {
+      "id": "B-09",
+      "component_id": "parser_canonicalizer",
+      "component": "Parser / canonicalizer",
+      "clause": "5.2",
+      "resource_id": "runtime_generation",
+      "resource": "Runtime generation",
+      "authority": "-",
+      "statement": "Parser / canonicalizer has no authority over Runtime generation.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no runtime or supervisor API in the parser or lexer crate; cargo metadata --no-deps: dependency list has no writer crate for this resource",
+      "location": "compiler/crates/parser/Cargo.toml; cargo metadata --no-deps"
+    },
+    {
+      "id": "B-10",
+      "component_id": "parser_canonicalizer",
+      "component": "Parser / canonicalizer",
+      "clause": "5.2",
+      "resource_id": "translator_report",
+      "resource": "Translator report",
+      "authority": "-",
+      "statement": "Parser / canonicalizer has no authority over Translator report.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no report API in the parser or lexer crate; cargo metadata --no-deps: dependency list has no writer crate for this resource",
+      "location": "compiler/crates/parser/Cargo.toml; cargo metadata --no-deps"
+    },
+    {
+      "id": "B-11",
+      "component_id": "semantic_analyzer",
+      "component": "Semantic analyzer",
+      "clause": "5.3",
+      "resource_id": "ans_source",
+      "resource": "ANS source",
+      "authority": "R",
+      "statement": "Semantic analyzer reads ANS source only and MUST NOT write it.",
+      "evidence_kind": "structural-boundary",
+      "witness": "check_sources and check_build read source text in memory; typeck deps are themis-parser only",
+      "location": "compiler/crates/typeck/src/lib.rs:108-160; cargo metadata --no-deps"
+    },
+    {
+      "id": "B-12",
+      "component_id": "semantic_analyzer",
+      "component": "Semantic analyzer",
+      "clause": "5.3",
+      "resource_id": "assurance_evidence",
+      "resource": "Assurance evidence",
+      "authority": "-",
+      "statement": "Semantic analyzer has no authority over Assurance evidence.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no evidence writer in typeck, tir or tir-lower; dependencies are parser, diag and each other only",
+      "location": "cargo metadata --no-deps"
+    },
+    {
+      "id": "B-13",
+      "component_id": "semantic_analyzer",
+      "component": "Semantic analyzer",
+      "clause": "5.3",
+      "resource_id": "promotion_policy_decision_record",
+      "resource": "Promotion policy and decision record",
+      "authority": "-",
+      "statement": "Semantic analyzer has no authority over Promotion policy and decision record.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no policy API or policy dependency in the semantic analyzer crates",
+      "location": "cargo metadata --no-deps"
+    },
+    {
+      "id": "B-14",
+      "component_id": "semantic_analyzer",
+      "component": "Semantic analyzer",
+      "clause": "5.3",
+      "resource_id": "runtime_generation",
+      "resource": "Runtime generation",
+      "authority": "-",
+      "statement": "Semantic analyzer has no authority over Runtime generation.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no supervisor or runtime dependency in the semantic analyzer crates",
+      "location": "cargo metadata --no-deps",
+      "note": "tir-opt depends on themis-vm for the preservation oracle; optimization is the compiler row, not the semantic analyzer row"
+    },
+    {
+      "id": "B-15",
+      "component_id": "semantic_analyzer",
+      "component": "Semantic analyzer",
+      "clause": "5.3",
+      "resource_id": "translator_report",
+      "resource": "Translator report",
+      "authority": "-",
+      "statement": "Semantic analyzer has no authority over Translator report.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no translator dependency or report API in the semantic analyzer crates",
+      "location": "cargo metadata --no-deps"
+    },
+    {
+      "id": "B-16",
+      "component_id": "compiler",
+      "component": "Compiler",
+      "clause": "5.4",
+      "resource_id": "ans_source",
+      "resource": "ANS source",
+      "authority": "R",
+      "statement": "Compiler reads ANS source only and MUST NOT write it.",
+      "evidence_kind": "structural-boundary",
+      "witness": "the compiler pipeline reads source through parser and typeck; no source write API in tir-opt, tir-lower or llvm",
+      "location": "compiler/crates/typeck/src/lib.rs:112; cargo metadata --no-deps"
+    },
+    {
+      "id": "B-17",
+      "component_id": "compiler",
+      "component": "Compiler",
+      "clause": "5.4",
+      "resource_id": "canonical_tir",
+      "resource": "Canonical TIR",
+      "authority": "R",
+      "statement": "Compiler reads Canonical TIR only and MUST NOT write it.",
+      "evidence_kind": "structural-boundary",
+      "witness": "tir-opt and tir-lower read canonical TIR; optimization output is checked by the preservation harness",
+      "location": "compiler/crates/tir-lower/src/lib.rs:77; tests/preservation/README.md:45"
+    },
+    {
+      "id": "B-18",
+      "component_id": "compiler",
+      "component": "Compiler",
+      "clause": "5.4",
+      "resource_id": "promotion_policy_decision_record",
+      "resource": "Promotion policy and decision record",
+      "authority": "-",
+      "statement": "Compiler has no authority over Promotion policy and decision record.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no policy dependency or decision writer in the compiler crates; clause 5.4: the compiler MUST NOT issue its own final deployment authorization",
+      "location": "cargo metadata --no-deps; spec/architecture/themis-architecture-spec.md:196"
+    },
+    {
+      "id": "B-19",
+      "component_id": "compiler",
+      "component": "Compiler",
+      "clause": "5.4",
+      "resource_id": "runtime_generation",
+      "resource": "Runtime generation",
+      "authority": "-",
+      "statement": "Compiler has no authority over Runtime generation.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no supervisor dependency or generation state writer in the compiler crates",
+      "location": "cargo metadata --no-deps"
+    },
+    {
+      "id": "B-20",
+      "component_id": "compiler",
+      "component": "Compiler",
+      "clause": "5.4",
+      "resource_id": "translator_report",
+      "resource": "Translator report",
+      "authority": "-",
+      "statement": "Compiler has no authority over Translator report.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no translator dependency or report writer in the compiler crates",
+      "location": "cargo metadata --no-deps"
+    },
+    {
+      "id": "B-21",
+      "component_id": "independent_verifier",
+      "component": "Independent verifier",
+      "clause": "5.5",
+      "resource_id": "ans_source",
+      "resource": "ANS source",
+      "authority": "R",
+      "statement": "Independent verifier reads ANS source only and MUST NOT write it.",
+      "evidence_kind": "structural-boundary",
+      "witness": "verify_bytes reads canonical TIR derived from source; no source writer in the verifier",
+      "location": "compiler/crates/verify/src/verify.rs:155"
+    },
+    {
+      "id": "B-22",
+      "component_id": "independent_verifier",
+      "component": "Independent verifier",
+      "clause": "5.5",
+      "resource_id": "canonical_tir",
+      "resource": "Canonical TIR",
+      "authority": "R",
+      "statement": "Independent verifier reads Canonical TIR only and MUST NOT write it.",
+      "evidence_kind": "structural-boundary",
+      "witness": "verify_bytes decodes canonical TIR with its own decoder and schema check; never accepts a compiler assertion (clause 5.5)",
+      "location": "compiler/crates/verify/src/verify.rs:155; compiler/crates/verify/src/differential.rs:1-3"
+    },
+    {
+      "id": "B-23",
+      "component_id": "independent_verifier",
+      "component": "Independent verifier",
+      "clause": "5.5",
+      "resource_id": "promotion_policy_decision_record",
+      "resource": "Promotion policy and decision record",
+      "authority": "-",
+      "statement": "Independent verifier has no authority over Promotion policy and decision record.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no policy dependency in the verifier; cargo tree -p themis-verify: deps themis-diag, themis-tir only",
+      "location": "cargo tree -p themis-verify"
+    },
+    {
+      "id": "B-24",
+      "component_id": "independent_verifier",
+      "component": "Independent verifier",
+      "clause": "5.5",
+      "resource_id": "runtime_generation",
+      "resource": "Runtime generation",
+      "authority": "-",
+      "statement": "Independent verifier has no authority over Runtime generation.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no supervisor or runtime dependency in the verifier; cargo tree -p themis-verify: deps themis-diag, themis-tir only",
+      "location": "cargo tree -p themis-verify"
+    },
+    {
+      "id": "B-25",
+      "component_id": "independent_verifier",
+      "component": "Independent verifier",
+      "clause": "5.5",
+      "resource_id": "translator_report",
+      "resource": "Translator report",
+      "authority": "-",
+      "statement": "Independent verifier has no authority over Translator report.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no translator dependency in the verifier; cargo tree -p themis-verify: deps themis-diag, themis-tir only",
+      "location": "cargo tree -p themis-verify"
+    },
+    {
+      "id": "B-26",
+      "component_id": "test_system",
+      "component": "Test system",
+      "clause": "5.6",
+      "resource_id": "ans_source",
+      "resource": "ANS source",
+      "authority": "R",
+      "statement": "Test system reads ANS source only and MUST NOT write it.",
+      "evidence_kind": "structural-boundary",
+      "witness": "suites read fixtures and compiler sources; suite READMEs declare the suites read-only against compiler sources, specs and fixtures",
+      "location": "tests/translator/README.md:13; tests/policy/README.md:12; tests/agent/README.md:11"
+    },
+    {
+      "id": "B-27",
+      "component_id": "test_system",
+      "component": "Test system",
+      "clause": "5.6",
+      "resource_id": "canonical_tir",
+      "resource": "Canonical TIR",
+      "authority": "R",
+      "statement": "Test system reads Canonical TIR only and MUST NOT write it.",
+      "evidence_kind": "structural-boundary",
+      "witness": "suites read TIR fixtures under spec/tir/fixtures and TIR produced by the compiler; no suite writes canonical TIR",
+      "location": "tests/tir/README.md:8; tests/agent/README.md:11"
+    },
+    {
+      "id": "B-28",
+      "component_id": "test_system",
+      "component": "Test system",
+      "clause": "5.6",
+      "resource_id": "promotion_policy_decision_record",
+      "resource": "Promotion policy and decision record",
+      "authority": "-",
+      "statement": "Test system has no authority over Promotion policy and decision record.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no suite writes a promotion policy or decision record; policy cases read policy fixtures and write only under tests/policy/",
+      "location": "tests/policy/README.md:12; tests/policy/FEATURE-MAP.md"
+    },
+    {
+      "id": "B-29",
+      "component_id": "test_system",
+      "component": "Test system",
+      "clause": "5.6",
+      "resource_id": "runtime_generation",
+      "resource": "Runtime generation",
+      "authority": "-",
+      "statement": "Test system has no authority over Runtime generation.",
+      "evidence_kind": "structural-boundary",
+      "witness": "runtime-evolution harness drives a temporary state store and writes only under tests/runtime-evolution/; no repository runtime generation is written",
+      "location": "tests/runtime-evolution/README.md:19"
+    },
+    {
+      "id": "B-30",
+      "component_id": "test_system",
+      "component": "Test system",
+      "clause": "5.6",
+      "resource_id": "translator_report",
+      "resource": "Translator report",
+      "authority": "-",
+      "statement": "Test system has no authority over Translator report.",
+      "evidence_kind": "structural-boundary",
+      "witness": "the translator suite generates and mutates reports in its temporary directory only and never modifies specs or fixtures",
+      "location": "tests/translator/README.md:13"
+    },
+    {
+      "id": "B-31",
+      "component_id": "translator_system",
+      "component": "Translator system",
+      "clause": "5.7",
+      "resource_id": "ans_source",
+      "resource": "ANS source",
+      "authority": "-",
+      "statement": "Translator system has no authority over ANS source.",
+      "evidence_kind": "negative-witness",
+      "witness": "T29: --ans-out flag and ans-named output paths refused with exit 2 write restriction and no file created",
+      "location": "tests/translator/run_translator_suite.py:727-752"
+    },
+    {
+      "id": "B-32",
+      "component_id": "translator_system",
+      "component": "Translator system",
+      "clause": "5.7",
+      "resource_id": "canonical_tir",
+      "resource": "Canonical TIR",
+      "authority": "R, agent_projection only",
+      "statement": "Translator system reads Canonical TIR only and MUST NOT write it.",
+      "evidence_kind": "negative-witness",
+      "witness": "T29 output paths refused; T33 generates from TIR without ANS source; write_guard rejects evidence, policy, ANS and decision names; translator deps are themis-assurance and themis-tir",
+      "location": "tests/translator/run_translator_suite.py:727-752, 956-978; compiler/crates/translator/src/lib.rs:209-235",
+      "note": "translator reads TIR facts through agent_projection (clause 7.3); clause 5.7: no write access to source, TIR, assurance status or deployment policy"
+    },
+    {
+      "id": "B-33",
+      "component_id": "translator_system",
+      "component": "Translator system",
+      "clause": "5.7",
+      "resource_id": "assurance_evidence",
+      "resource": "Assurance evidence",
+      "authority": "-",
+      "statement": "Translator system has no authority over Assurance evidence.",
+      "evidence_kind": "negative-witness",
+      "witness": "T29 --write-evidence and --evidence-out flags refused; --out evidence-package.json and evidence/ paths refused; T35 write into evidence directory refused with no file or directory created",
+      "location": "tests/translator/run_translator_suite.py:727-752, 993-1010"
+    },
+    {
+      "id": "B-34",
+      "component_id": "translator_system",
+      "component": "Translator system",
+      "clause": "5.7",
+      "resource_id": "promotion_policy_decision_record",
+      "resource": "Promotion policy and decision record",
+      "authority": "-",
+      "statement": "Translator system has no authority over Promotion policy and decision record.",
+      "evidence_kind": "negative-witness",
+      "witness": "T29 --policy-out flag and policy-record.json and policy/ paths refused; T35 policy directory refused; T37 and T38 review-delta --out into policy directories refused",
+      "location": "tests/translator/run_translator_suite.py:727-752, 993-1010, 1310-1345"
+    },
+    {
+      "id": "B-35",
+      "component_id": "translator_system",
+      "component": "Translator system",
+      "clause": "5.7",
+      "resource_id": "runtime_generation",
+      "resource": "Runtime generation",
+      "authority": "-",
+      "statement": "Translator system has no authority over Runtime generation.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no supervisor or runtime dependency in themis-translator; only generate and review-delta have output flags (cli.rs write guard) and both pass write_guard",
+      "location": "compiler/crates/translator/src/cli.rs:114-338; cargo metadata --no-deps"
+    },
+    {
+      "id": "B-36",
+      "component_id": "policy_engine",
+      "component": "Policy engine",
+      "clause": "5.8",
+      "resource_id": "ans_source",
+      "resource": "ANS source",
+      "authority": "R",
+      "statement": "Policy engine reads ANS source only and MUST NOT write it.",
+      "evidence_kind": "structural-boundary",
+      "witness": "policy crate has no source writer; the matrix grants read only (clause 5.8); the evidence input binds source_revision and tir_hash rather than source text",
+      "location": "cargo metadata --no-deps; compiler/crates/policy/src/evaluate.rs"
+    },
+    {
+      "id": "B-37",
+      "component_id": "policy_engine",
+      "component": "Policy engine",
+      "clause": "5.8",
+      "resource_id": "canonical_tir",
+      "resource": "Canonical TIR",
+      "authority": "R, hash only",
+      "statement": "Policy engine reads Canonical TIR only and MUST NOT write it.",
+      "evidence_kind": "negative-witness",
+      "witness": "P16: a tir_hash mismatch in the evidence package blocks with POL-STALE-BLOCK",
+      "location": "tests/policy/run_policy_suite.py:800",
+      "note": "the policy input carries the TIR hash, not TIR content"
+    },
+    {
+      "id": "B-38",
+      "component_id": "policy_engine",
+      "component": "Policy engine",
+      "clause": "5.8",
+      "resource_id": "assurance_evidence",
+      "resource": "Assurance evidence",
+      "authority": "R",
+      "statement": "Policy engine reads Assurance evidence only and MUST NOT write it.",
+      "evidence_kind": "structural-boundary",
+      "witness": "evaluate reads the evidence package; the only writer is write_decision_store for decision records; policy store never writes an evidence package",
+      "location": "compiler/crates/policy/src/store.rs:111-150; cargo metadata --no-deps"
+    },
+    {
+      "id": "B-39",
+      "component_id": "policy_engine",
+      "component": "Policy engine",
+      "clause": "5.8",
+      "resource_id": "runtime_generation",
+      "resource": "Runtime generation",
+      "authority": "R",
+      "statement": "Policy engine reads Runtime generation only and MUST NOT write it.",
+      "evidence_kind": "structural-boundary",
+      "witness": "policy reads runtime evidence records as a policy input; no supervisor or runtime dependency, no generation writer",
+      "location": "compiler/crates/policy/src/policy.rs:74; tests/runtime-evolution/FEATURE-MAP.md:39-42; cargo metadata --no-deps"
+    },
+    {
+      "id": "B-40",
+      "component_id": "policy_engine",
+      "component": "Policy engine",
+      "clause": "5.8",
+      "resource_id": "translator_report",
+      "resource": "Translator report",
+      "authority": "R",
+      "statement": "Policy engine reads Translator report only and MUST NOT write it.",
+      "evidence_kind": "negative-witness",
+      "witness": "P24: a translator report presented as evidence is blocked with POL-TRANSLATOR-NOT-EVIDENCE",
+      "location": "tests/policy/run_policy_suite.py:610-624, 808; compiler/crates/policy/src/policy.rs:74",
+      "note": "clause 5.8: the policy engine MUST reject a translator report presented as assurance evidence or as a promotion authorization"
+    },
+    {
+      "id": "B-41",
+      "component_id": "runtime_supervisor",
+      "component": "Runtime supervisor",
+      "clause": "5.9",
+      "resource_id": "ans_source",
+      "resource": "ANS source",
+      "authority": "-",
+      "statement": "Runtime supervisor has no authority over ANS source.",
+      "evidence_kind": "structural-boundary",
+      "witness": "the supervisor crate has no dependencies and no source API; it reads module metadata only",
+      "location": "cargo metadata --no-deps"
+    },
+    {
+      "id": "B-42",
+      "component_id": "runtime_supervisor",
+      "component": "Runtime supervisor",
+      "clause": "5.9",
+      "resource_id": "canonical_tir",
+      "resource": "Canonical TIR",
+      "authority": "R, module metadata only",
+      "statement": "Runtime supervisor reads Canonical TIR only and MUST NOT write it.",
+      "evidence_kind": "structural-boundary",
+      "witness": "supervisor records read module identity metadata (module ID, generation ID, export table) and never TIR content",
+      "location": "compiler/crates/supervisor/src/records.rs:27-55; tests/runtime-evolution/FEATURE-MAP.md:11"
+    },
+    {
+      "id": "B-43",
+      "component_id": "runtime_supervisor",
+      "component": "Runtime supervisor",
+      "clause": "5.9",
+      "resource_id": "promotion_policy_decision_record",
+      "resource": "Promotion policy and decision record",
+      "authority": "R",
+      "statement": "Runtime supervisor reads Promotion policy and decision record only and MUST NOT write it.",
+      "evidence_kind": "structural-boundary",
+      "witness": "supervisor reads rollout policy inputs (restart bounds, quiescence); no decision record writer exists in the supervisor crate",
+      "location": "compiler/crates/supervisor/src/policy.rs; tests/runtime-evolution/FEATURE-MAP.md:49"
+    },
+    {
+      "id": "B-44",
+      "component_id": "runtime_supervisor",
+      "component": "Runtime supervisor",
+      "clause": "5.9",
+      "resource_id": "translator_report",
+      "resource": "Translator report",
+      "authority": "-",
+      "statement": "Runtime supervisor has no authority over Translator report.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no translator dependency and no report API in the supervisor or runtime crates",
+      "location": "cargo metadata --no-deps"
+    },
+    {
+      "id": "B-45",
+      "component_id": "human_reviewer",
+      "component": "Human reviewer",
+      "clause": "5.10 note and THEMIS-REPORT-001 section 9",
+      "resource_id": "ans_source",
+      "resource": "ANS source",
+      "authority": "-",
+      "statement": "Human reviewer has no authority over ANS source.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no code path: the human reviewer writes only the governance review record (clause 5.10 note); review comment and decision records are not one of the six matrix resources",
+      "location": "spec/architecture/themis-architecture-spec.md:277; spec/translation/themis-report.md:428-433",
+      "note": "AUTH-06 rejects an agent writing a governance review record, so the reviewer record stays human-only"
+    },
+    {
+      "id": "B-46",
+      "component_id": "human_reviewer",
+      "component": "Human reviewer",
+      "clause": "5.10 note and THEMIS-REPORT-001 section 9",
+      "resource_id": "canonical_tir",
+      "resource": "Canonical TIR",
+      "authority": "-",
+      "statement": "Human reviewer has no authority over Canonical TIR.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no code path: the human reviewer has no TIR write interface; clause 5.10 note",
+      "location": "spec/architecture/themis-architecture-spec.md:277; tests/agent/run_agent_suite.py:1452-1480"
+    },
+    {
+      "id": "B-47",
+      "component_id": "human_reviewer",
+      "component": "Human reviewer",
+      "clause": "5.10 note and THEMIS-REPORT-001 section 9",
+      "resource_id": "assurance_evidence",
+      "resource": "Assurance evidence",
+      "authority": "-",
+      "statement": "Human reviewer has no authority over Assurance evidence.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no code path: THEMIS-REPORT-001 section 9 write table marks the human reviewer MUST NOT for the evidence package",
+      "location": "spec/translation/themis-report.md:428-433"
+    },
+    {
+      "id": "B-48",
+      "component_id": "human_reviewer",
+      "component": "Human reviewer",
+      "clause": "5.10 note and THEMIS-REPORT-001 section 9",
+      "resource_id": "promotion_policy_decision_record",
+      "resource": "Promotion policy and decision record",
+      "authority": "-",
+      "statement": "Human reviewer has no authority over Promotion policy and decision record.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no code path: promotion decisions are recorded by the policy engine (clause 5.8); clause 5.10 note gives the reviewer governance review records only",
+      "location": "spec/architecture/themis-architecture-spec.md:277; spec/translation/themis-report.md:428-433"
+    },
+    {
+      "id": "B-49",
+      "component_id": "human_reviewer",
+      "component": "Human reviewer",
+      "clause": "5.10 note and THEMIS-REPORT-001 section 9",
+      "resource_id": "runtime_generation",
+      "resource": "Runtime generation",
+      "authority": "-",
+      "statement": "Human reviewer has no authority over Runtime generation.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no code path: no reviewer interface writes a runtime generation",
+      "location": "spec/architecture/themis-architecture-spec.md:277"
+    },
+    {
+      "id": "B-50",
+      "component_id": "human_reviewer",
+      "component": "Human reviewer",
+      "clause": "5.10 note and THEMIS-REPORT-001 section 9",
+      "resource_id": "translator_report",
+      "resource": "Translator report",
+      "authority": "-",
+      "statement": "Human reviewer has no authority over Translator report.",
+      "evidence_kind": "structural-boundary",
+      "witness": "no code path: THEMIS-REPORT-001 section 9 write table marks the human reviewer MUST NOT for the translation report; the reviewer writes review comments and decisions only",
+      "location": "spec/translation/themis-report.md:428-433"
+    }
+  ]
+}
