@@ -1,9 +1,9 @@
-# Themis Apple ARM64 ABI Profile and Execution Model, version 0.0.1
+# Themis Apple ARM64 ABI Profile and Execution Model, version 0.0.2
 
 ## Companion artifact: type-to-ABI mapping, entry and host boundary, trap boundary, single-span debug and source maps, pinned toolchain provenance, module metadata and assembly conformance suite
 
 **Document ID:** THEMIS-ABI-001  
-**Version:** 0.0.1  
+**Version:** 0.0.2  
 **Status:** Normative companion artifact to THEMIS-ARCH-LANG-001 §6.1, §6.2, §18; §19 Stage C  
 **Date:** 31 December 2026  
 **Owner:** Architecture Specification ([THEMIS-ARCH-LANG-001 §6.1](../architecture/themis-architecture-spec.md))  
@@ -39,7 +39,7 @@ Authority boundaries:
 - [DR-ARCH-D30](../../docs/decisions/DR-ARCH-D30.md) owns the generation-scoped arena lifetime and the prohibition of runtime ownership and reference counting. §3 and §4 of this document carry no runtime reference-count or ownership tag.
 - [DR-ARCH-D01](../../docs/decisions/DR-ARCH-D01.md) owns the `tir_hash` record `{canonicalization_version, hash_algorithm, digest}` and the canonical serialization; §6 and §7 reuse that record shape and do not define a second hash convention.
 
-Scope limits of version 0.0.1 are stated in §9.
+Scope limits of version 0.0.2 are stated in §9.
 
 ## 1. Apple ARM64 ABI profile (AAPCS64 with Apple platform divergences)
 
@@ -281,19 +281,43 @@ Exit status rule: the process exit status is the low 8 bits of the `i64` result 
 | TIR origin | Mach-O symbol | Binding |
 |---|---|---|
 | Export table entry `kind: "fn"`, `export_name: "themis_main"` (program entry in the entry module) | `_themis_main` | External, global |
-| Export table entry `kind: "fn"`, other `export_name` | `_themis_<module_id>_<export_name>` | External, global |
-| Export table entry `kind: "const"` | `_themis_<module_id>_<export_name>` (read-only data, `__TEXT,__const`) | External, global |
+| Export table entry `kind: "fn"`, other `export_name` | `_themis_<esc(module_id)>__<esc(export_name)>` | External, global |
+| Export table entry `kind: "const"` | `_themis_<esc(module_id)>__<esc(export_name)>` (read-only data, `__TEXT,__const`) | External, global |
 | Export table entry `kind: "capability"` | no symbol; the grant is a host-boundary record (§3.5) | n/a |
-| Function with `visibility: "public"` and no export-table entry | `_themis_<module_id>_<display_name>` | External, global |
-| Function with `visibility: "private"` | local symbol `themis_fn_<module_id>_<symbol_id>` | Local (`STB_LOCAL`), not visible to the linker |
-| Dispatch slot for export entry `kind: "fn"` | `_themis_slot_<module_id>_<export_name>` (8-byte pointer in `__DATA,__data`, initial value = address of the implementing symbol) | External, global |
-| Runtime-check record string (§4.4) | local symbol `themis_rc_<module_id>_<ordinal>` (`__TEXT,__const`) | Local |
-| Provenance record (§6.2) | local symbol `themis_pv_<module_id>` (`__TEXT,__const`) | Local |
-| Module metadata record (§7.1) | local symbol `themis_meta_<module_id>` (`__TEXT,__const`) | Local |
+| Function with `visibility: "public"` and no export-table entry | `_themis_<esc(module_id)>__<esc(display_name)>` | External, global |
+| Function with `visibility: "private"` | local symbol `themis_fn_<esc(module_id)>__<esc(symbol_id)>` | Local (`STB_LOCAL`), not visible to the linker |
+| Dispatch slot for export entry `kind: "fn"` | `_themis_slot_<esc(module_id)>__<esc(export_name)>` (8-byte pointer in `__DATA,__data`, initial value = address of the implementing symbol) | External, global |
+| Runtime-check record string (§4.4) | local symbol `themis_rc_<esc(module_id)>__<ordinal>` (`__TEXT,__const`); `ordinal` is the decimal check ordinal, which the escaping rule leaves unchanged | Local |
+| Provenance record (§6.2) | local symbol `themis_pv_<esc(module_id)>` (`__TEXT,__const`) | Local |
+| Module metadata record (§7.1) | local symbol `themis_meta_<esc(module_id)>` (`__TEXT,__const`) | Local |
+| Local constant global of a `const` declaration that has no export-table entry | local symbol `themis_const_<esc(symbol_id)>` (`__TEXT,__const`) | Local |
 
-Name grammar rule: `module_id` and `export_name` used in a symbol MUST consist only of `[A-Za-z0-9_]` (and start with a letter or underscore for `export_name`); a module whose identifiers would violate this symbol grammar is rejected at lowering (deterministic error, no silent escaping). `display_name` and `symbol_id` of a function follow the TIR identifier discipline ([THEMIS-TIR-SCHEMA-001 §1.9](../tir/themis-tir-schema.md)).
+Identifier escaping rule. `esc` is a total function from a TIR identifier (a Unicode string, encoded as its UTF-8 bytes) to a symbol segment, defined byte by byte:
 
-`dispatch` instruction lowering: load the 8-byte dispatch slot `_themis_slot_<module_id>_<export_name>`, then perform an indirect call with the export entry's signature under §1.3-§1.4. A generation switch replaces the slot value; the call site code is not patched (DR-ARCH-D13).
+1. A byte in `A-Z`, `a-z` or `0-9` is emitted as that character.
+2. Every other byte `b` is emitted as `_x` followed by the two lowercase hexadecimal digits of `b`: `.` is `_x2e`, `/` is `_x2f`, `#` is `_x23`, `_` is `_x5f`, and a non-ASCII character is emitted as one `_xHH` group per UTF-8 byte.
+3. Two encoded segments are joined by the two-character separator `__`. The literal prefix of a symbol (`_themis_`, `themis_fn_`, `themis_slot_`, `themis_rc_`, `themis_pv_`, `themis_meta_`, `themis_const_`) is not a segment and is not escaped.
+
+Properties of the rule:
+
+- `esc` is total: `module_id`, `export_name`, `display_name` and `symbol_id` are accepted whatever characters the TIR identifier discipline admits, including `.`, `/` and `#`. No identifier is rejected for its characters. An empty identifier segment is rejected at lowering with a deterministic error.
+- In the output of `esc`, `_` appears only as the first character of an `_xHH` group, so `__` never occurs inside an encoded segment. A decoder therefore reads `__` as the segment boundary and `_xHH` as one byte; the encoding is injective and two different `(module_id, export_name)` or `(module_id, symbol_id)` pairs never produce the same symbol. No collision prefix, lookup table or length field is needed.
+- An emitted symbol consists only of `[A-Za-z0-9_]`; no `.`, `/`, `#` or other character reaches the assembler, the object symbol table or `nm`. The rule depends on bytes only and is locale-independent and stable across rebuilds (§7.2).
+- The metadata record values `native_symbol`, `slot_symbol`, `target_symbol`, `provenance_symbol` and `record_symbol` of `themis.module_meta.v1` (§7.1) are the assembler symbol names of the table above without the Darwin leading underscore of an external symbol (for example `themis_main`, `themis_pkg_x2ec1__main`, `themis_fn_pkg_x2ec1__pkg_x2ec1_x2ffn_x232`); they match the `symbol_native` pattern `^[A-Za-z_][A-Za-z0-9_]*$` of `spec/abi/themis-abi-arm64.schema.json`.
+
+Examples:
+
+| TIR identifiers | Mach-O symbol |
+|---|---|
+| `module_id` `pkg.c1`, `export_name` `main` | `_themis_pkg_x2ec1__main` |
+| `module_id` `pkg.c1`, `export_name` `run_one` | `_themis_pkg_x2ec1__run_x5fone` |
+| `module_id` `m.themis.fixture.hello`, `export_name` `themis_main` | `_themis_main` (reserved entry name; not escaped) |
+| `module_id` `pkg.c1`, private function `symbol_id` `pkg.c1/fn#2` | `themis_fn_pkg_x2ec1__pkg_x2ec1_x2ffn_x232` |
+| `module_id` `pkg.c1`, `export_name` `run`, dispatch slot | `_themis_slot_pkg_x2ec1__run` |
+| `module_id` `pkg.c1`, runtime-check `ordinal` `3` | `themis_rc_pkg_x2ec1__3` |
+| `module_id` `pkg.c1`, provenance record and module metadata record | `themis_pv_pkg_x2ec1`, `themis_meta_pkg_x2ec1` |
+
+`dispatch` instruction lowering: load the 8-byte dispatch slot `_themis_slot_<esc(module_id)>__<esc(export_name)>`, then perform an indirect call with the export entry's signature under §1.3-§1.4. A generation switch replaces the slot value; the call site code is not patched (DR-ARCH-D13).
 
 ### 3.4 Closed host runtime symbol set (v0.0.1)
 
@@ -501,7 +525,7 @@ Every native artifact records a build provenance record; the record is a closed 
 | `reproducible` | boolean | `true` when the build was produced under the hermetic rules of WP-20 (normalized timestamps, stable ordering, no host paths) |
 | `attestation` | object or null | Reserved versioned field for later signing; `null` in v1.0 |
 
-Embedded form: the canonical JSON bytes are placed in `__TEXT,__const` under the local symbol `themis_pv_<module_id>`; the host startup object reads the module metadata record (§7.1) which carries `provenance_len` and the record address, so no NUL terminator is required.
+Embedded form: the canonical JSON bytes are placed in `__TEXT,__const` under the local symbol `themis_pv_<esc(module_id)>`; the host startup object reads the module metadata record (§7.1) which carries `provenance_len` and the record address, so no NUL terminator is required.
 
 ### 6.2 Pinned values recorded for ABI profile 0.0.1
 
@@ -534,7 +558,7 @@ The pin values below were read from the build machine on 31 December 2026 with t
 
 ### 7.1 `themis.module_meta.v1` record
 
-The native object carries one module metadata record in `__TEXT,__const` under the local symbol `themis_meta_<module_id>`; the host startup object receives its address and length and `_themis_rt_init` reads it.
+The native object carries one module metadata record in `__TEXT,__const` under the local symbol `themis_meta_<esc(module_id)>`; the host startup object receives its address and length and `_themis_rt_init` reads it.
 
 | Field | Rule |
 |---|---|
@@ -617,7 +641,7 @@ Reference check of the expectations: on 31 December 2026 the placement expectati
 | ABI-15 | Frame record and incoming stack argument address | `x29` points to the saved `{x29, x30}` pair; incoming stack argument `j` is at `[x29 + 16 + 8*j]` |
 | ABI-16 | `x18` reserved | the emitted assembly contains no write to `x18`; the probe `x18` value is unchanged across the call |
 | ABI-17 | No red zone | the emitted assembly writes no address below `sp`; a probe fills the 128 bytes below `sp` with a sentinel and observes them unchanged after the call |
-| ABI-18 | Symbol naming and visibility | program entry symbol `_themis_main`; exported fn `_themis_<module_id>_<export_name>` global; exported const data symbol in `__TEXT,__const`; private functions local (`themis_fn_...`); dispatch slot `_themis_slot_<module_id>_<export_name>` in `__DATA,__data` |
+| ABI-18 | Symbol naming and visibility | program entry symbol `_themis_main`; exported fn `_themis_<esc(module_id)>__<esc(export_name)>` global; exported const data symbol in `__TEXT,__const`; private functions local (`themis_fn_<esc(module_id)>__<esc(symbol_id)>`); dispatch slot `_themis_slot_<esc(module_id)>__<esc(export_name)>` in `__DATA,__data`; every emitted symbol matches the escaping rule of §3.3 in full (only `[A-Za-z0-9_]`, no `.`, `/` or `#`) and the complete name, not only a prefix, equals the expected escaped name |
 | ABI-19 | No register/stack split of an argument | a composite that does not fit the remaining `x` registers is passed entirely on the stack in 8-byte slots; stack arguments appear in parameter order; every slot is 8-byte aligned |
 | ABI-20 | Sum type layout | `result`, `option` and `enum` values: tag `i32` at offset 0 (`result` 0 = ok, 1 = err; `option` 0 = none, 1 = some; `enum` = variant index), payload at offset 8, size = `round_up(8 + payload_size, 8)`, align 8; padding bytes 4..7 written zero |
 | ABI-21 | Fat values and empty bit patterns | `text`, `bytes`, `slice` are 16-byte `{ptr, len}` passed in two `x` registers; the canonical empty value is `{0, 0}`; a non-empty `text` has nonzero `ptr` and `len` = byte count |
@@ -653,7 +677,12 @@ Additional suite records (not ABI placement cases):
 }
 ```
 
-Rules: `cases` covers every case of §8.2 in ascending id order; `status` is `pass` or `fail`; `summary` counts match `cases`; the suite passes only when `failed == 0` and the suite record is complete; `suite_hash` is SHA-256 over the canonical JSON without the `suite_hash` field. A suite record with a missing case, a missing evidence reference or a `fail` status fails `CMP-ABI-01` and blocks the release.
+Rules: `cases` covers every case of §8.2 in ascending `id` order; each `id` is `ABI-NN` with two digits (`ABI-01` to `ABI-25`); `status` is `pass` or `fail`; `expected` and `observed` are non-empty strings; `summary` counts match `cases` (`total` = 25, `passed` + `failed` = `total`).
+
+- `evidence_ref` is a non-empty pointer to tracked evidence for the case, in the form `<artifact-path>#<locator>`: the repository-relative path of the artifact that carries the captured evidence (assembly listing excerpt, exit status, probe output or runtime-check stderr line), `#`, and a locator inside it (`abi/ABI-02/listing-line-12`, or `tests/native/RESULTS.json#/cases/ABI-02`). An empty string, a placeholder or a locator that resolves to no recorded evidence is a missing evidence reference.
+- The record MUST validate against the `abi_suite` definition of `spec/abi/themis-abi-arm64.schema.json`; the members are the closed set shown above and no other member is added.
+- `suite_hash` is the SHA-256 digest (64 lowercase hexadecimal digits) over the `jcs-rfc8785-1` canonical JSON bytes ([DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md)) of the complete record with the `suite_hash` member omitted. The suite record is written as canonical JSON so the hash recomputes from the tracked record; a record whose `suite_hash` does not recompute is not a suite record of this artifact.
+- The suite passes only when `failed == 0`, the record is complete and `suite_hash` recomputes. A missing case, a missing evidence reference or a `fail` status fails `CMP-ABI-01` and blocks the release. A case that could not be executed is recorded as `fail` with `observed` naming the gap; a case is never dropped, merged or marked skipped.
 
 ## 9. Version, compatibility and out-of-scope items
 
@@ -662,13 +691,13 @@ Rules: `cases` covers every case of §8.2 in ascending id order; `status` is `pa
 | Field | Value in this publication |
 |---|---|
 | Document ID | `THEMIS-ABI-001` |
-| Artifact version | `0.0.1` |
+| Artifact version | `0.0.2` |
 | ABI profile version | `0.0.1` |
 | Machine-readable record schema version | `1.0` for `themis.build_provenance.v1`, `themis.module_meta.v1`, `themis.span_table.v1`, `themis.transform_record.v1`, `themis.abi_suite.v1` |
 | TIR schema version consumed | `0.0.7` |
 | Target triple | `arm64-apple-macosx14.0.0` |
 
-Bump rules under [THEMIS-VERSION-001](../compatibility/versioning-policy.md) and [DR-ARCH-D10](../../docs/decisions/DR-ARCH-D10.md): an additive change to a record, a new runtime symbol, a new suite case or a new ABI mapping row that does not change an existing layout or passing rule is a MINOR bump; a change to a size, alignment, register rule, tag value, symbol grammar or the entry/exit contract is an incompatible MAJOR-class change and resets the ABI profile version; the artifact document version follows the same class. A pin value update changes the recorded provenance value and requires the rebuild-and-compare evidence, and does not change layout rules.
+Bump rules under [THEMIS-VERSION-001](../compatibility/versioning-policy.md) and [DR-ARCH-D10](../../docs/decisions/DR-ARCH-D10.md): an additive change to a record, a new runtime symbol, a new suite case or a new ABI mapping row that does not change an existing layout or passing rule is a MINOR bump; a change to a size, alignment, register rule, tag value, symbol grammar or the entry/exit contract is an incompatible MAJOR-class change and resets the ABI profile version; the artifact document version follows the same class. A pin value update changes the recorded provenance value and requires the rebuild-and-compare evidence, and does not change layout rules. A correction that replaces a rule clause which the consumed TIR schema makes unimplementable (for example a name grammar that rejects the TIR `module_id` characters) with the deterministic rule the clause lacked, changes no layout, passing rule, tag value or entry/exit contract, and invalidates no recorded evidence, is a compatible PATCH correction of the artifact text: the artifact document version increments PATCH and the ABI profile version is not reset.
 
 ### 9.2 Out of scope for ABI profile 0.0.1
 
@@ -690,9 +719,11 @@ Bump rules under [THEMIS-VERSION-001](../compatibility/versioning-policy.md) and
 4. DWARF subprogram coverage is limited to functions, base types, records and sum types; local-variable location lists and inlined-subroutine DIEs are not required by this profile.
 5. Generated source-map columns are synthetic ordinals (§5.3 rule 1) and do not address bytes of the assembly listing.
 6. The `themis.runtime_check.v1` text record is a subset of the full diagnostics schema 1.2 runtime-check record (it carries the check identity, kind, failure behaviour, program point and mandatory flag; the condition string, inputs, evidence reference and embedded diagnostic stay in the TIR and diagnostics records).
+7. The identifier escaping rule of §3.3 is new in artifact version 0.0.2. At this publication the tracked native emitter `themis-llvm` 0.0.1 still emits the pre-0.0.2 shape: it admits `.` in `module_id` and emits `themis_fn_<module_id>_<symbol_id>` verbatim, without escaping, so its symbol names can contain `/`, `#` and `.` and diverge from §3.3. Until the emitter implements the escaping rule, the `ABI-18` record of §8.3 can only pass on the escaped names of §3.3, not on the emitted names, and `CMP-ABI-01` is not passed (item 2).
 
 ## 10. Revision history
 
 | Version | Date | Change | Authority |
 |---|---|---|---|
 | 0.0.1 | 31 December 2026 | First publication of THEMIS-ABI-001 under `spec/abi/`: Apple ARM64 ABI profile (register roles, parameter/result passing, stack and frame layout, Apple divergences, varargs exclusion); 22-kind type-to-ABI mapping with composite and sum-type layout and atomic mapping; entry point, host startup, symbol naming, closed host runtime symbol set and capability/entry-grant boundary; trap and UB boundary with runtime-check lowering and the native `themis.runtime_check.v1` record; single `themis.span_table.v1` with the DWARF 5 and ECMA-426 projections and the trace chain; `themis.build_provenance.v1` with the pinned toolchain values of the current machine and the pin rules; `themis.module_meta.v1`, symbol visibility, dispatch slots and `themis.transform_record.v1`; assembly conformance suite `CMP-ABI-01` (ABI-01 to ABI-25) with the `themis.abi_suite.v1` output record and conformance IDs `CMP-PROV-01`, `CMP-MAP-01` and `LOAD-01`; JSON schema `spec/abi/themis-abi-arm64.schema.json`. | THEMIS-ABI-001 |
+| 0.0.2 | 31 December 2026 | PATCH correction, compatible: replaced the §3.3 name grammar (identifiers had to consist only of `[A-Za-z0-9_]`, otherwise the module was rejected at lowering; the TIR `module_id` contains `.`, so the clause was unimplementable) with the total deterministic identifier escaping rule `esc` (bytes outside `[A-Za-z0-9]` emitted as `_xHH` lowercase hex, segments joined by `__`, literal prefixes unescaped), its properties (injective, no symbol outside `[A-Za-z0-9_]`, no rejected identifier), the examples table, the `themis_const` local constant row and the note that `themis.module_meta.v1` records the assembler symbol names; aligned every §3.3 symbol template, §5.1, §6.2, §7.1 and the `ABI-18` expected observation to the escaped names; fixed `symbol_native` in `spec/abi/themis-abi-arm64.schema.json` to `^[A-Za-z_][A-Za-z0-9_]*$` (it admitted `.` and required a leading underscore that local and metadata symbol names do not carry); completed the §8.3 suite record rules (id format, evidence_ref `<artifact-path>#<locator>`, schema validation, `suite_hash` over `jcs-rfc8785-1` canonical bytes without `suite_hash`, no dropped case); added §9.3 item 7 recording the `themis-llvm` 0.0.1 divergence from the escaping rule; added the PATCH-correction sentence to §9.1. ABI profile version remains 0.0.1. | THEMIS-ABI-001 |

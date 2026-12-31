@@ -1,9 +1,9 @@
-# Themis Preservation Contract and Trusted Computing Base Manifest Companion Artifact, version 0.0.1
+# Themis Preservation Contract and Trusted Computing Base Manifest Companion Artifact, version 0.0.2
 
 ## Companion artifact: critical pass inventory, per-pass preservation contracts, differential compiler fuzzing, defined-behaviour TIR subset and per-profile TCB manifests with assumption records
 
 **Document ID:** THEMIS-PRES-001  
-**Version:** 0.0.1  
+**Version:** 0.0.2  
 **Status:** Normative companion artifact to THEMIS-ARCH-LANG-001 §6.3; §19 Stage C; THEMIS-ASSURANCE-SPEC-001 §10, §11, §12  
 **Date:** 31 December 2026  
 **Owner:** Assurance Specification ([THEMIS-ASSURANCE-SPEC-001 §11](../assurance/themis-assurance-spec.md)) and Architecture Specification ([THEMIS-ARCH-LANG-001 §6.3](../architecture/themis-architecture-spec.md))  
@@ -29,7 +29,7 @@ Authority boundaries:
 - [DR-TRL-D19](../../docs/decisions/DR-TRL-D19.md) owns the `jcs-rfc8785-1` canonical JSON profile and the versioned hash record `{canonicalization_version, hash_algorithm, digest}` reused for the manifest content hash of section 3.7.
 - [DR-ASR-D03](../../docs/decisions/DR-ASR-D03.md), [DR-ASR-D16](../../docs/decisions/DR-ASR-D16.md) and [DR-ASR-D17](../../docs/decisions/DR-ASR-D17.md) own the independent verifier obligation split, the error-path coverage definition and the proof-carrying split; this artifact only names those components as TCB base members.
 
-Scope limits of version 0.0.1 are stated in section 9.
+Scope limits of version 0.0.2 are stated in section 8.
 
 ## 1. Critical pass inventory
 
@@ -41,7 +41,7 @@ This section is the V1 critical-pass inventory for the pipeline from TIR down to
 - **Disposition.** `differential-contract` (must carry a per-pass preservation contract with differential execution as the mandatory baseline, section 2), `tcb-member` (explicit TCB member in every profile manifest, D-05 or D-06), `producer-boundary` (untrusted producer whose output is consumed only after the canonical decoder and the independent verifier).
 - **Preservation evidence.** `required` when the component is a critical TIR-to-TIR pass; `not applicable` for the others, with the stated reason.
 
-### 1.2 Inventory (THEMIS-PRES-001 v0.0.1)
+### 1.2 Inventory (THEMIS-PRES-001 v0.0.2)
 
 | Pass ID | Component | Input -> Output | Kind | Status at this revision | Disposition | Preservation evidence |
 |---|---|---|---|---|---|---|
@@ -274,7 +274,7 @@ Instructions (closed): `const`, `let`, `binop`, `call`.
 - `binop` with `op` from the closed five: `add`, `sub`, `mul` on two `i64` values producing `i64`; `eq`, `lt` on two `i64` values producing `bool`. `div`, `rem`, `ne`, `le`, `gt`, `ge`, `and`, `or` are outside DB-0.1.
 - `call` to a non-generic function with matching argument and result types; generic functions are outside DB-0.1 unless referenced through a recorded non-generic specialization, which DB-0.1 does not admit.
 
-Terminators (closed): `return`, `cond_br`, `br` (with block parameters of the three DB-0.1 types). `switch` and `unreachable` are outside DB-0.1.
+Terminators (closed): `return`, `cond_br`. `cond_br` carries a `bool` condition and two target blocks that have no block arguments and no block parameters. `br` (whether or not it carries block arguments), block arguments on a terminator edge, block parameters and blocks that receive arguments are outside DB-0.1, because the executable subset of bytecode 0.0.1 has no block parameters and no block results ([THEMIS-BYTECODE-001 §10, §14](../bytecode/themis-bytecode.md)). `switch` and `unreachable` are outside DB-0.1.
 
 `const_ref` to a `const` declaration is admitted only when the declaration has a DB-0.1 scalar type. `unary not` on `bool` is outside DB-0.1.
 
@@ -288,11 +288,11 @@ Terminators (closed): `return`, `cond_br`, `br` (with block parameters of the th
 
 ### 5.3 Outside DB-0.1 (unsupported, never approximated)
 
-Every construct of TIR 0.0.7 not listed in section 5.1 is outside DB-0.1 at this version, including: `f64`, `text`, `bytes`, `allocator`, `region`, `arena`, `capability`, `result`, `option`, `record`, `enum`, `tuple`, `array`, `slice`, `linear`, `atomic`, `borrow`, `fn`, `param`; instructions `unary`, `const_ref` to a non-scalar, `tuple`, `record_literal`, `variant`, `field`, `array_literal`, `borrow`, `atomic`, `move`, `load_atomic`, `store_atomic`, `cas`, `dispatch`, `region_alloc`, `variant_payload`, `scrutinee_field`, `payload`, `unsupported_construct`, `alloc`, `task_spawn`, `task_join`, `scope_join`, `cancel`, `propagate`, `convert`, `ok`, `err`, `some`, `none`, `capability_grant`, `capability_derive`, `capability_revoke`, `panic`; switch patterns `variant`, `int`, `text`, `bool`, `wildcard`, `ident`, `record`, `ok`, `err`, `some`, `none`; regions `function_body` outside plain block structure with `scope`, `region_alloc`, `arena`, `task`; modules marked `low_level` or carrying `runtime_checks`; generic parameters and specialization identities; `f64` edge semantics. A later version (`DB-0.x` or `DB-1.0`) promotes a construct only after the reference evaluator, the VM path and the native path agree on its deterministic semantics in a recorded run.
+Every construct of TIR 0.0.7 not listed in section 5.1 is outside DB-0.1 at this version, including: terminators `br`, `switch` and `unreachable`; block arguments on a terminator edge and block parameters (including the join block parameter of an `if` expression); `f64`, `text`, `bytes`, `allocator`, `region`, `arena`, `capability`, `result`, `option`, `record`, `enum`, `tuple`, `array`, `slice`, `linear`, `atomic`, `borrow`, `fn`, `param`; instructions `unary`, `const_ref` to a non-scalar, `tuple`, `record_literal`, `variant`, `field`, `array_literal`, `borrow`, `atomic`, `move`, `load_atomic`, `store_atomic`, `cas`, `dispatch`, `region_alloc`, `variant_payload`, `scrutinee_field`, `payload`, `unsupported_construct`, `alloc`, `task_spawn`, `task_join`, `scope_join`, `cancel`, `propagate`, `convert`, `ok`, `err`, `some`, `none`, `capability_grant`, `capability_derive`, `capability_revoke`, `panic`; switch patterns `variant`, `int`, `text`, `bool`, `wildcard`, `ident`, `record`, `ok`, `err`, `some`, `none`; regions `function_body` outside plain block structure with `scope`, `region_alloc`, `arena`, `task`; modules marked `low_level` or carrying `runtime_checks`; generic parameters and specialization identities; `f64` edge semantics. A later version (`DB-0.x` or `DB-1.0`) promotes a construct only after the reference evaluator, the VM path and the native path agree on its deterministic semantics in a recorded run.
 
 ### 5.4 Subset rejection rule
 
-The harness validates each input document against TIR 0.0.7 and then against DB-0.1. A document that validates against TIR 0.0.7 but fails DB-0.1 is recorded as `unsupported` (never executed, never approximated, never counted as a defect); a document that fails TIR 0.0.7 is rejected. The subset is a declared input boundary of the differential oracle, as D-05 requires.
+The harness validates each input document against TIR 0.0.7 and then against DB-0.1. A document that validates against TIR 0.0.7 but fails DB-0.1 is recorded as `unsupported` (never executed, never approximated, never counted as a defect); a document that fails TIR 0.0.7 is rejected. The subset is a declared input boundary of the differential oracle, as D-05 requires. A pass or harness gate that classifies a document as inside DB-0.1 while the document uses a construct of section 5.3 (for example `br`, a block argument on a terminator edge or a block parameter) returns a false `supported` decision and violates `PRES-04`; the gate MUST agree with the reference evaluator, the VM path and the bytecode projection on the same document.
 
 ## 6. Conformance test IDs
 
@@ -335,7 +335,7 @@ The evidence artifacts for these IDs (preservation report, TCB manifest instance
 | Field | Value |
 |---|---|
 | Document ID | `THEMIS-PRES-001` |
-| Artifact version | `0.0.1` |
+| Artifact version | `0.0.2` |
 | Schema version of the record family | `1.0` (`themis.preservation_contract.v1`, `themis.preservation_run.v1`, `themis.assumption_record.v1`, `themis.tcb_manifest.v1`) |
 | Defined-behaviour subset version | `DB-0.1` |
 | TIR schema consumed | `0.0.7` |
@@ -350,7 +350,7 @@ The evidence artifacts for these IDs (preservation report, TCB manifest instance
 - Changing the manifest content hash rule bumps the schema version and the `canonicalization_version` if the canonical JSON profile changes.
 - Adding a pass to the critical-pass inventory that is a TIR-to-TIR pass requires a contract (or an `uncovered` manifest entry) in the same release.
 
-### 8.3 Out of scope for artifact version 0.0.1
+### 8.3 Out of scope for artifact version 0.0.2
 
 - Concrete preservation evidence records, fuzz reports and TCB manifest instances for a built compiler; they are produced by the WP-11, WP-12 and WP-13 implementation cards.
 - A TIR-to-TIR optimizer beyond the designated P-02 `tir-opt` minimal pass.
@@ -372,3 +372,4 @@ The evidence artifacts for these IDs (preservation report, TCB manifest instance
 | Version | Date | Change | Authority |
 |---|---|---|---|
 | 0.0.1 | 31 December 2026 | Initial publication of THEMIS-PRES-001: critical pass inventory for the V1 pipeline from TIR down to execution with the designated critical TIR-to-TIR pass `tir-opt`; per-pass preservation contract record `themis.preservation_contract.v1`; TCB manifest record `themis.tcb_manifest.v1` with per-profile rules for development, staging and production, base members, assumption record `themis.assumption_record.v1` and manifest content hash rule; differential compiler fuzzing contract and run record `themis.preservation_run.v1`; defined-behaviour TIR subset `DB-0.1`; JSON Schema `themis-preservation-and-tcb.schema.json`, three seed manifests and the check tool. | THEMIS-PRES-001 |
+| 0.0.2 | 31 December 2026 | PATCH correction, compatible: removed `br` and block parameters from DB-0.1 (section 5.1 terminators are now the closed pair `return` and `cond_br` over blocks with no block arguments and no block parameters; section 5.3 names `br`, `switch`, `unreachable`, block arguments and block parameters as outside the subset, with the reason that the executable subset of bytecode 0.0.1 has no block parameters and no block results) and added the rule of section 5.4 that a gate reporting a document with those constructs as inside DB-0.1 violates `PRES-04`. The correction restores the definition already stated in section 5.1 (DB-0.1 is the intersection of TIR 0.0.7 with the executable subset of bytecode 0.0.1, whose terminators are `return` and `cond_br`); no record kind, field, manifest rule or subset identifier changed and no evidence record exists for the removed text. | THEMIS-PRES-001 |

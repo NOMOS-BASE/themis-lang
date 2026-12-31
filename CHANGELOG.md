@@ -25,6 +25,36 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.44] - 2026-12-31
+
+Specification corrections for GATE-05 findings F4 (defined-behaviour subset) and F6 (ABI symbol naming), with
+the `themis.abi_suite.v1` record rules completed for F5 (PATCH, compatible).
+
+- `spec/preservation/themis-preservation-and-tcb.md` (THEMIS-PRES-001, version 0.0.2): DB-0.1 is aligned with the
+  executable subset of bytecode 0.0.1. Section 5.1 terminators are the closed pair `return` and `cond_br` over
+  blocks with no block arguments and no block parameters; section 5.3 names `br`, `switch`, `unreachable`, block
+  arguments and block parameters as outside DB-0.1; section 5.4 states that a gate classifying such a document as
+  inside DB-0.1 violates `PRES-04`. No record kind, field, manifest rule or subset identifier changed. The JSON
+  schema title and description carry artifact version 0.0.2.
+- `spec/abi/themis-abi-arm64.md` (THEMIS-ABI-001, version 0.0.2, ABI profile version 0.0.1): the name grammar of
+  section 3.3 that required identifiers to consist only of `[A-Za-z0-9_]` and rejected other modules is replaced
+  by the total deterministic identifier escaping rule `esc` — bytes outside `[A-Za-z0-9]` are emitted as `_xHH`
+  lowercase hex (`_x2e` for `.`, `_x2f` for `/`, `_x23` for `#`, `_x5f` for `_`), encoded segments are joined by
+  `__`, literal symbol prefixes are not escaped. The rule is total, injective and keeps every emitted symbol
+  inside `[A-Za-z0-9_]`; an examples table covers `pkg.c1` and `pkg.c1/fn#2`; the `themis_const` local constant
+  row, the `themis_meta`/`themis_pv`/`themis_rc` templates, the section 5.1/6.2/7.1 mentions and the `ABI-18`
+  expected observation follow the escaped names; the schema `symbol_native` pattern is
+  `^[A-Za-z_][A-Za-z0-9_]*$`; section 9.1 states the PATCH-correction class; section 9.3 item 7 records that
+  `themis-llvm` 0.0.1 still emits the pre-0.0.2 unescaped shape.
+- Section 8.3 of the ABI artifact (the `themis.abi_suite.v1` output record): `cases` ids are `ABI-NN` for ABI-01
+  to ABI-25, `evidence_ref` is `<artifact-path>#<locator>` and must resolve to tracked evidence, the record must
+  validate against the `abi_suite` definition of the ABI JSON schema, `suite_hash` is SHA-256 over the
+  `jcs-rfc8785-1` canonical JSON bytes without `suite_hash`, and a case is never dropped, merged or skipped.
+- Release set bumped to 0.0.44: the version header, the release-set line and the section 1 inventory of the
+  Documentation Index, the six specification headers, the public pages and `README.md` aligned to 0.0.44. No
+  decision value or status changed: the register stays at 77 DECIDED and 1 OPEN (O-15). No compiler crate,
+  fixture or tracked suite changed in this publication.
+
 ## [0.0.43] - 2026-12-31
 
 Package manifest, lock record, content-addressed store, build provenance and reproducible build
