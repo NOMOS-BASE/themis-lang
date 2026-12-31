@@ -1366,10 +1366,10 @@ fn report_to_json_is_deterministic_canonical_and_complete() {
         first
     );
     for token in [
-        "\"canonical_form_version\":\"0.0.7\"",
+        "\"canonical_form_version\":\"0.0.8\"",
         "\"ruleset\":\"themis-verify.obligations.v2\"",
         "\"ruleset_version\":\"0.1.0\"",
-        "\"tir_schema_version\":\"0.0.7\"",
+        "\"tir_schema_version\":\"0.0.8\"",
         "\"verdict\":\"pass\"",
         "\"verifier\":\"themis-verify\"",
         "\"verifier_version\":\"0.1.0\"",

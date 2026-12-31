@@ -285,7 +285,7 @@
       "content_hash": {
         "canonicalization_version": "file-bytes",
         "hash_algorithm": "sha-256",
-        "digest": "9c096b2bed757703bb5a9be57d996f3e226e00c02ddbb8c597f049cf49e7ae3c"
+        "digest": "5cf848fc5991031c17b7073dac0e3458a37e6ab31969f9c573777cb11aac67e5"
       },
       "role": "canonical TIR decoding, bounded decoding and canonical-form check",
       "justification": "D-06 base member; the canonical TIR decoder is trusted in every profile and guarantees that the verifier consumes canonical TIR only.",
@@ -340,7 +340,7 @@
       "content_hash": {
         "canonicalization_version": "file-bytes",
         "hash_algorithm": "sha-256",
-        "digest": "9bfd98166c2241ec25c701c7acd60a7481afa06d0bd971075b9618b057bf506f"
+        "digest": "81664e33f4446fb8354ee77bb2788283dad45f19be0067aa6831c5d8ff0a0f65"
       },
       "role": "independent obligation checking of canonical TIR and emission of claims and evidence",
       "justification": "D-06 base member (independent verifier with rule set and version; D-03, DR-ASR-D03).",
@@ -386,7 +386,7 @@
         "artifact_digest": {
           "canonicalization_version": "file-bytes",
           "hash_algorithm": "sha-256",
-          "digest": "9c096b2bed757703bb5a9be57d996f3e226e00c02ddbb8c597f049cf49e7ae3c"
+          "digest": "5cf848fc5991031c17b7073dac0e3458a37e6ab31969f9c573777cb11aac67e5"
         }
       }
     },
@@ -503,6 +503,6 @@
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
     "hash_algorithm": "sha-256",
-    "digest": "17d697f5cfc249e2a9e9bc42548b4adb905b5cefc8df6c3f7e6f2c78d22dfd24"
+    "digest": "1ec066e2d1cb4c8e444bf589427b9d35749cf2c2bc4d2117149c0652dbf28254"
   }
 }

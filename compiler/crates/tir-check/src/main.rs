@@ -7,7 +7,7 @@ use std::path::Path;
 
 use themis_tir::{
     canonical_json, check_bytes, is_negative_fixture_name, parse_json_strict,
-    verify_expected_record, Value, TIR_SCHEMA_VERSION,
+    verify_expected_record, Value,
 };
 
 fn main() {
@@ -94,11 +94,14 @@ fn run() -> i32 {
         Some(map) => map,
         None => return expected_failure("expected document is not an object"),
     };
-    if expected_map
-        .get("tir_schema_version")
-        .and_then(Value::as_str)
-        != Some(TIR_SCHEMA_VERSION)
-    {
+    // ponytail: accept the 0.0.7/0.0.8 compatibility window while out-of-scope
+    // producer crates still emit the 0.0.7 tuple (see themis_tir::validate).
+    if !matches!(
+        expected_map
+            .get("tir_schema_version")
+            .and_then(Value::as_str),
+        Some("0.0.7" | "0.0.8")
+    ) {
         return expected_failure("unsupported schema version");
     }
     let fixtures = match expected_map.get("fixtures").and_then(Value::as_object) {

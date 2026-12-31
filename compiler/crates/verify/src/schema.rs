@@ -1,7 +1,7 @@
-//! Independent structural schema check for TIR schema 0.0.7.
+//! Independent structural schema check for TIR schema 0.0.8.
 //!
 //! This is a self-contained implementation of the closed-world structural
-//! rules of THEMIS-TIR-SCHEMA-001 v0.0.7 used by the verifier for VR-STRUCT.
+//! rules of THEMIS-TIR-SCHEMA-001 v0.0.8 used by the verifier for VR-STRUCT.
 //! It deliberately lives in this crate instead of calling
 //! `themis_tir::validate_document`, so the differential comparison exercises
 //! two implementations. Error codes use the stable `themis-diag` TIR codes.
@@ -21,8 +21,13 @@ pub fn first_structural_error(document: &Value) -> Option<&'static str> {
     validate_document(document).first().map(|error| error.code)
 }
 
-pub const TIR_SCHEMA_VERSION: &str = "0.0.7";
-pub const CANONICAL_FORM_VERSION: &str = "0.0.7";
+pub const TIR_SCHEMA_VERSION: &str = "0.0.8";
+pub const CANONICAL_FORM_VERSION: &str = "0.0.8";
+// Dual acceptance is an intentional ponytail compatibility window for
+// out-of-scope producer/consumer crates (themis-llvm, tir-opt, native and
+// diagnostics fixtures) that still emit and consume the 0.0.7 tuple. The
+// current emitted and hashed version is 0.0.8.
+const ACCEPTED_SCHEMA_VERSIONS: [&str; 2] = ["0.0.7", "0.0.8"];
 pub const I64_MIN: i64 = i64::MIN;
 pub const I64_MAX: i64 = i64::MAX;
 
@@ -66,7 +71,7 @@ const TYPE_KINDS: [&str; 22] = [
     "fn",
     "param",
 ];
-const INSTRUCTION_KINDS: [&str; 38] = [
+const INSTRUCTION_KINDS: [&str; 47] = [
     "const",
     "let",
     "binop",
@@ -105,7 +110,17 @@ const INSTRUCTION_KINDS: [&str; 38] = [
     "capability_derive",
     "capability_revoke",
     "panic",
+    "text_len",
+    "text_byte_at",
+    "text_slice",
+    "text_concat",
+    "bytes_len",
+    "bytes_get",
+    "bytes_slice",
+    "bytes_concat",
+    "int_bitwise",
 ];
+const INT_BITWISE_OPS: [&str; 6] = ["xor", "and", "or", "not", "shl", "shr"];
 const TERMINATOR_KINDS: [&str; 5] = ["return", "br", "cond_br", "switch", "unreachable"];
 const REGION_KINDS: [&str; 7] = [
     "function_body",
@@ -1797,6 +1812,43 @@ fn check_relation<'a>(
     }
 }
 
+fn check_allocator_and_region(
+    instruction: &Value,
+    instr_path: &str,
+    region_alloc_regions: &BTreeMap<(String, String), &Value>,
+    errors: &mut Vec<SchemaError>,
+) {
+    match instruction.get("allocator").and_then(Value::as_str) {
+        Some(allocator) if is_ident(allocator) => {}
+        _ => issue(
+            errors,
+            "TIR-21",
+            &format!("{}.allocator", instr_path),
+            "expected identifier",
+        ),
+    }
+    let region = instruction.get("region").and_then(Value::as_str);
+    match region {
+        Some(region) if is_ident(region) => {
+            let known = region_alloc_regions.keys().any(|(name, _)| name == region);
+            if !known {
+                issue(
+                    errors,
+                    "TIR-22",
+                    &format!("{}.region", instr_path),
+                    format!("no region_alloc or arena region named {:?}", region),
+                );
+            }
+        }
+        _ => issue(
+            errors,
+            "TIR-21",
+            &format!("{}.region", instr_path),
+            "expected identifier",
+        ),
+    }
+}
+
 fn get_value(
     id_value: Option<&Value>,
     path: &str,
@@ -1907,7 +1959,12 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
     ) {
         return errors;
     }
-    if document.get("tir_schema_version").and_then(Value::as_str) != Some(TIR_SCHEMA_VERSION) {
+    if !document
+        .get("tir_schema_version")
+        .and_then(Value::as_str)
+        .map(|version| ACCEPTED_SCHEMA_VERSIONS.contains(&version))
+        .unwrap_or(false)
+    {
         issue(
             &mut errors,
             "TIR-21",
@@ -1915,10 +1972,11 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
             "unsupported version",
         );
     }
-    if document
+    if !document
         .get("canonical_form_version")
         .and_then(Value::as_str)
-        != Some(CANONICAL_FORM_VERSION)
+        .map(|version| ACCEPTED_SCHEMA_VERSIONS.contains(&version))
+        .unwrap_or(false)
     {
         issue(
             &mut errors,
@@ -2333,7 +2391,7 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
             "monomorphization_caps",
             "specializations",
         ],
-        &[],
+        &["recursion_budget"],
         "document.module.metadata",
         &mut errors,
     ) {
@@ -2356,6 +2414,29 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
                 if !check_keys(entry, &["limit", "source"], &epath, &mut errors) {
                     continue;
                 }
+                match entry.get("limit").and_then(Value::as_i64) {
+                    Some(limit) if limit >= 0 => {}
+                    _ => issue(
+                        &mut errors,
+                        "TIR-21",
+                        &format!("{}.limit", epath),
+                        "expected integer in [0, 2^64 - 1]",
+                    ),
+                }
+                match entry.get("source").and_then(Value::as_str) {
+                    Some(source) if SOURCE_KINDS.contains(&source) => {}
+                    _ => issue(
+                        &mut errors,
+                        "TIR-21",
+                        &format!("{}.source", epath),
+                        "value is not in the closed set",
+                    ),
+                }
+            }
+        }
+        if let Some(entry) = metadata.get("recursion_budget") {
+            let epath = "document.module.metadata.recursion_budget";
+            if check_keys(entry, &["limit", "source"], epath, &mut errors) {
                 match entry.get("limit").and_then(Value::as_i64) {
                     Some(limit) if limit >= 0 => {}
                     _ => issue(
@@ -3270,7 +3351,12 @@ pub fn validate_document(document: &Value) -> Vec<SchemaError> {
         "document.module.export_table",
         &mut errors,
     ) {
-        if export_table.get("schema_version").and_then(Value::as_str) != Some(TIR_SCHEMA_VERSION) {
+        if !export_table
+            .get("schema_version")
+            .and_then(Value::as_str)
+            .map(|version| ACCEPTED_SCHEMA_VERSIONS.contains(&version))
+            .unwrap_or(false)
+        {
             issue(
                 &mut errors,
                 "TIR-21",
@@ -4175,7 +4261,7 @@ fn validate_function(
     }
 
     // A region_alloc or arena block handle is a permitted borrow region of
-    // the same function (DR-LDS-O06, schema 0.0.7 section 1.3).
+    // the same function (DR-LDS-O06, schema 0.0.8 section 1.3).
     for (name, _) in region_alloc_regions.keys() {
         allowed_lifetimes.insert(name.clone());
     }
@@ -4305,6 +4391,23 @@ fn validate_function(
         map.insert("kind".to_string(), Value::String("unit".to_string()));
         Value::Object(map)
     };
+    let scalar_type = |kind: &str| {
+        let mut map = BTreeMap::new();
+        map.insert("kind".to_string(), Value::String(kind.to_string()));
+        Value::Object(map)
+    };
+    let option_type = |element: Value| {
+        let mut map = BTreeMap::new();
+        map.insert("kind".to_string(), Value::String("option".to_string()));
+        map.insert("element".to_string(), element);
+        Value::Object(map)
+    };
+    let i64_type = scalar_type("i64");
+    let text_type = scalar_type("text");
+    let bytes_type = scalar_type("bytes");
+    let option_i64_type = option_type(i64_type.clone());
+    let option_text_type = option_type(text_type.clone());
+    let option_bytes_type = option_type(bytes_type.clone());
     let expected_result = signature.map(|(_, result)| result);
     let mut path_ids: BTreeMap<String, PathIdOwner> = BTreeMap::new();
     let instructions_by_id: BTreeMap<String, &Value> = instruction_defs
@@ -5903,6 +6006,365 @@ fn validate_function(
                         &format!("{}.region", instr_path),
                         "expected identifier",
                     ),
+                }
+            }
+            "text_len" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "text", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                get_value(
+                    instruction.get("text"),
+                    &format!("{}.text", instr_path),
+                    Some(&text_type),
+                    &value_types,
+                    errors,
+                );
+                if let Some(t) = t {
+                    if !types_equal(t, &i64_type) {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "text_len yields i64",
+                        );
+                    }
+                }
+            }
+            "text_byte_at" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "text", "index", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                get_value(
+                    instruction.get("text"),
+                    &format!("{}.text", instr_path),
+                    Some(&text_type),
+                    &value_types,
+                    errors,
+                );
+                get_value(
+                    instruction.get("index"),
+                    &format!("{}.index", instr_path),
+                    Some(&i64_type),
+                    &value_types,
+                    errors,
+                );
+                if let Some(t) = t {
+                    if !types_equal(t, &option_i64_type) {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "text_byte_at yields option<i64>",
+                        );
+                    }
+                }
+            }
+            "text_slice" => {
+                if !check_keys(
+                    instruction,
+                    &[
+                        "kind",
+                        "id",
+                        "text",
+                        "start",
+                        "end",
+                        "allocator",
+                        "region",
+                        "type",
+                    ],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                get_value(
+                    instruction.get("text"),
+                    &format!("{}.text", instr_path),
+                    Some(&text_type),
+                    &value_types,
+                    errors,
+                );
+                get_value(
+                    instruction.get("start"),
+                    &format!("{}.start", instr_path),
+                    Some(&i64_type),
+                    &value_types,
+                    errors,
+                );
+                get_value(
+                    instruction.get("end"),
+                    &format!("{}.end", instr_path),
+                    Some(&i64_type),
+                    &value_types,
+                    errors,
+                );
+                check_allocator_and_region(instruction, instr_path, &region_alloc_regions, errors);
+                if let Some(t) = t {
+                    if !types_equal(t, &option_text_type) {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "text_slice yields option<text>",
+                        );
+                    }
+                }
+            }
+            "text_concat" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "left", "right", "allocator", "region", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                get_value(
+                    instruction.get("left"),
+                    &format!("{}.left", instr_path),
+                    Some(&text_type),
+                    &value_types,
+                    errors,
+                );
+                get_value(
+                    instruction.get("right"),
+                    &format!("{}.right", instr_path),
+                    Some(&text_type),
+                    &value_types,
+                    errors,
+                );
+                check_allocator_and_region(instruction, instr_path, &region_alloc_regions, errors);
+                if let Some(t) = t {
+                    if !types_equal(t, &text_type) {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "text_concat yields text",
+                        );
+                    }
+                }
+            }
+            "bytes_len" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "bytes", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                get_value(
+                    instruction.get("bytes"),
+                    &format!("{}.bytes", instr_path),
+                    Some(&bytes_type),
+                    &value_types,
+                    errors,
+                );
+                if let Some(t) = t {
+                    if !types_equal(t, &i64_type) {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "bytes_len yields i64",
+                        );
+                    }
+                }
+            }
+            "bytes_get" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "bytes", "index", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                get_value(
+                    instruction.get("bytes"),
+                    &format!("{}.bytes", instr_path),
+                    Some(&bytes_type),
+                    &value_types,
+                    errors,
+                );
+                get_value(
+                    instruction.get("index"),
+                    &format!("{}.index", instr_path),
+                    Some(&i64_type),
+                    &value_types,
+                    errors,
+                );
+                if let Some(t) = t {
+                    if !types_equal(t, &option_i64_type) {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "bytes_get yields option<i64>",
+                        );
+                    }
+                }
+            }
+            "bytes_slice" => {
+                if !check_keys(
+                    instruction,
+                    &[
+                        "kind",
+                        "id",
+                        "bytes",
+                        "start",
+                        "end",
+                        "allocator",
+                        "region",
+                        "type",
+                    ],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                get_value(
+                    instruction.get("bytes"),
+                    &format!("{}.bytes", instr_path),
+                    Some(&bytes_type),
+                    &value_types,
+                    errors,
+                );
+                get_value(
+                    instruction.get("start"),
+                    &format!("{}.start", instr_path),
+                    Some(&i64_type),
+                    &value_types,
+                    errors,
+                );
+                get_value(
+                    instruction.get("end"),
+                    &format!("{}.end", instr_path),
+                    Some(&i64_type),
+                    &value_types,
+                    errors,
+                );
+                check_allocator_and_region(instruction, instr_path, &region_alloc_regions, errors);
+                if let Some(t) = t {
+                    if !types_equal(t, &option_bytes_type) {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "bytes_slice yields option<bytes>",
+                        );
+                    }
+                }
+            }
+            "bytes_concat" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "left", "right", "allocator", "region", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                get_value(
+                    instruction.get("left"),
+                    &format!("{}.left", instr_path),
+                    Some(&bytes_type),
+                    &value_types,
+                    errors,
+                );
+                get_value(
+                    instruction.get("right"),
+                    &format!("{}.right", instr_path),
+                    Some(&bytes_type),
+                    &value_types,
+                    errors,
+                );
+                check_allocator_and_region(instruction, instr_path, &region_alloc_regions, errors);
+                if let Some(t) = t {
+                    if !types_equal(t, &bytes_type) {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "bytes_concat yields bytes",
+                        );
+                    }
+                }
+            }
+            "int_bitwise" => {
+                if !check_keys(
+                    instruction,
+                    &["kind", "id", "op", "operands", "type"],
+                    instr_path,
+                    errors,
+                ) {
+                    continue;
+                }
+                let Some(op) = instruction
+                    .get("op")
+                    .and_then(Value::as_str)
+                    .filter(|op| INT_BITWISE_OPS.contains(op))
+                else {
+                    issue(
+                        errors,
+                        "TIR-21",
+                        &format!("{}.op", instr_path),
+                        "value is not in the closed set",
+                    );
+                    continue;
+                };
+                let Some(operands) = instruction.get("operands").and_then(Value::as_array) else {
+                    issue(
+                        errors,
+                        "TIR-22",
+                        &format!("{}.operands", instr_path),
+                        "expected two values",
+                    );
+                    continue;
+                };
+                let expected_operands = if op == "not" { 1 } else { 2 };
+                if operands.len() != expected_operands {
+                    issue(
+                        errors,
+                        "TIR-22",
+                        &format!("{}.operands", instr_path),
+                        if op == "not" {
+                            "not takes exactly one operand"
+                        } else {
+                            "expected two values"
+                        },
+                    );
+                    continue;
+                }
+                for (index, operand) in operands.iter().enumerate() {
+                    get_value(
+                        Some(operand),
+                        &format!("{}.operands[{}]", instr_path, index),
+                        Some(&i64_type),
+                        &value_types,
+                        errors,
+                    );
+                }
+                if let Some(t) = t {
+                    if !types_equal(t, &i64_type) {
+                        issue(
+                            errors,
+                            "TIR-22",
+                            &format!("{}.type", instr_path),
+                            "int_bitwise yields i64",
+                        );
+                    }
                 }
             }
             "task_spawn" | "task_join" => {

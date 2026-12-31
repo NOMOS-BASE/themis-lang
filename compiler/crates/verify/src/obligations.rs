@@ -1,4 +1,4 @@
-//! WP-10 semantic obligation rules over canonical TIR schema 0.0.7.
+//! WP-10 semantic obligation rules over canonical TIR schema 0.0.8.
 //!
 //! Rules are closed and declared in `docs/design/verifier-release-record.md`.
 //! Structural validity is guaranteed by the caller before `evaluate`.
@@ -1103,7 +1103,12 @@ fn eval_rgn(model: &FnModel, module: &ModuleCtx, claims: &mut Vec<Claim>) {
     let mut failed = false;
     for instr in &model.instructions {
         match instr.kind.as_str() {
-            "alloc" => {
+            "alloc" | "text_slice" | "bytes_slice" | "text_concat" | "bytes_concat" => {
+                let label = if instr.kind == "alloc" {
+                    "Allocation instruction".to_string()
+                } else {
+                    format!("{} instruction", instr.kind)
+                };
                 let region_name = str_field(instr.value, "region").unwrap_or("");
                 let allocator = str_field(instr.value, "allocator").unwrap_or("");
                 match regions_by_name.get(region_name) {
@@ -1115,8 +1120,8 @@ fn eval_rgn(model: &FnModel, module: &ModuleCtx, claims: &mut Vec<Claim>) {
                             "region",
                             "RGN-REGION-UNKNOWN",
                             format!(
-                                "Allocation instruction {} in function {} names known region {}",
-                                instr.id, model.id, region_name
+                                "{} {} in function {} names known region {}",
+                                label, instr.id, model.id, region_name
                             ),
                             instr.loc.clone(),
                             format!("no region_alloc or arena region named {}", region_name),
@@ -1131,8 +1136,8 @@ fn eval_rgn(model: &FnModel, module: &ModuleCtx, claims: &mut Vec<Claim>) {
                                 "region",
                                 "RGN-ALLOCATOR-MISMATCH",
                                 format!(
-                                    "Allocation instruction {} in function {} uses the declared allocator of region {}",
-                                    instr.id, model.id, region_name
+                                    "{} {} in function {} uses the declared allocator of region {}",
+                                    label, instr.id, model.id, region_name
                                 ),
                                 instr.loc.clone(),
                                 format!(
@@ -1178,7 +1183,10 @@ fn eval_rgn(model: &FnModel, module: &ModuleCtx, claims: &mut Vec<Claim>) {
         }
     }
     for instr in &model.instructions {
-        if instr.kind != "alloc" {
+        if !matches!(
+            instr.kind.as_str(),
+            "alloc" | "text_slice" | "bytes_slice" | "text_concat" | "bytes_concat"
+        ) {
             continue;
         }
         let region_name = str_field(instr.value, "region").unwrap_or("");

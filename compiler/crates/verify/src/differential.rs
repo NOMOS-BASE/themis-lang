@@ -16,7 +16,7 @@ pub const RULESET_VERSION: &str = "0.0.1";
 pub const SCHEMA_VERSION: &str = themis_diag::DIAGNOSTIC_SCHEMA_VERSION;
 /// TIR document schema version of the verified fixtures, kept alongside the
 /// diagnostics schema version in `tir_schema_version`.
-pub const TIR_DOCUMENT_SCHEMA_VERSION: &str = "0.0.7";
+pub const TIR_DOCUMENT_SCHEMA_VERSION: &str = "0.0.8";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DifferentialRecord {

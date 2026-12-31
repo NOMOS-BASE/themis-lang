@@ -197,7 +197,7 @@ fn differential_record_is_deterministic_and_canonical() {
     assert!(first.contains("\"ruleset\":\"themis-verify.obligations.v1\""));
     assert!(first.contains("\"ruleset_version\":\"0.0.1\""));
     assert!(first.contains("\"schema_version\":\"1.2\""));
-    assert!(first.contains("\"tir_schema_version\":\"0.0.7\""));
+    assert!(first.contains("\"tir_schema_version\":\"0.0.8\""));
     assert!(first.contains("\"verifier\":\"pass\"}"));
     assert!(!first.contains('\n'));
     assert!(!first.contains("\"absent\""));
@@ -261,7 +261,7 @@ fn differential_record_fail_json_carries_diagnostics_and_schema_1_1() {
     );
     assert_eq!(
         map.get("tir_schema_version").and_then(|v| v.as_str()),
-        Some("0.0.7")
+        Some("0.0.8")
     );
     let diagnostics = map
         .get("diagnostics")
