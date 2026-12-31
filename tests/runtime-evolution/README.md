@@ -34,8 +34,8 @@ the probe into a temporary target directory. All durable directories, archive
 specs, scripts and temporary builds live under one temporary root removed at
 exit.
 
-A passing run prints one line per case and `ALL 48 CASES PASS`; any failure
-prints `N/48 CASES PASS, K FAILED` and exits 1. `RESULTS.json` and
+A passing run prints one line per case and `ALL 54 CASES PASS`; any failure
+prints `N/54 CASES PASS, K FAILED` and exits 1. `RESULTS.json` and
 `RESULTS.md` are deterministic (no timestamps, durations, absolute paths or
 process ids); two consecutive runs produce byte-identical files.
 
@@ -53,7 +53,7 @@ tests/runtime-evolution/README.md                         this file
 
 ## Cases
 
-48 cases, C01-C48:
+54 cases, C01-C54:
 
 - C01-C05: D-13 `LOAD-01`..`LOAD-05` through `themis-runtime-demo`, including
   replace while a stack frame is active, third load fail-closed with no
@@ -94,6 +94,16 @@ tests/runtime-evolution/README.md                         this file
   `failed_not_available`/`irreversible_no_reverse`, and fail-closed on
   missing conditions, unsupported evidence version and mismatched artifact
   hash.
+- C49-C54 (after F4a/F4b): migration `direction` outside the closed set
+  `forward|reverse|irreversible` rejected with `REVO-ERR-MIGRATION` before
+  any durable state write; crash-window recovery for both on-disk rows (state
+  flag without `pending.json`, and `pending.json` without the state flag) with
+  abort evidence entries and schema-valid evidence; supervisor slow-start
+  readiness inside `worker_start_timeout_ms` (one bounded restart, no
+  escalation); LOAD-05 layout scope (`abi_profile.structures` change rejected
+  `REVO-ERR-ABI`, field-level record layout limitation asserted from the spec
+  and runtime README); and the closed section 8 error code table of
+  THEMIS-REVEVO-001 0.0.2.
 
 ## Observed behaviour and known limitations
 
@@ -104,11 +114,19 @@ Locked by this suite (evidence in `RESULTS.md`):
   F1 bytecode loader", `compiler/crates/runtime/src/evolution.rs:1870`).
   Quiescence level mapping for L0-L4 is verified through
   `quiescence_level_for_tier`; quiescence records are only produced for L4.
-- The crate uses error codes outside the artifact's stable code table:
-  `REVO-ERR-UNKNOWN-GENERATION` and `REVO-ERR-INVALID-STATE`
-  (`compiler/crates/runtime/src/evolution.rs:82`, `:87`), and
-  `REV-E-MIGRATION` appears as an alias inside migration messages. They are
-  asserted as observed crate extensions, not artifact codes.
+- Every error code asserted by this suite is a row of the THEMIS-REVEVO-001
+  section 8 stable code table (artifact version 0.0.2) or one of the reused
+  codes it names (`BC-GEN-THIRD-LOAD`, `TIR-CHANGE-CLASS-01`).
+  `REV-E-MIGRATION` is a message prefix and not an error code. C54 asserts
+  this closure against the spec text; no expected code is kept outside the
+  table.
+- LOAD-05 layout detection is limited to the layout-bearing manifest member
+  `abi_profile.structures`: a change in it is rejected with `REVO-ERR-ABI`
+  (C53), an export or signature change with `TIR-CHANGE-CLASS-01` (C05). A
+  field-level record layout change (names, order, types, offsets) is not
+  carried by the manifest or the bytecode v0.0.1 module payload and is
+  accepted as a body-only change (THEMIS-REVEVO-001 section 6.2 LOAD-05 and
+  section 9.3 item 7; C53 asserts the documented limitation).
 - Supervisor archive verification failure records one rollback event with
   `result` `failed_validation` for a tampered archive and `failed_not_available`
   for a missing archive, never `succeeded`; the current generation stays

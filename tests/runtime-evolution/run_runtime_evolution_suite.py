@@ -178,7 +178,7 @@ class SchemaValidator:
             if "minLength" in schema and len(instance) < schema["minLength"]:
                 errors.append("%s: shorter than minLength" % path)
             if "pattern" in schema and re.fullmatch(schema["pattern"], instance) is None:
-                errors.append("%s: does not match pattern %s" % (path, schema["pattern"]))
+                errors.append("%s: does not match pattern `%s`" % (path, schema["pattern"]))
         if isinstance(instance, (int, float)) and not isinstance(instance, bool):
             if "minimum" in schema and instance < schema["minimum"]:
                 errors.append("%s: below minimum %s" % (path, schema["minimum"]))
@@ -1448,6 +1448,217 @@ def case_c48_policy_fails_closed_version_hash(checks: list[str]) -> None:
 
 
 # ---------------------------------------------------------------------------
+# F4c additions: direction validation, crash-window recovery rows, slow-start
+# readiness, LOAD-05 layout scope and the closed section 8 error code table
+# ---------------------------------------------------------------------------
+
+
+def case_c49_direction_invalid(checks: list[str]) -> None:
+    directory = SUITE.case_dir("c49")
+    directory.mkdir(parents=True)
+    init = write_spec_file(directory, G1, b"bytecode-v1")
+    spec2 = write_spec_file(directory, G2, b"bytecode-v2")
+    durable = directory / "durable"
+    evidence_out = directory / "evidence.json"
+    script = "\n".join(
+        [
+            "probe",
+            "retain %s" % spec2,
+            "replace %s mig.bogus bogus" % G2,
+            "replace %s mig.bogus Forward" % G2,
+            "status",
+        ]
+    ) + "\n"
+    result, _ = supervisor_run(directory, durable, script, evidence_out, init_spec=init)
+    ck(checks, result.returncode == 0, "invalid direction is an expected rejection; supervisor keeps running")
+    ck(checks, result.stdout.count("replace error code=REVO-ERR-MIGRATION") == 2, "bogus and wrongly cased direction rejected with REVO-ERR-MIGRATION")
+    ck(checks, "replace outcome=committed" not in result.stdout, "invalid direction never commits a replacement")
+    ck(checks, "status current_generation=%s rollback_target=%s" % (G1, G1) in result.stdout, "old generation @g1 stays current and rollback target")
+    state = json.loads((durable / "state.json").read_text())
+    ck(checks, state["pending_replacement_id"] is None and state["current_generation"]["generation"] == G1, "no pending replacement recorded after direction rejection")
+    ck(checks, state["write_seq"] == 1, "direction rejection performs no durable state write (write_seq stays 1)")
+    ck(checks, not (durable / "pending.json").exists(), "no pending.json written for an invalid direction")
+    evidence = save_evidence("c49", evidence_out, checks)
+    aborted = [e for e in evidence["replacement_events"] if e["outcome"] == "aborted"]
+    ck(checks, len(aborted) == 2, "evidence records two aborted replacement events")
+    ck(checks, all(e["rejection_code"] == "REVO-ERR-MIGRATION" for e in aborted), "aborted events carry REVO-ERR-MIGRATION")
+    ck(checks, all(e["to_generation"] == G2 and e["from_generation"] == G1 and e["migration_id"] == "mig.bogus" for e in aborted), "aborted events name @g1 to @g2 and the rejected migration id")
+    ck(checks, not any(e["outcome"] == "committed" for e in evidence["replacement_events"]), "evidence contains no committed replacement")
+    probes = [e for e in evidence["supervisor_events"] if e["event"] == "health_probe"]
+    ck(checks, "generation=%s" % G1 in probes[-1]["detail"], "worker keeps serving @g1 after direction rejection")
+
+
+def crash_window_phase_one(case_id: str) -> tuple[Path, Path, Path]:
+    directory = SUITE.case_dir(case_id)
+    directory.mkdir(parents=True)
+    init = write_spec_file(directory, G1, b"bytecode-v1")
+    durable = directory / "durable"
+    evidence_out = directory / "evidence.json"
+    phase1 = supervisor_serve_cmd(
+        durable, evidence_out, init_spec=init, retains=[], probes="1", interval="5"
+    )
+    first = subprocess.run(phase1, capture_output=True, text=True, timeout=60)
+    if first.returncode != 0 or "recovered=false" not in first.stdout:
+        raise CaseFailure("first clean startup failed rc=%s" % first.returncode)
+    return directory, durable, evidence_out
+
+
+def case_c50_crash_window_state_flag(checks: list[str]) -> None:
+    directory, durable, evidence_out = crash_window_phase_one("c50")
+    init = directory / ("spec-%s.json" % G1.replace("@", "_").replace(".", "_"))
+    ck(checks, (durable / "state.json").is_file(), "phase one wrote durable state")
+    state = json.loads((durable / "state.json").read_text())
+    state["write_seq"] += 1
+    state["pending_replacement_id"] = "repl-0099"
+    crash_seq = state["write_seq"]
+    (durable / "state.json").write_text(json.dumps(state))
+    ck(checks, not (durable / "pending.json").exists(), "crash window row: state flag set, pending.json absent")
+    (durable / "running.marker").write_text("999999\n")
+    phase2 = supervisor_serve_cmd(
+        durable, evidence_out, init_spec=init, retains=[], probes="1", interval="5"
+    )
+    second = subprocess.run(phase2, capture_output=True, text=True, timeout=60)
+    ck(checks, second.returncode == 0, "recovery from state-flagged pending without pending.json exits 0")
+    ck(checks, "started generation=%s recovered=true" % G1 in second.stdout, "recovery keeps @g1 as current")
+    state_after = json.loads((durable / "state.json").read_text())
+    ck(checks, state_after["pending_replacement_id"] is None and state_after["current_generation"]["generation"] == G1, "pending flag cleared, current stays @g1")
+    ck(checks, state_after["write_seq"] > crash_seq, "recovery advances write_seq past the crash record")
+    ck(checks, not (durable / "pending.json").exists(), "no pending.json appears after recovery")
+    evidence = save_evidence("c50", evidence_out, checks)
+    aborted = [e for e in evidence["replacement_events"] if e["event_id"] == "repl-0099" and e["outcome"] == "aborted"]
+    ck(checks, len(aborted) == 1 and aborted[0]["from_generation"] == G1, "evidence records aborted replacement repl-0099 from @g1")
+    ck(checks, any(e["event"] == "fault_injection" and "no pending.json" in e["detail"] for e in evidence["supervisor_events"]), "evidence records fault injection naming the missing pending.json")
+    ck(checks, any(e["event"] == "recovery" and "pending replacement repl-0099 discarded" in e["detail"] for e in evidence["supervisor_events"]), "evidence records recovery discarding repl-0099")
+
+
+def case_c51_crash_window_pending_without_state_flag(checks: list[str]) -> None:
+    directory, durable, evidence_out = crash_window_phase_one("c51")
+    init = directory / ("spec-%s.json" % G1.replace("@", "_").replace(".", "_"))
+    state = json.loads((durable / "state.json").read_text())
+    ck(checks, state["pending_replacement_id"] is None, "phase one state carries no pending flag")
+    pending = {
+        "replacement_id": "repl-0099",
+        "module_id": MODULE_ID,
+        "from_generation": G1,
+        "to_generation": G2,
+        "migration_id": "mig.order.g1-g2",
+        "direction": "forward",
+    }
+    (durable / "pending.json").write_text(json.dumps(pending))
+    (durable / "running.marker").write_text("999999\n")
+    phase2 = supervisor_serve_cmd(
+        durable, evidence_out, init_spec=init, retains=[], probes="1", interval="5"
+    )
+    second = subprocess.run(phase2, capture_output=True, text=True, timeout=60)
+    ck(checks, second.returncode == 0, "recovery from pending.json without state flag exits 0")
+    ck(checks, "started generation=%s recovered=true" % G1 in second.stdout, "recovery keeps @g1 as current")
+    state_after = json.loads((durable / "state.json").read_text())
+    ck(checks, state_after["pending_replacement_id"] is None and state_after["current_generation"]["generation"] == G1, "pending cleared, current stays @g1")
+    ck(checks, state_after["write_seq"] > state["write_seq"], "recovery advances write_seq past the clean record")
+    ck(checks, not (durable / "pending.json").exists(), "pending.json removed after recovery")
+    evidence = save_evidence("c51", evidence_out, checks)
+    aborted = [e for e in evidence["replacement_events"] if e["event_id"] == "repl-0099" and e["outcome"] == "aborted"]
+    ck(checks, len(aborted) == 1 and aborted[0]["to_generation"] == G2 and aborted[0]["from_generation"] == G1, "evidence records aborted repl-0099 from @g1 to @g2")
+    ck(checks, any(e["event"] == "fault_injection" and "pending replacement repl-0099 in flight" in e["detail"] for e in evidence["supervisor_events"]), "evidence records fault injection for the in-flight pending record")
+    ck(checks, any(e["event"] == "recovery" and "pending replacement repl-0099 discarded" in e["detail"] for e in evidence["supervisor_events"]), "evidence records recovery discarding repl-0099")
+
+
+def case_c52_slow_start_readiness(checks: list[str]) -> None:
+    directory = SUITE.case_dir("c52")
+    directory.mkdir(parents=True)
+    init = write_spec_file(directory, G1, b"bytecode-v1")
+    durable = directory / "durable"
+    evidence_out = directory / "evidence.json"
+    result, _ = supervisor_run(
+        directory,
+        durable,
+        "probe\nstatus\n",
+        evidence_out,
+        init_spec=init,
+        extra_worker="--start-delay-ms 400",
+        extra_args=[
+            "--probe-timeout-ms",
+            "120",
+            "--worker-start-timeout-ms",
+            "3000",
+            "--max-restarts",
+            "1",
+            "--period-seconds",
+            "60",
+        ],
+    )
+    ck(checks, result.returncode == 0, "slow-starting worker within worker_start_timeout_ms does not fail closed")
+    ck(checks, "probe outcome=no_failure" in result.stdout, "scripted probe after slow start reports no_failure")
+    ck(checks, "status current_generation=%s rollback_target=%s" % (G1, G1) in result.stdout, "worker runs on durable generation @g1")
+    evidence = save_evidence("c52", evidence_out, checks)
+    events = evidence["supervisor_events"]
+    probes = [e for e in events if e["event"] == "health_probe"]
+    restarts = [e for e in events if e["event"] == "restart"]
+    recoveries = [e for e in events if e["event"] == "recovery"]
+    escalations = [e for e in events if e["event"] == "escalation"]
+    ck(checks, any("status=unreachable" in e["detail"] for e in probes), "initial probe recorded unreachable on the short probe timeout")
+    ck(checks, len(restarts) == 1, "slow start costs exactly one bounded restart, not a restart loop")
+    ck(checks, len(escalations) == 0, "no escalation fail_closed_stop on slow start")
+    ck(checks, any("status=healthy" in e["detail"] for e in probes), "readiness probe within worker_start_timeout_ms observes healthy")
+    ck(checks, len(recoveries) >= 1, "recovery event recorded after slow-start restart")
+    ck(checks, evidence["rollback_events"] == [], "no rollback event on slow-start recovery")
+
+
+def case_c53_load05_layout_scope(checks: list[str]) -> None:
+    obs = probe(SUITE.probe_bin, "layout-change")
+    ck(checks, obs["default_structures"] == ["fat_value", "handle", "scalar"], "default manifest abi_profile.structures observed")
+    ck(checks, obs["abi_code"] == "REVO-ERR-ABI", "abi_profile.structures change rejected with REVO-ERR-ABI")
+    ck(checks, obs["current_after_abi"] == "qa.layout.change@g1", "structure-class change leaves @g1 current")
+    ck(checks, obs["aborted_outcome"] == "aborted" and obs["aborted_code"] == "REVO-ERR-ABI", "aborted replacement event carries REVO-ERR-ABI")
+    ck(checks, obs["body_only_ok"] is True and obs["current_after_body"] == "qa.layout.change@g2" and obs["call"] == "I64(2)", "body-only candidate with unchanged manifest members commits under LOAD-02")
+    spec_text = (ROOT / "spec" / "runtime" / "themis-runtime-evolution.md").read_text()
+    ck(checks, "no per-record field names, field order, field types or offsets" in spec_text, "spec LOAD-05 states the field-level layout limitation")
+    ck(checks, "Explicit limitation" in spec_text and "accepted as a body-only change" in spec_text, "spec records the limitation outcome for field-level layout change")
+    runtime_readme = (COMPILER_DIR / "crates" / "runtime" / "README.md").read_text()
+    ck(checks, "field-level record layout" in runtime_readme and "LOAD-05" in runtime_readme, "runtime crate README documents the LOAD-05 field-level layout limitation")
+    schema = json.loads(SCHEMA_PATH.read_text())
+    manifest_props = set(schema["$defs"]["reloadable_unit_manifest"]["properties"].keys())
+    abi_props = set(schema["$defs"]["abi_profile"]["properties"].keys())
+    ck(checks, manifest_props == {"record_kind", "schema_version", "module_id", "generation", "tier", "carrier", "tir_hash", "bytecode_version", "abi_profile", "dispatch_slots"}, "manifest schema carries no per-record field layout member")
+    ck(checks, abi_props == {"abi_profile_version", "target_triple", "structures"}, "abi_profile schema layout-bearing member is structures only")
+
+
+def case_c54_error_code_table_closed(checks: list[str]) -> None:
+    spec_text = (ROOT / "spec" / "runtime" / "themis-runtime-evolution.md").read_text()
+    start = spec_text.index("## 8. Stable error codes")
+    end = spec_text.index("## 9. Versioning, compatibility and scope limits")
+    section = spec_text[start:end]
+    rows = re.findall(r"^\| `([A-Za-z0-9_-]+)` \|", section, re.M)
+    expected_rows = {
+        "REVO-ERR-MANIFEST", "REVO-ERR-TIER", "REVO-ERR-ABI", "REVO-ERR-HANDLE-CATEGORY",
+        "REVO-ERR-REPORT", "REVO-ERR-QUIESCE", "REVO-ERR-MIGRATION", "REVO-ERR-MIGRATION-VALIDATION",
+        "REVO-ERR-UNKNOWN-MODULE", "REVO-ERR-UNKNOWN-EXPORT", "REVO-ERR-UNKNOWN-GENERATION",
+        "REVO-ERR-INVALID-HANDLE", "REVO-ERR-INVALID-CONTAINER", "REVO-ERR-ROLLBACK-UNAVAILABLE",
+        "REVO-ERR-ROLLBACK-IRREVERSIBLE", "REVO-ERR-INVALID-STATE", "REVO-ERR-VM",
+        "REV-E-REACHABLE", "REVO-ERR-HEALTH-ECHO", "REVO-ERR-RESTART-POLICY", "REVO-ERR-ARCHIVE",
+        "REVO-ERR-DEPLOYMENT", "REVO-ERR-STALE", "REVO-ERR-DURABLE-STATE", "REVO-ERR-PROTOCOL",
+        "REVO-ERR-WORKER-SPAWN",
+    }
+    ck(checks, len(rows) == 26, "section 8 table has 26 code rows")
+    ck(checks, set(rows) == expected_rows, "section 8 code rows match the closed table of THEMIS-REVEVO-001 0.0.2")
+    ck(checks, "REV-E-MIGRATION" not in rows, "REV-E-MIGRATION is not a table code row")
+    ck(checks, "`REV-E-MIGRATION` is not an error code" in section, "section 8 records REV-E-MIGRATION as a message prefix")
+    reused = ["BC-GEN-IDENTITY", "BC-GEN-THIRD-LOAD", "BV-GEN-MISMATCH", "TIR-CHANGE-CLASS-01"]
+    ck(checks, all(code in section for code in reused), "section 8 names the reused codes owned by other artifacts")
+    suite_codes = {
+        "REV-E-REACHABLE", "REVO-ERR-TIER", "REVO-ERR-QUIESCE", "REVO-ERR-UNKNOWN-GENERATION",
+        "REVO-ERR-INVALID-STATE", "REVO-ERR-STALE", "REVO-ERR-DEPLOYMENT", "REVO-ERR-ARCHIVE",
+        "REVO-ERR-MIGRATION", "REVO-ERR-MIGRATION-VALIDATION", "REVO-ERR-ABI", "REVO-ERR-RESTART-POLICY",
+        "BC-GEN-THIRD-LOAD", "TIR-CHANGE-CLASS-01",
+    }
+    allowed = set(rows) | set(reused)
+    missing = sorted(code for code in suite_codes if code not in allowed)
+    ck(checks, missing == [], "every code asserted by this suite is owned by section 8 or a reused artifact: %s" % (missing or "none"))
+    readme_text = (HERE / "README.md").read_text()
+    ck(checks, "outside the artifact's stable code table" not in readme_text, "README no longer claims expected codes are outside the artifact table")
+
+
+# ---------------------------------------------------------------------------
 # Case registry
 # ---------------------------------------------------------------------------
 
@@ -1501,6 +1712,12 @@ CASES = [
     ("C46", "POL-ROLLBACK-READINESS ready on irreversible evidence", "THEMIS-REVEVO-001 5; POL-ROLLBACK-READINESS", case_c46_policy_ready_irreversible),
     ("C47", "POL-ROLLBACK-READINESS fails closed on missing conditions", "THEMIS-REVEVO-001 5; POL-ROLLBACK-READINESS", case_c47_policy_fails_closed_conditions),
     ("C48", "POL-ROLLBACK-READINESS fails closed on unsupported version or hash mismatch", "THEMIS-REVEVO-001 5; POL-ROLLBACK-READINESS", case_c48_policy_fails_closed_version_hash),
+    ("C49", "Negative: migration direction outside the closed set rejected REVO-ERR-MIGRATION, no durable write", "THEMIS-REVEVO-001 3.1; 8 REVO-ERR-MIGRATION", case_c49_direction_invalid),
+    ("C50", "Crash window: state pending flag without pending.json aborts on recovery with evidence", "THEMIS-REVEVO-001 4.5; 4.6; 7", case_c50_crash_window_state_flag),
+    ("C51", "Crash window: pending.json without state flag aborts on recovery with evidence", "THEMIS-REVEVO-001 4.5; 4.6; 7", case_c51_crash_window_pending_without_state_flag),
+    ("C52", "Supervisor slow-start readiness within worker_start_timeout_ms avoids restart loop", "THEMIS-REVEVO-001 4.2; 4.3; 4.6", case_c52_slow_start_readiness),
+    ("C53", "LOAD-05 layout scope: abi_profile.structures change REVO-ERR-ABI; field layout limitation", "THEMIS-REVEVO-001 6.2 LOAD-05; 9.3 item 7", case_c53_load05_layout_scope),
+    ("C54", "Section 8 stable error code table closed over suite codes; REV-E-MIGRATION prefix only", "THEMIS-REVEVO-001 8", case_c54_error_code_table_closed),
 ]
 
 

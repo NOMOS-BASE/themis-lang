@@ -12,7 +12,7 @@ card F3 acceptance criteria.
 | LOAD-02 two generations current/old, live frame completes on old | C02, C15 |
 | LOAD-03 third load while old reachable fails closed, no purge-kill | C03, C38 |
 | LOAD-04 unload only when reachability registry empty (six categories) | C04, C15-C20 |
-| LOAD-05 body-only vs layout/export/signature change, TIR-CHANGE-CLASS-01 | C05 |
+| LOAD-05 body-only vs layout/export/signature change: export/signature `TIR-CHANGE-CLASS-01`, `abi_profile.structures` `REVO-ERR-ABI`, field-level layout limitation documented | C05, C53 |
 | MIG-01 forward/reverse/irreversible validation before traffic shift | C06, C09 |
 | MIG-01 invalid contract aborts, keeps old generation, traffic continues | C07, C37 |
 | MIG-01 state incompatibility reject_switch_rollback | C08 |
@@ -34,6 +34,11 @@ card F3 acceptance criteria.
 | Supervisor SIGKILL restart resilience from durable dir | C31 |
 | Worker death during pending replacement aborts keep old generation | C39 |
 | Crash with pending replacement on disk aborts on recovery | C40 |
+| Migration contract direction outside closed set forward/reverse/irreversible rejected REVO-ERR-MIGRATION before durable write | C49 |
+| Crash window recovery: state pending flag without pending.json aborts with evidence | C50 |
+| Crash window recovery: pending.json without state flag aborts with evidence | C51 |
+| Supervisor slow-start readiness within worker_start_timeout_ms, one bounded restart | C52 |
+| Section 8 stable error code table closed over suite codes; REV-E-MIGRATION is a prefix | C54 |
 | Negative: unknown generation | C21 |
 | Negative: stale durable write_seq REVO-ERR-STALE | C26 |
 | Negative: stale/tampered rollback artifact REVO-ERR-ARCHIVE | C41, C42 |

@@ -367,6 +367,56 @@ fn scenario_rollback_switch() -> String {
     )
 }
 
+fn scenario_layout_change() -> String {
+    // LOAD-05 layout change scope (THEMIS-REVEVO-001 6.2 and 9.3 item 7):
+    // abi_profile.structures is the only layout-bearing manifest member; a
+    // change in it is rejected REVO-ERR-ABI, while a body-only candidate with
+    // the same manifest members is accepted (field-level record layout is not
+    // carried by the manifest or the bytecode v0.0.1 payload).
+    let module = "qa.layout.change";
+    let mut rt = new_rt();
+    let (m1, a1) = unit(module, 1, "f.main", "run", 1, '1');
+    rt.load_unit(&m1, a1).expect("load g1");
+    let (mut m_abi, a_abi) = unit(module, 2, "f.main", "run", 2, '2');
+    m_abi.abi_profile.structures = vec![
+        "fat_value".to_string(),
+        "handle".to_string(),
+        "record".to_string(),
+        "scalar".to_string(),
+    ];
+    let abi_error = rt.replace_unit(&m_abi, a_abi, None).err();
+    let abi_code = abi_error.as_ref().map(error_code);
+    let current_after_abi = rt.current_generation(module).map(|g| g.name);
+    let evidence = rt.runtime_evidence();
+    let (aborted_outcome, aborted_code) = match evidence.replacement_events.last() {
+        Some(event) => (
+            Some(event.outcome.as_str().to_string()),
+            event.rejection_code.clone(),
+        ),
+        None => (None, None),
+    };
+    let default_structures = m1.abi_profile.structures.clone();
+    let (m2, a2) = unit(module, 2, "f.main", "run", 2, '2');
+    let body_only_ok = rt.replace_unit(&m2, a2, None).is_ok();
+    let current_after_body = rt.current_generation(module).map(|g| g.name);
+    let structures_json = default_structures
+        .iter()
+        .map(|item| s(item))
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(
+        "{{\"scenario\":\"layout-change\",\"default_structures\":[{}],\"abi_code\":{},\"current_after_abi\":{},\"aborted_outcome\":{},\"aborted_code\":{},\"body_only_ok\":{},\"current_after_body\":{},\"call\":{}}}",
+        structures_json,
+        opt_s(&abi_code),
+        opt_s(&current_after_abi),
+        opt_s(&aborted_outcome),
+        opt_s(&aborted_code),
+        body_only_ok,
+        opt_s(&current_after_body),
+        s(&call_i64(&rt, module, "run"))
+    )
+}
+
 fn scenario_stale_write_seq(dir_text: &str) -> String {
     let dir = Path::new(dir_text);
     let _ = fs::remove_dir_all(dir);
@@ -426,6 +476,7 @@ fn main() {
         "unload-current" => scenario_unload_current(),
         "quiesce-blocked" => scenario_quiesce_blocked(),
         "rollback-switch" => scenario_rollback_switch(),
+        "layout-change" => scenario_layout_change(),
         "stale-write-seq" => scenario_stale_write_seq(arg),
         other => {
             eprintln!("unknown scenario '{}'", other);
