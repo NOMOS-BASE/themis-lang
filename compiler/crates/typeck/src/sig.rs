@@ -130,6 +130,7 @@ impl Checker {
                     name: f.name.name.clone(),
                     generic_params: vec![],
                     params: vec![],
+                    param_modifiers: vec![],
                     ret: Ty::Error,
                     effects: vec![],
                     span: f.name.span.clone(),
@@ -441,6 +442,11 @@ impl Checker {
                 name: f.name.name.clone(),
                 generic_params: infos,
                 params,
+                param_modifiers: f
+                    .params
+                    .iter()
+                    .map(|p| crate::typed::param_modifier(&p.modifier))
+                    .collect(),
                 ret,
                 effects,
                 span: f.name.span.clone(),

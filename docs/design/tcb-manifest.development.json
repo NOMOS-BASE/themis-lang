@@ -221,7 +221,7 @@
       "content_hash": {
         "canonicalization_version": "source-files-sorted",
         "hash_algorithm": "sha-256",
-        "digest": "7832ce1ef0021e88dd9e83cbd5efdf51dcfdd12dfe185ce65011360ec874df1f"
+        "digest": "d7d996aae51a947ab194b4c203cd0e76e48fe511ccd9052246eac48ded884487"
       },
       "role": "producer of canonical TIR 0.0.7 from the typed grammar v1.1 AST",
       "justification": "THEMIS-PRES-001 P-01 classifies themis-tir-lower as an untrusted producer boundary, not a TIR-to-TIR transformation: its output is consumed only after the canonical TIR decoder (TCB-TIR-DECODER) and independent verifier (TCB-VERIFIER). Listed for TCB composition visibility as required by WP-13 C4; the profile does not rely on it as trusted.",
@@ -419,6 +419,6 @@
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
     "hash_algorithm": "sha-256",
-    "digest": "0c3552c82e4f4385dd6508b357c82b0975f6ee4e7a63e2694d1449d2a092192d"
+    "digest": "151c15c2105b54d3dbe1b8228a8fc338c48787cd9ae021608a5ac86d7e9c712f"
   }
 }

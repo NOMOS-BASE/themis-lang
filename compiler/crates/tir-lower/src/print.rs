@@ -1511,6 +1511,47 @@ impl<'a> FunctionPrinter<'a> {
             }
             param_scope.insert(name, function.argument_types[index].clone());
         }
+        let mut consumed_instrs = HashSet::new();
+        let mut grant_entries: Vec<(String, String, Value)> = Vec::new();
+        for region in &function.regions {
+            for block in &region.blocks {
+                for instruction in &block.instructions {
+                    if kind_of(instruction, "instruction")? == "capability_grant" {
+                        let id = str_field(instruction, "id", "capability_grant instruction")?;
+                        let capability =
+                            str_field(instruction, "capability", "capability_grant instruction")?;
+                        let ty = object_field(instruction, "type", "capability_grant instruction")?
+                            .clone();
+                        grant_entries.push((id, capability, ty));
+                    }
+                }
+            }
+        }
+        for (index, modifier) in function.argument_modifiers.iter().enumerate() {
+            if modifier.as_deref() != Some("grant") {
+                continue;
+            }
+            let ty = &function.argument_types[index];
+            if ty.get("kind").and_then(Value::as_str) != Some("capability") {
+                continue;
+            }
+            let Some(capability) = ty.get("name").and_then(Value::as_str) else {
+                continue;
+            };
+            if let Some(position) = grant_entries
+                .iter()
+                .position(|(_, cap, grant_ty)| cap == capability && grant_ty == ty)
+            {
+                let (instr_id, _, _) = grant_entries.remove(position);
+                if var_names
+                    .insert(instr_id.clone(), param_names[index].clone())
+                    .is_some()
+                {
+                    return Err(format!("duplicate value id {:?}", instr_id));
+                }
+                consumed_instrs.insert(instr_id);
+            }
+        }
         for region in &function.regions {
             for block in &region.blocks {
                 for instruction in &block.instructions {
@@ -1574,7 +1615,7 @@ impl<'a> FunctionPrinter<'a> {
             scopes: vec![param_scope],
             use_counts,
             use_regions,
-            consumed_instrs: HashSet::new(),
+            consumed_instrs,
             visited_blocks: HashSet::new(),
             reserved_names,
             mut_names,
@@ -2375,9 +2416,11 @@ impl<'a> FunctionPrinter<'a> {
             "call" => {
                 let callee = str_field(&instruction, "callee", "call instruction")?;
                 let name = self.resolve_callee_name(&callee)?;
+                let callee_index = self.resolve_callee_index(&callee)?;
                 let arguments = array_field(&instruction, "arguments", "call instruction")?;
+                let arguments = self.drop_grant_arguments(callee_index, arguments);
                 let mut parts = Vec::new();
-                for argument in arguments {
+                for argument in &arguments {
                     let argument_id = value_id_str(argument, "call argument")?;
                     parts.push(self.expr_for_value(&argument_id, ctx)?);
                 }
@@ -2430,9 +2473,23 @@ impl<'a> FunctionPrinter<'a> {
             }
             "dispatch" => {
                 let callee = str_field(&instruction, "callee", "dispatch instruction")?;
-                let arguments = array_field(&instruction, "arguments", "dispatch instruction")?;
+                let raw_arguments = array_field(&instruction, "arguments", "dispatch instruction")?;
+                let arguments = if let Some(export) = self
+                    .module
+                    .exports
+                    .iter()
+                    .find(|export| export.export_name == callee)
+                {
+                    if let Some(index) = self.module.fn_by_symbol.get(&export.symbol_id) {
+                        self.drop_grant_arguments(*index, raw_arguments)
+                    } else {
+                        raw_arguments.clone()
+                    }
+                } else {
+                    raw_arguments.clone()
+                };
                 let mut parts = Vec::new();
-                for argument in arguments {
+                for argument in &arguments {
                     let argument_id = value_id_str(argument, "dispatch argument")?;
                     parts.push(self.expr_for_value(&argument_id, ctx)?);
                 }
@@ -2568,9 +2625,31 @@ impl<'a> FunctionPrinter<'a> {
         }
     }
 
-    fn resolve_callee_name(&self, callee: &str) -> Result<String, String> {
+    fn drop_grant_arguments(&self, function_index: usize, arguments: &[Value]) -> Vec<Value> {
+        let function = &self.module.functions[function_index];
+        let mut out = Vec::new();
+        for (index, argument) in arguments.iter().enumerate() {
+            let is_grant_capability = function
+                .argument_modifiers
+                .get(index)
+                .and_then(|m| m.as_deref())
+                == Some("grant")
+                && function
+                    .argument_types
+                    .get(index)
+                    .and_then(|t| t.get("kind"))
+                    .and_then(Value::as_str)
+                    == Some("capability");
+            if !is_grant_capability {
+                out.push(argument.clone());
+            }
+        }
+        out
+    }
+
+    fn resolve_callee_index(&self, callee: &str) -> Result<usize, String> {
         if let Some(index) = self.module.fn_by_id.get(callee) {
-            return Ok(self.module.functions[*index].display_name.clone());
+            return Ok(*index);
         }
         if let Some(position) = callee.find('[') {
             if !callee.ends_with(']') {
@@ -2578,13 +2657,18 @@ impl<'a> FunctionPrinter<'a> {
             }
             let symbol = &callee[..position];
             if let Some(index) = self.module.fn_by_symbol.get(symbol) {
-                return Ok(self.module.functions[*index].display_name.clone());
+                return Ok(*index);
             }
         }
         Err(format!(
             "call target {:?} has no function declaration",
             callee
         ))
+    }
+
+    fn resolve_callee_name(&self, callee: &str) -> Result<String, String> {
+        let index = self.resolve_callee_index(callee)?;
+        Ok(self.module.functions[index].display_name.clone())
     }
 
     fn place_path(&mut self, id: &str, ctx: &ExprCtx) -> Result<String, String> {

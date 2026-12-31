@@ -1421,6 +1421,35 @@ pub(crate) fn lower_typed(
             .entry(grant.capability.clone())
             .or_insert_with(|| grant.boundary.clone());
     }
+    let mut grant_params: HashMap<String, Vec<(usize, String)>> = HashMap::new();
+    for function in typed.functions.iter() {
+        let mut entries = Vec::new();
+        for (index, param) in function.params.iter().enumerate() {
+            if param.modifier.as_deref() == Some("grant") {
+                if let Some(cap) = capability_name_of_ty(&param.ty) {
+                    entries.push((index, cap));
+                }
+            }
+        }
+        if !entries.is_empty() {
+            grant_params.insert(function.symbol_id.clone(), entries);
+        }
+    }
+    for declaration in &typed.declarations {
+        if let TypedDeclarationKind::Export {
+            kind,
+            name,
+            symbol_id,
+            ..
+        } = &declaration.kind
+        {
+            if kind == "fn" {
+                if let Some(entries) = grant_params.get(symbol_id).cloned() {
+                    grant_params.insert(name.clone(), entries);
+                }
+            }
+        }
+    }
     for (index, (function, ast_fn)) in typed.functions.iter().zip(ast_fns.iter()).enumerate() {
         let function_id = format!("f{}", index);
         let (function_value, checks, extras) = lower_function(
@@ -1431,6 +1460,7 @@ pub(crate) fn lower_typed(
             &insts,
             &dispatch_exports,
             capability_boundaries.clone(),
+            &grant_params,
         )?;
         functions.push(function_value);
         runtime_checks.extend(checks);
@@ -1671,6 +1701,13 @@ struct Lowerer<'a> {
     insts: &'a InstIndex,
     dispatch_exports: &'a HashMap<String, String>,
     capability_boundaries: HashMap<String, String>,
+    /// Capability name -> SSA value id of a capability value of this function
+    /// (grant parameters bound to capability_grant results, plain capability
+    /// parameters bound to their argument slot, and synthesized grant fetches).
+    capability_values: HashMap<String, String>,
+    /// Callee grant capability parameters by function symbol id and by export
+    /// name: (parameter index, capability name).
+    callee_grant_params: &'a HashMap<String, Vec<(usize, String)>>,
     let_types: HashMap<(u64, u64), &'a AstType>,
     next_value: u64,
     next_block: u64,
@@ -1720,6 +1757,7 @@ impl<'a> Lowerer<'a> {
         insts: &'a InstIndex,
         dispatch_exports: &'a HashMap<String, String>,
         capability_boundaries: HashMap<String, String>,
+        callee_grant_params: &'a HashMap<String, Vec<(usize, String)>>,
         let_types: HashMap<(u64, u64), &'a AstType>,
     ) -> Self {
         Lowerer {
@@ -1730,6 +1768,8 @@ impl<'a> Lowerer<'a> {
             insts,
             dispatch_exports,
             capability_boundaries,
+            capability_values: HashMap::new(),
+            callee_grant_params,
             let_types,
             next_value: 0,
             next_block: 0,
@@ -2659,10 +2699,7 @@ impl<'a> Lowerer<'a> {
                         name
                     )
                 })?;
-                let mut arguments = Vec::new();
-                for arg in args {
-                    arguments.push(string(&self.lower_expr(arg)?));
-                }
+                let arguments = self.call_arguments(&callee, args)?;
                 Ok(self.emit_instr(
                     "dispatch",
                     vec![
@@ -2709,10 +2746,7 @@ impl<'a> Lowerer<'a> {
                         type_args,
                         ..
                     } => {
-                        let mut arguments = Vec::new();
-                        for arg in args {
-                            arguments.push(string(&self.lower_expr(arg)?));
-                        }
+                        let arguments = self.call_arguments(symbol_id, args)?;
                         let callee = if type_args.is_empty() {
                             self.fn_ids.get(symbol_id).cloned().ok_or_else(|| {
                                 format!("call target symbol {:?} has no function", symbol_id)
@@ -2759,6 +2793,78 @@ impl<'a> Lowerer<'a> {
                 }
             }
         }
+    }
+
+    /// Value for a callee `grant` capability parameter slot: the caller's live
+    /// capability value of the same capability when one exists, otherwise a
+    /// capability_grant at the declared boundary. The grant parameter is
+    /// host-provisioned; the slot only keeps the TIR call arity equal to the
+    /// callee signature (W4 drops grant slots when emitting C).
+    fn grant_argument_value(&mut self, capability: &str) -> Result<String, String> {
+        if let Some(id) = self.capability_values.get(capability) {
+            return Ok(id.clone());
+        }
+        let boundary = self
+            .capability_boundaries
+            .get(capability)
+            .cloned()
+            .unwrap_or_else(|| "entry".to_string());
+        let ty = object(vec![
+            ("kind", string("capability")),
+            ("name", string(capability)),
+        ]);
+        let id = self.emit_instr(
+            "capability_grant",
+            vec![
+                ("capability", string(capability)),
+                ("boundary", string(&boundary)),
+            ],
+            ty,
+        );
+        self.capability_values
+            .insert(capability.to_string(), id.clone());
+        Ok(id)
+    }
+
+    /// Call argument list in callee parameter order: caller arguments for plain
+    /// parameters, grant_argument_value for grant capability parameters.
+    fn call_arguments(
+        &mut self,
+        callee_key: &str,
+        args: &[TypedExpr],
+    ) -> Result<Vec<Value>, String> {
+        let grant_params = self
+            .callee_grant_params
+            .get(callee_key)
+            .cloned()
+            .unwrap_or_default();
+        if grant_params.is_empty() {
+            let mut arguments = Vec::new();
+            for arg in args {
+                arguments.push(string(&self.lower_expr(arg)?));
+            }
+            return Ok(arguments);
+        }
+        let mut arguments = Vec::new();
+        let mut remaining = args.iter();
+        let total = args.len() + grant_params.len();
+        for index in 0..total {
+            if let Some((_, capability)) = grant_params
+                .iter()
+                .find(|(param_index, _)| *param_index == index)
+            {
+                let value = self.grant_argument_value(capability)?;
+                arguments.push(string(&value));
+            } else if let Some(arg) = remaining.next() {
+                arguments.push(string(&self.lower_expr(arg)?));
+            } else {
+                return Err(format!(
+                    "callee {:?} grant parameters do not match its call arguments",
+                    callee_key
+                ));
+            }
+        }
+        Ok(arguments)
     }
 
     fn lower_ext(&mut self, expr: &TypedExpr, ext: &TypedExprExt) -> Result<String, String> {
@@ -3584,9 +3690,7 @@ impl<'a> Lowerer<'a> {
                 pairs.push(("modifier", string(modifier)));
             }
             self.arguments.push(object(pairs));
-            self.env_bind(&param.name, value_id.clone());
-            // Stage B root grant marker: a `grant`-modifier capability
-            // argument records the capability_grant at the declared boundary.
+            let mut bound = value_id.clone();
             if param.modifier.as_deref() == Some("grant") {
                 if let Some(capability) = capability_name_of_ty(&param.ty) {
                     let boundary = self
@@ -3594,7 +3698,7 @@ impl<'a> Lowerer<'a> {
                         .get(&capability)
                         .cloned()
                         .unwrap_or_else(|| "entry".to_string());
-                    self.emit_instr(
+                    let grant_id = self.emit_instr(
                         "capability_grant",
                         vec![
                             ("capability", string(&capability)),
@@ -3602,8 +3706,13 @@ impl<'a> Lowerer<'a> {
                         ],
                         ty_to_tir(&param.ty)?,
                     );
+                    self.capability_values.insert(capability, grant_id.clone());
+                    bound = grant_id;
                 }
+            } else if let Some(capability) = capability_name_of_ty(&param.ty) {
+                self.capability_values.insert(capability, value_id.clone());
             }
+            self.env_bind(&param.name, bound);
         }
         for stmt in &self.function.body.stmts {
             self.scope_terminated = false;
@@ -3643,6 +3752,7 @@ fn lower_function(
     insts: &InstIndex,
     dispatch_exports: &HashMap<String, String>,
     capability_boundaries: HashMap<String, String>,
+    callee_grant_params: &HashMap<String, Vec<(usize, String)>>,
 ) -> Result<(Value, Vec<Value>, Vec<(String, Value, Value)>), String> {
     let mut let_types = HashMap::new();
     collect_let_types(&ast_fn.body, &mut let_types);
@@ -3654,6 +3764,7 @@ fn lower_function(
         insts,
         dispatch_exports,
         capability_boundaries,
+        callee_grant_params,
         let_types,
     )
     .run(function_id)

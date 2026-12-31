@@ -399,6 +399,7 @@ struct Binding {
     consumed: bool,
     consume_kind: Option<ConsumeKind>,
     used: bool,
+    boundary_grant: bool,
     #[allow(dead_code)]
     leak_reported: bool,
 }
@@ -631,6 +632,7 @@ impl<'a> FnChecker<'a> {
             consumed: false,
             consume_kind: None,
             used: false,
+            boundary_grant: entry && modifier_grant,
             leak_reported: false,
         };
         self.insert_binding(binding, param.name.span.clone());
@@ -697,7 +699,7 @@ impl<'a> FnChecker<'a> {
                 if b.decl_scope != id {
                     continue;
                 }
-                if !b.consumed && !b.leak_reported {
+                if !b.consumed && !b.leak_reported && !b.boundary_grant {
                     self.emit_leak(
                         &b.span,
                         format!("capability value `{}` is still live", b.name),
@@ -956,6 +958,7 @@ impl<'a> FnChecker<'a> {
                 consumed: false,
                 consume_kind: None,
                 used: false,
+                boundary_grant: false,
                 leak_reported: false,
             };
             self.insert_binding(binding, name.span.clone());
@@ -1034,6 +1037,7 @@ impl<'a> FnChecker<'a> {
             consumed: false,
             consume_kind: None,
             used: false,
+            boundary_grant: false,
             leak_reported: false,
         };
         self.insert_binding(binding, name.span.clone());
@@ -1061,6 +1065,7 @@ impl<'a> FnChecker<'a> {
             consumed: false,
             consume_kind: None,
             used: false,
+            boundary_grant: false,
             leak_reported: false,
         };
         self.insert_binding(binding, name.span.clone());
@@ -1365,9 +1370,13 @@ impl<'a> FnChecker<'a> {
     }
 
     fn walk_named_args(&mut self, args: &[Expr], sig: &FnSig) {
+        let effective: Vec<&ParamSig> = sig
+            .params
+            .iter()
+            .filter(|p| !(p.modifier == Some(ParamMod::Grant) && p.cap_name.is_some()))
+            .collect();
         for (index, arg) in args.iter().enumerate() {
-            let param_move = sig
-                .params
+            let param_move = effective
                 .get(index)
                 .map(|p| p.modifier == Some(ParamMod::Move))
                 .unwrap_or(false);

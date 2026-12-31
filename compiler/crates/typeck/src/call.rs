@@ -159,11 +159,20 @@ impl Checker {
             .collect();
         let params: Vec<Ty> = info.params.iter().map(|t| subst(t, &subst_map)).collect();
         let ret = subst(&info.ret, &subst_map);
-        if args.len() != params.len() {
+        let effective: Vec<(usize, Ty)> = params
+            .iter()
+            .enumerate()
+            .filter(|(index, ty)| {
+                !(info.param_modifiers.get(*index).and_then(|m| m.as_deref()) == Some("grant")
+                    && crate::ty::capability_name_of(ty).is_some())
+            })
+            .map(|(index, ty)| (index, ty.clone()))
+            .collect();
+        if args.len() != effective.len() {
             self.emit_one(
                 diag::C_ARITY_MISMATCH,
                 span,
-                vec![format!("{} arguments", params.len())],
+                vec![format!("{} arguments", effective.len())],
                 format!("{} arguments", args.len()),
                 "call argument count must equal the declared parameter count",
                 Vec::new(),
@@ -173,7 +182,7 @@ impl Checker {
             }
             return Ty::Error;
         }
-        for (arg, pt) in args.iter().zip(params.iter()) {
+        for (arg, (_, pt)) in args.iter().zip(effective.iter()) {
             self.resolve_arg_for_param(arg, pt);
         }
         if !info.generic_params.is_empty() {
@@ -276,7 +285,10 @@ impl Checker {
                     .unwrap_or(Ty::Error)
             })
             .collect();
-        let param_types: Vec<Ty> = params.iter().map(|param| self.resolve_ty(param)).collect();
+        let param_types: Vec<Ty> = effective
+            .iter()
+            .map(|(_, param)| self.resolve_ty(param))
+            .collect();
         self.record_call_target(
             span,
             crate::typed::TypedCallTarget::Fn {

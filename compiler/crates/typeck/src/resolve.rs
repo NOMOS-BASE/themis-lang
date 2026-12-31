@@ -24,6 +24,7 @@ pub(crate) struct FnInfo {
     pub name: String,
     pub generic_params: Vec<GenericParamInfo>,
     pub params: Vec<Ty>,
+    pub param_modifiers: Vec<Option<String>>,
     pub ret: Ty,
     pub effects: Vec<String>,
     pub span: Span,

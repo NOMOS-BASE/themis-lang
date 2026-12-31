@@ -4591,3 +4591,86 @@ fn db01_depth_check_id_is_deterministic_and_unique() {
         vec!["rc.f0.b0.0".to_string(), "rc.f0.b0.1".to_string()]
     );
 }
+
+#[test]
+fn grant_parameter_lowering_and_round_trip() {
+    let items = r#"  capability net network
+  grant net at boundary main audit
+  export version 1 fn op (grant c: capability net, n: Int) -> Int effects network do
+    ret n
+  end
+  export version 1 fn entry (grant c: capability net) -> Int effects network do
+    ret op(7)
+  end"#;
+    let printed = assert_round_trip(items);
+    assert!(printed.contains("(grant c: capability net, n: Int)"));
+    assert!(printed.contains("ret op(7)"));
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let op = functions(document)
+        .iter()
+        .find(|f| f.get("display_name").and_then(Value::as_str) == Some("op"))
+        .expect("op");
+    let op_args = op
+        .get("arguments")
+        .and_then(Value::as_array)
+        .expect("op arguments");
+    assert_eq!(op_args.len(), 2);
+    assert_eq!(
+        op_args[0].get("modifier").and_then(Value::as_str),
+        Some("grant")
+    );
+    assert_eq!(op_args[0].get("name").and_then(Value::as_str), Some("c"));
+    let op_arg_id = op_args[0]
+        .get("id")
+        .and_then(Value::as_str)
+        .expect("op arg id");
+    let op_grant = instruction_of_kind(op, "capability_grant");
+    let op_grant_id = op_grant
+        .get("id")
+        .and_then(Value::as_str)
+        .expect("grant id");
+    assert_ne!(op_grant_id, op_arg_id);
+    assert_eq!(
+        op_grant.get("boundary").and_then(Value::as_str),
+        Some("main")
+    );
+    assert_eq!(
+        op_grant.get("capability").and_then(Value::as_str),
+        Some("net")
+    );
+    let op_term = blocks(region(op, 0))[0]
+        .get("terminator")
+        .expect("terminator");
+    assert_eq!(
+        op_term.get("value").and_then(Value::as_str),
+        op_args[1].get("id").and_then(Value::as_str)
+    );
+    let entry = functions(document)
+        .iter()
+        .find(|f| f.get("display_name").and_then(Value::as_str) == Some("entry"))
+        .expect("entry");
+    let entry_args = entry
+        .get("arguments")
+        .and_then(Value::as_array)
+        .expect("entry arguments");
+    assert_eq!(entry_args.len(), 1);
+    let entry_grant = instruction_of_kind(entry, "capability_grant");
+    let entry_grant_id = entry_grant
+        .get("id")
+        .and_then(Value::as_str)
+        .expect("entry grant id");
+    let call = instruction_of_kind(entry, "call");
+    let call_args = call
+        .get("arguments")
+        .and_then(Value::as_array)
+        .expect("call arguments");
+    assert_eq!(call_args.len(), 2);
+    assert_eq!(call_args[0].as_str(), Some(entry_grant_id));
+    let seven = instruction_of_kind(entry, "const");
+    assert_eq!(seven.get("value").and_then(Value::as_i64), Some(7));
+    assert_eq!(
+        call_args[1].as_str(),
+        seven.get("id").and_then(Value::as_str)
+    );
+}

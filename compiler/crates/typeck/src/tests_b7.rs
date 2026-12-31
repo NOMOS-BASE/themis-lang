@@ -570,3 +570,91 @@ fn negative_attenuation_parent_moved() {
         "ownership",
     );
 }
+
+#[test]
+fn positive_grant_parameter_excluded_from_caller_arity() {
+    assert_ok(&module(
+        r#"  capability fs filesystem
+  grant fs at boundary main
+  export version 1 fn op (grant c: capability fs, path: Text, flags: Int) -> Int effects filesystem do
+    ret flags
+  end
+  export version 1 fn entry (grant c: capability fs) -> Int effects filesystem do
+    ret op("p", 1)
+  end"#,
+    ));
+}
+
+#[test]
+fn positive_boundary_grant_parameter_discharged_at_exit() {
+    assert_ok(&module(
+        r#"  capability fs filesystem
+  grant fs at boundary main
+  export version 1 fn entry (grant c: capability fs) -> Int effects filesystem do
+    ret 1
+  end"#,
+    ));
+}
+
+#[test]
+fn negative_grant_parameter_caller_supplies_extra_argument() {
+    assert_code_in(
+        r#"  capability fs filesystem
+  grant fs at boundary main
+  export version 1 fn op (grant c: capability fs, n: Int) -> Int effects filesystem do
+    ret n
+  end
+  export version 1 fn entry (grant c: capability fs) -> Int effects filesystem do
+    ret op(c, 1)
+  end"#,
+        "TYP-ARITY-MISMATCH",
+        "type",
+    );
+}
+
+#[test]
+fn negative_grant_parameter_caller_missing_argument() {
+    assert_code_in(
+        r#"  capability fs filesystem
+  grant fs at boundary main
+  export version 1 fn op (grant c: capability fs, n: Int) -> Int effects filesystem do
+    ret n
+  end
+  export version 1 fn entry (grant c: capability fs) -> Int effects filesystem do
+    ret op()
+  end"#,
+        "TYP-ARITY-MISMATCH",
+        "type",
+    );
+}
+
+#[test]
+fn negative_grant_parameter_derived_escape_scope() {
+    assert_code_in(
+        r#"  capability fs filesystem
+  grant fs at boundary main
+  export version 1 fn entry (grant c: capability fs) -> capability fs effects filesystem do
+    let mut d: capability fs = attenuate c { read }
+    scope s do
+      let e: capability fs = attenuate d { read }
+      d = e
+    end
+    ret d
+  end"#,
+        "CAP-SCOPE-ESCAPE",
+        "capability",
+    );
+}
+
+#[test]
+fn negative_grant_parameter_non_attenuable_requires_audit() {
+    assert_code_in(
+        r#"  capability p process_control
+  grant p at boundary main
+  export version 1 fn entry (grant c: capability p) -> Int effects process_control do
+    ret 0
+  end"#,
+        "SYN-MISSING-AUDIT-MARKER",
+        "syntax",
+    );
+}
