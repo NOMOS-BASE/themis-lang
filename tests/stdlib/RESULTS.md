@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `da653a5d3805b890539557d561bdb424a22c3429`.
+- Repository HEAD at the recorded run: `6dd7e4324cf798962d80ec21a5b8c86e26bdf97f`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.5 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 36 host runtime symbols (parsed at run time).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
@@ -20,8 +20,8 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.5
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 97, passed 91, failed 6, not implemented 0
-- Modules: 27, missing coverage: 17
+- Fixtures: total 97, passed 97, failed 0, not implemented 0
+- Modules: 27, missing coverage: 16
 - Error codes parsed: 80
 - Conformance IDs: 53, missing fixture rows: 29
 - ABI host runtime symbols: 36
@@ -147,12 +147,12 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.fs.path/reloadable/load_03` | pass | load | 0 | ok |
 | `std.fs.path/reloadable/load_04` | pass | load | 0 | ok |
 | `std.fs.path/reloadable/load_05` | pass | load05 | 0 | ok |
-| `std.fs.file/positive/file_lifecycle` | fail | call | 1 | entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
-| `std.fs.file/negative/absent_path` | fail | call | 1 | entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
-| `std.fs.file/negative/closed_handle` | fail | call | 1 | entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
-| `std.fs.file/negative/invalid_path` | fail | call | 1 | entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
-| `std.fs.file/negative/io_failure` | fail | call | 1 | entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
-| `std.fs.file/negative/kind_mismatch` | fail | call | 1 | entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some("i64") |
+| `std.fs.file/positive/file_lifecycle` | pass | call | 0 | ok |
+| `std.fs.file/negative/absent_path` | pass | call | 0 | ok |
+| `std.fs.file/negative/closed_handle` | pass | call | 0 | ok |
+| `std.fs.file/negative/invalid_path` | pass | call | 0 | ok |
+| `std.fs.file/negative/io_failure` | pass | call | 0 | ok |
+| `std.fs.file/negative/kind_mismatch` | pass | call | 0 | ok |
 | `std.fs.file/capability/no_capability_absent` | pass | check | 0 | ok |
 | `std.fs.file/capability/scope_escape` | pass | check | 0 | ok |
 | `std.fs.file/reloadable/load_01` | pass | load01 | 0 | ok |
@@ -165,7 +165,6 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 ### Modules without full fixture coverage
 
-- `std.fs.file`
 - `std.fs.dir`
 - `std.os.process`
 - `std.os.system`

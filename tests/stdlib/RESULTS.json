@@ -211,8 +211,8 @@
   "fixtures_found": 97,
   "fixtures_total": 97,
   "fixtures_run": 97,
-  "fixtures_passed": 91,
-  "fixtures_failed": 6,
+  "fixtures_passed": 97,
+  "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
   "expected_files": 97,
   "harness_built": true,
@@ -221,7 +221,7 @@
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s"
   },
   "fixture_results": [
     {
@@ -1154,10 +1154,10 @@
       "module_id": "std.fs.file",
       "kind": "positive",
       "case": "file_lifecycle",
-      "outcome": "fail",
-      "detail": "entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "outcome": "pass",
+      "detail": "ok",
       "mode": "call",
-      "exit": 1
+      "exit": 0
     },
     {
       "fixture_id": "std.fs.file/negative/absent_path",
@@ -1165,10 +1165,10 @@
       "module_id": "std.fs.file",
       "kind": "negative",
       "case": "absent_path",
-      "outcome": "fail",
-      "detail": "entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "outcome": "pass",
+      "detail": "ok",
       "mode": "call",
-      "exit": 1
+      "exit": 0
     },
     {
       "fixture_id": "std.fs.file/negative/closed_handle",
@@ -1176,10 +1176,10 @@
       "module_id": "std.fs.file",
       "kind": "negative",
       "case": "closed_handle",
-      "outcome": "fail",
-      "detail": "entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "outcome": "pass",
+      "detail": "ok",
       "mode": "call",
-      "exit": 1
+      "exit": 0
     },
     {
       "fixture_id": "std.fs.file/negative/invalid_path",
@@ -1187,10 +1187,10 @@
       "module_id": "std.fs.file",
       "kind": "negative",
       "case": "invalid_path",
-      "outcome": "fail",
-      "detail": "entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "outcome": "pass",
+      "detail": "ok",
       "mode": "call",
-      "exit": 1
+      "exit": 0
     },
     {
       "fixture_id": "std.fs.file/negative/io_failure",
@@ -1198,10 +1198,10 @@
       "module_id": "std.fs.file",
       "kind": "negative",
       "case": "io_failure",
-      "outcome": "fail",
-      "detail": "entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "outcome": "pass",
+      "detail": "ok",
       "mode": "call",
-      "exit": 1
+      "exit": 0
     },
     {
       "fixture_id": "std.fs.file/negative/kind_mismatch",
@@ -1209,10 +1209,10 @@
       "module_id": "std.fs.file",
       "kind": "negative",
       "case": "kind_mismatch",
-      "outcome": "fail",
-      "detail": "entry_signature_fixture_check: kind=fn params_len=Some(1) result=Some(\"i64\")",
+      "outcome": "pass",
+      "detail": "ok",
       "mode": "call",
-      "exit": 1
+      "exit": 0
     },
     {
       "fixture_id": "std.fs.file/capability/no_capability_absent",
@@ -1577,7 +1577,6 @@
     }
   },
   "missing_modules": [
-    "std.fs.file",
     "std.fs.dir",
     "std.os.process",
     "std.os.system",
@@ -1635,6 +1634,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "da653a5d3805b890539557d561bdb424a22c3429",
+  "commit": "6dd7e4324cf798962d80ec21a5b8c86e26bdf97f",
   "date": "2026-12-31"
 }
