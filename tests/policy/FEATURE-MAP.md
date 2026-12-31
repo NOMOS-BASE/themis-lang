@@ -30,4 +30,5 @@ the Stage E QA acceptance criteria.
 | Dependency status blocks | P28 |
 | Capability grants block | P29 |
 | Known vulnerability exclusions block | P30 |
+| Concurrent double-run against the shared audit store | policy crate test (unique pid and nanosecond test dirs); QA runner uses per-invocation temp dirs and stays deterministic |
 | ASCII/English tracked, python3 stdlib runner | suite files are ASCII; runner imports stdlib only |

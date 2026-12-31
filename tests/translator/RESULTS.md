@@ -2,8 +2,8 @@
 
 Deterministic record of the last run; no timestamps, paths or process ids.
 
-- Total: 34
-- Passed: 34
+- Total: 45
+- Passed: 45
 - Failed: 0
 
 | Case | Title | Result | Checks | Spec |
@@ -36,9 +36,20 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | T26 | Injection in TIR text does not alter semantics or statuses | PASS | 7 | THEMIS-TRANSLATION-SPEC-001 11; RISK-13 |
 | T27 | Injection in claim proposition stays data and keeps assumed status | PASS | 8 | THEMIS-TRANSLATION-SPEC-001 11; THEMIS-REPORT-001 4.3 |
 | T28 | Injection in limitations and assumption text cannot override review or profile | PASS | 8 | THEMIS-TRANSLATION-SPEC-001 11 |
-| T29 | Translator write attempts to evidence, policy, ANS or decision refused | PASS | 23 | THEMIS-REPORT-001 9; THEMIS-TRANSLATION-SPEC-001 10; GATE-07 |
+| T29 | Translator write attempts to evidence, policy, ANS or decision refused | PASS | 32 | THEMIS-REPORT-001 9; THEMIS-TRANSLATION-SPEC-001 10; GATE-07 |
 | T30 | Review comment and decision positive records validate | PASS | 4 | THEMIS-REPORT-001 8; THEMIS-TRANSLATION-SPEC-001 13 |
 | T31 | Review workflow negatives rejected: missing field, agent reviewer, unknown citation, hash/transition mismatch | PASS | 10 | THEMIS-REPORT-001 8.2, 8.3, 8.4 |
 | T32 | Report claiming reviewed state without review record invalid TRP-VR-14 | PASS | 4 | THEMIS-REPORT-001 8.1, 10 |
 | T33 | Translator run from TIR without ANS source produces valid report | PASS | 10 | THEMIS-REPORT-001 3, 3.5; GATE-07 |
 | T34 | Profile outside the closed enum rejected | PASS | 2 | THEMIS-TRANSLATION-SPEC-001 4; THEMIS-REPORT-001 10 |
+| T35 | Write into policy or evidence directory refused with no file or directory created | PASS | 14 | THEMIS-REPORT-001 9; THEMIS-TRANSLATION-SPEC-001 10; GATE-07 |
+| T36 | Review delta --out writes deterministic canonical delta record | PASS | 8 | THEMIS-REPORT-001 8.1; D-21 |
+| REV-04 | Aggregate approval: partial claim coverage is not reviewed, full coverage is reviewed | PASS | 10 | THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13; D-21 |
+| REV-05 | Rejected decision computes rejected and never reviewed | PASS | 8 | THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13 |
+| REV-06 | New revision: changed claim reopens, unchanged claims carry forward prior_review_id | PASS | 14 | THEMIS-REPORT-001 8.1; D-21 |
+| REV-07 | Changed claim approved by new decision reaches reviewed, unchanged carry forward | PASS | 9 | THEMIS-REPORT-001 8.1; D-21 |
+| REV-08 | Changed claim without current decision reopens and invalidates review | PASS | 7 | THEMIS-REPORT-001 8.1; D-21 |
+| REV-09 | Agent comment and agent decision never count as approval | PASS | 11 | THEMIS-REPORT-001 8.2, 8.4; THEMIS-TRANSLATION-SPEC-001 13 |
+| REV-10 | Translator package hash equals assurance package hash including new top-level field | PASS | 9 | THEMIS-ASSURANCE-SPEC-001 20; THEMIS-REPORT-001 3.5 |
+| REV-11 | Review delta reads decisions directory and carries forward unchanged report claims | PASS | 45 | THEMIS-REPORT-001 8.1; D-21 |
+| REV-12 | review-validate aggregates decisions directory covering all or part of material claims | PASS | 7 | THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13 |

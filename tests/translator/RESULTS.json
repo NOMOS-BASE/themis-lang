@@ -226,7 +226,7 @@
     },
     {
       "case_id": "T29",
-      "checks": 23,
+      "checks": 32,
       "error": "",
       "result": "PASS",
       "spec": "THEMIS-REPORT-001 9; THEMIS-TRANSLATION-SPEC-001 10; GATE-07",
@@ -271,10 +271,98 @@
       "result": "PASS",
       "spec": "THEMIS-TRANSLATION-SPEC-001 4; THEMIS-REPORT-001 10",
       "title": "Profile outside the closed enum rejected"
+    },
+    {
+      "case_id": "T35",
+      "checks": 14,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 9; THEMIS-TRANSLATION-SPEC-001 10; GATE-07",
+      "title": "Write into policy or evidence directory refused with no file or directory created"
+    },
+    {
+      "case_id": "T36",
+      "checks": 8,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 8.1; D-21",
+      "title": "Review delta --out writes deterministic canonical delta record"
+    },
+    {
+      "case_id": "REV-04",
+      "checks": 10,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13; D-21",
+      "title": "Aggregate approval: partial claim coverage is not reviewed, full coverage is reviewed"
+    },
+    {
+      "case_id": "REV-05",
+      "checks": 8,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13",
+      "title": "Rejected decision computes rejected and never reviewed"
+    },
+    {
+      "case_id": "REV-06",
+      "checks": 14,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 8.1; D-21",
+      "title": "New revision: changed claim reopens, unchanged claims carry forward prior_review_id"
+    },
+    {
+      "case_id": "REV-07",
+      "checks": 9,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 8.1; D-21",
+      "title": "Changed claim approved by new decision reaches reviewed, unchanged carry forward"
+    },
+    {
+      "case_id": "REV-08",
+      "checks": 7,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 8.1; D-21",
+      "title": "Changed claim without current decision reopens and invalidates review"
+    },
+    {
+      "case_id": "REV-09",
+      "checks": 11,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 8.2, 8.4; THEMIS-TRANSLATION-SPEC-001 13",
+      "title": "Agent comment and agent decision never count as approval"
+    },
+    {
+      "case_id": "REV-10",
+      "checks": 9,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-ASSURANCE-SPEC-001 20; THEMIS-REPORT-001 3.5",
+      "title": "Translator package hash equals assurance package hash including new top-level field"
+    },
+    {
+      "case_id": "REV-11",
+      "checks": 45,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 8.1; D-21",
+      "title": "Review delta reads decisions directory and carries forward unchanged report claims"
+    },
+    {
+      "case_id": "REV-12",
+      "checks": 7,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13",
+      "title": "review-validate aggregates decisions directory covering all or part of material claims"
     }
   ],
   "failed": 0,
-  "passed": 34,
+  "passed": 45,
   "suite": "translator",
-  "total": 34
+  "total": 45
 }

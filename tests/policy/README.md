@@ -86,3 +86,9 @@ Locked by this suite (evidence in `RESULTS.md`):
   for production, provenance and independent reviewer records; the suite
   exercises their policy validation, weakening floors and profile mismatch
   rather than building full production allow inputs.
+- The runner creates one temporary directory per invocation and writes no
+  shared path, so two concurrent suite runs do not race each other. The
+  double-run case for two `themis-policy` invocations in parallel is an
+  audit-store write race; it lives in the policy crate test (unique per pid
+  and nanosecond directories) and is not duplicated here. P32-P33 cover the
+  append-only store sequentially and the suite stays deterministic.

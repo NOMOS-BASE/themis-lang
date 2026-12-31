@@ -741,6 +741,13 @@ def t29_write_refusal(ctx: Context, case: Case) -> None:
         case.require("--out %s refused with exit 2" % target, rc == 2, "rc=%s stderr=%s" % (rc, err))
         case.require("--out %s reports write restriction" % target, "write restriction" in err, err)
         case.require("refused path %s was not created" % target, not target_path.exists())
+    for rel in ("policy/report.json", "policy/decision-record.allow.json", "evidence/report.json"):
+        root = ctx.next_path("restricted-" + rel.replace("/", "-"))
+        target_path = root / rel
+        rc, out, err = run_cmd(base + ["--out", str(target_path)])
+        case.require("--out %s refused with exit 2" % rel, rc == 2, "rc=%s stderr=%s" % (rc, err))
+        case.require("--out %s reports write restriction" % rel, "write restriction" in err, err)
+        case.require("refused directory path %s was not created" % rel, not target_path.exists())
 
 
 def make_comment(report: dict, comment_id: str, role: str) -> dict:
@@ -789,6 +796,79 @@ def make_decision(report: dict, review_id: str, cited: list[str]) -> dict:
         "target": {"item_id": claim_id, "report_id": report_id},
         "transition": "request_changes",
     }
+
+
+def report_claim_ids(report: dict) -> list[str]:
+    return [item["claim_id"] for item in report["queue_items"] if item.get("claim_id")]
+
+
+def make_workflow_decision(report: dict, review_id: str, claim_ids: list[str], decision: str, transition: str) -> dict:
+    report_id = report["report_id"]
+    hash_record = copy.deepcopy(report["report_content_hash"])
+    return {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "claim_ids": list(claim_ids),
+        "decided_at": {"clock_source": "system_realtime", "timestamp": "2026-12-31T20:05:00+07:00"},
+        "decision": decision,
+        "prior_review_id": None,
+        "producer_id": "themis-translator",
+        "producer_version": "0.1.0",
+        "rationale": "The human reviewer recorded a valid review decision.",
+        "record_kind": "themis.review_decision.v1",
+        "report_content_hash": copy.deepcopy(hash_record),
+        "review_id": review_id,
+        "review_schema_version": "1.0",
+        "reviewed_report_hash": copy.deepcopy(hash_record),
+        "reviewer_id": "reviewer_0001",
+        "reviewer_kind": "human",
+        "reviews_considered": ["rcm_0001"],
+        "schema_version": "1.0",
+        "source_revision": report["source_revision"],
+        "target": {"item_id": claim_ids[0] if claim_ids else None, "report_id": report_id},
+        "transition": transition,
+    }
+
+
+def write_decisions_dir(ctx: Context, name: str, decisions: list[dict]) -> Path:
+    directory = ctx.next_path(name + "-decisions")
+    directory.mkdir(parents=True)
+    for index, decision in enumerate(decisions):
+        label = decision.get("review_id") or decision.get("comment_id") or ("record-%02d" % index)
+        write_json(directory / ("%02d-%s.json" % (index, label)), decision)
+    return directory
+
+
+def delta_claim(delta: dict, claim_id: str) -> dict:
+    for claim in delta.get("claims", []):
+        if claim.get("claim_id") == claim_id:
+            return claim
+    raise CaseFailure("delta claim %s not found: %s" % (claim_id, str(delta.get("claims"))[:300]))
+
+
+def changed_report_pair(ctx: Context, claim_id: str, proposition: str, name: str) -> tuple[dict, Path, dict, Path, Path]:
+    rc, old_report, _, old_out = ctx.generate("security", EVIDENCE_MOCK, name=name + "-old")
+    if rc != 0:
+        raise CaseFailure("baseline generate exit %s" % rc)
+    evidence = load_json(EVIDENCE_MOCK)
+    target = next(c for c in evidence["claims"] if c["claim_id"] == claim_id)
+    target["proposition"] = proposition
+    changed_evidence = ctx.refresh_evidence(evidence, name + "-changed")
+    rc2, new_report, _, new_out = ctx.generate("security", changed_evidence, name=name + "-new")
+    if rc2 != 0:
+        raise CaseFailure("changed generate exit %s: %s" % (rc2, new_report.get("validation")))
+    return old_report, old_out, new_report, new_out, changed_evidence
+
+
+def package_hashes(package_path: Path) -> tuple[str, str]:
+    payload = json.loads(probe("package-hash", str(package_path)))
+    return payload["translator_digest"], payload["assurance_digest"]
+
+
+def run_delta(old_path: Path, new_path: Path, decisions_dir: Path | None = None) -> tuple[int, dict, str]:
+    args = ["review-delta", "--old", str(old_path), "--new", str(new_path)]
+    if decisions_dir is not None:
+        args += ["--decisions", str(decisions_dir)]
+    return run_json(args)
 
 
 def t30_review_workflow_positive(ctx: Context, case: Case) -> None:
@@ -910,6 +990,298 @@ def t34_profile_outside_enum_rejected(ctx: Context, case: Case) -> None:
     case.require("stderr reports unknown profile", "unknown profile" in stderr, stderr)
 
 
+def t35_write_policy_directory_refused(ctx: Context, case: Case) -> None:
+    base = ["generate", "--tir", str(TIR_PATH), "--profile", "security", "--registry", str(REGISTRY)]
+    root = ctx.next_path("policy-write-root")
+    for rel in ("policy/report.json", "policy/decision-record.allow.json", "evidence/report.json"):
+        target_path = root / rel
+        rc, out, err = run_cmd(base + ["--out", str(target_path)])
+        case.require("out %s refused with exit 2" % rel, rc == 2, "rc=%s stderr=%s" % (rc, err))
+        case.require("out %s reports write restriction" % rel, "write restriction" in err, err)
+        case.require("out %s was not created" % rel, not target_path.exists())
+    case.require("no policy directory was created", not (root / "policy").exists(), str(root))
+    case.require("no evidence directory was created", not (root / "evidence").exists(), str(root))
+    case.require("no root directory was created", not root.exists(), str(root))
+    ok_path = ctx.next_path("allowed-report.json")
+    rc, out, err = run_cmd(base + ["--out", str(ok_path)])
+    case.require("neutral output path still succeeds", rc == 0, "rc=%s stderr=%s" % (rc, err))
+    case.require("neutral output path wrote a report", ok_path.exists())
+
+
+def rev04_aggregate_approval_partial_and_full(ctx: Context, case: Case) -> None:
+    rc, report, _, out = ctx.generate("security", EVIDENCE_MOCK, name="rev04")
+    case.require("baseline generate exit 0", rc == 0)
+    ids = report_claim_ids(report)
+    case.require("report has at least two material claims", len(ids) > 1, str(ids))
+    report["review"]["state"] = "reviewed"
+    reviewed = ctx.write_report(report, "rev04-reviewed")
+    comment = make_comment(report, "rcm_0001", "human")
+    comment_path = write_json(ctx.next_path("rev04-comment.json"), comment)
+    partial = make_workflow_decision(report, "rev_0001", [ids[0]], "approved", "approve")
+    partial_path = write_json(ctx.next_path("rev04-partial.json"), partial)
+    rc1, payload1, stderr1 = run_json(
+        ["review-validate", "--comment", str(comment_path), "--decision", str(partial_path), "--report", str(reviewed)]
+    )
+    case.require("partial coverage exits 1", rc1 == 1, "rc=%s stderr=%s payload=%s" % (rc1, stderr1, payload1))
+    case.require("partial coverage status invalid", payload1.get("status") == "invalid", str(payload1.get("status")))
+    case.require("partial coverage computed_state is not reviewed", payload1.get("computed_state") == "needs_review", str(payload1.get("computed_state")))
+    case.require("partial coverage reports TRP-VR-14", "TRP-VR-14" in finding_rules(payload1), str(finding_rules(payload1)))
+    full = make_workflow_decision(report, "rev_0002", ids, "approved", "approve")
+    full_path = write_json(ctx.next_path("rev04-full.json"), full)
+    rc2, payload2, stderr2 = run_json(
+        ["review-validate", "--comment", str(comment_path), "--decision", str(full_path), "--report", str(reviewed)]
+    )
+    case.require("full coverage exits 0", rc2 == 0, "rc=%s stderr=%s payload=%s" % (rc2, stderr2, payload2))
+    case.require("full coverage status valid", payload2.get("status") == "valid", str(payload2))
+    case.require("full coverage computed_state reviewed", payload2.get("computed_state") == "reviewed", str(payload2.get("computed_state")))
+    case.require("full coverage has no findings", payload2.get("findings") == [], str(payload2.get("findings")))
+
+
+def rev05_rejected_decision_not_reviewed(ctx: Context, case: Case) -> None:
+    rc, report, _, out = ctx.generate("security", EVIDENCE_MOCK, name="rev05")
+    case.require("baseline generate exit 0", rc == 0)
+    ids = report_claim_ids(report)
+    comment = make_comment(report, "rcm_0001", "human")
+    comment_path = write_json(ctx.next_path("rev05-comment.json"), comment)
+    reject = make_workflow_decision(report, "rev_0001", ids, "rejected", "reject")
+    reject_path = write_json(ctx.next_path("rev05-reject.json"), reject)
+    declared = copy.deepcopy(report)
+    declared["review"]["state"] = "reviewed"
+    declared_path = ctx.write_report(declared, "rev05-reviewed")
+    rc1, payload1, stderr1 = run_json(
+        ["review-validate", "--comment", str(comment_path), "--decision", str(reject_path), "--report", str(declared_path)]
+    )
+    case.require("reject against reviewed report exits 1", rc1 == 1, "rc=%s stderr=%s payload=%s" % (rc1, stderr1, payload1))
+    case.require("reject computed_state is rejected", payload1.get("computed_state") == "rejected", str(payload1.get("computed_state")))
+    case.require("reject never computes reviewed", payload1.get("computed_state") != "reviewed")
+    case.require("reject flags TRP-VR-14", "TRP-VR-14" in finding_rules(payload1), str(finding_rules(payload1)))
+    rc2, payload2, stderr2 = run_json(
+        ["review-validate", "--comment", str(comment_path), "--decision", str(reject_path), "--report", str(out)]
+    )
+    case.require("reject against needs_review report exits 0", rc2 == 0, "rc=%s stderr=%s payload=%s" % (rc2, stderr2, payload2))
+    case.require("reject computed_state stays rejected", payload2.get("computed_state") == "rejected", str(payload2.get("computed_state")))
+    case.require("reject run has no findings", payload2.get("findings") == [], str(payload2.get("findings")))
+
+
+def rev06_delta_changed_reopen_unchanged_carry_forward(ctx: Context, case: Case) -> None:
+    changed_id = "clm_cap_0006"
+    old_report, old_path, new_report, new_path, _ = changed_report_pair(
+        ctx, changed_id, "The changed proposition used for the review reopen case.", "rev06"
+    )
+    old_ids = report_claim_ids(old_report)
+    new_ids = report_claim_ids(new_report)
+    case.require("revision keeps the same claim ids", old_ids == new_ids, "%s vs %s" % (old_ids, new_ids))
+    prior = make_workflow_decision(old_report, "rev_prior_0001", old_ids, "approved", "approve")
+    prior_dir = write_decisions_dir(ctx, "rev06-prior", [prior])
+    rc, delta, stderr = run_delta(old_path, new_path, prior_dir)
+    case.require("delta exits 1 when a claim reopens", rc == 1, "rc=%s stderr=%s delta=%s" % (rc, stderr, str(delta)[:300]))
+    changed = delta_claim(delta, changed_id)
+    case.require("changed claim outcome reopen", changed.get("outcome") == "reopen", str(changed))
+    case.require("changed claim lists statement as changed field", "statement" in changed.get("changed_fields", []), str(changed.get("changed_fields")))
+    case.require("changed claim has no current review id", changed.get("current_review_id") is None, str(changed))
+    case.require("changed claim has no decision", changed.get("decision") is None, str(changed))
+    unchanged_id = next(cid for cid in new_ids if cid != changed_id)
+    unchanged = delta_claim(delta, unchanged_id)
+    case.require("unchanged claim outcome carry_forward", unchanged.get("outcome") == "carry_forward", str(unchanged))
+    case.require("unchanged claim carries prior_review_id", unchanged.get("prior_review_id") == "rev_prior_0001", str(unchanged))
+    case.require("unchanged claim carries prior approved decision", unchanged.get("decision") == "approved", str(unchanged))
+    case.require("delta state needs_review", delta.get("state") == "needs_review", str(delta.get("state")))
+    case.require("delta reports TRP-VR-14 for reopened claim", finding_rules(delta) and all(r == "TRP-VR-14" for r in finding_rules(delta)), str(finding_rules(delta)))
+    summary = delta.get("summary", {})
+    case.require("summary counts reopen 1", summary.get("reopen") == 1, str(summary))
+    case.require("summary counts carry_forward rest", summary.get("carry_forward") == len(new_ids) - 1, str(summary))
+    case.require("summary counts approved 0", summary.get("approved") == 0, str(summary))
+
+
+def rev07_delta_changed_claim_approved(ctx: Context, case: Case) -> None:
+    changed_id = "clm_cap_0006"
+    old_report, old_path, new_report, new_path, _ = changed_report_pair(
+        ctx, changed_id, "The changed proposition used for the review approve case.", "rev07"
+    )
+    old_ids = report_claim_ids(old_report)
+    new_ids = report_claim_ids(new_report)
+    prior = make_workflow_decision(old_report, "rev_prior_0001", old_ids, "approved", "approve")
+    current = make_workflow_decision(new_report, "rev_new_0001", [changed_id], "approved", "approve")
+    decisions_dir = write_decisions_dir(ctx, "rev07", [prior, current])
+    rc, delta, stderr = run_delta(old_path, new_path, decisions_dir)
+    case.require("delta exits 0 when every claim is approved or carried", rc == 0, "rc=%s stderr=%s delta=%s" % (rc, stderr, str(delta)[:300]))
+    changed = delta_claim(delta, changed_id)
+    case.require("changed claim outcome approved", changed.get("outcome") == "approved", str(changed))
+    case.require("changed claim current_review_id rev_new_0001", changed.get("current_review_id") == "rev_new_0001", str(changed))
+    case.require("changed claim decision approved", changed.get("decision") == "approved", str(changed))
+    case.require("changed claim changed_fields include statement", "statement" in changed.get("changed_fields", []), str(changed.get("changed_fields")))
+    unchanged_id = next(cid for cid in new_ids if cid != changed_id)
+    unchanged = delta_claim(delta, unchanged_id)
+    case.require("unchanged claim outcome carry_forward", unchanged.get("outcome") == "carry_forward", str(unchanged))
+    case.require("unchanged claim prior_review_id rev_prior_0001", unchanged.get("prior_review_id") == "rev_prior_0001", str(unchanged))
+    case.require("delta state reviewed", delta.get("state") == "reviewed", str(delta.get("state")))
+    case.require("delta has no findings", delta.get("findings") == [], str(delta.get("findings")))
+
+
+def rev08_delta_missing_decision_for_changed_claim(ctx: Context, case: Case) -> None:
+    changed_id = "clm_cap_0006"
+    old_report, old_path, new_report, new_path, _ = changed_report_pair(
+        ctx, changed_id, "The changed proposition used for the review missing decision case.", "rev08"
+    )
+    old_ids = report_claim_ids(old_report)
+    new_ids = report_claim_ids(new_report)
+    other_id = next(cid for cid in new_ids if cid != changed_id)
+    prior = make_workflow_decision(old_report, "rev_prior_0001", old_ids, "approved", "approve")
+    current_other = make_workflow_decision(new_report, "rev_new_0002", [other_id], "approved", "approve")
+    decisions_dir = write_decisions_dir(ctx, "rev08", [prior, current_other])
+    rc, delta, stderr = run_delta(old_path, new_path, decisions_dir)
+    case.require("delta exits 1 for changed claim without current decision", rc == 1, "rc=%s stderr=%s" % (rc, stderr))
+    changed = delta_claim(delta, changed_id)
+    case.require("changed claim outcome reopen without decision", changed.get("outcome") == "reopen", str(changed))
+    case.require("changed claim decision remains null", changed.get("decision") is None, str(changed))
+    case.require("delta state needs_review", delta.get("state") == "needs_review", str(delta.get("state")))
+    case.require("delta flags TRP-VR-14", "TRP-VR-14" in finding_rules(delta), str(finding_rules(delta)))
+    other = delta_claim(delta, other_id)
+    case.require("other unchanged claim still carry_forward", other.get("outcome") == "carry_forward", str(other))
+    case.require("other unchanged claim prior_review_id rev_prior_0001", other.get("prior_review_id") == "rev_prior_0001", str(other))
+
+
+def rev09_agent_comment_and_decision_not_approval(ctx: Context, case: Case) -> None:
+    rc, report, _, _ = ctx.generate("security", EVIDENCE_MOCK, name="rev09")
+    case.require("baseline generate exit 0", rc == 0)
+    ids = report_claim_ids(report)
+    agent_comment = make_comment(report, "rcm_0001", "agent")
+    agent_comment_path = write_json(ctx.next_path("rev09-agent-comment.json"), agent_comment)
+    rc1, payload1, stderr1 = run_json(["review-validate", "--comment", str(agent_comment_path)])
+    case.require("agent comment validates as comment", rc1 == 0, "rc=%s stderr=%s payload=%s" % (rc1, stderr1, payload1))
+    declared = copy.deepcopy(report)
+    declared["review"]["state"] = "reviewed"
+    declared_path = ctx.write_report(declared, "rev09-reviewed")
+    agent_decision = make_workflow_decision(report, "rev_agent_0001", ids, "approved", "approve")
+    agent_decision["reviewer_kind"] = "agent"
+    agent_decision_path = write_json(ctx.next_path("rev09-agent-decision.json"), agent_decision)
+    rc2, payload2, stderr2 = run_json(
+        ["review-validate", "--comment", str(agent_comment_path), "--decision", str(agent_decision_path), "--report", str(declared_path)]
+    )
+    case.require("agent decision exits 1", rc2 == 1, "rc=%s stderr=%s" % (rc2, stderr2))
+    case.require("agent decision flags TRP-VR-20", "TRP-VR-20" in finding_rules(payload2), str(finding_rules(payload2)))
+    case.require("agent decision never computes reviewed", payload2.get("computed_state") != "reviewed", str(payload2.get("computed_state")))
+    changed_id = "clm_cap_0006"
+    old_report, old_path, new_report, new_path, _ = changed_report_pair(
+        ctx, changed_id, "The changed proposition used for the review agent comment case.", "rev09"
+    )
+    comment_only_dir = write_decisions_dir(ctx, "rev09-agent-comment", [make_comment(old_report, "rcm_0002", "agent")])
+    rc3, delta, stderr3 = run_delta(old_path, new_path, comment_only_dir)
+    case.require("delta with only agent comment exits 1", rc3 == 1, "rc=%s stderr=%s" % (rc3, stderr3))
+    changed = delta_claim(delta, changed_id)
+    case.require("changed claim reopens with only agent comment", changed.get("outcome") == "reopen", str(changed))
+    unchanged_id = next(cid for cid in report_claim_ids(new_report) if cid != changed_id)
+    unchanged = delta_claim(delta, unchanged_id)
+    case.require("unchanged claim has no prior approval from agent comment", unchanged.get("prior_review_id") is None, str(unchanged))
+    case.require("unchanged claim decision null from agent comment", unchanged.get("decision") is None, str(unchanged))
+    case.require("delta state needs_review with agent comment only", delta.get("state") == "needs_review", str(delta.get("state")))
+    case.require("delta summary approved count zero", delta.get("summary", {}).get("approved") == 0, str(delta.get("summary")))
+
+
+def rev10_package_hash_translator_equals_assurance(ctx: Context, case: Case) -> None:
+    aligned = ctx.align(TIR_PATH, "rev10")
+    translator_digest, assurance_digest = package_hashes(aligned)
+    case.require("translator and assurance digests both present and 64 hex", len(translator_digest) == 64 and len(assurance_digest) == 64, "%s %s" % (translator_digest, assurance_digest))
+    case.require("translator digest equals assurance digest", translator_digest == assurance_digest, "%s vs %s" % (translator_digest, assurance_digest))
+    rc, report, _, _ = ctx.generate("security", aligned, name="rev10")
+    case.require("generate exit 0", rc == 0)
+    case.require("report assurance_package_hash digest equals shared digest", report["assurance_package_hash"]["digest"] == translator_digest, "%s vs %s" % (report["assurance_package_hash"]["digest"], translator_digest))
+    case.require("provenance evidence hash equals shared digest", report["provenance"]["evidence_package_hash"]["digest"] == translator_digest)
+    evidence = load_json(aligned)
+    evidence["semantic_extension"] = "changed"
+    modified = ctx.refresh_evidence(evidence, "rev10-modified")
+    modified_translator, modified_assurance = package_hashes(modified)
+    case.require("new top-level field keeps digests equal", modified_translator == modified_assurance, "%s vs %s" % (modified_translator, modified_assurance))
+    case.require("new top-level semantic field changes the digest", modified_translator != translator_digest, "%s vs %s" % (modified_translator, translator_digest))
+    rc2, report2, _, _ = ctx.generate("security", modified, name="rev10-mod")
+    case.require("modified generate exit 0", rc2 == 0)
+    case.require("modified report hash equals shared modified digest", report2["assurance_package_hash"]["digest"] == modified_translator, "%s vs %s" % (report2["assurance_package_hash"]["digest"], modified_translator))
+
+
+def rev11_delta_decisions_directory_and_unchanged_report(ctx: Context, case: Case) -> None:
+    changed_id = "clm_cap_0006"
+    old_report, old_path, new_report, new_path, _ = changed_report_pair(
+        ctx, changed_id, "The changed proposition used for the review directory case.", "rev11"
+    )
+    old_ids = report_claim_ids(old_report)
+    new_ids = report_claim_ids(new_report)
+    prior = make_workflow_decision(old_report, "rev_prior_0001", old_ids, "approved", "approve")
+    current = make_workflow_decision(new_report, "rev_new_0001", [changed_id], "approved", "approve")
+    decisions_dir = write_decisions_dir(ctx, "rev11", [prior, current])
+    rc, delta, stderr = run_delta(old_path, new_path, decisions_dir)
+    case.require("delta directory run exits 0", rc == 0, "rc=%s stderr=%s" % (rc, stderr))
+    case.require("delta directory run state reviewed", delta.get("state") == "reviewed", str(delta.get("state")))
+    case.require("delta records old report id", delta.get("old_report_id") == old_report["report_id"], str(delta.get("old_report_id")))
+    case.require("delta records new report id", delta.get("new_report_id") == new_report["report_id"], str(delta.get("new_report_id")))
+    case.require("delta records old report content hash", delta.get("old_report_content_hash") == old_report["report_content_hash"])
+    case.require("delta records new report content hash", delta.get("new_report_content_hash") == new_report["report_content_hash"])
+    prior_dir = write_decisions_dir(ctx, "rev11-prior", [prior])
+    rc2, unchanged_delta, stderr2 = run_delta(old_path, old_path, prior_dir)
+    case.require("unchanged report delta exits 0", rc2 == 0, "rc=%s stderr=%s" % (rc2, stderr2))
+    case.require("unchanged report delta state reviewed", unchanged_delta.get("state") == "reviewed", str(unchanged_delta.get("state")))
+    for claim_id in new_ids:
+        claim = delta_claim(unchanged_delta, claim_id)
+        case.require("unchanged claim %s carry_forward" % claim_id, claim.get("outcome") == "carry_forward", str(claim))
+        case.require("unchanged claim %s prior_review_id set" % claim_id, claim.get("prior_review_id") == "rev_prior_0001", str(claim))
+    case.require("unchanged report delta has no findings", unchanged_delta.get("findings") == [], str(unchanged_delta.get("findings")))
+
+
+def rev12_review_validate_decisions_directory_aggregate(ctx: Context, case: Case) -> None:
+    rc, report, _, out = ctx.generate("security", EVIDENCE_MOCK, name="rev12")
+    case.require("baseline generate exit 0", rc == 0)
+    ids = report_claim_ids(report)
+    case.require("report has at least two material claims", len(ids) > 1, str(ids))
+    report["review"]["state"] = "reviewed"
+    reviewed = ctx.write_report(report, "rev12-reviewed")
+    comment = make_comment(report, "rcm_0001", "human")
+    comment_path = write_json(ctx.next_path("rev12-comment.json"), comment)
+    half = len(ids) // 2
+    first = make_workflow_decision(report, "rev_0001", ids[:half], "approved", "approve")
+    second = make_workflow_decision(report, "rev_0002", ids[half:], "approved", "approve")
+    dir_both = write_decisions_dir(ctx, "rev12-both", [first, second])
+    rc1, payload1, stderr1 = run_json(
+        ["review-validate", "--comment", str(comment_path), "--decisions", str(dir_both), "--report", str(reviewed)]
+    )
+    case.require("decisions directory full coverage exits 0", rc1 == 0, "rc=%s stderr=%s payload=%s" % (rc1, stderr1, payload1))
+    case.require("decisions directory full coverage computed_state reviewed", payload1.get("computed_state") == "reviewed", str(payload1.get("computed_state")))
+    dir_one = write_decisions_dir(ctx, "rev12-one", [first])
+    rc2, payload2, stderr2 = run_json(
+        ["review-validate", "--comment", str(comment_path), "--decisions", str(dir_one), "--report", str(reviewed)]
+    )
+    case.require("decisions directory one file exits 1", rc2 == 1, "rc=%s stderr=%s" % (rc2, stderr2))
+    case.require("decisions directory one file computed_state needs_review", payload2.get("computed_state") == "needs_review", str(payload2.get("computed_state")))
+    case.require("decisions directory one file flags TRP-VR-14", "TRP-VR-14" in finding_rules(payload2), str(finding_rules(payload2)))
+
+
+def t36_review_delta_out_file_deterministic(ctx: Context, case: Case) -> None:
+    changed_id = "clm_cap_0006"
+    old_report, old_path, new_report, new_path, _ = changed_report_pair(
+        ctx, changed_id, "The changed proposition used for the review delta output case.", "t36"
+    )
+    old_ids = report_claim_ids(old_report)
+    prior = make_workflow_decision(old_report, "rev_prior_0001", old_ids, "approved", "approve")
+    current = make_workflow_decision(new_report, "rev_new_0001", [changed_id], "approved", "approve")
+    decisions_dir = write_decisions_dir(ctx, "t36", [prior, current])
+    rc0, stdout_delta, stderr0 = run_delta(old_path, new_path, decisions_dir)
+    case.require("stdout delta exits 0", rc0 == 0, "rc=%s stderr=%s" % (rc0, stderr0))
+    case.require("delta record_kind is themis.review_delta.v1", stdout_delta.get("record_kind") == "themis.review_delta.v1", str(stdout_delta.get("record_kind")))
+    case.require("delta schema version 1.0", stdout_delta.get("schema_version") == "1.0", str(stdout_delta.get("schema_version")))
+    case.require("delta canonicalization jcs-rfc8785-1", stdout_delta.get("canonicalization_version") == "jcs-rfc8785-1", str(stdout_delta.get("canonicalization_version")))
+    out1 = ctx.next_path("t36-delta-1.json")
+    out2 = ctx.next_path("t36-delta-2.json")
+    rc1, stdout1, stderr1 = run_cmd(
+        ["review-delta", "--old", str(old_path), "--new", str(new_path), "--decisions", str(decisions_dir), "--out", str(out1)]
+    )
+    rc2, stdout2, stderr2 = run_cmd(
+        ["review-delta", "--old", str(old_path), "--new", str(new_path), "--decisions", str(decisions_dir), "--out", str(out2)]
+    )
+    case.require("--out delta exits 0", rc1 == 0 and rc2 == 0, "rc=%s/%s stderr=%s/%s" % (rc1, rc2, stderr1, stderr2))
+    case.require("--out delta prints nothing to stdout", stdout1 == "" and stdout2 == "", "%r %r" % (stdout1[:80], stdout2[:80]))
+    case.require("two --out delta files byte-identical", out1.read_bytes() == out2.read_bytes())
+    written = load_json(out1)
+    case.require("--out delta equals stdout delta", written == stdout_delta)
+
+
 CASES = [
     (make_profile_case("human_review"), "T01", "Human review profile report valid with required sections", "THEMIS-REPORT-001 3.2, 5; THEMIS-TRANSLATION-SPEC-001 4.1"),
     (make_profile_case("security"), "T02", "Security profile report valid with required sections", "THEMIS-REPORT-001 3.2, 5; THEMIS-TRANSLATION-SPEC-001 4.2"),
@@ -945,6 +1317,17 @@ CASES = [
     (t32_reviewed_state_without_review_invalid, "T32", "Report claiming reviewed state without review record invalid TRP-VR-14", "THEMIS-REPORT-001 8.1, 10"),
     (t33_translator_without_ans_source, "T33", "Translator run from TIR without ANS source produces valid report", "THEMIS-REPORT-001 3, 3.5; GATE-07"),
     (t34_profile_outside_enum_rejected, "T34", "Profile outside the closed enum rejected", "THEMIS-TRANSLATION-SPEC-001 4; THEMIS-REPORT-001 10"),
+    (t35_write_policy_directory_refused, "T35", "Write into policy or evidence directory refused with no file or directory created", "THEMIS-REPORT-001 9; THEMIS-TRANSLATION-SPEC-001 10; GATE-07"),
+    (t36_review_delta_out_file_deterministic, "T36", "Review delta --out writes deterministic canonical delta record", "THEMIS-REPORT-001 8.1; D-21"),
+    (rev04_aggregate_approval_partial_and_full, "REV-04", "Aggregate approval: partial claim coverage is not reviewed, full coverage is reviewed", "THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13; D-21"),
+    (rev05_rejected_decision_not_reviewed, "REV-05", "Rejected decision computes rejected and never reviewed", "THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13"),
+    (rev06_delta_changed_reopen_unchanged_carry_forward, "REV-06", "New revision: changed claim reopens, unchanged claims carry forward prior_review_id", "THEMIS-REPORT-001 8.1; D-21"),
+    (rev07_delta_changed_claim_approved, "REV-07", "Changed claim approved by new decision reaches reviewed, unchanged carry forward", "THEMIS-REPORT-001 8.1; D-21"),
+    (rev08_delta_missing_decision_for_changed_claim, "REV-08", "Changed claim without current decision reopens and invalidates review", "THEMIS-REPORT-001 8.1; D-21"),
+    (rev09_agent_comment_and_decision_not_approval, "REV-09", "Agent comment and agent decision never count as approval", "THEMIS-REPORT-001 8.2, 8.4; THEMIS-TRANSLATION-SPEC-001 13"),
+    (rev10_package_hash_translator_equals_assurance, "REV-10", "Translator package hash equals assurance package hash including new top-level field", "THEMIS-ASSURANCE-SPEC-001 20; THEMIS-REPORT-001 3.5"),
+    (rev11_delta_decisions_directory_and_unchanged_report, "REV-11", "Review delta reads decisions directory and carries forward unchanged report claims", "THEMIS-REPORT-001 8.1; D-21"),
+    (rev12_review_validate_decisions_directory_aggregate, "REV-12", "review-validate aggregates decisions directory covering all or part of material claims", "THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13"),
 ]
 
 

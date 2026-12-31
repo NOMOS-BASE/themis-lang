@@ -9,8 +9,9 @@ The runner starts from the tracked TIR fixture `spec/tir/fixtures/TIR-01.json`
 (`tir_schema_version` 0.0.8) and the tracked evidence mock
 `fixtures/evidence-mock.json` (the seed evidence package aligned to TIR-01
 through the probe). It mutates reports and evidence per case and asserts the
-JSON output of `themis-translate generate`, `validate`, `tctl` and
-`review-validate`. It never modifies compiler sources, specs or fixtures.
+JSON output of `themis-translate generate`, `validate`, `tctl`,
+`review-validate` and `review-delta`. It never modifies compiler sources,
+specs or fixtures.
 
 ## Run
 
@@ -24,8 +25,8 @@ probe needs cargo, which the runner also uses to build missing binaries.
 The runner builds `themis-translate` in `compiler/target/debug` when missing
 and builds the probe into a temporary target directory removed at exit.
 
-A passing run prints one line per case and `ALL 34 CASES PASS`; any failure
-prints `N/34 CASES PASS, K FAILED` and exits 1. `RESULTS.json` and
+A passing run prints one line per case and `ALL 45 CASES PASS`; any failure
+prints `N/45 CASES PASS, K FAILED` and exits 1. `RESULTS.json` and
 `RESULTS.md` are deterministic (no timestamps, durations, absolute paths or
 process ids); two consecutive runs produce byte-identical files.
 
@@ -34,7 +35,7 @@ process ids); two consecutive runs produce byte-identical files.
 ```text
 tests/translator/run_translator_suite.py     runner
 tests/translator/probe/Cargo.toml            QA probe manifest (path deps only)
-tests/translator/probe/src/main.rs           QA probe (align, refresh, report-hash)
+tests/translator/probe/src/main.rs           QA probe (align, refresh, report-hash, package-hash)
 tests/translator/fixtures/evidence-mock.json tracked evidence mock aligned to TIR-01
 tests/translator/RESULTS.json                recorded per-case checks
 tests/translator/RESULTS.md                  recorded run summary and case table
@@ -44,7 +45,7 @@ tests/translator/README.md                   this file
 
 ## Cases
 
-34 cases, T01-T34:
+45 cases, T01-T36 and REV-04-REV-12:
 
 - T01-T06: one case per translator profile (`human_review`, `security`,
   `performance`, `architecture`, `compliance`, `debug`): report valid with
@@ -69,12 +70,33 @@ tests/translator/README.md                   this file
   preserved, untrusted text mirrored as data only, review stays
   `needs_review`.
 - T29: write refusal for forbidden flags and for output paths naming
-  evidence, policy, ANS or review decision records.
+  evidence, policy, ANS or review decision records, including directory
+  paths under `policy/` and `evidence/`.
 - T30-T32: review workflow positive comment and decision; negatives (missing
   comment field, agent reviewer, unknown comment citation, hash/transition
   mismatch); reviewed state without a review record rejected (`TRP-VR-14`).
 - T33-T34: translator run from TIR without ANS source produces a valid
   report; profile outside the closed enum rejected.
+- T35-T36: write into a `policy/` or `evidence/` directory refused with
+  exit 2, write restriction message, no file or directory created, neutral
+  path still works; `review-delta --out` writes a canonical deterministic
+  delta record equal to the stdout form.
+- REV-04-REV-05: aggregate review approval from per-claim decisions: partial
+  coverage (1/N) with declared reviewed is invalid `needs_review` with
+  `TRP-VR-14`, full coverage is valid `reviewed`; a rejected decision
+  computes `rejected` and never `reviewed`.
+- REV-06-REV-09: revision delta: changed claim reopens while unchanged
+  claims carry forward with `prior_review_id`; changed claim approved by a
+  new decision reaches `reviewed`; missing current decision for a changed
+  claim invalidates with `TRP-VR-14`; an agent comment or agent decision is
+  never approval.
+- REV-10: translator `evidence_package_hash` equals
+  `themis_assurance::package_hash_digest` on the same package, including a
+  new top-level semantic field, and the report `assurance_package_hash`
+  matches.
+- REV-11-REV-12: `review-delta --decisions DIR` and `review-validate
+  --decisions DIR` aggregate decision files; an unchanged report carries
+  forward the prior approved decisions with `prior_review_id`.
 
 ## Observed behaviour and known limitations
 

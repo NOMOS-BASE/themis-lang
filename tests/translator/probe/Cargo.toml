@@ -7,3 +7,4 @@ publish = false
 [dependencies]
 themis-translator = { path = "../../../compiler/crates/translator" }
 themis-tir = { path = "../../../compiler/crates/tir" }
+themis-assurance = { path = "../../../compiler/crates/assurance" }

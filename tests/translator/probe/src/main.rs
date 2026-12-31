@@ -17,6 +17,7 @@ fn usage() -> ! {
     eprintln!("usage: translator-qa-probe align <tir> <package-in> <package-out>");
     eprintln!("       translator-qa-probe refresh <package-in> <package-out>");
     eprintln!("       translator-qa-probe report-hash <report-in>");
+    eprintln!("       translator-qa-probe package-hash <package-in>");
     std::process::exit(2);
 }
 
@@ -133,6 +134,39 @@ fn main() -> ExitCode {
                 std::process::exit(2);
             });
             print!("{}", String::from_utf8_lossy(&canonical_json(&hash).unwrap()));
+            ExitCode::from(0)
+        }
+        "package-hash" => {
+            if args.len() != 2 {
+                usage();
+            }
+            let package = read_json(&args[1]);
+            let translator_hash = evidence_package_hash(&package).unwrap_or_else(|e| {
+                eprintln!("cannot hash package with translator: {}", e);
+                std::process::exit(2);
+            });
+            let translator_digest = translator_hash
+                .get("digest")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            let bytes = canonical_json(&package).unwrap_or_else(|e| {
+                eprintln!("cannot canonicalize package: {}", e);
+                std::process::exit(2);
+            });
+            let assurance_package = themis_assurance::parse_json_strict(&bytes).unwrap_or_else(|e| {
+                eprintln!("cannot parse package with assurance: {}", e);
+                std::process::exit(2);
+            });
+            let assurance_digest = themis_assurance::package_hash_digest(&assurance_package)
+                .unwrap_or_else(|e| {
+                    eprintln!("cannot hash package with assurance: {:?}", e);
+                    std::process::exit(2);
+                });
+            print!(
+                "{{\"assurance_digest\":\"{}\",\"translator_digest\":\"{}\"}}",
+                assurance_digest, translator_digest
+            );
             ExitCode::from(0)
         }
         _ => usage(),
