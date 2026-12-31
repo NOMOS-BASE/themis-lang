@@ -11,7 +11,7 @@ to the tests in this directory.
 |---|---|---|
 | Representative programs compile and execute with results equal to the reference evaluator on the shared corpus | `e2e` group, 15 cases, three-way equality native = reference = VM | pass |
 | End-to-end native execution passes on macOS Apple Silicon ARM64 | `e2e` group: `file` reports Mach-O 64-bit executable arm64; each exe runs and exits with the expected low 8 bits | pass |
-| ABI conformance suite passes | `abi` group, 25 cases (ABI-01..ABI-25) | fail: ABI-07, ABI-09, ABI-12, ABI-15 |
+| ABI conformance suite passes | `abi` group, 25 cases (ABI-01..ABI-25) | pass (25/25; ABI-07/09/12/15 fixed and ABI-12 fixture matches clang -O0 sret shape) |
 | Trace from artifact to source map to TIR to source resolves; negative broken link is detected | `debug` group: ECMA-426 map schema, map-to-span trace, DWARF 5 info/line projection, multifile fixture, three negative cases | partial: source map trace and negatives pass; DWARF line rows and multifile agreement fail |
 | Every artifact records the pinned toolchain version | `provenance` group: closed `themis.build_provenance.v1` record, pin values and negative pin cases | pass |
 | Two builds from identical inputs produce equal content hashes | `e2e` and `provenance` groups: IR, span table, source map, provenance and object are byte-identical across two builds; linked executable hash differs (Mach-O UUID), matching upstream `reproducible_binary=false` | partial: sidecars and object equal, executable bytes differ |
@@ -35,15 +35,15 @@ to the tests in this directory.
 | ABI-04 | 9th f64 argument on the stack | `abi/abi04_sum9f` | pass |
 | ABI-05 | independent x and d sequences | `abi/abi05_independent` | pass |
 | ABI-06 | composite <= 16 bytes in x registers | `abi/abi06_record16` | pass |
-| ABI-07 | composite > 16 bytes by address | `abi/abi07_record24` | fail |
+| ABI-07 | composite > 16 bytes by address | `abi/abi07_record24` | pass |
 | ABI-08 | HFA parameter in d registers | `abi/abi08_hfa2` | pass |
-| ABI-09 | non-HFA mixed composite in x0/x1 | `abi/abi09_mixed_record` | fail |
+| ABI-09 | non-HFA mixed composite in x0/x1 | `abi/abi09_mixed_record` | pass |
 | ABI-10 | scalar results x0 / d0 | `abi/abi10_scalar_results` | pass |
 | ABI-11 | composite results x0/x1 and d0/d1 | `abi/abi11_composite_results` | pass |
-| ABI-12 | large composite result through x8 sret | `abi/abi12_sret` | fail |
+| ABI-12 | large composite result through x8 sret | `abi/abi12_sret` (caller `add x8, sp, #N` + `bl`; callee `mov xN, x8` + store through `xN`; IR `ptr sret({ i64, i64, i64 })`) | pass |
 | ABI-13 | callee-saved x19..x28 preservation | aggregate across 23 probe listings (0 writes, vacuous) | pass (vacuous) |
-| ABI-14 | 16-byte stack alignment | `abi/abi14_stack_alignment` plus aggregate sp adjustment scan (61 adjustments) | pass |
-| ABI-15 | frame record and incoming stack argument address | `abi/abi15_frame_record` | fail |
+| ABI-14 | 16-byte stack alignment | `abi/abi14_stack_alignment` plus aggregate sp adjustment scan (59 adjustments) | pass |
+| ABI-15 | frame record and incoming stack argument address | `abi/abi15_frame_record` | pass |
 | ABI-16 | x18 reserved | aggregate across 23 probe listings | pass |
 | ABI-17 | no red zone | aggregate across 23 probe listings | pass |
 | ABI-18 | symbol naming and visibility | `abi/abi18_symbols` (`nm -m` sections/bindings) | pass |

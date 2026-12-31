@@ -7,7 +7,8 @@
 - Host: macOS 27.3.1 (26C91), Apple Silicon arm64
 - Toolchain pin verified: Apple clang 21.0.0 (clang-2100.5.3.3), target arm64-apple-macosx14.0.0
 - Tools: `/usr/bin/file`, `/usr/bin/otool`, `/usr/bin/nm`, `/usr/bin/dwarfdump`
-- Cases: 85 total, 78 passed, 7 failed
+- Cases: 85 total, 82 passed, 3 failed
+- ABI-07/09/15 fixed in `4c639f6`/`c5ecb53`; ABI-12 fixture in `tests/native/abi/abi12_sret/expected.json` now asserts the pinned clang `-O0` sret shape (`add x8, sp, #N` then `bl`; `mov xN, x8` then a store through `xN`; `ptr sret({ i64, i64, i64 })` in `app.ll`) instead of the unsatisfiable `\[x8\]` literal. ABI group is 25/25.
 - Two consecutive runner invocations produced identical RESULTS.json bytes and identical summary counts.
 
 ## Group summary
@@ -15,12 +16,12 @@
 | Group | Cases | Pass | Fail |
 |---|---:|---:|---:|
 | e2e | 15 | 15 | 0 |
-| abi | 25 | 21 | 4 |
+| abi | 25 | 25 | 0 |
 | debug | 10 | 7 | 3 |
 | provenance | 3 | 3 | 0 |
 | negative | 3 | 3 | 0 |
 | wp12 | 29 | 29 | 0 |
-| total | 85 | 78 | 7 |
+| total | 85 | 82 | 3 |
 
 ## e2e group (native vs reference vs VM)
 
@@ -54,14 +55,14 @@ All 15 e2e cases agree three ways. Two builds per case produced byte-identical I
 | ABI-04 9th f64 argument on the stack | pass | runtime+static checks ok |
 | ABI-05 independent integer and floating-point argument sequences | pass | runtime+static checks ok |
 | ABI-06 small composite in x registers | pass | runtime+static checks ok |
-| ABI-07 composite larger than 16 bytes passed by address | fail | probe.themis: asm missing /ldr\s+x\d+, \[x0\]/; asm missing /ldr\s+x\d+, \[x0, #8\]/ |
+| ABI-07 composite larger than 16 bytes passed by address | pass | runtime+static checks ok |
 | ABI-08 HFA parameter in d registers | pass | runtime+static checks ok |
-| ABI-09 non-HFA composite with mixed leaves in x registers | fail | probe.themis: asm missing /str\s+x1, \[sp, #8\]/; asm has forbidden /str\s+d0, \[sp, #8\]/ |
+| ABI-09 non-HFA composite with mixed leaves in x registers | pass | runtime+static checks ok |
 | ABI-10 scalar results in x0 and d0 | pass | runtime+static checks ok |
 | ABI-11 composite results in x0/x1 and d0/d1 | pass | runtime+static checks ok |
-| ABI-12 large composite result through x8 sret | fail | probe.themis: asm missing /\[x8\]/ |
-| ABI-14 stack 16-byte alignment | pass | runtime+static checks ok; all 61 sp adjustments are 16-byte multiples |
-| ABI-15 frame record x29 pair and incoming stack argument address | fail | probe.themis: asm missing /(add\s+x29, sp, #/mov\s+x29, sp)/; asm missing /ldr\s+x\d+, \[x29, #16\]/ |
+| ABI-12 large composite result through x8 sret | pass | runtime+static checks ok |
+| ABI-14 stack 16-byte alignment | pass | runtime+static checks ok; all 59 sp adjustments are 16-byte multiples |
+| ABI-15 frame record x29 pair and incoming stack argument address | pass | runtime+static checks ok |
 | ABI-18 symbol naming and visibility | pass | runtime+static checks ok |
 | ABI-19 no register/stack split of a composite argument | pass | runtime+static checks ok |
 | ABI-20 sum type layout and tag values | pass | runtime+static checks ok |
@@ -114,7 +115,7 @@ Cases: 29, pass: 29, fail: 0. Reference-vs-VM corpus: 15/15 equal. Malformed dec
 
 Full arith artifact tuple (stable across runs):
 
-- `e2e/arith/ir_sha256`: `70c5c73bd4c02dc7734e6718898115c6df4214e34de1b0a567f9cc10e3d7d9b3`
+- `e2e/arith/ir_sha256`: `74bb88d100e34ccc605100db8917cc16646ec8b5513aaf8f20a20e9394602eb0`
 - `e2e/arith/provenance_sha256`: `893c2b1942ef9a0bc7348434a48f5cb749a6d845d1935d16b43ea4f94a86ede6`
 - `e2e/arith/source_map_sha256`: `ee879ecd9f9fa64ed2d5427166d05f16c189de28a9b60476b71839ed2cc8e131`
 - `e2e/arith/span_table_sha256`: `401fd2fc85408fdc290acb2738008a35829986fec077293acc95ea0523fea199`
@@ -141,17 +142,12 @@ Span table SHA-256 for every e2e case:
 
 ## Findings (runner exits non-zero until fixed)
 
-1. ABI-07, ABI-09, ABI-12: aggregate ABI coercion is missing in the LLVM IR emitter. Function parameters, call arguments and returns pass raw aggregate LLVM types instead of the Apple ARM64 profile coercions (by-address pointer for composites > 16 bytes, integer-register coercion for non-HFA <= 16 bytes, `x8` sret for results > 16 bytes).
-   - Source: `compiler/crates/llvm/src/emit.rs:521-533` (parameter list), `compiler/crates/llvm/src/emit.rs:1745-1760` (call arguments), `compiler/crates/llvm/src/emit.rs:2199-2209` (return terminator).
-   - Reference: pinned clang 21.0.0 C equivalents pass 24-byte structs by pointer in `x0`, `{i64, f64}` in `x0`/`x1`, and return 24-byte structs through `x8`.
-   - Spec: `spec/abi/themis-abi-arm64.md` sections 1.3 rule 5, 1.4, 8.2 ABI-07/ABI-09/ABI-12.
-2. ABI-15: no frame record is established (`x29` is never set to the saved x29/x30 pair, incoming stack arguments are read from `[sp, #16]` instead of `[x29, #16]`).
-   - Source: `compiler/crates/llvm/src/build.rs:40-47` (`IR_COMPILE_FLAGS` has no frame-pointer option) and the emitted prologue in `compiler/crates/llvm/src/emit.rs:686-700` (no frame-pointer attribute).
-   - Spec: `spec/abi/themis-arm64.md` sections 1.6, 8.2 ABI-15.
-3. DWARF 5 line table projection: `min_inst_length` is 1 (spec requires 4), only one line row is emitted for 12 non-generated span rows, the function row is missing, `is_stmt` is wrong for the first row, and in the two-file fixture the line table carries only the primary file while locations all report the primary file.
+Findings 1 and 2 from the first run (ABI-07/09/12 aggregate coercion, ABI-15 frame record) are fixed in `4c639f6` / `c5ecb53` and the ABI group now passes 25/25; the ABI-12 fixture was corrected to the clang `-O0` sret shape (see Recorded run). Remaining:
+
+1. DWARF 5 line table projection: `min_inst_length` is 1 (spec requires 4), only one line row is emitted for 12 non-generated span rows, the function row is missing, `is_stmt` is wrong for the first row, and in the two-file fixture the line table carries only the primary file while locations all report the primary file.
    - Source: `compiler/crates/llvm/src/debug.rs:254-275` skips function rows and emits `DILocation` without a per-row file; `compiler/crates/llvm/src/debug.rs:157-161` gives every file entry directory index 0.
    - Spec: `spec/abi/themis-arm64.md` sections 5.2, 5.4.
-4. DWARF compile unit metadata: `DW_AT_comp_dir` empty string is absent (spec requires `DW_AT_comp_dir ("")`).
+2. DWARF compile unit metadata: `DW_AT_comp_dir` empty string is absent (spec requires `DW_AT_comp_dir ("")`).
    - Source: `compiler/crates/llvm/src/debug.rs:157-161` and `compiler/crates/llvm/src/debug.rs:198-206` (`DIFile` directory empty, compile unit has no explicit `comp_dir`).
    - Spec: `spec/abi/themis-arm64.md` section 5.2.
 

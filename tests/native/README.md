@@ -111,8 +111,14 @@ preservation check is vacuous and recorded as such).
 The assembly expectations for `ABI-07`, `ABI-09` and `ABI-12` were checked
 against the pinned `/usr/bin/clang` with equivalent C structs for
 `arm64-apple-macosx14.0.0`: a 24-byte struct parameter arrives by address in
-`x0`, a `{i64, f64}` record arrives in `x0`/`x1`, and a 24-byte result is
-written through `x8` and returned in `x8`.
+`x0` and a `{i64, f64}` record arrives in `x0`/`x1`. For `ABI-12` the caller
+puts the result buffer address in `x8` (`add x8, sp, #N` then `bl`) and the
+callee, at `-O0`, copies it (`mov x9, x8`) and writes the 24-byte result
+through the copied register (`str xN, [x9]`, `[x9, #8]`, `[x9, #16]`), which is
+the pinned clang 21.0.0 `-O0` shape. A direct `[x8]` store only appears at
+`-O1` (or incidentally from a const-pool `ldr q0, [x8]`), so the `ABI-12`
+fixture asserts the caller `x8` setup, `mov xN, x8` followed by a store through
+that register, and the `ptr sret({ i64, i64, i64 })` shape in `app.ll`.
 
 ## Recorded divergences
 

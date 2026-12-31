@@ -3,7 +3,11 @@
   "probes": [
     {
       "asm_regex": [
-        "\\[x8\\]"
+        "add\\s+x8, sp, #\\d+[\\s\\S]*?bl\\s",
+        "mov\\s+(x\\d+), x8[\\s\\S]*?str\\s+x\\d+, \\[\\1(?:, #\\d+)?\\]"
+      ],
+      "ir_contains": [
+        "ptr sret({ i64, i64, i64 })"
       ],
       "exit": 60,
       "source": "probe.themis"
