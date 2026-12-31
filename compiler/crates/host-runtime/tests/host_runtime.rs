@@ -1,10 +1,12 @@
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
 use themis_host_runtime::{
-    capability_check, clear_module_registry_for_test, fnv1a64, init_runtime, log_write_record,
-    module_meta_lookup, module_meta_self, module_meta_value, panic_is_trap, panic_line,
-    register_capability, register_module_meta, release_capability, task_cancel, task_checkpoint,
-    task_join, task_spawn, write_log_line,
+    capability_check, capability_grant, clear_module_registry_for_test, fnv1a64, init_runtime,
+    log_write_record, module_meta_lookup, module_meta_self, module_meta_value, panic_is_trap,
+    panic_line, register_capability, register_capability_with_class, register_module_meta,
+    release_capability, task_cancel, task_checkpoint, task_join, task_spawn, termination_requested,
+    write_log_line,
 };
 
 static TEST_LOCK: Mutex<()> = Mutex::new(());
@@ -32,6 +34,35 @@ extern "C" {
     fn themis_rt_module_meta(module_ptr: i64, module_len: i64, out_ptr: i64, out_cap: i64) -> i64;
     fn themis_rt_module_meta_self(out_ptr: i64, out_cap: i64) -> i64;
     fn themis_rt_module_meta_value(field: i64) -> i64;
+    fn themis_rt_fs_open(cap: i64, path_ptr: i64, path_len: i64, flags: i64) -> i64;
+    fn themis_rt_fs_read(cap: i64, handle: i64, buf_ptr: i64, buf_len: i64) -> i64;
+    fn themis_rt_fs_write(cap: i64, handle: i64, buf_ptr: i64, buf_len: i64) -> i64;
+    fn themis_rt_fs_seek(cap: i64, handle: i64, offset: i64, whence: i64) -> i64;
+    fn themis_rt_fs_stat(cap: i64, handle: i64, selector: i64) -> i64;
+    fn themis_rt_fs_close(cap: i64, handle: i64) -> i64;
+    fn themis_rt_fs_dir_open(cap: i64, path_ptr: i64, path_len: i64) -> i64;
+    fn themis_rt_fs_dir_next(cap: i64, handle: i64) -> i64;
+    fn themis_rt_fs_dir_create(cap: i64, path_ptr: i64, path_len: i64) -> i64;
+    fn themis_rt_fs_dir_remove(cap: i64, path_ptr: i64, path_len: i64, mode: i64) -> i64;
+    fn themis_rt_process_init(argc: i64, argv: i64) -> i32;
+    fn themis_rt_process_arg_count(cap: i64) -> i64;
+    fn themis_rt_process_args(cap: i64, index: i64, out_ptr: i64, out_cap: i64) -> i64;
+    fn themis_rt_process_env(
+        cap: i64,
+        name_ptr: i64,
+        name_len: i64,
+        out_ptr: i64,
+        out_cap: i64,
+    ) -> i64;
+    fn themis_rt_process_identity(cap: i64, selector: i64) -> i64;
+    fn themis_rt_process_terminate(cap: i64, target: i64, signal: i64) -> i32;
+    fn themis_rt_random(source: i64, ptr: i64, len: i64) -> i64;
+    fn themis_rt_capability_grant(
+        symbol_ptr: i64,
+        symbol_len: i64,
+        boundary_ptr: i64,
+        boundary_len: i64,
+    ) -> i64;
 }
 
 #[test]
@@ -441,6 +472,845 @@ fn module_meta_value_is_robust_on_malformed_metadata() {
     assert_eq!(module_meta_value(3), -1);
     clear_module_registry_for_test();
     assert_eq!(module_meta_value(4), -1);
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+static TMP_COUNTER: AtomicU32 = AtomicU32::new(0);
+
+/// Temp directory under `std::env::temp_dir()` with a unique name; removed
+/// best-effort on drop. Tests never write inside the repository or home.
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+struct TempDir {
+    path: std::path::PathBuf,
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+impl TempDir {
+    fn new(tag: &str) -> Self {
+        let counter = TMP_COUNTER.fetch_add(1, Ordering::SeqCst);
+        let path = std::env::temp_dir().join(format!(
+            "themis-host-rt-{}-{}-{}",
+            std::process::id(),
+            tag,
+            counter
+        ));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).expect("create temp dir");
+        TempDir { path }
+    }
+
+    fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+fn ptr_i64(bytes: &[u8]) -> i64 {
+    bytes.as_ptr() as usize as i64
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+fn meta_with_grants(grants: &[(&str, &str, &str, bool)]) -> Vec<u8> {
+    let items: Vec<String> = grants
+        .iter()
+        .map(|(symbol, boundary, class, audit)| {
+            format!(
+                "{{\"capability_symbol_id\":\"{}\",\"boundary\":\"{}\",\"class\":\"{}\",\"audit\":{}}}",
+                symbol, boundary, class, audit
+            )
+        })
+        .collect();
+    format!(
+        "{{\"module_id\":\"wp23.test\",\"generation_id\":\"g1\",\"entry_grants\":[{}]}}",
+        items.join(",")
+    )
+    .into_bytes()
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+fn init_with_grants(grants: &[(&str, &str, &str, bool)]) {
+    let meta = meta_with_grants(grants);
+    assert_eq!(init_runtime(&meta), 0);
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+fn filesystem_cap() -> i64 {
+    init_with_grants(&[("filesystem_cap", "main", "filesystem", false)]);
+    let handle = capability_grant(b"filesystem_cap", b"main");
+    assert!(handle > 0);
+    handle
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+fn process_control_cap() -> i64 {
+    init_with_grants(&[("process_cap", "main", "process_control", true)]);
+    let handle = capability_grant(b"process_cap", b"main");
+    assert!(handle > 0);
+    handle
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+fn fs_open_path(cap: i64, path: &[u8], flags: i64) -> i64 {
+    unsafe { themis_rt_fs_open(cap, ptr_i64(path), path.len() as i64, flags) }
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+fn fs_dir_open_path(cap: i64, path: &[u8]) -> i64 {
+    unsafe { themis_rt_fs_dir_open(cap, ptr_i64(path), path.len() as i64) }
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+fn fs_dir_create_path(cap: i64, path: &[u8]) -> i64 {
+    unsafe { themis_rt_fs_dir_create(cap, ptr_i64(path), path.len() as i64) }
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+fn fs_dir_remove_path(cap: i64, path: &[u8], mode: i64) -> i64 {
+    unsafe { themis_rt_fs_dir_remove(cap, ptr_i64(path), path.len() as i64, mode) }
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+fn process_env_raw(cap: i64, name: &[u8], out_ptr: i64, out_cap: i64) -> i64 {
+    unsafe { themis_rt_process_env(cap, ptr_i64(name), name.len() as i64, out_ptr, out_cap) }
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn fs_open_write_seek_read_stat_close_roundtrip() {
+    let _g = serial();
+    let tmp = TempDir::new("fsrt");
+    let cap = filesystem_cap();
+    assert_eq!(capability_check(cap, 3), 1);
+    assert_eq!(capability_check(cap, 4), 0);
+
+    let file_path = tmp.path().join("wp23_file.tmp");
+    let path = file_path.to_str().unwrap().as_bytes();
+    let handle = fs_open_path(cap, path, 1 | 2 | 4 | 8);
+    assert!(handle > 0);
+
+    let payload = b"themis";
+    let written =
+        unsafe { themis_rt_fs_write(cap, handle, ptr_i64(payload), payload.len() as i64) };
+    assert_eq!(written, 6);
+
+    assert_eq!(unsafe { themis_rt_fs_seek(cap, handle, 0, 0) }, 0);
+    let mut buf = [0u8; 6];
+    let read = unsafe {
+        themis_rt_fs_read(
+            cap,
+            handle,
+            buf.as_mut_ptr() as usize as i64,
+            buf.len() as i64,
+        )
+    };
+    assert_eq!(read, 6);
+    assert_eq!(&buf, payload);
+
+    assert_eq!(unsafe { themis_rt_fs_stat(cap, handle, 1) }, 1);
+    assert_eq!(unsafe { themis_rt_fs_stat(cap, handle, 2) }, 6);
+    assert!(unsafe { themis_rt_fs_stat(cap, handle, 3) } > 0);
+    assert_ne!(unsafe { themis_rt_fs_stat(cap, handle, 4) } & 0o170000, 0);
+    // Selector 5 (name length) is directory-entry-token only.
+    assert_eq!(unsafe { themis_rt_fs_stat(cap, handle, 5) }, -4);
+    assert_eq!(unsafe { themis_rt_fs_stat(cap, handle, 6) }, -4);
+    assert_eq!(unsafe { themis_rt_fs_stat(cap, handle, 9) }, -4);
+
+    assert_eq!(unsafe { themis_rt_fs_close(cap, handle) }, 0);
+    assert_eq!(unsafe { themis_rt_fs_close(cap, handle) }, -5);
+    assert_eq!(unsafe { themis_rt_fs_read(cap, handle, 0, 0) }, -5);
+    assert!(file_path.exists());
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn fs_open_invalid_flags_and_absent_paths() {
+    let _g = serial();
+    let tmp = TempDir::new("fsbad");
+    let cap = filesystem_cap();
+
+    assert_eq!(fs_open_path(cap, b"", 1), -1);
+    assert_eq!(fs_open_path(cap, b"a\0b", 1), -1);
+    assert_eq!(fs_open_path(cap, b"wp23_missing.tmp", 1), -2);
+    let file_path = tmp.path().join("wp23_file.tmp");
+    let path = file_path.to_str().unwrap().as_bytes();
+    assert_eq!(fs_open_path(cap, path, 16), -4);
+    assert_eq!(fs_open_path(cap, path, -1), -4);
+    // Null pointer with a positive length is an invalid path.
+    assert_eq!(unsafe { themis_rt_fs_open(cap, 0, 4, 1) }, -1);
+    assert_eq!(unsafe { themis_rt_fs_dir_open(cap, 0, 4) }, -1);
+    assert_eq!(unsafe { themis_rt_fs_dir_create(cap, 0, 4) }, -1);
+    assert_eq!(unsafe { themis_rt_fs_dir_remove(cap, 0, 4, 0) }, -1);
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn fs_write_on_readonly_handle_maps_fs04_and_rights_are_enforced() {
+    let _g = serial();
+    let tmp = TempDir::new("fsro");
+    let cap = filesystem_cap();
+
+    let file_path = tmp.path().join("readonly.tmp");
+    let path = file_path.to_str().unwrap().as_bytes();
+    std::fs::write(&file_path, b"data").unwrap();
+    let handle = fs_open_path(cap, path, 1);
+    assert!(handle > 0);
+    let payload = b"x";
+    let written =
+        unsafe { themis_rt_fs_write(cap, handle, ptr_i64(payload), payload.len() as i64) };
+    assert_eq!(written, -4);
+
+    // Attenuated read-only filesystem capability refuses write-class ops -3.
+    let read_only = register_capability_with_class(1, b"filesystem", false);
+    let refused_write = unsafe { themis_rt_fs_write(cap, handle, 0, 0) };
+    assert_eq!(refused_write, 0);
+    let refused_write =
+        unsafe { themis_rt_fs_write(read_only, handle, ptr_i64(payload), payload.len() as i64) };
+    assert_eq!(refused_write, -3);
+    let mut buf = [0u8; 4];
+    assert_eq!(
+        unsafe {
+            themis_rt_fs_seek(cap, handle, 0, 0);
+            themis_rt_fs_read(
+                read_only,
+                handle,
+                buf.as_mut_ptr() as usize as i64,
+                buf.len() as i64,
+            )
+        },
+        4
+    );
+    assert_eq!(buf, *b"data");
+    assert_eq!(unsafe { themis_rt_fs_close(cap, handle) }, 0);
+
+    // Wrong capability class is refused -3.
+    let process_cap = register_capability_with_class(15, b"process_control", true);
+    assert_eq!(fs_open_path(process_cap, path, 1), -3);
+    assert_eq!(fs_open_path(0, path, 1), -3);
+    assert_eq!(fs_open_path(999_999, path, 1), -3);
+    assert_eq!(fs_dir_create_path(read_only, path), -3);
+    assert_eq!(fs_dir_remove_path(read_only, path, 0), -3);
+    // Read-only filesystem capability may open a directory for reading.
+    let dir_bytes = tmp.path().to_str().unwrap().as_bytes();
+    let dir_handle = fs_dir_open_path(read_only, dir_bytes);
+    assert!(dir_handle > 0);
+    assert_eq!(unsafe { themis_rt_fs_close(cap, dir_handle) }, 0);
+    // A filesystem capability with no rights refuses both read and write ops.
+    let no_rights = register_capability_with_class(0, b"filesystem", false);
+    assert_eq!(fs_dir_open_path(no_rights, dir_bytes), -3);
+    assert_eq!(fs_dir_create_path(no_rights, path), -3);
+    assert_eq!(fs_dir_remove_path(no_rights, path, 0), -3);
+    // `fs_open` checks the class only (ABI row names no right); the returned
+    // handle exists but every right-bearing operation is refused -3.
+    let opened = fs_open_path(no_rights, path, 1);
+    assert!(opened > 0);
+    assert_eq!(unsafe { themis_rt_fs_read(no_rights, opened, 0, 0) }, -3);
+    assert_eq!(
+        unsafe { themis_rt_fs_write(no_rights, opened, ptr_i64(b"x"), 1) },
+        -3
+    );
+    assert_eq!(unsafe { themis_rt_fs_close(no_rights, opened) }, 0);
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn fs_seek_whence_bounds_and_closed_handle_refusals() {
+    let _g = serial();
+    let tmp = TempDir::new("fsseek");
+    let cap = filesystem_cap();
+
+    let file_path = tmp.path().join("seek.tmp");
+    let path = file_path.to_str().unwrap().as_bytes();
+    let handle = fs_open_path(cap, path, 1 | 2 | 4 | 8);
+    assert!(handle > 0);
+    let payload = b"abc";
+    assert_eq!(
+        unsafe { themis_rt_fs_write(cap, handle, ptr_i64(payload), payload.len() as i64) },
+        3
+    );
+    assert_eq!(unsafe { themis_rt_fs_seek(cap, handle, 0, 2) }, 3);
+    assert_eq!(unsafe { themis_rt_fs_seek(cap, handle, -3, 2) }, 0);
+    assert_eq!(unsafe { themis_rt_fs_seek(cap, handle, 1, 1) }, 1);
+    assert_eq!(unsafe { themis_rt_fs_seek(cap, handle, 0, 3) }, -4);
+    assert_eq!(unsafe { themis_rt_fs_seek(cap, handle, -1, 0) }, -4);
+    assert_eq!(unsafe { themis_rt_fs_seek(cap, handle, -100, 1) }, -4);
+    assert_eq!(unsafe { themis_rt_fs_seek(cap, 999_999, 0, 0) }, -5);
+    assert_eq!(unsafe { themis_rt_fs_write(cap, 999_999, 0, 0) }, -5);
+    assert_eq!(unsafe { themis_rt_fs_read(cap, 999_999, 0, 0) }, -5);
+    assert_eq!(unsafe { themis_rt_fs_stat(cap, 999_999, 1) }, -5);
+
+    let dir_path = tmp.path().to_str().unwrap().as_bytes();
+    let dir_handle = fs_dir_open_path(cap, dir_path);
+    assert!(dir_handle > 0);
+    // Directory handle passed to file-only operations is a kind mismatch -6.
+    assert_eq!(unsafe { themis_rt_fs_read(cap, dir_handle, 0, 0) }, -6);
+    assert_eq!(unsafe { themis_rt_fs_write(cap, dir_handle, 0, 0) }, -6);
+    assert_eq!(unsafe { themis_rt_fs_seek(cap, dir_handle, 0, 0) }, -6);
+    assert_eq!(unsafe { themis_rt_fs_stat(cap, dir_handle, 1) }, -6);
+    assert_eq!(unsafe { themis_rt_fs_dir_next(cap, handle) }, -6);
+    assert_eq!(unsafe { themis_rt_fs_close(cap, dir_handle) }, 0);
+
+    assert_eq!(unsafe { themis_rt_fs_close(cap, handle) }, 0);
+    assert_eq!(unsafe { themis_rt_fs_seek(cap, handle, 0, 0) }, -5);
+    // Unknown handle close is -5; a capability handle is not a closable handle.
+    assert_eq!(unsafe { themis_rt_fs_close(cap, 999_999) }, -5);
+    assert_eq!(unsafe { themis_rt_fs_close(cap, cap) }, -5);
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn fs_dir_create_list_stat_remove_lifecycle() {
+    let _g = serial();
+    let tmp = TempDir::new("fsdir");
+    let cap = filesystem_cap();
+
+    let dir = tmp.path().join("wp23dir");
+    let dir_path = dir.to_str().unwrap().as_bytes().to_vec();
+    assert_eq!(fs_dir_create_path(cap, &dir_path), 0);
+    assert_eq!(fs_dir_create_path(cap, &dir_path), -4);
+    assert_eq!(fs_dir_create_path(cap, b""), -1);
+    assert_eq!(
+        fs_dir_create_path(
+            cap,
+            tmp.path()
+                .join("missing")
+                .join("x")
+                .to_str()
+                .unwrap()
+                .as_bytes()
+        ),
+        -2
+    );
+
+    std::fs::write(dir.join("a.tmp"), b"abc").unwrap();
+    std::fs::write(dir.join("b.tmp"), b"de").unwrap();
+
+    let dir_handle = fs_dir_open_path(cap, &dir_path);
+    assert!(dir_handle > 0);
+
+    let mut tokens = Vec::new();
+    loop {
+        let token = unsafe { themis_rt_fs_dir_next(cap, dir_handle) };
+        assert!(token >= 0);
+        if token == 0 {
+            break;
+        }
+        tokens.push(token);
+    }
+    assert_eq!(tokens.len(), 2);
+    assert_eq!(unsafe { themis_rt_fs_dir_next(cap, dir_handle) }, 0);
+
+    let mut sizes = Vec::new();
+    for token in &tokens {
+        assert_eq!(unsafe { themis_rt_fs_stat(cap, *token, 1) }, 1);
+        sizes.push(unsafe { themis_rt_fs_stat(cap, *token, 2) });
+        assert!(unsafe { themis_rt_fs_stat(cap, *token, 3) } > 0);
+        assert_ne!(unsafe { themis_rt_fs_stat(cap, *token, 4) } & 0o170000, 0);
+        assert_eq!(unsafe { themis_rt_fs_stat(cap, *token, 5) }, 5);
+    }
+    sizes.sort();
+    assert_eq!(sizes, vec![2, 3]);
+    assert_eq!(unsafe { themis_rt_fs_close(cap, dir_handle) }, 0);
+    assert_eq!(unsafe { themis_rt_fs_close(cap, dir_handle) }, -5);
+    assert_eq!(unsafe { themis_rt_fs_dir_next(cap, dir_handle) }, -5);
+
+    // Entry tokens are closable and a closed token reports -5.
+    let token = tokens[0];
+    assert_eq!(unsafe { themis_rt_fs_close(cap, token) }, 0);
+    assert_eq!(unsafe { themis_rt_fs_close(cap, token) }, -5);
+    assert_eq!(unsafe { themis_rt_fs_stat(cap, token, 1) }, -5);
+    assert_eq!(unsafe { themis_rt_fs_close(cap, tokens[1]) }, 0);
+
+    assert_eq!(fs_dir_remove_path(cap, &dir_path, 0), -4);
+    assert_eq!(fs_dir_remove_path(cap, &dir_path, 2), -4);
+    for name in [b"a.tmp".as_slice(), b"b.tmp".as_slice()] {
+        let file_path = dir.join(std::str::from_utf8(name).unwrap());
+        let bytes = file_path.to_str().unwrap().as_bytes().to_vec();
+        assert_eq!(fs_dir_remove_path(cap, &bytes, 1), 0);
+        assert_eq!(fs_dir_remove_path(cap, &bytes, 1), -2);
+    }
+    assert_eq!(fs_dir_remove_path(cap, &dir_path, 0), 0);
+    assert_eq!(fs_dir_remove_path(cap, &dir_path, 0), -2);
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn fs_dir_kind_mismatches_and_invalid_paths() {
+    let _g = serial();
+    let tmp = TempDir::new("fsdirmm");
+    let cap = filesystem_cap();
+
+    let file_path = tmp.path().join("plain.tmp");
+    std::fs::write(&file_path, b"x").unwrap();
+    let file_bytes = file_path.to_str().unwrap().as_bytes().to_vec();
+    let dir_bytes = tmp.path().to_str().unwrap().as_bytes().to_vec();
+
+    assert_eq!(fs_dir_open_path(cap, &file_bytes), -6);
+    assert_eq!(fs_dir_open_path(cap, b""), -1);
+    assert_eq!(fs_dir_open_path(cap, b"wp23_missing_dir"), -2);
+    assert_eq!(fs_dir_open_path(cap, b"n\0ul"), -1);
+
+    assert_eq!(fs_dir_remove_path(cap, &file_bytes, 0), -6);
+    assert_eq!(fs_dir_remove_path(cap, &dir_bytes, 1), -6);
+    assert_eq!(fs_dir_remove_path(cap, &file_bytes, 1), 0);
+
+    let dir = tmp.path().join("empty_dir");
+    std::fs::create_dir(&dir).unwrap();
+    let empty = dir.to_str().unwrap().as_bytes().to_vec();
+    let handle = fs_dir_open_path(cap, &empty);
+    assert!(handle > 0);
+    assert_eq!(unsafe { themis_rt_fs_dir_next(cap, handle) }, 0);
+    assert_eq!(unsafe { themis_rt_fs_dir_next(cap, handle) }, 0);
+    assert_eq!(unsafe { themis_rt_fs_close(cap, handle) }, 0);
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn process_init_refuses_negative_argc_and_null_argv() {
+    let _g = serial();
+    assert_eq!(unsafe { themis_rt_process_init(-1, 0) }, 1);
+    assert_eq!(unsafe { themis_rt_process_init(1, 0) }, 1);
+    assert_eq!(unsafe { themis_rt_process_init(2, -5) }, 1);
+    assert_eq!(unsafe { themis_rt_process_init(4097, 1) }, 1);
+    assert_eq!(unsafe { themis_rt_process_init(0, 0) }, 0);
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn process_snapshot_args_roundtrip_and_queries() {
+    let _g = serial();
+    let cap = process_control_cap();
+
+    let arg0 = b"stdlib-fixture\0";
+    let arg1 = b"themis-fixture-arg\0";
+    let table: [*const u8; 2] = [arg0.as_ptr(), arg1.as_ptr()];
+    let argv = table.as_ptr() as usize as i64;
+    assert_eq!(unsafe { themis_rt_process_init(2, argv) }, 0);
+
+    assert_eq!(unsafe { themis_rt_process_arg_count(cap) }, 2);
+    assert_eq!(unsafe { themis_rt_process_args(cap, 0, 0, 0) }, 14);
+    assert_eq!(unsafe { themis_rt_process_args(cap, 1, 0, 0) }, 18);
+
+    let mut buf = vec![0u8; 18];
+    assert_eq!(
+        unsafe {
+            themis_rt_process_args(cap, 1, buf.as_mut_ptr() as usize as i64, buf.len() as i64)
+        },
+        18
+    );
+    assert_eq!(&buf, b"themis-fixture-arg");
+
+    let mut large = vec![0u8; 32];
+    assert_eq!(
+        unsafe {
+            themis_rt_process_args(
+                cap,
+                0,
+                large.as_mut_ptr() as usize as i64,
+                large.len() as i64,
+            )
+        },
+        14
+    );
+    assert_eq!(&large[..14], b"stdlib-fixture");
+    assert_eq!(large[14], 0);
+
+    // Buffer too small: no partial copy, length still returned.
+    let mut small = vec![0xAAu8; 4];
+    assert_eq!(
+        unsafe {
+            themis_rt_process_args(
+                cap,
+                1,
+                small.as_mut_ptr() as usize as i64,
+                small.len() as i64,
+            )
+        },
+        18
+    );
+    assert_eq!(small, vec![0xAAu8; 4]);
+
+    assert_eq!(unsafe { themis_rt_process_args(cap, 2, 0, 0) }, -2);
+    assert_eq!(unsafe { themis_rt_process_args(cap, -1, 0, 0) }, -2);
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn process_env_snapshot_and_invalid_name_refusals() {
+    let _g = serial();
+    let cap = process_control_cap();
+
+    std::env::set_var("THEMIS_HOST_RT_TEST_ENV", "fixture-value");
+    assert_eq!(unsafe { themis_rt_process_init(0, 0) }, 0);
+    std::env::remove_var("THEMIS_HOST_RT_TEST_ENV");
+
+    let name = b"THEMIS_HOST_RT_TEST_ENV";
+    assert_eq!(process_env_raw(cap, name, 0, 0), 13);
+    let mut buf = vec![0u8; 13];
+    assert_eq!(
+        process_env_raw(cap, name, buf.as_mut_ptr() as usize as i64, 13),
+        13
+    );
+    assert_eq!(&buf, b"fixture-value");
+
+    let mut small = vec![0xAAu8; 4];
+    assert_eq!(
+        process_env_raw(cap, name, small.as_mut_ptr() as usize as i64, 4),
+        13
+    );
+    assert_eq!(small, vec![0xAAu8; 4]);
+
+    assert_eq!(process_env_raw(cap, b"THEMIS_STDLIB_MISSING", 0, 0), -1);
+    assert_eq!(process_env_raw(cap, b"", 0, 0), -3);
+    assert_eq!(process_env_raw(cap, b"A=B", 0, 0), -3);
+    assert_eq!(process_env_raw(cap, b"A\0B", 0, 0), -3);
+    assert_eq!(unsafe { themis_rt_process_env(cap, 0, 4, 0, 0) }, -3);
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn process_identity_selectors_and_refusals() {
+    let _g = serial();
+    let cap = process_control_cap();
+    assert_eq!(unsafe { themis_rt_process_init(0, 0) }, 0);
+
+    let pid = unsafe { themis_rt_process_identity(cap, 1) };
+    assert_eq!(pid, i64::from(std::process::id()));
+    assert!(pid > 0);
+    assert!(unsafe { themis_rt_process_identity(cap, 2) } > 0);
+    assert!(unsafe { themis_rt_process_identity(cap, 3) } >= 0);
+    assert!(unsafe { themis_rt_process_identity(cap, 4) } >= 0);
+    for selector in [-1i64, 0, 5, 99] {
+        assert_eq!(
+            unsafe { themis_rt_process_identity(cap, selector) },
+            -4,
+            "selector {selector}"
+        );
+    }
+
+    let filesystem = register_capability_with_class(3, b"filesystem", true);
+    assert_eq!(unsafe { themis_rt_process_identity(filesystem, 1) }, -4);
+    assert_eq!(unsafe { themis_rt_process_identity(0, 1) }, -4);
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn process_terminate_v1_scope_records_self_request() {
+    let _g = serial();
+    let cap = process_control_cap();
+    assert_eq!(unsafe { themis_rt_process_init(0, 0) }, 0);
+    assert!(!termination_requested());
+
+    assert_eq!(unsafe { themis_rt_process_terminate(cap, 0, 15) }, 0);
+    assert!(termination_requested());
+    // Target other than 0 is outside the V1 profile.
+    assert_eq!(unsafe { themis_rt_process_terminate(cap, 1, 15) }, 3);
+    assert_eq!(unsafe { themis_rt_process_terminate(cap, -1, 15) }, 3);
+    // Signal outside the closed set {15}.
+    assert_eq!(unsafe { themis_rt_process_terminate(cap, 0, 9) }, 2);
+    assert_eq!(unsafe { themis_rt_process_terminate(cap, 0, 0) }, 2);
+    // Missing or non-process capability is refused with 1.
+    assert_eq!(unsafe { themis_rt_process_terminate(0, 0, 15) }, 1);
+    let filesystem = register_capability_with_class(3, b"filesystem", true);
+    assert_eq!(unsafe { themis_rt_process_terminate(filesystem, 0, 15) }, 1);
+
+    // Non-attenuable grant without audit is not provisioned at all.
+    init_with_grants(&[("proc_no_audit", "main", "process_control", false)]);
+    assert_eq!(capability_grant(b"proc_no_audit", b"main"), 0);
+    // A fresh process_init resets the termination request flag.
+    let cap2 = process_control_cap();
+    assert_eq!(unsafe { themis_rt_process_terminate(cap2, 0, 15) }, 0);
+    assert!(termination_requested());
+    assert_eq!(unsafe { themis_rt_process_init(0, 0) }, 0);
+    assert!(!termination_requested());
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn process_symbols_require_audited_process_control_grant() {
+    let _g = serial();
+    assert_eq!(unsafe { themis_rt_process_init(0, 0) }, 0);
+
+    // Right class but no audit marker: every process query is refused -4.
+    let no_audit = register_capability_with_class(15, b"process_control", false);
+    assert_eq!(unsafe { themis_rt_process_arg_count(no_audit) }, -4);
+    assert_eq!(unsafe { themis_rt_process_args(no_audit, 0, 0, 0) }, -4);
+    assert_eq!(process_env_raw(no_audit, b"PATH", 0, 0), -4);
+    assert_eq!(unsafe { themis_rt_process_identity(no_audit, 1) }, -4);
+    assert_eq!(unsafe { themis_rt_process_terminate(no_audit, 0, 15) }, 1);
+
+    // Wrong class (filesystem, including the generic register_capability) is -4.
+    let filesystem = register_capability(15);
+    assert_eq!(unsafe { themis_rt_process_arg_count(filesystem) }, -4);
+    assert_eq!(unsafe { themis_rt_process_args(filesystem, 0, 0, 0) }, -4);
+    assert_eq!(process_env_raw(filesystem, b"PATH", 0, 0), -4);
+    assert_eq!(unsafe { themis_rt_process_identity(filesystem, 1) }, -4);
+
+    // Unknown and zero handles are refused too.
+    for handle in [0i64, -3, 999_998] {
+        assert_eq!(unsafe { themis_rt_process_arg_count(handle) }, -4);
+        assert_eq!(unsafe { themis_rt_process_args(handle, 0, 0, 0) }, -4);
+    }
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn entropy_fill_returns_bytes_and_refusal_codes() {
+    let mut buf = [0u8; 32];
+    assert_eq!(
+        unsafe { themis_rt_random(0, buf.as_mut_ptr() as usize as i64, buf.len() as i64) },
+        32
+    );
+    assert!(buf.iter().any(|&byte| byte != 0));
+
+    let mut one = [0xffu8; 16];
+    assert_eq!(
+        unsafe { themis_rt_random(0, one.as_mut_ptr() as usize as i64, 16) },
+        16
+    );
+    assert_eq!(one.len(), 16);
+
+    assert_eq!(
+        unsafe { themis_rt_random(1, buf.as_mut_ptr() as usize as i64, 32) },
+        -1
+    );
+    assert_eq!(
+        unsafe { themis_rt_random(-1, buf.as_mut_ptr() as usize as i64, 32) },
+        -1
+    );
+    assert_eq!(
+        unsafe { themis_rt_random(0, buf.as_mut_ptr() as usize as i64, 0) },
+        -2
+    );
+    assert_eq!(
+        unsafe { themis_rt_random(0, buf.as_mut_ptr() as usize as i64, -5) },
+        -2
+    );
+    assert_eq!(unsafe { themis_rt_random(0, 0, 8) }, -2);
+    assert_eq!(unsafe { themis_rt_random(0, 0, 0) }, -2);
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn capability_grant_provisions_handles_in_record_order_with_rights() {
+    let _g = serial();
+    init_with_grants(&[
+        ("filesystem_cap", "main", "filesystem", false),
+        ("process_cap", "main", "process_control", true),
+        ("network_cap", "main", "network", false),
+    ]);
+
+    let fs = capability_grant(b"filesystem_cap", b"main");
+    let process = capability_grant(b"process_cap", b"main");
+    let network = capability_grant(b"network_cap", b"main");
+    assert!(fs > 0 && process > 0 && network > 0);
+    assert_eq!(process, fs + 1);
+    assert_eq!(network, fs + 2);
+
+    assert_eq!(capability_check(fs, 1), 1);
+    assert_eq!(capability_check(fs, 2), 1);
+    assert_eq!(capability_check(fs, 3), 1);
+    assert_eq!(capability_check(fs, 4), 0);
+    assert_eq!(capability_check(fs, 8), 0);
+
+    assert_eq!(capability_check(process, 15), 1);
+    assert_eq!(capability_check(process, 16), 0);
+    assert_eq!(capability_check(process, 8), 1);
+
+    assert_eq!(capability_check(network, 7), 1);
+    assert_eq!(capability_check(network, 8), 0);
+
+    // Exact pair lookup only.
+    assert_eq!(capability_grant(b"filesystem_cap", b"other"), 0);
+    assert_eq!(capability_grant(b"other", b"main"), 0);
+    assert_eq!(capability_grant(b"fs", b"main"), 0);
+
+    // Extern wrapper takes (ptr, len) pairs.
+    let symbol = b"process_cap";
+    let boundary = b"main";
+    let via_ffi = unsafe {
+        themis_rt_capability_grant(
+            ptr_i64(symbol),
+            symbol.len() as i64,
+            ptr_i64(boundary),
+            boundary.len() as i64,
+        )
+    };
+    assert_eq!(via_ffi, process);
+    assert_eq!(
+        unsafe { themis_rt_capability_grant(0, 4, ptr_i64(boundary), 4) },
+        0
+    );
+    assert_eq!(
+        unsafe { themis_rt_capability_grant(ptr_i64(symbol), symbol.len() as i64, 0, 4) },
+        0
+    );
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn capability_grant_handles_malformed_records_and_replaces_previous_grants() {
+    let _g = serial();
+    let first = capability_grant(b"filesystem_cap", b"main");
+
+    for meta in [
+        &b"not json at all"[..],
+        br#"{"entry_grants":{}}"#,
+        br#"{"entry_grants":"nope"}"#,
+        br#"{"entry_grants":[1,"x",null]}"#,
+        br#"{"entry_grants":[{"capability_symbol_id":"a","boundary":"main","class":"filesystem"}]}"#,
+        br#"{"entry_grants":[{"capability_symbol_id":"a","boundary":"main","class":"filesystem","audit":"true"}]}"#,
+        br#"{"entry_grants":[{"boundary":"main","class":"filesystem","audit":false}]}"#,
+        br#"{"entry_grants":[{"capability_symbol_id":"a","class":"filesystem","audit":false}]}"#,
+        br#"{"entry_grants":[{"capability_symbol_id":"a","boundary":"main","class":"process_control","audit":false}]}"#,
+        br#"{"entry_grants":[{"capability_symbol_id":"a","boundary":"main","class":"device","audit":true}]}"#,
+    ] {
+        assert_eq!(init_runtime(meta), 0);
+        assert_eq!(capability_grant(b"a", b"main"), 0);
+        assert_eq!(capability_grant(b"filesystem_cap", b"main"), 0);
+        assert_eq!(capability_grant(b"capability_symbol_id", b"boundary"), 0);
+    }
+    // Previous provisioned handle is dropped when the record is replaced.
+    if first > 0 {
+        assert_eq!(capability_check(first, 0), 0);
+    }
+
+    init_with_grants(&[("filesystem_cap", "main", "filesystem", false)]);
+    let again = capability_grant(b"filesystem_cap", b"main");
+    assert!(again > 0);
+    assert_eq!(capability_check(again, 3), 1);
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn fini_closes_open_file_and_dir_handles_and_keeps_capabilities() {
+    let _g = serial();
+    let tmp = TempDir::new("fsfini");
+    let cap = filesystem_cap();
+
+    let file_path = tmp.path().join("fini.tmp");
+    let path = file_path.to_str().unwrap().as_bytes();
+    let handle = fs_open_path(cap, path, 1 | 2 | 4 | 8);
+    assert!(handle > 0);
+    let dir_handle = fs_dir_open_path(cap, tmp.path().to_str().unwrap().as_bytes());
+    assert!(dir_handle > 0);
+
+    assert_eq!(unsafe { themis_rt_fini(0) }, 0);
+    assert_eq!(unsafe { themis_rt_fs_close(cap, handle) }, -5);
+    assert_eq!(unsafe { themis_rt_fs_close(cap, dir_handle) }, -5);
+    assert_eq!(unsafe { themis_rt_fs_read(cap, handle, 0, 0) }, -5);
+    assert_eq!(capability_check(cap, 3), 1);
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn fs_dir_entry_tokens_report_entry_kinds_and_survive_dir_close() {
+    let _g = serial();
+    let tmp = TempDir::new("fsdirkind");
+    let cap = filesystem_cap();
+
+    let dir = tmp.path().join("mixed");
+    std::fs::create_dir(&dir).unwrap();
+    std::fs::write(dir.join("f.tmp"), b"12345").unwrap();
+    std::fs::create_dir(dir.join("sub")).unwrap();
+    let dir_bytes = dir.to_str().unwrap().as_bytes().to_vec();
+
+    let dir_handle = fs_dir_open_path(cap, &dir_bytes);
+    assert!(dir_handle > 0);
+    let mut tokens = Vec::new();
+    loop {
+        let token = unsafe { themis_rt_fs_dir_next(cap, dir_handle) };
+        assert!(token >= 0);
+        if token == 0 {
+            break;
+        }
+        tokens.push(token);
+    }
+    assert_eq!(tokens.len(), 2);
+    let mut kinds = Vec::new();
+    for token in &tokens {
+        kinds.push(unsafe { themis_rt_fs_stat(cap, *token, 1) });
+        assert!(unsafe { themis_rt_fs_stat(cap, *token, 5) } >= 1);
+    }
+    kinds.sort();
+    assert_eq!(kinds, vec![1, 2]);
+
+    assert_eq!(unsafe { themis_rt_fs_close(cap, dir_handle) }, 0);
+    // Entry tokens remain usable after the directory handle is closed.
+    for token in &tokens {
+        assert_eq!(unsafe { themis_rt_fs_stat(cap, *token, 1) } > 0, true);
+        assert_eq!(unsafe { themis_rt_fs_close(cap, *token) }, 0);
+    }
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn process_args_snapshot_replacement_and_null_element() {
+    let _g = serial();
+    let cap = process_control_cap();
+
+    let arg0 = b"one\0";
+    let arg1 = b"two\0";
+    let table: [*const u8; 2] = [arg0.as_ptr(), arg1.as_ptr()];
+    assert_eq!(
+        unsafe { themis_rt_process_init(2, table.as_ptr() as usize as i64) },
+        0
+    );
+    assert_eq!(unsafe { themis_rt_process_arg_count(cap) }, 2);
+
+    // A null argv element is captured as an empty argument (length 0).
+    let table2: [*const u8; 2] = [arg0.as_ptr(), std::ptr::null()];
+    assert_eq!(
+        unsafe { themis_rt_process_init(2, table2.as_ptr() as usize as i64) },
+        0
+    );
+    assert_eq!(unsafe { themis_rt_process_arg_count(cap) }, 2);
+    assert_eq!(unsafe { themis_rt_process_args(cap, 1, 0, 0) }, 0);
+
+    // Empty argument vector replaces the snapshot; any index is out of range.
+    assert_eq!(unsafe { themis_rt_process_init(0, 0) }, 0);
+    assert_eq!(unsafe { themis_rt_process_arg_count(cap) }, 0);
+    assert_eq!(unsafe { themis_rt_process_args(cap, 0, 0, 0) }, -2);
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn released_capability_grant_and_check_are_no_longer_live() {
+    let _g = serial();
+    let cap = filesystem_cap();
+    assert_eq!(capability_check(cap, 0), 1);
+    assert_eq!(capability_grant(b"filesystem_cap", b"main"), cap);
+    assert!(release_capability(cap));
+    assert_eq!(capability_check(cap, 0), 0);
+    assert_eq!(capability_grant(b"filesystem_cap", b"main"), 0);
+    assert_eq!(fs_open_path(cap, b"x", 1), -3);
+    // Re-provisioning the record yields a fresh live handle.
+    let again = filesystem_cap();
+    assert!(again > 0);
+    assert_eq!(capability_check(again, 1), 1);
+}
+
+#[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+#[test]
+fn portable_stubs_return_refusal_codes_on_non_macos() {
+    let _g = serial();
+    let meta = br#"{"module_id":"wp23.test","entry_grants":[{"capability_symbol_id":"filesystem_cap","boundary":"main","class":"filesystem","audit":false}]}"#;
+    assert_eq!(init_runtime(meta), 0);
+    assert_eq!(capability_grant(b"filesystem_cap", b"main"), 0);
+    assert_eq!(themis_host_runtime::fs_open(1, b"x", 1), -4);
+    assert_eq!(themis_host_runtime::fs_read(1, 1, 0, 0), -4);
+    assert_eq!(themis_host_runtime::fs_dir_create(1, b"x"), -4);
+    assert_eq!(unsafe { themis_rt_process_init(-1, 0) }, 0);
+    assert_eq!(unsafe { themis_rt_process_arg_count(1) }, -4);
+    assert_eq!(unsafe { themis_rt_process_identity(1, 1) }, -4);
+    assert_eq!(unsafe { themis_rt_process_terminate(1, 0, 15) }, -4);
+    assert_eq!(themis_host_runtime::random_fill(0, 0, 4), -1);
 }
 
 #[test]

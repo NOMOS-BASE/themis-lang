@@ -1,14 +1,37 @@
-//! Themis host runtime ABI (THEMIS-ABI-001 0.2.0 section 3.4).
+//! Themis host runtime ABI (THEMIS-ABI-001 0.3.0 section 3.4).
 //!
-//! Exposes the 18 C symbols expected by compiled Themis modules. Each
+//! Exposes the 36 C symbols expected by compiled Themis modules. Each
 //! `#[no_mangle] pub extern "C" fn` is a thin wrapper over a public Rust API
 //! function so the same semantics can be exercised without FFI.
+//!
+//! The eighteen WP-23 symbols (fs 6, dir 4, process 6, random 1,
+//! capability_grant 1) have macOS `std` implementations behind
+//! `#[cfg(all(target_arch = "aarch64", target_os = "macos"))]` and portable
+//! refusal stubs on every other target so the ubuntu CI still builds and
+//! tests. Intentionally skipped in this card: no real signal delivery in
+//! `process_terminate` (V1 records a self request only), no runtime
+//! revocation of provisioned root grants, and no partial copies into caller
+//! buffers.
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+mod macos;
 
 use std::alloc::{alloc as raw_alloc, dealloc as raw_dealloc, Layout};
 use std::collections::HashMap;
 use std::io::{self, Write};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+/// Capability class identifiers provisioned from `entry_grants`.
+const CAP_CLASS_FILESYSTEM: &[u8] = b"filesystem";
+const CAP_CLASS_NETWORK: &[u8] = b"network";
+const CAP_CLASS_PROCESS_CONTROL: &[u8] = b"process_control";
+
+/// Capability rights mask bits (ABI 3.5).
+const RIGHTS_READ: i64 = 1;
+const RIGHTS_WRITE: i64 = 2;
+const RIGHTS_CALL: i64 = 4;
+const RIGHTS_ATTENUATE: i64 = 8;
 
 /// Single global runtime state. One mutex guards all mutable tables; the lock
 /// is always released before any I/O so runtime calls cannot deadlock.
@@ -23,12 +46,68 @@ struct Runtime {
     scopes: HashMap<i64, ScopeData>,
     modules: HashMap<Vec<u8>, Vec<u8>>,
     current_meta: Option<Vec<u8>>,
+    grants: Vec<GrantEntry>,
+    process: Option<ProcessSnapshot>,
+    terminate_requested: bool,
 }
 
 enum HandleEntry {
     Arena(ArenaData),
-    Capability(i64),
+    Capability(CapabilityData),
     Task(TaskData),
+    #[allow(dead_code)]
+    File(FileData),
+    #[allow(dead_code)]
+    Dir(DirData),
+    #[allow(dead_code)]
+    DirEntry(EntryData),
+}
+
+struct CapabilityData {
+    rights: i64,
+    class: Vec<u8>,
+    audit: bool,
+}
+
+/// One root grant provisioned from the metadata `entry_grants` record.
+/// `class`, `audit` and `rights` are stored with the grant record per ABI
+/// 3.5 even though the lookup only keys on the symbol/boundary pair today.
+#[allow(dead_code)]
+struct GrantEntry {
+    capability_symbol_id: Vec<u8>,
+    boundary: Vec<u8>,
+    class: Vec<u8>,
+    audit: bool,
+    rights: i64,
+    handle: i64,
+}
+
+/// Argument and environment snapshot captured by `_themis_rt_process_init`.
+#[allow(dead_code)]
+struct ProcessSnapshot {
+    args: Vec<Vec<u8>>,
+    env: Vec<(Vec<u8>, Vec<u8>)>,
+}
+
+#[allow(dead_code)]
+struct FileData {
+    file: std::fs::File,
+}
+
+#[allow(dead_code)]
+struct DirData {
+    entries: Vec<EntryData>,
+    cursor: usize,
+}
+
+#[allow(dead_code)]
+#[derive(Clone)]
+struct EntryData {
+    kind: i64,
+    size: i64,
+    mtime_ns: i64,
+    mode: i64,
+    name_len: i64,
 }
 
 struct ArenaData {
@@ -55,6 +134,9 @@ impl Runtime {
             scopes: HashMap::new(),
             modules: HashMap::new(),
             current_meta: None,
+            grants: Vec::new(),
+            process: None,
+            terminate_requested: false,
         }
     }
 
@@ -144,28 +226,152 @@ pub fn init_runtime(meta: &[u8]) -> i32 {
         let mut rt = state();
         let bytes = meta.to_vec();
         rt.modules.insert(bytes.clone(), bytes.clone());
-        rt.current_meta = Some(bytes);
+        rt.current_meta = Some(bytes.clone());
+        provision_entry_grants(&mut rt, &bytes);
     }
     0
 }
 
+/// Provisions root capability handles from the metadata `entry_grants` array.
+///
+/// Handles are allocated from the runtime handle table in record order, so
+/// numbering is deterministic for a given process. The record is closed
+/// `{capability_symbol_id, boundary, class, audit}`; entries that are not
+/// objects or miss a string field are skipped. Known classes: `filesystem`
+/// (attenuable, default rights read|write = 3), `network` (attenuable, default
+/// rights read|write|call = 7) and `process_control` (non-attenuable root
+/// grant, default rights 15, `audit` MUST be true or the grant is refused).
+/// Unknown classes are not provisioned. A malformed record is a no-op and
+/// never panics. Any previous grants and their capability handles are dropped
+/// before the new record is read.
+fn provision_entry_grants(rt: &mut Runtime, meta: &[u8]) {
+    let previous: Vec<i64> = rt.grants.iter().map(|grant| grant.handle).collect();
+    for handle in previous {
+        rt.handles.remove(&handle);
+    }
+    rt.grants.clear();
+
+    let record = match parse_meta_record(meta) {
+        Some(record) => record,
+        None => return,
+    };
+    let items = match object_get(&record, "entry_grants") {
+        Some(JsonValue::Array(items)) => items,
+        _ => return,
+    };
+    for item in items {
+        let entries = match item {
+            JsonValue::Object(entries) => entries,
+            _ => continue,
+        };
+        let capability_symbol_id = match object_get(entries, "capability_symbol_id") {
+            Some(JsonValue::String(bytes)) if !bytes.is_empty() => bytes.clone(),
+            _ => continue,
+        };
+        let boundary = match object_get(entries, "boundary") {
+            Some(JsonValue::String(bytes)) if !bytes.is_empty() => bytes.clone(),
+            _ => continue,
+        };
+        let class = match object_get(entries, "class") {
+            Some(JsonValue::String(bytes)) => bytes.clone(),
+            _ => continue,
+        };
+        let audit = match object_get(entries, "audit") {
+            Some(JsonValue::Bool(value)) => *value,
+            _ => continue,
+        };
+        let (rights, non_attenuable) = match class.as_slice() {
+            CAP_CLASS_FILESYSTEM => (RIGHTS_READ | RIGHTS_WRITE, false),
+            CAP_CLASS_NETWORK => (RIGHTS_READ | RIGHTS_WRITE | RIGHTS_CALL, false),
+            CAP_CLASS_PROCESS_CONTROL => (
+                RIGHTS_READ | RIGHTS_WRITE | RIGHTS_CALL | RIGHTS_ATTENUATE,
+                true,
+            ),
+            _ => continue,
+        };
+        if non_attenuable && !audit {
+            continue;
+        }
+        let handle = rt.alloc_handle();
+        rt.handles.insert(
+            handle,
+            HandleEntry::Capability(CapabilityData {
+                rights,
+                class: class.clone(),
+                audit,
+            }),
+        );
+        rt.grants.push(GrantEntry {
+            capability_symbol_id,
+            boundary,
+            class,
+            audit,
+            rights,
+            handle,
+        });
+    }
+}
+
+/// True when `cap` is a live capability of `class` carrying every bit of
+/// `mask`, and (when `need_audit`) with the audit marker set.
+#[allow(dead_code)]
+fn cap_ok(rt: &Runtime, cap: i64, class: &[u8], mask: i64, need_audit: bool) -> bool {
+    if mask < 0 {
+        return false;
+    }
+    match rt.handles.get(&cap) {
+        Some(HandleEntry::Capability(data)) => {
+            data.class == class && (data.rights & mask) == mask && (!need_audit || data.audit)
+        }
+        _ => false,
+    }
+}
+
+/// Returns the byte length of `bytes` and copies the whole value into
+/// `(out_ptr, out_cap)` only when `out_ptr > 0` and `out_cap` fits the value.
+/// No partial copies are made; an unsuitable buffer still returns the length.
+#[allow(dead_code)]
+fn copy_out_bytes(bytes: &[u8], out_ptr: i64, out_cap: i64) -> i64 {
+    let len = match i64::try_from(bytes.len()) {
+        Ok(len) => len,
+        Err(_) => return 0,
+    };
+    if out_ptr > 0 && out_cap >= len && !bytes.is_empty() {
+        unsafe {
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr as usize as *mut u8, bytes.len());
+        }
+    }
+    len
+}
+
 /// `themis_rt_fini`: releases every arena allocation and drops arena entries,
+/// closes and drops generation-scoped file/directory/directory-entry handles,
 /// flushes stdout/stderr, and returns `status & 0xFF`. Capabilities, tasks and
 /// module metadata are preserved. Idempotent.
 pub fn finish_runtime(status: i64) -> i32 {
     {
         let mut rt = state();
-        let arena_handles: Vec<i64> = rt
+        let release_handles: Vec<i64> = rt
             .handles
             .iter()
             .filter_map(|(h, e)| match e {
                 HandleEntry::Arena(_) => Some(*h),
+                HandleEntry::File(_) => Some(*h),
+                HandleEntry::Dir(_) => Some(*h),
+                HandleEntry::DirEntry(_) => Some(*h),
                 _ => None,
             })
             .collect();
-        for handle in arena_handles {
-            if let Some(HandleEntry::Arena(data)) = rt.handles.remove(&handle) {
-                dealloc_arena(data);
+        for handle in release_handles {
+            match rt.handles.remove(&handle) {
+                Some(HandleEntry::Arena(data)) => dealloc_arena(data),
+                Some(HandleEntry::File(_))
+                | Some(HandleEntry::Dir(_))
+                | Some(HandleEntry::DirEntry(_)) => {
+                    // Dropping the entry closes the underlying file
+                    // descriptor; directory data is in-memory only.
+                }
+                _ => {}
             }
         }
     }
@@ -274,11 +480,25 @@ pub fn arena_destroy(handle: i64) {
     }
 }
 
-/// Registers a capability handle with the given rights bitmask.
+/// Registers a capability handle with the given rights bitmask. Generic
+/// capabilities registered through this API carry class `filesystem` (the
+/// default attenuable class); provisioned grants use `init_runtime`.
 pub fn register_capability(rights: i64) -> i64 {
+    register_capability_with_class(rights, CAP_CLASS_FILESYSTEM, false)
+}
+
+/// Registers a capability handle with an explicit class and audit marker.
+pub fn register_capability_with_class(rights: i64, class: &[u8], audit: bool) -> i64 {
     let mut rt = state();
     let handle = rt.alloc_handle();
-    rt.handles.insert(handle, HandleEntry::Capability(rights));
+    rt.handles.insert(
+        handle,
+        HandleEntry::Capability(CapabilityData {
+            rights,
+            class: class.to_vec(),
+            audit,
+        }),
+    );
     handle
 }
 
@@ -301,8 +521,29 @@ pub fn capability_check(handle: i64, rights_mask: i64) -> i32 {
     }
     let rt = state();
     match rt.handles.get(&handle) {
-        Some(HandleEntry::Capability(rights)) if (*rights & rights_mask) == rights_mask => 1,
+        Some(HandleEntry::Capability(data)) if (data.rights & rights_mask) == rights_mask => 1,
         _ => 0,
+    }
+}
+
+/// `themis_rt_capability_grant`: returns the provisioned handle for the exact
+/// `(capability_symbol_id, boundary)` pair from the metadata `entry_grants`
+/// record, or 0 when not provisioned. Non-macOS stub returns 0.
+pub fn capability_grant(capability_symbol_id: &[u8], boundary: &[u8]) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        let rt = state();
+        match rt.grants.iter().find(|grant| {
+            grant.capability_symbol_id == capability_symbol_id && grant.boundary == boundary
+        }) {
+            Some(grant) if rt.handles.contains_key(&grant.handle) => grant.handle,
+            _ => 0,
+        }
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (capability_symbol_id, boundary);
+        0
     }
 }
 
@@ -474,7 +715,7 @@ pub fn fnv1a64(bytes: &[u8]) -> u64 {
 /// parsed and skipped so nested duplicate key names cannot spoof top-level ones.
 enum JsonValue {
     Null,
-    Bool,
+    Bool(bool),
     Number,
     String(Vec<u8>),
     Array(Vec<JsonValue>),
@@ -687,11 +928,11 @@ impl<'a> JsonReader<'a> {
             }
             b't' => {
                 self.parse_literal(b"true")?;
-                Some(JsonValue::Bool)
+                Some(JsonValue::Bool(true))
             }
             b'f' => {
                 self.parse_literal(b"false")?;
-                Some(JsonValue::Bool)
+                Some(JsonValue::Bool(false))
             }
             b'"' => Some(JsonValue::String(self.parse_string()?)),
             b'[' => self.parse_array(depth),
@@ -959,4 +1200,389 @@ pub extern "C" fn themis_rt_module_meta_self(out_ptr: i64, out_cap: i64) -> i64 
 #[no_mangle]
 pub extern "C" fn themis_rt_module_meta_value(field: i64) -> i64 {
     module_meta_value(field)
+}
+
+// --- WP-23 symbols (ABI 0.3.0 section 3.4) ---------------------------------
+//
+// Every public Rust API function below dispatches to the macOS `std`
+// implementation inside `mod macos` and falls back to the portable refusal
+// stubs on other targets so the ubuntu CI still builds and tests.
+
+/// `themis_rt_fs_open`. On non-macOS targets returns `-4`.
+pub fn fs_open(cap: i64, path: &[u8], flags: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::fs_open(cap, path, flags)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, path, flags);
+        -4
+    }
+}
+
+/// `themis_rt_fs_read`. On non-macOS targets returns `-4`.
+pub fn fs_read(cap: i64, handle: i64, buf_ptr: i64, buf_len: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::fs_read(cap, handle, buf_ptr, buf_len)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, handle, buf_ptr, buf_len);
+        -4
+    }
+}
+
+/// `themis_rt_fs_write`. On non-macOS targets returns `-4`.
+pub fn fs_write(cap: i64, handle: i64, buf: &[u8]) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::fs_write(cap, handle, buf)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, handle, buf);
+        -4
+    }
+}
+
+/// `themis_rt_fs_seek`. On non-macOS targets returns `-4`.
+pub fn fs_seek(cap: i64, handle: i64, offset: i64, whence: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::fs_seek(cap, handle, offset, whence)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, handle, offset, whence);
+        -4
+    }
+}
+
+/// `themis_rt_fs_stat`. On non-macOS targets returns `-4`.
+pub fn fs_stat(cap: i64, handle: i64, selector: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::fs_stat(cap, handle, selector)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, handle, selector);
+        -4
+    }
+}
+
+/// `themis_rt_fs_close`. On non-macOS targets returns `-4`.
+pub fn fs_close(cap: i64, handle: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::fs_close(cap, handle)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, handle);
+        -4
+    }
+}
+
+/// `themis_rt_fs_dir_open`. On non-macOS targets returns `-4`.
+pub fn fs_dir_open(cap: i64, path: &[u8]) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::fs_dir_open(cap, path)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, path);
+        -4
+    }
+}
+
+/// `themis_rt_fs_dir_next`. On non-macOS targets returns `-4`.
+pub fn fs_dir_next(cap: i64, handle: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::fs_dir_next(cap, handle)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, handle);
+        -4
+    }
+}
+
+/// `themis_rt_fs_dir_create`. On non-macOS targets returns `-4`.
+pub fn fs_dir_create(cap: i64, path: &[u8]) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::fs_dir_create(cap, path)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, path);
+        -4
+    }
+}
+
+/// `themis_rt_fs_dir_remove`. On non-macOS targets returns `-4`.
+pub fn fs_dir_remove(cap: i64, path: &[u8], mode: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::fs_dir_remove(cap, path, mode)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, path, mode);
+        -4
+    }
+}
+
+/// `themis_rt_process_init`. Non-macOS stub accepts and stores nothing and
+/// returns 0.
+pub fn process_init(argc: i64, argv: i64) -> i32 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::process_init(argc, argv)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (argc, argv);
+        0
+    }
+}
+
+/// `themis_rt_process_arg_count`. On non-macOS targets returns `-4`.
+pub fn process_arg_count(cap: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::process_arg_count(cap)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = cap;
+        -4
+    }
+}
+
+/// `themis_rt_process_args`. On non-macOS targets returns `-4`.
+pub fn process_args(cap: i64, index: i64, out_ptr: i64, out_cap: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::process_args(cap, index, out_ptr, out_cap)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, index, out_ptr, out_cap);
+        -4
+    }
+}
+
+/// `themis_rt_process_env`. On non-macOS targets returns `-4`.
+pub fn process_env(cap: i64, name: &[u8], out_ptr: i64, out_cap: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::process_env(cap, name, out_ptr, out_cap)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, name, out_ptr, out_cap);
+        -4
+    }
+}
+
+/// `themis_rt_process_identity`. On non-macOS targets returns `-4`.
+pub fn process_identity(cap: i64, selector: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::process_identity(cap, selector)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, selector);
+        -4
+    }
+}
+
+/// `themis_rt_process_terminate`. On non-macOS targets returns `-4`.
+pub fn process_terminate(cap: i64, target: i64, signal: i64) -> i32 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::process_terminate(cap, target, signal)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (cap, target, signal);
+        -4
+    }
+}
+
+/// `themis_rt_random`. On non-macOS targets returns `-1` (CRY-04).
+pub fn random_fill(source: i64, ptr: i64, len: i64) -> i64 {
+    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+    {
+        macos::random_fill(source, ptr, len)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+    {
+        let _ = (source, ptr, len);
+        -1
+    }
+}
+
+/// True when a V1 self termination request has been recorded since the last
+/// `process_init`. The request is recorded only; no signal is delivered.
+pub fn termination_requested() -> bool {
+    state().terminate_requested
+}
+
+/// `themis_rt_fs_open` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_fs_open(cap: i64, path_ptr: i64, path_len: i64, flags: i64) -> i64 {
+    match bytes_from_raw(path_ptr, path_len) {
+        Some(path) => fs_open(cap, path, flags),
+        None => -1,
+    }
+}
+
+/// `themis_rt_fs_read` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_fs_read(cap: i64, handle: i64, buf_ptr: i64, buf_len: i64) -> i64 {
+    fs_read(cap, handle, buf_ptr, buf_len)
+}
+
+/// `themis_rt_fs_write` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_fs_write(cap: i64, handle: i64, buf_ptr: i64, buf_len: i64) -> i64 {
+    match bytes_from_raw(buf_ptr, buf_len) {
+        Some(buf) => fs_write(cap, handle, buf),
+        None => -4,
+    }
+}
+
+/// `themis_rt_fs_seek` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_fs_seek(cap: i64, handle: i64, offset: i64, whence: i64) -> i64 {
+    fs_seek(cap, handle, offset, whence)
+}
+
+/// `themis_rt_fs_stat` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_fs_stat(cap: i64, handle: i64, selector: i64) -> i64 {
+    fs_stat(cap, handle, selector)
+}
+
+/// `themis_rt_fs_close` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_fs_close(cap: i64, handle: i64) -> i64 {
+    fs_close(cap, handle)
+}
+
+/// `themis_rt_fs_dir_open` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_fs_dir_open(cap: i64, path_ptr: i64, path_len: i64) -> i64 {
+    match bytes_from_raw(path_ptr, path_len) {
+        Some(path) => fs_dir_open(cap, path),
+        None => -1,
+    }
+}
+
+/// `themis_rt_fs_dir_next` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_fs_dir_next(cap: i64, handle: i64) -> i64 {
+    fs_dir_next(cap, handle)
+}
+
+/// `themis_rt_fs_dir_create` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_fs_dir_create(cap: i64, path_ptr: i64, path_len: i64) -> i64 {
+    match bytes_from_raw(path_ptr, path_len) {
+        Some(path) => fs_dir_create(cap, path),
+        None => -1,
+    }
+}
+
+/// `themis_rt_fs_dir_remove` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_fs_dir_remove(
+    cap: i64,
+    path_ptr: i64,
+    path_len: i64,
+    mode: i64,
+) -> i64 {
+    match bytes_from_raw(path_ptr, path_len) {
+        Some(path) => fs_dir_remove(cap, path, mode),
+        None => -1,
+    }
+}
+
+/// `themis_rt_process_init` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_process_init(argc: i64, argv: i64) -> i32 {
+    process_init(argc, argv)
+}
+
+/// `themis_rt_process_arg_count` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_process_arg_count(cap: i64) -> i64 {
+    process_arg_count(cap)
+}
+
+/// `themis_rt_process_args` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_process_args(cap: i64, index: i64, out_ptr: i64, out_cap: i64) -> i64 {
+    process_args(cap, index, out_ptr, out_cap)
+}
+
+/// `themis_rt_process_env` wrapper. A raw name that cannot be read as bytes is
+/// an invalid name (`-3`, OS-03).
+#[no_mangle]
+pub extern "C" fn themis_rt_process_env(
+    cap: i64,
+    name_ptr: i64,
+    name_len: i64,
+    out_ptr: i64,
+    out_cap: i64,
+) -> i64 {
+    match bytes_from_raw(name_ptr, name_len) {
+        Some(name) => process_env(cap, name, out_ptr, out_cap),
+        None => -3,
+    }
+}
+
+/// `themis_rt_process_identity` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_process_identity(cap: i64, selector: i64) -> i64 {
+    process_identity(cap, selector)
+}
+
+/// `themis_rt_process_terminate` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_process_terminate(cap: i64, target: i64, signal: i64) -> i32 {
+    process_terminate(cap, target, signal)
+}
+
+/// `themis_rt_random` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_random(source: i64, ptr: i64, len: i64) -> i64 {
+    random_fill(source, ptr, len)
+}
+
+/// `themis_rt_capability_grant` wrapper.
+#[no_mangle]
+pub extern "C" fn themis_rt_capability_grant(
+    symbol_ptr: i64,
+    symbol_len: i64,
+    boundary_ptr: i64,
+    boundary_len: i64,
+) -> i64 {
+    let symbol = match bytes_from_raw(symbol_ptr, symbol_len) {
+        Some(bytes) => bytes,
+        None => return 0,
+    };
+    let boundary = match bytes_from_raw(boundary_ptr, boundary_len) {
+        Some(bytes) => bytes,
+        None => return 0,
+    };
+    capability_grant(symbol, boundary)
 }
