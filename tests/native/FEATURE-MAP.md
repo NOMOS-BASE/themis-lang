@@ -9,9 +9,9 @@ to the tests in this directory.
 
 | Exit criterion | Suite evidence | Status |
 |---|---|---|
-| Representative programs compile and execute with results equal to the reference evaluator on the shared corpus | `e2e` group, 15 cases, three-way equality native = reference = VM | pass |
+| Representative programs compile and execute with results equal to the reference evaluator on the shared corpus | `e2e` group, 21 cases, three-way equality native = reference = VM (normal exits and VM-07/VM-08 traps) | pass |
 | End-to-end native execution passes on macOS Apple Silicon ARM64 | `e2e` group: `file` reports Mach-O 64-bit executable arm64; each exe runs and exits with the expected low 8 bits | pass |
-| ABI conformance suite passes | `abi` group, 25 cases (ABI-01..ABI-25) | pass (25/25; ABI-07/09/12/15 fixed, ABI-12 fixture matches clang -O0 sret shape) |
+| ABI conformance suite passes | `abi` group, 25 cases (ABI-01..ABI-25) plus the `themis.abi_suite.v1` record check | pass (25/25; ABI-18 full escaped symbol names, ABI fixtures match frame-record codegen) |
 | Trace from artifact to source map to TIR to source resolves; negative broken link is detected | `debug` group: ECMA-426 map schema, map-to-span trace, DWARF 5 info/line projection, multifile fixture, three negative cases | pass (10/10) |
 | Every artifact records the pinned toolchain version | `provenance` group: closed `themis.build_provenance.v1` record, pin values and negative pin cases | pass |
 | Two builds from identical inputs produce equal content hashes | `e2e` and `provenance` groups: IR, span table, source map, provenance and object are byte-identical across two builds; linked executable hash differs (Mach-O UUID), matching upstream `reproducible_binary=false` | partial: sidecars and object equal, executable bytes differ |
@@ -20,7 +20,7 @@ to the tests in this directory.
 
 | Exit criterion | Suite evidence | Status |
 |---|---|---|
-| Same corpus on the reference evaluator and on the VM yields equal results | `wp12` group: 15 corpus cases, reference outcome equals VM outcome | pass |
+| Same corpus on the reference evaluator and on the VM yields equal results | `wp12` group: 21 corpus cases, reference outcome equals VM outcome (including trap:VM-07 and trap:VM-08) | pass |
 | Malformed or unvalidated bytecode is rejected before execution | `wp12` group: 4 decode codes (`BC-MAGIC`, `BC-FORMAT-VERSION`, `BC-SECTION-LENGTH`, `BC-SCHEMA-FIELD`) and 7 validation codes (`BV-PAYLOAD-FORM`, `BV-UNDECLARED-VALUE`, `BV-TYPE-MISMATCH`, `BV-FACT-COVERAGE`, `BV-IDENTITY-MISMATCH`, `BV-CF-MISSING-TERMINATOR`, `BV-UNKNOWN-CALLEE`) | pass |
 | Differential execution of the shared corpus passes | `wp12` group and `e2e` group | pass |
 | Unsupported bytecode constructs are reported rather than approximated | `wp12` group: unknown bytecode instruction `div` rejected as `BV-PAYLOAD-FORM`; TIR with `div` reported as `unsupported` by the reference evaluator and `UnsupportedProjection` by the projection | pass |
@@ -74,11 +74,26 @@ to the tests in this directory.
 | `negative/panic_abort` | Panic lowers to `_themis_rt_panic`, exact record, SIGABRT | pass: signal -6, exact stderr record |
 | `negative/panic_trap` | Trap runtime check writes exact record and executes `brk #0` | pass: signal -5, exact stderr record |
 
+## ABI suite record (CMP-ABI-01, section 8.3)
+
+| Requirement | Evidence | Status |
+|---|---|---|
+| `themis.abi_suite.v1` closed record with `record_kind: abi_suite`, `suite_id: CMP-ABI-01`, 25 cases ABI-01..ABI-25 ascending, each with `id`, `title`, `status`, `expected`, `observed`, `evidence_ref` | `tests/native/ABI_SUITE.json` generated and verified by `run_native_suite.py` | pass |
+| `evidence_ref` points to tracked evidence (`tests/native/RESULTS.json#/abi_cases/<id>`) | `abi_cases` map in `tests/native/RESULTS.json` | pass |
+| `suite_hash` is sha-256 over canonical JSON without `suite_hash` and recomputes | runner check `CMP-ABI-01 suite record (themis.abi_suite.v1)` | pass |
+
+## Trap and corpus cases (C9a/C9d)
+
+| Case | Requirement | Result |
+|---|---|---|
+| `overflow_add`, `overflow_mul`, `overflow_sub` | checked i64 add/mul/sub traps `VM-07` on native, reference and VM | pass (SIGTRAP -5, record `check_kind=overflow`, ref `trap:VM-07`, VM `VM-07`) |
+| `call_depth_ok` | 250 nested frames return 42 on native, reference and VM | pass |
+| `call_depth_exceed` | 300 nested frames trap `VM-08` on native, reference and VM | pass (SIGTRAP -5, record `check_kind=resource_quota`, ref `trap:VM-08`, VM `VM-08`) |
+| `no_overflow_normal` | normal arithmetic still exits with the value low 8 bits | pass |
+
 ## Not covered
 
 - Register-buffer capture by an assembly probe callee (the suite uses static
   listing assertions plus runtime exit values instead).
 - DWARF record-type, variant-part and local-location DIEs (upstream records
   these as ABI section 9.3 limitation 4).
-- `CMP-ABI-01` suite record JSON (`themis.abi_suite.v1`); the runner prints the
-  pass/fail table and writes the generic `RESULTS.json` report instead.

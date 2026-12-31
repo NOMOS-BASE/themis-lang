@@ -1,0 +1,6 @@
+module m id "qa.native.overflow_sub" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Int = 0 sub 9223372036854775807
+    ret a sub 2
+  end
+end

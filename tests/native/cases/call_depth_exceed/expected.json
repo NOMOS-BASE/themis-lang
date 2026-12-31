@@ -1,0 +1,5 @@
+{
+  "check_kind": "resource_quota",
+  "group": "e2e",
+  "trap": "VM-08"
+}

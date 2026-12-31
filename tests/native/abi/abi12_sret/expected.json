@@ -3,7 +3,7 @@
   "probes": [
     {
       "asm_regex": [
-        "add\\s+x8, sp, #\\d+[\\s\\S]*?bl\\s",
+        "(?:add|sub)\\s+x8, (?:sp|x29), #\\d+[\\s\\S]*?bl\\s",
         "mov\\s+(x\\d+), x8[\\s\\S]*?str\\s+x\\d+, \\[\\1(?:, #\\d+)?\\]"
       ],
       "ir_contains": [

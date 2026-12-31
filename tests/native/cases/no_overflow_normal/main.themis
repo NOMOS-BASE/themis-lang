@@ -1,0 +1,9 @@
+module m id "qa.native.no_overflow_normal" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Int = 7
+    let b: Int = 5
+    let c: Int = a mul b
+    let d: Int = c sub b
+    ret d add a
+  end
+end

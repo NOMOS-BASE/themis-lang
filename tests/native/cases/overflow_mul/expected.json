@@ -1,0 +1,5 @@
+{
+  "check_kind": "overflow",
+  "group": "e2e",
+  "trap": "VM-07"
+}

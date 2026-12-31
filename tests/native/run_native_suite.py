@@ -53,6 +53,14 @@ DATA_LAYOUT = (
     "n32:64-S128-Fn32"
 )
 MACHO_CHECK = "Mach-O 64-bit executable arm64"
+TRAP_BY_CHECK_KIND = {"overflow": "VM-07", "resource_quota": "VM-08"}
+SIGTRAP_RC = -5
+RUNTIME_RECORD_RE = re.compile(
+    r"^themis-runtime-check: themis\.runtime_check\.v1;"
+    r"check_id=rc\.[A-Za-z0-9_]+\.[A-Za-z0-9_]+\.[0-9]+;"
+    r"check_kind=(?P<kind>[a-z_]+);failure_behavior=trap;"
+    r"program_point=[A-Za-z0-9_.]+;mandatory=1\n$"
+)
 
 sys.path.insert(0, str(NATIVE))
 import bytecode_projection as bp  # noqa: E402
@@ -232,17 +240,42 @@ def e2e_build_and_check(case_dir: Path, work: Path, harness: Path, tools: dict[s
     HASHES["e2e/%s/provenance_sha256" % name] = sha256_file(out / "app.provenance.json")
 
     # Native execution.
+    trap_code = expected.get("trap")
+    native_trap_code = None
     run_proc = run_bytes([exe])
     native_exit = run_proc.returncode
-    if run_proc.stdout or run_proc.stderr:
-        ok = False
-        detail_parts.append(
-            "unexpected output stdout=%r stderr=%r"
-            % (run_proc.stdout[:80], run_proc.stderr[:80])
-        )
-    if native_exit != expected["exit"]:
-        ok = False
-        detail_parts.append("native exit %d != expected %d" % (native_exit, expected["exit"]))
+    if trap_code:
+        if run_proc.stdout:
+            ok = False
+            detail_parts.append("unexpected stdout %r" % run_proc.stdout[:80])
+        if native_exit != SIGTRAP_RC:
+            ok = False
+            detail_parts.append("native signal %d != SIGTRAP (%d)" % (native_exit, SIGTRAP_RC))
+        actual_stderr = run_proc.stderr.decode("utf-8", errors="replace")
+        record_match = RUNTIME_RECORD_RE.match(actual_stderr)
+        if not record_match:
+            ok = False
+            detail_parts.append("native runtime record %r does not match trap record shape" % actual_stderr[:160])
+        else:
+            check_kind = record_match.group("kind")
+            if check_kind != expected["check_kind"]:
+                ok = False
+                detail_parts.append("native check_kind %s != %s" % (check_kind, expected["check_kind"]))
+            native_trap_code = TRAP_BY_CHECK_KIND.get(check_kind)
+            if native_trap_code != trap_code:
+                ok = False
+                detail_parts.append("native record maps to %s != expected trap %s" % (native_trap_code, trap_code))
+            detail_parts.append("record_kind=%s" % check_kind)
+    else:
+        if run_proc.stdout or run_proc.stderr:
+            ok = False
+            detail_parts.append(
+                "unexpected output stdout=%r stderr=%r"
+                % (run_proc.stdout[:80], run_proc.stderr[:80])
+            )
+        if native_exit != expected["exit"]:
+            ok = False
+            detail_parts.append("native exit %d != expected %d" % (native_exit, expected["exit"]))
 
     # Reference TIR evaluator.
     ref_proc = run([harness, "ref", tir_path])
@@ -256,7 +289,9 @@ def e2e_build_and_check(case_dir: Path, work: Path, harness: Path, tools: dict[s
         detail_parts.append("reference evaluator did not return one outcome: %s" % ref)
     else:
         ref_outcome = ref["outcomes"][0]
-        expected_outcome = "value:i64:%d" % expected["value"]
+        expected_outcome = (
+            "trap:%s" % trap_code if trap_code else "value:i64:%d" % expected["value"]
+        )
         if ref_outcome != expected_outcome:
             ok = False
             detail_parts.append("reference %s != expected %s" % (ref_outcome, expected_outcome))
@@ -275,9 +310,15 @@ def e2e_build_and_check(case_dir: Path, work: Path, harness: Path, tools: dict[s
         vm_proc = run([harness, "vm", container_path, entry])
         vm = json.loads(vm_proc.stdout)
         if vm.get("status") != "ok":
-            ok = False
-            vm_detail = "vm error %s/%s" % (vm.get("kind"), vm.get("code"))
-            detail_parts.append(vm_detail)
+            if trap_code and vm.get("kind") == "vm":
+                vm_outcome = "trap:%s" % vm.get("code")
+                if vm_outcome != "trap:%s" % trap_code:
+                    ok = False
+                    detail_parts.append("vm %s != expected trap VM code %s" % (vm_outcome, trap_code))
+            else:
+                ok = False
+                vm_detail = "vm error %s/%s" % (vm.get("kind"), vm.get("code"))
+                detail_parts.append(vm_detail)
         else:
             vm_outcome = vm.get("outcome")
             if ref_outcome is not None and vm_outcome != ref_outcome:
@@ -290,14 +331,26 @@ def e2e_build_and_check(case_dir: Path, work: Path, harness: Path, tools: dict[s
         ok = False
         detail_parts.append("vm path failed: %s" % exc)
 
-    if ref_outcome is not None and native_exit != (expected["value"] & 0xFF):
-        ok = False
-        detail_parts.append("native/reference disagreement")
-
-    detail = (
-        "exit=%d ref=%s vm=%s; %s"
-        % (native_exit, ref_outcome, vm_outcome, "; ".join(detail_parts))
-    )
+    if trap_code:
+        native_outcome = "trap:%s" % native_trap_code if native_trap_code else None
+        if not (native_outcome == ref_outcome == vm_outcome == "trap:%s" % trap_code):
+            ok = False
+            detail_parts.append(
+                "3-path trap disagreement native=%s ref=%s vm=%s expected=trap:%s"
+                % (native_outcome, ref_outcome, vm_outcome, trap_code)
+            )
+        detail = (
+            "signal=%d native=%s ref=%s vm=%s; %s"
+            % (native_exit, native_outcome, ref_outcome, vm_outcome, "; ".join(detail_parts))
+        )
+    else:
+        if ref_outcome is not None and native_exit != (expected["value"] & 0xFF):
+            ok = False
+            detail_parts.append("native/reference disagreement")
+        detail = (
+            "exit=%d ref=%s vm=%s; %s"
+            % (native_exit, ref_outcome, vm_outcome, "; ".join(detail_parts))
+        )
     return {
         "ok": ok,
         "detail": detail,
@@ -448,8 +501,8 @@ def check_probe(case_dir: Path, out: Path, probe: dict, tools: dict[str, str], c
     if probe.get("nm_contains"):
         nm = run([tools["nm"], "-m", exe])
         for needle in probe["nm_contains"]:
-            if needle not in nm.stdout:
-                problems.append("nm missing %r" % needle)
+            if not re.search(r"(?m)\s" + re.escape(needle) + r"$", nm.stdout):
+                problems.append("nm missing exact symbol line %r" % needle)
     if probe.get("disasm_order"):
         disasm = run([tools["otool"], "-tvV", exe]).stdout
         start = disasm.find("_main:")
@@ -462,6 +515,86 @@ def check_probe(case_dir: Path, out: Path, probe: dict, tools: dict[str, str], c
             else:
                 position += match.end()
     return not problems, problems, info
+
+
+def abi_expected_text(expected: dict, title: str) -> str:
+    if expected.get("kind") == "panic_pair":
+        return "SIGABRT (-6) and SIGTRAP (-5) with themis.runtime_check.v1 records and bl _themis_rt_panic in assembly"
+    parts = []
+    for probe in expected.get("probes", []):
+        if probe.get("reject"):
+            parts.append(
+                "build rejected rc=%d with expected stderr for %s"
+                % (probe["reject"]["expected_rc"], probe["source"])
+            )
+            continue
+        if probe.get("exit") is not None:
+            parts.append("exit=%d and static assembly/IR/nm checks for %s" % (probe["exit"], probe["source"]))
+        else:
+            parts.append("static assembly/IR/nm checks for %s" % probe["source"])
+    if expected.get("id") == "ABI-14":
+        parts.append("all sp adjustments are multiples of 16 bytes")
+    return "; ".join(parts) or title
+
+
+def canonical_json_bytes(value) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("ascii")
+
+
+def build_abi_suite_record(rows: list[dict]) -> dict:
+    cases = []
+    for row in sorted(rows, key=lambda item: item["id"]):
+        cases.append(
+            {
+                "id": row["id"],
+                "title": row["title"],
+                "status": "pass" if row["ok"] else "fail",
+                "expected": row.get("expected") or row["title"],
+                "observed": row["detail"] or ("pass" if row["ok"] else "fail"),
+                "evidence_ref": "tests/native/RESULTS.json#/abi_cases/%s" % row["id"],
+            }
+        )
+    passed = sum(1 for case in cases if case["status"] == "pass")
+    record = {
+        "schema_version": "1.0",
+        "record_kind": "abi_suite",
+        "suite_id": "CMP-ABI-01",
+        "abi_profile_version": "0.0.1",
+        "target_triple": TARGET_TRIPLE,
+        "toolchain": {"bundle": "Apple clang", "version": CLANG_VERSION, "build": CLANG_BUILD},
+        "cases": cases,
+        "summary": {"total": len(cases), "passed": passed, "failed": len(cases) - passed},
+    }
+    record["suite_hash"] = sha256_bytes(canonical_json_bytes(record))
+    return record
+
+
+def verify_abi_suite_record(record: dict) -> list[str]:
+    problems = []
+    expected_ids = ["ABI-%02d" % index for index in range(1, 26)]
+    ids = [case.get("id") for case in record.get("cases", [])]
+    if ids != expected_ids:
+        problems.append("case ids %r != ABI-01..ABI-25" % ids)
+    for case in record.get("cases", []):
+        for key in ("id", "title", "status", "expected", "observed", "evidence_ref"):
+            if not isinstance(case.get(key), str) or not case.get(key):
+                problems.append("%s %s missing" % (case.get("id"), key))
+        if case.get("status") not in ("pass", "fail"):
+            problems.append("%s bad status %r" % (case.get("id"), case.get("status")))
+        ref = case.get("evidence_ref", "")
+        if "#" not in ref or ref.startswith("#") or ref.endswith("#"):
+            problems.append("%s evidence_ref malformed %r" % (case.get("id"), ref))
+    summary = record.get("summary", {})
+    passed = sum(1 for case in record.get("cases", []) if case.get("status") == "pass")
+    if summary != {"total": len(ids), "passed": passed, "failed": len(ids) - passed}:
+        problems.append("summary %r does not match cases" % summary)
+    body = {key: value for key, value in record.items() if key != "suite_hash"}
+    recomputed = sha256_bytes(canonical_json_bytes(body))
+    if record.get("suite_hash") != recomputed:
+        problems.append("suite_hash %r != recomputed %s" % (record.get("suite_hash"), recomputed))
+    if record.get("record_kind") != "abi_suite" or record.get("suite_id") != "CMP-ABI-01":
+        problems.append("record_kind or suite_id mismatch")
+    return problems
 
 
 def run_abi_group(work: Path, tools: dict[str, str], state: dict) -> None:
@@ -506,7 +639,7 @@ def run_abi_group(work: Path, tools: dict[str, str], state: dict) -> None:
                     ok = False
                     details.append("%s missing bl _themis_rt_panic" % sub)
                 state["abi_assemblies"]["%s/%s" % (case_dir.name, sub)] = asm_text
-            abi_rows.append({"id": case_id, "title": title, "ok": ok, "detail": "; ".join(details) or "abort+trap recorded"})
+            abi_rows.append({"id": case_id, "title": title, "ok": ok, "detail": "; ".join(details) or "abort+trap recorded", "expected": abi_expected_text(expected, title)})
             add("abi", "%s %s" % (case_id, title), ok, "; ".join(details) or "abort+trap recorded")
             continue
 
@@ -523,31 +656,46 @@ def run_abi_group(work: Path, tools: dict[str, str], state: dict) -> None:
             if info.get("asm_text"):
                 state["abi_assemblies"]["%s/%s" % (case_dir.name, probe["source"])] = info["asm_text"]
         detail = "; ".join(probe_failures) or "runtime+static checks ok"
-        abi_rows.append({"id": case_id, "title": title, "ok": ok, "detail": detail})
+        abi_rows.append({"id": case_id, "title": title, "ok": ok, "detail": detail, "expected": abi_expected_text(expected, title)})
         add("abi", "%s %s" % (case_id, title), ok, detail)
         state.setdefault("abi_cases", {})[case_dir.name] = {"ok": ok, "probes": case_outputs}
 
     assemblies = state.get("abi_assemblies", {})
 
-    # ABI-13: callee-saved x19-x28 preservation.
+    # ABI-13: callee-saved x19-x28 preservation. Save instructions (stp/str),
+    # restore instructions (ldp/ldr) and DWARF .cfi directives are not uses.
     uses = []
+    save_sets: set[str] = set()
+    save_pattern = re.compile(r"^\s*(stp|str)\b.*\b[xw](19|2[0-8])\b")
     for label, text in assemblies.items():
         for line in text.splitlines():
-            if re.search(r"\b[xw](19|2[0-8])\b", line) and not line.lstrip().startswith("//"):
-                uses.append("%s:%s" % (label, line.strip()))
-    saved_pattern = re.compile(r"\b(stp|str)\b.*\b[xw](19|2[0-8])\b")
+            stripped = line.strip()
+            if not stripped or stripped.startswith(("//", ".", ";")) or stripped.startswith("."):
+                continue
+            mnemonic = stripped.split()[0]
+            tokens = re.findall(r"\b[xw](19|2[0-8])\b", stripped)
+            if not tokens:
+                continue
+            if save_pattern.search(stripped):
+                save_sets.update("%s/%s" % (label, reg) for reg in tokens)
+                continue
+            if mnemonic in ("ldp", "ldr", "ldur"):
+                continue
+            uses.append("%s:%s" % (label, stripped))
     problems = []
     for use in uses:
-        line = use.split(":", 1)[1]
-        if not saved_pattern.search(line):
-            problems.append("unsaved callee-saved register: %s" % use)
+        label, text = use.split(":", 1)
+        for reg in re.findall(r"\b[xw](19|2[0-8])\b", text):
+            if "%s/%s" % (label, reg) not in save_sets:
+                problems.append("unsaved callee-saved register x%s: %s" % (reg, use))
     detail13 = (
         "; ".join(problems)
         if problems
-        else "0 writes to x19-x28 across %d assemblies (vacuous preservation); x29/x30 saved via stp/ldp pairs"
-        % len(assemblies)
+        else "%d uses of x19-x28 outside save/restore, all covered by %d stp/str save pairs across %d assemblies; x29/x30 saved via stp/ldp pairs"
+        % (len(uses), len(save_sets), len(assemblies))
     )
-    abi_rows.append({"id": "ABI-13", "title": "callee-saved registers", "ok": not problems, "detail": detail13})
+    abi_rows.append({"id": "ABI-13", "title": "callee-saved registers", "ok": not problems, "detail": detail13,
+                     "expected": "no writes to x19-x28 outside stp/str save pairs across all probe assemblies"})
     add("abi", "ABI-13 callee-saved registers", not problems, detail13)
 
     # ABI-16: x18 reserved.
@@ -557,7 +705,8 @@ def run_abi_group(work: Path, tools: dict[str, str], state: dict) -> None:
             if re.search(r"\b[xw]18\b", line):
                 x18_hits.append("%s:%s" % (label, line.strip()))
     detail16 = "; ".join(x18_hits[:5]) if x18_hits else "no x18/w18 use across %d assemblies" % len(assemblies)
-    abi_rows.append({"id": "ABI-16", "title": "x18 reserved", "ok": not x18_hits, "detail": detail16})
+    abi_rows.append({"id": "ABI-16", "title": "x18 reserved", "ok": not x18_hits, "detail": detail16,
+                     "expected": "no x18/w18 register use across all probe assemblies"})
     add("abi", "ABI-16 x18 reserved", not x18_hits, detail16)
 
     # ABI-17: no red zone (no access below sp except pre-index sp adjustments).
@@ -567,7 +716,8 @@ def run_abi_group(work: Path, tools: dict[str, str], state: dict) -> None:
             if re.search(r"\[sp,\s*#-", line) and not re.search(r"\[sp,\s*#-\d+\]!", line):
                 red_hits.append("%s:%s" % (label, line.strip()))
     detail17 = "; ".join(red_hits[:5]) if red_hits else "no access below sp across %d assemblies" % len(assemblies)
-    abi_rows.append({"id": "ABI-17", "title": "no red zone", "ok": not red_hits, "detail": detail17})
+    abi_rows.append({"id": "ABI-17", "title": "no red zone", "ok": not red_hits, "detail": detail17,
+                     "expected": "no stack access below sp outside pre-index adjustments across all probe assemblies"})
     add("abi", "ABI-17 no red zone", not red_hits, detail17)
 
     # ABI-14 alignment aggregate: every sp adjustment is a multiple of 16.
@@ -595,7 +745,18 @@ def run_abi_group(work: Path, tools: dict[str, str], state: dict) -> None:
             else:
                 result["detail"] = (result["detail"] + "; " if result["detail"] else "") + "all %d sp adjustments are 16-byte multiples" % adjust_count
             break
+    suite_record = build_abi_suite_record(abi_rows)
+    suite_problems = verify_abi_suite_record(suite_record)
+    add(
+        "abi",
+        "CMP-ABI-01 suite record (themis.abi_suite.v1)",
+        not suite_problems,
+        "; ".join(suite_problems)
+        or "25 cases ABI-01..ABI-25, evidence_ref and suite_hash %s recomputed"
+        % suite_record["suite_hash"][:16],
+    )
     state["abi_rows"] = abi_rows
+    state["abi_suite"] = suite_record
 
 
 # ---------------------------------------------------------------------------
@@ -1470,6 +1631,11 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--keep", action="store_true", help="keep the temporary work directory")
     parser.add_argument("--report", default=None, help="write a JSON report to this path")
+    parser.add_argument(
+        "--abi-suite",
+        default=str(NATIVE / "ABI_SUITE.json"),
+        help="write the themis.abi_suite.v1 record to this path",
+    )
     args = parser.parse_args()
 
     build_release_binaries()
@@ -1521,6 +1687,20 @@ def main() -> int:
             if key.endswith("/exe_sha256"):
                 HASHES.pop(key, None)
 
+        abi_suite = state.get("abi_suite")
+        abi_cases = {}
+        if abi_suite:
+            for case in abi_suite["cases"]:
+                abi_cases[case["id"]] = {
+                    "id": case["id"],
+                    "title": case["title"],
+                    "status": case["status"],
+                    "expected": case["expected"],
+                    "observed": case["observed"],
+                }
+            Path(args.abi_suite).write_text(canonical_json_bytes(abi_suite).decode("ascii") + "\n")
+            HASHES["abi_suite/sha256"] = sha256_file(Path(args.abi_suite))
+
         report = {
             "schema_version": "1.0",
             "record_kind": "native_suite_report",
@@ -1533,6 +1713,7 @@ def main() -> int:
             },
             "tools": {name: str(path) for name, path in tools.items()},
             "cases": RESULTS,
+            "abi_cases": abi_cases,
             "summary": {
                 "total": totals[0] + totals[1],
                 "passed": totals[0],
@@ -1540,6 +1721,8 @@ def main() -> int:
             },
             "stable_hashes": HASHES,
         }
+        if abi_suite:
+            report["abi_suite_hash"] = abi_suite["suite_hash"]
         if args.report:
             Path(args.report).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
         return 0 if totals[1] == 0 else 1

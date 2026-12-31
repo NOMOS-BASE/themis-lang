@@ -1,4 +1,182 @@
 {
+  "abi_cases": {
+    "ABI-01": {
+      "expected": "exit=36 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-01",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "8 integer-class arguments in registers"
+    },
+    "ABI-02": {
+      "expected": "exit=45 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-02",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "9th integer-class argument on the stack"
+    },
+    "ABI-03": {
+      "expected": "exit=3 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-03",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "8 f64 arguments in registers"
+    },
+    "ABI-04": {
+      "expected": "exit=5 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-04",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "9th f64 argument on the stack"
+    },
+    "ABI-05": {
+      "expected": "exit=7 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-05",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "independent integer and floating-point argument sequences"
+    },
+    "ABI-06": {
+      "expected": "exit=30 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-06",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "small composite in x registers"
+    },
+    "ABI-07": {
+      "expected": "exit=60 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-07",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "composite larger than 16 bytes passed by address"
+    },
+    "ABI-08": {
+      "expected": "exit=9 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-08",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "HFA parameter in d registers"
+    },
+    "ABI-09": {
+      "expected": "exit=11 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-09",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "non-HFA composite with mixed leaves in x registers"
+    },
+    "ABI-10": {
+      "expected": "exit=13 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-10",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "scalar results in x0 and d0"
+    },
+    "ABI-11": {
+      "expected": "exit=15 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-11",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "composite results in x0/x1 and d0/d1"
+    },
+    "ABI-12": {
+      "expected": "exit=60 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-12",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "large composite result through x8 sret"
+    },
+    "ABI-13": {
+      "expected": "no writes to x19-x28 outside stp/str save pairs across all probe assemblies",
+      "id": "ABI-13",
+      "observed": "0 uses of x19-x28 outside save/restore, all covered by 2 stp/str save pairs across 23 assemblies; x29/x30 saved via stp/ldp pairs",
+      "status": "pass",
+      "title": "callee-saved registers"
+    },
+    "ABI-14": {
+      "expected": "exit=45 and static assembly/IR/nm checks for probe.themis; all sp adjustments are multiples of 16 bytes",
+      "id": "ABI-14",
+      "observed": "runtime+static checks ok; all 80 sp adjustments are 16-byte multiples",
+      "status": "pass",
+      "title": "stack 16-byte alignment"
+    },
+    "ABI-15": {
+      "expected": "exit=46 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-15",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "frame record x29 pair and incoming stack argument address"
+    },
+    "ABI-16": {
+      "expected": "no x18/w18 register use across all probe assemblies",
+      "id": "ABI-16",
+      "observed": "no x18/w18 use across 23 assemblies",
+      "status": "pass",
+      "title": "x18 reserved"
+    },
+    "ABI-17": {
+      "expected": "no stack access below sp outside pre-index adjustments across all probe assemblies",
+      "id": "ABI-17",
+      "observed": "no access below sp across 23 assemblies",
+      "status": "pass",
+      "title": "no red zone"
+    },
+    "ABI-18": {
+      "expected": "exit=12 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-18",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "symbol naming and visibility"
+    },
+    "ABI-19": {
+      "expected": "exit=17 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-19",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "no register/stack split of a composite argument"
+    },
+    "ABI-20": {
+      "expected": "exit=2 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-20",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "sum type layout and tag values"
+    },
+    "ABI-21": {
+      "expected": "exit=19 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-21",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "fat text value in two x registers"
+    },
+    "ABI-22": {
+      "expected": "exit=21 and static assembly/IR/nm checks for probe.themis; exit=23 and static assembly/IR/nm checks for probe_relaxed.themis",
+      "id": "ABI-22",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "atomic operations seq_cst and monotonic"
+    },
+    "ABI-23": {
+      "expected": "SIGABRT (-6) and SIGTRAP (-5) with themis.runtime_check.v1 records and bl _themis_rt_panic in assembly",
+      "id": "ABI-23",
+      "observed": "abort+trap recorded",
+      "status": "pass",
+      "title": "runtime-check and panic lowering"
+    },
+    "ABI-24": {
+      "expected": "exit=44 and static assembly/IR/nm checks for probe.themis",
+      "id": "ABI-24",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "entry point, startup sequence and exit code"
+    },
+    "ABI-25": {
+      "expected": "build rejected rc=1 with expected stderr for probe.themis",
+      "id": "ABI-25",
+      "observed": "runtime+static checks ok",
+      "status": "pass",
+      "title": "varargs is outside the profile"
+    }
+  },
+  "abi_suite_hash": "0761cdc76dbe7e5bca9185b83e2ae3b86819d81694206d8adb3f5c09144c5095",
   "cases": [
     {
       "case": "arith",
@@ -27,6 +205,18 @@
     {
       "case": "call_chain3",
       "detail": "exit=13 ref=value:i64:13 vm=value:i64:13; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "call_depth_exceed",
+      "detail": "signal=-5 native=trap:VM-08 ref=trap:VM-08 vm=trap:VM-08; exe_bit_identical=False; record_kind=resource_quota",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "call_depth_ok",
+      "detail": "exit=42 ref=value:i64:42 vm=value:i64:42; exe_bit_identical=False",
       "group": "e2e",
       "status": "pass"
     },
@@ -75,6 +265,30 @@
     {
       "case": "let_alias",
       "detail": "exit=20 ref=value:i64:20 vm=value:i64:20; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "no_overflow_normal",
+      "detail": "exit=37 ref=value:i64:37 vm=value:i64:37; exe_bit_identical=False",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "overflow_add",
+      "detail": "signal=-5 native=trap:VM-07 ref=trap:VM-07 vm=trap:VM-07; exe_bit_identical=False; record_kind=overflow",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "overflow_mul",
+      "detail": "signal=-5 native=trap:VM-07 ref=trap:VM-07 vm=trap:VM-07; exe_bit_identical=False; record_kind=overflow",
+      "group": "e2e",
+      "status": "pass"
+    },
+    {
+      "case": "overflow_sub",
+      "detail": "signal=-5 native=trap:VM-07 ref=trap:VM-07 vm=trap:VM-07; exe_bit_identical=False; record_kind=overflow",
       "group": "e2e",
       "status": "pass"
     },
@@ -182,7 +396,7 @@
     },
     {
       "case": "ABI-14 stack 16-byte alignment",
-      "detail": "runtime+static checks ok; all 59 sp adjustments are 16-byte multiples",
+      "detail": "runtime+static checks ok; all 80 sp adjustments are 16-byte multiples",
       "group": "abi",
       "status": "pass"
     },
@@ -242,7 +456,7 @@
     },
     {
       "case": "ABI-13 callee-saved registers",
-      "detail": "0 writes to x19-x28 across 23 assemblies (vacuous preservation); x29/x30 saved via stp/ldp pairs",
+      "detail": "0 uses of x19-x28 outside save/restore, all covered by 2 stp/str save pairs across 23 assemblies; x29/x30 saved via stp/ldp pairs",
       "group": "abi",
       "status": "pass"
     },
@@ -255,6 +469,12 @@
     {
       "case": "ABI-17 no red zone",
       "detail": "no access below sp across 23 assemblies",
+      "group": "abi",
+      "status": "pass"
+    },
+    {
+      "case": "CMP-ABI-01 suite record (themis.abi_suite.v1)",
+      "detail": "25 cases ABI-01..ABI-25, evidence_ref and suite_hash 0761cdc76dbe7e5b recomputed",
       "group": "abi",
       "status": "pass"
     },
@@ -367,6 +587,18 @@
       "status": "pass"
     },
     {
+      "case": "corpus ref-vs-vm call_depth_exceed",
+      "detail": "ref=trap:VM-08 vm=trap:VM-08",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm call_depth_ok",
+      "detail": "ref=value:i64:42 vm=value:i64:42",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
       "case": "corpus ref-vs-vm call_helper",
       "detail": "ref=value:i64:14 vm=value:i64:14",
       "group": "wp12",
@@ -411,6 +643,30 @@
     {
       "case": "corpus ref-vs-vm let_alias",
       "detail": "ref=value:i64:20 vm=value:i64:20",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm no_overflow_normal",
+      "detail": "ref=value:i64:37 vm=value:i64:37",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm overflow_add",
+      "detail": "ref=trap:VM-07 vm=trap:VM-07",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm overflow_mul",
+      "detail": "ref=trap:VM-07 vm=trap:VM-07",
+      "group": "wp12",
+      "status": "pass"
+    },
+    {
+      "case": "corpus ref-vs-vm overflow_sub",
+      "detail": "ref=trap:VM-07 vm=trap:VM-07",
       "group": "wp12",
       "status": "pass"
     },
@@ -514,72 +770,97 @@
   "record_kind": "native_suite_report",
   "schema_version": "1.0",
   "stable_hashes": {
-    "e2e/arith/ir_sha256": "fd0c310b1d27866da746edb098a29d8887ec54a4ca3ddca887507ddc1e30c13b",
-    "e2e/arith/provenance_sha256": "893c2b1942ef9a0bc7348434a48f5cb749a6d845d1935d16b43ea4f94a86ede6",
-    "e2e/arith/source_map_sha256": "ee879ecd9f9fa64ed2d5427166d05f16c189de28a9b60476b71839ed2cc8e131",
+    "abi_suite/sha256": "9a0a8f7b9f2aa5d19e55e584497e18c626764224a29c629dfd15ca3948d5c71b",
+    "e2e/arith/ir_sha256": "dda97eb3ce43b42419d836b2effc303ff38f18343255ea7bb8236ee794304bf4",
+    "e2e/arith/provenance_sha256": "dd2c79a3657f03f3daed1da076e6df2177e497299a2dd674d6c9d082e022cfff",
+    "e2e/arith/source_map_sha256": "b379449716f63ff58034e79b948365d8722b6a99a1f1243a47565b87f449feed",
     "e2e/arith/span_table_sha256": "401fd2fc85408fdc290acb2738008a35829986fec077293acc95ea0523fea199",
-    "e2e/arith_negative_operand/ir_sha256": "6f0771b64141cac55452341573d68a7eb9a944944872129b22973da250d2182b",
-    "e2e/arith_negative_operand/provenance_sha256": "22098cfcb270777be564a582ae68c73348417f8cd6eb48f627182b4ca68e1b4f",
-    "e2e/arith_negative_operand/source_map_sha256": "3d9a13999a6cde95f3d5354ab39da7b12fb0f73791c8d19ae996071cc5d1b841",
+    "e2e/arith_negative_operand/ir_sha256": "0e298acc83b70991dd6bfc8e2c601929daa24ee8e0b3ae796a49d4a5bd1b252f",
+    "e2e/arith_negative_operand/provenance_sha256": "a464e9a7f6f7f9d3e66ee5e4f33c77233a246349941aab2cf03d37759062d9a8",
+    "e2e/arith_negative_operand/source_map_sha256": "6f6da99472b2230e47f2a8938015a03466168c9b720db1af14edfa6e768836b7",
     "e2e/arith_negative_operand/span_table_sha256": "cd1fd853fc412ead502e534c6872fe5043a3c777843be8a00f46b06f9bba9b9c",
-    "e2e/bool_eq_false/ir_sha256": "90cc4b5481e96b721989ae06d04314e3b4a20c114d49de2dd917bed0a3bac3ad",
-    "e2e/bool_eq_false/provenance_sha256": "d9357e556321bb40715fefb7923d864c73cd4bd82aeeafb7d8200d0526d091ca",
+    "e2e/bool_eq_false/ir_sha256": "2b6043d8f6c2ca51c0d01f636332bf20f8d3552f3d71217e5d299c976dcce599",
+    "e2e/bool_eq_false/provenance_sha256": "a93ac95673e6463cbcb4b22c52dc74ca834ab8a27dcf38c73722d6ba61b70455",
     "e2e/bool_eq_false/source_map_sha256": "de0017102f6d7c3531624fc698a948f8c16ffffcea1453652f68f2d997fa70d2",
     "e2e/bool_eq_false/span_table_sha256": "9ec6da69ec99e040d087b012dbd3f7f19f2b2987dc5bc210bc35b11fc64723ba",
-    "e2e/bool_via_call/ir_sha256": "b28ea6a05f21c5a908c9f842bf4ba02a961e576ebf70ca488e2bdda49d90c085",
-    "e2e/bool_via_call/provenance_sha256": "9c59cd7438838579176f7a4e3a4b0cc6388d26e66b1687ab74188f35517d589e",
+    "e2e/bool_via_call/ir_sha256": "258de24f077caf3ec8dbe91d644652e83aed5de0842dda3be674b30b66716d10",
+    "e2e/bool_via_call/provenance_sha256": "3ec12bc604349788a3ae67544c3f0dda573805bc1fa15237a43edb1e41fa0b9a",
     "e2e/bool_via_call/source_map_sha256": "59e032046fd8491edde8bcfb38c444f645b999181bd02eaf8bcd5c3188b67f42",
     "e2e/bool_via_call/span_table_sha256": "3f0840aae0411e935b7d16645d0022f889cfc63cc20f7f17d8f8c92e1773de73",
-    "e2e/call_chain3/ir_sha256": "c6bb6505ed39853a81f88f16c2676a7040d8c1702a88b67f273bc06808f2ca8d",
-    "e2e/call_chain3/provenance_sha256": "65913b6dd4c385b2e5554bd4c850b43ab9c818b20e519de31da446a2e9424c11",
-    "e2e/call_chain3/source_map_sha256": "9cbdb3feabcdd89c0705973d71de0ee9faa7a73e090cd10e927a4febf8a04b90",
+    "e2e/call_chain3/ir_sha256": "a55e8e4319128ef407b80cff6a2056e279c53c34cdbbaf537638a8050ca99c3b",
+    "e2e/call_chain3/provenance_sha256": "1b83294d4deccd85cca272fa2189c89c4127c2a093ac1ad8f044b0a1da5f6833",
+    "e2e/call_chain3/source_map_sha256": "fc1505d9252e7f8fb436d4702748e07ca0c2b30501045f0c58f7f599e4b3dd04",
     "e2e/call_chain3/span_table_sha256": "abcbd5dfb5cfbd4508072af73f73ddef11cc41cc50113676b85cc4362bd3f060",
-    "e2e/call_helper/ir_sha256": "78865e25c224f6a1803e98cade195a498e8e517d752f6870157f62aba9d04447",
-    "e2e/call_helper/provenance_sha256": "23280403dea007c1cc3d1150962236a7cec24b3c3cc88cb2a967b04617fc673d",
-    "e2e/call_helper/source_map_sha256": "491dc087b57b1b9acfa0a1bfce63a611c417a3fc4d2d992a95962a305ae18234",
+    "e2e/call_depth_exceed/ir_sha256": "bcca24b794004a36cbd7b9b6caed7a9f0310498359849ebb73b19fd5939d0f4e",
+    "e2e/call_depth_exceed/provenance_sha256": "a030cab94eb1eb69ea7dc9b9e7f601ef85d3bb7f87495e092bdb512b06dc94df",
+    "e2e/call_depth_exceed/source_map_sha256": "099d17c52e3e98a1946300a66ccaf78fdfea215962a0c60789e321899d11c5bf",
+    "e2e/call_depth_exceed/span_table_sha256": "1ee54ad9ba95b62f664f332617d844e1ead9ae3a022d925eda8dfaf461f81427",
+    "e2e/call_depth_ok/ir_sha256": "4e9c5108c59ff10471d1a6b4dd7ffe347c125ee3dcd9b31e6d8381b351703622",
+    "e2e/call_depth_ok/provenance_sha256": "efe3f6f98eb74803b949dc7cd00606508c8956d826ad392b13b3f8c7da487434",
+    "e2e/call_depth_ok/source_map_sha256": "d88956563826d1e5399e0d9df6996335aa11d2a2bd0cb995ae8c571c782bb360",
+    "e2e/call_depth_ok/span_table_sha256": "1db9c2b71413b441b6d44513f8b39052c2c2388b84d3059a0b2a4d27c62bbade",
+    "e2e/call_helper/ir_sha256": "d41c35cdea99d43bf45ed54e8aeeb4fa0ff7e24e5e0206e1553e47c1d9c0d2cd",
+    "e2e/call_helper/provenance_sha256": "9c2b3da89c53e1cf72dfebf0eebaf3aa3d87f56618d3690ba6a75dc6be256edd",
+    "e2e/call_helper/source_map_sha256": "99e77cdf3067a229c95148b11733e486cb99d57a4f558fe3e055b393ac023899",
     "e2e/call_helper/span_table_sha256": "98c1bd4000c3580a584281933f61672a3ab8e7a853a4c19f1eb67f731d901009",
-    "e2e/cond_br/ir_sha256": "3c7b8bd78da488bbfa70517584a860c9d5101dadf89f8d1df43655cce31556bc",
-    "e2e/cond_br/provenance_sha256": "e5ea8fccf1f60926a7b3c2bcbcf4477d55d0923b18cd2ec25989c4a3c6bdadbd",
+    "e2e/cond_br/ir_sha256": "42ca44a422487c2641ebe5e08733b517e1690b8516c23ecd3ee7d6acb15e9e9d",
+    "e2e/cond_br/provenance_sha256": "7152357055664f7b6ffbd9e1c0e8066c8565d1462e67f4181ed03e7cca0174bf",
     "e2e/cond_br/source_map_sha256": "8a3dfadc633aeaea48d47bec723483ec51ed0e2290edd6116a63dd0beeea45bd",
     "e2e/cond_br/span_table_sha256": "3c25d5ed4cd91547743d725f522c83fd20a34b738762e5074986a9fcb300b9dd",
-    "e2e/const_ret/ir_sha256": "c933d64e5ae6b8beba60e17213963e8ad2785f33da32d9e297873221235b0ff4",
-    "e2e/const_ret/provenance_sha256": "28cd49e2e208bdc20a413e4812883bcb0286cec5a8fb6a20352de7c1339ad32c",
+    "e2e/const_ret/ir_sha256": "3476932193f5d53018033219667b1b113a35538104bab6085258e42eb3d679e2",
+    "e2e/const_ret/provenance_sha256": "a81178b20d57bec77b9402496edb1ab389043795c15cee85d1d14446389ddb16",
     "e2e/const_ret/source_map_sha256": "790229c55c70ee218fb2add6bdc864fadc644cf97a418234c8f966642c942c3c",
     "e2e/const_ret/span_table_sha256": "f443fd101264f7c1f42bb0f9852656a73bed4eb207862750bee59a15bcb157da",
-    "e2e/exit_mask_300/ir_sha256": "c4d75c4a22effdf1ea5554fbc83fb1ecfb7f07ecaa7f4f8daab1f74e3841cc56",
-    "e2e/exit_mask_300/provenance_sha256": "f960160047d7a55d3bb9f75eb5b28a3d20c8e9b18abcf37857df41e3c7e65e15",
+    "e2e/exit_mask_300/ir_sha256": "8e34a2e438b7d4353ead309bb70d0298bb974b5b21bb51a0d0bc139dee477953",
+    "e2e/exit_mask_300/provenance_sha256": "868819c835a5a0cae37bbf9e1bd9144bd6663eead059b59a77b1784576dce492",
     "e2e/exit_mask_300/source_map_sha256": "20a2adec6f5296bf50999ccb6e7b1e9d2f958bec3eccc5fafc03c20e115e1619",
     "e2e/exit_mask_300/span_table_sha256": "ce1718aa9f2cd42ce7f160ff125d9c3668998e45b7e985761289697fb9e0dc00",
-    "e2e/exit_negative/ir_sha256": "7c983a9baea6605173d90c49b401196ada1d8a3cb6c9dd08f904e7fda03890b7",
-    "e2e/exit_negative/provenance_sha256": "d004fd1b22dcdc07a8a3e2325f9dd7092fa6ad9e57275723654683fb7335c360",
+    "e2e/exit_negative/ir_sha256": "d9e8aff9f1eb7cf8eb6d91a610e39dfbd60d2801a2dddddcb5dcb3a6dd58ba1a",
+    "e2e/exit_negative/provenance_sha256": "c8f75c2736912d62d0dc69bfe55d266cb06d1a11c4360ce7828b855fdc781ece",
     "e2e/exit_negative/source_map_sha256": "cde19c1db901ab570d2f29c652409e5078aa7ec39813416ad4066ab6a3a15ffc",
     "e2e/exit_negative/span_table_sha256": "2950bbede84a562c7b82f15f58f8ca7bc2bc64da6778bb18640056078e2813fd",
-    "e2e/exit_zero/ir_sha256": "dec396801914529d9bce73488f06c3ddc2a7a2bb5e3f1fa4ddf1ed9c6ce4d0dc",
-    "e2e/exit_zero/provenance_sha256": "cacde5b8bdc1d15c9b5b5200507da2045ad523da18e16f84c9b69341900fc00c",
+    "e2e/exit_zero/ir_sha256": "f0d1fcdb5a0037bedb86aa0918c17182651eefdf9e4cb6a43555aae96377f6af",
+    "e2e/exit_zero/provenance_sha256": "64b90f9ac613aa94ec7a8c4d3a819884edd061fbb85697d09caaddf601f29f19",
     "e2e/exit_zero/source_map_sha256": "c260bbd1770400ce3774c8a655702771242e8224495d7e97134d50302747637e",
     "e2e/exit_zero/span_table_sha256": "1bb5670f832e0903512d053da5c197defad3d4c835ceb837b379f74eb2e1e762",
-    "e2e/export_ret/ir_sha256": "60a8dfd3c427c6b95f40bf6314e08decd4328dd9c05554485579071d77725b20",
-    "e2e/export_ret/provenance_sha256": "5ffab68ef02bf7be9fa431a53e0f206b559612455ba796990e0cea4b7d026606",
-    "e2e/export_ret/source_map_sha256": "273d4b230d46b0d3e1912bc05608075b3fef77a35f6678287c697f66d7445e6d",
+    "e2e/export_ret/ir_sha256": "bbde56ec3e15ecd05601bd36dc307d0cdb6b239ff5fd46a90b24fcf6b434f79f",
+    "e2e/export_ret/provenance_sha256": "5e8e90d39ecd5b4b08ddd21f48c7a8d0754c8827419c35c8fd19ed21c9f3714a",
+    "e2e/export_ret/source_map_sha256": "5e2ea7b46687cd990b5ea5c8aa3e9c75e1b85ab5953f11234558f97b87bfe34a",
     "e2e/export_ret/span_table_sha256": "8c04e554326dff27ad56201a58c9b4c75bc95b0dcad2992828b846a7cedd050e",
-    "e2e/let_alias/ir_sha256": "d099f2b1d8311c240630f6a923a7947f7aeedd48c6968ccc296c54654f8f5967",
-    "e2e/let_alias/provenance_sha256": "461ecba16088c69ca5a4543d306e1a8523c91c39f5723ffc28571d69e1f6a91d",
-    "e2e/let_alias/source_map_sha256": "057aee4453fc318101750c1f46dfb8b85563c56ef8a054b092c82ad1d80de16a",
+    "e2e/let_alias/ir_sha256": "1ef6e5c3413059089e768dd43c5b9d228ee7025073cbaa1c1155cc22de605b8e",
+    "e2e/let_alias/provenance_sha256": "91210db57bc1192390991783fb392b7257204606f086d0ba2ba07e016b51bf2b",
+    "e2e/let_alias/source_map_sha256": "ad4d4d9cf917e9249f910e37687eae55742aab0e6cbc32ad809261ddc9f7868d",
     "e2e/let_alias/span_table_sha256": "517513a27d57cc9bf9a64d24086bc5e579d4d68d8c6ca85559a26537d5d26b09",
-    "e2e/recursive_factorial/ir_sha256": "243d8b85b49351faeced9eb0bc649094930cc6e367459f21650956613e91df19",
-    "e2e/recursive_factorial/provenance_sha256": "3d618b2f2c95da45d9103fadd12a9d46a7f46c5291b8436f19bf468d544ca145",
+    "e2e/no_overflow_normal/ir_sha256": "be9081a4e6312c1fc3e04b7f4bc53ecfa032081518dd54a8cd4fd0ab3f6d3d9b",
+    "e2e/no_overflow_normal/provenance_sha256": "7b93320b1d4d87b04654492703631a0d7c37d67e8c41c12309f414e6d60dd395",
+    "e2e/no_overflow_normal/source_map_sha256": "55cd1c3ef30c62117b830b0cfb44091795728c1bc7fd4d66caad3ff9b992bda1",
+    "e2e/no_overflow_normal/span_table_sha256": "7fad9094672feac2ce57654fea415e1b25c186392433270b15afc4b3d0196816",
+    "e2e/overflow_add/ir_sha256": "00c086ffce25dd3beade74a193ebc5ea50655b92bcb9989e76a1ad527711832d",
+    "e2e/overflow_add/provenance_sha256": "997b46badc9b66edfc72fc413fd90bab7aacc9e22f27cf77f42ba471e5b7cebf",
+    "e2e/overflow_add/source_map_sha256": "58f86199bf172ef77037270115a295de3347f049ed5d24e120dd76cd4fbbb603",
+    "e2e/overflow_add/span_table_sha256": "06e10cd9b80d6925751c3b655467d1e5afe5580c7381777a0f5619da5b7a3236",
+    "e2e/overflow_mul/ir_sha256": "fe7aa60c4f59ed3ecc115b8493316d777678d0e0ce51232dbed84f7e88be2c0a",
+    "e2e/overflow_mul/provenance_sha256": "0ca31ef3fd55d8780982990d7c25cd06517c6c37e6a5f02b1f6efa2023ba8a30",
+    "e2e/overflow_mul/source_map_sha256": "e165b039d38d3b59ccedf71e51ce443e0935ee2d68f77c5460ca7bfdfcea4ae7",
+    "e2e/overflow_mul/span_table_sha256": "0a79c3c31c2428b08da8086915c251e90be14e81da8e49f834d357ef92679e81",
+    "e2e/overflow_sub/ir_sha256": "7874825493a28898e0172e701488615f8fe677e9026a92f42a68f1ef3c58a424",
+    "e2e/overflow_sub/provenance_sha256": "4307d9e44a3e1353f28118c42fb0e8122668b2ce09685efcad094988c3cf9e01",
+    "e2e/overflow_sub/source_map_sha256": "4e14cccf4dea8c22859b7f73662f313537f4c2a4518f36c052e6d16adad48f49",
+    "e2e/overflow_sub/span_table_sha256": "98d288a0ee606d2d3142e771e6a44d2062b4cf9e944c08066e8f3c06a9ad8936",
+    "e2e/recursive_factorial/ir_sha256": "39668c4778cb4d6aec6c9399fff27e498a371e247c43e5c8db44beaceab83339",
+    "e2e/recursive_factorial/provenance_sha256": "f285f06b004b364f034dc45dfff6dcc82f9d6d31a2b0d8b2c9b98b75d63ed028",
     "e2e/recursive_factorial/source_map_sha256": "9258861ef7d19c368075e4eab37d0001e16041e8d58f6ae790b12f7d7d76ceb8",
     "e2e/recursive_factorial/span_table_sha256": "49041f1120f4a76602e6419b27b9f51c4c3ca79e792f2170691d7c011fe90474",
-    "e2e/two_helpers/ir_sha256": "43fcd5572a15f0111039939f833490e838696362f61713584dcedabad6217258",
-    "e2e/two_helpers/provenance_sha256": "bbdd3143643bd007d2553d6e6d4dd1a5a2e343de1b17b91510e22a0e2d30c7aa",
-    "e2e/two_helpers/source_map_sha256": "e31d71d27f9710a335c89c009e41d48fb5467c98b1b24c8521111f730e9d463e",
+    "e2e/two_helpers/ir_sha256": "20a8df4a4561f3f087eb5b7cf06ad80a102f63b44fc802b965acf540bec3c7de",
+    "e2e/two_helpers/provenance_sha256": "3f923c3d485363db20748e2151b6e8f237fd6d52d9e758eeff8a140788986a28",
+    "e2e/two_helpers/source_map_sha256": "03323ea1557928d6331ebc17acd337044a6640f72442793ec8cf3685ebc4b652",
     "e2e/two_helpers/span_table_sha256": "e0f7c826a76ed0aafb8d0b3f02e9ef1455d137960d1d6868ac8b3eaa6b2dc56e"
   },
   "suite": "tests/native",
   "summary": {
     "failed": 0,
-    "passed": 85,
-    "total": 85
+    "passed": 98,
+    "total": 98
   },
   "toolchain": {
     "clang_build": "clang-2100.5.3.3",

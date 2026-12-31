@@ -3,7 +3,7 @@
   "probes": [
     {
       "asm_regex": [
-        "ldr\\s+x9, \\[sp\\]",
+        "ldr\\s+x\\d+, \\[(?:sp|x29, #16)\\]",
         "mov\\s+x0, x8",
         "mov\\s+x7, x8"
       ],

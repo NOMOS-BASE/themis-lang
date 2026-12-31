@@ -40,6 +40,7 @@ tests/native/debug/multifile/            two-file external span table fixture fo
 tests/native/negative/<name>/            unsupported TIR and panic runtime-check cases: tir.json, expected.json
 tests/native/wp12/unsupported_div/       TIR outside DB-0.1 (div) for unsupported reporting
 tests/native/RESULTS.json                machine-readable report of the recorded run
+tests/native/ABI_SUITE.json              canonical themis.abi_suite.v1 record (25 cases, evidence_ref, suite_hash)
 tests/native/RESULTS.md                  recorded run tables, hashes and findings
 tests/native/FEATURE-MAP.md              spec clause and exit-criteria coverage map
 ```
@@ -48,8 +49,8 @@ tests/native/FEATURE-MAP.md              spec clause and exit-criteria coverage 
 
 | Group | What it checks |
 |---|---|
-| `e2e` | 15 programs (10 ANS sources, 5 TIR documents): `themis-build` -> Mach-O arm64 exe -> native exit; two builds equal in IR text, span table, source map, provenance and object; exit equals the TIR reference evaluator and the validated bytecode VM on the same TIR |
-| `abi` | 25 ABI suite cases: static checks on the emitted assembly and runtime value checks on the macOS arm64 executable; aggregate checks across all probe listings |
+| `e2e` | 21 programs (17 ANS sources, 4 TIR documents): `themis-build` -> Mach-O arm64 exe -> native exit; two builds equal in IR text, span table, source map, provenance and object; exit or trap equals the TIR reference evaluator and the validated bytecode VM on the same TIR. Trap cases: `overflow_add`, `overflow_mul`, `overflow_sub` (VM-07) and `call_depth_exceed` (VM-08); `call_depth_ok` recurses 250 frames, `no_overflow_normal` stays on the normal exit path |
+| `abi` | 25 ABI suite cases: static checks on the emitted assembly and runtime value checks on the macOS arm64 executable; aggregate checks across all probe listings; plus one check that the `themis.abi_suite.v1` record has 25 cases and a recomputing `suite_hash` |
 | `debug` | ECMA-426 source map schema and trace to the span table, single-table agreement with DWARF 5, two-file fixture, three negative broken-link cases, DWARF sections in `app.o` |
 | `provenance` | `themis.build_provenance.v1` closed record, pinned Apple clang 21.0.0 toolchain, digest bindings, negative floating/minor/missing pins, two-build determinism |
 | `negative` | Unsupported TIR rejected with a deterministic code; panic lowers to `_themis_rt_panic` with the exact runtime-check record string, SIGABRT or SIGTRAP |
@@ -59,7 +60,14 @@ tests/native/FEATURE-MAP.md              spec clause and exit-criteria coverage 
 
 A case directory holds either `main.themis` (ANS source, lowered with
 `themis-lower --json`) or `tir.json` (hand-authored TIR 0.0.7 document), plus
-`expected.json` with `{"group": "e2e", "value": <i64>, "exit": <value & 0xff>}`.
+`expected.json`. A normal case has
+`{"group": "e2e", "value": <i64>, "exit": <value & 0xff>}`. A trap case has
+`{"group": "e2e", "trap": "VM-07" | "VM-08", "check_kind": "overflow" | "resource_quota"}`:
+the native exe must die with SIGTRAP (-5), write one
+`themis-runtime-check: themis.runtime_check.v1;...failure_behavior=trap;...` line
+whose `check_kind` maps to the VM code (`overflow` -> VM-07, `resource_quota` ->
+VM-08), the reference evaluator must return `trap:<code>` and the VM must fail
+with kind `vm` and code `<code>`. All three paths must agree on the same code.
 TIR cases are used where the ANS lowerer emits a `br` terminator that is outside
 the reference evaluator DB-0.1 subset, so the reference evaluator, the VM and
 the native exe can still be compared three ways.
@@ -72,7 +80,7 @@ digest differ); this matches the upstream recorded decision
 
 ## WP-12 shared corpus and bytecode projection
 
-The WP-12 shared corpus is the 15 e2e cases. `bytecode_projection.py` maps a
+The WP-12 shared corpus is the 21 e2e cases. `bytecode_projection.py` maps a
 canonical TIR document in the closed DB-0.1 subset (const, let, binop with
 add/sub/mul/eq/lt, call, return, cond_br with return-only arms, i64/bool/unit)
 to a THEMIS-BYTECODE-001 container in the JSON framing projection of spec
@@ -104,9 +112,26 @@ are:
    argument/result placement is also checked end to end.
 
 The QA method observes the assembly listing and the runtime result rather than
-capturing a register buffer from an assembly probe callee. `ABI-13` reports the
-number of writes to `x19`-`x28` across all probe listings (zero at `-O0`, so the
-preservation check is vacuous and recorded as such).
+capturing a register buffer from an assembly probe callee. `ABI-13` ignores
+save (`stp`/`str`), restore (`ldp`/`ldr`) and DWARF `.cfi` lines, counts any
+other use of `x19`-`x28`, and requires a matching save pair in the same
+assembly. `ABI-18` requires whole escaped symbol lines (`nm -m` lines that end
+at the full expected symbol name) under the ABI 0.0.2 section 3.3 escaping rule
+(`qa_abi_names` -> `qa_x5fabi_x5fnames`).
+
+### `themis.abi_suite.v1` record
+
+The runner builds the canonical `themis.abi_suite.v1` record for `CMP-ABI-01`
+and writes it to the tracked `tests/native/ABI_SUITE.json`. The record has
+`schema_version 1.0`, `record_kind abi_suite`, `suite_id CMP-ABI-01`,
+`abi_profile_version 0.0.1`, the pinned target triple and toolchain, 25 cases
+`ABI-01` to `ABI-25` in ascending order with
+`{id, title, status, expected, observed, evidence_ref}`, `summary` counts, and
+`suite_hash` computed as sha-256 over the canonical JSON of the record without
+`suite_hash`. Each `evidence_ref` is
+`tests/native/RESULTS.json#/abi_cases/<id>` and resolves to the recorded case
+object in the `abi_cases` map of `tests/native/RESULTS.json`. The runner
+recomputes the hash and case coverage and adds a suite-record check row.
 
 The assembly expectations for `ABI-07`, `ABI-09` and `ABI-12` were checked
 against the pinned `/usr/bin/clang` with equivalent C structs for
@@ -122,19 +147,20 @@ that register, and the `ptr sret({ i64, i64, i64 })` shape in `app.ll`.
 
 ## Recorded divergences
 
-- `module_id` symbols may contain `.`; the ABI name grammar excludes `.` and the
-  lowerer accepts `.` as a recorded upstream decision
-  (`compiler/crates/llvm/src/metadata.rs:25-29`). Suite probes for `ABI-18` use
-  an underscore-only module id so the naming case itself is unambiguous.
+- The checked arithmetic (VM-07) and call-depth (VM-08) lowering adds frame
+  records and trap blocks at `-O0`. ABI fixtures assert the resulting valid
+  shapes: incoming stack arguments are read through `[x29, #16]`, composite
+  arguments stay in `x0`/`x1`, the sret result buffer address is formed in `x8`
+  with `sub x8, x29, #N` before `bl`, and `x27`/`x28` save/restore pairs in one
+  probe follow the callee-saved rule.
 - DWARF 5 is carried by the object `app.o` and the assembly listing; Apple `ld`
   strips DWARF from the linked executable, so the suite inspects `app.o` with
   `dwarfdump`.
-- `x19`-`x28` are never written by `-O0` code in the probes, so `ABI-13` is a
-  vacuous preservation check in this corpus.
 
 ## Current state
 
-All 85 cases pass (e2e 15, abi 25, debug 10, provenance 3, negative 3,
-wp12 29) after the ABI and DWARF fixes (`4c639f6`, `c5ecb53`, `787a376`,
-`2bc3561`). The runner exits zero and two consecutive runs write identical
-`RESULTS.json` bytes; see `RESULTS.md` for the full tables and stable hashes.
+All 98 cases pass (e2e 21, abi 26, debug 10, provenance 3, negative 3,
+wp12 35). The runner exits zero and two consecutive runs write identical
+`RESULTS.json` bytes; `ABI_SUITE.json` carries the canonical
+`themis.abi_suite.v1` record. See `RESULTS.md` for the full tables, the
+`suite_hash` and stable hashes.

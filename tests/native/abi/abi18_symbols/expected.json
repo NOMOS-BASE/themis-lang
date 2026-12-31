@@ -5,11 +5,11 @@
       "exit": 12,
       "nm_contains": [
         "(__TEXT,__text) external _themis_main",
-        "(__TEXT,__text) external _themis_qa_abi_names_helper",
-        "(__TEXT,__text) non-external _themis_fn_qa_abi_names_",
-        "(__TEXT,__const) external _themis_qa_abi_names_k",
-        "(__DATA,__data) external _themis_slot_qa_abi_names_themis_main",
-        "(__DATA,__data) external _themis_slot_qa_abi_names_helper"
+        "(__TEXT,__text) external _themis_qa_x5fabi_x5fnames__helper",
+        "(__TEXT,__text) non-external _themis_fn_qa_x5fabi_x5fnames__qa_x5fabi_x5fnames_x2ffn_x232",
+        "(__TEXT,__const) external _themis_qa_x5fabi_x5fnames__k",
+        "(__DATA,__data) external _themis_slot_qa_x5fabi_x5fnames__themis_x5fmain",
+        "(__DATA,__data) external _themis_slot_qa_x5fabi_x5fnames__helper"
       ],
       "source": "probe.themis"
     }

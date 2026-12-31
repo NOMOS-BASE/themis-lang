@@ -3,8 +3,8 @@
   "probes": [
     {
       "asm_regex": [
-        "str\\s+x0, \\[sp\\]",
-        "str\\s+x1, \\[sp, #8\\]"
+        "str\\s+x0, \\[sp(?:, #\\d+)?\\]",
+        "str\\s+x1, \\[sp(?:, #\\d+)?\\]"
       ],
       "exit": 30,
       "source": "probe.themis"

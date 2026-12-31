@@ -8,7 +8,7 @@
         "mov\\s+x7, x8",
         "fmov\\s+d0, #1.00000000",
         "fmov\\s+d7, #8.00000000",
-        "ldr\\s+x9, \\[sp\\]"
+        "ldr\\s+x\\d+, \\[(?:sp|x29, #16)\\]"
       ],
       "exit": 7,
       "source": "probe.themis"
