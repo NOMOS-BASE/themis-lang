@@ -3,8 +3,8 @@
 Deterministic record of the last run; no timestamps, paths or process ids.
 
 - Total: 52
-- Passed: 51
-- Failed: 1
+- Passed: 52
+- Failed: 0
 
 | Case | Title | Result | Checks | Spec |
 |---|---|---|---|---|
@@ -28,7 +28,7 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | AG18 | semantic_diff wording-only change stays textual and semantically equivalent | PASS | 19 | THEMIS-AGENT-001 8; AG-VR-11 |
 | AG19 | semantic_diff separates semantic and textual sections with closed classes | PASS | 26 | THEMIS-AGENT-001 8; AG-VR-11 |
 | AG20 | semantic_diff detects retype signature and type facts as contract_change | PASS | 13 | THEMIS-AGENT-001 8; AG-VR-11 |
-| AG21 | run_compiler target tir none and tir-opt return digest record and 0.0.8 | FAIL | 38 | THEMIS-AGENT-001 5.2; AG-VR-15 |
+| AG21 | run_compiler target tir none and tir-opt return digest record and 0.0.8 | PASS | 38 | THEMIS-AGENT-001 5.2; AG-VR-15 |
 | AG23 | run_compiler type failure returns ok=true success=false with diagnostics | PASS | 35 | THEMIS-AGENT-001 3, 5.2; AG-VR-17 |
 | AG24 | run_compiler bytecode and native-arm64 return AGENT-ERR-UNSUPPORTED | PASS | 34 | THEMIS-AGENT-001 4, 5 |
 | AG25 | run_verifier canonical TIR returns verifier, sorted claims and evidence refs | PASS | 44 | THEMIS-AGENT-001 5, 5.2; AG-VR-17 |
