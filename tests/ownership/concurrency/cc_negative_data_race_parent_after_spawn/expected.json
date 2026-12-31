@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "SCP-DATA-RACE"
+  ],
+  "note": "parent scope-body write after the child task spawn overlaps the running task until the scope-exit join",
+  "ok": false
+}

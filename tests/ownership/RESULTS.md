@@ -32,10 +32,10 @@ cd tests/ownership/<group>/<name>
 Last line of the runner output:
 
 ```
-ALL 50 CASES PASS
+ALL 52 CASES PASS
 ```
 
-Run twice in a row with the same result (both runs ended with `ALL 50 CASES
+Run twice in a row with the same result (both runs ended with `ALL 52 CASES
 PASS`, exit code 0). Determinism: for every fixture the runner executes
 `themis-check` twice and, where requested, `themis-lower --json` twice, and
 requires byte-identical stdout, stderr and exit codes.
@@ -45,8 +45,8 @@ requires byte-identical stdout, stderr and exit codes.
 | positive | 10 | 10 | 0 |
 | prohibition | 16 | 16 | 0 |
 | rule_boundary | 13 | 13 | 0 |
-| concurrency | 11 | 11 | 0 |
-| total | 50 | 50 | 0 |
+| concurrency | 13 | 13 | 0 |
+| total | 52 | 52 | 0 |
 
 Every expected and emitted diagnostic code was checked against
 `spec/diagnostics/registry.json` (membership, category and severity), and
@@ -107,6 +107,8 @@ source form and are library-only per tests/diagnostics/library-only.json.
 | cc_negative_data_race_write_read | non-atomic write/read | SCP-DATA-RACE |
 | cc_negative_data_race_atomic_vs_nonatomic | atomic store vs non-atomic read | SCP-DATA-RACE |
 | cc_negative_data_race_field_write | field write/write | SCP-DATA-RACE |
+| cc_negative_data_race_parent_after_spawn | parent scope-body write after the child task spawn (task vs parent) | SCP-DATA-RACE |
+| cc_positive_parent_write_before_spawn | parent scope-body write before the child task spawn is ordered | none |
 | cc_out_of_subset_spawn | `spawn` reserved excluded construct | SYN-EXCLUDED-CONSTRUCT |
 | cc_out_of_subset_detached | `detached` reserved excluded construct | SYN-EXCLUDED-CONSTRUCT |
 | cc_negative_atomic_tier_invalid | `acq_rel` outside the two-tier set | SYN-ATOMIC-TIER-INVALID |

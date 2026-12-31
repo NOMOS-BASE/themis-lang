@@ -16,7 +16,8 @@ needed) and an `expected.json`.
   negative variant per ownership or borrowing rule, each expecting the
   registry code the rule emits.
 - `concurrency/` -- verified concurrency subset: valid two-tier atomic use,
-  race-free sibling tasks, data-race rejection, and out-of-subset constructs
+  race-free sibling tasks, an ordered parent statement before a spawn,
+  sibling and task-vs-parent data-race rejection, and out-of-subset constructs
   rejected by the parser.
 
 ## expected.json

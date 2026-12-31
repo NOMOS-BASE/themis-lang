@@ -31,7 +31,8 @@ Fixture paths are relative to `tests/ownership/`.
 |---|---|
 | Two-tier atomics (seq, relaxed) accepted | positive/atomic_seq, positive/atomic_relaxed, concurrency/cc_positive_atomic_seq_cas, cc_positive_atomic_relaxed |
 | Race-free sibling tasks | concurrency/cc_positive_siblings_read_shared_param, cc_positive_siblings_atomic_stores |
-| Data race rejected | concurrency/cc_negative_data_race_two_writes, cc_negative_data_race_write_read, cc_negative_data_race_atomic_vs_nonatomic, cc_negative_data_race_field_write |
+| Ordered parent statement before spawn | concurrency/cc_positive_parent_write_before_spawn |
+| Data race rejected | concurrency/cc_negative_data_race_two_writes, cc_negative_data_race_write_read, cc_negative_data_race_atomic_vs_nonatomic, cc_negative_data_race_field_write, cc_negative_data_race_parent_after_spawn |
 | Out-of-subset rejected | concurrency/cc_out_of_subset_spawn, cc_out_of_subset_detached, cc_negative_atomic_tier_invalid |
 
 ## Diagnostic codes emitted by fixtures
@@ -48,7 +49,7 @@ Fixture paths are relative to `tests/ownership/`.
 | BRW-LIFETIME-MISMATCH | rule_boundary/rb10, rb12 |
 | RGN-ESCAPE | prohibition/p13_region_escape |
 | RGN-ALLOCATOR-MISMATCH | prohibition/p14_allocator_mismatch |
-| SCP-DATA-RACE | prohibition/p07_data_race, concurrency/cc_negative_data_race_two_writes, cc_negative_data_race_write_read, cc_negative_data_race_atomic_vs_nonatomic, cc_negative_data_race_field_write |
+| SCP-DATA-RACE | prohibition/p07_data_race, concurrency/cc_negative_data_race_two_writes, cc_negative_data_race_write_read, cc_negative_data_race_atomic_vs_nonatomic, cc_negative_data_race_field_write, cc_negative_data_race_parent_after_spawn |
 | SCP-JOIN-ESCAPE | prohibition/p15_join_escape |
 | SCP-CANCEL-MISUSE | prohibition/p16_cancel_misuse |
 | SYN-UNEXPECTED-TOKEN | prohibition/p04_out_of_bounds |

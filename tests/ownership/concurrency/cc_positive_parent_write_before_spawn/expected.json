@@ -1,0 +1,21 @@
+{
+  "codes": [],
+  "lower": "ok",
+  "note": "parent scope-body write before the child task spawn happens-before the task; no data race",
+  "ok": true,
+  "tir": {
+    "function_coverage": {
+      "run": {
+        "capabilities": "absent",
+        "effects": "present",
+        "obligations": "proven"
+      }
+    },
+    "function_effects": {
+      "run": [
+        "cancel"
+      ]
+    },
+    "no_runtime_checks": true
+  }
+}

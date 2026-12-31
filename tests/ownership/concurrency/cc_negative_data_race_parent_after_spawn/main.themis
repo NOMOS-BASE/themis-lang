@@ -1,0 +1,14 @@
+module m id "themis.own.concurrency.cc_negative_data_race_parent_after_spawn" generation 1 aliasing tree_borrows do
+  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    let mut shared: Int = 0
+    scope s fail_fast timeout 1 seconds cancel tok do
+      task t1 do
+        shared = 1
+        ret unit
+      end
+      shared = 2
+      join
+    end
+    ret unit
+  end
+end
