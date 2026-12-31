@@ -188,30 +188,114 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 0,
-  "fixtures_total": 0,
-  "fixtures_run": 0,
-  "fixtures_passed": 0,
+  "fixtures_found": 7,
+  "fixtures_total": 7,
+  "fixtures_run": 7,
+  "fixtures_passed": 7,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 0,
+  "expected_files": 7,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s"
   },
-  "fixture_results": [],
+  "fixture_results": [
+    {
+      "fixture_id": "std.core.types/positive/compare_and_convert",
+      "conformance_id": "STD-COR-01",
+      "module_id": "std.core.types",
+      "kind": "positive",
+      "case": "compare_and_convert",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.types/negative/out_of_domain_int_to_bool",
+      "conformance_id": "STD-COR-01",
+      "module_id": "std.core.types",
+      "kind": "negative",
+      "case": "out_of_domain_int_to_bool",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.types/reloadable/load_01",
+      "conformance_id": "STD-COR-04",
+      "module_id": "std.core.types",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.types/reloadable/load_02",
+      "conformance_id": "STD-COR-04",
+      "module_id": "std.core.types",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.types/reloadable/load_03",
+      "conformance_id": "STD-COR-04",
+      "module_id": "std.core.types",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.types/reloadable/load_04",
+      "conformance_id": "STD-COR-04",
+      "module_id": "std.core.types",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.core.types/reloadable/load_05",
+      "conformance_id": "STD-COR-04",
+      "module_id": "std.core.types",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
+    }
+  ],
   "per_module": {
     "std.core.types": {
-      "positive": 0,
-      "negative": 0,
+      "positive": 1,
+      "negative": 1,
       "capability": 0,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.core.collections": {
       "positive": 0,
@@ -423,7 +507,6 @@
     }
   },
   "missing_modules": [
-    "std.core.types",
     "std.core.collections",
     "std.mem.allocator",
     "std.mem.region",
@@ -452,7 +535,6 @@
     "std.agent.policy"
   ],
   "missing_conformance_ids": [
-    "STD-COR-01",
     "STD-COR-02",
     "STD-COR-03",
     "STD-COR-04",
@@ -515,6 +597,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "418c1248a4be785b0d19fe13811a6258e2988195",
+  "commit": "e33710fc71b94e1170a2e2d022f289cab295a7be",
   "date": "2026-12-31"
 }

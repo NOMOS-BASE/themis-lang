@@ -26,7 +26,7 @@ of the artifact maps as follows: `positive:` to `positive`; `negative:` to
 
 | Conformance ID | Cluster | Module(s) | Fixture kinds required | Status | Fixtures |
 |---|---|---|---|---|---|
-| `STD-COR-01` | Core and collections | `std.core.types`, `std.core.collections` | positive | not yet implemented | none |
+| `STD-COR-01` | Core and collections | `std.core.types`, `std.core.collections` | positive | implemented | `tests/stdlib/modules/std.core.types/positive/compare_and_convert/driver.themis`, `tests/stdlib/modules/std.core.types/negative/out_of_domain_int_to_bool/driver.themis` |
 | `STD-COR-02` | Core and collections | `std.core.types`, `std.core.collections` | positive | not yet implemented | none |
 | `STD-COR-03` | Core and collections | `std.core.types`, `std.core.collections` | negative | not yet implemented | none |
 | `STD-COR-04` | Core and collections | `std.core.types`, `std.core.collections` | reloadable | not yet implemented | none |
@@ -80,6 +80,10 @@ of the artifact maps as follows: `positive:` to `positive`; `negative:` to
 | `STD-AGT-05` | Agent SDK | `std.agent.tool`, `std.agent.policy` | reloadable | not yet implemented | none |
 | `STD-AGT-06` | Agent SDK | `std.agent.tool`, `std.agent.policy` | positive | not yet implemented | none |
 
+Note on `STD-COR-04`: the row covers both core modules. `std.core.types`
+passes its `load_01` to `load_05` fixtures, but `std.core.collections` has no
+fixtures yet, so the row keeps status `not yet implemented` and fixtures `none`.
+
 ## Module map
 
 Every module requires `positive`, `negative` and `reloadable`. A module that
@@ -88,7 +92,7 @@ named by a capability refusal conformance row also requires a `refusal` fixture.
 
 | Module ID | Cluster | Capabilities required | Required fixture kinds | Status |
 |---|---|---|---|---|
-| `std.core.types` | Core and collections | none | positive, negative, reloadable | not yet implemented |
+| `std.core.types` | Core and collections | none | positive, negative, reloadable | implemented |
 | `std.core.collections` | Core and collections | none | positive, negative, reloadable | not yet implemented |
 | `std.mem.allocator` | Memory and allocators | none | positive, negative, reloadable | not yet implemented |
 | `std.mem.region` | Memory and allocators | none | positive, negative, reloadable | not yet implemented |

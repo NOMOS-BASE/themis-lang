@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.core.types/negative/out_of_domain_int_to_bool",
+  "module_id": "std.core.types",
+  "kind": "negative",
+  "conformance_id": "STD-COR-01",
+  "phase": "build",
+  "description": "Checked int_to_bool returns STD-E-COR-04 for an out-of-domain integer.",
+  "source": {
+    "module_source": "std/core/types.themis",
+    "driver": "tests/stdlib/modules/std.core.types/negative/out_of_domain_int_to_bool/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2ecore_x2etypes__fixture_x5fcheck",
+        "exercises": [
+          "int_to_bool"
+        ],
+        "arguments": [],
+        "expected_result": 104,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-COR-04"
+  }
+}

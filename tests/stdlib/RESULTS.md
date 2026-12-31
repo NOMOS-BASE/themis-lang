@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `418c1248a4be785b0d19fe13811a6258e2988195`.
+- Repository HEAD at the recorded run: `e33710fc71b94e1170a2e2d022f289cab295a7be`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.4 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 16 host runtime symbols (parsed at run time).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
@@ -20,10 +20,10 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.4
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 0, passed 0, failed 0, not implemented 0
-- Modules: 27, missing coverage: 27
+- Fixtures: total 7, passed 7, failed 0, not implemented 0
+- Modules: 27, missing coverage: 26
 - Error codes parsed: 80
-- Conformance IDs: 53, missing fixture rows: 53
+- Conformance IDs: 53, missing fixture rows: 52
 - ABI host runtime symbols: 16
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
@@ -31,7 +31,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 | Module | positive | negative | capability | refusal | reloadable |
 |---|---:|---:|---:|---:|---:|
-| `std.core.types` | 0 | 0 | 0 | 0 | 0 |
+| `std.core.types` | 1 | 1 | 0 | 0 | 5 |
 | `std.core.collections` | 0 | 0 | 0 | 0 | 0 |
 | `std.mem.allocator` | 0 | 0 | 0 | 0 | 0 |
 | `std.mem.region` | 0 | 0 | 0 | 0 | 0 |
@@ -61,13 +61,20 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 ### Fixture results
 
-- none (no fixture case directories found)
+| Fixture | Outcome | Mode | Exit | Detail |
+|---|---|---|---:|---|
+| `std.core.types/positive/compare_and_convert` | pass | call | 0 | ok |
+| `std.core.types/negative/out_of_domain_int_to_bool` | pass | call | 0 | ok |
+| `std.core.types/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.core.types/reloadable/load_02` | pass | load | 0 | ok |
+| `std.core.types/reloadable/load_03` | pass | load | 0 | ok |
+| `std.core.types/reloadable/load_04` | pass | load | 0 | ok |
+| `std.core.types/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
-- `std.core.types`
 - `std.core.collections`
 - `std.mem.allocator`
 - `std.mem.region`
@@ -97,7 +104,6 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 ### Conformance IDs without a fixture row
 
-- `STD-COR-01`
 - `STD-COR-02`
 - `STD-COR-03`
 - `STD-COR-04`

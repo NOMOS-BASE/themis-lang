@@ -1,0 +1,106 @@
+module core_types id "std.core.types" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.core.types (THEMIS-STDLIB-001 section 2.1).
+  // Purpose: core value types, conversions and comparison primitives over the core
+  // types of THEMIS-LANG-LDS-001 section 4.1 (Int, Float, Bool, Text, Unit).
+  // Pure source module: no host binding, no OS capability, no allocation.
+  //
+  // Design choices of this module:
+  // - Comparisons cover Int (eq, ne, lt, le, gt, ge), Float (eq, ne, lt, le, gt,
+  //   ge), Bool (eq, ne), Text (eq, ne) and Unit (eq is always true, ne is always
+  //   false because Unit has exactly one value). Reason: the closed comparison
+  //   operands of THEMIS-TIR-001 section 4.2 (i64, f64, bool, text); Unit is a
+  //   constant comparison with no operand load. Bytes comparison is a V1 gap:
+  //   typeck accepts `bytes eq bytes` but TIR-22 rejects eq/ne on Bytes and the
+  //   artifact defines no Bytes equality semantics. Reopening: add bytes_eq and
+  //   bytes_ne when a compiler/spec card defines bytes equality (TIR schema,
+  //   validator and LLVM emit).
+  // - Total conversions: bool_to_int (false -> 0, true -> 1) and bool_to_text
+  //   (false -> "false", true -> "true"). Checked conversion: int_to_bool maps
+  //   only 0 and 1; any other Int returns err("STD-E-COR-04").
+  // - Error code design choice: the condition "out-of-domain integer for a
+  //   checked core-type conversion" is not listed in section 2.3, so per section
+  //   1.3 the closest matching listed code is STD-E-COR-04 (invalid range: the
+  //   value is outside the accepted 0..1 range). The failure is returned as an
+  //   explicit Result and never aborts. Reopening: if the artifact adds a
+  //   dedicated out-of-domain conversion code or widens the STD-E-COR-04
+  //   condition, switch int_to_bool to that code.
+  // - No allocator is needed because no operation allocates; no capability is
+  //   required (section 2.4).
+
+  // Int comparison primitives.
+  export version 1 fn int_eq (a: Int, b: Int) -> Bool effects none do
+    ret a eq b
+  end
+  export version 1 fn int_ne (a: Int, b: Int) -> Bool effects none do
+    ret a ne b
+  end
+  export version 1 fn int_lt (a: Int, b: Int) -> Bool effects none do
+    ret a lt b
+  end
+  export version 1 fn int_le (a: Int, b: Int) -> Bool effects none do
+    ret a le b
+  end
+  export version 1 fn int_gt (a: Int, b: Int) -> Bool effects none do
+    ret a gt b
+  end
+  export version 1 fn int_ge (a: Int, b: Int) -> Bool effects none do
+    ret a ge b
+  end
+
+  // Float comparison primitives.
+  export version 1 fn float_eq (a: Float, b: Float) -> Bool effects none do
+    ret a eq b
+  end
+  export version 1 fn float_ne (a: Float, b: Float) -> Bool effects none do
+    ret a ne b
+  end
+  export version 1 fn float_lt (a: Float, b: Float) -> Bool effects none do
+    ret a lt b
+  end
+  export version 1 fn float_le (a: Float, b: Float) -> Bool effects none do
+    ret a le b
+  end
+  export version 1 fn float_gt (a: Float, b: Float) -> Bool effects none do
+    ret a gt b
+  end
+  export version 1 fn float_ge (a: Float, b: Float) -> Bool effects none do
+    ret a ge b
+  end
+
+  // Bool comparison primitives.
+  export version 1 fn bool_eq (a: Bool, b: Bool) -> Bool effects none do
+    ret a eq b
+  end
+  export version 1 fn bool_ne (a: Bool, b: Bool) -> Bool effects none do
+    ret a ne b
+  end
+
+  // Text comparison primitives.
+  export version 1 fn text_eq (a: Text, b: Text) -> Bool effects none do
+    ret a eq b
+  end
+  export version 1 fn text_ne (a: Text, b: Text) -> Bool effects none do
+    ret a ne b
+  end
+
+  // Unit comparison primitives (Unit has exactly one value).
+  export version 1 fn unit_eq (a: Unit, b: Unit) -> Bool effects none do
+    ret true
+  end
+  export version 1 fn unit_ne (a: Unit, b: Unit) -> Bool effects none do
+    ret false
+  end
+
+  // Total conversions over the core types.
+  export version 1 fn bool_to_int (b: Bool) -> Int effects none do
+    ret if b then 1 else 0
+  end
+  export version 1 fn bool_to_text (b: Bool) -> Text effects none do
+    ret if b then "true" else "false"
+  end
+
+  // Checked conversion Int to Bool; only 0 and 1 are in range.
+  export version 1 fn int_to_bool (n: Int) -> Result <Bool, Text> effects none do
+    ret if (n eq 0) or (n eq 1) then ok(n eq 1) else err("STD-E-COR-04")
+  end
+end

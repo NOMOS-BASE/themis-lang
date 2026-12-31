@@ -1,0 +1,27 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let i_eq: Bool = int_eq(2, 2)
+  let i_ne: Bool = int_ne(2, 3)
+  let i_lt: Bool = int_lt(1, 2)
+  let i_le: Bool = int_le(2, 2)
+  let i_gt: Bool = int_gt(3, 2)
+  let i_ge: Bool = int_ge(2, 2)
+  let f_eq: Bool = float_eq(1.5, 1.5)
+  let f_ne: Bool = float_ne(1.5, 2.5)
+  let f_lt: Bool = float_lt(1.0, 2.0)
+  let f_le: Bool = float_le(2.0, 2.0)
+  let f_gt: Bool = float_gt(2.0, 1.0)
+  let f_ge: Bool = float_ge(1.5, 1.5)
+  let b_eq: Bool = bool_eq(true, true)
+  let b_ne: Bool = bool_ne(true, false)
+  let t_eq: Bool = text_eq("a", "a")
+  let t_ne: Bool = text_ne("a", "b")
+  let u_eq: Bool = unit_eq(unit, unit)
+  let u_ne: Bool = bool_eq(unit_ne(unit, unit), false)
+  let bi_t: Bool = (bool_to_int(true) eq 1) and (bool_to_int(false) eq 0)
+  let bt: Bool = (bool_to_text(true) eq "true") and (bool_to_text(false) eq "false")
+  let r1: Result <Bool, Text> = int_to_bool(1)
+  let c1: Bool = match r1 { ok(v) -> v, err(_) -> false }
+  let r0: Result <Bool, Text> = int_to_bool(0)
+  let c0: Bool = match r0 { ok(v) -> v eq false, err(_) -> false }
+  ret if i_eq and i_ne and i_lt and i_le and i_gt and i_ge and f_eq and f_ne and f_lt and f_le and f_gt and f_ge and b_eq and b_ne and t_eq and t_ne and u_eq and u_ne and bi_t and bt and c1 and c0 then 0 else 1
+end

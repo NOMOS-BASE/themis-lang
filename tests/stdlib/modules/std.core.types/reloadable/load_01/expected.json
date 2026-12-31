@@ -1,0 +1,122 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.core.types/reloadable/load_01",
+  "module_id": "std.core.types",
+  "kind": "reloadable",
+  "conformance_id": "STD-COR-04",
+  "phase": "run",
+  "case": "load_01",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.core.types",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "int_eq",
+          "native_symbol": "themis_std_x2ecore_x2etypes__int_x5feq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "int_ne",
+          "native_symbol": "themis_std_x2ecore_x2etypes__int_x5fne",
+          "visibility": "global"
+        },
+        {
+          "export_name": "int_lt",
+          "native_symbol": "themis_std_x2ecore_x2etypes__int_x5flt",
+          "visibility": "global"
+        },
+        {
+          "export_name": "int_le",
+          "native_symbol": "themis_std_x2ecore_x2etypes__int_x5fle",
+          "visibility": "global"
+        },
+        {
+          "export_name": "int_gt",
+          "native_symbol": "themis_std_x2ecore_x2etypes__int_x5fgt",
+          "visibility": "global"
+        },
+        {
+          "export_name": "int_ge",
+          "native_symbol": "themis_std_x2ecore_x2etypes__int_x5fge",
+          "visibility": "global"
+        },
+        {
+          "export_name": "float_eq",
+          "native_symbol": "themis_std_x2ecore_x2etypes__float_x5feq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "float_ne",
+          "native_symbol": "themis_std_x2ecore_x2etypes__float_x5fne",
+          "visibility": "global"
+        },
+        {
+          "export_name": "float_lt",
+          "native_symbol": "themis_std_x2ecore_x2etypes__float_x5flt",
+          "visibility": "global"
+        },
+        {
+          "export_name": "float_le",
+          "native_symbol": "themis_std_x2ecore_x2etypes__float_x5fle",
+          "visibility": "global"
+        },
+        {
+          "export_name": "float_gt",
+          "native_symbol": "themis_std_x2ecore_x2etypes__float_x5fgt",
+          "visibility": "global"
+        },
+        {
+          "export_name": "float_ge",
+          "native_symbol": "themis_std_x2ecore_x2etypes__float_x5fge",
+          "visibility": "global"
+        },
+        {
+          "export_name": "bool_eq",
+          "native_symbol": "themis_std_x2ecore_x2etypes__bool_x5feq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "bool_ne",
+          "native_symbol": "themis_std_x2ecore_x2etypes__bool_x5fne",
+          "visibility": "global"
+        },
+        {
+          "export_name": "text_eq",
+          "native_symbol": "themis_std_x2ecore_x2etypes__text_x5feq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "text_ne",
+          "native_symbol": "themis_std_x2ecore_x2etypes__text_x5fne",
+          "visibility": "global"
+        },
+        {
+          "export_name": "unit_eq",
+          "native_symbol": "themis_std_x2ecore_x2etypes__unit_x5feq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "unit_ne",
+          "native_symbol": "themis_std_x2ecore_x2etypes__unit_x5fne",
+          "visibility": "global"
+        },
+        {
+          "export_name": "bool_to_int",
+          "native_symbol": "themis_std_x2ecore_x2etypes__bool_x5fto_x5fint",
+          "visibility": "global"
+        },
+        {
+          "export_name": "bool_to_text",
+          "native_symbol": "themis_std_x2ecore_x2etypes__bool_x5fto_x5ftext",
+          "visibility": "global"
+        },
+        {
+          "export_name": "int_to_bool",
+          "native_symbol": "themis_std_x2ecore_x2etypes__int_x5fto_x5fbool",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}
