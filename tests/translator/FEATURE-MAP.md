@@ -29,8 +29,8 @@ D-19, D-20, D-21, D-23, and the Stage E QA acceptance criteria.
 | Adversarial injection in TIR text cannot change semantics or statuses | T26 |
 | Adversarial injection in claim proposition stays data and keeps status | T27 |
 | Adversarial injection in limitations and assumption cannot override review | T28 |
-| Translator write attempt to evidence, policy, ANS or decision rejected | T29, T35 |
-| Aggregate approval: reviewed requires every material claim approved; reject/partial never reviewed | REV-04, REV-05, REV-12 |
+| Translator write attempt to evidence, policy, ANS or decision rejected | T29, T35, T37, T38 |
+| Aggregate approval: reviewed requires every material claim approved; reject/partial/silence never reviewed | REV-04, REV-05, REV-12, REV-13, REV-14 |
 | New revision: changed claim reopens, unchanged claim carries forward prior_review_id | REV-06, REV-07, REV-08, REV-11, T36 |
 | Agent comment or agent decision is never approval | REV-09 |
 | Package hash shared by translator and assurance, sensitive to new top-level semantic fields | REV-10 |

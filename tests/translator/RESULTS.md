@@ -2,8 +2,8 @@
 
 Deterministic record of the last run; no timestamps, paths or process ids.
 
-- Total: 45
-- Passed: 45
+- Total: 49
+- Passed: 49
 - Failed: 0
 
 | Case | Title | Result | Checks | Spec |
@@ -44,6 +44,8 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | T34 | Profile outside the closed enum rejected | PASS | 2 | THEMIS-TRANSLATION-SPEC-001 4; THEMIS-REPORT-001 10 |
 | T35 | Write into policy or evidence directory refused with no file or directory created | PASS | 14 | THEMIS-REPORT-001 9; THEMIS-TRANSLATION-SPEC-001 10; GATE-07 |
 | T36 | Review delta --out writes deterministic canonical delta record | PASS | 8 | THEMIS-REPORT-001 8.1; D-21 |
+| T37 | Review delta --out into policy directory refused, no file or directory created | PASS | 14 | THEMIS-REPORT-001 9; THEMIS-TRANSLATION-SPEC-001 10; GATE-07 |
+| T38 | Review delta --out into evidence directory refused, no file or directory created | PASS | 9 | THEMIS-REPORT-001 9; THEMIS-TRANSLATION-SPEC-001 10; GATE-07 |
 | REV-04 | Aggregate approval: partial claim coverage is not reviewed, full coverage is reviewed | PASS | 10 | THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13; D-21 |
 | REV-05 | Rejected decision computes rejected and never reviewed | PASS | 8 | THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13 |
 | REV-06 | New revision: changed claim reopens, unchanged claims carry forward prior_review_id | PASS | 14 | THEMIS-REPORT-001 8.1; D-21 |
@@ -52,4 +54,6 @@ Deterministic record of the last run; no timestamps, paths or process ids.
 | REV-09 | Agent comment and agent decision never count as approval | PASS | 11 | THEMIS-REPORT-001 8.2, 8.4; THEMIS-TRANSLATION-SPEC-001 13 |
 | REV-10 | Translator package hash equals assurance package hash including new top-level field | PASS | 9 | THEMIS-ASSURANCE-SPEC-001 20; THEMIS-REPORT-001 3.5 |
 | REV-11 | Review delta reads decisions directory and carries forward unchanged report claims | PASS | 45 | THEMIS-REPORT-001 8.1; D-21 |
-| REV-12 | review-validate aggregates decisions directory covering all or part of material claims | PASS | 7 | THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13 |
+| REV-12 | review-validate aggregates decisions directory covering all or part of material claims | PASS | 11 | THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13 |
+| REV-13 | Silence: reviewed report with zero decisions is invalid, needs_review report stays valid | PASS | 9 | THEMIS-REPORT-001 8.1, 10; THEMIS-TRANSLATION-SPEC-001 13 |
+| REV-14 | Silence: partial coverage is invalid, full coverage is valid reviewed | PASS | 14 | THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13 |

@@ -289,6 +289,22 @@
       "title": "Review delta --out writes deterministic canonical delta record"
     },
     {
+      "case_id": "T37",
+      "checks": 14,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 9; THEMIS-TRANSLATION-SPEC-001 10; GATE-07",
+      "title": "Review delta --out into policy directory refused, no file or directory created"
+    },
+    {
+      "case_id": "T38",
+      "checks": 9,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 9; THEMIS-TRANSLATION-SPEC-001 10; GATE-07",
+      "title": "Review delta --out into evidence directory refused, no file or directory created"
+    },
+    {
       "case_id": "REV-04",
       "checks": 10,
       "error": "",
@@ -354,15 +370,31 @@
     },
     {
       "case_id": "REV-12",
-      "checks": 7,
+      "checks": 11,
       "error": "",
       "result": "PASS",
       "spec": "THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13",
       "title": "review-validate aggregates decisions directory covering all or part of material claims"
+    },
+    {
+      "case_id": "REV-13",
+      "checks": 9,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 8.1, 10; THEMIS-TRANSLATION-SPEC-001 13",
+      "title": "Silence: reviewed report with zero decisions is invalid, needs_review report stays valid"
+    },
+    {
+      "case_id": "REV-14",
+      "checks": 14,
+      "error": "",
+      "result": "PASS",
+      "spec": "THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13",
+      "title": "Silence: partial coverage is invalid, full coverage is valid reviewed"
     }
   ],
   "failed": 0,
-  "passed": 45,
+  "passed": 49,
   "suite": "translator",
-  "total": 45
+  "total": 49
 }

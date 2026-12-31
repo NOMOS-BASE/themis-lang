@@ -25,8 +25,8 @@ probe needs cargo, which the runner also uses to build missing binaries.
 The runner builds `themis-translate` in `compiler/target/debug` when missing
 and builds the probe into a temporary target directory removed at exit.
 
-A passing run prints one line per case and `ALL 45 CASES PASS`; any failure
-prints `N/45 CASES PASS, K FAILED` and exits 1. `RESULTS.json` and
+A passing run prints one line per case and `ALL 49 CASES PASS`; any failure
+prints `N/49 CASES PASS, K FAILED` and exits 1. `RESULTS.json` and
 `RESULTS.md` are deterministic (no timestamps, durations, absolute paths or
 process ids); two consecutive runs produce byte-identical files.
 
@@ -45,7 +45,7 @@ tests/translator/README.md                   this file
 
 ## Cases
 
-45 cases, T01-T36 and REV-04-REV-12:
+49 cases, T01-T38 and REV-04-REV-14:
 
 - T01-T06: one case per translator profile (`human_review`, `security`,
   `performance`, `architecture`, `compliance`, `debug`): report valid with
@@ -81,6 +81,10 @@ tests/translator/README.md                   this file
   exit 2, write restriction message, no file or directory created, neutral
   path still works; `review-delta --out` writes a canonical deterministic
   delta record equal to the stdout form.
+- T37-T38: `review-delta --out` into a `policy/` or `evidence/` directory
+  (including nested paths) refused with exit 2, write restriction message,
+  no file or directory created; a neutral `review-delta --out` still writes
+  the delta record equal to the stdout form.
 - REV-04-REV-05: aggregate review approval from per-claim decisions: partial
   coverage (1/N) with declared reviewed is invalid `needs_review` with
   `TRP-VR-14`, full coverage is valid `reviewed`; a rejected decision
@@ -96,7 +100,14 @@ tests/translator/README.md                   this file
   matches.
 - REV-11-REV-12: `review-delta --decisions DIR` and `review-validate
   --decisions DIR` aggregate decision files; an unchanged report carries
-  forward the prior approved decisions with `prior_review_id`.
+  forward the prior approved decisions with `prior_review_id`; an empty
+  decisions directory on a reviewed report is invalid `needs_review` with
+  `TRP-VR-14`.
+- REV-13-REV-14: silence is never approval: a report declaring `reviewed`
+  with zero decisions is invalid `needs_review` with `TRP-VR-14`, while a
+  `needs_review` report with zero decisions stays valid; partial decision
+  coverage is invalid `needs_review` with `TRP-VR-14`, full coverage is
+  valid `reviewed`.
 
 ## Observed behaviour and known limitations
 

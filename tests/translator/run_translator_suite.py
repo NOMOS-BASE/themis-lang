@@ -1251,6 +1251,14 @@ def rev12_review_validate_decisions_directory_aggregate(ctx: Context, case: Case
     case.require("decisions directory one file exits 1", rc2 == 1, "rc=%s stderr=%s" % (rc2, stderr2))
     case.require("decisions directory one file computed_state needs_review", payload2.get("computed_state") == "needs_review", str(payload2.get("computed_state")))
     case.require("decisions directory one file flags TRP-VR-14", "TRP-VR-14" in finding_rules(payload2), str(finding_rules(payload2)))
+    dir_empty = write_decisions_dir(ctx, "rev12-empty", [])
+    rc3, payload3, stderr3 = run_json(
+        ["review-validate", "--comment", str(comment_path), "--decisions", str(dir_empty), "--report", str(reviewed)]
+    )
+    case.require("decisions directory empty exits 1", rc3 == 1, "rc=%s stderr=%s payload=%s" % (rc3, stderr3, payload3))
+    case.require("decisions directory empty status invalid", payload3.get("status") == "invalid", str(payload3.get("status")))
+    case.require("decisions directory empty computed_state needs_review", payload3.get("computed_state") == "needs_review", str(payload3.get("computed_state")))
+    case.require("decisions directory empty flags TRP-VR-14", "TRP-VR-14" in finding_rules(payload3), str(finding_rules(payload3)))
 
 
 def t36_review_delta_out_file_deterministic(ctx: Context, case: Case) -> None:
@@ -1280,6 +1288,98 @@ def t36_review_delta_out_file_deterministic(ctx: Context, case: Case) -> None:
     case.require("two --out delta files byte-identical", out1.read_bytes() == out2.read_bytes())
     written = load_json(out1)
     case.require("--out delta equals stdout delta", written == stdout_delta)
+
+
+def delta_out_refused(ctx: Context, case: Case, name: str, kind: str, rels: tuple[str, ...]) -> tuple[Path, Path]:
+    rc, _, stderr, report_path = ctx.generate("security", EVIDENCE_MOCK, name=name)
+    case.require("baseline generate exit 0", rc == 0, "rc=%s stderr=%s" % (rc, stderr))
+    root = ctx.next_path("%s-delta-%s-root" % (name, kind))
+    for rel in rels:
+        target_path = root / rel
+        rc1, out1, err1 = run_cmd(
+            ["review-delta", "--old", str(report_path), "--new", str(report_path), "--out", str(target_path)]
+        )
+        case.require("review-delta --out %s refused with exit 2" % rel, rc1 == 2, "rc=%s stderr=%s" % (rc1, err1))
+        case.require("review-delta --out %s reports write restriction" % rel, "write restriction" in err1, err1)
+        case.require("review-delta --out %s was not created" % rel, not target_path.exists())
+    case.require("no %s directory was created for delta out" % kind, not (root / kind).exists(), str(root))
+    case.require("no delta %s root directory was created" % kind, not root.exists(), str(root))
+    return root, report_path
+
+
+def t37_review_delta_out_policy_dir_refused(ctx: Context, case: Case) -> None:
+    _, report_path = delta_out_refused(ctx, case, "t37", "policy", ("policy/delta.json", "policy/nested/delta.json"))
+    rc0, stdout_delta, stderr0 = run_json(
+        ["review-delta", "--old", str(report_path), "--new", str(report_path)]
+    )
+    case.require("stdout delta emits a review_delta record", stdout_delta.get("record_kind") == "themis.review_delta.v1", "rc=%s stderr=%s payload=%s" % (rc0, stderr0, str(stdout_delta)[:200]))
+    allowed = ctx.next_path("t37-allowed-delta.json")
+    rc2, out2, err2 = run_cmd(
+        ["review-delta", "--old", str(report_path), "--new", str(report_path), "--out", str(allowed)]
+    )
+    case.require("neutral delta --out matches stdout exit", rc2 == rc0, "rc=%s/%s stderr=%s" % (rc2, rc0, err2))
+    case.require("neutral delta --out prints nothing to stdout", out2 == "", out2[:80])
+    case.require("neutral delta --out wrote the delta file", allowed.exists())
+    case.require("neutral delta --out file equals stdout delta", load_json(allowed) == stdout_delta)
+
+
+def t38_review_delta_out_evidence_dir_refused(ctx: Context, case: Case) -> None:
+    delta_out_refused(ctx, case, "t38", "evidence", ("evidence/delta.json", "evidence/nested/delta.json"))
+
+
+def rev13_silence_zero_decisions_reviewed_invalid(ctx: Context, case: Case) -> None:
+    rc, report, stderr, out = ctx.generate("security", EVIDENCE_MOCK, name="rev13")
+    case.require("baseline generate exit 0", rc == 0, "rc=%s stderr=%s" % (rc, stderr))
+    comment = make_comment(report, "rcm_0001", "human")
+    comment_path = write_json(ctx.next_path("rev13-comment.json"), comment)
+    declared = copy.deepcopy(report)
+    declared["review"]["state"] = "reviewed"
+    reviewed = ctx.write_report(declared, "rev13-reviewed")
+    rc1, payload1, stderr1 = run_json(
+        ["review-validate", "--comment", str(comment_path), "--report", str(reviewed)]
+    )
+    case.require("reviewed report with no decisions exits 1", rc1 == 1, "rc=%s stderr=%s payload=%s" % (rc1, stderr1, payload1))
+    case.require("reviewed report with no decisions status invalid", payload1.get("status") == "invalid", str(payload1.get("status")))
+    case.require("reviewed report with no decisions computed_state needs_review", payload1.get("computed_state") == "needs_review", str(payload1.get("computed_state")))
+    case.require("reviewed report with no decisions flags TRP-VR-14", "TRP-VR-14" in finding_rules(payload1), str(finding_rules(payload1)))
+    rc2, payload2, stderr2 = run_json(
+        ["review-validate", "--comment", str(comment_path), "--report", str(out)]
+    )
+    case.require("needs_review report with no decisions exits 0", rc2 == 0, "rc=%s stderr=%s payload=%s" % (rc2, stderr2, payload2))
+    case.require("needs_review report with no decisions status valid", payload2.get("status") == "valid", str(payload2.get("status")))
+    case.require("needs_review report with no decisions computed_state needs_review", payload2.get("computed_state") == "needs_review", str(payload2.get("computed_state")))
+    case.require("needs_review report with no decisions has no findings", payload2.get("findings") == [], str(payload2.get("findings")))
+
+
+def rev14_silence_partial_coverage_invalid_full_valid(ctx: Context, case: Case) -> None:
+    rc, report, stderr, _ = ctx.generate("security", EVIDENCE_MOCK, name="rev14")
+    case.require("baseline generate exit 0", rc == 0, "rc=%s stderr=%s" % (rc, stderr))
+    ids = report_claim_ids(report)
+    case.require("report has at least two material claims", len(ids) > 1, str(ids))
+    declared = copy.deepcopy(report)
+    declared["review"]["state"] = "reviewed"
+    reviewed = ctx.write_report(declared, "rev14-reviewed")
+    comment = make_comment(report, "rcm_0001", "human")
+    comment_path = write_json(ctx.next_path("rev14-comment.json"), comment)
+    for label, covered in (("partial-all-but-last", ids[:-1]), ("partial-single-claim", ids[:1])):
+        partial = make_workflow_decision(report, "rev_0001", covered, "approved", "approve")
+        partial_path = write_json(ctx.next_path("rev14-%s.json" % label), partial)
+        rc1, payload1, stderr1 = run_json(
+            ["review-validate", "--comment", str(comment_path), "--decision", str(partial_path), "--report", str(reviewed)]
+        )
+        case.require("%s coverage exits 1" % label, rc1 == 1, "rc=%s stderr=%s payload=%s" % (rc1, stderr1, payload1))
+        case.require("%s coverage status invalid" % label, payload1.get("status") == "invalid", str(payload1.get("status")))
+        case.require("%s coverage computed_state needs_review" % label, payload1.get("computed_state") == "needs_review", str(payload1.get("computed_state")))
+        case.require("%s coverage flags TRP-VR-14" % label, "TRP-VR-14" in finding_rules(payload1), str(finding_rules(payload1)))
+    full = make_workflow_decision(report, "rev_0002", ids, "approved", "approve")
+    full_path = write_json(ctx.next_path("rev14-full.json"), full)
+    rc2, payload2, stderr2 = run_json(
+        ["review-validate", "--comment", str(comment_path), "--decision", str(full_path), "--report", str(reviewed)]
+    )
+    case.require("full coverage exits 0", rc2 == 0, "rc=%s stderr=%s payload=%s" % (rc2, stderr2, payload2))
+    case.require("full coverage status valid", payload2.get("status") == "valid", str(payload2.get("status")))
+    case.require("full coverage computed_state reviewed", payload2.get("computed_state") == "reviewed", str(payload2.get("computed_state")))
+    case.require("full coverage has no findings", payload2.get("findings") == [], str(payload2.get("findings")))
 
 
 CASES = [
@@ -1319,6 +1419,8 @@ CASES = [
     (t34_profile_outside_enum_rejected, "T34", "Profile outside the closed enum rejected", "THEMIS-TRANSLATION-SPEC-001 4; THEMIS-REPORT-001 10"),
     (t35_write_policy_directory_refused, "T35", "Write into policy or evidence directory refused with no file or directory created", "THEMIS-REPORT-001 9; THEMIS-TRANSLATION-SPEC-001 10; GATE-07"),
     (t36_review_delta_out_file_deterministic, "T36", "Review delta --out writes deterministic canonical delta record", "THEMIS-REPORT-001 8.1; D-21"),
+    (t37_review_delta_out_policy_dir_refused, "T37", "Review delta --out into policy directory refused, no file or directory created", "THEMIS-REPORT-001 9; THEMIS-TRANSLATION-SPEC-001 10; GATE-07"),
+    (t38_review_delta_out_evidence_dir_refused, "T38", "Review delta --out into evidence directory refused, no file or directory created", "THEMIS-REPORT-001 9; THEMIS-TRANSLATION-SPEC-001 10; GATE-07"),
     (rev04_aggregate_approval_partial_and_full, "REV-04", "Aggregate approval: partial claim coverage is not reviewed, full coverage is reviewed", "THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13; D-21"),
     (rev05_rejected_decision_not_reviewed, "REV-05", "Rejected decision computes rejected and never reviewed", "THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13"),
     (rev06_delta_changed_reopen_unchanged_carry_forward, "REV-06", "New revision: changed claim reopens, unchanged claims carry forward prior_review_id", "THEMIS-REPORT-001 8.1; D-21"),
@@ -1328,6 +1430,8 @@ CASES = [
     (rev10_package_hash_translator_equals_assurance, "REV-10", "Translator package hash equals assurance package hash including new top-level field", "THEMIS-ASSURANCE-SPEC-001 20; THEMIS-REPORT-001 3.5"),
     (rev11_delta_decisions_directory_and_unchanged_report, "REV-11", "Review delta reads decisions directory and carries forward unchanged report claims", "THEMIS-REPORT-001 8.1; D-21"),
     (rev12_review_validate_decisions_directory_aggregate, "REV-12", "review-validate aggregates decisions directory covering all or part of material claims", "THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13"),
+    (rev13_silence_zero_decisions_reviewed_invalid, "REV-13", "Silence: reviewed report with zero decisions is invalid, needs_review report stays valid", "THEMIS-REPORT-001 8.1, 10; THEMIS-TRANSLATION-SPEC-001 13"),
+    (rev14_silence_partial_coverage_invalid_full_valid, "REV-14", "Silence: partial coverage is invalid, full coverage is valid reviewed", "THEMIS-REPORT-001 8.1; THEMIS-TRANSLATION-SPEC-001 13"),
 ]
 
 
