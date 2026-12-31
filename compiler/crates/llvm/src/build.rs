@@ -881,14 +881,6 @@ pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
     ];
     run_clang(&compile_startup)?;
 
-    let mut compile_ir: Vec<String> = vec!["-target".into(), TARGET_TRIPLE.into()];
-    compile_ir.extend(["-g", "-gdwarf-5", "-O0", "-fno-color-diagnostics"].map(String::from));
-    compile_ir.push("-c".to_string());
-    compile_ir.push(ir_path.to_string_lossy().to_string());
-    compile_ir.push("-o".to_string());
-    compile_ir.push(module_o.to_string_lossy().to_string());
-    run_clang(&compile_ir)?;
-
     let mut assemble: Vec<String> = vec!["-target".into(), TARGET_TRIPLE.into()];
     assemble.extend(["-g", "-gdwarf-5", "-O0", "-fno-color-diagnostics"].map(String::from));
     assemble.push("-S".to_string());
@@ -896,17 +888,6 @@ pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
     assemble.push("-o".to_string());
     assemble.push(assembly_path.to_string_lossy().to_string());
     run_clang(&assemble)?;
-
-    let link: Vec<String> = vec![
-        "-target".to_string(),
-        TARGET_TRIPLE.to_string(),
-        "-fno-color-diagnostics".to_string(),
-        module_o.to_string_lossy().to_string(),
-        startup_o.to_string_lossy().to_string(),
-        "-o".to_string(),
-        exe.to_string_lossy().to_string(),
-    ];
-    run_clang(&link)?;
 
     let assembly_text = fs::read_to_string(&assembly_path).map_err(|e| {
         BuildError::new(
@@ -927,6 +908,73 @@ pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
             format!("write {}: {}", source_map_path.display(), e),
         )
     })?;
+
+    // Two assembler passes: the probe object resolves `.loc` labels to
+    // instruction addresses; the final object carries our `.debug_line`.
+    let prepared = crate::debug_line::prepare_assembly(
+        &assembly_text,
+        &span_table_value,
+        &document,
+    )
+    .map_err(from_lower)?;
+    let debug_s = temp.path.join("module.debug.s");
+    fs::write(&debug_s, prepared.text.as_bytes()).map_err(|e| {
+        BuildError::new(
+            "BUILD-E-IO",
+            format!("write {}: {}", debug_s.display(), e),
+        )
+    })?;
+    let probe_o = temp.path.join("probe.o");
+    let probe_command: Vec<String> = vec![
+        "-target".to_string(),
+        TARGET_TRIPLE.to_string(),
+        "-c".to_string(),
+        debug_s.to_string_lossy().to_string(),
+        "-o".to_string(),
+        probe_o.to_string_lossy().to_string(),
+    ];
+    run_clang(&probe_command)?;
+    let probe_bytes = fs::read(&probe_o).map_err(|e| {
+        BuildError::new(
+            "BUILD-E-IO",
+            format!("read {}: {}", probe_o.display(), e),
+        )
+    })?;
+    let probe = crate::debug_line::parse_macho_object(&probe_bytes).map_err(from_lower)?;
+    let fn_symbols = crate::metadata::function_symbols(module).map_err(from_lower)?;
+    let line_bytes =
+        crate::debug_line::generate_debug_line(&prepared, &probe, &fn_symbols)
+            .map_err(from_lower)?;
+    let final_text =
+        crate::debug_line::finalize_assembly(&prepared, &line_bytes).map_err(from_lower)?;
+    let final_s = temp.path.join("module.final.s");
+    fs::write(&final_s, final_text.as_bytes()).map_err(|e| {
+        BuildError::new(
+            "BUILD-E-IO",
+            format!("write {}: {}", final_s.display(), e),
+        )
+    })?;
+    let final_object: Vec<String> = vec![
+        "-target".to_string(),
+        TARGET_TRIPLE.to_string(),
+        "-c".to_string(),
+        final_s.to_string_lossy().to_string(),
+        "-o".to_string(),
+        module_o.to_string_lossy().to_string(),
+    ];
+    run_clang(&final_object)?;
+
+    let link: Vec<String> = vec![
+        "-target".to_string(),
+        TARGET_TRIPLE.to_string(),
+        "-fno-color-diagnostics".to_string(),
+        module_o.to_string_lossy().to_string(),
+        startup_o.to_string_lossy().to_string(),
+        "-o".to_string(),
+        exe.to_string_lossy().to_string(),
+    ];
+    run_clang(&link)?;
+
     let source_map_sha256 = sha256_hex(source_map_text.as_bytes());
     let provenance_sha256 = sha256_hex(provenance_text.as_bytes());
     let exe_bytes = fs::read(&exe)

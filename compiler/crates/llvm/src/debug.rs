@@ -248,22 +248,29 @@ impl DebugInfo {
             subprograms.insert(fn_id, id);
         }
 
-        // DILocation per non-generated instruction/terminator row.
+        // Per-row file/line/column metadata: every non-generated row gets its
+        // own lexical block file and location so the assembly listing carries
+        // the row's source file, line and column.
         let mut locations: BTreeMap<String, u32> = BTreeMap::new();
         for row in &rows {
             if row.generated {
-                continue;
-            }
-            if row.node_kind != "instruction" && row.node_kind != "terminator" {
                 continue;
             }
             let fn_id = fn_id_of(&row.node_id);
             let Some(scope) = subprograms.get(fn_id).copied() else {
                 continue;
             };
+            let file_id = *file_ids
+                .get(&row.source_file)
+                .ok_or_else(|| input("row source file missing from file table"))?;
+            let (lex_id, lex_text) = alloc(format!(
+                "distinct !DILexicalBlockFile(scope: !{}, file: !{}, discriminator: 0)",
+                scope, file_id
+            ));
+            metadata.push((lex_id, lex_text));
             let (id, text) = alloc(format!(
                 "!DILocation(line: {}, column: {}, scope: !{})",
-                row.line_start, row.col_start, scope
+                row.line_start, row.col_start, lex_id
             ));
             metadata.push((id, text));
             locations.insert(row.node_id.clone(), id);

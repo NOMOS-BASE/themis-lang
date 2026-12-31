@@ -7,6 +7,7 @@ use themis_tir::Value;
 pub mod abi;
 pub mod build;
 pub mod debug;
+mod debug_line;
 pub mod sourcemap;
 
 mod emit;

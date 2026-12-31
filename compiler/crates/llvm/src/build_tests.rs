@@ -2132,9 +2132,7 @@ fn test_dwarf5_debug_line_rows_match_span_table() {
     );
     assert!(text.contains("include_directories[  0] = \"\""), "{}", text);
     assert!(text.contains("name: \"src/a.themis\""), "{}", text);
-    // clang splits a slash path into directory + basename for the DWARF file
-    // table ("src" + "b.themis"); the source map keeps the full relative path.
-    assert!(text.contains("name: \"b.themis\""), "{}", text);
+    assert!(text.contains("name: \"src/b.themis\""), "{}", text);
     assert!(
         !text.contains("/Users/"),
         "host path leaked into DWARF: {}",
