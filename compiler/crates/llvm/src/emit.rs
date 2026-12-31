@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use themis_tir::Value;
 
@@ -18,6 +18,10 @@ fn fail(code: &str, message: impl Into<String>) -> LowerError {
 
 fn unsupported(message: impl Into<String>) -> LowerError {
     LowerError::new("LLVM-E-UNSUPPORTED", message)
+}
+
+fn is_grant_argument(arg: &Value) -> bool {
+    arg.get("modifier").and_then(Value::as_str) == Some("grant")
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -279,6 +283,7 @@ struct Emitter<'a> {
     free_used: bool,
     arena_used: bool,
     cap_check_used: bool,
+    capability_grant_used: bool,
     string_globals: Vec<String>,
     string_counter: usize,
     const_global_lines: Vec<String>,
@@ -606,6 +611,9 @@ impl<'a> Emitter<'a> {
         let arguments = req_array(function, "arguments")?;
         let mut param_list: Vec<String> = Vec::new();
         for arg in arguments {
+            if is_grant_argument(arg) {
+                continue;
+            }
             let arg_id = req_str(arg, "id")?.to_string();
             let arg_ty = req(arg, "type")?.clone();
             if req_str(&arg_ty, "kind")? == "allocator" {
@@ -757,6 +765,9 @@ impl<'a> Emitter<'a> {
             entry_prelude.push_str(&format!("  {} = alloca i64, align 8\n", slot));
         }
         for arg in arguments {
+            if is_grant_argument(arg) {
+                continue;
+            }
             let arg_id = req_str(arg, "id")?;
             let arg_ty = req(arg, "type")?.clone();
             let l = self.layout(&arg_ty)?;
@@ -1256,6 +1267,59 @@ impl<'a> Emitter<'a> {
         Ok(())
     }
 
+    fn lower_capability_grant(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        block_id: &str,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let capability = req_str(instr, "capability")?;
+        let boundary = req_str(instr, "boundary")?;
+        let declarations = req_array(self.module, "declarations")?;
+        let mut capability_symbol_id: Option<String> = None;
+        for decl in declarations {
+            if decl.get("kind").and_then(Value::as_str) == Some("capability")
+                && decl.get("name").and_then(Value::as_str) == Some(capability)
+            {
+                capability_symbol_id = Some(req_str(decl, "symbol_id")?.to_string());
+                break;
+            }
+        }
+        let capability_symbol_id = capability_symbol_id.ok_or_else(|| {
+            fail(
+                "LLVM-E-ABI",
+                format!(
+                    "capability_grant at {}.{}.{}: unresolved capability {}",
+                    self.current_fn_id, block_id, id, capability
+                ),
+            )
+        })?;
+        let sym_bytes = capability_symbol_id.as_bytes();
+        let sym_ref = if sym_bytes.is_empty() {
+            "null".to_string()
+        } else {
+            self.create_string_global(sym_bytes)
+        };
+        let b_bytes = boundary.as_bytes();
+        let b_ref = if b_bytes.is_empty() {
+            "null".to_string()
+        } else {
+            self.create_string_global(b_bytes)
+        };
+        buf.push_str(&format!(
+            "  %{} = call i64 @themis_rt_capability_grant(ptr {}, i64 {}, ptr {}, i64 {})\n",
+            id,
+            sym_ref,
+            sym_bytes.len(),
+            b_ref,
+            b_bytes.len()
+        ));
+        self.capability_grant_used = true;
+        self.insert_repr(id, Repr::Val(format!("%{}", id)));
+        Ok(())
+    }
+
     fn lower_instruction(
         &mut self,
         instr: &Value,
@@ -1489,6 +1553,7 @@ impl<'a> Emitter<'a> {
                 self.insert_repr(&id, Repr::Unit);
             }
             "alloc" => self.lower_alloc(&id, instr, block_id, buf)?,
+            "capability_grant" => self.lower_capability_grant(&id, instr, block_id, buf)?,
             "convert" => self.lower_convert(&id, instr, block_id, buf)?,
             "propagate" => self.lower_propagate(&id, instr, block_id, buf)?,
             "panic" => self.lower_panic(&id, instr, block_id, buf)?,
@@ -2172,6 +2237,12 @@ impl<'a> Emitter<'a> {
         let params = req_array(signature, "params")?.clone();
         let result_ty = req(signature, "result")?.clone();
         let slot_symbol = metadata::dispatch_slot_symbol(&self.module_id, callee)?;
+        let grant_indices: BTreeSet<usize> = req_array(&target_fn, "arguments")?
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| is_grant_argument(a))
+            .map(|(i, _)| i)
+            .collect();
         let fp = self.fresh_temp();
         buf.push_str(&format!(
             "  {} = load ptr, ptr {}, align 8\n",
@@ -2181,6 +2252,9 @@ impl<'a> Emitter<'a> {
         let arg_ids = req_array(instr, "arguments")?.clone();
         let mut rendered_args = Vec::new();
         for (index, param_ty) in params.iter().enumerate() {
+            if grant_indices.contains(&index) {
+                continue;
+            }
             let l = self.layout(param_ty)?;
             if l.size == 0 {
                 continue;
@@ -2336,6 +2410,24 @@ impl<'a> Emitter<'a> {
         ));
     }
 
+    fn host_param_accepts(host_type: HostType, tir_kind: &str) -> bool {
+        match host_type {
+            HostType::I64 => matches!(tir_kind, "i64" | "capability"),
+            HostType::I32 => tir_kind == "i64",
+            HostType::Text => tir_kind == "text",
+            HostType::Void => false,
+        }
+    }
+
+    fn host_type_name(host_type: HostType) -> &'static str {
+        match host_type {
+            HostType::I64 => "i64",
+            HostType::I32 => "i32",
+            HostType::Text => "text",
+            HostType::Void => "void",
+        }
+    }
+
     /// Rewrites an intra-module `call` whose callee `(module_id,
     /// display_name)` matches a host binding to a direct call of the bound host
     /// runtime symbol. `dispatch` call sites are not rewritten (see the
@@ -2371,10 +2463,13 @@ impl<'a> Emitter<'a> {
         }
         for (index, param_ty) in declared_params.iter().enumerate() {
             let kind = req_str(param_ty, "kind")?;
-            if kind != "i64" {
+            let expected = binding.params[index];
+            if !Self::host_param_accepts(expected, kind) {
                 return Err(mismatch(format!(
-                    "callee param {} has TIR kind {} but binding requires an integer class argument",
-                    index, kind
+                    "callee param {} has TIR kind {} but binding param type is {}",
+                    index,
+                    kind,
+                    Self::host_type_name(expected)
                 )));
             }
         }
@@ -2382,10 +2477,14 @@ impl<'a> Emitter<'a> {
         match (&binding.result, declared_result) {
             (HostType::Void, "unit") => {}
             (HostType::I64 | HostType::I32, "i64") => {}
+            (HostType::Text, _) => {
+                return Err(mismatch("binding result type cannot be text".to_string()));
+            }
             (expected, actual) => {
                 let expected = match expected {
                     HostType::Void => "unit",
                     HostType::I64 | HostType::I32 => "i64",
+                    HostType::Text => "text",
                 };
                 return Err(mismatch(format!(
                     "callee result kind {} does not match binding result ({})",
@@ -2411,10 +2510,13 @@ impl<'a> Emitter<'a> {
             })?;
             let arg_ty = self.value_type(arg_id)?;
             let kind = req_str(&arg_ty, "kind")?;
-            if kind != "i64" {
+            let expected = binding.params[index];
+            if !Self::host_param_accepts(expected, kind) {
                 return Err(mismatch(format!(
-                    "argument {} has TIR kind {} but binding requires an integer class argument",
-                    index, kind
+                    "argument {} has TIR kind {} but binding param type is {}",
+                    index,
+                    kind,
+                    Self::host_type_name(expected)
                 )));
             }
             arg_names.push(arg_id);
@@ -2423,10 +2525,14 @@ impl<'a> Emitter<'a> {
         match (&binding.result, instr_result) {
             (HostType::Void, "unit") => {}
             (HostType::I64 | HostType::I32, "i64") => {}
+            (HostType::Text, _) => {
+                return Err(mismatch("binding result type cannot be text".to_string()));
+            }
             (expected, actual) => {
                 let expected = match expected {
                     HostType::Void => "unit",
                     HostType::I64 | HostType::I32 => "i64",
+                    HostType::Text => "text",
                 };
                 return Err(mismatch(format!(
                     "call result kind {} does not match binding result ({})",
@@ -2435,31 +2541,58 @@ impl<'a> Emitter<'a> {
             }
         }
 
-        let mut rendered_args = Vec::with_capacity(binding.params.len());
-        let mut param_lltys = Vec::with_capacity(binding.params.len());
+        let mut rendered_args = Vec::with_capacity(binding.abi_register_count());
+        let mut param_lltys = Vec::with_capacity(binding.abi_register_count());
         for (index, host_type) in binding.params.iter().enumerate() {
             let arg_id = arg_names[index];
-            let operand = self.scalar_operand(arg_id)?;
             match host_type {
                 HostType::I64 => {
+                    let operand = self.scalar_operand(arg_id)?;
                     param_lltys.push("i64".to_string());
                     rendered_args.push(format!("i64 {}", operand));
                 }
                 HostType::I32 => {
+                    let operand = self.scalar_operand(arg_id)?;
                     param_lltys.push("i32".to_string());
                     let tmp = self.fresh_temp();
                     buf.push_str(&format!("  {} = trunc i64 {} to i32\n", tmp, operand));
                     rendered_args.push(format!("i32 {}", tmp));
+                }
+                HostType::Text => {
+                    let slot = match self.get_repr(arg_id)? {
+                        Repr::Slot(slot) => slot,
+                        _ => {
+                            return Err(mismatch(
+                                "text argument requires text value repr".to_string(),
+                            ));
+                        }
+                    };
+                    let (ptr, len) = self.load_text_parts(&slot, buf)?;
+                    param_lltys.push("ptr".to_string());
+                    param_lltys.push("i64".to_string());
+                    rendered_args.push(format!("ptr {}", ptr));
+                    rendered_args.push(format!("i64 {}", len));
                 }
                 HostType::Void => {
                     return Err(mismatch("binding param type cannot be void".to_string()));
                 }
             }
         }
+        if rendered_args.len() != binding.abi_register_count()
+            || param_lltys.len() != binding.abi_register_count()
+        {
+            return Err(mismatch(format!(
+                "binding has {} ABI register arguments",
+                binding.abi_register_count()
+            )));
+        }
         let ret_llty = match binding.result {
             HostType::Void => "void",
             HostType::I64 => "i64",
             HostType::I32 => "i32",
+            HostType::Text => {
+                return Err(mismatch("binding result type cannot be text".to_string()));
+            }
         };
         self.bound_decls.insert(
             binding.host_symbol.clone(),
@@ -2490,6 +2623,9 @@ impl<'a> Emitter<'a> {
                 buf.push_str(&format!("  %{} = zext i32 %{}.raw to i64\n", id, id));
                 self.emit_depth_exit(buf);
                 self.insert_repr(id, Repr::Val(format!("%{}", id)));
+            }
+            HostType::Text => {
+                return Err(mismatch("binding result type cannot be text".to_string()));
             }
         }
         Ok(())
@@ -2527,9 +2663,18 @@ impl<'a> Emitter<'a> {
             .cloned()
             .ok_or_else(|| fail("LLVM-E-ABI", "call target has no symbol"))?;
         let params = req_array(signature, "params")?.clone();
+        let grant_indices: BTreeSet<usize> = req_array(&target, "arguments")?
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| is_grant_argument(a))
+            .map(|(i, _)| i)
+            .collect();
         let arg_ids = req_array(instr, "arguments")?.clone();
         let mut rendered_args = Vec::new();
         for (index, param_ty) in params.iter().enumerate() {
+            if grant_indices.contains(&index) {
+                continue;
+            }
             let l = self.layout(param_ty)?;
             if l.size == 0 {
                 continue;
@@ -3857,6 +4002,7 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
         free_used: false,
         arena_used: false,
         cap_check_used: false,
+        capability_grant_used: false,
         string_globals: Vec::new(),
         string_counter: 0,
         const_global_lines: Vec::new(),
@@ -3934,6 +4080,9 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
     if emitter.cap_check_used {
         lines.push_str("declare i32 @themis_rt_capability_check(i64, i64)\n");
     }
+    if emitter.capability_grant_used {
+        lines.push_str("declare i64 @themis_rt_capability_grant(ptr, i64, ptr, i64)\n");
+    }
     for (symbol, (ret_llty, param_lltys)) in &emitter.bound_decls {
         let already_declared = match symbol.as_str() {
             "themis_rt_panic" => emitter.panic_used,
@@ -3941,6 +4090,7 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
             "themis_rt_free" => emitter.free_used,
             "themis_rt_arena_create" | "themis_rt_arena_destroy" => emitter.arena_used,
             "themis_rt_capability_check" => emitter.cap_check_used,
+            "themis_rt_capability_grant" => emitter.capability_grant_used,
             _ => false,
         };
         if !already_declared {

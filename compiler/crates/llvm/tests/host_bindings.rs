@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use themis_tir::Value;
 
 use themis_llvm::host_bindings::{
-    parse_host_bindings, stdlib_module_ids, BINDINGS_ABI_ARTIFACT_VERSION, BINDINGS_SCHEMA,
-    BINDINGS_SCHEMA_VERSION,
+    parse_host_bindings, stdlib_module_ids, HostType, BINDINGS_ABI_ARTIFACT_VERSION,
+    BINDINGS_SCHEMA, BINDINGS_SCHEMA_VERSION,
 };
 use themis_llvm::HOST_SYMBOLS;
 
@@ -55,7 +55,7 @@ impl Drop for TmpDir {
 
 fn manifest(bindings: &str) -> String {
     format!(
-        "{{\n  \"schema\": \"themis.host_bindings\",\n  \"schema_version\": \"0.0.1\",\n  \"abi_artifact_version\": \"0.1.0\",\n  \"bindings\": [{}]\n}}\n",
+        "{{\n  \"schema\": \"themis.host_bindings\",\n  \"schema_version\": \"0.0.2\",\n  \"abi_artifact_version\": \"0.3.0\",\n  \"bindings\": [{}]\n}}\n",
         bindings
     )
 }
@@ -425,10 +425,10 @@ fn host_symbol_table_matches_abi_spec_and_stdlib_count() {
     let live = abi_section_3_4_symbols(&abi_text);
     let live_list: Vec<&str> = live.iter().map(String::as_str).collect();
     let expected: BTreeSet<String> = HOST_SYMBOLS.iter().map(|s| s.to_string()).collect();
-    assert_eq!(HOST_SYMBOLS.len(), 18);
+    assert_eq!(HOST_SYMBOLS.len(), 36);
     assert_eq!(
         live.len(),
-        18,
+        36,
         "live ABI section 3.4 symbols: {:?}",
         live_list
     );
@@ -540,7 +540,7 @@ fn host_runtime_archive_exports_exact_abi_names() {
     let expected: BTreeSet<String> = HOST_SYMBOLS.iter().map(|s| format!("_{s}")).collect();
     assert_eq!(
         symbols.len(),
-        18,
+        36,
         "archive T symbols: {:?}\n{stdout}",
         live_list
     );
@@ -841,4 +841,92 @@ fn themis_llc_host_bindings_flag() {
     assert_eq!(output.status.code(), Some(1));
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("LLVM-E-BINDINGS-SYMBOL"), "{stderr}");
+}
+
+#[test]
+fn text_param_manifest_schema_and_register_arity() {
+    let manifest_text = manifest(&binding(
+        "std.log.trace",
+        "rt_log_write_raw",
+        "themis_rt_log_write",
+        "\"i64\",\"i64\",\"text\"",
+        "i32",
+    ));
+    let bindings = parse_host_bindings(manifest_text.as_bytes()).expect("text param accepted");
+    assert_eq!(bindings.len(), 1);
+    assert_eq!(
+        bindings[0].params,
+        vec![HostType::I64, HostType::I64, HostType::Text]
+    );
+    assert_eq!(bindings[0].abi_register_count(), 4);
+
+    let bad = manifest(&binding(
+        "std.log.trace",
+        "rt_log_write_raw",
+        "themis_rt_log_write",
+        "\"i64\"",
+        "text",
+    ));
+    let error = parse_host_bindings(bad.as_bytes()).unwrap_err();
+    assert_eq!(error.code, "LLVM-E-BINDINGS-SCHEMA");
+}
+
+#[test]
+fn library_capability_grant_probe_builds_with_lib_flag() {
+    let dir = TmpDir::new("cap-lib");
+    let source = write_file(
+        dir.path(),
+        "cap3.themis",
+        "module m id \"std.fs.file\" generation 1 aliasing tree_borrows do\n  export version 1 capability filesystem_cap filesystem\n  grant filesystem_cap at boundary main\n  export version 1 fn rt_fs_stat_raw (grant cap: capability filesystem_cap, handle: Int, selector: Int) -> Int effects filesystem do\n    ret 0\n  end\n  export version 1 fn fixture_check (grant c: capability filesystem_cap) -> Int effects filesystem do\n    ret rt_fs_stat_raw(1, 1)\n  end\nend\n",
+    );
+    let manifest_path = live_repo_root().join("std/host-bindings.json");
+    let object = dir.path().join("cap3.o");
+    let output = Command::new(BUILD_BIN)
+        .arg("--lib")
+        .arg(&source)
+        .arg("-o")
+        .arg(&object)
+        .arg("--source-root")
+        .arg(dir.path())
+        .arg("--host-bindings")
+        .arg(&manifest_path)
+        .output()
+        .expect("run themis-build");
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let object_bytes = fs::read(&object).expect("read object");
+    let needle = b"\"entry_grants\":[";
+    let pos = object_bytes
+        .windows(needle.len())
+        .position(|w| w == needle)
+        .expect("entry_grants in object metadata");
+    let window = &object_bytes[pos..(pos + 400).min(object_bytes.len())];
+    let window_text = String::from_utf8_lossy(window);
+    assert!(
+        window_text.contains("\"capability_symbol_id\":\"std.fs.file/capability#0\""),
+        "{window_text}"
+    );
+    assert!(
+        window_text.contains("\"boundary\":\"main\""),
+        "{window_text}"
+    );
+    assert!(
+        window_text.contains("\"class\":\"filesystem\""),
+        "{window_text}"
+    );
+    assert!(window_text.contains("\"audit\":false"), "{window_text}");
+    assert!(
+        !object_bytes
+            .windows(b"handle_register".len())
+            .any(|w| w == b"handle_register"),
+        "object must not contain handle_register"
+    );
+    // The bound intrinsic is exported because typeck only admits grant
+    // parameters at entry boundaries (ABI 3.2/W3 grant model).
+    let asm = fs::read_to_string(dir.path().join("std.fs.file.s")).expect("read module assembly");
+    assert!(asm.contains("bl\t_themis_rt_capability_grant"), "{asm}");
+    assert!(asm.contains("bl\t_themis_rt_fs_stat"), "{asm}");
 }

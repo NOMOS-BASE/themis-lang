@@ -60,7 +60,7 @@ pub const HOST_RUNTIME_ARCHIVE: &[u8] =
 /// sequence; the runtime symbols come from the linked `themis-host-runtime`
 /// static archive. The module metadata record bytes are embedded so `_main`
 /// passes the object's own `themis.module_meta.v1` bytes to `_themis_rt_init`.
-fn startup_c_source(module_meta: &str) -> String {
+pub(crate) fn startup_c_source(module_meta: &str) -> String {
     let bytes = module_meta.as_bytes();
     let mut text = String::from(
         r#"#include <unistd.h>
@@ -70,6 +70,7 @@ static void themis_write2(const char *text, unsigned long len) {
 }
 
 extern int themis_rt_init(long meta_ptr, long meta_len);
+extern int themis_rt_process_init(long argc, long argv);
 extern int themis_rt_fini(long status);
 extern long themis_main(void);
 
@@ -84,8 +85,12 @@ extern long themis_main(void);
     }
     text.push_str("\n};\n\n");
     text.push_str(
-        r#"int main(void) {
+        r#"int main(int argc, char **argv) {
   if (themis_rt_init((long)themis_module_meta, (long)sizeof themis_module_meta) != 0) {
+    themis_write2("themis-runtime-check: init failed\n", 34);
+    return 125;
+  }
+  if (themis_rt_process_init((long)argc, (long)argv) != 0) {
     themis_write2("themis-runtime-check: init failed\n", 34);
     return 125;
   }
@@ -700,19 +705,35 @@ fn check_entry(document: &Value) -> Result<(), BuildError> {
             continue;
         }
         let signature = export.get("signature");
-        let params = signature
-            .and_then(|sig| sig.get("params"))
-            .and_then(Value::as_array);
         let result = signature
             .and_then(|sig| sig.get("result"))
             .and_then(|ty| ty.get("kind"))
             .and_then(Value::as_str);
-        if params.map(|p| p.is_empty()).unwrap_or(false) && result == Some("i64") {
+        let symbol_id = export.get("symbol_id").and_then(Value::as_str);
+        let arguments = symbol_id.and_then(|sid| {
+            module
+                .get("functions")
+                .and_then(Value::as_array)
+                .and_then(|functions| {
+                    functions.iter().find(|function| {
+                        function.get("symbol_id").and_then(Value::as_str) == Some(sid)
+                    })
+                })
+                .and_then(|function| function.get("arguments"))
+                .and_then(Value::as_array)
+        });
+        let zero_caller_visible = arguments
+            .map(|args| {
+                args.iter()
+                    .all(|arg| arg.get("modifier").and_then(Value::as_str) == Some("grant"))
+            })
+            .unwrap_or(false);
+        if zero_caller_visible && result == Some("i64") {
             return Ok(());
         }
         return Err(BuildError::new(
             "BUILD-E-ENTRY",
-            "themis_main must have signature () -> i64 (ABI section 3.1)",
+            "themis_main must have signature () -> i64 (grant parameters are host-provisioned and excluded; ABI section 3.1)",
         ));
     }
     Err(BuildError::new(

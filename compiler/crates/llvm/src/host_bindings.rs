@@ -1,9 +1,9 @@
-//! Closed host binding manifest loader and validator (THEMIS-ABI-001 0.1.0
+//! Closed host binding manifest loader and validator (THEMIS-ABI-001 0.3.0
 //! section 3.4).
 //!
 //! The manifest is a closed top-level JSON object with exactly the keys
-//! `schema` (`themis.host_bindings`), `schema_version` (`0.0.1`),
-//! `abi_artifact_version` (`0.1.0`) and `bindings` (array). Each binding is a
+//! `schema` (`themis.host_bindings`), `schema_version` (`0.0.2`),
+//! `abi_artifact_version` (`0.3.0`) and `bindings` (array). Each binding is a
 //! closed object with exactly:
 //! - `module_id`: a published stdlib module id `std.<area>.<name>` where
 //!   `<area>` and `<name>` match `^[a-z][a-z0-9_]*$` (design choice: the
@@ -12,12 +12,14 @@
 //! - `function`: source-level function name, ASCII identifier
 //!   `^[A-Za-z_][A-Za-z0-9_]*$`, matched against TIR `function.display_name`
 //!   together with the current module id;
-//! - `host_symbol`: one of the eighteen C identifiers of ABI section 3.4
+//! - `host_symbol`: one of the thirty-six C identifiers of ABI section 3.4
 //!   without the Darwin leading underscore;
 //! - `signature`: closed object `{ "params": [<type>, ...], "result": <type> }`
-//!   where params are `i64`/`i32` and the result is `i64`/`i32`/`void`.
+//!   where params are `i64`/`i32`/`text` and the result is `i64`/`i32`/`void`.
+//!   A `text` parameter expands to two i64 registers `(ptr, len)` per the ABI
+//!   0.3.0 text argument convention.
 //!
-//! The shape stays closed because the host runtime symbol set of ABI 0.1.0 is
+//! The shape stays closed because the host runtime symbol set of ABI 0.3.0 is
 //! closed and grows only by a MINOR ABI artifact version. Reopening condition:
 //! a future ABI artifact version that adds a host symbol, a new parameter or
 //! result scalar class, or a machine-readable manifest extension must update
@@ -43,7 +45,7 @@
 //! TIR 0.0.7 has only `i64` as an integer scalar. A binding `i32` parameter
 //! accepts a TIR `i64` argument and truncates it to `i32` at the call because
 //! it is in the integer class. Reopening condition: TIR gains an `i32` type.
-//! An `i32` result is zero-extended to `i64` because all ABI 0.1.0 `i32`
+//! An `i32` result is zero-extended to `i64` because all ABI 0.3.0 `i32`
 //! results are non-negative status/flag codes; reopening condition: an ABI
 //! `i32` return carries a negative value, which needs a sign extension.
 
@@ -55,11 +57,11 @@ use themis_tir::Value;
 use crate::LowerError;
 
 pub const BINDINGS_SCHEMA: &str = "themis.host_bindings";
-pub const BINDINGS_SCHEMA_VERSION: &str = "0.0.1";
-pub const BINDINGS_ABI_ARTIFACT_VERSION: &str = "0.1.0";
+pub const BINDINGS_SCHEMA_VERSION: &str = "0.0.2";
+pub const BINDINGS_ABI_ARTIFACT_VERSION: &str = "0.3.0";
 
-/// Closed eighteen C identifiers of ABI 0.2.0 section 3.4 (single source in crate).
-pub const HOST_SYMBOLS: [&str; 18] = [
+/// Closed thirty-six C identifiers of ABI 0.3.0 section 3.4 (single source in crate).
+pub const HOST_SYMBOLS: [&str; 36] = [
     "themis_rt_init",
     "themis_rt_fini",
     "themis_rt_alloc",
@@ -78,13 +80,44 @@ pub const HOST_SYMBOLS: [&str; 18] = [
     "themis_rt_module_meta",
     "themis_rt_module_meta_self",
     "themis_rt_module_meta_value",
+    "themis_rt_fs_open",
+    "themis_rt_fs_read",
+    "themis_rt_fs_write",
+    "themis_rt_fs_seek",
+    "themis_rt_fs_stat",
+    "themis_rt_fs_close",
+    "themis_rt_fs_dir_open",
+    "themis_rt_fs_dir_next",
+    "themis_rt_fs_dir_create",
+    "themis_rt_fs_dir_remove",
+    "themis_rt_process_init",
+    "themis_rt_process_arg_count",
+    "themis_rt_process_args",
+    "themis_rt_process_env",
+    "themis_rt_process_identity",
+    "themis_rt_process_terminate",
+    "themis_rt_random",
+    "themis_rt_capability_grant",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HostType {
     I64,
     I32,
+    Text,
     Void,
+}
+
+impl HostType {
+    /// ABI i64 registers consumed by one host parameter (ABI 0.3.0 text
+    /// argument convention: `text` expands to `(ptr, len)` = two i64 regs).
+    pub fn register_count(self) -> usize {
+        match self {
+            HostType::I64 | HostType::I32 => 1,
+            HostType::Text => 2,
+            HostType::Void => 0,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,8 +125,15 @@ pub struct HostBinding {
     pub module_id: String,
     pub function: String,
     pub host_symbol: String,
-    pub params: Vec<HostType>, // I64 or I32 only
+    pub params: Vec<HostType>, // I64, I32 or Text only
     pub result: HostType,      // I64, I32 or Void
+}
+
+impl HostBinding {
+    /// Total ABI integer-class register arguments of this binding.
+    pub fn abi_register_count(&self) -> usize {
+        self.params.iter().map(|p| p.register_count()).sum()
+    }
 }
 
 const STDLIB_SPEC: &str = include_str!("../../../../spec/stdlib/themis-stdlib.md");
@@ -212,6 +252,7 @@ fn parse_signature(value: &Value, context: &str) -> Result<(Vec<HostType>, HostT
         match token {
             "i64" => params.push(HostType::I64),
             "i32" => params.push(HostType::I32),
+            "text" => params.push(HostType::Text),
             "void" => {
                 return Err(schema_err(format!(
                     "{}: field params[{}] cannot be void",
@@ -233,7 +274,7 @@ fn parse_signature(value: &Value, context: &str) -> Result<(Vec<HostType>, HostT
         "void" => HostType::Void,
         other => {
             return Err(schema_err(format!(
-                "{}: field result has unknown type token {}",
+                "{}: field result has unknown type token {} (text is parameter-only)",
                 sig_context, other
             )))
         }
@@ -315,7 +356,7 @@ fn parse_host_bindings_inner(
             return Err(LowerError::new(
                 "LLVM-E-BINDINGS-SYMBOL",
                 format!(
-                    "{}: field host_symbol is not an ABI 0.1.0 host runtime symbol: {}",
+                    "{}: field host_symbol is not an ABI 0.3.0 host runtime symbol: {}",
                     context, host_symbol
                 ),
             ));

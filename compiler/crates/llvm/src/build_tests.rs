@@ -10,9 +10,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use themis_tir::Value;
 
 use crate::build::{
-    build, load_source_document, verify_clang_version, verify_opt_level, BuildRequest,
-    CLANG_PIN_TEXT,
+    build, build_library, load_source_document, startup_c_source, verify_clang_version,
+    verify_opt_level, BuildRequest, CLANG_PIN_TEXT,
 };
+use crate::host_bindings::{parse_host_bindings, HostBinding, HostType};
 use crate::sourcemap::{decode_mappings, verify_trace};
 
 fn s(text: &str) -> Value {
@@ -2508,4 +2509,190 @@ fn test_call_depth_boundary_three_paths() {
     assert_three_path("c9a-depth-255", &act, Some("VM-08"));
     let deep = c9a_countdown_doc("themis.c9a.depth300", 300);
     assert_three_path("c9a-depth-300", &deep, Some("VM-08"));
+}
+
+#[test]
+fn test_startup_stub_carries_argc_argv_and_process_init() {
+    let text = startup_c_source("{}");
+    assert!(text.contains("int main(int argc, char **argv)"), "{text}");
+    assert!(
+        text.contains("extern int themis_rt_process_init(long argc, long argv);"),
+        "{text}"
+    );
+    assert!(
+        text.contains("if (themis_rt_process_init((long)argc, (long)argv) != 0)"),
+        "{text}"
+    );
+    assert!(text.contains("return 125;"), "{text}");
+    assert!(!text.contains("int main(void)"), "{text}");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn test_capability_grant_library_metadata_and_asm() {
+    let dir = TmpDir::new("cap-lib-meta");
+    let src = dir.path().join("cap3.themis");
+    fs::write(
+        &src,
+        "module m id \"std.fs.file\" generation 1 aliasing tree_borrows do\n  export version 1 capability filesystem_cap filesystem\n  grant filesystem_cap at boundary main\n  export version 1 fn rt_fs_stat_raw (grant cap: capability filesystem_cap, handle: Int, selector: Int) -> Int effects filesystem do\n    ret 0\n  end\n  export version 1 fn fixture_check (grant c: capability filesystem_cap) -> Int effects filesystem do\n    ret rt_fs_stat_raw(1, 1)\n  end\nend\n",
+    )
+    .unwrap();
+    let (document, table) = load_source_document(&src, dir.path(), None).unwrap();
+    let manifest_path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../std/host-bindings.json");
+    let bytes = fs::read(&manifest_path).unwrap();
+    let host_bindings = parse_host_bindings(&bytes).unwrap();
+    let artifacts = build_library(BuildRequest {
+        document,
+        span_table: table,
+        output: dir.path().join("cap3.o"),
+        driver_version: crate::PASS_VERSION.to_string(),
+        host_bindings,
+    })
+    .expect("library build succeeds");
+    let meta = themis_tir::parse_json_strict(artifacts.lowered.module_meta.as_bytes()).unwrap();
+    let grants = meta.get("entry_grants").and_then(Value::as_array).unwrap();
+    assert_eq!(grants.len(), 1);
+    let item = &grants[0];
+    assert_eq!(
+        item.get("capability_symbol_id").and_then(Value::as_str),
+        Some("std.fs.file/capability#0")
+    );
+    assert_eq!(item.get("boundary").and_then(Value::as_str), Some("main"));
+    assert_eq!(
+        item.get("class").and_then(Value::as_str),
+        Some("filesystem")
+    );
+    assert_eq!(item.get("audit").and_then(Value::as_bool), Some(false));
+    assert!(item.get("handle_register").is_none());
+    assert!(!artifacts.lowered.module_meta.contains("handle_register"));
+    assert!(
+        artifacts
+            .assembly_text
+            .contains("bl\t_themis_rt_capability_grant"),
+        "{}",
+        artifacts.assembly_text
+    );
+    assert!(
+        artifacts.assembly_text.contains("bl\t_themis_rt_fs_stat"),
+        "{}",
+        artifacts.assembly_text
+    );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn test_process_arg_count_uses_startup_argv() {
+    let dir = TmpDir::new("proc-argv");
+    let src = dir.path().join("proc.themis");
+    fs::write(
+        &src,
+        "module m id \"std.os.process\" generation 1 aliasing tree_borrows do\n  export version 1 capability process_control_cap process_control\n  grant process_control_cap at boundary main audit\n  export version 1 fn rt_process_arg_count_raw (grant cap: capability process_control_cap) -> Int effects process_control do\n    ret 0\n  end\n  export version 1 fn themis_main (grant c: capability process_control_cap) -> Int effects process_control do\n    ret rt_process_arg_count_raw()\n  end\nend\n",
+    )
+    .unwrap();
+    let (document, table) = load_source_document(&src, dir.path(), None).unwrap();
+    let manifest_path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../std/host-bindings.json");
+    let bytes = fs::read(&manifest_path).unwrap();
+    let host_bindings = parse_host_bindings(&bytes).unwrap();
+    let exe = dir.path().join("proc");
+    let artifacts = build(BuildRequest {
+        document,
+        span_table: table,
+        output: exe.clone(),
+        driver_version: crate::PASS_VERSION.to_string(),
+        host_bindings,
+    })
+    .expect("executable build succeeds");
+    let meta = themis_tir::parse_json_strict(artifacts.lowered.module_meta.as_bytes()).unwrap();
+    let grants = meta.get("entry_grants").and_then(Value::as_array).unwrap();
+    assert_eq!(grants.len(), 1);
+    let item = &grants[0];
+    assert_eq!(
+        item.get("capability_symbol_id").and_then(Value::as_str),
+        Some("std.os.process/capability#0")
+    );
+    assert_eq!(item.get("boundary").and_then(Value::as_str), Some("main"));
+    assert_eq!(
+        item.get("class").and_then(Value::as_str),
+        Some("process_control")
+    );
+    assert_eq!(item.get("audit").and_then(Value::as_bool), Some(true));
+    assert!(
+        artifacts
+            .assembly_text
+            .contains("bl\t_themis_rt_capability_grant"),
+        "{}",
+        artifacts.assembly_text
+    );
+    assert!(
+        artifacts
+            .assembly_text
+            .contains("bl\t_themis_rt_process_arg_count"),
+        "{}",
+        artifacts.assembly_text
+    );
+    let with_args = Command::new(&exe).args(["a", "b", "c"]).output().unwrap();
+    assert_eq!(with_args.status.code(), Some(4));
+    let no_args = Command::new(&exe).output().unwrap();
+    assert_eq!(no_args.status.code(), Some(1));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn test_text_param_binding_passes_ptr_len() {
+    let dir = TmpDir::new("log-text");
+    let src = dir.path().join("logtext.themis");
+    fs::write(
+        &src,
+        "module m id \"std.log.trace\" generation 1 aliasing tree_borrows do\n  export version 1 fn themis_main () -> Int effects none do\n    ret log_msg(\"abc\")\n  end\n  fn log_msg (msg: Text) -> Int effects none do\n    ret rt_log_write_raw(0, 1, msg)\n  end\n  fn rt_log_write_raw (sink: Int, severity: Int, msg: Text) -> Int effects none do\n    ret 0\n  end\nend\n",
+    )
+    .unwrap();
+    let (document, table) = load_source_document(&src, dir.path(), None).unwrap();
+    let host_bindings = vec![HostBinding {
+        module_id: "std.log.trace".to_string(),
+        function: "rt_log_write_raw".to_string(),
+        host_symbol: "themis_rt_log_write".to_string(),
+        params: vec![HostType::I64, HostType::I64, HostType::Text],
+        result: HostType::I32,
+    }];
+    let exe = dir.path().join("logtext");
+    let artifacts = build(BuildRequest {
+        document,
+        span_table: table,
+        output: exe.clone(),
+        driver_version: crate::PASS_VERSION.to_string(),
+        host_bindings,
+    })
+    .expect("executable build succeeds");
+    assert!(
+        artifacts
+            .ir_text
+            .contains("call i32 @themis_rt_log_write(i64 0, i64 1, ptr %"),
+        "{}",
+        artifacts.ir_text
+    );
+    let call_line = artifacts
+        .ir_text
+        .lines()
+        .find(|line| line.contains("call i32 @themis_rt_log_write"))
+        .expect("call line");
+    let open = call_line.find('(').unwrap();
+    let close = call_line.find(')').unwrap();
+    let segments: Vec<&str> = call_line[open + 1..close].split(',').collect();
+    assert_eq!(segments.len(), 4, "{call_line}");
+    assert!(
+        artifacts
+            .ir_text
+            .contains("declare i32 @themis_rt_log_write(i64, i64, ptr, i64)"),
+        "{}",
+        artifacts.ir_text
+    );
+    assert!(
+        artifacts.assembly_text.contains("bl\t_themis_rt_log_write"),
+        "{}",
+        artifacts.assembly_text
+    );
+    let out = run_exe(&exe);
+    assert_eq!(out.status.code(), Some(0));
 }

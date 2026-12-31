@@ -56,18 +56,22 @@ pub(crate) fn validate_abi_names(module: &Value) -> Result<(), LowerError> {
         if kind == "fn" && export_name == "themis_main" {
             let symbol_id = req_str(export, "symbol_id")?;
             let function = find_function_by_symbol(module, symbol_id)?;
+            let arguments = req_array(function, "arguments")?;
+            let caller_visible = arguments
+                .iter()
+                .filter(|arg| arg.get("modifier").and_then(Value::as_str) != Some("grant"))
+                .count();
             let signature = req(function, "signature")?;
-            let params = req_array(signature, "params")?;
             let result = req(signature, "result")?;
             let result_is_i64 = result.get("kind").and_then(Value::as_str) == Some("i64")
                 && result
                     .as_object()
                     .map(|obj| obj.len() == 1)
                     .unwrap_or(false);
-            if !params.is_empty() || !result_is_i64 {
+            if caller_visible != 0 || !result_is_i64 {
                 return Err(fail(
                     "LLVM-E-ABI",
-                    "themis_main signature must be () -> i64",
+                    "themis_main signature must be () -> i64 (grant parameters are host-provisioned and excluded)",
                 ));
             }
         }
@@ -612,6 +616,69 @@ fn is_i64_arith_binop(instruction: &Value) -> bool {
     kind == Some("binop") && matches!(op, Some("add" | "sub" | "mul")) && ty == Some("i64")
 }
 
+fn entry_grants_out(module: &Value) -> Result<Vec<Value>, LowerError> {
+    let declarations = req_array(module, "declarations")?;
+    let mut capabilities: Vec<(String, String, Option<String>)> = Vec::new();
+    let mut grants: Vec<(String, String, bool)> = Vec::new();
+    for decl in declarations {
+        match decl.get("kind").and_then(Value::as_str) {
+            Some("capability") => {
+                let name = req_str(decl, "name")?.to_string();
+                let symbol_id = req_str(decl, "symbol_id")?.to_string();
+                let class = decl
+                    .get("class")
+                    .and_then(Value::as_str)
+                    .map(|class| class.to_string());
+                capabilities.push((name, symbol_id, class));
+            }
+            Some("grant") => {
+                let capability = req_str(decl, "capability")?.to_string();
+                let boundary = req_str(decl, "boundary")?.to_string();
+                let audit = decl.get("audit").and_then(Value::as_bool).unwrap_or(false);
+                grants.push((capability, boundary, audit));
+            }
+            _ => {}
+        }
+    }
+    let exports = req_array(req(module, "export_table")?, "exports")?;
+    let mut entries: Vec<((String, String), Value)> = Vec::new();
+    for export in exports {
+        if export.get("kind").and_then(Value::as_str) != Some("capability") {
+            continue;
+        }
+        let capability_symbol_id = req_str(export, "symbol_id")?.to_string();
+        let export_name = req_str(export, "export_name")?;
+        let declaration = capabilities
+            .iter()
+            .find(|(_, symbol_id, _)| symbol_id == &capability_symbol_id)
+            .or_else(|| capabilities.iter().find(|(name, _, _)| name == export_name));
+        let Some((capability_name, _, class)) = declaration else {
+            continue;
+        };
+        // TIR omitted class is the default attenuable generic class; the
+        // entry_grants schema requires a class identifier string.
+        let class = class.clone().unwrap_or_else(|| "generic".to_string());
+        for (grant_capability, boundary, audit) in &grants {
+            if grant_capability == capability_name || grant_capability == export_name {
+                let mut map = BTreeMap::new();
+                map.insert(
+                    "capability_symbol_id".to_string(),
+                    Value::String(capability_symbol_id.clone()),
+                );
+                map.insert("boundary".to_string(), Value::String(boundary.clone()));
+                map.insert("class".to_string(), Value::String(class.clone()));
+                map.insert("audit".to_string(), Value::Bool(*audit));
+                entries.push((
+                    (capability_symbol_id.clone(), boundary.clone()),
+                    Value::Object(map),
+                ));
+            }
+        }
+    }
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(entries.into_iter().map(|(_, value)| value).collect())
+}
+
 pub(crate) fn build_module_meta(
     document: &Value,
     module: &Value,
@@ -752,11 +819,12 @@ pub(crate) fn build_module_meta(
     record.insert("export_table".to_string(), Value::Object(export_table_out));
     record.insert("symbol_bindings".to_string(), Value::Array(symbol_bindings));
     record.insert("dispatch_slots".to_string(), Value::Array(dispatch_slots));
-    // Empty for a library module (ABI section 7.1); the host boundary
-    // provisions root capability grants, never the module metadata produced
-    // here. Reopening: populate only when a program-boundary grant source is
-    // added to the driver.
-    record.insert("entry_grants".to_string(), Value::Array(Vec::new()));
+    // Populated for any object (program or library) that declares an exported
+    // capability grant (ABI 0.3.0 section 3.5 / 7.1, Q9); empty only when none.
+    record.insert(
+        "entry_grants".to_string(),
+        Value::Array(entry_grants_out(module)?),
+    );
     record.insert("runtime_checks".to_string(), Value::Array(runtime_out));
     record.insert(
         "span_table_sha256".to_string(),

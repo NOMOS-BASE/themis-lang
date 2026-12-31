@@ -1,7 +1,7 @@
 {
   "schema": "themis.host_bindings",
-  "schema_version": "0.0.1",
-  "abi_artifact_version": "0.1.0",
+  "schema_version": "0.0.2",
+  "abi_artifact_version": "0.3.0",
   "bindings": [
     {
       "module_id": "std.mem.allocator",
@@ -242,6 +242,237 @@
           "i64"
         ],
         "result": "void"
+      }
+    },
+    {
+      "module_id": "std.fs.file",
+      "function": "rt_fs_open_raw",
+      "host_symbol": "themis_rt_fs_open",
+      "signature": {
+        "params": [
+          "i64",
+          "text",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.file",
+      "function": "rt_fs_read_raw",
+      "host_symbol": "themis_rt_fs_read",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.file",
+      "function": "rt_fs_write_raw",
+      "host_symbol": "themis_rt_fs_write",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.file",
+      "function": "rt_fs_seek_raw",
+      "host_symbol": "themis_rt_fs_seek",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.file",
+      "function": "rt_fs_stat_raw",
+      "host_symbol": "themis_rt_fs_stat",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.file",
+      "function": "rt_fs_close_raw",
+      "host_symbol": "themis_rt_fs_close",
+      "signature": {
+        "params": [
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.dir",
+      "function": "rt_fs_dir_open_raw",
+      "host_symbol": "themis_rt_fs_dir_open",
+      "signature": {
+        "params": [
+          "i64",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.dir",
+      "function": "rt_fs_dir_next_raw",
+      "host_symbol": "themis_rt_fs_dir_next",
+      "signature": {
+        "params": [
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.dir",
+      "function": "rt_fs_dir_create_raw",
+      "host_symbol": "themis_rt_fs_dir_create",
+      "signature": {
+        "params": [
+          "i64",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.dir",
+      "function": "rt_fs_dir_remove_raw",
+      "host_symbol": "themis_rt_fs_dir_remove",
+      "signature": {
+        "params": [
+          "i64",
+          "text",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.dir",
+      "function": "rt_fs_stat_raw",
+      "host_symbol": "themis_rt_fs_stat",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.dir",
+      "function": "rt_fs_close_raw",
+      "host_symbol": "themis_rt_fs_close",
+      "signature": {
+        "params": [
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.os.process",
+      "function": "rt_process_arg_count_raw",
+      "host_symbol": "themis_rt_process_arg_count",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.os.process",
+      "function": "rt_process_args_raw",
+      "host_symbol": "themis_rt_process_args",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.os.process",
+      "function": "rt_process_env_raw",
+      "host_symbol": "themis_rt_process_env",
+      "signature": {
+        "params": [
+          "i64",
+          "text",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.os.process",
+      "function": "rt_process_identity_raw",
+      "host_symbol": "themis_rt_process_identity",
+      "signature": {
+        "params": [
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.os.process",
+      "function": "rt_process_terminate_raw",
+      "host_symbol": "themis_rt_process_terminate",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i32"
+      }
+    },
+    {
+      "module_id": "std.crypto.random",
+      "function": "rt_random_raw",
+      "host_symbol": "themis_rt_random",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
       }
     }
   ]

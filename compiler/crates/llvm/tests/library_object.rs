@@ -382,7 +382,7 @@ fn library_object_keeps_host_bound_call_undefined() {
     let manifest = write_file(
         dir.path(),
         "bindings.json",
-        "{\n  \"schema\": \"themis.host_bindings\",\n  \"schema_version\": \"0.0.1\",\n  \"abi_artifact_version\": \"0.1.0\",\n  \"bindings\": [{\"module_id\":\"std.time.clock\",\"function\":\"monotonic_ns\",\"host_symbol\":\"themis_rt_clock_monotonic\",\"signature\":{\"params\":[],\"result\":\"i64\"}}]\n}\n",
+        "{\n  \"schema\": \"themis.host_bindings\",\n  \"schema_version\": \"0.0.2\",\n  \"abi_artifact_version\": \"0.3.0\",\n  \"bindings\": [{\"module_id\":\"std.time.clock\",\"function\":\"monotonic_ns\",\"host_symbol\":\"themis_rt_clock_monotonic\",\"signature\":{\"params\":[],\"result\":\"i64\"}}]\n}\n",
     );
     let output = run_build(&[
         "--lib",
