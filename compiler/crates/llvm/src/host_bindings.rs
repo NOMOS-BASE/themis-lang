@@ -12,7 +12,7 @@
 //! - `function`: source-level function name, ASCII identifier
 //!   `^[A-Za-z_][A-Za-z0-9_]*$`, matched against TIR `function.display_name`
 //!   together with the current module id;
-//! - `host_symbol`: one of the sixteen C identifiers of ABI section 3.4
+//! - `host_symbol`: one of the eighteen C identifiers of ABI section 3.4
 //!   without the Darwin leading underscore;
 //! - `signature`: closed object `{ "params": [<type>, ...], "result": <type> }`
 //!   where params are `i64`/`i32` and the result is `i64`/`i32`/`void`.
@@ -58,8 +58,8 @@ pub const BINDINGS_SCHEMA: &str = "themis.host_bindings";
 pub const BINDINGS_SCHEMA_VERSION: &str = "0.0.1";
 pub const BINDINGS_ABI_ARTIFACT_VERSION: &str = "0.1.0";
 
-/// Closed sixteen C identifiers of ABI 0.1.0 section 3.4 (single source in crate).
-pub const HOST_SYMBOLS: [&str; 16] = [
+/// Closed eighteen C identifiers of ABI 0.2.0 section 3.4 (single source in crate).
+pub const HOST_SYMBOLS: [&str; 18] = [
     "themis_rt_init",
     "themis_rt_fini",
     "themis_rt_alloc",
@@ -76,6 +76,8 @@ pub const HOST_SYMBOLS: [&str; 16] = [
     "themis_rt_task_cancel",
     "themis_rt_task_checkpoint",
     "themis_rt_module_meta",
+    "themis_rt_module_meta_self",
+    "themis_rt_module_meta_value",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

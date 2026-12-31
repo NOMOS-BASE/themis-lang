@@ -146,6 +146,67 @@ fn bound_call_lowers_to_host_symbol_and_runs() {
 }
 
 #[test]
+fn library_module_binds_new_module_meta_symbols() {
+    let dir = TmpDir::new("meta-lib");
+    let source = write_file(
+        dir.path(),
+        "introspect.themis",
+        "module m id \"std.test.introspect\" generation 1 aliasing tree_borrows do\n  export version 1 fn meta_self (out_ptr: Int, out_cap: Int) -> Int effects none do\n    ret self_meta(out_ptr, out_cap)\n  end\n  fn self_meta (out_ptr: Int, out_cap: Int) -> Int effects none do\n    ret 0\n  end\n  export version 1 fn meta_value (field: Int) -> Int effects none do\n    ret meta_field(field)\n  end\n  fn meta_field (field: Int) -> Int effects none do\n    ret 0\n  end\nend\n",
+    );
+    let out = dir.path().join("introspect.o");
+    let manifest_path = write_file(
+        dir.path(),
+        "bindings.json",
+        &manifest(&format!(
+            "{},{}",
+            binding(
+                "std.test.introspect",
+                "self_meta",
+                "themis_rt_module_meta_self",
+                "\"i64\",\"i64\"",
+                "i64",
+            ),
+            binding(
+                "std.test.introspect",
+                "meta_field",
+                "themis_rt_module_meta_value",
+                "\"i64\"",
+                "i64",
+            ),
+        )),
+    );
+    let output = Command::new(BUILD_BIN)
+        .arg("--lib")
+        .arg(&source)
+        .arg("-o")
+        .arg(&out)
+        .arg("--source-root")
+        .arg(dir.path())
+        .arg("--host-bindings")
+        .arg(&manifest_path)
+        .output()
+        .expect("run themis-build");
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let asm =
+        fs::read_to_string(dir.path().join("std.test.introspect.s")).expect("read module assembly");
+    assert!(asm.contains("bl\t_themis_rt_module_meta_self"), "{asm}");
+    assert!(asm.contains("bl\t_themis_rt_module_meta_value"), "{asm}");
+    let ir = fs::read_to_string(format!("{}.ll", out.display())).expect("read ll");
+    assert!(
+        ir.contains("declare i64 @themis_rt_module_meta_self(i64, i64)"),
+        "{ir}"
+    );
+    assert!(
+        ir.contains("declare i64 @themis_rt_module_meta_value(i64)"),
+        "{ir}"
+    );
+}
+
+#[test]
 fn without_flag_call_stays_local() {
     let (dir, source, exe) = fixture_dir("local");
     let output = run_build(&source, &exe, dir.path(), None);
@@ -364,10 +425,10 @@ fn host_symbol_table_matches_abi_spec_and_stdlib_count() {
     let live = abi_section_3_4_symbols(&abi_text);
     let live_list: Vec<&str> = live.iter().map(String::as_str).collect();
     let expected: BTreeSet<String> = HOST_SYMBOLS.iter().map(|s| s.to_string()).collect();
-    assert_eq!(HOST_SYMBOLS.len(), 16);
+    assert_eq!(HOST_SYMBOLS.len(), 18);
     assert_eq!(
         live.len(),
-        16,
+        18,
         "live ABI section 3.4 symbols: {:?}",
         live_list
     );
@@ -397,7 +458,10 @@ fn host_symbol_table_matches_abi_spec_and_stdlib_count() {
     let bindings_bytes =
         fs::read(root.join("std/host-bindings.json")).expect("read std/host-bindings.json");
     let bindings = parse_host_bindings(&bindings_bytes).expect("parse initial manifest");
-    assert!(bindings.is_empty());
+    assert!(
+        !bindings.is_empty(),
+        "std/host-bindings.json must declare the shipped bindings"
+    );
     let raw = themis_tir::parse_json_strict(&bindings_bytes).expect("parse initial manifest JSON");
     assert_eq!(
         raw.get("schema").and_then(Value::as_str),
@@ -476,7 +540,7 @@ fn host_runtime_archive_exports_exact_abi_names() {
     let expected: BTreeSet<String> = HOST_SYMBOLS.iter().map(|s| format!("_{s}")).collect();
     assert_eq!(
         symbols.len(),
-        16,
+        18,
         "archive T symbols: {:?}\n{stdout}",
         live_list
     );

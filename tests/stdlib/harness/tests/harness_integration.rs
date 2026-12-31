@@ -578,7 +578,7 @@ Path(sys.argv[2]).write_text(json.dumps(doc), encoding="utf-8")
     let spec = stdlib_qa_harness::specindex::load_file(&out_path).expect("load spec index");
     assert_eq!(spec.modules.len(), 27);
     assert_eq!(spec.error_codes.len(), 80);
-    assert_eq!(spec.abi_symbols.len(), 16);
+    assert_eq!(spec.abi_symbols.len(), 18);
     (out_path, spec)
 }
 

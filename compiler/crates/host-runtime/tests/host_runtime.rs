@@ -1,9 +1,10 @@
 use std::sync::{Mutex, MutexGuard};
 
 use themis_host_runtime::{
-    capability_check, clear_module_registry_for_test, init_runtime, log_write_record,
-    module_meta_lookup, panic_is_trap, panic_line, register_capability, register_module_meta,
-    release_capability, task_cancel, task_checkpoint, task_join, task_spawn, write_log_line,
+    capability_check, clear_module_registry_for_test, fnv1a64, init_runtime, log_write_record,
+    module_meta_lookup, module_meta_self, module_meta_value, panic_is_trap, panic_line,
+    register_capability, register_module_meta, release_capability, task_cancel, task_checkpoint,
+    task_join, task_spawn, write_log_line,
 };
 
 static TEST_LOCK: Mutex<()> = Mutex::new(());
@@ -29,6 +30,8 @@ extern "C" {
     fn themis_rt_task_cancel(scope: i64) -> i32;
     fn themis_rt_task_checkpoint(scope: i64) -> i32;
     fn themis_rt_module_meta(module_ptr: i64, module_len: i64, out_ptr: i64, out_cap: i64) -> i64;
+    fn themis_rt_module_meta_self(out_ptr: i64, out_cap: i64) -> i64;
+    fn themis_rt_module_meta_value(field: i64) -> i64;
 }
 
 #[test]
@@ -334,4 +337,132 @@ fn task_scopes_are_independent() {
     assert_eq!(unsafe { themis_rt_task_checkpoint(scope_b) }, 0);
     assert_ne!(unsafe { themis_rt_task_spawn(scope_b, 0, 0) }, 0);
     assert_eq!(unsafe { themis_rt_task_spawn(scope_a, 0, 0) }, 0);
+}
+
+const SAMPLE_META: &[u8] = br#"{"abi_profile_version":"0.0.1","export_table":{"exports":[{"export_name":"a","kind":"fn","native_symbol":"themis_pkg","symbol_id":"f0","version":1},{"export_name":"b","kind":"fn","native_symbol":"themis_pkg__b","symbol_id":"f1","version":1}],"schema_version":"0.0.7"},"generation_id":"g-1","module_id":"std.test.introspect","record_kind":"module_meta","schema_version":"1.0"}"#;
+
+#[test]
+fn fnv1a64_matches_reference_vectors() {
+    assert_eq!(fnv1a64(b""), 0xcbf2_9ce4_8422_2325);
+    assert_eq!(fnv1a64(b"a"), 0xaf63_dc4c_8601_ec8c);
+    assert_eq!(fnv1a64(b"foobar"), 0x8594_4171_f739_67e8);
+}
+
+#[test]
+fn module_meta_self_copies_current_record_and_handles_buffers() {
+    let _g = serial();
+    clear_module_registry_for_test();
+    assert_eq!(module_meta_self(0, 0), 0);
+    let _ = init_runtime(SAMPLE_META);
+
+    let mut exact = vec![0u8; SAMPLE_META.len()];
+    let n = module_meta_self(exact.as_mut_ptr() as usize as i64, exact.len() as i64);
+    assert_eq!(n, SAMPLE_META.len() as i64);
+    assert_eq!(exact, SAMPLE_META.to_vec());
+
+    let mut small = vec![0xAAu8; 4];
+    let n = module_meta_self(small.as_mut_ptr() as usize as i64, small.len() as i64);
+    assert_eq!(n, 0);
+    assert_eq!(small, vec![0xAAu8; 4]);
+
+    let mut buffer = vec![0u8; SAMPLE_META.len() + 8];
+    assert_eq!(module_meta_self(0, buffer.len() as i64), 0);
+    assert_eq!(module_meta_self(buffer.as_mut_ptr() as usize as i64, -1), 0);
+    clear_module_registry_for_test();
+    assert_eq!(module_meta_self(0, 0), 0);
+}
+
+#[test]
+fn module_meta_value_reads_string_export_and_length_fields() {
+    let _g = serial();
+    clear_module_registry_for_test();
+    let _ = init_runtime(SAMPLE_META);
+    assert_eq!(module_meta_value(1), fnv1a64(b"std.test.introspect") as i64);
+    assert_eq!(module_meta_value(2), fnv1a64(b"g-1") as i64);
+    assert_eq!(module_meta_value(3), 2);
+    assert_eq!(module_meta_value(4), SAMPLE_META.len() as i64);
+    clear_module_registry_for_test();
+}
+
+#[test]
+fn module_meta_value_unknown_field_and_no_module_return_minus_one() {
+    let _g = serial();
+    clear_module_registry_for_test();
+    for field in [-1i64, 0, 1, 2, 3, 4, 5, 99] {
+        assert_eq!(module_meta_value(field), -1, "field {field}");
+        assert_eq!(
+            unsafe { themis_rt_module_meta_value(field) },
+            -1,
+            "extern field {field}"
+        );
+    }
+    let _ = init_runtime(SAMPLE_META);
+    assert_eq!(module_meta_value(0), -1);
+    assert_eq!(module_meta_value(-1), -1);
+    assert_eq!(module_meta_value(5), -1);
+    clear_module_registry_for_test();
+}
+
+#[test]
+fn module_meta_value_ignores_nested_keys_and_handles_escapes() {
+    let _g = serial();
+    clear_module_registry_for_test();
+    let meta = br#"{"generation_id":"g\"q\\z","module_id":"top","nested":{"exports":[1,2,3],"module_id":"spoof"},"export_table":{"exports":[{"export_name":"}{\\\"x"},{"export_name":"b]}"}],"nested":{"exports":[9,9,9]}}}"#;
+    let _ = init_runtime(meta);
+    assert_eq!(module_meta_value(1), fnv1a64(b"top") as i64);
+    assert_eq!(module_meta_value(2), fnv1a64(b"g\"q\\z") as i64);
+    assert_eq!(module_meta_value(3), 2);
+    assert_eq!(module_meta_value(4), meta.len() as i64);
+    clear_module_registry_for_test();
+}
+
+#[test]
+fn module_meta_value_is_robust_on_malformed_metadata() {
+    let _g = serial();
+    clear_module_registry_for_test();
+    for meta in [
+        &b"not json at all"[..],
+        br#"{"module_id":"std.test.introspect""#,
+        br#"[1,2,3]"#,
+        br#"{"module_id":7,"export_table":[]}"#,
+        &b""[..],
+    ] {
+        if !meta.is_empty() {
+            let _ = init_runtime(meta);
+            assert_eq!(module_meta_value(1), -1);
+            assert_eq!(module_meta_value(2), -1);
+            assert_eq!(module_meta_value(3), -1);
+        }
+    }
+    // Valid JSON with the right key but a non-array `exports` value: field 3
+    // fails soft while field 1 still reads the string `module_id`.
+    let _ = init_runtime(br#"{"module_id":"m","export_table":{"exports":"nope"}}"#);
+    assert_eq!(module_meta_value(1), fnv1a64(b"m") as i64);
+    assert_eq!(module_meta_value(3), -1);
+    clear_module_registry_for_test();
+    assert_eq!(module_meta_value(4), -1);
+}
+
+#[test]
+fn extern_module_meta_self_and_value_wrappers_roundtrip() {
+    let _g = serial();
+    clear_module_registry_for_test();
+    let meta_ptr = SAMPLE_META.as_ptr() as usize as i64;
+    assert_eq!(
+        unsafe { themis_rt_init(meta_ptr, SAMPLE_META.len() as i64) },
+        0
+    );
+    assert_eq!(unsafe { themis_rt_module_meta_value(3) }, 2);
+    assert_eq!(
+        unsafe { themis_rt_module_meta_value(4) },
+        SAMPLE_META.len() as i64
+    );
+    let mut out = vec![0u8; SAMPLE_META.len()];
+    let n =
+        unsafe { themis_rt_module_meta_self(out.as_mut_ptr() as usize as i64, out.len() as i64) };
+    assert_eq!(n, SAMPLE_META.len() as i64);
+    assert_eq!(out, SAMPLE_META.to_vec());
+    clear_module_registry_for_test();
+    assert_eq!(unsafe { themis_rt_module_meta_self(0, 0) }, 0);
+    assert_eq!(unsafe { themis_rt_module_meta_value(1) }, -1);
 }
