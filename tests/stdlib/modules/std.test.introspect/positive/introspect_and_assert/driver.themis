@@ -1,0 +1,22 @@
+export version 1 fn fixture_check () -> Int effects memory_mutate do
+  let rep: assertion_outcome = assertion_report(7, 7, 101)
+  let rep_ok: Bool = rep.passed and (rep.expected eq 7) and (rep.actual eq 7) and (rep.location eq 101)
+  let passed: Result <assertion_outcome, Text> = assert_equal(7, 7, 101)
+  let pass_ok: Bool = match passed { ok(x) -> x.passed and (x.expected eq 7) and (x.actual eq 7) and (x.location eq 101), err(_) -> false }
+  let tc: Result <test_case, Text> = test_declare(1, "case_positive", 1, false)
+  let tc_ok: Bool = match tc { ok(c) -> (c.case_id eq 1) and (c.form eq 1) and (c.name eq "case_positive"), err(_) -> false }
+  let id_expected: Int = 0 sub 5070260067400835463
+  let gen_expected: Int = 0 sub 5808609649712063748
+  let id_ok: Bool = match module_id_hash() { ok(v) -> v eq id_expected, err(_) -> false }
+  let gen_ok: Bool = match generation_id_hash() { ok(v) -> v eq gen_expected, err(_) -> false }
+  let count_ok: Bool = match export_count() { ok(v) -> v eq 12, err(_) -> false }
+  let length: Int = match metadata_byte_length() { ok(v) -> v, err(_) -> 0 }
+  let copied: Int = match meta_record_length() { ok(v) -> v, err(_) -> 0 }
+  let buf: Int = rt_alloc_raw(0, 32768, 8)
+  let caller_copy: Int = match meta_self_length(buf, 32768) { ok(v) -> v, err(_) -> 0 }
+  let freed: Unit = if buf gt 0 then rt_free_raw(0, buf, 32768, 8) else unit
+  let no_buffer_ok: Bool = match meta_self_length(0, 0) { ok(_) -> false, err(m) -> m eq "STD-E-TST-03" }
+  let absent_key_ok: Bool = match introspect_meta(0, 0, 0, 0) { ok(_) -> false, err(m) -> m eq "STD-E-TST-03" }
+  let meta_ok: Bool = (length gt 0) and (copied eq length) and (caller_copy eq length) and no_buffer_ok and absent_key_ok and metadata_available()
+  ret if rep_ok and pass_ok and tc_ok and id_ok and gen_ok and count_ok and meta_ok then 0 else 1
+end

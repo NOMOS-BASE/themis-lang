@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "gate": "GATE-13",
   "spec_version": "0.0.4",
-  "abi_profile_symbol_count": 16,
+  "abi_profile_symbol_count": 18,
   "abi_symbols": [
     "_themis_rt_init",
     "_themis_rt_fini",
@@ -19,7 +19,9 @@
     "_themis_rt_task_join",
     "_themis_rt_task_cancel",
     "_themis_rt_task_checkpoint",
-    "_themis_rt_module_meta"
+    "_themis_rt_module_meta",
+    "_themis_rt_module_meta_self",
+    "_themis_rt_module_meta_value"
   ],
   "error_codes": [
     "STD-E-COR-01",
@@ -188,13 +190,13 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 68,
-  "fixtures_total": 68,
-  "fixtures_run": 68,
-  "fixtures_passed": 68,
+  "fixtures_found": 77,
+  "fixtures_total": 77,
+  "fixtures_run": 77,
+  "fixtures_passed": 77,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 68,
+  "expected_files": 77,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
@@ -951,6 +953,105 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.test.introspect/positive/introspect_and_assert",
+      "conformance_id": "STD-TST-01",
+      "module_id": "std.test.introspect",
+      "kind": "positive",
+      "case": "introspect_and_assert",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.test.introspect/negative/assertion_failed",
+      "conformance_id": "STD-TST-02",
+      "module_id": "std.test.introspect",
+      "kind": "negative",
+      "case": "assertion_failed",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.test.introspect/negative/invalid_declaration",
+      "conformance_id": "STD-TST-02",
+      "module_id": "std.test.introspect",
+      "kind": "negative",
+      "case": "invalid_declaration",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.test.introspect/negative/unavailable_metadata",
+      "conformance_id": "STD-TST-02",
+      "module_id": "std.test.introspect",
+      "kind": "negative",
+      "case": "unavailable_metadata",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.test.introspect/reloadable/load_01",
+      "conformance_id": "STD-TST-03",
+      "module_id": "std.test.introspect",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.test.introspect/reloadable/load_02",
+      "conformance_id": "STD-TST-03",
+      "module_id": "std.test.introspect",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.test.introspect/reloadable/load_03",
+      "conformance_id": "STD-TST-03",
+      "module_id": "std.test.introspect",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.test.introspect/reloadable/load_04",
+      "conformance_id": "STD-TST-03",
+      "module_id": "std.test.introspect",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.test.introspect/reloadable/load_05",
+      "conformance_id": "STD-TST-03",
+      "module_id": "std.test.introspect",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -1067,12 +1168,18 @@
       ]
     },
     "std.test.introspect": {
-      "positive": 0,
-      "negative": 0,
+      "positive": 1,
+      "negative": 3,
       "capability": 0,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.fs.path": {
       "positive": 0,
@@ -1220,7 +1327,6 @@
     }
   },
   "missing_modules": [
-    "std.test.introspect",
     "std.fs.path",
     "std.fs.file",
     "std.fs.dir",
@@ -1241,9 +1347,6 @@
     "std.agent.policy"
   ],
   "missing_conformance_ids": [
-    "STD-TST-01",
-    "STD-TST-02",
-    "STD-TST-03",
     "STD-FS-01",
     "STD-FS-02",
     "STD-FS-03",
@@ -1286,6 +1389,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "74b48bdb2138cc7e951723c74d3f07dada7bc917",
+  "commit": "a43689b6ccd8488574bb0c62990e26e183fcab81",
   "date": "2026-12-31"
 }

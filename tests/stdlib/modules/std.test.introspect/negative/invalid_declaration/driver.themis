@@ -1,0 +1,13 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let first: Result <test_case, Text> = test_declare(1, "dup_case", 1, false)
+  let first_ok: Bool = match first { ok(c) -> (c.case_id eq 1) and (c.form eq 1), err(_) -> false }
+  let dup: Result <test_case, Text> = test_declare(2, "dup_case", 1, true)
+  let dup_ok: Bool = match dup { ok(_) -> false, err(m) -> m eq "STD-E-TST-02" }
+  let form: Result <test_case, Text> = test_declare(3, "bad_form", 3, false)
+  let form_ok: Bool = match form { ok(_) -> false, err(m) -> m eq "STD-E-TST-02" }
+  let empty: Result <test_case, Text> = test_declare(4, "", 2, false)
+  let empty_ok: Bool = match empty { ok(_) -> false, err(m) -> m eq "STD-E-TST-02" }
+  let zero: Result <test_case, Text> = test_declare(0, "zero_id", 1, false)
+  let zero_ok: Bool = match zero { ok(_) -> false, err(m) -> m eq "STD-E-TST-02" }
+  ret if first_ok and dup_ok and form_ok and empty_ok and zero_ok then 602 else 1
+end

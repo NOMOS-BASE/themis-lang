@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.test.introspect/negative/assertion_failed",
+  "module_id": "std.test.introspect",
+  "kind": "negative",
+  "conformance_id": "STD-TST-02",
+  "phase": "build",
+  "description": "A failed assertion returns STD-E-TST-01 while assertion_report still yields the structured expected, actual and location outcome.",
+  "source": {
+    "module_source": "std/test/introspect.themis",
+    "driver": "tests/stdlib/modules/std.test.introspect/negative/assertion_failed/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2etest_x2eintrospect__fixture_x5fcheck",
+        "exercises": [
+          "assert_equal",
+          "assertion_report"
+        ],
+        "arguments": [],
+        "expected_result": 601,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-TST-01"
+  }
+}

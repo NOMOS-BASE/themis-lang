@@ -1,0 +1,6 @@
+export version 1 fn fixture_check () -> Int effects none do
+  let failed: Result <assertion_outcome, Text> = assert_equal(2, 3, 77)
+  let report: assertion_outcome = assertion_report(2, 3, 77)
+  let report_ok: Bool = (not report.passed) and (report.expected eq 2) and (report.actual eq 3) and (report.location eq 77)
+  ret match failed { ok(_) -> 1, err(m) -> if (m eq "STD-E-TST-01") and report_ok then 601 else 1 }
+end

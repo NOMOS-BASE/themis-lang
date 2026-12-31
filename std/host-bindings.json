@@ -179,6 +179,70 @@
         "params": [],
         "result": "i64"
       }
+    },
+    {
+      "module_id": "std.test.introspect",
+      "function": "rt_module_meta_raw",
+      "host_symbol": "themis_rt_module_meta",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.test.introspect",
+      "function": "rt_module_meta_self_raw",
+      "host_symbol": "themis_rt_module_meta_self",
+      "signature": {
+        "params": [
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.test.introspect",
+      "function": "rt_module_meta_value_raw",
+      "host_symbol": "themis_rt_module_meta_value",
+      "signature": {
+        "params": [
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.test.introspect",
+      "function": "rt_alloc_raw",
+      "host_symbol": "themis_rt_alloc",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.test.introspect",
+      "function": "rt_free_raw",
+      "host_symbol": "themis_rt_free",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "i64",
+          "i64"
+        ],
+        "result": "void"
+      }
     }
   ]
 }

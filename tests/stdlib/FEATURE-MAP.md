@@ -44,9 +44,9 @@ of the artifact maps as follows: `positive:` to `positive`; `negative:` to
 | `STD-LOG-01` | Logging and tracing | `std.log.trace` | positive | implemented | `tests/stdlib/modules/std.log.trace/positive/log_and_span/driver.themis` |
 | `STD-LOG-02` | Logging and tracing | `std.log.trace` | negative | implemented | `tests/stdlib/modules/std.log.trace/negative/sink_rejected/driver.themis`, `tests/stdlib/modules/std.log.trace/negative/invalid_record/driver.themis`, `tests/stdlib/modules/std.log.trace/negative/closed_span/driver.themis` |
 | `STD-LOG-03` | Logging and tracing | `std.log.trace` | reloadable | implemented | `tests/stdlib/modules/std.log.trace/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.log.trace/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.log.trace/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.log.trace/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.log.trace/reloadable/load_05/expected.json` |
-| `STD-TST-01` | Test and introspection | `std.test.introspect` | positive | not yet implemented | none |
-| `STD-TST-02` | Test and introspection | `std.test.introspect` | negative | not yet implemented | none |
-| `STD-TST-03` | Test and introspection | `std.test.introspect` | reloadable | not yet implemented | none |
+| `STD-TST-01` | Test and introspection | `std.test.introspect` | positive | implemented | `tests/stdlib/modules/std.test.introspect/positive/introspect_and_assert/driver.themis` |
+| `STD-TST-02` | Test and introspection | `std.test.introspect` | negative | implemented | `tests/stdlib/modules/std.test.introspect/negative/assertion_failed/driver.themis`, `tests/stdlib/modules/std.test.introspect/negative/invalid_declaration/driver.themis`, `tests/stdlib/modules/std.test.introspect/negative/unavailable_metadata/driver.themis` |
+| `STD-TST-03` | Test and introspection | `std.test.introspect` | reloadable | implemented | `tests/stdlib/modules/std.test.introspect/reloadable/load_01/expected.json`, `tests/stdlib/modules/std.test.introspect/reloadable/load_02/expected.json`, `tests/stdlib/modules/std.test.introspect/reloadable/load_03/expected.json`, `tests/stdlib/modules/std.test.introspect/reloadable/load_04/expected.json`, `tests/stdlib/modules/std.test.introspect/reloadable/load_05/expected.json` |
 | `STD-FS-01` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | positive | not yet implemented | none |
 | `STD-FS-02` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | negative | not yet implemented | none |
 | `STD-FS-03` | Filesystem | `std.fs.path`, `std.fs.file`, `std.fs.dir` | capability | not yet implemented | none |
@@ -143,7 +143,7 @@ named by a capability refusal conformance row also requires a `refusal` fixture.
 | `std.sync.task` | Sync and task | none | positive, negative, reloadable | implemented |
 | `std.time.clock` | Time | none | positive, negative, reloadable | implemented |
 | `std.log.trace` | Logging and tracing | none | positive, negative, reloadable | implemented |
-| `std.test.introspect` | Test and introspection | none | positive, negative, reloadable | not yet implemented |
+| `std.test.introspect` | Test and introspection | none | positive, negative, reloadable | implemented |
 | `std.fs.path` | Filesystem | none | positive, negative, reloadable | not yet implemented |
 | `std.fs.file` | Filesystem | `filesystem` capability (class `filesystem`; `read` and `write` rights) | positive, negative, reloadable, capability | not yet implemented |
 | `std.fs.dir` | Filesystem | `filesystem` capability (class `filesystem`; `read` and `write` rights) | positive, negative, reloadable, capability | not yet implemented |

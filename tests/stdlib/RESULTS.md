@@ -2,9 +2,9 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `74b48bdb2138cc7e951723c74d3f07dada7bc917`.
+- Repository HEAD at the recorded run: `a43689b6ccd8488574bb0c62990e26e183fcab81`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.4 (parsed at run time).
-- ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 16 host runtime symbols (parsed at run time).
+- ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 18 host runtime symbols (parsed at run time).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
 
 ## Replay
@@ -20,11 +20,11 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `incomplete`
 - Spec version: 0.0.4
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 68, passed 68, failed 0, not implemented 0
-- Modules: 27, missing coverage: 19
+- Fixtures: total 77, passed 77, failed 0, not implemented 0
+- Modules: 27, missing coverage: 18
 - Error codes parsed: 80
-- Conformance IDs: 53, missing fixture rows: 35
-- ABI host runtime symbols: 16
+- Conformance IDs: 53, missing fixture rows: 32
+- ABI host runtime symbols: 18
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
 ### Per-module fixture counts
@@ -39,7 +39,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.sync.task` | 1 | 4 | 0 | 0 | 5 |
 | `std.time.clock` | 1 | 2 | 0 | 0 | 5 |
 | `std.log.trace` | 1 | 3 | 0 | 0 | 5 |
-| `std.test.introspect` | 0 | 0 | 0 | 0 | 0 |
+| `std.test.introspect` | 1 | 3 | 0 | 0 | 5 |
 | `std.fs.path` | 0 | 0 | 0 | 0 | 0 |
 | `std.fs.file` | 0 | 0 | 0 | 0 | 0 |
 | `std.fs.dir` | 0 | 0 | 0 | 0 | 0 |
@@ -131,12 +131,20 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.log.trace/reloadable/load_03` | pass | load | 0 | ok |
 | `std.log.trace/reloadable/load_04` | pass | load | 0 | ok |
 | `std.log.trace/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.test.introspect/positive/introspect_and_assert` | pass | call | 0 | ok |
+| `std.test.introspect/negative/assertion_failed` | pass | call | 0 | ok |
+| `std.test.introspect/negative/invalid_declaration` | pass | call | 0 | ok |
+| `std.test.introspect/negative/unavailable_metadata` | pass | call | 0 | ok |
+| `std.test.introspect/reloadable/load_01` | pass | load01 | 0 | ok |
+| `std.test.introspect/reloadable/load_02` | pass | load | 0 | ok |
+| `std.test.introspect/reloadable/load_03` | pass | load | 0 | ok |
+| `std.test.introspect/reloadable/load_04` | pass | load | 0 | ok |
+| `std.test.introspect/reloadable/load_05` | pass | load05 | 0 | ok |
 
 ## Missing
 
 ### Modules without full fixture coverage
 
-- `std.test.introspect`
 - `std.fs.path`
 - `std.fs.file`
 - `std.fs.dir`
@@ -158,9 +166,6 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 ### Conformance IDs without a fixture row
 
-- `STD-TST-01`
-- `STD-TST-02`
-- `STD-TST-03`
 - `STD-FS-01`
 - `STD-FS-02`
 - `STD-FS-03`

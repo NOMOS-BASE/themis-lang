@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.test.introspect/positive/introspect_and_assert",
+  "module_id": "std.test.introspect",
+  "kind": "positive",
+  "conformance_id": "STD-TST-01",
+  "phase": "build",
+  "description": "Passing assertion with a structured outcome, a valid test case declaration, and read-only module metadata introspection over module_id (FNV-1a-64 digest), generation_id (FNV-1a-64 digest), export_table (export count) and metadata record length via the bound host symbols.",
+  "source": {
+    "module_source": "std/test/introspect.themis",
+    "driver": "tests/stdlib/modules/std.test.introspect/positive/introspect_and_assert/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2etest_x2eintrospect__fixture_x5fcheck",
+        "exercises": [
+          "assertion_report",
+          "assert_equal",
+          "test_declare",
+          "metadata_available",
+          "module_id_hash",
+          "generation_id_hash",
+          "export_count",
+          "metadata_byte_length",
+          "meta_self_length",
+          "meta_record_length",
+          "introspect_meta"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.test.introspect/reloadable/load_01",
+  "module_id": "std.test.introspect",
+  "kind": "reloadable",
+  "conformance_id": "STD-TST-03",
+  "phase": "run",
+  "case": "load_01",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.test.introspect",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "assertion_report",
+          "native_symbol": "themis_std_x2etest_x2eintrospect__assertion_x5freport",
+          "visibility": "global"
+        },
+        {
+          "export_name": "assert_equal",
+          "native_symbol": "themis_std_x2etest_x2eintrospect__assert_x5fequal",
+          "visibility": "global"
+        },
+        {
+          "export_name": "test_declare",
+          "native_symbol": "themis_std_x2etest_x2eintrospect__test_x5fdeclare",
+          "visibility": "global"
+        },
+        {
+          "export_name": "metadata_available",
+          "native_symbol": "themis_std_x2etest_x2eintrospect__metadata_x5favailable",
+          "visibility": "global"
+        },
+        {
+          "export_name": "module_id_hash",
+          "native_symbol": "themis_std_x2etest_x2eintrospect__module_x5fid_x5fhash",
+          "visibility": "global"
+        },
+        {
+          "export_name": "generation_id_hash",
+          "native_symbol": "themis_std_x2etest_x2eintrospect__generation_x5fid_x5fhash",
+          "visibility": "global"
+        },
+        {
+          "export_name": "export_count",
+          "native_symbol": "themis_std_x2etest_x2eintrospect__export_x5fcount",
+          "visibility": "global"
+        },
+        {
+          "export_name": "metadata_byte_length",
+          "native_symbol": "themis_std_x2etest_x2eintrospect__metadata_x5fbyte_x5flength",
+          "visibility": "global"
+        },
+        {
+          "export_name": "meta_self_length",
+          "native_symbol": "themis_std_x2etest_x2eintrospect__meta_x5fself_x5flength",
+          "visibility": "global"
+        },
+        {
+          "export_name": "meta_record_length",
+          "native_symbol": "themis_std_x2etest_x2eintrospect__meta_x5frecord_x5flength",
+          "visibility": "global"
+        },
+        {
+          "export_name": "introspect_meta",
+          "native_symbol": "themis_std_x2etest_x2eintrospect__introspect_x5fmeta",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

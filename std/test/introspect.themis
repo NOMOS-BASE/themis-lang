@@ -1,0 +1,207 @@
+module test_introspect id "std.test.introspect" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.test.introspect (THEMIS-STDLIB-001 section 7.1).
+  // Purpose: test case declaration, assertions with structured outcomes and
+  // read-only introspection of the load-time module metadata (section 7.2). No
+  // OS capability is required (section 7.4); introspection reads only the
+  // load-time metadata declared in section 1.1 and acquires no host service.
+  //
+  // Design choices of this module:
+  // - Hybrid module (design note section 2): five private intrinsics bind ABI
+  //   0.2.0 section 3.4 host symbols through std/host-bindings.json (module_id
+  //   std.test.introspect): rt_module_meta_raw -> themis_rt_module_meta
+  //   (key_ptr,key_len,out_ptr,out_cap) -> i64, rt_module_meta_self_raw ->
+  //   themis_rt_module_meta_self (out_ptr,out_cap) -> i64,
+  //   rt_module_meta_value_raw -> themis_rt_module_meta_value (field) -> i64,
+  //   rt_alloc_raw -> themis_rt_alloc (allocator,size,align) -> i64 and
+  //   rt_free_raw -> themis_rt_free (allocator,ptr,size,align) -> void. Their
+  //   source bodies are type-checked and never executed: the binder rewrites
+  //   every intra-module call site to the host call. Reopening: skip intrinsic
+  //   bodies when stdlib sources distinguish intrinsics from ordinary functions.
+  // - Metadata introspection approach (design choice of this module; reopening):
+  //   grammar v1 has no address-of, no pointer dereference and no byte read, so
+  //   a module cannot construct the (module_ptr, module_len) key that
+  //   `_themis_rt_module_meta` requires (the key is the exact metadata bytes)
+  //   nor inspect copied metadata bytes. ABI 0.2.0 therefore adds two symbols
+  //   for the module record registered by the most recent `themis_rt_init`:
+  //   `_themis_rt_module_meta_self` copies the record into a caller buffer and
+  //   returns its byte length, and `_themis_rt_module_meta_value(field)` returns
+  //   a scalar field: 1 = FNV-1a-64 of the UTF-8 `module_id`, 2 = FNV-1a-64 of
+  //   the UTF-8 `generation_id`, 3 = `export_table.exports` length, 4 = record
+  //   byte length; -1 for an unknown field or when no module is registered.
+  //   The module exposes the scalar fields as explicit Results
+  //   (`module_id_hash`, `generation_id_hash`, `export_count`,
+  //   `metadata_byte_length`) plus `metadata_available`. A module_id or
+  //   generation_id content comparison is done by the caller against the
+  //   FNV-1a-64 digest of the known identifier text; the module never claims to
+  //   return the identifier bytes themselves. The original keyed symbol
+  //   `_themis_rt_module_meta` stays exposed through `introspect_meta` for a
+  //   caller that holds a metadata key (explicit parameters per section 1.4);
+  //   the module cannot derive such a key itself and rejects an absent key.
+  //   Reopening: return Text/Bytes metadata values and derive the key from the
+  //   module itself when the language gains buffer or address primitives (or an
+  //   owner specification fixes the introspection API shape).
+  // - Metadata buffer (design choice of this module; reopening):
+  //   `meta_self_length` copies into a caller-supplied (out_ptr,out_cap) buffer
+  //   per section 1.4; `meta_record_length` allocates a private 32768-byte,
+  //   8-byte-aligned buffer with the bound raw allocator handle 0 (the ABI 3.4
+  //   raw allocator of `_themis_rt_alloc`), calls `_themis_rt_module_meta_self`,
+  //   and frees the buffer. A registered record larger than 32768 bytes, null
+  //   out buffer, or too-small capacity all make the host return 0, which is
+  //   reported as STD-E-TST-03 (closest listed code, section 1.3). Reopening:
+  //   size the buffer from `_themis_rt_module_meta_value(4)` and a distinct
+  //   buffer-too-small code when the ABI distinguishes it.
+  // - Error codes (section 7.3, explicit Result values, never a panic):
+  //   * a failed assertion returns err("STD-E-TST-01") from `assert_equal`;
+  //     `assertion_report` returns the structured outcome record (passed,
+  //     expected, actual, location) for both the passing and the failing pair,
+  //     so expected/actual/location stay observable without aborting;
+  //   * `test_declare` returns STD-E-TST-02 for a non-positive case id, an
+  //     empty name, an unsupported declaration form (only 1 single-thread and
+  //     2 task-scoped are supported) or a duplicate name flagged by the caller;
+  //   * an unavailable metadata record (host -1 from `_themis_rt_module_meta_value`,
+  //     host 0 from `_themis_rt_module_meta_self` or `_themis_rt_module_meta`,
+  //     or an absent/invalid key) returns STD-E-TST-03. A negative FNV-1a-64
+  //     value is a legitimate hash; only the exact host sentinel -1 is read as
+  //     unavailable (a hash equal to -1 is reported unavailable; reopening: a
+  //     separate presence flag from the host when the ABI adds one).
+  // - Test case declaration state (design choice of this module; reopening):
+  //   the module holds no mutable state across calls, so duplicate-name
+  //   detection needs the declaration history; the caller passes the explicit
+  //   `duplicate` flag from its own test table and the module rejects a
+  //   duplicate declaration with STD-E-TST-02. Declaration forms are the
+  //   closed Int set 1 (single-thread case) and 2 (task-scoped case, the
+  //   DR-LDS-O10 structured scope). Reopening: hold a bounded declaration table
+  //   in the module when the language provides a stateful collection value.
+  // - Effects (section 7.4): `meta_self_length`, `meta_record_length` and
+  //   `introspect_meta` declare `memory_mutate` because they copy metadata into
+  //   a buffer; the scalar metadata accessors and the assertion and declaration
+  //   primitives declare none. No OS capability is required.
+  // - Gaps deliberately left (recorded, not claimed): module_id and
+  //   generation_id are observable only as FNV-1a-64 digests and export_table
+  //   only as its export count, because grammar v1 has no buffer byte reader
+  //   and no Text construction from bytes; `introspect_meta` can only reach the
+  //   unavailable-metadata path from source because the module cannot build a
+  //   valid metadata key. Reopening: the language primitives named above.
+
+  // Bound intrinsics: host symbols _themis_rt_module_meta,
+  // _themis_rt_module_meta_self, _themis_rt_module_meta_value, _themis_rt_alloc
+  // and _themis_rt_free (ABI 3.4).
+  fn rt_module_meta_raw (key_ptr: Int, key_len: Int, out_ptr: Int, out_cap: Int) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_module_meta_self_raw (out_ptr: Int, out_cap: Int) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_module_meta_value_raw (field: Int) -> Int effects none do
+    ret 0
+  end
+  fn rt_alloc_raw (heap: Int, size: Int, align: Int) -> Int effects memory_mutate do
+    ret 0
+  end
+  fn rt_free_raw (heap: Int, ptr: Int, size: Int, align: Int) -> Unit effects memory_mutate do
+    ret unit
+  end
+
+  // Structured assertion outcome (section 7.2): the passing flag and the
+  // expected value, actual value and assertion location of the comparison.
+  record assertion_outcome { passed: Bool, expected: Int, actual: Int, location: Int }
+
+  // Declared test case (section 7.2): positive case id, non-empty name and
+  // closed declaration form (1 single-thread, 2 task-scoped).
+  record test_case { case_id: Int, name: Text, form: Int }
+
+  // Structured assertion outcome for any (expected, actual, location) triple.
+  export version 1 fn assertion_report (expected: Int, actual: Int, location: Int) -> assertion_outcome effects none do
+    ret { passed: expected eq actual, expected: expected, actual: actual, location: location }
+  end
+
+  // Assertion primitive: passing comparison returns the structured outcome,
+  // failing comparison returns STD-E-TST-01 without aborting.
+  export version 1 fn assert_equal (expected: Int, actual: Int, location: Int) -> Result <assertion_outcome, Text> effects none do
+    let report: assertion_outcome = { passed: expected eq actual, expected: expected, actual: actual, location: location }
+    ret if expected eq actual then ok(report) else err("STD-E-TST-01")
+  end
+
+  // Test case declaration: reject an unsupported declaration form, an empty
+  // name, a non-positive case id and a duplicate name with STD-E-TST-02.
+  export version 1 fn test_declare (case_id: Int, name: Text, form: Int, duplicate: Bool) -> Result <test_case, Text> effects none do
+    let id_ok: Bool = case_id gt 0
+    let name_ok: Bool = name ne ""
+    let form_ok: Bool = (form eq 1) or (form eq 2)
+    let valid: Bool = id_ok and name_ok and form_ok and (not duplicate)
+    ret if valid then ok({ case_id: case_id, name: name, form: form }) else err("STD-E-TST-02")
+  end
+
+  // True when the loaded module metadata record is readable: every scalar
+  // field accessor returns a usable value.
+  export version 1 fn metadata_available () -> Bool effects none do
+    let missing: Int = 0 sub 1
+    let id_hash: Int = rt_module_meta_value_raw(1)
+    let gen_hash: Int = rt_module_meta_value_raw(2)
+    let exports: Int = rt_module_meta_value_raw(3)
+    let length: Int = rt_module_meta_value_raw(4)
+    ret (id_hash ne missing) and (gen_hash ne missing) and (exports ge 0) and (length gt 0)
+  end
+
+  // FNV-1a-64 digest of the loaded module's UTF-8 module_id; unavailable is
+  // STD-E-TST-03.
+  export version 1 fn module_id_hash () -> Result <Int, Text> effects none do
+    let missing: Int = 0 sub 1
+    let value: Int = rt_module_meta_value_raw(1)
+    ret if value eq missing then err("STD-E-TST-03") else ok(value)
+  end
+
+  // FNV-1a-64 digest of the loaded module's UTF-8 generation_id; unavailable is
+  // STD-E-TST-03.
+  export version 1 fn generation_id_hash () -> Result <Int, Text> effects none do
+    let missing: Int = 0 sub 1
+    let value: Int = rt_module_meta_value_raw(2)
+    ret if value eq missing then err("STD-E-TST-03") else ok(value)
+  end
+
+  // Number of entries in the loaded module's export_table.exports; unavailable
+  // is STD-E-TST-03.
+  export version 1 fn export_count () -> Result <Int, Text> effects none do
+    let value: Int = rt_module_meta_value_raw(3)
+    ret if value lt 0 then err("STD-E-TST-03") else ok(value)
+  end
+
+  // Byte length of the loaded module's themis.module_meta.v1 record;
+  // unavailable is STD-E-TST-03.
+  export version 1 fn metadata_byte_length () -> Result <Int, Text> effects none do
+    let value: Int = rt_module_meta_value_raw(4)
+    ret if value le 0 then err("STD-E-TST-03") else ok(value)
+  end
+
+  // Copy the loaded module's metadata record into the caller-supplied buffer
+  // and return its byte length; a host 0 (no record or buffer too small) is
+  // STD-E-TST-03.
+  export version 1 fn meta_self_length (out_ptr: Int, out_cap: Int) -> Result <Int, Text> effects memory_mutate do
+    let usable: Bool = (out_ptr gt 0) and (out_cap gt 0)
+    let length: Int = if usable then rt_module_meta_self_raw(out_ptr, out_cap) else 0
+    ret if length gt 0 then ok(length) else err("STD-E-TST-03")
+  end
+
+  // Allocate a private metadata buffer with the bound raw allocator, copy the
+  // loaded module's metadata record into it, free it and return its byte
+  // length; host 0 or allocation failure is STD-E-TST-03.
+  export version 1 fn meta_record_length () -> Result <Int, Text> effects memory_mutate do
+    let capacity: Int = 32768
+    let align: Int = 8
+    let ptr: Int = rt_alloc_raw(0, capacity, align)
+    let length: Int = if ptr gt 0 then rt_module_meta_self_raw(ptr, capacity) else 0
+    let freed: Unit = if ptr gt 0 then rt_free_raw(0, ptr, capacity, align) else unit
+    ret if length gt 0 then ok(length) else err("STD-E-TST-03")
+  end
+
+  // Keyed metadata lookup through the original ABI 3.4 host symbol
+  // `_themis_rt_module_meta`: copy the record registered under the exact key
+  // bytes at (key_ptr, key_len) into the caller buffer; an absent or unknown
+  // key is STD-E-TST-03.
+  export version 1 fn introspect_meta (key_ptr: Int, key_len: Int, out_ptr: Int, out_cap: Int) -> Result <Int, Text> effects memory_mutate do
+    let key_ok: Bool = (key_ptr gt 0) and (key_len gt 0)
+    let out_ok: Bool = (out_ptr gt 0) and (out_cap gt 0)
+    let length: Int = if key_ok and out_ok then rt_module_meta_raw(key_ptr, key_len, out_ptr, out_cap) else 0
+    ret if length gt 0 then ok(length) else err("STD-E-TST-03")
+  end
+end

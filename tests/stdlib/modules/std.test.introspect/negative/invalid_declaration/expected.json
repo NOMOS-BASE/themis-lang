@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.test.introspect/negative/invalid_declaration",
+  "module_id": "std.test.introspect",
+  "kind": "negative",
+  "conformance_id": "STD-TST-02",
+  "phase": "build",
+  "description": "A duplicate test case name, an unsupported declaration form, an empty name and a non-positive case id each return STD-E-TST-02.",
+  "source": {
+    "module_source": "std/test/introspect.themis",
+    "driver": "tests/stdlib/modules/std.test.introspect/negative/invalid_declaration/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2etest_x2eintrospect__fixture_x5fcheck",
+        "exercises": [
+          "test_declare"
+        ],
+        "arguments": [],
+        "expected_result": 602,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-TST-02"
+  }
+}
