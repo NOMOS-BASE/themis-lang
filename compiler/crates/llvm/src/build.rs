@@ -622,6 +622,7 @@ pub struct BuildRequest {
     pub span_table: Option<Value>,
     pub output: PathBuf,
     pub driver_version: String,
+    pub host_bindings: Vec<crate::HostBinding>,
 }
 
 #[derive(Debug)]
@@ -781,6 +782,7 @@ pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
         span_table: Some(span_table_value.clone()),
         debug_info: true,
         provenance: Some(placeholder_prov),
+        host_bindings: request.host_bindings.clone(),
     };
     let lowered_stub = lower_document_with(&document, &options_stub).map_err(from_lower)?;
     let module_meta_sha256 = meta_sha256_of(&lowered_stub.module_meta)?;
@@ -795,6 +797,7 @@ pub fn build(request: BuildRequest) -> Result<BuildArtifacts, BuildError> {
     }
     let options = Options {
         provenance: Some(provenance_text.clone()),
+        host_bindings: request.host_bindings.clone(),
         ..options_stub
     };
     let lowered = lower_document_with(&document, &options).map_err(from_lower)?;

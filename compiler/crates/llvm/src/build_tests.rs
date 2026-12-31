@@ -402,6 +402,7 @@ fn build_doc(
         span_table,
         output: output.to_path_buf(),
         driver_version: crate::PASS_VERSION.to_string(),
+        host_bindings: Vec::new(),
     })
     .expect("build succeeds")
 }
@@ -1744,6 +1745,7 @@ fn test_unsupported_construct_rejected_not_silent() {
         span_table: None,
         output: exe.clone(),
         driver_version: crate::PASS_VERSION.to_string(),
+        host_bindings: Vec::new(),
     })
     .unwrap_err();
     assert_eq!(error.code, "LLVM-E-UNSUPPORTED");
@@ -1772,6 +1774,7 @@ fn test_missing_entry_rejected() {
         span_table: None,
         output: dir.path().join("lib"),
         driver_version: crate::PASS_VERSION.to_string(),
+        host_bindings: Vec::new(),
     })
     .unwrap_err();
     assert_eq!(error.code, "BUILD-E-ENTRY");

@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use themis_llvm::LowerError;
 use themis_tir::Value;
 
-const USAGE: &str = "usage: themis-llc [--meta] [FILE|-]";
+const USAGE: &str = "usage: themis-llc [--meta] [--host-bindings <FILE>] [FILE|-]";
 
 fn usage_error() -> i32 {
     eprintln!("{}", USAGE);
@@ -17,15 +17,44 @@ fn main() {
     std::process::exit(run());
 }
 
+fn lower_input(
+    bytes: &[u8],
+    host_bindings: Option<&str>,
+) -> Result<themis_llvm::Lowered, LowerError> {
+    let Some(path) = host_bindings else {
+        return themis_llvm::lower_tir_bytes(bytes);
+    };
+    let document = themis_tir::parse_json_strict(bytes).map_err(|error| LowerError {
+        code: "LLVM-E-INPUT".to_string(),
+        message: error.to_string(),
+    })?;
+    let bindings = themis_llvm::host_bindings::load_host_bindings(std::path::Path::new(path))?;
+    let options = themis_llvm::Options {
+        host_bindings: bindings,
+        ..themis_llvm::Options::default()
+    };
+    themis_llvm::lower_document_with(&document, &options)
+}
+
 fn run() -> i32 {
     let mut meta = false;
     let mut file: Option<String> = None;
-    for arg in std::env::args().skip(1) {
+    let mut host_bindings: Option<String> = None;
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
         if arg == "--meta" {
             if meta {
                 return usage_error();
             }
             meta = true;
+        } else if arg == "--host-bindings" {
+            if host_bindings.is_some() {
+                return usage_error();
+            }
+            match args.next() {
+                Some(value) => host_bindings = Some(value),
+                None => return usage_error(),
+            }
         } else if arg == "-" {
             if file.is_some() {
                 return usage_error();
@@ -67,7 +96,7 @@ fn run() -> i32 {
         },
     };
 
-    let lowered = match themis_llvm::lower_tir_bytes(&bytes) {
+    let lowered = match lower_input(&bytes, host_bindings.as_deref()) {
         Ok(lowered) => lowered,
         Err(error) => {
             eprintln!("themis-llc: {}", error);

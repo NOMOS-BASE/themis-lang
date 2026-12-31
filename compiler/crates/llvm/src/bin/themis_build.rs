@@ -6,7 +6,7 @@ use themis_llvm::build::{
     build, load_source_document, load_tir_document, verify_opt_level, BuildRequest,
 };
 
-const USAGE: &str = "usage: themis-build <source.themis> -o <exe> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0]";
+const USAGE: &str = "usage: themis-build <source.themis> -o <exe> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0] [--host-bindings <FILE>]";
 
 fn usage() -> i32 {
     eprintln!("{}", USAGE);
@@ -23,6 +23,7 @@ fn run() -> i32 {
     let mut output: Option<PathBuf> = None;
     let mut span_table: Option<PathBuf> = None;
     let mut source_root: Option<PathBuf> = None;
+    let mut host_bindings: Option<PathBuf> = None;
     let mut opt = "O0".to_string();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -45,6 +46,10 @@ fn run() -> i32 {
             },
             "--opt" => match args.next() {
                 Some(value) => opt = value,
+                None => return usage(),
+            },
+            "--host-bindings" => match args.next() {
+                Some(value) => host_bindings = Some(PathBuf::from(value)),
                 None => return usage(),
             },
             "-h" | "--help" => {
@@ -83,6 +88,16 @@ fn run() -> i32 {
         eprintln!("themis-build: {}", error);
         return 1;
     }
+    let host_bindings = match &host_bindings {
+        Some(path) => match themis_llvm::host_bindings::load_host_bindings(path) {
+            Ok(bindings) => bindings,
+            Err(error) => {
+                eprintln!("themis-build: {}", error);
+                return 1;
+            }
+        },
+        None => Vec::new(),
+    };
 
     let external_table = match &span_table {
         Some(path) => match std::fs::read(path)
@@ -127,6 +142,7 @@ fn run() -> i32 {
         span_table: derived_table,
         output,
         driver_version: themis_llvm::PASS_VERSION.to_string(),
+        host_bindings,
     };
     match build(request) {
         Ok(artifacts) => {

@@ -131,7 +131,7 @@ pub fn clear_module_registry_for_test() {
     rt.modules.clear();
 }
 
-/// `_themis_rt_init`: registers the module's own `themis.module_meta.v1` bytes
+/// `themis_rt_init`: registers the module's own `themis.module_meta.v1` bytes
 /// as key and value in the module registry. Empty metadata is a no-op success.
 /// Always returns 0; the extern wrapper rejects null pointers with a positive
 /// length and negative lengths with 1.
@@ -144,7 +144,7 @@ pub fn init_runtime(meta: &[u8]) -> i32 {
     0
 }
 
-/// `_themis_rt_fini`: releases every arena allocation and drops arena entries,
+/// `themis_rt_fini`: releases every arena allocation and drops arena entries,
 /// flushes stdout/stderr, and returns `status & 0xFF`. Capabilities, tasks and
 /// module metadata are preserved. Idempotent.
 pub fn finish_runtime(status: i64) -> i32 {
@@ -169,7 +169,7 @@ pub fn finish_runtime(status: i64) -> i32 {
     (status & 0xFF) as i32
 }
 
-/// `_themis_rt_alloc`: allocates from the default heap (`allocator == 0`) or a
+/// `themis_rt_alloc`: allocates from the default heap (`allocator == 0`) or a
 /// live arena handle. Returns 0 for invalid size/alignment, unknown allocator,
 /// or allocation failure. Size must be > 0 and align a power of two in 1..=8.
 pub fn rt_alloc(allocator: i64, size: i64, align: i64) -> i64 {
@@ -211,7 +211,7 @@ pub fn rt_alloc(allocator: i64, size: i64, align: i64) -> i64 {
     }
 }
 
-/// `_themis_rt_free`: frees default-heap memory when `allocator == 0`. Arena
+/// `themis_rt_free`: frees default-heap memory when `allocator == 0`. Arena
 /// allocations are released wholesale at arena destroy, so this is a no-op for
 /// arena and unknown handles. Invalid pointer, size or alignment is a no-op.
 pub fn rt_free(allocator: i64, ptr: i64, size: i64, align: i64) {
@@ -238,7 +238,7 @@ pub fn rt_free(allocator: i64, ptr: i64, size: i64, align: i64) {
     }
 }
 
-/// `_themis_rt_arena_create`: creates an arena handle for scope 1 (region) or
+/// `themis_rt_arena_create`: creates an arena handle for scope 1 (region) or
 /// 2 (generation). Any other scope returns 0. `size_hint` is ignored.
 pub fn arena_create(scope: i64, size_hint: i64) -> i64 {
     let _ = size_hint;
@@ -257,7 +257,7 @@ pub fn arena_create(scope: i64, size_hint: i64) -> i64 {
     handle
 }
 
-/// `_themis_rt_arena_destroy`: deallocates every allocation recorded in a live
+/// `themis_rt_arena_destroy`: deallocates every allocation recorded in a live
 /// arena and removes it. Non-arena or unknown handles are a safe no-op.
 pub fn arena_destroy(handle: i64) {
     let mut rt = state();
@@ -288,7 +288,7 @@ pub fn release_capability(handle: i64) -> bool {
     }
 }
 
-/// `_themis_rt_capability_check`: returns 1 iff `handle` is a live capability
+/// `themis_rt_capability_check`: returns 1 iff `handle` is a live capability
 /// whose rights contain all bits of `rights_mask` (and `rights_mask >= 0`).
 pub fn capability_check(handle: i64, rights_mask: i64) -> i32 {
     if rights_mask < 0 {
@@ -347,7 +347,7 @@ pub fn runtime_panic(record: &[u8]) -> ! {
     }
 }
 
-/// `_themis_rt_clock_monotonic`: nanoseconds since the process baseline,
+/// `themis_rt_clock_monotonic`: nanoseconds since the process baseline,
 /// saturated to `i64::MAX`. Nondecreasing across calls.
 pub fn clock_monotonic() -> i64 {
     let start = MONO.get_or_init(Instant::now);
@@ -355,7 +355,7 @@ pub fn clock_monotonic() -> i64 {
     nanos.min(i64::MAX as u128) as i64
 }
 
-/// `_themis_rt_clock_wall`: nanoseconds since the Unix epoch, saturated to
+/// `themis_rt_clock_wall`: nanoseconds since the Unix epoch, saturated to
 /// `i64::MAX`. Returns 0 if the system clock is before the epoch.
 pub fn clock_wall() -> i64 {
     match SystemTime::now().duration_since(UNIX_EPOCH) {
@@ -385,7 +385,7 @@ pub fn log_write_record(sink: i64, severity: i64, payload: &[u8]) -> i32 {
     0
 }
 
-/// `_themis_rt_task_spawn`: registers a child task handle under a positive
+/// `themis_rt_task_spawn`: registers a child task handle under a positive
 /// task scope, auto-creating the scope. Refuses (returns 0) for non-positive
 /// scopes or cancelled scopes. No thread is created in this card; `fn_ptr` and
 /// `env_ptr` are stored by the ABI but execution belongs to the wiring card.
@@ -412,7 +412,7 @@ pub fn task_spawn(scope: i64, fn_ptr: i64, env_ptr: i64) -> i64 {
     handle
 }
 
-/// `_themis_rt_task_join`: marks a live task handle joined and returns its
+/// `themis_rt_task_join`: marks a live task handle joined and returns its
 /// status. Status convention: 0 success, -1 invalid handle. Idempotent.
 pub fn task_join(handle: i64) -> i64 {
     let mut rt = state();
@@ -426,7 +426,7 @@ pub fn task_join(handle: i64) -> i64 {
     }
 }
 
-/// `_themis_rt_task_cancel`: cancels a positive task scope, auto-creating it.
+/// `themis_rt_task_cancel`: cancels a positive task scope, auto-creating it.
 /// Returns 0 on success and 1 for a non-positive scope. Idempotent.
 pub fn task_cancel(scope: i64) -> i32 {
     if scope <= 0 {
@@ -438,7 +438,7 @@ pub fn task_cancel(scope: i64) -> i32 {
     0
 }
 
-/// `_themis_rt_task_checkpoint`: returns 1 if the positive scope is cancelled
+/// `themis_rt_task_checkpoint`: returns 1 if the positive scope is cancelled
 /// and 0 otherwise (also 0 for non-positive scopes). Deadline return value 2
 /// is not implemented in this card because no deadline setter exists; only 0
 /// and 1 are ever returned.
@@ -453,9 +453,9 @@ pub fn task_checkpoint(scope: i64) -> i32 {
     }
 }
 
-/// `_themis_rt_init` wrapper.
+/// `themis_rt_init` wrapper.
 #[no_mangle]
-pub extern "C" fn _themis_rt_init(meta_ptr: i64, meta_len: i64) -> i32 {
+pub extern "C" fn themis_rt_init(meta_ptr: i64, meta_len: i64) -> i32 {
     if meta_len < 0 {
         return 1;
     }
@@ -468,45 +468,45 @@ pub extern "C" fn _themis_rt_init(meta_ptr: i64, meta_len: i64) -> i32 {
     }
 }
 
-/// `_themis_rt_fini` wrapper.
+/// `themis_rt_fini` wrapper.
 #[no_mangle]
-pub extern "C" fn _themis_rt_fini(status: i64) -> i32 {
+pub extern "C" fn themis_rt_fini(status: i64) -> i32 {
     finish_runtime(status)
 }
 
-/// `_themis_rt_alloc` wrapper.
+/// `themis_rt_alloc` wrapper.
 #[no_mangle]
-pub extern "C" fn _themis_rt_alloc(allocator: i64, size: i64, align: i64) -> i64 {
+pub extern "C" fn themis_rt_alloc(allocator: i64, size: i64, align: i64) -> i64 {
     rt_alloc(allocator, size, align)
 }
 
-/// `_themis_rt_free` wrapper.
+/// `themis_rt_free` wrapper.
 #[no_mangle]
-pub extern "C" fn _themis_rt_free(allocator: i64, ptr: i64, size: i64, align: i64) {
+pub extern "C" fn themis_rt_free(allocator: i64, ptr: i64, size: i64, align: i64) {
     rt_free(allocator, ptr, size, align)
 }
 
-/// `_themis_rt_arena_create` wrapper.
+/// `themis_rt_arena_create` wrapper.
 #[no_mangle]
-pub extern "C" fn _themis_rt_arena_create(scope: i64, size_hint: i64) -> i64 {
+pub extern "C" fn themis_rt_arena_create(scope: i64, size_hint: i64) -> i64 {
     arena_create(scope, size_hint)
 }
 
-/// `_themis_rt_arena_destroy` wrapper.
+/// `themis_rt_arena_destroy` wrapper.
 #[no_mangle]
-pub extern "C" fn _themis_rt_arena_destroy(handle: i64) {
+pub extern "C" fn themis_rt_arena_destroy(handle: i64) {
     arena_destroy(handle)
 }
 
-/// `_themis_rt_capability_check` wrapper.
+/// `themis_rt_capability_check` wrapper.
 #[no_mangle]
-pub extern "C" fn _themis_rt_capability_check(handle: i64, rights_mask: i64) -> i32 {
+pub extern "C" fn themis_rt_capability_check(handle: i64, rights_mask: i64) -> i32 {
     capability_check(handle, rights_mask)
 }
 
-/// `_themis_rt_panic` wrapper (aborts; never returns).
+/// `themis_rt_panic` wrapper (aborts; never returns).
 #[no_mangle]
-pub extern "C" fn _themis_rt_panic(record_ptr: i64, record_len: i64) {
+pub extern "C" fn themis_rt_panic(record_ptr: i64, record_len: i64) {
     let record: &[u8] = if record_ptr != 0 && record_len > 0 {
         match bytes_from_raw(record_ptr, record_len) {
             Some(bytes) => bytes,
@@ -518,21 +518,21 @@ pub extern "C" fn _themis_rt_panic(record_ptr: i64, record_len: i64) {
     runtime_panic(record)
 }
 
-/// `_themis_rt_clock_monotonic` wrapper.
+/// `themis_rt_clock_monotonic` wrapper.
 #[no_mangle]
-pub extern "C" fn _themis_rt_clock_monotonic() -> i64 {
+pub extern "C" fn themis_rt_clock_monotonic() -> i64 {
     clock_monotonic()
 }
 
-/// `_themis_rt_clock_wall` wrapper.
+/// `themis_rt_clock_wall` wrapper.
 #[no_mangle]
-pub extern "C" fn _themis_rt_clock_wall() -> i64 {
+pub extern "C" fn themis_rt_clock_wall() -> i64 {
     clock_wall()
 }
 
-/// `_themis_rt_log_write` wrapper.
+/// `themis_rt_log_write` wrapper.
 #[no_mangle]
-pub extern "C" fn _themis_rt_log_write(sink: i64, severity: i64, ptr: i64, len: i64) -> i32 {
+pub extern "C" fn themis_rt_log_write(sink: i64, severity: i64, ptr: i64, len: i64) -> i32 {
     if sink != 0 {
         return 1;
     }
@@ -543,35 +543,35 @@ pub extern "C" fn _themis_rt_log_write(sink: i64, severity: i64, ptr: i64, len: 
     log_write_record(sink, severity, payload)
 }
 
-/// `_themis_rt_task_spawn` wrapper.
+/// `themis_rt_task_spawn` wrapper.
 #[no_mangle]
-pub extern "C" fn _themis_rt_task_spawn(scope: i64, fn_ptr: i64, env_ptr: i64) -> i64 {
+pub extern "C" fn themis_rt_task_spawn(scope: i64, fn_ptr: i64, env_ptr: i64) -> i64 {
     task_spawn(scope, fn_ptr, env_ptr)
 }
 
-/// `_themis_rt_task_join` wrapper.
+/// `themis_rt_task_join` wrapper.
 #[no_mangle]
-pub extern "C" fn _themis_rt_task_join(handle: i64) -> i64 {
+pub extern "C" fn themis_rt_task_join(handle: i64) -> i64 {
     task_join(handle)
 }
 
-/// `_themis_rt_task_cancel` wrapper.
+/// `themis_rt_task_cancel` wrapper.
 #[no_mangle]
-pub extern "C" fn _themis_rt_task_cancel(scope: i64) -> i32 {
+pub extern "C" fn themis_rt_task_cancel(scope: i64) -> i32 {
     task_cancel(scope)
 }
 
-/// `_themis_rt_task_checkpoint` wrapper.
+/// `themis_rt_task_checkpoint` wrapper.
 #[no_mangle]
-pub extern "C" fn _themis_rt_task_checkpoint(scope: i64) -> i32 {
+pub extern "C" fn themis_rt_task_checkpoint(scope: i64) -> i32 {
     task_checkpoint(scope)
 }
 
-/// `_themis_rt_module_meta` wrapper. Copies metadata into `out_ptr` only when
+/// `themis_rt_module_meta` wrapper. Copies metadata into `out_ptr` only when
 /// the whole value fits in `out_cap`; no partial copies are made. Returns the
 /// metadata length or 0 when unknown or when the output buffer is unsuitable.
 #[no_mangle]
-pub extern "C" fn _themis_rt_module_meta(
+pub extern "C" fn themis_rt_module_meta(
     module_ptr: i64,
     module_len: i64,
     out_ptr: i64,

@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use themis_tir::Value;
 
 use crate::abi::{self, layout_in, payload_size_in, tuple_offsets_for, Layout};
+use crate::host_bindings::{HostBinding, HostType};
 use crate::metadata::{self, RuntimeCheckInfo};
 use crate::{
     req, req_array, req_str, round_up, LowerError, Lowered, Options, ABI_PROFILE_VERSION,
@@ -267,6 +268,8 @@ fn signature_contains_param(signature: &Value) -> bool {
 struct Emitter<'a> {
     module: &'a Value,
     module_id: String,
+    host_bindings: &'a [HostBinding],
+    bound_decls: BTreeMap<String, (String, Vec<String>)>,
     fn_symbols: BTreeMap<String, String>,
     runtime_by_check: BTreeMap<String, RuntimeCheckInfo>,
     overflow_checks: BTreeMap<(String, String, String), RuntimeCheckInfo>,
@@ -2331,6 +2334,165 @@ impl<'a> Emitter<'a> {
         ));
     }
 
+    /// Rewrites an intra-module `call` whose callee `(module_id,
+    /// display_name)` matches a host binding to a direct call of the bound host
+    /// runtime symbol. `dispatch` call sites are not rewritten (see the
+    /// `host_bindings` module docs). The bound function's body still lowers
+    /// normally; reopening condition: skip bodies when stdlib sources
+    /// distinguish intrinsics from ordinary functions.
+    fn lower_bound_call(
+        &mut self,
+        id: &str,
+        instr: &Value,
+        target: &Value,
+        binding: &HostBinding,
+        buf: &mut String,
+    ) -> Result<(), LowerError> {
+        let target_id = req_str(target, "id")?.to_string();
+        let mismatch = |detail: String| {
+            LowerError::new(
+                "LLVM-E-BINDINGS-SIGNATURE",
+                format!(
+                    "host binding {}.{} at function {} call {}: {}",
+                    binding.module_id, binding.function, target_id, id, detail
+                ),
+            )
+        };
+        let signature = req(target, "signature")?;
+        let declared_params = req_array(signature, "params")?;
+        if declared_params.len() != binding.params.len() {
+            return Err(mismatch(format!(
+                "callee declares {} params but binding has {}",
+                declared_params.len(),
+                binding.params.len()
+            )));
+        }
+        for (index, param_ty) in declared_params.iter().enumerate() {
+            let kind = req_str(param_ty, "kind")?;
+            if kind != "i64" {
+                return Err(mismatch(format!(
+                    "callee param {} has TIR kind {} but binding requires an integer class argument",
+                    index, kind
+                )));
+            }
+        }
+        let declared_result = req_str(req(signature, "result")?, "kind")?;
+        match (&binding.result, declared_result) {
+            (HostType::Void, "unit") => {}
+            (HostType::I64 | HostType::I32, "i64") => {}
+            (expected, actual) => {
+                let expected = match expected {
+                    HostType::Void => "unit",
+                    HostType::I64 | HostType::I32 => "i64",
+                };
+                return Err(mismatch(format!(
+                    "callee result kind {} does not match binding result ({})",
+                    actual, expected
+                )));
+            }
+        }
+        let arg_ids = req_array(instr, "arguments")?;
+        if arg_ids.len() != binding.params.len() {
+            return Err(mismatch(format!(
+                "call has {} arguments but binding has {} params",
+                arg_ids.len(),
+                binding.params.len()
+            )));
+        }
+        let mut arg_names = Vec::with_capacity(arg_ids.len());
+        for (index, arg) in arg_ids.iter().enumerate() {
+            let arg_id = arg.as_str().ok_or_else(|| {
+                fail(
+                    "LLVM-E-VALIDATION",
+                    format!("call argument {} is not a value id", index),
+                )
+            })?;
+            let arg_ty = self.value_type(arg_id)?;
+            let kind = req_str(&arg_ty, "kind")?;
+            if kind != "i64" {
+                return Err(mismatch(format!(
+                    "argument {} has TIR kind {} but binding requires an integer class argument",
+                    index, kind
+                )));
+            }
+            arg_names.push(arg_id);
+        }
+        let instr_result = req_str(req(instr, "type")?, "kind")?;
+        match (&binding.result, instr_result) {
+            (HostType::Void, "unit") => {}
+            (HostType::I64 | HostType::I32, "i64") => {}
+            (expected, actual) => {
+                let expected = match expected {
+                    HostType::Void => "unit",
+                    HostType::I64 | HostType::I32 => "i64",
+                };
+                return Err(mismatch(format!(
+                    "call result kind {} does not match binding result ({})",
+                    actual, expected
+                )));
+            }
+        }
+
+        let mut rendered_args = Vec::with_capacity(binding.params.len());
+        let mut param_lltys = Vec::with_capacity(binding.params.len());
+        for (index, host_type) in binding.params.iter().enumerate() {
+            let arg_id = arg_names[index];
+            let operand = self.scalar_operand(arg_id)?;
+            match host_type {
+                HostType::I64 => {
+                    param_lltys.push("i64".to_string());
+                    rendered_args.push(format!("i64 {}", operand));
+                }
+                HostType::I32 => {
+                    param_lltys.push("i32".to_string());
+                    let tmp = self.fresh_temp();
+                    buf.push_str(&format!("  {} = trunc i64 {} to i32\n", tmp, operand));
+                    rendered_args.push(format!("i32 {}", tmp));
+                }
+                HostType::Void => {
+                    return Err(mismatch("binding param type cannot be void".to_string()));
+                }
+            }
+        }
+        let ret_llty = match binding.result {
+            HostType::Void => "void",
+            HostType::I64 => "i64",
+            HostType::I32 => "i32",
+        };
+        self.bound_decls.insert(
+            binding.host_symbol.clone(),
+            (ret_llty.to_string(), param_lltys),
+        );
+        let args_text = rendered_args.join(", ");
+        let sym_ref = llvm_symbol_ref(&binding.host_symbol);
+        self.emit_depth_enter(id, buf)?;
+        match binding.result {
+            HostType::Void => {
+                buf.push_str(&format!("  call void {}({})\n", sym_ref, args_text));
+                self.emit_depth_exit(buf);
+                self.insert_repr(id, Repr::Unit);
+            }
+            HostType::I64 => {
+                buf.push_str(&format!(
+                    "  %{} = call i64 {}({})\n",
+                    id, sym_ref, args_text
+                ));
+                self.emit_depth_exit(buf);
+                self.insert_repr(id, Repr::Val(format!("%{}", id)));
+            }
+            HostType::I32 => {
+                buf.push_str(&format!(
+                    "  %{}.raw = call i32 {}({})\n",
+                    id, sym_ref, args_text
+                ));
+                buf.push_str(&format!("  %{} = zext i32 %{}.raw to i64\n", id, id));
+                self.emit_depth_exit(buf);
+                self.insert_repr(id, Repr::Val(format!("%{}", id)));
+            }
+        }
+        Ok(())
+    }
+
     fn lower_call(
         &mut self,
         id: &str,
@@ -2340,6 +2502,15 @@ impl<'a> Emitter<'a> {
     ) -> Result<(), LowerError> {
         let callee = req_str(instr, "callee")?;
         let target = self.resolve_call_target(callee)?;
+        let display_name = req_str(&target, "display_name")?.to_string();
+        let binding = self
+            .host_bindings
+            .iter()
+            .find(|binding| binding.module_id == self.module_id && binding.function == display_name)
+            .cloned();
+        if let Some(binding) = binding {
+            return self.lower_bound_call(id, instr, &target, &binding, buf);
+        }
         let signature = req(&target, "signature")?;
         if signature_contains_param(signature) {
             return Err(unsupported(format!(
@@ -3352,6 +3523,8 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
     let mut emitter = Emitter {
         module,
         module_id: module_id.clone(),
+        host_bindings: &options.host_bindings,
+        bound_decls: BTreeMap::new(),
         fn_symbols,
         runtime_by_check,
         overflow_checks,
@@ -3437,6 +3610,24 @@ pub(crate) fn lower_validated(document: &Value, options: &Options) -> Result<Low
     }
     if emitter.cap_check_used {
         lines.push_str("declare i32 @themis_rt_capability_check(i64, i64)\n");
+    }
+    for (symbol, (ret_llty, param_lltys)) in &emitter.bound_decls {
+        let already_declared = match symbol.as_str() {
+            "themis_rt_panic" => emitter.panic_used,
+            "themis_rt_alloc" => emitter.alloc_used,
+            "themis_rt_free" => emitter.free_used,
+            "themis_rt_arena_create" | "themis_rt_arena_destroy" => emitter.arena_used,
+            "themis_rt_capability_check" => emitter.cap_check_used,
+            _ => false,
+        };
+        if !already_declared {
+            lines.push_str(&format!(
+                "declare {} @{}({})\n",
+                ret_llty,
+                symbol,
+                param_lltys.join(", ")
+            ));
+        }
     }
     if emitter.sadd_used {
         lines.push_str("declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64)\n");

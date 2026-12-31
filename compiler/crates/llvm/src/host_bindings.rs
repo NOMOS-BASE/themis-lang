@@ -1,0 +1,364 @@
+//! Closed host binding manifest loader and validator (THEMIS-ABI-001 0.1.0
+//! section 3.4).
+//!
+//! The manifest is a closed top-level JSON object with exactly the keys
+//! `schema` (`themis.host_bindings`), `schema_version` (`0.0.1`),
+//! `abi_artifact_version` (`0.1.0`) and `bindings` (array). Each binding is a
+//! closed object with exactly:
+//! - `module_id`: a published stdlib module id `std.<area>.<name>` where
+//!   `<area>` and `<name>` match `^[a-z][a-z0-9_]*$` (design choice: the
+//!   published module set is the closed naming surface, so a binding cannot
+//!   target an arbitrary module string);
+//! - `function`: source-level function name, ASCII identifier
+//!   `^[A-Za-z_][A-Za-z0-9_]*$`, matched against TIR `function.display_name`
+//!   together with the current module id;
+//! - `host_symbol`: one of the sixteen C identifiers of ABI section 3.4
+//!   without the Darwin leading underscore;
+//! - `signature`: closed object `{ "params": [<type>, ...], "result": <type> }`
+//!   where params are `i64`/`i32` and the result is `i64`/`i32`/`void`.
+//!
+//! The shape stays closed because the host runtime symbol set of ABI 0.1.0 is
+//! closed and grows only by a MINOR ABI artifact version. Reopening condition:
+//! a future ABI artifact version that adds a host symbol, a new parameter or
+//! result scalar class, or a machine-readable manifest extension must update
+//! this loader and [`HOST_SYMBOLS`] together.
+//!
+//! [`stdlib_module_ids`] reads the live published stdlib artifact embedded at
+//! compile time (`spec/stdlib/themis-stdlib.md`) and extracts the closed set of
+//! `std.<area>.<name>` module ids. Reopening condition: replace this text scan
+//! with parsing published module records when stdlib modules ship
+//! machine-readable export tables.
+//!
+//! Call-site lowering rewrites only intra-module TIR `call` instructions whose
+//! callee resolves to a function of the current module whose
+//! `(module_id, display_name)` matches a binding. `dispatch` instructions are
+//! NOT rewritten: TIR `call.callee` is a local function id `f<n>` only, while
+//! cross-module calls are `dispatch` with an export name and go through the
+//! dispatch slot per ABI 3.3 (DR-ARCH-D13 reloadable slot). A bound function's
+//! own body and declaration are still lowered/emitted as usual because TIR
+//! carries the body and module metadata references it; only call sites are
+//! rewritten. Reopening condition: skip bodies when stdlib sources distinguish
+//! intrinsics from ordinary functions.
+//!
+//! TIR 0.0.7 has only `i64` as an integer scalar. A binding `i32` parameter
+//! accepts a TIR `i64` argument and truncates it to `i32` at the call because
+//! it is in the integer class. Reopening condition: TIR gains an `i32` type.
+//! An `i32` result is zero-extended to `i64` because all ABI 0.1.0 `i32`
+//! results are non-negative status/flag codes; reopening condition: an ABI
+//! `i32` return carries a negative value, which needs a sign extension.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use themis_tir::Value;
+
+use crate::LowerError;
+
+pub const BINDINGS_SCHEMA: &str = "themis.host_bindings";
+pub const BINDINGS_SCHEMA_VERSION: &str = "0.0.1";
+pub const BINDINGS_ABI_ARTIFACT_VERSION: &str = "0.1.0";
+
+/// Closed sixteen C identifiers of ABI 0.1.0 section 3.4 (single source in crate).
+pub const HOST_SYMBOLS: [&str; 16] = [
+    "themis_rt_init",
+    "themis_rt_fini",
+    "themis_rt_alloc",
+    "themis_rt_free",
+    "themis_rt_arena_create",
+    "themis_rt_arena_destroy",
+    "themis_rt_capability_check",
+    "themis_rt_panic",
+    "themis_rt_clock_monotonic",
+    "themis_rt_clock_wall",
+    "themis_rt_log_write",
+    "themis_rt_task_spawn",
+    "themis_rt_task_join",
+    "themis_rt_task_cancel",
+    "themis_rt_task_checkpoint",
+    "themis_rt_module_meta",
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostType {
+    I64,
+    I32,
+    Void,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostBinding {
+    pub module_id: String,
+    pub function: String,
+    pub host_symbol: String,
+    pub params: Vec<HostType>, // I64 or I32 only
+    pub result: HostType,      // I64, I32 or Void
+}
+
+const STDLIB_SPEC: &str = include_str!("../../../../spec/stdlib/themis-stdlib.md");
+
+fn schema_err(message: impl Into<String>) -> LowerError {
+    LowerError::new("LLVM-E-BINDINGS-SCHEMA", message)
+}
+
+fn is_lower_snake(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    match bytes.first() {
+        Some(b) if b.is_ascii_lowercase() => {}
+        _ => return false,
+    }
+    bytes[1..]
+        .iter()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'_')
+}
+
+fn valid_module_id(text: &str) -> bool {
+    let mut parts = text.split('.');
+    let first = parts.next();
+    let area = parts.next();
+    let name = parts.next();
+    first == Some("std")
+        && area.map(is_lower_snake).unwrap_or(false)
+        && name.map(is_lower_snake).unwrap_or(false)
+        && parts.next().is_none()
+}
+
+fn valid_function_name(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    match bytes.first() {
+        Some(b) if b.is_ascii_alphabetic() || *b == b'_' => {}
+        _ => return false,
+    }
+    bytes[1..]
+        .iter()
+        .all(|b| b.is_ascii_alphanumeric() || *b == b'_')
+}
+
+/// Parse the live stdlib artifact embedded at compile time into the closed set
+/// of published module ids.
+pub fn stdlib_module_ids() -> BTreeSet<String> {
+    let bytes = STDLIB_SPEC.as_bytes();
+    let mut out = BTreeSet::new();
+    let mut i = 0usize;
+    while i + 4 <= bytes.len() {
+        if &bytes[i..i + 4] == b"std." {
+            let mut j = i + 4;
+            while j < bytes.len() {
+                let b = bytes[j];
+                if b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'.' {
+                    j += 1;
+                } else {
+                    break;
+                }
+            }
+            if let Ok(token) = std::str::from_utf8(&bytes[i..j]) {
+                if valid_module_id(token) {
+                    out.insert(token.to_string());
+                }
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+fn closed_object<'a>(
+    value: &'a Value,
+    allowed: &[&str],
+    context: &str,
+) -> Result<&'a BTreeMap<String, Value>, LowerError> {
+    let map = value
+        .as_object()
+        .ok_or_else(|| schema_err(format!("{} must be a JSON object", context)))?;
+    for key in map.keys() {
+        if !allowed.contains(&key.as_str()) {
+            return Err(schema_err(format!("{}: unknown field {}", context, key)));
+        }
+    }
+    for key in allowed {
+        if !map.contains_key(*key) {
+            return Err(schema_err(format!("{}: missing field {}", context, key)));
+        }
+    }
+    Ok(map)
+}
+
+fn string_field<'a>(
+    map: &'a BTreeMap<String, Value>,
+    field: &str,
+    context: &str,
+) -> Result<&'a str, LowerError> {
+    map.get(field)
+        .and_then(Value::as_str)
+        .ok_or_else(|| schema_err(format!("{}: field {} must be a string", context, field)))
+}
+
+fn parse_signature(value: &Value, context: &str) -> Result<(Vec<HostType>, HostType), LowerError> {
+    let sig_context = format!("{} signature", context);
+    let map = closed_object(value, &["params", "result"], &sig_context)?;
+    let params_value = map.get("params").unwrap();
+    let params_array = params_value
+        .as_array()
+        .ok_or_else(|| schema_err(format!("{}: field params must be an array", sig_context)))?;
+    let mut params = Vec::with_capacity(params_array.len());
+    for (index, param) in params_array.iter().enumerate() {
+        let token = param.as_str().ok_or_else(|| {
+            schema_err(format!(
+                "{}: field params[{}] must be a string",
+                sig_context, index
+            ))
+        })?;
+        match token {
+            "i64" => params.push(HostType::I64),
+            "i32" => params.push(HostType::I32),
+            "void" => {
+                return Err(schema_err(format!(
+                    "{}: field params[{}] cannot be void",
+                    sig_context, index
+                )))
+            }
+            other => {
+                return Err(schema_err(format!(
+                    "{}: field params[{}] has unknown type token {}",
+                    sig_context, index, other
+                )))
+            }
+        }
+    }
+    let result_token = string_field(map, "result", &sig_context)?;
+    let result = match result_token {
+        "i64" => HostType::I64,
+        "i32" => HostType::I32,
+        "void" => HostType::Void,
+        other => {
+            return Err(schema_err(format!(
+                "{}: field result has unknown type token {}",
+                sig_context, other
+            )))
+        }
+    };
+    Ok((params, result))
+}
+
+fn parse_host_bindings_inner(
+    bytes: &[u8],
+    stdlib: &BTreeSet<String>,
+) -> Result<Vec<HostBinding>, LowerError> {
+    let value = themis_tir::parse_json_strict(bytes).map_err(|error| {
+        LowerError::new(
+            "LLVM-E-BINDINGS-INPUT",
+            format!("malformed host bindings JSON: {}", error),
+        )
+    })?;
+    let top = closed_object(
+        &value,
+        &[
+            "schema",
+            "schema_version",
+            "abi_artifact_version",
+            "bindings",
+        ],
+        "host bindings manifest",
+    )?;
+    let schema = string_field(top, "schema", "host bindings manifest")?;
+    if schema != BINDINGS_SCHEMA {
+        return Err(schema_err(format!(
+            "host bindings manifest: field schema must be {}, got {}",
+            BINDINGS_SCHEMA, schema
+        )));
+    }
+    let schema_version = string_field(top, "schema_version", "host bindings manifest")?;
+    if schema_version != BINDINGS_SCHEMA_VERSION {
+        return Err(schema_err(format!(
+            "host bindings manifest: field schema_version must be {}, got {}",
+            BINDINGS_SCHEMA_VERSION, schema_version
+        )));
+    }
+    let abi_version = string_field(top, "abi_artifact_version", "host bindings manifest")?;
+    if abi_version != BINDINGS_ABI_ARTIFACT_VERSION {
+        return Err(schema_err(format!(
+            "host bindings manifest: field abi_artifact_version must be {}, got {}",
+            BINDINGS_ABI_ARTIFACT_VERSION, abi_version
+        )));
+    }
+    let bindings_value = top.get("bindings").unwrap();
+    let bindings = bindings_value
+        .as_array()
+        .ok_or_else(|| schema_err("host bindings manifest: field bindings must be an array"))?;
+    let mut out = Vec::with_capacity(bindings.len());
+    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
+    for (index, entry) in bindings.iter().enumerate() {
+        let context = format!("binding[{}]", index);
+        let map = closed_object(
+            entry,
+            &["module_id", "function", "host_symbol", "signature"],
+            &context,
+        )?;
+        let module_id = string_field(map, "module_id", &context)?;
+        if !valid_module_id(module_id) {
+            return Err(schema_err(format!(
+                "{}: field module_id has invalid module id pattern: {}",
+                context, module_id
+            )));
+        }
+        let function = string_field(map, "function", &context)?;
+        if !valid_function_name(function) {
+            return Err(schema_err(format!(
+                "{}: field function has invalid identifier pattern: {}",
+                context, function
+            )));
+        }
+        let host_symbol = string_field(map, "host_symbol", &context)?;
+        let (params, result) = parse_signature(map.get("signature").unwrap(), &context)?;
+        if !HOST_SYMBOLS.contains(&host_symbol) {
+            return Err(LowerError::new(
+                "LLVM-E-BINDINGS-SYMBOL",
+                format!(
+                    "{}: field host_symbol is not an ABI 0.1.0 host runtime symbol: {}",
+                    context, host_symbol
+                ),
+            ));
+        }
+        if !stdlib.contains(module_id) {
+            return Err(LowerError::new(
+                "LLVM-E-BINDINGS-MODULE",
+                format!(
+                    "{}: field module_id is not a published stdlib module: {}",
+                    context, module_id
+                ),
+            ));
+        }
+        let key = (module_id.to_string(), function.to_string());
+        if !seen.insert(key.clone()) {
+            return Err(LowerError::new(
+                "LLVM-E-BINDINGS-DUPLICATE",
+                format!(
+                    "{}: duplicate binding for module_id {} function {}",
+                    context, key.0, key.1
+                ),
+            ));
+        }
+        out.push(HostBinding {
+            module_id: key.0,
+            function: key.1,
+            host_symbol: host_symbol.to_string(),
+            params,
+            result,
+        });
+    }
+    Ok(out)
+}
+
+pub fn parse_host_bindings(bytes: &[u8]) -> Result<Vec<HostBinding>, LowerError> {
+    let stdlib = stdlib_module_ids();
+    parse_host_bindings_inner(bytes, &stdlib)
+}
+
+pub fn load_host_bindings(path: &Path) -> Result<Vec<HostBinding>, LowerError> {
+    let bytes = std::fs::read(path).map_err(|error| {
+        LowerError::new(
+            "LLVM-E-BINDINGS-INPUT",
+            format!("cannot read host bindings {}: {}", path.display(), error),
+        )
+    })?;
+    parse_host_bindings(&bytes)
+}

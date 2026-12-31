@@ -519,6 +519,7 @@ fn build_doc(document: &Value, output: &Path) -> BuildArtifacts {
         span_table: None,
         output: output.to_path_buf(),
         driver_version: PASS_VERSION.to_string(),
+        host_bindings: Vec::new(),
     })
     .expect("build succeeds")
 }

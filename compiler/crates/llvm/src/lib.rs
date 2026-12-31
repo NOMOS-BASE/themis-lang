@@ -8,6 +8,7 @@ pub mod abi;
 pub mod build;
 pub mod debug;
 mod debug_line;
+pub mod host_bindings;
 pub mod sourcemap;
 
 mod emit;
@@ -24,6 +25,7 @@ pub use abi::{
     classify, classify_in_module, field_offsets, layout, layout_in_module, tuple_offsets, AbiClass,
     Layout,
 };
+pub use host_bindings::{HostBinding, HostType, HOST_SYMBOLS};
 
 pub const PASS_ID: &str = "themis-llvm";
 pub const PASS_VERSION: &str = "0.0.1";
@@ -65,6 +67,7 @@ pub struct Options {
     /// Canonical `themis.build_provenance.v1` record bytes to embed in the
     /// module metadata record (provenance_symbol / provenance_len).
     pub provenance: Option<String>,
+    pub host_bindings: Vec<crate::HostBinding>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
