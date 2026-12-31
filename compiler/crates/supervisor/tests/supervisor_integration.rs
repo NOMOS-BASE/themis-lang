@@ -534,27 +534,44 @@ fn real_supervisor_sigkill_and_restart_from_durable_dir() {
         cmd.spawn().expect("spawn supervisor")
     };
 
-    let mut child1 = spawn_serve("100000", "20", Some(&ready));
+    struct ChildGuard(Option<Child>);
+    impl ChildGuard {
+        fn kill_now(&mut self) {
+            if let Some(mut c) = self.0.take() {
+                let _ = c.kill();
+                let _ = c.wait();
+            }
+        }
+    }
+    impl Drop for ChildGuard {
+        fn drop(&mut self) {
+            self.kill_now();
+        }
+    }
+
+    let mut child1 = ChildGuard(Some(spawn_serve("100000", "20", Some(&ready))));
     assert!(
         wait_until(8000, || ready.exists()),
         "supervisor did not become ready"
     );
-    assert!(wait_until(4000, || {
-        worker_pid_file.exists()
-            && fs::read_to_string(&worker_pid_file)
-                .ok()
-                .and_then(|s| s.trim().parse::<u32>().ok())
-                .map(pid_alive)
-                .unwrap_or(false)
-    }));
+    assert!(
+        wait_until(4000, || {
+            worker_pid_file.exists()
+                && fs::read_to_string(&worker_pid_file)
+                    .ok()
+                    .and_then(|s| s.trim().parse::<u32>().ok())
+                    .map(pid_alive)
+                    .unwrap_or(false)
+        }),
+        "worker pid file never showed a live process"
+    );
     let worker_pid: u32 = fs::read_to_string(&worker_pid_file)
         .unwrap()
         .trim()
         .parse()
         .unwrap();
     // Fault injection: SIGKILL the supervisor process itself.
-    child1.kill().expect("SIGKILL supervisor");
-    let _ = child1.wait();
+    child1.kill_now();
     // The orphaned stub worker exits on stdin EOF when the supervisor dies.
     assert!(
         wait_until(4000, || !pid_alive(worker_pid)),
