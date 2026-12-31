@@ -1,0 +1,51 @@
+{
+  "build_profile": "release",
+  "builds": [
+    {
+      "build_id": "PKG-BUILD-DEMO-0001",
+      "builder_identity": "themis-pkg",
+      "builder_version": "0.1.0",
+      "content_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "2275ed63ab71e9cfb0bcf9860b900674dc9eabd2e5bf636101ff66d03a00b0eb",
+        "hash_algorithm": "sha-256"
+      },
+      "provenance_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "bcdea8d2380ab9563eaa3073411ab409fe51a117b779f963aa404ca5de4b97cd",
+        "hash_algorithm": "sha-256"
+      }
+    },
+    {
+      "build_id": "PKG-BUILD-DEMO-0002",
+      "builder_identity": "themis-pkg",
+      "builder_version": "0.1.0",
+      "content_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "2275ed63ab71e9cfb0bcf9860b900674dc9eabd2e5bf636101ff66d03a00b0eb",
+        "hash_algorithm": "sha-256"
+      },
+      "provenance_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef",
+        "hash_algorithm": "sha-256"
+      }
+    }
+  ],
+  "lock_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "e4be7fe7408f445c5d0c30ac1f60a65362ec2761396afd69acb23226f813acf2",
+    "hash_algorithm": "sha-256"
+  },
+  "manifest_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "4e593fcbc4a77a8ac6c2cdddbccd012ad7f5a6533b47107f7c021a089f7f1eb4",
+    "hash_algorithm": "sha-256"
+  },
+  "record_kind": "reproducibility_report",
+  "report_id": "PKG-REPRO-DEMO-0001",
+  "result": "identical",
+  "rule": "identical-inputs-equal-content-hash",
+  "schema_version": "1.0",
+  "source_date_epoch": 1798684800
+}

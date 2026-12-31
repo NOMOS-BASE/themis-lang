@@ -1,0 +1,43 @@
+{
+  "record_kind": "resolver_determinism_report",
+  "report_id": "PKG-RES-DEMO-0001",
+  "requirement_graph_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "db2b51452f82bd19abd93fb9f8e2c691829d0ad8c81d70ec273d65022c2a8daa",
+    "hash_algorithm": "sha-256"
+  },
+  "resolver": {
+    "identity": "themis-pkg-resolver",
+    "policy": "mvs",
+    "tie_break": "max-lower-bound-smallest-available-ascending-name",
+    "version": "0.1.0"
+  },
+  "result": "identical",
+  "rule": "same-graph-same-lock",
+  "runs": [
+    {
+      "implementation_identity": "themis-pkg-resolver",
+      "implementation_version": "0.1.0",
+      "lock_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "e4be7fe7408f445c5d0c30ac1f60a65362ec2761396afd69acb23226f813acf2",
+        "hash_algorithm": "sha-256"
+      }
+    },
+    {
+      "implementation_identity": "themis-pkg-resolver-alt",
+      "implementation_version": "0.1.0",
+      "lock_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "e4be7fe7408f445c5d0c30ac1f60a65362ec2761396afd69acb23226f813acf2",
+        "hash_algorithm": "sha-256"
+      }
+    }
+  ],
+  "schema_version": "1.0",
+  "yank_index_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "d7df1c61c1e1c1719dad7e8f9aa771ea7d0fe7fa6ff94b22fbc090b1b9e2abb0",
+    "hash_algorithm": "sha-256"
+  }
+}

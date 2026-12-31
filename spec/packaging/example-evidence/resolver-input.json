@@ -1,0 +1,91 @@
+{
+  "record_kind": "resolver_input",
+  "requirement_graph": [
+    {
+      "capability_requirements": [],
+      "content_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "abababababababababababababababababababababababababababababababab",
+        "hash_algorithm": "sha-256"
+      },
+      "dependencies": [],
+      "license": "Apache-2.0",
+      "name": "demo_lib",
+      "policy_metadata": null,
+      "provenance": null,
+      "record_kind": "package_manifest",
+      "schema_version": "1.0",
+      "source_revision": "rev-demo-lib-0001",
+      "targets": [
+        {
+          "abi_profile_version": "0.0.1",
+          "cpu": "generic",
+          "features": [],
+          "triple": "arm64-apple-macosx14.0.0"
+        }
+      ],
+      "version": "0.2.0"
+    }
+  ],
+  "root_manifest": {
+    "capability_requirements": [
+      "clock.read"
+    ],
+    "content_hash": {
+      "canonicalization_version": "jcs-rfc8785-1",
+      "digest": "2275ed63ab71e9cfb0bcf9860b900674dc9eabd2e5bf636101ff66d03a00b0eb",
+      "hash_algorithm": "sha-256"
+    },
+    "dependencies": [
+      {
+        "name": "demo_lib",
+        "requirement": "=0.2.0",
+        "source": {
+          "kind": "store",
+          "locator": "sha-256:abababababababababababababababababababababababababababababababab"
+        }
+      }
+    ],
+    "license": "Apache-2.0",
+    "name": "demo_app",
+    "policy_metadata": null,
+    "provenance": {
+      "canonicalization_version": "jcs-rfc8785-1",
+      "digest": "bcdea8d2380ab9563eaa3073411ab409fe51a117b779f963aa404ca5de4b97cd",
+      "hash_algorithm": "sha-256"
+    },
+    "record_kind": "package_manifest",
+    "schema_version": "1.0",
+    "source_revision": "rev-demo-0001",
+    "targets": [
+      {
+        "abi_profile_version": "0.0.1",
+        "cpu": "generic",
+        "features": [],
+        "triple": "arm64-apple-macosx14.0.0"
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "schema_version": "1.0",
+  "yank_index": {
+    "entries": [
+      {
+        "content_hash": {
+          "canonicalization_version": "jcs-rfc8785-1",
+          "digest": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+          "hash_algorithm": "sha-256"
+        },
+        "name": "demo_old",
+        "reason": "superseded by 0.2.0",
+        "record_kind": "package_yank",
+        "schema_version": "1.0",
+        "source_revision": "rev-demo-0000",
+        "version": "0.1.0",
+        "yanked": true
+      }
+    ],
+    "record_kind": "package_yank_index",
+    "schema_version": "1.0"
+  }
+}

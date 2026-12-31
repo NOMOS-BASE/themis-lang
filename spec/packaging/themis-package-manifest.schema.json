@@ -1,0 +1,466 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://themis-lang.example/spec/packaging/themis-package-manifest.schema.json",
+  "title": "Themis Package Manifest, Lock Record, Build Provenance and Reproducibility record schemas, version 0.0.1",
+  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-PKG-001, artifact version 0.0.1: package manifest, package lock record, package build provenance, reproducibility report, resolver determinism report, yank record, yank index and resolver input. Every object is closed (additionalProperties false). TIR schema consumed: 0.0.7. ABI profile consumed: 0.0.1. Canonical JSON profile: jcs-rfc8785-1 (D-19). Every hash is the versioned digest record {canonicalization_version, hash_algorithm, digest} of D-01.",
+  "oneOf": [
+    { "$ref": "#/$defs/package_manifest" },
+    { "$ref": "#/$defs/package_lock" },
+    { "$ref": "#/$defs/package_provenance" },
+    { "$ref": "#/$defs/reproducibility_report" },
+    { "$ref": "#/$defs/resolver_determinism_report" },
+    { "$ref": "#/$defs/yank_record" },
+    { "$ref": "#/$defs/yank_index" },
+    { "$ref": "#/$defs/resolver_input" }
+  ],
+  "$defs": {
+    "hex64": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "schema_version": { "const": "1.0" },
+    "canonicalization_version": { "const": "jcs-rfc8785-1" },
+    "package_name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+    },
+    "relative_path": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$",
+      "description": "Repository-relative ASCII path with / separators, no leading slash and no .. segment."
+    },
+    "digest_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["canonicalization_version", "hash_algorithm", "digest"],
+      "description": "D-01 versioned hash record reused by THEMIS-PKG-001; a bare digest string is never accepted.",
+      "properties": {
+        "canonicalization_version": { "$ref": "#/$defs/canonicalization_version" },
+        "hash_algorithm": { "type": "string", "enum": ["sha-256", "blake3"] },
+        "digest": { "$ref": "#/$defs/hex64" }
+      }
+    },
+    "requirement": {
+      "type": "string",
+      "pattern": "^(=|\\^)(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "description": "Closed requirement grammar: exact =X.Y.Z or caret ^X.Y.Z."
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "locator"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["store", "local_path"] },
+        "locator": { "type": "string", "minLength": 1 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "store" } }, "required": ["kind"] },
+          "then": {
+            "properties": {
+              "locator": { "type": "string", "pattern": "^(sha-256|blake3):[0-9a-f]{64}$" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "local_path" } }, "required": ["kind"] },
+          "then": {
+            "properties": { "locator": { "$ref": "#/$defs/relative_path" } }
+          }
+        }
+      ]
+    },
+    "dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "requirement", "source"],
+      "properties": {
+        "name": { "$ref": "#/$defs/package_name" },
+        "requirement": { "$ref": "#/$defs/requirement" },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["triple", "abi_profile_version", "cpu", "features"],
+      "properties": {
+        "triple": { "type": "string", "minLength": 1 },
+        "abi_profile_version": { "type": "string", "minLength": 1 },
+        "cpu": { "type": "string", "minLength": 1 },
+        "features": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9_-]+$" }
+        }
+      }
+    },
+    "policy_metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["publish_allowed", "policy_ref"],
+      "properties": {
+        "publish_allowed": { "type": "boolean" },
+        "policy_ref": {
+          "oneOf": [ { "type": "string", "minLength": 1 }, { "type": "null" } ]
+        }
+      }
+    },
+    "package_manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version", "record_kind", "name", "version", "source_revision",
+        "content_hash", "dependencies", "targets", "capability_requirements",
+        "license", "policy_metadata", "provenance"
+      ],
+      "properties": {
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "record_kind": { "const": "package_manifest" },
+        "name": { "$ref": "#/$defs/package_name" },
+        "version": { "$ref": "#/$defs/semver" },
+        "source_revision": { "type": "string", "minLength": 1 },
+        "content_hash": { "$ref": "#/$defs/digest_record" },
+        "dependencies": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/dependency" },
+          "description": "Sorted ascending by name; no duplicate name (checked by the check tool)."
+        },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/target" },
+          "description": "Sorted ascending by triple; no duplicate triple (checked by the check tool)."
+        },
+        "capability_requirements": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_.]*$" }
+        },
+        "license": { "type": "string", "minLength": 1 },
+        "policy_metadata": {
+          "oneOf": [ { "$ref": "#/$defs/policy_metadata" }, { "type": "null" } ]
+        },
+        "provenance": {
+          "oneOf": [ { "$ref": "#/$defs/digest_record" }, { "type": "null" } ],
+          "description": "provenance_hash of the package provenance record, or null for a source manifest before a build; excluded from the manifest body hash."
+        }
+      }
+    },
+    "resolver": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["identity", "version", "policy", "tie_break"],
+      "properties": {
+        "identity": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "policy": { "const": "mvs" },
+        "tie_break": { "const": "max-lower-bound-smallest-available-ascending-name" }
+      }
+    },
+    "pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "content_hash", "source", "yank_status"],
+      "properties": {
+        "name": { "$ref": "#/$defs/package_name" },
+        "version": { "$ref": "#/$defs/semver" },
+        "content_hash": { "$ref": "#/$defs/digest_record" },
+        "source": { "$ref": "#/$defs/source" },
+        "yank_status": { "type": "string", "enum": ["current", "yanked"] }
+      }
+    },
+    "lock_root": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "manifest_hash"],
+      "properties": {
+        "name": { "$ref": "#/$defs/package_name" },
+        "version": { "$ref": "#/$defs/semver" },
+        "manifest_hash": { "$ref": "#/$defs/digest_record" }
+      }
+    },
+    "package_lock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version", "record_kind", "root", "resolver", "source_revision",
+        "build_profile", "pins", "attestation"
+      ],
+      "properties": {
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "record_kind": { "const": "package_lock" },
+        "root": { "$ref": "#/$defs/lock_root" },
+        "resolver": { "$ref": "#/$defs/resolver" },
+        "source_revision": { "type": "string", "minLength": 1 },
+        "build_profile": { "type": "string", "enum": ["release", "development"] },
+        "pins": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/pin" },
+          "description": "Sorted ascending by name; no duplicate name (checked by the check tool)."
+        },
+        "attestation": { "type": "null" }
+      }
+    },
+    "yank_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version", "record_kind", "name", "version", "content_hash",
+        "yanked", "reason", "source_revision"
+      ],
+      "properties": {
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "record_kind": { "const": "package_yank" },
+        "name": { "$ref": "#/$defs/package_name" },
+        "version": { "$ref": "#/$defs/semver" },
+        "content_hash": { "$ref": "#/$defs/digest_record" },
+        "yanked": { "const": true },
+        "reason": { "type": "string", "minLength": 1 },
+        "source_revision": { "type": "string", "minLength": 1 }
+      }
+    },
+    "yank_index": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "record_kind", "entries"],
+      "properties": {
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "record_kind": { "const": "package_yank_index" },
+        "entries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/yank_record" }
+        }
+      }
+    },
+    "resolver_input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "record_kind", "root_manifest", "requirement_graph", "yank_index"],
+      "properties": {
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "record_kind": { "const": "resolver_input" },
+        "root_manifest": { "$ref": "#/$defs/package_manifest" },
+        "requirement_graph": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/package_manifest" }
+        },
+        "yank_index": {
+          "oneOf": [ { "$ref": "#/$defs/yank_index" }, { "type": "null" } ]
+        }
+      }
+    },
+    "builder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "recipe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recipe_id", "recipe_version", "commands"],
+      "properties": {
+        "recipe_id": { "type": "string", "minLength": 1 },
+        "recipe_version": { "type": "string", "minLength": 1 },
+        "commands": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "seed_compiler": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["identity", "version", "minimum_version"],
+      "properties": {
+        "identity": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "minimum_version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["os", "os_version", "architecture", "host_toolchain"],
+      "properties": {
+        "os": { "type": "string", "minLength": 1 },
+        "os_version": { "type": "string", "minLength": 1 },
+        "architecture": { "type": "string", "minLength": 1 },
+        "host_toolchain": { "type": "string", "minLength": 1 }
+      }
+    },
+    "target_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["triple", "abi_profile_version"],
+      "properties": {
+        "triple": { "type": "string", "minLength": 1 },
+        "abi_profile_version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "toolchain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["llvm_pin", "llvm_build", "seed_compiler", "host", "target_profile"],
+      "properties": {
+        "llvm_pin": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "description": "Exact major.minor.patch LLVM release (D-11); a floating or minor-only pin is rejected."
+        },
+        "llvm_build": { "type": "string", "minLength": 1 },
+        "seed_compiler": { "$ref": "#/$defs/seed_compiler" },
+        "host": { "$ref": "#/$defs/host" },
+        "target_profile": { "$ref": "#/$defs/target_profile" }
+      }
+    },
+    "artifact_digest_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "digest"],
+      "properties": {
+        "path": { "$ref": "#/$defs/relative_path" },
+        "digest": { "$ref": "#/$defs/digest_record" }
+      }
+    },
+    "provenance_inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["manifest_hash", "lock_hash", "source_revision", "input_artifacts"],
+      "properties": {
+        "manifest_hash": { "$ref": "#/$defs/digest_record" },
+        "lock_hash": { "$ref": "#/$defs/digest_record" },
+        "source_revision": { "type": "string", "minLength": 1 },
+        "input_artifacts": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/artifact_digest_entry" }
+        }
+      }
+    },
+    "provenance_outputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content_hash", "artifacts"],
+      "properties": {
+        "content_hash": { "$ref": "#/$defs/digest_record" },
+        "artifacts": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/artifact_digest_entry" }
+        }
+      }
+    },
+    "package_provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version", "record_kind", "build_id", "build_profile", "builder",
+        "recipe", "toolchain", "inputs", "outputs", "target", "source_date_epoch",
+        "recorded_at", "reproducible", "attestation"
+      ],
+      "properties": {
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "record_kind": { "const": "package_build_provenance" },
+        "build_id": { "type": "string", "pattern": "^PKG-BUILD-[A-Z0-9][A-Z0-9-]*$" },
+        "build_profile": { "type": "string", "enum": ["release", "development"] },
+        "builder": { "$ref": "#/$defs/builder" },
+        "recipe": { "$ref": "#/$defs/recipe" },
+        "toolchain": { "$ref": "#/$defs/toolchain" },
+        "inputs": { "$ref": "#/$defs/provenance_inputs" },
+        "outputs": { "$ref": "#/$defs/provenance_outputs" },
+        "target": { "$ref": "#/$defs/target_profile" },
+        "source_date_epoch": { "type": "integer", "minimum": 0 },
+        "recorded_at": {
+          "oneOf": [ { "type": "string", "minLength": 1 }, { "type": "null" } ]
+        },
+        "reproducible": { "type": "boolean" },
+        "attestation": { "type": "null" }
+      }
+    },
+    "reproducibility_build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["build_id", "builder_identity", "builder_version", "content_hash", "provenance_hash"],
+      "properties": {
+        "build_id": { "type": "string", "pattern": "^PKG-BUILD-[A-Z0-9][A-Z0-9-]*$" },
+        "builder_identity": { "type": "string", "minLength": 1 },
+        "builder_version": { "type": "string", "minLength": 1 },
+        "content_hash": { "$ref": "#/$defs/digest_record" },
+        "provenance_hash": { "$ref": "#/$defs/digest_record" }
+      }
+    },
+    "reproducibility_report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version", "record_kind", "report_id", "manifest_hash", "lock_hash",
+        "source_date_epoch", "build_profile", "builds", "rule", "result"
+      ],
+      "properties": {
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "record_kind": { "const": "reproducibility_report" },
+        "report_id": { "type": "string", "pattern": "^PKG-REPRO-[A-Z0-9][A-Z0-9-]*$" },
+        "manifest_hash": { "$ref": "#/$defs/digest_record" },
+        "lock_hash": { "$ref": "#/$defs/digest_record" },
+        "source_date_epoch": { "type": "integer", "minimum": 0 },
+        "build_profile": { "type": "string", "enum": ["release", "development"] },
+        "builds": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "$ref": "#/$defs/reproducibility_build" }
+        },
+        "rule": { "const": "identical-inputs-equal-content-hash" },
+        "result": { "type": "string", "enum": ["identical", "mismatch"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "result": { "const": "identical" } }, "required": ["result"] },
+          "then": { "properties": { "build_profile": { "enum": ["release", "development"] } } }
+        }
+      ]
+    },
+    "resolver_run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["implementation_identity", "implementation_version", "lock_hash"],
+      "properties": {
+        "implementation_identity": { "type": "string", "minLength": 1 },
+        "implementation_version": { "type": "string", "minLength": 1 },
+        "lock_hash": { "$ref": "#/$defs/digest_record" }
+      }
+    },
+    "resolver_determinism_report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version", "record_kind", "report_id", "requirement_graph_hash",
+        "yank_index_hash", "resolver", "runs", "rule", "result"
+      ],
+      "properties": {
+        "schema_version": { "$ref": "#/$defs/schema_version" },
+        "record_kind": { "const": "resolver_determinism_report" },
+        "report_id": { "type": "string", "pattern": "^PKG-RES-[A-Z0-9][A-Z0-9-]*$" },
+        "requirement_graph_hash": { "$ref": "#/$defs/digest_record" },
+        "yank_index_hash": {
+          "oneOf": [ { "$ref": "#/$defs/digest_record" }, { "type": "null" } ]
+        },
+        "resolver": { "$ref": "#/$defs/resolver" },
+        "runs": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/resolver_run" }
+        },
+        "rule": { "const": "same-graph-same-lock" },
+        "result": { "type": "string", "enum": ["identical", "divergent"] }
+      }
+    }
+  }
+}

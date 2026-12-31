@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "content_hash": {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "digest": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "hash_algorithm": "sha-256"
+      },
+      "name": "demo_old",
+      "reason": "superseded by 0.2.0",
+      "record_kind": "package_yank",
+      "schema_version": "1.0",
+      "source_revision": "rev-demo-0000",
+      "version": "0.1.0",
+      "yanked": true
+    }
+  ],
+  "record_kind": "package_yank_index",
+  "schema_version": "1.0"
+}

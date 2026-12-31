@@ -25,6 +25,32 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - `policy/THEMIS-EXCLUSIVE-PUBLISHING-POLICY.md`: the continuity effect on the Publisher trademark use right now reads "may end", matching the source wording; policy version raised to 0.0.2 with a revision-history row, and the version recorded in `policy/README.md`.
 - `NOTICE`: repository content description extended to the ecosystem policies (`policy/`), repository checks (`scripts/`), workflows (`.github/workflows/`) and project documents; Contributor Covenant 2.1 (CC BY 4.0) attribution added for `CODE_OF_CONDUCT.md`.
 
+## [0.0.43] - 2026-12-31
+
+Package manifest, lock record, content-addressed store, build provenance and reproducible build
+companion artifact release (Stage C, WP-20).
+The new companion artifact (THEMIS-PKG-001, version 0.0.1, record schema version 1.0, fixed by
+DR-ARCH-D09 and consuming DR-ARCH-D01, DR-ARCH-D11 and DR-TRL-D19) is published under
+`spec/packaging/`: the on-disk file names and encoding decision (authored manifest
+`themis.manifest.json` and machine-generated committed lock `themis.lock.json` in ASCII canonical
+JSON under `jcs-rfc8785-1`, with TOML and extensionless lock files rejected); the digest record
+`{canonicalization_version, hash_algorithm, digest}` and the package content hash rule over the
+sorted content tree; the manifest record `themis.package_manifest.v1` with `schema_version`
+separate from package SemVer, the closed caret and exact dependency requirement grammar, the
+`store` and `local_path` source kinds, targets, capability requirements and provenance binding;
+the lock record `themis.package_lock.v1` with resolver identity, version, policy `mvs` and the
+fixed tie-break over the exact resolved build list; the deterministic MVS selection rule and yank
+rules (`themis.package_yank.v1`, `themis.package_yank_index.v1`: hide from new resolutions,
+existing pin resolves with warning, artifact not deleted); the content-addressed immutable store
+layout; the SLSA-style `themis.package_provenance.v1` record with builder, recipe version and
+commands, exact `major.minor.patch` LLVM pin, seed compiler identity and minimum version, input
+and output digest records and the reserved `attestation` field; the reproducible build rule with
+the `themis.reproducibility_report.v1` and `themis.resolver_determinism_report.v1` evidence
+records; the closed error and warning code table; the JSON Schema, seed package, seed evidence
+records and the check tool `check-package.py`. No decision value or status changed: the register
+stays at 77 DECIDED and 1 OPEN (O-15). No compiler crate, fixture or tracked suite changed in this
+publication.
+
 ## [0.0.42] - 2026-12-31
 
 Preservation contract and trusted computing base manifest companion artifact release (Stage C, WP-13).

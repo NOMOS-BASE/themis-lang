@@ -1,0 +1,3 @@
+fn themis_main() -> i64 {
+    return 0
+}
