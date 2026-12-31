@@ -857,6 +857,43 @@ def build_spec_index(spec: dict, abi: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 
+def load_05_fixture_errors(case_dir: Path, root: Path) -> list[str]:
+    errors: list[str] = []
+    expected_path = case_dir / "expected.json"
+    try:
+        expected = json.loads(expected_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return [
+            "%s: cannot read expected.json: %s"
+            % (expected_path.relative_to(root), exc)
+        ]
+    body = expected.get("expected", {})
+    documents = list(body.get("documents", []))
+    documents += list(body.get("control", {}).get("documents", []))
+    for name in documents:
+        path = case_dir / name
+        rel = path.relative_to(root)
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append("%s: cannot read document: %s" % (rel, exc))
+            continue
+        fields = (
+            ("tir_schema_version", doc.get("tir_schema_version")),
+            ("canonical_form_version", doc.get("canonical_form_version")),
+            (
+                "module.export_table.schema_version",
+                doc.get("module", {}).get("export_table", {}).get("schema_version"),
+            ),
+        )
+        for field, value in fields:
+            if value != "0.0.8":
+                errors.append(
+                    '%s: %s is %r, expected "0.0.8"' % (rel, field, value)
+                )
+    return errors
+
+
 def discover_cases(root: Path, spec: dict) -> dict:
     modules_dir = root / "tests" / "stdlib" / "modules"
     cases: list[dict] = []
@@ -896,6 +933,10 @@ def discover_cases(root: Path, spec: dict) -> dict:
                             "dir": case_dir,
                         }
                     )
+                    if kind == "reloadable" and case_dir.name == "load_05":
+                        fixture_errors.extend(
+                            load_05_fixture_errors(case_dir, root)
+                        )
     return {"cases": cases, "fixture_errors": fixture_errors}
 
 
