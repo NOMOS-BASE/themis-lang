@@ -74,7 +74,8 @@ Until the F1 runtime host is integrated, tests and probes use
 answers health and control requests, writes `state-store/<checkpoint>`
 durable state, and can inject worker faults with `--mode`
 (`unhealthy`, `degraded`, `no-response`, `kill-on-replace`,
-`kill-on-rollback`, `crash-on-start`). QA integration with the F1 runtime host
+`kill-on-rollback`, `crash-on-start`), plus `--start-delay-ms` to delay worker
+startup. QA integration with the F1 runtime host
 replaces the stub binary on the same protocol; no supervisor code needs to
 change. Deliberately NOT implemented here: reachability registry, state
 migration transforms, quiesce/drain, and runtime-host state migration.
@@ -83,8 +84,14 @@ migration transforms, quiesce/drain, and runtime-host state migration.
 
 - `state.json` — `themis.supervisor_state.v1`; `write_seq` is monotonic and a
   non-increasing write is rejected (`REVO-ERR-STALE`). A replacement writes
-  `pending_replacement_id` + `pending.json` durably BEFORE the traffic shift
-  and commits (current/rollback_target update) only after the worker confirms.
+  `pending.json` first and then the `state.json` pending flag durably before
+  the traffic shift and commits (current/rollback_target update) only after
+  the worker confirms. A crash between the two writes leaves `pending.json`
+  visible and recovery aborts it; recovery also aborts when state has
+  `pending_replacement_id` without `pending.json`. The migration contract
+  `direction` is validated against the closed set
+  `forward|reverse|irreversible` and `migration_id` must be non-empty
+  (`REVO-ERR-MIGRATION`) before any durable write.
 - `evidence.json` — latest `themis.runtime_evidence.v1`, written after every
   event so evidence survives SIGKILL.
 - `replacement_log.json` — committed replacement migrations (direction) so an
@@ -103,6 +110,8 @@ migration transforms, quiesce/drain, and runtime-host state migration.
 ## Fault injection and recovery tested
 
 - health timeout / unhealthy worker -> bounded-backoff restart -> recovery;
+- slow-start worker readiness (readiness probe bounded by
+  `worker_start_timeout_ms`, no spurious restart);
 - restart intensity above `max_restarts` in `period_seconds` -> escalation
   event and fail-closed stop (or parent_supervisor escalation);
 - worker SIGKILL (`std::process::Child::kill`, SIGKILL on Unix) -> `process_exit`
@@ -114,7 +123,9 @@ migration transforms, quiesce/drain, and runtime-host state migration.
   and recovery;
 - worker death during a pending replacement -> abort keep old generation,
   durable pending cleared, old generation restarted;
-- supervisor crash with pending replacement on disk -> aborted on recovery.
+- supervisor crash with pending replacement on disk -> aborted on recovery
+  (both crash-window rows: pending.json without state flag, and state flag
+  without pending.json).
 
 ## Rollback limitation (THEMIS-REVEVO-001 section 4.7)
 
@@ -147,8 +158,9 @@ archives and supervisor event details contain **no wall-clock timestamps, no
 process ids and no filesystem paths**. Event ids are sequential (`sup-0001`,
 `repl-0001`, `rb-0001`) and archive digests are content digests, so the same
 operation sequence produces byte-identical evidence across runs (tested).
-Timing values (probe timeout, backoff bounds, probe interval) live in the
-supervisor caller configuration/CLI flags, not in the evidence record.
+Timing values (probe timeout, backoff bounds) live in the supervisor caller
+configuration/CLI flags, not in the evidence record (`probe interval` stays a
+serve-loop CLI flag).
 Scheduling timestamps are intentionally omitted from the evidence format;
 there is no timestamp field in THEMIS-REVEVO-001 0.0.1 evidence records.
 

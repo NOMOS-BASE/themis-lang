@@ -13,7 +13,9 @@
 //!   process) during `replace`: the file stays after rollback (limitation);
 //! - exits on stdin EOF so an orphaned stub dies when the supervisor dies;
 //! - `--mode` injects worker faults: `unhealthy`, `degraded`, `no-response`,
-//!   `kill-on-replace`, `kill-on-rollback`, `crash-on-start`, `timeout-once`.
+//!   `kill-on-replace`, `kill-on-rollback`, `crash-on-start`, `timeout-once`;
+//! - `--start-delay-ms <n>` delays startup by `n` milliseconds (slow-start
+//!   worker readiness tests).
 
 use std::fs;
 use std::io::{BufRead, Write};
@@ -29,6 +31,7 @@ struct StubConfig {
     mode: String,
     side_effect_file: Option<PathBuf>,
     pid_file: Option<PathBuf>,
+    start_delay_ms: u64,
 }
 
 fn parse_args() -> StubConfig {
@@ -39,6 +42,7 @@ fn parse_args() -> StubConfig {
     let mut mode = "normal".to_string();
     let mut side_effect_file = None;
     let mut pid_file = None;
+    let mut start_delay_ms: u64 = 0;
     let mut i = 1;
     while i < args.len() {
         let key = args[i].as_str();
@@ -60,6 +64,7 @@ fn parse_args() -> StubConfig {
             "--mode" => mode = take(&mut i),
             "--side-effect-file" => side_effect_file = Some(PathBuf::from(take(&mut i))),
             "--pid-file" => pid_file = Some(PathBuf::from(take(&mut i))),
+            "--start-delay-ms" => start_delay_ms = take(&mut i).parse().unwrap_or(0),
             _ => {}
         }
         i += 1;
@@ -71,6 +76,7 @@ fn parse_args() -> StubConfig {
         mode,
         side_effect_file,
         pid_file,
+        start_delay_ms,
     }
 }
 
@@ -104,6 +110,9 @@ fn main() {
     let cfg = parse_args();
     if cfg.mode == "crash-on-start" {
         std::process::exit(1);
+    }
+    if cfg.start_delay_ms > 0 {
+        std::thread::sleep(std::time::Duration::from_millis(cfg.start_delay_ms));
     }
     // `timeout-once`: the first worker instance started against a fresh
     // state-store directory answers nothing (health timeout); the restarted

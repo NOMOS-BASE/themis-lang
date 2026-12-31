@@ -1985,9 +1985,13 @@ impl EvolutionRuntime {
             .and_then(|module| module.current.as_ref())
             .map(Arc::clone);
 
-        // Step 6: change class. The minimal bytecode/TIR execution subset has
-        // no layout metadata, so only export names and function signatures are
-        // compared here; body-only changes are accepted.
+        // Step 6: change class. Compares export names and function signatures
+        // (TIR-CHANGE-CLASS-01); a change of `abi_profile.structures` class set
+        // is rejected by the step 7 ABI check (REVO-ERR-ABI per
+        // THEMIS-REVEVO-001 section 1.4 step 6). Record FIELD layout is not
+        // carried by the manifest or the bytecode v0.0.1 module payload, so a
+        // fine-grained record field layout change cannot be compared here --
+        // documented limitation in compiler/crates/runtime/README.md.
         if let Some(current) = &current_snapshot {
             let same_exports = current.signatures.len() == new_signatures.len()
                 && current.signatures.iter().all(|(export_name, signature)| {

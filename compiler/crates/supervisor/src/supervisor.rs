@@ -41,7 +41,6 @@ use crate::worker::{WorkerLaunch, WorkerLauncher, WorkerTransport};
 #[derive(Debug, Clone)]
 pub struct Timing {
     pub probe_timeout_ms: u64,
-    pub probe_interval_ms: u64,
     pub worker_start_timeout_ms: u64,
     pub backoff_base_ms: u64,
     pub backoff_cap_ms: u64,
@@ -51,7 +50,6 @@ impl Timing {
     pub fn fast() -> Timing {
         Timing {
             probe_timeout_ms: 300,
-            probe_interval_ms: 10,
             worker_start_timeout_ms: 2000,
             backoff_base_ms: 0,
             backoff_cap_ms: 0,
@@ -280,6 +278,37 @@ impl Supervisor {
                     pending.replacement_id, pending.from_generation
                 ),
             )?;
+        } else if self.state.pending_replacement_id.is_some() {
+            // Covers the crash window where state.json carries the pending flag
+            // but pending.json was never written, so pending can never stay stuck.
+            let pending_id = self.state.pending_replacement_id.clone().unwrap();
+            let current_module_id = self.state.current_generation.module_id.clone();
+            self.evidence.replacement_events.push(ReplacementEvent {
+                event_id: pending_id.clone(),
+                module_id: current_module_id,
+                from_generation: self.state.current_generation.generation.clone(),
+                to_generation: String::new(),
+                migration_id: None,
+                outcome: ReplacementOutcome::Aborted,
+                rejection_code: None,
+            });
+            self.state.pending_replacement_id = None;
+            self.state.write_seq += 1;
+            state::write_state(&self.config.durable_dir, &self.state)?;
+            self.push_supervisor_event(
+                SupervisorEventKind::FaultInjection,
+                format!(
+                    "supervisor restarted with pending_replacement_id {} in durable state but no pending.json; abort_keep_old_generation",
+                    pending_id
+                ),
+            )?;
+            self.push_supervisor_event(
+                SupervisorEventKind::Recovery,
+                format!(
+                    "pending replacement {} discarded; generation {} kept as current",
+                    pending_id, self.state.current_generation.generation
+                ),
+            )?;
         }
         if state::marker_exists(&self.config.durable_dir) {
             self.push_supervisor_event(
@@ -440,6 +469,10 @@ impl Supervisor {
     /// `HealthStatus::Unreachable` when no response arrives within the probe
     /// timeout. A mismatched echo is rejected with `REVO-ERR-HEALTH-ECHO`.
     pub fn probe_health(&mut self) -> Result<HealthStatus> {
+        self.probe_health_with_timeout(self.timing.probe_timeout_ms)
+    }
+
+    fn probe_health_with_timeout(&mut self, timeout_ms: u64) -> Result<HealthStatus> {
         self.probe_seq += 1;
         let target_generation = self.state.current_generation.generation.clone();
         let pid = self.worker.as_ref().map(|w| w.pid()).unwrap_or(0);
@@ -450,10 +483,7 @@ impl Supervisor {
             target_generation: target_generation.clone(),
         };
         let line = match self.worker.as_mut() {
-            Some(worker) => worker.request(
-                &req.to_json().to_string_compact(),
-                self.timing.probe_timeout_ms,
-            ),
+            Some(worker) => worker.request(&req.to_json().to_string_compact(), timeout_ms),
             None => None,
         };
         let Some(line) = line else {
@@ -461,7 +491,7 @@ impl Supervisor {
                 SupervisorEventKind::HealthProbe,
                 format!(
                     "probe_seq={} target_generation={} status=unreachable (no response within {}ms)",
-                    self.probe_seq, target_generation, self.timing.probe_timeout_ms
+                    self.probe_seq, target_generation, timeout_ms
                 ),
             )?;
             return Ok(HealthStatus::Unreachable);
@@ -578,7 +608,9 @@ impl Supervisor {
                     attempt, self.state.current_generation.generation, delay
                 ),
             )?;
-            let status = self.probe_health()?;
+            // Readiness: wait for the restarted worker to answer up to worker_start_timeout_ms before treating it as failed, so a slow-starting worker is not killed again (GATE-08 F4-1).
+            // Retrying health probes could read a late stale echo (REVO-ERR-HEALTH-ECHO), which is why one readiness probe with the bounded start timeout is used.
+            let status = self.probe_health_with_timeout(self.timing.worker_start_timeout_ms)?;
             match status {
                 HealthStatus::Healthy | HealthStatus::Degraded => {
                     self.push_supervisor_event(
@@ -695,6 +727,25 @@ impl Supervisor {
         let repl_id = self.next_replacement_id();
         let mig = Some(migration_id.to_string());
 
+        const DIRECTIONS: [&str; 3] = ["forward", "reverse", "irreversible"];
+        if !DIRECTIONS.contains(&direction) || migration_id.trim().is_empty() {
+            self.record_replacement_event(
+                repl_id,
+                &from,
+                to_generation,
+                mig,
+                ReplacementOutcome::Aborted,
+                Some(codes::REVO_ERR_MIGRATION.to_string()),
+            )?;
+            return Err(SupervisorError::new(
+                codes::REVO_ERR_MIGRATION,
+                format!(
+                    "migration contract direction '{}' is outside the closed set forward|reverse|irreversible or migration_id is empty",
+                    direction
+                ),
+            ));
+        }
+
         // Validation before the durable pending write (section 3.1/3.2).
         if !validated {
             self.record_replacement_event(
@@ -778,8 +829,10 @@ impl Supervisor {
         };
         self.state.pending_replacement_id = Some(repl_id.clone());
         self.state.write_seq += 1;
-        state::write_state(&self.config.durable_dir, &self.state)?;
+        // Write pending.json before state.json: a crash between the two writes then
+        // leaves the pending record visible to recovery, which aborts it.
         state::write_pending(&self.config.durable_dir, &pending)?;
+        state::write_state(&self.config.durable_dir, &self.state)?;
 
         let req = ControlRequest {
             op: ControlOp::Replace,

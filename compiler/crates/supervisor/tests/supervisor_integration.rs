@@ -102,7 +102,6 @@ fn worker_args(dir: &Path, extra: &str) -> Vec<String> {
 fn timing() -> Timing {
     Timing {
         probe_timeout_ms: 400,
-        probe_interval_ms: 10,
         worker_start_timeout_ms: 2000,
         backoff_base_ms: 0,
         backoff_cap_ms: 0,
@@ -232,7 +231,6 @@ fn real_health_timeout_restarts_and_recovers() {
         policy(2, Escalation::FailClosedStop),
         Timing {
             probe_timeout_ms: 150,
-            probe_interval_ms: 5,
             worker_start_timeout_ms: 1500,
             backoff_base_ms: 0,
             backoff_cap_ms: 0,
@@ -278,7 +276,6 @@ fn real_health_timeout_restarts_then_fails_closed() {
         policy(1, Escalation::FailClosedStop),
         Timing {
             probe_timeout_ms: 150,
-            probe_interval_ms: 5,
             worker_start_timeout_ms: 1000,
             backoff_base_ms: 0,
             backoff_cap_ms: 0,
@@ -783,4 +780,276 @@ fn real_supervisor_script_fail_closed_stop_exits_nonzero_and_records_evidence() 
         .any(|e| e.event.as_str() == "escalation" && e.detail.contains("max_restarts=1")));
     assert_eq!(ev.rollback_events.len(), 0);
     let _ = ManualClock::new(1);
+}
+
+#[test]
+fn real_slow_start_worker_readiness_avoids_spurious_restart() {
+    let dir = temp_dir("real-slow-start");
+    let mut sup = start_real(
+        &dir,
+        "--start-delay-ms 400",
+        policy(1, Escalation::FailClosedStop),
+        Timing {
+            probe_timeout_ms: 120,
+            worker_start_timeout_ms: 3000,
+            backoff_base_ms: 0,
+            backoff_cap_ms: 0,
+        },
+        None,
+    );
+    sup.start_worker().unwrap();
+    let outcome = sup.check_health().unwrap();
+    assert_eq!(outcome, RecoveryOutcome::Recovered { attempt: 1 });
+    assert!(!sup.is_stopped());
+    assert!(sup.worker_pid().is_some());
+    let ev = sup.evidence();
+    assert_eq!(
+        ev.supervisor_events
+            .iter()
+            .filter(|e| e.event.as_str() == "restart")
+            .count(),
+        1
+    );
+    assert!(
+        ev.supervisor_events
+            .iter()
+            .filter(|e| e.event.as_str() == "recovery")
+            .count()
+            >= 1
+    );
+    assert!(ev
+        .supervisor_events
+        .iter()
+        .any(|e| e.event.as_str() == "health_probe" && e.detail.contains("status=unreachable")));
+    assert!(ev
+        .supervisor_events
+        .iter()
+        .any(|e| e.event.as_str() == "health_probe" && e.detail.contains("status=healthy")));
+    sup.stop_gracefully().unwrap();
+}
+
+#[test]
+fn real_replace_rejects_direction_outside_closed_set() {
+    let dir = temp_dir("real-direction");
+    let mut sup = start_real(
+        &dir,
+        "",
+        policy(1, Escalation::FailClosedStop),
+        timing(),
+        None,
+    );
+    sup.start_worker().unwrap();
+    assert_eq!(sup.check_health().unwrap(), RecoveryOutcome::NoFailure);
+    let spec2 = make_spec(&dir, "fixture.revevo.order@g2", b"bytecode-v2");
+    sup.retain_generation(&spec2).unwrap();
+    let err = sup
+        .request_replace("fixture.revevo.order@g2", "mig.bogus", "bogus", true)
+        .unwrap_err();
+    assert_eq!(err.code, codes::REVO_ERR_MIGRATION);
+    assert_eq!(
+        sup.state().current_generation.generation,
+        "fixture.revevo.order@g1"
+    );
+    assert!(durable::load_pending(&dir).unwrap().is_none());
+    assert!(sup.replacement_log().is_empty());
+    let last = sup.evidence().replacement_events.last().unwrap();
+    assert_eq!(last.outcome.as_str(), "aborted");
+    assert_eq!(last.rejection_code.as_deref(), Some("REVO-ERR-MIGRATION"));
+    assert!(sup.state().pending_replacement_id.is_none());
+    let err = sup
+        .request_replace("fixture.revevo.order@g2", "", "forward", true)
+        .unwrap_err();
+    assert_eq!(err.code, codes::REVO_ERR_MIGRATION);
+    assert_eq!(
+        sup.request_replace(
+            "fixture.revevo.order@g2",
+            "mig.order.g1-g2",
+            "reverse",
+            true
+        )
+        .unwrap(),
+        ReplacementOutcome::Committed
+    );
+    sup.stop_gracefully().unwrap();
+}
+
+#[test]
+fn real_supervisor_script_rejects_bogus_direction_cli() {
+    let dir = temp_dir("real-script-bogus-direction");
+    let durable_dir = dir.join("durable");
+    let spec1 = write_spec_file(
+        &dir,
+        "fixture.revevo.order@g1",
+        "g1.payload",
+        b"bytecode-v1",
+    );
+    let spec2 = write_spec_file(
+        &dir,
+        "fixture.revevo.order@g2",
+        "g2.payload",
+        b"bytecode-v2",
+    );
+    let deployment = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../spec/runtime/fixtures/deployment-record.json");
+    let script = dir.join("script.txt");
+    fs::write(
+        &script,
+        "retain PLACEHOLDER\nreplace fixture.revevo.order@g2 mig.bogus bogus\nstatus\n"
+            .replace("PLACEHOLDER", &spec2.display().to_string()),
+    )
+    .unwrap();
+    let evidence_out = dir.join("evidence.json");
+    let worker_args_str =
+        "--module-id fixture.revevo.order --state-store-dir {durable_dir}/state-store --generation {generation} --checkpoint {checkpoint}";
+    let output = Command::new(SUP_BIN)
+        .arg("run")
+        .arg("--worker")
+        .arg(STUB_BIN)
+        .arg("--worker-args")
+        .arg(worker_args_str)
+        .arg("--durable-dir")
+        .arg(&durable_dir)
+        .arg("--evidence-out")
+        .arg(&evidence_out)
+        .arg("--module-id")
+        .arg("fixture.revevo.order")
+        .arg("--init-spec")
+        .arg(&spec1)
+        .arg("--retain")
+        .arg(&spec2)
+        .arg("--deployment")
+        .arg(&deployment)
+        .arg("--script")
+        .arg(&script)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "run failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(stdout.contains("replace error code=REVO-ERR-MIGRATION"));
+    assert!(stdout.contains("status current_generation=fixture.revevo.order@g1"));
+    let text = fs::read_to_string(&evidence_out).unwrap();
+    let ev = RuntimeEvidence::from_json(&Json::parse(&text).unwrap()).unwrap();
+    let last = ev.replacement_events.last().expect("replacement event");
+    assert_eq!(last.outcome.as_str(), "aborted");
+    assert_eq!(last.rejection_code.as_deref(), Some("REVO-ERR-MIGRATION"));
+    assert!(!ev
+        .replacement_events
+        .iter()
+        .any(|e| e.outcome.as_str() == "committed"));
+}
+
+#[test]
+fn crash_window_pending_record_without_state_flag_aborts_on_recovery() {
+    let dir = temp_dir("crash-window-pending");
+    let mut sup = start_real(
+        &dir,
+        "",
+        policy(2, Escalation::FailClosedStop),
+        timing(),
+        None,
+    );
+    sup.start_worker().unwrap();
+    let spec2 = make_spec(&dir, "fixture.revevo.order@g2", b"bytecode-v2");
+    sup.retain_generation(&spec2).unwrap();
+    sup.stop_gracefully().unwrap();
+    durable::write_pending(
+        &dir,
+        &durable::PendingReplacement {
+            replacement_id: "repl-0001".into(),
+            module_id: "fixture.revevo.order".into(),
+            from_generation: "fixture.revevo.order@g1".into(),
+            to_generation: "fixture.revevo.order@g2".into(),
+            migration_id: "mig.order.g1-g2".into(),
+            direction: "forward".into(),
+        },
+    )
+    .unwrap();
+    let launcher = ProcessLauncher::new(PathBuf::from(STUB_BIN), worker_args(&dir, ""));
+    let sup = Supervisor::start(
+        config_for(&dir, None),
+        policy(2, Escalation::FailClosedStop),
+        timing(),
+        Box::new(SystemClock),
+        Box::new(launcher),
+        None,
+    )
+    .unwrap();
+    assert!(sup.state().pending_replacement_id.is_none());
+    assert!(durable::load_pending(&dir).unwrap().is_none());
+    assert_eq!(
+        sup.state().current_generation.generation,
+        "fixture.revevo.order@g1"
+    );
+    let ev = sup.evidence();
+    let pending_event = ev
+        .replacement_events
+        .iter()
+        .find(|e| e.event_id == "repl-0001")
+        .expect("pending abort event");
+    assert_eq!(pending_event.outcome, ReplacementOutcome::Aborted);
+    assert_eq!(pending_event.from_generation, "fixture.revevo.order@g1");
+    assert_eq!(pending_event.to_generation, "fixture.revevo.order@g2");
+    assert!(ev
+        .supervisor_events
+        .iter()
+        .any(|e| e.event.as_str() == "fault_injection" && e.detail.contains("repl-0001")));
+    assert!(ev
+        .supervisor_events
+        .iter()
+        .any(|e| e.event.as_str() == "recovery" && e.detail.contains("repl-0001")));
+}
+
+#[test]
+fn crash_window_state_pending_flag_without_pending_record_aborts_on_recovery() {
+    let dir = temp_dir("crash-window-state");
+    let mut sup = start_real(
+        &dir,
+        "",
+        policy(2, Escalation::FailClosedStop),
+        timing(),
+        None,
+    );
+    sup.start_worker().unwrap();
+    let spec2 = make_spec(&dir, "fixture.revevo.order@g2", b"bytecode-v2");
+    sup.retain_generation(&spec2).unwrap();
+    sup.stop_gracefully().unwrap();
+    let mut state = durable::load_state(&dir).unwrap().unwrap();
+    state.pending_replacement_id = Some("repl-0001".into());
+    state.write_seq += 1;
+    let crash_seq = state.write_seq;
+    durable::write_state(&dir, &state).unwrap();
+    assert!(durable::load_pending(&dir).unwrap().is_none());
+    let launcher = ProcessLauncher::new(PathBuf::from(STUB_BIN), worker_args(&dir, ""));
+    let sup = Supervisor::start(
+        config_for(&dir, None),
+        policy(2, Escalation::FailClosedStop),
+        timing(),
+        Box::new(SystemClock),
+        Box::new(launcher),
+        None,
+    )
+    .unwrap();
+    assert!(sup.state().pending_replacement_id.is_none());
+    assert!(durable::load_pending(&dir).unwrap().is_none());
+    let ev = sup.evidence();
+    let pending_event = ev
+        .replacement_events
+        .iter()
+        .find(|e| e.event_id == "repl-0001")
+        .expect("pending abort event");
+    assert_eq!(pending_event.outcome, ReplacementOutcome::Aborted);
+    assert_eq!(pending_event.from_generation, "fixture.revevo.order@g1");
+    assert!(ev
+        .supervisor_events
+        .iter()
+        .any(|e| e.event.as_str() == "fault_injection" && e.detail.contains("no pending.json")));
+    assert!(ev
+        .supervisor_events
+        .iter()
+        .any(|e| e.event.as_str() == "recovery"));
+    assert!(sup.state().write_seq > crash_seq);
 }

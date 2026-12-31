@@ -453,6 +453,33 @@ fn abi_mismatch_between_generations_rejected() {
 }
 
 #[test]
+fn change_class_abi_structure_class_change_rejected_abi() {
+    let mut rt = new_rt();
+    let module = "m.change.abi";
+    let (m1, a1) = unit(module, 1, "f.main", "run", 1, '1');
+    rt.load_unit(&m1, a1).expect("load g1");
+    let (mut m2, a2) = unit(module, 2, "f.main", "run", 2, '2');
+    // Field-level record layout is not carried by the manifest/container
+    // (documented limitation in README), so the ABI structure-class check is
+    // the nearest available layout guard.
+    m2.abi_profile.structures = vec![
+        "fat_value".to_string(),
+        "handle".to_string(),
+        "record".to_string(),
+        "scalar".to_string(),
+    ];
+    let error = rt
+        .replace_unit(&m2, a2, None)
+        .expect_err("ABI structure class change must reject");
+    assert_eq!(error.code, EvolutionErrorCode::Abi);
+    assert_eq!(error.code.as_str(), "REVO-ERR-ABI");
+    assert_eq!(
+        rt.current_generation(module).map(|g| g.name),
+        Some("m.change.abi@g1".to_string())
+    );
+}
+
+#[test]
 fn container_manifest_identity_mismatch_rejected() {
     let mut rt = new_rt();
     let manifest = manifest_for(

@@ -213,7 +213,6 @@ fn load_archive_spec(path: &Path, module_id: &str) -> Result<ArchiveSpec> {
 fn build_timing(args: &Args) -> Timing {
     Timing {
         probe_timeout_ms: args.u64_or("--probe-timeout-ms", 300),
-        probe_interval_ms: args.u64_or("--probe-interval-ms", 10),
         worker_start_timeout_ms: args.u64_or("--worker-start-timeout-ms", 2000),
         backoff_base_ms: args.u64_or("--backoff-base-ms", 0),
         backoff_cap_ms: args.u64_or("--backoff-cap-ms", 0),
@@ -340,6 +339,7 @@ fn run_script(args: &Args) -> std::result::Result<ExitCode, SupervisorError> {
                         println!("replace error code={}", e.code);
                         if e.code == codes::BC_GEN_THIRD_LOAD
                             || e.code == codes::REVO_ERR_MIGRATION_VALIDATION
+                            || e.code == codes::REVO_ERR_MIGRATION
                         {
                             // Expected fail-closed rejection; keep running.
                             continue;

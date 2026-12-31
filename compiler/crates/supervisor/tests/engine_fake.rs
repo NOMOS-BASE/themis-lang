@@ -566,7 +566,6 @@ fn backoff_is_bounded_across_attempts() {
     let rc = fake_config(HealthMode::Unhealthy);
     let timing = Timing {
         probe_timeout_ms: 50,
-        probe_interval_ms: 0,
         worker_start_timeout_ms: 100,
         backoff_base_ms: 10,
         backoff_cap_ms: 30,
