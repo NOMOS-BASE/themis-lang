@@ -7,8 +7,8 @@
 - Host: macOS 27.3.1 (26C91), Apple Silicon arm64
 - Toolchain pin verified: Apple clang 21.0.0 (clang-2100.5.3.3), target arm64-apple-macosx14.0.0
 - Tools: `/usr/bin/file`, `/usr/bin/otool`, `/usr/bin/nm`, `/usr/bin/dwarfdump`
-- Cases: 85 total, 82 passed, 3 failed
-- ABI-07/09/15 fixed in `4c639f6`/`c5ecb53`; ABI-12 fixture in `tests/native/abi/abi12_sret/expected.json` now asserts the pinned clang `-O0` sret shape (`add x8, sp, #N` then `bl`; `mov xN, x8` then a store through `xN`; `ptr sret({ i64, i64, i64 })` in `app.ll`) instead of the unsatisfiable `\[x8\]` literal. ABI group is 25/25.
+- Cases: 85 total, 85 passed, 0 failed
+- Re-run after the ABI and DWARF fixes: ABI-07/09/12 aggregate coercion (`4c639f6`), ABI-15 frame record (`c5ecb53`), DWARF5 projection (`787a376`, formatting `2bc3561`). ABI-12 fixture in `tests/native/abi/abi12_sret/expected.json` asserts the pinned clang `-O0` sret shape (`add x8, sp, #N` then `bl`; `mov xN, x8` then a store through `xN`; `ptr sret({ i64, i64, i64 })` in `app.ll`) instead of the unsatisfiable `\[x8\]` literal. ABI group is 25/25 and debug group is 10/10.
 - Two consecutive runner invocations produced identical RESULTS.json bytes and identical summary counts.
 
 ## Group summary
@@ -17,11 +17,11 @@
 |---|---:|---:|---:|
 | e2e | 15 | 15 | 0 |
 | abi | 25 | 25 | 0 |
-| debug | 10 | 7 | 3 |
+| debug | 10 | 10 | 0 |
 | provenance | 3 | 3 | 0 |
 | negative | 3 | 3 | 0 |
 | wp12 | 29 | 29 | 0 |
-| total | 85 | 82 | 3 |
+| total | 85 | 85 | 0 |
 
 ## e2e group (native vs reference vs VM)
 
@@ -81,14 +81,14 @@ All 15 e2e cases agree three ways. Two builds per case produced byte-identical I
 |---|---|---|
 | CMP-MAP-01 source-map schema (single file) | pass | version=3 sources=[main.themis] mappings non-empty; byte/line/col coordinates match main.themis |
 | CMP-MAP-01 source-map trace to span rows (single file) | pass | every segment resolves to the same span row (line/col/source) |
-| DWARF5 compile unit metadata (app.o) | fail | DW_AT_comp_dir empty string not found |
-| DWARF5 line rows equal non-generated span rows (app.o) | fail | min_inst_length 1 != 4; debug_line rows 1 != non-generated span rows 12; line row 0 (8,5) != span row ordinal 0 (2,20); line row 0 is_stmt True != False |
+| DWARF5 compile unit metadata (app.o) | pass | version 0x0005, language 0x8000, pinned producer, span_table_sha256 match |
+| DWARF5 line rows equal non-generated span rows (app.o) | pass | min_inst_length 4, 12 line rows equal 12 non-generated span rows, is_stmt per node kind |
 | CMP-MAP-01 multifile source-map schema | pass | sources=[a.themis, sub/b.themis] sorted; coordinates match both files |
-| CMP-MAP-01 multifile trace (map and DWARF agree) | fail | min_inst_length 1 != 4; file_names ['a.themis'] != ['a.themis', 'sub/b.themis']; debug_line rows 1 != non-generated span rows 3; line row 0 (3,3) != span row ordinal 0 (1,1); line row 0 is_stmt True != False |
+| CMP-MAP-01 multifile trace (map and DWARF agree) | pass | both projections resolve to the same span rows across two files |
 | CMP-MAP-01 negative mutated span row detected | pass | sha256(mutated span table) != provenance span_table_sha256 |
 | CMP-MAP-01 negative corrupted source map detected | pass | segment 0 line 3 != 2 |
 | CMP-MAP-01 negative dropped provenance hash detected | pass | span_table_sha256 binding mismatch detected |
-| DWARF5 sections present in app.o (Apple ld strips exe DWARF) | pass | 8 __DWARF sections in app.o; exe has 0 (Apple ld strips DWARF) |
+| DWARF5 sections present in app.o (Apple ld strips exe DWARF) | pass | 7 __DWARF sections in app.o; exe has 0 (Apple ld strips DWARF) |
 
 ## Provenance table (CMP-PROV-01)
 
@@ -115,7 +115,7 @@ Cases: 29, pass: 29, fail: 0. Reference-vs-VM corpus: 15/15 equal. Malformed dec
 
 Full arith artifact tuple (stable across runs):
 
-- `e2e/arith/ir_sha256`: `74bb88d100e34ccc605100db8917cc16646ec8b5513aaf8f20a20e9394602eb0`
+- `e2e/arith/ir_sha256`: `fd0c310b1d27866da746edb098a29d8887ec54a4ca3ddca887507ddc1e30c13b`
 - `e2e/arith/provenance_sha256`: `893c2b1942ef9a0bc7348434a48f5cb749a6d845d1935d16b43ea4f94a86ede6`
 - `e2e/arith/source_map_sha256`: `ee879ecd9f9fa64ed2d5427166d05f16c189de28a9b60476b71839ed2cc8e131`
 - `e2e/arith/span_table_sha256`: `401fd2fc85408fdc290acb2738008a35829986fec077293acc95ea0523fea199`
@@ -140,14 +140,12 @@ Span table SHA-256 for every e2e case:
 | recursive_factorial | `49041f1120f4a76602e6419b27b9f51c4c3ca79e792f2170691d7c011fe90474` |
 | two_helpers | `e0f7c826a76ed0aafb8d0b3f02e9ef1455d137960d1d6868ac8b3eaa6b2dc56e` |
 
-## Findings (runner exits non-zero until fixed)
+## Resolved findings
 
-Findings 1 and 2 from the first run (ABI-07/09/12 aggregate coercion, ABI-15 frame record) are fixed in `4c639f6` / `c5ecb53` and the ABI group now passes 25/25; the ABI-12 fixture was corrected to the clang `-O0` sret shape (see Recorded run). Remaining:
+All seven failing checks from the first C6a run are now closed:
 
-1. DWARF 5 line table projection: `min_inst_length` is 1 (spec requires 4), only one line row is emitted for 12 non-generated span rows, the function row is missing, `is_stmt` is wrong for the first row, and in the two-file fixture the line table carries only the primary file while locations all report the primary file.
-   - Source: `compiler/crates/llvm/src/debug.rs:254-275` skips function rows and emits `DILocation` without a per-row file; `compiler/crates/llvm/src/debug.rs:157-161` gives every file entry directory index 0.
-   - Spec: `spec/abi/themis-arm64.md` sections 5.2, 5.4.
-2. DWARF compile unit metadata: `DW_AT_comp_dir` empty string is absent (spec requires `DW_AT_comp_dir ("")`).
-   - Source: `compiler/crates/llvm/src/debug.rs:157-161` and `compiler/crates/llvm/src/debug.rs:198-206` (`DIFile` directory empty, compile unit has no explicit `comp_dir`).
-   - Spec: `spec/abi/themis-arm64.md` section 5.2.
+1. ABI-07/09/12 aggregate coercion (`4c639f6`): composite > 16 bytes by address, mixed non-HFA record in x0/x1 and sret through x8 now match the pinned clang shape. ABI-12 fixture updated to the `-O0` sret shape in `010c9df`.
+2. ABI-15 frame record (`c5ecb53`): non-leaf functions save `{x29, x30}`, set `x29` and read incoming stack arguments at `[x29, #16]`; leaf functions stay frameless per spec section 1.6.
+3. DWARF5 projection (`787a376`): `.debug_line` is generated from the span table with `min_inst_length 4`, one row per non-generated span row, full-path file names and per-node-kind `is_stmt`; compile unit carries `DW_AT_comp_dir ""`. `.debug_names` was dropped, so `app.o` now carries 7 `__DWARF` sections.
 
+The runner exits zero on a clean tree. Two consecutive runs produced byte-identical `RESULTS.json` (`sha256 3dbd0f0030dd1de411aa0d729142154e88bd29619c9f2f4b9eadefc4ee50335c`).

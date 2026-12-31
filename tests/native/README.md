@@ -134,5 +134,7 @@ that register, and the `ptr sret({ i64, i64, i64 })` shape in `app.ll`.
 
 ## Current state
 
-The runner exits non-zero while known upstream deviations remain; see
-`RESULTS.md` for the table and the exact failing checks.
+All 85 cases pass (e2e 15, abi 25, debug 10, provenance 3, negative 3,
+wp12 29) after the ABI and DWARF fixes (`4c639f6`, `c5ecb53`, `787a376`,
+`2bc3561`). The runner exits zero and two consecutive runs write identical
+`RESULTS.json` bytes; see `RESULTS.md` for the full tables and stable hashes.

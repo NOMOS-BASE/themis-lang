@@ -11,8 +11,8 @@ to the tests in this directory.
 |---|---|---|
 | Representative programs compile and execute with results equal to the reference evaluator on the shared corpus | `e2e` group, 15 cases, three-way equality native = reference = VM | pass |
 | End-to-end native execution passes on macOS Apple Silicon ARM64 | `e2e` group: `file` reports Mach-O 64-bit executable arm64; each exe runs and exits with the expected low 8 bits | pass |
-| ABI conformance suite passes | `abi` group, 25 cases (ABI-01..ABI-25) | pass (25/25; ABI-07/09/12/15 fixed and ABI-12 fixture matches clang -O0 sret shape) |
-| Trace from artifact to source map to TIR to source resolves; negative broken link is detected | `debug` group: ECMA-426 map schema, map-to-span trace, DWARF 5 info/line projection, multifile fixture, three negative cases | partial: source map trace and negatives pass; DWARF line rows and multifile agreement fail |
+| ABI conformance suite passes | `abi` group, 25 cases (ABI-01..ABI-25) | pass (25/25; ABI-07/09/12/15 fixed, ABI-12 fixture matches clang -O0 sret shape) |
+| Trace from artifact to source map to TIR to source resolves; negative broken link is detected | `debug` group: ECMA-426 map schema, map-to-span trace, DWARF 5 info/line projection, multifile fixture, three negative cases | pass (10/10) |
 | Every artifact records the pinned toolchain version | `provenance` group: closed `themis.build_provenance.v1` record, pin values and negative pin cases | pass |
 | Two builds from identical inputs produce equal content hashes | `e2e` and `provenance` groups: IR, span table, source map, provenance and object are byte-identical across two builds; linked executable hash differs (Mach-O UUID), matching upstream `reproducible_binary=false` | partial: sidecars and object equal, executable bytes differ |
 
@@ -61,7 +61,7 @@ to the tests in this directory.
 |---|---|---|---|
 | CMP-MAP-01 | ECMA-426 version 3, no sourceRoot/sourcesContent, sources repo-relative, mappings valid | `debug` source-map schema single-file and multifile | pass |
 | CMP-MAP-01 | Map segment resolves to the same span row (line, col, source) | `debug` source-map trace | pass |
-| CMP-MAP-01 | DWARF 5 compiled from the same span table: producer, language 0x8000, name, comp_dir, line rows | `debug` DWARF5 compile unit metadata and line rows | fail: comp_dir absent; min_inst_length 1; 1 row vs 12; missing function row; multifile file table/locations |
+| CMP-MAP-01 | DWARF 5 compiled from the same span table: producer, language 0x8000, name, comp_dir, line rows | `debug` DWARF5 compile unit metadata and line rows | pass: comp_dir present, min_inst_length 4, one row per non-generated span row, multifile file table and locations agree |
 | CMP-MAP-01 | Negative: mutated span row or dropped hash binding detected | `debug` three negative cases | pass |
 | CMP-PROV-01 | Provenance record shape, exact toolchain pin, seed, inputs, digests | `provenance` record check | pass |
 | CMP-PROV-01 | Negative: floating, minor-only or missing toolchain pin rejected | `provenance` negative pin check | pass |

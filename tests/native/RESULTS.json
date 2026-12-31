@@ -272,15 +272,15 @@
     },
     {
       "case": "DWARF5 compile unit metadata (app.o)",
-      "detail": "DW_AT_comp_dir empty string not found",
+      "detail": "version 0x0005, language 0x8000, pinned producer, span_table_sha256 match",
       "group": "debug",
-      "status": "fail"
+      "status": "pass"
     },
     {
       "case": "DWARF5 line rows equal non-generated span rows (app.o)",
-      "detail": "min_inst_length 1 != 4; debug_line rows 1 != non-generated span rows 12; line row 0 (8,5) != span row ordinal 0 (2,20); line row 0 is_stmt True != False",
+      "detail": "",
       "group": "debug",
-      "status": "fail"
+      "status": "pass"
     },
     {
       "case": "CMP-MAP-01 multifile source-map schema",
@@ -290,9 +290,9 @@
     },
     {
       "case": "CMP-MAP-01 multifile trace (map and DWARF agree)",
-      "detail": "min_inst_length 1 != 4; file_names ['a.themis'] != ['a.themis', 'sub/b.themis']; debug_line rows 1 != non-generated span rows 3; line row 0 (3,3) != span row ordinal 0 (1,1); line row 0 is_stmt True != False",
+      "detail": "both projections resolve to the same span rows across two files",
       "group": "debug",
-      "status": "fail"
+      "status": "pass"
     },
     {
       "case": "CMP-MAP-01 negative mutated span row detected",
@@ -314,7 +314,7 @@
     },
     {
       "case": "DWARF5 sections present in app.o (Apple ld strips exe DWARF)",
-      "detail": "8 __DWARF sections in app.o; exe has 0 (Apple ld strips DWARF)",
+      "detail": "7 __DWARF sections in app.o; exe has 0 (Apple ld strips DWARF)",
       "group": "debug",
       "status": "pass"
     },
@@ -514,11 +514,11 @@
   "record_kind": "native_suite_report",
   "schema_version": "1.0",
   "stable_hashes": {
-    "e2e/arith/ir_sha256": "74bb88d100e34ccc605100db8917cc16646ec8b5513aaf8f20a20e9394602eb0",
+    "e2e/arith/ir_sha256": "fd0c310b1d27866da746edb098a29d8887ec54a4ca3ddca887507ddc1e30c13b",
     "e2e/arith/provenance_sha256": "893c2b1942ef9a0bc7348434a48f5cb749a6d845d1935d16b43ea4f94a86ede6",
     "e2e/arith/source_map_sha256": "ee879ecd9f9fa64ed2d5427166d05f16c189de28a9b60476b71839ed2cc8e131",
     "e2e/arith/span_table_sha256": "401fd2fc85408fdc290acb2738008a35829986fec077293acc95ea0523fea199",
-    "e2e/arith_negative_operand/ir_sha256": "5b80fca83afa074ecb73ad15c62d548758a5a8959b5deb69199cffbbaee574e6",
+    "e2e/arith_negative_operand/ir_sha256": "6f0771b64141cac55452341573d68a7eb9a944944872129b22973da250d2182b",
     "e2e/arith_negative_operand/provenance_sha256": "22098cfcb270777be564a582ae68c73348417f8cd6eb48f627182b4ca68e1b4f",
     "e2e/arith_negative_operand/source_map_sha256": "3d9a13999a6cde95f3d5354ab39da7b12fb0f73791c8d19ae996071cc5d1b841",
     "e2e/arith_negative_operand/span_table_sha256": "cd1fd853fc412ead502e534c6872fe5043a3c777843be8a00f46b06f9bba9b9c",
@@ -530,23 +530,23 @@
     "e2e/bool_via_call/provenance_sha256": "9c59cd7438838579176f7a4e3a4b0cc6388d26e66b1687ab74188f35517d589e",
     "e2e/bool_via_call/source_map_sha256": "59e032046fd8491edde8bcfb38c444f645b999181bd02eaf8bcd5c3188b67f42",
     "e2e/bool_via_call/span_table_sha256": "3f0840aae0411e935b7d16645d0022f889cfc63cc20f7f17d8f8c92e1773de73",
-    "e2e/call_chain3/ir_sha256": "ce6229af8b9aebfd89ec6c91c9911764bc50b1d50e08026a9bbd24a0c788575f",
+    "e2e/call_chain3/ir_sha256": "c6bb6505ed39853a81f88f16c2676a7040d8c1702a88b67f273bc06808f2ca8d",
     "e2e/call_chain3/provenance_sha256": "65913b6dd4c385b2e5554bd4c850b43ab9c818b20e519de31da446a2e9424c11",
-    "e2e/call_chain3/source_map_sha256": "9e9508442e86bed7783a015bfe63edcbd8100f2e7492afe501acef997f31736a",
+    "e2e/call_chain3/source_map_sha256": "9cbdb3feabcdd89c0705973d71de0ee9faa7a73e090cd10e927a4febf8a04b90",
     "e2e/call_chain3/span_table_sha256": "abcbd5dfb5cfbd4508072af73f73ddef11cc41cc50113676b85cc4362bd3f060",
-    "e2e/call_helper/ir_sha256": "93bcb486767651170a2abe0d90b738882e99c450e0e75c5cc21465374af97d86",
+    "e2e/call_helper/ir_sha256": "78865e25c224f6a1803e98cade195a498e8e517d752f6870157f62aba9d04447",
     "e2e/call_helper/provenance_sha256": "23280403dea007c1cc3d1150962236a7cec24b3c3cc88cb2a967b04617fc673d",
-    "e2e/call_helper/source_map_sha256": "62ec8339d831c7856c00f794527aba3d9f7b69ae216a4cfdb1cf146ff9e018d3",
+    "e2e/call_helper/source_map_sha256": "491dc087b57b1b9acfa0a1bfce63a611c417a3fc4d2d992a95962a305ae18234",
     "e2e/call_helper/span_table_sha256": "98c1bd4000c3580a584281933f61672a3ab8e7a853a4c19f1eb67f731d901009",
     "e2e/cond_br/ir_sha256": "3c7b8bd78da488bbfa70517584a860c9d5101dadf89f8d1df43655cce31556bc",
     "e2e/cond_br/provenance_sha256": "e5ea8fccf1f60926a7b3c2bcbcf4477d55d0923b18cd2ec25989c4a3c6bdadbd",
     "e2e/cond_br/source_map_sha256": "8a3dfadc633aeaea48d47bec723483ec51ed0e2290edd6116a63dd0beeea45bd",
     "e2e/cond_br/span_table_sha256": "3c25d5ed4cd91547743d725f522c83fd20a34b738762e5074986a9fcb300b9dd",
-    "e2e/const_ret/ir_sha256": "52bc358939ddfc4bb5eb6f61b42539629e034ecff23644eba31e311372f898d3",
+    "e2e/const_ret/ir_sha256": "c933d64e5ae6b8beba60e17213963e8ad2785f33da32d9e297873221235b0ff4",
     "e2e/const_ret/provenance_sha256": "28cd49e2e208bdc20a413e4812883bcb0286cec5a8fb6a20352de7c1339ad32c",
     "e2e/const_ret/source_map_sha256": "790229c55c70ee218fb2add6bdc864fadc644cf97a418234c8f966642c942c3c",
     "e2e/const_ret/span_table_sha256": "f443fd101264f7c1f42bb0f9852656a73bed4eb207862750bee59a15bcb157da",
-    "e2e/exit_mask_300/ir_sha256": "1235bccc00a556bfb82888e6142b91f00eaf0ba480c869c1494ad6910c3a5373",
+    "e2e/exit_mask_300/ir_sha256": "c4d75c4a22effdf1ea5554fbc83fb1ecfb7f07ecaa7f4f8daab1f74e3841cc56",
     "e2e/exit_mask_300/provenance_sha256": "f960160047d7a55d3bb9f75eb5b28a3d20c8e9b18abcf37857df41e3c7e65e15",
     "e2e/exit_mask_300/source_map_sha256": "20a2adec6f5296bf50999ccb6e7b1e9d2f958bec3eccc5fafc03c20e115e1619",
     "e2e/exit_mask_300/span_table_sha256": "ce1718aa9f2cd42ce7f160ff125d9c3668998e45b7e985761289697fb9e0dc00",
@@ -554,15 +554,15 @@
     "e2e/exit_negative/provenance_sha256": "d004fd1b22dcdc07a8a3e2325f9dd7092fa6ad9e57275723654683fb7335c360",
     "e2e/exit_negative/source_map_sha256": "cde19c1db901ab570d2f29c652409e5078aa7ec39813416ad4066ab6a3a15ffc",
     "e2e/exit_negative/span_table_sha256": "2950bbede84a562c7b82f15f58f8ca7bc2bc64da6778bb18640056078e2813fd",
-    "e2e/exit_zero/ir_sha256": "b8d0a4298f42b6abe23cbe565d0a9de34f9131025008ac2db8c4fd598a4aee9a",
+    "e2e/exit_zero/ir_sha256": "dec396801914529d9bce73488f06c3ddc2a7a2bb5e3f1fa4ddf1ed9c6ce4d0dc",
     "e2e/exit_zero/provenance_sha256": "cacde5b8bdc1d15c9b5b5200507da2045ad523da18e16f84c9b69341900fc00c",
     "e2e/exit_zero/source_map_sha256": "c260bbd1770400ce3774c8a655702771242e8224495d7e97134d50302747637e",
     "e2e/exit_zero/span_table_sha256": "1bb5670f832e0903512d053da5c197defad3d4c835ceb837b379f74eb2e1e762",
-    "e2e/export_ret/ir_sha256": "83b8346fb00b6a595c6630ee1bfb381cb3a150d1a1aa70d16498416c5bc32ec3",
+    "e2e/export_ret/ir_sha256": "60a8dfd3c427c6b95f40bf6314e08decd4328dd9c05554485579071d77725b20",
     "e2e/export_ret/provenance_sha256": "5ffab68ef02bf7be9fa431a53e0f206b559612455ba796990e0cea4b7d026606",
-    "e2e/export_ret/source_map_sha256": "40c636ff7e7ec40cb357d736a82465246b65c9666619eec406703c8561a5f47e",
+    "e2e/export_ret/source_map_sha256": "273d4b230d46b0d3e1912bc05608075b3fef77a35f6678287c697f66d7445e6d",
     "e2e/export_ret/span_table_sha256": "8c04e554326dff27ad56201a58c9b4c75bc95b0dcad2992828b846a7cedd050e",
-    "e2e/let_alias/ir_sha256": "10594630ddbaac6390de714994224f26bb1df2c4db1f816b8477966dfb730fcb",
+    "e2e/let_alias/ir_sha256": "d099f2b1d8311c240630f6a923a7947f7aeedd48c6968ccc296c54654f8f5967",
     "e2e/let_alias/provenance_sha256": "461ecba16088c69ca5a4543d306e1a8523c91c39f5723ffc28571d69e1f6a91d",
     "e2e/let_alias/source_map_sha256": "057aee4453fc318101750c1f46dfb8b85563c56ef8a054b092c82ad1d80de16a",
     "e2e/let_alias/span_table_sha256": "517513a27d57cc9bf9a64d24086bc5e579d4d68d8c6ca85559a26537d5d26b09",
@@ -570,15 +570,15 @@
     "e2e/recursive_factorial/provenance_sha256": "3d618b2f2c95da45d9103fadd12a9d46a7f46c5291b8436f19bf468d544ca145",
     "e2e/recursive_factorial/source_map_sha256": "9258861ef7d19c368075e4eab37d0001e16041e8d58f6ae790b12f7d7d76ceb8",
     "e2e/recursive_factorial/span_table_sha256": "49041f1120f4a76602e6419b27b9f51c4c3ca79e792f2170691d7c011fe90474",
-    "e2e/two_helpers/ir_sha256": "2749c8ad0b2ca02b74d95f3c842a4c909c439732f5a55919e4d3fc7258492e95",
+    "e2e/two_helpers/ir_sha256": "43fcd5572a15f0111039939f833490e838696362f61713584dcedabad6217258",
     "e2e/two_helpers/provenance_sha256": "bbdd3143643bd007d2553d6e6d4dd1a5a2e343de1b17b91510e22a0e2d30c7aa",
-    "e2e/two_helpers/source_map_sha256": "4b635f87ff93be39fd3569a2625d355697dacedd34890f8b26a9ef71b4d5b785",
+    "e2e/two_helpers/source_map_sha256": "e31d71d27f9710a335c89c009e41d48fb5467c98b1b24c8521111f730e9d463e",
     "e2e/two_helpers/span_table_sha256": "e0f7c826a76ed0aafb8d0b3f02e9ef1455d137960d1d6868ac8b3eaa6b2dc56e"
   },
   "suite": "tests/native",
   "summary": {
-    "failed": 3,
-    "passed": 82,
+    "failed": 0,
+    "passed": 85,
     "total": 85
   },
   "toolchain": {
