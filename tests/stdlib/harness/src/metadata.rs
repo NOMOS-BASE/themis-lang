@@ -20,6 +20,7 @@ pub struct ExportInfo {
     pub visibility: String,
     pub signature_result_kind: Option<String>,
     pub signature_params_len: Option<usize>,
+    pub signature_param_kinds: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -270,6 +271,16 @@ fn check_export_symbols(
             .and_then(|sig| sig.get("params"))
             .and_then(Value::as_array)
             .map(Vec::len);
+        let signature_param_kinds = signature
+            .and_then(|sig| sig.get("params"))
+            .and_then(Value::as_array)
+            .map(|params| {
+                params
+                    .iter()
+                    .map(|param| str_field(param, "kind").unwrap_or("").to_string())
+                    .collect()
+            })
+            .unwrap_or_default();
         infos.push(ExportInfo {
             export_name: export_name.to_string(),
             kind: kind.to_string(),
@@ -277,6 +288,7 @@ fn check_export_symbols(
             visibility: visibility.to_string(),
             signature_result_kind,
             signature_params_len,
+            signature_param_kinds,
         });
     }
     (errors, infos)

@@ -597,6 +597,7 @@ pub fn run_call(args: &[String]) -> i32 {
     ));
 
     let entries: Vec<Value> = descriptor.entries().cloned().unwrap_or_default();
+    let entry_allocator = descriptor.entry_allocator();
     for entry in &entries {
         let export_name = entry
             .get("export_name")
@@ -608,9 +609,16 @@ pub fn run_call(args: &[String]) -> i32 {
             .find(|export| export.export_name == export_name);
         let ok = found
             .map(|export| {
-                export.kind == "fn"
-                    && export.signature_params_len == Some(0)
-                    && export.signature_result_kind.as_deref() == Some("i64")
+                let signature_ok = if entry_allocator {
+                    export.signature_params_len == Some(1)
+                        && export.signature_param_kinds.len() == 1
+                        && export.signature_param_kinds[0] == "allocator"
+                        && export.signature_result_kind.as_deref() == Some("i64")
+                } else {
+                    export.signature_params_len == Some(0)
+                        && export.signature_result_kind.as_deref() == Some("i64")
+                };
+                export.kind == "fn" && signature_ok
             })
             .unwrap_or(false);
         checks.push(Check::new(
@@ -618,8 +626,16 @@ pub fn run_call(args: &[String]) -> i32 {
             ok,
             match found {
                 Some(export) => format!(
-                    "kind={} params_len={:?} result={:?}",
-                    export.kind, export.signature_params_len, export.signature_result_kind
+                    "kind={} params_len={:?} param_kinds={:?} result={:?} expected_shape={}",
+                    export.kind,
+                    export.signature_params_len,
+                    export.signature_param_kinds,
+                    export.signature_result_kind,
+                    if entry_allocator {
+                        "(allocator)->i64 (entry_allocator true)"
+                    } else {
+                        "()->i64 (entry_allocator false)"
+                    }
                 ),
                 None => format!("export `{}` missing from metadata", export_name),
             },
@@ -733,6 +749,7 @@ pub fn run_call(args: &[String]) -> i32 {
         launcher_entries.push(launcher::Entry {
             native_symbol,
             export_name: export_name.to_string(),
+            allocator_param: entry_allocator,
         });
     }
     checks.push(Check::new(
@@ -1874,6 +1891,7 @@ mod tests {
                     visibility: "none".to_string(),
                     signature_result_kind: None,
                     signature_params_len: None,
+                    signature_param_kinds: Vec::new(),
                 },
                 crate::metadata::ExportInfo {
                     export_name: "fixture_check".to_string(),
@@ -1882,6 +1900,7 @@ mod tests {
                     visibility: "global".to_string(),
                     signature_result_kind: Some("i64".to_string()),
                     signature_params_len: Some(0),
+                    signature_param_kinds: Vec::new(),
                 },
             ],
         }

@@ -98,6 +98,7 @@ RESULT_EXPECTED_ALLOWED = set(RESULT_EXPECTED_REQUIRED) | {
     "trap",
     "allowed_stderr",
     "expected_stderr",
+    "entry_allocator",
 }
 
 CHECK_EXPECTED_REQUIRED = ("tool", "diagnostic_code", "exit_status_nonzero")
@@ -520,6 +521,10 @@ def _result_expected_errors(kind, expected, phase, spec) -> list[str]:
             trap_exit,
             error_code,
         )
+    if "entry_allocator" in expected and not isinstance(
+        expected["entry_allocator"], bool
+    ):
+        errors.append("expected.entry_allocator must be a boolean")
     for field in ("allowed_stderr", "expected_stderr"):
         if field in expected:
             value = expected[field]
@@ -1927,6 +1932,14 @@ def run_self_test(root: Path) -> int:
         not errors,
         "; ".join(errors[:2]),
     )
+    positive_allocator = json.loads(json.dumps(samples["positive"]))
+    positive_allocator["expected"]["entry_allocator"] = True
+    errors = validate("positive", "case_pos", positive_allocator)
+    record(
+        "descriptor accepts positive entry_allocator true",
+        not errors,
+        "; ".join(errors[:2]),
+    )
 
     def mutate(name: str, fn):
         document = json.loads(json.dumps(samples[name]))
@@ -2018,6 +2031,16 @@ def run_self_test(root: Path) -> int:
             "positive",
             "case_pos",
             "error_code",
+        ),
+        (
+            "reject entry_allocator non-bool",
+            mutate(
+                "positive",
+                lambda d: d["expected"].__setitem__("entry_allocator", "true"),
+            ),
+            "positive",
+            "case_pos",
+            "entry_allocator",
         ),
         (
             "reject capability diagnostic code outside registry",

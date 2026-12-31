@@ -151,8 +151,9 @@ checks the closed-set membership rules:
   `refusal`; when present it is exactly `{module_source, driver}` or
   `{standalone_source}` with non-empty strings;
 - `positive`/`negative` require `phase: build`; `expected` is closed
-  `{entries, error_code, trap?, allowed_stderr?, expected_stderr?}` with
-  one or more entries closed
+  `{entries, error_code, trap?, allowed_stderr?, expected_stderr?,
+  entry_allocator?}` (`entry_allocator` is an optional boolean, default
+  false) with one or more entries closed
   `{export_name, native_symbol?, exercises, arguments, expected_result,
   expected_exit_status}`; `arguments` must be `[]`; `exercises` must be
   non-empty unless `trap` is present; without `trap` the exit status is `0`,
@@ -277,6 +278,28 @@ runner flags are unchanged.
 The generated launcher C uses `int main(int argc, char **argv)` and calls
 `themis_rt_init`, then `themis_rt_process_init` (a nonzero return prints
 `themis-runtime-check: init failed` to stderr and exits 125), then the entry.
+
+## Allocator provisioning for call-mode entries (ruling Q4)
+
+`expected.entry_allocator: true` means the descriptor entry export carries an
+explicit `allocator heap: Allocator` parameter. The harness accepts metadata
+signature `(allocator)->i64` (params_len 1, param kind `allocator`, result
+`i64`), the launcher C emits `extern long <sym>(long);` and calls `<sym>(0)`
+(host default heap handle 0). Default false keeps `extern long <sym>(void);`
+and `<sym>()`.
+
+Grant params (`grant c: capability ...`) are still excluded from the
+caller-visible signature by the compiler; an entry with grant + allocator
+shows only the allocator param in metadata, so `sym(0)` still applies. The
+harness does not invent a heap value on the Themis side; the explicit handle
+is supplied by the launcher exactly like the grant provisioning rule. No LDS
+change; no implicit allocator.
+
+Limit note (W1 style): only an entry whose export signature is exactly
+`(allocator)->i64` can be provisioned this way; entries with other parameters
+still fail `entry_signature_<name>`. The fixture suite does not add tracked
+module fixtures for this rule (module cards M4/M5/M6 add them with
+`entry_allocator: true` in their descriptors).
 
 ## Projection limit of LOAD-02 to LOAD-04 (ruling W1)
 

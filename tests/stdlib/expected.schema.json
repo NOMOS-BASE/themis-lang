@@ -171,6 +171,7 @@
           "items": { "$ref": "#/$defs/entry" }
         },
         "error_code": { "type": "null" },
+        "entry_allocator": { "type": "boolean" },
         "trap": { "$ref": "#/$defs/trap" },
         "allowed_stderr": {
           "type": "array",
@@ -193,6 +194,7 @@
           "items": { "$ref": "#/$defs/entry" }
         },
         "error_code": { "type": "string", "minLength": 1 },
+        "entry_allocator": { "type": "boolean" },
         "trap": { "$ref": "#/$defs/trap" },
         "allowed_stderr": {
           "type": "array",

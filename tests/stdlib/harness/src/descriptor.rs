@@ -70,6 +70,13 @@ impl Descriptor {
     pub fn trap(&self) -> Option<&Value> {
         self.expected().get("trap")
     }
+
+    pub fn entry_allocator(&self) -> bool {
+        self.expected()
+            .get("entry_allocator")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
 }
 
 pub fn load_descriptor(path: &Path, spec: &SpecIndex) -> Result<Descriptor, String> {

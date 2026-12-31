@@ -29,6 +29,7 @@ pub fn fixture_command(cmd: &Path, work_dir: &Path) -> Command {
 pub struct Entry {
     pub native_symbol: String,
     pub export_name: String,
+    pub allocator_param: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -101,7 +102,11 @@ pub fn generate_launcher_c(meta_bytes: &[u8], entries: &[Entry]) -> String {
     out.push_str("extern int themis_rt_fini(long);\n");
     out.push_str("extern int themis_rt_process_init(long, long);\n");
     for entry in entries {
-        out.push_str(&format!("extern long {}(void);\n", entry.native_symbol));
+        if entry.allocator_param {
+            out.push_str(&format!("extern long {}(long);\n", entry.native_symbol));
+        } else {
+            out.push_str(&format!("extern long {}(void);\n", entry.native_symbol));
+        }
     }
     out.push_str("\nstatic const unsigned char themis_meta[] = {\n");
     for chunk in meta_bytes.chunks(12) {
@@ -124,7 +129,12 @@ pub fn generate_launcher_c(meta_bytes: &[u8], entries: &[Entry]) -> String {
     out.push_str("    return 125;\n");
     out.push_str("  }\n");
     for (index, entry) in entries.iter().enumerate() {
-        out.push_str(&format!("  long r{} = {}();\n", index, entry.native_symbol));
+        let call = if entry.allocator_param {
+            format!("{}(0)", entry.native_symbol)
+        } else {
+            format!("{}()", entry.native_symbol)
+        };
+        out.push_str(&format!("  long r{} = {};\n", index, call));
         out.push_str(&format!(
             "  printf(\"themis-result: %ld\\n\", r{});\n",
             index
@@ -256,6 +266,7 @@ mod tests {
         let entries = vec![Entry {
             native_symbol: "themis_std_x2ecore_x2etypes__probe_x5fcall".to_string(),
             export_name: "probe_call".to_string(),
+            allocator_param: false,
         }];
         let c = generate_launcher_c(b"{}", &entries);
         assert!(c.contains("extern long themis_std_x2ecore_x2etypes__probe_x5fcall(void);"));
@@ -265,6 +276,20 @@ mod tests {
         assert!(c.contains("extern int themis_rt_process_init(long, long);"));
         assert!(c.contains("themis_rt_process_init((long)argc, (long)argv) != 0"));
         assert!(c.contains("return 125;"));
+    }
+
+    #[test]
+    fn generated_launcher_with_entry_allocator_passes_default_heap_handle() {
+        let entries = vec![Entry {
+            native_symbol: "themis_std_x2ecore_x2etypes__fixture_x5falloc".to_string(),
+            export_name: "fixture_alloc".to_string(),
+            allocator_param: true,
+        }];
+        let c = generate_launcher_c(b"{}", &entries);
+        assert!(c.contains("extern long themis_std_x2ecore_x2etypes__fixture_x5falloc(long);"));
+        assert!(!c.contains("themis_std_x2ecore_x2etypes__fixture_x5falloc(void);"));
+        assert!(c.contains("long r0 = themis_std_x2ecore_x2etypes__fixture_x5falloc(0);"));
+        assert!(c.contains("printf(\"themis-result: %ld\\n\", r0);"));
     }
 
     #[test]

@@ -684,6 +684,7 @@ fn find_sub(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 }
 
 const PROBE_MODULE: &str = "module m id \"std.core.types\" generation 1 aliasing tree_borrows do\n  fn probe_helper () -> Int effects none do\n    let p: record { left: Int, right: Int } = { left: 1, right: 2 }\n    ret p.left add p.right\n  end\n  export version 1 fn probe_call () -> Int effects none do\n    ret probe_helper()\n  end\nend\n";
+const GRANT_MODULE: &str = "module m id \"std.core.types\" generation 1 aliasing tree_borrows do\n  export version 1 capability filesystem_cap filesystem\n  grant filesystem_cap at boundary main\n  fn probe_helper () -> Int effects none do\n    let p: record { left: Int, right: Int } = { left: 1, right: 2 }\n    ret p.left add p.right\n  end\n  export version 1 fn probe_call () -> Int effects none do\n    ret probe_helper()\n  end\nend\n";
 
 struct ProbeRepo {
     dir: TempDir,
@@ -1030,6 +1031,177 @@ fn call_positive_build_and_run() {
     assert!(launcher_c.contains("int main(int argc, char **argv)"));
     assert!(launcher_c.contains("themis_rt_process_init"));
     assert!(launcher_c.contains("return 125;"));
+    assert!(launcher_c.contains("themis_std_x2ecore_x2etypes__fixture_x5fcheck(void);"));
+    assert!(launcher_c.contains("themis_std_x2ecore_x2etypes__fixture_x5fcheck();"));
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn call_positive_allocator_entry_runs_text_concat() {
+    let probe = ProbeRepo::new("call-allocator-entry");
+    let fixture_id = "std.core.types/positive/fixture_alloc";
+    let driver_rel = probe.write_driver(
+        fixture_id,
+        "export version 1 fn fixture_alloc (allocator heap: Allocator) -> Int effects memory_mutate do\n  region rh alloc heap do\n    let s: Text = text_concat(\"ab\", \"cd\", heap)\n    let n: Int = probe_call()\n    ret if (text_len(s) eq 4) and (n eq 3) then 0 else 1\n  end\nend\n",
+    );
+    let mut expected =
+        positive_expected(vec![entry("fixture_alloc", None, vec!["probe_call"], 0, 0)]);
+    set_field(&mut expected, "entry_allocator", Value::Bool(true));
+    let desc = descriptor(
+        fixture_id,
+        "std.core.types",
+        "positive",
+        "STD-COR-01",
+        "build",
+        Some(source_module_driver("std/core/types.themis", &driver_rel)),
+        None,
+        expected,
+    );
+    let desc_path = write_descriptor_file(probe.root(), "allocator.json", &desc);
+    let (spec_path, _spec) = make_spec_index(probe.root());
+    let work = TempDir::new("call-allocator-entry-work");
+    let build_bin = real_themis_build();
+    let output = run_harness(&[
+        "call",
+        "--expected",
+        &desc_path,
+        "--repo-root",
+        &probe.root_string(),
+        "--spec-index",
+        &spec_path.to_string_lossy(),
+        "--themis-build",
+        &build_bin.to_string_lossy(),
+        "--work-dir",
+        &work.path().to_string_lossy(),
+    ]);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json = harness_json(&output);
+    assert_eq!(json.get("ok").and_then(Value::as_bool), Some(true));
+    let stdout = json.get("stdout").and_then(Value::as_str).unwrap();
+    assert!(stdout.contains("themis-result: 0"), "{}", stdout);
+    let launcher_c = fs::read_to_string(work.path().join("launcher.c")).unwrap();
+    assert!(
+        launcher_c.contains("extern long themis_std_x2ecore_x2etypes__fixture_x5falloc(long);"),
+        "{}",
+        launcher_c
+    );
+    assert!(
+        launcher_c.contains("long r0 = themis_std_x2ecore_x2etypes__fixture_x5falloc(0);"),
+        "{}",
+        launcher_c
+    );
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn call_positive_allocator_entry_with_grant_runs() {
+    let probe = ProbeRepo::new("call-allocator-grant");
+    probe.write_file("std/core/types.themis", GRANT_MODULE);
+    let fixture_id = "std.core.types/positive/fixture_grant_alloc";
+    let driver_rel = probe.write_driver(
+        fixture_id,
+        "export version 1 fn fixture_check (grant c: capability filesystem_cap, allocator heap: Allocator) -> Int effects memory_mutate do\n  region rh alloc heap do\n    let s: Text = text_concat(\"ab\", \"cd\", heap)\n    let n: Int = probe_call()\n    ret if (text_len(s) eq 4) and (n eq 3) then 0 else 1\n  end\nend\n",
+    );
+    let mut expected =
+        positive_expected(vec![entry("fixture_check", None, vec!["probe_call"], 0, 0)]);
+    set_field(&mut expected, "entry_allocator", Value::Bool(true));
+    let desc = descriptor(
+        fixture_id,
+        "std.core.types",
+        "positive",
+        "STD-COR-01",
+        "build",
+        Some(source_module_driver("std/core/types.themis", &driver_rel)),
+        None,
+        expected,
+    );
+    let desc_path = write_descriptor_file(probe.root(), "grant_alloc.json", &desc);
+    let (spec_path, _spec) = make_spec_index(probe.root());
+    let work = TempDir::new("call-allocator-grant-work");
+    let build_bin = real_themis_build();
+    let output = run_harness(&[
+        "call",
+        "--expected",
+        &desc_path,
+        "--repo-root",
+        &probe.root_string(),
+        "--spec-index",
+        &spec_path.to_string_lossy(),
+        "--themis-build",
+        &build_bin.to_string_lossy(),
+        "--work-dir",
+        &work.path().to_string_lossy(),
+    ]);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json = harness_json(&output);
+    assert_eq!(json.get("ok").and_then(Value::as_bool), Some(true));
+    let stdout = json.get("stdout").and_then(Value::as_str).unwrap();
+    assert!(stdout.contains("themis-result: 0"), "{}", stdout);
+    let launcher_c = fs::read_to_string(work.path().join("launcher.c")).unwrap();
+    assert!(
+        launcher_c.contains("extern long themis_std_x2ecore_x2etypes__fixture_x5fcheck(long);"),
+        "{}",
+        launcher_c
+    );
+}
+
+#[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+#[test]
+fn call_rejects_entry_allocator_flag_on_zero_arg_entry() {
+    let probe = ProbeRepo::new("call-allocator-mismatch");
+    let fixture_id = "std.core.types/positive/fixture_alloc_mismatch";
+    let driver_rel = probe.write_driver(
+        fixture_id,
+        "export version 1 fn fixture_check () -> Int effects none do\n  ret 0\nend\n",
+    );
+    let mut expected =
+        positive_expected(vec![entry("fixture_check", None, vec!["probe_call"], 0, 0)]);
+    set_field(&mut expected, "entry_allocator", Value::Bool(true));
+    let desc = descriptor(
+        fixture_id,
+        "std.core.types",
+        "positive",
+        "STD-COR-01",
+        "build",
+        Some(source_module_driver("std/core/types.themis", &driver_rel)),
+        None,
+        expected,
+    );
+    let desc_path = write_descriptor_file(probe.root(), "mismatch.json", &desc);
+    let (spec_path, _spec) = make_spec_index(probe.root());
+    let work = TempDir::new("call-allocator-mismatch-work");
+    let build_bin = real_themis_build();
+    let output = run_harness(&[
+        "call",
+        "--expected",
+        &desc_path,
+        "--repo-root",
+        &probe.root_string(),
+        "--spec-index",
+        &spec_path.to_string_lossy(),
+        "--themis-build",
+        &build_bin.to_string_lossy(),
+        "--work-dir",
+        &work.path().to_string_lossy(),
+    ]);
+    assert_eq!(output.status.code(), Some(1));
+    let json = harness_json(&output);
+    assert_eq!(json.get("ok").and_then(Value::as_bool), Some(false));
+    let raw = String::from_utf8_lossy(&output.stdout);
+    assert!(raw.contains("entry_allocator"), "{}", raw);
+    assert!(raw.contains("entry_signature_fixture_check"), "{}", raw);
 }
 
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
