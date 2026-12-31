@@ -3,11 +3,11 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-use themis_tir::{canonical_json, parse_json_strict, Value};
+use themis_tir::{canonical_json, parse_json_strict, validate_document, Value};
 use themis_verify::{
-    build_proof, check_document_bounds, check_proof, decode_bounded, fuzz_run, report_to_json,
-    verify_bytes, Verdict, VerificationReport, MAX_BYTES, MAX_DEPTH, MAX_INSTRUCTIONS, MAX_NODES,
-    MAX_TYPE_NESTING,
+    build_proof, check_document_bounds, check_proof, decode_bounded, evaluate, fuzz_run,
+    report_to_json, verify_bytes, Verdict, VerificationReport, MAX_BYTES, MAX_DEPTH,
+    MAX_INSTRUCTIONS, MAX_NODES, MAX_TYPE_NESTING,
 };
 
 fn spec_fixtures_dir() -> PathBuf {
@@ -340,6 +340,120 @@ fn scp_fails_join_without_spawn() {
         instruction.get("kind").and_then(Value::as_str) != Some("task_spawn")
     });
     assert_fail(&document, "SCP-JOIN-MISSING");
+}
+
+fn set_scope_timeout_seconds(document: &mut Value) {
+    let scope = region_mut(func_mut(document, 0), 1);
+    let timeout = obj_mut(scope).get_mut("timeout").expect("timeout");
+    set_field(timeout, "unit", str_value("seconds"));
+}
+
+#[test]
+fn scp_seconds_timeout_still_fails_join_missing() {
+    let mut document = load_spec_value("TIR-39.json");
+    set_scope_timeout_seconds(&mut document);
+    let instructions = instructions_mut(func_mut(&mut document, 0), 0, 0);
+    instructions
+        .retain(|instruction| instruction.get("kind").and_then(Value::as_str) != Some("task_join"));
+    assert_fail(&document, "SCP-JOIN-MISSING");
+}
+
+#[test]
+fn scp_seconds_timeout_complete_is_unknown_only() {
+    let mut document = load_spec_value("TIR-39.json");
+    set_scope_timeout_seconds(&mut document);
+    let report = report_for(&document);
+    assert_unknown(&report, "VR-SCP", "SCP-TIMEOUT-UNIT-UNKNOWN");
+    assert!(!report.claims.iter().any(|claim| {
+        claim.rule_id == "SCP-STRUCTURED-DISCIPLINE" && claim.verdict == "proven_static"
+    }));
+}
+
+fn assert_eval_fail(document: &Value, expected: &str) {
+    let report = evaluate(document, None);
+    assert!(
+        report
+            .claims
+            .iter()
+            .any(|claim| claim.verdict == "failed" && claim.rule_id == expected),
+        "expected failed {} in {:?}",
+        expected,
+        report.claims
+    );
+    assert!(!report
+        .claims
+        .iter()
+        .any(|claim| claim.rule_id == "SCP-STRUCTURED-DISCIPLINE"));
+}
+
+#[test]
+fn scp_seconds_timeout_still_checks_scope_fields_and_cancel() {
+    let mut missing_field = load_spec_value("TIR-39.json");
+    set_scope_timeout_seconds(&mut missing_field);
+    obj_mut(region_mut(func_mut(&mut missing_field, 0), 1)).remove("cancel_token");
+    assert_eval_fail(&missing_field, "SCP-SCOPE-REGION-FIELDS");
+
+    let mut bad_cancel = load_spec_value("TIR-39.json");
+    set_scope_timeout_seconds(&mut bad_cancel);
+    let instructions = instructions_mut(func_mut(&mut bad_cancel, 0), 0, 0);
+    set_field(&mut instructions[0], "token", str_value("ghost"));
+    assert_eval_fail(&bad_cancel, "SCP-CANCEL-MISUSE");
+}
+
+fn nested_scope_document() -> Value {
+    let mut document = load_spec_value("TIR-39.json");
+    let function = func_mut(&mut document, 0);
+    {
+        let instructions = instructions_mut(function, 0, 0);
+        instructions.push(parse_value(
+            r#"{"id":"v4","kind":"task_spawn","task":"t1","type":{"kind":"unit"}}"#,
+        ));
+        instructions.push(parse_value(
+            r#"{"id":"v5","kind":"task_join","task":"t1","type":{"kind":"unit"}}"#,
+        ));
+        instructions.push(parse_value(
+            r#"{"id":"v6","kind":"scope_join","scope":"s1","type":{"kind":"unit"}}"#,
+        ));
+    }
+    let regions = regions_mut(function);
+    regions.push(parse_value(
+        r#"{"blocks":[{"id":"b3","instructions":[],"scope_name":"s1","terminator":{"kind":"unreachable"}}],"cancel_token":"tok_inner","coverage":{"capabilities":"absent","effects":"absent"},"id":"r3","kind":"scope","policy":"fail_fast","timeout":{"unit":"milliseconds","value":100}}"#,
+    ));
+    regions.push(parse_value(
+        r#"{"blocks":[{"id":"b4","instructions":[],"terminator":{"kind":"unreachable"}}],"coverage":{"capabilities":"absent","effects":"absent"},"id":"r4","kind":"task","name":"t1","parent_scope":"s1"}"#,
+    ));
+    document
+}
+
+#[test]
+fn scp_proven_nested_scopes_tir() {
+    let mut document = nested_scope_document();
+    let report = report_for(&document);
+    assert_proven(&report, "VR-SCP", "SCP-STRUCTURED-DISCIPLINE");
+    let regions = regions_mut(func_mut(&mut document, 0));
+    let scope_names: Vec<&str> = regions
+        .iter()
+        .filter(|region| region.get("kind").and_then(Value::as_str) == Some("scope"))
+        .filter_map(|region| {
+            region
+                .get("blocks")
+                .and_then(Value::as_array)
+                .and_then(|blocks| blocks.first())
+                .and_then(|block| block.get("scope_name"))
+                .and_then(Value::as_str)
+        })
+        .collect();
+    assert!(scope_names.contains(&"s0"));
+    assert!(scope_names.contains(&"s1"));
+}
+
+#[test]
+fn scp_nested_duplicate_cancel_token_rejected_tir_21() {
+    let mut document = nested_scope_document();
+    let scope = region_mut(func_mut(&mut document, 0), 3);
+    set_field(scope, "cancel_token", str_value("tok_s"));
+    let errors = validate_document(&document);
+    assert!(errors.iter().any(|error| error.code.as_str() == "TIR-21"));
 }
 
 // --- VR-CONC --------------------------------------------------------------

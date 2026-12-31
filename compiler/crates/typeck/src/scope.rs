@@ -46,6 +46,16 @@ fn fn_has_cancel_effect(f: &FnDecl) -> bool {
     }
 }
 
+fn is_derived_cancel_token(outer: &str, token: &str) -> bool {
+    let Some(rest) = token
+        .strip_prefix(outer)
+        .and_then(|rest| rest.strip_prefix('_'))
+    else {
+        return false;
+    };
+    !rest.is_empty() && rest.chars().all(|ch| ch.is_ascii_digit())
+}
+
 fn collect_task_names(stmts: &[Stmt], out: &mut HashSet<String>) {
     for stmt in stmts.iter() {
         match stmt {
@@ -235,7 +245,14 @@ impl FnCtx {
                         let is_outer_token = self.scopes.iter().rev().any(|scope| {
                             scope.cancel_token.as_deref() == Some(token_name.as_str())
                         });
-                        if !is_param && !is_outer_token {
+                        let is_derived_token = self.scopes.iter().rev().any(|scope| {
+                            scope
+                                .cancel_token
+                                .as_deref()
+                                .map(|outer| is_derived_cancel_token(outer, &token_name))
+                                .unwrap_or(false)
+                        });
+                        if !is_param && !is_outer_token && !is_derived_token {
                             self.emit_cancel_misuse(
                                 &token.span,
                                 "a cancel parameter of the fn or the cancel token of an enclosing active scope"

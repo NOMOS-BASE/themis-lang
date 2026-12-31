@@ -141,8 +141,19 @@ fn collect_structured_scopes<'a>(stmts: &'a [Stmt], out: &mut Vec<&'a [Stmt]>) {
     }
 }
 
+fn collect_nested_tasks<'a>(stmts: &'a [Stmt], out: &mut Vec<(&'a str, &'a [Stmt])>) {
+    for stmt in stmts.iter() {
+        match stmt {
+            Stmt::Task { name, body, .. } => out.push((name.name.as_str(), body.as_slice())),
+            Stmt::Scope { body, .. } | Stmt::Region { body, .. } => collect_nested_tasks(body, out),
+            _ => {}
+        }
+    }
+}
+
 fn check_scope(body: &[Stmt], fn_names: &HashSet<String>, diags: &mut Vec<Diagnostic>) {
     let mut tasks: Vec<(usize, &str, &[Stmt])> = Vec::new();
+    let mut nested_tasks: Vec<(usize, &str, &[Stmt])> = Vec::new();
     let mut parent_accesses: Vec<(usize, Access)> = Vec::new();
     let mut parent_locals: Vec<HashSet<String>> = vec![HashSet::new()];
     for (idx, stmt) in body.iter().enumerate() {
@@ -151,6 +162,13 @@ fn check_scope(body: &[Stmt], fn_names: &HashSet<String>, diags: &mut Vec<Diagno
                 tasks.push((idx, name.name.as_str(), body.as_slice()));
             }
             _ => {
+                if let Stmt::Scope { body, .. } = stmt {
+                    let mut inner = Vec::new();
+                    collect_nested_tasks(body, &mut inner);
+                    for (name, task_body) in inner {
+                        nested_tasks.push((idx, name, task_body));
+                    }
+                }
                 let mut stmt_accesses: Vec<Access> = Vec::new();
                 collect_task_stmt(
                     stmt,
@@ -172,12 +190,34 @@ fn check_scope(body: &[Stmt], fn_names: &HashSet<String>, diags: &mut Vec<Diagno
         collect_task_stmts(task_body, fn_names, &mut locals, &mut accesses, task_name);
         per_task.push(accesses);
     }
+    let mut per_nested_task: Vec<Vec<Access>> = Vec::new();
+    for (_, task_name, task_body) in nested_tasks.iter() {
+        let mut locals: Vec<HashSet<String>> = vec![HashSet::new()];
+        let mut accesses: Vec<Access> = Vec::new();
+        collect_task_stmts(task_body, fn_names, &mut locals, &mut accesses, task_name);
+        per_nested_task.push(accesses);
+    }
     let mut emitted: BTreeSet<(String, usize, usize)> = BTreeSet::new();
     for i in 0..per_task.len() {
         for j in (i + 1)..per_task.len() {
             for a in per_task[i].iter() {
                 for b in per_task[j].iter() {
                     if conflict(a, b) && emitted.insert((a.root.clone(), i, j)) {
+                        emit_race(a, b, diags);
+                    }
+                }
+            }
+        }
+    }
+    let mut nested_emitted: BTreeSet<(String, usize, usize)> = BTreeSet::new();
+    for (ti, (spawn_index, _, _)) in tasks.iter().enumerate() {
+        for (ni, (nested_index, _, _)) in nested_tasks.iter().enumerate() {
+            if *spawn_index >= *nested_index {
+                continue;
+            }
+            for a in per_task[ti].iter() {
+                for b in per_nested_task[ni].iter() {
+                    if conflict(a, b) && nested_emitted.insert((a.root.clone(), ti, ni)) {
                         emit_race(a, b, diags);
                     }
                 }

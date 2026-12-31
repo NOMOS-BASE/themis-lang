@@ -1253,7 +1253,6 @@ fn eval_scp(model: &FnModel, claims: &mut Vec<Claim>) {
             function_location(&model.id),
             "scope timeout unit seconds is outside the modeled millisecond subset",
         );
-        return;
     }
     let mut scope_names = BTreeSet::new();
     let mut cancel_tokens = BTreeSet::new();
@@ -1425,7 +1424,7 @@ fn eval_scp(model: &FnModel, claims: &mut Vec<Claim>) {
             );
         }
     }
-    if !failed {
+    if !failed && !seconds_timeout {
         push_proven(
             claims,
             "VR-SCP",

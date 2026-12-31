@@ -4,7 +4,7 @@
 //!
 //! See README.md for the full lowering contract and the CFG-shape table.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use themis_parser::{
     Effects, Exportable, Expr as AstExpr, ExprKind as AstExprKind, FnDecl, GenericParam, Item,
@@ -1654,6 +1654,12 @@ impl RegionBuild {
     }
 }
 
+struct ScopeFrame {
+    name: String,
+    source_cancel: String,
+    effective_cancel: String,
+}
+
 struct Lowerer<'a> {
     function: &'a TypedFunction,
     ast_fn: &'a FnDecl,
@@ -1672,8 +1678,11 @@ struct Lowerer<'a> {
     arguments: Vec<Value>,
     /// Current enclosing lexical region stack: (kind, name, allocator).
     region_stack: Vec<(&'static str, String, String)>,
-    /// Current enclosing structured scope name for `task` parent_scope.
-    scope_stack: Vec<String>,
+    /// Current enclosing structured scope name for `task` parent_scope plus
+    /// its lexical source cancel token and effective (possibly derived) token.
+    scope_stack: Vec<ScopeFrame>,
+    /// Effective cancel tokens already claimed by scopes in this function.
+    used_cancel_tokens: BTreeSet<String>,
     /// Per enclosing scope, task names awaiting `task_join` at scope exit in
     /// spawn order. Grammar v1.1 places `join` only at scope exit, so tasks
     /// overlap until the enclosing scope body finishes.
@@ -1724,6 +1733,7 @@ impl<'a> Lowerer<'a> {
             arguments: Vec::new(),
             region_stack: Vec::new(),
             scope_stack: Vec::new(),
+            used_cancel_tokens: BTreeSet::new(),
             pending_task_joins: Vec::new(),
             runtime_checks: Vec::new(),
             runtime_check_ids: Vec::new(),
@@ -2024,39 +2034,66 @@ impl<'a> Lowerer<'a> {
                 name.to_string(),
             )
         };
+        let effective_cancel = if structured {
+            if self.used_cancel_tokens.contains(&cancel_text) {
+                let mut n = 2u64;
+                loop {
+                    let candidate = format!("{}_{}", cancel_text, n);
+                    if !self.used_cancel_tokens.contains(&candidate)
+                        && !self
+                            .ast_fn
+                            .params
+                            .iter()
+                            .any(|param| param.name.name == candidate)
+                    {
+                        break candidate;
+                    }
+                    n += 1;
+                }
+            } else {
+                cancel_text.clone()
+            }
+        } else {
+            cancel_text.clone()
+        };
+        self.used_cancel_tokens.insert(effective_cancel.clone());
         let region = self.new_region("scope", None, None);
         self.regions[region].policy = Some(policy_text);
         self.regions[region].timeout = Some(object(vec![
             ("value", Value::Int(timeout_value)),
             ("unit", string(&timeout_unit)),
         ]));
-        self.regions[region].cancel_token = Some(cancel_text);
+        self.regions[region].cancel_token = Some(effective_cancel.clone());
         let block = self.new_block(region);
         self.regions[region].blocks[block].scope_name = Some(name.to_string());
         let entry_id = self.block_id(region, block);
         self.terminate_br(entry_id, Vec::new())?;
         self.current = (region, block);
-        self.scope_stack.push(name.to_string());
+        self.scope_stack.push(ScopeFrame {
+            name: name.to_string(),
+            source_cancel: cancel_text,
+            effective_cancel,
+        });
         self.pending_task_joins.push(Vec::new());
         self.lower_stmts(body)?;
         self.scope_stack.pop();
         let pending = self.pending_task_joins.pop().unwrap_or_default();
-        if !self.block_terminated() {
-            for task in pending {
-                self.emit_instr(
-                    "task_join",
-                    vec![("task", string(&task))],
-                    Self::unit_type(),
-                );
-            }
-            if structured {
-                self.emit_instr(
-                    "scope_join",
-                    vec![("scope", string(name))],
-                    Self::unit_type(),
-                );
-            }
+        let saved = self.current_block_mut().terminator.take();
+        for task in pending {
+            self.emit_instr(
+                "task_join",
+                vec![("task", string(&task))],
+                Self::unit_type(),
+            );
         }
+        if structured {
+            self.emit_instr(
+                "scope_join",
+                vec![("scope", string(name))],
+                Self::unit_type(),
+            );
+        }
+        self.current_block_mut().terminator = saved;
         let continuation = self.new_block(enclosing);
         let continuation_id = self.block_id(enclosing, continuation);
         if !self.block_terminated() {
@@ -2070,7 +2107,7 @@ impl<'a> Lowerer<'a> {
         let parent_scope = self
             .scope_stack
             .last()
-            .cloned()
+            .map(|frame| frame.name.clone())
             .ok_or_else(|| format!("task {:?} is outside any structured scope", name))?;
         if let Some(pending) = self.pending_task_joins.last_mut() {
             pending.push(name.to_string());
@@ -2108,9 +2145,16 @@ impl<'a> Lowerer<'a> {
             self.function_id, block_id, self.checkpoint_counter
         );
         self.checkpoint_counter += 1;
+        let effective = self
+            .scope_stack
+            .iter()
+            .rev()
+            .find(|frame| frame.source_cancel == token)
+            .map(|frame| frame.effective_cancel.clone())
+            .unwrap_or_else(|| token.to_string());
         self.emit_instr(
             "cancel",
-            vec![("token", string(token)), ("path_id", string(&path_id))],
+            vec![("token", string(&effective)), ("path_id", string(&path_id))],
             Self::unit_type(),
         );
         Ok(())

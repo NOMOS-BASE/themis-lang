@@ -3183,6 +3183,184 @@ fn nested_scope_joins_at_its_own_exit() {
 }
 
 #[test]
+fn scope_ret_before_join_emits_task_and_scope_joins() {
+    let items = r#"  fn f (cancel tok: CancelToken) -> Unit effects cancel, task_control do
+    scope s fail_fast timeout 1 milliseconds cancel tok do
+      task t1 do
+        ret unit
+      end
+      ret unit
+      join
+    end
+    ret unit
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let scope = region(f, 1);
+    let kinds: Vec<String> = region_instruction_kinds(scope)
+        .into_iter()
+        .filter(|kind| matches!(kind.as_str(), "task_spawn" | "task_join" | "scope_join"))
+        .collect();
+    assert_eq!(kinds, vec!["task_spawn", "task_join", "scope_join"]);
+    assert_eq!(region_task_values(scope, "task_join"), vec!["t1"]);
+    let return_block = blocks(scope)
+        .iter()
+        .find(|block| {
+            block
+                .get("terminator")
+                .and_then(|term| term.get("kind"))
+                .and_then(Value::as_str)
+                == Some("return")
+        })
+        .expect("return block");
+    let return_kinds: Vec<String> = instructions(return_block)
+        .iter()
+        .map(|instr| {
+            instr
+                .get("kind")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string()
+        })
+        .collect();
+    let tail: Vec<&str> = return_kinds
+        .iter()
+        .rev()
+        .take(2)
+        .rev()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(tail, vec!["task_join", "scope_join"]);
+    let scope_join = instructions(return_block)
+        .iter()
+        .find(|instr| instr.get("kind").and_then(Value::as_str) == Some("scope_join"))
+        .expect("scope_join");
+    assert_eq!(scope_join.get("scope").and_then(Value::as_str), Some("s"));
+}
+
+#[test]
+fn scope_ret_before_join_without_tasks_emits_scope_join() {
+    let items = r#"  fn f (cancel tok: CancelToken) -> Unit effects cancel do
+    scope s fail_fast timeout 1 milliseconds cancel tok do
+      ret unit
+      join
+    end
+    ret unit
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let scope = region(f, 1);
+    let kinds = region_instruction_kinds(scope);
+    assert_eq!(kinds.last().map(String::as_str), Some("scope_join"));
+    let return_block = blocks(scope)
+        .iter()
+        .find(|block| {
+            block
+                .get("terminator")
+                .and_then(|term| term.get("kind"))
+                .and_then(Value::as_str)
+                == Some("return")
+        })
+        .expect("return block");
+    assert_eq!(
+        instructions(return_block)
+            .iter()
+            .filter(|instr| instr.get("kind").and_then(Value::as_str) == Some("scope_join"))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn scope_ret_before_join_round_trips() {
+    let printed = assert_round_trip(
+        r#"  fn f (cancel tok: CancelToken) -> Unit effects cancel, task_control do
+    scope s fail_fast timeout 1 milliseconds cancel tok do
+      task t1 do
+        ret unit
+      end
+      ret unit
+      join
+    end
+    ret unit
+  end"#,
+    );
+    let join = printed.rfind("join").expect("join");
+    let ret = printed[..join].rfind("ret unit").expect("ret unit");
+    let task_ret = printed.find("ret unit").expect("task ret");
+    assert!(task_ret < ret && ret < join);
+}
+
+#[test]
+fn nested_scope_same_source_cancel_token_derives_unique_token() {
+    let items = r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    scope outer fail_fast timeout 1 milliseconds cancel tok do
+      scope inner fail_fast timeout 1 milliseconds cancel tok do
+        join
+      end
+      join
+    end
+    ret unit
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let outer = region(f, 1);
+    let inner = region(f, 2);
+    assert_eq!(
+        outer.get("cancel_token").and_then(Value::as_str),
+        Some("tok")
+    );
+    assert_eq!(
+        inner.get("cancel_token").and_then(Value::as_str),
+        Some("tok_2")
+    );
+    let printed = assert_round_trip(items);
+    assert!(printed.contains("scope inner fail_fast timeout 1 milliseconds cancel tok_2 do"));
+}
+
+#[test]
+fn nested_scope_checkpoint_uses_derived_token() {
+    let items = r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    scope outer fail_fast timeout 1 milliseconds cancel tok do
+      checkpoint tok
+      scope inner fail_fast timeout 1 milliseconds cancel tok do
+        checkpoint tok
+        join
+      end
+      checkpoint tok
+      join
+    end
+    ret unit
+  end"#;
+    let outcome = assert_ok(items);
+    let document = outcome.tir.as_ref().expect("tir");
+    let f = &functions(document)[0];
+    let outer = region(f, 1);
+    let inner = region(f, 2);
+    let cancel_tokens = |scope: &Value| -> Vec<String> {
+        blocks(scope)
+            .iter()
+            .flat_map(|block| instructions(block).iter())
+            .filter(|instr| instr.get("kind").and_then(Value::as_str) == Some("cancel"))
+            .map(|instr| {
+                instr
+                    .get("token")
+                    .and_then(Value::as_str)
+                    .expect("cancel token")
+                    .to_string()
+            })
+            .collect()
+    };
+    assert_eq!(cancel_tokens(outer), vec!["tok", "tok"]);
+    assert_eq!(cancel_tokens(inner), vec!["tok_2"]);
+    let printed = assert_round_trip(items);
+    assert!(printed.contains("checkpoint tok_2"));
+}
+
+#[test]
 fn legacy_scope_round_trip_keeps_legacy_form() {
     let printed = assert_round_trip(
         r#"  fn f () -> Int effects none do

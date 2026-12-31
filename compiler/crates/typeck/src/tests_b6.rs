@@ -929,6 +929,130 @@ fn negative_data_race_task_vs_parent_field_write() {
 }
 
 #[test]
+fn negative_data_race_outer_task_vs_nested_scope_task() {
+    assert_code_in(
+        r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    let mut shared: Int = 0
+    scope outer fail_fast timeout 1 seconds cancel tok do
+      task t1 do
+        shared = 1
+        ret unit
+      end
+      scope inner fail_fast timeout 1 seconds cancel tok do
+        task t2 do
+          shared = 2
+          ret unit
+        end
+        join
+      end
+      join
+    end
+    ret unit
+  end"#,
+        "SCP-DATA-RACE",
+        SCP,
+    );
+}
+
+#[test]
+fn negative_data_race_outer_task_read_vs_nested_scope_task_write() {
+    assert_code_in(
+        r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    let mut shared: Int = 0
+    scope outer fail_fast timeout 1 seconds cancel tok do
+      task t1 do
+        let v: Int = shared
+        ret unit
+      end
+      scope inner fail_fast timeout 1 seconds cancel tok do
+        task t2 do
+          shared = 2
+          ret unit
+        end
+        join
+      end
+      join
+    end
+    ret unit
+  end"#,
+        "SCP-DATA-RACE",
+        SCP,
+    );
+}
+
+#[test]
+fn positive_nested_scope_atomic_tasks_ok() {
+    assert_ok(&module(
+        r#"  fn run (cell: atomic Int, cancel tok: CancelToken) -> Unit effects cancel, memory_mutate do
+    scope outer fail_fast timeout 1 seconds cancel tok do
+      task t1 do
+        atomic seq store cell = 1
+        ret unit
+      end
+      scope inner fail_fast timeout 1 seconds cancel tok do
+        task t2 do
+          atomic relaxed store cell = 2
+          ret unit
+        end
+        join
+      end
+      join
+    end
+    ret unit
+  end"#,
+    ));
+}
+
+#[test]
+fn positive_nested_scope_disjoint_places_ok() {
+    assert_ok(&module(
+        r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    let mut left: Int = 0
+    let mut right: Int = 0
+    scope outer fail_fast timeout 1 seconds cancel tok do
+      task t1 do
+        left = 1
+        ret unit
+      end
+      scope inner fail_fast timeout 1 seconds cancel tok do
+        task t2 do
+          right = 2
+          ret unit
+        end
+        join
+      end
+      join
+    end
+    ret unit
+  end"#,
+    ));
+}
+
+#[test]
+fn positive_nested_scope_before_outer_task_is_ordered() {
+    assert_ok(&module(
+        r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    let mut shared: Int = 0
+    scope outer fail_fast timeout 1 seconds cancel tok do
+      scope inner fail_fast timeout 1 seconds cancel tok do
+        task t2 do
+          shared = 2
+          ret unit
+        end
+        join
+      end
+      task t1 do
+        shared = 1
+        ret unit
+      end
+      join
+    end
+    ret unit
+  end"#,
+    ));
+}
+
+#[test]
 fn positive_parent_write_before_spawn_is_ordered() {
     assert_ok(&module(
         r#"  fn run (cancel tok: CancelToken) -> Unit effects cancel do
