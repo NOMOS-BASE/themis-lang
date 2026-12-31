@@ -59,6 +59,10 @@ DOC_INDEX_PATH = "spec/documentation-index.md"
 DOC_INDEX_HEADING = "Document inventory"
 DOC_INDEX_PATH_RE = re.compile(r"spec/[A-Za-z0-9_./-]+\.md")
 
+REPO_ORG_PATH = "docs/repo-organization.md"
+LAYOUT_HEADING = "Tracked layout paths"
+LAYOUT_BLOCK_RE = re.compile(r"```text[ \t]*\n(.*?)```", re.DOTALL)
+
 RELEASE_SET_LINE_RE = re.compile(
     r"^\*\*Release set:\*\*[ \t]*(.+?)[ \t]*$", re.MULTILINE
 )
@@ -595,6 +599,64 @@ def check_reference_links(root: str, files: list) -> list:
     return failures
 
 
+def layout_paths(root: str) -> tuple:
+    """Read the tracked layout path list from the repository organization document.
+
+    Returns (paths, failures). The list is the fenced ```text block under the
+    heading that contains LAYOUT_HEADING; a missing document, heading, block or
+    an empty list is reported as a failure so the rule fails loud.
+    """
+    failures = []
+    if not os.path.isfile(os.path.join(root, REPO_ORG_PATH)):
+        return [], [f"{REPO_ORG_PATH}: file is missing"]
+    lines = read_text(root, REPO_ORG_PATH).splitlines()
+    start_idx = None
+    for index, line in enumerate(lines):
+        stripped = line.lstrip()
+        if stripped.startswith("#") and LAYOUT_HEADING in line:
+            start_idx = index
+            break
+    if start_idx is None:
+        return [], [f"{REPO_ORG_PATH}: missing {LAYOUT_HEADING!r} section"]
+    section = []
+    for line in lines[start_idx + 1 :]:
+        if line.lstrip().startswith("#"):
+            break
+        section.append(line)
+    block_match = LAYOUT_BLOCK_RE.search("\n".join(section))
+    if block_match is None:
+        return [], [
+            f"{REPO_ORG_PATH}: {LAYOUT_HEADING!r} section has no ```text block"
+        ]
+    paths = []
+    for raw in block_match.group(1).splitlines():
+        entry = raw.strip()
+        if not entry or entry.startswith("#"):
+            continue
+        if not entry.endswith("/"):
+            failures.append(
+                f"{REPO_ORG_PATH}: layout path {entry!r} is not a directory path "
+                "ending in '/'"
+            )
+            continue
+        paths.append(entry)
+    if not paths and not failures:
+        failures.append(f"{REPO_ORG_PATH}: {LAYOUT_HEADING!r} list is empty")
+    return paths, failures
+
+
+def check_repository_layout(root: str, files: list) -> list:
+    """Rule 12: every tracked layout path of record has at least one tracked file."""
+    paths, failures = layout_paths(root)
+    if failures:
+        return failures
+    for path in paths:
+        prefix = path.rstrip("/") + "/"
+        if not any(rel.startswith(prefix) for rel in files):
+            failures.append(f"{path}: layout path has no tracked file")
+    return failures
+
+
 CHECKS = (
     ("spec-metadata", check_spec_metadata),
     ("spec-filename", check_spec_filenames),
@@ -607,6 +669,7 @@ CHECKS = (
     ("changelog-entry", check_changelog_entry),
     ("reference-links", check_reference_links),
     ("public-pages-release-set", check_public_pages_release_set),
+    ("repository-layout", check_repository_layout),
 )
 
 ADVISORY_RULES = frozenset(
@@ -677,6 +740,20 @@ VALID_INDEX = (
     "| Example Specification | `spec/guide.md` |\n"
     "| Documentation Index | `spec/documentation-index.md` |\n"
 )
+
+
+def layout_doc(entries: str) -> str:
+    """Return a repository organization document carrying the layout list."""
+    return (
+        "# Repository Organization\n\n"
+        "### 1.1 Tracked layout paths\n\n"
+        "```text\n"
+        f"{entries}"
+        "```\n"
+    )
+
+
+LAYOUT_DOC = layout_doc("spec/\ndocs/\n")
 
 
 def self_test() -> int:
@@ -750,6 +827,7 @@ def self_test() -> int:
                 "README.md": "# Example\n\nSee [the guide](spec/guide.md).\n",
                 "spec/guide.md": VALID_SPEC,
                 "spec/documentation-index.md": VALID_INDEX,
+                "docs/repo-organization.md": LAYOUT_DOC,
             }
         )
         for rule, result in results.items():
@@ -1181,6 +1259,7 @@ def self_test() -> int:
                 "README.md": "# Example\n",
                 "spec/guide.md": VALID_SPEC,
                 "spec/documentation-index.md": VALID_INDEX,
+                "docs/repo-organization.md": LAYOUT_DOC,
             }
         )
         results = run_checks(root)
@@ -1237,6 +1316,56 @@ def self_test() -> int:
             }
         )
         expect(results, "public-pages-release-set", True, "missing **Release set:**")
+
+    @register("rule 12 rejects a layout path with no tracked file")
+    def _rule12_missing_path():
+        results = checks_for(
+            {
+                "README.md": "# Example\n",
+                "spec/guide.md": VALID_SPEC,
+                "docs/repo-organization.md": layout_doc("spec/\nmissing-area/\n"),
+            }
+        )
+        expect(results, "repository-layout", True, "missing-area/")
+        expect(results, "repository-layout", True, "no tracked file")
+
+    @register("rule 12 rejects a layout path that is not a directory")
+    def _rule12_not_directory():
+        results = checks_for(
+            {
+                "README.md": "# Example\n",
+                "spec/guide.md": VALID_SPEC,
+                "docs/repo-organization.md": layout_doc("spec/\nREADME.md\n"),
+            }
+        )
+        expect(results, "repository-layout", True, "is not a directory path")
+
+    @register("rule 12 fails loud when the layout section is missing")
+    def _rule12_no_section():
+        results = checks_for(
+            {
+                "README.md": "# Example\n",
+                "spec/guide.md": VALID_SPEC,
+                "docs/repo-organization.md": "# Repository Organization\n\nNo list.\n",
+            }
+        )
+        expect(results, "repository-layout", True, "Tracked layout paths")
+
+    @register("rule 12 fails loud when the layout list is empty")
+    def _rule12_empty():
+        results = checks_for(
+            {
+                "README.md": "# Example\n",
+                "spec/guide.md": VALID_SPEC,
+                "docs/repo-organization.md": layout_doc(""),
+            }
+        )
+        expect(results, "repository-layout", True, "list is empty")
+
+    @register("rule 12 fails loud when the repository organization document is missing")
+    def _rule12_no_document():
+        results = checks_for({"README.md": "# Example\n"})
+        expect(results, "repository-layout", True, "docs/repo-organization.md")
 
     failed = 0
     for name, fn in tests:

@@ -1,8 +1,8 @@
 # Themis Lang Repository Organization and Workflow
 
-**Status:** Draft — 0.0.9  
-**Version:** 0.0.9  
-**Date:** 29 December 2026  
+**Status:** Draft — 0.0.10  
+**Version:** 0.0.10  
+**Date:** 31 December 2026  
 **Authority:** Working agreement for the organization of the public Themis Lang repository and for the change workflow. This document is non-normative. It does not define language semantics, the TIR schema, assurance statuses, translator profiles or TCTL rules; those authorities belong to the specifications named in the [Documentation Index](../spec/documentation-index.md).
 
 ## 0. Purpose and scope
@@ -107,6 +107,85 @@ themis-lang/
 ```
 
 `spec/` holds the normative specification set and its companion normative artifacts. `policy/` holds the ecosystem-level policies: IP ownership, licensing, exclusive publishing, trademark, contribution and governance. `docs/` holds supporting documents: the documentation style standard, this document, the public landing page and roadmaps (`docs/landing.md`, `docs/feature-roadmap.md`, `docs/technical-roadmap.md`), planning documents under `docs/plan/` and design drafts under `docs/design/`. A supporting document is non-normative unless the owning specification or the Index records otherwise. `scripts/` holds repository checks. `.github/workflows/` holds continuous integration workflows. The directories listed in [THEMIS-LANG-LDS-001 §21] for the compiler, verifier, runtime, standard library, tools, tests and examples are reserved for the V1 implementation.
+
+### 1.1 Tracked layout paths
+
+[THEMIS-LANG-LDS-001 §21] is a repository layout proposal: its directory names are a component proposal, and its only normative statement is that the specification paths it lists match `README.md`. The tracked layout of record realizes the proposal as a cargo workspace under `compiler/crates/` with one crate directory per compiler component, the standard-library tree under `std/`, the conformance suites under `tests/` and the companion artifact directories under `spec/`. Where a §21 proposal name and a tracked path differ, the layout of record below governs; the matching rows of §2 keep the proposal name.
+
+Mapping from the §21 proposal names to the tracked layout of record:
+
+| §21 proposal entry | Tracked path |
+| --- | --- |
+| `compiler/`, `parser/` | `compiler/crates/` (cargo workspace) and `compiler/crates/parser/` |
+| `semantic/` | `compiler/crates/typeck/` (name resolution, type checking and semantic analysis) |
+| `verifier/` | `compiler/crates/verify/` |
+| `backends/llvm/` | `compiler/crates/llvm/` |
+| `runtime/` | `compiler/crates/runtime/` and `compiler/crates/host-runtime/` |
+| `std/` | `std/` |
+| `tools/diagnostics/` | `compiler/crates/diag/` and `compiler/crates/diag-adapt/` with `spec/diagnostics/` |
+| `tests/grammar/` | `tests/grammar/` |
+| `tests/semantics/` | `tests/type/`, `tests/tir/` and `tests/errors/` |
+| `tests/ownership/` | `tests/ownership/` |
+| `tests/effects/` | `tests/effects/` |
+| `tests/concurrency/` | `tests/ownership/concurrency/` |
+| `tests/assurance/` | `tests/preservation/` |
+| `tools/agent-api/`, `tools/translator/`, `tests/translation/`, `tests/agent-benchmarks/`, `examples/` | no tracked path in this revision; the §21 names stay reserved and are not layout paths of record |
+
+The `repository-layout` rule of `scripts/check-docs.py` reads the fenced block below and fails when a listed path has no tracked file, or when this section or the block is missing or empty. The tracked layout of record:
+
+```text
+spec/language/
+spec/architecture/
+spec/assurance/
+spec/translation/
+spec/compatibility/
+spec/grammar/
+spec/tir/
+spec/tctl/
+spec/abi/
+spec/bytecode/
+spec/diagnostics/
+spec/packaging/
+spec/preservation/
+spec/stdlib/
+compiler/crates/
+compiler/crates/lexer/
+compiler/crates/parser/
+compiler/crates/typeck/
+compiler/crates/tir/
+compiler/crates/tir-check/
+compiler/crates/tir-lower/
+compiler/crates/tir-opt/
+compiler/crates/verify/
+compiler/crates/llvm/
+compiler/crates/bytecode/
+compiler/crates/vm/
+compiler/crates/pkg/
+compiler/crates/runtime/
+compiler/crates/host-runtime/
+compiler/crates/diag/
+compiler/crates/diag-adapt/
+compiler/crates/lsp/
+std/
+tests/grammar/
+tests/type/
+tests/tir/
+tests/diagnostics/
+tests/ownership/
+tests/effects/
+tests/errors/
+tests/native/
+tests/preservation/
+tests/packages/
+tests/stdlib/
+tests/lsp/
+policy/
+scripts/
+docs/plan/
+docs/design/
+docs/decisions/
+.github/workflows/
+```
 
 ## 2. Path inventory
 
@@ -280,8 +359,8 @@ Push to `main`:
 - Run `python3 scripts/check-docs.py` from the repository root before you commit a documentation change. Exit code 0 means that the mechanical checks pass.
 - The GitHub workflow `docs-check` under `.github/workflows/` runs the same checker on every pull request and reports one status check named `docs-check`.
 - The GitHub workflow `dco` under `.github/workflows/dco.yml` runs `python3 scripts/check-dco.py` on every pull request and checks the `Signed-off-by` trailer of every commit in the pull request.
-- The documentation checker keeps the six rules below; the DCO check is a separate script and workflow.
-- The checker implements six rules: `spec-metadata` (metadata fields of every file under `spec/`, including the `0.y.z` version), `spec-filename` (no version suffix in a specification file name), `banned-patterns` (internal and non-English text markers), `tracked-ignored` (no tracked file matched by the ignore rules), `relative-links` (every relative Markdown link resolves) and `documentation-index` (the Document inventory of the Documentation Index lists existing `spec/` paths).
+- The documentation checker keeps the rules below; the DCO check is a separate script and workflow.
+- The documentation checker implements twelve rules: `spec-metadata` (metadata fields of every file under `spec/`, including the `0.y.z` version), `spec-filename` (no version suffix in a specification file name), `banned-patterns` (internal and non-English text markers), `tracked-ignored` (no tracked file matched by the ignore rules), `relative-links` (every relative Markdown link resolves), `documentation-index` (the Document inventory of the Documentation Index lists existing `spec/` paths), `release-set-version` (release-set spec headers, index version and release-set line agree), `decision-register` (decision records match the index decision register), `changelog-entry` (CHANGELOG.md carries an entry for the index version), `reference-links` (reference-style definitions and usages resolve), `public-pages-release-set` (public page release-set headers match the release-set version) and `repository-layout` (every tracked layout path of record in §1.1 has at least one tracked file; the rule fails when the §1.1 list is missing or empty).
 - A reviewer verifies the rules that a script cannot decide: voice, actor, scope, accuracy, terminology fit and inclusive language.
 - Checks that the script does not implement, such as heading order, code-span usage, terminology-registry coverage and cross-reference syntax, are reviewer checklist items in `docs/documentation-style.md` §6 and proposed extensions to the checker (decision D-28).
 - A check that a script cannot decide is recorded as a warning or as an open question, not as an error.
@@ -336,3 +415,4 @@ Push to `main`:
 | 0.0.7 | 29 December 2026 | Align the specification set version reference to 0.0.20. |
 | 0.0.8 | 29 December 2026 | Align the specification set version reference to 0.0.21; record the closure of D-20 for the TCTL terminology registry. |
 | 0.0.9 | 30 December 2026 | Replace the OPEN wording for the companion artifacts in §4 with the decision records and publication status (TIR schema published under `spec/tir/`, D-10; manifest and lock record, D-09; promotion policy and decision record, D-08; TCB and assumption records, D-06; claim and evidence schemas, D-19; diagnostic schema and code registry published under `spec/diagnostics/`, D-12); record `docs-check` as a required status check on `main` (§8, REPO-Q-04); align the specification set version reference to 0.0.36. No decision changed. |
+| 0.0.10 | 31 December 2026 | Reconcile the layout with the tracked tree: new §1.1 records the tracked layout of record (`compiler/crates/<crate>` cargo workspace, `std/`, `tests/<suite>` conformance suites, `spec/` companion artifact directories) and the mapping from the [THEMIS-LANG-LDS-001 §21] proposal names, and carries the path list read by the `repository-layout` rule of `scripts/check-docs.py`; §1 states that §1.1 governs where a §21 proposal name and a tracked path differ; §8 states the twelve rules of the checker, including `repository-layout`. No normative specification changed. |
