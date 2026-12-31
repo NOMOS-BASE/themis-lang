@@ -1,0 +1,7 @@
+{
+  "codes": [
+    "SCP-DATA-RACE"
+  ],
+  "note": "outer task t1 write and nested-scope task t2 write on the same place overlap until the outer scope-exit join",
+  "ok": false
+}

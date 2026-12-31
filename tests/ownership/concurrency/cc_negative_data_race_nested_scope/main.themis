@@ -1,0 +1,20 @@
+module m id "themis.own.concurrency.cc_negative_data_race_nested_scope" generation 1 aliasing tree_borrows do
+  fn run (cancel tok: CancelToken) -> Unit effects cancel do
+    let mut shared: Int = 0
+    scope outer fail_fast timeout 1 seconds cancel tok do
+      task t1 do
+        shared = 1
+        ret unit
+      end
+      scope inner fail_fast timeout 1 seconds cancel tok do
+        task t2 do
+          shared = 2
+          ret unit
+        end
+        join
+      end
+      join
+    end
+    ret unit
+  end
+end

@@ -16,9 +16,10 @@ needed) and an `expected.json`.
   negative variant per ownership or borrowing rule, each expecting the
   registry code the rule emits.
 - `concurrency/` -- verified concurrency subset: valid two-tier atomic use,
-  race-free sibling tasks, an ordered parent statement before a spawn,
-  sibling and task-vs-parent data-race rejection, and out-of-subset constructs
-  rejected by the parser.
+  race-free sibling tasks, an ordered parent statement before a spawn, a
+  nested-scope pair with a derived unique cancel token, a scope body that
+  returns before `join`, sibling/task-vs-parent/nested-scope data-race
+  rejection, and out-of-subset constructs rejected by the parser.
 
 ## expected.json
 
@@ -36,8 +37,15 @@ Optional keys used by the runner:
   from `spec/tir/themis-tir-schema.md`, and applies `tir` assertions.
 - `tir`: assertions on TIR module fields (`function_coverage`,
   `region_coverage_incomplete`, `function_effects`, `no_runtime_checks`,
-  `cancel_path_ids`, `module_low_level`, and the other keys implemented in
+  `cancel_path_ids`, `module_low_level`, `scope_regions`, `task_parents`,
+  `scope_exit`, and the other keys implemented in
   `run_ownership_suite.py`).
+- `verify`: `pass` requires `tir-verify --json <doc>` to exit 0 with verdict
+  `pass` on the lowered document.
+- `verify_mutations`: list of negative witnesses applied to a copy of the
+  lowered TIR document (`timeout_unit`, `drop_instruction_kinds`) where
+  `tir-verify` must fail with verdict `fail(<expect>)`; exercises the
+  verifier on a non-millisecond scope timeout.
 - `note` -- free text ignored by the runner.
 
 ## Replay
@@ -49,6 +57,7 @@ python3 tests/ownership/run_ownership_suite.py
 ```
 
 The runner builds the release binaries it needs (`themis-check`,
-`themis-lower`, `tir-check`), runs every fixture twice for determinism, and
-prints a per-group table followed by `ALL <N> CASES PASS`. It exits 1 on any
-failure. Python standard library only; every tracked file is ASCII.
+`themis-lower`, `tir-check`, `tir-verify`), runs every fixture twice for
+determinism, and prints a per-group table followed by `ALL <N> CASES PASS`.
+It exits 1 on any failure. Python standard library only; every tracked file
+is ASCII.

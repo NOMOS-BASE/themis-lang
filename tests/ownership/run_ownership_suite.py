@@ -9,8 +9,10 @@ Runs every fixture under tests/ownership/<group>/<name>/:
   spec/diagnostics/registry.json (DR-LDS-D12);
 - for fixtures that request lowering, runs themis-lower --json twice, checks
   the TIR schema/canonical versions from spec/tir/themis-tir-schema.md,
-  validates the document with tir-check --document and checks the requested
-  TIR fields (effects, coverage markers, runtime checks, path ids);
+  validates the document with tir-check --document, optionally checks the
+  tir-verify verdict (`verify`, `verify_mutations`) and checks the requested
+  TIR fields (effects, coverage markers, runtime checks, path ids, scope
+  regions and exit joins);
 - for fixtures that request a lowering rejection, asserts the documented
   rejection message (limitation witnesses).
 
@@ -20,6 +22,7 @@ ASCII only, Python standard library only, runs from any working directory.
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import shutil
@@ -29,8 +32,8 @@ import tempfile
 from pathlib import Path
 
 GROUPS = ("positive", "prohibition", "rule_boundary", "concurrency")
-PACKAGES = ("themis-tir-lower", "themis-tir", "themis-tir-check", "themis-parser", "themis-typeck")
-BINARIES = ("themis-check", "themis-lower", "tir-check")
+PACKAGES = ("themis-tir-lower", "themis-tir", "themis-tir-check", "themis-parser", "themis-typeck", "themis-verify")
+BINARIES = ("themis-check", "themis-lower", "tir-check", "tir-verify")
 TIR_SPEC = "spec/tir/themis-tir-schema.md"
 TIR_SCHEMA_RE = re.compile(r"^\*\*Schema version:\*\*\s*(\S+)\s*$", re.MULTILINE)
 TIR_CANONICAL_RE = re.compile(r"^\*\*Canonical form version:\*\*\s*(\S+)\s*$", re.MULTILINE)
@@ -133,6 +136,30 @@ def collect_instructions(module: dict) -> list[tuple[str, str, dict]]:
                 for instr in block.get("instructions", []):
                     out.append((fn.get("display_name", ""), fn.get("id", ""), instr))
     return out
+
+
+def scope_region_records(module: dict) -> list[tuple[str | None, dict]]:
+    """Return (scope_name, region) for every scope region in region order."""
+    out: list[tuple[str | None, dict]] = []
+    for fn in module.get("functions", []):
+        for region in fn.get("regions", []):
+            if region.get("kind") != "scope":
+                continue
+            name = None
+            for block in region.get("blocks", []):
+                if block.get("scope_name"):
+                    name = block["scope_name"]
+                    break
+            out.append((name, region))
+    return out
+
+
+def region_instructions(region: dict) -> list[dict]:
+    return [
+        instr
+        for block in region.get("blocks", [])
+        for instr in block.get("instructions", [])
+    ]
 
 
 def check_tir(doc: dict, expected: dict, failures: list[str], label: str) -> None:
@@ -289,7 +316,99 @@ def check_tir(doc: dict, expected: dict, failures: list[str], label: str) -> Non
             if norm(got) != norm(want):
                 failures.append("tir %s expected %s, got %s" % (key, want, got))
 
+    scopes = scope_region_records(module)
+    if "scope_regions" in expected:
+        want = expected["scope_regions"]
+        if len(scopes) != len(want):
+            failures.append("tir scope_regions expected %d scope regions, got %d" % (len(want), len(scopes)))
+        for (name, region), spec in zip(scopes, want):
+            label_name = spec.get("scope")
+            if name != label_name:
+                failures.append("tir scope_regions order expected scope %r, got %r" % (label_name, name))
+            if region.get("cancel_token") != spec.get("cancel_token"):
+                failures.append(
+                    "tir scope_regions[%s].cancel_token expected %r, got %r"
+                    % (label_name, spec.get("cancel_token"), region.get("cancel_token"))
+                )
+            if "cancel_tokens" in spec:
+                got = [
+                    instr.get("token")
+                    for instr in region_instructions(region)
+                    if instr.get("kind") == "cancel"
+                ]
+                if got != spec["cancel_tokens"]:
+                    failures.append(
+                        "tir scope_regions[%s].cancel_tokens expected %r, got %r"
+                        % (label_name, spec["cancel_tokens"], got)
+                    )
+
+    if "task_parents" in expected:
+        got = {}
+        for fn in module.get("functions", []):
+            for region in fn.get("regions", []):
+                if region.get("kind") == "task":
+                    got[region.get("name")] = region.get("parent_scope")
+        if got != expected["task_parents"]:
+            failures.append("tir task_parents expected %r, got %r" % (expected["task_parents"], got))
+
+    if "scope_exit" in expected:
+        spec = expected["scope_exit"]
+        target = None
+        for name, region in scopes:
+            if name == spec.get("scope"):
+                target = region
+        if target is None:
+            failures.append("tir scope_exit: missing scope region %r" % spec.get("scope"))
+        else:
+            block = None
+            for candidate in target.get("blocks", []):
+                if (candidate.get("terminator") or {}).get("kind") == spec.get("terminator"):
+                    block = candidate
+            if block is None:
+                failures.append(
+                    "tir scope_exit: scope %r has no block terminated by %r"
+                    % (spec.get("scope"), spec.get("terminator"))
+                )
+            else:
+                instrs = block.get("instructions", [])
+                kinds = [instr.get("kind") for instr in instrs]
+                tail = spec.get("tail", [])
+                if not tail or kinds[-len(tail):] != tail:
+                    failures.append("tir scope_exit tail expected %r, got %r" % (tail, kinds))
+                if "tasks" in spec:
+                    tasks = [instr.get("task") for instr in instrs if instr.get("kind") == "task_join"]
+                    if tasks != spec["tasks"]:
+                        failures.append("tir scope_exit task_join expected %r, got %r" % (spec["tasks"], tasks))
+                joins = [instr.get("scope") for instr in instrs if instr.get("kind") == "scope_join"]
+                if joins != [spec.get("scope")]:
+                    failures.append(
+                        "tir scope_exit scope_join expected [%r], got %r" % (spec.get("scope"), joins)
+                    )
+
     del label
+
+
+def report_verdict(data: bytes) -> str:
+    try:
+        return str(json.loads(text(data)).get("verdict", ""))
+    except ValueError:
+        return ""
+
+
+def mutate_tir(tir_doc: dict, mutation: dict) -> dict:
+    """Apply one negative witness mutation to a lowered TIR document."""
+    mutated = copy.deepcopy(tir_doc)
+    for fn in mutated.get("module", {}).get("functions", []):
+        for region in fn.get("regions", []):
+            if region.get("kind") == "scope" and "timeout_unit" in mutation:
+                region.setdefault("timeout", {})["unit"] = mutation["timeout_unit"]
+            for block in region.get("blocks", []):
+                block["instructions"] = [
+                    instr
+                    for instr in block.get("instructions", [])
+                    if instr.get("kind") not in mutation.get("drop_instruction_kinds", [])
+                ]
+    return mutated
 
 
 def check_fixture(release: Path, case_dir: Path, want_schema: str, codes: dict[str, dict],
@@ -382,6 +501,28 @@ def check_fixture(release: Path, case_dir: Path, want_schema: str, codes: dict[s
                 vrc, vout, verr = run([str(release / "tir-check"), "--document", str(tir_path)])
                 if vrc != 0:
                     failures.append("tir-check rejected the lowered document: %s" % text(verr).strip()[:400])
+                if expected.get("verify") == "pass":
+                    vrc, vout, verr = run([str(release / "tir-verify"), "--json", str(tir_path)])
+                    verdict = report_verdict(vout)
+                    if vrc != 0 or verdict != "pass":
+                        failures.append(
+                            "tir-verify expected pass, got rc=%d verdict=%r: %s"
+                            % (vrc, verdict, text(verr).strip()[:400])
+                        )
+                for index, mutation in enumerate(expected.get("verify_mutations", [])):
+                    mutated_path = Path(tmp) / ("mutation-%d.json" % index)
+                    mutated_path.write_text(
+                        json.dumps(mutate_tir(tir_doc, mutation), sort_keys=True, separators=(",", ":")),
+                        encoding="utf-8",
+                    )
+                    vrc, vout, verr = run([str(release / "tir-verify"), "--json", str(mutated_path)])
+                    want_verdict = "fail(%s)" % mutation["expect"]
+                    got_verdict = report_verdict(vout)
+                    if vrc == 0 or got_verdict != want_verdict:
+                        failures.append(
+                            "tir-verify mutation %d expected %s, got rc=%d verdict=%r: %s"
+                            % (index, want_verdict, vrc, got_verdict, text(verr).strip()[:400])
+                        )
             check_tir(tir_doc, expected.get("tir", {}), failures, case_dir.name)
         elif lower_mode == "reject":
             if lrc1 == 0:

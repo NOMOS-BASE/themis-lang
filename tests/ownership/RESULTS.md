@@ -12,6 +12,9 @@
   canonical form versions read from `spec/tir/themis-tir-schema.md` (`0.0.7`
   at this run).
 - Date: 2026-12-31 (Asia/Ho_Chi_Minh).
+- Re-run for F19 on HEAD `1691dbf` (F18: joins before exit path, verifier
+  scope checks on `seconds` timeout, nested scopes with derived cancel
+  tokens); no earlier expected file changed.
 
 ## Replay
 
@@ -32,10 +35,10 @@ cd tests/ownership/<group>/<name>
 Last line of the runner output:
 
 ```
-ALL 52 CASES PASS
+ALL 55 CASES PASS
 ```
 
-Run twice in a row with the same result (both runs ended with `ALL 52 CASES
+Run twice in a row with the same result (both runs ended with `ALL 55 CASES
 PASS`, exit code 0). Determinism: for every fixture the runner executes
 `themis-check` twice and, where requested, `themis-lower --json` twice, and
 requires byte-identical stdout, stderr and exit codes.
@@ -45,8 +48,8 @@ requires byte-identical stdout, stderr and exit codes.
 | positive | 10 | 10 | 0 |
 | prohibition | 16 | 16 | 0 |
 | rule_boundary | 13 | 13 | 0 |
-| concurrency | 13 | 13 | 0 |
-| total | 52 | 52 | 0 |
+| concurrency | 16 | 16 | 0 |
+| total | 55 | 55 | 0 |
 
 Every expected and emitted diagnostic code was checked against
 `spec/diagnostics/registry.json` (membership, category and severity), and
@@ -109,9 +112,19 @@ source form and are library-only per tests/diagnostics/library-only.json.
 | cc_negative_data_race_field_write | field write/write | SCP-DATA-RACE |
 | cc_negative_data_race_parent_after_spawn | parent scope-body write after the child task spawn (task vs parent) | SCP-DATA-RACE |
 | cc_positive_parent_write_before_spawn | parent scope-body write before the child task spawn is ordered | none |
+| cc_negative_data_race_nested_scope | outer task write vs nested-scope task write on one place | SCP-DATA-RACE |
+| cc_positive_nested_scope_disjoint | nested scopes reuse source cancel token `tok`: inner scope derives `tok_2`, checkpoints rewritten, task parents per scope; `tir-verify` pass | none |
+| cc_positive_scope_ret_before_join | scope body `ret` before `join` with a spawned task: `task_join` then `scope_join` before the `return` terminator; `tir-verify` pass | none |
 | cc_out_of_subset_spawn | `spawn` reserved excluded construct | SYN-EXCLUDED-CONSTRUCT |
 | cc_out_of_subset_detached | `detached` reserved excluded construct | SYN-EXCLUDED-CONSTRUCT |
 | cc_negative_atomic_tier_invalid | `acq_rel` outside the two-tier set | SYN-ATOMIC-TIER-INVALID |
+
+The two lowered positive fixtures also run `tir-verify --json` on the lowered
+document (`verify: pass`) and on a mutated copy with scope timeout unit set to
+`seconds` and every `task_join` instruction removed (`verify_mutations`); the
+verifier must still return `fail(SCP-JOIN-MISSING)`. A control with timeout
+unit `seconds` and no removed instruction returns `pass` with
+`SCP-TIMEOUT-UNIT-UNKNOWN` (VR-SCP unknown, never proven).
 
 ## TIR inspection notes
 
