@@ -188,20 +188,20 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 121,
-  "fixtures_found": 34,
-  "fixtures_total": 34,
-  "fixtures_run": 34,
-  "fixtures_passed": 34,
+  "fixtures_found": 41,
+  "fixtures_total": 41,
+  "fixtures_run": 41,
+  "fixtures_passed": 41,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 34,
+  "expected_files": 41,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.07s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s"
   },
   "fixture_results": [
     {
@@ -577,6 +577,83 @@
       "detail": "ok",
       "mode": "load05",
       "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.atomic/positive/atomic_tiers",
+      "conformance_id": "STD-SYN-01",
+      "module_id": "std.sync.atomic",
+      "kind": "positive",
+      "case": "atomic_tiers",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.atomic/negative/try_lock_held",
+      "conformance_id": "STD-SYN-03",
+      "module_id": "std.sync.atomic",
+      "kind": "negative",
+      "case": "try_lock_held",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.atomic/reloadable/load_01",
+      "conformance_id": "STD-SYN-04",
+      "module_id": "std.sync.atomic",
+      "kind": "reloadable",
+      "case": "load_01",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load01",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.atomic/reloadable/load_02",
+      "conformance_id": "STD-SYN-04",
+      "module_id": "std.sync.atomic",
+      "kind": "reloadable",
+      "case": "load_02",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.atomic/reloadable/load_03",
+      "conformance_id": "STD-SYN-04",
+      "module_id": "std.sync.atomic",
+      "kind": "reloadable",
+      "case": "load_03",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.atomic/reloadable/load_04",
+      "conformance_id": "STD-SYN-04",
+      "module_id": "std.sync.atomic",
+      "kind": "reloadable",
+      "case": "load_04",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.atomic/reloadable/load_05",
+      "conformance_id": "STD-SYN-04",
+      "module_id": "std.sync.atomic",
+      "kind": "reloadable",
+      "case": "load_05",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "load05",
+      "exit": 0
     }
   ],
   "per_module": {
@@ -637,12 +714,18 @@
       ]
     },
     "std.sync.atomic": {
-      "positive": 0,
-      "negative": 0,
+      "positive": 1,
+      "negative": 1,
       "capability": 0,
       "refusal": 0,
-      "reloadable": 0,
-      "reloadable_cases": []
+      "reloadable": 5,
+      "reloadable_cases": [
+        "load_01",
+        "load_02",
+        "load_03",
+        "load_04",
+        "load_05"
+      ]
     },
     "std.sync.task": {
       "positive": 0,
@@ -822,7 +905,6 @@
     }
   },
   "missing_modules": [
-    "std.sync.atomic",
     "std.sync.task",
     "std.time.clock",
     "std.log.trace",
@@ -847,10 +929,7 @@
     "std.agent.policy"
   ],
   "missing_conformance_ids": [
-    "STD-SYN-01",
     "STD-SYN-02",
-    "STD-SYN-03",
-    "STD-SYN-04",
     "STD-TIM-01",
     "STD-TIM-02",
     "STD-TIM-03",
@@ -902,6 +981,6 @@
     "errors": []
   },
   "status": "incomplete",
-  "commit": "c3cce67227e8b26f1950bee3d0a46aa8105a8b20",
+  "commit": "e09b48b60e87e15cc6ea38df368b807fafff51ea",
   "date": "2026-12-31"
 }

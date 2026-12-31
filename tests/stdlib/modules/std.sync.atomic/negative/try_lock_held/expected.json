@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.sync.atomic/negative/try_lock_held",
+  "module_id": "std.sync.atomic",
+  "kind": "negative",
+  "conformance_id": "STD-SYN-03",
+  "phase": "build",
+  "description": "A non-blocking try-lock on a held atomic Bool cell returns STD-E-SYN-05.",
+  "source": {
+    "module_source": "std/sync/atomic.themis",
+    "driver": "tests/stdlib/modules/std.sync.atomic/negative/try_lock_held/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "lock_try_acquire_seq"
+        ],
+        "arguments": [],
+        "expected_result": 305,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-SYN-05"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.sync.atomic/positive/atomic_tiers",
+  "module_id": "std.sync.atomic",
+  "kind": "positive",
+  "conformance_id": "STD-SYN-01",
+  "phase": "build",
+  "description": "Two-tier atomic load, store and cas over Int, Float and Bool at seq and relaxed.",
+  "source": {
+    "module_source": "std/sync/atomic.themis",
+    "driver": "tests/stdlib/modules/std.sync.atomic/positive/atomic_tiers/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "int_load_seq",
+          "int_load_relaxed",
+          "int_store_seq",
+          "int_store_relaxed",
+          "int_cas_seq",
+          "int_cas_relaxed",
+          "float_load_seq",
+          "float_load_relaxed",
+          "float_store_seq",
+          "float_store_relaxed",
+          "float_cas_seq",
+          "float_cas_relaxed",
+          "bool_load_seq",
+          "bool_load_relaxed",
+          "bool_store_seq",
+          "bool_store_relaxed",
+          "bool_cas_seq",
+          "bool_cas_relaxed",
+          "lock_try_acquire_seq"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

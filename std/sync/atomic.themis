@@ -1,0 +1,153 @@
+module sync_atomic id "std.sync.atomic" generation 1 aliasing tree_borrows do
+  // Themis standard library module std.sync.atomic (THEMIS-STDLIB-001 section 4.1).
+  // Purpose: two-tier atomic operations and the closed atomic ordering set of
+  // the memory model (DR-LDS-D04), over the ABI atomic element types.
+  // No host symbol and no OS capability is required (section 4.4); the
+  // compiler lowers every atomic operation (ABI section 2.6, ABI-22).
+  //
+  // Design choices of this module:
+  // - Atomic element set: the ABI atomic<T> profile (spec/abi/themis-abi-arm64.md
+  //   section 2.6) fixes T in {i64, f64, bool}. The exported wrappers exist for
+  //   Int (i64), Float (f64) and Bool (bool) only; an atomic on any other T is
+  //   rejected by the compiler as an unsupported construct and is never
+  //   approximated by a non-atomic access, so this module exposes no fallback.
+  // - Ordering set: exactly the two tiers of DR-LDS-D04 and grammar v1.1
+  //   (`seq` and `relaxed`). `seq` lowers to seq_cst and `relaxed` lowers to
+  //   LLVM monotonic (never unordered); there is no other ordering word and
+  //   no tier parameter value type in the language, so each operation has one
+  //   exported wrapper per tier: <type>_<op>_seq and <type>_<op>_relaxed.
+  //   Reopening: an ordering value type if one is added to the language.
+  // - Operation shapes: load returns the element value; cas returns Bool equal
+  //   to `(old == expected)` as ABI section 2.6 fixes; store returns the
+  //   atomic<T> cell after the store (its own copy) so a caller can pass it to
+  //   the matching load wrapper and observe the stored value without a pointer
+  //   dereference. This return shape is a design choice of this module;
+  //   reopening: a unit-returning store when borrow of an atomic place exists.
+  // - Gap deliberately left (recorded, not claimed): a grammar v1 atomic
+  //   place must start at a local binding (typeck resolve_place), and a
+  //   function parameter of type atomic<T> is passed by value (the callee
+  //   owns a slot copy). Therefore the wrappers operate on the callee's copy
+  //   and cannot write back through the parameter into a caller-owned cell;
+  //   shared cells across tasks use the language atomic constructs directly on
+  //   the shared atomic parameter inside the structured task scope of
+  //   std.sync.task. Reopening: admit a borrow of an atomic place as an
+  //   atomic place and lower it as the caller's pointer rather than a copy.
+  // - Error codes (section 4.3): STD-E-SYN-01 (cancelled), STD-E-SYN-02
+  //   (child failed), STD-E-SYN-03 (timeout) and STD-E-SYN-04 (task boundary
+  //   rejected) are conditions of the structured task scope and cancel token
+  //   owned by std.sync.task; this module creates no task scope or cancel
+  //   token and raises none of them. STD-E-SYN-05 (try-lock would block) is
+  //   raised by lock_try_acquire_seq, a non-blocking acquisition over the
+  //   atomic Bool cell: when the cell already holds true the acquisition
+  //   cannot proceed and returns err("STD-E-SYN-05") without modifying the
+  //   cell; when it holds false an atomic seq cas false -> true acquires it
+  //   and returns ok(cell) (the held lock state).
+  // - Effects: every exported operation declares `memory_mutate`, the closed
+  //   memory effect for atomic shared-memory access; no capability is used.
+
+  // Load an Int atomic cell at the sequentially consistent tier.
+  export version 1 fn int_load_seq (cell: atomic Int) -> Int effects memory_mutate do
+    ret atomic seq load cell
+  end
+
+  // Load an Int atomic cell at the relaxed tier (LLVM monotonic).
+  export version 1 fn int_load_relaxed (cell: atomic Int) -> Int effects memory_mutate do
+    ret atomic relaxed load cell
+  end
+
+  // Store an Int atomic cell at the seq tier; returns the post-store cell.
+  export version 1 fn int_store_seq (cell: atomic Int, value: Int) -> atomic Int effects memory_mutate do
+    atomic seq store cell = value
+    ret cell
+  end
+
+  // Store an Int atomic cell at the relaxed tier; returns the post-store cell.
+  export version 1 fn int_store_relaxed (cell: atomic Int, value: Int) -> atomic Int effects memory_mutate do
+    atomic relaxed store cell = value
+    ret cell
+  end
+
+  // Compare-and-swap an Int atomic cell at the seq tier; true when old equals expected.
+  export version 1 fn int_cas_seq (cell: atomic Int, expected: Int, desired: Int) -> Bool effects memory_mutate do
+    ret atomic seq cas cell expected desired
+  end
+
+  // Compare-and-swap an Int atomic cell at the relaxed tier.
+  export version 1 fn int_cas_relaxed (cell: atomic Int, expected: Int, desired: Int) -> Bool effects memory_mutate do
+    ret atomic relaxed cas cell expected desired
+  end
+
+  // Load a Float atomic cell (f64 payload bit-cast by the compiler) at the seq tier.
+  export version 1 fn float_load_seq (cell: atomic Float) -> Float effects memory_mutate do
+    ret atomic seq load cell
+  end
+
+  // Load a Float atomic cell at the relaxed tier.
+  export version 1 fn float_load_relaxed (cell: atomic Float) -> Float effects memory_mutate do
+    ret atomic relaxed load cell
+  end
+
+  // Store a Float atomic cell at the seq tier; returns the post-store cell.
+  export version 1 fn float_store_seq (cell: atomic Float, value: Float) -> atomic Float effects memory_mutate do
+    atomic seq store cell = value
+    ret cell
+  end
+
+  // Store a Float atomic cell at the relaxed tier; returns the post-store cell.
+  export version 1 fn float_store_relaxed (cell: atomic Float, value: Float) -> atomic Float effects memory_mutate do
+    atomic relaxed store cell = value
+    ret cell
+  end
+
+  // Compare-and-swap a Float atomic cell at the seq tier; true when old equals expected.
+  export version 1 fn float_cas_seq (cell: atomic Float, expected: Float, desired: Float) -> Bool effects memory_mutate do
+    ret atomic seq cas cell expected desired
+  end
+
+  // Compare-and-swap a Float atomic cell at the relaxed tier.
+  export version 1 fn float_cas_relaxed (cell: atomic Float, expected: Float, desired: Float) -> Bool effects memory_mutate do
+    ret atomic relaxed cas cell expected desired
+  end
+
+  // Load a Bool atomic cell (i8 storage) at the seq tier.
+  export version 1 fn bool_load_seq (cell: atomic Bool) -> Bool effects memory_mutate do
+    ret atomic seq load cell
+  end
+
+  // Load a Bool atomic cell at the relaxed tier.
+  export version 1 fn bool_load_relaxed (cell: atomic Bool) -> Bool effects memory_mutate do
+    ret atomic relaxed load cell
+  end
+
+  // Store a Bool atomic cell at the seq tier; returns the post-store cell.
+  export version 1 fn bool_store_seq (cell: atomic Bool, value: Bool) -> atomic Bool effects memory_mutate do
+    atomic seq store cell = value
+    ret cell
+  end
+
+  // Store a Bool atomic cell at the relaxed tier; returns the post-store cell.
+  export version 1 fn bool_store_relaxed (cell: atomic Bool, value: Bool) -> atomic Bool effects memory_mutate do
+    atomic relaxed store cell = value
+    ret cell
+  end
+
+  // Compare-and-swap a Bool atomic cell at the seq tier; true when old equals expected.
+  export version 1 fn bool_cas_seq (cell: atomic Bool, expected: Bool, desired: Bool) -> Bool effects memory_mutate do
+    ret atomic seq cas cell expected desired
+  end
+
+  // Compare-and-swap a Bool atomic cell at the relaxed tier.
+  export version 1 fn bool_cas_relaxed (cell: atomic Bool, expected: Bool, desired: Bool) -> Bool effects memory_mutate do
+    ret atomic relaxed cas cell expected desired
+  end
+
+  // Non-blocking acquisition over an atomic Bool lock cell at the seq tier.
+  // A held cell (true) returns err("STD-E-SYN-05") without a blocking wait;
+  // a free cell (false) is taken by an atomic seq cas false -> true and
+  // returns ok(cell), the held lock state.
+  export version 1 fn lock_try_acquire_seq (held: atomic Bool) -> Result <atomic Bool, Text> effects memory_mutate do
+    let was_held: Bool = atomic seq load held
+    let got: Bool = if was_held then false else atomic seq cas held false true
+    ret if got then ok(held) else err("STD-E-SYN-05")
+  end
+end

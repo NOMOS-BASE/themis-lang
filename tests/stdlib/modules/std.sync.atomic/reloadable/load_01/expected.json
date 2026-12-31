@@ -1,0 +1,112 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.sync.atomic/reloadable/load_01",
+  "module_id": "std.sync.atomic",
+  "kind": "reloadable",
+  "conformance_id": "STD-SYN-04",
+  "phase": "run",
+  "case": "load_01",
+  "expected": {
+    "module_meta": {
+      "module_id": "std.sync.atomic",
+      "generation_id": "1",
+      "exports": [
+        {
+          "export_name": "int_load_seq",
+          "native_symbol": "themis_std_x2esync_x2eatomic__int_x5fload_x5fseq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "int_load_relaxed",
+          "native_symbol": "themis_std_x2esync_x2eatomic__int_x5fload_x5frelaxed",
+          "visibility": "global"
+        },
+        {
+          "export_name": "int_store_seq",
+          "native_symbol": "themis_std_x2esync_x2eatomic__int_x5fstore_x5fseq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "int_store_relaxed",
+          "native_symbol": "themis_std_x2esync_x2eatomic__int_x5fstore_x5frelaxed",
+          "visibility": "global"
+        },
+        {
+          "export_name": "int_cas_seq",
+          "native_symbol": "themis_std_x2esync_x2eatomic__int_x5fcas_x5fseq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "int_cas_relaxed",
+          "native_symbol": "themis_std_x2esync_x2eatomic__int_x5fcas_x5frelaxed",
+          "visibility": "global"
+        },
+        {
+          "export_name": "float_load_seq",
+          "native_symbol": "themis_std_x2esync_x2eatomic__float_x5fload_x5fseq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "float_load_relaxed",
+          "native_symbol": "themis_std_x2esync_x2eatomic__float_x5fload_x5frelaxed",
+          "visibility": "global"
+        },
+        {
+          "export_name": "float_store_seq",
+          "native_symbol": "themis_std_x2esync_x2eatomic__float_x5fstore_x5fseq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "float_store_relaxed",
+          "native_symbol": "themis_std_x2esync_x2eatomic__float_x5fstore_x5frelaxed",
+          "visibility": "global"
+        },
+        {
+          "export_name": "float_cas_seq",
+          "native_symbol": "themis_std_x2esync_x2eatomic__float_x5fcas_x5fseq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "float_cas_relaxed",
+          "native_symbol": "themis_std_x2esync_x2eatomic__float_x5fcas_x5frelaxed",
+          "visibility": "global"
+        },
+        {
+          "export_name": "bool_load_seq",
+          "native_symbol": "themis_std_x2esync_x2eatomic__bool_x5fload_x5fseq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "bool_load_relaxed",
+          "native_symbol": "themis_std_x2esync_x2eatomic__bool_x5fload_x5frelaxed",
+          "visibility": "global"
+        },
+        {
+          "export_name": "bool_store_seq",
+          "native_symbol": "themis_std_x2esync_x2eatomic__bool_x5fstore_x5fseq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "bool_store_relaxed",
+          "native_symbol": "themis_std_x2esync_x2eatomic__bool_x5fstore_x5frelaxed",
+          "visibility": "global"
+        },
+        {
+          "export_name": "bool_cas_seq",
+          "native_symbol": "themis_std_x2esync_x2eatomic__bool_x5fcas_x5fseq",
+          "visibility": "global"
+        },
+        {
+          "export_name": "bool_cas_relaxed",
+          "native_symbol": "themis_std_x2esync_x2eatomic__bool_x5fcas_x5frelaxed",
+          "visibility": "global"
+        },
+        {
+          "export_name": "lock_try_acquire_seq",
+          "native_symbol": "themis_std_x2esync_x2eatomic__lock_x5ftry_x5facquire_x5fseq",
+          "visibility": "global"
+        }
+      ]
+    }
+  }
+}

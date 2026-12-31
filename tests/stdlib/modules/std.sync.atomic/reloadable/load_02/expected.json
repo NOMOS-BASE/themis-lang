@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.sync.atomic/reloadable/load_02",
+  "module_id": "std.sync.atomic",
+  "kind": "reloadable",
+  "conformance_id": "STD-SYN-04",
+  "phase": "run",
+  "case": "load_02",
+  "expected": {
+    "generations": {
+      "g1": 1,
+      "g2": 2
+    },
+    "export_name": "int_load_seq",
+    "live_frame_result": 1,
+    "dispatch_result": 2
+  }
+}
