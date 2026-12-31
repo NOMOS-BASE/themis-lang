@@ -1,0 +1,33 @@
+{
+  "record_kind": "themis.benchmark_corpus.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "corpus_version": "0.0.1",
+  "sealed": true,
+  "decision_record": null,
+  "strata_counts": {
+    "unit_level": 1,
+    "repository_level": 1,
+    "contamination_free_contest": 1,
+    "terminal_agentic": 1
+  },
+  "task_count": 4,
+  "tasks": [
+    {
+      "task_id": "task-contest-0001",
+      "task_sha256": "0bbe7fb6a8f2bc0d16fd7633730b840d18da022e3b668cd0446ba7f20dff1213"
+    },
+    {
+      "task_id": "task-repo-0001",
+      "task_sha256": "96ae591ab3f418103e799b6a1dceb0b8d7a53dd040cb8bc0058eeda61dd16bbc"
+    },
+    {
+      "task_id": "task-terminal-0001",
+      "task_sha256": "07657c9ff09d6fbbd89c0ebad10042b60c5677e832514514e7d0029be0b23494"
+    },
+    {
+      "task_id": "task-unit-0001",
+      "task_sha256": "6a804986388421e503c339464bcc5e1868dabd499d6be611baa099f9d11d8c0f"
+    }
+  ]
+}

@@ -1,0 +1,1438 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://themis-lang.org/schema/benchmark/themis-benchmark.schema.json",
+  "title": "THEMIS-BENCH-001 agent benchmark records",
+  "description": "Closed-world record schema (draft 2020-12) for the agent benchmark companion artifact THEMIS-BENCH-001: task, corpus manifest, seed manifest and benchmark report records. Every object is closed; an unknown member is rejected at validation. Record schema version 1.0.",
+  "$defs": {
+    "ascii_text": {
+      "type": "string",
+      "pattern": "^[\\t\\n\\r\\x20-\\x7E]*$"
+    },
+    "ascii_line": {
+      "type": "string",
+      "pattern": "^[\\x20-\\x7E]+$"
+    },
+    "sha256_hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^task-[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "decision_record_id": {
+      "type": "string",
+      "pattern": "^DR-[A-Z]+-[A-Z0-9]+$"
+    },
+    "digest_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonicalization_version",
+        "hash_algorithm",
+        "digest"
+      ],
+      "properties": {
+        "canonicalization_version": {
+          "const": "jcs-rfc8785-1"
+        },
+        "hash_algorithm": {
+          "const": "sha-256"
+        },
+        "digest": {
+          "$ref": "#/$defs/sha256_hex"
+        }
+      }
+    },
+    "metric_aggregate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "numerator",
+        "denominator",
+        "value"
+      ],
+      "properties": {
+        "numerator": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "value": {
+          "type": "number"
+        }
+      }
+    },
+    "deterministic_metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "class",
+        "aggregate"
+      ],
+      "properties": {
+        "unit": {
+          "type": "string"
+        },
+        "class": {
+          "const": "deterministic"
+        },
+        "aggregate": {
+          "$ref": "#/$defs/metric_aggregate"
+        }
+      }
+    },
+    "measured_metric_slot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "class",
+        "aggregate"
+      ],
+      "properties": {
+        "unit": {
+          "type": "string"
+        },
+        "class": {
+          "const": "measured"
+        },
+        "aggregate": {
+          "type": "null"
+        }
+      }
+    },
+    "stratum": {
+      "enum": [
+        "unit_level",
+        "repository_level",
+        "contamination_free_contest",
+        "terminal_agentic"
+      ]
+    },
+    "check_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "check_id",
+        "kind",
+        "expect",
+        "expected_exit_code",
+        "expected_stdout"
+      ],
+      "properties": {
+        "check_id": {
+          "type": "string",
+          "pattern": "^chk-[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "kind": {
+          "enum": [
+            "parse",
+            "typecheck",
+            "tir_verify",
+            "build",
+            "run"
+          ]
+        },
+        "expect": {
+          "enum": [
+            "pass",
+            "fail"
+          ]
+        },
+        "expected_exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "expected_stdout": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[\\t\\n\\r\\x20-\\x7E]*$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "run"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "expected_exit_code": {
+                "type": "integer"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "expected_exit_code": {
+                "type": "null"
+              },
+              "expected_stdout": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "seed_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "source"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^(?!\\.)[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\\.themis$"
+        },
+        "source": {
+          "minLength": 1,
+          "$ref": "#/$defs/ascii_text"
+        }
+      }
+    },
+    "task_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_kind",
+        "schema_version",
+        "canonicalization_version",
+        "task_id",
+        "stratum",
+        "prompt",
+        "seed_program",
+        "expected_checks",
+        "max_repair_iterations"
+      ],
+      "properties": {
+        "record_kind": {
+          "const": "themis.benchmark_task.v1"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "canonicalization_version": {
+          "const": "jcs-rfc8785-1"
+        },
+        "task_id": {
+          "$ref": "#/$defs/task_id"
+        },
+        "stratum": {
+          "$ref": "#/$defs/stratum"
+        },
+        "prompt": {
+          "minLength": 1,
+          "$ref": "#/$defs/ascii_text"
+        },
+        "seed_program": {
+          "$ref": "#/$defs/ascii_text"
+        },
+        "seed_files": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/seed_file"
+          }
+        },
+        "held_out": {
+          "const": true
+        },
+        "expected_checks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/check_record"
+          }
+        },
+        "max_repair_iterations": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "stratum"
+            ],
+            "properties": {
+              "stratum": {
+                "const": "repository_level"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "seed_files"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "seed_files"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stratum"
+            ],
+            "properties": {
+              "stratum": {
+                "const": "contamination_free_contest"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "held_out"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "held_out"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stratum"
+            ],
+            "properties": {
+              "stratum": {
+                "const": "terminal_agentic"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "max_repair_iterations": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "expected_checks": {
+                "type": "array",
+                "minItems": 2
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stratum"
+            ],
+            "properties": {
+              "stratum": {
+                "const": "unit_level"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "expected_checks": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "parse"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "contains": {
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "typecheck"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "contains": {
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "tir_verify"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "contains": {
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "build"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "contains": {
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "run"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stratum"
+            ],
+            "properties": {
+              "stratum": {
+                "const": "repository_level"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "expected_checks": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "build"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "contains": {
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "run"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stratum"
+            ],
+            "properties": {
+              "stratum": {
+                "const": "contamination_free_contest"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "expected_checks": {
+                "contains": {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "parse"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "corpus_task_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_id",
+        "task_sha256"
+      ],
+      "properties": {
+        "task_id": {
+          "$ref": "#/$defs/task_id"
+        },
+        "task_sha256": {
+          "$ref": "#/$defs/sha256_hex"
+        }
+      }
+    },
+    "corpus_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_kind",
+        "schema_version",
+        "canonicalization_version",
+        "corpus_version",
+        "sealed",
+        "decision_record",
+        "strata_counts",
+        "task_count",
+        "tasks"
+      ],
+      "properties": {
+        "record_kind": {
+          "const": "themis.benchmark_corpus.v1"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "canonicalization_version": {
+          "const": "jcs-rfc8785-1"
+        },
+        "corpus_version": {
+          "type": "string",
+          "pattern": "^0\\.[0-9]+\\.[0-9]+$"
+        },
+        "sealed": {
+          "const": true
+        },
+        "decision_record": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "strata_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "unit_level",
+            "repository_level",
+            "contamination_free_contest",
+            "terminal_agentic"
+          ],
+          "properties": {
+            "unit_level": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "repository_level": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "contamination_free_contest": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "terminal_agentic": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "task_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "tasks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/corpus_task_ref"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "corpus_version"
+            ],
+            "properties": {
+              "corpus_version": {
+                "const": "0.0.1"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "decision_record": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "decision_record": {
+                "$ref": "#/$defs/decision_record_id"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "seed_manifest_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_kind",
+        "schema_version",
+        "canonicalization_version",
+        "seed_manifest_version",
+        "decision_record",
+        "seeds",
+        "derivation",
+        "prng"
+      ],
+      "properties": {
+        "record_kind": {
+          "const": "themis.benchmark_seed_manifest.v1"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "canonicalization_version": {
+          "const": "jcs-rfc8785-1"
+        },
+        "seed_manifest_version": {
+          "type": "string",
+          "pattern": "^0\\.[0-9]+\\.[0-9]+$"
+        },
+        "decision_record": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seeds": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          }
+        },
+        "derivation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rule_id",
+            "task_index_base",
+            "formula"
+          ],
+          "properties": {
+            "rule_id": {
+              "const": "task-seed-v1"
+            },
+            "task_index_base": {
+              "const": 0
+            },
+            "formula": {
+              "const": "task_seed = 1 + ((seed * 2654435761 + task_index) mod 2147483647)"
+            }
+          }
+        },
+        "prng": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rule_id",
+            "state_bits",
+            "shifts"
+          ],
+          "properties": {
+            "rule_id": {
+              "const": "xorshift32-v1"
+            },
+            "state_bits": {
+              "const": 32
+            },
+            "shifts": {
+              "const": [
+                13,
+                17,
+                5
+              ]
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "seed_manifest_version"
+            ],
+            "properties": {
+              "seed_manifest_version": {
+                "const": "0.0.1"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "decision_record": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "decision_record": {
+                "$ref": "#/$defs/decision_record_id"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "basis_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parsed",
+        "verified",
+        "diagnostic_codes"
+      ],
+      "properties": {
+        "parsed": {
+          "type": "boolean"
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "diagnostic_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9-]*-[0-9]+$|^[A-Z][A-Z0-9-]+$"
+          }
+        }
+      }
+    },
+    "task_row_measured": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "build_time_ms",
+        "verifier_calls",
+        "verifier_cpu_ms",
+        "verifier_peak_rss_bytes"
+      ],
+      "properties": {
+        "build_time_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "verifier_calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "verifier_cpu_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "verifier_peak_rss_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "report_task_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_id",
+        "stratum",
+        "attempt1",
+        "repair_iterations",
+        "solved",
+        "generation_tokens",
+        "context_size",
+        "baseline_checks",
+        "regressed_checks",
+        "regression_rate",
+        "measured"
+      ],
+      "properties": {
+        "task_id": {
+          "$ref": "#/$defs/task_id"
+        },
+        "stratum": {
+          "$ref": "#/$defs/stratum"
+        },
+        "attempt1": {
+          "$ref": "#/$defs/basis_record"
+        },
+        "repair_iterations": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "solved": {
+          "type": "boolean"
+        },
+        "generation_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "context_size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "baseline_checks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "regressed_checks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "regression_rate": {
+          "$ref": "#/$defs/metric_aggregate"
+        },
+        "measured": {
+          "$ref": "#/$defs/task_row_measured"
+        }
+      }
+    },
+    "arm_definition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "context_contains_syntax_reference",
+        "diagnostics_available_for_repair"
+      ],
+      "properties": {
+        "context_contains_syntax_reference": {
+          "type": "boolean"
+        },
+        "diagnostics_available_for_repair": {
+          "type": "boolean"
+        }
+      }
+    },
+    "arm_metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "first_pass_parse_rate",
+        "first_pass_verification_success",
+        "generation_tokens",
+        "context_size",
+        "repair_iterations",
+        "regression_rate",
+        "build_time",
+        "verification_cost"
+      ],
+      "properties": {
+        "first_pass_parse_rate": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/deterministic_metric"
+            },
+            {
+              "properties": {
+                "unit": {
+                  "const": "fraction"
+                }
+              }
+            }
+          ]
+        },
+        "first_pass_verification_success": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/deterministic_metric"
+            },
+            {
+              "properties": {
+                "unit": {
+                  "const": "fraction"
+                }
+              }
+            }
+          ]
+        },
+        "generation_tokens": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/deterministic_metric"
+            },
+            {
+              "properties": {
+                "unit": {
+                  "const": "tokens"
+                }
+              }
+            }
+          ]
+        },
+        "context_size": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/deterministic_metric"
+            },
+            {
+              "properties": {
+                "unit": {
+                  "const": "tokens"
+                }
+              }
+            }
+          ]
+        },
+        "repair_iterations": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/deterministic_metric"
+            },
+            {
+              "properties": {
+                "unit": {
+                  "const": "count"
+                }
+              }
+            }
+          ]
+        },
+        "regression_rate": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/deterministic_metric"
+            },
+            {
+              "properties": {
+                "unit": {
+                  "const": "fraction"
+                }
+              }
+            }
+          ]
+        },
+        "build_time": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/measured_metric_slot"
+            },
+            {
+              "properties": {
+                "unit": {
+                  "const": "milliseconds"
+                }
+              }
+            }
+          ]
+        },
+        "verification_cost": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/measured_metric_slot"
+            },
+            {
+              "properties": {
+                "unit": {
+                  "const": "milliseconds"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "arm_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arm_id",
+        "arm_definition",
+        "metrics",
+        "measured",
+        "tasks"
+      ],
+      "properties": {
+        "arm_id": {
+          "enum": [
+            "syntax_reference_arm",
+            "cold_start_arm"
+          ]
+        },
+        "arm_definition": {
+          "$ref": "#/$defs/arm_definition"
+        },
+        "metrics": {
+          "$ref": "#/$defs/arm_metrics"
+        },
+        "measured": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "metrics"
+          ],
+          "properties": {
+            "metrics": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "build_time",
+                "verification_cost"
+              ],
+              "properties": {
+                "build_time": {
+                  "$ref": "#/$defs/metric_aggregate"
+                },
+                "verification_cost": {
+                  "$ref": "#/$defs/metric_aggregate"
+                }
+              }
+            }
+          }
+        },
+        "tasks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/report_task_row"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "arm_id"
+            ],
+            "properties": {
+              "arm_id": {
+                "const": "syntax_reference_arm"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "arm_definition": {
+                "properties": {
+                  "context_contains_syntax_reference": {
+                    "const": true
+                  },
+                  "diagnostics_available_for_repair": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "arm_definition": {
+                "properties": {
+                  "context_contains_syntax_reference": {
+                    "const": false
+                  },
+                  "diagnostics_available_for_repair": {
+                    "const": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "threshold_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric",
+        "operator",
+        "threshold"
+      ],
+      "properties": {
+        "metric": {
+          "enum": [
+            "first_pass_parse_rate",
+            "first_pass_verification_success",
+            "generation_tokens",
+            "context_size",
+            "repair_iterations",
+            "regression_rate",
+            "build_time",
+            "verification_cost"
+          ]
+        },
+        "operator": {
+          "enum": [
+            "ge",
+            "le",
+            "lt",
+            "gt",
+            "eq"
+          ]
+        },
+        "threshold": {
+          "type": "number"
+        }
+      }
+    },
+    "thresholds_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "threshold_state",
+        "decision_record",
+        "ac12_outcome",
+        "rows"
+      ],
+      "properties": {
+        "threshold_state": {
+          "enum": [
+            "open_report_only",
+            "fixed"
+          ]
+        },
+        "decision_record": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ac12_outcome": {
+          "enum": [
+            "report_only",
+            "pass",
+            "fail"
+          ]
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/threshold_row"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "threshold_state"
+            ],
+            "properties": {
+              "threshold_state": {
+                "const": "open_report_only"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "decision_record": {
+                "type": "null"
+              },
+              "ac12_outcome": {
+                "const": "report_only"
+              },
+              "rows": {
+                "maxItems": 0
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "decision_record": {
+                "$ref": "#/$defs/decision_record_id"
+              },
+              "ac12_outcome": {
+                "enum": [
+                  "pass",
+                  "fail"
+                ]
+              },
+              "rows": {
+                "minItems": 8,
+                "maxItems": 8
+              }
+            }
+          }
+        }
+      ]
+    },
+    "report_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_kind",
+        "schema_version",
+        "canonicalization_version",
+        "report_id",
+        "corpus_version",
+        "corpus_sha256",
+        "seed_manifest_version",
+        "seed_manifest_sha256",
+        "seeds",
+        "run_record",
+        "thresholds",
+        "arms",
+        "summary",
+        "report_content_hash"
+      ],
+      "properties": {
+        "record_kind": {
+          "const": "themis.benchmark_report.v1"
+        },
+        "schema_version": {
+          "const": "1.0"
+        },
+        "canonicalization_version": {
+          "const": "jcs-rfc8785-1"
+        },
+        "report_id": {
+          "type": "string",
+          "pattern": "^report-[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "corpus_version": {
+          "type": "string",
+          "pattern": "^0\\.[0-9]+\\.[0-9]+$"
+        },
+        "corpus_sha256": {
+          "$ref": "#/$defs/sha256_hex"
+        },
+        "seed_manifest_version": {
+          "type": "string",
+          "pattern": "^0\\.[0-9]+\\.[0-9]+$"
+        },
+        "seed_manifest_sha256": {
+          "$ref": "#/$defs/sha256_hex"
+        },
+        "seeds": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          }
+        },
+        "run_record": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "harness_version",
+            "harness_sha256",
+            "oracle",
+            "measured"
+          ],
+          "properties": {
+            "harness_version": {
+              "$ref": "#/$defs/ascii_line"
+            },
+            "harness_sha256": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "oracle": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "compiler_revision",
+                "tir_schema_version",
+                "verifier_ruleset",
+                "diagnostics_schema_version",
+                "agent_api_schema_version"
+              ],
+              "properties": {
+                "compiler_revision": {
+                  "$ref": "#/$defs/ascii_line"
+                },
+                "tir_schema_version": {
+                  "type": "string",
+                  "pattern": "^0\\.[0-9]+\\.[0-9]+$"
+                },
+                "verifier_ruleset": {
+                  "$ref": "#/$defs/ascii_line"
+                },
+                "diagnostics_schema_version": {
+                  "type": "string",
+                  "pattern": "^[0-9]+\\.[0-9]+$"
+                },
+                "agent_api_schema_version": {
+                  "type": "string",
+                  "pattern": "^[0-9]+\\.[0-9]+$"
+                }
+              }
+            },
+            "measured": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "recorded_at_utc",
+                "host"
+              ],
+              "properties": {
+                "recorded_at_utc": {
+                  "$ref": "#/$defs/ascii_line"
+                },
+                "host": {
+                  "$ref": "#/$defs/ascii_line"
+                }
+              }
+            }
+          }
+        },
+        "thresholds": {
+          "$ref": "#/$defs/thresholds_record"
+        },
+        "arms": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/arm_record"
+          }
+        },
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "corpus_task_count",
+            "strata_task_counts",
+            "solved_counts",
+            "limitations"
+          ],
+          "properties": {
+            "corpus_task_count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "strata_task_counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "unit_level",
+                "repository_level",
+                "contamination_free_contest",
+                "terminal_agentic"
+              ],
+              "properties": {
+                "unit_level": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "repository_level": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "contamination_free_contest": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "terminal_agentic": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "solved_counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "syntax_reference_arm",
+                "cold_start_arm"
+              ],
+              "properties": {
+                "syntax_reference_arm": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "cold_start_arm": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "limitations": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "items": {
+                "$ref": "#/$defs/ascii_line"
+              }
+            }
+          }
+        },
+        "report_content_hash": {
+          "$ref": "#/$defs/digest_record"
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/task_record"
+    },
+    {
+      "$ref": "#/$defs/corpus_record"
+    },
+    {
+      "$ref": "#/$defs/seed_manifest_record"
+    },
+    {
+      "$ref": "#/$defs/report_record"
+    }
+  ]
+}

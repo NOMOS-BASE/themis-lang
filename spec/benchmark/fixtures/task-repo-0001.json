@@ -1,0 +1,39 @@
+{
+  "record_kind": "themis.benchmark_task.v1",
+  "schema_version": "1.0",
+  "canonicalization_version": "jcs-rfc8785-1",
+  "task_id": "task-repo-0001",
+  "stratum": "repository_level",
+  "prompt": "Two-module task: the entry module must compute the scaled total of its two Int parameters by calling scale in the helper module. The helper module is complete. Fix the entry module so that the module set type checks, builds and runs with the expected output 12.",
+  "seed_program": "module bench_repo_0001_entry id \"bench.repo.0001.entry\" generation 1 aliasing tree_borrows termination abort do\n  fn compute_total(a: Int, b: Int) -> Int effects none do\n    ret 0\n  end\nend\n",
+  "seed_files": [
+    {
+      "path": "bench_repo_0001_helper.themis",
+      "source": "module bench_repo_0001_helper id \"bench.repo.0001.helper\" generation 1 aliasing tree_borrows termination abort do\n  fn scale(a: Int) -> Int effects none do\n    ret a mul 2\n  end\nend\n"
+    }
+  ],
+  "expected_checks": [
+    {
+      "check_id": "chk-type-01",
+      "kind": "typecheck",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-build-01",
+      "kind": "build",
+      "expect": "pass",
+      "expected_exit_code": null,
+      "expected_stdout": null
+    },
+    {
+      "check_id": "chk-run-01",
+      "kind": "run",
+      "expect": "pass",
+      "expected_exit_code": 0,
+      "expected_stdout": "12"
+    }
+  ],
+  "max_repair_iterations": 5
+}
