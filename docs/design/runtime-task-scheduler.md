@@ -62,7 +62,9 @@ Non-claims, restated in section 10:
   a task body; section 6 defines what a future compiler pass may parallelize
   soundly and what it must never parallelize.
 - No new ABI symbol is added. The existing five task symbols and their
-  signatures stay exactly as published in THEMIS-ABI-001 0.5.0.
+  signatures stay exactly as published in THEMIS-ABI-001; the design sits in
+  the ABI 0.6.0 context of 69 published symbols (including the runtime
+  resource/allocator additions owned by that work) and changes none of them.
 - No new diagnostics registry code is added. Runtime configuration warnings
   are prose lines on stderr prefixed `themis-runtime-scheduler:`; the task ABI
   keeps its numeric statuses (`0`, nonzero child status, `-1`, `-2`).
@@ -239,12 +241,12 @@ The split of responsibilities is:
 | `lib.rs` `Runtime` | Handle table, `ScopeData`, module metadata, capabilities and all non-task ABI state. `HandleEntry::Task` keeps only the completion cell; the `JoinHandle` field disappears. `task_spawn` validates scope and `fn_ptr`, checks the cancelled scope, allocates the handle, registers the handle and scope task list, and submits the job to the scheduler. `task_join` resolves the handle to its completion cell and delegates the wait to the scheduler. `task_cancel`, `task_set_deadline` and `task_checkpoint` are unchanged. |
 | `scheduler.rs` | Worker pool, per-worker deques, admission and memory accounting, task lifetime, work stealing, join helping, affinity/priority setup, configuration parsing and `SchedulerStats`/`WorkerReport`. It knows nothing about scopes, capabilities, handles in the runtime table or other runtime state. |
 
-`TaskCompletion` stays in `lib.rs` with its `finish` and `wait` methods;
-`TaskData` loses the `JoinHandle` field and keeps only the completion cell.
-`scheduler.rs` takes `Arc<TaskCompletion>` and `TaskEntry` from the crate root
-(the type alias becomes `pub(crate)`). The scheduler never calls back into
-`lib.rs` and never locks the runtime `STATE` mutex. That separation is what
-makes R8 true by construction.
+`TaskCompletion` stays in `lib.rs` with its `finish`, `wait` and new
+`try_status` methods; `TaskData` loses the `JoinHandle` field and keeps only
+the completion cell. `scheduler.rs` takes `Arc<TaskCompletion>` and `TaskEntry`
+from the crate root. The scheduler never calls back into `lib.rs` and never
+locks the runtime `STATE` mutex. That separation is what makes R8 true by
+construction.
 
 A `Scheduler` value is also constructible directly with a resolved
 configuration for unit tests. The process-wide scheduler is one
@@ -478,11 +480,15 @@ is deliberate: a one-CPU machine or a sub-core quota runs one worker even though
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `workers_policy` | 1 | 1 | 2 | 3 | 4 | 5 | 5 | 6 | 8 | 10 | 13 | 17 | 20 | 27 | 40 | 54 |
 
-On the 10-CPU reference machine the default is 8 workers. `--themis-runtime-workers=N`
-or `THEMIS_RUNTIME_WORKERS=N` or `SchedulerConfig::workers = Some(N)` replaces
-the policy value with `1 <= N <= 256`; the policy value is recorded separately
-in `workers_policy` and the chosen value in `workers_effective`. A memory clamp
-(section 4.4) can lower `workers_effective` further; it never raises it.
+On the 10-CPU reference machine the default is 8 workers. `--themis-runtime-workers=N`,
+`THEMIS_RESOURCE_JOBS=N` (or the legacy `THEMIS_RUNTIME_WORKERS`), or
+`SchedulerConfig::workers = Some(N)` replaces the policy value with
+`1 <= N <= 256`; the policy value is recorded separately in `workers_policy`
+and the chosen value in `workers_effective`. An automatic worker count is
+additionally capped at `max(1, THEMIS_RESOURCE_MAX_THREADS - 2)` so the pool
+fits the runtime resource manager's thread budget; an explicit worker count is
+not lowered by that cap. A memory clamp (section 4.4) can lower
+`workers_effective` further; it never raises it.
 
 ### 4.3 Queue capacity
 
@@ -494,9 +500,11 @@ Q_default = clamp(max(64, 4 * workers_effective), 1, 4096)
 
 `Q_default` is 64 for every default worker count up to 16 workers and 256 at
 the 64-worker example, so a small bounded queue covers ordinary programs
-without a 4096-slot default. `--themis-runtime-task-queue=N` or
-`THEMIS_RUNTIME_TASK_QUEUE=N` sets `1 <= Q <= 4096`; values outside the range
-are invalid and ignored with a warning. When the queue is full, `task_spawn`
+without a 4096-slot default. `--themis-runtime-task-queue=N` sets `1 <= Q <= 4096`;
+`THEMIS_RESOURCE_MAX_TASKS=N` (or the legacy `THEMIS_RUNTIME_TASK_QUEUE`) sets a
+live-task cap from which `Q = max(1, N - workers_effective)` is derived, so at
+the 10-CPU default `max_tasks = 72` gives `Q = 64`. Values outside the range are
+invalid and ignored with a warning. When the queue is full, `task_spawn`
 returns `0` and increments `refused_capacity`; the caller maps `0` to
 `STD-E-SYN-01` as today. Refusal is not a new error class.
 
@@ -529,20 +537,20 @@ admit(job) iff queued < Q and committed + TASK_ESTIMATE_BYTES <= task_admission_
   slots, completion cells and the fixed per-outstanding-task estimate. The
   per-task estimate is charged at admission and released when the body
   completes, so `committed` and `peak_committed` track outstanding tasks.
-- An explicit total budget below `fixed_reserve + TASK_ESTIMATE_BYTES` is
-  clamped upward to that minimum after a warning (the scheduler cannot run
-  with less than one worker stack and one task). An explicit budget above
-  `T_total` is clamped to `T_total` when `T_total` is known. The effective
-  value and the clamp are recorded in `SchedulerStats`.
-- If `T_total` detection fails, the budget is 128 MiB, the worker count falls
-  back to `1` (mirroring the compiler resource manager's conservative
-  fallback), and `config_fallback` is set; the run may continue and the 85
-  percent cap is never treated as unlimited.
-- If `workers_effective * WORKER_STACK_BYTES + TASK_ESTIMATE_BYTES` exceeds
-  the budget, the worker count is lowered (never below 1) and `Q` is lowered
-  if necessary so that one task can always be admitted. On any machine able to
-  run the runtime this reduction does not trigger; it makes the policy
-  total for extreme explicit limits.
+- An explicit budget above `T_total` is clamped to `T_total` when `T_total`
+  is known, with a warning; requested and effective values are recorded.
+- When `fixed_reserve + TASK_ESTIMATE_BYTES` exceeds the budget, the worker
+  count is lowered first (never below 1, with a warning; a default `Q` is
+  recomputed from the new worker count) and then the queue capacity is lowered
+  (never below 1) so that one task can always be admitted. If even one worker
+  and one queue slot do not fit, the budget is raised to that minimum with a
+  warning. On any machine able to run the runtime this reduction does not
+  trigger; it makes the policy total for extreme explicit limits.
+- If `T_total` detection fails, the budget is 128 MiB and, when no explicit
+  worker count is given, the worker count falls back to `1` (mirroring the
+  compiler resource manager's conservative fallback); `config_fallback` is
+  set and the run may continue. An explicit worker count still applies under
+  the 128 MiB budget, and the 85 percent cap is never treated as unlimited.
 - The stack reservation is virtual address space, not resident memory: each
   worker stack is committed by the OS as it is touched. The 2 MiB value is the
   same size Rust uses for a default spawned thread in the current
@@ -564,11 +572,12 @@ task-spawn burst cannot create unbounded threads or unbounded queued slots.
 There are three ways to configure the process scheduler; they all resolve to
 one immutable `ResolvedConfig` at first initialization:
 
-| Knob | Command-line flag (argv) | Environment variable | Values | Default |
+| Knob | Command-line flag (argv) | Canonical environment variable | Values | Default |
 |---|---|---|---|---|
-| Workers | `--themis-runtime-workers=N` or `=auto` | `THEMIS_RUNTIME_WORKERS` | `1..=256`, `auto` | `auto` (section 4.2 policy) |
-| Queue capacity | `--themis-runtime-task-queue=N` | `THEMIS_RUNTIME_TASK_QUEUE` | `1..=4096` | `max(64, 4 * workers_effective)`, capped at 4096 |
-| Memory budget | `--themis-runtime-memory=SIZE` or `=auto` | `THEMIS_RUNTIME_TASK_MEMORY` | `auto` or `<integer><suffix>` | `auto` (85 percent of total RAM, else 128 MiB fallback) |
+| Workers | `--themis-runtime-workers=N` or `=auto` | `THEMIS_RESOURCE_JOBS` (legacy alias `THEMIS_RUNTIME_WORKERS`) | `1..=256`, `auto` | `auto` (section 4.2 policy) |
+| Queue capacity | `--themis-runtime-task-queue=N` | `THEMIS_RESOURCE_MAX_TASKS` (queue = `max(1, max_tasks - workers_effective)`; legacy alias `THEMIS_RUNTIME_TASK_QUEUE`) | `1..=4096` live tasks; derived queue `1..=4096` | `max(64, 4 * workers_effective)`, capped at 4096 |
+| Memory budget | `--themis-runtime-memory=SIZE` or `=auto` | `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES` (decimal bytes; legacy alias `THEMIS_RUNTIME_TASK_MEMORY`, size syntax) | `auto` or `<integer><suffix>` for the flag/alias; positive decimal bytes for the canonical variable | `auto` (85 percent of total RAM, else 128 MiB fallback) |
+| Worker thread cap | none | `THEMIS_RESOURCE_MAX_THREADS` | `1..=4096`; caps an automatic worker count at `max(1, max_threads - 2)` | no additional cap |
 | Priority | `--themis-runtime-priority=CLASS` | `THEMIS_RUNTIME_TASK_PRIORITY` | `default`, `user_initiated`, `utility`, `background` | `default` |
 | Affinity mode | `--themis-runtime-affinity=auto\|off` | `THEMIS_RUNTIME_AFFINITY` | `auto`, `off` | `auto` |
 | Scheduler log | `--themis-runtime-scheduler-log=1` | `THEMIS_RUNTIME_SCHEDULER_LOG` | `0`, `1`, `true`, `false` | `0` |
@@ -577,7 +586,11 @@ Size syntax follows the compiler resource manager: case-insensitive suffix
 `MB` (1,000,000 bytes), `MiB` (1,048,576), `GB` (1,000,000,000), `GiB`
 (1,073,741,824), or a bare integer meaning MiB; digits only, no sign, fraction,
 underscore, exponent or internal space; arithmetic is checked for overflow.
-`auto` is accepted only for workers and memory.
+`auto` is accepted only for workers and memory. `THEMIS_RESOURCE_CPU_RATE_PERCENT`,
+`THEMIS_RESOURCE_CPU_BUDGET_US`, `THEMIS_RESOURCE_TOTAL_CORES` and
+`THEMIS_RESOURCE_USABLE_CORES` are owned by the runtime resource manager and are
+not read by the task scheduler; the scheduler's worker/memory knobs consume the
+canonical `THEMIS_RESOURCE_*` values it shares with that contract.
 
 Precedence, highest first:
 
@@ -586,13 +599,19 @@ Precedence, highest first:
 3. programmatic `scheduler_configure(SchedulerConfig)` call;
 4. automatic policy.
 
-`SchedulerConfig` is a public Rust API of the host-runtime crate
-(`workers: Option<usize>`, `queue_capacity: Option<usize>`,
-`memory_budget_bytes: Option<u64>`, `priority: WorkerPriority`,
-`affinity: AffinityMode`). It is not a C-ABI symbol. `scheduler_configure`
-returns an error when the scheduler is already initialized; a later call does
-not change a running pool. The integration test for flags uses a fresh process
-per test binary, because initialization is once per process.
+`SchedulerConfig` is a public Rust API of the host-runtime crate. Every field
+is optional so a source can set one knob without overriding lower-precedence
+sources for the others: `workers: Option<usize>`, `queue_capacity:
+Option<usize>`, `max_tasks: Option<usize>` (canonical live-task cap; derives
+queue capacity), `max_threads: Option<usize>` (canonical thread cap; limits an
+automatic worker count), `memory_budget_bytes: Option<u64>`, `priority:
+Option<WorkerPriority>`, `affinity: Option<AffinityMode>`, `log: Option<bool>`.
+It is not a C-ABI symbol. `scheduler_configure` returns `AlreadyInitialized`
+when the scheduler is already initialized or initialization has begun, and
+`Invalid` when a workers, queue, max-tasks, max-threads or zero-memory value is
+outside its range; a later call does not change a running pool. The integration
+test for flags uses a fresh process per test binary, because initialization is
+once per process.
 
 argv flags are parsed by `_themis_rt_process_init`, which every compiled
 executable's startup glue and the stdlib harness launcher call before invoking
@@ -618,10 +637,38 @@ application runtime has no build-reproducibility contract for its worker count,
 and the effective values are recorded in `SchedulerStats` and the optional log
 line so the configuration remains observable.
 
+The application resource wrapper `themis-run` of the
+[runtime resource manager design](runtime-resource-manager.md) section 3.2
+writes the canonical `THEMIS_RESOURCE_*` contract, including
+`THEMIS_RESOURCE_JOBS`, `THEMIS_RESOURCE_MAX_TASKS`,
+`THEMIS_RESOURCE_MAX_THREADS` and `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES`. The
+scheduler consumes those canonical names as the source of truth: workers come
+from `THEMIS_RESOURCE_JOBS`; an automatic worker count is additionally capped
+by `max(1, THEMIS_RESOURCE_MAX_THREADS - 2)`; queue capacity comes from
+`max(1, THEMIS_RESOURCE_MAX_TASKS - workers_effective)` (the default
+`max(64, 4 * workers)`); memory budget comes from the exact decimal byte count
+in `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES`. When a canonical variable is absent,
+the legacy `THEMIS_RUNTIME_WORKERS`, `THEMIS_RUNTIME_TASK_QUEUE` and
+`THEMIS_RUNTIME_TASK_MEMORY` aliases are accepted as a fallback; when both are
+present, the canonical value wins. The scheduler-owned memory budget is its
+total scheduler budget (worker stacks, queue slots and task estimates), not a
+second independent pool; the canonical runtime-wide limit remains owned by the
+resource manager. The scheduler's fixed stack/queue reserve sits inside the
+runtime overhead reserve and the 85 percent headroom, so the scheduler view and
+the runtime-wide heap quota are conservative rather than additive: the
+scheduler accounts only scheduler-owned memory while the resource manager owns
+the process-wide budget. The lead coordination decision of 1 January 2027 fixes
+this name order: `THEMIS_RESOURCE_*` is canonical and the `THEMIS_RUNTIME_*`
+aliases are optional compatibility only. `themis-run` is the recommended
+interface for a launched application; a direct launch may still pass the
+`--themis-runtime-*` argv flags of section 4.5.
+
 ### 4.6 No ABI change
 
-The five task symbols keep their signatures and status conventions. No
-scheduler symbol is exported with `#[no_mangle]`; `scheduler_stats`,
+The five task symbols keep their signatures and status conventions under ABI
+0.6.0 (69 published symbols; the new allocator/checked-allocation symbols of
+the runtime resource work are outside this module). No scheduler symbol is
+exported with `#[no_mangle]`; `scheduler_stats`,
 `scheduler_worker_reports`, `scheduler_configure` and `SchedulerConfig` are
 Rust APIs only. `std/host-bindings.json`, `compiler/crates/llvm/src/host_bindings.rs`
 and the ABI table are untouched. A future ABI revision may add an explicit
@@ -898,7 +945,7 @@ change):
 | `worker_stack_bytes` | Per-worker stack reservation (2 MiB) |
 | `queue_capacity` | Effective `Q` |
 | `queued`, `running`, `peak_running` | Current queued jobs, currently executing jobs (workers plus helpers), and high-water mark of `running` |
-| `submitted`, `completed`, `panicked` | Cumulative jobs admitted, completed, and completed through a caught panic (`-2`) |
+| `submitted`, `completed`, `panicked` | Cumulative jobs admitted, jobs finished (including panics), and the subset finished through a caught panic (`-2`); `completed` includes `panicked` |
 | `stolen`, `helped` | Cumulative steals from another worker's deque and jobs executed by a joining thread while waiting |
 | `refused_capacity`, `refused_memory`, `refused_no_workers` | Cumulative spawn refusals by cause; scope refusals remain counted by `lib.rs` semantics and are not scheduler refusals |
 | `memory_budget_bytes` | Effective total scheduler memory budget |
@@ -909,9 +956,9 @@ change):
 | `total_ram_bytes` | `Some(T_total)` when detected, else `None`; `fallback` is true when memory or CPU detection failed |
 | `workers_source`, `queue_source`, `memory_source`, `priority_source`, `affinity_source` | Which precedence layer supplied each knob (`Auto`, `Api`, `Env`, `Argv`); used by the flag test and the log line |
 | `priority`, `affinity` | Configured `WorkerPriority` and `AffinityMode` |
-| `affinity_status`, `priority_status` | Pool-level outcome (`Applied`, `Unsupported`, `Disabled`, `UnsupportedPlatform`, `BackgroundFallback`) |
+| `affinity_status`, `priority_status` | Pool-level outcome (`Pending` before any worker report, then `Applied`, `Unsupported`, `Disabled`, `UnsupportedPlatform`, `BackgroundFallback` as applicable) |
 | `config_fallback` | True when a detection fallback (128 MiB / 1 worker) is in effect |
-| `warnings` | Count of invalid-value and clamp warnings emitted |
+| `warnings` | Count of invalid-value, clamp and fallback warnings emitted or pending |
 
 `WorkerReport` fields: `index`, `affinity_tag`, `affinity_requested`,
 `affinity_rc`, `affinity_status`, `qos_requested`, `qos_rc`, `qos_observed`,
@@ -960,7 +1007,7 @@ All existing suites stay green; this increment does not relax any test.
 | Gate | Command (repository root) | Expected |
 |---|---|---|
 | Host-runtime task tests | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test host_runtime task -- --test-threads=1` | 11 passed (baseline recorded in 1.3), then new task tests added to the target |
-| Host-runtime crate tests | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime` | All existing 53 tests in `host_runtime` plus network tests green |
+| Host-runtime crate tests | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime` | All existing 53 tests in `host_runtime`, plus network tests and the new scheduler test targets green |
 | Standard library suite | `python3 tests/stdlib/run_stdlib_suite.py` | 363 of 363; `std.sync.task` 11 rows and `std.http.server/positive/drain_dynamic_body` pass |
 | Effect suite | `python3 tests/effects/run_effects_suite.py` | 42 cases; unchanged compiler paths |
 | Detached tasks | `python3 tests/detached-tasks/run_detached_tasks_suite.py` | 28 cases; `themis-post` runtime is unchanged, so this gate proves the scope boundary |
@@ -992,6 +1039,8 @@ functions that record thread identities, atomics and timing.
 | `worker_policy_uses_85_percent_and_clamps` | Pure `workers_for_cpus` table: 1->1, 2->1, 3->2, 4->3, 5->4, 6->5, 7->5, 8->6, 10->8, 16->13, 20->17, 24->20, 32->27, 48->40, 64->54; cap 256; explicit values outside ranges rejected |
 | `size_parser_accepts_documented_units` | `MB`, `MiB`, `GB`, `GiB`, bare MiB, `auto`; rejects fractions, signs, spaces, unknown suffixes and overflow |
 | `resolve_config_precedence_and_fallbacks` | argv > env > API > auto; invalid value falls through with warning; memory fallback 128 MiB with 1 worker; fixed reserve and admission budget arithmetic |
+| `parse_env_and_argv_recognize_flags_and_warn` | Canonical `THEMIS_RESOURCE_JOBS`/`MAX_TASKS`/`MAX_THREADS`/`MEMORY_LIMIT_BYTES` win over legacy aliases; aliases still work when canonical names are absent; invalid values warn and leave the knob unset; argv flags are consumed, unknown `--themis-runtime-*` names and application arguments remain, duplicate flags warn |
+| `resource_max_tasks_and_max_threads_map_to_scheduler_knobs` | `max_tasks` converts to `Q = max(1, max_tasks - workers)`; `max_threads` caps an automatic worker count at `max_threads - 2`; explicit workers are not lowered |
 | `worker_bound_stress_many_tasks_two_workers` | `workers = 2`, `Q = 256`, 200 tasks each recording `ThreadId`; wait for completion without joining; assert `workers_started == 2`, distinct executing threads `<= 2`, `completed == 200`, `helped == 0`, `peak_running <= 2` |
 | `single_worker_nested_spawn_join_does_not_deadlock` | `workers = 1`; parent spawns child, child spawns grandchild, each joins; completes within a bounded wait (`recv_timeout`) and returns expected status |
 | `all_workers_join_their_children` | `workers = 2`; two parents each spawn and join a child; all complete within timeout; `helped > 0` or target-first execution recorded |
@@ -1001,18 +1050,20 @@ functions that record thread identities, atomics and timing.
 | `work_stealing_moves_queued_jobs_from_a_blocked_worker` | `workers = 2`; blocker occupies worker 0; short jobs are round-robin queued; worker 1 steals and completes them while worker 0 remains blocked; `stolen > 0`; release blocker and join |
 | `panic_is_reported_and_worker_pool_survives` | panic child returns `-2`; later job on same pool succeeds; `panicked == 1`; running count returns to zero |
 | `affinity_and_priority_are_best_effort` | on macOS arm64: `workers = 2`, priority `utility`; each worker report has affinity status `Applied` or `Unsupported` with raw rc; if QoS return is 0 then observed class is `0x11`, else status is `Unsupported`; no spawn/join failure; on non-macOS status is `UnsupportedPlatform` |
-| `deadline_and_cancel_survive_pool_scheduling` | children observe cancel `1` and deadline `2` through the runtime `task_checkpoint` path with the default/configured pool; cancellation precedence; queued child still executes after cancel and is joined |
-| `stress_spawn_join_nested_and_cancel` | 4 workers, 1000 spawn/join pairs across nested scopes with some cancelled and some panic tasks; bounded wait; all handles joined; `queued == 0`, `running == 0`; process remains responsive |
+| `stress_spawn_join_tasks_with_panics` | 4 workers, `Q = 1024`, 1000 tasks of which 100 panic; spawn all, join all, assert per-handle status (`-2` for panic tasks, `9` for others), `panicked == 100`, `completed == 1000`, `queued == 0`, `running == 0`; cancel/deadline scope semantics are covered by the existing `host_runtime` task tests and `scheduler_global::global_pool_cancel_and_deadline_still_observe_scope_state` |
 
 ### 8.3 New integration and configuration tests
 
-- `compiler/crates/host-runtime/tests/host_runtime.rs`: add task tests that
-  exercise the process-global default pool through the public ABI:
-  `task_spawn_burst_is_bounded_and_completes` (spawn up to the default queue
-  capacity in batches, join all, assert `workers_started <= workers_policy` and
-  `workers_started >= 1`), `task_nested_scope_jobs_complete_on_global_pool`,
-  and `task_refusal_after_cancel_still_wins_over_capacity` (cancel scope and
-  verify refusal semantics unchanged).
+- `compiler/crates/host-runtime/tests/scheduler_global.rs` (one test binary,
+  shared default pool; unique scope IDs; does not change the existing
+  `host_runtime.rs` target): `global_pool_spawn_burst_is_bounded_and_completes`
+  (spawn in batches bounded by the default queue capacity, join all, assert
+  `workers_started <= workers_policy`, `workers_started >= 1`, `completed`
+  reaches the batch total, zero queued/running after joins),
+  `global_pool_nested_scope_jobs_complete` (a task body spawns and joins its
+  own child through the public ABI), and
+  `global_pool_cancel_and_deadline_still_observe_scope_state` (queued and running
+  children observe `1` and `2`; cancel still refuses a later spawn).
 - `compiler/crates/host-runtime/tests/scheduler_flags.rs` (one test per process,
   because the scheduler initializes once): set `THEMIS_RUNTIME_WORKERS=2`,
   `THEMIS_RUNTIME_TASK_QUEUE=5`, `THEMIS_RUNTIME_TASK_PRIORITY=utility`; call
@@ -1021,9 +1072,12 @@ functions that record thread identities, atomics and timing.
   `--themis-runtime-memory=2MiB`, `--themis-runtime-priority=background` and an
   application argument; spawn one task; assert argv wins (effective 3, queue 7,
   background), the application argument is still visible through the process
-  snapshot while the runtime flags are not, and the scheduler log is off. A
-  second fresh-process test (separate test binary or an ignored-by-default
-  helper) exercises env-only values and invalid-value fallback.
+  snapshot while the runtime flags are not, and the scheduler log is off.
+- `compiler/crates/host-runtime/tests/scheduler_env.rs` (its own process):
+  env-only values (`THEMIS_RUNTIME_WORKERS=2`, `THEMIS_RUNTIME_TASK_QUEUE=5`,
+  `THEMIS_RUNTIME_TASK_PRIORITY=utility`) with an application-only argv; spawn
+  one task; assert effective 2, queue 5, priority `utility`, sources `Env`.
+  Invalid-value and duplicate fallback is covered by the pure parse tests.
 - A pure `take_runtime_flags` unit test covers flag recognition, consumption
   and preservation of unknown/application arguments; it does not depend on
   process state.
@@ -1069,8 +1123,8 @@ functions that record thread identities, atomics and timing.
 | Stage | Work | Exit criteria |
 |---|---|---|
 | M0 | This design note; baseline of the 11 host-runtime task tests and the recorded suite counts; macOS arm64 API probe (section 5.1) | Design reviewed; no source change in this stage |
-| M1 | Add `scheduler.rs` (pool, deques, admission, completion, join helping, stats, config parser, detection, worker count/queue/memory policy). Hook `lib.rs`: move task state to the scheduler, replace `task_spawn`, `task_join`, `TaskData`/`TaskCompletion`; `task_cancel`, `task_set_deadline`, `task_checkpoint` unchanged. Add `mod scheduler;` and Rust re-exports. | 11 existing task tests green; new local scheduler tests for worker bound, nested single worker, queue bound, panic survival and stress green; host-runtime crate tests green; no ABI change |
-| M2 | Add worker startup affinity attempt and QoS priority setting; add per-worker reports; add `process_init` flag consumption and `SchedulerConfig`/`scheduler_configure`; add flag/env integration test and worker reports test; optional scheduler log line and `finish_runtime` summary hook | Flag test green (argv > env > API > auto); affinity/priority test records fallback; 11 task tests still green; default runs silent |
+| M1 | Add `scheduler.rs` (pool, deques, admission, completion, join helping, stats, config parser, detection, worker count/queue/memory policy). Hook `lib.rs`: replace `task_spawn` and `task_join`, drop `TaskData.thread`, add `TaskCompletion::try_status`; `task_cancel`, `task_set_deadline`, `task_checkpoint` unchanged. Add `mod scheduler;` and Rust re-exports. | 11 existing task tests green; new local scheduler tests for worker bound, nested single worker, queue/memory bound, stealing, panic survival and stress green; host-runtime crate tests green; no ABI change |
+| M2 | Add worker startup affinity attempt and QoS priority setting; add per-worker reports; add `process_init` flag consumption (including `macos::process_init` filtering of the captured snapshot) and `SchedulerConfig`/`scheduler_configure`; add flag/env integration tests and worker reports test; optional scheduler log line and `finish_runtime` summary hook | Flag test green (argv > env > API > auto); affinity/priority test records fallback; 11 task tests still green; default runs silent |
 | M3 | Run the full regression gates when the memory constraint permits: stdlib 363, effect 42, detached 28, runtime-evolution 54, native groups; record results; update the closure/semantics wording that says a child runs on "its own host thread" to say a pool worker or a helping joiner (a documentation follow-up owned by the lead, since those files are outside this task's write scope) | All gates green; results recorded; stale thread-per-task wording removed in the owning docs |
 | M4 | Compiler automatic-parallelization stages A/B of section 6.4, behind an explicit flag and separate specification/TIR review | Not part of this task; no automatic parallelization ships in M1-M3 |
 
@@ -1143,6 +1197,7 @@ Rollout and rollback:
 | Whether automatic parallelization first targets pure arguments or a pure parallel-for form | pure arguments first behind a flag; separate specification | lead and compiler owners |
 | Whether low-memory detection should sample available pages and use `min(available, 85 percent)` | future M2/M3 if measurements justify the probe | runtime owner |
 | Follow-up wording in `docs/design/post-v1-closure.md`, `std/sync/task.themis` and `std/http/server.themis` ("own host thread") | update to "pool worker or helping joiner" in the owning files | lead (outside this task's write scope) |
+| `THEMIS_RESOURCE_*` versus `THEMIS_RUNTIME_*` env name family | **Decided (lead, 1 January 2027):** `THEMIS_RESOURCE_*` is canonical; the scheduler reads the canonical names first and keeps the `THEMIS_RUNTIME_*` aliases only as fallback when canonical names are absent | resolved |
 
 ## 11. Related documents
 

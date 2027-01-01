@@ -1,0 +1,35 @@
+# Runtime task scheduler feature map
+
+Maps the requirements of
+[`docs/design/runtime-task-scheduler.md`](../../docs/design/runtime-task-scheduler.md)
+section 2 to the tests and regression gates that evidence them.
+
+| ID | Requirement | Tests / gates |
+|---|---|---|
+| R1 | Bounded worker pool of at most `N` OS threads; no thread per task | `scheduler::tests::worker_bound_stress_many_tasks_two_workers`, `scheduler::tests::worker_policy_uses_85_percent_and_clamps`, `scheduler_global::global_pool_spawn_burst_is_bounded_and_completes` |
+| R2 | `task_spawn` never runs the body inline; refusal returns `0` | `host_runtime::task_children_execute_on_real_threads`, `scheduler::tests::queue_bound_refuses_spawn_without_unbounded_growth`, `scheduler::tests::memory_budget_refuses_admission` |
+| R3 | Join waits for completion; repeated and concurrent joins return the same status | `host_runtime::task_join_waits_for_child_and_passes_env_ptr`, `host_runtime::task_join_is_safe_for_concurrent_joiners`, `scheduler::tests::join_is_idempotent_and_concurrent_joiners_agree` |
+| R4 | Scope/join/cancel/deadline/child-failure semantics unchanged | `host_runtime::task_*` (11 tests), `scheduler_global::global_pool_cancel_and_deadline_still_observe_scope_state`, stdlib `std.sync.task` (11 rows) and `std.http.server/positive/drain_dynamic_body` |
+| R5 | Child panic is status `-2`; worker pool survives | `host_runtime::task_child_panic_is_reported_as_failure_status`, `scheduler::tests::panic_is_reported_and_worker_pool_survives` |
+| R6 | Join helping avoids pool deadlock for nested spawn/join and all-workers-joining | `scheduler::tests::single_worker_nested_spawn_join_does_not_deadlock`, `scheduler::tests::all_workers_join_their_children`, `scheduler_global::global_pool_nested_scope_jobs_complete` |
+| R7 | Queue and admission are bounded; refusal returns `0` | `scheduler::tests::queue_bound_refuses_spawn_without_unbounded_growth`, `scheduler::tests::memory_budget_refuses_admission`, `scheduler::tests::resolve_config_precedence_and_fallbacks` |
+| R8 | Global runtime `STATE` is not held while a body runs or a join blocks | Code review of `task_spawn`/`task_join`; `scheduler_global` serialized stress; `scheduler::tests::join_is_idempotent_and_concurrent_joiners_agree` |
+| R9 | ABI unchanged (five symbols, signatures, statuses, no new symbols) | ABI table and `std/host-bindings.json` diff empty; `host_runtime` task tests; stdlib and native gates |
+| R10 | Worker/memory policy defaults to 85 percent, bounds and fallbacks; explicit overrides; canonical `THEMIS_RESOURCE_*` env with legacy aliases | `scheduler::tests::worker_policy_uses_85_percent_and_clamps`, `scheduler::tests::size_parser_accepts_documented_units`, `scheduler::tests::resolve_config_precedence_and_fallbacks`, `scheduler::tests::parse_env_and_argv_recognize_flags_and_warn`, `scheduler::tests::resource_max_tasks_and_max_threads_map_to_scheduler_knobs`, `scheduler_env::env_flags_configure_pool_without_argv_flags`, `scheduler_flags::argv_flags_override_env_and_are_consumed_from_process_snapshot` |
+| R11 | Affinity/priority best effort; failures are recorded and harmless | `scheduler::tests::affinity_and_priority_are_best_effort`; design section 5 probe (macOS 27.3.1 arm64: affinity rc 46, QoS utility observed 0x11) |
+| R12 | No automatic parallelization of effectful code; conservative pure scope | Design section 6; no automatic split in M1/M2; `scheduler::tests::worker_bound_stress_many_tasks_two_workers` and `scheduler::tests::stress_spawn_join_tasks_with_panics` show only explicit spawns create jobs |
+
+## Regression gates
+
+| Gate | Command |
+|---|---|
+| Host-runtime task tests | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test host_runtime task -- --test-threads=1` |
+| Scheduler unit tests | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --lib scheduler::tests -- --test-threads=1` |
+| Scheduler global pool tests | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test scheduler_global -- --test-threads=1` |
+| Scheduler flag tests | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test scheduler_flags` |
+| Scheduler env tests | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test scheduler_env` |
+| Standard library | `python3 tests/stdlib/run_stdlib_suite.py` |
+| Effects | `python3 tests/effects/run_effects_suite.py` |
+| Detached tasks | `python3 tests/detached-tasks/run_detached_tasks_suite.py` |
+| Runtime evolution | `python3 tests/runtime-evolution/run_runtime_evolution_suite.py` |
+| Native | `python3 tests/native/run_native_suite.py` |
