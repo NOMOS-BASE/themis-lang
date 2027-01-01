@@ -32,7 +32,10 @@ section 2 to the tests and regression gates that evidence them.
   `process_init` flag consumption, macOS snapshot filtering, `finish_runtime`
   summary) is in `compiler/crates/host-runtime/src/{lib,macos}.rs` in commit
   `410394b`; the module and tests were added in `035f87c` and the
-  `resources::config()` integration follows in the scheduler hook commit.
+  `resources::config()` integration follows in `d30d838`. The zero-copy slot
+  `ccd4054` added the four direct-into symbols, so the archive test passes with
+  all 69 symbols and the stdlib gate is 367/367; the scheduler adds no C symbol
+  and its targeted suite still passes on `ccd4054`.
 
 ## Regression gates
 

@@ -1057,9 +1057,18 @@ A stdlib run at `d30d838` recorded 309 of 363 fixtures passing, including all
 the four direct-into symbols (`_themis_rt_net_recv_into`,
 `_themis_rt_net_udp_recv_into`, `_themis_rt_net_resolve_addr_into`,
 `_themis_rt_fs_dir_name_into`) that the runtime resource manager's stdlib
-allocator rebindings reference and that the concurrent zero-copy work has not
-yet added to `lib.rs`. That run's `tests/stdlib/RESULTS.*` side effects were
-restored; the stdlib gate is expected green again once the zero-copy slot lands.
+allocator rebindings reference. That run's `tests/stdlib/RESULTS.*` side
+effects were restored.
+
+The zero-copy slot landed as `ccd4054` and closed that gap: the four symbols
+are in `lib.rs`, the archive test `host_runtime_archive_exports_exact_abi_names`
+passes with all 69 symbols, full host-runtime tests are 120/120 (lib 22,
+host_runtime 53, network 16, network_closure 14, resources 1, scheduler_env 1,
+scheduler_flags 1, scheduler_global 3, zero_copy 9), and the stdlib suite is
+367/367. Re-running `python3 tests/runtime-tasks/run_runtime_tasks_suite.py` on
+`ccd4054` still records all 5 scheduler commands passing (15 unit, 11 task, 3
+global, 1 flags, 1 env). The `std.sync.task` and `std.http.server` wording was
+updated from "host thread" to "pool worker or helping joiner" in that slot.
 
 ### 8.2 New scheduler unit tests
 
@@ -1184,17 +1193,21 @@ Landed status (1 January 2027):
   `THEMIS_RESOURCE_*` shared knobs (`jobs`, `max_tasks`, `max_threads`,
   `limit_bytes`) so the runtime resource manager and scheduler agree on the
   effective values; the legacy `THEMIS_RUNTIME_*` aliases remain fallback only.
-- Archive evidence at `d30d838`: compiling `compiler/crates/host-runtime/src/lib.rs`
-  as a staticlib and listing `T` symbols matching `_themis_rt_*` gives 65
-  symbols, exactly the 69-entry `HOST_SYMBOLS` list minus the four direct-into
-  symbols still pending in the zero-copy slot; `scheduler.rs` contains no
-  `#[no_mangle]` item.
-- M3 full regression gates (stdlib 363, effect 42, detached 28,
-  runtime-evolution 54, native) and the stale "own host thread" wording update
-  remain pending. The stdlib run at `d30d838` passed 309 of 363 including all
-  11 `std.sync.task` rows; its 54 failures were link errors for the four
-  direct-into symbols pending in the zero-copy slot (section 8.1). The targeted
-  host-runtime results are in section 8.1.
+- Archive evidence: at `d30d838` a staticlib build of
+  `compiler/crates/host-runtime/src/lib.rs` exported 65 `_themis_rt_*` `T`
+  symbols (the 69-entry list minus the four direct-into symbols then pending).
+  At `ccd4054` the four direct-into symbols are in and
+  `host_runtime_archive_exports_exact_abi_names` passes with all 69 archive
+  symbols; `scheduler.rs` contains no `#[no_mangle]` item.
+- M3 full regression gates: stdlib is 367/367 after `ccd4054` (309/363 at
+  `d30d838` with the 54 link failures described in section 8.1); full
+  host-runtime tests are 120/120. Effect 42, detached 28, runtime-evolution 54
+  and native suites remain required gates not run by this task; they are
+  unaffected by the host-runtime task code (detached is the separate post
+  runtime; effects are compiler-only; native links the archive via build.rs
+  tracking). The `std.sync.task` and `std.http.server` "own host thread" wording
+  was updated in `ccd4054`; `docs/design/post-v1-closure.md` PV-4 still says
+  "its own host thread" and is owned by the closure/audit docs follow-up.
 
 Rollout and rollback:
 

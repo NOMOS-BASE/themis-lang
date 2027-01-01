@@ -100,15 +100,20 @@ integration landed, the host-runtime crate targets recorded:
 | `--test host_runtime` (full target) | 53 passed, 0 failed |
 | `--test network`, `--test network_closure`, `--test resources` | 16 + 14 + 1 passed, 0 failed |
 
-The stdlib 363, effect 42, detached 28, runtime-evolution 54 and native suites
-remain required gates and are recorded in their own `RESULTS.*` artifacts when
-run; the targeted scheduler tests above are the focused evidence for this
-module. A stdlib run at `d30d838` passed 309 of 363, including all 11
-`std.sync.task` rows; the 54 failures were `launcher_link` failures for the
-four direct-into symbols (`_themis_rt_net_recv_into`,
-`_themis_rt_net_udp_recv_into`, `_themis_rt_net_resolve_addr_into`,
-`_themis_rt_fs_dir_name_into`) still pending in the zero-copy slot. That run's
-`tests/stdlib/RESULTS.*` side effects were restored.
+The stdlib, effect, detached, runtime-evolution and native suites remain
+required gates and are recorded in their own `RESULTS.*` artifacts when run;
+the targeted scheduler tests above are the focused evidence for this module.
+A stdlib run at `d30d838` passed 309 of 363, including all 11 `std.sync.task`
+rows; the 54 failures were `launcher_link` failures for the four direct-into
+symbols (`_themis_rt_net_recv_into`, `_themis_rt_net_udp_recv_into`,
+`_themis_rt_net_resolve_addr_into`, `_themis_rt_fs_dir_name_into`) then pending
+in the zero-copy slot; that run's `tests/stdlib/RESULTS.*` side effects were
+restored. Zero-copy landed as `ccd4054`: the four symbols are in, the archive
+exports all 69 symbols, full host-runtime tests are 120/120, the stdlib suite
+is 367/367, and re-running this suite on `ccd4054` still records all 5 commands
+passing. `std.sync.task` and `std.http.server` wording was updated from "host
+thread" to "pool worker or helping joiner"; `docs/design/post-v1-closure.md`
+PV-4 still has the old wording (owned by the closure/audit docs follow-up).
 
 ## Notes and limits
 
