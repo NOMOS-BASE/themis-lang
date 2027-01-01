@@ -47,7 +47,7 @@ host-runtime archive.
 | Compiler selfhost | link stage1 launcher + host-runtime archive; `stage1 --memory-limit 3072 --jobs 2 selfhost/compiler.themis <out.tir>` | link/run exit 0, non-empty TIR, digest | wall time, peak RSS, output bytes/SHA-256 (`adfd1b66...` expected at this revision) |
 | Stage0 resource flags | `themis-build`/`themis-lower`/`themis-check`/`tir-check` with `--jobs`, `--memory-limit`, `--resource-report`; default 85% policy report; 12 negative cases; help | report JSON shape/arithmetic, explicit values, summary line, exit 2 + `RES-E-*`, help flags, artifacts byte-identical across limits | not timed (behavioral) |
 | Stage0 watchdog | default auto policy report arms the 50 ms own-process RSS watchdog at effective 85% limit; `themis-lower`/`themis-build --lib`/`themis-check` on selfhost source under `--memory-limit 64MiB` | default report `watchdog` fields match effective budget; 64 MiB runs exit ordinary 70 with `RES-E-COMPILER-MEMORY` (no signal) | low-cap time-to-fail recorded in BASELINE.json `compiler.watchdog_low_cap` |
-| Host-runtime archive build | `compiler/crates/llvm/build.rs` and `scripts/selfhost-bootstrap.sh` use `-C opt-level=2 -C codegen-units=1`; archive rebuilt twice; `nm` symbol count | production archive repeat-build byte-identical, 69 `_themis_rt_*` symbols, differs from opt0 | archive build time/size in `BASELINE.json` `archive_runtime.archive` |
+| Host-runtime archive build | `compiler/crates/llvm/build.rs` and `scripts/selfhost-bootstrap.sh` use `-C opt-level=2 -C codegen-units=1`; archive rebuilt twice; `nm` symbol count | production archive repeat-build byte-identical in the recorded environment (archive bytes can vary across build environments), 69 `_themis_rt_*` symbols, differs from opt0 | archive build time/size in `BASELINE.json` `archive_runtime.archive` |
 | Archive-linked before/after | C ABI benchmark `fixtures/archive_bench.c` linked directly to opt0 and production archives: scheduler, allocator, fs direct/fallback, TLS loopback, TCP loopback | counters verified for both archives; opt0 vs opt2 both exit 0 | `archive_runtime.before_opt0` vs `after_opt2_cgu1` + `speedups` |
 | Selfhost archive equivalence | same stage1 object linked with opt0 and opt2+cgu1 archives; selfhost self-compile run with each | both exit 0 and produce byte-identical TIR; `perf_selfhost_stage1_compile` checks production output | `compiler.selfhost_stage1_compile` vs `_opt0_archive` + `selfhost_archive_speedup` |
 | Parallel workspace | `themis-build --workspace fixtures/workspace_parallel --separate --emit-module-objects` at `--jobs 1` vs `--jobs 3` | 3 module objects + executable byte-identical; 3 objects present | median wall time, speedup, peak RSS for each job count |
@@ -95,17 +95,23 @@ once. `BASELINE.json` keeps individual samples so variance is inspectable.
   the parallel `--separate` module-object pool; single-file tools have effective
   concurrency 1.
 - Production host-runtime archive flags are `-C opt-level=2 -C codegen-units=1`
-  (archive build ~2 s, ~19.7 MB at this record) and are byte-deterministic only
-  for the fixed `libthemis_host_runtime.a` basename; build.rs/OUT_DIR and
-  bootstrap launcher use that basename. Changing archive bytes changes linked
-  Themis executable hashes; `tests/native/RESULTS.json` `stable_hashes`
-  (e2e/opt/wp27 exe hashes) are the known tracked pins to refresh, while TIR
-  and stage1/stage2 object digests are unchanged. Other harnesses that build
-  their own archive at opt0 (tests/selfhost runners, stdlib harness,
-  runtime-resources suite, run_macho_backend.py) are intentionally separate
-  debug/verification builds and are listed as residual refresh sites in
-  `docs/design/runtime-performance-plan.md`; `tests/runtime-perf` uses the
-  production flags for archive-linked checks.
+  (archive build ~2 s, ~19.7 MB at this record). Byte determinism is scoped to
+  **repeat builds in the recorded environment** for the fixed
+  `libthemis_host_runtime.a` basename; build.rs/OUT_DIR and bootstrap launcher
+  use that basename. It is **not** an absolute cross-environment archive
+  byte-identity claim: archive bytes can vary across build environments (the
+  same flags rebuilt at `5da600a` produced 19,663,504 B / sha256 `bdfa1334...`,
+  versus 19,663,496 B / `9f078a23...` at `a6963c1`). Use the 69-symbol export,
+  archive-linked counters and same-environment selfhost TIR equivalence as the
+  behavioral checks; measured values remain non-normative. Changing archive
+  bytes changes linked Themis executable hashes; `tests/native/RESULTS.json`
+  `stable_hashes` (e2e/opt/wp27 exe hashes) are the known tracked pins to
+  refresh, while TIR and stage1/stage2 object digests are unchanged. Other
+  harnesses that build their own archive at opt0 (tests/selfhost runners,
+  stdlib harness, runtime-resources suite, run_macho_backend.py) are
+  intentionally separate debug/verification builds and are listed as residual
+  refresh sites in `docs/design/runtime-performance-plan.md`;
+  `tests/runtime-perf` uses the production flags for archive-linked checks.
 - PGO/LTO/SIMD/async and process-isolated exec-bridge analysis is in the plan
   document; only the low-risk parallel `--separate` and stage0 resource flags
   are implemented here.

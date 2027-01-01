@@ -16,6 +16,8 @@ This note is the readable record of the task-24 measured baseline. Method, optim
 
 **Non-normative.** Wall times and peak RSS depend on host, page cache, scheduler load and background work. They are tracked run evidence for before/after comparison on this reference host, not thresholds and not reproducible guarantees. Deterministic checks assert counters, exit statuses, artifact-identity hashes and policy arithmetic only.
 
+**Archive determinism scope (recorded environment only).** The archive sha256/size values below and the `deterministic` flag in `BASELINE.json` are recorded-environment evidence. Repeat builds inside the suite environment were byte-identical for the fixed `libthemis_host_runtime.a` basename, but archive bytes and hashes can vary across build environments: the same production flags rebuilt at `5da600a` produced 19,663,504 bytes / sha256 `bdfa1334...`, versus 19,663,496 bytes / `9f078a23...` recorded at `a6963c1`. No absolute cross-environment archive byte-identity is claimed; cross-environment behavioral evidence is the 69-symbol export, archive-linked counters and same-environment selfhost TIR equivalence. Measured results remain non-normative.
+
 ## Compiler (stage0 and selfhost)
 
 | workload | seconds | peak RSS | output / notes |
@@ -64,7 +66,7 @@ The 64 MiB hold run reports a low peak RSS because the allocation is charged/all
 
 ## Host-runtime archive optimization (before/after, C ABI linked directly against `libthemis_host_runtime.a`)
 
-| archive | bytes | build seconds | build peak RSS | deterministic | symbols |
+| archive | bytes | build seconds | build peak RSS | repeat-build deterministic (recorded env) | symbols |
 | --- | ---: | ---: | ---: | --- | ---: |
 | opt-level=0 (before) | 21,457,168 | 0.37 | 222,035,968 | yes | 69 |
 | opt-level=2, codegen-units=1 (production) | 19,663,496 | 2.15 | 250,839,040 | yes | 69 |
@@ -78,14 +80,14 @@ The 64 MiB hold run reports a low peak RSS because the allocation is charged/all
 | `tls` | 0.4877 | 0.4660 | 1.05x | 256 TLS loopback handshakes |
 | `tcp` | 0.1135 | 0.0974 | 1.17x | 1 GiB loopback TCP, 64 KiB chunks |
 
-The production archive is repeat-build byte-identical (same fixed `libthemis_host_runtime.a` basename), exports all 69 ABI 0.6.0 runtime symbols and differs from the opt0 archive. Archive build time rises from the opt0 baseline (see table); this is a one-time build-script cost, and the archive is embedded in `themis-build` and linked by bootstrap launchers. `lto=fat` was also measured (about 6.9 MB archive, same runtime as opt2 here, roughly 2x build time) and is kept as an investigated candidate rather than the production default.
+In the recorded environment the production archive was repeat-build byte-identical for the fixed `libthemis_host_runtime.a` basename (two in-suite builds matched), exports all 69 ABI 0.6.0 runtime symbols and differs from the opt0 archive. Archive hashes are not cross-environment identity claims: a rebuild at `5da600a` produced different bytes/hash (see the scope note above). Archive build time rises from the opt0 baseline (see table); this is a one-time build-script cost, and the archive is embedded in `themis-build` and linked by bootstrap launchers. `lto=fat` was also measured (about 6.9 MB archive, same runtime as opt2 here, roughly 2x build time) and is kept as an investigated candidate rather than the production default.
 
 ## Interpretation and next steps
 
 - The Rust runtime-bench baselines show the zero-copy direct fs path ~2.4x the host-buffer fallback on cached data, loopback TCP ~8.4 GiB/s and TLS ~555 handshakes/s in this capture; these are the before numbers for future async/TLS-reuse work. The archive-linked C ABI benchmark isolates the static archive effect (see above).
 - The Rust runtime-bench scheduler baseline (~265k empty tasks/s in this capture) measures spawn/join overhead; it is not application throughput. The archive-linked C ABI scheduler improves 1.26x from the opt0 to opt2 archive.
 - The stage0 selfhost object build is the largest compiler cost (~32.9 s, ~1.87 GB RSS); profiling that path should precede any PGO/LTO compiler-build change. The opt2 archive cuts the selfhost stage1 self-compile from 13.23 s to 11.85 s (1.12x) with identical TIR.
-- Implemented low-risk wins: bounded parallel `--separate` module-object builds (measured speedup above, byte-identical outputs); production host-runtime archive built with `-C opt-level=2 -C codegen-units=1` (was opt-level=0; see archive table). Archive-linked scheduler, host-buffer fallback fs and TCP improve measurably with byte-identical selfhost TIR and deterministic archive output; direct-into fs and TLS handshakes are near parity because they are dominated by syscalls/secure transport. Stage0 resource flags/report and the task-30 CPU-budget env compatibility are behavioral wins with deterministic checks. Pins to refresh: native e2e/opt/wp27 executable hashes in `tests/native/RESULTS.json` (and any release evidence citing them); selfhost TIR/object hashes are unchanged.
+- Implemented low-risk wins: bounded parallel `--separate` module-object builds (measured speedup above, byte-identical outputs); production host-runtime archive built with `-C opt-level=2 -C codegen-units=1` (was opt-level=0; see archive table). Archive-linked scheduler, host-buffer fallback fs and TCP improve measurably with byte-identical selfhost TIR and repeat-build-byte-identical archive output in the recorded environment; direct-into fs and TLS handshakes are near parity because they are dominated by syscalls/secure transport. Stage0 resource flags/report and the task-30 CPU-budget env compatibility are behavioral wins with deterministic checks. Pins to refresh: native e2e/opt/wp27 executable hashes in `tests/native/RESULTS.json` (and any release evidence citing them); selfhost TIR/object hashes are unchanged.
 - The Rust `runtime-bench` workloads (scheduler/zero-copy/TLS/TCP) link the host-runtime crate as a release rlib (already opt-level 3), so they are unaffected by the static-archive flags; the C ABI archive table above is the direct archive before/after.
 - Not adopted: default LTO/PGO compiler build changes, `-mcpu=native`/SIMD target features, async I/O rewrite, dist exec-bridge changes. Reasons and opt-in plan are in [runtime-performance-plan.md](runtime-performance-plan.md).
 

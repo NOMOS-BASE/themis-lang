@@ -2,6 +2,8 @@
 
 **Non-normative measurement.** Timings and peak RSS below are environment-dependent run evidence, not reproducibility guarantees, and are excluded from `RESULTS.json`, artifact hashes and build provenance. `RESULTS.json` holds the deterministic checks (counters, artifact identity, policy arithmetic).
 
+**Archive determinism scope.** Archive sizes/SHA-256 values and the `deterministic` flag in `BASELINE.json` are recorded-environment evidence: repeat builds inside the suite were byte-identical for the fixed `libthemis_host_runtime.a` basename, but archive bytes can vary across build environments (e.g. the same production flags rebuilt at `5da600a` produced 19,663,504 bytes / sha256 `bdfa1334...`, versus 19,663,496 bytes / `9f078a23...` at `a6963c1`). No absolute cross-environment archive byte-identity is claimed; behavioral evidence is the 69-symbol export, archive-linked counters and same-environment selfhost TIR equivalence. Measured results remain non-normative.
+
 - revision: `a6963c17f88be0657ae85eb12102ad2041f8aacb`
 - working tree dirty at measurement: `False` (0 changed paths)
 - date (UTC): 2027-01-01T21:20:28Z

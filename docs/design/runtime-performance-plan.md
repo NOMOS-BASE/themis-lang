@@ -185,15 +185,24 @@ The host-runtime static archive was compiled with `-C opt-level=0` in both
 
 Measured properties (`tests/runtime-perf` `perf_host_runtime_archive_optimized`):
 
-- The archive is **byte-deterministic** for the fixed output basename
-  `libthemis_host_runtime.a`; two builds in different directories with that
-  basename produce the same SHA-256. (Rust embeds the output basename in archive
-  member names, so an arbitrary output name changes bytes; build.rs uses the
-  fixed OUT_DIR name and the bootstrap script uses the fixed basename.)
+- The archive was **byte-identical for repeat builds in the recorded
+  environment** for the fixed output basename `libthemis_host_runtime.a`; two
+  builds in different directories with that basename produced the same SHA-256
+  in the recorded run. This is **not** an absolute cross-environment
+  byte-identity claim: archive bytes and hashes can vary across build
+  environments (for example, the same production flags rebuilt at `5da600a`
+  produced 19,663,504 bytes / sha256 `bdfa1334...`, versus 19,663,496 bytes /
+  `9f078a23...` recorded at `a6963c1`). Repeat-build determinism inside one
+  environment is what the suite asserts; cross-environment behavioral evidence
+  is the 69-symbol export, archive-linked counters and same-environment selfhost
+  TIR equivalence. (Rust embeds the output basename in archive member names, so
+  an arbitrary output name changes bytes; build.rs uses the fixed OUT_DIR name
+  and the bootstrap script uses the fixed basename.)
 - It exports the same **69** ABI 0.6.0 `_themis_rt_*` text symbols, and differs
   from the opt0 archive.
-- Archive size fell from 21,457,168 bytes (opt0) to 19,663,496 bytes (opt2);
-  build-script cost rose from 0.37 s to 2.15 s (peak RSS 222 MB -> 251 MB).
+- In the recorded environment, archive size fell from 21,457,168 bytes (opt0) to
+  19,663,496 bytes (opt2); build-script cost rose from 0.37 s to 2.15 s (peak
+  RSS 222 MB -> 251 MB).
   `lto=fat` was also measured: about 6.9 MB archive, same runtime as opt2 in the
   C ABI benchmark, about 4 s build; it is documented as an investigated
   candidate, not the production default (extra toolchain/LTO verification and
@@ -216,6 +225,12 @@ medians in `BASELINE.json` `archive_runtime`):
   parity; syscall/memcpy bound);
 - allocator churn 4,096 x 4 MiB: 0.015 s -> 0.0075 s (2.0x on small absolute
   time).
+
+Reproducibility scope: the archive sha256/size values in `BASELINE.json` and the
+tables below are evidence from the recorded environment, not portable pins or
+cross-environment identity claims. Repeat builds inside one environment were
+byte-identical; rebuilds in other environments may differ (as observed between
+`a6963c1` and `5da600a`). The measured timings remain non-normative.
 
 Selfhost compile effect is isolated by linking the same stage1 object with an
 opt0 archive and the production archive and running both self-compiles on the
