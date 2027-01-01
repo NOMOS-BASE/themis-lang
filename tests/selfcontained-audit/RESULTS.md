@@ -126,3 +126,24 @@ The self-test builds a self-contained signed arm64 Mach-O mock compiler from std
 The real chain probe with the current prototype emitter (`macho_emit`) produced `COMPILE-FAIL`: the emitter exits 0 for the argument form but does not create the chain's `out.bin`. The emitter CLI is `<out.macho> [message] [exit-code]` / `--tir <tir.json> <out.macho>`, not the compile contract. No real C0/C1/C2/C3 chain has been run.
 
 **This section is plumbing evidence only. It is not evidence that C1/C2/C3 exist, that a Themis compiler reproduces itself, or that the self-contained compiler target is met. A clean VM has not been run; see the clean-VM recipe in the README.**
+
+
+## 7. ca00452 target runtime core and Themis driver (independent audit)
+
+Commands (artifacts generated, not committed):
+
+```sh
+python3 tests/selfcontained/run_backend_subset.py --work-dir <work-dir> --keep-work
+python3 scripts/audit-selfcontained.py audit --scan-source selfhost/backend --tamper-exec --json --artifact <target> ...
+python3 tests/selfcontained/run_driver_test.py --work-dir <driver-dir> --keep-work
+python3 scripts/audit-selfcontained.py audit --artifact <driver-dir>/driver-build/themis-driver --no-tamper --json
+```
+
+Recorded result:
+
+- `run_backend_subset.py`: 13 cases pass (12 supported TIR targets + 1 fail-closed unsupported case); independent audit PASS over 13 artifacts and 0 source findings. TIR targets are 66,560 bytes: 64 KiB `__TEXT`, string pool at `0xC000`, `__LINKEDIT` at `0x10000` (filesize 1,024), `LC_CODE_SIGNATURE` at `0x10000` (datasize 1,024, 16 SHA-256 pages); template target is 16,640 bytes. Both shapes: dyld + `LC_MAIN` + `LC_CODE_SIGNATURE`, no `LC_LOAD_DYLIB`, no undefined symbols; `codesign --verify --strict` passes; tampered execution is killed (`-9`).
+- TIR target hashes observed: `ret42` `647353c15590...`, `hello_write` `5ad2657c7831...`, `text_concat` `cd73e6bfe658...`, `alloc_arena` `25e0bfb329f1...`, `argv` `2c81bba8feff...`; all 12 TIR targets and the template target pass.
+- `run_driver_test.py`: 13 cases pass (12 targets + one fail-closed case); the 12 Themis-driver outputs are byte-identical to the C-harness outputs; their independent audit passes (12 artifacts, 0 source findings). Driver CLI is `themis-driver <input.tir> <output.macho>`.
+- Driver tool itself (bootstrap seed, not a target): audit reports 4 findings: 1 forbidden `LC_LOAD_DYLIB` (`/usr/lib/libSystem.B.dylib`) and 3 artifact tool strings (`clang`, `themis-build`, `libSystem`); 0 undefined symbols; `codesign --verify --strict` passes. This is the expected stage0/clang-built bootstrap boundary, not a Tier A0 target.
+- Clean-env harness with the current C-harness seed emitter and `ret42` TIR: harness PASS (compile exit 0, produced target 66,560 bytes SHA-256 `647353c1...`, audit PASS, app exit 42, stdout empty); clean path empty, no forbidden tools resolvable; compiler audit still fails with 32 seed errors; overall exit 1.
+- The chain verifier's real run with `macho_emit` still fails closed with `COMPILE-FAIL`; the Themis driver is not the `compile <source> -o <output>` CLI. No C1/C2/C3 chain, no clean-env compile path and no clean VM exist. These are target/audit results, not R9.3 evidence.

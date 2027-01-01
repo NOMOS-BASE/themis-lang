@@ -74,7 +74,7 @@ python3 scripts/audit-selfcontained.py audit \
   --scan-source selfhost/backend --json
 ```
 
-The prototype's `macho_emit` is a bootstrap seed harness, not a self-contained compiler: it is built with the host-runtime archive and writes the target bytes returned by the Themis emitter. Auditing it with `--compiler` or `--artifact` is expected to fail until the backend can build itself; that failure is the documented R9.3 gap, not a defect in the audit.
+Current ca00452 status: the target runtime core raises TIR-mode targets to 66,560 bytes (64 KiB `__TEXT`, `__STRING` pool at `0xC000`, `__LINKEDIT` at `0x10000` with a 1,024-byte, 16-page signature); template mode remains 16,640 bytes. The independent audit passes all 12 TIR targets and the template target (tamper rejected, 0 source findings), and the 12 Themis-driver outputs are byte-identical to the C-harness outputs. The Themis-owned driver CLI is `themis-driver <input.tir> <output.macho>`; it is a stage0/clang-built bootstrap tool, not the source-compile CLI. Auditing the driver tool itself reports its expected `LC_LOAD_DYLIB` (`libSystem`) and embedded tool strings (4 findings at this record) and no undefined symbols; it is **not** a Tier A0 target and must not be used as compiler-chain evidence. The C-harness `macho_emit` remains a seed emitter, not a self-contained compiler: auditing it with `--compiler` or `--artifact` is expected to fail until the backend can build itself; that failure is the documented R9.3 gap, not a defect in the audit.
 
 The clean-environment harness can already exercise the seed emitter on TIR mode (no source compiler exists yet):
 
@@ -147,7 +147,7 @@ python3 scripts/audit-selfcontained.py audit \
 - Tier A0 applies: no `LC_LOAD_DYLIB`. C1, C2, C3 and applications are strict. Stage0 and C0 are seed inputs: their audits are recorded but non-gating, because a transitional seed compiler may still run on the legacy host runtime.
 - `--compile-arg` appends optional extra arguments after `-o <output>`; the default contract uses none. Values beginning with `-` need `--compile-arg=...`.
 
-Current prototype gap: `macho_emit` implements `<out.macho> [message] [exit-code]` and `--tir <tir.json> <out.macho>`, not `compile <source> -o <output>`. A chain run with it as `--c0` exits 0 but creates no `out.bin`; the verifier fails closed with `COMPILE-FAIL` and records C0 as a non-gating seed. No real C1/C2/C3 artifact exists yet.
+Current prototype gap: `macho_emit` implements `<out.macho> [message] [exit-code]` and `--tir <tir.json> <out.macho>`; the Themis-owned bootstrap driver implements `themis-driver <input.tir> <output.macho>`. Neither implements `compile <source> -o <output>`. A chain run with `macho_emit` as `--c0` exits 0 but creates no `out.bin`; the verifier fails closed with `COMPILE-FAIL` and records C0 as a non-gating seed. The driver is a stage0/clang-built bootstrap tool (audit: `libSystem` plus embedded tool strings, no undefined symbols), not a Tier A0 target. No real C1/C2/C3 artifact exists yet.
 
 ### Chain commands
 
