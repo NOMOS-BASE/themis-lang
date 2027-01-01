@@ -15,7 +15,7 @@ Conformance evidence for [THEMIS-REG-001](../../spec/registry/themis-registry.md
 
 ## Review-hardening regressions
 
-The independent post-V1 review (task-10) found blockers B1 (non-blocking accepted sockets causing immediate 408 on segmented requests) and B2 (unbounded JSON nesting aborting the process), major M1 (no Host/Origin/Content-Type policy) and minors m1, m2, m4, m5, n1 and n2 in the registry. The following cases are the black-box regressions added for them; all pass in the recorded run:
+An independent post-V1 review found blockers B1 (non-blocking accepted sockets causing immediate 408 on segmented requests) and B2 (unbounded JSON nesting aborting the process), major M1 (no Host/Origin/Content-Type policy) and minors m1, m2, m4, m5, n1 and n2 in the registry. The following cases are the black-box regressions added for them; all pass in the recorded run:
 
 | Finding | Regression cases | Result |
 |---|---|---|

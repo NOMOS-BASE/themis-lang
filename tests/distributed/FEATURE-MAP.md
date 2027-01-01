@@ -33,7 +33,7 @@ retry, failover, consensus, persistence or multi-hop dispatch; streaming and
 keep-alive; process-group kill or resource quotas for children; and a published
 JSON Schema or fixture directory.
 
-## Review-hardening regressions (version 0.1.1, task-12)
+## Independent post-V1 review hardening regressions (version 0.1.1)
 
 | Review finding | Requirement | Suite cases / Rust tests |
 |---|---|---|

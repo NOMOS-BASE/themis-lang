@@ -29,7 +29,7 @@ dependency resolution and remote MVS, lock generation or validation, signatures
 and publisher identity, TLS, replication, un-yank and deletion, client
 cancellation, and a published JSON Schema or fixture directory.
 
-## Review-hardening regressions (version 0.1.1, task-12)
+## Independent post-V1 review hardening regressions (version 0.1.1)
 
 | Review finding | Requirement | Suite cases / Rust tests |
 |---|---|---|
