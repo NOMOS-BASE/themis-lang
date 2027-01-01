@@ -233,13 +233,13 @@
     "STD-AGT-06"
   ],
   "diagnostic_codes_count": 122,
-  "fixtures_found": 358,
-  "fixtures_total": 358,
-  "fixtures_run": 358,
-  "fixtures_passed": 358,
+  "fixtures_found": 363,
+  "fixtures_total": 363,
+  "fixtures_run": 363,
+  "fixtures_passed": 363,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 358,
+  "expected_files": 363,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
@@ -698,6 +698,17 @@
       "outcome": "pass",
       "detail": "ok",
       "mode": "load05",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.sync.task/positive/concurrent_children",
+      "conformance_id": "STD-SYN-02",
+      "module_id": "std.sync.task",
+      "kind": "positive",
+      "case": "concurrent_children",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
       "exit": 0
     },
     {
@@ -1625,6 +1636,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.os.process/negative/terminate_status_mapping",
+      "conformance_id": "STD-OS-02",
+      "module_id": "std.os.process",
+      "kind": "negative",
+      "case": "terminate_status_mapping",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.os.process/capability/derived_process_control",
       "conformance_id": "STD-OS-03",
       "module_id": "std.os.process",
@@ -1966,10 +1988,10 @@
       "exit": 0
     },
     {
-      "fixture_id": "std.crypto.random/capability/effect_random_missing",
+      "fixture_id": "std.crypto.random/refusal/effect_random_missing",
       "conformance_id": "STD-CRY-02",
       "module_id": "std.crypto.random",
-      "kind": "capability",
+      "kind": "refusal",
       "case": "effect_random_missing",
       "outcome": "pass",
       "detail": "ok",
@@ -4067,6 +4089,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.agent.policy/positive/returned_derived_capability",
+      "conformance_id": "STD-AGT-03",
+      "module_id": "std.agent.policy",
+      "kind": "positive",
+      "case": "returned_derived_capability",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.agent.policy/negative/attenuated_rights_denied",
       "conformance_id": "STD-AGT-04",
       "module_id": "std.agent.policy",
@@ -4105,6 +4138,28 @@
       "module_id": "std.agent.policy",
       "kind": "negative",
       "case": "policy_check_denied",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.policy/negative/revoke_after_scope_reassignment",
+      "conformance_id": "STD-AGT-04",
+      "module_id": "std.agent.policy",
+      "kind": "negative",
+      "case": "revoke_after_scope_reassignment",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.agent.policy/negative/revoke_at_scope_exit",
+      "conformance_id": "STD-AGT-04",
+      "module_id": "std.agent.policy",
+      "kind": "negative",
+      "case": "revoke_at_scope_exit",
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
@@ -4260,7 +4315,7 @@
       ]
     },
     "std.sync.task": {
-      "positive": 1,
+      "positive": 2,
       "negative": 4,
       "capability": 0,
       "refusal": 0,
@@ -4359,7 +4414,7 @@
     },
     "std.os.process": {
       "positive": 2,
-      "negative": 5,
+      "negative": 6,
       "capability": 3,
       "refusal": 0,
       "reloadable": 5,
@@ -4402,8 +4457,8 @@
     "std.crypto.random": {
       "positive": 1,
       "negative": 2,
-      "capability": 1,
-      "refusal": 0,
+      "capability": 0,
+      "refusal": 1,
       "reloadable": 5,
       "reloadable_cases": [
         "load_01",
@@ -4554,8 +4609,8 @@
       ]
     },
     "std.agent.policy": {
-      "positive": 2,
-      "negative": 4,
+      "positive": 3,
+      "negative": 6,
       "capability": 1,
       "refusal": 1,
       "reloadable": 5,
@@ -4579,6 +4634,6 @@
     "errors": []
   },
   "status": "complete",
-  "commit": "cf29734b683d7de0989e35f903b06ab6cb3d43a5",
+  "commit": "ce175608bf6f3cbeb47e0cc58b286c6173dfe680",
   "date": "2027-01-01"
 }

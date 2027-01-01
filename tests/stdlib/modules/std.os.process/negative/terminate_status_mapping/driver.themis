@@ -1,0 +1,18 @@
+export version 1 fn fixture_check (grant c: capability process_control_cap) -> Int effects process_control do
+  let t1: Bool = terminate_error_code(1) eq "STD-E-OS-04"
+  let t2: Bool = terminate_error_code(2) eq "STD-E-OS-04"
+  let t3: Bool = terminate_error_code(3) eq "STD-E-OS-04"
+  let t4: Bool = terminate_error_code(4) eq "STD-E-OS-06"
+  let t99: Bool = terminate_error_code(99) eq "STD-E-OS-06"
+  let p1: Bool = process_error_code(0 sub 1) eq "STD-E-OS-01"
+  let p2: Bool = process_error_code(0 sub 2) eq "STD-E-OS-02"
+  let p3: Bool = process_error_code(0 sub 3) eq "STD-E-OS-03"
+  let p4: Bool = process_error_code(0 sub 4) eq "STD-E-OS-04"
+  let p5: Bool = process_error_code(0 sub 5) eq "STD-E-OS-05"
+  let p6: Bool = process_error_code(0 sub 6) eq "STD-E-OS-06"
+  let p7: Bool = process_error_code(0 sub 7) eq "STD-E-OS-06"
+  let pbad: Bool = process_error_code(0 sub 100) eq "STD-E-OS-06"
+  let argc: Result <Int, Text> = process_arg_count()
+  let argc_ok: Bool = match argc { ok(n) -> n ge 0, err(_) -> false }
+  ret if t1 and t2 and t3 and t4 and t99 and p1 and p2 and p3 and p4 and p5 and p6 and p7 and pbad and argc_ok then 806 else 1
+end

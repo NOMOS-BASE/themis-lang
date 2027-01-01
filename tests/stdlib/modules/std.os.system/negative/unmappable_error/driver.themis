@@ -5,5 +5,11 @@ export version 1 fn fixture_check () -> Int effects none do
   let e2: Bool = match r2 { ok(_) -> false, err(m) -> m eq "STD-E-OS-06" }
   let r3: Result <Text, Text> = system_error_map(0 sub 1)
   let e3: Bool = match r3 { ok(_) -> false, err(m) -> m eq "STD-E-OS-06" }
-  ret if e1 and e2 and e3 then 806 else 1
+  let r4: Result <Text, Text> = system_error_map(0 sub 2)
+  let e4: Bool = match r4 { ok(_) -> false, err(m) -> m eq "STD-E-OS-06" }
+  let r5: Result <Text, Text> = system_error_map(8)
+  let e5: Bool = match r5 { ok(_) -> false, err(m) -> m eq "STD-E-OS-06" }
+  let r6: Result <Text, Text> = system_error_map(0 sub 100)
+  let e6: Bool = match r6 { ok(_) -> false, err(m) -> m eq "STD-E-OS-06" }
+  ret if e1 and e2 and e3 and e4 and e5 and e6 then 806 else 1
 end

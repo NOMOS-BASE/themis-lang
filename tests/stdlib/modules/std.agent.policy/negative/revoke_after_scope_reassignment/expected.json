@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.policy/negative/revoke_after_scope_reassignment",
+  "module_id": "std.agent.policy",
+  "kind": "negative",
+  "conformance_id": "STD-AGT-04",
+  "phase": "build",
+  "description": "Lexical capability revocation through a scope statement with record reassignment: inside `scope s`, a read-only capability is derived from the capability carried by an outer receipt and a fresh receipt recording the admitted policy evaluation is assigned to the outer record variable. The derived handle is revoked at the scope exit (record reassignment is not a capability return), so the caller's policy evaluation on the receipt capability after the scope is refused closed with STD-E-AGT-08 (1308).",
+  "source": {
+    "module_source": "std/agent/policy.themis",
+    "driver": "tests/stdlib/modules/std.agent.policy/negative/revoke_after_scope_reassignment/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "policy_check_value"
+        ],
+        "arguments": [],
+        "expected_result": 1308,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-AGT-08"
+  }
+}

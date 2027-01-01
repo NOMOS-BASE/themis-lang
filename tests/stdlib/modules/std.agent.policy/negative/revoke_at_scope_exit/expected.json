@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.policy/negative/revoke_at_scope_exit",
+  "module_id": "std.agent.policy",
+  "kind": "negative",
+  "conformance_id": "STD-AGT-04",
+  "phase": "build",
+  "description": "Automatic lexical capability revocation executes: a helper derives a read-only capability, evaluates a read-only policy with it (the receipt records ok) and returns the receipt. The compiler emits capability_revoke at the helper's lexical scope exit after the derive, so the capability handle carried in the returned receipt is dead; the caller's second policy evaluation on that receipt capability is refused closed with STD-E-AGT-08. This proves source-level capability_revoke emission at scope exit on the native execution path, not just TIR lowering.",
+  "source": {
+    "module_source": "std/agent/policy.themis",
+    "driver": "tests/stdlib/modules/std.agent.policy/negative/revoke_at_scope_exit/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "policy_check_value"
+        ],
+        "arguments": [],
+        "expected_result": 1308,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-AGT-08"
+  }
+}

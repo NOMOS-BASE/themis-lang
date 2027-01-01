@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.agent.policy/positive/returned_derived_capability",
+  "module_id": "std.agent.policy",
+  "kind": "positive",
+  "conformance_id": "STD-AGT-03",
+  "phase": "build",
+  "description": "A derived capability returned from the lexical scope that derived it transfers to the caller and is not revoked at the return exit: the entry function fx_make_cap derives a read-only capability from its grant and returns it, and fixture_check evaluates a read-only policy with the returned handle (decision ok, admitted mask 1).",
+  "source": {
+    "module_source": "std/agent/policy.themis",
+    "driver": "tests/stdlib/modules/std.agent.policy/positive/returned_derived_capability/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "policy_check_value"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

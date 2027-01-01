@@ -10,6 +10,7 @@ pub mod launcher;
 pub mod metadata;
 pub mod modes;
 pub mod runtime_load;
+pub mod runtime_real;
 pub mod schema;
 pub mod specindex;
 
@@ -23,7 +24,7 @@ modes:
   load01 --expected <expected.json> --module-object <module.o> --spec-index <json>
   call --expected <expected.json> --repo-root <dir> --spec-index <json> [--themis-build <bin>] [--work-dir <dir>] [--host-bindings <path>]
   check --expected <expected.json> --repo-root <dir> --spec-index <json> [--themis-check <bin>] [--tir-verify <bin>] [--themis-build <bin>] [--themis-lower <bin>] [--work-dir <dir>] [--host-bindings <path>]
-  load --expected <expected.json> --module-object <module.o> --spec-index <json> [--work-dir <dir>]
+  load --expected <expected.json> --module-object <module.o> --spec-index <json> [--tir <tir.json>] [--work-dir <dir>]
   load05 --expected <expected.json> --repo-root <dir> [--tir-verify <bin>] [--spec-index <json>]";
 
 #[derive(Debug, Clone)]

@@ -17,6 +17,22 @@
       "Task"
     ],
     "unload_after_release": true,
-    "old_generation_after_unload": null
+    "old_generation_after_unload": null,
+    "real_binding": {
+      "gen1": {
+        "function": "int_eq",
+        "arguments": [
+          1,
+          1
+        ]
+      },
+      "gen2": {
+        "function": "int_lt",
+        "arguments": [
+          1,
+          1
+        ]
+      }
+    }
   }
 }

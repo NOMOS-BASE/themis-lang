@@ -44,8 +44,10 @@ module crypto_random id "std.crypto.random" generation 1 aliasing tree_borrows d
   //   reads the bytes with text_byte_at / text_slice, so two fills being
   //   different and a fill not being all zero are now observable in module
   //   code. The module allocates nothing and returns no new Text. The host
-  //   contract supplies OS entropy on source 0. Bytes-returning entry points
-  //   are added when the language Bytes primitives land.
+  //   contract supplies OS entropy on source 0. `rand_bytes_value` is the
+  //   Bytes-returning entry point: it allocates a fresh Bytes value of the
+  //   requested length through the caller's explicit allocator handle and fills
+  //   it from the same entropy source, so the bytes are directly observable.
   // - Recursion: no recursion in this module; the active-frame bound is the
   //   call depth of rand_bytes plus its bound intrinsics (<= 2 frames).
   // - Deferred (not claimed): std.net.tls handshake randomness is a different

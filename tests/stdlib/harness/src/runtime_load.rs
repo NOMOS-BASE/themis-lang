@@ -5,6 +5,7 @@ use themis_tir::Value as JsonValue;
 use themis_vm::{Block, Function, Instr, Module, Terminator, Value, ValueType};
 
 use crate::metadata::ModuleMeta;
+use crate::runtime_real::{self, RealPlan};
 use crate::Check;
 
 const ALL_KINDS: [&str; 6] = [
@@ -83,16 +84,80 @@ fn json_i64(value: &JsonValue, key: &str) -> Option<i64> {
     value.get(key).and_then(JsonValue::as_i64)
 }
 
-fn load_generation(
+fn describe_expected(value: &JsonValue) -> String {
+    match value {
+        JsonValue::Int(number) => number.to_string(),
+        JsonValue::Bool(flag) => flag.to_string(),
+        JsonValue::String(text) => format!("\"{}\"", text),
+        JsonValue::Null => "unit".to_string(),
+        other => format!("{:?}", other),
+    }
+}
+
+fn describe_value(value: &Value) -> String {
+    match value {
+        Value::I64(number) => number.to_string(),
+        Value::Bool(flag) => flag.to_string(),
+        Value::Text(bytes) => format!("\"{}\"", String::from_utf8_lossy(bytes)),
+        Value::Unit => "unit".to_string(),
+        Value::Bytes(bytes) => format!("bytes[{}]", bytes.len()),
+        Value::Fn(id) => format!("fn {}", id),
+    }
+}
+
+fn matches_expected(actual: &Value, expected: &JsonValue) -> bool {
+    match (actual, expected) {
+        (Value::I64(value), JsonValue::Int(number)) => value == number,
+        (Value::Bool(flag), JsonValue::Bool(wanted)) => flag == wanted,
+        (Value::Text(bytes), JsonValue::String(text)) => bytes.as_slice() == text.as_bytes(),
+        (Value::Unit, JsonValue::Null) => true,
+        _ => false,
+    }
+}
+
+fn expect_json_value(
+    checks: &mut Vec<Check>,
+    name: &str,
+    actual: Result<Value, themis_runtime::RuntimeError>,
+    expected: &JsonValue,
+) {
+    match actual {
+        Ok(value) => {
+            let ok = matches_expected(&value, expected);
+            checks.push(Check::new(
+                name,
+                ok,
+                format!(
+                    "got {} expected {}",
+                    describe_value(&value),
+                    describe_expected(expected)
+                ),
+            ));
+        }
+        Err(error) => checks.push(Check::new(
+            name,
+            false,
+            format!(
+                "call failed: {} ({}) expected {}",
+                error.code.as_str(),
+                error.message,
+                describe_expected(expected)
+            ),
+        )),
+    }
+}
+
+fn load_exports(
     runtime: &mut Runtime,
-    projection: &Projection,
+    module: &themis_vm::Module,
+    exports: &[ExportSpec],
     label: &str,
-    expected_value: Option<i64>,
+    expected: Option<i64>,
     checks: &mut Vec<Check>,
 ) -> Option<themis_runtime::GenerationId> {
-    match runtime.load(projection.module.clone(), &projection.exports) {
+    match runtime.load(module.clone(), exports) {
         Ok(generation) => {
-            if let Some(expected) = expected_value {
+            if let Some(expected) = expected {
                 let ok = generation.as_u64() == expected as u64;
                 checks.push(Check::new(
                     label,
@@ -117,28 +182,37 @@ fn load_generation(
     }
 }
 
-fn expect_value(
+fn resolve_real_plan(
+    meta: &ModuleMeta,
+    expected: &JsonValue,
+    tir: Option<&JsonValue>,
+    export_name: &str,
     checks: &mut Vec<Check>,
-    name: &str,
-    actual: Result<Value, themis_runtime::RuntimeError>,
-    expected: i64,
-) {
-    match actual {
-        Ok(Value::I64(value)) => checks.push(Check::new(
-            name,
-            value == expected,
-            format!("got {} expected {}", value, expected),
-        )),
-        Ok(other) => checks.push(Check::new(
-            name,
-            false,
-            format!("got non-i64 value {:?} expected {}", other, expected),
-        )),
-        Err(error) => checks.push(Check::new(
-            name,
-            false,
-            format!("call failed: {} ({})", error.code.as_str(), error.message),
-        )),
+) -> Option<Option<RealPlan>> {
+    let Some(tir) = tir else {
+        return Some(None);
+    };
+    if expected.get("real_binding").is_none() {
+        return Some(None);
+    }
+    match runtime_real::build_plan(meta, tir, expected, export_name) {
+        Ok(plan) => {
+            if let Some(plan) = plan.as_ref() {
+                checks.push(Check::new(
+                    "real_compiled_module",
+                    true,
+                    format!(
+                        "real compiled TIR functions `{}` (generation 1) and `{}` (generation 2) loaded as a themis_vm::Module through the production TIR-to-VM converter",
+                        plan.gen1_function, plan.gen2_function
+                    ),
+                ));
+            }
+            Some(plan)
+        }
+        Err(error) => {
+            checks.push(Check::new("real_compiled_module", false, error));
+            None
+        }
     }
 }
 
@@ -162,11 +236,16 @@ fn handle_kind_list(
     Ok(kinds)
 }
 
-pub fn run_projection_case(meta: &ModuleMeta, expected: &JsonValue, case: &str) -> Vec<Check> {
+pub fn run_load_case(
+    meta: &ModuleMeta,
+    expected: &JsonValue,
+    case: &str,
+    tir: Option<&JsonValue>,
+) -> Vec<Check> {
     match case {
-        "load_02" => run_load_02(meta, expected),
-        "load_03" => run_load_03(meta, expected),
-        "load_04" => run_load_04(meta, expected),
+        "load_02" => run_load_02(meta, expected, tir),
+        "load_03" => run_load_03(meta, expected, tir),
+        "load_04" => run_load_04(meta, expected, tir),
         other => vec![Check::new(
             "runtime_projection",
             false,
@@ -175,7 +254,11 @@ pub fn run_projection_case(meta: &ModuleMeta, expected: &JsonValue, case: &str) 
     }
 }
 
-fn run_load_02(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
+pub fn run_projection_case(meta: &ModuleMeta, expected: &JsonValue, case: &str) -> Vec<Check> {
+    run_load_case(meta, expected, case, None)
+}
+
+fn run_load_02(meta: &ModuleMeta, expected: &JsonValue, tir: Option<&JsonValue>) -> Vec<Check> {
     let mut checks = Vec::new();
     let mut required_ok = true;
     let generations = expected.get("generations");
@@ -210,8 +293,8 @@ fn run_load_02(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
             return checks;
         }
     };
-    let live_frame_result = match json_i64(expected, "live_frame_result") {
-        Some(value) => value,
+    let live_frame_result = match expected.get("live_frame_result") {
+        Some(value) => value.clone(),
         None => {
             checks.push(Check::new(
                 "descriptor_fields",
@@ -221,8 +304,8 @@ fn run_load_02(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
             return checks;
         }
     };
-    let dispatch_result = match json_i64(expected, "dispatch_result") {
-        Some(value) => value,
+    let dispatch_result = match expected.get("dispatch_result") {
+        Some(value) => value.clone(),
         None => {
             checks.push(Check::new(
                 "descriptor_fields",
@@ -266,11 +349,42 @@ fn run_load_02(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
             return checks;
         }
     };
+    let real_plan = match resolve_real_plan(meta, expected, tir, &export_name, &mut checks) {
+        Some(plan) => plan,
+        None => return checks,
+    };
     let mut runtime = Runtime::new();
-    let proj1 = build_projection(&meta.module_id, &export_names, 1);
-    let proj2 = build_projection(&meta.module_id, &export_names, 2);
+    let (module1, module2, exports1, exports2, args1, args2) = match real_plan {
+        Some(plan) => (
+            plan.module.clone(),
+            plan.module,
+            plan.gen1_exports,
+            plan.gen2_exports,
+            plan.gen1_args,
+            plan.gen2_args,
+        ),
+        None => {
+            let proj1 = build_projection(&meta.module_id, &export_names, 1);
+            let proj2 = build_projection(&meta.module_id, &export_names, 2);
+            (
+                proj1.module,
+                proj2.module,
+                proj1.exports,
+                proj2.exports,
+                Vec::new(),
+                Vec::new(),
+            )
+        }
+    };
 
-    let gen1 = match load_generation(&mut runtime, &proj1, "load_g1", Some(g1), &mut checks) {
+    let gen1 = match load_exports(
+        &mut runtime,
+        &module1,
+        &exports1,
+        "load_g1",
+        Some(g1),
+        &mut checks,
+    ) {
         Some(gen) => gen,
         None => return checks,
     };
@@ -285,23 +399,30 @@ fn run_load_02(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
             None
         }
     };
-    let gen2 = match load_generation(&mut runtime, &proj2, "load_g2", Some(g2), &mut checks) {
+    let gen2 = match load_exports(
+        &mut runtime,
+        &module2,
+        &exports2,
+        "load_g2",
+        Some(g2),
+        &mut checks,
+    ) {
         Some(gen) => gen,
         None => return checks,
     };
 
-    expect_value(
+    expect_json_value(
         &mut checks,
         "dispatch_result",
-        runtime.call(&mid, &export_name, &[]),
-        dispatch_result,
+        runtime.call(&mid, &export_name, &args2),
+        &dispatch_result,
     );
     if let Some(frame) = frame {
-        expect_value(
+        expect_json_value(
             &mut checks,
             "live_frame_result",
-            frame.invoke(&[]),
-            live_frame_result,
+            frame.invoke(&args1),
+            &live_frame_result,
         );
     } else {
         checks.push(Check::new(
@@ -333,7 +454,7 @@ fn run_load_02(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
     checks
 }
 
-fn run_load_03(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
+fn run_load_03(meta: &ModuleMeta, expected: &JsonValue, tir: Option<&JsonValue>) -> Vec<Check> {
     let mut checks = Vec::new();
     let expected_code = json_str(expected, "error_code").unwrap_or("");
     checks.push(Check::new(
@@ -374,8 +495,8 @@ fn run_load_03(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
             return checks;
         }
     };
-    let live_frame_result = match json_i64(state, "live_frame_result") {
-        Some(value) => value,
+    let live_frame_result = match state.get("live_frame_result") {
+        Some(value) => value.clone(),
         None => {
             checks.push(Check::new(
                 "descriptor_fields",
@@ -385,8 +506,8 @@ fn run_load_03(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
             return checks;
         }
     };
-    let call_result = match json_i64(state, "call_result") {
-        Some(value) => value,
+    let call_result = match state.get("call_result") {
+        Some(value) => value.clone(),
         None => {
             checks.push(Check::new(
                 "descriptor_fields",
@@ -433,12 +554,46 @@ fn run_load_03(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
             return checks;
         }
     };
+    let real_plan = match resolve_real_plan(meta, expected, tir, &export_name, &mut checks) {
+        Some(plan) => plan,
+        None => return checks,
+    };
     let mut runtime = Runtime::new();
-    let proj1 = build_projection(&meta.module_id, &export_names, 1);
-    let proj2 = build_projection(&meta.module_id, &export_names, 2);
-    let proj3 = build_projection(&meta.module_id, &export_names, 3);
+    let (module1, module2, third_module, exports1, exports2, args1, args2) = match real_plan {
+        Some(plan) => (
+            plan.module.clone(),
+            plan.module.clone(),
+            plan.module,
+            plan.gen1_exports.clone(),
+            plan.gen2_exports,
+            plan.gen1_args,
+            plan.gen2_args,
+        ),
+        None => {
+            let proj1 = build_projection(&meta.module_id, &export_names, 1);
+            let proj2 = build_projection(&meta.module_id, &export_names, 2);
+            let proj3 = build_projection(&meta.module_id, &export_names, 3);
+            (
+                proj1.module,
+                proj2.module,
+                proj3.module,
+                proj1.exports,
+                proj2.exports,
+                Vec::new(),
+                Vec::new(),
+            )
+        }
+    };
+    let third_exports = exports1.clone();
 
-    let gen1 = match load_generation(&mut runtime, &proj1, "load_g1", Some(1), &mut checks) {
+    let gen1 = match load_exports(
+        &mut runtime,
+        &module1,
+        &exports1,
+        "load_g1",
+        Some(1),
+        &mut checks,
+    ) {
         Some(gen) => gen,
         None => return checks,
     };
@@ -453,7 +608,14 @@ fn run_load_03(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
             return checks;
         }
     };
-    let gen2 = match load_generation(&mut runtime, &proj2, "load_g2", Some(2), &mut checks) {
+    let gen2 = match load_exports(
+        &mut runtime,
+        &module2,
+        &exports2,
+        "load_g2",
+        Some(2),
+        &mut checks,
+    ) {
         Some(gen) => gen,
         None => return checks,
     };
@@ -488,7 +650,7 @@ fn run_load_03(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
         format!("gen1 reachable={}", runtime.is_reachable(&mid, gen1)),
     ));
 
-    match runtime.load(proj3.module.clone(), &proj3.exports) {
+    match runtime.load(third_module, &third_exports) {
         Ok(generation) => checks.push(Check::new(
             "third_load_rejected",
             false,
@@ -532,22 +694,22 @@ fn run_load_03(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
             old_generation
         ),
     ));
-    expect_value(
+    expect_json_value(
         &mut checks,
         "state_live_frame_result",
-        frame.invoke(&[]),
-        live_frame_result,
+        frame.invoke(&args1),
+        &live_frame_result,
     );
-    expect_value(
+    expect_json_value(
         &mut checks,
         "state_call_result",
-        runtime.call(&mid, &export_name, &[]),
-        call_result,
+        runtime.call(&mid, &export_name, &args2),
+        &call_result,
     );
     checks
 }
 
-fn run_load_04(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
+fn run_load_04(meta: &ModuleMeta, expected: &JsonValue, tir: Option<&JsonValue>) -> Vec<Check> {
     let mut checks = Vec::new();
     let expected_code = json_str(expected, "error_code_while_reachable").unwrap_or("");
     checks.push(Check::new(
@@ -613,11 +775,33 @@ fn run_load_04(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
             return checks;
         }
     };
+    let real_plan = match resolve_real_plan(meta, expected, tir, &export_name, &mut checks) {
+        Some(plan) => plan,
+        None => return checks,
+    };
     let mut runtime = Runtime::new();
-    let proj1 = build_projection(&meta.module_id, &export_names, 1);
-    let proj2 = build_projection(&meta.module_id, &export_names, 2);
+    let (module1, module2, exports1, exports2) = match real_plan {
+        Some(plan) => (
+            plan.module.clone(),
+            plan.module,
+            plan.gen1_exports,
+            plan.gen2_exports,
+        ),
+        None => {
+            let proj1 = build_projection(&meta.module_id, &export_names, 1);
+            let proj2 = build_projection(&meta.module_id, &export_names, 2);
+            (proj1.module, proj2.module, proj1.exports, proj2.exports)
+        }
+    };
 
-    let gen1 = match load_generation(&mut runtime, &proj1, "load_g1", Some(1), &mut checks) {
+    let gen1 = match load_exports(
+        &mut runtime,
+        &module1,
+        &exports1,
+        "load_g1",
+        Some(1),
+        &mut checks,
+    ) {
         Some(gen) => gen,
         None => return checks,
     };
@@ -632,7 +816,14 @@ fn run_load_04(meta: &ModuleMeta, expected: &JsonValue) -> Vec<Check> {
             return checks;
         }
     };
-    let _gen2 = match load_generation(&mut runtime, &proj2, "load_g2", Some(2), &mut checks) {
+    let _gen2 = match load_exports(
+        &mut runtime,
+        &module2,
+        &exports2,
+        "load_g2",
+        Some(2),
+        &mut checks,
+    ) {
         Some(gen) => gen,
         None => return checks,
     };

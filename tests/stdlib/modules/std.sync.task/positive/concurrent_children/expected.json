@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.sync.task/positive/concurrent_children",
+  "module_id": "std.sync.task",
+  "kind": "positive",
+  "conformance_id": "STD-SYN-02",
+  "phase": "build",
+  "description": "Two child task bodies run on real host threads under one structured scope: spawn returns two distinct positive task handles, both children observe their environment argument and complete with status 0, both joins succeed, and the scope checkpoint is normal before cancellation. This exercises the runtime task API itself (spawn, per-task completion/join bookkeeping and the scope task list), not a closure-side approximation.",
+  "source": {
+    "module_source": "std/sync/task.themis",
+    "driver": "tests/stdlib/modules/std.sync.task/positive/concurrent_children/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "exercises": [
+          "scope_open",
+          "scope_spawn",
+          "scope_join",
+          "scope_checkpoint"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null
+  }
+}

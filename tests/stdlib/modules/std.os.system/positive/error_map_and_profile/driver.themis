@@ -14,9 +14,13 @@ export version 1 fn fixture_check () -> Int effects none do
   let ok6: Bool = match m6 { ok(c) -> c eq "STD-E-OS-06", err(_) -> false }
   let s0: Result <Int, Text> = exit_status_valid(0)
   let e0: Bool = match s0 { ok(v) -> v eq 0, err(_) -> false }
+  let s1: Result <Int, Text> = exit_status_valid(1)
+  let e1: Bool = match s1 { ok(v) -> v eq 1, err(_) -> false }
   let s127: Result <Int, Text> = exit_status_valid(127)
   let e127: Bool = match s127 { ok(v) -> v eq 127, err(_) -> false }
+  let s254: Result <Int, Text> = exit_status_valid(254)
+  let e254: Bool = match s254 { ok(v) -> v eq 254, err(_) -> false }
   let s255: Result <Int, Text> = exit_status_valid(255)
   let e255: Bool = match s255 { ok(v) -> v eq 255, err(_) -> false }
-  ret if prof_ok and ok1 and ok2 and ok3 and ok4 and ok5 and ok6 and e0 and e127 and e255 then 0 else 1
+  ret if prof_ok and ok1 and ok2 and ok3 and ok4 and ok5 and ok6 and e0 and e1 and e127 and e254 and e255 then 0 else 1
 end

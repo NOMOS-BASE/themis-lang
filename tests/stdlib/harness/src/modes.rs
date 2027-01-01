@@ -1494,6 +1494,7 @@ pub fn run_load(args: &[String]) -> i32 {
             "--expected",
             "--module-object",
             "--spec-index",
+            "--tir",
             "--work-dir",
         ],
         &[],
@@ -1513,6 +1514,28 @@ pub fn run_load(args: &[String]) -> i32 {
     let spec = match load_spec(&flags) {
         Ok(spec) => spec,
         Err(error) => return fail_report("load", "spec_index", error),
+    };
+    let real_tir: Option<Value> = match flags.get("--tir") {
+        Some(path) => match fs::read(path) {
+            Ok(bytes) => match parse_json_strict(&bytes) {
+                Ok(document) => Some(document),
+                Err(error) => {
+                    return fail_report(
+                        "load",
+                        "tir_document",
+                        format!("cannot parse compiled TIR {}: {}", path, error),
+                    )
+                }
+            },
+            Err(error) => {
+                return fail_report(
+                    "load",
+                    "tir_document",
+                    format!("cannot read compiled TIR {}: {}", path, error),
+                )
+            }
+        },
+        None => None,
     };
     let descriptor = match load_descriptor_argument(&flags, &spec) {
         Ok(descriptor) => descriptor,
@@ -1558,8 +1581,12 @@ pub fn run_load(args: &[String]) -> i32 {
         }
         "load_02" | "load_03" | "load_04" => {
             if let Some(meta) = meta_check.meta.as_ref() {
-                let scenario_checks =
-                    runtime_load::run_projection_case(meta, descriptor.expected(), case);
+                let scenario_checks = runtime_load::run_load_case(
+                    meta,
+                    descriptor.expected(),
+                    case,
+                    real_tir.as_ref(),
+                );
                 checks.extend(scenario_checks);
             } else {
                 checks.push(Check::new(

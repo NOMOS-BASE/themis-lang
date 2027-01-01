@@ -12,7 +12,22 @@
       "g2": 2
     },
     "export_name": "scope_id_valid",
-    "live_frame_result": 1,
-    "dispatch_result": 2
-  }
+    "live_frame_result": true,
+    "dispatch_result": false,
+    "real_binding": {
+      "gen1": {
+        "function": "scope_id_valid",
+        "arguments": [
+          3
+        ]
+      },
+      "gen2": {
+        "function": "policy_valid",
+        "arguments": [
+          3
+        ]
+      }
+    }
+  },
+  "description": "Real compiled-module load scenario: generation 1 is loaded from the compiled TIR of the module with export `scope_id_valid` bound to the real function `scope_id_valid`; generation 2 binds the same export name to the real function `policy_valid`. A frame entered on generation 1 invokes the generation 1 function (`scope_id_valid`) and the current-generation dispatch invokes the generation 2 function (`policy_valid`), proving live-frame pinning and dispatch indirection over actual compiled module functions."
 }

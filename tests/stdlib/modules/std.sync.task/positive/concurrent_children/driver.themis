@@ -1,0 +1,24 @@
+fn child_alpha (env: Int) -> Int effects none do
+  ret if env eq 10 then 0 else 1
+end
+
+fn child_beta (env: Int) -> Int effects none do
+  ret if env eq 20 then 0 else 2
+end
+
+export version 1 fn fixture_check () -> Int effects task_control, clock do
+  let opened: Result <task_scope, Text> = scope_open(51, 2, 10000000000)
+  let s: task_scope = match opened { ok(x) -> x, err(_) -> { scope_id: 0, policy: 0, timeout_ns: 0, deadline_ns: 0 } }
+  let spawned_a: Result <Int, Text> = scope_spawn(s, 1, child_alpha, 10)
+  let ha: Int = match spawned_a { ok(x) -> x, err(_) -> 0 }
+  let spawned_b: Result <Int, Text> = scope_spawn(s, 2, child_beta, 20)
+  let hb: Int = match spawned_b { ok(x) -> x, err(_) -> 0 }
+  let joined_a: Result <Int, Text> = scope_join(ha)
+  let ok_a: Bool = match joined_a { ok(v) -> v eq 0, err(_) -> false }
+  let joined_b: Result <Int, Text> = scope_join(hb)
+  let ok_b: Bool = match joined_b { ok(v) -> v eq 0, err(_) -> false }
+  let distinct: Bool = (ha gt 0) and (hb gt 0) and (ha ne hb)
+  let at_cp: Result <Unit, Text> = scope_checkpoint(s)
+  let normal: Bool = match at_cp { ok(_) -> true, err(_) -> false }
+  ret if distinct and ok_a and ok_b and normal then 0 else 1
+end

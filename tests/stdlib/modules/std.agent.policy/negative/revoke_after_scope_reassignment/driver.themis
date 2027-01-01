@@ -1,0 +1,16 @@
+// A capability derived inside a `scope` statement is revoked at the scope
+// exit. The outer `r` is a receipt record (not a capability value), so the
+// reassignment inside the scope is not a capability return transfer: the
+// derived handle `e` is revoked when the scope ends and the returned receipt
+// still carries the dead handle. The policy evaluation after the scope uses
+// `r.cap` and is refused closed with STD-E-AGT-08.
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects none do
+  let mut r: policy_receipt = policy_check_value(move c, { class_tag: 1, rights_mask: 1, audit: 0 })
+  scope s do
+    let d: capability policy_cap = r.cap
+    let e: capability policy_cap = attenuate d { read }
+    r = policy_check_value(move e, { class_tag: 1, rights_mask: 1, audit: 0 })
+  end
+  let r2: policy_receipt = policy_check_value(move r.cap, { class_tag: 1, rights_mask: 1, audit: 0 })
+  ret match r2.decision { ok(_) -> 1, err(m) -> if m eq "STD-E-AGT-08" then 1308 else 1 }
+end

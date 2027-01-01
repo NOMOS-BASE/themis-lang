@@ -1,0 +1,15 @@
+// A derived capability returned from its lexical scope transfers to the
+// caller and is NOT revoked by the compiler-emitted exit revoke. The entry
+// function `fx_make_cap` derives a read-only capability from its grant and
+// returns it; `fixture_check` receives that handle and completes a read-only
+// policy evaluation with it.
+export version 1 fn fx_make_cap (grant c: capability policy_cap) -> capability policy_cap effects none do
+  let d: capability policy_cap = attenuate c { read }
+  ret d
+end
+
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects none do
+  let d: capability policy_cap = fx_make_cap()
+  let rv: policy_receipt = policy_check_value(move d, { class_tag: 1, rights_mask: 1, audit: 0 })
+  ret match rv.decision { ok(v) -> if v eq 1 then 0 else 1, err(_) -> 1 }
+end

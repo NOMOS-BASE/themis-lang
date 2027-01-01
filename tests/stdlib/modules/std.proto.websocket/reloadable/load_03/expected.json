@@ -12,12 +12,27 @@
     "state": {
       "current_generation": 2,
       "old_generation": 1,
-      "live_frame_result": 1,
-      "call_result": 2
+      "live_frame_result": true,
+      "call_result": false
     },
     "reachable_handle_kinds": [
       "Frame",
       "Thread"
-    ]
+    ],
+    "real_binding": {
+      "gen1": {
+        "function": "ws_close_code_valid",
+        "arguments": [
+          1000
+        ]
+      },
+      "gen2": {
+        "function": "mask_ok_frame",
+        "arguments": [
+          1,
+          2
+        ]
+      }
+    }
   }
 }

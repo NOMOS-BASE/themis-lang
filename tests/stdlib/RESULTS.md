@@ -2,7 +2,7 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `cf29734b683d7de0989e35f903b06ab6cb3d43a5`.
+- Repository HEAD at the recorded run: `ce175608bf6f3cbeb47e0cc58b286c6173dfe680`.
 - Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.8 (parsed at run time).
 - ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 61 host runtime symbols (parsed at run time).
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh).
@@ -20,7 +20,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 - Status: `complete`
 - Spec version: 0.0.8
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 358, passed 358, failed 0, not implemented 0
+- Fixtures: total 363, passed 363, failed 0, not implemented 0
 - Modules: 27, missing coverage: 0
 - Error codes parsed: 80
 - Conformance IDs: 53, missing fixture rows: 0
@@ -36,17 +36,17 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.mem.allocator` | 1 | 1 | 0 | 0 | 5 |
 | `std.mem.region` | 1 | 4 | 0 | 0 | 5 |
 | `std.sync.atomic` | 1 | 1 | 0 | 0 | 5 |
-| `std.sync.task` | 1 | 4 | 0 | 0 | 5 |
+| `std.sync.task` | 2 | 4 | 0 | 0 | 5 |
 | `std.time.clock` | 1 | 2 | 0 | 0 | 5 |
 | `std.log.trace` | 1 | 3 | 0 | 0 | 5 |
 | `std.test.introspect` | 1 | 3 | 0 | 0 | 5 |
 | `std.fs.path` | 2 | 2 | 0 | 0 | 5 |
 | `std.fs.file` | 1 | 7 | 3 | 0 | 5 |
 | `std.fs.dir` | 1 | 7 | 3 | 0 | 5 |
-| `std.os.process` | 2 | 5 | 3 | 0 | 5 |
+| `std.os.process` | 2 | 6 | 3 | 0 | 5 |
 | `std.os.system` | 1 | 2 | 0 | 0 | 5 |
 | `std.crypto.digest` | 1 | 6 | 0 | 0 | 5 |
-| `std.crypto.random` | 1 | 2 | 1 | 0 | 5 |
+| `std.crypto.random` | 1 | 2 | 0 | 1 | 5 |
 | `std.net.socket` | 3 | 7 | 4 | 0 | 5 |
 | `std.net.tls` | 4 | 8 | 5 | 0 | 5 |
 | `std.net.dns` | 3 | 6 | 2 | 0 | 5 |
@@ -57,7 +57,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.http.middleware` | 2 | 3 | 0 | 0 | 5 |
 | `std.http.server` | 4 | 9 | 3 | 0 | 5 |
 | `std.agent.tool` | 4 | 15 | 4 | 1 | 5 |
-| `std.agent.policy` | 2 | 4 | 1 | 1 | 5 |
+| `std.agent.policy` | 3 | 6 | 1 | 1 | 5 |
 
 ### Fixture results
 
@@ -104,6 +104,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.sync.atomic/reloadable/load_03` | pass | load | 0 | ok |
 | `std.sync.atomic/reloadable/load_04` | pass | load | 0 | ok |
 | `std.sync.atomic/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.sync.task/positive/concurrent_children` | pass | call | 0 | ok |
 | `std.sync.task/positive/scope_lifecycle` | pass | call | 0 | ok |
 | `std.sync.task/negative/checkpoint_cancelled` | pass | call | 0 | ok |
 | `std.sync.task/negative/child_failed` | pass | call | 0 | ok |
@@ -188,6 +189,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.os.process/negative/env_absent` | pass | call | 0 | ok |
 | `std.os.process/negative/env_name_invalid` | pass | call | 0 | ok |
 | `std.os.process/negative/op_unavailable` | pass | call | 0 | ok |
+| `std.os.process/negative/terminate_status_mapping` | pass | call | 0 | ok |
 | `std.os.process/capability/derived_process_control` | pass | check | 0 | ok |
 | `std.os.process/capability/grant_without_audit` | pass | check | 0 | ok |
 | `std.os.process/capability/no_capability_absent` | pass | check | 0 | ok |
@@ -219,7 +221,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.crypto.random/positive/entropy_fill` | pass | call | 0 | ok |
 | `std.crypto.random/negative/entropy_unavailable` | pass | call | 0 | ok |
 | `std.crypto.random/negative/invalid_length` | pass | call | 0 | ok |
-| `std.crypto.random/capability/effect_random_missing` | pass | check | 0 | ok |
+| `std.crypto.random/refusal/effect_random_missing` | pass | check | 0 | ok |
 | `std.crypto.random/reloadable/load_01` | pass | load01 | 0 | ok |
 | `std.crypto.random/reloadable/load_02` | pass | load | 0 | ok |
 | `std.crypto.random/reloadable/load_03` | pass | load | 0 | ok |
@@ -410,10 +412,13 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.agent.tool/reloadable/load_05` | pass | load05 | 0 | ok |
 | `std.agent.policy/positive/attenuated_rights_allowed` | pass | call | 0 | ok |
 | `std.agent.policy/positive/policy_eval_allow` | pass | call | 0 | ok |
+| `std.agent.policy/positive/returned_derived_capability` | pass | call | 0 | ok |
 | `std.agent.policy/negative/attenuated_rights_denied` | pass | call | 0 | ok |
 | `std.agent.policy/negative/class_mismatch_denied` | pass | call | 0 | ok |
 | `std.agent.policy/negative/invalid_policy_declaration` | pass | call | 0 | ok |
 | `std.agent.policy/negative/policy_check_denied` | pass | call | 0 | ok |
+| `std.agent.policy/negative/revoke_after_scope_reassignment` | pass | call | 0 | ok |
+| `std.agent.policy/negative/revoke_at_scope_exit` | pass | call | 0 | ok |
 | `std.agent.policy/capability/attenuated_without_read_refused` | pass | check | 0 | ok |
 | `std.agent.policy/refusal/tool_call_capability_absent` | pass | check | 0 | ok |
 | `std.agent.policy/reloadable/load_01` | pass | load01 | 0 | ok |

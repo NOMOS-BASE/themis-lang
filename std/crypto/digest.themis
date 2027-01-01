@@ -29,11 +29,13 @@ module crypto_digest id "std.crypto.digest" generation 1 aliasing tree_borrows d
   //   value from source (u{HEX} escapes encode Unicode scalars, not raw bytes),
   //   so the raw 32-byte-tag entry point is deferred to the reopening below.
   // - The digest and the HMAC tag are exposed as the record digest32 (eight 32-bit
-  //   words h0..h7, each held in an Int in 0..4294967295) and, on the allocating
-  //   hex operations, as a lowercase 64-character hex Text. The hex Text form is
-  //   the textual representation of the same 32 bytes. Raw-Bytes-returning
-  //   operations are deferred until allocator-parameter allocations are
-  //   guaranteed to outlive the call (recorded rerun condition).
+  //   words h0..h7, each held in an Int in 0..4294967295), on the allocating hex
+  //   operations as a lowercase 64-character hex Text, and on the Bytes hex
+  //   operations (sha256_hex_bytes, hmac_sha256_hex_bytes) as a 64-byte lowercase
+  //   hex Bytes value. The hex forms are the textual representation of the same
+  //   32 bytes. A raw 32-byte digest returned as a Bytes value is not an entry
+  //   point: grammar v1.2 cannot build raw non-ASCII bytes from source, so the
+  //   digest record and the hex representations carry the bytes.
   // - SHA-256 over the 64-byte block, HMAC-SHA-256 with ipad/opad, the hex form and
   //   tag verification are implemented with the Int bitwise primitives int_and,
   //   int_xor, int_or, int_not, int_shl and int_shr (THEMIS-LANG-LDS-001 section
@@ -58,14 +60,13 @@ module crypto_digest id "std.crypto.digest" generation 1 aliasing tree_borrows d
   //   inside a lexical `region` block, declaring effects memory_mutate; no ambient
   //   heap is acquired. The digest32, hex-character, selector and verify operations
   //   allocate nothing and declare effects none.
-  // - Harness note (recorded gap, not claimed): the stdlib call entry is a
-  //   zero-parameter fn () -> i64 and an Allocator value can only be a function
-  //   parameter, so the allocating hex operations sha256_hex and hmac_sha256_hex
-  //   are compiled and type-checked by the module build but cannot be called from a
-  //   call-mode fixture driver (the same limit recorded in std.fs.path path_join).
-  //   Call-mode fixtures check the same 32-byte digest and tag through digest32 and
-  //   all 64 lowercase hex characters through digest_hex_char. Reopening: allow a
-  //   fixture entry with an allocator parameter in the harness.
+  // - Harness note: the allocating hex operations sha256_hex and hmac_sha256_hex
+  //   take an explicit allocator parameter, and the positive/digest_vectors
+  //   fixture exercises them through a call-mode entry with an allocator
+  //   parameter (entry_allocator true, host heap handle 0), alongside the
+  //   zero-allocator digest32 and digest_hex_char checks and the Bytes entry
+  //   points. The Text-hex, Bytes-hex and digest32 paths all check the same
+  //   published SHA-256 / HMAC-SHA-256 vectors.
   // - Recursion (LDS section 4.6): iteration is function recursion under the
   //   default recursion budget of 1024 active frames. Block iteration recurses once
   //   per 64-byte block and the compression rounds recurse 64 times inside one block

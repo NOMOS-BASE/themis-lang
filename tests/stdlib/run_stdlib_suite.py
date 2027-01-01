@@ -595,6 +595,63 @@ def _check_expected_errors(expected, phase, diag_codes) -> list[str]:
     return errors
 
 
+def _is_result_scalar(value) -> bool:
+    return (
+        isinstance(value, bool)
+        or _is_int(value)
+        or isinstance(value, str)
+        or value is None
+    )
+
+
+def _real_binding_errors(expected) -> list[str]:
+    errors: list[str] = []
+    binding = expected.get("real_binding")
+    if binding is None:
+        return errors
+    errors += _object_errors(
+        binding, "expected.real_binding", ("gen1", "gen2"), ("gen1", "gen2")
+    )
+    if not isinstance(binding, dict):
+        return errors
+    for side in ("gen1", "gen2"):
+        if side not in binding:
+            continue
+        entry = binding[side]
+        path = "expected.real_binding.%s" % side
+        errors += _object_errors(entry, path, ("function", "arguments"), ("function", "arguments"))
+        if not isinstance(entry, dict):
+            continue
+        if "function" in entry and not _is_nonempty_str(entry["function"]):
+            errors.append("%s.function must be a non-empty string" % path)
+        if "arguments" in entry:
+            arguments = entry["arguments"]
+            if not isinstance(arguments, list):
+                errors.append("%s.arguments must be an array" % path)
+            else:
+                for index, item in enumerate(arguments):
+                    if not (
+                        isinstance(item, bool)
+                        or _is_int(item)
+                        or isinstance(item, str)
+                        or item is None
+                    ):
+                        errors.append(
+                            "%s.arguments[%d] must be an integer, boolean, string or null"
+                            % (path, index)
+                        )
+    if (
+        isinstance(binding.get("gen1"), dict)
+        and isinstance(binding.get("gen2"), dict)
+        and binding["gen1"].get("function") == binding["gen2"].get("function")
+        and _is_nonempty_str(binding["gen1"].get("function"))
+    ):
+        errors.append(
+            "expected.real_binding must select different functions for gen1 and gen2"
+        )
+    return errors
+
+
 def _reloadable_expected_errors(
     expected, phase, case, module_id, diag_codes
 ) -> list[str]:
@@ -663,7 +720,10 @@ def _reloadable_expected_errors(
                                     )
     elif case == "load_02":
         fields = ("generations", "export_name", "live_frame_result", "dispatch_result")
-        errors += _object_errors(expected, "expected", fields, fields)
+        errors += _object_errors(
+            expected, "expected", fields + ("real_binding",), fields
+        )
+        errors += _real_binding_errors(expected)
         if "generations" in expected:
             generations = expected["generations"]
             errors += _object_errors(
@@ -676,11 +736,16 @@ def _reloadable_expected_errors(
         if "export_name" in expected and not _is_nonempty_str(expected["export_name"]):
             errors.append("expected.export_name must be a non-empty string")
         for field in ("live_frame_result", "dispatch_result"):
-            if field in expected and not _is_int(expected[field]):
-                errors.append("expected.%s must be an integer" % field)
+            if field in expected and not _is_result_scalar(expected[field]):
+                errors.append(
+                    "expected.%s must be an integer, boolean, string or null" % field
+                )
     elif case == "load_03":
         fields = ("error_code", "state", "reachable_handle_kinds")
-        errors += _object_errors(expected, "expected", fields, fields)
+        errors += _object_errors(
+            expected, "expected", fields + ("real_binding",), fields
+        )
+        errors += _real_binding_errors(expected)
         if "error_code" in expected and expected["error_code"] != "RT-03":
             errors.append("expected.error_code must be RT-03")
         if "state" in expected:
@@ -693,9 +758,15 @@ def _reloadable_expected_errors(
             state = expected["state"]
             errors += _object_errors(state, "expected.state", state_fields, state_fields)
             if isinstance(state, dict):
-                for field in state_fields:
+                for field in ("current_generation", "old_generation"):
                     if field in state and not _is_int(state[field]):
                         errors.append("expected.state.%s must be an integer" % field)
+                for field in ("live_frame_result", "call_result"):
+                    if field in state and not _is_result_scalar(state[field]):
+                        errors.append(
+                            "expected.state.%s must be an integer, boolean, string or null"
+                            % field
+                        )
         if "reachable_handle_kinds" in expected:
             kinds = expected["reachable_handle_kinds"]
             if not isinstance(kinds, list) or not kinds:
@@ -713,7 +784,10 @@ def _reloadable_expected_errors(
             "unload_after_release",
             "old_generation_after_unload",
         )
-        errors += _object_errors(expected, "expected", fields, fields)
+        errors += _object_errors(
+            expected, "expected", fields + ("real_binding",), fields
+        )
+        errors += _real_binding_errors(expected)
         if (
             "error_code_while_reachable" in expected
             and expected["error_code_while_reachable"] != "RT-04"
@@ -1161,6 +1235,32 @@ def build_module_object(
     return str(out), None
 
 
+def build_module_tir(
+    root: Path, rel_source: str, themis_lower: Path
+) -> tuple[str | None, str | None]:
+    """Compile the module's real TIR document (the input of the object build)."""
+    out_dir = Path(tempfile.mkdtemp(prefix="themis-stdlib-tir-"))
+    out = out_dir / "module.tir.json"
+    try:
+        proc = subprocess.run(
+            [str(themis_lower), "--json", rel_source],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return None, "cannot run themis-lower: %s" % exc
+    if proc.returncode != 0:
+        tail = ((proc.stderr or "") or (proc.stdout or "")).strip()[-300:]
+        return None, "module TIR build failed (exit %d): %s" % (proc.returncode, tail)
+    try:
+        out.write_text(proc.stdout, encoding="utf-8")
+    except OSError as exc:
+        return None, "cannot write module TIR: %s" % exc
+    return str(out), None
+
+
 def mode_for(kind: str, case) -> str:
     if kind in ("positive", "negative"):
         return "call"
@@ -1189,7 +1289,12 @@ def execute_fixtures(
     themis_build = (
         Path(options.themis_build) if options.themis_build else default_themis_build
     )
+    default_themis_lower = root / "compiler" / "target" / "release" / "themis-lower"
+    themis_lower = (
+        Path(options.themis_lower) if options.themis_lower else default_themis_lower
+    )
     object_cache: dict[str, tuple[str | None, str | None]] = {}
+    tir_cache: dict[str, tuple[str | None, str | None]] = {}
     for case in layout["cases"]:
         fixture_id = "%s/%s/%s" % (case["module_id"], case["kind"], case["case"])
         row = {
@@ -1259,6 +1364,18 @@ def execute_fixtures(
                 results.append(row)
                 continue
             args += ["--module-object", obj]
+            if mode == "load":
+                if rel_source not in tir_cache:
+                    tir_cache[rel_source] = build_module_tir(
+                        root, rel_source, themis_lower
+                    )
+                tir, tir_error = tir_cache[rel_source]
+                if tir_error is not None:
+                    row["outcome"] = "error"
+                    row["detail"] = tir_error
+                    results.append(row)
+                    continue
+                args += ["--tir", tir]
         else:
             args += ["--repo-root", str(root)]
             if options.tir_verify:
@@ -2011,6 +2128,19 @@ def run_self_test(root: Path) -> int:
         not errors,
         "; ".join(errors[:2]),
     )
+    load02_real = json.loads(json.dumps(samples["load_02"]))
+    load02_real["expected"]["live_frame_result"] = True
+    load02_real["expected"]["dispatch_result"] = False
+    load02_real["expected"]["real_binding"] = {
+        "gen1": {"function": "int_eq", "arguments": [1, 1]},
+        "gen2": {"function": "int_lt", "arguments": [1, 1]},
+    }
+    errors = validate("reloadable", "load_02", load02_real)
+    record(
+        "descriptor accepts load_02 real_binding with Boolean results",
+        not errors,
+        "; ".join(errors[:2]),
+    )
 
     def mutate(name: str, fn):
         document = json.loads(json.dumps(samples[name]))
@@ -2203,6 +2333,38 @@ def run_self_test(root: Path) -> int:
             "positive",
             "case_pos",
             "fixture_id",
+        ),
+        (
+            "reject load_02 real_binding with the same function in both generations",
+            mutate(
+                "load_02",
+                lambda d: d["expected"].__setitem__(
+                    "real_binding",
+                    {
+                        "gen1": {"function": "int_eq", "arguments": [1, 1]},
+                        "gen2": {"function": "int_eq", "arguments": [1, 2]},
+                    },
+                ),
+            ),
+            "reloadable",
+            "load_02",
+            "different functions",
+        ),
+        (
+            "reject load_02 real_binding with a non-scalar argument",
+            mutate(
+                "load_02",
+                lambda d: d["expected"].__setitem__(
+                    "real_binding",
+                    {
+                        "gen1": {"function": "int_eq", "arguments": [{"x": 1}]},
+                        "gen2": {"function": "int_lt", "arguments": [1, 1]},
+                    },
+                ),
+            ),
+            "reloadable",
+            "load_02",
+            "arguments[0]",
         ),
         (
             "reject load_01 capability export with non-empty native_symbol",
@@ -2413,7 +2575,7 @@ def parse_options(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument(
         "--themis-lower",
-        help="themis-lower binary override passed to harness check mode",
+        help="themis-lower binary override passed to harness check/load modes and module TIR builds",
     )
     return parser.parse_args(argv)
 

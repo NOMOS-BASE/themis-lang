@@ -56,7 +56,11 @@ module os_process id "std.os.process" generation 1 aliasing tree_borrows do
   // - Exit status validation (STD-E-OS-05) and host error mapping
   //   (STD-E-OS-06) for std.os.system live in std.os.system; process_terminate
   //   only maps the host status ordinal through terminate_error_code.
-  // - Deferred: std.os.system; no allocator binding is required (no buffer).
+  // - Module split (section 9.2): std.os.system is the pure-source module for
+  //   exit-status validation (exit_status_valid), caller-supplied host-error
+  //   mapping (system_error_map) and the V1 platform profile; this module owns
+  //   the capability-gated process argument, environment, identity and
+  //   termination operations. No allocator binding is required (no buffer).
 
   // Exported capability: the host provisions the non-attenuable root grant
   // from the metadata entry_grants record (ABI 0.3.0 section 7.1).

@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.os.process/negative/terminate_status_mapping",
+  "module_id": "std.os.process",
+  "kind": "negative",
+  "conformance_id": "STD-OS-02",
+  "phase": "build",
+  "description": "Pure host-status mapping behind process_terminate and the process_* operations: terminate_error_code maps status 1..3 to STD-E-OS-04 and status 4 (host failure) and any other nonzero status to STD-E-OS-06; process_error_code maps -1..-6 to STD-E-OS-01..06 and any other negative status to STD-E-OS-06. A real process_arg_count call under the audited grant proves the module still reaches the host; the fixture returns STD-E-OS-06 (806). The host status 4 is produced only when kill(getpid(), SIGTERM) fails, which is not reachable in the V1 host runtime; this fixture proves the mapping the module applies to it.",
+  "source": {
+    "module_source": "std/os/process.themis",
+    "driver": "tests/stdlib/modules/std.os.process/negative/terminate_status_mapping/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2eos_x2eprocess__fixture_x5fcheck",
+        "exercises": [
+          "process_arg_count"
+        ],
+        "arguments": [],
+        "expected_result": 806,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": "STD-E-OS-06"
+  }
+}

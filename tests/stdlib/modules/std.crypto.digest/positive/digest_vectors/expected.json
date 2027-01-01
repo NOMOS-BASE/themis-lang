@@ -5,7 +5,7 @@
   "kind": "positive",
   "conformance_id": "STD-CRY-01",
   "phase": "build",
-  "description": "SHA-256 and HMAC-SHA-256 vectors over Text and Bytes entry points: Text digest vectors, HMAC RFC 4231 TC2 and empty/63/64-byte key vectors, matching tags and a constant-time tag check; Bytes entry points sha256_bytes_digest, hmac_sha256_bytes_digest, verify_tag_bytes, sha256_hex_bytes and hmac_sha256_hex_bytes over caller-constructed Bytes values confirm the same digests and tags, accept a matching 64-byte hex tag as Bytes, return a 64-byte lowercase hex Bytes digest/tag, refuse a flipped-bit tag with STD-E-CRY-05, a 65-byte key with STD-E-CRY-02 and a short tag with STD-E-CRY-03.",
+  "description": "SHA-256 and HMAC-SHA-256 vectors over Text and Bytes entry points: Text digest vectors, HMAC RFC 4231 TC2 and empty/63/64-byte key vectors, matching tags and a constant-time tag check; Bytes entry points sha256_bytes_digest, hmac_sha256_bytes_digest, verify_tag_bytes, sha256_hex_bytes and hmac_sha256_hex_bytes over caller-constructed Bytes values confirm the same digests and tags, accept a matching 64-byte hex tag as Bytes, return a 64-byte lowercase hex Bytes digest/tag, refuse a flipped-bit tag with STD-E-CRY-05, a 65-byte key with STD-E-CRY-02 and a short tag with STD-E-CRY-03. Also exercises the allocating Text-hex entry points sha256_hex and hmac_sha256_hex through the allocator entry (entry_allocator true, host heap handle 0) against the published vectors and the STD-E-CRY-02 key bound.",
   "source": {
     "module_source": "std/crypto/digest.themis",
     "driver": "tests/stdlib/modules/std.crypto.digest/positive/digest_vectors/driver.themis"
@@ -25,7 +25,9 @@
           "hmac_sha256_bytes_digest",
           "verify_tag_bytes",
           "sha256_hex_bytes",
-          "hmac_sha256_hex_bytes"
+          "hmac_sha256_hex_bytes",
+          "sha256_hex",
+          "hmac_sha256_hex"
         ],
         "arguments": [],
         "expected_result": 0,

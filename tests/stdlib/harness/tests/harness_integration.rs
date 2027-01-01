@@ -476,7 +476,7 @@ fn schema_validates_one_sample_per_kind() {
                 set_field(&mut mutated, "case", s("load_02"));
             }
             "load_02" => {
-                set_field(get_mut(&mut mutated, "expected"), "dispatch_result", s("2"));
+                set_field(get_mut(&mut mutated, "expected"), "export_name", s(""));
             }
             "load_03" => {
                 set_field(

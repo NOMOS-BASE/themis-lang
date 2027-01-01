@@ -580,10 +580,13 @@
           "minLength": 1
         },
         "live_frame_result": {
-          "type": "integer"
+          "$ref": "#/$defs/resultScalar"
         },
         "dispatch_result": {
-          "type": "integer"
+          "$ref": "#/$defs/resultScalar"
+        },
+        "real_binding": {
+          "$ref": "#/$defs/realBinding"
         }
       }
     },
@@ -616,10 +619,10 @@
               "type": "integer"
             },
             "live_frame_result": {
-              "type": "integer"
+              "$ref": "#/$defs/resultScalar"
             },
             "call_result": {
-              "type": "integer"
+              "$ref": "#/$defs/resultScalar"
             }
           }
         },
@@ -629,6 +632,9 @@
           "items": {
             "$ref": "#/$defs/handleKind"
           }
+        },
+        "real_binding": {
+          "$ref": "#/$defs/realBinding"
         }
       }
     },
@@ -668,6 +674,9 @@
         },
         "old_generation_after_unload": {
           "type": "null"
+        },
+        "real_binding": {
+          "$ref": "#/$defs/realBinding"
         }
       }
     },
@@ -724,6 +733,55 @@
             "verdict": {
               "const": "allowed"
             }
+          }
+        }
+      }
+    },
+    "resultScalar": {
+      "type": [
+        "integer",
+        "boolean",
+        "string",
+        "null"
+      ]
+    },
+    "realBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gen1",
+        "gen2"
+      ],
+      "properties": {
+        "gen1": {
+          "$ref": "#/$defs/realBindingSide"
+        },
+        "gen2": {
+          "$ref": "#/$defs/realBindingSide"
+        }
+      }
+    },
+    "realBindingSide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "function",
+        "arguments"
+      ],
+      "properties": {
+        "function": {
+          "type": "string",
+          "minLength": 1
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "type": [
+              "integer",
+              "boolean",
+              "string",
+              "null"
+            ]
           }
         }
       }

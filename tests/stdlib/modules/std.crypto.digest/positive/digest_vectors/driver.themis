@@ -48,6 +48,12 @@ export version 1 fn fixture_check (allocator heap: Allocator) -> Int effects mem
     let hxh_ok: Bool = match hxh { ok(b) -> b eq exp_hmac, err(_) -> false }
     let hxk65: Bool = match hmac_sha256_hex_bytes(bk65, ba, heap) { ok(_) -> false, err(m) -> m eq "STD-E-CRY-02" }
     let hex_bytes_ok: Bool = hxb_ok and hxh_ok and hxk65
-    ret if p1 and p2 and sha_empty and sha_abc and sha_56 and sha_130 and sha_200 and hmac_tc2 and hmac_empty_key and hmac_key64 and hmac_key63 and vt_tc2 and vt_empty_key and vt_key64 and bytes_ok and hex_bytes_ok then 0 else 1
+    let hx_sha: Result <Text, Text> = sha256_hex("abc", heap)
+    let hx_sha_ok: Bool = match hx_sha { ok(t) -> t eq "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", err(_) -> false }
+    let hx_hmac: Result <Text, Text> = hmac_sha256_hex("Jefe", "what do ya want for nothing?", heap)
+    let hx_hmac_ok: Bool = match hx_hmac { ok(t) -> t eq "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", err(_) -> false }
+    let hx_key65: Bool = match hmac_sha256_hex("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "abc", heap) { ok(_) -> false, err(m) -> m eq "STD-E-CRY-02" }
+    let hex_text_ok: Bool = hx_sha_ok and hx_hmac_ok and hx_key65
+    ret if p1 and p2 and sha_empty and sha_abc and sha_56 and sha_130 and sha_200 and hmac_tc2 and hmac_empty_key and hmac_key64 and hmac_key63 and vt_tc2 and vt_empty_key and vt_key64 and bytes_ok and hex_bytes_ok and hex_text_ok then 0 else 1
   end
 end

@@ -18,6 +18,20 @@
       "Task"
     ],
     "unload_after_release": true,
-    "old_generation_after_unload": null
+    "old_generation_after_unload": null,
+    "real_binding": {
+      "gen1": {
+        "function": "policy_audit_required",
+        "arguments": [
+          2
+        ]
+      },
+      "gen2": {
+        "function": "policy_class_ok",
+        "arguments": [
+          2
+        ]
+      }
+    }
   }
 }

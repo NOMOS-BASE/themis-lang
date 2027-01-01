@@ -17,6 +17,20 @@
       "Task"
     ],
     "unload_after_release": true,
-    "old_generation_after_unload": null
+    "old_generation_after_unload": null,
+    "real_binding": {
+      "gen1": {
+        "function": "severity_valid",
+        "arguments": [
+          1
+        ]
+      },
+      "gen2": {
+        "function": "field_name_valid",
+        "arguments": [
+          ""
+        ]
+      }
+    }
   }
 }

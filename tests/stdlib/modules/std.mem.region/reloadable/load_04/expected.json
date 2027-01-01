@@ -17,6 +17,20 @@
       "Task"
     ],
     "unload_after_release": true,
-    "old_generation_after_unload": null
+    "old_generation_after_unload": null,
+    "real_binding": {
+      "gen1": {
+        "function": "scope_valid",
+        "arguments": [
+          4
+        ]
+      },
+      "gen2": {
+        "function": "alignment_valid",
+        "arguments": [
+          4
+        ]
+      }
+    }
   }
 }

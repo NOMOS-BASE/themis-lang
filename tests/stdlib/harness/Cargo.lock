@@ -10,6 +10,7 @@ dependencies = [
  "themis-host-runtime",
  "themis-runtime",
  "themis-tir",
+ "themis-tir-opt",
  "themis-vm",
 ]
 
@@ -38,6 +39,14 @@ name = "themis-tir"
 version = "0.0.1"
 dependencies = [
  "themis-diag",
+]
+
+[[package]]
+name = "themis-tir-opt"
+version = "0.1.0"
+dependencies = [
+ "themis-tir",
+ "themis-vm",
 ]
 
 [[package]]

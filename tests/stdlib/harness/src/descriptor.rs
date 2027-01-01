@@ -82,7 +82,9 @@ impl Descriptor {
     /// fixture that proves real signal delivery (SIGTERM) without a runtime-check
     /// record.
     pub fn expected_signal(&self) -> Option<&str> {
-        self.expected().get("expected_signal").and_then(Value::as_str)
+        self.expected()
+            .get("expected_signal")
+            .and_then(Value::as_str)
     }
 }
 

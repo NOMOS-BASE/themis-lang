@@ -177,13 +177,22 @@ checks the closed-set membership rules:
     `generation_id`, non-empty `exports` of
     `{export_name, native_symbol, visibility: global|none}`);
   - `load_02`: `generations {g1, g2}`, `export_name`, `live_frame_result`,
-    `dispatch_result`;
+    `dispatch_result` (each result is a scalar: integer, Boolean, string or
+    null for unit), optional `real_binding {gen1, gen2}`;
   - `load_03`: `error_code: "RT-03"`, `state {current_generation,
-    old_generation, live_frame_result, call_result}`,
-    `reachable_handle_kinds` (non-empty subset of the six handle kinds);
+    old_generation, live_frame_result, call_result}` (result scalars as for
+    `load_02`), `reachable_handle_kinds` (non-empty subset of the six handle
+    kinds), optional `real_binding`;
   - `load_04`: `error_code_while_reachable: "RT-04"`, `handle_kinds` (all
     six handle kinds), `unload_after_release: true`,
-    `old_generation_after_unload: null`;
+    `old_generation_after_unload: null`, optional `real_binding`;
+  - `real_binding` is `{gen1: {function, arguments}, gen2: {function,
+    arguments}}`: `function` is the display name of a real compiled function
+    in the module's TIR and `arguments` is an array of scalar arguments. When
+    present, the harness loads the real compiled TIR module and binds the
+    fixture export name to the generation's real function; when absent, the
+    recorded scalar projection path applies. `gen1.function` and
+    `gen2.function` must differ;
   - `load_05`: `tool: "tir-verify"`, `documents` (two non-empty strings),
     `change_class` (`layout`, `export` or `signature`), `diagnostic_code`
     (parsed diagnostics registry code) and `control {documents: two strings,
@@ -432,10 +441,12 @@ silently claimed as covered):
   triggered by a fixture because the compiler does not lower
   `capability_derive` yet; the no-capability and scope-escape clauses are
   covered by passing capability fixtures.
-- (b) `STD-CRY-02` effect rejection: the random capability fixture uses
-  `themis-check` diagnostic `EFX-OUTSIDE-SET` (kind `capability`, design note
-  section 5.7) instead of a `refusal` kind, because the artifact does not
-  prefix that clause as a capability refusal.
+- (b) `STD-CRY-02` effect rejection: the random effect-rejection fixture was
+  originally recorded as kind `capability` with `themis-check` diagnostic
+  `EFX-OUTSIDE-SET` (design note section 5.7). **Superseded by the 0.3.0
+  gap-closure update below**: it is now the `refusal` fixture
+  `std.crypto.random/refusal/effect_random_missing` and still asserts
+  `EFX-OUTSIDE-SET`.
 - (c) `fs.path.join`: the allocator parameter cannot be called from the
   call-mode driver (the driver is zero-arg); the module `path_join` still
   type-checks and builds and its load and validation fixtures pass.
@@ -443,13 +454,16 @@ silently claimed as covered):
   is hex `Text`; reopening to `Bytes` is recorded for when a `Bytes`
   constructor exists.
 - (e) `process_terminate` V1 is self-request only (ruling Q10).
-- (f) `os.system` API scope follows section 9.2 of the artifact.
+- (f) `os.system` API scope follows section 9.2 of the artifact; **closed by the 0.3.0 gap-closure update below** (section 9.2 now states the module split explicitly and the boundary tests were extended).
 - (g) The ABI 0.3.0 transition sync is closed: LLVM metadata signature,
   harness `entry_grants` and schema `native_symbol` "".
 - (h) Grant provisioning and audit: a `process_control` grant with
   `audit: false` is not provisioned.
-- (i) `load_02` to `load_04` run as the W1 projection scenario recorded
-  above, not as VM or native execution of rich-typed values.
+- (i) `load_02` to `load_04` ran as the W1 projection scenario recorded
+  above in the WP-23 record. **Superseded in part by the 0.3.0 gap-closure
+  update below**: seven modules now load real compiled module functions from
+  their real TIR; the other twenty keep the scalar projection because the
+  stack VM cannot execute their rich-typed or host-bound exported bodies.
 
 ## WP-24 QA gate record (GATE-13 scope WP-24)
 
@@ -611,12 +625,17 @@ Recorded gaps carried from WP-22 to WP-25:
 - WP-22 (core, memory, sync, time, log, test clusters): (a) `load_02` to
   `load_04` run as the W1 projection scenario recorded above, not as VM or
   native execution of rich-typed values (accepted as GATE-13 evidence; redo
-  on a VM or native path if GATE-13 is read strictly); (b) `STD-COR-04`
+  on a VM or native path if GATE-13 is read strictly; **superseded in part
+  by the 0.3.0 gap-closure update below**, which loads real compiled module
+  functions from real TIR for seven modules and keeps the scalar projection
+  for the other twenty); (b) `STD-COR-04`
   closest-match design choice in `std.core.types`; (c) `Bytes` comparison gap
   in V1: `eq`/`ne` on `Bytes` type-check but TIR-22 rejects them, so no
   `Bytes` equality fixture exists; (d) host-runtime `task_spawn` is bookkeeping
   only, so `STD-SYN-03` `child_failed` exercises the reachable rejected-join
-  status path; (e) `std.log.trace` computes its record encoding itself rather
+  status path (closed by the 0.3.0 update below: real host threads and the
+  `positive/concurrent_children` fixture); (e) `std.log.trace` computes its
+  record encoding itself rather
   than calling `themis_rt_log_write`; (f) `std.test.introspect` reads metadata
   through the ABI 0.2.0 self/value symbols, uses FNV-1a-64 digests and keeps
   the keyed `themis_rt_module_meta` symbol for `introspect_meta`; grammar v1
@@ -640,7 +659,9 @@ Recorded gaps carried from WP-22 to WP-25:
   so `dir_entry_name_length` and the ABI 0.3.0 length-query forms are exposed
   and no buffer is allocated; (j) `STD-E-OS-06` system-error unmappable clause
   and the host `process_terminate` status 4 path are unreachable in the V1
-  host runtime.
+  host runtime (the `STD-CRY-02` refusal kind, `os.system` scope and
+  `STD-E-OS-06`/status-4 mapping closures are recorded in the 0.3.0 update
+  below).
 - WP-24 (network transport, network protocols, HTTP framework clusters): the
   recorded gaps of this WP-24 QA record are superseded by the WP-28 closure
   update below (real TLS provider, DNS address formatting, receive bytes,
@@ -686,7 +707,7 @@ Recorded gaps carried from WP-22 to WP-25:
   block in `FEATURE-MAP.md` is updated identically in both copies and not
   deduplicated in WP-25 cards (recorded for a later docs card).
 
-## WP-28 network closure update (V1.1, task-2)
+## WP-28 network closure update (V1.1)
 
 WP-28 closed the recorded network gaps of the WP-24 QA record. The artifacts
 that carry the closure are THEMIS-ABI-001 0.5.0 (host-buffer convention, ten
@@ -783,7 +804,7 @@ pairs for both modules were regenerated at TIR 0.0.9 for the new signatures.
 `STD-HTT-01`..`STD-HTT-05` and the router/middleware module rows are
 `implemented`.
 
-## WP-29 system and Agent SDK closure update (V1.1, task-7)
+## WP-29 system and Agent SDK closure update (V1.1)
 
 WP-29 closed the recorded WP-23 system and WP-25 Agent SDK gaps. The artifacts
 that carry the closure are THEMIS-ABI-001 0.5.0 (sixty-one host runtime
@@ -876,31 +897,169 @@ Closed clauses and their fixtures:
   and idempotence; `compiler/crates/llvm/src/build_tests.rs`
   `test_capability_derive_and_revoke_lowering_and_runtime` builds a native
   executable whose derived handle passes a capability check, is revoked by an
-  injected TIR `capability_revoke`, and fails the next check. No Themis source
-  construct emits `capability_revoke` yet (lexical revocation at scope exit is
-  a compiler-card reopening, not a GATE-13 clause).
+  injected TIR `capability_revoke`, and fails the next check. The 0.3.0
+  closure below records the compiler emitting `capability_revoke` at lexical
+  scope and return exits and the stdlib fixtures that observe the dead handle.
 - `FEATURE-MAP.md`: the duplicated "## Module map" block was deduplicated to one
   copy; `STD-AGT-01`..`STD-AGT-06` and the system rows list the new fixtures
   and are `implemented` except where noted below.
 
-Remaining recorded gaps after WP-29 (honest, not claimed as covered):
+## 0.3.0 standard-library runtime gap-closure update
 
-- WP-22: (a) LOAD-02..04 W1 projection and (d) host `task_spawn` bookkeeping
-  remain outside this closure (runtime/lead cards); `load_02`..`load_04`
-  fixtures still run as the recorded projection scenario.
-- WP-23: (b) `STD-CRY-02` effect rejection stays a `capability` fixture with
-  `EFX-OUTSIDE-SET` (the artifact does not prefix that clause as a refusal);
-  (f) `os.system` API scope follows section 9.2; (j) the host
-  `process_terminate` status 4 path and the unmappable `STD-E-OS-06` clause are
-  unreachable in the V1 host runtime (the `system_error_map` fixture covers
-  the mapping API). No behavior is fabricated for these.
-- WP-25: (a) the capability value carrier remains the boundary grant
-  `policy_cap filesystem` (`grant policy_cap at boundary main`), plus the
-  value-taking receipt APIs for explicitly supplied/attenuated values; a
-  distinct runtime capability value representation is still a reopening
-  condition of §14.2/§14.4. Source-level `capability_revoke` emission at
-  lexical scope exit is not wired (TIR lowering and native execution are
-  verified). No other WP-25 gap remains open.
+This update closes the remaining WP-22, WP-23 and WP-25 runtime gaps recorded
+after WP-29 as far as the V1 language and the stack VM allow. It supersedes
+the corresponding "Remaining recorded gaps" and WP-23/WP-29 notes where they
+conflict; the earlier gate records are kept as history.
+
+- **WP-22(a) LOAD-02..04 real compiled module loading.** The harness `load`
+  mode gained `--tir <tir.json>`; the runner compiles each module's real TIR
+  with `themis-lower --json <module source>` (the same source the `--lib`
+  object is built from) and passes it next to the real object metadata. When
+  a reloadable descriptor carries a `real_binding`, the harness builds the
+  `themis_vm::Module` from that real compiled TIR: the DB-1.0 subset goes
+  through the production `themis-tir-opt` converter (`document_to_vm_db10`),
+  and single-block scalar predicates whose only obstacle is the VM's missing
+  `ne`/`gt`/`ge`/`le`/`and`/`or` operators are lowered by the harness
+  `runtime_real.rs` predicate lowering into `cond_br` control flow over the
+  VM's `eq`/`lt`/`bytes_eq` instructions. No function body is synthesised for
+  a real binding: the runtime executes the compiled function bodies of the
+  requested generation, and the export table binds the descriptor's real
+  export name to a different real compiled function in generation 2, so the
+  load_02/live-frame, load_03/fail-closed-third-load and load_04/reachability
+  scenarios run over actual compiled functions.
+  Real compiled-TIR bindings (7 of 27 modules):
+  `std.core.types` (`int_eq` / `int_lt`, both real exports; Boolean results
+  `true` / `false` for arguments `[1, 1]`),
+  `std.agent.policy` (`policy_audit_required` / `policy_class_ok`),
+  `std.agent.tool` (`policy_class_ok` / `policy_audit_ok`, internal predicate
+  helpers),
+  `std.mem.region` (`scope_valid` / `alignment_valid`),
+  `std.sync.task` (`scope_id_valid` / `policy_valid`),
+  `std.log.trace` (`severity_valid` / `field_name_valid`, different parameter
+  types with per-generation arguments) and
+  `std.proto.websocket` (`ws_close_code_valid` / `mask_ok_frame`).
+  The descriptor schema and runner validation accept the optional
+  `real_binding {gen1, gen2}` object and integer/Boolean/string/null result
+  scalars; `expected.schema.json` is the single source of both.
+  The other twenty modules keep the recorded scalar projection for LOAD-02..04:
+  `std.core.collections`, `std.crypto.digest`, `std.crypto.random`,
+  `std.fs.dir`, `std.fs.file`, `std.fs.path`, `std.http.middleware`,
+  `std.http.router`, `std.http.server`, `std.mem.allocator`, `std.net.dns`,
+  `std.net.socket`, `std.net.tls`, `std.os.process`, `std.os.system`,
+  `std.proto.codec`, `std.proto.http`, `std.sync.atomic`,
+  `std.test.introspect` and `std.time.clock`. The genuine boundary is the
+  stack VM value model and instruction set: it has only `i64`, `bool`,
+  `unit`, `text`, `bytes` and `fn` values, and no `Result`, record, enum,
+  capability, atomic or float value, and no host-call instruction. Their real
+  exported functions therefore cannot execute in the VM; host-bound
+  intrinsics are `ret 0` placeholders in TIR that only the LLVM binder
+  rewrites, and modules such as `std.http.middleware` or
+  `std.mem.allocator` have at most one real scalar predicate, so no genuine
+  two-generation real function switch exists. For those modules the LOAD-02..04
+  fixtures exercise the real `themis_runtime::Runtime` load, frame, third-load
+  and reachability contracts keyed to the module's real object metadata,
+  module ID and export names, with the recorded 1/2 scalar projection bodies.
+  The runtime-evolution native/Vm lifecycle suites remain separate evidence.
+  LOAD-01 (real library object metadata) and LOAD-05 (real verifier over the
+  tracked TIR pair) are unchanged.
+- **WP-22(d) host `task_spawn` bookkeeping.** The host runtime `task_spawn`
+  launches each child body on its own host thread under the scope's task
+  list; `task_join` joins the OS thread and propagates the child status or the
+  panic status `-2`, `task_cancel` and `task_checkpoint` act on the scope
+  cancel token and the registered deadline, and `task_set_deadline` records
+  the absolute deadline. The fixtures
+  `std.sync.task/positive/scope_lifecycle` (real host thread child body,
+  join, checkpoint, cancel), `positive/concurrent_children` (two concurrent
+  children with distinct positive handles, per-child join statuses and the
+  scope task list) and `negative/child_failed` (child failure status 7 via
+  the real thread plus a rejected join of an unknown handle) exercise the
+  runtime task API itself; `compiler/crates/host-runtime/tests/host_runtime.rs`
+  covers the thread, panic and concurrency cases. The recorded "bookkeeping
+  only" note is closed.
+- **WP-23(b) `STD-CRY-02` effect rejection is a refusal fixture.**
+  `std.crypto.random/refusal/effect_random_missing` is a `refusal` kind
+  fixture (the former `capability` directory was moved) and still asserts
+  `themis-check` diagnostic `EFX-OUTSIDE-SET` with a non-zero exit. The crypto
+  module row lists the `refusal` kind.
+- **WP-23(f) `os.system` API scope.** Section 9.2 of the artifact now states
+  the module split explicitly: `std.os.process` owns the capability-gated
+  process argument, environment, identity and termination operations plus the
+  pure status-to-code mapping helpers; `std.os.system` is pure source with no
+  capability and owns exit-status validation (`exit_status_valid`),
+  caller-supplied host-error mapping (`system_error_map`) and the V1
+  platform-profile report (`platform_profile`). No ungated process access
+  exists in `std.os.system` and no mapping/validation operation acquires a
+  capability. Tests cover the 0/1/127/254/255 acceptance boundaries and the
+  256/-1/1000, 0/7/-2/-1/8/-100 refusal values, the six host-error mappings
+  and the unmappable `STD-E-OS-06` result.
+- **WP-23(j) process termination status 4 and unmappable `STD-E-OS-06`.**
+  `std.os.process/negative/terminate_status_mapping` calls the module's pure
+  `terminate_error_code` and `process_error_code` helpers from the composed
+  module and asserts status `1..3` map to `STD-E-OS-04`, status `4` and any
+  other nonzero status map to `STD-E-OS-06`, `-1..-6` map to
+  `STD-E-OS-01..06` and any other negative status maps to `STD-E-OS-06`; it
+  also makes a real `process_arg_count` host call under the audited grant and
+  returns `STD-E-OS-06` (806). The host runtime returns `4` from
+  `process_terminate` only when `kill(getpid(), SIGTERM)` fails; that host
+  failure is not triggerable from a V1 fixture and is recorded as
+  unreachable, while the module mapping applied to it is now observable.
+  `std.os.system/negative/unmappable_error` covers the public unmappable
+  `STD-E-OS-06` result.
+- **WP-25 lexical `capability_revoke` at scope exit.** The compiler now emits
+  `capability_revoke` at lexical scope exits for handles derived by
+  `attenuate` (function, region, task and `scope` statement exits, after the
+  scope's task joins; return exits schedule revokes after the joins). A
+  returned capability handle (including through `let`/`move` aliases)
+  transfers to the caller and is not revoked. New native fixtures:
+  `std.agent.policy/negative/revoke_at_scope_exit` derives a read-only
+  capability in a helper, evaluates a read-only policy with it (the receipt
+  records `ok`), returns the receipt and shows that the dead handle carried
+  in the receipt is refused closed with `STD-E-AGT-08` (1308) by the caller;
+  `std.agent.policy/negative/revoke_after_scope_reassignment` derives a
+  capability inside a `scope` statement from the capability carried by an
+  outer receipt, assigns a fresh receipt to the outer record variable and
+  shows the dead handle in `r.cap` is refused closed with `STD-E-AGT-08` after
+  the scope exit; `std.agent.policy/positive/returned_derived_capability`
+  returns a derived capability from an entry function and shows the caller's
+  policy evaluation is admitted. The existing attenuation fixtures
+  (`std.agent.{policy,tool}/positive/attenuated_rights_allowed`,
+  `negative/attenuated_rights_denied`, `std.fs.{file,dir}/negative/attenuated_write_denied`)
+  continue to execute through `capability_derive` and now also run the
+  automatic exit revoke after their host checks. The capability value carrier
+  remains the boundary grant `policy_cap filesystem` plus the receipt APIs
+  that carry the supplied/attenuated capability value; no distinct runtime
+  capability value representation is introduced (a §14.2/§14.4 reopening
+  condition). The scope-statement reassignment shape is covered after the
+  LLVM emitter fix that lays out TIR blocks in reverse postorder (commit
+  `4b1c0b3`, regression `test_scope_body_value_used_by_continuation_block`):
+  `negative/revoke_after_scope_reassignment` builds and observes the dead
+  handle after the `scope` exit; a capability carried in a record is revoked
+  at the exit of the scope that derived it by design.
+- **Crypto deferred-note closure.** The stale deferred notes in
+  `std/crypto/digest.themis` (allocating hex-Text operations "cannot be called
+  from a call-mode fixture driver"; raw-Bytes returns "deferred") and
+  `std/crypto/random.themis` (Bytes entry points "added when the language
+  Bytes primitives land") were updated to match the closure already shipped in
+  WP-29. `std.crypto.digest/positive/digest_vectors` now also calls the
+  allocating Text-hex entry points `sha256_hex` and `hmac_sha256_hex` through
+  its `entry_allocator: true` entry (host heap handle 0) and checks the
+  published SHA-256/HMAC-SHA-256 vectors and the `STD-E-CRY-02` key bound,
+  alongside the existing digest32, hex-character and Bytes paths.
+- **Docs and spec.** `spec/stdlib/themis-stdlib.md` records the `os.system`/
+  `os.process` split in section 9.2 and the source-level lexical revocation,
+  returned-handle transfer and receipt-carried dead-handle refusal in
+  sections 14.4 and 14.5. The artifact version stays 0.0.8: the normative
+  MUST text, module inventory, error codes and conformance IDs did not
+  change; the edits are implementation-conformance clarifications. A version
+  bump, if wanted, needs the release-document pins updated together.
+  `FEATURE-MAP.md` rows and notes list the new fixtures and counts.
+- **Suite.** The full suite now measures 363 fixtures, all `pass`, after the
+  automatic revoke, the real LOAD-02..04 bindings and the new gap-closure
+  fixtures; see `RESULTS.md`/`RESULTS.json`. Harness crate:
+  `cargo test --manifest-path tests/stdlib/harness/Cargo.toml` passes 28 unit
+  and 24 integration tests; runner `--self-test` passes 62 of 62 checks. The
+  `load` mode `--tir` flag and the `real_binding` descriptor fields are
+  validated by the runner self-test and the embedded `expected.schema.json`.
 
 ## Files
 

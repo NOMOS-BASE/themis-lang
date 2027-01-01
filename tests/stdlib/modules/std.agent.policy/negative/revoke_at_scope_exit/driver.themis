@@ -1,0 +1,19 @@
+// A function-scope capability is revoked automatically at the lexical scope
+// exit by the compiler-emitted `capability_revoke` after the derive. The
+// returned receipt still carries the capability value, so the caller can
+// observe that the host handle is dead: the first policy evaluation inside
+// the helper succeeds, the second evaluation after the helper returned is
+// refused closed with STD-E-AGT-08.
+fn fx_make_receipt (c: capability policy_cap) -> policy_receipt effects none do
+  let d: capability policy_cap = attenuate c { read }
+  let r: policy_receipt = policy_check_value(move d, { class_tag: 1, rights_mask: 1, audit: 0 })
+  ret r
+end
+
+export version 1 fn fixture_check (grant c: capability policy_cap) -> Int effects none do
+  let r: policy_receipt = fx_make_receipt(move c)
+  let first_ok: Bool = match r.decision { ok(_) -> true, err(_) -> false }
+  let r2: policy_receipt = policy_check_value(move r.cap, { class_tag: 1, rights_mask: 1, audit: 0 })
+  let revoked: Bool = match r2.decision { ok(_) -> false, err(m) -> m eq "STD-E-AGT-08" }
+  ret if first_ok and revoked then 1308 else 1
+end

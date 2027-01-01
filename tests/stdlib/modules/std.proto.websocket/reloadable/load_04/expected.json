@@ -18,6 +18,21 @@
       "Task"
     ],
     "unload_after_release": true,
-    "old_generation_after_unload": null
+    "old_generation_after_unload": null,
+    "real_binding": {
+      "gen1": {
+        "function": "ws_close_code_valid",
+        "arguments": [
+          1000
+        ]
+      },
+      "gen2": {
+        "function": "mask_ok_frame",
+        "arguments": [
+          1,
+          2
+        ]
+      }
+    }
   }
 }

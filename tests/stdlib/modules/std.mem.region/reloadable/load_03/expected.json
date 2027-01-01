@@ -11,12 +11,26 @@
     "state": {
       "current_generation": 2,
       "old_generation": 1,
-      "live_frame_result": 1,
-      "call_result": 2
+      "live_frame_result": false,
+      "call_result": true
     },
     "reachable_handle_kinds": [
       "Frame",
       "Thread"
-    ]
+    ],
+    "real_binding": {
+      "gen1": {
+        "function": "scope_valid",
+        "arguments": [
+          4
+        ]
+      },
+      "gen2": {
+        "function": "alignment_valid",
+        "arguments": [
+          4
+        ]
+      }
+    }
   }
 }
