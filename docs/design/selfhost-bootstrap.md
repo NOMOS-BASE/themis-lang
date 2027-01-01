@@ -236,16 +236,19 @@ Command:
 python3 tests/selfhost/run_selfhost_suite.py
 ```
 
-Result: **pass, 105 of 105 checks, 0 failed**, elapsed 61.6 s, at repository revision
+Result: **pass, 105 of 105 checks, 0 failed**, at repository revision
 `b363053e8f367dd9fef5c0c03f2a838203be0663` on a clean working tree. Recorded artifacts:
 [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json) and
 [`tests/selfhost/RESULTS.md`](../../tests/selfhost/RESULTS.md). Every corpus program was compiled
 by stage0, stage1 and stage2, each TIR checked with `tir-check --document`, each native executable
 built with `themis-build` / `themis-build --tir` and run:
 
-`RESULTS.json` and `RESULTS.md` also carry the run's generated UTC timestamp and elapsed
-seconds as run metadata; the check results, the fixed-point hashes and the artifact
-identities are the deterministic evidence.
+`RESULTS.json` and `RESULTS.md` are deterministic records. Run metadata is limited to the
+repository revision and working-tree dirty flag (they identify the tested tree); no
+timestamp, elapsed time or absolute host path is stored. Elapsed wall-clock time is
+printed to standard output only. The check results, the fixed-point hashes and the
+artifact identities are the deterministic evidence, and a repeated run from an identical
+clean checkout at the same revision yields byte-identical files.
 
 | Program | Declared exit | stage0 | stage1 | stage2 | stage1 TIR bytes |
 |---|---:|---:|---:|---:|---:|

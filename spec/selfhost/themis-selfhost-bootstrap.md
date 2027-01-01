@@ -540,14 +540,19 @@ The runner requires the stage0 release binaries under `compiler/target/release/`
 (`themis-lower`, `themis-build`, `tir-check`), Rust (`rustc`) to build the host
 runtime archive, the macOS ARM64 clang at `/usr/bin/clang`, and Python 3
 standard library. It writes build products to a fresh temporary directory and
-records `RESULTS.json` and `RESULTS.md` under `tests/selfhost/`.
+records `RESULTS.json` and `RESULTS.md` under `tests/selfhost/`. The tracked
+records are deterministic: run metadata is limited to the repository revision
+and working-tree dirty flag; no timestamp, elapsed time or absolute host path
+is stored (elapsed time is printed to standard output only). A repeated run
+from an identical clean checkout at the same revision yields byte-identical
+files.
 
 ### 5.2 Recorded run
 
 Recorded on the final worktree (see [`tests/selfhost/RESULTS.md`](../../tests/selfhost/RESULTS.md)
 and [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json)):
 
-- Suite status: **pass**, **105 of 105 checks passed**, 0 failed, elapsed 61.6 s.
+- Suite status: **pass**, **105 of 105 checks passed**, 0 failed.
 - Bootstrap tier: `SB-0.1 full self-compile fixed point: stage1 and stage2 TIR
   byte-identical`.
 - Bootstrap recursion budget written to the compiler's own TIR metadata:

@@ -1,0 +1,305 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_declassified_condition",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_declassify_return",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_detached_task_public",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_public_to_secret",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_secret_arg_to_secret_param",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_secret_array_sink",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_secret_sink",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_detached_task_secret_read",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_explicit_return",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_implicit_branch_result",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_implicit_control_call",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_intra_function_mixed_flow",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_record_secret_field",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_secret_arg_public_param",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_secret_array_return",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_secret_assignment",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_secret_let_annotation",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_secret_source_return",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_unannotated_let_leak",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    }
+  ],
+  "failed": 0,
+  "passed": 19,
+  "schema": "themis.ifc_suite_results.v1",
+  "status": "pass",
+  "suite": "tests/ifc",
+  "total": 19
+}

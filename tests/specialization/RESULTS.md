@@ -23,6 +23,18 @@ requires: identical stdout/exit code across runs, JSON schema version equal to
 `diagnostic_codes`, and -- when `selection` is present in `expected.json` --
 the full `impl_selection` map `"trait for_type" -> impl identity`.
 
+## Machine-readable record
+
+Every run also writes [`RESULTS.json`](RESULTS.json) next to this file. The
+record is deterministic -- sorted keys, fixture-name order, no timestamps,
+durations or absolute paths -- so a repeated run on the same tree is
+byte-identical. It carries `schema`
+(`themis.specialization_suite_results.v1`), `suite`, `status`, `total`,
+`passed`, `failed` and a `cases` list with each fixture's name, expected and
+observed `ok` plus sorted `diagnostic_codes`, the observed `selection` map
+`"trait for_type" -> impl identity`, `result` (`PASS`/`FAIL`) and `failures`
+(empty on a pass).
+
 ## Result (final worktree)
 
 ```

@@ -21,6 +21,13 @@ Options: `--themis-build`, `--themis-lower`, `--tir-check` (binary overrides),
 `--rustc`, `--keep-work` (keep the temporary build directory), `--no-write`
 (do not rewrite `RESULTS.json` / `RESULTS.md`).
 
+The tracked records are deterministic: they carry the repository revision and
+working-tree dirty flag of the tested tree (run metadata identifying the
+revision) but no timestamp, elapsed time or absolute host path. The elapsed
+wall-clock time is printed to standard output only. A repeated run from an
+identical clean checkout yields byte-identical `RESULTS.json` and `RESULTS.md`
+files; `--json` prints the same deterministic record on stdout.
+
 The runner uses the Python 3 standard library only, macOS Apple Silicon arm64
 with the pinned `/usr/bin/clang`, Rust (to build the host runtime static
 library for the launcher) and the stage0 release binaries under
@@ -61,7 +68,7 @@ programs emitted by the compiler keep the default budget.
 |---|---|
 | `run_selfhost_suite.py` | Suite runner and gate (exit 0 only when all checks pass). |
 | `programs/*.themis` | Corpus programs in the SB-0.1 subset. |
-| `RESULTS.json`, `RESULTS.md` | Recorded baseline from the last default run. |
+| `RESULTS.json`, `RESULTS.md` | Deterministic recorded baseline from the last default run (no timestamp or elapsed time). |
 
 The independent gate `scripts/selfhost-bootstrap.sh` builds stage1, stage2 and
 stage3 only and checks the fixed-point equations; it is the shell counterpart

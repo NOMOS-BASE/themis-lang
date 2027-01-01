@@ -1,0 +1,209 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "codes": [],
+        "ok": true,
+        "selection": {
+          "describe record { n: Int }": "themis.specialization.cross_b/impl#0@1"
+        }
+      },
+      "failures": [],
+      "name": "accept_cross_module_specialization",
+      "observed": {
+        "codes": [],
+        "ok": true,
+        "selection": {
+          "describe record { n: Int }": "themis.specialization.cross_b/impl#0@1"
+        }
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true,
+        "selection": {
+          "describe Bool": "themis.specialization.over_blanket/impl#0@1",
+          "describe Int": "themis.specialization.over_blanket/impl#1@1"
+        }
+      },
+      "failures": [],
+      "name": "accept_special_over_blanket",
+      "observed": {
+        "codes": [],
+        "ok": true,
+        "selection": {
+          "describe Bool": "themis.specialization.over_blanket/impl#0@1",
+          "describe Int": "themis.specialization.over_blanket/impl#1@1"
+        }
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true,
+        "selection": {
+          "describe Int": "themis.specialization.no_base/impl#0@1"
+        }
+      },
+      "failures": [],
+      "name": "accept_special_without_base",
+      "observed": {
+        "codes": [],
+        "ok": true,
+        "selection": {
+          "describe Int": "themis.specialization.no_base/impl#0@1"
+        }
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true,
+        "selection": {
+          "describe Int": "themis.specialization.chain/impl#0@1",
+          "describe Option<Bool>": "themis.specialization.chain/impl#1@1",
+          "describe Option<Int>": "themis.specialization.chain/impl#2@1"
+        }
+      },
+      "failures": [],
+      "name": "accept_specialization_chain",
+      "observed": {
+        "codes": [],
+        "ok": true,
+        "selection": {
+          "describe Int": "themis.specialization.chain/impl#0@1",
+          "describe Option<Bool>": "themis.specialization.chain/impl#1@1",
+          "describe Option<Int>": "themis.specialization.chain/impl#2@1"
+        }
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_non_special_narrower_than_special",
+      "observed": {
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false,
+        "selection": {
+          "describe Option<Int>": "themis.specialization.narrower_non_special/impl#2@1"
+        }
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_special_broader_than_non_special",
+      "observed": {
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false,
+        "selection": {
+          "describe Int": "themis.specialization.broader/impl#0@1"
+        }
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_special_impl_signature_mismatch",
+      "observed": {
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false,
+        "selection": {
+          "describe Int": "themis.specialization.special_sig_mismatch/impl#1@1"
+        }
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_special_same_head_as_base",
+      "observed": {
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false,
+        "selection": {}
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false,
+        "selection": {}
+      },
+      "failures": [],
+      "name": "reject_two_incomparable_specials",
+      "observed": {
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false,
+        "selection": {}
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_v1_non_special_overlap_unchanged",
+      "observed": {
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false,
+        "selection": {
+          "describe Int": "themis.specialization.v1_overlap/impl#1@1"
+        }
+      },
+      "result": "PASS"
+    }
+  ],
+  "failed": 0,
+  "passed": 10,
+  "schema": "themis.specialization_suite_results.v1",
+  "status": "pass",
+  "suite": "tests/specialization",
+  "total": 10
+}

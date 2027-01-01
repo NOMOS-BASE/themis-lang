@@ -1,0 +1,635 @@
+{
+  "cases": [
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_dependent_alias",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_dependent_array_literal",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_dependent_forwarding",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_dependent_literal",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_dependent_local_size_constant",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_dependent_return_size",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_refined_assignment",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_refined_call_arg",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_refined_const",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_refined_field_read",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_refined_flow_sensitive",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_refined_let_interval",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_refined_let_literal",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_refined_param_return",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_refined_record_field",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_refined_return_contract",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_refined_unannotated_preserves",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "name": "accept_secret_refine_composition",
+      "observed": {
+        "codes": [],
+        "ok": true
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_const_refined_unproven",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_dependent_forward_different_symbol",
+      "observed": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_dependent_let_unproven",
+      "observed": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_dependent_mutable_size_binding",
+      "observed": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_dependent_non_dependent_fn",
+      "observed": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_dependent_non_int_size_param",
+      "observed": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_dependent_reassigned_size_param",
+      "observed": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_dependent_return_mismatch",
+      "observed": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_dependent_size_mismatch",
+      "observed": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_dependent_size_unproven",
+      "observed": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_dependent_unknown_size_ident",
+      "observed": {
+        "codes": [
+          "TYP-ARRAY-SIZE"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_refined_assignment",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_refined_base_not_int",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_refined_call_arg_out_of_range",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_refined_call_arg_unproven",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_refined_field_assignment",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_refined_let_negative",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_refined_let_unknown",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_refined_nested_position",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_refined_param_return",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_refined_predicate_unsupported",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_refined_record_field",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    },
+    {
+      "expected": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "name": "reject_refined_return_out_of_range",
+      "observed": {
+        "codes": [
+          "TYP-MISMATCH"
+        ],
+        "ok": false
+      },
+      "result": "PASS"
+    }
+  ],
+  "failed": 0,
+  "passed": 41,
+  "schema": "themis.refinement_suite_results.v1",
+  "status": "pass",
+  "suite": "tests/refinement",
+  "total": 41
+}
