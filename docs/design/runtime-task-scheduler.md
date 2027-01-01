@@ -2,7 +2,8 @@
 
 **Status:** Design and implementation record for the application task runtime.
 The design is non-normative; the module, host-runtime hook, resource-manager
-integration and test results are recorded in section 9.
+integration, R2 CPU budget/rate and task/thread admission enforcement, and test
+results are recorded in section 9.
 **Date:** 1 January 2027
 **Scope:** The owner requirement that application CPU and concurrency improve
 without unbounded OS thread creation or unsound automatic parallelization. The
@@ -222,6 +223,8 @@ Two of them constrain the design directly:
 | R10 | Worker count and memory policy default to 85 percent of detected capacity, clamped to bounds, with explicit overrides and conservative detection fallbacks. | Policy unit tests; flag/env integration test |
 | R11 | Affinity and priority are best effort: a platform or API failure never fails task spawn or task join; the fallback is recorded in diagnostics. | Affinity/priority test; probe evidence in section 5 |
 | R12 | Effectful code is never parallelized automatically; automatic parallelization is restricted to the conservative pure subset of section 6. | Compiler design review; this increment introduces no automatic split |
+| R13 | The absolute CPU budget (`THEMIS_RESOURCE_CPU_BUDGET_US`) fails fast with exit 71 and `RES-E-CPU-BUDGET` at task checkpoints/spawn/join/cancel/deadline, cached allocating/blocking host calls and the monitor thread; `THEMIS_RESOURCE_CPU_RATE_PERCENT` is a cooperative checkpoint rate ceiling per the resource manager design. | `resource_limits::cpu_budget_checkpoint_exits_71_cleanly`, `cpu_budget_monitor_exits_71_cleanly`, `cpu_rate_throttles_checkpoint_loop`, `cpu_rate_default_does_not_throttle_single_thread`; resource CPU unit tests; existing task tests under default rate |
+| R14 | `THEMIS_RESOURCE_MAX_TASKS` bounds live tasks (running + queued), `THEMIS_RESOURCE_MAX_THREADS` bounds runtime threads including the main and monitor threads, refusals return `0` without exiting, and both are observable in `SchedulerStats`/`resources::cpu_snapshot`. | `scheduler::tests::max_tasks_caps_live_tasks_and_refuses_admission`, `resource_max_tasks_and_max_threads_map_to_scheduler_knobs`; `resource_limits::task_and_thread_limits_are_enforced`, `max_threads_caps_auto_workers`; `scheduler_env` stats assertions |
 
 ## 3. Scheduler architecture
 
@@ -484,11 +487,14 @@ On the 10-CPU reference machine the default is 8 workers. `--themis-runtime-work
 `THEMIS_RESOURCE_JOBS=N` (or the legacy `THEMIS_RUNTIME_WORKERS`), or
 `SchedulerConfig::workers = Some(N)` replaces the policy value with
 `1 <= N <= 256`; the policy value is recorded separately in `workers_policy`
-and the chosen value in `workers_effective`. An automatic worker count is
-additionally capped at `max(1, THEMIS_RESOURCE_MAX_THREADS - 2)` so the pool
-fits the runtime resource manager's thread budget; an explicit worker count is
-not lowered by that cap. A memory clamp (section 4.4) can lower
-`workers_effective` further; it never raises it.
+and the chosen value in `workers_effective`. Every worker count, explicit or
+automatic, is capped at `max(1, THEMIS_RESOURCE_MAX_THREADS - 2)` when
+`THEMIS_RESOURCE_MAX_THREADS` is present, because runtime threads are the
+workers plus `FIXED_THREADS = 2` (main thread and CPU monitor); an explicit
+worker count that is lowered records a warning. A memory clamp (section 4.4)
+can lower `workers_effective` further; it never raises it. `max_threads` is
+reported in `SchedulerStats`; when the canonical variable is absent the default
+is `workers_effective + 2`.
 
 ### 4.3 Queue capacity
 
@@ -508,10 +514,20 @@ invalid and ignored with a warning. When the queue is full, `task_spawn`
 returns `0` and increments `refused_capacity`; the caller maps `0` to
 `STD-E-SYN-01` as today. Refusal is not a new error class.
 
-At `workers = 8`, `Q = 64` bounds queued jobs; running jobs are bounded by the
-worker count plus any join helpers that are executing a queued job while
-waiting. Helpers are existing application threads, not new threads; they are
-bounded by the number of concurrent joins, which the application controls.
+`THEMIS_RESOURCE_MAX_TASKS` also bounds **live** tasks: the scheduler tracks
+`outstanding = running + queued` (including jobs being executed by join
+helpers) and refuses admission with `0` when `outstanding >= max_tasks`,
+incrementing `refused_tasks`. Queue capacity is checked first, then the live
+task cap, then the memory budget. When no canonical `max_tasks` is present the
+live cap is `workers_effective + Q`; an explicit cap can be lower or higher
+(up to 4096). `SchedulerStats` exposes `max_tasks`, `live_tasks`,
+`peak_live_tasks` and `refused_tasks`, so the bound is observable.
+
+At `workers = 8`, `Q = 64` bounds queued jobs; live tasks are additionally
+bounded by `max_tasks` (72 by default). Helpers are existing application
+threads, not new threads; they are bounded by the number of concurrent joins,
+and the live-task cap still applies when helpers execute queued jobs while
+workers are busy.
 
 ### 4.4 Memory budget and accounting
 
@@ -585,7 +601,8 @@ one immutable `ResolvedConfig` at first initialization:
 | Workers | `--themis-runtime-workers=N` or `=auto` | `THEMIS_RESOURCE_JOBS` (legacy alias `THEMIS_RUNTIME_WORKERS`) | `1..=256`, `auto` | `auto` (section 4.2 policy) |
 | Queue capacity | `--themis-runtime-task-queue=N` | `THEMIS_RESOURCE_MAX_TASKS` (queue = `max(1, max_tasks - workers_effective)`; legacy alias `THEMIS_RUNTIME_TASK_QUEUE`) | `1..=4096` live tasks; derived queue `1..=4096` | `max(64, 4 * workers_effective)`, capped at 4096 |
 | Memory budget | `--themis-runtime-memory=SIZE` or `=auto` | `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES` (decimal bytes; legacy alias `THEMIS_RUNTIME_TASK_MEMORY`, size syntax) | `auto` or `<integer><suffix>` for the flag/alias; positive decimal bytes for the canonical variable | `auto` (85 percent of total RAM, else 128 MiB fallback) |
-| Worker thread cap | none | `THEMIS_RESOURCE_MAX_THREADS` | `1..=4096`; caps an automatic worker count at `max(1, max_threads - 2)` | no additional cap |
+| Worker thread cap | none | `THEMIS_RESOURCE_MAX_THREADS` | `3..=4096`; caps every worker count at `max(1, max_threads - 2)` so workers + main + monitor <= max_threads | no additional cap (`workers + 2`) |
+| Live task cap | none | `THEMIS_RESOURCE_MAX_TASKS` | `1..=4096` live (running + queued) tasks; queue derived as `max(1, max_tasks - workers_effective)` | `workers_effective + queue_capacity` |
 | Priority | `--themis-runtime-priority=CLASS` | `THEMIS_RUNTIME_TASK_PRIORITY` | `default`, `user_initiated`, `utility`, `background` | `default` |
 | Affinity mode | `--themis-runtime-affinity=auto\|off` | `THEMIS_RUNTIME_AFFINITY` | `auto`, `off` | `auto` |
 | Scheduler log | `--themis-runtime-scheduler-log=1` | `THEMIS_RUNTIME_SCHEDULER_LOG` | `0`, `1`, `true`, `false` | `0` |
@@ -594,11 +611,12 @@ Size syntax follows the compiler resource manager: case-insensitive suffix
 `MB` (1,000,000 bytes), `MiB` (1,048,576), `GB` (1,000,000,000), `GiB`
 (1,073,741,824), or a bare integer meaning MiB; digits only, no sign, fraction,
 underscore, exponent or internal space; arithmetic is checked for overflow.
-`auto` is accepted only for workers and memory. `THEMIS_RESOURCE_CPU_RATE_PERCENT`,
-`THEMIS_RESOURCE_CPU_BUDGET_US`, `THEMIS_RESOURCE_TOTAL_CORES` and
-`THEMIS_RESOURCE_USABLE_CORES` are owned by the runtime resource manager and are
-not read by the task scheduler; the scheduler's worker/memory knobs consume the
-canonical `THEMIS_RESOURCE_*` values it shares with that contract.
+`auto` is accepted only for workers and memory. `THEMIS_RESOURCE_CPU_BUDGET_US`,
+`THEMIS_RESOURCE_CPU_RATE_PERCENT`, `THEMIS_RESOURCE_TOTAL_CORES` and
+`THEMIS_RESOURCE_USABLE_CORES` are owned by the runtime resource manager's CPU
+enforcement (section 4.7); the scheduler does not parse them itself, but its
+`SchedulerStats` mirrors the effective budget, rate and total cores, and
+`resources::cpu_snapshot()` reports the live CPU evidence.
 
 Precedence, highest first:
 
@@ -611,8 +629,8 @@ Precedence, highest first:
 is optional so a source can set one knob without overriding lower-precedence
 sources for the others: `workers: Option<usize>`, `queue_capacity:
 Option<usize>`, `max_tasks: Option<usize>` (canonical live-task cap; derives
-queue capacity), `max_threads: Option<usize>` (canonical thread cap; limits an
-automatic worker count), `memory_budget_bytes: Option<u64>`, `priority:
+queue capacity), `max_threads: Option<usize>` (canonical thread cap; caps all
+worker counts), `memory_budget_bytes: Option<u64>`, `priority:
 Option<WorkerPriority>`, `affinity: Option<AffinityMode>`, `log: Option<bool>`.
 It is not a C-ABI symbol. `scheduler_configure` returns `AlreadyInitialized`
 when the scheduler is already initialized or initialization has begun, and
@@ -652,11 +670,11 @@ writes the canonical `THEMIS_RESOURCE_*` contract, including
 `THEMIS_RESOURCE_MAX_THREADS` and `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES`. The
 scheduler consumes those canonical names through the runtime resource
 manager's effective `resources::config()` values as the source of truth:
-workers come from `THEMIS_RESOURCE_JOBS`; an automatic worker count is
-additionally capped by `max(1, THEMIS_RESOURCE_MAX_THREADS - 2)`; queue capacity
-comes from `max(1, THEMIS_RESOURCE_MAX_TASKS - workers_effective)` (the default
-`max(64, 4 * workers)`); memory budget comes from the effective byte count of
-`THEMIS_RESOURCE_MEMORY_LIMIT_BYTES`. The resource manager validates the
+workers come from `THEMIS_RESOURCE_JOBS`; every worker count is capped by
+`max(1, THEMIS_RESOURCE_MAX_THREADS - 2)`; queue capacity comes from
+`max(1, THEMIS_RESOURCE_MAX_TASKS - workers_effective)` (the default
+`max(64, 4 * workers)`) and the same value bounds live tasks; memory budget
+comes from the effective byte count of `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES`. The resource manager validates the
 canonical contract and fails fast (exit 2) on an invalid canonical value before
 the scheduler reads it; malformed scheduler-specific flags or environment
 values are warned and fall through as described above. When a canonical
@@ -686,6 +704,51 @@ Rust APIs only. `std/host-bindings.json`, `compiler/crates/llvm/src/host_binding
 and the ABI table are untouched. A future ABI revision may add an explicit
 `task_set_priority` or a stat query symbol if a first-class language surface is
 wanted; this increment does not.
+
+### 4.7 CPU budget, rate ceiling and monitor thread (R2)
+
+CPU enforcement lives in `resources.rs` and is shared by all host-runtime entry
+points:
+
+- **Absolute budget.** `THEMIS_RESOURCE_CPU_BUDGET_US > 0` is total process CPU
+  time (user + system, all threads) measured in-process from
+  `getrusage(RUSAGE_SELF)` with a `CLOCK_PROCESS_CPUTIME_ID` fallback; it is
+  compared with the budget directly (process lifetime, matching the wrapper's
+  `RLIMIT_CPU` backstop). When `observed_cpu_us > budget_us`, the runtime
+  writes `themis-runtime: RES-E-CPU-BUDGET: ...` (observed and configured
+  microseconds, origin) to stderr, flushes stderr/stdout and exits with status
+  `71`; this is a normal exit, not a signal.
+- **Where checked.** `task_checkpoint` and the task spawn/join/cancel/deadline
+  entry points call `resources::cpu_checkpoint()`; allocating/blocking host
+  calls (`rt_alloc`, `rt_alloc_checked`, `output_append`, file and network I/O,
+  TLS handshake) call `resources::cpu_check_cached()`, which refreshes the CPU
+  reading at most every 10 ms; when a budget is configured, a small
+  `themis-resource-monitor` thread (128 KiB stack, 50 ms period) checks the
+  budget independently so a loop that never reaches a checkpoint still exits
+  71. The monitor is the second fixed runtime thread counted in
+  `FIXED_THREADS = 2`; the worker cap reserves it.
+- **Rate ceiling.** `THEMIS_RESOURCE_CPU_RATE_PERCENT` (1..=100, default 85)
+  is a cooperative ceiling: at checkpoints the runtime compares CPU time since
+  CPU-accounting initialization with `rate / 100 * THEMIS_RESOURCE_TOTAL_CORES
+  * elapsed_wall_time`; when ahead it sleeps in bounded 1..=5 ms increments
+  chosen to earn back the deficit, capped at 100 ms of catch-up per checkpoint
+  call (`rate_sleep_step_us`, `rate_allowance_us`, `throttle_capped` counter).
+  It never raises worker/task caps, does not throttle at host-call cached
+  checks, and cannot preempt a loop that never reaches a checkpoint; it is best
+  effort, not a hard real-time cap.
+- **Observability.** `resources::cpu_snapshot()` returns budget, rate, total
+  cores, observed process CPU, rate CPU baseline delta, elapsed wall,
+  allowance, check/throttle counters, monitor state and reader source
+  (`getrusage` or `clock_gettime`); `SchedulerStats` mirrors effective
+  `cpu_budget_us`, `cpu_rate_percent`, `cpu_total_cores`, `max_tasks`,
+  `max_threads`, `live_tasks`, `peak_live_tasks` and `refused_tasks`. The
+  optional scheduler log line includes the caps and CPU budget/rate; the
+  summary includes `refused_tasks` and `peak_live_tasks`.
+- **Failure modes.** No CPU reader available (non-macOS/Linux) degrades to no
+  enforcement and never fails a task; a monitor thread spawn failure is
+  recorded (`monitor_started: false`) and checkpoint checks still apply. Task
+  and thread admission refusals return `0` from `task_spawn` and never exit
+  72.
 
 ## 5. CPU affinity and priority (best effort, macOS arm64)
 
@@ -956,15 +1019,18 @@ change):
 | `workers_started` | Worker threads that actually started (may be lower than effective on spawn failure) |
 | `worker_stack_bytes` | Per-worker stack reservation (2 MiB) |
 | `queue_capacity` | Effective `Q` |
-| `queued`, `running`, `peak_running` | Current queued jobs, currently executing jobs (workers plus helpers), and high-water mark of `running` |
+| `max_tasks`, `max_threads` | Effective live-task cap (running + queued) and runtime-thread budget including the main and monitor threads |
+| `queued`, `live_tasks`, `peak_live_tasks`, `running`, `peak_running` | Current queued jobs, current live tasks (running + queued), live-task high-water mark, currently executing jobs (workers plus helpers), and high-water mark of `running` |
+| `refused_tasks` | Cumulative spawn refusals caused by the live-task cap (`max_tasks`) |
 | `submitted`, `completed`, `panicked` | Cumulative jobs admitted, jobs finished (including panics), and the subset finished through a caught panic (`-2`); `completed` includes `panicked` |
 | `stolen`, `helped` | Cumulative steals from another worker's deque and jobs executed by a joining thread while waiting |
-| `refused_capacity`, `refused_memory`, `refused_no_workers` | Cumulative spawn refusals by cause; scope refusals remain counted by `lib.rs` semantics and are not scheduler refusals |
+| `refused_capacity`, `refused_tasks`, `refused_memory`, `refused_no_workers` | Cumulative spawn refusals by cause (queue bound, live-task cap, memory admission, no worker); scope refusals remain counted by `lib.rs` semantics and are not scheduler refusals |
 | `memory_budget_bytes` | Effective total scheduler memory budget |
 | `fixed_reserve_bytes` | `workers_effective * stack + Q * slot` |
 | `task_admission_budget_bytes` | `max(0, memory_budget - fixed_reserve)` |
 | `committed_task_bytes`, `peak_committed_task_bytes` | Current and high-water per-task estimate charge |
 | `cpu_total`, `cpu_usable` | Detected CPU counts |
+| `cpu_budget_us`, `cpu_rate_percent`, `cpu_total_cores` | Effective runtime resource CPU budget, rate ceiling and total cores used by the rate allowance (from `resources::config()`) |
 | `total_ram_bytes` | `Some(T_total)` when detected, else `None`; `fallback` is true when memory or CPU detection failed |
 | `workers_source`, `queue_source`, `memory_source`, `priority_source`, `affinity_source` | Which precedence layer supplied each knob (`Auto`, `Api`, `Env`, `Argv`); used by the flag test and the log line |
 | `priority`, `affinity` | Configured `WorkerPriority` and `AffinityMode` |
@@ -982,13 +1048,14 @@ When `THEMIS_RUNTIME_SCHEDULER_LOG=1` or `--themis-runtime-scheduler-log=1` is
 set in the selected configuration, initialization writes one line to stderr:
 
 ```
-themis-runtime-scheduler: workers=8/8 policy=8 started=8 queue=64 memory_budget=14602888806 fixed_reserve=16781312 cpu=10 usable=10 priority=default affinity=auto/unsupported
+themis-runtime-scheduler: workers=8/8 policy=8 started=8 queue=64 max_tasks=72 max_threads=10 memory_budget=14602888806 fixed_reserve=16781312 cpu=10 usable=10 cpu_budget_us=0 cpu_rate=85 priority=default affinity=auto/unsupported
 ```
 
 `finish_runtime` calls `scheduler::log_summary_if_enabled()` once when the log
 is enabled and the scheduler initialized; the summary line starts with
 `themis-runtime-scheduler: summary` and carries submitted, completed, panicked,
-stolen, helped, refusals, peak running and peak committed task bytes. With the
+stolen, helped, refusals (including `refused_tasks`), peak running, peak live
+tasks and peak committed task bytes. With the
 default configuration the runtime writes nothing, so existing fixtures that
 assert clean stderr are unaffected. Warning lines are written for invalid or
 clamped configuration regardless of the log flag; a valid default run produces
@@ -1038,14 +1105,16 @@ constraint):
 
 | Target | Result |
 |---|---|
-| `--lib scheduler::tests` | 15 passed, 0 failed |
+| `--lib scheduler::tests` | 16 passed, 0 failed (R2 added `max_tasks_caps_live_tasks_and_refuses_admission`) |
 | `--test host_runtime task` | 11 passed, 0 failed (42 filtered) |
 | `--test scheduler_global` | 3 passed, 0 failed |
 | `--test scheduler_env` | 1 passed, 0 failed |
 | `--test scheduler_flags` | 1 passed, 0 failed |
+| `--test resource_limits` (R2) | 12 passed, 0 failed (6 parent checks + 6 child processes) |
 | `--test host_runtime` (full target) | 53 passed, 0 failed |
-| `--lib` (resources unit tests + scheduler unit tests) | 22 passed, 0 failed |
-| `--test network`, `--test network_closure`, `--test resources` | 16 + 14 + 1 passed, 0 failed |
+| `--lib` (10 resources + 16 scheduler unit tests) | 26 passed, 0 failed |
+| `--test network`, `--test network_closure`, `--test resources`, `--test zero_copy` | 16 + 14 + 1 + 9 passed, 0 failed |
+| Full `cargo test -p themis-host-runtime` | 136 passed, 0 failed |
 
 The stdlib, effect, detached, runtime-evolution and native suites stay required
 gates; run them under their own runners when the memory constraint permits and
@@ -1065,9 +1134,9 @@ are in `lib.rs`, the archive test `host_runtime_archive_exports_exact_abi_names`
 passes with all 69 symbols, full host-runtime tests are 120/120 (lib 22,
 host_runtime 53, network 16, network_closure 14, resources 1, scheduler_env 1,
 scheduler_flags 1, scheduler_global 3, zero_copy 9), and the stdlib suite is
-367/367. Re-running `python3 tests/runtime-tasks/run_runtime_tasks_suite.py` on
-`ccd4054` still records all 5 scheduler commands passing (15 unit, 11 task, 3
-global, 1 flags, 1 env). The `std.sync.task` and `std.http.server` wording was
+367/367. At `ccd4054` (before R2) the then-5-command
+`run_runtime_tasks_suite.py` recorded all 15 unit, 11 task, 3 global, 1 flags
+and 1 env tests passing; after R2 it has six commands and all pass. The `std.sync.task` and `std.http.server` wording was
 updated from "host thread" to "pool worker or helping joiner" in that slot.
 
 ### 8.2 New scheduler unit tests
@@ -1085,7 +1154,8 @@ functions that record thread identities, atomics and timing.
 | `size_parser_accepts_documented_units` | `MB`, `MiB`, `GB`, `GiB`, bare MiB, `auto`; rejects fractions, signs, spaces, unknown suffixes and overflow |
 | `resolve_config_precedence_and_fallbacks` | argv > env > API > auto; invalid value falls through with warning; memory fallback 128 MiB with 1 worker; fixed reserve and admission budget arithmetic |
 | `parse_env_and_argv_recognize_flags_and_warn` | Canonical `THEMIS_RESOURCE_JOBS`/`MAX_TASKS`/`MAX_THREADS`/`MEMORY_LIMIT_BYTES` win over legacy aliases; aliases still work when canonical names are absent; invalid values warn and leave the knob unset; argv flags are consumed, unknown `--themis-runtime-*` names and application arguments remain, duplicate flags warn |
-| `resource_max_tasks_and_max_threads_map_to_scheduler_knobs` | `max_tasks` converts to `Q = max(1, max_tasks - workers)`; `max_threads` caps an automatic worker count at `max_threads - 2`; explicit workers are not lowered |
+| `resource_max_tasks_and_max_threads_map_to_scheduler_knobs` | `max_tasks` converts to `Q = max(1, max_tasks - workers)` and reports the live cap; `max_threads` caps automatic and explicit worker counts at `max_threads - 2`; lowering an explicit count warns |
+| `max_tasks_caps_live_tasks_and_refuses_admission` | workers 1, Q 8, max_tasks 2; a running blocker and one queued job fill the live cap; the third spawn returns `SubmitError::Tasks`, `refused_tasks == 1`, `live_tasks == peak_live_tasks == 2`; after release the counts drain |
 | `worker_bound_stress_many_tasks_two_workers` | `workers = 2`, `Q = 256`, 200 tasks each recording `ThreadId`; wait for completion without joining; assert `workers_started == 2`, distinct executing threads `<= 2`, `completed == 200`, `helped == 0`, `peak_running <= 2` |
 | `single_worker_nested_spawn_join_does_not_deadlock` | `workers = 1`; parent spawns child, child spawns grandchild, each joins; completes within a bounded wait (`recv_timeout`) and returns expected status |
 | `all_workers_join_their_children` | `workers = 2`; two parents each spawn and join a child; all complete within timeout; `helped > 0` or target-first execution recorded |
@@ -1110,27 +1180,45 @@ functions that record thread identities, atomics and timing.
   `global_pool_cancel_and_deadline_still_observe_scope_state` (queued and running
   children observe `1` and `2`; cancel still refuses a later spawn).
 - `compiler/crates/host-runtime/tests/scheduler_flags.rs` (one test per process,
-  because the scheduler initializes once): set `THEMIS_RUNTIME_WORKERS=2`,
-  `THEMIS_RUNTIME_TASK_QUEUE=5`, `THEMIS_RUNTIME_TASK_PRIORITY=utility`; call
+  because the scheduler initializes once): set canonical
+  `THEMIS_RESOURCE_JOBS=2`, `THEMIS_RESOURCE_MAX_TASKS=9`,
+  `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES=536870912`, priority `utility`; call
   `_themis_rt_process_init` with a synthetic argv containing
   `--themis-runtime-workers=3`, `--themis-runtime-task-queue=7`,
-  `--themis-runtime-memory=2MiB`, `--themis-runtime-priority=background` and an
-  application argument; spawn one task; assert argv wins (effective 3, queue 7,
-  background), the application argument is still visible through the process
-  snapshot while the runtime flags are not, and the scheduler log is off.
+  `--themis-runtime-memory=256MiB`, `--themis-runtime-priority=background`,
+  `--themis-runtime-affinity=off` and an application argument; spawn one task;
+  assert argv wins (effective 3, queue 7, background), the application argument
+  is still visible through the process snapshot while the runtime flags are
+  not, and the scheduler log is off.
 - `compiler/crates/host-runtime/tests/scheduler_env.rs` (its own process):
-  env-only values (`THEMIS_RUNTIME_WORKERS=2`, `THEMIS_RUNTIME_TASK_QUEUE=5`,
-  `THEMIS_RUNTIME_TASK_PRIORITY=utility`) with an application-only argv; spawn
-  one task; assert effective 2, queue 5, priority `utility`, sources `Env`.
-  Invalid-value and duplicate fallback is covered by the pure parse tests.
+  canonical `THEMIS_RESOURCE_JOBS=2`, `MAX_TASKS=7`, `MAX_THREADS=4`,
+  `MEMORY_LIMIT_BYTES=536870912`, `TOTAL_CORES=10`, `USABLE_CORES=10` with
+  conflicting legacy aliases and an application-only argv; spawn one task;
+  assert canonical wins (effective 2, queue 5, max_tasks 7, max_threads 4,
+  budget 512 MiB, priority `utility`, affinity off), sources `Env`, and
+  `live_tasks == 0`, `peak_live_tasks == 1`, `cpu_budget_us == 0`,
+  `cpu_rate_percent == 85`, `cpu_total_cores == 10`.
+- `compiler/crates/host-runtime/tests/resource_limits.rs` (R2; parent tests
+  re-exec the test binary as child processes so fail-fast exits are observed):
+  `task_and_thread_limits_are_enforced` (JOBS=4, MAX_TASKS=6, MAX_THREADS=4:
+  workers capped to 2, queue 4, 2 blockers + 4 queued = 6 live, seventh spawn
+  refused, all joined, live tasks drain), `max_threads_caps_auto_workers`
+  (MAX_THREADS=3: auto policy 8 lowered to 1 worker so main + monitor + worker
+  = 3), `cpu_budget_checkpoint_exits_71_cleanly` (busy checkpoint loop exits 71
+  with `themis-runtime: RES-E-CPU-BUDGET` and observed/configured microseconds),
+  `cpu_budget_monitor_exits_71_cleanly` (busy loop with no runtime call; monitor
+  exits 71 with `detected at monitor`), `cpu_rate_throttles_checkpoint_loop`
+  (1 percent of 10 cores: throttled > 0, >= 150 ms wall for 20 ms CPU), and
+  `cpu_rate_default_does_not_throttle_single_thread` (85 percent of 10 cores:
+  throttled == 0).
 - A pure `take_runtime_flags` unit test covers flag recognition, consumption
   and preservation of unknown/application arguments; it does not depend on
   process state.
-- The `tests/runtime-tasks/` directory holds a short README and FEATURE-MAP
-  that map these requirements R1 to R12 and the new tests to the existing
-  suites; if a Python runner is added it drives the cargo test targets and
-  reports the same pass/fail table. The Rust tests are the executable source of
-  truth.
+- The `tests/runtime-tasks/` directory holds a README and FEATURE-MAP that map
+  requirements R1 to R14 and the new tests to the existing suites;
+  `run_runtime_tasks_suite.py` drives the six cargo commands (unit, task,
+  global, flags, env, resource_limits) and reports the pass/fail table. The Rust
+  tests are the executable source of truth.
 
 ### 8.4 What the new tests must not assume
 
@@ -1199,9 +1287,23 @@ Landed status (1 January 2027):
   At `ccd4054` the four direct-into symbols are in and
   `host_runtime_archive_exports_exact_abi_names` passes with all 69 archive
   symbols; `scheduler.rs` contains no `#[no_mangle]` item.
+- R2 (CPU budget/rate and task/thread admission) landed after `ccd4054`:
+  `resources.rs` gained in-process `getrusage(RUSAGE_SELF)` CPU accounting with
+  a `CLOCK_PROCESS_CPUTIME_ID` fallback, `cpu_checkpoint` (task checkpoint and
+  spawn/join/cancel/deadline calls), `cpu_check_cached` (allocating and
+  blocking host calls, 10 ms refresh), the 50 ms `themis-resource-monitor`
+  thread when a budget is configured, the cooperative rate throttle helpers
+  and `cpu_snapshot`; `lib.rs`/`macos.rs` call the checks; `scheduler.rs`
+  enforces `THEMIS_RESOURCE_MAX_TASKS` as a live-task cap and
+  `THEMIS_RESOURCE_MAX_THREADS` as a worker cap for all worker counts, exposes
+  the new stats fields and consumes `resources::config()` CPU values;
+  `tests/resource_limits.rs` (12 tests) covers exit 71 at checkpoint and from
+  the monitor, rate throttling/no-throttle, MAX_TASKS/MAX_THREADS admission and
+  worker caps. Full `cargo test -p themis-host-runtime` is 136/136 and the
+  runtime-tasks runner is 6/6 commands.
 - M3 full regression gates: stdlib is 367/367 after `ccd4054` (309/363 at
   `d30d838` with the 54 link failures described in section 8.1); full
-  host-runtime tests are 120/120. Effect 42, detached 28, runtime-evolution 54
+  host-runtime tests are 136/136 after R2. Effect 42, detached 28, runtime-evolution 54
   and native suites remain required gates not run by this task; they are
   unaffected by the host-runtime task code (detached is the separate post
   runtime; effects are compiler-only; native links the archive via build.rs
@@ -1237,6 +1339,20 @@ Rollout and rollback:
   with non-blocking operations or a larger explicit worker count (up to 256).
 - **Auto-parallelization is not implemented.** Section 6 defines the scope; the
   scheduler only executes explicit spawns.
+- **CPU budget is checkpointed and monitor-backed, not preemptive.** A loop that
+  never reaches a checkpoint, an allocating/blocking host call or the monitor
+  interval can run past a sub-second budget until one of those points; the
+  monitor period is 50 ms and the wrapper's one-second `RLIMIT_CPU` backstop is
+  independent. The cooperative rate ceiling only slows checkpoint-reaching
+  work, caps catch-up at 100 ms per checkpoint call, and does not throttle
+  cached host-call checks or preempt a loop without checkpoints. `getrusage`
+  reports process-lifetime CPU (all threads) and is the primary reader; the
+  `CLOCK_PROCESS_CPUTIME_ID` fallback is used only when it fails. No reader on
+  other platforms means no CPU enforcement, not a task failure.
+- **Task refusal is still status 0.** `THEMIS_RESOURCE_MAX_TASKS` and
+  `THEMIS_RESOURCE_MAX_THREADS` refuse admission by returning `0` from
+  `task_spawn` (mapped to `STD-E-SYN-01`/`STD-E-SYN-02` by the stdlib); exit 72
+  remains reserved and unused.
 - **Heap memory inside a task body is not metered.** The memory budget bounds
   worker stacks, queue slots and the fixed per-task estimate. A task body can
   still drive the process allocator to its limit; the runtime does not add a

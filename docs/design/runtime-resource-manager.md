@@ -1,11 +1,14 @@
 # Runtime resource manager: memory quota, OOM fail-fast and CPU/task limits for executed programs
 
 **Status:** Design plus the implemented R0 wrapper slice (`themis-run` and its
-policy/detection/environment crate) and the R1 native memory-quota slice
+policy/detection/environment crate), the R1 native memory-quota slice
 (`host-runtime` budget/ledger, explicit checked allocator, implicit fail-fast,
 `THEMIS_RESOURCE_*` parsing, five stdlib allocator rebindings, ABI 0.6.0
-bindings). CPU budget/rate, task/thread admission, VM/post/dist enforcement and
-low-cap stress are R2/R3 and remain scheduled.
+bindings) and the R2 native CPU budget/rate and task/thread admission slice
+(`host-runtime` checkpoints, cached host-call checks, 50 ms monitor thread,
+exit 71 + `RES-E-CPU-BUDGET`, cooperative rate throttle, live-task and
+thread caps). VM/post/dist enforcement, runtime-side memory pressure/swap
+checks and low-cap stress remain R3.
 **Date:** 1 January 2027
 **Scope:** Resource management for **executed Themis programs**, as distinct from
 the compiler resource manager in
@@ -62,9 +65,21 @@ This note defines:
   configuration parser are unit-tested; the wrapper is tested black-box
   against the probe.
 - The native host runtime (`compiler/crates/host-runtime`) implements the R1
-  memory slice: `src/resources.rs` parses the `THEMIS_RESOURCE_*` contract or
-  computes the default policy from a local probe, keeps the process-wide
-  budget/ledger, and provides the fail-fast helpers. `rt_alloc` is the implicit
+  memory slice and the R2 CPU/task/thread slice: `src/resources.rs` parses the
+  `THEMIS_RESOURCE_*` contract or computes the default policy from a local
+  probe, keeps the process-wide budget/ledger and CPU state, and provides the
+  fail-fast helpers. R2 adds in-process `getrusage(RUSAGE_SELF)` CPU accounting
+  with a `CLOCK_PROCESS_CPUTIME_ID` fallback, `cpu_checkpoint` (task
+  checkpoint and spawn/join/cancel/deadline entry points), `cpu_check_cached`
+  (allocating and blocking host calls, 10 ms refresh), a 50 ms
+  `themis-resource-monitor` thread when `THEMIS_RESOURCE_CPU_BUDGET_US > 0`,
+  cooperative `cpu_rate_percent` throttling and `cpu_snapshot`; exit 71 with
+  `themis-runtime: RES-E-CPU-BUDGET` reports observed and configured
+  microseconds. The scheduler (`src/scheduler.rs`) enforces
+  `THEMIS_RESOURCE_MAX_TASKS` as a live-task cap (queue `max(1, max_tasks -
+  workers)`) and `THEMIS_RESOURCE_MAX_THREADS` as a cap on every worker count
+  (`workers + FIXED_THREADS <= max_threads`), refusing admission with status 0
+  and exposing the limits in `SchedulerStats`. `rt_alloc` is the implicit
   fail-fast path; `rt_alloc_checked` (exported as `_themis_rt_alloc_checked`)
   is the explicit path with closed negative statuses `-1` invalid arguments,
   `-2` quota/OS exhaustion and `-3` unknown/dead allocator. `rt_free`,
@@ -87,15 +102,16 @@ This note defines:
 
 Sections 4, 5 and the R1 parts of 6 and 9 are implemented. R1 changes are in
 `compiler/crates/host-runtime/src/{lib.rs,macos.rs,resources.rs}`,
-`compiler/crates/host-runtime/tests/{host_runtime.rs,resources.rs}`,
+`compiler/crates/host-runtime/tests/{host_runtime.rs,resources.rs,resource_limits.rs}`,
 `compiler/crates/llvm/build.rs` (archive rebuild tracking),
 `std/host-bindings.json`, `std/mem/{allocator,region}.themis`,
 `std/core/collections.themis`, `std/fs/file.themis`,
 `std/crypto/random.themis`, and the tests in `tests/runtime-resources`.
 `spec/abi` and `tests/stdlib/harness` were already updated by the selfhost and
 zero-copy workstreams (69 symbols, artifact 0.6.0, count 69) and are not edited
-by this note. CPU/task limits, VM/post/dist and the remaining residuals are
-R2/R3.
+by this note. CPU/task/thread limits are implemented for the native host
+runtime in R2; VM/post/dist enforcement, runtime-side memory pressure/swap
+checks and low-cap/soak stress remain R3.
 
 ## 1. Terms and tiers
 
@@ -119,7 +135,7 @@ Tiers:
 
 | Tier | Process | Policy from | Accounting owner | Status in this note |
 |---|---|---|---|---|
-| Native | Statically linked host runtime + compiled module | `THEMIS_RESOURCE_*` environment, or runtime-side detection when absent | Host runtime `host-runtime` | Wrapper and R1 runtime memory accounting implemented; CPU/task R2 |
+| Native | Statically linked host runtime + compiled module | `THEMIS_RESOURCE_*` environment, or runtime-side detection when absent | Host runtime `host-runtime` | Wrapper, R1 memory accounting and R2 CPU/task/thread enforcement implemented |
 | VM | `themis-vm` interpreter / runtime harness | Same environment contract | VM interpreter and its host-call layer | Proposed (section 9.2) |
 | Post-V1 runtime | `themis-post-run` | Same environment contract plus its step/resume limits | `themis-post` value store and task list | Proposed (section 9.3) |
 | Distributed evaluator | `themis-dist` node invocation | Per-invocation override or node configuration mapped to the same contract | `themis-dist` evaluator | Proposed (section 9.4) |
@@ -743,6 +759,34 @@ does not reach a checkpoint; such a loop is bounded by the worker cap (and by
 the absolute CPU budget when configured, through the monitor and SIGXCPU).
 Rate throttling is best effort and is not claimed as a hard real-time cap.
 
+R2 implementation notes (native host runtime):
+
+- `resources.rs` reads process CPU time from `getrusage(RUSAGE_SELF)` (fallback
+  `CLOCK_PROCESS_CPUTIME_ID`); the upstream `proc_pid_rusage` CPU note applies
+  to the wrapper's cross-process sampling, not to this in-process reader. The
+  absolute budget compares process-lifetime CPU with `cpu_budget_us`, matching
+  the wrapper's `RLIMIT_CPU` backstop.
+- `themis_rt_task_checkpoint` and task spawn/join/cancel/deadline call
+  `cpu_checkpoint` (budget check, then rate throttle). `rt_alloc`,
+  `rt_alloc_checked`, `output_append`, file and network I/O and TLS handshake
+  call `cpu_check_cached` (budget check only, reading refreshed at most every
+  10 ms). A `themis-resource-monitor` thread with a 128 KiB stack wakes every
+  50 ms when a budget is configured; it is the second fixed runtime thread in
+  `FIXED_THREADS = 2`.
+- Fail-fast writes `themis-runtime: RES-E-CPU-BUDGET: process CPU time <obs>
+  microseconds exceeded the configured budget of <budget> microseconds
+  (detected at <checkpoint|host call|monitor>)` to stderr, flushes stderr and
+  stdout and exits 71 (a normal exit, no signal).
+- Rate allowance uses CPU time since CPU-accounting initialization against
+  `rate / 100 * THEMIS_RESOURCE_TOTAL_CORES * elapsed wall`; sleep steps are
+  clamped to 1..=5 ms and one checkpoint call caps catch-up at 100 ms
+  (`throttle_capped` counter). `resources::cpu_snapshot()` reports budget,
+  rate, total cores, observed CPU, baseline delta, elapsed wall, allowance,
+  check/throttle counters, monitor state and reader source. The scheduler
+  mirrors `cpu_budget_us`, `cpu_rate_percent` and `cpu_total_cores` in
+  `SchedulerStats`; `scheduler::tests` and `tests/runtime-tasks/README.md`
+  record the CPU and admission evidence.
+
 ### 5.5 Error codes
 
 Runtime-side resource diagnostics use the `RES-E-*`/`RES-W-*` family from the
@@ -998,11 +1042,12 @@ such binding is proposed here.
 
 ## 9. Integration
 
-### 9.1 Native path (host runtime, stdlib, ABI) - R1 implemented
+### 9.1 Native path (host runtime, stdlib, ABI) - R1 and R2 implemented
 
 The native path is the primary target. R1 implements items 1, 2, 5 and 7 below
-(the memory quota, checked allocation, bindings and native tests); items 3
-(task/thread admission) and 4 (CPU budget/rate) are R2 with the scheduler work:
+(the memory quota, checked allocation, bindings and native tests); R2
+implements items 3 (task/thread admission) and 4 (CPU budget/rate). Item 6
+(process isolation / a global budget allocator) remains a study for R3:
 
 1. **Budget module in `host-runtime`** (`src/resources.rs`): a process-wide
    tracker (`OnceLock`/mutex), initialization from `std::env` with the same
@@ -1029,20 +1074,27 @@ The native path is the primary target. R1 implements items 1, 2, 5 and 7 below
    `HOST-E-RESOURCE = -11` on refusal. An output sink charges its 64 KiB
    capacity before creating/truncating the file and credits it on close or
    `finish_runtime`.
-3. **Task/thread limits (scheduler slot, after R1):** `task_spawn` consults
-   the scheduler's worker and queue limits derived from `THEMIS_RESOURCE_JOBS`
-   and `THEMIS_RESOURCE_MAX_TASKS` (`THEMIS_RESOURCE_MAX_THREADS` caps runtime
-   threads; see section 9.5), returning 0 on refusal as today. R1 parses and
-   exposes `jobs`, `max_tasks`, `max_threads`, `total_cores` and `usable_cores`
-   through `resources::config()`; scheduler slot `d30d838` consumes that
-   config for the worker pool/queue and records its admission evidence in
+3. **Task/thread limits (R2 implemented):** `task_spawn` enforces
+   `THEMIS_RESOURCE_MAX_TASKS` as a live-task cap (running + queued; queue
+   capacity `max(1, max_tasks - workers_effective)`) and
+   `THEMIS_RESOURCE_MAX_THREADS` as a cap on every worker count
+   (`max(1, max_threads - FIXED_THREADS)`), returning 0 on refusal as today.
+   `resources::config()` supplies `jobs`, `max_tasks`, `max_threads`,
+   `limit_bytes`, `cpu_budget_us`, `cpu_rate_percent` and `total_cores`;
+   scheduler slot `d30d838` wired the shared knobs and R2 added the live-task
+   cap, the worker cap for explicit counts, and `SchedulerStats` fields
+   (`max_tasks`, `max_threads`, `live_tasks`, `peak_live_tasks`,
+   `refused_tasks`). Evidence: `tests/resource_limits`,
    `tests/runtime-tasks` and `docs/design/runtime-task-scheduler.md`.
-4. **CPU budget/rate (R2, not in R1):** read `THEMIS_RESOURCE_CPU_BUDGET_US`,
-   `THEMIS_RESOURCE_CPU_RATE_PERCENT`, `THEMIS_RESOURCE_TOTAL_CORES`; add CPU
-   checks to `task_checkpoint` and the task/blocking host paths; add a small
-   monitor thread (counted in `FIXED_THREADS`) for budget and optional memory
-   pressure. CPU fail-fast exits 71. R1 parses and exposes the values but does
-   not enforce CPU budget or rate.
+4. **CPU budget/rate (R2 implemented):** `resources.rs` checks
+   `getrusage(RUSAGE_SELF)` (fallback `CLOCK_PROCESS_CPUTIME_ID`) at task
+   checkpoints/spawn/join/cancel/deadline, at allocating/blocking host calls
+   with at most a 10 ms cached refresh, and in a 50 ms monitor thread when
+   `THEMIS_RESOURCE_CPU_BUDGET_US > 0`. CPU fail-fast exits 71 with
+   `RES-E-CPU-BUDGET`; `THEMIS_RESOURCE_CPU_RATE_PERCENT` throttles checkpoints
+   in 1..=5 ms steps with a 100 ms catch-up cap per call. Evidence:
+   `tests/resource_limits` (exit 71 at checkpoint and from the monitor, rate
+   throttling and default no-throttle) and the host-runtime crate tests.
 5. **ABI and stdlib:** ABI 0.6.0 publishes **69 symbols (61 -> 69)**: the
    four direct-into symbols, `_themis_rt_alloc_checked`, and the three
    output-sink symbols now published in the same batch (section 5.2). The
@@ -1274,9 +1326,15 @@ because an `Allocator` value can only be a function parameter while
 `themis_main` is nullary. Host-runtime crate tests (`cargo test -p
 themis-host-runtime --test resources --test host_runtime --test network --test
 network_closure --lib`) add direct evidence for checked statuses, ledger
-credit/refusal, host-buffer `-11`, arena/output-sink accounting and env parsing
-(7 unit tests + 84 integration tests). The task/thread and CPU bullets above
-remain R2.
+credit/refusal, host-buffer `-11`, arena/output-sink accounting and env parsing.
+After R2 the host-runtime crate records **136 passing tests**: 26 lib unit
+tests (10 resources + 16 scheduler), 53 `host_runtime`, 16 `network`, 14
+`network_closure`, 12 `resource_limits`, 1 `resources`, 1 `scheduler_env`, 1
+`scheduler_flags`, 3 `scheduler_global` and 9 `zero_copy`; the 12
+`resource_limits` tests cover CPU budget exit 71 at a checkpoint and from the
+monitor, cooperative rate throttling and default no-throttle, and
+MAX_TASKS/MAX_THREADS admission and worker caps. VM/post/dist cases, low-cap
+stress and swap-exclusion stress remain R3.
 
 ### 10.3 Test rules and environment gating
 
@@ -1332,15 +1390,17 @@ host-runtime slot after GO).**
   CPU budget/rate enforcement, low-cap stress and swap-exclusion stress. No
   archive-name gap remains: zero-copy `ccd4054` exports all 69 symbols.
 
-**R2 (CPU budget/rate, VM and post, coverage hardening).**
-- CPU checkpoint and monitor enforcement, `cpu_rate_percent` throttling,
-  runtime-side memory pressure/swap checks; scheduler integration (worker
-  pool, queue, thread caps) with the task scheduler work; VM and post runtime
-  read the contract and enforce memory/CPU; checked growth for the large
-  internal buffers; optional budget-aware allocator study or process isolation
-  to close the unaccounted-allocation residual;
-- tests: CPU budget 71 and SIGXCPU backstop, rate behaviour, VM/post cases,
-  stress/soak, low-cap matrix.
+**R2 (CPU budget/rate and task/thread admission, native slice delivered).**
+- Delivered: in-process CPU budget at checkpoints, cached host calls and the
+  50 ms monitor; exit 71 + `RES-E-CPU-BUDGET`; cooperative rate throttle;
+  MAX_TASKS live-task cap and MAX_THREADS worker/thread cap wired through
+  `resources::config()`; scheduler stats and `cpu_snapshot`; tests
+  `tests/runtime-tasks` (6 commands) and `tests/resource_limits` (12 tests);
+  host-runtime full suite 136/136.
+- Remaining for R2/R3: VM and post runtime read the contract and enforce
+  memory/CPU; runtime-side memory pressure/swap checks; checked growth for
+  large internal buffers; optional budget-aware allocator study or process
+  isolation for unaccounted allocations; stress/soak and low-cap matrix.
 
 **R3 (distributed and self-contained runtime).**
 - `themis-dist` evaluator per-invocation limits mapped to the same contract;
@@ -1359,8 +1419,12 @@ host-runtime slot after GO).**
   R1. Direct-into zero-copy reads and the stdlib `-11` mappings landed in
   `ccd4054`; task/thread scheduling and admission were wired to
   `resources::config()` by scheduler slot `d30d838` (evidence in
-  `tests/runtime-tasks`). CPU budget/rate enforcement and VM/post/dist
-  enforcement are **not** implemented in this slice.
+  `tests/runtime-tasks`). Native CPU budget/rate enforcement and
+  MAX_TASKS/MAX_THREADS admission landed in R2 (`resources.rs` CPU state and
+  monitor, task checkpoint and host-call checks, scheduler live-task and worker
+  caps; evidence in `tests/resource_limits` and `tests/runtime-tasks`).
+  VM/post/dist enforcement, runtime-side memory pressure/swap checks and
+  low-cap/soak stress are **not** implemented in this slice.
 - The default budget and worker cap are policy upper bounds and starting
   points, not a guarantee of 85 percent utilisation, and not a guarantee
   against every swap or OOM event. Swap is excluded from detection, not
@@ -1407,8 +1471,8 @@ host-runtime slot after GO).**
 | Source of shared detection/policy: `host-runtime` depends on the `themis-runner` library, or a separate `themis-resources` crate | **resolved for R1**: kept `host-runtime` std-only/self-contained with a local probe/policy in `resources.rs`, because `themis-build` and the host-binding archive test compile `lib.rs` directly with `rustc` and no dependencies; sharing a helper crate remains a later refactor | host-runtime owner (R1 decision); lead informed |
 | Environment names | decided: `THEMIS_RESOURCE_*` canonical and consumed by the scheduler; `THEMIS_RUNTIME_*` aliases optional/transitional | lead (decided); scheduler-dev aligning |
 | Whether `themis_rt_alloc`'s invalid size/alignment/unknown allocator also fail fast (implicit) or return 0 | **implemented in R1**: fail fast with `RES-E-ALLOCATION-FAILED` and exit 70 for generated-code misuse; checked callers get negative statuses (-1 invalid arguments, -2 quota/OS exhaustion, -3 unknown/dead allocator), never exit | host-runtime and ABI owners (done) |
-| CPU budget granularity/backstop (`RLIMIT_CPU` seconds, monitor interval, checkpoint cadence) | 50 ms monitor, checkpoints as in 5.4, one-second `RLIMIT_CPU` | runtime and wrapper owners |
-| Minimum memory (16 MiB), overhead reserve formula, default `max_tasks` (`jobs + max(64, 4*jobs)`), `FIXED_THREADS = 2` | as drafted; R1 implements memory minimum/reserve and the env formulas; calibrate in R2 | lead and evidence owners |
+| CPU budget granularity/backstop (`RLIMIT_CPU` seconds, monitor interval, checkpoint cadence) | **implemented in R2**: in-process `getrusage` primary with `CLOCK_PROCESS_CPUTIME_ID` fallback, 10 ms cached host-call refresh, 50 ms monitor, one-second `RLIMIT_CPU` wrapper backstop, 1..=5 ms rate sleep steps with a 100 ms per-checkpoint catch-up cap | runtime and wrapper owners (implemented) |
+| Minimum memory (16 MiB), overhead reserve formula, default `max_tasks` (`jobs + max(64, 4*jobs)`), `FIXED_THREADS = 2` | implemented in R1/R2: memory minimum/reserve and env formulas, default `max_tasks`, `FIXED_THREADS = 2` including the CPU monitor; calibrate with stress evidence later | lead and evidence owners |
 | Wrapper CPU watchdog reliance: live `proc_pid_rusage` CPU is inaccurate on the reference macOS environment; keep `RLIMIT_CPU` as the backstop or investigate a better probe | keep `RLIMIT_CPU`; document | runtime owner |
 | Whether to add the `RES-E-*` resource family to the diagnostics registry (new `resource` category) | not required for R1; driver diagnostics first | diagnostics and release owners |
 | Process isolation or a global budget allocator for unaccounted allocations | study in R2; do not claim in R1 | lead and runtime owner |

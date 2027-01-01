@@ -39,6 +39,13 @@ pub const MIN_WORKERS: usize = 1;
 pub const MAX_WORKERS: usize = 256;
 pub const MAX_QUEUE_CAPACITY: usize = 4096;
 pub const DEFAULT_QUEUE_FLOOR: usize = 64;
+/// Hard cap on live task handles (running + queued), matching the runtime
+/// resource contract's `THEMIS_RESOURCE_MAX_TASKS` maximum.
+pub const MAX_LIVE_TASKS: usize = 4096;
+/// Hard cap on runtime-created threads including the main and monitor threads.
+pub const MAX_THREADS_LIMIT: usize = 4096;
+/// Minimum `max_threads` value: main + monitor + at least one worker.
+pub const MIN_THREADS: usize = FIXED_THREADS + 1;
 /// Main thread plus one runtime monitor/helper thread, matching the runtime
 /// resource manager's `FIXED_THREADS`.
 pub const FIXED_THREADS: usize = 2;
@@ -241,7 +248,11 @@ pub struct SchedulerStats {
     pub workers_started: usize,
     pub worker_stack_bytes: usize,
     pub queue_capacity: usize,
+    pub max_tasks: usize,
+    pub max_threads: usize,
     pub queued: usize,
+    pub live_tasks: usize,
+    pub peak_live_tasks: usize,
     pub running: usize,
     pub peak_running: usize,
     pub submitted: u64,
@@ -250,6 +261,7 @@ pub struct SchedulerStats {
     pub stolen: u64,
     pub helped: u64,
     pub refused_capacity: u64,
+    pub refused_tasks: u64,
     pub refused_memory: u64,
     pub refused_no_workers: u64,
     pub memory_budget_bytes: u64,
@@ -259,6 +271,9 @@ pub struct SchedulerStats {
     pub peak_committed_task_bytes: u64,
     pub cpu_total: usize,
     pub cpu_usable: usize,
+    pub cpu_budget_us: u64,
+    pub cpu_rate_percent: u32,
+    pub cpu_total_cores: u32,
     pub total_ram_bytes: Option<u64>,
     pub config_fallback: bool,
     pub workers_source: ConfigSource,
@@ -278,11 +293,16 @@ pub struct SchedulerStats {
 struct ResolvedConfig {
     cpu_total: usize,
     cpu_usable: usize,
+    cpu_budget_us: u64,
+    cpu_rate_percent: u32,
+    cpu_total_cores: u32,
     total_ram_bytes: Option<u64>,
     perflevel0: usize,
     workers_policy: usize,
     workers_effective: usize,
     queue_capacity: usize,
+    max_tasks: usize,
+    max_threads: usize,
     memory_budget_bytes: u64,
     fixed_reserve_bytes: u64,
     task_admission_budget_bytes: u64,
@@ -305,7 +325,11 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// `C_policy = floor(85 * total / 100)`; `workers = clamp(min(usable, C_policy), 1, 256)`.
 pub fn workers_for_cpus(cpu_total: usize, cpu_usable: usize) -> usize {
     let total = cpu_total.max(1);
-    let usable = if cpu_usable == 0 { total } else { cpu_usable.min(total) };
+    let usable = if cpu_usable == 0 {
+        total
+    } else {
+        cpu_usable.min(total)
+    };
     let policy = ((85u128 * total as u128) / 100) as usize;
     usable.min(policy).clamp(MIN_WORKERS, MAX_WORKERS)
 }
@@ -378,6 +402,16 @@ fn parse_queue(text: &str) -> Result<usize, String> {
     }
 }
 
+fn parse_max_threads(text: &str) -> Result<usize, String> {
+    match text.parse::<usize>() {
+        Ok(value) if (MIN_THREADS..=MAX_THREADS_LIMIT).contains(&value) => Ok(value),
+        _ => Err(format!(
+            "max_threads value '{}' is not an integer in {}..={}",
+            text, MIN_THREADS, MAX_THREADS_LIMIT
+        )),
+    }
+}
+
 fn parse_memory(text: &str) -> Result<Option<u64>, String> {
     if text.eq_ignore_ascii_case("auto") {
         return Ok(None);
@@ -414,8 +448,7 @@ fn parse_priority(text: &str) -> Result<WorkerPriority, String> {
 }
 
 fn parse_affinity(text: &str) -> Result<AffinityMode, String> {
-    AffinityMode::parse(text)
-        .ok_or_else(|| format!("affinity value '{}' is not auto or off", text))
+    AffinityMode::parse(text).ok_or_else(|| format!("affinity value '{}' is not auto or off", text))
 }
 
 /// Pending configuration sources collected before the pool initializes.
@@ -576,7 +609,7 @@ fn parse_env(env: &[(String, String)]) -> (SchedulerConfig, Vec<String>) {
 
     // Thread cap: canonical THEMIS_RESOURCE_MAX_THREADS.
     if let Some(value) = env_value(env, "THEMIS_RESOURCE_MAX_THREADS") {
-        match parse_queue(value) {
+        match parse_max_threads(value) {
             Ok(parsed) => config.max_threads = Some(parsed),
             Err(message) => warnings.push(format!("THEMIS_RESOURCE_MAX_THREADS: {}", message)),
         }
@@ -635,12 +668,7 @@ pub(crate) fn record_argv_flags(args: &[Vec<u8>]) -> Vec<Vec<u8>> {
     remaining
 }
 
-fn pick<T: Copy>(
-    argv: Option<T>,
-    env: Option<T>,
-    api: Option<T>,
-    default: T,
-) -> (T, ConfigSource) {
+fn pick<T: Copy>(argv: Option<T>, env: Option<T>, api: Option<T>, default: T) -> (T, ConfigSource) {
     if let Some(value) = argv {
         (value, ConfigSource::Argv)
     } else if let Some(value) = env {
@@ -652,11 +680,7 @@ fn pick<T: Copy>(
     }
 }
 
-fn pick_opt<T: Copy>(
-    argv: Option<T>,
-    env: Option<T>,
-    api: Option<T>,
-) -> (Option<T>, ConfigSource) {
+fn pick_opt<T: Copy>(argv: Option<T>, env: Option<T>, api: Option<T>) -> (Option<T>, ConfigSource) {
     if let Some(value) = argv {
         (Some(value), ConfigSource::Argv)
     } else if let Some(value) = env {
@@ -715,21 +739,30 @@ fn resolve_config(
         (None, _) if config_fallback => (FALLBACK_WORKERS, ConfigSource::Auto),
         (None, _) => (workers_policy, ConfigSource::Auto),
     };
-    // THEMIS_RESOURCE_MAX_THREADS caps an automatic worker count; an explicit
-    // worker count (argv, JOBS, or API) stays authoritative.
-    if !workers_was_explicit {
-        if let Some(max_threads) = env.max_threads {
-            if !(1..=MAX_QUEUE_CAPACITY).contains(&max_threads) {
+    // THEMIS_RESOURCE_MAX_THREADS bounds runtime threads including the main
+    // thread and the CPU monitor (FIXED_THREADS = 2). It caps every worker
+    // count, including an explicit one: workers + FIXED_THREADS <= max_threads.
+    let mut explicit_max_threads = pick_opt(None, env.max_threads, api.max_threads);
+    if let Some(value) = explicit_max_threads.0 {
+        if !(MIN_THREADS..=MAX_THREADS_LIMIT).contains(&value) {
+            warnings.push(format!(
+                "ignoring max_threads value {} outside {}..={}",
+                value, MIN_THREADS, MAX_THREADS_LIMIT
+            ));
+            explicit_max_threads = (None, ConfigSource::Auto);
+        }
+    }
+    if let Some(max_threads) = explicit_max_threads.0 {
+        let cap = max_threads.saturating_sub(FIXED_THREADS).max(1);
+        if workers_effective > cap {
+            workers_effective = cap;
+            if workers_was_explicit {
                 warnings.push(format!(
-                    "ignoring max_threads value {} outside 1..={}",
-                    max_threads, MAX_QUEUE_CAPACITY
+                    "max_threads {} lowered the explicit worker count to {}",
+                    max_threads, cap
                 ));
             } else {
-                let cap = max_threads.saturating_sub(FIXED_THREADS).max(1);
-                if workers_effective > cap {
-                    workers_effective = cap;
-                    workers_source = ConfigSource::Env;
-                }
+                workers_source = explicit_max_threads.1;
             }
         }
     }
@@ -755,24 +788,28 @@ fn resolve_config(
             explicit_queue = (None, ConfigSource::Auto);
         }
     }
-    let (mut queue_capacity, queue_source) = if let Some((value, source)) = explicit_queue.0.map(|v| (v, explicit_queue.1)) {
-        (value, source)
-    } else if let Some((max_tasks, source)) = queue_from_max_tasks {
-        if !(1..=MAX_QUEUE_CAPACITY).contains(&max_tasks) {
-            warnings.push(format!(
-                "ignoring max_tasks value {} outside 1..={}",
-                max_tasks, MAX_QUEUE_CAPACITY
-            ));
-            (default_queue_capacity(workers_effective), ConfigSource::Auto)
+    let (mut queue_capacity, queue_source) =
+        if let Some((value, source)) = explicit_queue.0.map(|v| (v, explicit_queue.1)) {
+            (value, source)
+        } else if let Some((max_tasks, source)) = queue_from_max_tasks {
+            if !(1..=MAX_QUEUE_CAPACITY).contains(&max_tasks) {
+                warnings.push(format!(
+                    "ignoring max_tasks value {} outside 1..={}",
+                    max_tasks, MAX_QUEUE_CAPACITY
+                ));
+                (
+                    default_queue_capacity(workers_effective),
+                    ConfigSource::Auto,
+                )
+            } else {
+                (max_tasks.saturating_sub(workers_effective).max(1), source)
+            }
         } else {
             (
-                max_tasks.saturating_sub(workers_effective).max(1),
-                source,
+                default_queue_capacity(workers_effective),
+                ConfigSource::Auto,
             )
-        }
-    } else {
-        (default_queue_capacity(workers_effective), ConfigSource::Auto)
-    };
+        };
 
     let mut explicit_memory = pick_opt(
         argv.memory_budget_bytes,
@@ -823,7 +860,10 @@ fn resolve_config(
         if workers_effective > MIN_WORKERS {
             workers_effective -= 1;
             if explicit_queue.0.is_none() {
-                queue_capacity = default_queue_capacity(workers_effective);
+                queue_capacity = match queue_from_max_tasks {
+                    Some((max_tasks, _)) => max_tasks.saturating_sub(workers_effective).max(1),
+                    None => default_queue_capacity(workers_effective),
+                };
             }
             if !reduced_for_memory {
                 reduced_for_memory = true;
@@ -859,6 +899,32 @@ fn resolve_config(
     let fixed_reserve_bytes = fixed_reserve_bytes(workers_effective, queue_capacity);
     let task_admission_budget_bytes = memory_budget_bytes.saturating_sub(fixed_reserve_bytes);
 
+    // Live task cap: an explicit max_tasks (canonical THEMIS_RESOURCE_MAX_TASKS
+    // or API) bounds running + queued tasks; otherwise the pool and queue
+    // bounds imply workers + queue.
+    let mut explicit_max_tasks = pick_opt(None, env.max_tasks, api.max_tasks);
+    if let Some(value) = explicit_max_tasks.0 {
+        if !(1..=MAX_LIVE_TASKS).contains(&value) {
+            warnings.push(format!(
+                "ignoring max_tasks value {} outside 1..={}",
+                value, MAX_LIVE_TASKS
+            ));
+            explicit_max_tasks = (None, ConfigSource::Auto);
+        }
+    }
+    let max_tasks = match explicit_max_tasks.0 {
+        Some(value) => value,
+        None => workers_effective
+            .saturating_add(queue_capacity)
+            .clamp(1, MAX_LIVE_TASKS),
+    };
+    let max_threads = match explicit_max_threads.0 {
+        Some(value) => value,
+        None => workers_effective
+            .saturating_add(FIXED_THREADS)
+            .min(MAX_THREADS_LIMIT),
+    };
+
     let (priority, priority_source) = pick(
         argv.priority,
         env.priority,
@@ -876,11 +942,16 @@ fn resolve_config(
     ResolvedConfig {
         cpu_total,
         cpu_usable,
+        cpu_budget_us: 0,
+        cpu_rate_percent: 85,
+        cpu_total_cores: cpu_total.min(u32::MAX as usize) as u32,
         total_ram_bytes,
         perflevel0: detect_perflevel0(),
         workers_policy,
         workers_effective,
         queue_capacity,
+        max_tasks,
+        max_threads,
         memory_budget_bytes,
         fixed_reserve_bytes,
         task_admission_budget_bytes,
@@ -915,12 +986,7 @@ mod darwin {
         ) -> i32;
         pub fn pthread_self() -> *mut c_void;
         pub fn pthread_mach_thread_np(thread: *mut c_void) -> u32;
-        pub fn thread_policy_set(
-            thread: u32,
-            flavor: u32,
-            policy: *mut i32,
-            count: u32,
-        ) -> i32;
+        pub fn thread_policy_set(thread: u32, flavor: u32, policy: *mut i32, count: u32) -> i32;
         pub fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
         pub fn pthread_get_qos_class_np(
             thread: *mut c_void,
@@ -1034,7 +1100,11 @@ fn detect_perflevel0() -> usize {
 /// Applies the best-effort affinity hint to the calling worker thread.
 /// Returns `(requested, affinity_tag, raw_return, status)`.
 fn apply_affinity(index: usize, perflevel0: usize) -> (bool, i32, i32, AffinityStatus) {
-    let tag: i32 = if perflevel0 > 0 && index >= perflevel0 { 2 } else { 1 };
+    let tag: i32 = if perflevel0 > 0 && index >= perflevel0 {
+        2
+    } else {
+        1
+    };
     #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
     {
         let mut tag_value = tag;
@@ -1092,16 +1162,21 @@ fn apply_priority(priority: WorkerPriority) -> (u32, i32, u32, i32, PriorityStat
     #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
     {
         let _ = requested;
-        (priority.qos_class(), 0, 0, 0, PriorityStatus::UnsupportedPlatform)
+        (
+            priority.qos_class(),
+            0,
+            0,
+            0,
+            PriorityStatus::UnsupportedPlatform,
+        )
     }
 }
 
 fn apply_placement(index: usize, config: &ResolvedConfig) -> WorkerReport {
-    let (affinity_requested, affinity_tag, affinity_rc, affinity_status) =
-        match config.affinity {
-            AffinityMode::Off => (false, 0, 0, AffinityStatus::Disabled),
-            AffinityMode::Auto => apply_affinity(index, config.perflevel0),
-        };
+    let (affinity_requested, affinity_tag, affinity_rc, affinity_status) = match config.affinity {
+        AffinityMode::Off => (false, 0, 0, AffinityStatus::Disabled),
+        AffinityMode::Auto => apply_affinity(index, config.perflevel0),
+    };
     let (qos_requested, qos_rc, qos_observed, qos_relative, priority_status) =
         apply_priority(config.priority);
     WorkerReport {
@@ -1141,6 +1216,7 @@ fn current_worker() -> Option<usize> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SubmitError {
     Capacity,
+    Tasks,
     Memory,
     NoWorkers,
 }
@@ -1158,6 +1234,8 @@ struct WorkerSlot {
 
 struct Admission {
     queued: usize,
+    outstanding: usize,
+    peak_outstanding: usize,
     committed_task_bytes: u64,
     peak_committed_task_bytes: u64,
 }
@@ -1184,6 +1262,7 @@ struct Shared {
     stolen: AtomicU64,
     helped: AtomicU64,
     refused_capacity: AtomicU64,
+    refused_tasks: AtomicU64,
     refused_memory: AtomicU64,
     refused_no_workers: AtomicU64,
     reports: Mutex<Vec<Option<WorkerReport>>>,
@@ -1203,6 +1282,8 @@ impl Shared {
             workers,
             admission: Mutex::new(Admission {
                 queued: 0,
+                outstanding: 0,
+                peak_outstanding: 0,
                 committed_task_bytes: 0,
                 peak_committed_task_bytes: 0,
             }),
@@ -1220,6 +1301,7 @@ impl Shared {
             stolen: AtomicU64::new(0),
             helped: AtomicU64::new(0),
             refused_capacity: AtomicU64::new(0),
+            refused_tasks: AtomicU64::new(0),
             refused_memory: AtomicU64::new(0),
             refused_no_workers: AtomicU64::new(0),
             reports: Mutex::new(reports),
@@ -1335,6 +1417,7 @@ impl Shared {
             admission.committed_task_bytes = admission
                 .committed_task_bytes
                 .saturating_sub(TASK_ESTIMATE_BYTES);
+            admission.outstanding = admission.outstanding.saturating_sub(1);
         }
         self.running.fetch_sub(1, Ordering::SeqCst);
         self.completed.fetch_add(1, Ordering::Relaxed);
@@ -1359,6 +1442,11 @@ impl Shared {
                 self.refused_capacity.fetch_add(1, Ordering::Relaxed);
                 return Err(SubmitError::Capacity);
             }
+            if admission.outstanding >= self.config.max_tasks {
+                drop(admission);
+                self.refused_tasks.fetch_add(1, Ordering::Relaxed);
+                return Err(SubmitError::Tasks);
+            }
             let committed = admission
                 .committed_task_bytes
                 .saturating_add(TASK_ESTIMATE_BYTES);
@@ -1368,6 +1456,10 @@ impl Shared {
                 return Err(SubmitError::Memory);
             }
             admission.queued += 1;
+            admission.outstanding += 1;
+            if admission.outstanding > admission.peak_outstanding {
+                admission.peak_outstanding = admission.outstanding;
+            }
             admission.committed_task_bytes = committed;
             if committed > admission.peak_committed_task_bytes {
                 admission.peak_committed_task_bytes = committed;
@@ -1416,10 +1508,12 @@ impl Shared {
     }
 
     fn stats(&self, initialized: bool) -> SchedulerStats {
-        let (queued, committed, peak_committed) = {
+        let (queued, outstanding, peak_outstanding, committed, peak_committed) = {
             let admission = lock(&self.admission);
             (
                 admission.queued,
+                admission.outstanding,
+                admission.peak_outstanding,
                 admission.committed_task_bytes,
                 admission.peak_committed_task_bytes,
             )
@@ -1433,7 +1527,11 @@ impl Shared {
             workers_started: self.workers_started.load(Ordering::SeqCst),
             worker_stack_bytes: WORKER_STACK_BYTES,
             queue_capacity: self.config.queue_capacity,
+            max_tasks: self.config.max_tasks,
+            max_threads: self.config.max_threads,
             queued,
+            live_tasks: outstanding,
+            peak_live_tasks: peak_outstanding,
             running: self.running.load(Ordering::SeqCst),
             peak_running: self.peak_running.load(Ordering::SeqCst),
             submitted: self.submitted.load(Ordering::Relaxed),
@@ -1442,6 +1540,7 @@ impl Shared {
             stolen: self.stolen.load(Ordering::Relaxed),
             helped: self.helped.load(Ordering::Relaxed),
             refused_capacity: self.refused_capacity.load(Ordering::Relaxed),
+            refused_tasks: self.refused_tasks.load(Ordering::Relaxed),
             refused_memory: self.refused_memory.load(Ordering::Relaxed),
             refused_no_workers: self.refused_no_workers.load(Ordering::Relaxed),
             memory_budget_bytes: self.config.memory_budget_bytes,
@@ -1451,6 +1550,9 @@ impl Shared {
             peak_committed_task_bytes: peak_committed,
             cpu_total: self.config.cpu_total,
             cpu_usable: self.config.cpu_usable,
+            cpu_budget_us: self.config.cpu_budget_us,
+            cpu_rate_percent: self.config.cpu_rate_percent,
+            cpu_total_cores: self.config.cpu_total_cores,
             total_ram_bytes: self.config.total_ram_bytes,
             config_fallback: self.config.config_fallback,
             workers_source: self.config.workers_source,
@@ -1618,12 +1720,7 @@ static SCHEDULER: OnceLock<Arc<Scheduler>> = OnceLock::new();
 
 fn env_pairs() -> Vec<(String, String)> {
     std::env::vars_os()
-        .filter_map(|(name, value)| {
-            Some((
-                name.to_str()?.to_string(),
-                value.to_str()?.to_string(),
-            ))
-        })
+        .filter_map(|(name, value)| Some((name.to_str()?.to_string(), value.to_str()?.to_string())))
         .collect()
 }
 
@@ -1686,6 +1783,12 @@ fn resolve_pending_config() -> ResolvedConfig {
     let (cpu_total, cpu_usable) = detect_cpu();
     let total_ram = detect_total_ram();
     let mut config = resolve_config(&api, &argv, &env_config, cpu_total, cpu_usable, total_ram);
+    // CPU budget/rate and the effective core count belong to the runtime
+    // resource manager; mirror them into the scheduler snapshot.
+    let resources = crate::resources::config();
+    config.cpu_budget_us = resources.cpu_budget_us;
+    config.cpu_rate_percent = resources.cpu_rate_percent;
+    config.cpu_total_cores = resources.total_cores;
     let mut warnings = Vec::new();
     warnings.extend(argv_warnings);
     warnings.extend(env_warnings);
@@ -1717,10 +1820,7 @@ fn scheduler() -> &'static Arc<Scheduler> {
 fn emit_log_line(scheduler: &Scheduler) {
     // Give workers a short chance to record their startup reports so the line
     // reflects the pool that is coming up; never block initialization for long.
-    let started_target = scheduler
-        .shared
-        .workers_spawned
-        .load(Ordering::SeqCst);
+    let started_target = scheduler.shared.workers_spawned.load(Ordering::SeqCst);
     for _ in 0..100 {
         if scheduler.shared.workers_started.load(Ordering::SeqCst) >= started_target {
             break;
@@ -1729,16 +1829,20 @@ fn emit_log_line(scheduler: &Scheduler) {
     }
     let stats = scheduler.stats();
     eprintln!(
-        "themis-runtime-scheduler: workers={}/{} policy={} started={} queue={} memory_budget={} fixed_reserve={} cpu={} usable={} priority={} affinity={}/{}",
+        "themis-runtime-scheduler: workers={}/{} policy={} started={} queue={} max_tasks={} max_threads={} memory_budget={} fixed_reserve={} cpu={} usable={} cpu_budget_us={} cpu_rate={} priority={} affinity={}/{}",
         stats.workers_effective,
         stats.workers_policy,
         stats.workers_policy,
         stats.workers_started,
         stats.queue_capacity,
+        stats.max_tasks,
+        stats.max_threads,
         stats.memory_budget_bytes,
         stats.fixed_reserve_bytes,
         stats.cpu_total,
         stats.cpu_usable,
+        stats.cpu_budget_us,
+        stats.cpu_rate_percent,
         stats.priority.as_str(),
         stats.affinity.as_str(),
         stats.affinity_status.as_str(),
@@ -1760,16 +1864,18 @@ pub(crate) fn log_summary_if_enabled() {
     }
     let stats = scheduler.stats();
     eprintln!(
-        "themis-runtime-scheduler: summary submitted={} completed={} panicked={} stolen={} helped={} refused_capacity={} refused_memory={} refused_no_workers={} peak_running={} peak_committed_task_bytes={}",
+        "themis-runtime-scheduler: summary submitted={} completed={} panicked={} stolen={} helped={} refused_capacity={} refused_tasks={} refused_memory={} refused_no_workers={} peak_running={} peak_live_tasks={} peak_committed_task_bytes={}",
         stats.submitted,
         stats.completed,
         stats.panicked,
         stats.stolen,
         stats.helped,
         stats.refused_capacity,
+        stats.refused_tasks,
         stats.refused_memory,
         stats.refused_no_workers,
         stats.peak_running,
+        stats.peak_live_tasks,
         stats.peak_committed_task_bytes,
     );
 }
@@ -1784,7 +1890,11 @@ fn uninitialized_stats() -> SchedulerStats {
         workers_started: 0,
         worker_stack_bytes: WORKER_STACK_BYTES,
         queue_capacity: config.queue_capacity,
+        max_tasks: config.max_tasks,
+        max_threads: config.max_threads,
         queued: 0,
+        live_tasks: 0,
+        peak_live_tasks: 0,
         running: 0,
         peak_running: 0,
         submitted: 0,
@@ -1793,6 +1903,7 @@ fn uninitialized_stats() -> SchedulerStats {
         stolen: 0,
         helped: 0,
         refused_capacity: 0,
+        refused_tasks: 0,
         refused_memory: 0,
         refused_no_workers: 0,
         memory_budget_bytes: config.memory_budget_bytes,
@@ -1802,6 +1913,9 @@ fn uninitialized_stats() -> SchedulerStats {
         peak_committed_task_bytes: 0,
         cpu_total: config.cpu_total,
         cpu_usable: config.cpu_usable,
+        cpu_budget_us: config.cpu_budget_us,
+        cpu_rate_percent: config.cpu_rate_percent,
+        cpu_total_cores: config.cpu_total_cores,
         total_ram_bytes: config.total_ram_bytes,
         config_fallback: config.config_fallback,
         workers_source: config.workers_source,
@@ -1865,10 +1979,10 @@ fn validate_config(config: &SchedulerConfig) -> Result<(), SchedulerConfigError>
         }
     }
     if let Some(max_threads) = config.max_threads {
-        if !(1..=MAX_QUEUE_CAPACITY).contains(&max_threads) {
+        if !(MIN_THREADS..=MAX_THREADS_LIMIT).contains(&max_threads) {
             return Err(SchedulerConfigError::Invalid(format!(
-                "max_threads {} outside 1..={}",
-                max_threads, MAX_QUEUE_CAPACITY
+                "max_threads {} outside {}..={}",
+                max_threads, MIN_THREADS, MAX_THREADS_LIMIT
             )));
         }
     }
@@ -1983,7 +2097,17 @@ mod tests {
         assert_eq!(parse_size_bytes("2gb"), Some(2_000_000_000));
         assert_eq!(parse_size_bytes("4"), Some(4 * 1024 * 1024));
         for bad in [
-            "", "0", "-1", "1.5GiB", "1 GiB", "1Gi", "GiB", "1e3", " 1MiB", "1MiB ", "18446744073709551616GiB",
+            "",
+            "0",
+            "-1",
+            "1.5GiB",
+            "1 GiB",
+            "1Gi",
+            "GiB",
+            "1e3",
+            " 1MiB",
+            "1MiB ",
+            "18446744073709551616GiB",
         ] {
             assert_eq!(parse_size_bytes(bad), None, "bad input {bad}");
         }
@@ -2036,7 +2160,14 @@ mod tests {
         );
 
         // Env beats the programmatic API when no argv flag is present.
-        let resolved = resolve_config(&api, &SchedulerConfig::default(), &env, 10, 10, Some(16 * GIB));
+        let resolved = resolve_config(
+            &api,
+            &SchedulerConfig::default(),
+            &env,
+            10,
+            10,
+            Some(16 * GIB),
+        );
         assert_eq!(resolved.workers_effective, 2);
         assert_eq!(resolved.workers_source, ConfigSource::Env);
         assert_eq!(resolved.priority, WorkerPriority::Background);
@@ -2074,7 +2205,10 @@ mod tests {
             Some(16 * GIB),
         );
         assert_eq!(resolved.memory_budget_bytes, 16 * GIB);
-        assert!(resolved.warning_messages.iter().any(|w| w.contains("clamped")));
+        assert!(resolved
+            .warning_messages
+            .iter()
+            .any(|w| w.contains("clamped")));
 
         // A tiny explicit budget lowers workers (and possibly the queue) to a
         // usable minimum instead of failing.
@@ -2100,7 +2234,10 @@ mod tests {
             ("THEMIS_RESOURCE_JOBS".into(), "2".into()),
             ("THEMIS_RESOURCE_MAX_TASKS".into(), "7".into()),
             ("THEMIS_RESOURCE_MAX_THREADS".into(), "4".into()),
-            ("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES".into(), "536870912".into()),
+            (
+                "THEMIS_RESOURCE_MEMORY_LIMIT_BYTES".into(),
+                "536870912".into(),
+            ),
             ("THEMIS_RUNTIME_WORKERS".into(), "9".into()),
             ("THEMIS_RUNTIME_TASK_QUEUE".into(), "44".into()),
             ("THEMIS_RUNTIME_TASK_MEMORY".into(), "2MiB".into()),
@@ -2194,6 +2331,8 @@ mod tests {
         assert_eq!(resolved.queue_capacity, 7);
         assert_eq!(resolved.queue_source, ConfigSource::Env);
         assert_eq!(resolved.workers_source, ConfigSource::Env);
+        assert_eq!(resolved.max_tasks, 9);
+        assert_eq!(resolved.max_threads, 4);
 
         // max_threads caps an automatic worker count at max_threads - 2.
         let env = SchedulerConfig {
@@ -2212,8 +2351,11 @@ mod tests {
         assert_eq!(resolved.workers_effective, 2);
         assert_eq!(resolved.workers_source, ConfigSource::Env);
         assert_eq!(resolved.queue_capacity, 64);
+        assert_eq!(resolved.max_tasks, 66);
+        assert_eq!(resolved.max_threads, 4);
 
-        // An explicit worker count is not lowered by max_threads.
+        // An explicit worker count is also bounded so workers + FIXED_THREADS
+        // never exceeds max_threads.
         let env = SchedulerConfig {
             workers: Some(5),
             max_threads: Some(4),
@@ -2227,8 +2369,63 @@ mod tests {
             10,
             Some(16 * GIB),
         );
-        assert_eq!(resolved.workers_effective, 5);
+        assert_eq!(resolved.workers_effective, 2);
         assert_eq!(resolved.workers_source, ConfigSource::Env);
+        assert_eq!(resolved.max_threads, 4);
+        assert!(resolved
+            .warning_messages
+            .iter()
+            .any(|warning| warning.contains("max_threads")));
+    }
+
+    #[test]
+    fn max_tasks_caps_live_tasks_and_refuses_admission() {
+        let resolved = cfg(
+            SchedulerConfig {
+                workers: Some(1),
+                queue_capacity: Some(8),
+                max_tasks: Some(2),
+                memory_budget_bytes: Some(2 * GIB),
+                ..SchedulerConfig::default()
+            },
+            1,
+            Some(16 * GIB),
+        );
+        assert_eq!(resolved.workers_effective, 1);
+        assert_eq!(resolved.queue_capacity, 8);
+        assert_eq!(resolved.max_tasks, 2);
+        assert_eq!(resolved.max_threads, 3);
+        let scheduler = Scheduler::new(resolved);
+        let state = BlockState::new();
+        let env = &state as *const BlockState as usize as i64;
+        let blocker = Arc::new(TaskCompletion::new());
+        assert!(scheduler
+            .submit(0, blocked_child, env, blocker.clone())
+            .is_ok());
+        wait_until("blocker running", || state.running.load(Ordering::SeqCst));
+        let queued = Arc::new(TaskCompletion::new());
+        assert!(scheduler
+            .submit(1, short_child, env, queued.clone())
+            .is_ok());
+        // queued (1) is below the queue bound (8), but live tasks (2) reach
+        // the max_tasks cap, so the third spawn is refused by the task cap.
+        let third = Arc::new(TaskCompletion::new());
+        assert_eq!(
+            scheduler.submit(2, short_child, env, third),
+            Err(SubmitError::Tasks)
+        );
+        let stats = scheduler.stats();
+        assert_eq!(stats.refused_tasks, 1);
+        assert_eq!(stats.live_tasks, 2);
+        assert_eq!(stats.peak_live_tasks, 2);
+        assert_eq!(stats.max_tasks, 2);
+        state.release.store(true, Ordering::SeqCst);
+        assert_eq!(scheduler.join(0, &blocker), 0);
+        assert_eq!(scheduler.join(1, &queued), 0);
+        wait_until("live tasks drained", || {
+            let stats = scheduler.stats();
+            stats.live_tasks == 0 && stats.queued == 0 && stats.running == 0
+        });
     }
 
     struct ThreadState {
@@ -2273,7 +2470,9 @@ mod tests {
                 .submit(handle, record_thread, env, completion)
                 .expect("admission");
         }
-        wait_until("200 tasks done", || state.done.load(Ordering::SeqCst) == 200);
+        wait_until("200 tasks done", || {
+            state.done.load(Ordering::SeqCst) == 200
+        });
         wait_until("stats completed", || scheduler.stats().completed == 200);
         let stats = scheduler.stats();
         assert_eq!(stats.workers_started, 2);
@@ -2400,10 +2599,7 @@ mod tests {
                     .submit(2, nested_body, env_b, cb.clone())
                     .is_ok();
             let result = if ok {
-                (
-                    thread_scheduler.join(1, &ca),
-                    thread_scheduler.join(2, &cb),
-                )
+                (thread_scheduler.join(1, &ca), thread_scheduler.join(2, &cb))
             } else {
                 (88, 88)
             };
@@ -2594,9 +2790,7 @@ mod tests {
             scheduler.stats().committed_task_bytes == 0
         });
         let again = Arc::new(TaskCompletion::new());
-        assert!(scheduler
-            .submit(3, short_child, env, again.clone())
-            .is_ok());
+        assert!(scheduler.submit(3, short_child, env, again.clone()).is_ok());
         assert_eq!(scheduler.join(3, &again), 0);
     }
 
@@ -2673,9 +2867,7 @@ mod tests {
             .is_ok());
         assert_eq!(scheduler.join(1, &panicked), -2);
         let next = Arc::new(TaskCompletion::new());
-        assert!(scheduler
-            .submit(2, status_child, 5, next.clone())
-            .is_ok());
+        assert!(scheduler.submit(2, status_child, 5, next.clone()).is_ok());
         assert_eq!(scheduler.join(2, &next), 5);
         let stats = scheduler.stats();
         assert_eq!(stats.panicked, 1);
@@ -2782,7 +2974,11 @@ mod tests {
             }
         }
         for ((handle, completion), status) in handles.iter().zip(expected) {
-            assert_eq!(scheduler.join(*handle, completion), status, "handle {handle}");
+            assert_eq!(
+                scheduler.join(*handle, completion),
+                status,
+                "handle {handle}"
+            );
         }
         wait_until("stress drained", || {
             let stats = scheduler.stats();

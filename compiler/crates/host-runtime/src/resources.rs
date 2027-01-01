@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
-//! Runtime resource manager for executed Themis programs (R1: memory quota).
+//! Runtime resource manager for executed Themis programs (R1 memory quota and
+//! R2 CPU budget/rate plus task/thread configuration for the scheduler).
 //!
 //! Reads the `THEMIS_RESOURCE_*` contract written by `themis-run`, or computes
 //! the same default policy from a small local probe when the executable is
@@ -11,11 +12,14 @@
 //! See `docs/design/runtime-resource-manager.md`.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::{Duration, Instant};
 
 /// Runtime exit status for implicit memory-quota fail-fast.
 pub const EXIT_MEMORY_QUOTA: i32 = 70;
+/// Runtime exit status for CPU-budget fail-fast.
+pub const EXIT_CPU_BUDGET: i32 = 71;
 /// Negative statuses of `themis_rt_alloc_checked`.
 pub const ALLOC_STATUS_INVALID: i64 = -1;
 pub const ALLOC_STATUS_EXHAUSTED: i64 = -2;
@@ -541,9 +545,13 @@ fn budget() -> MutexGuard<'static, Budget> {
 /// Initialize the resource manager from the process environment (or the local
 /// default policy). Called from `init_runtime` before any allocation.
 pub fn init() {
-    let _ = config_inner();
+    let config = config_inner();
+    let cpu_budget_enabled = config.cpu_budget_us > 0;
     drop(budget());
     let _ = take_warnings();
+    if cpu_budget_enabled {
+        ensure_cpu_monitor();
+    }
 }
 
 /// Effective configuration (memory limit, reserve, capacity and the other
@@ -678,6 +686,398 @@ pub fn fail_fast_invalid(cause: &'static str) -> ! {
     let _ = std::io::Write::flush(&mut err);
     let _ = std::io::Write::flush(&mut std::io::stdout());
     std::process::exit(EXIT_MEMORY_QUOTA);
+}
+
+// ---------------------------------------------------------------------------
+// CPU budget and cooperative CPU-rate ceiling (R2)
+// ---------------------------------------------------------------------------
+
+/// Cooperative CPU-time rate ceiling: `rate / 100 * C_total * elapsed`. The
+/// scheduler and runtime checkpoints compare process CPU time against this
+/// allowance and sleep in short bounded increments when ahead.
+pub fn rate_allowance_us(rate_percent: u32, total_cores: u32, elapsed_wall_us: u64) -> u64 {
+    let rate = rate_percent.min(100) as u128;
+    let cores = total_cores.max(1) as u128;
+    let allowed = rate * cores * elapsed_wall_us as u128 / 100;
+    allowed.min(u64::MAX as u128) as u64
+}
+
+/// Length of one bounded rate-throttle sleep: enough wall time to earn back
+/// the CPU-time deficit, clamped to 1..=5 ms per the design.
+pub fn rate_sleep_step_us(deficit_cpu_us: u64, rate_percent: u32, total_cores: u32) -> u64 {
+    let rate = rate_percent.max(1) as u128;
+    let cores = total_cores.max(1) as u128;
+    let need = (deficit_cpu_us as u128).saturating_mul(100) / (rate * cores);
+    need.clamp(1_000, 5_000) as u64
+}
+
+/// Maximum total sleep one checkpoint call spends catching up a rate deficit.
+/// Rate throttling is cooperative and best effort; this bound keeps a single
+/// checkpoint from stalling indefinitely when other threads never checkpoint.
+const MAX_RATE_SLEEP_PER_CHECKPOINT_US: u64 = 100_000;
+/// Refresh interval for the cheap cached CPU-budget check used by host calls.
+const CPU_CACHED_REFRESH_US: u64 = 10_000;
+/// Fixed wake interval for the CPU-budget monitor thread.
+const CPU_MONITOR_INTERVAL_MS: u64 = 50;
+/// Small stack for the monitor thread (it only reads CPU time and sleeps).
+const CPU_MONITOR_STACK_BYTES: usize = 128 * 1024;
+
+struct CpuState {
+    base_wall: Instant,
+    base_cpu_us: u64,
+}
+
+static CPU_STATE: OnceLock<CpuState> = OnceLock::new();
+static CPU_CHECKS: AtomicU64 = AtomicU64::new(0);
+static CPU_THROTTLED: AtomicU64 = AtomicU64::new(0);
+static CPU_THROTTLE_SLEEP_US: AtomicU64 = AtomicU64::new(0);
+static CPU_THROTTLE_CAPPED: AtomicU64 = AtomicU64::new(0);
+static CPU_LAST_CACHED_US: AtomicU64 = AtomicU64::new(u64::MAX);
+static CPU_MONITOR: AtomicU8 = AtomicU8::new(0);
+
+/// Evidence for the CPU budget/rate path, used by tests and the scheduler.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CpuSnapshot {
+    pub budget_us: u64,
+    pub rate_percent: u32,
+    pub total_cores: u32,
+    pub process_cpu_us: Option<u64>,
+    pub rate_cpu_us: u64,
+    pub elapsed_wall_us: u64,
+    pub rate_allowance_us: u64,
+    pub checks: u64,
+    pub throttled: u64,
+    pub throttle_sleep_us: u64,
+    pub throttle_capped: u64,
+    pub monitor_started: bool,
+    pub source: &'static str,
+}
+
+fn cpu_state() -> &'static CpuState {
+    CPU_STATE.get_or_init(|| {
+        let (cpu_us, _source) = read_process_cpu();
+        CpuState {
+            base_wall: Instant::now(),
+            base_cpu_us: cpu_us.unwrap_or(0),
+        }
+    })
+}
+
+/// Process-wide CPU time (user + system, all threads) in microseconds.
+/// Primary path is in-process `getrusage(RUSAGE_SELF)`; `CLOCK_PROCESS_CPUTIME_ID`
+/// is the fallback. Returns `None` when neither is available.
+pub fn process_cpu_us() -> Option<u64> {
+    read_process_cpu().0
+}
+
+fn read_process_cpu() -> (Option<u64>, &'static str) {
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    {
+        if let Some(value) = cpu_sys::getrusage_cpu_us() {
+            return (Some(value), "getrusage");
+        }
+        if let Some(value) = cpu_sys::clock_process_cpu_us() {
+            return (Some(value), "clock_gettime");
+        }
+    }
+    (None, "unavailable")
+}
+
+/// Checks the absolute CPU budget and then applies the cooperative rate
+/// ceiling. Called at task checkpoints and task spawn/join/cancel/deadline.
+pub fn cpu_checkpoint() {
+    let config = config_inner();
+    if config.cpu_budget_us == 0 && config.cpu_rate_percent >= 100 {
+        return;
+    }
+    if config.cpu_budget_us > 0 {
+        ensure_cpu_monitor();
+    }
+    CPU_CHECKS.fetch_add(1, Ordering::Relaxed);
+    let Some(observed_us) = process_cpu_us() else {
+        return;
+    };
+    if config.cpu_budget_us > 0 && observed_us > config.cpu_budget_us {
+        fail_fast_cpu_budget(observed_us, config.cpu_budget_us, "checkpoint");
+    }
+    if config.cpu_rate_percent < 100 {
+        throttle_to_rate(config, observed_us);
+    }
+}
+
+/// Cheap CPU-budget check for host calls that can block or allocate. The CPU
+/// reading is refreshed at most every 10 ms; no rate throttling happens here.
+pub fn cpu_check_cached() {
+    let config = config_inner();
+    if config.cpu_budget_us == 0 {
+        return;
+    }
+    ensure_cpu_monitor();
+    let state = cpu_state();
+    let now_us = state.base_wall.elapsed().as_micros().min(u64::MAX as u128) as u64;
+    let last = CPU_LAST_CACHED_US.load(Ordering::Relaxed);
+    if last != u64::MAX && now_us.saturating_sub(last) < CPU_CACHED_REFRESH_US {
+        return;
+    }
+    if CPU_LAST_CACHED_US
+        .compare_exchange(last, now_us, Ordering::Relaxed, Ordering::Relaxed)
+        .is_err()
+    {
+        return;
+    }
+    if let Some(observed_us) = process_cpu_us() {
+        if observed_us > config.cpu_budget_us {
+            fail_fast_cpu_budget(observed_us, config.cpu_budget_us, "host call");
+        }
+    }
+}
+
+fn throttle_to_rate(config: &Config, initial_cpu_us: u64) {
+    let state = cpu_state();
+    let mut cpu_delta = initial_cpu_us.saturating_sub(state.base_cpu_us);
+    let mut slept_us = 0u64;
+    loop {
+        let elapsed_us = state.base_wall.elapsed().as_micros().min(u64::MAX as u128) as u64;
+        let allowed = rate_allowance_us(config.cpu_rate_percent, config.total_cores, elapsed_us);
+        if cpu_delta <= allowed {
+            return;
+        }
+        if slept_us >= MAX_RATE_SLEEP_PER_CHECKPOINT_US {
+            CPU_THROTTLE_CAPPED.fetch_add(1, Ordering::Relaxed);
+            return;
+        }
+        let deficit = cpu_delta - allowed;
+        let step = rate_sleep_step_us(deficit, config.cpu_rate_percent, config.total_cores)
+            .min(MAX_RATE_SLEEP_PER_CHECKPOINT_US - slept_us);
+        CPU_THROTTLED.fetch_add(1, Ordering::Relaxed);
+        CPU_THROTTLE_SLEEP_US.fetch_add(step, Ordering::Relaxed);
+        slept_us += step;
+        std::thread::sleep(Duration::from_micros(step));
+        if let Some(current) = process_cpu_us() {
+            cpu_delta = current.saturating_sub(state.base_cpu_us);
+        }
+    }
+}
+
+/// Starts the runtime monitor thread when an absolute CPU budget is
+/// configured. The monitor is the second fixed runtime thread (with the main
+/// thread) counted in `FIXED_THREADS` by the scheduler's worker cap.
+pub fn ensure_cpu_monitor() {
+    if config_inner().cpu_budget_us == 0 {
+        return;
+    }
+    if CPU_MONITOR
+        .compare_exchange(0, 1, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return;
+    }
+    let spawned = std::thread::Builder::new()
+        .name("themis-resource-monitor".to_string())
+        .stack_size(CPU_MONITOR_STACK_BYTES)
+        .spawn(|| {
+            CPU_MONITOR.store(2, Ordering::SeqCst);
+            loop {
+                std::thread::sleep(Duration::from_millis(CPU_MONITOR_INTERVAL_MS));
+                let config = config_inner();
+                if config.cpu_budget_us == 0 {
+                    return;
+                }
+                if let Some(observed_us) = process_cpu_us() {
+                    if observed_us > config.cpu_budget_us {
+                        fail_fast_cpu_budget(observed_us, config.cpu_budget_us, "monitor");
+                    }
+                }
+            }
+        });
+    if spawned.is_err() {
+        CPU_MONITOR.store(3, Ordering::SeqCst);
+    }
+}
+
+/// CPU budget/rate evidence for tests and diagnostics.
+pub fn cpu_snapshot() -> CpuSnapshot {
+    let config = config_inner();
+    let state = cpu_state();
+    let (process_cpu, source) = read_process_cpu();
+    let elapsed_wall_us = state.base_wall.elapsed().as_micros().min(u64::MAX as u128) as u64;
+    CpuSnapshot {
+        budget_us: config.cpu_budget_us,
+        rate_percent: config.cpu_rate_percent,
+        total_cores: config.total_cores,
+        process_cpu_us: process_cpu,
+        rate_cpu_us: process_cpu
+            .map(|cpu| cpu.saturating_sub(state.base_cpu_us))
+            .unwrap_or(0),
+        elapsed_wall_us,
+        rate_allowance_us: rate_allowance_us(
+            config.cpu_rate_percent,
+            config.total_cores,
+            elapsed_wall_us,
+        ),
+        checks: CPU_CHECKS.load(Ordering::Relaxed),
+        throttled: CPU_THROTTLED.load(Ordering::Relaxed),
+        throttle_sleep_us: CPU_THROTTLE_SLEEP_US.load(Ordering::Relaxed),
+        throttle_capped: CPU_THROTTLE_CAPPED.load(Ordering::Relaxed),
+        monitor_started: CPU_MONITOR.load(Ordering::SeqCst) == 2,
+        source,
+    }
+}
+
+/// CPU-budget fail-fast: clean diagnostic and exit 71. Reports the observed
+/// process CPU time and the configured budget in microseconds.
+pub fn fail_fast_cpu_budget(observed_us: u64, budget_us: u64, origin: &'static str) -> ! {
+    let _ = FAILING.swap(true, Ordering::SeqCst);
+    let mut err = std::io::stderr().lock();
+    let _ = std::io::Write::write_fmt(
+        &mut err,
+        format_args!(
+            "themis-runtime: RES-E-CPU-BUDGET: process CPU time {} microseconds exceeded the configured budget of {} microseconds (detected at {})\n",
+            observed_us, budget_us, origin
+        ),
+    );
+    let _ = std::io::Write::flush(&mut err);
+    let _ = std::io::Write::flush(&mut std::io::stdout());
+    std::process::exit(EXIT_CPU_BUDGET);
+}
+
+#[cfg(target_os = "macos")]
+mod cpu_sys {
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct Timeval {
+        tv_sec: i64,
+        tv_usec: i32,
+    }
+
+    #[repr(C)]
+    struct Rusage {
+        ru_utime: Timeval,
+        ru_stime: Timeval,
+        opaque: [i64; 14],
+    }
+
+    #[repr(C)]
+    struct Timespec {
+        tv_sec: i64,
+        tv_nsec: i64,
+    }
+
+    extern "C" {
+        fn getrusage(who: i32, usage: *mut Rusage) -> i32;
+        fn clock_gettime(clk_id: i32, tp: *mut Timespec) -> i32;
+    }
+
+    const RUSAGE_SELF: i32 = 0;
+    // `_CLOCK_PROCESS_CPUTIME_ID` in macOS `<time.h>` is 12.
+    const CLOCK_PROCESS_CPUTIME_ID: i32 = 12;
+
+    fn timeval_us(sec: i64, usec: i32) -> u64 {
+        let total = (sec.max(0) as u128)
+            .saturating_mul(1_000_000)
+            .saturating_add(usec.max(0) as u128);
+        total.min(u64::MAX as u128) as u64
+    }
+
+    pub fn getrusage_cpu_us() -> Option<u64> {
+        let mut usage: Rusage = unsafe { std::mem::zeroed() };
+        let rc = unsafe { getrusage(RUSAGE_SELF, &mut usage) };
+        if rc != 0 {
+            return None;
+        }
+        let user = timeval_us(usage.ru_utime.tv_sec, usage.ru_utime.tv_usec);
+        let system = timeval_us(usage.ru_stime.tv_sec, usage.ru_stime.tv_usec);
+        Some(user.saturating_add(system))
+    }
+
+    pub fn clock_process_cpu_us() -> Option<u64> {
+        let mut ts = Timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        let rc = unsafe { clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &mut ts) };
+        if rc != 0 {
+            return None;
+        }
+        let total = (ts.tv_sec.max(0) as u128)
+            .saturating_mul(1_000_000)
+            .saturating_add((ts.tv_nsec.max(0) as u128) / 1_000);
+        Some(total.min(u64::MAX as u128) as u64)
+    }
+}
+
+#[cfg(target_os = "linux")]
+mod cpu_sys {
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct Timeval {
+        tv_sec: i64,
+        tv_usec: i64,
+    }
+
+    #[repr(C)]
+    struct Rusage {
+        ru_utime: Timeval,
+        ru_stime: Timeval,
+        opaque: [i64; 14],
+    }
+
+    #[repr(C)]
+    struct Timespec {
+        tv_sec: i64,
+        tv_nsec: i64,
+    }
+
+    extern "C" {
+        fn getrusage(who: i32, usage: *mut Rusage) -> i32;
+        fn clock_gettime(clk_id: i32, tp: *mut Timespec) -> i32;
+    }
+
+    const RUSAGE_SELF: i32 = 0;
+    const CLOCK_PROCESS_CPUTIME_ID: i32 = 2;
+
+    fn timeval_us(sec: i64, usec: i64) -> u64 {
+        let total = (sec.max(0) as u128)
+            .saturating_mul(1_000_000)
+            .saturating_add(usec.max(0) as u128);
+        total.min(u64::MAX as u128) as u64
+    }
+
+    pub fn getrusage_cpu_us() -> Option<u64> {
+        let mut usage: Rusage = unsafe { std::mem::zeroed() };
+        let rc = unsafe { getrusage(RUSAGE_SELF, &mut usage) };
+        if rc != 0 {
+            return None;
+        }
+        let user = timeval_us(usage.ru_utime.tv_sec, usage.ru_utime.tv_usec);
+        let system = timeval_us(usage.ru_stime.tv_sec, usage.ru_stime.tv_usec);
+        Some(user.saturating_add(system))
+    }
+
+    pub fn clock_process_cpu_us() -> Option<u64> {
+        let mut ts = Timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        let rc = unsafe { clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &mut ts) };
+        if rc != 0 {
+            return None;
+        }
+        let total = (ts.tv_sec.max(0) as u128)
+            .saturating_mul(1_000_000)
+            .saturating_add((ts.tv_nsec.max(0) as u128) / 1_000);
+        Some(total.min(u64::MAX as u128) as u64)
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+mod cpu_sys {
+    pub fn getrusage_cpu_us() -> Option<u64> {
+        None
+    }
+    pub fn clock_process_cpu_us() -> Option<u64> {
+        None
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1009,6 +1409,66 @@ mod tests {
         assert_eq!(config.max_threads, 6);
         assert_eq!(config.total_cores, 12);
         assert_eq!(config.usable_cores, 8);
+        let _ = take_warnings();
+    }
+
+    #[test]
+    fn rate_allowance_and_sleep_steps_are_bounded() {
+        // 1 percent of 10 cores is 0.1 CPU-seconds per wall second.
+        assert_eq!(rate_allowance_us(1, 10, 1_000_000), 100_000);
+        assert_eq!(rate_allowance_us(85, 10, 1_000_000), 8_500_000);
+        assert_eq!(rate_allowance_us(100, 10, 1_000_000), 10_000_000);
+        assert_eq!(rate_allowance_us(85, 10, 0), 0);
+        assert_eq!(rate_allowance_us(101, 1, 1_000_000), 1_000_000);
+        // Sleep steps catch up the deficit in 1..=5 ms increments.
+        assert_eq!(rate_sleep_step_us(100, 1, 10), 1_000);
+        assert_eq!(rate_sleep_step_us(500, 1, 10), 5_000);
+        assert_eq!(rate_sleep_step_us(10_000, 1, 10), 5_000);
+        assert_eq!(rate_sleep_step_us(1, 1, 10), 1_000);
+        assert_eq!(rate_sleep_step_us(u64::MAX, 100, 1), 5_000);
+        // A higher rate needs less sleep for the same deficit.
+        let slow = rate_sleep_step_us(2_000, 1, 10);
+        let fast = rate_sleep_step_us(2_000, 50, 10);
+        assert!(fast <= slow);
+    }
+
+    #[test]
+    fn process_cpu_reader_reports_monotonic_time() {
+        let first = process_cpu_us().expect("in-process CPU reader available");
+        let spin_until = Instant::now() + Duration::from_millis(5);
+        while Instant::now() < spin_until {
+            std::hint::spin_loop();
+        }
+        let second = process_cpu_us().expect("in-process CPU reader available");
+        assert!(second >= first, "process CPU time went backwards");
+        assert!(second > 0);
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        {
+            assert!(cpu_sys::clock_process_cpu_us().is_some());
+        }
+    }
+
+    #[test]
+    fn cpu_snapshot_reports_config_and_rate_fields() {
+        let config = config_inner();
+        let snapshot = cpu_snapshot();
+        assert_eq!(snapshot.budget_us, config.cpu_budget_us);
+        assert_eq!(snapshot.rate_percent, config.cpu_rate_percent);
+        assert_eq!(snapshot.total_cores, config.total_cores);
+        assert_eq!(
+            snapshot.rate_allowance_us,
+            rate_allowance_us(
+                snapshot.rate_percent,
+                snapshot.total_cores,
+                snapshot.elapsed_wall_us
+            )
+        );
+        assert!(snapshot.rate_cpu_us <= snapshot.process_cpu_us.unwrap_or(u64::MAX));
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        {
+            assert!(snapshot.process_cpu_us.is_some());
+            assert!(matches!(snapshot.source, "getrusage" | "clock_gettime"));
+        }
         let _ = take_warnings();
     }
 }

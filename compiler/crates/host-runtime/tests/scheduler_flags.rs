@@ -52,12 +52,7 @@ fn argv_flags_override_env_and_are_consumed_from_process_snapshot() {
     assert_eq!(unsafe { themis_rt_process_arg_count(cap) }, 2);
     let mut buf = [0u8; 32];
     let copied = unsafe {
-        themis_rt_process_args(
-            cap,
-            1,
-            buf.as_mut_ptr() as usize as i64,
-            buf.len() as i64,
-        )
+        themis_rt_process_args(cap, 1, buf.as_mut_ptr() as usize as i64, buf.len() as i64)
     };
     assert_eq!(copied, 7);
     assert_eq!(&buf[..7], b"app-arg");

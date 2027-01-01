@@ -31,6 +31,7 @@ COMMANDS = [
     ("scheduler global pool tests", ["--test", "scheduler_global", "--", "--test-threads=1"]),
     ("scheduler argv flag tests", ["--test", "scheduler_flags"]),
     ("scheduler environment tests", ["--test", "scheduler_env"]),
+    ("CPU budget/rate and task/thread limit tests", ["--test", "resource_limits", "--", "--test-threads=1"]),
 ]
 
 

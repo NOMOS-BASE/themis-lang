@@ -87,6 +87,7 @@ fn scalar_from_metadata(meta: &fs::Metadata, selector: i64) -> i64 {
 /// 8 truncate. Requires a live `filesystem` capability (no specific right on
 /// open itself; rights are enforced on read/write/seek/stat/close).
 pub fn fs_open(cap: i64, path: &[u8], flags: i64) -> i64 {
+    crate::resources::cpu_check_cached();
     let mut rt = state();
     if !cap_ok(&rt, cap, CAP_CLASS_FILESYSTEM, 0, false) {
         return -3;
@@ -119,6 +120,7 @@ pub fn fs_open(cap: i64, path: &[u8], flags: i64) -> i64 {
 /// blocking read (the 0.6.0 direct-into zero-copy path; no host allocation and
 /// no host-to-module copy).
 pub fn fs_read(cap: i64, handle: i64, buf_ptr: i64, buf_len: i64) -> i64 {
+    crate::resources::cpu_check_cached();
     {
         let rt = state();
         if !cap_ok(&rt, cap, CAP_CLASS_FILESYSTEM, RIGHTS_READ, false) {
@@ -158,6 +160,7 @@ pub fn fs_read(cap: i64, handle: i64, buf_ptr: i64, buf_len: i64) -> i64 {
 
 /// `themis_rt_fs_write`: requires the `write` right and a live file handle.
 pub fn fs_write(cap: i64, handle: i64, buf: &[u8]) -> i64 {
+    crate::resources::cpu_check_cached();
     let mut rt = state();
     if !cap_ok(&rt, cap, CAP_CLASS_FILESYSTEM, RIGHTS_WRITE, false) {
         return -3;
@@ -275,6 +278,7 @@ pub fn fs_close(cap: i64, handle: i64) -> i64 {
 /// entries are read eagerly (bounded by MAX_DIR_ENTRIES, exceeding it maps to
 /// `-4`) so `dir_next` never fails mid-iteration.
 pub fn fs_dir_open(cap: i64, path: &[u8]) -> i64 {
+    crate::resources::cpu_check_cached();
     let mut rt = state();
     if !cap_ok(&rt, cap, CAP_CLASS_FILESYSTEM, RIGHTS_READ, false) {
         return -3;
@@ -324,6 +328,7 @@ pub fn fs_dir_open(cap: i64, path: &[u8]) -> i64 {
 /// `themis_rt_fs_dir_next`: requires `read` right and a live directory
 /// handle; returns a directory-entry token > 0, 0 when exhausted.
 pub fn fs_dir_next(cap: i64, handle: i64) -> i64 {
+    crate::resources::cpu_check_cached();
     let mut rt = state();
     if !cap_ok(&rt, cap, CAP_CLASS_FILESYSTEM, RIGHTS_READ, false) {
         return -3;
@@ -351,6 +356,7 @@ pub fn fs_dir_next(cap: i64, handle: i64) -> i64 {
 /// `themis_rt_fs_dir_create`: requires `write` right; one directory, not
 /// recursive; an existing path maps to `-4` (FS-04 closest code).
 pub fn fs_dir_create(cap: i64, path: &[u8]) -> i64 {
+    crate::resources::cpu_check_cached();
     let rt = state();
     if !cap_ok(&rt, cap, CAP_CLASS_FILESYSTEM, RIGHTS_WRITE, false) {
         return -3;
@@ -368,6 +374,7 @@ pub fn fs_dir_create(cap: i64, path: &[u8]) -> i64 {
 /// empty directory, 1 remove a file; kind mismatch `-6`, non-empty directory
 /// `-4`, absent `-2`; an unknown mode maps to `-4`.
 pub fn fs_dir_remove(cap: i64, path: &[u8], mode: i64) -> i64 {
+    crate::resources::cpu_check_cached();
     let rt = state();
     if !cap_ok(&rt, cap, CAP_CLASS_FILESYSTEM, RIGHTS_WRITE, false) {
         return -3;
@@ -853,6 +860,7 @@ fn insert_net_bounded(data: NetData) -> Option<i64> {
 }
 
 pub fn net_bind(cap: i64, host: &[u8], port: i64, transport: i64) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_CALL) {
         return -10;
     }
@@ -907,6 +915,7 @@ pub fn net_bind(cap: i64, host: &[u8], port: i64, transport: i64) -> i64 {
 }
 
 pub fn net_listen(cap: i64, handle: i64, backlog: i64, timeout_ms: i64, cancel_scope: i64) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_CALL) {
         return -10;
     }
@@ -933,6 +942,7 @@ pub fn net_listen(cap: i64, handle: i64, backlog: i64, timeout_ms: i64, cancel_s
 }
 
 pub fn net_accept(cap: i64, listener: i64, timeout_ms: i64, cancel_scope: i64) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_CALL) {
         return -10;
     }
@@ -993,6 +1003,7 @@ fn accept_one(
 }
 
 pub fn net_connect(cap: i64, host: &[u8], port: i64, timeout_ms: i64, cancel_scope: i64) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_CALL) {
         return -10;
     }
@@ -1027,6 +1038,7 @@ pub fn net_connect(cap: i64, host: &[u8], port: i64, timeout_ms: i64, cancel_sco
 }
 
 pub fn net_send(cap: i64, handle: i64, data: &[u8], timeout_ms: i64, cancel_scope: i64) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_WRITE) {
         return -10;
     }
@@ -1051,6 +1063,7 @@ pub fn net_recv(
     timeout_ms: i64,
     cancel_scope: i64,
 ) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_READ) {
         return -10;
     }
@@ -1091,6 +1104,7 @@ pub fn net_recv_into(
     timeout_ms: i64,
     cancel_scope: i64,
 ) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_READ) {
         return -10;
     }
@@ -1126,6 +1140,7 @@ pub fn net_recv_bytes(
     timeout_ms: i64,
     cancel_scope: i64,
 ) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_READ) {
         return -10;
     }
@@ -1191,6 +1206,7 @@ pub fn net_udp_send(
     timeout_ms: i64,
     cancel_scope: i64,
 ) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_WRITE) {
         return -10;
     }
@@ -1242,6 +1258,7 @@ pub fn net_udp_recv(
     timeout_ms: i64,
     cancel_scope: i64,
 ) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_READ) {
         return -10;
     }
@@ -1317,6 +1334,7 @@ pub fn net_udp_recv_into(
     timeout_ms: i64,
     cancel_scope: i64,
 ) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_READ) {
         return -10;
     }
@@ -1351,6 +1369,7 @@ pub fn net_udp_recv_bytes(
     timeout_ms: i64,
     cancel_scope: i64,
 ) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_READ) {
         return -10;
     }
@@ -1399,6 +1418,7 @@ pub fn tls_handshake(
     timeout_ms: i64,
     cancel_scope: i64,
 ) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_CALL) {
         return -10;
     }
@@ -1460,6 +1480,7 @@ pub fn tls_accept(
     timeout_ms: i64,
     cancel_scope: i64,
 ) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_CALL) {
         return -10;
     }
@@ -1517,6 +1538,7 @@ pub fn tls_loopback(
     timeout_ms: i64,
     cancel_scope: i64,
 ) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_CALL) {
         return -10;
     }
@@ -1582,6 +1604,7 @@ pub fn tls_loopback(
 /// the default heap and returns the host-buffer handle; its length is the byte
 /// count (`0` at EOF).
 pub fn fs_read_bytes(cap: i64, handle: i64, heap: i64, max_len: i64) -> i64 {
+    crate::resources::cpu_check_cached();
     if !cap_ok(&state(), cap, CAP_CLASS_FILESYSTEM, RIGHTS_READ, false) {
         return -3;
     }
@@ -1629,6 +1652,7 @@ pub fn fs_read_bytes(cap: i64, handle: i64, heap: i64, max_len: i64) -> i64 {
 /// name bytes of a live token into a host buffer allocated from the explicit
 /// allocator handle `heap` and returns the host-buffer handle.
 pub fn fs_dir_name_bytes(cap: i64, token: i64, heap: i64) -> i64 {
+    crate::resources::cpu_check_cached();
     if !cap_ok(&state(), cap, CAP_CLASS_FILESYSTEM, RIGHTS_READ, false) {
         return -3;
     }
@@ -1667,6 +1691,7 @@ pub fn fs_dir_name_bytes(cap: i64, token: i64, heap: i64) -> i64 {
 /// the byte length, or `-4` when the name does not fit (nothing written).
 /// No host allocation and no host-buffer handle.
 pub fn fs_dir_name_into(cap: i64, token: i64, buf_ptr: i64, buf_len: i64) -> i64 {
+    crate::resources::cpu_check_cached();
     if !cap_ok(&state(), cap, CAP_CLASS_FILESYSTEM, RIGHTS_READ, false) {
         return -3;
     }
@@ -1771,6 +1796,7 @@ fn resolve_addrs(
 }
 
 pub fn net_resolve(cap: i64, name: &[u8], family: i64, timeout_ms: i64, cancel_scope: i64) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_CALL) {
         return -10;
     }
@@ -1804,6 +1830,7 @@ pub fn net_resolve_addr(
     timeout_ms: i64,
     cancel_scope: i64,
 ) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_CALL) {
         return -10;
     }
@@ -1863,6 +1890,7 @@ pub fn net_resolve_addr_into(
     buf_ptr: i64,
     buf_len: i64,
 ) -> i64 {
+    crate::resources::cpu_check_cached();
     if !net_cap_ok(cap, RIGHTS_CALL) {
         return -10;
     }

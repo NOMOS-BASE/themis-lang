@@ -18,6 +18,8 @@ section 2 to the tests and regression gates that evidence them.
 | R10 | Worker/memory policy defaults to 85 percent, bounds and fallbacks; explicit overrides; canonical `THEMIS_RESOURCE_*` env resolved through `resources::config()` with legacy aliases | `scheduler::tests::worker_policy_uses_85_percent_and_clamps`, `scheduler::tests::size_parser_accepts_documented_units`, `scheduler::tests::resolve_config_precedence_and_fallbacks`, `scheduler::tests::parse_env_and_argv_recognize_flags_and_warn`, `scheduler::tests::resource_max_tasks_and_max_threads_map_to_scheduler_knobs`, `scheduler_env::env_flags_configure_pool_without_argv_flags`, `scheduler_flags::argv_flags_override_env_and_are_consumed_from_process_snapshot` |
 | R11 | Affinity/priority best effort; failures are recorded and harmless | `scheduler::tests::affinity_and_priority_are_best_effort`; design section 5 probe (macOS 27.3.1 arm64: affinity rc 46, QoS utility observed 0x11) |
 | R12 | No automatic parallelization of effectful code; conservative pure scope | Design section 6; no automatic split in M1/M2; `scheduler::tests::worker_bound_stress_many_tasks_two_workers` and `scheduler::tests::stress_spawn_join_tasks_with_panics` show only explicit spawns create jobs |
+| R13 | CPU budget fail-fast (exit 71 + `RES-E-CPU-BUDGET`) at checkpoints, cached host calls and monitor; cooperative CPU rate ceiling per design | `resources::tests::rate_allowance_and_sleep_steps_are_bounded`, `process_cpu_reader_reports_monotonic_time`, `cpu_snapshot_reports_config_and_rate_fields`; `resource_limits::cpu_budget_checkpoint_exits_71_cleanly`, `cpu_budget_monitor_exits_71_cleanly`, `cpu_rate_throttles_checkpoint_loop`, `cpu_rate_default_does_not_throttle_single_thread`; existing task tests under default rate |
+| R14 | MAX_TASKS live-task admission and MAX_THREADS worker/thread cap enforced and observable | `scheduler::tests::max_tasks_caps_live_tasks_and_refuses_admission`, `resource_max_tasks_and_max_threads_map_to_scheduler_knobs`; `resource_limits::task_and_thread_limits_are_enforced`, `max_threads_caps_auto_workers`; `scheduler_env` stats assertions |
 
 ## Integration notes
 
@@ -32,7 +34,22 @@ section 2 to the tests and regression gates that evidence them.
   `process_init` flag consumption, macOS snapshot filtering, `finish_runtime`
   summary) is in `compiler/crates/host-runtime/src/{lib,macos}.rs` in commit
   `410394b`; the module and tests were added in `035f87c` and the
-  `resources::config()` integration follows in `d30d838`. The zero-copy slot
+  `resources::config()` integration follows in `d30d838`.
+- R2 CPU budget/rate: `resources.rs` exposes `cpu_checkpoint` (task
+  checkpoint/spawn/join/cancel/deadline), `cpu_check_cached` (allocating and
+  blocking host calls, 10 ms refresh), `ensure_cpu_monitor` (50 ms monitor when
+  `THEMIS_RESOURCE_CPU_BUDGET_US > 0`), `cpu_snapshot`, `process_cpu_us` and
+  the rate helpers; `task_checkpoint`/task calls in `lib.rs` and blocking
+  calls in `macos.rs`/`rt_alloc` call the checks. Fail-fast diagnostic is
+  `themis-runtime: RES-E-CPU-BUDGET: ...` with exit 71.
+- R2 task/thread admission: `THEMIS_RESOURCE_MAX_TASKS` bounds live tasks and
+  maps to queue `max(1, max_tasks - workers)`; `THEMIS_RESOURCE_MAX_THREADS`
+  caps workers to `max(1, max_threads - FIXED_THREADS)` even when workers are
+  explicit; refusals return 0 from `task_spawn`. `SchedulerStats` exposes
+  `max_tasks`, `max_threads`, `live_tasks`, `peak_live_tasks`,
+  `refused_tasks`, `cpu_budget_us`, `cpu_rate_percent` and
+  `cpu_total_cores`; `resources::cpu_snapshot()` exposes observed CPU,
+  allowance, throttles and monitor state. The zero-copy slot
   `ccd4054` added the four direct-into symbols, so the archive test passes with
   all 69 symbols and the stdlib gate is 367/367; the scheduler adds no C symbol
   and its targeted suite still passes on `ccd4054`.
@@ -46,6 +63,7 @@ section 2 to the tests and regression gates that evidence them.
 | Scheduler global pool tests | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test scheduler_global -- --test-threads=1` |
 | Scheduler flag tests | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test scheduler_flags` |
 | Scheduler env tests | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test scheduler_env` |
+| CPU budget/rate and task/thread limits | `cargo test --manifest-path compiler/Cargo.toml -p themis-host-runtime --test resource_limits -- --test-threads=1` |
 | Standard library | `python3 tests/stdlib/run_stdlib_suite.py` |
 | Effects | `python3 tests/effects/run_effects_suite.py` |
 | Detached tasks | `python3 tests/detached-tasks/run_detached_tasks_suite.py` |

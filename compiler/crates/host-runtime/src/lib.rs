@@ -30,15 +30,16 @@ mod macos;
 /// Runtime resource manager (memory quota, explicit checked allocation and
 /// implicit fail-fast). See docs/design/runtime-resource-manager.md.
 pub mod resources;
+mod scheduler;
 #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
 mod tls;
-mod scheduler;
 
 pub use scheduler::{
     default_queue_capacity, parse_size_bytes, scheduler_configure, scheduler_is_initialized,
     scheduler_stats, scheduler_worker_reports, workers_for_cpus, AffinityMode, AffinityStatus,
     ConfigSource, PriorityStatus, SchedulerConfig, SchedulerConfigError, SchedulerStats,
-    WorkerPriority, WorkerReport, FIXED_THREADS, MAX_QUEUE_CAPACITY, MAX_WORKERS, MIN_WORKERS,
+    WorkerPriority, WorkerReport, FIXED_THREADS, MAX_LIVE_TASKS, MAX_QUEUE_CAPACITY,
+    MAX_THREADS_LIMIT, MAX_WORKERS, MIN_THREADS, MIN_WORKERS,
 };
 
 use std::alloc::{alloc as raw_alloc, dealloc as raw_dealloc, Layout};
@@ -589,6 +590,7 @@ pub fn output_open_path(path: &[u8]) -> i64 {
 /// Appends `bytes` to the live output sink `handle`. Returns 0 on success and 1
 /// for an unknown handle, a non-output handle, invalid bytes, or write failure.
 pub fn output_append(handle: i64, bytes: &[u8]) -> i32 {
+    resources::cpu_check_cached();
     let writer = {
         let rt = state();
         match rt.handles.get(&handle) {
@@ -736,6 +738,7 @@ pub fn finish_runtime(status: i64) -> i32 {
 /// diagnostic and exit 70. Generated code never receives 0. Explicit callers
 /// use [`rt_alloc_checked`].
 pub fn rt_alloc(allocator: i64, size: i64, align: i64) -> i64 {
+    resources::cpu_check_cached();
     let align = match valid_align(align) {
         Some(a) => a,
         None => {
@@ -815,6 +818,7 @@ pub fn rt_alloc(allocator: i64, size: i64, align: i64) -> i64 {
 /// `-2` quota refused or OS allocation failed, `-3` unknown or dead allocator
 /// handle. `0` is never returned and the call never terminates the process.
 pub fn rt_alloc_checked(allocator: i64, size: i64, align: i64) -> i64 {
+    resources::cpu_check_cached();
     let align = match valid_align(align) {
         Some(a) => a,
         None => return resources::ALLOC_STATUS_INVALID,
@@ -1169,6 +1173,7 @@ pub fn task_spawn(scope: i64, fn_ptr: i64, env_ptr: i64) -> i64 {
     if scope <= 0 || fn_ptr <= 0 {
         return 0;
     }
+    resources::cpu_checkpoint();
     let mut rt = state();
     if rt.scopes.get(&scope).is_some_and(|s| s.cancelled) {
         return 0;
@@ -1182,10 +1187,8 @@ pub fn task_spawn(scope: i64, fn_ptr: i64, env_ptr: i64) -> i64 {
     }
     let scope_data = rt.scopes.entry(scope).or_default();
     scope_data.tasks.push(handle);
-    rt.handles.insert(
-        handle,
-        HandleEntry::Task(TaskData { completion }),
-    );
+    rt.handles
+        .insert(handle, HandleEntry::Task(TaskData { completion }));
     handle
 }
 
@@ -1204,6 +1207,7 @@ pub fn task_join(handle: i64) -> i64 {
             _ => return TASK_STATUS_INVALID,
         }
     };
+    resources::cpu_checkpoint();
     scheduler::join(handle, &completion)
 }
 
@@ -1213,6 +1217,7 @@ pub fn task_cancel(scope: i64) -> i32 {
     if scope <= 0 {
         return 1;
     }
+    resources::cpu_checkpoint();
     let mut rt = state();
     let scope_data = rt.scopes.entry(scope).or_default();
     scope_data.cancelled = true;
@@ -1228,6 +1233,7 @@ pub fn task_set_deadline(scope: i64, deadline_ns: i64) -> i32 {
     if scope <= 0 || deadline_ns < 0 {
         return 1;
     }
+    resources::cpu_checkpoint();
     let mut rt = state();
     let scope_data = rt.scopes.entry(scope).or_default();
     scope_data.deadline_ns = Some(deadline_ns);
@@ -1243,6 +1249,7 @@ pub fn task_checkpoint(scope: i64) -> i32 {
     if scope <= 0 {
         return 0;
     }
+    resources::cpu_checkpoint();
     let now = clock_monotonic();
     let rt = state();
     match rt.scopes.get(&scope) {

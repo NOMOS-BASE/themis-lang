@@ -24,6 +24,8 @@ fn env_flags_configure_pool_without_argv_flags() {
     std::env::set_var("THEMIS_RESOURCE_MAX_TASKS", "7");
     std::env::set_var("THEMIS_RESOURCE_MAX_THREADS", "4");
     std::env::set_var("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES", "536870912");
+    std::env::set_var("THEMIS_RESOURCE_TOTAL_CORES", "10");
+    std::env::set_var("THEMIS_RESOURCE_USABLE_CORES", "10");
     std::env::set_var("THEMIS_RUNTIME_WORKERS", "9");
     std::env::set_var("THEMIS_RUNTIME_TASK_QUEUE", "44");
     std::env::set_var("THEMIS_RUNTIME_TASK_MEMORY", "2MiB");
@@ -49,13 +51,23 @@ fn env_flags_configure_pool_without_argv_flags() {
     assert_eq!(stats.workers_source, ConfigSource::Env);
     assert_eq!(stats.queue_capacity, 5, "queue = max(1, max_tasks - jobs)");
     assert_eq!(stats.queue_source, ConfigSource::Env);
+    assert_eq!(stats.max_tasks, 7);
+    assert_eq!(stats.max_threads, 4);
+    assert_eq!(stats.live_tasks, 0);
+    assert_eq!(stats.peak_live_tasks, 1);
+    assert_eq!(stats.cpu_budget_us, 0);
+    assert_eq!(stats.cpu_rate_percent, 85);
+    assert_eq!(stats.cpu_total_cores, 10);
     assert_eq!(stats.memory_budget_bytes, 512 * 1024 * 1024);
     assert_eq!(stats.memory_source, ConfigSource::Env);
     assert_eq!(stats.priority, WorkerPriority::Utility);
     assert_eq!(stats.priority_source, ConfigSource::Env);
     assert_eq!(stats.affinity, themis_host_runtime::AffinityMode::Off);
     assert_eq!(stats.affinity_source, ConfigSource::Env);
-    assert_eq!(stats.affinity_status, themis_host_runtime::AffinityStatus::Disabled);
+    assert_eq!(
+        stats.affinity_status,
+        themis_host_runtime::AffinityStatus::Disabled
+    );
     assert!(stats.workers_started <= stats.workers_effective);
     assert_eq!(stats.completed, 1);
 }

@@ -129,11 +129,19 @@ fn global_pool_nested_scope_jobs_complete() {
     let _g = serial();
     let scope = 93_002;
     let nested = NestedEnv { scope };
-    let parent = task_spawn(scope, child_nested as *const () as usize as i64, &nested as *const NestedEnv as usize as i64);
+    let parent = task_spawn(
+        scope,
+        child_nested as *const () as usize as i64,
+        &nested as *const NestedEnv as usize as i64,
+    );
     assert_ne!(parent, 0);
     assert_eq!(task_join(parent), 0);
     // A second-level nested task and a plain status task in the same scope.
-    let parent2 = task_spawn(scope, child_nested as *const () as usize as i64, &nested as *const NestedEnv as usize as i64);
+    let parent2 = task_spawn(
+        scope,
+        child_nested as *const () as usize as i64,
+        &nested as *const NestedEnv as usize as i64,
+    );
     let status = task_spawn(scope, child_status as *const () as usize as i64, 42);
     assert_ne!(parent2, 0);
     assert_ne!(status, 0);
@@ -149,7 +157,11 @@ fn global_pool_cancel_and_deadline_still_observe_scope_state() {
     let _g = serial();
     CANCEL_OBSERVED.store(false, Ordering::SeqCst);
     let cancel_scope = 93_003;
-    let handle = task_spawn(cancel_scope, child_observe_cancel as *const () as usize as i64, cancel_scope);
+    let handle = task_spawn(
+        cancel_scope,
+        child_observe_cancel as *const () as usize as i64,
+        cancel_scope,
+    );
     assert_ne!(handle, 0);
     assert_eq!(task_cancel(cancel_scope), 0);
     assert_eq!(task_join(handle), 0);
