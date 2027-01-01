@@ -13,10 +13,10 @@ increments are recorded in [CHANGELOG 0.5.0](../../CHANGELOG.md#050---2027-01-02
 the [build plan](../plan/build-plan.md) 0.5.0 record and the
 [release notes](../releases/v0.5.0.md). The 0.3.0 audit and the 0.4.0 addendum do
 not cover those 0.5.0 increments. Release set 0.5.0 is final at this commit; the
-annotated tag `v0.5.0` and GitHub release are created by the maintainer after the
-independent 0.5.0 audit addendum is appended. The independent 0.5.0 audit addendum
-is recorded in section 11. It is scoped to the 0.5.0 release increments at release
-commit `1b28e63`; it does not replace this 0.3.0 whole-repo audit or the 0.4.0
+annotated tag `v0.5.0` and GitHub release are created by the maintainer from this
+release commit. The independent 0.5.0 audit addendum is recorded in section 11
+(commit `3b4bb4b`). It is scoped to the 0.5.0 release increments at the audited
+release commit `1b28e63`; it does not replace this 0.3.0 whole-repo audit or the 0.4.0
 addendum. Final release-engine evidence at source revision `a6a24bf`: 37/37 conformance
 suites (0 failed, 1028.8 s); `cargo test --workspace --no-fail-fast` 2217 passed /
 0 failed / 0 ignored across 172 test binaries; E14 mutation clean at `a6a24bf`

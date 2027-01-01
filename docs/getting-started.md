@@ -630,7 +630,7 @@ GATE-16 record for the full list of bounded slices and retained limits.
 
 ### Release set 0.5.0 quick tour
 
-These commands exercise the increments included in release set 0.5.0. Release set 0.5.0 is final at this commit; the annotated tag `v0.5.0` and GitHub release are created by the maintainer after the independent 0.5.0 audit addendum is appended. Final release-engine verification at source revision `a6a24bf` records 37 of 37 conformance suites passed with 0 failures (1028.8 s total) and `cargo test --workspace --no-fail-fast` 2217 passed, 0 failed, 0 ignored across 172 test binaries; the E14 mutation campaign is clean at `a6a24bf` (129/129/0/0; 125/125 rules; 275856 ms; report SHA-256 `f8dbebd3...`; report commit `f9b935e`); `cargo fmt --all --check` is not clean on several new files (formatting residual declared; no formatting-clean claim). The suite records below are the tracked release-set 0.5.0 records; 0.4.0 and 0.3.0 pins remain historical.
+These commands exercise the increments included in release set 0.5.0. Release set 0.5.0 is final at this commit; the annotated tag `v0.5.0` and GitHub release are created by the maintainer from this release commit. Final release-engine verification at source revision `a6a24bf` records 37 of 37 conformance suites passed with 0 failures (1028.8 s total) and `cargo test --workspace --no-fail-fast` 2217 passed, 0 failed, 0 ignored across 172 test binaries; the E14 mutation campaign is clean at `a6a24bf` (129/129/0/0; 125/125 rules; 275856 ms; report SHA-256 `f8dbebd3...`; report commit `f9b935e`); `cargo fmt --all --check` is not clean on several new files (formatting residual declared; no formatting-clean claim). The suite records below are the tracked release-set 0.5.0 records; 0.4.0 and 0.3.0 pins remain historical. The independent 0.4.0 audit addendum is recorded in section 10 and the independent 0.5.0 audit addendum in section 11 of [post-v1-audit.md](design/post-v1-audit.md) (commit `3b4bb4b`; audited release commit `1b28e63`; verification source `a6a24bf`; mutation `a6a24bf`; no blocking finding; limits declared).
 
 ```
 # Package-aware module imports: 50 cases (11 positive, 37 negative, including 2 positive and 5 negative package cases)
@@ -744,7 +744,11 @@ State your expectations against these recorded limits.
   GATE-16 recorded, and it sets no 1.0.0 version. Release set 0.5.0 is a MINOR
   release-set milestone that adds no gate; release set 0.5.0 is final at this
   commit and the annotated tag `v0.5.0` and GitHub release are created by the
-  maintainer after the independent 0.5.0 audit addendum is appended. Do not treat the compiler as
+  maintainer from this release commit. The independent 0.4.0 audit addendum is
+  recorded in section 10 and the independent 0.5.0 audit addendum in section 11 of
+  [post-v1-audit.md](design/post-v1-audit.md) (commit `3b4bb4b`; audited release
+  commit `1b28e63`; verification source `a6a24bf`; mutation `a6a24bf`; no blocking
+  finding; limits declared). Do not treat the compiler as
   production-ready. The post-V1 capabilities are bounded slices with declared
   limits: no general dependent types or theorem proving, no TIR lowering of
   user effects, loopback-only registry and distributed runtime with no TLS and

@@ -865,9 +865,10 @@ post-0.4.0 increments included in release set 0.5.0. Release set 0.5.0 is finali
   --no-fail-fast` 2217 passed, 0 failed, 0 ignored across 172 test binaries;
   `cargo fmt --all --check` is not clean on several new files (formatting residual
   declared; no formatting-clean claim). Release set 0.5.0 is finalized; the
-  annotated tag `v0.5.0` and GitHub release are created by the maintainer after the
-  independent 0.5.0 audit addendum is appended. The independent 0.4.0 audit addendum
-  remains recorded in section 10 of [post-v1-audit.md](post-v1-audit.md); the
-  independent 0.5.0 audit addendum is handled separately per the build-plan
-  lead-update item and is not claimed recorded at this commit. No new release
-  version beyond 0.5.0 is set; the next release version remains undecided.
+  annotated tag `v0.5.0` and GitHub release are created by the maintainer from this
+  release commit. The independent 0.4.0 audit addendum remains recorded in section 10
+  of [post-v1-audit.md](post-v1-audit.md); the independent 0.5.0 audit addendum is
+  recorded in section 11 (commit `3b4bb4b`; audited release commit `1b28e63`;
+  verification source `a6a24bf`; mutation `a6a24bf`; no blocking finding; limits
+  declared); no pending audit addendum remains. No new release version beyond 0.5.0
+  is set; the next release version remains undecided.
