@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Conformance runner for tests/specialization (task-7 trait specialization).
+"""Conformance runner for tests/specialization (post-V1 trait specialization).
 
 Builds the themis-typeck release binary (themis-check), then runs every
 fixture under tests/specialization/cases/<name>/ twice and compares the JSON

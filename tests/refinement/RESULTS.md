@@ -1,4 +1,4 @@
-# Refinement and bounded dependent/indexed-array results (task-7)
+# Refinement and bounded dependent/indexed-array results (post-V1 static semantics)
 
 Suite: `tests/refinement` -- post-V1 refinement types `refine T where P` over
 `it` (bounded affine-interval proof; unproven obligations rejected) and the

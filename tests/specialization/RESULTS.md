@@ -1,4 +1,4 @@
-# Trait specialization results (task-7)
+# Trait specialization results (post-V1 static semantics)
 
 Suite: `tests/specialization` -- post-V1 `impl special` coherence and selection.
 Rules and boundaries are specified in

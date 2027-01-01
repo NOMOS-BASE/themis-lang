@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Conformance runner for tests/ifc (task-7 information-flow control).
+"""Conformance runner for tests/ifc (post-V1 information-flow control).
 
 Builds the themis-typeck release binary (themis-check), then runs every
 fixture under tests/ifc/cases/<name>/ twice and compares the JSON check

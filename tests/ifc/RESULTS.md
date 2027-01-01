@@ -1,4 +1,4 @@
-# IFC suite results (task-7)
+# IFC suite results (post-V1 static semantics)
 
 Suite: `tests/ifc` -- post-V1 information-flow control for `secret T` and
 `declassify` (explicit and implicit flows, fail-closed). The fragment, rules
@@ -105,7 +105,9 @@ All 19 fixtures pass (7 accept + 12 reject). Every rejection uses the existing
 * Generic parameters are not secret-polymorphic; an explicit `secret T`
   signature is required.
 * Handlers/perform/resume and detached tasks are traversed conservatively;
-  handler runtime semantics and operation result typing are task-8 scope.
+  handler runtime semantics and operation result typing are outside this
+  static-semantics suite and are covered by the post-V1 runtime design note
+  in [`docs/design/post-v1-runtime-semantics.md`](../../docs/design/post-v1-runtime-semantics.md).
 * The fixture run also requires `themis-check` to report `ok: false` and exit
   code 1 for every reject fixture; a fixture whose parser rejects the syntax
   (for example a reserved keyword used as a name) fails the expected-code
