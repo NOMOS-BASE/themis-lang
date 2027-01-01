@@ -1,0 +1,26 @@
+{
+  "actual": "private declaration `lib.hidden`",
+  "category": "module",
+  "code": "MOD-ERR-PRIVATE",
+  "constraints": [
+    "only explicitly exported declarations are visible through an import alias; private declarations are local to their defining module"
+  ],
+  "expected": [
+    "a declaration exported with `export version N ...` in the target module"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 4:13: MOD-ERR-PRIVATE: expected a declaration exported with `export version N ...` in the target module, found private declaration `lib.hidden`",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 182,
+    "end_col": 19,
+    "end_line": 4,
+    "file": "src/app.themis",
+    "start_byte": 176,
+    "start_col": 13,
+    "start_line": 4
+  },
+  "subject": null
+}

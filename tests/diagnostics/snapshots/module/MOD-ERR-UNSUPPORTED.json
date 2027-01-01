@@ -1,0 +1,26 @@
+{
+  "actual": "`dispatch target` in non-entry module `mod.unsupported.lib`",
+  "category": "module",
+  "code": "MOD-ERR-UNSUPPORTED",
+  "constraints": [
+    "the merged first-increment build keeps the export table for the entry module only; `dispatch` targets the current module's own export table and is not available in imported modules"
+  ],
+  "expected": [
+    "a direct call in an imported module"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 6:9: MOD-ERR-UNSUPPORTED: expected a direct call in an imported module, found `dispatch target` in non-entry module `mod.unsupported.lib`",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 230,
+    "end_col": 26,
+    "end_line": 6,
+    "file": "src/lib.themis",
+    "start_byte": 213,
+    "start_col": 9,
+    "start_line": 6
+  },
+  "subject": null
+}

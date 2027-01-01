@@ -1,0 +1,15 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/diagnostics/fixtures/mod_unsupported",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-UNSUPPORTED",
+  "files": [
+    "tests/diagnostics/fixtures/mod_unsupported/src/app.themis",
+    "tests/diagnostics/fixtures/mod_unsupported/src/lib.themis"
+  ],
+  "note": "dispatch in a non-entry module of a merged workspace build.",
+  "tool": "themis-build"
+}

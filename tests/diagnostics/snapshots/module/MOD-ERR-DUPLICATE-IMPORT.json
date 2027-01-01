@@ -1,0 +1,36 @@
+{
+  "actual": "import \"imports.neg.lib\" as second",
+  "category": "module",
+  "code": "MOD-ERR-DUPLICATE-IMPORT",
+  "constraints": [
+    "the same module ID may be imported only once per module; there is no second alias"
+  ],
+  "expected": [
+    "one import per module ID"
+  ],
+  "related": [
+    {
+      "end_byte": 96,
+      "end_col": 27,
+      "end_line": 2,
+      "file": "src/app.themis",
+      "start_byte": 79,
+      "start_col": 10,
+      "start_line": 2
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 3:3: MOD-ERR-DUPLICATE-IMPORT: expected one import per module ID, found import \"imports.neg.lib\" as second",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 142,
+    "end_col": 37,
+    "end_line": 3,
+    "file": "src/app.themis",
+    "start_byte": 108,
+    "start_col": 3,
+    "start_line": 3
+  },
+  "subject": null
+}

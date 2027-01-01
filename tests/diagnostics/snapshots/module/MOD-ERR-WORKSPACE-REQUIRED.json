@@ -1,0 +1,26 @@
+{
+  "actual": "import \"imports.neg.lib\" as lib",
+  "category": "module",
+  "code": "MOD-ERR-WORKSPACE-REQUIRED",
+  "constraints": [
+    "import declarations are resolved only by `themis-build --workspace <dir> [--check]`; legacy `themis-check FILE...` does not implement import semantics"
+  ],
+  "expected": [
+    "a workspace module-graph check"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 2:3: MOD-ERR-WORKSPACE-REQUIRED: expected a workspace module-graph check, found import \"imports.neg.lib\" as lib",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 103,
+    "end_col": 34,
+    "end_line": 2,
+    "file": "tests/imports/cases/negative/legacy_import_rejected/src/app.themis",
+    "start_byte": 72,
+    "start_col": 3,
+    "start_line": 2
+  },
+  "subject": null
+}

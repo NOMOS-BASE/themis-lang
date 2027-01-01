@@ -1,11 +1,12 @@
 # Diagnostics conformance suite
 
-Tracked conformance suite for the diagnostics schema `1.2` and the 121-code
-registry (`spec/diagnostics/registry.json`, THEMIS-DIAG-REG-001). The suite
-reads the expected `schema_version` and the code set dynamically from the
-registry and runs the release command line tools only: `themis-parse`,
-`themis-check`, `tir-check`, `tir-verify` and `themis-diag`. It never
-modifies compiler sources.
+Tracked conformance suite for the diagnostics schema `1.2` and the 138-code
+registry (`spec/diagnostics/registry.json`, THEMIS-DIAG-REG-001, registry
+version `0.0.7`). The suite reads the expected `schema_version` and the code
+set dynamically from the registry and runs the release command line tools
+only: `themis-parse`, `themis-check`, `themis-build` (workspace mode),
+`tir-check`, `tir-verify` and `themis-diag`. It never modifies compiler
+sources.
 
 ## Layout
 
@@ -13,6 +14,7 @@ modifies compiler sources.
 tests/diagnostics/cases/<category>/<CODE>.json      how to generate the code
 tests/diagnostics/snapshots/<category>/<CODE>.json  golden diagnostic snapshot
 tests/diagnostics/fixtures/*.themis                 small sources for Stage B codes
+tests/diagnostics/fixtures/mod_*/                   small workspaces for module codes
 tests/diagnostics/fixtures/tir_19_document.json     TIR-01 with a bad terminator (0.0.8)
 tests/diagnostics/fixtures/tir_change_class_gen2.json  TIR-05 with export_name answer_v2
 tests/diagnostics/library-only.json                 codes with no CLI path
@@ -26,12 +28,13 @@ tests/diagnostics/FEATURE-MAP.md                    DIAG-* to test and snapshot
 Each case file is JSON with:
 
 - `code`: registry code (same as the file name without `.json`).
-- `tool`: `themis-parse`, `themis-check`, `tir-check` or `tir-verify`.
+- `tool`: `themis-parse`, `themis-check`, `themis-build`, `tir-check` or
+  `tir-verify`.
 - `argv`: arguments passed to the release binary, relative to the repository
   root.
 - `files`: repository-relative fixture paths the case reads (read-only reuse of
-  `tests/grammar/cases/**`, `tests/type/**`, `spec/tir/fixtures/**` or a small
-  file under `tests/diagnostics/fixtures/`).
+  `tests/grammar/cases/**`, `tests/type/**`, `tests/imports/cases/**`,
+  `spec/tir/fixtures/**` or a small file under `tests/diagnostics/fixtures/`).
 - `note`: one-line description of the trigger.
 
 ## Snapshot files
@@ -55,8 +58,9 @@ codes (`CAP-ANALYSIS-PARTIAL`, `EFX-ANALYSIS-PARTIAL`,
 `RGN-GENERATION-EXPIRED`, `RGN-RELEASE-LIVE-VALUE`, `SCP-TASK-ESCAPE`,
 `SYN-AMBIGUOUS-LIFETIME`, `SYN-CHILD-HANDLE-ESCAPE`,
 `SYN-LIFETIME-UNDECLARED`, `SYN-MISSING-LIFETIME-PARAM`,
-`SYN-REGION-HANDLE-OUT-OF-SCOPE`). The other 103 codes have a case and a
-snapshot.
+`SYN-REGION-HANDLE-OUT-OF-SCOPE`). The other 120 codes have a case and a
+snapshot, including the 16 `MOD-ERR-*` codes of the `module` category
+(registry version `0.0.7`).
 
 ## What the runner checks
 
@@ -85,6 +89,13 @@ snapshot.
   deep-equal.
 - runtime-check record: `spec/diagnostics/fixtures/runtime-check-record.json`
   is accepted (exit 0) and a copy without `evidence_ref` is rejected (exit 1).
+- module cases: 15 `MOD-ERR-*` codes are emitted by `themis-build --workspace
+  <dir> --check --diagnostics-json` from workspaces under
+  `tests/imports/cases/negative/**` or `tests/diagnostics/fixtures/mod_*`;
+  `MOD-ERR-WORKSPACE-REQUIRED` is emitted by legacy `themis-check --json
+  --check` on a source containing an import declaration. Each case runs twice
+  and its diagnostic is deep-equal to the snapshot under
+  `tests/diagnostics/snapshots/module/`.
 
 ## Run
 
@@ -99,11 +110,11 @@ any working directory. It builds the release binaries with:
 ```
 cargo build --release --manifest-path compiler/Cargo.toml \
   -p themis-parser -p themis-typeck -p themis-tir-check -p themis-diag-adapt \
-  -p themis-verify
+  -p themis-verify -p themis-llvm
 ```
 
 The run prints a per-category table (registry codes, snapshots, library-only),
-the library-only list, and ends with `ALL 131 CASES PASS` on success or
+the library-only list, and ends with `ALL 148 CASES PASS` on success or
 `FAIL ...` lines and exit 1 on any failure.
 
 ## Replay one case by hand

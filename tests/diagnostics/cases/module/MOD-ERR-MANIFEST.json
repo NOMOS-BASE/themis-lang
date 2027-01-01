@@ -1,0 +1,15 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/imports/cases/negative/manifest_path_escape",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-MANIFEST",
+  "files": [
+    "tests/imports/cases/negative/manifest_path_escape/expected.json",
+    "tests/imports/cases/negative/manifest_path_escape/themis.manifest.json"
+  ],
+  "note": "Manifest module path escapes the manifest directory.",
+  "tool": "themis-build"
+}

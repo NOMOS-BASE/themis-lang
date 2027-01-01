@@ -1,0 +1,26 @@
+{
+  "actual": "`lib.nope`",
+  "category": "module",
+  "code": "MOD-ERR-UNKNOWN-MEMBER",
+  "constraints": [
+    "the member does not exist in the imported module"
+  ],
+  "expected": [
+    "a declaration exported by the imported module under this name"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 4:13: MOD-ERR-UNKNOWN-MEMBER: expected a declaration exported by the imported module under this name, found `lib.nope`",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 180,
+    "end_col": 17,
+    "end_line": 4,
+    "file": "src/app.themis",
+    "start_byte": 176,
+    "start_col": 13,
+    "start_line": 4
+  },
+  "subject": null
+}

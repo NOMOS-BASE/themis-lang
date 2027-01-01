@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "--json",
+    "--check",
+    "tests/imports/cases/negative/legacy_import_rejected/src/app.themis"
+  ],
+  "code": "MOD-ERR-WORKSPACE-REQUIRED",
+  "files": [
+    "tests/imports/cases/negative/legacy_import_rejected/src/app.themis"
+  ],
+  "note": "Legacy themis-check receives a source containing an import declaration.",
+  "tool": "themis-check"
+}

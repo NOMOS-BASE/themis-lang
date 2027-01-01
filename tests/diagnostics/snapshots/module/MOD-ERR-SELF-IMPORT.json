@@ -1,0 +1,26 @@
+{
+  "actual": "import \"imports.neg.app\" as self_alias",
+  "category": "module",
+  "code": "MOD-ERR-SELF-IMPORT",
+  "constraints": [
+    "a module cannot import itself"
+  ],
+  "expected": [
+    "a different module ID"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 2:3: MOD-ERR-SELF-IMPORT: expected a different module ID, found import \"imports.neg.app\" as self_alias",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 110,
+    "end_col": 41,
+    "end_line": 2,
+    "file": "src/app.themis",
+    "start_byte": 72,
+    "start_col": 3,
+    "start_line": 2
+  },
+  "subject": null
+}

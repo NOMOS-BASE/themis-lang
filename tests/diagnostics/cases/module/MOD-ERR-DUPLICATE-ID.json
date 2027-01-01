@@ -1,0 +1,16 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/imports/cases/negative/duplicate_id",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-DUPLICATE-ID",
+  "files": [
+    "tests/imports/cases/negative/duplicate_id/expected.json",
+    "tests/imports/cases/negative/duplicate_id/src/a.themis",
+    "tests/imports/cases/negative/duplicate_id/src/b.themis"
+  ],
+  "note": "Two scanned files declare the same module ID.",
+  "tool": "themis-build"
+}

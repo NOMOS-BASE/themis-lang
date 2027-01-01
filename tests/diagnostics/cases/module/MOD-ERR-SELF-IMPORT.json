@@ -1,0 +1,15 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/imports/cases/negative/self_import",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-SELF-IMPORT",
+  "files": [
+    "tests/imports/cases/negative/self_import/expected.json",
+    "tests/imports/cases/negative/self_import/src/app.themis"
+  ],
+  "note": "A module imports its own ID.",
+  "tool": "themis-build"
+}

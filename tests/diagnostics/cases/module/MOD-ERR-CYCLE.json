@@ -1,0 +1,16 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/imports/cases/negative/cycle",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-CYCLE",
+  "files": [
+    "tests/imports/cases/negative/cycle/expected.json",
+    "tests/imports/cases/negative/cycle/src/a.themis",
+    "tests/imports/cases/negative/cycle/src/b.themis"
+  ],
+  "note": "Two reachable modules import each other.",
+  "tool": "themis-build"
+}

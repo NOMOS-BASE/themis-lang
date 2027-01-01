@@ -1,0 +1,16 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/imports/cases/negative/entry_ambiguous",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-ENTRY",
+  "files": [
+    "tests/imports/cases/negative/entry_ambiguous/expected.json",
+    "tests/imports/cases/negative/entry_ambiguous/src/a.themis",
+    "tests/imports/cases/negative/entry_ambiguous/src/b.themis"
+  ],
+  "note": "Two modules export themis_main and no --entry is given.",
+  "tool": "themis-build"
+}

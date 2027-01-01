@@ -1,0 +1,26 @@
+{
+  "actual": "cannot read `src/bad_utf8.themis`: stream did not contain valid UTF-8",
+  "category": "module",
+  "code": "MOD-ERR-IO",
+  "constraints": [
+    "the workspace driver reads every declared or scanned module file"
+  ],
+  "expected": [
+    "a readable UTF-8 Themis source file"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 1:1: MOD-ERR-IO: expected a readable UTF-8 Themis source file, found cannot read `src/bad_utf8.themis`: stream did not contain valid UTF-8",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 0,
+    "end_col": 1,
+    "end_line": 1,
+    "file": "src/bad_utf8.themis",
+    "start_byte": 0,
+    "start_col": 1,
+    "start_line": 1
+  },
+  "subject": null
+}

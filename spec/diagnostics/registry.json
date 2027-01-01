@@ -171,6 +171,86 @@
       "severity": "error"
     },
     {
+      "category": "module",
+      "code": "MOD-ERR-ALIAS-COLLISION",
+      "severity": "error"
+    },
+    {
+      "category": "module",
+      "code": "MOD-ERR-CYCLE",
+      "severity": "error"
+    },
+    {
+      "category": "module",
+      "code": "MOD-ERR-DUPLICATE-ID",
+      "severity": "error"
+    },
+    {
+      "category": "module",
+      "code": "MOD-ERR-DUPLICATE-IMPORT",
+      "severity": "error"
+    },
+    {
+      "category": "module",
+      "code": "MOD-ERR-ENTRY",
+      "severity": "error"
+    },
+    {
+      "category": "module",
+      "code": "MOD-ERR-ID-MISMATCH",
+      "severity": "error"
+    },
+    {
+      "category": "module",
+      "code": "MOD-ERR-IMPORT-ID",
+      "severity": "error"
+    },
+    {
+      "category": "module",
+      "code": "MOD-ERR-IO",
+      "severity": "error"
+    },
+    {
+      "category": "module",
+      "code": "MOD-ERR-MANIFEST",
+      "severity": "error"
+    },
+    {
+      "category": "module",
+      "code": "MOD-ERR-MISSING",
+      "severity": "error"
+    },
+    {
+      "category": "module",
+      "code": "MOD-ERR-PRIVATE",
+      "severity": "error"
+    },
+    {
+      "category": "module",
+      "code": "MOD-ERR-SELF-IMPORT",
+      "severity": "error"
+    },
+    {
+      "category": "module",
+      "code": "MOD-ERR-UNKNOWN-ALIAS",
+      "severity": "error"
+    },
+    {
+      "category": "module",
+      "code": "MOD-ERR-UNKNOWN-MEMBER",
+      "severity": "error"
+    },
+    {
+      "category": "module",
+      "code": "MOD-ERR-UNSUPPORTED",
+      "severity": "error"
+    },
+    {
+      "category": "module",
+      "code": "MOD-ERR-WORKSPACE-REQUIRED",
+      "severity": "error"
+    },
+    {
       "category": "monomorphization",
       "code": "MONO-CYCLE",
       "severity": "error"
@@ -611,6 +691,6 @@
       "severity": "error"
     }
   ],
-  "registry_version": "0.0.6",
+  "registry_version": "0.0.7",
   "schema_version": "1.2"
 }

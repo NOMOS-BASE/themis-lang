@@ -6,9 +6,11 @@ module resolution and a real multi-file program build/run. It is intentionally
 separate from the V1 conformance suites (`tests/grammar`, `tests/type`, ...),
 which remain unchanged and keep passing.
 
-The implementation is a prototype toward the next release; see
-`docs/design/module-import-resolution.md` for the design and
-[`docs/design/module-import-resolution.md`](../../docs/design/module-import-resolution.md) and this README for the exact slice, limits and next stages.
+The implementation is a prototype toward the next release; see the
+[module imports prototype](../../docs/module-imports.md) for the workspace
+driver and merged-lowering limits, the
+[module-import design proposal](../../docs/design/module-import-resolution.md)
+for the full staged design, and the sections below for this suite's scope.
 
 ## Run
 
@@ -122,9 +124,10 @@ themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check
 - Package lock/MVS/store integration; the manifest shape here is a prototype
   and the existing closed `themis.package_manifest.v1` reader is not changed.
 - Cross-package imports and stdlib packaging.
-- Registering the new `MOD-ERR-*` diagnostic codes in
-  `spec/diagnostics/registry.json`. `MOD-ERR-*` codes are asserted only by this
-  suite; the other suites use their registered codes and are unaffected.
+- `MOD-ERR-*` codes are registered in THEMIS-DIAG-REG-001 registry version
+  `0.0.7` (schema `1.2`, category `module`) and have golden snapshots in
+  `tests/diagnostics/snapshots/module/`. This suite asserts the codes by
+  message fields; the diagnostics suite asserts the full snapshot shape.
 
 ## Reading `RESULTS.md`
 

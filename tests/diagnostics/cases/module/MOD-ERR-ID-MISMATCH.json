@@ -1,0 +1,16 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/imports/cases/negative/manifest_id_mismatch",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-ID-MISMATCH",
+  "files": [
+    "tests/imports/cases/negative/manifest_id_mismatch/expected.json",
+    "tests/imports/cases/negative/manifest_id_mismatch/src/app.themis",
+    "tests/imports/cases/negative/manifest_id_mismatch/themis.manifest.json"
+  ],
+  "note": "Manifest module ID differs from the file header id.",
+  "tool": "themis-build"
+}

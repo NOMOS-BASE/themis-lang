@@ -1,0 +1,15 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/diagnostics/fixtures/mod_import_id",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-IMPORT-ID",
+  "files": [
+    "tests/diagnostics/fixtures/mod_import_id/src/app.themis",
+    "tests/diagnostics/fixtures/mod_import_id/themis.manifest.json"
+  ],
+  "note": "Manifest module ID fails the stable module ID pattern.",
+  "tool": "themis-build"
+}

@@ -1,15 +1,20 @@
 # Diagnostics conformance feature map (WP-06b, Stage B re-baseline)
 
+Registry version 0.0.7 (schema 1.2): 138 codes across 14 categories, 120 golden
+snapshots and 18 library-only codes. The `module` category added 16 `MOD-ERR-*`
+codes for the module/import workspace driver; every one has a case and a
+snapshot under `cases/module/` and `snapshots/module/`.
+
 ## Conformance IDs (DR-LDS-D12)
 
 | Conformance ID | Runner check | Codes or outcome |
 |---|---|---|
-| `DIAG-SNAP-01` | `Suite.check_snapshot_case` in `run_diagnostics_suite.py`: each of the 102 snapshot cases runs twice, byte-identical stdout, diagnostics picked by `code` deep-equal to the snapshot | all 102 snapshot codes |
-| `DIAG-SCHEMA-01` | `Suite.check_snapshot_case` (`themis-diag validate` on every snapshot) plus `Suite.check_validation_negatives` wrong `schema_version` | all 102 snapshots; negative `validate-wrong-schema-version` |
-| `DIAG-REG-01` | `main` coverage check (cases equal registry minus `library-only.json`; snapshots equal cases) plus `Suite.check_validation_negatives` unknown code | 120 registry codes; negative `validate-unknown-code` |
+| `DIAG-SNAP-01` | `Suite.check_snapshot_case` in `run_diagnostics_suite.py`: each of the 120 snapshot cases runs twice, byte-identical stdout, diagnostics picked by `code` deep-equal to the snapshot | all 120 snapshot codes |
+| `DIAG-SCHEMA-01` | `Suite.check_snapshot_case` (`themis-diag validate` on every snapshot) plus `Suite.check_validation_negatives` wrong `schema_version` | all 120 snapshots; negative `validate-wrong-schema-version` |
+| `DIAG-REG-01` | `main` coverage check (cases equal registry minus `library-only.json`; snapshots equal cases) plus `Suite.check_validation_negatives` unknown code | 138 registry codes; negative `validate-unknown-code` |
 | `DIAG-ENUM-01` | `Suite.check_validation_negatives` unknown severity and unknown category | negative `validate-unknown-severity`, `validate-unknown-category` |
 | `DIAG-REMED-01` | `Suite.check_remediation`: four-grade wrapper fixture checked in Python, one diagnostic per grade validated | four grades in `spec/diagnostics/fixtures/remediation-grades.json` |
-| `DIAG-TEXT-01` | `themis-diag validate` rendered formula on every snapshot plus `Suite.check_validation_negatives` tampered `rendered` | all 102 snapshots; negative `validate-tampered-rendered` |
+| `DIAG-TEXT-01` | `themis-diag validate` rendered formula on every snapshot plus `Suite.check_validation_negatives` tampered `rendered` | all 120 snapshots; negative `validate-tampered-rendered` |
 | `DIAG-LSP-01` | `Suite.check_lsp` on 10 snapshots: project twice byte-identical, field mapping checked in Python, unproject deep-equal | 10 snapshots in `ROUND_TRIP_CODES` |
 | `DIAG-SARIF-01` | `Suite.check_sarif` on 10 snapshots: project twice byte-identical, field mapping checked in Python, unproject deep-equal | 10 snapshots in `ROUND_TRIP_CODES` |
 | runtime-check record (section 5) | `Suite.check_runtime_check`: fixture exit 0, missing `evidence_ref` exit 1 | `spec/diagnostics/fixtures/runtime-check-record.json` |
@@ -51,6 +56,22 @@
 | `ERR-PROPAGATE-OPERAND` | error | `cases/error/ERR-PROPAGATE-OPERAND.json` | `snapshots/error/ERR-PROPAGATE-OPERAND.json` |
 | `ERR-PROPAGATE-RETURN-MISMATCH` | error | `cases/error/ERR-PROPAGATE-RETURN-MISMATCH.json` | `snapshots/error/ERR-PROPAGATE-RETURN-MISMATCH.json` |
 | `ERR-RUNTIME-CHECK-UNATTRIBUTED` | error | `library-only.json` | library-only: `themis-typeck` `tests_b8::positive_panic_three_classes_no_live_linear` |
+| `MOD-ERR-ALIAS-COLLISION` | module | `cases/module/MOD-ERR-ALIAS-COLLISION.json` | `snapshots/module/MOD-ERR-ALIAS-COLLISION.json` |
+| `MOD-ERR-CYCLE` | module | `cases/module/MOD-ERR-CYCLE.json` | `snapshots/module/MOD-ERR-CYCLE.json` |
+| `MOD-ERR-DUPLICATE-ID` | module | `cases/module/MOD-ERR-DUPLICATE-ID.json` | `snapshots/module/MOD-ERR-DUPLICATE-ID.json` |
+| `MOD-ERR-DUPLICATE-IMPORT` | module | `cases/module/MOD-ERR-DUPLICATE-IMPORT.json` | `snapshots/module/MOD-ERR-DUPLICATE-IMPORT.json` |
+| `MOD-ERR-ENTRY` | module | `cases/module/MOD-ERR-ENTRY.json` | `snapshots/module/MOD-ERR-ENTRY.json` |
+| `MOD-ERR-ID-MISMATCH` | module | `cases/module/MOD-ERR-ID-MISMATCH.json` | `snapshots/module/MOD-ERR-ID-MISMATCH.json` |
+| `MOD-ERR-IMPORT-ID` | module | `cases/module/MOD-ERR-IMPORT-ID.json` | `snapshots/module/MOD-ERR-IMPORT-ID.json` |
+| `MOD-ERR-IO` | module | `cases/module/MOD-ERR-IO.json` | `snapshots/module/MOD-ERR-IO.json` |
+| `MOD-ERR-MANIFEST` | module | `cases/module/MOD-ERR-MANIFEST.json` | `snapshots/module/MOD-ERR-MANIFEST.json` |
+| `MOD-ERR-MISSING` | module | `cases/module/MOD-ERR-MISSING.json` | `snapshots/module/MOD-ERR-MISSING.json` |
+| `MOD-ERR-PRIVATE` | module | `cases/module/MOD-ERR-PRIVATE.json` | `snapshots/module/MOD-ERR-PRIVATE.json` |
+| `MOD-ERR-SELF-IMPORT` | module | `cases/module/MOD-ERR-SELF-IMPORT.json` | `snapshots/module/MOD-ERR-SELF-IMPORT.json` |
+| `MOD-ERR-UNKNOWN-ALIAS` | module | `cases/module/MOD-ERR-UNKNOWN-ALIAS.json` | `snapshots/module/MOD-ERR-UNKNOWN-ALIAS.json` |
+| `MOD-ERR-UNKNOWN-MEMBER` | module | `cases/module/MOD-ERR-UNKNOWN-MEMBER.json` | `snapshots/module/MOD-ERR-UNKNOWN-MEMBER.json` |
+| `MOD-ERR-UNSUPPORTED` | module | `cases/module/MOD-ERR-UNSUPPORTED.json` | `snapshots/module/MOD-ERR-UNSUPPORTED.json` |
+| `MOD-ERR-WORKSPACE-REQUIRED` | module | `cases/module/MOD-ERR-WORKSPACE-REQUIRED.json` | `snapshots/module/MOD-ERR-WORKSPACE-REQUIRED.json` |
 | `MONO-CYCLE` | monomorphization | `cases/monomorphization/MONO-CYCLE.json` | `snapshots/monomorphization/MONO-CYCLE.json` |
 | `MONO-DEPTH-LIMIT` | monomorphization | `cases/monomorphization/MONO-DEPTH-LIMIT.json` | `snapshots/monomorphization/MONO-DEPTH-LIMIT.json` |
 | `MONO-OVERRIDE-UNBOUNDED` | monomorphization | `cases/monomorphization/MONO-OVERRIDE-UNBOUNDED.json` | `snapshots/monomorphization/MONO-OVERRIDE-UNBOUNDED.json` |

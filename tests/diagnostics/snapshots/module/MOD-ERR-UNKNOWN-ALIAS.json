@@ -1,0 +1,26 @@
+{
+  "actual": "`nope`",
+  "category": "module",
+  "code": "MOD-ERR-UNKNOWN-ALIAS",
+  "constraints": [
+    "in module `imports.neg.app`: the module declares no imports"
+  ],
+  "expected": [
+    "an import alias declared by `import \"STABLE.MODULE.ID\" as alias`"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 3:12: MOD-ERR-UNKNOWN-ALIAS: expected an import alias declared by `import \"STABLE.MODULE.ID\" as alias`, found `nope`",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 152,
+    "end_col": 23,
+    "end_line": 3,
+    "file": "src/app.themis",
+    "start_byte": 141,
+    "start_col": 12,
+    "start_line": 3
+  },
+  "subject": null
+}

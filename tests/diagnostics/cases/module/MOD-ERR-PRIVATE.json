@@ -1,0 +1,16 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/imports/cases/negative/private_fn",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-PRIVATE",
+  "files": [
+    "tests/imports/cases/negative/private_fn/expected.json",
+    "tests/imports/cases/negative/private_fn/src/app.themis",
+    "tests/imports/cases/negative/private_fn/src/lib.themis"
+  ],
+  "note": "Alias names a non-exported function.",
+  "tool": "themis-build"
+}

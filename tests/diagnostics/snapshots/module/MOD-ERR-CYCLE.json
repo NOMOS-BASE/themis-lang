@@ -1,0 +1,45 @@
+{
+  "actual": "import cycle: imports.neg.a -> imports.neg.b -> imports.neg.a",
+  "category": "module",
+  "code": "MOD-ERR-CYCLE",
+  "constraints": [
+    "import cycles are rejected in the first increment"
+  ],
+  "expected": [
+    "an acyclic module import graph"
+  ],
+  "related": [
+    {
+      "end_byte": 95,
+      "end_col": 30,
+      "end_line": 2,
+      "file": "src/a.themis",
+      "start_byte": 68,
+      "start_col": 3,
+      "start_line": 2
+    },
+    {
+      "end_byte": 95,
+      "end_col": 30,
+      "end_line": 2,
+      "file": "src/b.themis",
+      "start_byte": 68,
+      "start_col": 3,
+      "start_line": 2
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 2:3: MOD-ERR-CYCLE: expected an acyclic module import graph, found import cycle: imports.neg.a -> imports.neg.b -> imports.neg.a",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 95,
+    "end_col": 30,
+    "end_line": 2,
+    "file": "src/a.themis",
+    "start_byte": 68,
+    "start_col": 3,
+    "start_line": 2
+  },
+  "subject": null
+}

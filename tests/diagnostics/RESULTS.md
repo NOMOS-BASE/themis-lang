@@ -3,7 +3,7 @@
 ## Recorded run
 
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh), diagnostics suite re-run after the TIR
-  TIR schema 0.0.9 / diagnostics registry 0.0.6 baseline (schema 1.2, 122 codes)
+  TIR schema 0.0.9 / diagnostics registry 0.0.7 baseline (schema 1.2, 138 codes)
 - Command:
 
 ```
@@ -13,9 +13,9 @@ find tests/diagnostics/snapshots -name '*.json' | wc -l
 python3 scripts/check-docs.py
 ```
 
-- Registered codes: 122 (`spec/diagnostics/registry.json` 0.0.6, schema `1.2`)
-- Snapshot files: 104 (`find tests/diagnostics/snapshots -name '*.json' | wc -l`
-  = 104); case files: 104; library-only codes: 18; total 104 + 18 = 122
+- Registered codes: 138 (`spec/diagnostics/registry.json` 0.0.7, schema `1.2`)
+- Snapshot files: 120 (`find tests/diagnostics/snapshots -name '*.json' | wc -l`
+  = 120); case files: 120; library-only codes: 18; total 120 + 18 = 138
 
 ## Category summary
 
@@ -27,6 +27,7 @@ python3 scripts/check-docs.py
 | coherence | 3 | 2 | 1 |
 | effect | 3 | 1 | 2 |
 | error | 12 | 10 | 2 |
+| module | 16 | 16 | 0 |
 | monomorphization | 5 | 5 | 0 |
 | ownership | 5 | 4 | 1 |
 | region | 4 | 2 | 2 |
@@ -34,7 +35,23 @@ python3 scripts/check-docs.py
 | syntax | 41 | 36 | 5 |
 | tir | 9 | 6 | 3 |
 | type | 20 | 20 | 0 |
-| total | 122 | 104 | 18 |
+| total | 138 | 120 | 18 |
+
+## Module category additions (registry 0.0.7)
+
+- Registry version `0.0.7` adds the category member `module` (13 to 14
+  categories) and 16 `MOD-ERR-*` codes for the workspace module/import driver
+  and the legacy-checker import refusal; schema_version stays `1.2`.
+- Every `module` code has a case and a snapshot: 15 cases run
+  `themis-build --workspace <dir> --check --diagnostics-json` (13 reuse
+  workspaces under `tests/imports/cases/negative/**`; `MOD-ERR-IMPORT-ID`,
+  `MOD-ERR-IO` and `MOD-ERR-UNSUPPORTED` use new workspaces under
+  `tests/diagnostics/fixtures/mod_*`), and `MOD-ERR-WORKSPACE-REQUIRED` runs
+  legacy `themis-check --json --check` on a source containing an import
+  declaration.
+- The `module` category has 16 registry codes, 16 snapshots and 0 library-only
+  codes. The `themis-llvm` package and `themis-build` tool are added to the
+  suite build and case tool set.
 
 ## Stage B additions
 
@@ -88,15 +105,15 @@ Reasons and file locations are in `tests/diagnostics/library-only.json`.
 
 | Check | Cases |
 |---|---|
-| snapshot regeneration plus validate (one per snapshot) | 104 |
+| snapshot regeneration plus validate (one per snapshot) | 120 |
 | validation negatives (code, severity, category, rendered, schema_version) | 5 |
 | remediation four-grade fixture and diagnostics | 1 |
 | LSP 3.17 project/unproject round-trip | 10 |
 | SARIF 2.1.0 project/unproject round-trip | 10 |
 | runtime-check record valid and missing `evidence_ref` | 2 |
-| total | 132 |
+| total | 148 |
 
-The runner exits 0 and prints `ALL 132 CASES PASS`.
+The runner exits 0 and prints `ALL 148 CASES PASS`.
 
 ## Notes
 

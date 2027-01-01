@@ -1,0 +1,16 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/imports/cases/negative/duplicate_import",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-DUPLICATE-IMPORT",
+  "files": [
+    "tests/imports/cases/negative/duplicate_import/expected.json",
+    "tests/imports/cases/negative/duplicate_import/src/app.themis",
+    "tests/imports/cases/negative/duplicate_import/src/lib.themis"
+  ],
+  "note": "One module imports the same target ID with two aliases.",
+  "tool": "themis-build"
+}

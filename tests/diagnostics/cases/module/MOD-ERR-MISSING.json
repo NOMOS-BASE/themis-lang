@@ -1,0 +1,15 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/imports/cases/negative/missing_module",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-MISSING",
+  "files": [
+    "tests/imports/cases/negative/missing_module/expected.json",
+    "tests/imports/cases/negative/missing_module/src/app.themis"
+  ],
+  "note": "Imported module ID is not in the workspace module table.",
+  "tool": "themis-build"
+}

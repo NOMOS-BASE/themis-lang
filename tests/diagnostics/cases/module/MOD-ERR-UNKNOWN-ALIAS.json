@@ -1,0 +1,15 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/imports/cases/negative/unknown_alias",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-UNKNOWN-ALIAS",
+  "files": [
+    "tests/imports/cases/negative/unknown_alias/expected.json",
+    "tests/imports/cases/negative/unknown_alias/src/app.themis"
+  ],
+  "note": "Dotted type name uses an undeclared alias.",
+  "tool": "themis-build"
+}

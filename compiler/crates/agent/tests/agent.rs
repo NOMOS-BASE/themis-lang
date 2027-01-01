@@ -1752,7 +1752,7 @@ fn query_diagnostics_remediation_filtering_and_grades() {
     );
     assert_eq!(
         result.get("registry_version").and_then(Value::as_str),
-        Some("0.0.6")
+        Some("0.0.7")
     );
     let grades: Vec<&str> = result
         .get("remediation_grades")

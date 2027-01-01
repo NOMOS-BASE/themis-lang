@@ -1,0 +1,15 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/diagnostics/fixtures/mod_io",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-IO",
+  "files": [
+    "tests/diagnostics/fixtures/mod_io/src/bad_utf8.themis",
+    "tests/diagnostics/fixtures/mod_io/themis.manifest.json"
+  ],
+  "note": "Manifest module source is not valid UTF-8.",
+  "tool": "themis-build"
+}

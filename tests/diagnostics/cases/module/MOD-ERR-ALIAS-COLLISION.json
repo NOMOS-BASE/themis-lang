@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/imports/cases/negative/alias_collision_import",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-ALIAS-COLLISION",
+  "files": [
+    "tests/imports/cases/negative/alias_collision_import/expected.json",
+    "tests/imports/cases/negative/alias_collision_import/src/app.themis",
+    "tests/imports/cases/negative/alias_collision_import/src/lib.themis",
+    "tests/imports/cases/negative/alias_collision_import/src/other.themis"
+  ],
+  "note": "Duplicate import alias `same` in one module.",
+  "tool": "themis-build"
+}

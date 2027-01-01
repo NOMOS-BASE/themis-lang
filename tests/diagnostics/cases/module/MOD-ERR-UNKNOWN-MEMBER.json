@@ -1,0 +1,16 @@
+{
+  "argv": [
+    "--workspace",
+    "tests/imports/cases/negative/unknown_member",
+    "--check",
+    "--diagnostics-json"
+  ],
+  "code": "MOD-ERR-UNKNOWN-MEMBER",
+  "files": [
+    "tests/imports/cases/negative/unknown_member/expected.json",
+    "tests/imports/cases/negative/unknown_member/src/app.themis",
+    "tests/imports/cases/negative/unknown_member/src/lib.themis"
+  ],
+  "note": "Alias names a member the imported module does not export.",
+  "tool": "themis-build"
+}

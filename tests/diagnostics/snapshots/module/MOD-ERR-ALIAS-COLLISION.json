@@ -1,0 +1,36 @@
+{
+  "actual": "duplicate import alias `same`",
+  "category": "module",
+  "code": "MOD-ERR-ALIAS-COLLISION",
+  "constraints": [
+    "two imports cannot use the same alias"
+  ],
+  "expected": [
+    "a unique import alias in the module"
+  ],
+  "related": [
+    {
+      "end_byte": 104,
+      "end_col": 35,
+      "end_line": 2,
+      "file": "src/app.themis",
+      "start_byte": 100,
+      "start_col": 31,
+      "start_line": 2
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 3:33: MOD-ERR-ALIAS-COLLISION: expected a unique import alias in the module, found duplicate import alias `same`",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 141,
+    "end_col": 37,
+    "end_line": 3,
+    "file": "src/app.themis",
+    "start_byte": 137,
+    "start_col": 33,
+    "start_line": 3
+  },
+  "subject": null
+}

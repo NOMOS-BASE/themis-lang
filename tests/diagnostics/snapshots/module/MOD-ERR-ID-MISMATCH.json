@@ -1,0 +1,26 @@
+{
+  "actual": "module id \"imports.neg.other\"",
+  "category": "module",
+  "code": "MOD-ERR-ID-MISMATCH",
+  "constraints": [
+    "the manifest maps module ID `imports.neg.manifest` to `src/app.themis`; the file header must declare the same stable identity"
+  ],
+  "expected": [
+    "module id \"imports.neg.manifest\""
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 1:15: MOD-ERR-ID-MISMATCH: expected module id \"imports.neg.manifest\", found module id \"imports.neg.other\"",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 33,
+    "end_col": 34,
+    "end_line": 1,
+    "file": "src/app.themis",
+    "start_byte": 14,
+    "start_col": 15,
+    "start_line": 1
+  },
+  "subject": null
+}

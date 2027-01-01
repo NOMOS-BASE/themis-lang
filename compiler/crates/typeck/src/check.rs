@@ -136,7 +136,7 @@ pub(crate) fn check_build_internal(
             let target = themis_parser::string_literal_value(&import.module_id.name);
             import_diags.push(diag::make_in(
                 "MOD-ERR-WORKSPACE-REQUIRED",
-                "type",
+                "module",
                 &import.span,
                 vec!["a workspace module-graph check".to_string()],
                 format!("import \"{}\" as {}", target, import.alias.name),

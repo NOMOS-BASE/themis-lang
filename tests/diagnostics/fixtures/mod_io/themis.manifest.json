@@ -1,0 +1,11 @@
+{
+  "schema_version": "themis.package_manifest.v1.1",
+  "name": "mod_io",
+  "version": "0.1.0",
+  "modules": [
+    {
+      "id": "mod.io.lib",
+      "path": "src/bad_utf8.themis"
+    }
+  ]
+}

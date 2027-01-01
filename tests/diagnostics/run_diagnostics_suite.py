@@ -6,8 +6,9 @@ Replay from any directory:
 
     python3 tests/diagnostics/run_diagnostics_suite.py
 
-Builds the release binaries of themis-parser, themis-typeck, themis-tir-check
-and themis-diag-adapt, then checks:
+Builds the release binaries of themis-parser, themis-typeck, themis-tir-check,
+themis-diag-adapt and themis-llvm (for the themis-build workspace cases), then
+checks:
 
   DIAG-SNAP-01   every case under tests/diagnostics/cases/<category>/<CODE>.json
                  regenerates the same diagnostics twice (byte-identical output)
@@ -54,9 +55,10 @@ PACKAGES = [
     "themis-tir-check",
     "themis-diag-adapt",
     "themis-verify",
+    "themis-llvm",
 ]
-TOOLS = ["themis-parse", "themis-check", "tir-check", "tir-verify", "themis-diag"]
-CASE_TOOLS = ("themis-parse", "themis-check", "tir-check", "tir-verify")
+TOOLS = ["themis-parse", "themis-check", "tir-check", "tir-verify", "themis-diag", "themis-build"]
+CASE_TOOLS = ("themis-parse", "themis-check", "tir-check", "tir-verify", "themis-build")
 
 CATEGORIES = (
     "borrow",
@@ -65,6 +67,7 @@ CATEGORIES = (
     "coherence",
     "effect",
     "error",
+    "module",
     "monomorphization",
     "ownership",
     "region",

@@ -1,0 +1,36 @@
+{
+  "actual": "duplicate module ID \"imports.neg.dup\"",
+  "category": "module",
+  "code": "MOD-ERR-DUPLICATE-ID",
+  "constraints": [
+    "module ID \"imports.neg.dup\" is also declared by `src/a.themis`; module IDs are globally unique in one build plan"
+  ],
+  "expected": [
+    "unique module IDs in the workspace"
+  ],
+  "related": [
+    {
+      "end_byte": 29,
+      "end_col": 30,
+      "end_line": 1,
+      "file": "src/a.themis",
+      "start_byte": 12,
+      "start_col": 13,
+      "start_line": 1
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 1:13: MOD-ERR-DUPLICATE-ID: expected unique module IDs in the workspace, found duplicate module ID \"imports.neg.dup\"",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 29,
+    "end_col": 30,
+    "end_line": 1,
+    "file": "src/b.themis",
+    "start_byte": 12,
+    "start_col": 13,
+    "start_line": 1
+  },
+  "subject": null
+}

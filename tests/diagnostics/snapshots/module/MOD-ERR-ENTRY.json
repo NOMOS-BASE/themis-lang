@@ -1,0 +1,36 @@
+{
+  "actual": "2 modules export `themis_main`: imports.neg.a, imports.neg.b",
+  "category": "module",
+  "code": "MOD-ERR-ENTRY",
+  "constraints": [
+    "pass `--entry MODULE_ID` to choose the program entry"
+  ],
+  "expected": [
+    "exactly one module exporting `themis_main`"
+  ],
+  "related": [
+    {
+      "end_byte": 8,
+      "end_col": 9,
+      "end_line": 1,
+      "file": "src/b.themis",
+      "start_byte": 7,
+      "start_col": 8,
+      "start_line": 1
+    }
+  ],
+  "remediation": null,
+  "rendered": "line 1:8: MOD-ERR-ENTRY: expected exactly one module exporting `themis_main`, found 2 modules export `themis_main`: imports.neg.a, imports.neg.b",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 8,
+    "end_col": 9,
+    "end_line": 1,
+    "file": "src/a.themis",
+    "start_byte": 7,
+    "start_col": 8,
+    "start_line": 1
+  },
+  "subject": null
+}

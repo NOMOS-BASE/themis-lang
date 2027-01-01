@@ -1,0 +1,26 @@
+{
+  "actual": "\"imports.neg.missing\"",
+  "category": "module",
+  "code": "MOD-ERR-MISSING",
+  "constraints": [
+    "module table contains: imports.neg.app"
+  ],
+  "expected": [
+    "a module with ID \"imports.neg.missing\" in the module table"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 2:10: MOD-ERR-MISSING: expected a module with ID \"imports.neg.missing\" in the module table, found \"imports.neg.missing\"",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 100,
+    "end_col": 31,
+    "end_line": 2,
+    "file": "src/app.themis",
+    "start_byte": 79,
+    "start_col": 10,
+    "start_line": 2
+  },
+  "subject": null
+}

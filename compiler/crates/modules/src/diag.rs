@@ -2,20 +2,18 @@
 
 //! Diagnostics emitted by the workspace module-graph driver.
 //!
-//! Codes are proposed `MOD-ERR-*` identifiers. They are intentionally kept in
-//! this crate's own tests (`tests/imports`) and are NOT yet registered in
-//! `spec/diagnostics/registry.json`; registering them (with a `module`
-//! category) is a required follow-up before this feature can leave prototype
-//! status. Existing V1 diagnostics and the legacy checker path are unchanged.
+//! Codes are the registered `MOD-ERR-*` module-resolution codes of registry
+//! version 0.0.7 (category `module`, schema 1.2). Existing V1 diagnostics and
+//! the legacy checker path are unchanged.
 
 use themis_parser::{
     rendered_text, Diagnostic, Remediation, Span, DIAGNOSTIC_SCHEMA_VERSION,
 };
 
-/// Category used for module-resolution diagnostics. Existing registry
-/// categories are closed; `type` keeps the record valid under the current
-/// schema until a `module` category is registered.
-pub const CATEGORY: &str = "type";
+/// Category used for module-resolution diagnostics. `module` is the additive
+/// category member registered in diagnostics registry version 0.0.7 under
+/// schema 1.2.
+pub const CATEGORY: &str = "module";
 
 pub fn diagnostic(
     code: &str,

@@ -1,0 +1,26 @@
+{
+  "actual": "\"bad id\"",
+  "category": "module",
+  "code": "MOD-ERR-IMPORT-ID",
+  "constraints": [
+    "module IDs are ASCII and are the only source-level module reference key"
+  ],
+  "expected": [
+    "a module ID matching [A-Za-z0-9][A-Za-z0-9._-]*"
+  ],
+  "related": [],
+  "remediation": null,
+  "rendered": "line 1:1: MOD-ERR-IMPORT-ID: expected a module ID matching [A-Za-z0-9][A-Za-z0-9._-]*, found \"bad id\"",
+  "schema_version": "1.2",
+  "severity": "error",
+  "span": {
+    "end_byte": 0,
+    "end_col": 1,
+    "end_line": 1,
+    "file": "themis.manifest.json",
+    "start_byte": 0,
+    "start_col": 1,
+    "start_line": 1
+  },
+  "subject": null
+}

@@ -1,0 +1,8 @@
+module lib id "mod.unsupported.lib" generation 1 aliasing tree_borrows do
+  export version 1 fn target () -> Int effects none do
+    ret 1
+  end
+  export version 1 fn call_target () -> Int effects none do
+    ret dispatch target()
+  end
+end
