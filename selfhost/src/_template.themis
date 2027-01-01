@@ -1,0 +1,13 @@
+module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borrows do
+  // Themis self-hosted compiler for the SB-0.1 bootstrap subset.
+  // Written in Themis source; compiled by the existing Rust themis-build driver.
+  // It parses SB-0.1 Themis source and emits canonical TIR 0.0.9 JSON, which is
+  // checked by tir-check and built by `themis-build --tir`.
+  // The declared subset and the bootstrap tiers are documented in
+  // docs/design/selfhost-bootstrap.md.
+
+  record pstate { src: Text, pos: Int, heap: Allocator }
+  record estate { instr: Text, blocks: Text, cur: Text, params: Text, nval: Int, nblk: Int, last: Text, ty: Text, rgn: Text, rkind: Text, r0: Text, eff: Text, fn_id: Text, res: Text, num: Int }
+  record mstate { env: Text, recs: Text, recfields: Text, decls: Text, exports: Text, funcs: Text, checks: Text, rels: Text, check_ids: Text, fns: Text, mname: Text, mid: Text, nrel: Int, npath: Int, nfn: Int, ncheck: Int, nrec: Int, nenum: Int, nconst: Int, ncap: Int, ngrant: Int, nreg: Int, term: Text, rty: Text, caps: Text, derived: Text, reltbl: Text, extras: Text, grantp: Text, ll: Text, llmod: Text, disp: Text, ctrl: Text, err: Text, out_rel: Int, out_decl: Int, out_func: Int, out_checks: Int, out_ncheck: Int, out_nrel: Int, out_ndecl: Int }
+  record st { p: pstate, e: estate, m: mstate }
+

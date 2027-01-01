@@ -439,7 +439,7 @@ slice operations; selfhost ownership/borrow/linearity checks; `export const`; `l
 `dispatch`/`load`/`unload`; post-V1 syntax; and the R6 tier: selfhost type/borrow checker,
 registered diagnostics, source spans/source maps. Full V1 self-hosting is **not** claimed.
 
-## 11A. R5 post-V1 subset and R6.0-R6.2 checker status (working record)
+## 11A. R5 post-V1 subset and R6.0-R6.5 checker acceptance (working record)
 
 **R5 landed (bounded, honest rejection):** `secret T`/`declassify e`/`refine T where expr`
 are accepted and erased to the underlying type in TIR, matching stage0, with
@@ -452,14 +452,28 @@ output; stage0 `themis-lower` exit != 0; stage0 `themis-check` accepts the post-
 No handlers/perform/resume, dependent fn/arrays, detached-task or `impl special` TIR is
 claimed.
 
-**Gate and memory record (Plan A):** full-language corpus **339/339** checks at revision
-`4b14953dac0bcaacf14deffb2a93f909018a3542` (dirty tree; `tests/selfhost/corpus/RESULTS.*`), canonical suite **445/445**
-checks at `0bba555bb9225666086d01c07152e8907d940758` (dirty tree; 105 SB-0.1 + 339 corpus + 1 gate;
-`tests/selfhost/RESULTS.*`). Stage1 self-compile peaks at 1.65-1.93 GB RSS in 11-12 s
-with the 3072 MiB watchdog and 600 s wall guard; stage2 self-compile 1.08-1.93 GB /
-11.2 s; stage1==stage2 TIR sha256 `e7026fc7e4c04fac2a33199dd9d5bb0e5037db2cd1f38f58053a3b8b7aa46439` (22,568,207 bytes); stage2==stage3 object
-sha256 `475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12`. R6 checker acceptance remains **32/40** (all 6 positives; 26/34
-negatives) with R6.3-R6.5 gaps listed above.
+**Gate and memory record (Plan A + R6 + Option A):** full-language corpus **340/340**
+checks at revision `86cbf8cf7f1a97929b8c59ee1e0d133205a09f12` (dirty tree;
+`tests/selfhost/corpus/RESULTS.*`), canonical suite **447/447** checks at
+`c2818d63fd896131c14b44b5a0bb612e51291602` (dirty tree; 105 SB-0.1 + 340 corpus + 1 generator check + 1 gate;
+`tests/selfhost/RESULTS.*`), both with the generator `--check` gate and
+`--memory-limit 3072 --jobs 2`. Stage1 self-compile peaks at 1.75-2.04 GB RSS in
+12-14 s; stage2 self-compile ~2.04 GB / 12.6 s; stage1==stage2 TIR sha256
+`adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d` (22,917,571 bytes); stage2==stage3 object sha256 `d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6`; stage1
+lowered TIR `232e51b13691d26ab54a168d68189fda536e1712395c23674ce6d781483d465d` (22,259,585 bytes); stage1 object `5edb7c4ed88569371e43f39f6e67682742d39c0f68c09caa1488cc23f49de169`. R6 checker
+acceptance is **40/40** (all 6 positives; 34/34 negatives) on both stage1 and the
+stage2 fixed-point compiler. Option A aggregate `selfhost/compiler.themis` is
+generated from `selfhost/src/` fragments and `ORDER.txt` by
+`scripts/build_selfhost.py` (`--check` in both runners; aggregate sha256
+`12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7`, 321,855 bytes).
+
+**Workspace bridge (stage-5 preparation):** `tests/selfhost/run_workspace_suite.py`
+runs stage0 `themis-build --workspace tests/selfhost/workspace --check
+--emit-merged-source`, then stage1/stage2 compile the canonical linked single module.
+Recorded: 16/16 checks at revision `591122a57a1b05c60284db15740dae198009ebae` (dirty
+tree), 999 bytes merged source, stage1==stage2 TIR sha256
+`1931b3ddff92484e71846b1053e6d6be096c23c3e19944fdc6f140eca994e796` (9,238 bytes), exit 42.
+This is a bridge, not selfhost import syntax support; stage0 remains the resolver.
 
 **R6.0-R6.2 in `selfhost/compiler.themis`:** added a separate `check_program` entry (the TIR
 `compile_program` path is unchanged), an env-prefixed declaration/type table pre-scan,

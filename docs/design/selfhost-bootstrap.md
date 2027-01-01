@@ -636,14 +636,19 @@ exits 42) and honestly rejects user effects/handlers, dependent fn/arrays, detac
 a separate `check_program` entry and `--json --check` launcher mode in `selfhost/compiler.themis`
 (span-carrying registered diagnostic JSON, schema 1.2, env-prefixed declaration/type tables,
 type/mutability/record/array/enum/tuple/pattern checks, effect-set/capability/propagation/
-conversion checks). The 40-case typecheck acceptance runner currently passes **32 of 40**
-(all 6 positives; 26/34 negatives); R6.3 ownership/borrow, R6.4 data race, capability linear
-leak and CAP-RIGHT-ABSENT-vs-CAP-ABSENT remain open. Reviewer R4 fixes (scope_name injection,
+conversion checks). R6.2 adds capability/linear parameter leak and corrected CAP-RIGHT-ABSENT
+scanning; R6.3 adds move/use-after-move, move-of-borrowed, mutable/shared borrow alias and
+dangling-local-reference checks; R6.4 adds sibling-task access/data-race analysis; R6.5
+propagation/conversion cases remain covered. The 40-case typecheck acceptance runner now
+passes **40 of 40** (all 6 positives; 34/34 negatives) on stage1 and the stage2 fixed-point
+compiler. This is acceptance-corpus coverage, not a full checker claim: R6.6
+traits/impls/generics/coherence, full diagnostics parity and TIR spans/source maps remain
+open. Reviewer R4 fixes (scope_name injection,
 real runtime grant metadata init/class assertion, low_level isolation, corrected negatives,
 forward dispatch export prescan, executable composite/branch cases, TIR-only revoke/load-unload
 fixtures, conservative revoke/coverage wording) are recorded in the public matrix section 11A.
-R5 working gate: 339 corpus checks and 445 canonical checks at
-revisions `4b14953dac0bcaacf14deffb2a93f909018a3542`/`0bba555bb9225666086d01c07152e8907d940758` (dirty tree; refresh at freeze). Full V1
+R5/R6 working gate: 340 corpus checks and 447 canonical checks at
+revisions `86cbf8cf7f1a97929b8c59ee1e0d133205a09f12`/`c2818d63fd896131c14b44b5a0bb612e51291602` (dirty tree; refresh at freeze). Full V1
 self-hosting is not claimed.
 
 **Memory architecture and hard guards (Plan A):** the compiler no longer builds the full TIR
@@ -657,17 +662,32 @@ them, concatenates the sections in canonical sorted-key order and renames the re
 atomically on success (temporary files are discarded on error). Functions, runtime checks,
 declarations and conversion relations are streamed; exports, per-function blocks/
 instructions and lookup tables stay bounded. Internal `u{22}` quotes make `q()` an
-identity, removing whole-fragment sentinel conversion. Hard guards default to 3072 MiB
-peak RSS and 600 s wall time: Linux sets `RLIMIT_AS` plus an RSS watchdog; macOS rejects
-finite `RLIMIT_AS`/`RLIMIT_RSS` with `EINVAL`, so a 20 ms `RUSAGE_SELF` watchdog exits 125
-with a clear diagnostic (SIGALRM exits 124). `THEMIS_SELFHOST_MEMORY_LIMIT_MB`,
-`THEMIS_SELFHOST_TIMEOUT_SEC` override the limits; `THEMIS_SELFHOST_REPORT=1` reports peak
-RSS and elapsed seconds; `THEMIS_SELFHOST_ALLOC_STATS=1` reports diagnostic allocator
-byte/bucket totals at output close. Runner stage1/stage2/stage3 builds pass
-`--host-bindings std/host-bindings.json`. Measured: stage1 self-compile 1.65-1.93 GB peak
-RSS / 11-12 s (down from ~27 GB+swap before the fix); stage2 self-compile 1.08-1.93 GB /
-11.2 s; stage1==stage2 TIR sha256 `e7026fc7e4c04fac2a33199dd9d5bb0e5037db2cd1f38f58053a3b8b7aa46439`
-(22,568,207 bytes); stage2==stage3 object sha256
-`475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12`; stage1 lowered TIR
-`bebab0f0455d87d18076325c7f4d9a1c79001c7732918994645cb9f5e7740030` (21,917,969 bytes);
-stage1 object `7a8b87376720056c29845bfedf1b83788d434e0157b5619054950358cd3dd0bc`.
+identity, removing whole-fragment sentinel conversion. Resource flags `--jobs N|auto` and
+`--memory-limit SIZE|auto` map to `THEMIS_RESOURCE_JOBS` and
+`THEMIS_RESOURCE_MEMORY_LIMIT_BYTES`; with no flags the runtime default policy is
+jobs = min(usable cores, floor(0.85 * total online cores)) and memory = min(available,
+floor(0.85 * total RAM)). The launcher mirrors the effective memory limit in its local
+watchdog (or 85% of total RAM when only the runtime policy is known); default wall time is
+600 s. Linux sets `RLIMIT_AS` plus the watchdog; macOS rejects finite `RLIMIT_AS`/
+`RLIMIT_RSS` with `EINVAL` and uses a 20 ms `RUSAGE_SELF` watchdog (exit 125; SIGALRM exit
+124). `THEMIS_SELFHOST_MEMORY_LIMIT_MB` (0 disables only the local watchdog),
+`THEMIS_SELFHOST_TIMEOUT_SEC`, `THEMIS_SELFHOST_REPORT=1` and
+`THEMIS_SELFHOST_ALLOC_STATS=1` remain diagnostic/override hooks. The runtime allocation
+ledger is indexed by allocator so arena destroy is linear rather than scanning every live
+record. Runner stage1/stage2/stage3 builds pass `--host-bindings`; gates were run with
+`--memory-limit 3072 --jobs 2`. Measured: stage1 self-compile 1.75-2.04 GB peak RSS in
+12-14 s (down from ~27 GB+swap before the streaming fix); stage2 self-compile ~2.04 GB /
+12.6 s; stage1==stage2 TIR sha256 `adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d` (22,917,571 bytes); stage2==stage3 object
+sha256 `d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6`; stage1 lowered TIR `232e51b13691d26ab54a168d68189fda536e1712395c23674ce6d781483d465d` (22,259,585 bytes); stage1 object `5edb7c4ed88569371e43f39f6e67682742d39c0f68c09caa1488cc23f49de169`.
+Option A: `selfhost/compiler.themis` is generated from `selfhost/src/_template.themis` +
+six fragments listed in `selfhost/src/ORDER.txt` by `scripts/build_selfhost.py`; both
+runners run `--check` (aggregate sha256 `12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7`, 321,855 bytes).
+
+**Workspace bridge (stage-5 preparation):** `tests/selfhost/run_workspace_suite.py`
+runs stage0 `themis-build --workspace tests/selfhost/workspace --check
+--emit-merged-source`, then stage1/stage2 compile the canonical linked single module.
+Recorded: 16/16 checks at revision `591122a57a1b05c60284db15740dae198009ebae` (dirty
+tree), 999 bytes merged source, stage1==stage2 TIR sha256
+`1931b3ddff92484e71846b1053e6d6be096c23c3e19944fdc6f140eca994e796` (9,238 bytes), exit 42.
+This is a bridge, not selfhost import syntax support; stage0 remains the resolver.
+

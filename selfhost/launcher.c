@@ -22,20 +22,32 @@
  * performs no parsing, lexing, type checking or code generation; the Themis
  * compiler does all of that.
  *
- * Hard guards: memory defaults to 3072 MiB and wall time to 600 seconds.
- * THEMIS_SELFHOST_MEMORY_LIMIT_MB (0 disables) and THEMIS_SELFHOST_TIMEOUT_SEC
- * (0 disables) override them. On platforms where finite RLIMIT_AS is supported
- * (Linux) it is set; on macOS RLIMIT_AS/RLIMIT_RSS return EINVAL, so a
- * watchdog thread samples RUSAGE_SELF peak RSS every 20 ms and exits with a
- * clear diagnostic (status 125) when the limit is exceeded. The wall guard is
- * SIGALRM (status 124). THEMIS_SELFHOST_REPORT=1 prints peak RSS and elapsed
- * seconds to stderr after compilation.
+ * Resource flags contract the runtime resource manager:
+ *   --jobs N|auto           -> THEMIS_RESOURCE_JOBS=N (auto unsets it)
+ *   --memory-limit SIZE|auto -> THEMIS_RESOURCE_MEMORY_LIMIT_BYTES=<bytes>
+ *                               (bare integer is MiB; MiB/MB/GiB/GB accepted)
+ * With no explicit flag the runtime computes the default 85% policy from its
+ * hardware probe (min(available, floor(85% total RAM)) and
+ * min(usable cores, floor(85% total cores))). The launcher's own RSS watchdog
+ * mirrors the effective memory limit when known, or 85% of total RAM by
+ * default; THEMIS_SELFHOST_MEMORY_LIMIT_MB (0 disables only the local
+ * watchdog) and THEMIS_SELFHOST_TIMEOUT_SEC (0 disables) remain overrides.
+ * On platforms where finite RLIMIT_AS is supported (Linux) it is set; on macOS
+ * RLIMIT_AS/RLIMIT_RSS return EINVAL, so a watchdog thread samples RUSAGE_SELF
+ * peak RSS every 20 ms and exits 125 on breach. The wall guard is SIGALRM
+ * (status 124). THEMIS_SELFHOST_REPORT=1 prints peak RSS and elapsed seconds.
  */
 #define _DARWIN_C_SOURCE 1
 #define _POSIX_C_SOURCE 200809L
 
+#include <ctype.h>
 #include <errno.h>
+#include <limits.h>
 #include <pthread.h>
+#include <stdint.h>
+#if defined(__APPLE__)
+#include <sys/sysctl.h>
+#endif
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -53,8 +65,8 @@ extern struct text themis_selfhost_x2ecompiler__check_x5fprogram(const char *src
 extern long themis_rt_output_open_path(const char *path, long len);
 extern int themis_rt_output_close(long handle);
 
-#define SELFHOST_DEFAULT_MEMORY_LIMIT_MB 3072L
 #define SELFHOST_DEFAULT_TIMEOUT_SEC 600L
+#define SELFHOST_MIN_MEMORY_BYTES (16ULL * 1024ULL * 1024ULL)
 #define SELFHOST_OUTPUT_BUFFER_BYTES (64 * 1024)
 
 static void timeout_handler(int sig) {
@@ -115,22 +127,103 @@ static void *memory_watchdog(void *arg) {
   return NULL;
 }
 
-static void install_memory_guard(void) {
-  long mb = SELFHOST_DEFAULT_MEMORY_LIMIT_MB;
-  const char *env = getenv("THEMIS_SELFHOST_MEMORY_LIMIT_MB");
-  if (env && *env) {
-    char *end = NULL;
-    long v = strtol(env, &end, 10);
-    if (end && *end == '\0' && v >= 0) mb = v;
+static unsigned long long total_memory_bytes(void) {
+#if defined(__APPLE__)
+  uint64_t mem = 0;
+  size_t len = sizeof(mem);
+  if (sysctlbyname("hw.memsize", &mem, &len, NULL, 0) == 0 && mem > 0) return (unsigned long long)mem;
+#else
+  long pages = sysconf(_SC_PHYS_PAGES);
+  long psize = sysconf(_SC_PAGE_SIZE);
+  if (pages > 0 && psize > 0) return (unsigned long long)pages * (unsigned long long)psize;
+#endif
+  return 0;
+}
+
+static unsigned long long default_memory_limit_bytes(void) {
+  unsigned long long total = total_memory_bytes();
+  if (total == 0) return 0;
+  return (total / 100ULL) * 85ULL + ((total % 100ULL) * 85ULL) / 100ULL;
+}
+
+static int suffix_is(const char *suffix, const char *want) {
+  return strcasecmp(suffix, want) == 0;
+}
+
+/* Parses SIZE (bare integer MiB; MiB/MB/GiB/GB suffix; case-insensitive).
+ * Returns 1 on success and writes bytes, 0 on invalid/overflow/below minimum. */
+static int parse_memory_limit(const char *text, unsigned long long *out_bytes) {
+  if (!text || !*text) return 0;
+  const char *p = text;
+  while (*p && isdigit((unsigned char)*p)) p++;
+  if (p == text) return 0;
+  const char *suffix = p;
+  unsigned long long mult = 1024ULL * 1024ULL;
+  if (*suffix == '\0') {
+    mult = 1024ULL * 1024ULL;
+  } else if (suffix_is(suffix, "MiB")) {
+    mult = 1024ULL * 1024ULL;
+  } else if (suffix_is(suffix, "MB")) {
+    mult = 1000ULL * 1000ULL;
+  } else if (suffix_is(suffix, "GiB")) {
+    mult = 1024ULL * 1024ULL * 1024ULL;
+  } else if (suffix_is(suffix, "GB")) {
+    mult = 1000ULL * 1000ULL * 1000ULL;
+  } else {
+    return 0;
   }
-  if (mb <= 0) return;
-  unsigned long long limit = (unsigned long long)mb * 1024ULL * 1024ULL;
+  errno = 0;
+  char *end = NULL;
+  unsigned long long value = strtoull(text, &end, 10);
+  if (errno != 0 || end != suffix || value == 0) return 0;
+  if (value > ULLONG_MAX / mult) return 0;
+  unsigned long long bytes = value * mult;
+  if (bytes < SELFHOST_MIN_MEMORY_BYTES) return 0;
+  *out_bytes = bytes;
+  return 1;
+}
+
+/* Parses the decimal byte count of THEMIS_RESOURCE_MEMORY_LIMIT_BYTES. */
+static int parse_env_bytes(const char *text, unsigned long long *out_bytes) {
+  if (!text || !*text) return 0;
+  for (const char *p = text; *p; p++) {
+    if (!isdigit((unsigned char)*p)) return 0;
+  }
+  errno = 0;
+  char *end = NULL;
+  unsigned long long value = strtoull(text, &end, 10);
+  if (errno != 0 || !end || *end != '\0' || value == 0) return 0;
+  *out_bytes = value;
+  return 1;
+}
+
+static int parse_jobs(const char *text, int *jobs_out, int *auto_out) {
+  if (!text || !*text) return 0;
+  if (strcmp(text, "auto") == 0) {
+    *auto_out = 1;
+    *jobs_out = 0;
+    return 1;
+  }
+  for (const char *p = text; *p; p++) {
+    if (!isdigit((unsigned char)*p)) return 0;
+  }
+  errno = 0;
+  char *end = NULL;
+  long v = strtol(text, &end, 10);
+  if (errno != 0 || !end || *end != '\0' || v < 1 || v > 256) return 0;
+  *auto_out = 0;
+  *jobs_out = (int)v;
+  return 1;
+}
+
+static void install_memory_guard(unsigned long long limit) {
+  if (limit == 0) return;
 #if !defined(__APPLE__)
   struct rlimit lim;
   lim.rlim_cur = (rlim_t)limit;
   lim.rlim_max = lim.rlim_cur;
   if (setrlimit(RLIMIT_AS, &lim) != 0) {
-    fprintf(stderr, "selfhost-launcher: warning: cannot set RLIMIT_AS to %ld MiB: %s; using RSS watchdog\n", mb, strerror(errno));
+    fprintf(stderr, "selfhost-launcher: warning: cannot set RLIMIT_AS to %llu bytes: %s; using RSS watchdog\n", limit, strerror(errno));
   }
 #endif
   /* macOS rejects finite RLIMIT_AS/RLIMIT_RSS with EINVAL. The watchdog is
@@ -222,21 +315,140 @@ static void maybe_report(const struct timespec *start) {
   fprintf(stderr, "selfhost-launcher: peak_rss_bytes=%lld elapsed_seconds=%.3f\n", rss, elapsed_since(start));
 }
 
+static void print_usage(const char *argv0) {
+  fprintf(stderr,
+          "usage: %s [--jobs N|auto] [--memory-limit SIZE|auto] <source.themis> <out.tir.json>\n"
+          "       %s --json --check [--jobs N|auto] [--memory-limit SIZE|auto] <source.themis>\n"
+          "SIZE: bare integer = MiB; MiB, MB, GiB, GB suffixes accepted.\n",
+          argv0, argv0);
+}
+
 int main(int argc, char **argv) {
   int check_mode = 0;
+  int saw_json = 0;
+  int saw_check = 0;
+  int jobs_flag = 0;
+  int jobs_auto = 0;
+  int jobs_value = 0;
+  int mem_flag = 0;
+  int mem_auto = 0;
+  unsigned long long mem_value = 0;
   const char *source_path = NULL;
   const char *output_path = NULL;
-  if (argc == 4 && strcmp(argv[1], "--json") == 0 && strcmp(argv[2], "--check") == 0) {
-    check_mode = 1;
-    source_path = argv[3];
-  } else if (argc == 3) {
-    source_path = argv[1];
-    output_path = argv[2];
-  } else {
-    fprintf(stderr, "usage: %s <source.themis> <out.tir.json>\n       %s --json --check <source.themis>\n", argv[0], argv[0]);
+  if (argc < 2) {
+    print_usage(argv[0]);
     return 2;
   }
-  install_memory_guard();
+  for (int i = 1; i < argc; i++) {
+    const char *arg = argv[i];
+    if (strcmp(arg, "--json") == 0) {
+      saw_json = 1;
+    } else if (strcmp(arg, "--check") == 0) {
+      saw_check = 1;
+    } else if (strcmp(arg, "-h") == 0 || strcmp(arg, "--help") == 0) {
+      print_usage(argv[0]);
+      return 0;
+    } else if (strcmp(arg, "--jobs") == 0 || strncmp(arg, "--jobs=", 7) == 0) {
+      const char *val = (strcmp(arg, "--jobs") == 0) ? ((i + 1 < argc) ? argv[++i] : NULL) : arg + 7;
+      if (!parse_jobs(val, &jobs_value, &jobs_auto)) {
+        fprintf(stderr, "selfhost-launcher: --jobs must be 1..256 or auto\n");
+        return 2;
+      }
+      jobs_flag = 1;
+    } else if (strcmp(arg, "--memory-limit") == 0 || strncmp(arg, "--memory-limit=", 15) == 0) {
+      const char *val = (strcmp(arg, "--memory-limit") == 0) ? ((i + 1 < argc) ? argv[++i] : NULL) : arg + 15;
+      if (!val || !*val) {
+        fprintf(stderr, "selfhost-launcher: --memory-limit requires SIZE or auto\n");
+        return 2;
+      }
+      if (strcmp(val, "auto") == 0) {
+        mem_auto = 1;
+        mem_flag = 1;
+      } else {
+        if (!parse_memory_limit(val, &mem_value)) {
+          fprintf(stderr, "selfhost-launcher: invalid --memory-limit %s (use bare MiB or MiB/MB/GiB/GB; at least 16MiB)\n", val);
+          return 2;
+        }
+        mem_flag = 1;
+      }
+    } else if (arg[0] == '-') {
+      fprintf(stderr, "selfhost-launcher: unknown option %s\n", arg);
+      print_usage(argv[0]);
+      return 2;
+    } else if (!source_path) {
+      source_path = arg;
+    } else if (!output_path) {
+      output_path = arg;
+    } else {
+      print_usage(argv[0]);
+      return 2;
+    }
+  }
+  if (saw_check) {
+    if (!saw_json) {
+      fprintf(stderr, "selfhost-launcher: --check requires --json\n");
+      return 2;
+    }
+    check_mode = 1;
+    if (!source_path || output_path) {
+      print_usage(argv[0]);
+      return 2;
+    }
+  } else {
+    if (saw_json || !source_path || !output_path) {
+      print_usage(argv[0]);
+      return 2;
+    }
+  }
+
+  /* Configure the runtime resource contract before the first runtime call
+   * (opening output sinks initialises the resource manager). */
+  char envbuf[32];
+  unsigned long long watchdog_limit = 0;
+  if (jobs_flag) {
+    if (jobs_auto) {
+      unsetenv("THEMIS_RESOURCE_JOBS");
+    } else {
+      snprintf(envbuf, sizeof(envbuf), "%d", jobs_value);
+      setenv("THEMIS_RESOURCE_JOBS", envbuf, 1);
+    }
+  }
+  if (mem_flag) {
+    if (mem_auto) {
+      unsetenv("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES");
+      unsetenv("THEMIS_SELFHOST_MEMORY_LIMIT_MB");
+      watchdog_limit = default_memory_limit_bytes();
+    } else {
+      snprintf(envbuf, sizeof(envbuf), "%llu", mem_value);
+      setenv("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES", envbuf, 1);
+      unsetenv("THEMIS_SELFHOST_MEMORY_LIMIT_MB");
+      watchdog_limit = mem_value;
+    }
+  } else {
+    const char *env_res = getenv("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES");
+    const char *env_mb = getenv("THEMIS_SELFHOST_MEMORY_LIMIT_MB");
+    if (env_res && *env_res) {
+      unsigned long long v = 0;
+      if (parse_env_bytes(env_res, &v)) watchdog_limit = v;
+    } else if (env_mb && *env_mb) {
+      char *end = NULL;
+      errno = 0;
+      long mb = strtol(env_mb, &end, 10);
+      if (errno == 0 && end && *end == '\0' && mb >= 0) {
+        if (mb == 0) {
+          watchdog_limit = 0;
+        } else {
+          unsigned long long bytes = (unsigned long long)mb * 1024ULL * 1024ULL;
+          snprintf(envbuf, sizeof(envbuf), "%llu", bytes);
+          setenv("THEMIS_RESOURCE_MEMORY_LIMIT_BYTES", envbuf, 1);
+          watchdog_limit = bytes;
+        }
+      }
+    } else {
+      watchdog_limit = default_memory_limit_bytes();
+    }
+  }
+  install_memory_guard(watchdog_limit);
   install_timeout_guard();
 
   struct timespec started;

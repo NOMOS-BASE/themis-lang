@@ -79,7 +79,6 @@ TARGET = "arm64-apple-macosx14.0.0"
 # kept truthful. Programs emitted by the compiler keep the default 1024.
 BOOTSTRAP_RECURSION_BUDGET = 4000000
 HOST_BINDINGS = "std/host-bindings.json"
-MEMORY_LIMIT_MB = 3072
 REPORT_RE = re.compile(r"selfhost-launcher: peak_rss_bytes=(\d+) elapsed_seconds=([0-9.]+)")
 
 
@@ -114,6 +113,11 @@ class Suite:
         self.commands = []
         self.work = Path(tempfile.mkdtemp(prefix="themis-selfhost-suite-"))
         self.cargo_bin = Path(args.cargo_bin) if args.cargo_bin else None
+        self.stage_flags = []
+        if getattr(args, "jobs", None):
+            self.stage_flags.extend(["--jobs", args.jobs])
+        if getattr(args, "memory_limit", None):
+            self.stage_flags.extend(["--memory-limit", args.memory_limit])
 
     # -- helpers ---------------------------------------------------------
     def check(self, name, ok, detail=""):
@@ -255,11 +259,10 @@ class Suite:
 
     def compile_with(self, compiler, src_rel, out_path, label, report=False):
         env = dict(os.environ)
-        env["THEMIS_SELFHOST_MEMORY_LIMIT_MB"] = str(MEMORY_LIMIT_MB)
         env["THEMIS_SELFHOST_TIMEOUT_SEC"] = str(TIMEOUT)
         if report:
             env["THEMIS_SELFHOST_REPORT"] = "1"
-        proc = self.run([compiler, ROOT / src_rel, out_path], label=label, env=env)
+        proc = self.run([compiler] + self.stage_flags + [ROOT / src_rel, out_path], label=label, env=env)
         if report:
             m = REPORT_RE.search(proc.stderr or "")
             if m:
@@ -513,7 +516,7 @@ class Suite:
     def run_negative(self, stage1):
         src_rel, byte_offset = NEGATIVE
         out = self.work / "negative_out.tir.json"
-        proc = self.run([stage1, ROOT / src_rel, out], label="stage1 negative " + src_rel)
+        proc = self.run([stage1] + self.stage_flags + [ROOT / src_rel, out], label="stage1 negative " + src_rel)
         ok = proc.returncode != 0 and not out.exists() and "ERROR:" in proc.stderr
         detail = "exit=%d output_exists=%s stderr=%s" % (proc.returncode, out.exists(), proc.stderr.strip()[-160:])
         self.check("negative_program_rejected", ok, detail)
@@ -535,7 +538,7 @@ class Suite:
             self.full = None
             self.check("full_language_corpus_suite", False, "missing tests/selfhost/corpus/run_full_corpus.py")
             return
-        cmd = [sys.executable, str(runner), "--no-write", "--json"]
+        cmd = [sys.executable, str(runner), "--no-write", "--json"] + self.stage_flags
         self.commands.append("Full-language corpus suite (R1 + R2 + R3 + R4): python3 tests/selfhost/corpus/run_full_corpus.py --no-write --json")
         try:
             proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=TIMEOUT * 2)
@@ -565,6 +568,8 @@ class Suite:
         tir_check = self.tool("tir-check")
         missing = [p.name for p in (lower, build, tir_check) if not p.is_file()]
         self.check("toolchain_binaries_present", not missing, "missing: %s" % ", ".join(missing) if missing else "themis-lower, themis-build, tir-check")
+        gen = self.run([sys.executable, ROOT / "scripts" / "build_selfhost.py", "--check"], label="selfhost source generation check")
+        self.check("selfhost_source_generation_check", gen.returncode == 0, (gen.stdout + gen.stderr).strip()[-300:])
         archive = self.build_host_runtime()
         stage1, stage1_obj = self.build_stage1(archive)
 
@@ -756,6 +761,8 @@ def main():
     parser.add_argument("--tir-check")
     parser.add_argument("--cargo-bin")
     parser.add_argument("--rustc")
+    parser.add_argument("--jobs", help="worker slots passed to selfhost launcher (1..256 or auto; default 85%% policy)")
+    parser.add_argument("--memory-limit", help="memory budget passed to selfhost launcher (SIZE, bare MiB or MiB/MB/GiB/GB, or auto; default 85%% policy)")
     args = parser.parse_args()
     suite = Suite(args)
     ok = False

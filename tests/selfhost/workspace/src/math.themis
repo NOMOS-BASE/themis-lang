@@ -1,0 +1,11 @@
+module math id "selfhost.workspace.math" generation 1 aliasing tree_borrows do
+  export version 1 record pair { left: Int, right: Int }
+  export version 1 enum status { idle, done(Int) }
+  export version 1 const offset: Int = 40 budget 10
+  export version 1 fn add_pair (p: pair) -> Int effects none do
+    ret p.left add p.right
+  end
+  export version 1 fn finish (s: status) -> Int effects none do
+    ret match s { idle -> 0, done(n) -> n }
+  end
+end

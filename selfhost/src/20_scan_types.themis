@@ -1,0 +1,459 @@
+  // ---- table and environment maps encoded as ;key=value; ----
+  fn find_semi (t: Text, i: Int, n: Int) -> Int effects none do
+    ret if i ge n then n else if byte_at(t, i) eq 59 then i else find_semi(t, i add 1, n)
+  end
+  fn tbl_at (t: Text, i: Int, key: Text, len: Int) -> Bool effects none do
+    ret if byte_at(t, i) eq 59 then match_at(t, i add 1, key, 0, len) and (byte_at(t, i add 1 add len) eq 61) else false
+  end
+  fn tbl_find (t: Text, n: Int, key: Text, i: Int, len: Int) -> Int effects none do
+    ret if i ge n then 0 sub 1 else if tbl_at(t, i, key, len) then i else tbl_find(t, n, key, i add 1, len)
+  end
+  fn tbl_get (t: Text, key: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let n: Int = text_len(t)
+    let len: Int = text_len(key)
+    let f: Int = tbl_find(t, n, key, 0, len)
+    ret if f lt 0 then "" else sl(t, f add 2 add len, find_semi(t, f add 2 add len, n), heap)
+  end
+  fn env_lookup (env: Text, name: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret tbl_get(env, name, heap)
+  end
+  fn env_bind (env: Text, name: Text, def: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let n: Int = text_len(env)
+    let len: Int = text_len(name)
+    let f: Int = tbl_find(env, n, name, 0, len)
+    ret if f lt 0 then c4(env, name, "=", c2(def, ";", heap), heap) else c6(sl(env, 0, f add 1, heap), name, "=", def, ";", sl(env, find_semi(env, f add 2 add len, n) add 1, n, heap), heap)
+  end
+  fn field_end (fs: Text, i: Int, n: Int) -> Int effects none do
+    ret if i ge n then n else if byte_at(fs, i) eq 124 then i else field_end(fs, i add 1, n)
+  end
+  fn field_code (fs: Text, fname: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret field_scan(fs, 0, text_len(fs), fname, text_len(fname), heap)
+  end
+  fn field_scan (fs: Text, i: Int, n: Int, fname: Text, fl: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if i ge n then "" else if match_at(fs, i, fname, 0, fl) and (byte_at(fs, i add fl) eq 58) then sl(fs, i add fl add 1, field_end(fs, i add fl add 1, n), heap) else field_scan(fs, field_end(fs, i, n) add 1, n, fname, fl, heap)
+  end
+
+  // ---- TIR type rendering ----
+  fn prefix_is (t: Text, p: Text) -> Bool effects none do
+    ret (text_len(t) ge text_len(p)) and match_at(t, 0, p, 0, text_len(p))
+  end
+  fn paren_close (t: Text, i: Int, n: Int, d: Int) -> Int effects none do
+    ret if i ge n then 0 sub 1 else if byte_at(t, i) eq 40 then paren_close(t, i add 1, n, d add 1) else if byte_at(t, i) eq 41 then paren_close_p(t, i, n, d) else paren_close(t, i add 1, n, d)
+  end
+  fn paren_close_p (t: Text, i: Int, n: Int, d: Int) -> Int effects none do
+    ret if d eq 1 then i else paren_close(t, i add 1, n, d sub 1)
+  end
+  fn opt_inner (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret sl(code, 4, text_len(code) sub 1, heap)
+  end
+  fn atomic_inner (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret sl(code, 7, text_len(code) sub 1, heap)
+  end
+  fn res_close (code: Text, heap: Allocator) -> Int effects none do
+    ret paren_close(code, 3, text_len(code), 0)
+  end
+  fn res_ok (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret sl(code, 4, res_close(code, heap), heap)
+  end
+  fn res_err (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret sl(code, res_close(code, heap) add 2, text_len(code) sub 1, heap)
+  end
+  fn arr_elem (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret sl(code, 4, paren_close(code, 3, text_len(code), 0), heap)
+  end
+  fn arr_size (code: Text) -> Int effects none do
+    let n: Int = text_len(code)
+    let close: Int = paren_close(code, 3, n, 0)
+    ret if close lt 0 then 0 else scan_int(code, close add 2, n sub 1, 0)
+  end
+  fn enum_name (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret sl(code, 5, text_len(code), heap)
+  end
+  fn enum_code (name: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret c2("enum:", name, heap)
+  end
+  fn tup_items (code: Text, recs: Text, i: Int, n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    let close: Int = paren_close(code, i, n, 0)
+    let rest: Text = if close lt 0 then "" else if (close add 1) ge n then "" else c2(",", tup_items(code, recs, close add 1, n, heap), heap)
+    ret if close lt 0 then "" else c2(type_json(sl(code, i add 1, close, heap), recs, heap), rest, heap)
+  end
+  fn cap_inner (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret sl(code, 4, text_len(code) sub 1, heap)
+  end
+  fn borrow_close1 (code: Text) -> Int effects none do
+    ret paren_close(code, 6, text_len(code), 0)
+  end
+  fn borrow_region (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret sl(code, 7, borrow_close1(code), heap)
+  end
+  fn borrow_mut (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let c: Int = borrow_close1(code)
+    let c2: Int = paren_close(code, c add 1, text_len(code), 0)
+    ret sl(code, c add 2, c2, heap)
+  end
+  fn borrow_target (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let c: Int = borrow_close1(code)
+    let c2: Int = paren_close(code, c add 1, text_len(code), 0)
+    ret sl(code, c2 add 2, text_len(code) sub 1, heap)
+  end
+  fn fn_close (code: Text) -> Int effects none do
+    ret paren_close(code, 2, text_len(code), 0)
+  end
+  fn fn_params_code (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret sl(code, 3, fn_close(code), heap)
+  end
+  fn fn_result_code (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret sl(code, fn_close(code) add 3, text_len(code), heap)
+  end
+  fn tl_comma (t: Text, i: Int, n: Int, d: Int) -> Int effects none do
+    ret if i ge n then n else if byte_at(t, i) eq 40 then tl_comma(t, i add 1, n, d add 1) else if byte_at(t, i) eq 41 then tl_comma(t, i add 1, n, (if d gt 0 then d sub 1 else 0)) else if (byte_at(t, i) eq 44) and (d eq 0) then i else tl_comma(t, i add 1, n, d)
+  end
+  fn type_list_json (t: Text, recs: Text, i: Int, n: Int, acc: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let c: Int = tl_comma(t, i, n, 0)
+    let seg: Text = sl(t, i, c, heap)
+    let tj: Text = type_json(seg, recs, heap)
+    let acc2: Text = if acc eq "" then tj else c4(acc, ",", tj, "", heap)
+    ret if c ge n then acc2 else type_list_json(t, recs, c add 1, n, acc2, heap)
+  end
+  fn fn_type_json (code: Text, recs: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let pc: Text = fn_params_code(code, heap)
+    let rc: Text = fn_result_code(code, heap)
+    let pj: Text = if pc eq "" then "[]" else c5("[", type_list_json(pc, recs, 0, text_len(pc), "", heap), "]", "", "", heap)
+    ret c7("{u{22}kindu{22}:u{22}fnu{22},u{22}paramsu{22}:", pj, ",u{22}resultu{22}:", type_json(rc, recs, heap), "}", "", "", heap)
+  end
+  fn type_json (code: Text, recs: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if code eq "i64" then q("{u{22}kindu{22}:u{22}i64u{22}}", heap) else if code eq "f64" then q("{u{22}kindu{22}:u{22}f64u{22}}", heap) else if code eq "bool" then q("{u{22}kindu{22}:u{22}boolu{22}}", heap) else if code eq "text" then q("{u{22}kindu{22}:u{22}textu{22}}", heap) else if code eq "bytes" then q("{u{22}kindu{22}:u{22}bytesu{22}}", heap) else if code eq "unit" then q("{u{22}kindu{22}:u{22}unitu{22}}", heap) else if code eq "allocator" then q("{u{22}kindu{22}:u{22}allocatoru{22}}", heap) else if code eq "region" then q("{u{22}kindu{22}:u{22}regionu{22}}", heap) else if prefix_is(code, "opt(") then opt_type_json(code, recs, heap) else if prefix_is(code, "res(") then res_type_json(code, recs, heap) else if prefix_is(code, "arr(") then arr_type_json(code, recs, heap) else if prefix_is(code, "tup(") then tup_type_json(code, recs, heap) else if prefix_is(code, "cap(") then cap_type_json(code, heap) else if prefix_is(code, "slice(") then slice_type_json(code, recs, heap) else if prefix_is(code, "linear(") then linear_type_json(code, recs, heap) else if prefix_is(code, "atomic(") then atomic_type_json(code, recs, heap) else if prefix_is(code, "borrow(") then borrow_type_json(code, recs, heap) else if prefix_is(code, "fn(") then fn_type_json(code, recs, heap) else tbl_get(recs, code, heap)
+  end
+  fn cap_type_json (code: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret c5("{u{22}kindu{22}:u{22}capabilityu{22},u{22}nameu{22}:u{22}", cap_inner(code, heap), "u{22}}", "", "", heap)
+  end
+  fn slice_type_json (code: Text, recs: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let inner: Text = sl(code, 6, text_len(code) sub 1, heap)
+    ret c5("{u{22}elementu{22}:", type_json(inner, recs, heap), ",u{22}kindu{22}:u{22}sliceu{22}}", "", "", heap)
+  end
+  fn linear_type_json (code: Text, recs: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let inner: Text = sl(code, 7, text_len(code) sub 1, heap)
+    ret c5("{u{22}elementu{22}:", type_json(inner, recs, heap), ",u{22}kindu{22}:u{22}linearu{22}}", "", "", heap)
+  end
+  fn atomic_type_json (code: Text, recs: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let inner: Text = atomic_inner(code, heap)
+    ret c5("{u{22}elementu{22}:", type_json(inner, recs, heap), ",u{22}kindu{22}:u{22}atomicu{22}}", "", "", heap)
+  end
+  fn borrow_type_json (code: Text, recs: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let reg: Text = borrow_region(code, heap)
+    let mt: Text = borrow_mut(code, heap)
+    let target: Text = borrow_target(code, heap)
+    let mb: Text = if mt eq "mut" then "true" else "false"
+    ret c9("{u{22}kindu{22}:u{22}borrowu{22},u{22}mutableu{22}:", mb, ",u{22}regionu{22}:u{22}", reg, "u{22},u{22}targetu{22}:", type_json(target, recs, heap), "}", "", "", heap)
+  end
+  fn opt_type_json (code: Text, recs: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let inner: Text = opt_inner(code, heap)
+    ret c5("{u{22}elementu{22}:", type_json(inner, recs, heap), ",u{22}kindu{22}:u{22}optionu{22}}", "", "", heap)
+  end
+  fn res_type_json (code: Text, recs: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let okc: Text = res_ok(code, heap)
+    let errc: Text = res_err(code, heap)
+    ret c7("{u{22}erroru{22}:", type_json(errc, recs, heap), ",u{22}kindu{22}:u{22}resultu{22},u{22}oku{22}:", type_json(okc, recs, heap), "}", "", "", heap)
+  end
+  fn arr_type_json (code: Text, recs: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let ec: Text = arr_elem(code, heap)
+    let size: Int = arr_size(code)
+    ret c5("{u{22}elementu{22}:", type_json(ec, recs, heap), ",u{22}kindu{22}:u{22}arrayu{22},u{22}sizeu{22}:", int_text(size, heap), "}", heap)
+  end
+  fn tup_type_json (code: Text, recs: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let elems: Text = tup_items(code, recs, 3, text_len(code), heap)
+    ret c5("{u{22}elementsu{22}:[", elems, "],u{22}kindu{22}:u{22}tupleu{22}}", "", "", heap)
+  end
+  fn parse_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if s.m.err ne "" then s else if at_kw(s, "Int") then set_pos(set_res(s, "i64"), s.p.pos add 3) else if at_kw(s, "Float") then set_pos(set_res(s, "f64"), s.p.pos add 5) else if at_kw(s, "Bool") then set_pos(set_res(s, "bool"), s.p.pos add 4) else if at_kw(s, "Text") then set_pos(set_res(s, "text"), s.p.pos add 4) else if at_kw(s, "Bytes") then set_pos(set_res(s, "bytes"), s.p.pos add 5) else if at_kw(s, "Unit") then set_pos(set_res(s, "unit"), s.p.pos add 4) else if at_kw(s, "Allocator") then set_pos(set_res(s, "allocator"), s.p.pos add 9) else if at_kw(s, "secret") then parse_secret_type(set_pos(s, s.p.pos add 6)) else if at_kw(s, "refine") then parse_refine_type(set_pos(s, s.p.pos add 6)) else if at_kw(s, "Region") then set_pos(set_res(s, "region"), s.p.pos add 6) else if at_kw(s, "slice") then parse_wrap_type(set_pos(s, s.p.pos add 5), "slice(") else if at_kw(s, "linear") then parse_wrap_type(set_pos(s, s.p.pos add 6), "linear(") else if at_kw(s, "atomic") then parse_wrap_type(set_pos(s, s.p.pos add 6), "atomic(") else if at_kw(s, "borrow") then parse_borrow_type(set_pos(s, s.p.pos add 6)) else if at_kw(s, "capability") then parse_cap_type(set_pos(s, s.p.pos add 10)) else if at_kw(s, "fn") then parse_fn_type(set_pos(s, s.p.pos add 2)) else if at_kw(s, "Option") then parse_opt_type(set_pos(s, s.p.pos add 6)) else if at_kw(s, "Result") then parse_result_type(set_pos(s, s.p.pos add 6)) else if at_kw(s, "array") then parse_array_type(set_pos(s, s.p.pos add 5)) else if byte_at(s.p.src, s.p.pos) eq 40 then parse_tuple_type(s) else parse_named_type(s)
+  end
+  fn parse_secret_type (s0: st) -> st effects memory_mutate do
+    ret parse_type(skip_ws(s0))
+  end
+  fn parse_refine_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = parse_type(skip_ws(s0))
+    let code: Text = s.e.res
+    s = skip_ws(s)
+    let s1: st = if at_kw(s, "where") then skip_refine_pred(set_pos(s, s.p.pos add 5)) else s
+    ret set_res(s1, code)
+  end
+  fn skip_refine_pred (s0: st) -> st effects none do
+    let s: st = skip_refine_scan(s0, 0)
+    ret s
+  end
+  fn skip_refine_scan (s0: st, d: Int) -> st effects none do
+    let s: st = s0
+    let i: Int = s.p.pos
+    let n: Int = text_len(s.p.src)
+    ret if i ge n then s else if byte_at(s.p.src, i) eq 40 then skip_refine_scan(set_pos(s, i add 1), d add 1) else if byte_at(s.p.src, i) eq 41 then (if d eq 0 then s else skip_refine_scan(set_pos(s, i add 1), d sub 1)) else if (d eq 0) and ((byte_at(s.p.src, i) eq 44) or (byte_at(s.p.src, i) eq 61)) then s else if (d eq 0) and (at_kw(s, "effects") or at_kw(s, "do") or at_kw(s, "then") or at_kw(s, "else")) then s else skip_refine_scan(set_pos(s, i add 1), d)
+  end
+  fn parse_wrap_type (s0: st, pre: Text) -> st effects memory_mutate do
+    let mut s: st = parse_type(s0)
+    let inner: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    ret set_res(s, c3(pre, inner, ")", heap))
+  end
+  fn parse_borrow_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    s = read_ident(s)
+    let reg: Text = s.e.res
+    s = skip_ws(s)
+    let ismut: Bool = at_kw(s, "mut")
+    let s1: st = if ismut then set_pos(s, s.p.pos add 3) else s
+    s = parse_type(s1)
+    let target: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    ret set_res(s, c7("borrow(", reg, ")(", if ismut then "mut" else "imm", ")(", target, ")", heap))
+  end
+  fn parse_cap_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    s = read_ident(s)
+    let name: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    ret if s.m.err ne "" then s else set_res(s, c3("cap(", name, ")", heap))
+  end
+  fn parse_fn_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = expect_char(s0, 40)
+    s = parse_fn_type_list(s, "")
+    let params: Text = s.e.res
+    s = expect_char(s, 41)
+    s = eat(s, "->")
+    s = parse_type(s)
+    let rc: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    ret set_res(s, c5("fn(", params, ")->", rc, "", heap))
+  end
+  fn parse_fn_type_list (s0: st, acc: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if byte_at(s.p.src, s.p.pos) eq 41 then set_res(s, acc) else parse_fn_type_item(s, acc)
+  end
+  fn parse_fn_type_item (s0: st, acc: Text) -> st effects memory_mutate do
+    let mut s: st = parse_type(s0)
+    let tc: Text = s.e.res
+    let acc2: Text = if acc eq "" then tc else c3(acc, ",", tc, s.p.heap)
+    s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 44 then parse_fn_type_list(set_pos(s, s.p.pos add 1), acc2) else set_res(s, acc2)
+  end
+  fn parse_opt_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = expect_char(s0, 60)
+    s = parse_type(s)
+    let inner: Text = s.e.res
+    s = expect_char(s, 62)
+    ret set_res(s, c3("opt(", inner, ")", s.p.heap))
+  end
+  fn parse_result_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = expect_char(s0, 60)
+    s = parse_type(s)
+    let okc: Text = s.e.res
+    s = expect_char(s, 44)
+    s = parse_type(s)
+    let errc: Text = s.e.res
+    s = expect_char(s, 62)
+    ret set_res(s, c5("res(", okc, ")(", errc, ")", s.p.heap))
+  end
+  fn parse_array_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = parse_type(s0)
+    let elem: Text = s.e.res
+    s = skip_ws(s)
+    s = read_int(s)
+    let size: Text = int_text(s.e.num, s.p.heap)
+    ret set_res(s, c5("arr(", elem, ")(", size, ")", s.p.heap))
+  end
+  fn parse_tuple_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = expect_char(s0, 40)
+    ret parse_tuple_elems(s, "tup", 0)
+  end
+  fn parse_tuple_elems (s0: st, acc: Text, k: Int) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    s = parse_type(s)
+    let elem: Text = s.e.res
+    let acc2: Text = c4(acc, "(", elem, ")", s.p.heap)
+    s = skip_ws(s)
+    ret if s.m.err ne "" then s else if byte_at(s.p.src, s.p.pos) eq 44 then parse_tuple_elems(set_pos(s, s.p.pos add 1), acc2, k add 1) else if byte_at(s.p.src, s.p.pos) eq 41 then set_pos(set_res(s, acc2), s.p.pos add 1) else set_err(s, "SYN: expected tuple type separator")
+  end
+  fn parse_named_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = read_ident(s0)
+    let name: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    ret if s.m.err ne "" then s else if tbl_get(s.m.recs, name, heap) ne "" then set_res(s, name) else if tbl_get(s.m.recs, c2("enum:", name, heap), heap) ne "" then set_res(s, c2("enum:", name, heap)) else set_err(s, c5("TYP: unknown type ", name, " at ", int_text(s.p.pos, heap), "", heap))
+  end
+  // ---- pre-scan pass: collect record and function signatures so calls can
+  // target functions declared later (and mutual recursion is supported) ----
+  fn skip_raw_trivia (s0: st) -> st effects none do
+    let s: st = s0
+    let i: Int = s.p.pos
+    let n: Int = text_len(s.p.src)
+    ret if i ge n then s else if is_space_b(byte_at(s.p.src, i)) then skip_raw_trivia(set_pos(s, i add 1)) else if (byte_at(s.p.src, i) eq 47) and (byte_at(s.p.src, i add 1) eq 47) then skip_raw_trivia(set_pos(s, skip_to_nl(s.p.src, i add 2, n))) else if byte_at(s.p.src, i) eq 34 then skip_raw_trivia(set_pos(s, skip_str(s.p.src, i add 1, n))) else s
+  end
+  fn skip_decl_block (s0: st, depth: Int) -> st effects memory_mutate do
+    let s: st = skip_raw_trivia(s0)
+    let i: Int = s.p.pos
+    let n: Int = text_len(s.p.src)
+    ret if i ge n then s else if byte_at(s.p.src, i) eq 34 then skip_decl_block(set_pos(s, skip_str(s.p.src, i add 1, n)), depth) else if is_ident_start(byte_at(s.p.src, i)) then skip_decl_word(s, scan_ident_end(s.p.src, i add 1, n), depth) else skip_decl_block(set_pos(s, i add 1), depth)
+  end
+  fn skip_decl_word (s0: st, e: Int, depth: Int) -> st effects memory_mutate do
+    let w: Text = sl(s0.p.src, s0.p.pos, e, s0.p.heap)
+    let s: st = set_pos(s0, e)
+    ret if w eq "do" then skip_decl_block(s, depth add 1) else if w eq "end" then (if depth le 1 then s else skip_decl_block(s, depth sub 1)) else skip_decl_block(s, depth)
+  end
+  fn pre_export (s0: st) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    s = read_ident(s)
+    s = skip_ws(s)
+    s = read_int(s)
+    s = skip_ws(s)
+    let heap: Allocator = s.p.heap
+    ret if at_kw(s, "fn") then pre_export_fn(s, heap) else s
+  end
+  fn pre_export_fn (s0: st, allocator heap: Allocator) -> st effects memory_mutate do
+    let fpos: Int = s0.p.pos
+    let sn: st = read_ident(set_pos(s0, fpos add 2))
+    let name: Text = sn.e.res
+    let s1: st = add_recfield(sn, c4("exp:", name, "=1;", "", heap))
+    ret scan_fn_sig(set_pos(s1, fpos add 2))
+  end
+  fn pre_one (s0: st) -> st effects memory_mutate do
+    let mut s: st = skip_raw_trivia(s0)
+    let i: Int = s.p.pos
+    ret if i ge text_len(s.p.src) then s else if word_at(s.p.src, i, "export") then pre_export(set_pos(s, i add 6)) else if word_at(s.p.src, i, "record") then scan_record_sig(set_pos(s, i add 6)) else if word_at(s.p.src, i, "enum") then scan_enum_sig(set_pos(s, i add 4)) else if word_at(s.p.src, i, "fn") then scan_fn_sig(set_pos(s, i add 2)) else if word_at(s.p.src, i, "trait") then skip_decl_block(set_pos(s, i add 5), 0) else if word_at(s.p.src, i, "impl") then skip_decl_block(set_pos(s, i add 4), 0) else if word_at(s.p.src, i, "effect") then skip_decl_block(set_pos(s, i add 6), 0) else if word_at(s.p.src, i, "dependent") then skip_decl_block(set_pos(s, i add 9), 0) else set_pos(s, i add 1)
+  end
+  fn pre_step (s0: st, k: Int, lim: Int) -> st effects memory_mutate do
+    let mut s: st = s0
+    ret if k ge lim then s else if s.p.pos ge text_len(s.p.src) then s else pre_step(pre_one(s), k add 1, lim)
+  end
+  fn pre_loop (s0: st) -> st effects memory_mutate do
+    let s1: st = pre_step(s0, 0, 256)
+    ret if s1.p.pos ge text_len(s1.p.src) then s1 else pre_loop(s1)
+  end
+  fn scan_rec_fields (s0: st, rname: Text, ffd: Text, recat: Text, k: Int) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    ret if s.m.err ne "" then s else if byte_at(s.p.src, s.p.pos) eq 125 then scan_rec_done(set_pos(s, s.p.pos add 1), rname, ffd, recat) else scan_rec_field(s, rname, ffd, recat, k)
+  end
+  fn scan_rec_field (s0: st, rname: Text, ffd: Text, recat: Text, k: Int) -> st effects memory_mutate do
+    let mut s: st = read_ident(s0)
+    let fname: Text = s.e.res
+    s = expect_char(s, 58)
+    s = parse_type(s)
+    let fc: Text = s.e.res
+    let tj: Text = type_json(fc, s.m.recs, s.p.heap)
+    let ffrag: Text = c5("{u{22}nameu{22}:u{22}", fname, "u{22},u{22}typeu{22}:", tj, "}", s.p.heap)
+    let ffd2: Text = if ffd eq "" then ffrag else c4(ffd, ",", ffrag, "", s.p.heap)
+    let recat2: Text = if k eq 0 then c3(fname, ":", fc, s.p.heap) else c5(recat, "|", fname, ":", fc, s.p.heap)
+    s = skip_ws(s)
+    let s2: st = if byte_at(s.p.src, s.p.pos) eq 44 then set_pos(s, s.p.pos add 1) else s
+    ret scan_rec_fields(s2, rname, ffd2, recat2, k add 1)
+  end
+  fn scan_rec_done (s0: st, rname: Text, ffd: Text, recat: Text) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    let tj: Text = q(c5("{u{22}argsu{22}:[],u{22}fieldsu{22}:[", ffd, "],u{22}kindu{22}:u{22}recordu{22},u{22}nameu{22}:u{22}", rname, "u{22}}", heap), heap)
+    s = add_rec(s, c4(rname, "=", tj, ";", heap))
+    s = add_recfield(s, c4(rname, "=", recat, ";", heap))
+    ret s
+  end
+  fn scan_record_sig (s0: st) -> st effects memory_mutate do
+    let mut s: st = read_ident(s0)
+    let rname: Text = s.e.res
+    s = expect_char(s, 123)
+    ret scan_rec_fields(s, rname, "", "", 0)
+  end
+  fn scan_enum_sig (s0: st) -> st effects memory_mutate do
+    let mut s: st = read_ident(s0)
+    let ename: Text = s.e.res
+    s = expect_char(s, 123)
+    ret scan_enum_variants(s, ename, "", "", 0)
+  end
+  fn scan_enum_variants (s0: st, ename: Text, vdesc: Text, vmap: Text, k: Int) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    ret if s.m.err ne "" then s else if byte_at(s.p.src, s.p.pos) eq 125 then scan_enum_done(set_pos(s, s.p.pos add 1), ename, vdesc, vmap) else scan_enum_variant(s, ename, vdesc, vmap, k)
+  end
+  fn scan_enum_variant (s0: st, ename: Text, vdesc: Text, vmap: Text, k: Int) -> st effects memory_mutate do
+    let mut s: st = read_ident(s0)
+    let vname: Text = s.e.res
+    s = skip_ws(s)
+    let haspay: Bool = byte_at(s.p.src, s.p.pos) eq 40
+    let s1: st = if haspay then set_pos(s, s.p.pos add 1) else s
+    let s2: st = if haspay then scan_payload_types(s1, "") else s1
+    let ptys: Text = if haspay then s2.e.res else ""
+    let s3: st = if haspay then expect_char(s2, 41) else s2
+    let heap: Allocator = s3.p.heap
+    let vd2: Text = if k eq 0 then c3(vname, ":", ptys, heap) else c5(vdesc, "|", vname, ":", ptys, heap)
+    let vm2: Text = c7(vmap, "variant:", vname, "=", c2("enum:", ename, heap), "|", c2(ptys, ";", heap), heap)
+    s = skip_ws(s3)
+    let s4: st = if byte_at(s.p.src, s.p.pos) eq 44 then set_pos(s, s.p.pos add 1) else s
+    ret scan_enum_variants(s4, ename, vd2, vm2, k add 1)
+  end
+  fn scan_payload_types (s0: st, acc: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    s = parse_type(s)
+    let code: Text = s.e.res
+    let acc2: Text = if acc eq "" then code else c3(acc, ",", code, s.p.heap)
+    s = skip_ws(s)
+    let s2: st = if byte_at(s.p.src, s.p.pos) eq 44 then set_pos(s, s.p.pos add 1) else s
+    ret if byte_at(s2.p.src, s2.p.pos) eq 41 then set_res(s2, acc2) else if s2.m.err ne "" then s2 else scan_payload_types(s2, acc2)
+  end
+  fn scan_enum_done (s0: st, ename: Text, vdesc: Text, vmap: Text) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    let tj: Text = q(c5("{u{22}argsu{22}:[],u{22}kindu{22}:u{22}enumu{22},u{22}nameu{22}:u{22}", ename, "u{22}}", "", "", heap), heap)
+    s = add_rec(s, c4(c2("enum:", ename, heap), "=", tj, ";", heap))
+    s = add_recfield(s, c4(c2("enum:", ename, heap), "=", vdesc, ";", heap))
+    ret add_recfield(s, vmap)
+  end
+  fn scan_sparams (s0: st, pt: Text, k: Int) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    ret if s.m.err ne "" then s else if byte_at(s.p.src, s.p.pos) eq 41 then set_pos(set_res(s, pt), s.p.pos add 1) else scan_sparam(s, pt, k)
+  end
+  fn scan_sparam (s0: st, pt: Text, k: Int) -> st effects memory_mutate do
+    let mut s: st = read_ident(s0)
+    let first: Text = s.e.res
+    s = if (first eq "allocator") or (first eq "move") or (first eq "grant") or (first eq "region") or (first eq "cancel") then read_ident(s) else s
+    s = expect_char(s, 58)
+    s = parse_type(s)
+    s = if first eq "grant" then skip_requires_sig(s) else s
+    let code: Text = s.e.res
+    let pt2: Text = if k eq 0 then code else c3(pt, ",", code, s.p.heap)
+    s = skip_ws(s)
+    let s2: st = if byte_at(s.p.src, s.p.pos) eq 44 then set_pos(s, s.p.pos add 1) else s
+    ret scan_sparams(s2, pt2, k add 1)
+  end
+  fn is_effect_name (name: Text) -> Bool effects none do
+    ret (name eq "memory_mutate") or (name eq "filesystem") or (name eq "network") or (name eq "process_control") or (name eq "clock") or (name eq "random") or (name eq "logging") or (name eq "device") or (name eq "environment") or (name eq "task_control") or (name eq "cancel")
+  end
+  fn parse_effects (s0: st) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if s.m.err ne "" then s else if at_kw(s, "none") then set_res(set_pos(s, s.p.pos add 4), "[]") else parse_effect_list(s, "")
+  end
+  fn parse_effect_list (s0: st, acc: Text) -> st effects memory_mutate do
+    let mut s: st = read_ident(s0)
+    let name: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    let s1: st = if is_effect_name(name) then s else set_err(s, c5("TYP: unsupported effect ", name, " at ", int_text(s.p.pos, heap), "", heap))
+    let item: Text = c3("u{22}", name, "u{22}", heap)
+    let acc2: Text = if acc eq "" then item else c4(acc, ",", item, "", heap)
+    s = skip_ws(s1)
+    ret if s.m.err ne "" then s else if byte_at(s.p.src, s.p.pos) eq 44 then parse_effect_list(set_pos(s, s.p.pos add 1), acc2) else set_res(s, c3("[", acc2, "]", heap))
+  end
+  fn scan_fn_sig (s0: st) -> st effects memory_mutate do
+    let mut s: st = read_ident(s0)
+    let fname: Text = s.e.res
+    s = skip_lifetime_params(s)
+    s = expect_char(s, 40)
+    s = scan_sparams(s, "", 0)
+    let pt: Text = s.e.res
+    s = eat(s, "->")
+    s = parse_type(s)
+    let rty: Text = s.e.res
+    s = eat(s, "effects")
+    s = parse_effects(s)
+    s = eat(s, "do")
+    let heap: Allocator = s.p.heap
+    let fid: Text = c2("f", int_text(s.m.nfn, heap), heap)
+    s = inc_nfn(s)
+    ret add_fn(s, c7(fname, "=", fid, "|", pt, "|", c2(rty, ";", heap), heap))
+  end
+

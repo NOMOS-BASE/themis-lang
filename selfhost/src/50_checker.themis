@@ -1,0 +1,1555 @@
+  // ================= R6 selfhost type/effect/capability checker =================
+  // R6.0-R6.2 foundation: declaration pre-scan tables, span-carrying registered
+  // diagnostics (JSON envelope), type parser and checker state. The existing
+  // compile_program/TIR path is unchanged; check_program returns only diagnostics.
+  fn ck_init (source: Text, allocator heap: Allocator) -> st effects none do
+    let p: pstate = { src: source, pos: 0, heap: heap }
+    let e: estate = { instr: "", blocks: "", cur: "b0", params: "[]", nval: 0, nblk: 1, last: "", ty: "", rgn: "", rkind: "", r0: "", eff: "[]", fn_id: "", res: "", num: 0 }
+    let m: mstate = { env: ";", recs: ";", recfields: ";", decls: ";", exports: ";", funcs: ";", checks: ";", rels: ";", check_ids: "", fns: ";", mname: "", mid: "", nrel: 0, npath: 0, nfn: 0, ncheck: 0, nrec: 0, nenum: 0, nconst: 0, ncap: 0, ngrant: 0, nreg: 0, term: "", rty: "", caps: "", derived: "", reltbl: ";", extras: ";", grantp: "", ll: "", llmod: "", disp: "", ctrl: "", err: "", out_rel: 0, out_decl: 0, out_func: 0, out_checks: 0, out_ncheck: 0, out_nrel: 0, out_ndecl: 0 }
+    ret { p: p, e: e, m: m }
+  end
+  fn ck_at (s: st, w: Text) -> Bool effects none do
+    ret at_kw(skip_ws(s), w)
+  end
+  fn ck_ident (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    let i: Int = s.p.pos
+    let n: Int = text_len(s.p.src)
+    ret if (i ge n) or (is_ident_start(byte_at(s.p.src, i)) eq false) then set_res(s, "") else set_res(set_pos(s, scan_ident_end(s.p.src, i add 1, n)), sl(s.p.src, i, scan_ident_end(s.p.src, i add 1, n), s.p.heap))
+  end
+  fn ck_read_int (s0: st) -> st effects none do
+    let s: st = skip_ws(s0)
+    let i: Int = s.p.pos
+    let n: Int = text_len(s.p.src)
+    ret if (i ge n) or (is_digit_b(byte_at(s.p.src, i)) eq false) then set_num(s, 0) else set_num(set_pos(s, scan_num_end(s.p.src, i, n)), scan_int(s.p.src, i, scan_num_end(s.p.src, i, n), 0))
+  end
+  fn ck_string (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    let i: Int = s.p.pos
+    let n: Int = text_len(s.p.src)
+    ret if (i ge n) or (byte_at(s.p.src, i) ne 34) then set_res(s, "") else set_res(set_pos(s, str_end(s.p.src, i add 1, n) add 1), decode_str(s.p.src, i add 1, str_end(s.p.src, i add 1, n), s.p.heap))
+  end
+  fn ck_expect (s0: st, b: Int) -> st effects none do
+    let s: st = skip_ws(s0)
+    ret if (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq b) then set_pos(s, s.p.pos add 1) else s
+  end
+  fn ck_skip_bracket (s0: st) -> st effects none do
+    let s: st = skip_ws(s0)
+    ret if (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 91) then ck_scan_bracket(set_pos(s, s.p.pos add 1)) else s
+  end
+  fn ck_scan_bracket (s: st) -> st effects none do
+    ret if s.p.pos ge text_len(s.p.src) then s else if byte_at(s.p.src, s.p.pos) eq 93 then set_pos(s, s.p.pos add 1) else ck_scan_bracket(set_pos(s, s.p.pos add 1))
+  end
+  fn ck_skip_block (s0: st, depth: Int) -> st effects memory_mutate do
+    let s: st = skip_raw_trivia(s0)
+    let i: Int = s.p.pos
+    let n: Int = text_len(s.p.src)
+    ret if i ge n then s else if byte_at(s.p.src, i) eq 34 then ck_skip_block(set_pos(s, skip_str(s.p.src, i add 1, n)), depth) else if is_ident_start(byte_at(s.p.src, i)) then ck_skip_word(s, scan_ident_end(s.p.src, i add 1, n), depth) else ck_skip_block(set_pos(s, i add 1), depth)
+  end
+
+  fn ck_skip_word (s0: st, e: Int, depth: Int) -> st effects memory_mutate do
+    let w: Text = sl(s0.p.src, s0.p.pos, e, s0.p.heap)
+    let s: st = set_pos(s0, e)
+    ret if w eq "do" then ck_skip_block(s, depth add 1) else if w eq "end" then (if depth le 1 then s else ck_skip_block(s, depth sub 1)) else ck_skip_block(s, depth)
+  end
+  fn ck_eat_kw (s0: st, w: Text) -> st effects none do
+    let s: st = skip_ws(s0)
+    ret if at_kw(s, w) then set_pos(s, s.p.pos add text_len(w)) else s
+  end
+  fn ck_line (src: Text, target: Int, i: Int, n: Int, line: Int) -> Int effects none do
+    ret if (i ge target) or (i ge n) then line else if byte_at(src, i) eq 10 then ck_line(src, target, i add 1, n, line add 1) else ck_line(src, target, i add 1, n, line)
+  end
+  fn ck_col (src: Text, target: Int, i: Int, n: Int, col: Int) -> Int effects none do
+    ret if (i ge target) or (i ge n) then col else if byte_at(src, i) eq 10 then ck_col(src, target, i add 1, n, 1) else ck_col(src, target, i add 1, n, col add 1)
+  end
+  fn ck_cat (code: Text) -> Text effects none do
+    ret if prefix_is(code, "SYN") then "syntax" else if prefix_is(code, "TYP") then "type" else if prefix_is(code, "EFX") then "effect" else if prefix_is(code, "CAP") then "capability" else if prefix_is(code, "OWN") then "ownership" else if prefix_is(code, "SCP") then "scope" else if prefix_is(code, "BRW") then "borrow" else "error"
+  end
+  fn ck_diag (s0: st, code: Text, start: Int, endb: Int, msg: Text, force: Bool) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    let src: Text = s.p.src
+    let n: Int = text_len(src)
+    ret if (force eq false) and (s.m.check_ids ne "") then s else ck_diag_add(s, code, start, endb, msg, heap, n)
+  end
+  fn ck_diag_add (s0: st, code: Text, start: Int, endb: Int, msg: Text, allocator heap: Allocator, n: Int) -> st effects memory_mutate do
+    let mut s: st = s0
+    let src: Text = s.p.src
+    let sln: Int = ck_line(src, start, 0, n, 1)
+    let sc: Int = ck_col(src, start, 0, n, 1)
+    let eln: Int = ck_line(src, endb, 0, n, 1)
+    let ec: Int = ck_col(src, endb, 0, n, 1)
+    let cat: Text = ck_cat(code)
+    let a: Text = c3(q("u{22}categoryu{22}:u{22}", heap), cat, q("u{22},u{22}codeu{22}:u{22}", heap), heap)
+    let b: Text = c3(a, code, q("u{22},u{22}messageu{22}:u{22}", heap), heap)
+    let c: Text = c3(b, q(msg, heap), q("u{22},u{22}renderedu{22}:u{22}line ", heap), heap)
+    let d: Text = c5(c, int_text(sln, heap), ":", int_text(sc, heap), " ", heap)
+    let e: Text = c3(d, code, ": ", heap)
+    let f: Text = c3(e, q(msg, heap), q("u{22},u{22}schema_versionu{22}:u{22}1.2u{22},u{22}severityu{22}:u{22}erroru{22},u{22}spanu{22}:{u{22}end_byteu{22}:", heap), heap)
+    let g: Text = c5(f, int_text(endb, heap), q(",u{22}end_colu{22}:", heap), int_text(ec, heap), q(",u{22}end_lineu{22}:", heap), heap)
+    let h: Text = c5(g, int_text(eln, heap), q(",u{22}fileu{22}:u{22}<selfhost-check>u{22},u{22}start_byteu{22}:", heap), int_text(start, heap), q(",u{22}start_colu{22}:", heap), heap)
+    let i: Text = c5(h, int_text(sc, heap), q(",u{22}start_lineu{22}:", heap), int_text(sln, heap), q("}}", heap), heap)
+    let item: Text = c2("{", i, heap)
+    let d2: Text = if s.m.derived eq "" then item else c4(s.m.derived, ",", item, "", heap)
+    let codej: Text = c3(q("u{22}", heap), code, q("u{22}", heap), heap)
+    let c2v: Text = if s.m.check_ids eq "" then codej else c4(s.m.check_ids, ",", codej, "", heap)
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: c2v, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel add 1, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: d2, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err, out_rel: s.m.out_rel, out_decl: s.m.out_decl, out_func: s.m.out_func, out_checks: s.m.out_checks, out_ncheck: s.m.out_ncheck, out_nrel: s.m.out_nrel, out_ndecl: s.m.out_ndecl })
+  end
+  fn ck_secret_type (s0: st) -> st effects memory_mutate do
+    ret ck_type(skip_ws(s0))
+  end
+  fn ck_refine_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_type(skip_ws(s0))
+    let code: Text = s.e.res
+    s = skip_ws(s)
+    let s1: st = if at_kw(s, "where") then skip_refine_scan(set_pos(s, s.p.pos add 5), 0) else s
+    ret set_res(s1, code)
+  end
+  fn ck_wrap_type (s0: st, pre: Text) -> st effects memory_mutate do
+    let mut s: st = ck_type(skip_ws(s0))
+    let inner: Text = s.e.res
+    ret set_res(s, c3(pre, inner, ")", s.p.heap))
+  end
+  fn ck_array_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_type(skip_ws(s0))
+    let elem: Text = s.e.res
+    s = skip_ws(s)
+    let z: Int = s.p.pos
+    s = ck_read_int(s)
+    let size: Int = s.e.num
+    let s1: st = if size eq 0 then ck_diag(s, "TYP-ARRAY-SIZE", z, s.p.pos, "array element count must be positive", false) else s
+    ret set_res(s1, c5("arr(", elem, ")(", int_text(size, s.p.heap), ")", s.p.heap))
+  end
+  fn ck_opt_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_expect(s0, 60)
+    s = ck_type(s)
+    let inner: Text = s.e.res
+    s = ck_expect(s, 62)
+    ret set_res(s, c3("opt(", inner, ")", s.p.heap))
+  end
+  fn ck_result_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_expect(s0, 60)
+    s = ck_type(s)
+    let okc: Text = s.e.res
+    s = ck_expect(s, 44)
+    s = ck_type(s)
+    let errc: Text = s.e.res
+    s = ck_expect(s, 62)
+    ret set_res(s, c5("res(", okc, ")(", errc, ")", s.p.heap))
+  end
+  fn ck_tuple_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_expect(s0, 40)
+    ret ck_tuple_type_items(s, "tup", 0)
+  end
+  fn ck_tuple_type_items (s0: st, acc: Text, k: Int) -> st effects memory_mutate do
+    let mut s: st = ck_type(skip_ws(s0))
+    let elem: Text = s.e.res
+    let acc2: Text = c4(acc, "(", elem, ")", s.p.heap)
+    s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 44 then ck_tuple_type_items(set_pos(s, s.p.pos add 1), acc2, k add 1) else set_res(ck_expect(s, 41), acc2)
+  end
+  fn ck_borrow_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    s = ck_ident(s)
+    let reg: Text = s.e.res
+    s = skip_ws(s)
+    let ismut: Bool = at_kw(s, "mut")
+    let s1: st = if ismut then set_pos(s, s.p.pos add 3) else s
+    s = ck_type(s1)
+    let target: Text = s.e.res
+    ret set_res(s, c7("borrow(", reg, ")(", if ismut then "mut" else "imm", ")(", target, ")", s.p.heap))
+  end
+  fn ck_cap_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_ident(s0)
+    let nm: Text = s.e.res
+    ret set_res(s, c3("cap(", nm, ")", s.p.heap))
+  end
+  fn ck_fn_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_expect(s0, 40)
+    s = ck_fn_type_items(s, "")
+    let ps: Text = s.e.res
+    s = ck_expect(s, 41)
+    s = ck_eat_kw(s, "->")
+    s = ck_type(s)
+    let rc: Text = s.e.res
+    ret set_res(s, c5("fn(", ps, ")->", rc, "", s.p.heap))
+  end
+  fn ck_fn_type_items (s0: st, acc: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    ret if byte_at(s.p.src, s.p.pos) eq 41 then set_res(s, acc) else ck_fn_type_item(s, acc)
+  end
+  fn ck_fn_type_item (s0: st, acc: Text) -> st effects memory_mutate do
+    let mut s: st = ck_type(s0)
+    let tc: Text = s.e.res
+    let acc2: Text = if acc eq "" then tc else c3(acc, ",", tc, s.p.heap)
+    s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 44 then ck_fn_type_items(set_pos(s, s.p.pos add 1), acc2) else set_res(s, acc2)
+  end
+  fn ck_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if s.m.err ne "" then s else if at_kw(s, "Int") then set_pos(set_res(s, "i64"), s.p.pos add 3) else if at_kw(s, "Float") then set_pos(set_res(s, "f64"), s.p.pos add 5) else if at_kw(s, "Bool") then set_pos(set_res(s, "bool"), s.p.pos add 4) else if at_kw(s, "Text") then set_pos(set_res(s, "text"), s.p.pos add 4) else if at_kw(s, "Bytes") then set_pos(set_res(s, "bytes"), s.p.pos add 5) else if at_kw(s, "Unit") then set_pos(set_res(s, "unit"), s.p.pos add 4) else if at_kw(s, "Allocator") then set_pos(set_res(s, "allocator"), s.p.pos add 9) else if at_kw(s, "Region") then set_pos(set_res(s, "region"), s.p.pos add 6) else if at_kw(s, "secret") then ck_secret_type(set_pos(s, s.p.pos add 6)) else if at_kw(s, "refine") then ck_refine_type(set_pos(s, s.p.pos add 6)) else if at_kw(s, "array") then ck_array_type(set_pos(s, s.p.pos add 5)) else if at_kw(s, "Option") then ck_opt_type(set_pos(s, s.p.pos add 6)) else if at_kw(s, "Result") then ck_result_type(set_pos(s, s.p.pos add 6)) else if at_kw(s, "linear") then ck_wrap_type(set_pos(s, s.p.pos add 6), "linear(") else if at_kw(s, "atomic") then ck_wrap_type(set_pos(s, s.p.pos add 6), "atomic(") else if at_kw(s, "slice") then ck_wrap_type(set_pos(s, s.p.pos add 5), "slice(") else if at_kw(s, "borrow") then ck_borrow_type(set_pos(s, s.p.pos add 6)) else if at_kw(s, "capability") then ck_cap_type(set_pos(s, s.p.pos add 10)) else if at_kw(s, "fn") then ck_fn_type(set_pos(s, s.p.pos add 2)) else if byte_at(s.p.src, s.p.pos) eq 40 then ck_tuple_type(s) else ck_named_type(s)
+  end
+  fn ck_named_type (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_ident(s0)
+    let nm: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    ret if nm eq "" then set_res(s, "?") else if nm eq "CancelToken" then set_res(s, "enum:CancelToken") else if tbl_get(s.m.env, c2("rec:", nm, heap), heap) ne "" then set_res(s, c2("rec:", nm, heap)) else if tbl_get(s.m.env, c2("enum:", nm, heap), heap) ne "" then set_res(s, c2("enum:", nm, heap)) else set_res(s, c2("?type:", nm, heap))
+  end
+  fn ck_put (s0: st, key: Text, val: Text) -> st effects memory_mutate do
+    ret set_env(s0, env_bind(s0.m.env, key, val, s0.p.heap))
+  end
+  fn ck_skip_braces (s0: st) -> st effects none do
+    let s: st = skip_ws(s0)
+    ret if (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 123) then ck_scan_braces(set_pos(s, s.p.pos add 1), 1) else s
+  end
+  fn ck_scan_braces (s: st, d: Int) -> st effects none do
+    ret if s.p.pos ge text_len(s.p.src) then s else if byte_at(s.p.src, s.p.pos) eq 123 then ck_scan_braces(set_pos(s, s.p.pos add 1), d add 1) else if byte_at(s.p.src, s.p.pos) eq 125 then (if d eq 1 then set_pos(s, s.p.pos add 1) else ck_scan_braces(set_pos(s, s.p.pos add 1), d sub 1)) else ck_scan_braces(set_pos(s, s.p.pos add 1), d)
+  end
+  fn ck_skip_parens (s0: st) -> st effects none do
+    let s: st = skip_ws(s0)
+    ret if (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 40) then ck_scan_parens(set_pos(s, s.p.pos add 1), 1) else s
+  end
+  fn ck_scan_parens (s: st, d: Int) -> st effects none do
+    ret if s.p.pos ge text_len(s.p.src) then s else if byte_at(s.p.src, s.p.pos) eq 40 then ck_scan_parens(set_pos(s, s.p.pos add 1), d add 1) else if byte_at(s.p.src, s.p.pos) eq 41 then (if d eq 1 then set_pos(s, s.p.pos add 1) else ck_scan_parens(set_pos(s, s.p.pos add 1), d sub 1)) else ck_scan_parens(set_pos(s, s.p.pos add 1), d)
+  end
+  fn ck_skip_to_do_block (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if s.p.pos ge text_len(s.p.src) then s else if at_kw(s, "do") then ck_skip_block(set_pos(s, s.p.pos add 2), 1) else ck_skip_to_do_block(set_pos(s, s.p.pos add 1))
+  end
+  fn ck_skip_const (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "const")
+    s = ck_ident(s)
+    s = ck_expect(s, 58)
+    s = ck_type(s)
+    s = ck_expect(s, 61)
+    s = ck_skip_to_budget(s)
+    ret ck_read_int(ck_eat_kw(s, "budget"))
+  end
+  fn ck_skip_to_budget (s: st) -> st effects memory_mutate do
+    ret if s.p.pos ge text_len(s.p.src) then s else if at_kw(s, "budget") then s else ck_skip_to_budget(set_pos(s, s.p.pos add 1))
+  end
+  fn ck_parse_effects (s0: st) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if at_kw(s, "none") then set_pos(set_res(s, ""), s.p.pos add 4) else ck_parse_effects_list(s, "")
+  end
+  fn ck_parse_effects_list (s0: st, acc: Text) -> st effects memory_mutate do
+    let mut s: st = ck_ident(s0)
+    let nm: Text = s.e.res
+    let acc2: Text = if acc eq "" then nm else c3(acc, ",", nm, s.p.heap)
+    s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 44 then ck_parse_effects_list(set_pos(s, s.p.pos add 1), acc2) else set_res(s, acc2)
+  end
+  fn ck_cap_class (s0: st) -> Text effects none do
+    ret if at_kw(s0, "filesystem") then "filesystem" else if at_kw(s0, "network") then "network" else if at_kw(s0, "process_control") then "process_control" else if at_kw(s0, "ffi") then "ffi" else if at_kw(s0, "device") then "device" else ""
+  end
+  fn ck_header (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "module")
+    s = ck_ident(s)
+    s = ck_eat_kw(s, "id")
+    s = ck_string(s)
+    s = ck_eat_kw(s, "generation")
+    s = ck_read_int(s)
+    s = ck_eat_kw(s, "aliasing")
+    s = ck_ident(s)
+    s = skip_ws(s)
+    let s1: st = if at_kw(s, "termination") then ck_ident(set_pos(s, s.p.pos add 11)) else s
+    ret ck_eat_kw(s1, "do")
+  end
+  fn ck_prescan_capability (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "capability")
+    s = ck_ident(s)
+    let nm: Text = s.e.res
+    s = skip_ws(s)
+    let heap: Allocator = s.p.heap
+    let cls: Text = ck_cap_class(s)
+    let s1: st = if cls ne "" then set_pos(s, s.p.pos add text_len(cls)) else s
+    ret ck_put(s1, c2("cap:", nm, s1.p.heap), cls)
+  end
+  fn ck_prescan_grant (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "grant")
+    s = ck_ident(s)
+    let nm: Text = s.e.res
+    s = ck_eat_kw(s, "at")
+    s = ck_eat_kw(s, "boundary")
+    s = ck_ident(s)
+    let bnd: Text = s.e.res
+    s = skip_ws(s)
+    let isaud: Bool = at_kw(s, "audit")
+    let s1: st = if isaud then set_pos(s, s.p.pos add 5) else s
+    let aud: Text = if isaud then "true" else "false"
+    ret ck_put(s1, c2("grant:", nm, s1.p.heap), c3(bnd, "|", aud, s1.p.heap))
+  end
+  fn ck_prescan_record (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "record")
+    s = ck_ident(s)
+    let nm: Text = s.e.res
+    s = ck_expect(s, 123)
+    s = ck_rec_fields(s, "")
+    let def: Text = s.e.res
+    s = ck_expect(s, 125)
+    ret ck_put(s, c2("rec:", nm, s.p.heap), def)
+  end
+  fn ck_rec_fields (s0: st, acc: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if byte_at(s.p.src, s.p.pos) eq 125 then set_res(s, acc) else ck_rec_field(s, acc)
+  end
+  fn ck_rec_field (s0: st, acc: Text) -> st effects memory_mutate do
+    let mut s: st = ck_ident(s0)
+    let fnm: Text = s.e.res
+    s = ck_expect(s, 58)
+    s = ck_type(s)
+    let ft: Text = s.e.res
+    let item: Text = c3(fnm, ":", ft, s.p.heap)
+    let acc2: Text = if acc eq "" then item else c4(acc, "|", item, "", s.p.heap)
+    s = skip_ws(s)
+    let s2: st = if byte_at(s.p.src, s.p.pos) eq 44 then set_pos(s, s.p.pos add 1) else s
+    ret ck_rec_fields(s2, acc2)
+  end
+  fn ck_prescan_enum (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "enum")
+    s = ck_ident(s)
+    let enm: Text = s.e.res
+    s = ck_expect(s, 123)
+    let s1: st = ck_enum_variants(s, enm, "")
+    let vs: Text = s1.e.res
+    s = ck_expect(s1, 125)
+    ret ck_put(s, c2("enum:", enm, s.p.heap), vs)
+  end
+  fn ck_enum_variants (s0: st, enm: Text, acc: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if byte_at(s.p.src, s.p.pos) eq 125 then set_res(s, acc) else ck_enum_variant(s, enm, acc)
+  end
+  fn ck_enum_variant (s0: st, enm: Text, acc: Text) -> st effects memory_mutate do
+    let mut s: st = ck_ident(s0)
+    let heap: Allocator = s.p.heap
+    let vn: Text = s.e.res
+    s = skip_ws(s)
+    let hasp: Bool = byte_at(s.p.src, s.p.pos) eq 40
+    let s1: st = if hasp then set_pos(s, s.p.pos add 1) else s
+    let s2: st = if hasp then ck_payload_types(s1, "") else s1
+    let pts: Text = if hasp then s2.e.res else ""
+    s = if hasp then ck_expect(s2, 41) else s2
+    let def: Text = c3(enm, "|", pts, heap)
+    s = ck_put(s, c2("variant:", vn, heap), def)
+    let acc2: Text = if acc eq "" then vn else c3(acc, "|", vn, heap)
+    s = skip_ws(s)
+    let s3: st = if byte_at(s.p.src, s.p.pos) eq 44 then set_pos(s, s.p.pos add 1) else s
+    ret ck_enum_variants(s3, enm, acc2)
+  end
+  fn ck_payload_types (s0: st, acc: Text) -> st effects memory_mutate do
+    let mut s: st = ck_type(s0)
+    let tc: Text = s.e.res
+    let acc2: Text = if acc eq "" then tc else c3(acc, ",", tc, s.p.heap)
+    s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 44 then ck_payload_types(set_pos(s, s.p.pos add 1), acc2) else set_res(s, acc2)
+  end
+  fn ck_parse_requires (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if at_kw(s, "requires") then ck_req_list(set_pos(s, s.p.pos add 8), "") else set_res(s, "")
+  end
+  fn ck_req_list (s0: st, acc: Text) -> st effects memory_mutate do
+    let mut s: st = ck_ident(s0)
+    let r: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    let acc2: Text = if acc eq "" then r else c3(acc, ",", r, heap)
+    s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 44 then ck_req_maybe(set_pos(s, s.p.pos add 1), acc2) else set_res(s, acc2)
+  end
+  fn ck_req_maybe (s0: st, acc: Text) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if (at_kw(s, "read")) or (at_kw(s, "write")) or (at_kw(s, "call")) or (at_kw(s, "attenuate")) then ck_req_list(s, acc) else set_res(s0, acc)
+  end
+  fn ck_parse_params_sig (s0: st, ptypes: Text, greq: Text, gcap: Text, hascap: Int) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if s.p.pos ge text_len(s.p.src) then set_res(set_ty(set_last(set_num(s, hascap), gcap), greq), ptypes) else if byte_at(s.p.src, s.p.pos) eq 41 then set_res(set_ty(set_last(set_num(s, hascap), gcap), greq), ptypes) else ck_parse_param_sig(s, ptypes, greq, gcap, hascap)
+  end
+  fn ck_parse_param_sig (s0: st, ptypes: Text, greq: Text, gcap: Text, hascap: Int) -> st effects memory_mutate do
+    let mut s: st = ck_ident(s0)
+    let first: Text = s.e.res
+    let ismod: Bool = (first eq "move") or (first eq "grant") or (first eq "allocator") or (first eq "region") or (first eq "cancel")
+    let s1: st = if ismod then ck_ident(s) else s
+    let pname: Text = s1.e.res
+    s = ck_expect(s1, 58)
+    s = ck_type(s)
+    let code: Text = s.e.res
+    let isgrant: Bool = first eq "grant"
+    let s2: st = if isgrant then ck_parse_requires(s) else s
+    let req: Text = if isgrant then s2.e.res else ""
+    let heap: Allocator = s.p.heap
+    let capnm: Text = if isgrant then cap_inner(code, heap) else ""
+    let ptypes2: Text = if isgrant then ptypes else (if ptypes eq "" then code else c3(ptypes, ",", code, heap))
+    let greq2: Text = if isgrant then req else greq
+    let gcap2: Text = if isgrant then capnm else gcap
+    let hascap2: Int = if prefix_is(code, "cap(") then 1 else hascap
+    s = skip_ws(s2)
+    let s3: st = if byte_at(s.p.src, s.p.pos) eq 44 then set_pos(s, s.p.pos add 1) else s
+    ret ck_parse_params_sig(s3, ptypes2, greq2, gcap2, hascap2)
+  end
+  fn ck_prescan_fn (s0: st, exported: Bool) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "fn")
+    s = ck_ident(s)
+    let fname: Text = s.e.res
+    s = ck_skip_bracket(s)
+    s = ck_expect(s, 40)
+    s = ck_parse_params_sig(s, "", "", "", 0)
+    let ptypes: Text = s.e.res
+    let greq: Text = s.e.ty
+    let gcap: Text = s.e.last
+    s = ck_expect(s, 41)
+    s = ck_eat_kw(s, "->")
+    s = ck_type(s)
+    let rty: Text = s.e.res
+    s = ck_eat_kw(s, "effects")
+    s = ck_parse_effects(s)
+    let eff: Text = s.e.res
+    s = ck_eat_kw(s, "do")
+    let heap: Allocator = s.p.heap
+    let sig: Text = c7(ptypes, "|", rty, "|", eff, "|", greq, heap)
+    let sig2: Text = c3(sig, "|", gcap, heap)
+    s = ck_put(s, c2("fn:", fname, heap), sig2)
+    ret ck_skip_block(s, 1)
+  end
+  fn ck_prescan_impl (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "impl")
+    s = skip_ws(s)
+    let s0a: st = if at_kw(s, "special") then set_pos(s, s.p.pos add 7) else s
+    s = ck_ident(s0a)
+    let tname: Text = s.e.res
+    ret if tname eq "Convert" then ck_prescan_convert_impl(s) else ck_skip_to_do_block(s)
+  end
+  fn ck_prescan_convert_impl (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "for")
+    s = ck_type(s)
+    let forT: Text = s.e.res
+    s = ck_eat_kw(s, "do")
+    ret ck_convert_methods(s, forT)
+  end
+  fn ck_convert_methods (s0: st, forT: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    ret if s.p.pos ge text_len(s.p.src) then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else ck_convert_method(s, forT)
+  end
+  fn ck_convert_method (s0: st, forT: Text) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "fn")
+    s = ck_ident(s)
+    s = ck_skip_parens(skip_ws(s))
+    s = ck_eat_kw(s, "->")
+    s = ck_type(s)
+    let rty: Text = s.e.res
+    s = ck_eat_kw(s, "effects")
+    s = ck_parse_effects(s)
+    s = ck_eat_kw(s, "do")
+    let s1: st = ck_put(s, c2("conv:", forT, s.p.heap), rty)
+    let s2: st = ck_skip_block(s1, 1)
+    ret ck_convert_methods(s2, forT)
+  end
+  fn ck_prescan_export (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "export")
+    s = ck_eat_kw(s, "version")
+    s = ck_read_int(s)
+    s = skip_ws(s)
+    ret if at_kw(s, "capability") then ck_prescan_capability(s) else if at_kw(s, "const") then ck_skip_const(s) else if at_kw(s, "fn") then ck_prescan_fn(s, true) else s
+  end
+  fn ck_prescan_items (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else if at_kw(s, "record") then ck_prescan_items(ck_prescan_record(s)) else if at_kw(s, "enum") then ck_prescan_items(ck_prescan_enum(s)) else if at_kw(s, "capability") then ck_prescan_items(ck_prescan_capability(s)) else if at_kw(s, "grant") then ck_prescan_items(ck_prescan_grant(s)) else if at_kw(s, "export") then ck_prescan_items(ck_prescan_export(s)) else if at_kw(s, "fn") then ck_prescan_items(ck_prescan_fn(s, false)) else if at_kw(s, "trait") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 5))) else if at_kw(s, "impl") then ck_prescan_items(ck_prescan_impl(s)) else if at_kw(s, "const") then ck_prescan_items(ck_skip_const(s)) else if at_kw(s, "low_level") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else if at_kw(s, "effect") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 6))) else if at_kw(s, "dependent") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else ck_prescan_items(set_pos(s, s.p.pos add 1))
+  end
+  fn ck_field (t: Text, k: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    let p: Int = bar_pos(t, 0, text_len(t))
+    ret if k eq 0 then sl(t, 0, p, heap) else ck_field(sl(t, p add 1, text_len(t), heap), k sub 1, heap)
+  end
+  fn ck_find_byte (t: Text, b: Int, i: Int, n: Int) -> Int effects none do
+    ret if i ge n then n else if byte_at(t, i) eq b then i else ck_find_byte(t, b, i add 1, n)
+  end
+  fn ck_bar_has (list: Text, item: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret if list eq "" then false else ck_bar_has_step(list, item, heap, bar_pos(list, 0, text_len(list)))
+  end
+  fn ck_bar_has_step (list: Text, item: Text, allocator heap: Allocator, p: Int) -> Bool effects memory_mutate do
+    ret if sl(list, 0, p, heap) eq item then true else if p ge text_len(list) then false else ck_bar_has(sl(list, p add 1, text_len(list), heap), item, heap)
+  end
+  fn ck_csv_has (list: Text, item: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret if list eq "" then false else ck_csv_has_step(list, item, heap, comma_pos(list, 0, text_len(list)))
+  end
+  fn ck_csv_has_step (list: Text, item: Text, allocator heap: Allocator, p: Int) -> Bool effects memory_mutate do
+    ret if sl(list, 0, p, heap) eq item then true else if p ge text_len(list) then false else ck_csv_has(sl(list, p add 1, text_len(list), heap), item, heap)
+  end
+  fn ck_eff_sub (cal: Text, caller: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret if cal eq "" then true else ck_eff_sub_step(cal, caller, heap, comma_pos(cal, 0, text_len(cal)))
+  end
+  fn ck_eff_sub_step (cal: Text, caller: Text, allocator heap: Allocator, p: Int) -> Bool effects memory_mutate do
+    let item: Text = sl(cal, 0, p, heap)
+    ret if not ck_csv_has(caller, item, heap) then false else if p ge text_len(cal) then true else ck_eff_sub(sl(cal, p add 1, text_len(cal), heap), caller, heap)
+  end
+  fn ck_is_num (t: Text) -> Bool effects none do
+    ret (t eq "i64") or (t eq "f64")
+  end
+  fn ck_vget (s: st, name: Text) -> Text effects memory_mutate do
+    ret tbl_get(s.m.env, name, s.p.heap)
+  end
+  fn ck_env_mk (typ: Text, mutv: Text, moved: Text, origin: Text, live: Text, rights: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let a: Text = c3(typ, "|", mutv, heap)
+    let b: Text = c3(a, "|", moved, heap)
+    let c: Text = c3(b, "|", origin, heap)
+    let d: Text = c3(c, "|", live, heap)
+    ret c3(d, "|", rights, heap)
+  end
+  fn ck_envf (s0: st, name: Text, k: Int, val: Text) -> st effects memory_mutate do
+    let s: st = s0
+    let heap: Allocator = s.p.heap
+    let def: Text = ck_vget(s, name)
+    ret if def eq "" then s else ck_put(s, name, ck_field_replace(def, k, val, heap))
+  end
+  fn ck_field_replace (t: Text, k: Int, val: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let f0: Text = ck_field(t, 0, heap)
+    let f1: Text = ck_field(t, 1, heap)
+    let f2: Text = ck_field(t, 2, heap)
+    let f3: Text = ck_field(t, 3, heap)
+    let f4: Text = ck_field(t, 4, heap)
+    let f5: Text = ck_field(t, 5, heap)
+    let a: Text = if k eq 0 then val else f0
+    let b: Text = if k eq 1 then val else f1
+    let c: Text = if k eq 2 then val else f2
+    let d: Text = if k eq 3 then val else f3
+    let e: Text = if k eq 4 then val else f4
+    let g: Text = if k eq 5 then val else f5
+    ret ck_env_mk(a, b, c, d, e, g, heap)
+  end
+  fn ck_field_lookup (def: Text, fname: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if def eq "" then "" else ck_field_lookup_step(def, fname, heap, bar_pos(def, 0, text_len(def)))
+  end
+  fn ck_field_lookup_step (def: Text, fname: Text, allocator heap: Allocator, p: Int) -> Text effects memory_mutate do
+    let seg: Text = sl(def, 0, p, heap)
+    let c: Int = ck_find_byte(seg, 58, 0, text_len(seg))
+    let nm: Text = sl(seg, 0, c, heap)
+    ret if nm eq fname then sl(seg, c add 1, text_len(seg), heap) else if p ge text_len(def) then "" else ck_field_lookup(sl(def, p add 1, text_len(def), heap), fname, heap)
+  end
+  fn ck_rec_missing (def: Text, seen: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret if def eq "" then false else ck_rec_missing_step(def, seen, heap, bar_pos(def, 0, text_len(def)))
+  end
+  fn ck_rec_missing_step (def: Text, seen: Text, allocator heap: Allocator, p: Int) -> Bool effects memory_mutate do
+    let seg: Text = sl(def, 0, p, heap)
+    let c: Int = ck_find_byte(seg, 58, 0, text_len(seg))
+    let nm: Text = sl(seg, 0, c, heap)
+    ret if not ck_bar_has(seen, nm, heap) then true else if p ge text_len(def) then false else ck_rec_missing(sl(def, p add 1, text_len(def), heap), seen, heap)
+  end
+  fn ck_all_covered (variants: Text, covered: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret if variants eq "" then true else ck_all_covered_step(variants, covered, heap, bar_pos(variants, 0, text_len(variants)))
+  end
+  fn ck_all_covered_step (variants: Text, covered: Text, allocator heap: Allocator, p: Int) -> Bool effects memory_mutate do
+    let v: Text = sl(variants, 0, p, heap)
+    ret if not ck_bar_has(covered, v, heap) then false else if p ge text_len(variants) then true else ck_all_covered(sl(variants, p add 1, text_len(variants), heap), covered, heap)
+  end
+  fn ck_bar_add (acc: Text, item: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if item eq "" then acc else if acc eq "" then c3(item, "|", "", heap) else c4(acc, item, "|", "", heap)
+  end
+  fn ck_needs_cap (eff: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret (ck_csv_has(eff, "filesystem", heap)) or (ck_csv_has(eff, "network", heap)) or (ck_csv_has(eff, "process_control", heap)) or (ck_csv_has(eff, "ffi", heap)) or (ck_csv_has(eff, "device", heap))
+  end
+  fn ck_match_arms (s0: st, scrutT: Text, ety: Text, covered: Text, wild: Bool, armT: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if s.p.pos ge text_len(s.p.src) then s else ck_match_arm(s, scrutT, ety, covered, wild, armT)
+  end
+  fn ck_match_arm (s0: st, scrutT: Text, ety: Text, covered: Text, wild: Bool, armT: Text) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    let envsave: Text = s.m.env
+    s = ck_pattern(s, scrutT)
+    let tok: Text = s.e.res
+    s = ck_eat_kw(s, "->")
+    s = ck_expr(s, ety)
+    let aty: Text = s.e.ty
+    let armT2: Text = if armT eq "" then aty else armT
+    let s_m: st = if (ety ne "") and (aty ne ety) then ck_diag(s, "TYP-MISMATCH", 0, 1, "match arm type does not match expected type", false) else s
+    s = s_m
+    s = set_env(s, envsave)
+    let covered2: Text = if tok eq "*" then "*" else ck_bar_add(covered, tok, heap)
+    let wild2: Bool = wild or (tok eq "*")
+    s = skip_ws(s)
+    let s1: st = if byte_at(s.p.src, s.p.pos) eq 44 then ck_match_arms(set_pos(s, s.p.pos add 1), scrutT, ety, covered2, wild2, armT2) else ck_match_done(s, scrutT, covered2, wild2, armT2, heap)
+    ret set_ty(s1, armT2)
+  end
+  fn ck_match_done (s0: st, scrutT: Text, covered: Text, wild: Bool, armT: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let s1: st = if (prefix_is(scrutT, "enum:")) and (wild eq false) then ck_exhaust(s, sl(scrutT, 5, text_len(scrutT), heap), covered, heap) else s
+    s = ck_expect(s1, 125)
+    ret s
+  end
+  fn ck_exhaust (s0: st, ename: Text, covered: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let vs: Text = ck_vget(s0, c2("enum:", ename, heap))
+    let ok: Bool = ck_all_covered(vs, covered, heap)
+    ret if ok then s0 else ck_diag(s0, "TYP-NON-EXHAUSTIVE-MATCH", s0.p.pos, s0.p.pos add 1, "match is not exhaustive over enum variants", false)
+  end
+  fn ck_pattern (s0: st, scrutT: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if s.p.pos ge text_len(s.p.src) then s else if at_kw(s, "true") then ck_pat_lit(set_pos(s, s.p.pos add 4), "bool", scrutT, heap) else if at_kw(s, "false") then ck_pat_lit(set_pos(s, s.p.pos add 5), "bool", scrutT, heap) else if is_digit_b(byte_at(s.p.src, s.p.pos)) then ck_pat_int(s, scrutT, heap) else if byte_at(s.p.src, s.p.pos) eq 34 then ck_pat_text(s, scrutT, heap) else if at_kw(s, "_") then set_res(set_pos(s, s.p.pos add 1), "*") else if at_kw(s, "some") then ck_pat_opt(s, scrutT, heap) else if at_kw(s, "none") then ck_pat_none(s, scrutT, heap) else if at_kw(s, "ok") then ck_pat_res(s, scrutT, heap, "ok") else if at_kw(s, "err") then ck_pat_res(s, scrutT, heap, "err") else ck_pat_ident(s, scrutT, heap)
+  end
+  fn ck_pat_int (s0: st, scrutT: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let s: st = ck_read_int(s0)
+    ret ck_pat_lit(s, "i64", scrutT, heap)
+  end
+  fn ck_pat_text (s0: st, scrutT: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let s: st = ck_string(s0)
+    ret ck_pat_lit(s, "text", scrutT, heap)
+  end
+  fn ck_pat_lit (s0: st, pt: Text, scrutT: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    ret if pt ne scrutT then ck_diag(set_res(s0, ""), "TYP-PATTERN-MISMATCH", s0.p.pos, s0.p.pos add 1, "pattern type does not match scrutinee type", false) else set_res(s0, "")
+  end
+  fn ck_pat_opt (s0: st, scrutT: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, s0.p.pos add 4)
+    let s1: st = if prefix_is(scrutT, "opt(") then s else ck_diag(s, "TYP-PATTERN-MISMATCH", 0, 1, "some pattern requires Option scrutinee", false)
+    let elem: Text = if prefix_is(scrutT, "opt(") then opt_inner(scrutT, heap) else "?"
+    s = ck_expect(s1, 40)
+    s = ck_pat_binder(s, elem)
+    s = ck_expect(s, 41)
+    ret set_res(s, "some")
+  end
+  fn ck_pat_none (s0: st, scrutT: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let s: st = set_pos(s0, s0.p.pos add 4)
+    ret if prefix_is(scrutT, "opt(") then set_res(s, "none") else set_res(ck_diag(s, "TYP-PATTERN-MISMATCH", 0, 1, "none pattern requires Option scrutinee", false), "none")
+  end
+  fn ck_pat_res (s0: st, scrutT: Text, allocator heap: Allocator, kw: Text) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, s0.p.pos add text_len(kw))
+    let s1: st = if prefix_is(scrutT, "res(") then s else ck_diag(s, "TYP-PATTERN-MISMATCH", 0, 1, "ok/err pattern requires Result scrutinee", false)
+    let elem: Text = if prefix_is(scrutT, "res(") then (if kw eq "ok" then res_ok(scrutT, heap) else res_err(scrutT, heap)) else "?"
+    s = ck_expect(s1, 40)
+    s = ck_pat_binder(s, elem)
+    s = ck_expect(s, 41)
+    ret set_res(s, kw)
+  end
+  fn ck_pat_binder (s0: st, typ: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if byte_at(s.p.src, s.p.pos) eq 95 then set_pos(s, s.p.pos add 1) else ck_pat_bind(s, typ, heap)
+  end
+  fn ck_pat_bind (s0: st, typ: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = ck_ident(s0)
+    let nm: Text = s.e.res
+    ret if nm eq "" then s else ck_put(s, nm, ck_env_mk(typ, "0", "0", "l", "0", "", heap))
+  end
+  fn ck_pat_ident (s0: st, scrutT: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = ck_ident(s0)
+    let name: Text = s.e.res
+    let vinfo: Text = ck_vget(s, c2("variant:", name, heap))
+    ret if vinfo ne "" then ck_pat_variant(s, name, vinfo, scrutT, heap) else ck_put(s, name, ck_env_mk(scrutT, "0", "0", "l", "0", "", heap))
+  end
+  fn ck_pat_variant (s0: st, name: Text, vinfo: Text, scrutT: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = s0
+    let enm: Text = ck_field(vinfo, 0, heap)
+    let pts: Text = ck_field(vinfo, 1, heap)
+    let want: Text = c2("enum:", enm, heap)
+    let s1: st = if scrutT eq want then s else ck_diag(s, "TYP-PATTERN-MISMATCH", 0, 1, "variant pattern does not match enum scrutinee", false)
+    s = skip_ws(s1)
+    ret if pts eq "" then set_res(s, name) else ck_pat_variant_args(ck_expect(s, 40), pts, 0, heap, name)
+  end
+  fn ck_pat_variant_args (s0: st, pts: Text, k: Int, allocator heap: Allocator, name: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let want: Text = param_at(pts, k, heap)
+    ret if want eq "" then set_res(ck_expect(s, 41), name) else ck_pat_variant_arg(s, pts, k, heap, name, want)
+  end
+  fn ck_pat_variant_arg (s0: st, pts: Text, k: Int, allocator heap: Allocator, name: Text, want: Text) -> st effects memory_mutate do
+    let mut s: st = ck_pat_binder(s0, want)
+    s = skip_ws(s)
+    let s1: st = if byte_at(s.p.src, s.p.pos) eq 44 then set_pos(s, s.p.pos add 1) else s
+    ret ck_pat_variant_args(s1, pts, k add 1, heap, name)
+  end
+  fn ck_place (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_ident(skip_ws(s0))
+    let nm: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    let def: Text = ck_vget(s, nm)
+    let s1: st = if def eq "" then ck_diag(s, "TYP-UNKNOWN-NAME", s.p.pos, s.p.pos add 1, "unknown place", false) else s
+    s = set_ty(s1, if def eq "" then "?" else ck_field(def, 0, heap))
+    s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 46 then ck_place_field(set_pos(s, s.p.pos add 1)) else s
+  end
+  fn ck_place_field (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_ident(s0)
+    let fname: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    let bt: Text = s.e.ty
+    let def: Text = if prefix_is(bt, "rec:") then ck_vget(s, bt) else ""
+    let ft: Text = ck_field_lookup(def, fname, heap)
+    let s1: st = if ft eq "" then ck_diag(s, "TYP-UNKNOWN-FIELD", 0, 1, "unknown record field", false) else s
+    ret set_ty(s1, if ft eq "" then "?" else ft)
+  end
+  fn ck_atom_atomic (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = ck_expect(set_pos(s0, s0.p.pos add 6), 40)
+    let heap: Allocator = s.p.heap
+    let inner: Text = if prefix_is(ety, "atomic(") then atomic_inner(ety, heap) else ""
+    s = ck_expr(s, inner)
+    s = ck_expect(s, 41)
+    ret set_ty(s, c3("atomic(", s.e.ty, ")", heap))
+  end
+  fn ck_atom_load (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, s0.p.pos add 4)
+    let heap: Allocator = s.p.heap
+    let tpos: Int = skip_ws(s).p.pos
+    s = ck_ident(s)
+    let tier: Text = s.e.res
+    let s1: st = if (tier eq "seq") or (tier eq "relaxed") then s else ck_diag(s, "SYN-ATOMIC-TIER-INVALID", tpos, s.p.pos, "invalid atomic tier", false)
+    s = ck_place(s1)
+    let pt: Text = s.e.ty
+    ret if prefix_is(pt, "atomic(") then set_ty(s, atomic_inner(pt, heap)) else set_ty(ck_diag(s, "TYP-MISMATCH", 0, 1, "atomic load place must be atomic T", false), "?")
+  end
+  fn ck_atom_cas (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, s0.p.pos add 3)
+    let heap: Allocator = s.p.heap
+    let tpos: Int = skip_ws(s).p.pos
+    s = ck_ident(s)
+    let tier: Text = s.e.res
+    let s1: st = if (tier eq "seq") or (tier eq "relaxed") then s else ck_diag(s, "SYN-ATOMIC-TIER-INVALID", tpos, s.p.pos, "invalid atomic tier", false)
+    s = ck_place(s1)
+    let pt: Text = s.e.ty
+    let inner: Text = if prefix_is(pt, "atomic(") then atomic_inner(pt, heap) else "?"
+    let s2: st = if prefix_is(pt, "atomic(") then s else ck_diag(s, "TYP-MISMATCH", 0, 1, "atomic cas place must be atomic T", false)
+    s = ck_expr(s2, inner)
+    s = ck_expr(s, inner)
+    ret set_ty(s, "bool")
+  end
+  fn ck_atom_convert (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, s0.p.pos add 10)
+    let heap: Allocator = s.p.heap
+    s = ck_type(s)
+    let target: Text = s.e.res
+    s = ck_expect(s, 40)
+    s = ck_expr(s, "")
+    let fromT: Text = s.e.ty
+    s = ck_expect(s, 41)
+    let rel: Text = ck_vget(s, c2("conv:", fromT, heap))
+    let s1: st = if s.m.ctrl ne "1" then ck_diag(s, "ERR-CONVERSION-NOT-FAILURE-PATH", 0, 1, "convert_to is only allowed on a failure path", false) else if (rel eq "") or (rel ne target) then ck_diag(s, "ERR-CONVERSION-MISSING", 0, 1, "missing conversion relation", false) else s
+    ret set_ty(s1, target)
+  end
+  fn ck_atom_array (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = ck_expect(set_pos(s0, s0.p.pos add 5), 40)
+    let heap: Allocator = s.p.heap
+    let want: Text = if prefix_is(ety, "arr(") then arr_elem(ety, heap) else ""
+    s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 41 then set_ty(set_pos(s, s.p.pos add 1), "arr(?)(0)") else ck_array_items(s, ety, want, "", 0)
+  end
+  fn ck_array_items (s0: st, ety: Text, want: Text, elem: Text, k: Int) -> st effects memory_mutate do
+    let mut s: st = ck_expr(s0, want)
+    let aty: Text = s.e.ty
+    let heap: Allocator = s.p.heap
+    let s1: st = if (want ne "") and (aty ne want) then ck_diag(s, "TYP-MISMATCH", 0, 1, "array element type mismatch", false) else s
+    let elem2: Text = if elem eq "" then aty else elem
+    s = skip_ws(s1)
+    let s2: st = if byte_at(s.p.src, s.p.pos) eq 44 then ck_array_items(set_pos(s, s.p.pos add 1), ety, want, elem2, k add 1) else ck_expect(s, 41)
+    ret if byte_at(s.p.src, s.p.pos) ne 41 then s2 else set_ty(s2, c5("arr(", elem2, ")(", int_text(k add 1, s2.p.heap), ")", s2.p.heap))
+  end
+  fn ck_atom_record (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = ck_expect(s0, 123)
+    let heap: Allocator = s.p.heap
+    let rnm: Text = if prefix_is(ety, "rec:") then sl(ety, 4, text_len(ety), heap) else ""
+    let def: Text = if rnm eq "" then "" else ck_vget(s, c2("rec:", rnm, heap))
+    s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 125 then ck_rec_lit_done(set_pos(s, s.p.pos add 1), ety, def, "", heap) else ck_rec_lit_fields(s, ety, def, "", heap)
+  end
+  fn ck_rec_lit_fields (s0: st, ety: Text, def: Text, seen: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = ck_ident(skip_ws(s0))
+    let fnm: Text = s.e.res
+    s = ck_expect(s, 58)
+    let ft: Text = ck_field_lookup(def, fnm, heap)
+    let s1: st = if (def ne "") and (ft eq "") then ck_diag(s, "TYP-UNKNOWN-FIELD", 0, 1, "unknown record field", false) else s
+    s = ck_expr(s1, ft)
+    let aty: Text = s.e.ty
+    let s2: st = if (ft ne "") and (aty ne ft) then ck_diag(s, "TYP-MISMATCH", 0, 1, "record field type mismatch", false) else s
+    let seen2: Text = ck_bar_add(seen, fnm, heap)
+    s = skip_ws(s2)
+    let s3: st = if byte_at(s.p.src, s.p.pos) eq 44 then ck_rec_lit_fields(set_pos(s, s.p.pos add 1), ety, def, seen2, heap) else ck_rec_lit_done(ck_expect(s, 125), ety, def, seen2, heap)
+    ret s3
+  end
+  fn ck_rec_lit_done (s0: st, ety: Text, def: Text, seen: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let s: st = if (def ne "") and ck_rec_missing(def, seen, heap) then ck_diag(s0, "TYP-MISSING-FIELD", 0, 1, "record literal is missing a field", false) else s0
+    ret set_ty(s, ety)
+  end
+  fn ck_atom_paren (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = ck_expect(s0, 40)
+    let heap: Allocator = s.p.heap
+    let want: Text = if prefix_is(ety, "tup(") then tup_nth(ety, 0, heap) else ""
+    s = ck_expr(s, want)
+    let t0: Text = s.e.ty
+    s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 44 then ck_tuple_tail(set_pos(s, s.p.pos add 1), ety, c4("tup(", t0, ")", "", heap), 1) else ck_expect(s, 41)
+  end
+  fn ck_tuple_tail (s0: st, ety: Text, acc: Text, k: Int) -> st effects memory_mutate do
+    let heap: Allocator = s0.p.heap
+    let want: Text = if prefix_is(ety, "tup(") then tup_nth(ety, k, heap) else ""
+    let mut s: st = ck_expr(s0, want)
+    let aty: Text = s.e.ty
+    let s1: st = if (want ne "") and (aty ne want) then ck_diag(s, "TYP-MISMATCH", 0, 1, "tuple element type mismatch", false) else s
+    let acc2: Text = c4(acc, "(", aty, ")", heap)
+    s = skip_ws(s1)
+    ret if byte_at(s.p.src, s.p.pos) eq 44 then ck_tuple_tail(set_pos(s, s.p.pos add 1), ety, acc2, k add 1) else set_ty(ck_expect(s, 41), acc2)
+  end
+  fn ck_atom_if (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "if")
+    s = ck_expr(s, "bool")
+    let s1: st = if s.e.ty ne "bool" then ck_diag(s, "TYP-MISMATCH", 0, 1, "if condition must be Bool", false) else s
+    s = ck_eat_kw(s1, "then")
+    s = ck_expr(s, ety)
+    let t1: Text = s.e.ty
+    s = ck_eat_kw(s, "else")
+    s = ck_expr(s, ety)
+    ret set_ty(s, if ety ne "" then ety else t1)
+  end
+  fn ck_atom_match (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "match")
+    s = ck_expr(s, "")
+    let st: Text = s.e.ty
+    s = ck_expect(s, 123)
+    let heap: Allocator = s.p.heap
+    s = ck_match_arms(s, st, ety, "", false, "")
+    ret set_ty(s, if ety ne "" then ety else s.e.ty)
+  end
+  fn ck_propagate (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    let ot: Text = s.e.ty
+    let rtyf: Text = s.m.rty
+    ret if prefix_is(ot, "res(") then (if (not prefix_is(rtyf, "res(")) or (res_ok(rtyf, heap) ne res_ok(ot, heap)) then set_ty(ck_diag(s, "ERR-PROPAGATE-RETURN-MISMATCH", 0, 1, "propagate return type mismatch", false), res_ok(ot, heap)) else ck_prop_conv(set_ty(s, res_ok(ot, heap)), res_err(ot, heap), res_err(rtyf, heap), heap)) else if prefix_is(ot, "opt(") then (if rtyf ne ot then set_ty(ck_diag(s, "ERR-PROPAGATE-RETURN-MISMATCH", 0, 1, "propagate return type mismatch", false), opt_inner(ot, heap)) else set_ty(s, opt_inner(ot, heap))) else set_ty(ck_diag(s, "ERR-PROPAGATE-OPERAND", 0, 1, "propagate requires Result or Option", false), "?")
+  end
+  fn ck_prop_conv (s0: st, fromT: Text, toT: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let rel: Text = ck_vget(s0, c2("conv:", fromT, heap))
+    ret if (rel eq "") or (rel ne toT) then ck_diag(s0, "ERR-CONVERSION-MISSING", 0, 1, "missing conversion relation for propagate", false) else s0
+  end
+  fn ck_atom_word (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if at_kw(s, "true") then set_ty(set_pos(s, s.p.pos add 4), "bool") else if at_kw(s, "false") then set_ty(set_pos(s, s.p.pos add 5), "bool") else if at_kw(s, "unit") then set_ty(set_pos(s, s.p.pos add 4), "unit") else if at_kw(s, "none") then set_ty(set_pos(s, s.p.pos add 4), if prefix_is(ety, "opt(") then ety else "opt(?)") else if at_kw(s, "if") then ck_atom_if(s, ety) else if at_kw(s, "match") then ck_atom_match(s, ety) else if at_kw(s, "atomic") then ck_atom_atomic(s, ety) else if at_kw(s, "load") then ck_atom_load(s, ety) else if at_kw(s, "cas") then ck_atom_cas(s, ety) else if at_kw(s, "convert_to") then ck_atom_convert(s, ety) else if at_kw(s, "array") then ck_atom_array(s, ety) else if at_kw(s, "move") then ck_atom_move(s, ety) else if at_kw(s, "borrow") then ck_atom_borrow(s, ety) else if at_kw(s, "attenuate") then ck_atom_attenuate(s, ety) else if at_kw(s, "declassify") then ck_postfix(set_pos(s, s.p.pos add 10), ety) else if at_kw(s, "dispatch") then ck_atom_callword(set_pos(s, s.p.pos add 8), ety) else if at_kw(s, "panic") then ck_atom_panic(s) else ck_atom_ident(s, ety)
+  end
+  fn ck_ws_pos (src: Text, i: Int, lim: Int) -> Int effects none do
+    ret if i ge lim then i else if i ge text_len(src) then i else if is_space_b(byte_at(src, i)) then ck_ws_pos(src, i add 1, lim) else i
+  end
+  fn ck_name_scan (src: Text, i: Int, lim: Int, name: Text) -> Bool effects none do
+    ret if i ge lim then false else if i ge text_len(src) then false else if is_ident_start(byte_at(src, i)) then (if word_at(src, i, name) then true else ck_name_scan(src, scan_ident_end(src, i add 1, text_len(src)), lim, name)) else ck_name_scan(src, i add 1, lim, name)
+  end
+  fn ck_name_used (src: Text, lo: Int, lim: Int, name: Text) -> Bool effects none do
+    ret if name eq "" then false else ck_name_scan(src, lo, lim, name)
+  end
+  fn ck_borrow_scan (t: Text, root: Text, src: Text, lo: Int, lim: Int, want: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let s0: Text = if (text_len(t) gt 0) and (byte_at(t, 0) eq 59) then sl(t, 1, text_len(t), heap) else t
+    ret if s0 eq "" then false else ck_borrow_scan_step(s0, root, src, lo, lim, want, heap)
+  end
+  fn ck_borrow_scan_step (t: Text, root: Text, src: Text, lo: Int, lim: Int, want: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let e: Int = find_semi(t, 0, text_len(t))
+    let ent: Text = sl(t, 0, e, heap)
+    let rest: Text = if e ge text_len(t) then "" else sl(t, e add 1, text_len(t), heap)
+    let p1: Int = bar_pos(ent, 0, text_len(ent))
+    let name: Text = sl(ent, 0, p1, heap)
+    let t1: Text = if p1 ge text_len(ent) then "" else sl(ent, p1 add 1, text_len(ent), heap)
+    let p2: Int = bar_pos(t1, 0, text_len(t1))
+    let tgt: Text = sl(t1, 0, p2, heap)
+    let t2: Text = if p2 ge text_len(t1) then "" else sl(t1, p2 add 1, text_len(t1), heap)
+    let p3: Int = bar_pos(t2, 0, text_len(t2))
+    let bmut: Text = sl(t2, 0, p3, heap)
+    let okroot: Bool = tgt eq root
+    let okmut: Bool = (want eq "any") or ((want eq "mut") and (bmut eq "1"))
+    let live: Bool = ck_name_used(src, lo, lim, name)
+    ret if okroot and okmut and live then true else if rest eq "" then false else ck_borrow_scan(rest, root, src, lo, lim, want, heap)
+  end
+  fn ck_borrow_any (s: st, root: Text) -> Bool effects memory_mutate do
+    ret ck_borrow_scan(s.m.extras, root, s.p.src, s.p.pos, s.e.nval, "any", s.p.heap)
+  end
+  fn ck_borrow_mut (s: st, root: Text) -> Bool effects memory_mutate do
+    ret ck_borrow_scan(s.m.extras, root, s.p.src, s.p.pos, s.e.nval, "mut", s.p.heap)
+  end
+  fn ck_borrow_add (s: st, name: Text, root: Text, bmut: Text) -> st effects memory_mutate do
+    let heap: Allocator = s.p.heap
+    let ent: Text = c8(name, "|", root, "|", bmut, "|", int_text(s.p.pos, heap), ";", heap)
+    ret set_extras(s, c2(s.m.extras, ent, heap))
+  end
+  fn ck_leak_scan (t: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let s0: Text = if (text_len(t) gt 0) and (byte_at(t, 0) eq 59) then sl(t, 1, text_len(t), heap) else t
+    ret if s0 eq "" then "" else ck_leak_step(s0, heap)
+  end
+  fn ck_leak_step (t: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let e: Int = find_semi(t, 0, text_len(t))
+    let ent: Text = sl(t, 0, e, heap)
+    let rest: Text = if e ge text_len(t) then "" else sl(t, e add 1, text_len(t), heap)
+    let eqp: Int = ck_find_byte(ent, 61, 0, text_len(ent))
+    let key: Text = if eqp ge text_len(ent) then "" else sl(ent, 0, eqp, heap)
+    let val: Text = if eqp ge text_len(ent) then "" else sl(ent, eqp add 1, text_len(ent), heap)
+    let typ: Text = ck_field(val, 0, heap)
+    let origin: Text = ck_field(val, 3, heap)
+    let live: Text = ck_field(val, 4, heap)
+    let islin: Bool = prefix_is(typ, "cap(") or prefix_is(typ, "linear(")
+    let isparam: Bool = origin eq "p"
+    let colon: Int = ck_find_byte(key, 58, 0, text_len(key))
+    let normal: Bool = (key ne "") and (colon ge text_len(key))
+    ret if normal and islin and isparam and (live eq "1") then key else ck_leak_scan(rest, heap)
+  end
+  fn ck_task_kw (w: Text) -> Bool effects none do
+    ret (w eq "ret") or (w eq "if") or (w eq "then") or (w eq "else") or (w eq "match") or (w eq "do") or (w eq "end") or (w eq "move") or (w eq "borrow") or (w eq "mut") or (w eq "scope") or (w eq "task") or (w eq "region") or (w eq "arena") or (w eq "alloc") or (w eq "store") or (w eq "atomic") or (w eq "load") or (w eq "cas") or (w eq "join") or (w eq "checkpoint") or (w eq "dispatch") or (w eq "panic") or (w eq "unit") or (w eq "true") or (w eq "false") or (w eq "none") or (w eq "some") or (w eq "ok") or (w eq "err") or (w eq "propagate") or (w eq "declassify") or (w eq "convert_to") or (w eq "attenuate") or (w eq "where") or (w eq "fail_fast") or (w eq "collect_all") or (w eq "timeout") or (w eq "cancel") or (w eq "seconds") or (w eq "milliseconds")
+  end
+  fn ck_task_effect (src: Text, i: Int, lim: Int) -> Text effects none do
+    let q: Int = ck_ws_pos(src, i, lim)
+    ret if q ge lim then "r" else if byte_at(src, q) eq 61 then "w" else if byte_at(src, q) eq 46 then (if ck_task_field_eq(src, q add 1, lim) then "w" else "r") else "r"
+  end
+  fn ck_task_field_eq (src: Text, i: Int, lim: Int) -> Bool effects none do
+    let p: Int = ck_ws_pos(src, i, lim)
+    let e: Int = if (p lt lim) and (p lt text_len(src)) and is_ident_start(byte_at(src, p)) then scan_ident_end(src, p add 1, lim) else p
+    let q: Int = ck_ws_pos(src, e, lim)
+    ret (q lt lim) and (byte_at(src, q) eq 61)
+  end
+  fn ck_task_scan (src: Text, i: Int, lim: Int, outerenv: Text, acc: Text, tname: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if (i ge lim) or (i ge text_len(src)) then acc else if is_ident_start(byte_at(src, i)) then ck_task_word(src, i, lim, outerenv, acc, tname, heap) else ck_task_scan(src, i add 1, lim, outerenv, acc, tname, heap)
+  end
+  fn ck_task_word (src: Text, i: Int, lim: Int, outerenv: Text, acc: Text, tname: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let e: Int = scan_ident_end(src, i add 1, text_len(src))
+    let w: Text = sl(src, i, e, heap)
+    ret if w eq "let" then ck_task_skip_let(src, e, lim, outerenv, acc, tname, heap) else if ck_task_kw(w) then ck_task_scan(src, e, lim, outerenv, acc, tname, heap) else if tbl_get(outerenv, w, heap) ne "" then ck_task_access(src, e, lim, outerenv, acc, tname, w, heap) else ck_task_scan(src, e, lim, outerenv, acc, tname, heap)
+  end
+  fn ck_task_skip_let (src: Text, i: Int, lim: Int, outerenv: Text, acc: Text, tname: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let p0: Int = ck_ws_pos(src, i, lim)
+    let p1: Int = if word_at(src, p0, "mut") then ck_ws_pos(src, p0 add 3, lim) else p0
+    let p2: Int = if (p1 lt lim) and (p1 lt text_len(src)) and is_ident_start(byte_at(src, p1)) then scan_ident_end(src, p1 add 1, lim) else p1
+    ret ck_task_scan(src, p2, lim, outerenv, acc, tname, heap)
+  end
+  fn ck_task_access (src: Text, e: Int, lim: Int, outerenv: Text, acc: Text, tname: Text, w: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let kind: Text = ck_task_effect(src, e, lim)
+    let rec: Text = c6(tname, "|", w, "|", kind, ";", heap)
+    ret ck_task_scan(src, e, lim, outerenv, c2(acc, rec, heap), tname, heap)
+  end
+  fn ck_race_find (t: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let s0: Text = if (text_len(t) gt 0) and (byte_at(t, 0) eq 59) then sl(t, 1, text_len(t), heap) else t
+    ret if s0 eq "" then "" else ck_race_step(s0, heap)
+  end
+  fn ck_race_step (t: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let e: Int = find_semi(t, 0, text_len(t))
+    let ent: Text = sl(t, 0, e, heap)
+    let rest: Text = if e ge text_len(t) then "" else sl(t, e add 1, text_len(t), heap)
+    let p1: Int = bar_pos(ent, 0, text_len(ent))
+    let task: Text = sl(ent, 0, p1, heap)
+    let t1: Text = if p1 ge text_len(ent) then "" else sl(ent, p1 add 1, text_len(ent), heap)
+    let p2: Int = bar_pos(t1, 0, text_len(t1))
+    let root: Text = sl(t1, 0, p2, heap)
+    let kind: Text = if p2 ge text_len(t1) then "" else sl(t1, p2 add 1, text_len(t1), heap)
+    let conf: Text = ck_race_pair(rest, task, root, kind, heap)
+    ret if conf ne "" then conf else ck_race_find(rest, heap)
+  end
+  fn ck_race_pair (t: Text, task: Text, root: Text, kind: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let s0: Text = if (text_len(t) gt 0) and (byte_at(t, 0) eq 59) then sl(t, 1, text_len(t), heap) else t
+    ret if s0 eq "" then "" else ck_race_pair_step(s0, task, root, kind, heap)
+  end
+  fn ck_race_pair_step (t: Text, task: Text, root: Text, kind: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let e: Int = find_semi(t, 0, text_len(t))
+    let ent: Text = sl(t, 0, e, heap)
+    let rest: Text = if e ge text_len(t) then "" else sl(t, e add 1, text_len(t), heap)
+    let p1: Int = bar_pos(ent, 0, text_len(ent))
+    let btask: Text = sl(ent, 0, p1, heap)
+    let t1: Text = if p1 ge text_len(ent) then "" else sl(ent, p1 add 1, text_len(ent), heap)
+    let p2: Int = bar_pos(t1, 0, text_len(t1))
+    let broot: Text = sl(t1, 0, p2, heap)
+    let bkind: Text = if p2 ge text_len(t1) then "" else sl(t1, p2 add 1, text_len(t1), heap)
+    let conflict: Bool = (btask ne task) and (broot eq root) and ((kind eq "w") or (bkind eq "w"))
+    ret if conflict then c7(task, "|", btask, "|", root, "", "", heap) else ck_race_pair(rest, task, root, kind, heap)
+  end
+  fn ck_atom_move (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(set_pos(s0, s0.p.pos add 4))
+    let heap: Allocator = s.p.heap
+    let start: Int = s.p.pos
+    let root: Text = ck_ident(s).e.res
+    let def: Text = ck_vget(s, root)
+    let moved: Bool = (def ne "") and (ck_field(def, 2, heap) eq "1")
+    let s1: st = if moved then ck_diag(s, "OWN-USE-AFTER-MOVE", start, start add text_len(root), "use of already-moved value", false) else s
+    let borrowed: Bool = (def ne "") and ck_borrow_any(s1, root)
+    let s2: st = if borrowed then ck_diag(s1, "OWN-MOVE-OF-BORROWED", start, start add text_len(root), "move of borrowed value", false) else s1
+    s = ck_postfix(set_pos(set_disp(s2, "move"), start), "")
+    let postdef: Text = ck_vget(s, root)
+    let posttyp: Text = ck_field(postdef, 0, heap)
+    let islin: Bool = prefix_is(posttyp, "cap(") or prefix_is(posttyp, "linear(")
+    let s4: st = if def ne "" then ck_envf(s, root, 2, "1") else s
+    let s5: st = if islin then ck_envf(s4, root, 4, "0") else s4
+    ret set_disp(s5, "")
+  end
+
+  fn ck_atom_borrow (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, s0.p.pos add 6)
+    let heap: Allocator = s.p.heap
+    s = ck_ident(skip_ws(s))
+    let reg: Text = s.e.res
+    s = skip_ws(s)
+    let ismut: Bool = at_kw(s, "mut")
+    let s1: st = if ismut then set_pos(s, s.p.pos add 3) else s
+    let s2: st = skip_ws(s1)
+    let tpos: Int = s2.p.pos
+    let root: Text = ck_ident(s2).e.res
+    let def: Text = ck_vget(s2, root)
+    let origin: Text = ck_field(def, 3, heap)
+    let dangling: Bool = (def ne "") and (origin eq "l") and (reg ne "static") and (ck_vget(s2, c2("rgn:", reg, heap)) eq "")
+    let s3: st = if dangling then ck_diag(s2, "BRW-DANGLING-REFERENCE", tpos, tpos add text_len(root), "reference to local storage", false) else s2
+    let moved: Bool = (def ne "") and (ck_field(def, 2, heap) eq "1")
+    let s4: st = if moved then ck_diag(s3, "OWN-USE-AFTER-MOVE", tpos, tpos add text_len(root), "use of already-moved value", false) else s3
+    let s5: st = if ismut then (if ck_borrow_any(s4, root) then ck_diag(s4, "BRW-MUTABLE-ALIAS", tpos, tpos add text_len(root), "mutable borrow overlaps live reference", false) else s4) else (if ck_borrow_mut(s4, root) then ck_diag(s4, "BRW-ALIASING-VIOLATION", tpos, tpos add text_len(root), "shared borrow while a mutable borrow is live", false) else s4)
+    s = ck_postfix(set_pos(set_disp(s5, "borrow"), tpos), "")
+    let bmut: Text = if ismut then "1" else "0"
+    s = set_disp(s, c7("B|", root, "|", bmut, "|", int_text(tpos, heap), "", heap))
+    ret set_ty(s, c7("borrow(", reg, ")(", if ismut then "mut" else "imm", ")(", s.e.ty, ")", s.p.heap))
+  end
+
+  fn ck_atom_attenuate (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, s0.p.pos add 10)
+    let heap: Allocator = s.p.heap
+    s = ck_ident(skip_ws(s))
+    let nm: Text = s.e.res
+    let def: Text = ck_vget(s, nm)
+    let ptype: Text = ck_field(def, 0, heap)
+    let prights: Text = ck_field(def, 5, heap)
+    s = ck_expect(s, 123)
+    s = ck_rights_read(s, "")
+    let rr: Text = s.e.res
+    s = ck_expect(s, 125)
+    let ok: Bool = ck_req_all(prights, rr, heap)
+    let s1: st = if ok then s else ck_diag(s, "CAP-RIGHTS-WIDEN", 0, 1, "attenuation widens capability rights", false)
+    let s2: st = if def ne "" then ck_envf(s1, nm, 4, "0") else s1
+    let s3: st = set_disp(s2, rr)
+    ret set_ty(s3, if prefix_is(ptype, "cap(") then ptype else (if prefix_is(ety, "cap(") then ety else "?"))
+  end
+  fn ck_rights_read (s0: st, acc: Text) -> st effects memory_mutate do
+    let mut s: st = ck_ident(skip_ws(s0))
+    let r: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    let acc2: Text = if acc eq "" then r else c3(acc, ",", r, heap)
+    s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 44 then ck_rights_read(set_pos(s, s.p.pos add 1), acc2) else set_res(s, acc2)
+  end
+  fn ck_req_all (rights: Text, req: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret if req eq "" then true else ck_req_all_step(rights, req, heap, comma_pos(req, 0, text_len(req)))
+  end
+  fn ck_req_all_step (rights: Text, req: Text, allocator heap: Allocator, p: Int) -> Bool effects memory_mutate do
+    let r: Text = sl(req, 0, p, heap)
+    ret if not ck_csv_has(rights, r, heap) then false else if p ge text_len(req) then true else ck_req_all(rights, sl(req, p add 1, text_len(req), heap), heap)
+  end
+  fn ck_atom_panic (s0: st) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, s0.p.pos add 5)
+    s = ck_ident(skip_ws(s))
+    s = ck_expr(s, "")
+    ret set_ty(s, "unit")
+  end
+  fn ck_atom_callword (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = ck_ident(skip_ws(s0))
+    let nm: Text = s.e.res
+    ret ck_call_named(s, nm, ety, true)
+  end
+  fn ck_atom_ident (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = ck_ident(s0)
+    let name: Text = s.e.res
+    s = skip_ws(s)
+    let heap: Allocator = s.p.heap
+    ret if byte_at(s.p.src, s.p.pos) eq 40 then ck_call_named(s, name, ety, false) else ck_ident_read(s, name)
+  end
+  fn ck_ident_read (s0: st, name: Text) -> st effects memory_mutate do
+    let s: st = s0
+    let heap: Allocator = s.p.heap
+    let def: Text = ck_vget(s, name)
+    let vinfo: Text = ck_vget(s, c2("variant:", name, heap))
+    let typ: Text = if def ne "" then ck_field(def, 0, heap) else if vinfo ne "" then c2("enum:", ck_field(vinfo, 0, heap), heap) else "?"
+    let start: Int = s.p.pos sub text_len(name)
+    let endb: Int = s.p.pos
+    let skipb: Bool = (s.m.disp eq "move") or (s.m.disp eq "borrow")
+    let moved: Bool = (def ne "") and (ck_field(def, 2, heap) eq "1")
+    let isbrw: Bool = prefix_is(typ, "borrow(")
+    let s1: st = if (def ne "") and moved and (skipb eq false) then ck_diag(s, "OWN-USE-AFTER-MOVE", start, endb, "use of already-moved value", false) else s
+    let alias: Bool = (def ne "") and (isbrw eq false) and (skipb eq false) and ck_borrow_mut(s1, name)
+    let s2: st = if alias then ck_diag(s1, "BRW-ALIASING-VIOLATION", start, endb, "read while a mutable borrow is live", false) else s1
+    ret set_ty(s2, typ)
+  end
+
+  fn ck_call_named (s0: st, name: Text, ety: Text, isdisp: Bool) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    ret if (name eq "ok") or (name eq "err") or (name eq "some") then ck_call_sum(s, name, ety, heap) else ck_call_lookup(s, name, ety, isdisp, heap)
+  end
+  fn ck_call_sum (s0: st, name: Text, ety: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = ck_expect(s0, 40)
+    let comp: Text = if name eq "ok" then (if prefix_is(ety, "res(") then res_ok(ety, heap) else "") else if name eq "err" then (if prefix_is(ety, "res(") then res_err(ety, heap) else "") else (if prefix_is(ety, "opt(") then opt_inner(ety, heap) else "")
+    let oldctrl: Text = s.m.ctrl
+    let s1: st = if name eq "err" then set_ctrl(s, "1") else s
+    s = ck_expr(s1, comp)
+    let aty: Text = s.e.ty
+    let s2: st = if (comp ne "") and (aty ne comp) then ck_diag(s, "TYP-MISMATCH", 0, 1, "constructor argument type mismatch", false) else s
+    s = set_ctrl(s2, oldctrl)
+    s = ck_expect(s, 41)
+    ret set_ty(s, ety)
+  end
+  fn ck_call_lookup (s0: st, name: Text, ety: Text, isdisp: Bool, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = s0
+    let vinfo: Text = ck_vget(s, c2("variant:", name, heap))
+    let sig: Text = ck_vget(s, c2("fn:", name, heap))
+    ret if vinfo ne "" then ck_call_variant(s, vinfo, heap) else if sig ne "" then ck_call_fn(s, sig, heap) else if ck_vget(s, name) ne "" then ck_call_notcallable(s) else ck_call_unknown(s)
+  end
+  fn ck_call_notcallable (s0: st) -> st effects memory_mutate do
+    let s: st = ck_diag(s0, "TYP-NOT-CALLABLE", 0, 1, "callee is not a function", false)
+    let s1: st = ck_skip_parens(s)
+    ret set_ty(s1, "?")
+  end
+  fn ck_call_unknown (s0: st) -> st effects memory_mutate do
+    let s: st = ck_skip_parens(s0)
+    ret set_ty(s, "?")
+  end
+  fn ck_call_variant (s0: st, vinfo: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let enm: Text = ck_field(vinfo, 0, heap)
+    let pts: Text = ck_field(vinfo, 1, heap)
+    let mut s: st = ck_expect(s0, 40)
+    s = ck_call_args(s, pts, 0, heap)
+    let n: Int = s.e.num
+    let want: Int = csv_count(pts)
+    let s1: st = if n ne want then ck_diag(s, "TYP-ARITY-MISMATCH", 0, 1, "variant constructor arity mismatch", false) else s
+    ret set_ty(s1, c2("enum:", enm, heap))
+  end
+  fn ck_call_fn (s0: st, sig: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let pts: Text = ck_field(sig, 0, heap)
+    let rty: Text = ck_field(sig, 1, heap)
+    let eff: Text = ck_field(sig, 2, heap)
+    let greq: Text = ck_field(sig, 3, heap)
+    let gcap: Text = ck_field(sig, 4, heap)
+    let mut s: st = ck_expect(s0, 40)
+    s = ck_call_args(s, pts, 0, heap)
+    let n: Int = s.e.num
+    let want: Int = csv_count(pts)
+    let s1: st = if n ne want then ck_diag(s, "TYP-ARITY-MISMATCH", 0, 1, "call arity mismatch", false) else s
+    let s2: st = if ck_eff_sub(eff, s1.m.caps, heap) then s1 else ck_diag(s1, "EFX-OUTSIDE-SET", 0, 1, "callee effects are outside the caller effect set", false)
+    let s3: st = if greq ne "" then ck_check_grant(s2, gcap, greq, heap) else s2
+    ret set_ty(s3, rty)
+  end
+  fn ck_call_args (s0: st, pts: Text, k: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let want: Text = param_at(pts, k, heap)
+    ret if (s.p.pos ge text_len(s.p.src)) or (byte_at(s.p.src, s.p.pos) eq 41) then set_num(set_pos(s, s.p.pos add 1), k) else ck_call_arg(s, pts, k, want, heap)
+  end
+  fn ck_call_arg (s0: st, pts: Text, k: Int, want: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = ck_expr(s0, want)
+    let aty: Text = s.e.ty
+    let s1: st = if (want ne "") and (aty ne want) then ck_diag(s, "TYP-MISMATCH", 0, 1, "argument type mismatch", false) else s
+    s = skip_ws(s1)
+    ret if byte_at(s.p.src, s.p.pos) eq 44 then ck_call_args(set_pos(s, s.p.pos add 1), pts, k add 1, heap) else set_num(ck_expect(s, 41), k add 1)
+  end
+  fn ck_check_grant (s0: st, capnm: Text, req: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let stt: Int = ck_grant_status(s0.m.env, s0.m.env, capnm, req, heap, 0, 0)
+    ret if stt eq 0 then s0 else if stt eq 1 then ck_diag(s0, "CAP-RIGHT-ABSENT", 0, 1, c5("available capability lacks required right ", req, " for ", capnm, "", heap), false) else ck_diag(s0, "CAP-ABSENT", 0, 1, c3("no capability available for grant parameter ", capnm, "", heap), false)
+  end
+
+  fn ck_grant_status (env: Text, rest: Text, capnm: Text, req: Text, allocator heap: Allocator, found: Int, ok: Int) -> Int effects memory_mutate do
+    ret if rest eq "" then (if ok eq 1 then 0 else if found eq 1 then 1 else 2) else ck_grant_step(env, rest, capnm, req, heap, found, ok)
+  end
+  fn ck_grant_step (env: Text, rest: Text, capnm: Text, req: Text, allocator heap: Allocator, found: Int, ok: Int) -> Int effects memory_mutate do
+    let t: Text = if byte_at(rest, 0) eq 59 then sl(rest, 1, text_len(rest), heap) else rest
+    let e: Int = find_semi(t, 0, text_len(t))
+    let ent: Text = sl(t, 0, e, heap)
+    let eqp: Int = ck_find_byte(ent, 61, 0, text_len(ent))
+    let key: Text = sl(ent, 0, eqp, heap)
+    let val: Text = sl(ent, eqp add 1, text_len(ent), heap)
+    let typ: Text = ck_field(val, 0, heap)
+    let live: Text = ck_field(val, 4, heap)
+    let rights: Text = ck_field(val, 5, heap)
+    let matchcap: Bool = (ck_find_byte(key, 58, 0, text_len(key)) ge text_len(key)) and (typ eq c3("cap(", capnm, ")", heap)) and (live eq "1")
+    ret if not matchcap then ck_grant_status(env, sl(t, e add 1, text_len(t), heap), capnm, req, heap, found, ok) else if ck_req_all(rights, req, heap) then ck_grant_status(env, sl(t, e add 1, text_len(t), heap), capnm, req, heap, found, 1) else ck_grant_status(env, sl(t, e add 1, text_len(t), heap), capnm, req, heap, 1, ok)
+  end
+
+  fn ck_atom (s0: st, ety: Text) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    let b: Int = byte_at(s.p.src, s.p.pos)
+    ret if is_digit_b(b) then set_ty(ck_read_int(s), "i64") else if b eq 34 then set_ty(ck_string(s), "text") else if b eq 40 then ck_atom_paren(s, ety) else if b eq 123 then ck_atom_record(s, ety) else if is_ident_start(b) then ck_atom_word(s, ety) else set_ty(s, "?")
+  end
+  fn ck_postfix (s0: st, ety: Text) -> st effects memory_mutate do
+    let s: st = ck_atom(s0, ety)
+    ret ck_postfix_tail(s, ety)
+  end
+  fn ck_postfix_tail (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if at_kw(s, "propagate") then ck_postfix_tail(ck_propagate(set_pos(s, s.p.pos add 9), ety), ety) else if byte_at(s.p.src, s.p.pos) eq 46 then ck_fields_tail(s, ety, heap) else s
+  end
+  fn ck_fields_tail (s0: st, ety: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = ck_ident(set_pos(s0, s0.p.pos add 1))
+    let fname: Text = s.e.res
+    let bt: Text = s.e.ty
+    let def: Text = if prefix_is(bt, "rec:") then ck_vget(s, bt) else ""
+    let ft: Text = ck_field_lookup(def, fname, heap)
+    let s1: st = if ft eq "" then ck_diag(s, "TYP-UNKNOWN-FIELD", 0, 1, "unknown record field", false) else s
+    ret ck_postfix_tail(set_ty(s1, if ft eq "" then "?" else ft), ety)
+  end
+  fn ck_unary (s0: st, ety: Text) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if at_kw(s, "not") then ck_unary_not(set_pos(s, s.p.pos add 3)) else if at_kw(s, "move") then ck_atom_move(s, ety) else if at_kw(s, "borrow") then ck_atom_borrow(s, ety) else ck_postfix(s, ety)
+  end
+  fn ck_unary_not (s0: st) -> st effects memory_mutate do
+    let s: st = ck_unary(s0, "bool")
+    ret if s.e.ty eq "bool" then set_ty(s, "bool") else set_ty(ck_diag(s, "TYP-OPERATOR-MISMATCH", 0, 1, "not requires Bool", false), "bool")
+  end
+  fn ck_mul (s0: st, ety: Text) -> st effects memory_mutate do
+    let s: st = ck_unary(s0, ety)
+    ret ck_mul_tail(s, ety, s.e.ty)
+  end
+  fn ck_mul_tail (s0: st, ety: Text, lty: Text) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if at_kw(s, "mul") then ck_mul_step(set_pos(s, s.p.pos add 3), lty) else if at_kw(s, "div") then ck_mul_step(set_pos(s, s.p.pos add 3), lty) else if at_kw(s, "rem") then ck_mul_step(set_pos(s, s.p.pos add 3), lty) else s
+  end
+  fn ck_mul_step (s0: st, lty: Text) -> st effects memory_mutate do
+    let mut s: st = ck_unary(s0, "")
+    let rt: Text = s.e.ty
+    let ok: Bool = (ck_is_num(lty)) and (lty eq rt)
+    let s1: st = if ok then set_ty(s, lty) else set_ty(ck_diag(s, "TYP-OPERATOR-MISMATCH", 0, 1, "arithmetic operand type mismatch", false), if ck_is_num(lty) then lty else "?")
+    ret ck_mul_tail(s1, "", lty)
+  end
+  fn ck_add (s0: st, ety: Text) -> st effects memory_mutate do
+    let s: st = ck_mul(s0, ety)
+    ret ck_add_tail(s, ety, s.e.ty)
+  end
+  fn ck_add_tail (s0: st, ety: Text, lty: Text) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if at_kw(s, "add") then ck_add_step(set_pos(s, s.p.pos add 3), lty) else if at_kw(s, "sub") then ck_add_step(set_pos(s, s.p.pos add 3), lty) else s
+  end
+  fn ck_add_step (s0: st, lty: Text) -> st effects memory_mutate do
+    let mut s: st = ck_mul(s0, "")
+    let rt: Text = s.e.ty
+    let ok: Bool = (ck_is_num(lty)) and (lty eq rt)
+    let s1: st = if ok then set_ty(s, lty) else set_ty(ck_diag(s, "TYP-OPERATOR-MISMATCH", 0, 1, "arithmetic operand type mismatch", false), if ck_is_num(lty) then lty else "?")
+    ret ck_add_tail(s1, "", lty)
+  end
+  fn ck_cmp (s0: st, ety: Text) -> st effects memory_mutate do
+    let s: st = ck_add(s0, ety)
+    ret ck_cmp_tail(s, ety, s.e.ty)
+  end
+  fn ck_cmp_tail (s0: st, ety: Text, lty: Text) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if at_kw(s, "eq") then ck_cmp_step(set_pos(s, s.p.pos add 2), lty, "eq") else if at_kw(s, "ne") then ck_cmp_step(set_pos(s, s.p.pos add 2), lty, "ne") else if at_kw(s, "lty") then ck_cmp_step(set_pos(s, s.p.pos add 2), lty, "lty") else if at_kw(s, "le") then ck_cmp_step(set_pos(s, s.p.pos add 2), lty, "le") else if at_kw(s, "gt") then ck_cmp_step(set_pos(s, s.p.pos add 2), lty, "gt") else if at_kw(s, "ge") then ck_cmp_step(set_pos(s, s.p.pos add 2), lty, "ge") else s
+  end
+  fn ck_cmp_step (s0: st, lty: Text, op: Text) -> st effects memory_mutate do
+    let mut s: st = ck_add(s0, "")
+    let rt: Text = s.e.ty
+    let same: Bool = (lty eq rt) and (lty ne "?")
+    let ord: Bool = (op eq "lt") or (op eq "le") or (op eq "gt") or (op eq "ge")
+    let ok: Bool = same and (if ord then ck_is_num(lty) else ((lty eq "i64") or (lty eq "bool") or (lty eq "text") or (lty eq "bytes") or (lty eq "f64") or (lty eq "unit")))
+    let s1: st = if ok then set_ty(s, "bool") else set_ty(ck_diag(s, "TYP-OPERATOR-MISMATCH", 0, 1, "comparison operand type mismatch", false), "bool")
+    ret ck_cmp_tail(s1, "", "bool")
+  end
+  fn ck_and (s0: st, ety: Text) -> st effects memory_mutate do
+    let s: st = ck_cmp(s0, ety)
+    ret ck_and_tail(s, ety, s.e.ty)
+  end
+  fn ck_and_tail (s0: st, ety: Text, lty: Text) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if at_kw(s, "and") then ck_and_step(set_pos(s, s.p.pos add 3), lty) else s
+  end
+  fn ck_and_step (s0: st, lty: Text) -> st effects memory_mutate do
+    let mut s: st = ck_cmp(s0, "")
+    let rt: Text = s.e.ty
+    let s1: st = if (lty eq "bool") and (rt eq "bool") then set_ty(s, "bool") else set_ty(ck_diag(s, "TYP-OPERATOR-MISMATCH", 0, 1, "and requires Bool operands", false), "bool")
+    ret ck_and_tail(s1, "", "bool")
+  end
+  fn ck_or (s0: st, ety: Text) -> st effects memory_mutate do
+    let s: st = ck_and(s0, ety)
+    ret ck_or_tail(s, ety, s.e.ty)
+  end
+  fn ck_or_tail (s0: st, ety: Text, lty: Text) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if at_kw(s, "or") then ck_or_step(set_pos(s, s.p.pos add 2), lty) else s
+  end
+  fn ck_or_step (s0: st, lty: Text) -> st effects memory_mutate do
+    let mut s: st = ck_and(s0, "")
+    let rt: Text = s.e.ty
+    let s1: st = if (lty eq "bool") and (rt eq "bool") then set_ty(s, "bool") else set_ty(ck_diag(s, "TYP-OPERATOR-MISMATCH", 0, 1, "or requires Bool operands", false), "bool")
+    ret ck_or_tail(s1, "", "bool")
+  end
+  fn ck_expr (s0: st, ety: Text) -> st effects memory_mutate do
+    ret ck_or(s0, ety)
+  end
+  fn ck_let (s0: st, rty: Text) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "let")
+    let heap: Allocator = s.p.heap
+    s = skip_ws(s)
+    let ismut: Bool = at_kw(s, "mut")
+    let s1: st = if ismut then set_pos(s, s.p.pos add 3) else s
+    s = ck_ident(s1)
+    let name: Text = s.e.res
+    s = skip_ws(s)
+    let annotated: Bool = byte_at(s.p.src, s.p.pos) eq 58
+    let s2: st = if annotated then ck_type(set_pos(s, s.p.pos add 1)) else s
+    let dcode: Text = if annotated then s2.e.res else ""
+    s = ck_expect(s2, 61)
+    s = set_disp(s, "")
+    s = skip_ws(s)
+    let rhsState: st = s
+    let rhsBorrow: Bool = at_kw(rhsState, "borrow")
+    s = ck_expr(s, dcode)
+    let aty: Text = s.e.ty
+    let code: Text = if dcode ne "" then dcode else aty
+    let s3: st = if (dcode ne "") and (aty ne dcode) then ck_diag(s, "TYP-MISMATCH", 0, 1, "let initializer type mismatch", false) else s
+    let disp: Text = s3.m.disp
+    let broot: Text = if rhsBorrow then ck_field(disp, 1, heap) else ""
+    let bmut: Text = if rhsBorrow then ck_field(disp, 2, heap) else ""
+    let s4: st = if rhsBorrow then ck_borrow_add(s3, name, broot, bmut) else s3
+    let capdisp: Text = if rhsBorrow then "" else disp
+    let iscap: Bool = (not rhsBorrow) and prefix_is(code, "cap(")
+    let islin: Bool = prefix_is(code, "linear(")
+    let live: Text = if iscap or islin then "1" else "0"
+    let rights: Text = if iscap then (if capdisp ne "" then capdisp else "read,write,call,attenuate") else ""
+    let origin: Text = if rhsBorrow then "br" else if iscap and (capdisp ne "") then (if s3.m.ll ne "" then "ds" else "d") else "l"
+    ret ck_put(s4, name, ck_env_mk(code, if ismut then "1" else "0", "0", origin, live, rights, heap))
+  end
+
+  fn ck_ret (s0: st, rty: Text) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "ret")
+    let heap: Allocator = s.p.heap
+    let sA: st = skip_ws(s)
+    let sn: st = ck_ident(sA)
+    let rn: Text = sn.e.res
+    let sB: st = skip_ws(sn)
+    let isdirect: Bool = (rn ne "") and (byte_at(sB.p.src, sB.p.pos) ne 40) and (ck_vget(s, rn) ne "")
+    s = ck_expr(s, rty)
+    let aty: Text = s.e.ty
+    let s1: st = if (rty ne "") and (aty ne rty) then ck_diag(s, "TYP-RETURN-MISMATCH", 0, 1, c7("return type mismatch in ", s.m.mname, ": expected ", rty, " found ", aty, "", heap), false) else s
+    let s2: st = if isdirect then ck_envf(s1, rn, 4, "0") else s1
+    ret s2
+  end
+  fn ck_assign_plain (s0: st, name: Text) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    let def: Text = ck_vget(s, name)
+    let typ: Text = ck_field(def, 0, heap)
+    let mutv: Text = ck_field(def, 1, heap)
+    let s1: st = if def eq "" then ck_diag(s, "TYP-UNKNOWN-NAME", 0, 1, "assignment to unknown name", false) else if mutv eq "0" then ck_diag(s, "TYP-IMMUTABLE-ASSIGN", 0, 1, "assignment to immutable binding", false) else s
+    let rhsName: Text = ck_ident(skip_ws(s1)).e.res
+    s = ck_expr(s1, typ)
+    let aty: Text = s.e.ty
+    let s2: st = if (typ ne "") and (aty ne typ) then ck_diag(s, "TYP-MISMATCH", 0, 1, "assignment type mismatch", false) else s
+    let rhsdef: Text = ck_vget(s2, rhsName)
+    let rhsOrigin: Text = ck_field(rhsdef, 3, heap)
+    let isesc: Bool = prefix_is(typ, "cap(") and (s2.m.ll ne "") and (rhsOrigin eq "ds")
+    let s3: st = if isesc then ck_diag(s2, "CAP-SCOPE-ESCAPE", 0, 1, "capability derived in scope escapes it", false) else s2
+    let s4: st = if isesc then ck_diag(s3, "OWN-LINEAR-LEAK", 0, 1, "capability value overwritten without consumption", true) else s3
+    ret if prefix_is(typ, "cap(") then ck_envf(s4, name, 4, "1") else s4
+  end
+  fn ck_try_field_assign (s0: st, name: Text, p: st) -> st effects memory_mutate do
+    let mut s: st = ck_ident(set_pos(p, p.p.pos add 1))
+    let fnm: Text = s.e.res
+    s = skip_ws(s)
+    ret if byte_at(s.p.src, s.p.pos) eq 61 then ck_field_assign(set_pos(s, s.p.pos add 1), name, fnm) else ck_expr(s0, "")
+  end
+  fn ck_field_assign (s0: st, name: Text, fnm: Text) -> st effects memory_mutate do
+    let mut s: st = s0
+    let heap: Allocator = s.p.heap
+    let def: Text = ck_vget(s, name)
+    let bt: Text = ck_field(def, 0, heap)
+    let rdef: Text = if prefix_is(bt, "rec:") then ck_vget(s, bt) else ""
+    let ft: Text = ck_field_lookup(rdef, fnm, heap)
+    let s1: st = if ft eq "" then ck_diag(s, "TYP-UNKNOWN-FIELD", 0, 1, "unknown record field", false) else s
+    s = ck_expr(s1, ft)
+    let aty: Text = s.e.ty
+    ret if (ft ne "") and (aty ne ft) then ck_diag(s, "TYP-MISMATCH", 0, 1, "field assignment type mismatch", false) else s
+  end
+  fn ck_stmt_assign_or_expr (s0: st, rty: Text) -> st effects memory_mutate do
+    let a: st = skip_ws(s0)
+    ret if is_ident_start(byte_at(a.p.src, a.p.pos)) then ck_stmt_ident(a, s0) else ck_expr(s0, "")
+  end
+  fn ck_stmt_ident (a: st, s0: st) -> st effects memory_mutate do
+    let sn: st = ck_ident(a)
+    let name: Text = sn.e.res
+    let p: st = skip_ws(sn)
+    ret if byte_at(p.p.src, p.p.pos) eq 61 then ck_assign_plain(set_pos(p, p.p.pos add 1), name) else if byte_at(p.p.src, p.p.pos) eq 46 then ck_try_field_assign(s0, name, p) else ck_expr(s0, "")
+  end
+  fn ck_store_stmt (s0: st) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, s0.p.pos add 5)
+    let heap: Allocator = s.p.heap
+    let tpos: Int = skip_ws(s).p.pos
+    s = ck_ident(s)
+    let tier: Text = s.e.res
+    let s1: st = if (tier eq "seq") or (tier eq "relaxed") then s else ck_diag(s, "SYN-ATOMIC-TIER-INVALID", tpos, s.p.pos, "invalid atomic tier", false)
+    s = ck_place(s1)
+    let pt: Text = s.e.ty
+    let inner: Text = if prefix_is(pt, "atomic(") then atomic_inner(pt, heap) else "?"
+    let s2: st = if prefix_is(pt, "atomic(") then s else ck_diag(s, "TYP-MISMATCH", 0, 1, "atomic store place must be atomic T", false)
+    s = ck_expr(s2, inner)
+    ret set_ty(s, "unit")
+  end
+  fn ck_tier_bad (s0: st) -> st effects memory_mutate do
+    let mut s: st = set_pos(s0, s0.p.pos add 6)
+    let tpos: Int = skip_ws(s).p.pos
+    s = ck_ident(s)
+    let tier: Text = s.e.res
+    let s1: st = if (tier eq "seq") or (tier eq "relaxed") then s else ck_diag(s, "SYN-ATOMIC-TIER-INVALID", tpos, s.p.pos, "invalid atomic tier", false)
+    ret ck_skip_line(s1)
+  end
+  fn ck_skip_line (s0: st) -> st effects none do
+    ret if s0.p.pos ge text_len(s0.p.src) then s0 else if byte_at(s0.p.src, s0.p.pos) eq 10 then set_pos(s0, s0.p.pos add 1) else ck_skip_line(set_pos(s0, s0.p.pos add 1))
+  end
+  fn ck_scope_header (s0: st, tok: Text) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if s.p.pos ge text_len(s.p.src) then set_res(s, tok) else if at_kw(s, "do") then set_res(s, tok) else if at_kw(s, "fail_fast") then ck_scope_header(set_pos(s, s.p.pos add 9), tok) else if at_kw(s, "collect_all") then ck_scope_header(set_pos(s, s.p.pos add 11), tok) else if at_kw(s, "timeout") then ck_scope_header(ck_ident(ck_read_int(set_pos(s, s.p.pos add 7))), tok) else if at_kw(s, "cancel") then ck_scope_header1(s, tok, heap) else ck_scope_header(set_pos(s, s.p.pos add 1), tok)
+  end
+  fn ck_scope_header1 (s0: st, tok: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let sn: st = ck_ident(set_pos(s0, s0.p.pos add 6))
+    ret ck_scope_header(sn, sn.e.res)
+  end
+  fn ck_scope_stmt (s0: st, rty: Text) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "scope")
+    s = ck_ident(s)
+    let sname: Text = s.e.res
+    s = ck_scope_header(s, "")
+    let tok: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    let ck_mis: Bool = (tok ne "") and (ck_csv_has(s.m.caps, "cancel", heap) eq false)
+    let s1: st = if ck_mis then ck_diag(s, "SCP-CANCEL-MISUSE", 0, 1, "scope cancel token requires cancel effect", false) else s
+    let old_ll: Text = s.m.ll
+    let old_gp: Text = s.m.grantp
+    s = ck_eat_kw(s1, "do")
+    s = set_grantp(set_ll(set_reltbl(s, tok), "1"), "")
+    s = ck_stmts(s, rty)
+    s = ck_eat_kw(s, "end")
+    let conflict: Text = ck_race_find(s.m.grantp, heap)
+    let s_race: st = if conflict eq "" then s else ck_diag(s, "SCP-DATA-RACE", s.p.pos, s.p.pos add 1, c3("conflicting shared accesses in sibling tasks: ", conflict, "", heap), false)
+    ret set_grantp(set_reltbl(set_ll(s_race, old_ll), ";"), old_gp)
+  end
+
+  fn ck_task_stmt (s0: st, rty: Text) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if s.m.ll ne "1" then ck_task_outside(s) else ck_task_inside(s, rty)
+  end
+  fn ck_task_outside (s0: st) -> st effects memory_mutate do
+    let s: st = ck_diag(s0, "SYN-TASK-OUTSIDE-SCOPE", s0.p.pos, s0.p.pos add 4, "task is only allowed inside a scope", false)
+    let mut s1: st = ck_eat_kw(s, "task")
+    s1 = ck_ident(s1)
+    ret ck_skip_to_do_block(s1)
+  end
+  fn ck_task_inside (s0: st, rty: Text) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "task")
+    s = ck_ident(s)
+    let tname: Text = s.e.res
+    s = ck_eat_kw(s, "do")
+    let heap: Allocator = s.p.heap
+    let old_env: Text = s.m.env
+    let bstart: Int = s.p.pos
+    let bend: Int = ck_skip_block(set_pos(s, s.p.pos), 1).p.pos
+    let old_gp: Text = s.m.grantp
+    s = ck_stmts(s, rty)
+    let acc: Text = ck_task_scan(s.p.src, bstart, bend, old_env, "", tname, heap)
+    s = set_grantp(s, c2(old_gp, acc, heap))
+    ret ck_eat_kw(s, "end")
+  end
+
+  fn ck_region_stmt (s0: st, rty: Text) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "region")
+    s = ck_ident(s)
+    let rname: Text = s.e.res
+    let heap: Allocator = s.p.heap
+    s = ck_eat_kw(s, "alloc")
+    s = ck_ident(s)
+    s = ck_eat_kw(s, "do")
+    s = ck_put(s, c2("rgn:", rname, heap), "1")
+    s = ck_stmts(s, rty)
+    ret ck_eat_kw(s, "end")
+  end
+
+  fn ck_stmts (s0: st, rty: Text) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    let b: Int = byte_at(s.p.src, s.p.pos)
+    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then s else if at_kw(s, "let") then ck_stmts(ck_let(s, rty), rty) else if at_kw(s, "ret") then ck_stmts(ck_ret(s, rty), rty) else if at_kw(s, "scope") then ck_stmts(ck_scope_stmt(s, rty), rty) else if at_kw(s, "region") then ck_stmts(ck_region_stmt(s, rty), rty) else if at_kw(s, "task") then ck_stmts(ck_task_stmt(s, rty), rty) else if at_kw(s, "join") then ck_stmts(set_pos(s, s.p.pos add 4), rty) else if at_kw(s, "checkpoint") then ck_stmts(ck_skip_line(s), rty) else if at_kw(s, "store") then ck_stmts(ck_store_stmt(s), rty) else if at_kw(s, "atomic") and (ck_next_char(s, 6) ne 40) then ck_stmts(ck_tier_bad(s), rty) else ck_stmts(ck_stmt_assign_or_expr(s, rty), rty)
+  end
+  fn ck_next_char (s: st, skip: Int) -> Int effects none do
+    ret ck_next_char_at(s.p.src, s.p.pos add skip, text_len(s.p.src))
+  end
+  fn ck_next_char_at (src: Text, i: Int, n: Int) -> Int effects none do
+    ret if i ge n then 0 else if is_space_b(byte_at(src, i)) then ck_next_char_at(src, i add 1, n) else byte_at(src, i)
+  end
+  fn ck_bind_params (s0: st, ptypes: Text, hascap: Int) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if (s.p.pos ge text_len(s.p.src)) or (byte_at(s.p.src, s.p.pos) eq 41) then set_num(s, hascap) else ck_bind_param(s, ptypes, hascap, heap)
+  end
+  fn ck_bind_param (s0: st, ptypes: Text, hascap: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = ck_ident(s0)
+    let first: Text = s.e.res
+    let ismod: Bool = (first eq "move") or (first eq "grant") or (first eq "allocator") or (first eq "region") or (first eq "cancel")
+    let s1: st = if ismod then ck_ident(s) else s
+    let pname: Text = s1.e.res
+    s = ck_expect(s1, 58)
+    s = ck_type(s)
+    let code: Text = s.e.res
+    let isgrant: Bool = first eq "grant"
+    let s2: st = if isgrant then ck_parse_requires(s) else s
+    let req: Text = if isgrant then s2.e.res else ""
+    let iscap: Bool = prefix_is(code, "cap(")
+    let rights: Text = if iscap then (if isgrant and (req ne "") then req else "read,write,call,attenuate") else ""
+    let live: Text = if iscap or prefix_is(code, "linear(") then "1" else "0"
+    let origin: Text = if isgrant then "g" else "p"
+    let s3: st = ck_put(s2, pname, ck_env_mk(code, "0", "0", origin, live, rights, heap))
+    let s4: st = if iscap then set_num(s3, 1) else s3
+    s = skip_ws(s4)
+    let s5: st = if byte_at(s.p.src, s.p.pos) eq 44 then set_pos(s, s.p.pos add 1) else s
+    ret ck_bind_params(s5, ptypes, if iscap then 1 else hascap)
+  end
+  fn ck_check_fn (s0: st, exported: Bool) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    let env0: Text = s.m.env
+    s = ck_eat_kw(s, "fn")
+    s = ck_ident(s)
+    let fname: Text = s.e.res
+    s = set_module(s, fname, "")
+    s = ck_skip_bracket(s)
+    s = ck_expect(s, 40)
+    s = ck_bind_params(s, "", 0)
+    let hascap: Int = s.e.num
+    s = ck_expect(s, 41)
+    s = ck_eat_kw(s, "->")
+    s = ck_type(s)
+    let rty: Text = s.e.res
+    s = ck_eat_kw(s, "effects")
+    s = ck_parse_effects(s)
+    let eff: Text = s.e.res
+    s = ck_eat_kw(s, "do")
+    let endpos: Int = ck_skip_block(set_pos(s, s.p.pos), 1).p.pos
+    s = set_extras(s, ";")
+    s = set_grantp(s, "")
+    s = set_nval(s, endpos)
+    s = set_rty(s, rty)
+    s = set_caps(s, eff)
+    s = set_term(s, if hascap eq 1 then "1" else "0")
+    s = set_ll(s, "0")
+    s = set_reltbl(s, ";")
+    s = set_ctrl(s, "0")
+    s = set_disp(s, "")
+    let s_eff: st = if (hascap eq 0) and ck_needs_cap(eff, heap) then ck_diag(s, "CAP-ABSENT", 0, 1, "function effects require a capability parameter", false) else s
+    s = ck_stmts(s_eff, rty)
+    s = ck_eat_kw(s, "end")
+    let lk: Text = ck_leak_scan(s.m.env, heap)
+    let s_leak: st = if lk eq "" then s else ck_diag(s, "OWN-LINEAR-LEAK", s.p.pos, s.p.pos add 1, c3("linear or capability value is still live at return: ", lk, "", heap), false)
+    ret set_env(s_leak, env0)
+  end
+
+  fn ck_check_export (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "export")
+    s = ck_eat_kw(s, "version")
+    s = ck_read_int(s)
+    s = skip_ws(s)
+    ret if at_kw(s, "fn") then ck_check_fn(s, true) else if at_kw(s, "capability") then ck_prescan_capability(s) else if at_kw(s, "const") then ck_skip_const(s) else s
+  end
+  fn ck_check_items (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else if at_kw(s, "fn") then ck_check_items(ck_check_fn(s, false)) else if at_kw(s, "export") then ck_check_items(ck_check_export(s)) else if at_kw(s, "record") then ck_check_items(ck_prescan_record(s)) else if at_kw(s, "enum") then ck_check_items(ck_prescan_enum(s)) else if at_kw(s, "capability") then ck_check_items(ck_prescan_capability(s)) else if at_kw(s, "grant") then ck_check_items(ck_prescan_grant(s)) else if at_kw(s, "const") then ck_check_items(ck_skip_const(s)) else if at_kw(s, "trait") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 5))) else if at_kw(s, "impl") then ck_check_items(ck_prescan_impl(s)) else if at_kw(s, "low_level") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else if at_kw(s, "effect") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 6))) else if at_kw(s, "dependent") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else ck_check_items(set_pos(s, s.p.pos add 1))
+  end
+  export version 1 fn check_program (source: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let mut s: st = ck_init(source, heap)
+    s = ck_header(s)
+    s = ck_prescan_items(s)
+    s = set_pos(s, 0)
+    s = ck_header(s)
+    s = ck_check_items(s)
+    let okv: Bool = s.m.check_ids eq ""
+    let diags: Text = if s.m.derived eq "" then "[]" else c3("[", s.m.derived, "]", heap)
+    let codes: Text = if s.m.check_ids eq "" then "[]" else c3("[", s.m.check_ids, "]", heap)
+    let a: Text = c3(q("{u{22}diagnostic_codesu{22}:", heap), codes, q(",u{22}diagnosticsu{22}:", heap), heap)
+    let b: Text = c3(a, diags, q(",u{22}oku{22}:", heap), heap)
+    let c: Text = c3(b, if okv then "true" else "false", q(",u{22}schema_versionu{22}:u{22}1.2u{22}}", heap), heap)
+    ret q(c, heap)
+  end

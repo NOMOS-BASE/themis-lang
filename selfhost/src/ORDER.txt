@@ -1,0 +1,10 @@
+# Ordered selfhost compiler fragments (Option A build-time composition).
+# The generator emits the checked-in module header/records template first,
+# concatenates these fragments in order, and appends the module footer.
+# Fragments contain no module header or footer and share one namespace.
+10_core_text_state.themis
+20_scan_types.themis
+30_tir_emit.themis
+40_parser_items.themis
+50_checker.themis
+60_driver.themis

@@ -1,0 +1,15 @@
+{
+  "schema_version": "themis.package_manifest.v1.1",
+  "name": "selfhost_workspace_bridge",
+  "version": "0.1.0",
+  "modules": [
+    {
+      "id": "selfhost.workspace.math",
+      "path": "src/math.themis"
+    },
+    {
+      "id": "selfhost.workspace.app",
+      "path": "src/app.themis"
+    }
+  ]
+}

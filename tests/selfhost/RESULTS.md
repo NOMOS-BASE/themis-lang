@@ -6,8 +6,8 @@ This tracked record is deterministic: no timestamp, elapsed time or absolute hos
 path is stored, so a repeated run on the same tree and revision yields byte-identical
 files. Elapsed wall-clock time is printed to standard output only.
 
-- Repository revision: `0bba555bb9225666086d01c07152e8907d940758` (working tree dirty: True)
-- Suite status: **pass** -- 445 of 445 checks passed, 0 failed
+- Repository revision: `c2818d63fd896131c14b44b5a0bb612e51291602` (working tree dirty: True)
+- Suite status: **pass** -- 447 of 447 checks passed, 0 failed
 - Bootstrap tier: SB-0.1 + R1/R2/R3/R4 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical
 - Bootstrap recursion budget written to the compiler's own TIR metadata: 4000000 frames (default is 1024)
 - Negative program: `examples/invalid.themis` -> exit 1, output file exists: False
@@ -30,12 +30,12 @@ files. Elapsed wall-clock time is printed to standard output only.
 
 | Artifact | Bytes | sha256 |
 |---|---:|---|
-| stage1_object |  | `7a8b87376720056c29845bfedf1b83788d434e0157b5619054950358cd3dd0bc` |
-| stage1_lowered_tir | 21917969 | `bebab0f0455d87d18076325c7f4d9a1c79001c7732918994645cb9f5e7740030` |
-| stage2_object |  | `475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12` |
-| stage3_object |  | `475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12` |
-| stage1_self_tir | 22568207 | `e7026fc7e4c04fac2a33199dd9d5bb0e5037db2cd1f38f58053a3b8b7aa46439` |
-| stage2_self_tir | 22568207 | `e7026fc7e4c04fac2a33199dd9d5bb0e5037db2cd1f38f58053a3b8b7aa46439` |
+| stage1_object |  | `5edb7c4ed88569371e43f39f6e67682742d39c0f68c09caa1488cc23f49de169` |
+| stage1_lowered_tir | 22259585 | `232e51b13691d26ab54a168d68189fda536e1712395c23674ce6d781483d465d` |
+| stage2_object |  | `d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6` |
+| stage3_object |  | `d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6` |
+| stage1_self_tir | 22917571 | `adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d` |
+| stage2_self_tir | 22917571 | `adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d` |
 
 `stage1_self_tir` and `stage2_self_tir` are the TIR emitted by stage1 and stage2 for
 `selfhost/compiler.themis`; they are byte-identical. The stage2 object is built from
@@ -59,7 +59,7 @@ Invoked through `tests/selfhost/corpus/run_full_corpus.py --no-write --json`; it
 checks are appended below with an `full::` prefix. Its own tracked record is
 `tests/selfhost/corpus/RESULTS.json` / `RESULTS.md`.
 
-- Full-language corpus status: **pass** -- 339 of 339 checks passed
+- Full-language corpus status: **pass** -- 340 of 340 checks passed
 
 | Corpus program | Kind | Expected exit | stage0 exit | stage1 exit | stage2 exit | stage1 TIR bytes |
 |---|---|---:|---:|---:|---:|---:|
@@ -119,12 +119,13 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | Check | Result | Detail |
 |---|---|---|
 | toolchain_binaries_present | pass | themis-lower, themis-build, tir-check |
+| selfhost_source_generation_check | pass | build_selfhost: ok (check) bytes=321855 sha256=12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7 fragments=6 |
 | host_runtime_archive_built | pass |  |
 | stage1_lowered_by_stage0 | pass |  |
 | stage1_object_built | pass |  |
 | stage1_linked | pass | $WORK/stage1 |
 | stage1_self_compile | pass |  |
-| stage1_self_compile_produces_tir | pass | bytes=22568207 |
+| stage1_self_compile_produces_tir | pass | bytes=22917571 |
 | stage2_object_built | pass |  |
 | stage2_linked | pass | $WORK/stage2 |
 | examples/hello.themis :: stage0_lower | pass |  |
@@ -217,14 +218,15 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | tests/selfhost/programs/mut_assign.themis :: stage2_compile | pass |  |
 | tests/selfhost/programs/mut_assign.themis :: stage1_stage2_tir_byte_identical | pass |  |
 | tests/selfhost/programs/mut_assign.themis :: stage2_exit | pass | stage2 exit=42 expected=42 |
-| stage1_self_tir_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"eb8be05c67c033b4391b249045f6b7210865c964ce7a75405a2680a16fdb7927" |
+| stage1_self_tir_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"6dbd4227f844e3e8c84b8c95f0a752c4535d871010ca927948b8b8c18d9c1de8" |
 | stage2_self_compile | pass |  |
 | stage1_stage2_self_tir_byte_identical | pass |  |
-| stage2_self_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"eb8be05c67c033b4391b249045f6b7210865c964ce7a75405a2680a16fdb7927" |
-| stage2_stage3_object_byte_identical | pass | stage2=475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12 stage3=475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12 |
+| stage2_self_tir_check | pass | {"diagnostic_codes":[],"diagnostics":[],"digest":{"canonicalization_version":"0.0.9","digest":"6dbd4227f844e3e8c84b8c95f0a752c4535d871010ca927948b8b8c18d9c1de8" |
+| stage2_stage3_object_byte_identical | pass | stage2=d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6 stage3=d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6 |
 | negative_program_rejected | pass | exit=1 output_exists=False stderr=ERROR: SYN: expected punctuation at 146 |
-| full_language_corpus_suite | pass | checks=339/339 |
+| full_language_corpus_suite | pass | checks=340/340 |
 | full::toolchain_binaries_present | pass | themis-lower, themis-build, tir-check, themis-check |
+| full::selfhost_source_generation_check | pass | build_selfhost: ok (check) bytes=321855 sha256=12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7 fragments=6 |
 | full::host_runtime_archive_built | pass |  |
 | full::stage1_lowered_by_stage0 | pass |  |
 | full::stage1_object_built | pass |  |
@@ -516,7 +518,7 @@ checks are appended below with an `full::` prefix. Its own tracked record is
 | full::stage2_self_compile | pass |  |
 | full::stage1_stage2_self_tir_byte_identical | pass |  |
 | full::stage2_self_tir_check | pass | ok |
-| full::stage2_stage3_object_byte_identical | pass | stage2=475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12 stage3=475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12 |
+| full::stage2_stage3_object_byte_identical | pass | stage2=d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6 stage3=d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6 |
 | full::negative :: tests/selfhost/corpus/negative/bad_array_size.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: array literal type or size mismatch |
 | full::negative_stage0 :: tests/selfhost/corpus/negative/bad_array_size.themis | pass | stage0 check exit=1 |
 | full::negative :: tests/selfhost/corpus/negative/bad_atomic_place.themis | pass | exit=1 output_exists=False stderr=ERROR: TYP: unknown place |
@@ -573,70 +575,71 @@ python3 tests/selfhost/run_selfhost_suite.py
 The suite ran the following commands (paths under the temporary work directory):
 
 ```text
+selfhost source generation check: /usr/local/bin/python3 ./scripts/build_selfhost.py --check
 host runtime archive: $HOME/.cargo/bin/rustc --crate-name themis_host_runtime --edition 2021 --crate-type staticlib -C opt-level=0 -o $WORK/libthemis_host_runtime.a ./compiler/crates/host-runtime/src/lib.rs
 stage0 lower selfhost source: ./compiler/target/release/themis-lower --json ./selfhost/compiler.themis
 stage1 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage1_boot.tir.json -o $WORK/stage1.o --source-root . --host-bindings ./std/host-bindings.json
 link launcher stage1: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 ./selfhost/launcher.c $WORK/stage1.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/stage1
-stage1 self compile: $WORK/stage1 ./selfhost/compiler.themis $WORK/stage1_self_out.tir.json
+stage1 self compile: $WORK/stage1 --jobs 2 --memory-limit 3072 ./selfhost/compiler.themis $WORK/stage1_self_out.tir.json
 stage2 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage2_boot.tir.json -o $WORK/stage2.o --source-root . --host-bindings ./std/host-bindings.json
 link launcher stage2: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 ./selfhost/launcher.c $WORK/stage2.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/stage2
 stage0 lower examples/hello.themis: ./compiler/target/release/themis-lower --json ./examples/hello.themis
 stage0 build examples/hello.themis: ./compiler/target/release/themis-build ./examples/hello.themis -o $WORK/corpus_0_stage0_exe --source-root .
-stage1 compile examples/hello.themis: $WORK/stage1 ./examples/hello.themis $WORK/corpus_0_stage1.tir.json
+stage1 compile examples/hello.themis: $WORK/stage1 --jobs 2 --memory-limit 3072 ./examples/hello.themis $WORK/corpus_0_stage1.tir.json
 stage1 TIR build examples/hello.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_0_stage1.tir.json -o $WORK/corpus_0_stage1_exe --source-root .
-stage2 compile examples/hello.themis: $WORK/stage2 ./examples/hello.themis $WORK/corpus_0_stage2.tir.json
+stage2 compile examples/hello.themis: $WORK/stage2 --jobs 2 --memory-limit 3072 ./examples/hello.themis $WORK/corpus_0_stage2.tir.json
 stage2 TIR build examples/hello.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_0_stage2.tir.json -o $WORK/corpus_0_stage2_exe --source-root .
 stage0 lower examples/add2.themis: ./compiler/target/release/themis-lower --json ./examples/add2.themis
 stage0 build examples/add2.themis: ./compiler/target/release/themis-build ./examples/add2.themis -o $WORK/corpus_1_stage0_exe --source-root .
-stage1 compile examples/add2.themis: $WORK/stage1 ./examples/add2.themis $WORK/corpus_1_stage1.tir.json
+stage1 compile examples/add2.themis: $WORK/stage1 --jobs 2 --memory-limit 3072 ./examples/add2.themis $WORK/corpus_1_stage1.tir.json
 stage1 TIR build examples/add2.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_1_stage1.tir.json -o $WORK/corpus_1_stage1_exe --source-root .
-stage2 compile examples/add2.themis: $WORK/stage2 ./examples/add2.themis $WORK/corpus_1_stage2.tir.json
+stage2 compile examples/add2.themis: $WORK/stage2 --jobs 2 --memory-limit 3072 ./examples/add2.themis $WORK/corpus_1_stage2.tir.json
 stage2 TIR build examples/add2.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_1_stage2.tir.json -o $WORK/corpus_1_stage2_exe --source-root .
 stage0 lower examples/counter.themis: ./compiler/target/release/themis-lower --json ./examples/counter.themis
 stage0 build examples/counter.themis: ./compiler/target/release/themis-build ./examples/counter.themis -o $WORK/corpus_2_stage0_exe --source-root .
-stage1 compile examples/counter.themis: $WORK/stage1 ./examples/counter.themis $WORK/corpus_2_stage1.tir.json
+stage1 compile examples/counter.themis: $WORK/stage1 --jobs 2 --memory-limit 3072 ./examples/counter.themis $WORK/corpus_2_stage1.tir.json
 stage1 TIR build examples/counter.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_2_stage1.tir.json -o $WORK/corpus_2_stage1_exe --source-root .
-stage2 compile examples/counter.themis: $WORK/stage2 ./examples/counter.themis $WORK/corpus_2_stage2.tir.json
+stage2 compile examples/counter.themis: $WORK/stage2 --jobs 2 --memory-limit 3072 ./examples/counter.themis $WORK/corpus_2_stage2.tir.json
 stage2 TIR build examples/counter.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_2_stage2.tir.json -o $WORK/corpus_2_stage2_exe --source-root .
 stage0 lower tests/selfhost/programs/cond_bool.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/programs/cond_bool.themis
 stage0 build tests/selfhost/programs/cond_bool.themis: ./compiler/target/release/themis-build ./tests/selfhost/programs/cond_bool.themis -o $WORK/corpus_3_stage0_exe --source-root .
-stage1 compile tests/selfhost/programs/cond_bool.themis: $WORK/stage1 ./tests/selfhost/programs/cond_bool.themis $WORK/corpus_3_stage1.tir.json
+stage1 compile tests/selfhost/programs/cond_bool.themis: $WORK/stage1 --jobs 2 --memory-limit 3072 ./tests/selfhost/programs/cond_bool.themis $WORK/corpus_3_stage1.tir.json
 stage1 TIR build tests/selfhost/programs/cond_bool.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_3_stage1.tir.json -o $WORK/corpus_3_stage1_exe --source-root .
-stage2 compile tests/selfhost/programs/cond_bool.themis: $WORK/stage2 ./tests/selfhost/programs/cond_bool.themis $WORK/corpus_3_stage2.tir.json
+stage2 compile tests/selfhost/programs/cond_bool.themis: $WORK/stage2 --jobs 2 --memory-limit 3072 ./tests/selfhost/programs/cond_bool.themis $WORK/corpus_3_stage2.tir.json
 stage2 TIR build tests/selfhost/programs/cond_bool.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_3_stage2.tir.json -o $WORK/corpus_3_stage2_exe --source-root .
 stage0 lower tests/selfhost/programs/text_match.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/programs/text_match.themis
 stage0 build tests/selfhost/programs/text_match.themis: ./compiler/target/release/themis-build ./tests/selfhost/programs/text_match.themis -o $WORK/corpus_4_stage0_exe --source-root .
-stage1 compile tests/selfhost/programs/text_match.themis: $WORK/stage1 ./tests/selfhost/programs/text_match.themis $WORK/corpus_4_stage1.tir.json
+stage1 compile tests/selfhost/programs/text_match.themis: $WORK/stage1 --jobs 2 --memory-limit 3072 ./tests/selfhost/programs/text_match.themis $WORK/corpus_4_stage1.tir.json
 stage1 TIR build tests/selfhost/programs/text_match.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_4_stage1.tir.json -o $WORK/corpus_4_stage1_exe --source-root .
-stage2 compile tests/selfhost/programs/text_match.themis: $WORK/stage2 ./tests/selfhost/programs/text_match.themis $WORK/corpus_4_stage2.tir.json
+stage2 compile tests/selfhost/programs/text_match.themis: $WORK/stage2 --jobs 2 --memory-limit 3072 ./tests/selfhost/programs/text_match.themis $WORK/corpus_4_stage2.tir.json
 stage2 TIR build tests/selfhost/programs/text_match.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_4_stage2.tir.json -o $WORK/corpus_4_stage2_exe --source-root .
 stage0 lower tests/selfhost/programs/text_ops.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/programs/text_ops.themis
 stage0 build tests/selfhost/programs/text_ops.themis: ./compiler/target/release/themis-build ./tests/selfhost/programs/text_ops.themis -o $WORK/corpus_5_stage0_exe --source-root .
-stage1 compile tests/selfhost/programs/text_ops.themis: $WORK/stage1 ./tests/selfhost/programs/text_ops.themis $WORK/corpus_5_stage1.tir.json
+stage1 compile tests/selfhost/programs/text_ops.themis: $WORK/stage1 --jobs 2 --memory-limit 3072 ./tests/selfhost/programs/text_ops.themis $WORK/corpus_5_stage1.tir.json
 stage1 TIR build tests/selfhost/programs/text_ops.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_5_stage1.tir.json -o $WORK/corpus_5_stage1_exe --source-root .
-stage2 compile tests/selfhost/programs/text_ops.themis: $WORK/stage2 ./tests/selfhost/programs/text_ops.themis $WORK/corpus_5_stage2.tir.json
+stage2 compile tests/selfhost/programs/text_ops.themis: $WORK/stage2 --jobs 2 --memory-limit 3072 ./tests/selfhost/programs/text_ops.themis $WORK/corpus_5_stage2.tir.json
 stage2 TIR build tests/selfhost/programs/text_ops.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_5_stage2.tir.json -o $WORK/corpus_5_stage2_exe --source-root .
 stage0 lower tests/selfhost/programs/record_update.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/programs/record_update.themis
 stage0 build tests/selfhost/programs/record_update.themis: ./compiler/target/release/themis-build ./tests/selfhost/programs/record_update.themis -o $WORK/corpus_6_stage0_exe --source-root .
-stage1 compile tests/selfhost/programs/record_update.themis: $WORK/stage1 ./tests/selfhost/programs/record_update.themis $WORK/corpus_6_stage1.tir.json
+stage1 compile tests/selfhost/programs/record_update.themis: $WORK/stage1 --jobs 2 --memory-limit 3072 ./tests/selfhost/programs/record_update.themis $WORK/corpus_6_stage1.tir.json
 stage1 TIR build tests/selfhost/programs/record_update.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_6_stage1.tir.json -o $WORK/corpus_6_stage1_exe --source-root .
-stage2 compile tests/selfhost/programs/record_update.themis: $WORK/stage2 ./tests/selfhost/programs/record_update.themis $WORK/corpus_6_stage2.tir.json
+stage2 compile tests/selfhost/programs/record_update.themis: $WORK/stage2 --jobs 2 --memory-limit 3072 ./tests/selfhost/programs/record_update.themis $WORK/corpus_6_stage2.tir.json
 stage2 TIR build tests/selfhost/programs/record_update.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_6_stage2.tir.json -o $WORK/corpus_6_stage2_exe --source-root .
 stage0 lower tests/selfhost/programs/recursion.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/programs/recursion.themis
 stage0 build tests/selfhost/programs/recursion.themis: ./compiler/target/release/themis-build ./tests/selfhost/programs/recursion.themis -o $WORK/corpus_7_stage0_exe --source-root .
-stage1 compile tests/selfhost/programs/recursion.themis: $WORK/stage1 ./tests/selfhost/programs/recursion.themis $WORK/corpus_7_stage1.tir.json
+stage1 compile tests/selfhost/programs/recursion.themis: $WORK/stage1 --jobs 2 --memory-limit 3072 ./tests/selfhost/programs/recursion.themis $WORK/corpus_7_stage1.tir.json
 stage1 TIR build tests/selfhost/programs/recursion.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_7_stage1.tir.json -o $WORK/corpus_7_stage1_exe --source-root .
-stage2 compile tests/selfhost/programs/recursion.themis: $WORK/stage2 ./tests/selfhost/programs/recursion.themis $WORK/corpus_7_stage2.tir.json
+stage2 compile tests/selfhost/programs/recursion.themis: $WORK/stage2 --jobs 2 --memory-limit 3072 ./tests/selfhost/programs/recursion.themis $WORK/corpus_7_stage2.tir.json
 stage2 TIR build tests/selfhost/programs/recursion.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_7_stage2.tir.json -o $WORK/corpus_7_stage2_exe --source-root .
 stage0 lower tests/selfhost/programs/mut_assign.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/programs/mut_assign.themis
 stage0 build tests/selfhost/programs/mut_assign.themis: ./compiler/target/release/themis-build ./tests/selfhost/programs/mut_assign.themis -o $WORK/corpus_8_stage0_exe --source-root .
-stage1 compile tests/selfhost/programs/mut_assign.themis: $WORK/stage1 ./tests/selfhost/programs/mut_assign.themis $WORK/corpus_8_stage1.tir.json
+stage1 compile tests/selfhost/programs/mut_assign.themis: $WORK/stage1 --jobs 2 --memory-limit 3072 ./tests/selfhost/programs/mut_assign.themis $WORK/corpus_8_stage1.tir.json
 stage1 TIR build tests/selfhost/programs/mut_assign.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_8_stage1.tir.json -o $WORK/corpus_8_stage1_exe --source-root .
-stage2 compile tests/selfhost/programs/mut_assign.themis: $WORK/stage2 ./tests/selfhost/programs/mut_assign.themis $WORK/corpus_8_stage2.tir.json
+stage2 compile tests/selfhost/programs/mut_assign.themis: $WORK/stage2 --jobs 2 --memory-limit 3072 ./tests/selfhost/programs/mut_assign.themis $WORK/corpus_8_stage2.tir.json
 stage2 TIR build tests/selfhost/programs/mut_assign.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_8_stage2.tir.json -o $WORK/corpus_8_stage2_exe --source-root .
-stage2 self compile: $WORK/stage2 ./selfhost/compiler.themis $WORK/stage2_self_out.tir.json
+stage2 self compile: $WORK/stage2 --jobs 2 --memory-limit 3072 ./selfhost/compiler.themis $WORK/stage2_self_out.tir.json
 stage3 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage3_boot.tir.json -o $WORK/stage3.o --source-root . --host-bindings ./std/host-bindings.json
-stage1 negative examples/invalid.themis: $WORK/stage1 ./examples/invalid.themis $WORK/negative_out.tir.json
+stage1 negative examples/invalid.themis: $WORK/stage1 --jobs 2 --memory-limit 3072 ./examples/invalid.themis $WORK/negative_out.tir.json
 Full-language corpus suite (R1 + R2 + R3 + R4): python3 tests/selfhost/corpus/run_full_corpus.py --no-write --json
 ```
 

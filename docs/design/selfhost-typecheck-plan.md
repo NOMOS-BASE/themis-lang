@@ -1,7 +1,10 @@
 # Self-hosted compiler R6 plan: type/borrow checker, registered diagnostics and spans
 
-**Status:** Design and acceptance base. R6 is not implemented in
-`selfhost/compiler.themis`; this note specifies the R6 checker architecture,
+**Status:** Design and acceptance base; updated status for R6 acceptance. R6.0-R6.5
+are implemented in `selfhost/compiler.themis` to the bounded acceptance model and pass
+the 40-case typecheck corpus (40/40 on stage1 and stage2) plus the R6+Option A fixed
+point; this is not a full checker claim (R6.6, full diagnostics parity and TIR
+spans/source maps remain open). The original plan text below specifies the R6 checker architecture,
 the rule-to-stage0-diagnostic mapping for the supported V1 subset, the
 borrow/linear/capability analysis approach and its soundness limits, span and
 source-map options, and the stage0 changes that later R6 phases need.

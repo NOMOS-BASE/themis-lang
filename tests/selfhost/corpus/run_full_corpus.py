@@ -50,7 +50,6 @@ CLANG = "/usr/bin/clang"
 TARGET = "arm64-apple-macosx14.0.0"
 BOOTSTRAP_RECURSION_BUDGET = 4000000
 HOST_BINDINGS = "std/host-bindings.json"
-MEMORY_LIMIT_MB = 3072
 TIMEOUT = 600
 REPORT_RE = re.compile(r"selfhost-launcher: peak_rss_bytes=(\d+) elapsed_seconds=([0-9.]+)")
 
@@ -118,6 +117,11 @@ class Suite:
         self.negative_postv1 = []
         self.tir_only = []
         self.elapsed = 0.0
+        self.stage_flags = []
+        if getattr(args, "jobs", None):
+            self.stage_flags.extend(["--jobs", args.jobs])
+        if getattr(args, "memory_limit", None):
+            self.stage_flags.extend(["--memory-limit", args.memory_limit])
         self._build_tools()
 
     # -- helpers ---------------------------------------------------------
@@ -334,11 +338,10 @@ class Suite:
 
     def compile_stage(self, compiler, src, out, label, report=False):
         env = dict(os.environ)
-        env["THEMIS_SELFHOST_MEMORY_LIMIT_MB"] = str(MEMORY_LIMIT_MB)
         env["THEMIS_SELFHOST_TIMEOUT_SEC"] = str(TIMEOUT)
         if report:
             env["THEMIS_SELFHOST_REPORT"] = "1"
-        proc = self.run([compiler, ROOT / src, out], label=label, env=env)
+        proc = self.run([compiler] + self.stage_flags + [ROOT / src, out], label=label, env=env)
         if report:
             m = REPORT_RE.search(proc.stderr or "")
             if m:
@@ -460,7 +463,7 @@ class Suite:
         for path in sorted((ROOT / NEGATIVE_DIR).glob("*.themis")):
             rel = str(path.relative_to(ROOT))
             out = self.work / ("neg_" + path.stem + ".tir.json")
-            proc = self.run([stage1, ROOT / rel, out], label="stage1 negative " + rel)
+            proc = self.run([stage1] + self.stage_flags + [ROOT / rel, out], label="stage1 negative " + rel)
             rejected = proc.returncode != 0 and not out.exists() and "ERROR:" in proc.stderr
             self.check("negative :: " + rel, rejected, "exit=%d output_exists=%s stderr=%s" % (proc.returncode, out.exists(), proc.stderr.strip()[-160:]))
             check_proc = self.run([self.checker, "--check", ROOT / rel])
@@ -471,7 +474,7 @@ class Suite:
         for path in sorted((ROOT / NEG_POSTV1_DIR).glob("*.themis")):
             rel = str(path.relative_to(ROOT))
             out = self.work / ("negpv1_" + path.stem + ".tir.json")
-            proc = self.run([stage1, ROOT / rel, out], label="stage1 postv1 negative " + rel)
+            proc = self.run([stage1] + self.stage_flags + [ROOT / rel, out], label="stage1 postv1 negative " + rel)
             rejected = proc.returncode != 0 and not out.exists() and "ERROR:" in proc.stderr
             self.check("negative_postv1 :: " + rel, rejected, "exit=%d output_exists=%s stderr=%s" % (proc.returncode, out.exists(), proc.stderr.strip()[-160:]))
             # stage0 themis-check accepts post-V1 syntax at check time; the stage0
@@ -498,6 +501,8 @@ class Suite:
         started = time.time()
         missing = [p.name for p in (self.lower, self.build, self.tir_check, self.checker) if not p.is_file()]
         self.check("toolchain_binaries_present", not missing, "missing: %s" % ", ".join(missing) if missing else "themis-lower, themis-build, tir-check, themis-check")
+        gen = self.run([sys.executable, ROOT / "scripts" / "build_selfhost.py", "--check"], label="selfhost source generation check")
+        self.check("selfhost_source_generation_check", gen.returncode == 0, (gen.stdout + gen.stderr).strip()[-300:])
         self.build_host_runtime()
         stage1 = self.build_stage1()
 
@@ -635,6 +640,8 @@ def main():
     parser.add_argument("--tir-check")
     parser.add_argument("--themis-check")
     parser.add_argument("--rustc")
+    parser.add_argument("--jobs", help="worker slots passed to selfhost launcher (1..256 or auto; default 85%% policy)")
+    parser.add_argument("--memory-limit", help="memory budget passed to selfhost launcher (SIZE, bare MiB or MiB/MB/GiB/GB, or auto; default 85%% policy)")
     args = parser.parse_args()
     suite = Suite(args)
     ok = False

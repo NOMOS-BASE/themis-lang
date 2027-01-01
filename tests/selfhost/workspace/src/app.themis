@@ -1,0 +1,9 @@
+module app id "selfhost.workspace.app" generation 1 aliasing tree_borrows do
+  import "selfhost.workspace.math" as math
+  export version 1 fn themis_main () -> Int effects none do
+    let p: math.pair = { left: 1, right: 1 }
+    let s: math.status = math.status.done(0)
+    let total: Int = math.add_pair(p) add math.offset add math.finish(s)
+    ret total
+  end
+end

@@ -1,4 +1,4 @@
-# tests/selfhost -- self-hosted compiler bootstrap suite (SB-0.1 + R1-R4, R5 post-V1 subset, R6.0-R6.2 checker; THEMIS-SELFHOST-001 0.5.0 working record)
+# tests/selfhost -- self-hosted compiler bootstrap suite (SB-0.1 + R1-R4, R5 post-V1 subset, R6.0-R6.5 checker acceptance; THEMIS-SELFHOST-001 0.5.0 working record)
 
 This directory holds the bootstrap test suite for the Themis-authored compiler
 in [`selfhost/compiler.themis`](../../selfhost/compiler.themis). The compiler
@@ -29,8 +29,39 @@ python3 tests/selfhost/run_selfhost_suite.py --json
 ```
 
 Options: `--themis-build`, `--themis-lower`, `--tir-check` (binary overrides),
-`--rustc`, `--keep-work` (keep the temporary build directory), `--no-write`
-(do not rewrite `RESULTS.json` / `RESULTS.md`).
+`--rustc`, `--jobs N|auto`, `--memory-limit SIZE|auto`, `--keep-work` (keep the
+temporary build directory), `--no-write` (do not rewrite `RESULTS.json` /
+`RESULTS.md`). The resource flags are passed to the selfhost launcher and map to
+the runtime `THEMIS_RESOURCE_JOBS` / `THEMIS_RESOURCE_MEMORY_LIMIT_BYTES`
+contract; with no flags the runtime default policy is used: jobs =
+min(usable cores, floor(0.85 * total online cores)) and memory =
+min(available, floor(0.85 * total RAM)). `SIZE` is a bare integer MiB or a
+number with `MiB`/`MB`/`GiB`/`GB`. Compilation is currently single-threaded;
+`--jobs` sets the resource contract for the scheduler/parallel build work.
+The local launcher watchdog mirrors the effective memory limit when known and
+otherwise uses 85% of total RAM; the gates below were run with
+`--memory-limit 3072 --jobs 2`.
+
+Workspace bridge: `tests/selfhost/run_workspace_suite.py` builds stage1/stage2, runs
+`themis-build --workspace tests/selfhost/workspace --check --emit-merged-source` (stage0
+resolves the import graph and emits one canonical linked single module), then compiles
+that merged module with stage1 and stage2 and checks TIR validity, native exit 42 and
+stage1==stage2 TIR identity. The tracked record in `tests/selfhost/workspace/RESULTS.*`
+is 16/16 checks at revision `591122a57a1b05c60284db15740dae198009ebae` (dirty tree);
+workspace stage1/stage2 TIR sha256 `1931b3ddff92484e71846b1053e6d6be096c23c3e19944fdc6f140eca994e796`
+(9,238 bytes); stage0 emitted 999 bytes of merged source. This is a stage-5 bridge only:
+the selfhost parser still does not consume `import`/qualified names/interface records;
+stage0 remains the graph resolver until the per-module interface driver and selfhost
+import support land.
+
+Option A source layout: `selfhost/src/_template.themis` holds the module header and
+record preamble; `selfhost/src/ORDER.txt` lists the six fragments
+(`10_core_text_state`, `20_scan_types`, `30_tir_emit`, `40_parser_items`,
+`50_checker`, `60_driver`); `scripts/build_selfhost.py` concatenates them with the
+module footer and writes `selfhost/compiler.themis`. Fragments are ASCII-only, ordered,
+relative and have no module header/footer; `--check` rejects missing/duplicate/malformed
+entries and byte drift. The generated aggregate remains the only compiler input consumed
+by stage0, the selfhost suite and the launcher.
 
 The tracked records are deterministic: they carry the repository revision and
 working-tree dirty flag of the tested tree (run metadata identifying the
@@ -39,22 +70,29 @@ wall-clock time is printed to standard output only. A repeated run from an
 identical clean checkout yields byte-identical `RESULTS.json` and `RESULTS.md`
 files; `--json` prints the same deterministic record on stdout.
 
-The working R5 records are **445 checks** in the canonical run at revision
-`0bba555bb9225666086d01c07152e8907d940758` (105 SB-0.1 checks + 339 R1-R5 corpus checks + one gate) and
-**339 checks** in the full-language gate at revision `4b14953dac0bcaacf14deffb2a93f909018a3542` in
-`tests/selfhost/corpus/RESULTS.*`. R6 selfhost checker acceptance: 32 of 40 typecheck corpus
-cases pass (all 6 positives; 26/34 negatives); R6.3-R6.5 gaps are recorded in the coverage
-matrix section 11A. The previous working R4 records were 402/402 at `7dcabe6` and 296/296 at
-`38e320a`.
+The working R6 records are **447 checks** in the canonical run at revision
+`c2818d63fd896131c14b44b5a0bb612e51291602` (105 SB-0.1 checks + 340 R1-R6 corpus checks + one generator check + one gate) and
+**340 checks** in the full-language gate at revision `86cbf8cf7f1a97929b8c59ee1e0d133205a09f12` in
+`tests/selfhost/corpus/RESULTS.*`. R6 selfhost checker acceptance: **40 of 40** typecheck
+corpus cases pass (all 6 positives; 34/34 negatives), on both stage1 and the stage2
+fixed-point compiler. R6.0-R6.5 are implemented for the acceptance corpus; general
+traits/impls/coherence (R6.6), full diagnostics parity and TIR spans/source maps remain
+open, and this is not a full type/borrow checker claim. The previous working R4 records
+were 402/402 at `7dcabe6` and 296/296 at `38e320a`.
 
 Plan A memory guards: the compiler streams TIR sections to host-runtime file-backed
-sinks opened by the launcher, and the launcher enforces a default 3072 MiB peak-RSS
-watchdog and 600 s wall timeout (`THEMIS_SELFHOST_MEMORY_LIMIT_MB` /
-`THEMIS_SELFHOST_TIMEOUT_SEC` override; `THEMIS_SELFHOST_REPORT=1` prints peak RSS and
-elapsed). The recorded stage1 self-compile peaks at 1.65-1.93 GB RSS in 11-12 s; the
-stage1==stage2 TIR digest is `e7026fc7e4c04fac2a33199dd9d5bb0e5037db2cd1f38f58053a3b8b7aa46439`
-and the stage2==stage3 object digest is
-`475692b7e4e94b2ce4c6023686023c1778bd64a4f40a7f6b96fe51d218244c12`.
+sinks opened by the launcher; the launcher enforces the runtime resource contract
+(`--jobs`, `--memory-limit`, default 85% policy) plus a mirrored peak-RSS watchdog and a
+600 s wall timeout (`THEMIS_SELFHOST_MEMORY_LIMIT_MB` / `THEMIS_SELFHOST_TIMEOUT_SEC`
+override the local watchdog/timeout; `THEMIS_SELFHOST_REPORT=1` prints peak RSS and
+elapsed; `THEMIS_SELFHOST_ALLOC_STATS=1` reports allocator diagnostics). The runtime
+allocation ledger is indexed by allocator so arena destroy is linear. The recorded
+stage1 self-compile peaks at 1.75-2.04 GB RSS in 12-14 s; the stage1==stage2 TIR digest
+is `adfd1b669eafcbb6d7730ebe4483b45073b5b2d874078ea6ca486709b764f02d` (22,917,571 bytes) and the stage2==stage3 object digest is `d78e17175dbe7a998b4875e5f7ad997af25f76c896e1011f919c5e59fcf050a6`.
+The Option A aggregate is `selfhost/compiler.themis` generated from `selfhost/src/`
+(`ORDER.txt` + `_template.themis` + six ordered fragments) by
+`scripts/build_selfhost.py`; both runners execute `scripts/build_selfhost.py --check`
+and fail on drift. The current aggregate digest is `12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7` (321,855 bytes).
 
 Tracked records are deterministic
 (no timestamps or elapsed times); elapsed time is printed to stdout only. A clean-tree

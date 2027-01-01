@@ -491,6 +491,8 @@ Each module exports only the types and functions needed by later phases and impo
 | Tooling cost | Small deterministic generator and CI check | Significant across all compiler stages, tests, ABI and runtime | None |
 | Recommended timing | Can start immediately as a source-maintainability change | After stage0 imports, interfaces and multi-module linking land | Only if generator cost is unacceptable |
 
+Option A is now implemented: `selfhost/src/` holds `_template.themis`, six ordered fragments and `ORDER.txt`; `scripts/build_selfhost.py --check` is run by both selfhost runners and the generated `selfhost/compiler.themis` is byte-identical (aggregate sha256 `12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7`, 321,855 bytes). `tests/selfhost/run_workspace_suite.py` is the first stage-5 bridge (stage0 resolves imports and emits merged source; stage1/stage2 compile it); real selfhost imports remain future work.
+
 Recommendation: implement Option A first, under a checked-in generator and a `--check` gate, because it reduces the single-file maintenance cost without inventing a second module mechanism or changing the bootstrap fixed-point shape. Then implement Option B as the long-term structure once the stage0 import surface and multi-module driver exist; the fragments from Option A become the natural module bodies for Option B. Do not split into real modules before stage0 can compile and link a multi-module compiler, and do not present Option A as language-level modules or as solving package/import resolution.
 
 ## 6. Staged migration plan

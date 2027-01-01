@@ -3374,8 +3374,9 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let s: st = skip_raw_trivia(s0)
     let i: Int = s.p.pos
     let n: Int = text_len(s.p.src)
-    ret if i ge n then s else if is_ident_start(byte_at(s.p.src, i)) then ck_skip_word(s, scan_ident_end(s.p.src, i add 1, n), depth) else ck_skip_block(set_pos(s, i add 1), depth)
+    ret if i ge n then s else if byte_at(s.p.src, i) eq 34 then ck_skip_block(set_pos(s, skip_str(s.p.src, i add 1, n)), depth) else if is_ident_start(byte_at(s.p.src, i)) then ck_skip_word(s, scan_ident_end(s.p.src, i add 1, n), depth) else ck_skip_block(set_pos(s, i add 1), depth)
   end
+
   fn ck_skip_word (s0: st, e: Int, depth: Int) -> st effects memory_mutate do
     let w: Text = sl(s0.p.src, s0.p.pos, e, s0.p.heap)
     let s: st = set_pos(s0, e)
@@ -3392,7 +3393,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     ret if (i ge target) or (i ge n) then col else if byte_at(src, i) eq 10 then ck_col(src, target, i add 1, n, 1) else ck_col(src, target, i add 1, n, col add 1)
   end
   fn ck_cat (code: Text) -> Text effects none do
-    ret if prefix_is(code, "SYN") then "syntax" else if prefix_is(code, "TYP") then "type" else if prefix_is(code, "EFX") then "effect" else if prefix_is(code, "CAP") then "capability" else if prefix_is(code, "OWN") then "ownership" else if prefix_is(code, "SCP") then "scope" else "error"
+    ret if prefix_is(code, "SYN") then "syntax" else if prefix_is(code, "TYP") then "type" else if prefix_is(code, "EFX") then "effect" else if prefix_is(code, "CAP") then "capability" else if prefix_is(code, "OWN") then "ownership" else if prefix_is(code, "SCP") then "scope" else if prefix_is(code, "BRW") then "borrow" else "error"
   end
   fn ck_diag (s0: st, code: Text, start: Int, endb: Int, msg: Text, force: Bool) -> st effects memory_mutate do
     let mut s: st = s0
@@ -4152,12 +4153,152 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let heap: Allocator = s.p.heap
     ret if at_kw(s, "true") then set_ty(set_pos(s, s.p.pos add 4), "bool") else if at_kw(s, "false") then set_ty(set_pos(s, s.p.pos add 5), "bool") else if at_kw(s, "unit") then set_ty(set_pos(s, s.p.pos add 4), "unit") else if at_kw(s, "none") then set_ty(set_pos(s, s.p.pos add 4), if prefix_is(ety, "opt(") then ety else "opt(?)") else if at_kw(s, "if") then ck_atom_if(s, ety) else if at_kw(s, "match") then ck_atom_match(s, ety) else if at_kw(s, "atomic") then ck_atom_atomic(s, ety) else if at_kw(s, "load") then ck_atom_load(s, ety) else if at_kw(s, "cas") then ck_atom_cas(s, ety) else if at_kw(s, "convert_to") then ck_atom_convert(s, ety) else if at_kw(s, "array") then ck_atom_array(s, ety) else if at_kw(s, "move") then ck_atom_move(s, ety) else if at_kw(s, "borrow") then ck_atom_borrow(s, ety) else if at_kw(s, "attenuate") then ck_atom_attenuate(s, ety) else if at_kw(s, "declassify") then ck_postfix(set_pos(s, s.p.pos add 10), ety) else if at_kw(s, "dispatch") then ck_atom_callword(set_pos(s, s.p.pos add 8), ety) else if at_kw(s, "panic") then ck_atom_panic(s) else ck_atom_ident(s, ety)
   end
-  fn ck_atom_move (s0: st, ety: Text) -> st effects memory_mutate do
-    let mut s: st = ck_postfix(set_pos(s0, s0.p.pos add 4), "")
-    let heap: Allocator = s.p.heap
-    let opdef: Text = ck_vget(s, "")
-    ret s
+  fn ck_ws_pos (src: Text, i: Int, lim: Int) -> Int effects none do
+    ret if i ge lim then i else if i ge text_len(src) then i else if is_space_b(byte_at(src, i)) then ck_ws_pos(src, i add 1, lim) else i
   end
+  fn ck_name_scan (src: Text, i: Int, lim: Int, name: Text) -> Bool effects none do
+    ret if i ge lim then false else if i ge text_len(src) then false else if is_ident_start(byte_at(src, i)) then (if word_at(src, i, name) then true else ck_name_scan(src, scan_ident_end(src, i add 1, text_len(src)), lim, name)) else ck_name_scan(src, i add 1, lim, name)
+  end
+  fn ck_name_used (src: Text, lo: Int, lim: Int, name: Text) -> Bool effects none do
+    ret if name eq "" then false else ck_name_scan(src, lo, lim, name)
+  end
+  fn ck_borrow_scan (t: Text, root: Text, src: Text, lo: Int, lim: Int, want: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let s0: Text = if (text_len(t) gt 0) and (byte_at(t, 0) eq 59) then sl(t, 1, text_len(t), heap) else t
+    ret if s0 eq "" then false else ck_borrow_scan_step(s0, root, src, lo, lim, want, heap)
+  end
+  fn ck_borrow_scan_step (t: Text, root: Text, src: Text, lo: Int, lim: Int, want: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let e: Int = find_semi(t, 0, text_len(t))
+    let ent: Text = sl(t, 0, e, heap)
+    let rest: Text = if e ge text_len(t) then "" else sl(t, e add 1, text_len(t), heap)
+    let p1: Int = bar_pos(ent, 0, text_len(ent))
+    let name: Text = sl(ent, 0, p1, heap)
+    let t1: Text = if p1 ge text_len(ent) then "" else sl(ent, p1 add 1, text_len(ent), heap)
+    let p2: Int = bar_pos(t1, 0, text_len(t1))
+    let tgt: Text = sl(t1, 0, p2, heap)
+    let t2: Text = if p2 ge text_len(t1) then "" else sl(t1, p2 add 1, text_len(t1), heap)
+    let p3: Int = bar_pos(t2, 0, text_len(t2))
+    let bmut: Text = sl(t2, 0, p3, heap)
+    let okroot: Bool = tgt eq root
+    let okmut: Bool = (want eq "any") or ((want eq "mut") and (bmut eq "1"))
+    let live: Bool = ck_name_used(src, lo, lim, name)
+    ret if okroot and okmut and live then true else if rest eq "" then false else ck_borrow_scan(rest, root, src, lo, lim, want, heap)
+  end
+  fn ck_borrow_any (s: st, root: Text) -> Bool effects memory_mutate do
+    ret ck_borrow_scan(s.m.extras, root, s.p.src, s.p.pos, s.e.nval, "any", s.p.heap)
+  end
+  fn ck_borrow_mut (s: st, root: Text) -> Bool effects memory_mutate do
+    ret ck_borrow_scan(s.m.extras, root, s.p.src, s.p.pos, s.e.nval, "mut", s.p.heap)
+  end
+  fn ck_borrow_add (s: st, name: Text, root: Text, bmut: Text) -> st effects memory_mutate do
+    let heap: Allocator = s.p.heap
+    let ent: Text = c8(name, "|", root, "|", bmut, "|", int_text(s.p.pos, heap), ";", heap)
+    ret set_extras(s, c2(s.m.extras, ent, heap))
+  end
+  fn ck_leak_scan (t: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let s0: Text = if (text_len(t) gt 0) and (byte_at(t, 0) eq 59) then sl(t, 1, text_len(t), heap) else t
+    ret if s0 eq "" then "" else ck_leak_step(s0, heap)
+  end
+  fn ck_leak_step (t: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let e: Int = find_semi(t, 0, text_len(t))
+    let ent: Text = sl(t, 0, e, heap)
+    let rest: Text = if e ge text_len(t) then "" else sl(t, e add 1, text_len(t), heap)
+    let eqp: Int = ck_find_byte(ent, 61, 0, text_len(ent))
+    let key: Text = if eqp ge text_len(ent) then "" else sl(ent, 0, eqp, heap)
+    let val: Text = if eqp ge text_len(ent) then "" else sl(ent, eqp add 1, text_len(ent), heap)
+    let typ: Text = ck_field(val, 0, heap)
+    let origin: Text = ck_field(val, 3, heap)
+    let live: Text = ck_field(val, 4, heap)
+    let islin: Bool = prefix_is(typ, "cap(") or prefix_is(typ, "linear(")
+    let isparam: Bool = origin eq "p"
+    let colon: Int = ck_find_byte(key, 58, 0, text_len(key))
+    let normal: Bool = (key ne "") and (colon ge text_len(key))
+    ret if normal and islin and isparam and (live eq "1") then key else ck_leak_scan(rest, heap)
+  end
+  fn ck_task_kw (w: Text) -> Bool effects none do
+    ret (w eq "ret") or (w eq "if") or (w eq "then") or (w eq "else") or (w eq "match") or (w eq "do") or (w eq "end") or (w eq "move") or (w eq "borrow") or (w eq "mut") or (w eq "scope") or (w eq "task") or (w eq "region") or (w eq "arena") or (w eq "alloc") or (w eq "store") or (w eq "atomic") or (w eq "load") or (w eq "cas") or (w eq "join") or (w eq "checkpoint") or (w eq "dispatch") or (w eq "panic") or (w eq "unit") or (w eq "true") or (w eq "false") or (w eq "none") or (w eq "some") or (w eq "ok") or (w eq "err") or (w eq "propagate") or (w eq "declassify") or (w eq "convert_to") or (w eq "attenuate") or (w eq "where") or (w eq "fail_fast") or (w eq "collect_all") or (w eq "timeout") or (w eq "cancel") or (w eq "seconds") or (w eq "milliseconds")
+  end
+  fn ck_task_effect (src: Text, i: Int, lim: Int) -> Text effects none do
+    let q: Int = ck_ws_pos(src, i, lim)
+    ret if q ge lim then "r" else if byte_at(src, q) eq 61 then "w" else if byte_at(src, q) eq 46 then (if ck_task_field_eq(src, q add 1, lim) then "w" else "r") else "r"
+  end
+  fn ck_task_field_eq (src: Text, i: Int, lim: Int) -> Bool effects none do
+    let p: Int = ck_ws_pos(src, i, lim)
+    let e: Int = if (p lt lim) and (p lt text_len(src)) and is_ident_start(byte_at(src, p)) then scan_ident_end(src, p add 1, lim) else p
+    let q: Int = ck_ws_pos(src, e, lim)
+    ret (q lt lim) and (byte_at(src, q) eq 61)
+  end
+  fn ck_task_scan (src: Text, i: Int, lim: Int, outerenv: Text, acc: Text, tname: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if (i ge lim) or (i ge text_len(src)) then acc else if is_ident_start(byte_at(src, i)) then ck_task_word(src, i, lim, outerenv, acc, tname, heap) else ck_task_scan(src, i add 1, lim, outerenv, acc, tname, heap)
+  end
+  fn ck_task_word (src: Text, i: Int, lim: Int, outerenv: Text, acc: Text, tname: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let e: Int = scan_ident_end(src, i add 1, text_len(src))
+    let w: Text = sl(src, i, e, heap)
+    ret if w eq "let" then ck_task_skip_let(src, e, lim, outerenv, acc, tname, heap) else if ck_task_kw(w) then ck_task_scan(src, e, lim, outerenv, acc, tname, heap) else if tbl_get(outerenv, w, heap) ne "" then ck_task_access(src, e, lim, outerenv, acc, tname, w, heap) else ck_task_scan(src, e, lim, outerenv, acc, tname, heap)
+  end
+  fn ck_task_skip_let (src: Text, i: Int, lim: Int, outerenv: Text, acc: Text, tname: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let p0: Int = ck_ws_pos(src, i, lim)
+    let p1: Int = if word_at(src, p0, "mut") then ck_ws_pos(src, p0 add 3, lim) else p0
+    let p2: Int = if (p1 lt lim) and (p1 lt text_len(src)) and is_ident_start(byte_at(src, p1)) then scan_ident_end(src, p1 add 1, lim) else p1
+    ret ck_task_scan(src, p2, lim, outerenv, acc, tname, heap)
+  end
+  fn ck_task_access (src: Text, e: Int, lim: Int, outerenv: Text, acc: Text, tname: Text, w: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let kind: Text = ck_task_effect(src, e, lim)
+    let rec: Text = c6(tname, "|", w, "|", kind, ";", heap)
+    ret ck_task_scan(src, e, lim, outerenv, c2(acc, rec, heap), tname, heap)
+  end
+  fn ck_race_find (t: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let s0: Text = if (text_len(t) gt 0) and (byte_at(t, 0) eq 59) then sl(t, 1, text_len(t), heap) else t
+    ret if s0 eq "" then "" else ck_race_step(s0, heap)
+  end
+  fn ck_race_step (t: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let e: Int = find_semi(t, 0, text_len(t))
+    let ent: Text = sl(t, 0, e, heap)
+    let rest: Text = if e ge text_len(t) then "" else sl(t, e add 1, text_len(t), heap)
+    let p1: Int = bar_pos(ent, 0, text_len(ent))
+    let task: Text = sl(ent, 0, p1, heap)
+    let t1: Text = if p1 ge text_len(ent) then "" else sl(ent, p1 add 1, text_len(ent), heap)
+    let p2: Int = bar_pos(t1, 0, text_len(t1))
+    let root: Text = sl(t1, 0, p2, heap)
+    let kind: Text = if p2 ge text_len(t1) then "" else sl(t1, p2 add 1, text_len(t1), heap)
+    let conf: Text = ck_race_pair(rest, task, root, kind, heap)
+    ret if conf ne "" then conf else ck_race_find(rest, heap)
+  end
+  fn ck_race_pair (t: Text, task: Text, root: Text, kind: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let s0: Text = if (text_len(t) gt 0) and (byte_at(t, 0) eq 59) then sl(t, 1, text_len(t), heap) else t
+    ret if s0 eq "" then "" else ck_race_pair_step(s0, task, root, kind, heap)
+  end
+  fn ck_race_pair_step (t: Text, task: Text, root: Text, kind: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let e: Int = find_semi(t, 0, text_len(t))
+    let ent: Text = sl(t, 0, e, heap)
+    let rest: Text = if e ge text_len(t) then "" else sl(t, e add 1, text_len(t), heap)
+    let p1: Int = bar_pos(ent, 0, text_len(ent))
+    let btask: Text = sl(ent, 0, p1, heap)
+    let t1: Text = if p1 ge text_len(ent) then "" else sl(ent, p1 add 1, text_len(ent), heap)
+    let p2: Int = bar_pos(t1, 0, text_len(t1))
+    let broot: Text = sl(t1, 0, p2, heap)
+    let bkind: Text = if p2 ge text_len(t1) then "" else sl(t1, p2 add 1, text_len(t1), heap)
+    let conflict: Bool = (btask ne task) and (broot eq root) and ((kind eq "w") or (bkind eq "w"))
+    ret if conflict then c7(task, "|", btask, "|", root, "", "", heap) else ck_race_pair(rest, task, root, kind, heap)
+  end
+  fn ck_atom_move (s0: st, ety: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(set_pos(s0, s0.p.pos add 4))
+    let heap: Allocator = s.p.heap
+    let start: Int = s.p.pos
+    let root: Text = ck_ident(s).e.res
+    let def: Text = ck_vget(s, root)
+    let moved: Bool = (def ne "") and (ck_field(def, 2, heap) eq "1")
+    let s1: st = if moved then ck_diag(s, "OWN-USE-AFTER-MOVE", start, start add text_len(root), "use of already-moved value", false) else s
+    let borrowed: Bool = (def ne "") and ck_borrow_any(s1, root)
+    let s2: st = if borrowed then ck_diag(s1, "OWN-MOVE-OF-BORROWED", start, start add text_len(root), "move of borrowed value", false) else s1
+    s = ck_postfix(set_pos(set_disp(s2, "move"), start), "")
+    let postdef: Text = ck_vget(s, root)
+    let posttyp: Text = ck_field(postdef, 0, heap)
+    let islin: Bool = prefix_is(posttyp, "cap(") or prefix_is(posttyp, "linear(")
+    let s4: st = if def ne "" then ck_envf(s, root, 2, "1") else s
+    let s5: st = if islin then ck_envf(s4, root, 4, "0") else s4
+    ret set_disp(s5, "")
+  end
+
   fn ck_atom_borrow (s0: st, ety: Text) -> st effects memory_mutate do
     let mut s: st = set_pos(s0, s0.p.pos add 6)
     let heap: Allocator = s.p.heap
@@ -4166,9 +4307,22 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     s = skip_ws(s)
     let ismut: Bool = at_kw(s, "mut")
     let s1: st = if ismut then set_pos(s, s.p.pos add 3) else s
-    s = ck_postfix(s1, "")
+    let s2: st = skip_ws(s1)
+    let tpos: Int = s2.p.pos
+    let root: Text = ck_ident(s2).e.res
+    let def: Text = ck_vget(s2, root)
+    let origin: Text = ck_field(def, 3, heap)
+    let dangling: Bool = (def ne "") and (origin eq "l") and (reg ne "static") and (ck_vget(s2, c2("rgn:", reg, heap)) eq "")
+    let s3: st = if dangling then ck_diag(s2, "BRW-DANGLING-REFERENCE", tpos, tpos add text_len(root), "reference to local storage", false) else s2
+    let moved: Bool = (def ne "") and (ck_field(def, 2, heap) eq "1")
+    let s4: st = if moved then ck_diag(s3, "OWN-USE-AFTER-MOVE", tpos, tpos add text_len(root), "use of already-moved value", false) else s3
+    let s5: st = if ismut then (if ck_borrow_any(s4, root) then ck_diag(s4, "BRW-MUTABLE-ALIAS", tpos, tpos add text_len(root), "mutable borrow overlaps live reference", false) else s4) else (if ck_borrow_mut(s4, root) then ck_diag(s4, "BRW-ALIASING-VIOLATION", tpos, tpos add text_len(root), "shared borrow while a mutable borrow is live", false) else s4)
+    s = ck_postfix(set_pos(set_disp(s5, "borrow"), tpos), "")
+    let bmut: Text = if ismut then "1" else "0"
+    s = set_disp(s, c7("B|", root, "|", bmut, "|", int_text(tpos, heap), "", heap))
     ret set_ty(s, c7("borrow(", reg, ")(", if ismut then "mut" else "imm", ")(", s.e.ty, ")", s.p.heap))
   end
+
   fn ck_atom_attenuate (s0: st, ety: Text) -> st effects memory_mutate do
     let mut s: st = set_pos(s0, s0.p.pos add 10)
     let heap: Allocator = s.p.heap
@@ -4225,8 +4379,18 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let heap: Allocator = s.p.heap
     let def: Text = ck_vget(s, name)
     let vinfo: Text = ck_vget(s, c2("variant:", name, heap))
-    ret if def ne "" then set_ty(s, ck_field(def, 0, heap)) else if vinfo ne "" then set_ty(s, c2("enum:", ck_field(vinfo, 0, heap), heap)) else set_ty(s, "?")
+    let typ: Text = if def ne "" then ck_field(def, 0, heap) else if vinfo ne "" then c2("enum:", ck_field(vinfo, 0, heap), heap) else "?"
+    let start: Int = s.p.pos sub text_len(name)
+    let endb: Int = s.p.pos
+    let skipb: Bool = (s.m.disp eq "move") or (s.m.disp eq "borrow")
+    let moved: Bool = (def ne "") and (ck_field(def, 2, heap) eq "1")
+    let isbrw: Bool = prefix_is(typ, "borrow(")
+    let s1: st = if (def ne "") and moved and (skipb eq false) then ck_diag(s, "OWN-USE-AFTER-MOVE", start, endb, "use of already-moved value", false) else s
+    let alias: Bool = (def ne "") and (isbrw eq false) and (skipb eq false) and ck_borrow_mut(s1, name)
+    let s2: st = if alias then ck_diag(s1, "BRW-ALIASING-VIOLATION", start, endb, "read while a mutable borrow is live", false) else s1
+    ret set_ty(s2, typ)
   end
+
   fn ck_call_named (s0: st, name: Text, ety: Text, isdisp: Bool) -> st effects memory_mutate do
     let mut s: st = s0
     let heap: Allocator = s.p.heap
@@ -4298,8 +4462,9 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   end
   fn ck_check_grant (s0: st, capnm: Text, req: Text, allocator heap: Allocator) -> st effects memory_mutate do
     let stt: Int = ck_grant_status(s0.m.env, s0.m.env, capnm, req, heap, 0, 0)
-    ret if stt eq 0 then s0 else if stt eq 1 then ck_diag(s0, "CAP-RIGHT-ABSENT", 0, 1, c7("available capability lacks required right ", capnm, "/", req, " c=", ck_vget(s0, "c"), "", heap), false) else ck_diag(s0, "CAP-ABSENT", 0, 1, c5("no cap env=", sl(s0.m.env, 0, 120, heap), " stt=", int_text(stt, heap), "", heap), false)
+    ret if stt eq 0 then s0 else if stt eq 1 then ck_diag(s0, "CAP-RIGHT-ABSENT", 0, 1, c5("available capability lacks required right ", req, " for ", capnm, "", heap), false) else ck_diag(s0, "CAP-ABSENT", 0, 1, c3("no capability available for grant parameter ", capnm, "", heap), false)
   end
+
   fn ck_grant_status (env: Text, rest: Text, capnm: Text, req: Text, allocator heap: Allocator, found: Int, ok: Int) -> Int effects memory_mutate do
     ret if rest eq "" then (if ok eq 1 then 0 else if found eq 1 then 1 else 2) else ck_grant_step(env, rest, capnm, req, heap, found, ok)
   end
@@ -4313,9 +4478,10 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let typ: Text = ck_field(val, 0, heap)
     let live: Text = ck_field(val, 4, heap)
     let rights: Text = ck_field(val, 5, heap)
-    let matchcap: Bool = (ck_find_byte(key, 58, 0, text_len(key)) ge text_len(key)) and (typ eq c2("cap(", capnm, heap)) and (live eq "1")
+    let matchcap: Bool = (ck_find_byte(key, 58, 0, text_len(key)) ge text_len(key)) and (typ eq c3("cap(", capnm, ")", heap)) and (live eq "1")
     ret if not matchcap then ck_grant_status(env, sl(t, e add 1, text_len(t), heap), capnm, req, heap, found, ok) else if ck_req_all(rights, req, heap) then ck_grant_status(env, sl(t, e add 1, text_len(t), heap), capnm, req, heap, found, 1) else ck_grant_status(env, sl(t, e add 1, text_len(t), heap), capnm, req, heap, 1, ok)
   end
+
   fn ck_atom (s0: st, ety: Text) -> st effects memory_mutate do
     let s: st = skip_ws(s0)
     let b: Int = byte_at(s.p.src, s.p.pos)
@@ -4442,20 +4608,24 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     s = set_disp(s, "")
     s = skip_ws(s)
     let rhsState: st = s
-    let rhsPeek: Text = ck_ident(rhsState).e.res
+    let rhsBorrow: Bool = at_kw(rhsState, "borrow")
     s = ck_expr(s, dcode)
     let aty: Text = s.e.ty
     let code: Text = if dcode ne "" then dcode else aty
     let s3: st = if (dcode ne "") and (aty ne dcode) then ck_diag(s, "TYP-MISMATCH", 0, 1, "let initializer type mismatch", false) else s
     let disp: Text = s3.m.disp
-    let iscap: Bool = prefix_is(code, "cap(")
+    let broot: Text = if rhsBorrow then ck_field(disp, 1, heap) else ""
+    let bmut: Text = if rhsBorrow then ck_field(disp, 2, heap) else ""
+    let s4: st = if rhsBorrow then ck_borrow_add(s3, name, broot, bmut) else s3
+    let capdisp: Text = if rhsBorrow then "" else disp
+    let iscap: Bool = (not rhsBorrow) and prefix_is(code, "cap(")
     let islin: Bool = prefix_is(code, "linear(")
     let live: Text = if iscap or islin then "1" else "0"
-    let rights: Text = if iscap then (if disp ne "" then disp else "read,write,call,attenuate") else ""
-    let origin: Text = if iscap and (disp ne "") then (if s3.m.ll ne "" then "ds" else "d") else "l"
-    let s4: st = ck_put(s3, name, ck_env_mk(code, if ismut then "1" else "0", "0", origin, live, rights, heap))
-    ret s4
+    let rights: Text = if iscap then (if capdisp ne "" then capdisp else "read,write,call,attenuate") else ""
+    let origin: Text = if rhsBorrow then "br" else if iscap and (capdisp ne "") then (if s3.m.ll ne "" then "ds" else "d") else "l"
+    ret ck_put(s4, name, ck_env_mk(code, if ismut then "1" else "0", "0", origin, live, rights, heap))
   end
+
   fn ck_ret (s0: st, rty: Text) -> st effects memory_mutate do
     let mut s: st = ck_eat_kw(s0, "ret")
     let heap: Allocator = s.p.heap
@@ -4559,12 +4729,17 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let heap: Allocator = s.p.heap
     let ck_mis: Bool = (tok ne "") and (ck_csv_has(s.m.caps, "cancel", heap) eq false)
     let s1: st = if ck_mis then ck_diag(s, "SCP-CANCEL-MISUSE", 0, 1, "scope cancel token requires cancel effect", false) else s
+    let old_ll: Text = s.m.ll
+    let old_gp: Text = s.m.grantp
     s = ck_eat_kw(s1, "do")
-    s = set_ll(set_reltbl(s, tok), "1")
+    s = set_grantp(set_ll(set_reltbl(s, tok), "1"), "")
     s = ck_stmts(s, rty)
     s = ck_eat_kw(s, "end")
-    ret set_reltbl(set_ll(s, "0"), ";")
+    let conflict: Text = ck_race_find(s.m.grantp, heap)
+    let s_race: st = if conflict eq "" then s else ck_diag(s, "SCP-DATA-RACE", s.p.pos, s.p.pos add 1, c3("conflicting shared accesses in sibling tasks: ", conflict, "", heap), false)
+    ret set_grantp(set_reltbl(set_ll(s_race, old_ll), ";"), old_gp)
   end
+
   fn ck_task_stmt (s0: st, rty: Text) -> st effects memory_mutate do
     let s: st = skip_ws(s0)
     let heap: Allocator = s.p.heap
@@ -4579,19 +4754,32 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   fn ck_task_inside (s0: st, rty: Text) -> st effects memory_mutate do
     let mut s: st = ck_eat_kw(s0, "task")
     s = ck_ident(s)
+    let tname: Text = s.e.res
     s = ck_eat_kw(s, "do")
+    let heap: Allocator = s.p.heap
+    let old_env: Text = s.m.env
+    let bstart: Int = s.p.pos
+    let bend: Int = ck_skip_block(set_pos(s, s.p.pos), 1).p.pos
+    let old_gp: Text = s.m.grantp
     s = ck_stmts(s, rty)
+    let acc: Text = ck_task_scan(s.p.src, bstart, bend, old_env, "", tname, heap)
+    s = set_grantp(s, c2(old_gp, acc, heap))
     ret ck_eat_kw(s, "end")
   end
+
   fn ck_region_stmt (s0: st, rty: Text) -> st effects memory_mutate do
     let mut s: st = ck_eat_kw(s0, "region")
     s = ck_ident(s)
+    let rname: Text = s.e.res
+    let heap: Allocator = s.p.heap
     s = ck_eat_kw(s, "alloc")
     s = ck_ident(s)
     s = ck_eat_kw(s, "do")
+    s = ck_put(s, c2("rgn:", rname, heap), "1")
     s = ck_stmts(s, rty)
     ret ck_eat_kw(s, "end")
   end
+
   fn ck_stmts (s0: st, rty: Text) -> st effects memory_mutate do
     let s: st = skip_ws(s0)
     let b: Int = byte_at(s.p.src, s.p.pos)
@@ -4623,7 +4811,8 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let iscap: Bool = prefix_is(code, "cap(")
     let rights: Text = if iscap then (if isgrant and (req ne "") then req else "read,write,call,attenuate") else ""
     let live: Text = if iscap or prefix_is(code, "linear(") then "1" else "0"
-    let s3: st = ck_put(s2, pname, ck_env_mk(code, "0", "0", "p", live, rights, heap))
+    let origin: Text = if isgrant then "g" else "p"
+    let s3: st = ck_put(s2, pname, ck_env_mk(code, "0", "0", origin, live, rights, heap))
     let s4: st = if iscap then set_num(s3, 1) else s3
     s = skip_ws(s4)
     let s5: st = if byte_at(s.p.src, s.p.pos) eq 44 then set_pos(s, s.p.pos add 1) else s
@@ -4649,10 +4838,13 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     s = ck_parse_effects(s)
     let eff: Text = s.e.res
     s = ck_eat_kw(s, "do")
+    let endpos: Int = ck_skip_block(set_pos(s, s.p.pos), 1).p.pos
+    s = set_extras(s, ";")
+    s = set_grantp(s, "")
+    s = set_nval(s, endpos)
     s = set_rty(s, rty)
     s = set_caps(s, eff)
     s = set_term(s, if hascap eq 1 then "1" else "0")
-    s = set_grantp(s, "")
     s = set_ll(s, "0")
     s = set_reltbl(s, ";")
     s = set_ctrl(s, "0")
@@ -4660,8 +4852,11 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let s_eff: st = if (hascap eq 0) and ck_needs_cap(eff, heap) then ck_diag(s, "CAP-ABSENT", 0, 1, "function effects require a capability parameter", false) else s
     s = ck_stmts(s_eff, rty)
     s = ck_eat_kw(s, "end")
-    ret set_env(s, env0)
+    let lk: Text = ck_leak_scan(s.m.env, heap)
+    let s_leak: st = if lk eq "" then s else ck_diag(s, "OWN-LINEAR-LEAK", s.p.pos, s.p.pos add 1, c3("linear or capability value is still live at return: ", lk, "", heap), false)
+    ret set_env(s_leak, env0)
   end
+
   fn ck_check_export (s0: st) -> st effects memory_mutate do
     let mut s: st = ck_eat_kw(s0, "export")
     s = ck_eat_kw(s, "version")
