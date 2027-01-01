@@ -630,7 +630,7 @@ GATE-16 record for the full list of bounded slices and retained limits.
 
 ### Release set 0.4.0 quick tour
 
-These commands exercise the increments included in release set 0.4.0. The `v0.4.0` tag and final full-conformance/cargo/mutation pins are pending final verification; the suite records below are the tracked records at the release-set 0.4.0 draft.
+These commands exercise the increments included in release set 0.4.0. Release set 0.4.0 is final at this commit: the annotated tag `v0.4.0` and GitHub release are created by the maintainer from this release commit. Final release-engine verification records 36 of 36 conformance suites passed with 0 failures (1017.2 s total) and `cargo test --workspace --no-fail-fast` 2203 passed, 0 failed, 0 ignored across 170 test binaries, both at source revision `a354fa3`; the E14 mutation campaign is clean at `e2039a1` (129/129/0/0; 125/125 rules; 298859 ms; report SHA-256 `cc5e49a8...`); `cargo fmt --all --check` is not clean on several new files (formatting residual declared; no formatting-clean claim). The suite records below are the tracked release-set 0.4.0 records; 0.3.0 pins remain historical.
 
 ```
 # Module imports prototype (stages 2a-3a): 43 cases (9 positive, 34 negative)
@@ -731,8 +731,8 @@ State your expectations against these recorded limits.
 - **Design stage.** The specification set is at version 0.4.0; the project is
   an early design with the V1 gates GATE-01 to GATE-15 and the post-V1 gate
   GATE-16 recorded, and it sets no 1.0.0 version. Release set 0.4.0 is a MINOR
-  release-set milestone that adds no gate; its `v0.4.0` tag is pending final
-  verification. Do not treat the compiler as
+  release-set milestone that adds no gate; the annotated tag `v0.4.0` and GitHub release are created by the
+  maintainer from this release commit. Do not treat the compiler as
   production-ready. The post-V1 capabilities are bounded slices with declared
   limits: no general dependent types or theorem proving, no TIR lowering of
   user effects, loopback-only registry and distributed runtime with no TLS and

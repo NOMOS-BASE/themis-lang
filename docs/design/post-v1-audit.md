@@ -10,10 +10,16 @@ audit of release set 0.3.0 at the frozen release tree. Release set 0.4.0
 (2 January 2027) is a MINOR release-set milestone that adds no gate; its
 increments are recorded in [CHANGELOG 0.4.0](../../CHANGELOG.md#040---2027-01-02),
 the [build plan](../plan/build-plan.md) 0.4.0 record and the
-[release notes draft](../releases/v0.4.0.md). This 0.3.0 audit does not cover
-those increments, and no separate independent 0.4.0 whole-repo audit or 0.4.0
-audit sign-off is claimed in the repository at this draft; final verification
-and the `v0.4.0` tag are pending. The recorded 0.3.0 snapshot in this file cites TIR 0.0.9/53 kinds and 38 verifier cases/346 checks; release set 0.4.0 publishes TIR 0.0.10 (54 instruction kinds; 96 fixture files; V1 no-import emission remains 0.0.9), records 39 verifier cases/352 checks, records THEMIS-ABI-001 0.6.0 with the current consumed TIR pin 0.0.9 (54 published kinds; 0.0.10 external constructs outside the ABI record literals) and publishes THEMIS-PRES-001 PATCH 0.0.6 (DB-1.0, consumed TIR 0.0.9/bytecode 0.0.2, seeds unchanged).
+[release notes](../releases/v0.4.0.md). This 0.3.0 audit does not cover
+those increments. Release set 0.4.0 is final at this commit; final release-engine
+evidence records 36/36 conformance suites (0 failed, 1017.2 s) and
+`cargo test --workspace --no-fail-fast` 2203 passed / 0 failed / 0 ignored across
+170 test binaries at `a354fa3`, plus a clean E14 mutation campaign at `e2039a1`
+(129/129/0/0; 125/125 rules; 298859 ms; report SHA-256 `cc5e49a8...`);
+`cargo fmt --all --check` is not clean on several new files (formatting residual
+declared). The independent 0.4.0 audit addendum is not yet recorded at this
+commit: reviewer-dev appends it to this file after the release commit (build-plan
+lead-update item), and no 0.4.0 audit sign-off is claimed here. The recorded 0.3.0 snapshot in this file cites TIR 0.0.9/53 kinds and 38 verifier cases/346 checks; release set 0.4.0 publishes TIR 0.0.10 (54 instruction kinds; 96 fixture files; V1 no-import emission remains 0.0.9), records 39 verifier cases/352 checks, records THEMIS-ABI-001 0.6.0 with the current consumed TIR pin 0.0.9 (54 published kinds; 0.0.10 external constructs outside the ABI record literals) and publishes THEMIS-PRES-001 PATCH 0.0.6 (DB-1.0, consumed TIR 0.0.9/bytecode 0.0.2, seeds unchanged).
 
 Re-audit addendum: section 8 records the post-R4 re-audit and supersedes the
 R4 measured state, the O-01 to O-07 statuses and the automatic
