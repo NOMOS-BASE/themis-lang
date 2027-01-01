@@ -1,13 +1,13 @@
 # Themis Lang Repository Organization and Workflow
 
-**Status:** Draft — 0.0.10  
-**Version:** 0.0.10  
-**Date:** 31 December 2026  
+**Status:** Draft — 0.0.11  
+**Version:** 0.0.11  
+**Date:** 1 January 2027  
 **Authority:** Working agreement for the organization of the public Themis Lang repository and for the change workflow. This document is non-normative. It does not define language semantics, the TIR schema, assurance statuses, translator profiles or TCTL rules; those authorities belong to the specifications named in the [Documentation Index](../spec/documentation-index.md).
 
 ## 0. Purpose and scope
 
-This document describes how the public Themis Lang repository is laid out and how a change moves from a worktree to `main`. The repository is public, is licensed under the Apache License 2.0, and its specification set is at version 0.0.36.
+This document describes how the public Themis Lang repository is laid out and how a change moves from a worktree to `main`. The repository is public, is licensed under the Apache License 2.0, and its specification set is at version 0.1.0.
 
 The entry point to the project is the [Documentation Index](../spec/documentation-index.md). It records the document inventory, the authority mapping, the consolidated decision register and the compatibility rules. Read the Index before this document.
 
@@ -418,3 +418,4 @@ Push to `main`:
 | 0.0.8 | 29 December 2026 | Align the specification set version reference to 0.0.21; record the closure of D-20 for the TCTL terminology registry. |
 | 0.0.9 | 30 December 2026 | Replace the OPEN wording for the companion artifacts in §4 with the decision records and publication status (TIR schema published under `spec/tir/`, D-10; manifest and lock record, D-09; promotion policy and decision record, D-08; TCB and assumption records, D-06; claim and evidence schemas, D-19; diagnostic schema and code registry published under `spec/diagnostics/`, D-12); record `docs-check` as a required status check on `main` (§8, REPO-Q-04); align the specification set version reference to 0.0.36. No decision changed. |
 | 0.0.10 | 31 December 2026 | Reconcile the layout with the tracked tree: new §1.1 records the tracked layout of record (`compiler/crates/<crate>` cargo workspace, `std/`, `tests/<suite>` conformance suites, `spec/` companion artifact directories) and the mapping from the [THEMIS-LANG-LDS-001 §21] proposal names, and carries the path list read by the `repository-layout` rule of `scripts/check-docs.py`; §1 states that §1.1 governs where a §21 proposal name and a tracked path differ; §8 states the twelve rules of the checker, including `repository-layout`. No normative specification changed. |
+| 0.0.11 | 1 January 2027 | Align the specification set version reference in §0 to 0.1.0 (the 0.1.0 V1 release-set milestone; the reference was stale at 0.0.36). No normative specification changed. |
