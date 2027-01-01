@@ -1134,10 +1134,12 @@ After GO it gains native cases built with `themis-build`:
 
 The suite records `RESULTS.md` and `RESULTS.json` in the style of the other
 runtime suites. The wrapper part runs before GO; the native part runs after the
-host-runtime change lands. `tests/runtime-resources` is not added to
-`scripts/run-conformance.py` discovery until it has a `run_*.py` and the
-native cases are green; until then its runner is an evidence command recorded
-by this design.
+host-runtime change lands. The runner is named
+`run_runtime_resources_suite.py`, so the `tests/*/run_*.py` pattern in
+`scripts/run-conformance.py` discovers it and a full conformance run executes
+it now (it builds the release wrapper and runs the 16 wrapper checks). The
+native R1 cases are added to the same runner and `FEATURE-MAP.md` when they
+land; the suite count in release records increases by one for this suite.
 
 ### 10.3 Test rules and environment gating
 
