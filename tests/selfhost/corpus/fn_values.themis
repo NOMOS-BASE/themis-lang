@@ -1,0 +1,17 @@
+module m id "selfhost.corpus.fn_values" generation 1 aliasing tree_borrows do
+  fn addup (a: Int, b: Int) -> Int effects none do
+    ret a add b
+  end
+  fn inc (x: Int) -> Int effects none do
+    ret x add 1
+  end
+  fn apply2 (f: fn (Int, Int) -> Int, a: Int, b: Int) -> Int effects none do
+    ret f(a, b)
+  end
+  fn apply (f: fn (Int) -> Int, x: Int) -> Int effects none do
+    ret f(x)
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret apply2(addup, 40, 2) add (apply(inc, 0) sub 1)
+  end
+end

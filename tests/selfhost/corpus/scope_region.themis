@@ -1,0 +1,12 @@
+module m id "selfhost.corpus.scope_region" generation 1 aliasing tree_borrows do
+  fn run () -> Int effects none do
+    let mut answer: Int = 0
+    scope s do
+      answer = 42
+    end
+    ret answer
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret run()
+  end
+end

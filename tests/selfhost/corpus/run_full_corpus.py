@@ -3,7 +3,7 @@
 """Self-hosted compiler full-language corpus runner (extension of SB-0.1).
 
 Builds the Themis-authored compiler in `selfhost/compiler.themis` through the
-stage0 -> stage1 -> stage2 -> stage3 bootstrap and compiles the R1 + R2 corpus in
+stage0 -> stage1 -> stage2 -> stage3 bootstrap and compiles the R1/R2/R3 corpus in
 `tests/selfhost/corpus/`:
 
   * executable programs (`themis_main () -> Int`) are built by stage0 and by
@@ -66,6 +66,14 @@ CORPUS = [
     {"path": "tests/selfhost/corpus/arena_alloc_lib.themis", "kind": "lib", "export_name": "probe", "expected_exit": 42},
     {"path": "tests/selfhost/corpus/let_infer.themis", "kind": "exe", "expected_exit": 42},
     {"path": "tests/selfhost/corpus/tuple_array.themis", "kind": "exe", "expected_exit": 40},
+    # R3 extension
+    {"path": "tests/selfhost/corpus/capability_grant.themis", "kind": "exe", "expected_exit": 42},
+    {"path": "tests/selfhost/corpus/conversion_identity.themis", "kind": "exe", "expected_exit": 42},
+    {"path": "tests/selfhost/corpus/move_borrow_linear.themis", "kind": "exe", "expected_exit": 42},
+    {"path": "tests/selfhost/corpus/atomic_ops.themis", "kind": "exe", "expected_exit": 42},
+    {"path": "tests/selfhost/corpus/fn_values.themis", "kind": "exe", "expected_exit": 42},
+    {"path": "tests/selfhost/corpus/scope_region.themis", "kind": "exe", "expected_exit": 42},
+    {"path": "tests/selfhost/corpus/termination_clause.themis", "kind": "exe", "expected_exit": 42},
 ]
 NEGATIVE_DIR = "tests/selfhost/corpus/negative"
 
@@ -366,7 +374,7 @@ def results_document(suite, ok):
         "suite": "tests/selfhost/corpus/run_full_corpus.py",
         "repository_revision": revision,
         "working_tree_dirty": bool(status),
-        "bootstrap_tier": "SB-0.1 + R1/R2 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
+        "bootstrap_tier": "SB-0.1 + R1/R2/R3 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
         "bootstrap_recursion_budget": BOOTSTRAP_RECURSION_BUDGET,
         "corpus": suite.rows,
         "negative": suite.negative,
@@ -386,7 +394,7 @@ def write_results(suite, ok, out_dir):
     (out_dir / "RESULTS.json").write_text(json.dumps(document, indent=2, sort_keys=True) + "\n")
 
     lines = []
-    lines.append("# Self-hosted compiler R1/R2 full-corpus results")
+    lines.append("# Self-hosted compiler R1/R2/R3 full-corpus results")
     lines.append("")
     revision = document["repository_revision"]
     status = document["working_tree_dirty"]
@@ -439,17 +447,21 @@ def write_results(suite, ok, out_dir):
     lines.append("")
     lines.append("## Scope")
     lines.append("")
-    lines.append("This corpus covers the R1 and R2 extensions of the declared SB-0.1 subset: Result,")
-    lines.append("enums with payloads, general patterns (wildcard, ident catch-all, int, bool, variant")
-    lines.append("binders, record fields, ok/err, some/none), Float, general Option, Bytes (library + C")
-    lines.append("driver), field assignment (record rebuild), const declarations with bounded evaluation,")
-    lines.append("panic with its runtime-check record, general expression statements, multi-effect lists")
-    lines.append("and coverage, arena allocation and `alloc`, let/if inference, tuple and array")
-    lines.append("construction (12 native executables + 2 library programs with generated C drivers; 8")
-    lines.append("negatives). It is not the full V1 language; remaining constructs are tracked in the")
-    lines.append("published coverage matrix `docs/design/selfhost-full-language-coverage.md`. The")
-    lines.append("self-hosted compiler still lacks a type checker, registered diagnostics,")
-    lines.append("capabilities/grants, generics/traits/impls and the R3-R6 rows; the stage0 Rust")
+    lines.append("This corpus covers the R1, R2 and R3 extensions of the declared SB-0.1 subset: Result,")
+    lines.append("enums with payloads, general patterns, Float, general Option, Bytes (library + C")
+    lines.append("driver), field assignment, const declarations with bounded evaluation, panic with its")
+    lines.append("runtime-check record, general expression statements, multi-effect lists and coverage,")
+    lines.append("arena allocation and `alloc`, let/if inference, tuple and array construction; R3 adds")
+    lines.append("capability/grant declarations, grant parameters, capability attenuation and lexical")
+    lines.append("revocation, identity conversion relations with propagate/convert_to, linear/atomic/")
+    lines.append("borrow/slice/Region/fn/capability types, move and borrow expressions, atomic load/store/")
+    lines.append("cas, function values with fn_ref/call_indirect, simple scope regions and the module")
+    lines.append("termination clause (19 native executables + 2 library programs with generated C")
+    lines.append("drivers; 13 negatives). It is not the full V1 language; remaining constructs are tracked")
+    lines.append("in the published coverage matrix `docs/design/selfhost-full-language-coverage.md`.")
+    lines.append("Scope tasks/cancel/checkpoint, non-identity conversion execution (LLVM backend")
+    lines.append("limitation), general traits/impls/generics, capabilities beyond the landed subset and")
+    lines.append("the R4-R6 rows (type/borrow checker, diagnostics, spans) remain; the stage0 Rust")
     lines.append("backend/runtime remain the trusted seed and backend.")
     lines.append("")
     (out_dir / "RESULTS.md").write_text("\n".join(lines) + "\n")
@@ -457,7 +469,7 @@ def write_results(suite, ok, out_dir):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Self-hosted compiler R1/R2 full-corpus runner")
+    parser = argparse.ArgumentParser(description="Self-hosted compiler R1/R2/R3 full-corpus runner")
     parser.add_argument("--no-write", action="store_true")
     parser.add_argument("--keep-work", action="store_true")
     parser.add_argument("--json", action="store_true")

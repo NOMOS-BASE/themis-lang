@@ -1,0 +1,14 @@
+module m id "selfhost.corpus.move_borrow_linear" generation 1 aliasing tree_borrows do
+  record pt { x: Int }
+  fn consume (p: pt) -> Int effects memory_mutate do
+    let q: pt = move p
+    ret q.x add 1
+  end
+  fn readit [region rr] (p: pt) -> Int effects memory_mutate do
+    let b: borrow rr pt = borrow rr p
+    ret p.x
+  end
+  export version 1 fn themis_main () -> Int effects memory_mutate do
+    ret consume({ x: 40 }) add readit({ x: 1 })
+  end
+end

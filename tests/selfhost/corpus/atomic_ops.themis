@@ -1,0 +1,12 @@
+module m id "selfhost.corpus.atomic_ops" generation 1 aliasing tree_borrows do
+  fn set_and_read () -> Int effects memory_mutate do
+    let a: atomic Int = atomic(0)
+    store seq a 41
+    let old: Int = load seq a
+    let ok: Bool = cas seq a old 42
+    ret if ok then load seq a else 0
+  end
+  export version 1 fn themis_main () -> Int effects memory_mutate do
+    ret set_and_read()
+  end
+end

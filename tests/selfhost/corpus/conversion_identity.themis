@@ -1,0 +1,23 @@
+module m id "selfhost.corpus.conversion_identity" generation 1 aliasing tree_borrows do
+  trait Convert [t] do
+    fn convert_err () -> t effects none
+  end
+  impl Convert for Text do
+    fn convert_err () -> Text effects none do
+      ret "err"
+    end
+  end
+  fn pass (r: Result <Int, Text>) -> Result <Int, Text> effects none do
+    let v: Int = r propagate
+    ret ok(v)
+  end
+  fn to_text (msg: Text) -> Result <Text, Text> effects none do
+    ret err(convert_to Text (msg))
+  end
+  fn conv () -> Int effects none do
+    ret match to_text("ok") { ok(t) -> 0, err(e) -> 1 }
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret match pass(ok(41)) { ok(v) -> v, err(e) -> 0 } add conv()
+  end
+end

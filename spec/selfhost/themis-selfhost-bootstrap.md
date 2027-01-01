@@ -1,12 +1,12 @@
-# Themis Self-Hosted Compiler Bootstrap, version 0.2.0
+# Themis Self-Hosted Compiler Bootstrap, version 0.3.0
 
-## Companion artifact: the SB-0.1 subset compiler plus the R1/R2 full-language extension written in Themis, the stage0/stage1/stage2/stage3 bootstrap protocol, fixed-point checks, launcher boundary and declared limits
+## Companion artifact: the SB-0.1 subset compiler plus the R1/R2/R3 full-language extension written in Themis, the stage0/stage1/stage2/stage3 bootstrap protocol, fixed-point checks, launcher boundary and declared limits
 
 **Document ID:** THEMIS-SELFHOST-001  
-**Version:** 0.2.0  
+**Version:** 0.3.0  
 **Status:** Normative companion artifact; additive post-V1 bounded self-hosted bootstrap path; the V1 non-self-hosted compiler is unchanged  
 **Date:** 1 January 2027  
-**Authority:** Themis-authored SB-0.1 subset compiler bootstrap path and additive R1/R2 full-language front-end extension: declared SB-0.1 fragment, R1/R2 extension (section 8), stage0/stage1/stage2/stage3 build protocol, fixed-point and differential checks, launcher I/O boundary, bootstrap recursion budget, limits and non-goals for [THEMIS-ARCH-LANG-001 section 6.1](../architecture/themis-architecture-spec.md)  
+**Authority:** Themis-authored SB-0.1 subset compiler bootstrap path and additive R1/R2/R3 full-language front-end extension: declared SB-0.1 fragment, R1/R2/R3 extension (section 8), stage0/stage1/stage2/stage3 build protocol, fixed-point and differential checks, launcher I/O boundary, bootstrap recursion budget, limits and non-goals for [THEMIS-ARCH-LANG-001 section 6.1](../architecture/themis-architecture-spec.md)  
 **Owner:** Architecture Specification ([THEMIS-ARCH-LANG-001 section 6.1](../architecture/themis-architecture-spec.md)) bootstrap backend post-V1 track  
 **Companion artifacts:** [THEMIS-ARCH-LANG-001](../architecture/themis-architecture-spec.md) (bootstrap backend and TIR), [THEMIS-LANG-LDS-001](../language/themis-language-design-spec.md) (source language), [THEMIS-GRAMMAR-001 v1.3](../grammar/themis-grammar-v1.md) (source syntax), [THEMIS-TIR-SCHEMA-001](../tir/themis-tir-schema.md) (TIR schema and canonical form 0.0.9), [THEMIS-ABI-001](../abi/themis-abi-arm64.md) (fat `Text` value, default heap handle and host runtime symbols)  
 **Decision records:** [DR-IDX-D34](../../docs/decisions/DR-IDX-D34.md) (post-V1 expansion scope), [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md) (V1 compiler host and non-self-hosted V1 compiler)  
@@ -17,19 +17,24 @@
 ## 0. Authority and scope
 
 This document is the versioned normative companion artifact for the bounded
-self-hosted compiler bootstrap path of the post-V1 expansion. Version 0.2.0
+self-hosted compiler bootstrap path of the post-V1 expansion. Version 0.3.0
 records the declared bootstrap subset SB-0.1 (sections 1-7 retain the SB-0.1
-baseline specification published in 0.1.0) together with the additive R1/R2
-full-language front-end extension published in section 8: Result, enums with
-payloads, general pattern matching, Float, general Option, Bytes, const
-declarations and bounded evaluation, single-level record field assignment,
-let/if inference, panic and runtime-check records, general expression
-statements, multi-effect lists, arena/alloc, and tuple/array constructors.
-Version 0.2.0 is a MINOR additive extension: it adds front-end coverage and
-evidence without changing the stage0/stage1/stage2/stage3 protocol, the
-launcher boundary, the bootstrap recursion budget or any V1 decision. Full V1
-self-hosting, type/borrow checking, registered diagnostics and source spans
-remain outside this version (section 8 declared gaps). The plain-language
+baseline specification published in 0.1.0) together with the additive
+R1/R2/R3 full-language front-end extensions published in section 8: R1 (Result,
+enums with payloads, general pattern matching, Float, general Option, Bytes),
+R2 (const declarations and bounded evaluation, single-level record field
+assignment, let/if inference, panic and runtime-check records, general
+expression statements, multi-effect lists, arena/alloc, tuple/array
+constructors), and R3 (capabilities/grants, grant parameters, capability
+attenuation and lexical revocation, identity conversion relations with
+propagate/convert_to, Region/linear/atomic/borrow/slice/fn/capability types,
+move/borrow, atomic load/store/cas, function values with fn_ref/call_indirect,
+simple scope regions, and the module termination clause). Version 0.3.0 is a
+MINOR additive extension: it adds front-end coverage and evidence without
+changing the stage0/stage1/stage2/stage3 protocol, the launcher boundary, the
+bootstrap recursion budget or any V1 decision. Full V1 self-hosting, type/borrow
+checking, registered diagnostics and source spans remain outside this version
+(section 8 declared gaps). The plain-language
 design record is [`docs/design/selfhost-bootstrap.md`](../../docs/design/selfhost-bootstrap.md)
 and the construct-by-construct status is
 [`docs/design/selfhost-full-language-coverage.md`](../../docs/design/selfhost-full-language-coverage.md).
@@ -43,7 +48,7 @@ for the V1 language. [THEMIS-ARCH-LANG-001 section
 staged post-V1 step (stage0 seed to stage1, stage2 and stage3 with a same-result
 comparison, and diverse double-compiling as a periodic audit). This artifact
 implements a bounded post-V1 bootstrap path for the declared SB-0.1 subset and
-the additive R1/R2 extension: it delivers stage0/stage1/stage2 with a stage3
+the additive R1/R2/R3 extensions: it delivers stage0/stage1/stage2 with a stage3
 object-identity check on the declared corpus. It does not claim full
 self-hosting of the V1 language,
 diagnostics, verifier, backend or standard library, and it does not implement
@@ -53,7 +58,7 @@ diverse double-compiling.
 
 | Component | Language / implementation | Role in this bootstrap |
 |---|---|---|
-| `selfhost/compiler.themis` | Themis source (SB-0.1 subset plus R1/R2 front-end extension) | Themis-authored compiler: module-header and item parsing, record/function signature pre-scan, expression/statement parsing, TIR emission and bootstrap diagnostics for SB-0.1 plus the R1/R2 extension of section 8. Exports `compile_program(Text, Allocator) -> Text`. |
+| `selfhost/compiler.themis` | Themis source (SB-0.1 subset plus R1/R2/R3 front-end extension) | Themis-authored compiler: module-header and item parsing, record/function signature pre-scan, expression/statement parsing, TIR emission and bootstrap diagnostics for SB-0.1 plus the R1/R2/R3 extensions of section 8. Exports `compile_program(Text, Allocator) -> Text`. |
 | `selfhost/launcher.c` | C I/O shim | Only file I/O and process exit around `compile_program`: reads the source file, calls the exported function, writes the returned `Text` to the output path or prints a compiler diagnostic. It performs no lexing, parsing, checking or code generation. |
 | `themis-lower`, `themis-build`, `tir-check` | Rust stage0 toolchain (existing release binaries) | Trusted seed: lower source to TIR (stage0), build objects/executables from TIR, and validate canonical TIR (`tir-check --document`). |
 | `compiler/crates/host-runtime/src/lib.rs` | Rust host runtime | Built as a static library and linked into the launcher; supplies host runtime symbols used by generated code. Not self-hosted. |
@@ -72,8 +77,8 @@ components.
   double-compiling; or replacing the V1 Rust compiler.
 - Bootstrapping any post-V1 language extension (IFC, refinement/dependent types,
   user effects, handlers, specialization, detached tasks) or any language
-  construct outside the declared SB-0.1 subset plus the additive R1/R2
-  extension of section 8.
+  construct outside the declared SB-0.1 subset plus the additive R1/R2/R3
+  extensions of section 8.
 - Any change to V1 decisions, V1 gates, V1 supported subset, TIR schema, ABI or
   diagnostics registry. The bootstrap writes only TIR documents and object/
   executable files under a temporary directory; the V1 release artifacts and
@@ -89,8 +94,8 @@ symbols by THEMIS-ABI-001.
 ## 1. The declared SB-0.1 bootstrap subset
 
 Section 1 defines the declared SB-0.1 bootstrap subset as published in version
-0.1.0. Version 0.2.0 retains this SB-0.1 baseline and adds the R1/R2 extension
-published in section 8. SB-0.1 is the language fragment accepted by
+0.1.0. Versions 0.2.0 and 0.3.0 retain this SB-0.1 baseline and add the R1/R2/R3
+extensions published in section 8. SB-0.1 is the language fragment accepted by
 `selfhost/compiler.themis` in the baseline; it is a declared subset of the
 Themis source language and grammar. Source outside SB-0.1 plus the section 8
 extension is rejected with a bootstrap diagnostic and no output TIR
@@ -630,18 +635,20 @@ of semantic preservation for all SB-0.1 programs, or of full self-hosting.
 
 ## 6. Limitations and declared non-goals
 
-1. **SB-0.1 plus the R1/R2 extension only.** The self-hosted compiler
-   implements the declared SB-0.1 subset of section 1 plus the additive R1/R2
-   full-language front-end extension of section 8. It is not a full Themis
-   compiler: it accepts no traits, impls, specialization, capabilities,
-   grants, user effects, handlers, slices, generics, lifetimes, modules,
-   `low_level`, `scope`/`task`, `dispatch`, borrows, atomics, or any post-V1
-   extension (`secret`, `declassify`, `refine`, `dependent fn`, indexed arrays,
-   `impl special`, detached tasks). R1/R2 coverage is limited to the constructs
-   listed in section 8 (for example, flat patterns only, single-level field
-   assignment, and no tuple/array element read). Source outside SB-0.1 plus
-   R1/R2 is rejected with a bootstrap diagnostic, not necessarily the full V1
-   diagnostics.
+1. **SB-0.1 plus the R1/R2/R3 extension only.** The self-hosted compiler
+   implements the declared SB-0.1 subset of section 1 plus the additive
+   R1/R2/R3 full-language front-end extensions of section 8. It is not a full
+   Themis compiler: it accepts no general traits/impls, specialization, user
+   effects, handlers, generics, lifetimes, modules, `low_level`, `dispatch`,
+   scope tasks/cancel/checkpoint, capability `entry_grants` metadata, or any
+   post-V1 extension (`secret`, `declassify`, `refine`, `dependent fn`, indexed
+   arrays, `impl special`, detached tasks). Coverage is limited to the
+   constructs listed in section 8 (for example, flat patterns only,
+   single-level field assignment, no tuple/array element read, simple scope
+   regions without tasks, identity conversion relations executing natively,
+   and capability attenuation/lexical revocation only for the landed subset).
+   Source outside SB-0.1 plus R1/R2/R3 is rejected with a bootstrap diagnostic,
+   not necessarily the full V1 diagnostics.
 2. **Not a full checker or verifier.** The self-hosted compiler performs the
    lightweight checks of section 3.1 and emits TIR; it does not run the V1 type
    checker, the V1 diagnostics registry, the verifier, ownership/borrow/region
@@ -663,10 +670,10 @@ of semantic preservation for all SB-0.1 programs, or of full self-hosting.
    default 1024. Programs emitted by the compiler keep the default 1024. A
    self-compile under the default budget is not claimed.
 6. **Fixed point is test evidence on a declared corpus.** The recorded run
-   covers the nine SB-0.1 corpus programs, the 14-program R1/R2 corpus and the
-   compiler's own source. Stage1/stage2 TIR byte-identity and stage2/stage3
+   covers the nine SB-0.1 corpus programs, the 21-program R1/R2/R3 corpus and
+   the compiler's own source. Stage1/stage2 TIR byte-identity and stage2/stage3
    object identity are observed on that corpus; stage0/stage1 TIR are compared
-   by a declared structural projection for the nine SB-0.1 programs (R1/R2
+   by a declared structural projection for the nine SB-0.1 programs (R1/R2/R3
    programs are verified by execution agreement, `tir-check` and stage1/stage2
    TIR byte-identity), not by byte identity. There is no exhaustive equivalence proof, no diverse
    double-compiling audit and no stage3 full compiler binary beyond the
@@ -681,7 +688,7 @@ of semantic preservation for all SB-0.1 programs, or of full self-hosting.
 8. **No V1 or post-V1 closure change.** The V1 compiler remains the Rust
    non-self-hosted compiler under DR-ARCH-D11 and ARCH section 6.1. This
    artifact adds a bounded post-V1 bootstrap path for SB-0.1 plus the additive
-   R1/R2 extension; it does not change V1 gates, the V1 supported subset, the TIR schema, the ABI, the
+   R1/R2/R3 extensions; it does not change V1 gates, the V1 supported subset, the TIR schema, the ABI, the
    diagnostics registry or any post-V1 language/runtime tier of
    [THEMIS-POST-LANG-001](../language/themis-post-v1-extensions.md).
 9. **No source maps in selfhost TIR; hard-coded metadata defaults.** Selfhost
@@ -701,15 +708,15 @@ of semantic preservation for all SB-0.1 programs, or of full self-hosting.
 | Field | Value |
 |---|---|
 | Document ID | `THEMIS-SELFHOST-001` |
-| Artifact version | `0.2.0` |
-| Bootstrap subset | SB-0.1 plus additive R1/R2 full-language extension (section 8) |
+| Artifact version | `0.3.0` |
+| Bootstrap subset | SB-0.1 plus additive R1/R2/R3 full-language extension (section 8) |
 | Emitted TIR | TIR schema and canonical form `0.0.9` |
 | Compiler source module | `selfhost_compiler` (`selfhost.compiler`); exported `compile_program(Text, Allocator) -> Text` |
 | Launcher | `selfhost/launcher.c`; ABI fat `Text`; default heap handle 0 |
 | Bootstrap recursion budget | 4,000,000 frames in the compiler's own TIR metadata; default 1024 for emitted programs |
 | Stage tools | `themis-lower`, `themis-build`, `tir-check` (Rust, stage0) and `/usr/bin/clang` (macOS ARM64 link) |
-| Corpus | 9 SB-0.1 programs under `examples/` and `tests/selfhost/programs/` plus 14 positive (12 native executables + 2 libraries) and 8 negative R1/R2 programs under `tests/selfhost/corpus/`; negative `examples/invalid.themis` |
-| Suite status | 262 of 262 checks passed (105 SB-0.1 + 156 R1/R2 corpus + 1 gate); clean R2 records at canonical revision `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588` and full-language corpus revision `eb688c745bc1b2e98f20b610c0fa198e910485c8`, both `working_tree_dirty: false` |
+| Corpus | 9 SB-0.1 programs under `examples/` and `tests/selfhost/programs/` plus 21 positive (19 native executables + 2 libraries) and 13 negative R1/R2/R3 programs under `tests/selfhost/corpus/`; negative `examples/invalid.themis` |
+| Suite status | 335 of 335 checks passed (105 SB-0.1 + 229 R1/R2/R3 corpus + 1 gate); R3 working record at canonical revision `a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3` and full-language corpus revision `a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3` (refresh on the clean-tree re-anchor) |
 | Design record | [`docs/design/selfhost-bootstrap.md`](../../docs/design/selfhost-bootstrap.md) |
 | Coverage matrix | [`docs/design/selfhost-full-language-coverage.md`](../../docs/design/selfhost-full-language-coverage.md) |
 | Decision records | DR-IDX-D34, DR-ARCH-D11 |
@@ -734,7 +741,10 @@ of semantic preservation for all SB-0.1 programs, or of full self-hosting.
 - Version 0.2.0 is the MINOR additive R1/R2 extension of the 0.1.0 SB-0.1
   baseline: it adds front-end language coverage and evidence under the rules
   above and explicitly retains the limits of section 6 for full V1
-  self-hosting.
+  self-hosting. Version 0.3.0 is the MINOR additive R3 extension (capabilities
+  and conversion relations, move/borrow/atomic/fn values, simple scope
+  regions, termination) under the same rules and with the declared partials of
+  section 8.2.
 
 ### 7.3 Revision history
 
@@ -742,16 +752,18 @@ of semantic preservation for all SB-0.1 programs, or of full self-hosting.
 |---|---|---|---|
 | 0.1.0 | 1 January 2027 | Initial publication of THEMIS-SELFHOST-001: the declared SB-0.1 subset; Themis-authored compiler `selfhost/compiler.themis`; C I/O launcher; stage0/stage1/stage2 bootstrap with stage3 object-identity check; fixed-point equations on a 9-program corpus and the compiler self-source; `tir-check` validation and execution agreement; bootstrap recursion budget 4,000,000 frames; recorded 105-of-105 pass; declared limits and non-goals. | THEMIS-SELFHOST-001 |
 | 0.2.0 | 1 January 2027 | MINOR additive R1/R2 full-language extension for the v0.3.0 release: Result, enums with payloads, general pattern matching, Float, general Option, Bytes; const declarations with bounded evaluation, single-level record field assignment, let/if inference, panic expressions and runtime-check records, general expression statements, multi-effect lists and coverage, arena/alloc, tuple/array constructors; 14-positive (12 native + 2 libraries) / 8-negative corpus; clean evidence 156-of-156 full-language gate at `eb688c745bc1b2e98f20b610c0fa198e910485c8` and 262-of-262 canonical suite (105 SB-0.1 + 156 corpus + 1 gate) at `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588`; fixed-point hashes unchanged; sections 1-7 retained as the SB-0.1 baseline and section 8 published as the additive extension; no full V1 self-hosting claim. | THEMIS-SELFHOST-001 |
+| 0.3.0 | 1 January 2027 | MINOR additive R3 full-language extension for the v0.4.0 release: capability/grant declarations and grant parameters, attenuation and lexical capability_revoke, identity conversion relations with propagate/convert_to, Region/linear/atomic/borrow/slice/fn/capability types, move/borrow, atomic load/store/cas, fn values with fn_ref/call_indirect, simple scope regions, and module termination abort; 7 new native positives / 5 negatives (21 positive / 13 negative total); declared partials remain for tasks/cancel/checkpoint, non-identity conversion execution (LLVM backend), general traits/impls, and capability entry_grants metadata; no full V1 self-hosting claim. | THEMIS-SELFHOST-001 |
 
 
-## 8. R1 and R2 full-language extension (published in version 0.2.0)
+## 8. R1, R2 and R3 full-language extension (published in versions 0.2.0 and 0.3.0)
 
-**Status:** Published in version 0.2.0 as a MINOR additive extension. Sections 1-7
-retain the SB-0.1 baseline specification published in 0.1.0; this section is the normative
-additive record of the R1 and R2 front-end extensions accepted by version 0.2.0. The
-extension does not change the stage0/stage1/stage2/stage3 protocol, the launcher boundary,
-the bootstrap recursion budget or any V1 decision, and it does not claim full V1
-self-hosting (declared gaps at the end of section 8.1). Construct-by-construct status:
+**Status:** R1 and R2 were published in version 0.2.0 and R3 in version 0.3.0 as MINOR
+additive extensions. Sections 1-7 retain the SB-0.1 baseline specification published in
+0.1.0; this section is the normative additive record of the R1/R2/R3 front-end extensions
+accepted by versions 0.2.0 and 0.3.0. The extensions do not change the
+stage0/stage1/stage2/stage3 protocol, the launcher boundary, the bootstrap recursion budget
+or any V1 decision, and they do not claim full V1 self-hosting (declared gaps at the end of
+sections 8.1 and 8.2). Construct-by-construct status:
 [`docs/design/selfhost-full-language-coverage.md`](../../docs/design/selfhost-full-language-coverage.md).
 
 **R1 scope added to the self-hosted front end** (the full construct matrix and remaining
@@ -870,3 +882,63 @@ monomorphization; `low_level`; `scope`/`task`/`cancel`/`checkpoint`;
 `declassify`, `refine`, dependent arrays/fn, user effects/handlers/perform/resume,
 `detached task`, `impl special`); type/borrow checking; registered diagnostics; source spans
 and source maps. Full V1 language self-hosting is not claimed.
+
+### 8.2 R3 full-language extension (published in version 0.3.0)
+
+**Status:** Published in version 0.3.0 as the MINOR additive R3 extension (landing commit
+`the R3 landing commit`; R3 working record at repository revisions
+`a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3` canonical and `a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3` full-language corpus).
+Construct-by-construct status and declared gaps:
+[`docs/design/selfhost-full-language-coverage.md`](../../docs/design/selfhost-full-language-coverage.md).
+
+**R3 scope added to the self-hosted front end:** `capability NAME [class]`, exported
+capability declarations and `grant NAME at boundary B [audit]` declarations;
+plain/`move`/`grant`/`allocator` parameters with `requires` rights on grant parameters;
+`capability_grant` at function entry and `capability_derive` for `attenuate NAME { rights }`
+(closed rights set); lexical `capability_revoke` for derived capabilities at `ret` when the
+function does not return a capability; minimal `trait Convert [t]` / `impl Convert for TYPE`
+conversion-relation declarations; `propagate` and `convert_to` with declared relations and
+path ids; `Region`, `slice`, `linear`, `atomic`, `borrow r [mut]`, `capability`, and
+`fn (T, ...) -> R` types; `move` and `borrow r [mut]` expressions; `[region r]` function
+lifetime parameters; `atomic(expr)` and `load`/`store`/`cas` with `seq`/`relaxed` tier and
+place expressions; function identifiers as `fn_ref` values and fn-typed parameter calls as
+`call_indirect`; simple `scope NAME do ... end` regions (fail_fast, 1 ms timeout); and the
+module header `termination abort` (and parse/emit of `termination unwind`, TIR-only because
+the native backend rejects unwind).
+
+**R3 evidence and recorded run (working tree, 1 January 2027):**
+
+- Full-language gate: `python3 tests/selfhost/corpus/run_full_corpus.py` -> pass,
+  **229 checks**; 21 positive programs (19 native executables + two library
+  programs with generated C drivers) and 13 negative programs. R3 adds seven native
+  positives: `capability_grant`, `conversion_identity`, `move_borrow_linear`, `atomic_ops`,
+  `fn_values`, `scope_region`, `termination_clause` (all expected exit 42), and five
+  negatives: `bad_capability_right`, `bad_conversion_missing`, `bad_attenuate_unbound`,
+  `bad_atomic_place`, `bad_task_scope` (each rejected by stage1 with `ERROR:` + exit 1 and
+  no output, and by the stage0 checker). Results:
+  `tests/selfhost/corpus/RESULTS.json` and `RESULTS.md`.
+- Canonical suite: `python3 tests/selfhost/run_selfhost_suite.py` invokes the
+  full-language gate with `--no-write --json` and merges its checks (`full::` prefix and one
+  `full_language_corpus_suite` check): pass, **335 of 335 checks** = 105 SB-0.1
+  checks + 229 corpus checks + 1 gate check; working record at revision
+  `a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3`. Results: `tests/selfhost/RESULTS.json` and `RESULTS.md`.
+- Fixed-point artifacts at the R3 working record: stage0-lowered selfhost TIR
+  11,326,508 bytes sha256 `8399d3b2c6db0c3897c837370d5eb8659c41656f216ddc2da8dbd810d5e91903`; stage1 object
+  `c9866bc657260647cb5083bdd93de2ba88474b0f4edea7654a0f4aad189ba31e`; stage1 self TIR == stage2 self TIR 11,715,822 bytes sha256
+  `d1500f84ac3f1603d06f2ccb086b83b78a1e4bada7f693576e8c30e4cc4d8d69`; stage2 object == stage3 object `cf408265a1bd37f79923bd7d163ba6384f7ebc40e59873e7bb88da1490cea634`.
+- The compiler source remains in SB-0.1 (so the Themis-authored compiler still compiles its
+  own source); the R1/R2/R3 features are accepted from user source and emitted as TIR. The
+  stage0 Rust seed, LLVM backend, host runtime, `tir-check` and launcher remain unchanged
+  and are not self-hosted.
+
+**R3 declared gaps (not full V1 self-hosting):** scope `task` regions, cancel tokens,
+`join` and `checkpoint` statements; non-identity conversion relation execution (the LLVM
+backend reports `LLVM-E-CONVERT-UNSUPPORTED`; TIR emission is tested, identity relations
+execute); general trait/impl declarations and method tables (only the minimal Convert
+relation subset is accepted); capability `entry_grants` module metadata and `audit`
+emission; general capability linearity/scope-escape checking; `Region` values and region
+escape checks; slice operations; selfhost ownership/borrow/linearity checking; `termination
+unwind` native execution; `export const`; `move`/`borrow` of composite/nested places;
+`atomic` tiers beyond the tested `seq`; and all R4-R6 items (generics/traits/impls,
+low_level, dispatch/load/unload, post-V1 syntax, type/borrow checker, registered
+diagnostics, source spans/source maps). Full V1 language self-hosting is not claimed.

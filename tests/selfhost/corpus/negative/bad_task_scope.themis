@@ -1,0 +1,10 @@
+module m id "selfhost.corpus.neg_task_scope" generation 1 aliasing tree_borrows do
+  fn run (cancel tok: CancelToken) -> Int effects cancel do
+    scope s do
+      task child do
+        ret unit
+      end
+    end
+    ret 0
+  end
+end

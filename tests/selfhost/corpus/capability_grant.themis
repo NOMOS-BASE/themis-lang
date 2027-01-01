@@ -1,0 +1,22 @@
+module m id "selfhost.corpus.capability_grant" generation 1 aliasing tree_borrows do
+  capability fs filesystem
+  grant fs at boundary main
+  fn use_cap (move v: capability fs) -> capability fs effects none do
+    ret v
+  end
+  fn consume (move c: capability fs) -> Int effects filesystem do
+    let mut answer: Int = 0
+    scope s do
+      let d: capability fs = attenuate c { read }
+      use_cap(move d)
+      answer = answer add 1
+    end
+    ret answer add 41
+  end
+  export version 1 fn probe (grant cap: capability fs requires read) -> Int effects filesystem do
+    ret 7
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    ret 42
+  end
+end

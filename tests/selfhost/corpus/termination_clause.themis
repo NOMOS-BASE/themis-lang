@@ -1,0 +1,5 @@
+module m id "selfhost.corpus.termination_clause" generation 1 aliasing tree_borrows termination abort do
+  export version 1 fn themis_main () -> Int effects none do
+    ret 42
+  end
+end

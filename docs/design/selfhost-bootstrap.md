@@ -1,16 +1,19 @@
-# Self-hosted compiler bootstrap (SB-0.1 + R1/R2 full-language extension, THEMIS-SELFHOST-001 0.2.0)
+# Self-hosted compiler bootstrap (SB-0.1 + R1/R2/R3 full-language extension, THEMIS-SELFHOST-001 0.3.0)
 
-**Status:** Implemented experiment and bootstrap gate; published as THEMIS-SELFHOST-001 version 0.2.0 for the v0.3.0 release; not a full V1 self-hosted compiler.
+**Status:** Implemented experiment and bootstrap gate; published as THEMIS-SELFHOST-001 version 0.2.0 for v0.3.0 and updated to version 0.3.0 for the next release; not a full V1 self-hosted compiler.
 **Date:** 1 January 2027
-**Companion artifact:** [THEMIS-SELFHOST-001](../../spec/selfhost/themis-selfhost-bootstrap.md) version 0.2.0 (MINOR additive R1/R2 extension; 0.1.0 covered the SB-0.1 baseline only).
+**Companion artifact:** [THEMIS-SELFHOST-001](../../spec/selfhost/themis-selfhost-bootstrap.md) version 0.3.0 (MINOR additive R1/R2/R3 extension; 0.2.0 was R1/R2; 0.1.0 covered the SB-0.1 baseline only).
 **Scope:** Themis-authored compiler front end for the declared bootstrap subset SB-0.1 plus
-the R1/R2 full-language extensions (Result, enums with payloads, general pattern matching,
-Float, general Option, Bytes, field assignment, const evaluation, panic, effect lists,
-arena/alloc, let inference, tuple/array constructors), built and checked by the existing Rust
-compiler (stage0), with a stage0 -> stage1 -> stage2 -> stage3 fixed point for the compiler's
-own source. R1 is recorded in section 9 and R2 in section 10; both are published in
-THEMIS-SELFHOST-001 0.2.0. The full V1 language is not yet self-hosted. The
-construct-by-construct status is published in
+the R1/R2/R3 full-language extensions (R1: Result, enums with payloads, general pattern
+matching, Float, general Option, Bytes; R2: field assignment, const evaluation, panic,
+effect lists, arena/alloc, let inference, tuple/array constructors; R3: capabilities/grants,
+attenuation and lexical revocation, identity conversion relations with propagate/convert_to,
+Region/linear/atomic/borrow/slice/fn types, move/borrow, atomic load/store/cas, fn values/
+call_indirect, simple scope regions, termination abort), built and checked by the existing
+Rust compiler (stage0), with a stage0 -> stage1 -> stage2 -> stage3 fixed point for the
+compiler's own source. R1 is recorded in section 9, R2 in section 10 and R3 in section 11;
+R1/R2 were published in THEMIS-SELFHOST-001 0.2.0 and R3 is the 0.3.0 working extension.
+The full V1 language is not yet self-hosted. The construct-by-construct status is published in
 [`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md).
 **Decision context:** DR-ARCH-D11 fixes the V1 compiler as Rust and non-self-hosted; self-hosting
 is a post-V1 step under a written gate. This document records a bounded bootstrap experiment.
@@ -237,14 +240,15 @@ built once from `compiler/crates/host-runtime/src/lib.rs` with `rustc --crate-ty
 
 ## 6. Recorded results (1 January 2027)
 
-> **R1/R2 note.** This section records the SB-0.1 baseline at revision `e4e4882` (105 checks,
-> 9-program corpus, the artifact hashes then current). It is kept as the recorded SB-0.1
-> baseline history. R1 is recorded in section 9 (at R1 landing the canonical suite was 189
-> checks = 105 SB-0.1 + 83 R1 + 1 gate and the compiler self-TIR was 5,596,306 bytes); R2 is
-> recorded in section 10 and supersedes these counts and hashes. The current clean R2 records
-> are at repository revisions `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588` (canonical suite, 262/262) and
-> `eb688c745bc1b2e98f20b610c0fa198e910485c8` (full-language corpus, 156/156), both with `working_tree_dirty:
-> false`.
+> **R1/R2/R3 note.** This section records the SB-0.1 baseline at revision `e4e4882` (105
+> checks, 9-program corpus, the artifact hashes then current). It is kept as the recorded
+> SB-0.1 baseline history. R1 is recorded in section 9 (at R1 landing the canonical suite was
+> 189 checks = 105 SB-0.1 + 83 R1 + 1 gate and the compiler self-TIR was 5,596,306 bytes); R2
+> is recorded in section 10; R3 is recorded in section 11 and is the current working record.
+> The clean R2 records were at repository revisions
+> `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588` (canonical suite, 262/262) and
+> `eb688c745bc1b2e98f20b610c0fa198e910485c8` (full-language corpus, 156/156); R3 working
+> revisions are in section 11 and must be refreshed on the clean-tree re-anchor.
 
 Command:
 
@@ -337,7 +341,7 @@ each require a new record/gate; this experiment only closes the bounded SB-0.1 b
 | [`selfhost/launcher.c`](../../selfhost/launcher.c) | C I/O shim: source file -> exported `Text` call -> TIR file. |
 | [`tests/selfhost/run_selfhost_suite.py`](../../tests/selfhost/run_selfhost_suite.py) | Bootstrap gate and corpus runner; writes `RESULTS.json`/`RESULTS.md`. |
 | [`tests/selfhost/programs/`](../../tests/selfhost/programs) | SB-0.1 corpus programs (nine-program baseline with `examples/`). |
-| [`tests/selfhost/corpus/`](../../tests/selfhost/corpus) | R1/R2 full-language corpus (14 positive, 8 negative) and deterministic full-language runner/results. |
+| [`tests/selfhost/corpus/`](../../tests/selfhost/corpus) | R1/R2/R3 full-language corpus (21 positive, 13 negative) and deterministic full-language runner/results. |
 | [`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md) | Published construct-by-construct coverage matrix, staged plan and R1/R2 landing records. |
 | [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json), [`RESULTS.md`](../../tests/selfhost/RESULTS.md) | Recorded baseline and exact commands. |
 | [`tests/selfhost/README.md`](../../tests/selfhost/README.md) | Suite usage and check list. |
@@ -346,7 +350,7 @@ each require a new record/gate; this experiment only closes the bounded SB-0.1 b
 Related: [DR-ARCH-D11](../decisions/DR-ARCH-D11.md) (V1 host language and staged bootstrap),
 [build plan](../plan/build-plan.md) (non-goal: self-hosted compiler in V1),
 [`spec/selfhost/themis-selfhost-bootstrap.md`](../../spec/selfhost/themis-selfhost-bootstrap.md)
-(normative companion artifact version 0.2.0, owned separately; read with this note).
+(normative companion artifact version 0.3.0, owned separately; read with this note).
 
 
 ## 9. R1 full-language extension (landed 1 January 2027; published in THEMIS-SELFHOST-001 0.2.0)
@@ -536,3 +540,63 @@ declared conversion relations; traits/impls/generics and monomorphization; `low_
 `call_indirect`; post-V1 syntax. The self-hosted compiler also still has **no type checker, no
 ownership/borrow checker, no registered diagnostics (bootstrap `ERROR:` strings only) and no
 source spans/source maps**; those are required (R6) before any full V1 self-hosting claim.
+
+## 11. R3 full-language extension (landed 1 January 2027; THEMIS-SELFHOST-001 0.3.0 working record)
+
+**Status:** R3 landed and tested as the next MINOR additive extension. It remains an
+incremental extension of the declared bootstrap subset, not full V1 self-hosting.
+Construct-by-construct status and declared gaps:
+[`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md).
+
+### 11.1 What R3 adds to the self-hosted front end
+
+- **Capabilities, grants, attenuation and revocation**: `capability NAME [class]` and
+  exported capability declarations; `grant NAME at boundary B [audit]`; plain/`move`/`grant`/
+  `allocator` parameters with `requires` rights on grant parameters; `capability_grant` at
+  function entry; `capability_derive` for `attenuate NAME { rights }` with the closed rights
+  set; lexical `capability_revoke` for derived capabilities at `ret` when the function does
+  not return a capability; capability coverage (`capabilities: present`) when relevant.
+- **Conversion relations and propagation**: minimal `trait Convert [t]` /
+  `impl Convert for TYPE` conversion-relation registration; `propagate` and `convert_to`
+  emit conversion instructions with relation id and path id. Identity relations execute
+  natively; non-identity relations emit TIR but the LLVM backend rejects them
+  (`LLVM-E-CONVERT-UNSUPPORTED`).
+- **Types and operations**: `Region`, `slice T`, `linear T`, `atomic T`, `borrow r [mut] T`,
+  `capability NAME`, and `fn (T, ...) -> R` type codes/JSON; `[region r]` function lifetime
+  parameters; `move` and `borrow r [mut]` expressions; `atomic(expr)` and `load`/`store`/`cas`
+  with `seq`/`relaxed` tier and place expressions; fn identifiers as `fn_ref` values and
+  fn-typed parameter calls as `call_indirect`.
+- **Scope and termination**: simple `scope NAME do ... end` regions (`fail_fast`, 1 ms
+  timeout) with `scope_name` on the first block; module header `termination abort` (and
+  parse/emit of `termination unwind`, TIR-only because the native backend rejects unwind).
+- **R3 corpus**: seven native positives (`capability_grant`, `conversion_identity`,
+  `move_borrow_linear`, `atomic_ops`, `fn_values`, `scope_region`, `termination_clause`;
+  expected exit 42) and five negatives (`bad_capability_right`, `bad_conversion_missing`,
+  `bad_attenuate_unbound`, `bad_atomic_place`, `bad_task_scope`), rejected by stage1
+  (`ERROR:` + exit 1, no output) and by the stage0 checker.
+
+### 11.2 R3 corpus and gates
+
+- **Full-language gate**: `python3 tests/selfhost/corpus/run_full_corpus.py` -> pass,
+  **229 checks** = 21 positive (19 native + 2 libraries) + 13 negatives.
+  Recorded in [`tests/selfhost/corpus/RESULTS.json`](../../tests/selfhost/corpus/RESULTS.json)
+  and [`tests/selfhost/corpus/RESULTS.md`](../../tests/selfhost/corpus/RESULTS.md) at
+  revision `a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3` (dirty working tree; clean-tree re-anchor pending).
+- **Canonical suite**: `python3 tests/selfhost/run_selfhost_suite.py` -> pass,
+  **335 of 335 checks** = 105 SB-0.1 + 229 corpus + 1 gate; recorded
+  in [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json) and
+  [`RESULTS.md`](../../tests/selfhost/RESULTS.md) at revision `a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3`.
+- **Recorded hashes** at the R3 working record: stage0-lowered selfhost TIR
+  11,326,508 bytes sha256 `8399d3b2c6db0c3897c837370d5eb8659c41656f216ddc2da8dbd810d5e91903`; stage1 object
+  `c9866bc657260647cb5083bdd93de2ba88474b0f4edea7654a0f4aad189ba31e`; stage1 self TIR == stage2 self TIR 11,715,822 bytes sha256
+  `d1500f84ac3f1603d06f2ccb086b83b78a1e4bada7f693576e8c30e4cc4d8d69`; stage2 object == stage3 object `cf408265a1bd37f79923bd7d163ba6384f7ebc40e59873e7bb88da1490cea634`.
+
+### 11.3 What R3 does not do (R4-R6 rows)
+
+Still outside the self-hosted compiler after R3: scope `task` regions, cancel tokens, `join`
+and `checkpoint`; non-identity conversion execution; general traits/impls/generics and
+monomorphization; capability `entry_grants` metadata, `audit` emission, general capability
+linearity/scope-escape checks; `Region` values and escape checks; slice operations;
+selfhost ownership/borrow/linearity checks; `export const`; `low_level`; `dispatch`/`load`/
+`unload`; post-V1 syntax; and the R6 tier: selfhost type/borrow checker, registered
+diagnostics, source spans/source maps. Full V1 self-hosting is not claimed.

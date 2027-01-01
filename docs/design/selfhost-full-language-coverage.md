@@ -1,11 +1,14 @@
 # Self-hosted compiler: full-language coverage matrix and staged plan
 
-**Status:** Coverage record after rounds R1 and R2, published with THEMIS-SELFHOST-001 version 0.2.0 (MINOR additive R1/R2 extension for the v0.3.0 release; 0.1.0 covered the SB-0.1 baseline only). Not a full V1 self-hosted compiler.
+**Status:** Coverage record after rounds R1, R2 and R3, published with THEMIS-SELFHOST-001 version 0.3.0 (MINOR additive R1/R2/R3 extension for the v0.4.0 release; 0.2.0 was R1/R2; 0.1.0 covered the SB-0.1 baseline only). Not a full V1 self-hosted compiler.
 **Date:** 1 January 2027
 **Baseline:** the SB-0.1 compiler in [`selfhost/compiler.themis`](../../selfhost/compiler.themis)
 (105/105 checks on the 9-program SB-0.1 corpus). R1 added the first full-language corpus; R2 adds
 const, field assignment, panic, effect lists, arena/alloc, let inference, tuple/array constructors
-and more corpus/negatives; see the R1 and R2 landing records below.
+and more corpus/negatives; R3 adds capabilities/grants/attenuation, conversion relations with
+propagate/convert_to, move/borrow/linear/atomic/slice/Region types and operations, fn values/
+call_indirect, simple scope regions and the module termination clause; see the R1, R2 and R3
+landing records below.
 **Authority for "full V1 language":** `spec/language/themis-language-design-spec.md` section 19.1
 (DR-LDS-O14 closed V1 supported subset), `spec/grammar/themis-grammar-v1.ebnf` (grammar v1.3,
 including the post-V1 syntax surface), `spec/tir/themis-tir-schema.md` (TIR 0.0.9) and
@@ -40,21 +43,21 @@ stage2 TIR for the compiler source are byte-identical. No type/borrow checker; s
 
 ## 1. Module, items and declarations
 
-| Construct | Source | Status after R2 | Evidence and remaining work | Stage0 notes |
+| Construct | Source | Status after R3 | Evidence and remaining work | Stage0 notes |
 |---|---|---|---|---|
 | `module NAME id "ID" generation N aliasing tree_borrows do ... end` | grammar `module_decl` | yes | keep; test module ids | stage0 accepts only tree_borrows aliasing |
-| `termination abort` | `termination_clause` | no (planned R3) | not in R2; planned R3. `unwind` remains TIR-only/native-blocked. | `unwind` is rejected by native backend (`LLVM-E-UNSUPPORTED`) |
-| `termination unwind` | same | no (planned R5) | TIR-only if backend stays; declare blocked for native. | backend rejects |
-| `fn` (private) | `fn_decl` | yes (R1/R2) | general types, effect lists and record params; R2 adds multi-effect lists, const refs, tuple/array constructor expressions. Params remain value/record/allocator; no effect polymorphism. |  |
+| `termination abort` | `termination_clause` | yes (R3) | module header `termination abort` emitted as module `termination`; tested `termination_clause`. | `unwind` is rejected by native backend (`LLVM-E-UNSUPPORTED`) |
+| `termination unwind` | same | partial (R3) | parsed/emitted as module `termination: unwind`; native backend still rejects unwind (`LLVM-E-UNSUPPORTED`), so TIR-only. | backend rejects |
+| `fn` (private) | `fn_decl` | yes (R1/R2/R3) | general types, effect lists, record/capability/linear/borrow/atomic/fn params; R2 multi-effect lists/const refs/tuple-array expressions; R3 lifetime params `[region r]`, `move`/`grant` modifiers, capability coverage. Params remain value/record/allocator/capability; no effect polymorphism. |  |
 | `export version N fn` | `export_decl` | yes | version 1 only; exports verified by tests/selfhost corpus. | version other than 1 rejected by stage0 typeck |
-| `export version N const` | `export_decl` | no (planned R3+) | const declarations are private in R2; exported const not implemented. |  |
-| `export version N capability` | `export_decl` | no | with capability support | entry grants metadata |
+| `export version N const` | `export_decl` | no (planned R4) | const declarations are private; exported const not implemented. |  |
+| `export version N capability` | `export_decl` | yes (R3) | `export version 1 capability NAME [class]` emits capability declaration and export_table entry kind capability; tested `capability_grant`. | entry grants metadata |
 | `record` | `record_decl` | yes (R1) | record declarations without generics/lifetimes; field assignment R2 single-level. |  |
 | `enum` + variants with payload types | `enum_decl` | yes (R1) | enum declaration, symbol `enum#N`, enum type, variant constructors, `variant` instruction, `variant_payload` binders in match. | stage0 builds/runs enums with payload |
 | `const NAME: type = expr budget N` | `const_decl` | yes (R2, bounded) | bounded const evaluator: Int/Bool/Text literals; `not`/`and`/`or`; i64 add/sub/mul/div/rem; i64 comparisons; text/bool eq/ne; parentheses. Emits declaration (`<module>/const#N`, value JSON) and `const_ref`; const names usable as expressions. Float const expressions rejected (stage0 also rejects them). | stage0 evaluates and emits `const_ref`; native builds/runs |
 | `low_level do ... end` (low-level module items) | `low_level_decl` | no (planned R4) | module/function `low_level` flag; TIR `low_level`; unsupported boundary. | stage0 supports low_level TIR |
-| `capability NAME CLASS?` | `capability_decl` | no (planned R3) | parse; TIR declaration; classes closed set. | stdlib modules use capabilities |
-| `grant NAME at boundary B audit?` | `grant_decl` | no (planned R3) | entry_grants metadata + `capability_grant` lowering. | stage0 supports; exact metadata shape needed |
+| `capability NAME CLASS?` | `capability_decl` | yes (R3) | capability declarations with closed class set (`filesystem/network/process_control/ffi/device`), optional class, export capability, symbol `<module>/capability#N`, capability table; tested `capability_grant`. | stdlib modules use capabilities |
+| `grant NAME at boundary B audit?` | `grant_decl` | partial (R3) | grant declaration emitted (`boundary`,`capability`,`kind:grant`,`symbol_id`); grant parameters emit `capability_grant` and `requires` rights; `audit` is parsed but not emitted and module `entry_grants` metadata is not emitted. | stage0 supports; exact metadata shape needed |
 | `trait NAME do ... end` signatures | `trait_decl` | no (planned R4) | parse; TIR trait declaration; checking boundary. | typeck/coherence stays stage0-owned |
 | `impl [special] [generics] Trait for Type do ... end` | `impl_decl` | no (planned R4) | parse; TIR impl methods; monomorphization needed for call selection. |  |
 | `effect NAME do ... end` (post-V1) | `effect_decl` | no (planned R5) | syntax only; TIR/lowering unsupported in stage0 for user effects. | post-V1 extension, not V1 |
@@ -68,7 +71,7 @@ stage2 TIR for the compiler source are byte-identical. No type/borrow checker; s
 
 ## 2. Types
 
-| Construct | Source | Status after R2 | Evidence and remaining work | Stage0 notes |
+| Construct | Source | Status after R3 | Evidence and remaining work | Stage0 notes |
 |---|---|---|---|---|
 | `Int` | base | yes | keep | i64 |
 | `Bool` | base | yes | keep |  |
@@ -77,7 +80,7 @@ stage2 TIR for the compiler source are byte-identical. No type/borrow checker; s
 | `Allocator` | base | yes | keep |  |
 | `Float` | base | yes (R1) | parse, f64 const literal, f64 binops/comparisons | stage0 builds/runs Float (probe) |
 | `Bytes` | base | yes (R1) | type + bytes builtins + `bytes_eq` | stage0 builds library (probe) |
-| `Region` | base | no (planned R3) | type code, region params, Region checks not implemented. |  |
+| `Region` | base | partial (R3) | type JSON `{"kind":"region"}`; region lifetime params `[region r]` are emitted; no Region values or selfhost region checks. |  |
 | `Result<O,E>` | base generic | yes (R1) | `res(O)(E)` code; ok/err constructors; ok/err match. | stage0 builds/runs Result |
 | `Option<T>` | base generic | yes (R1) | general `opt(T)` for any element type (old exact Int/Text path retained for SB-0.1 projection). | general `opt(T)`; any element type |
 | named record | IDENT | yes | named record types; fields must be given in declaration order in record literals. |  |
@@ -86,18 +89,18 @@ stage2 TIR for the compiler source are byte-identical. No type/borrow checker; s
 | `record { ... }` anonymous | base | no (planned R4) | parse/TIR structural record. | rare |
 | `array T N` | base | partial (R1/R2) | type `arr(T)(N)`; `array(...)` literal emits `array_literal` with element type and fixed size, size mismatch rejected; no index/read instruction exists in TIR/V1, so elements cannot be read. | array TIR literal supported natively; elements not readable |
 | `array T IDENT` dependent (post-V1) | base | no (planned R5) | parse only. | out of V1 |
-| `slice T` | base | no (planned R3) | borrow/slice semantics; stage0 typeck support. |  |
-| `linear T` | type prefix | no (planned R3) | parse/emit linear flag; linearity checks stay stage0. |  |
-| `atomic T` | type prefix | no (planned R3) | parse/emit atomic type; atomic ops. |  |
-| `borrow r [mut] T` | type | no (planned R3) | parse/emit borrow type; borrow checker stays stage0. |  |
-| `fn (T) -> T` | type | no (planned R4) | function values; `fn_ref`/`call_indirect`. | stage0 backend supports fn_ref/call_indirect |
-| `capability NAME` | type | no (planned R3) | capability type + grant params. |  |
-| `Result`/`Option` propagation types | — | no (planned R3) | with propagate/convert_to and conversion relations. |  |
+| `slice T` | base | partial (R3) | type code/JSON `{"element":T,"kind":"slice"}`; no slice operations or borrow checks. |  |
+| `linear T` | type prefix | partial (R3) | type code/JSON `{"element":T,"kind":"linear"}` and `move`; linearity checks stay stage0. |  |
+| `atomic T` | type prefix | yes (R3) | type code/JSON, `atomic(expr)`, `load`/`store`/`cas` TIR; tested `atomic_ops` (42). |  |
+| `borrow r [mut] T` | type | partial (R3) | type code/JSON with region/mutability and target; `borrow r [mut] e` expression; lifetime params emitted; borrow checker stays stage0. |  |
+| `fn (T) -> T` | type | partial (R3) | fn type code/JSON, function identifiers emit `fn_ref`, fn-typed parameters emit `call_indirect`; tested `fn_values` (42). No closures or effect annotations on fn types. | stage0 backend supports fn_ref/call_indirect |
+| `capability NAME` | type | yes (R3) | type JSON `{"kind":"capability","name":"NAME"}`; plain/move/grant params and `attenuate`; tested `capability_grant`. |  |
+| `Result`/`Option` propagation types | — | partial (R3) | conversion relations declared by the minimal Convert trait/impl subset; `propagate`/`convert_to` emit conversion instructions; identity relations execute natively (`conversion_identity` 42); non-identity relations emit TIR but the LLVM backend rejects them (`LLVM-E-CONVERT-UNSUPPORTED`). |  |
 | `secret T`, `refine`, dependent fn (post-V1) | type | no (planned R5) | parse only. | out of V1 |
 
 ## 3. Statements
 
-| Construct | Source | Status after R2 | Evidence and remaining work | Stage0 notes |
+| Construct | Source | Status after R3 | Evidence and remaining work | Stage0 notes |
 |---|---|---|---|---|
 | `let name: T = e` | `let_stmt` | partial (R2) | annotation optional: unannotated `let` infers from the expression type; an expression without an inferred type is rejected (`TYP: cannot infer let type`). `if` without expected type infers from the then branch. `let mut` works; unannotated `let mut` not covered by a corpus test. | stage0 infers unannotated lets |
 | `let mut name: T = e` | `let_stmt` | yes | mutable binding; assignment (whole variable and single-level field) supported. |  |
@@ -106,19 +109,19 @@ stage2 TIR for the compiler source are byte-identical. No type/borrow checker; s
 | `ret e` | `ret_stmt` | yes | return with expected type; main/export semantics via stage0. |  |
 | `region r alloc a do ... end` | `region_stmt` | yes | generalise allocator name R2; multiple/non-terminal regions R2 | native region/arena supported |
 | `arena r alloc a do ... end` | `arena_stmt` | partial (R2) | parses as region `kind: arena`, allocator `heap` only; `tests/selfhost/corpus/arena_alloc_lib.themis` builds/runs via library export + C driver (`probe` 42). | backend supports arena destroy |
-| `scope NAME fail_fast | collect_all timeout N unit cancel TOKEN do task ... join end` | no (planned R3) | parse/emit scope/task/join; TIR task ops. | verify stage0 native support for task_spawn/task_join |
-| `task NAME do ... end` | `task_stmt` | no | inside scope |  |
+| `scope NAME fail_fast | collect_all timeout N unit cancel TOKEN do task ... join end` | partial (R3) | simple `scope NAME do ... end` emits region kind `scope` (`fail_fast`, 1 ms timeout) and executes (`scope_region` 42); scope headers with tasks, cancel tokens, checkpoints or `join` are not supported. | verify stage0 native support for task_spawn/task_join |
+| `task NAME do ... end` | `task_stmt` | no (R3 partial) | not implemented; task regions/task_spawn/task_join are not emitted. |  |
 | `detached task` (post-V1) | stmt | no (planned R5) | parse; not V1. | out of V1 |
 | `load "path"` | `load_stmt` | no (planned R4) | TIR `unsupported_construct` fill or load; probe needed. |  |
 | `unload NAME` | `unload_stmt` | no (planned R4) | TIR `unsupported_construct` marker; probe backend. |  |
-| `checkpoint TOKEN` | `checkpoint_stmt` | no (planned R3) | TIR checkpoint/cancel. |  |
+| `checkpoint TOKEN` | `checkpoint_stmt` | no (R3 partial) | not implemented; task/cancel scopes are not supported. |  |
 | expression statement (e.g. `panic ...`, calls) | `expr_stmt` | yes (R2) | general expression statement: parse expression with expected `unit`; `panic`, calls and `if` statements supported. Tested: `panic_expr` exit 42. | panic probe via tests/errors |
-| `move x`, `borrow r x`, `borrow r mut x` expressions | unary | no (planned R3) | TIR move/borrow. |  |
+| `move x`, `borrow r x`, `borrow r mut x` expressions | unary | partial (R3) | `move` and `borrow r [mut]` expressions emit move/borrow TIR; no selfhost ownership or borrow checking. |  |
 | `declassify` (post-V1) | unary | no (planned R5) | parse only. | out of V1 |
 
 ## 4. Expressions and operators
 
-| Construct | Source | Status after R2 | Evidence and remaining work | Stage0 notes |
+| Construct | Source | Status after R3 | Evidence and remaining work | Stage0 notes |
 |---|---|---|---|---|
 | `INT` | atom | yes (R1) | `pattern_kind: int`, `value: N`. | native supported |
 | `FLOAT` `d.d` | atom | yes (R1) | decimal `d.d` literal, f64 arithmetic/comparisons; f64 const JSON strings. | stage0 builds/runs |
@@ -133,9 +136,9 @@ stage2 TIR for the compiler source are byte-identical. No type/borrow checker; s
 | `if c then a else b` | atom | partial (R2) | expected type may be supplied (from annotation/parameter) or omitted: the then-branch type is used for the else branch and join block. `if` is also usable as an expression statement. |  |
 | `match e { arms }` | atom | partial (R1/R2) | general matcher: wildcard, ident catch-all, INT, bool, STRING (TIR only), enum variants with payload binders/`_`, record fields, ok/err, some/none; err/none failure paths + conversion relation. Flat patterns only (no nested/literal subpatterns, no tuple patterns). | text match arms unsupported by native backend (TIR valid) |
 | `not e` | unary | yes | unary not on Bool; also in const eval. |  |
-| `move e` | unary | no (planned R3) | TIR move. |  |
-| `borrow r [mut] e` | unary | no (planned R3) | TIR borrow. |  |
-| `e propagate` | postfix | no (planned R3) | TIR propagate + conversion relation; needs declared relation (trait/impl). | probe: ERR-CONVERSION-MISSING without relation |
+| `move e` | unary | partial (R3) | emits `move` TIR (structural record type for named records); no ownership checking. |  |
+| `borrow r [mut] e` | unary | partial (R3) | emits `borrow` TIR with region/mutability and target type; borrow checker stays stage0. |  |
+| `e propagate` | postfix | partial (R3) | postfix propagate emits `propagate` with declared conversion relation and path id; identity relations execute; non-identity backend limitation; tested `conversion_identity`. | probe: ERR-CONVERSION-MISSING without relation |
 | `.field` | postfix | yes | record fields; field assignment R2 (single-level). |  |
 | `f(args)` | postfix | yes (R1/R2) | functions, builtins, constructors (`ok/err/some`, enum variants), tuple-aware parenthesized args. |  |
 | `ok(e)`, `err(e)`, `some(e)` | call form | yes (R1) | result/option constructors with expected type. | TIR ok/err/some |
@@ -143,17 +146,17 @@ stage2 TIR for the compiler source are byte-identical. No type/borrow checker; s
 | comparisons `eq ne lt le gt ge` | binary | yes (R1/R2) | Int/Text/Bool via binop; f64 comparisons; Bytes `eq/ne` emits `bytes_eq`; const evaluator supports i64 comparisons and text/bool eq/ne. |  |
 | `add sub mul div rem` | binary | yes (R1/R2) | Int, f64 arithmetic, i64 const folding; i64 overflow checks only add/sub/mul. |  |
 | `alloc IDENT type` | atom | yes (R2, heap) | `alloc heap T` inside arena/region: TIR `alloc` with `allocator: heap`, region name, type; tested by `arena_alloc_lib` (TIR + C driver export `probe` 42). Allocation region binding and non-heap allocators not supported. |  |
-| `attenuate NAME { rights }` | atom | no (planned R3) | TIR capability_derive. |  |
-| `convert_to TYPE (expr)` | atom | no (planned R3) | TIR convert + conversion relation. |  |
+| `attenuate NAME { rights }` | atom | yes (R3) | emits `capability_derive` with closed rights (`bad_capability_right` rejected; unbound parent rejected); lexical `capability_revoke` is emitted for derived capabilities at `ret` when the function does not return a capability; tested `capability_grant`. |  |
+| `convert_to TYPE (expr)` | atom | partial (R3) | emits `convert` with declared conversion relation; identity relations execute; non-identity backend limitation. |  |
 | `panic CLASS expr` | atom | yes (R2) | panic expression/statement; closed classes invariant_violation/resource_exhaustion/explicit_abort; emits `panic` TIR and `external_condition` runtime check (`panic_record`, termination abort, program point); tested invariant_violation (`panic_expr` 42); stage0 native builds/runs dead-branch explicit_abort/resource_exhaustion probes. | backend supports panic |
-| `atomic(expr)` | atom | no (planned R3) | TIR atomic. |  |
-| `atomic TIER load/store/cas place` | atom | no (planned R3) | TIR load_atomic/store_atomic/cas. |  |
+| `atomic(expr)` | atom | yes (R3) | emits `atomic` instruction with atomic type; tested `atomic_ops`. |  |
+| `atomic TIER load/store/cas place` | atom | yes (R3) | `load`, `store`, `cas` with tier/place; tested `atomic_ops` (42). |  |
 | `dispatch IDENT(args)` | atom | no (planned R4) | TIR dispatch; needs export table/dispatch metadata. | backend supports dispatch; probe needed |
 | `handler`/`perform`/`resume` (post-V1) | atom | no (planned R5) | out of V1; separate post runtime. | out of V1 |
 
 ## 5. Patterns
 
-| Construct | Source | Status after R2 | Evidence and remaining work | Stage0 notes |
+| Construct | Source | Status after R3 | Evidence and remaining work | Stage0 notes |
 |---|---|---|---|---|
 | `_` wildcard | pattern | yes (R1) | arm `pattern_kind: wildcard`. | native supported |
 | `IDENT` catch-all | pattern | yes (R1) | arm `pattern_kind: ident`, `value: name`; binds scrutinee. |  |
@@ -197,7 +200,7 @@ stage2 TIR for the compiler source are byte-identical. No type/borrow checker; s
 | **R0** (baseline) | SB-0.1 compiler; 9-program corpus; stage1==stage2 TIR; stage2==stage3 object; 105/105 runner checks | complete | `tests/selfhost/RESULTS.*` baseline |
 | **R1** | General type encoding; enums with payloads; Result/Option constructors; Float; Bytes; general patterns; match block ordering | complete; see §9 | 7 positive + 3 negative corpus; `run_full_corpus.py` 83/83 at R1; canonical suite 189/189 at R1 |
 | **R2** | `const` bounded evaluation; `let`/`if` inference; multi-effect lists + coverage; `arena`/`alloc`; field assignment (single-level); panic + runtime-check record; general expression statements; tuple/array constructors; negatives | complete; see §10 | 14 positive (12 native executables + 2 library programs with C drivers) + 8 negatives; self-compile fixed point; see R2 record |
-| **R3** | Capabilities/grants (`capability`, `grant`, grant params, `entry_grants`, `attenuate`, `capability_grant`/`derive`/`revoke`); `propagate`/`convert_to` with conversion relations; `linear`/`atomic`/`borrow`/`slice`/`Region`; `scope`/`task`/`cancel`/`checkpoint`; `fn` values/`call_indirect`; termination; `move`/`borrow` parse | planned | corpus with stdlib-shaped modules; stage0 builds/runs where native supports |
+| **R3** | Capabilities/grants (`capability`, `grant`, grant params, `attenuate`, `capability_derive`/`capability_grant`, lexical `capability_revoke`); `propagate`/`convert_to` with identity conversion relations; `linear`/`atomic`/`borrow`/`slice`/`Region`/`fn`/capability types; `move`/`borrow` expressions; atomic load/store/cas; fn values/`call_indirect`; simple `scope` regions; module `termination abort` | complete (declared partials); see §11 | 7 new native corpus programs + 5 negatives; clean gate and canonical records in §11; self-compile fixed point |
 | **R4** | Generics + traits/impls + monomorphization (bounded: explicit generic params, impl method selection for local types, no specialization); `low_level`; `dispatch`/`load`/`unload`; `fn` types; const forward refs; forward type declarations; nested record patterns; full match forms | planned | corpus; matrix updated; gaps stated |
 | **R5** | Post-V1 syntax surface (`secret`/`declassify`, `refine`, dependent arrays/fn, user effects/handlers/perform/resume, `detached task`, `impl special`) to the extent stage0 typeck/TIR/backend supports; else parse-only with honest rejection; full stdlib compile attempt and gap report | planned | separate post-V1 rows; no full-language claim until complete |
 | **R6** (beyond R5) | Type/borrow checker for the selfhost front end; registered diagnostics with codes and spans; source spans/source maps; then a genuine full-language self-compile and fixed point | planned | required before any full compiler claim |
@@ -219,6 +222,11 @@ meanwhile).
   multi-effect lists + coverage; arena/alloc; single-level field assignment; panic + runtime-check
   record; general expression statements; tuple/array constructors; 7 new positive corpus programs
   + 5 new negatives; R2 record in §10.
+- **R3 (complete with declared partials; see §11):** capabilities/grants/attenuate/capability_revoke,
+  identity conversion relations with propagate/convert_to, Region/linear/atomic/borrow/slice/fn
+  types, move/borrow, atomic load/store/cas, fn values/call_indirect, simple scope regions,
+  termination abort; 7 new native positives + 5 negatives; R3 record in §11. Task/cancel/checkpoint,
+  non-identity conversion execution, general traits/impls and capability `entry_grants` remain open.
 
 ## 9. R1 landing record (1 January 2027; historical R1 landing, published in 0.2.0)
 
@@ -356,7 +364,64 @@ values/`call_indirect`; post-V1 syntax. The selfhost compiler still has **no typ
 borrow checker, no registered diagnostics (bootstrap `ERROR:` strings only) and no spans/source
 maps**; those are required (R6) before any full V1 self-hosting claim.
 
-## 11. Beyond R5: what a full compiler claim requires
+## 11. R3 landing record (1 January 2027; THEMIS-SELFHOST-001 0.3.0 working record)
+
+**Status:** R3 landed and tested as the next MINOR additive extension. It remains an
+incremental extension of the declared bootstrap subset, not full V1 self-hosting. The
+construct-by-construct status and declared gaps are in the tables above and in section 11.3
+of the design note.
+
+**R3 scope landed:**
+
+- **Capabilities/grants/attenuation/revocation**: `capability NAME [class]` and exported
+  capability declarations; `grant NAME at boundary B [audit]`; `grant`/`move`/`allocator`
+  parameters with `requires` rights; `capability_grant` at function entry for grant params;
+  `capability_derive` for `attenuate NAME { rights }` with the closed rights set; lexical
+  `capability_revoke` for derived capabilities at `ret` when the function does not return a
+  capability; capability coverage.
+- **Conversion relations and propagation**: minimal `trait Convert [t]` / `impl Convert for
+  TYPE` relation registration; `propagate` and `convert_to` emit conversion instructions with
+  relation id and path id. Identity relations execute natively; non-identity relations emit
+  TIR but the LLVM backend rejects them (`LLVM-E-CONVERT-UNSUPPORTED`).
+- **Types and operations**: `Region`, `slice T`, `linear T`, `atomic T`, `borrow r [mut] T`,
+  `capability NAME`, `fn (T, ...) -> R`; `[region r]` lifetime params; `move` and `borrow`
+  expressions; `atomic(expr)` and `load`/`store`/`cas`; fn identifiers as `fn_ref` values and
+  fn-typed parameter calls as `call_indirect`.
+- **Scope and termination**: simple `scope NAME do ... end` regions (`fail_fast`, 1 ms
+  timeout); module `termination abort` (and parse/emit of `termination unwind`, TIR-only).
+- **R3 corpus**: seven native positives (`capability_grant`, `conversion_identity`,
+  `move_borrow_linear`, `atomic_ops`, `fn_values`, `scope_region`, `termination_clause`,
+  each expected exit 42) and five negatives (`bad_capability_right`, `bad_conversion_missing`,
+  `bad_attenuate_unbound`, `bad_atomic_place`, `bad_task_scope`), rejected by stage1
+  (`ERROR:` + exit 1, no output) and by the stage0 checker. Totals: 21 positive (19 native
+  executables + 2 libraries with generated C drivers) and 13 negatives.
+
+**R3 evidence and recorded run (working tree, 1 January 2027):**
+
+- Full-language gate: `python3 tests/selfhost/corpus/run_full_corpus.py` -> pass,
+  **229 checks**; recorded in
+  [`tests/selfhost/corpus/RESULTS.json`](../../tests/selfhost/corpus/RESULTS.json) and
+  [`tests/selfhost/corpus/RESULTS.md`](../../tests/selfhost/corpus/RESULTS.md) at revision
+  `a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3` (dirty working tree; clean-tree re-anchor pending).
+- Canonical suite: `python3 tests/selfhost/run_selfhost_suite.py` -> pass,
+  **335 of 335 checks** = 105 SB-0.1 + 229 corpus + 1 gate; recorded
+  in [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json) and
+  [`tests/selfhost/RESULTS.md`](../../tests/selfhost/RESULTS.md) at revision
+  `a1b7a201e5bc37a7bdb4a3ddd8ce428ea15ba7b3`.
+- Fixed-point artifacts at the R3 working record: stage0-lowered selfhost TIR
+  11,326,508 bytes sha256 `8399d3b2c6db0c3897c837370d5eb8659c41656f216ddc2da8dbd810d5e91903`; stage1 object
+  `c9866bc657260647cb5083bdd93de2ba88474b0f4edea7654a0f4aad189ba31e`; stage1 self TIR == stage2 self TIR 11,715,822 bytes sha256
+  `d1500f84ac3f1603d06f2ccb086b83b78a1e4bada7f693576e8c30e4cc4d8d69`; stage2 object == stage3 object `cf408265a1bd37f79923bd7d163ba6384f7ebc40e59873e7bb88da1490cea634`.
+
+**Not landed in R3 (next rounds; rows above remain no/partial):** scope `task` regions,
+cancel tokens, `join` and `checkpoint`; non-identity conversion execution; general
+traits/impls/generics and monomorphization; capability `entry_grants` metadata, `audit`
+emission, general capability linearity/scope-escape checks; `Region` values/escape checks;
+slice operations; selfhost ownership/borrow/linearity checks; `export const`; `low_level`;
+`dispatch`/`load`/`unload`; post-V1 syntax; and the R6 tier: selfhost type/borrow checker,
+registered diagnostics, source spans/source maps. Full V1 self-hosting is **not** claimed.
+
+## 12. Beyond R5: what a full compiler claim requires
 
 1. **Selfhost type and borrow checker.** The stage0 Rust type/borrow checker remains authoritative
    for the trusted seed; a selfhost front end that claims full-language coverage must check the
@@ -369,9 +434,10 @@ maps**; those are required (R6) before any full V1 self-hosting claim.
    fragment) with stage1==stage2 TIR and stage2==stage3 object byte-identical.
 4. **Clean-tree evidence.** Keep clean-tree records for the canonical selfhost suite and the
    full-language corpus runner current with any compiler, corpus or runner change, updating
-   recorded revisions, hashes and counts. R2 clean records are corpus `eb688c745bc1b2e98f20b610c0fa198e910485c8`
-   (156/156) and canonical `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588` (262/262); later R3-R6 rounds and the
-   final freeze must refresh them.
+   recorded revisions, hashes and counts. The R2 clean records were corpus
+   `eb688c745bc1b2e98f20b610c0fa198e910485c8` (156/156) and canonical
+   `8814a865ee31b8a0a07d3dc1ab6c4f975ac78588` (262/262); R3 records are in §11 and later
+   R4-R6 rounds and the final freeze must refresh them.
 
 Until all four are real, this record claims only the declared SB-0.1 subset plus the landed
 R1/R2 extensions, verified by the corpus and fixed-point checks.
