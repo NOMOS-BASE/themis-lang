@@ -393,6 +393,6 @@
   },
   "manifest": "tests/selfcontained/manifest.json",
   "ok": true,
-  "reference": "/Users/tuanle/codes/themis-lang/tests/selfcontained/RESULTS.json",
+  "reference": "tests/selfcontained/RESULTS.json",
   "schema": "themis.selfcontained_driver_results.v1"
 }

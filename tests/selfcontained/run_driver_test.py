@@ -173,7 +173,7 @@ def main() -> int:
             "driver_sha256", "driver_bytes", "emitter_sha256", "driver_fragment_sha256",
             "driver_bindings_sha256", "driver_entry_sha256", "driver_runtime_sha256",
             "bootstrap_recursion_budget", "generator_dependencies", "target_dependencies", "limits")},
-        "reference": args.reference if reference else None,
+        "reference": (str(Path(args.reference).resolve().relative_to(HERE.parent.parent)) if reference else None),
         "ok": ok,
         "failures": failures,
         "independent_audit": indep,
