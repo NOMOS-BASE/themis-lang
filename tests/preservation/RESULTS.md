@@ -6,7 +6,7 @@
 - Command (from the repository root):
   `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/preservation/run_preservation_suite.py`
 - Cases: 22, all pass (`ALL 22 PRESERVATION CASES PASS`, exit 0)
-- TIR tuple: TIR schema 0.0.9 (frozen fixtures, corpus report, fuzz report and contract all carry `tir_schema_version` 0.0.9); THEMIS-PRES-001 artifact version 0.0.5; defined-behaviour subset DB-1.0 (bytecode 0.0.2); TCB manifests `tir_schema_version` 0.0.9.
+- TIR tuple: TIR schema 0.0.9 (frozen fixtures, corpus report, fuzz report and contract all carry `tir_schema_version` 0.0.9); THEMIS-PRES-001 artifact version 0.0.6; defined-behaviour subset DB-1.0 (bytecode 0.0.2); TCB manifests `tir_schema_version` 0.0.9.
 - Repeat run: same 22 pass results.
 
 ## Group summary
