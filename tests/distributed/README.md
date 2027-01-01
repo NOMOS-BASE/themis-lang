@@ -2,7 +2,7 @@
 
 End-to-end suite (49 cases) for the `themis-dist` crate and the distributed runtime of
 [`spec/distributed/themis-distributed-runtime.md`](../../spec/distributed/themis-distributed-runtime.md)
-(THEMIS-DIST-001 version 0.1.2).
+(THEMIS-DIST-001 version 0.1.3).
 
 The suite starts two real node processes on ephemeral loopback ports, drives the
 `themis-dist` CLI and raw HTTP/1.1 over real sockets, and builds a real Themis
@@ -122,9 +122,23 @@ temporary processes even on failure.
   rejected 503 while only the two handler slots are admitted; the node recovers
   when the slots are released; `--max-connections` 0, 4097 and non-integer
   values are usage errors and a limit of 1 starts, serves health and shuts down.
+- **Runtime resource contract (Rust tests, not Python cases):** at node startup
+  an invalid ambient `THEMIS_RESOURCE_*` contract (for example
+  `THEMIS_RESOURCE_CPU_BUDGET_US=0`) makes `themis-dist serve` exit 2 with
+  `DIST-ERR-USAGE` and the `RES-E-*` code in the message; node configuration
+  file errors remain `DIST-ERR-CONFIG` exit 1. With a 1 us CPU budget an
+  in-process dispatch returns 422 `DIST-ERR-RESOURCE` with the deterministic
+  CPU-budget message (the 100000-step `DIST-ERR-RESOURCE` error remains
+  independently), while health, a second dispatch and shutdown still succeed.
+  Memory quota and value/heap accounting, jobs/task/thread caps and
+  per-invocation overrides are not enforced; exec bridge children inherit the
+  node environment including `THEMIS_RESOURCE_*`. The Python suite adds no
+  case for this slice; the evidence is `tests/resource_contract.rs` and the
+  `resource`/`eval` unit tests.
 - **Rust crate tests:** `cargo test --manifest-path compiler/Cargo.toml -p
-  themis-dist` runs 37 unit tests and 4 integration tests (two in-process
-  loopback tests in `tests/engine.rs`, a response-write deadline test in
+  themis-dist` runs 41 unit tests and 6 integration tests (two in-process
+  loopback tests in `tests/engine.rs`, two runtime-resource contract tests in
+  `tests/resource_contract.rs`, a response-write deadline test in
   `tests/write_timeout.rs` and a prompt-return cancel test in
   `tests/cancel_helper.rs`).
 

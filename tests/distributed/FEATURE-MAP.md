@@ -1,6 +1,6 @@
 # Distributed suite feature map
 
-Maps the requirements of THEMIS-DIST-001 version 0.1.2 to suite cases and Rust
+Maps the requirements of THEMIS-DIST-001 version 0.1.3 to suite cases and Rust
 tests. Case names match `RESULTS.json` and `RESULTS.md`.
 
 | Requirement | Spec | Suite cases | Rust tests |
@@ -25,12 +25,12 @@ tests. Case names match `RESULTS.json` and `RESULTS.md`.
 | Deterministic cluster routing and node echo | section 7 | `dist_cluster_routing_deterministic` | `cli::tests::flags_and_cluster_routing_are_deterministic` |
 | Usage errors exit 2, other errors exit 1, canonical stdout on success | section 8 | `dist_usage_errors`, `dist_malformed_dispatch_bodies`, `dist_args_errors` and every `check_error` case | `cli::tests::*` |
 
-Not covered because out of scope for version 0.1.2 (THEMIS-DIST-001 section 10):
+Not covered because out of scope for version 0.1.3 (THEMIS-DIST-001 section 10):
 executing compiled Themis modules, TIR or bytecode in a node; static
 compile-time capability analysis; token issuance, rotation, expiry, revocation or
 audit; TLS and non-loopback networking; scheduling, discovery, replication,
 retry, failover, consensus, persistence or multi-hop dispatch; streaming and
-keep-alive; process-group kill or resource quotas for children; and a published
+keep-alive; process-group kill or node-imposed resource quotas for children; and a published
 JSON Schema or fixture directory.
 
 ## Independent post-V1 review hardening regressions (version 0.1.1)
@@ -56,3 +56,14 @@ JSON Schema or fixture directory.
 | Deterministic overload result: 503 `DIST-ERR-OVERLOADED`, `Retry-After: 1`, canonical error record, no handler run | Spec sections 3.1, 8, 10 | `dist_connection_limit_overload`, `dist_connection_limit_burst`, `http::tests::overload_response_is_503_with_retry_after`, `server::tests::overload_messages_are_deterministic` |
 | Bounded handler/thread growth and accept-path backpressure without a thread per over-limit connection; in-flight dispatches within the cap still complete | Spec sections 3.1, 10; design section 4 | `dist_connection_limit_overload` (two slow dispatches complete), `dist_connection_limit_burst` (16 concurrent over-limit clients rejected while two slots held), limiter permit accounting unit test |
 | Recovery after slots are released and graceful shutdown still works | Spec sections 3.1, 3.8 | `dist_connection_limit_overload`, `dist_connection_limit_burst`, `dist_connection_limit_bounds`, `dist_graceful_shutdown_drains` |
+
+## Runtime resource contract enforcement (version 0.1.3)
+
+The Python suite remains 49 cases; these requirements are covered by the Rust crate tests (`cargo test --manifest-path compiler/Cargo.toml -p themis-dist`) and the shared `themis-runner` contract implementation. No Python case name is added.
+
+| Requirement | Requirement source | Suite cases / Rust tests |
+|---|---|---|
+| Validate the ambient `THEMIS_RESOURCE_*` contract at node startup; invalid value -> `DIST-ERR-USAGE` exit 2 with the `RES-E-*` code, while node configuration errors keep `DIST-ERR-CONFIG` exit 1 | Spec sections 1.5 and 8; design section 4.2 | `tests/resource_contract.rs::invalid_ambient_contract_is_usage_exit_2`; `resource::tests::invalid_contract_maps_to_usage_error_with_res_e_code`, `resource::tests::valid_contract_pairs_are_accepted` |
+| CPU-budget checkpoint at the first evaluated step and every 64 steps; overrun -> 422 `DIST-ERR-RESOURCE` with deterministic `dispatch '<id>' exceeded the CPU budget of <N> us at an evaluation checkpoint`; active request removed and node stays alive (health, second dispatch, shutdown) | Spec section 4 rule 3 and section 8; design section 4.2 | `tests/resource_contract.rs::cpu_budget_overrun_maps_to_dist_err_resource_and_node_stays_alive`; `resource::tests::cpu_budget_message_is_deterministic`; `eval::tests::cpu_budget_overrun_maps_to_cpu_budget_error` |
+| Step-budget `DIST-ERR-RESOURCE` (100000 steps) remains and keeps its own deterministic message independent of the CPU budget | Spec section 4 rules 2 and 3 and section 8 | `eval::tests::step_budget_is_enforced`; server mapping unchanged; `tests/resource_contract.rs` asserts the CPU message is not the step-budget message |
+| Explicit CPU-rate checkpoint throttling; memory quota/accounting, jobs/task/thread caps and per-invocation overrides are not enforced; exec bridge children inherit the node environment and are not charged to the node | Spec sections 1.5, 4 rule 3, 6 and 10; design section 4.2 | `resource::tests::valid_contract_pairs_are_accepted`; existing `exec.rs` spawn path and `dist_exec_themis_bridge`; gaps recorded in `docs/design/runtime-resource-manager.md` section 9.4 and the report |
