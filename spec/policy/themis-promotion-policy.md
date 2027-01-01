@@ -113,9 +113,11 @@ Identifiers:
 | Default rule set | 22 stable `rule_id` values, closed for V1 (§5.1) |
 | Requirement enum | 17 values (§4.2) |
 | Evaluation profile inputs consumed | Evidence package (THEMIS-EVIDENCE-001), TCB manifest (THEMIS-PRES-001 §3 / D-06), runtime evidence and deployment record (THEMIS-REVEVO-001), policy record (§4), evaluation input bundle (§7) |
-| TIR schema consumed | `0.0.9` through the embedded evidence package (`tir_schema_version`) |
+| TIR schema range (informational) | V1 no-import emission `0.0.9` through the embedded evidence package (`tir_schema_version`); historical publication pin, see the TIR range note below |
 
 The record family carries four record kinds, all UTF-8 ASCII-only JSON, all closed-world except the embedded foreign records of §7.
+
+TIR range note (publication clarification). This artifact version `0.0.6` was published against the TIR `0.0.9` V1 no-import emission, while the embedded evidence seed records in `spec/policy/fixtures/` retain their own `tir_schema_version` values (`0.0.8`). The current published TIR schema artifact is [THEMIS-TIR-SCHEMA-001](../tir/themis-tir-schema.md) version `0.0.10`, which accepts the window `0.0.7`-`0.0.10`; V1 no-import documents keep emitting `0.0.9` and import-using modules emit `0.0.10`. The policy record, evaluation input and decision record do not constrain `tir_schema_version` to one fixed TIR version beyond the SemVer pattern; the embedded evidence package carries and checks its own `tir_schema_version` binding.
 
 ## 4. Policy record `themis.promotion_policy.v1`
 

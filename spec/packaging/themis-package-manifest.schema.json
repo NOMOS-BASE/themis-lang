@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://themis-lang.example/spec/packaging/themis-package-manifest.schema.json",
   "title": "Themis Package Manifest, Lock Record, Build Provenance and Reproducibility record schemas, version 0.1.0",
-  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-PKG-001, artifact version 0.1.0: package manifest (record schema 1.0 and 1.1), package lock record, package build provenance, reproducibility report, resolver determinism report, yank record, yank index, resolver input and package module table. Every object is closed (additionalProperties false). TIR schema consumed: 0.0.7. ABI profile consumed: 0.0.1. Canonical JSON profile: jcs-rfc8785-1 (D-19). Every hash is the versioned digest record {canonicalization_version, hash_algorithm, digest} of D-01.",
+  "description": "JSON Schema (draft 2020-12) for the machine-readable records of THEMIS-PKG-001, artifact version 0.1.0: package manifest (record schema 1.0 and 1.1), package lock record, package build provenance, reproducibility report, resolver determinism report, yank record, yank index, resolver input and package module table. Every object is closed (additionalProperties false). TIR schema range (informational): published 0.0.10, accepted window 0.0.7-0.0.10, V1 no-import emission 0.0.9, import-using emission 0.0.10; package records do not bind a TIR tuple. ABI profile consumed: 0.0.1. Canonical JSON profile: jcs-rfc8785-1 (D-19). Every hash is the versioned digest record {canonicalization_version, hash_algorithm, digest} of D-01.",
   "oneOf": [
     { "$ref": "#/$defs/package_manifest" },
     { "$ref": "#/$defs/package_lock" },

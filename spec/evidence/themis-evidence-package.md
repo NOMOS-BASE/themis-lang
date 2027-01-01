@@ -42,9 +42,11 @@ Authority boundaries:
 | Artifact version | `0.0.1` |
 | Record schema version | `1.0` |
 | Canonical JSON profile | `jcs-rfc8785-1` (D-19) |
-| TIR schema consumed | `0.0.8` (`tir_schema_version` member) |
+| TIR schema consumed | `0.0.8` (`tir_schema_version` member; historical publication pin, see the TIR range note below) |
 | Assurance statuses | The eight statuses of [THEMIS-ASSURANCE-SPEC-001 §4](../assurance/themis-assurance-spec.md), quoted verbatim in section 4 |
 | Applicability registry version | `0.1.0` ([THEMIS-ASSURANCE-SPEC-001 §4.2](../assurance/themis-assurance-spec.md), D-14) |
+
+TIR range note (publication clarification). `0.0.8` is the TIR schema version this artifact and its seed package [`example-evidence-package.json`](example-evidence-package.json) were published against on 31 December 2026. The current published TIR schema artifact is [THEMIS-TIR-SCHEMA-001](../tir/themis-tir-schema.md) version `0.0.10`, which accepts the window `0.0.7`-`0.0.10`; V1 no-import documents keep emitting `0.0.9` and import-using modules emit `0.0.10`. Evidence records remain bound to the `tir_schema_version` they carry; this artifact does not re-pin old evidence to a newer TIR version. The `tir_schema_version` member is constrained only by the schema's `0.0.x` pattern and by agreement with the package and claim bindings of section 3, not to one fixed TIR version.
 
 The record family carries four record kinds, all UTF-8 ASCII-only JSON, all closed-world except the free-form evidence `output` payload:
 
@@ -434,7 +436,7 @@ Commands: `python3 spec/evidence/check-evidence.py` for the seed package, the ha
 | Artifact version | `0.0.1` |
 | Record schema version | `1.0` |
 | Canonical JSON profile | `jcs-rfc8785-1` |
-| TIR schema consumed | `0.0.8` |
+| TIR schema consumed | `0.0.8` (historical publication pin; see the TIR range note in section 1) |
 | Applicability registry version | `0.1.0` |
 | Decision records implemented | DR-ASR-D14, DR-ASR-D15, DR-ASR-D06, DR-ASR-D17, DR-ARCH-D01, DR-TRL-D19 |
 

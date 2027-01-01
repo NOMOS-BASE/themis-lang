@@ -675,9 +675,11 @@ This artifact owns these package conformance test IDs (the `PKG-*` IDs named in 
 | Module table record | `themis.package_module_table.v1` (`schema_version` and record identity; `record_kind` `package_module_table`) |
 | Canonical JSON profile consumed | `jcs-rfc8785-1` (D-19) |
 | Hash algorithms | `sha-256` (default), `blake3` (allowed) (D-01) |
-| TIR schema consumed | `0.0.7` |
+| TIR schema range (informational) | Published `0.0.10`; accepted window `0.0.7`-`0.0.10`; V1 no-import emission `0.0.9`; import-using emission `0.0.10`. Package records do not bind a TIR tuple; this row records the TIR schema surface this publication was reviewed against. |
 | ABI profile consumed | `0.0.1` |
 | Decision records implemented | DR-ARCH-D09 (D-09), DR-ARCH-D01 (D-01), DR-ARCH-D11 (D-11), DR-TRL-D19 (D-19) |
+
+The package manifest, lock record, provenance record, reproducibility and resolver determinism reports and module table carry no `tir_schema_version` member. A package build may consume TIR documents in the published `0.0.10` schema or in the accepted `0.0.7`-`0.0.10` window; V1 no-import documents keep emitting `0.0.9` bytes and hashes, and import-using modules emit `0.0.10`. This artifact does not bind package records to one TIR tuple.
 
 ### 12.2 Revision history
 
