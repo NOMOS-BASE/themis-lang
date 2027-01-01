@@ -1,15 +1,19 @@
 # Package manifest, resolver, store and provenance conformance suite (WP-20)
 
-Tracked conformance suite for the package tool `themis-pkg` and the record
+Tracked conformance suite for the package tool `themis-pkg`, the record
 formats of `spec/packaging/themis-package-manifest.md` (THEMIS-PKG-001,
 artifact version 0.1.0; manifest record schema 1.0 and 1.1; module table
-`themis.package_module_table.v1`).
+`themis.package_module_table.v1`), and package-aware workspace builds through
+`themis-build --workspace` using the verified module table and
+`themis.build_plan.v2`.
 
 The suite drives the released `themis-pkg` binary over tracked package
 fixtures, checks lock determinism, MVS selection, hard errors, yank handling,
 store immutability, build provenance, reproducibility and the
-`themis.package_module_table.v1` module table, and cross-checks the seed
-records under `spec/packaging/example-package/`,
+`themis.package_module_table.v1` module table, drives the released
+`themis-build` binary for end-to-end multi-package builds (store and
+`local_path`, `--separate` and merged default, plan v2 and failure modes),
+and cross-checks the seed records under `spec/packaging/example-package/`,
 `spec/packaging/example-evidence/`, `spec/packaging/example-module-package/`
 and `spec/packaging/example-module-evidence/`. It also runs
 `spec/packaging/check-package.py`. It never modifies compiler sources, specs
@@ -62,8 +66,9 @@ python3 tests/packages/run_packages_suite.py
 ```
 
 The runner builds `themis-pkg` with `cargo build --release -p themis-pkg` and
-works from any working directory. Temporary stores and workspaces live in a
-scratch directory removed at exit.
+`themis-build` with `cargo build --release -p themis-llvm --bin themis-build`,
+and works from any working directory. Temporary stores and workspaces live in
+a scratch directory removed at exit.
 
 Checks:
 
@@ -113,6 +118,25 @@ Checks:
   module content tamper and missing store entry (`PKG-ERR-HASH-MISMATCH`),
   local module drift (`PKG-ERR-HASH-MISMATCH`), missing local package
   (`PKG-ERR-PACKAGE-MISSING`) and a stale lock (`PKG-ERR-LOCK-STALE`).
+- Package-aware build driver: a store-backed multi-package workspace
+  (`mod_lib` 1.2.0 plus transitive `mod_core` 1.0.0) builds and runs via
+  `--separate` with exit 17 and emits canonical `themis.build_plan.v2`; the
+  plan is checked for the root manifest/content hashes, lock hash, module-table
+  hash, package records (root `local_path` `.`, store packages with content
+  hashes and locators), per-module package bindings, computed interface hashes,
+  direct-import bindings and absence of absolute paths. A `local_path`
+  development workspace builds and runs via both `--separate` and the merged
+  default with a transitive store pin, and plain `--check` succeeds. Repeated
+  builds and builds from copied workspaces/stores produce byte-identical plans,
+  executables and objects. Driver-level failures assert exit 1 and stderr:
+  module header ID mismatch (`MOD-ERR-ID-MISMATCH` with `<package>:<path>`
+  display), missing lock (`MOD-ERR-MANIFEST` with `themis-pkg resolve`
+  guidance), duplicate module ID (`PKG-ERR-MODULE-DUPLICATE`), missing module
+  file (`PKG-ERR-MODULE-MISSING`), stale lock (`PKG-ERR-LOCK-STALE`), tampered
+  store and local drift (`PKG-ERR-HASH-MISMATCH`), and missing local package
+  (`PKG-ERR-PACKAGE-MISSING`). These cases use the module package fixtures
+  above; `pkg_build_local_path_separate_merged` stages a development root
+  dynamically.
 - Published seed records: the generated schema 1.1 seed lock bytes and
   canonical module table bytes equal the tracked files under
   `spec/packaging/example-module-package/` and

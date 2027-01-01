@@ -22,6 +22,7 @@ themis-modules = { path = "../modules" }
 themis-tir-lower = { path = "../tir-lower" }
 themis-parser = { path = "../parser" }
 themis-runner = { path = "../runner" }
+themis-pkg = { path = "../pkg" }
 
 [dev-dependencies]
 themis-tir-opt = { path = "../tir-opt" }

@@ -25,9 +25,9 @@
 //!
 //! Limits are listed in `docs/module-imports.md`.
 
+mod diag;
 pub mod graph;
 pub mod interface;
-mod diag;
 mod merge;
 mod permodule;
 mod plan;
@@ -36,15 +36,21 @@ mod split;
 use std::path::Path;
 
 pub use diag::{diagnostic, file_span, sort_diagnostics};
-pub use graph::{is_valid_module_id, link_workspace, LinkedWorkspace, ModuleFacts};
+pub use graph::{
+    is_valid_module_id, link_workspace, link_workspace_from_sources, LinkedWorkspace, ModuleFacts,
+    SourceModule,
+};
 pub use interface::{
-    extract_module_interface, verify_interface_json, verify_interface_record,
-    ExportKind, InterfaceHash, ModuleInterface, TypeExport, ValueExport,
-    VerifiedInterface, ABI_PROFILE_VERSION, INTERFACE_CANONICALIZATION_VERSION,
-    INTERFACE_HASH_ALGORITHM, MODULE_INTERFACE_SCHEMA_VERSION, TARGET_TRIPLE,
+    extract_module_interface, verify_interface_json, verify_interface_record, ExportKind,
+    InterfaceHash, ModuleInterface, TypeExport, ValueExport, VerifiedInterface,
+    ABI_PROFILE_VERSION, INTERFACE_CANONICALIZATION_VERSION, INTERFACE_HASH_ALGORITHM,
+    MODULE_INTERFACE_SCHEMA_VERSION, TARGET_TRIPLE,
 };
 pub use permodule::{build_per_module_tir, per_module_tir_for};
-pub use plan::{build_plan_json, build_plan_value, verify_module_tir_set};
+pub use plan::{
+    build_plan_json, build_plan_v2_json, build_plan_v2_value, build_plan_value,
+    verify_module_tir_set,
+};
 pub use split::{split_per_module_tir, ModuleTirSet};
 use themis_parser::Diagnostic;
 use themis_tir::Value;
@@ -94,40 +100,56 @@ pub fn merged_source(linked: &LinkedWorkspace) -> String {
     themis_parser::canonical_text(&linked.merged)
 }
 
+fn link_error_check(mut diagnostics: Vec<Diagnostic>, entry: Option<&str>) -> CheckWorkspace {
+    sort_diagnostics(&mut diagnostics);
+    CheckWorkspace {
+        ok: false,
+        diagnostics,
+        module_ids: Vec::new(),
+        entry_id: entry.map(|value| value.to_string()),
+        linked: None,
+    }
+}
+
+/// Type check an already linked workspace's merged module and package the
+/// result as a [`CheckWorkspace`].
+fn check_linked(linked: LinkedWorkspace) -> CheckWorkspace {
+    let result = themis_typeck::check_module(&linked.merged);
+    let mut diagnostics = result.diagnostics;
+    sort_diagnostics(&mut diagnostics);
+    CheckWorkspace {
+        ok: diagnostics.is_empty(),
+        diagnostics,
+        module_ids: linked.order.clone(),
+        entry_id: Some(linked.entry_id.clone()),
+        linked: Some(linked),
+    }
+}
+
 /// Parse, resolve and link a workspace, then run the existing type checker on
 /// the merged module.
 pub fn check_workspace(input: &Path, entry: Option<&str>) -> CheckWorkspace {
     match link_workspace(input, entry) {
-        Err(mut diagnostics) => {
-            sort_diagnostics(&mut diagnostics);
-            CheckWorkspace {
-                ok: false,
-                diagnostics,
-                module_ids: Vec::new(),
-                entry_id: entry.map(|value| value.to_string()),
-                linked: None,
-            }
-        }
-        Ok(linked) => {
-            let result = themis_typeck::check_module(&linked.merged);
-            let mut diagnostics = result.diagnostics;
-            sort_diagnostics(&mut diagnostics);
-            CheckWorkspace {
-                ok: diagnostics.is_empty(),
-                diagnostics,
-                module_ids: linked.order.clone(),
-                entry_id: Some(linked.entry_id.clone()),
-                linked: Some(linked),
-            }
-        }
+        Err(diagnostics) => link_error_check(diagnostics, entry),
+        Ok(linked) => check_linked(linked),
     }
 }
 
-/// Parse, resolve, link, type check and lower a workspace to one merged TIR
-/// document. The document is byte-identical to what `themis-lower` produces
-/// for the merged module and is deterministic for identical inputs.
-pub fn lower_workspace(input: &Path, entry: Option<&str>) -> LowerWorkspace {
-    let check = check_workspace(input, entry);
+/// Check a workspace resolved from external module sources (the package
+/// module table) instead of directory discovery or the prototype manifest.
+pub fn check_workspace_from_sources(
+    root: &Path,
+    entry: Option<&str>,
+    sources: &[SourceModule],
+) -> CheckWorkspace {
+    match link_workspace_from_sources(root, entry, sources) {
+        Err(diagnostics) => link_error_check(diagnostics, entry),
+        Ok(linked) => check_linked(linked),
+    }
+}
+
+/// Lower an already checked workspace to one merged TIR document.
+fn lower_checked(check: CheckWorkspace) -> LowerWorkspace {
     let module_ids = check.module_ids.clone();
     let entry_id = check.entry_id.clone();
     if !check.ok {
@@ -199,6 +221,23 @@ pub fn lower_workspace(input: &Path, entry: Option<&str>) -> LowerWorkspace {
         linked: Some(linked),
         plan_hash,
     }
+}
+
+/// Parse, resolve, link, type check and lower a workspace to one merged TIR
+/// document. The document is byte-identical to what `themis-lower` produces
+/// for the merged module and is deterministic for identical inputs.
+pub fn lower_workspace(input: &Path, entry: Option<&str>) -> LowerWorkspace {
+    lower_checked(check_workspace(input, entry))
+}
+
+/// Lower a workspace resolved from external module sources (the package
+/// module table) to one merged TIR document.
+pub fn lower_workspace_from_sources(
+    root: &Path,
+    entry: Option<&str>,
+    sources: &[SourceModule],
+) -> LowerWorkspace {
+    lower_checked(check_workspace_from_sources(root, entry, sources))
 }
 
 /// Deterministic textual build-plan projection for the prototype: module IDs

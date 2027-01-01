@@ -149,10 +149,15 @@ def run_case(category, name, case_dir, expected, bins, work_root):
     entry_extra = []
     if expected.get("entry"):
         entry_extra = ["--entry", expected["entry"]]
+    workspace = case_dir
+    if expected.get("workspace"):
+        workspace = os.path.join(case_dir, expected["workspace"])
+    extra_args = [arg.replace("{case}", case_dir) for arg in expected.get("args", [])]
+    entry_extra = entry_extra + extra_args
 
     if kind == "run":
         code, out, err, exe, tir, plan = workspace_build(
-            bins["build"], case_dir, workdir, extra=entry_extra
+            bins["build"], workspace, workdir, extra=entry_extra
         )
         if code != 0:
             return [f"build failed exit {code}: {err.strip()[:800]}"], evidence
@@ -173,7 +178,7 @@ def run_case(category, name, case_dir, expected, bins, work_root):
                     [
                         bins["build"],
                         "--workspace",
-                        case_dir,
+                        workspace,
                         "--check",
                         "--emit-module-tir",
                         module_dir,
@@ -218,7 +223,7 @@ def run_case(category, name, case_dir, expected, bins, work_root):
                     [
                         bins["build"],
                         "--workspace",
-                        case_dir,
+                        workspace,
                         "--separate",
                         "--emit-module-objects",
                         objects_dir,
@@ -260,7 +265,7 @@ def run_case(category, name, case_dir, expected, bins, work_root):
             second = os.path.join(workdir, "rebuild")
             os.makedirs(second, exist_ok=True)
             code2, out2, err2, exe2, tir2, plan2 = workspace_build(
-                bins["build"], case_dir, second, extra=entry_extra
+                bins["build"], workspace, second, extra=entry_extra
             )
             if code2 != 0:
                 problems.append(f"second build failed exit {code2}: {err2.strip()[:400]}")
@@ -408,13 +413,19 @@ def run_case(category, name, case_dir, expected, bins, work_root):
             evidence.append("separate=yes")
 
     elif kind == "check-error":
+        check_workspace = case_dir
+        if expected.get("workspace"):
+            check_workspace = os.path.join(case_dir, expected["workspace"])
+        check_args = [
+            arg.replace("{case}", case_dir) for arg in expected.get("args", [])
+        ]
         argv = [
             bins["build"],
             "--workspace",
-            case_dir,
+            check_workspace,
             "--check",
             "--diagnostics-json",
-        ] + expected.get("args", [])
+        ] + check_args
         code, out, err = run_command(argv)
         if code != 1:
             return [f"check exit {code} != 1 (stderr: {err.strip()[:400]})"], evidence
@@ -584,8 +595,8 @@ def write_results(results, profile, bin_dir):
     lines.append("")
     lines.append("## What each group covers")
     lines.append("")
-    lines.append("- `positive/`: contributions from `themis-build --workspace`; exit codes are the value returned by `themis_main`. `two_module_fn`, `three_module_chain`, `import_values`, `import_types`, `alias_disambiguation`, `manifest_modules` and `entry_flag` rebuild twice and require byte-identical TIR, build plan and executable. `import_order_independent` builds two workspaces whose import declaration orders differ and requires identical TIR, plan, executable and module order.")
-    lines.append("- `negative/`: exact `MOD-ERR-*` / parser / type-checker diagnostics from the workspace driver, asserted as code + file + line + column + actual/expected/constraint substrings using `--diagnostics-json`.")
+    lines.append("- `positive/`: contributions from `themis-build --workspace`; exit codes are the value returned by `themis_main`. `two_module_fn`, `three_module_chain`, `import_values`, `import_types`, `alias_disambiguation`, `manifest_modules` and `entry_flag` rebuild twice and require byte-identical TIR, build plan and executable. `import_order_independent` builds two workspaces whose import declaration orders differ and requires identical TIR, plan, executable and module order. `package_local_import` (development lock, `local_path` dependency) and `package_store_import` (release lock, verified content-addressed store entry) are canonical package workspaces resolved through `themis-pkg`'s module table; they rebuild deterministically and emit per-module TIR and `--separate` artifacts.")
+    lines.append("- `negative/`: exact `MOD-ERR-*` / parser / type-checker diagnostics from the workspace driver, asserted as code + file + line + column + actual/expected/constraint substrings using `--diagnostics-json`. The `package_*` cases cover missing lock, duplicate module ID across packages, module header ID mismatch, missing listed module file and stale lock.")
     lines.append("- `legacy/`: the existing single-file `themis-build` path and legacy multi-file unqualified `themis-check FILE...` behavior remain unchanged. `negative/legacy_import_rejected` records that legacy checking refuses to silently ignore an import declaration.")
     lines.append("")
     lines.append("Not run here: full conformance, mutation, stdlib, selfhost and release gates.")

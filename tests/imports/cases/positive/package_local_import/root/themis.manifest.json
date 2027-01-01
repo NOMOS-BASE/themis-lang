@@ -1,0 +1,40 @@
+{
+  "capability_requirements": [],
+  "content_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "1b7169d49c99d8d99d147eec2175f9e98fbb001fd3041a6957cc52262cb78baf",
+    "hash_algorithm": "sha-256"
+  },
+  "dependencies": [
+    {
+      "name": "pkg_local_lib",
+      "requirement": "=0.1.0",
+      "source": {
+        "kind": "local_path",
+        "locator": "local_lib"
+      }
+    }
+  ],
+  "license": "Apache-2.0",
+  "modules": [
+    {
+      "id": "pkg.local.app",
+      "path": "src/app.themis"
+    }
+  ],
+  "name": "pkg_local_root",
+  "policy_metadata": null,
+  "provenance": null,
+  "record_kind": "package_manifest",
+  "schema_version": "1.1",
+  "source_revision": "rev-pkg-local-root-0-1-0",
+  "targets": [
+    {
+      "abi_profile_version": "0.0.1",
+      "cpu": "generic",
+      "features": [],
+      "triple": "arm64-apple-macosx14.0.0"
+    }
+  ],
+  "version": "0.1.0"
+}

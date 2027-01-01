@@ -2,9 +2,12 @@
 
 This suite exercises the first module/import milestone: explicit imports across
 multiple `.themis` source files in one workspace, strict visibility, deterministic
-module resolution and a real multi-file program build/run. It is intentionally
-separate from the V1 conformance suites (`tests/grammar`, `tests/type`, ...),
-which remain unchanged and keep passing.
+module resolution and a real multi-file program build/run. It also covers the
+package-aware build path: canonical package manifests resolved through
+`themis-pkg` lock/MVS/module-table and a verified content-addressed store or
+`local_path` development packages. It is intentionally separate from the V1
+conformance suites (`tests/grammar`, `tests/type`, ...), which remain unchanged
+and keep passing.
 
 The implementation is a prototype toward the next release; see the
 [module imports prototype](../../docs/module-imports.md) for the workspace
@@ -31,6 +34,9 @@ tests/imports/
   cases/positive/<name>/{themis.manifest.json,src/*.themis,expected.json}
   cases/negative/<name>/{src/*.themis,expected.json}
   cases/legacy/<name>/{src/*.themis,expected.json}
+  cases/positive/package_local_import/{root/,local_lib/,expected.json}
+  cases/positive/package_store_import/{root/,packages/,.themis/store/,expected.json}
+  cases/negative/package_*/{root/,...,expected.json}
   run_imports_suite.py
   RESULTS.md
   README.md
@@ -48,6 +54,12 @@ tests/imports/
   file, line, column and substrings of `actual`, `expected` and `constraints`.
 - `legacy/` cases exercise the existing single-file `themis-build` path and
   the legacy multi-file unqualified `themis-check FILE...` path.
+- Package cases put the canonical package root under a `root/` subdirectory
+  (`"workspace": "root"`) so `themis-pkg` content hashing covers only package
+  files; `"args"` adds driver flags such as `--root-dir {case}` or `--store`
+  with `{case}` replaced by the absolute case directory. Locks are tracked and
+  regenerated with the release `themis-pkg resolve`; the store fixture under
+  `.themis/store/` is tracked so the suite is reproducible.
 
 ## Case format
 
@@ -55,9 +67,9 @@ tests/imports/
 
 | Kind | Meaning |
 |---|---|
-| `run` | Build + run `--workspace`; fields: `exit`, optional `entry`, optional `modules` (expected topological order), optional `deterministic`. |
+| `run` | Build + run `--workspace`; fields: `exit`, optional `entry`, optional `workspace` (subdirectory of the case, default the case directory), optional `args` (extra driver flags; `{case}` expands to the absolute case directory), optional `modules` (expected topological order), optional `deterministic`, optional `module_tir`, optional `separate`. |
 | `tir-equal` | Build several workspace variants (`workspaces` relative dirs); require identical TIR/plan/executable and the `exit` code from the first variant. |
-| `check-error` | `--workspace DIR --check --diagnostics-json` must exit 1 with the listed diagnostics. Optional `args` (`--entry ...`). |
+| `check-error` | `--workspace DIR --check --diagnostics-json` must exit 1 with the listed diagnostics. Optional `workspace`, `args` (`--entry ...`, package flags) and `diagnostics`. |
 | `legacy-build-run` | Build a single file with the legacy `themis-build <source>` path and run it. |
 | `legacy-check-ok` | `themis-check --check FILE...` must exit 0. |
 | `legacy-check-error` | `themis-check --json --check FILE...` must exit 1 with the listed diagnostics. |
@@ -68,14 +80,28 @@ The workspace mode is additive to the existing driver:
 
 ```text
 themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check]
+             [--lock <file>] [--store <dir>] [--root-dir <dir>]
              [-o <exe|object.o>] [--lib] [--emit-tir <json>]
              [--emit-build-plan <txt>] [--diagnostics-json] [--opt O0|O1|O2]
 ```
 
-- `--workspace DIR`: `DIR` may contain `themis.manifest.json` with a `modules`
-  list/object mapping stable module IDs to package-relative paths (prototype
-  schema-1.1 shape); otherwise the driver scans `src/**/*.themis` (or
-  `**/*.themis` when there is no `src/`).
+- `--workspace DIR`: `DIR` may contain `themis.manifest.json`. A canonical
+  package manifest (`"schema_version": "1.0"` or `"1.1"`) is resolved through
+  `themis-pkg` lock/MVS/module-table and the verified `local_path`/store
+  packages; a prototype manifest (`themis.package_manifest.v1.1` shape) may
+  carry a `modules` list/object mapping stable module IDs to package-relative
+  paths; otherwise the driver scans `src/**/*.themis` (or `**/*.themis` when
+  there is no `src/`).
+- `--lock <file>`, `--store <dir>`, `--root-dir <dir>`: package-aware build
+  inputs (workspace mode only). Defaults are `<manifest dir>/themis.lock.json`,
+  `<root-dir>/.themis/store` and the workspace directory. A `development` lock
+  resolves `local_path` packages relative to `--root-dir`; a `release` lock
+  resolves verified content-addressed store entries. The package tool checks
+  lock freshness, hashes, module listings and paths before any source is read;
+  a missing lock or `PKG-ERR-*` failure is reported as `MOD-ERR-MANIFEST` with
+  the package error code in the actual text. A module file header `id` that
+  differs from the table entry fails with `MOD-ERR-ID-MISMATCH` and a
+  `<package>:<path>` display name.
 - `--entry MODULE_ID`: choose the entry module. Without it, exactly one module
   must export `fn themis_main`.
 - `--check`: parse, resolve imports, link and type check without producing an
@@ -100,7 +126,16 @@ themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check
   verifier, deterministic multi-object link) instead of the merged default.
   `--emit-module-objects <dir>` keeps the per-module objects; the build plan is
   the existing text projection (`--emit-build-plan`) and
-  `--emit-build-plan-json <file>` writes `themis.build_plan.v1`.
+  `--emit-build-plan-json <file>` writes `themis.build_plan.v1` for
+  prototype/scan workspaces or `themis.build_plan.v2` for canonical package
+  workspaces. `themis.build_plan.v2` adds `build_profile`, the root
+  `{name, version, manifest_hash, content_hash}` record, `lock_hash`,
+  `module_table_hash`, sorted `packages` records (`name`, `version`,
+  `content_hash`, `source_kind`, `source_locator`; root always `local_path`
+  `.`, data-only packages omitted) and per-module package/table bindings plus
+  extracted `interface_hash` and direct-import hashes. Absolute resolved paths
+  are excluded so equal package content at different checkout/store roots
+  produces identical plan bytes.
 
 The stage 2a interface tool shares the driver's extractor:
 
@@ -145,18 +180,31 @@ requires exact equality with the pin; a mismatch is
   manifest ID, manifest/header ID mismatch, missing `modules` map.
 - No implicit cross-module globals: unqualified use of another module's
   function or type is `TYP-UNKNOWN-NAME` / `TYP-UNKNOWN-TYPE`.
-- Per-module TIR (TIR 0.0.10): all 9 positive workspaces also emit one TIR
+- Package-aware builds: two positive package workspaces build and run through
+  the verified module table: `package_local_import` (development lock with a
+  `local_path` dependency `local_lib`; `--root-dir {case}`) and
+  `package_store_import` (release lock with a tracked content-addressed store
+  entry `pkg_store_lib`; `--root-dir {case}`). Both return exit 42, emit
+  per-module TIR, build via `--separate`, and rebuild deterministically
+  (identical TIR, plan, executable). Five package negatives cover a missing
+  lock (`MOD-ERR-MANIFEST`), duplicate module ID across packages
+  (`MOD-ERR-MANIFEST` actual `PKG-ERR-MODULE-DUPLICATE`), module header ID
+  mismatch (`MOD-ERR-ID-MISMATCH` with the package display), missing listed
+  module file (`MOD-ERR-MANIFEST` actual `PKG-ERR-MODULE-MISSING`) and stale
+  lock (`MOD-ERR-MANIFEST` actual `PKG-ERR-LOCK-STALE`).
+- Per-module TIR (TIR 0.0.10): all 11 positive workspaces also emit one TIR
   document per module through the per-module checker, validate each with
   `tir-check --document`, require byte-identical documents across two runs and
   across reversed import order, and check that `dispatch_external` /
   `module.imports` appear where expected.
-- Per-module objects/link (`--separate`): all 9 positive workspaces check,
+- Per-module objects/link (`--separate`): all 11 positive workspaces check,
   build per-module objects and link an executable, run to the same exit code
   as the merged build, and require byte-identical executables, objects and
-  `themis.build_plan.v1` files across two builds (and across reversed import
-  order for `import_order_independent`). This covers functions, constants,
-  capabilities, records and enums. `negative/separate_unsupported` pins
-  `MOD-ERR-UNSUPPORTED` for a workspace that exports a generic function.
+  build-plan JSON (`themis.build_plan.v1` for prototype workspaces,
+  `themis.build_plan.v2` for package workspaces) across two builds (and across
+  reversed import order for `import_order_independent`). This covers functions,
+  constants, capabilities, records and enums. `negative/separate_unsupported`
+  pins `MOD-ERR-UNSUPPORTED` for a workspace that exports a generic function.
 - Determinism: identical TIR, build plan and executable across two builds and
   across reversed import declaration order.
 - Legacy compatibility: single-file `themis-build`, legacy multi-file
@@ -171,8 +219,8 @@ requires exact equality with the pin; a mismatch is
   imported records/enums/constants/capabilities locally; TIR external
   `module_id` types / external enum layout are not exercised by this path
   (hand-written external enum TIR still fails lowering with `LLVM-E-ABI`).
-  Per-module object digests in build plan/provenance, package/store resolution
-  and runtime loading (`load`/unload) are not implemented.
+  Per-module object digests in build plan/provenance and runtime loading
+  (`load`/unload) are not implemented.
 - Per-module TIR/object emission rejects generic exported functions, exported
   traits/impls, conversion relations, cross-module function values and
   provider signatures referencing third-module types with
@@ -188,9 +236,14 @@ requires exact equality with the pin; a mismatch is
   importing traits (`export version N trait` is not implemented), importing
   `load`/`unload` semantics, `dispatch` from an imported module (diagnosed
   `MOD-ERR-UNSUPPORTED`), or cyclic imports.
-- Package lock/MVS/store integration; the manifest shape here is a prototype
-  and the existing closed `themis.package_manifest.v1` reader is not changed.
-- Cross-package imports and stdlib packaging.
+- Package-aware build limits: the plan's `packages` array omits data-only
+  packages that own no module, and `modules` lists only reachable compiled
+  modules. Canonical manifest schema 1.1 module entries have no interface pins
+  (prototype manifest pins remain supported); interface hashes are extracted
+  and recorded in plan v2 instead. `themis-interface workspace` does not consume
+  the package table, `--lib --separate` is unsupported, and build provenance
+  does not yet bind the table, plan, interface hashes or object digests.
+- Stdlib packaging and the standard-library packaging decision.
 - `MOD-ERR-*` codes are registered in THEMIS-DIAG-REG-001 registry version
   `0.0.8` (schema `1.2`, category `module`, 18 codes) and have golden snapshots
   in `tests/diagnostics/snapshots/module/`. This suite asserts the codes by

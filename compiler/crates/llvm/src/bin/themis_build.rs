@@ -11,7 +11,7 @@ use themis_llvm::build::{
 };
 use themis_runner::compiler_resource;
 
-const USAGE: &str = "usage: themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0|O1|O2] [--host-bindings <FILE>] [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE]\n       themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--check] [-o <exe|object.o>] [--lib] [--emit-tir <json>] [--emit-merged-source <file>] [--emit-module-tir <dir>] [--emit-build-plan <txt>] [--emit-build-plan-json <file>] [--separate] [--emit-module-objects <dir>] [--diagnostics-json] [--opt O0|O1|O2] [--host-bindings <FILE>] [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE]";
+const USAGE: &str = "usage: themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0|O1|O2] [--host-bindings <FILE>] [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE]\n       themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--lock <file>] [--store <dir>] [--root-dir <dir>] [--check] [-o <exe|object.o>] [--lib] [--emit-tir <json>] [--emit-merged-source <file>] [--emit-module-tir <dir>] [--emit-build-plan <txt>] [--emit-build-plan-json <file>] [--separate] [--emit-module-objects <dir>] [--diagnostics-json] [--opt O0|O1|O2] [--host-bindings <FILE>] [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE]";
 
 fn usage() -> i32 {
     eprintln!("{}", USAGE);
@@ -74,6 +74,141 @@ fn emit_json_result(
     );
 }
 
+/// Package-aware workspace context resolved from the root manifest and lock.
+struct PackageBuild {
+    sources: Vec<themis_modules::SourceModule>,
+    table: themis_pkg::module_table::ModuleTable,
+    root_dir: PathBuf,
+}
+
+fn manifest_diagnostic(actual: String, constraint: &str) -> themis_parser::Diagnostic {
+    themis_parser::Diagnostic {
+        schema_version: themis_parser::DIAGNOSTIC_SCHEMA_VERSION.to_string(),
+        code: "MOD-ERR-MANIFEST".to_string(),
+        severity: "error".to_string(),
+        category: "module".to_string(),
+        span: themis_modules::file_span("themis.manifest.json"),
+        subject: None,
+        expected: vec![
+            "a verified package module table resolved from themis.manifest.json, themis.lock.json and the package store or local_path directories".to_string(),
+        ],
+        actual: actual.clone(),
+        constraints: vec![constraint.to_string()],
+        related: Vec::new(),
+        remediation: None::<themis_parser::Remediation>,
+        rendered: themis_parser::rendered_text("MOD-ERR-MANIFEST", &themis_modules::file_span("themis.manifest.json"), &[], &actual),
+    }
+}
+
+/// Return `(manifest_path, workspace_dir)` when the workspace input is a
+/// canonical package manifest (`schema_version` `1.0` or `1.1`). Prototype
+/// import manifests (`themis.package_manifest.v1.1`) and directory scans
+/// return `Ok(None)` and keep the legacy workspace loader.
+fn package_workspace_info(
+    workspace: &Path,
+) -> Result<Option<(PathBuf, PathBuf)>, themis_parser::Diagnostic> {
+    let (manifest, workspace_dir) = if workspace.is_file() {
+        (
+            workspace.to_path_buf(),
+            workspace
+                .parent()
+                .filter(|parent| !parent.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new("."))
+                .to_path_buf(),
+        )
+    } else {
+        let candidate = workspace.join("themis.manifest.json");
+        if candidate.is_file() {
+            (candidate, workspace.to_path_buf())
+        } else {
+            return Ok(None);
+        }
+    };
+    let text = std::fs::read_to_string(&manifest).map_err(|error| {
+        manifest_diagnostic(
+            format!("cannot read `{}`: {}", manifest.display(), error),
+            "the package workspace reads the root manifest before resolving its module table",
+        )
+    })?;
+    let json = themis_parser::parse_json(&text).map_err(|message| {
+        manifest_diagnostic(
+            format!("invalid manifest JSON: {}", message),
+            "the package workspace reads the root manifest before resolving its module table",
+        )
+    })?;
+    let schema = json
+        .get("schema_version")
+        .and_then(themis_parser::Json::as_str);
+    if matches!(schema, Some("1.0") | Some("1.1")) {
+        Ok(Some((manifest, workspace_dir)))
+    } else {
+        Ok(None)
+    }
+}
+
+/// Resolve `themis.package_module_table.v1` from the root manifest, lock, store
+/// and local-path roots, then map each module record to a source module for the
+/// workspace loader.
+fn resolve_package_build(
+    manifest: &Path,
+    workspace_dir: &Path,
+    lock: Option<&Path>,
+    store: Option<&Path>,
+    root_dir: Option<&Path>,
+) -> Result<PackageBuild, Vec<themis_parser::Diagnostic>> {
+    let manifest_dir = manifest
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let root_dir = root_dir
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| workspace_dir.to_path_buf());
+    let lock_path = lock
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| manifest_dir.join("themis.lock.json"));
+    if !lock_path.is_file() {
+        return Err(vec![manifest_diagnostic(
+            format!(
+                "missing package lock `{}` for package workspace `{}`; run `themis-pkg resolve` with the root manifest, store and profile to generate the lock before building",
+                lock_path.display(),
+                manifest_dir.display()
+            ),
+            "the driver consumes themis_pkg::module_table after lock/MVS resolution; a canonical package manifest schema 1.1 build requires themis.lock.json and a modules listing in every selected package; run `themis-pkg resolve` to generate the lock",
+        )]);
+    }
+    let store_root = store
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| root_dir.join(".themis").join("store"));
+    let table = themis_pkg::module_table::resolve_from_files(
+        manifest,
+        &lock_path,
+        &store_root,
+        &root_dir,
+        None,
+    )
+    .map_err(|error| {
+        vec![manifest_diagnostic(
+            format!("{}: {}", error.code, error.message),
+            "the package module table verifies the lock, MVS pins, package content hashes, modules listings and module paths before any source is read; run `themis-pkg resolve`, `themis-pkg verify-lock` or `themis-pkg module-table` to diagnose",
+        )]
+    })?;
+    let sources: Vec<themis_modules::SourceModule> = table
+        .modules()
+        .iter()
+        .map(|module| themis_modules::SourceModule {
+            id: module.module_id.clone(),
+            path: module.resolved_path.clone(),
+            display: format!("{}:{}", module.package, module.package_path),
+            interface_hash: None,
+        })
+        .collect();
+    Ok(PackageBuild {
+        sources,
+        table,
+        root_dir,
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 fn run_workspace(
     workspace: &Path,
@@ -92,9 +227,49 @@ fn run_workspace(
     host_bindings: Vec<themis_llvm::HostBinding>,
     diagnostics_json: bool,
     jobs: u32,
+    lock: Option<&Path>,
+    store: Option<&Path>,
+    root_dir: Option<&Path>,
 ) -> i32 {
+    // Package-aware workspaces use the canonical package manifest schema 1.0/1.1
+    // plus a lock and the package module table; prototype manifests and
+    // directory scans keep the existing workspace loader path.
+    let package_manifest = match package_workspace_info(workspace) {
+        Ok(value) => value,
+        Err(diagnostic) => {
+            report_diagnostics(std::slice::from_ref(&diagnostic));
+            if diagnostics_json {
+                emit_json_result(
+                    false,
+                    entry.unwrap_or(""),
+                    &[],
+                    std::slice::from_ref(&diagnostic),
+                );
+            }
+            eprintln!("error");
+            return 1;
+        }
+    };
+    let package_build = match &package_manifest {
+        Some((manifest, workspace_dir)) => {
+            match resolve_package_build(manifest, workspace_dir, lock, store, root_dir) {
+                Ok(value) => Some(value),
+                Err(diags) => {
+                    report_diagnostics(&diags);
+                    if diagnostics_json {
+                        emit_json_result(false, entry.unwrap_or(""), &[], &diags);
+                    }
+                    eprintln!("error");
+                    return 1;
+                }
+            }
+        }
+        None => None,
+    };
+
     // `--check` without artifact emission uses the cheaper non-typed check.
     if check
+        && package_build.is_none()
         && !separate
         && emit_tir.is_none()
         && emit_merged_source.is_none()
@@ -146,7 +321,12 @@ fn run_workspace(
             eprintln!("themis-build: --separate does not support --lib yet");
             return 2;
         }
-        let linked = match themis_modules::link_workspace(workspace, entry) {
+        let linked_result = if let Some(package) = &package_build {
+            themis_modules::link_workspace_from_sources(&package.root_dir, entry, &package.sources)
+        } else {
+            themis_modules::link_workspace(workspace, entry)
+        };
+        let linked = match linked_result {
             Ok(linked) => linked,
             Err(diags) => {
                 report_diagnostics(&diags);
@@ -189,7 +369,18 @@ fn run_workspace(
             }
         }
         if let Some(path) = emit_build_plan_json {
-            let mut text = themis_modules::build_plan_json(&linked);
+            let mut text = match &package_build {
+                Some(package) => {
+                    match themis_modules::build_plan_v2_json(&linked, &package.table.to_value()) {
+                        Ok(text) => text,
+                        Err(error) => {
+                            eprintln!("themis-build: {}", error);
+                            return 1;
+                        }
+                    }
+                }
+                None => themis_modules::build_plan_json(&linked),
+            };
             text.push('\n');
             if let Err(error) = write_output(path, &text) {
                 eprintln!("themis-build: {}", error);
@@ -238,7 +429,11 @@ fn run_workspace(
             jobs,
         );
     }
-    let result = themis_modules::lower_workspace(workspace, entry);
+    let result = if let Some(package) = &package_build {
+        themis_modules::lower_workspace_from_sources(&package.root_dir, entry, &package.sources)
+    } else {
+        themis_modules::lower_workspace(workspace, entry)
+    };
     if !result.ok {
         report_diagnostics(&result.diagnostics);
         if let Some(error) = &result.internal_error {
@@ -285,7 +480,18 @@ fn run_workspace(
     }
     if let Some(path) = emit_build_plan_json {
         if let Some(linked) = &result.linked {
-            let mut text = themis_modules::build_plan_json(linked);
+            let mut text = match &package_build {
+                Some(package) => {
+                    match themis_modules::build_plan_v2_json(linked, &package.table.to_value()) {
+                        Ok(text) => text,
+                        Err(error) => {
+                            eprintln!("themis-build: {}", error);
+                            return 1;
+                        }
+                    }
+                }
+                None => themis_modules::build_plan_json(linked),
+            };
             text.push('\n');
             if let Err(error) = write_output(path, &text) {
                 eprintln!("themis-build: {}", error);
@@ -563,6 +769,9 @@ fn run() -> i32 {
     let mut host_bindings: Option<PathBuf> = None;
     let mut workspace: Option<PathBuf> = None;
     let mut entry: Option<String> = None;
+    let mut lock: Option<PathBuf> = None;
+    let mut store: Option<PathBuf> = None;
+    let mut package_root: Option<PathBuf> = None;
     let mut emit_tir: Option<PathBuf> = None;
     let mut emit_merged_source: Option<PathBuf> = None;
     let mut emit_module_tir: Option<PathBuf> = None;
@@ -604,6 +813,18 @@ fn run() -> i32 {
             },
             "--entry" => match args.next() {
                 Some(value) => entry = Some(value),
+                None => return usage(),
+            },
+            "--lock" => match args.next() {
+                Some(value) => lock = Some(PathBuf::from(value)),
+                None => return usage(),
+            },
+            "--store" => match args.next() {
+                Some(value) => store = Some(PathBuf::from(value)),
+                None => return usage(),
+            },
+            "--root-dir" => match args.next() {
+                Some(value) => package_root = Some(PathBuf::from(value)),
                 None => return usage(),
             },
             "--emit-tir" => match args.next() {
@@ -680,6 +901,9 @@ fn run() -> i32 {
             || emit_module_objects.is_some()
             || separate
             || emit_plan.is_some()
+            || lock.is_some()
+            || store.is_some()
+            || package_root.is_some()
         {
             eprintln!("themis-build: --check, --separate, --emit-* and --emit-build-plan require --workspace");
             return 2;
@@ -744,6 +968,9 @@ fn run() -> i32 {
             host_bindings,
             diagnostics_json,
             effective.jobs,
+            lock.as_deref(),
+            store.as_deref(),
+            package_root.as_deref(),
         );
         let primary_code = if status == 0 {
             None

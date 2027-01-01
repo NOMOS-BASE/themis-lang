@@ -5,8 +5,8 @@
 - Date: 2027-01-02 (Asia/Ho_Chi_Minh)
 - Command (from the repository root):
   `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/packages/run_packages_suite.py`
-- Cases: 56, all pass (`ALL 56 PACKAGE CASES PASS`, exit 0)
-- Repeat run: same 56 pass results.
+- Cases: 66, all pass (`ALL 66 PACKAGE CASES PASS`, exit 0)
+- Repeat run: same 66 pass results.
 
 ## Group summary
 
@@ -23,7 +23,8 @@
 | seed evidence records | 3 | 3 | 0 |
 | module manifest and table | 13 | 13 | 0 |
 | published module seed records and check tool | 2 | 2 | 0 |
-| total | 56 | 56 | 0 |
+| package-aware build driver | 10 | 10 | 0 |
+| total | 66 | 66 | 0 |
 
 ## Case results
 
@@ -85,6 +86,16 @@
 | `pkg_module_cli_out_and_human` | PASS | --out canonical bytes without newline; stdout JSON equals file; human projection includes table_hash |
 | `pkg_spec_module_seed_records` | PASS | spec example-module-package lock and example-module-evidence/module-table.json reproduce byte-for-byte; table_hash 1db36022722576b7 |
 | `pkg_spec_packaging_check_tool` | PASS | spec/packaging/check-package.py: 11 seed records valid, 47 negative probes rejected |
+| `pkg_build_store_separate_plan` | PASS | package separate build exit 17; plan v2 root/lock/table/packages/module bindings; modules pkg.mod.lib,build.app |
+| `pkg_build_store_deterministic_portable` | PASS | plan/executable/object bytes deterministic and portable across checkout and store roots |
+| `pkg_build_local_path_separate_merged` | PASS | local_path development package builds via --separate and merged default; check ok; mod_core store pin transitive |
+| `pkg_build_header_mismatch_fail` | PASS | module header id mismatch rejected with MOD-ERR-ID-MISMATCH before type checking |
+| `pkg_build_missing_lock_fail` | PASS | package workspace without themis.lock.json rejected with MOD-ERR-MANIFEST and resolve guidance |
+| `pkg_build_duplicate_module_fail` | PASS | duplicate module ID across packages rejected through module table with PKG-ERR-MODULE-DUPLICATE |
+| `pkg_build_missing_module_fail` | PASS | missing listed module file rejected through module table with PKG-ERR-MODULE-MISSING |
+| `pkg_build_stale_lock_fail` | PASS | manifest change without lock regeneration rejected with PKG-ERR-LOCK-STALE |
+| `pkg_build_store_tamper_fail` | PASS | tampered store package content rejected with PKG-ERR-HASH-MISMATCH before building |
+| `pkg_build_local_drift_missing_fail` | PASS | local_path drift and missing package rejected with PKG-ERR-HASH-MISMATCH and PKG-ERR-PACKAGE-MISSING |
 
 ## Numerical notes
 
@@ -115,6 +126,17 @@
   `1db36022722576b7811577c98d6fbd3c53f02abdf34ae3828e8b02e7f6b213de`.
   `spec/packaging/check-package.py` reports 11 schema-valid seed records and
   47 rejected negative probes.
+- Package-aware driver run: `pkg_build_store_separate_plan` verifies the canonical
+  `themis.build_plan.v2` against an independent `themis-pkg module-table` run
+  (root manifest/content hashes, lock hash, `module_table_hash`, package
+  records, module package/table bindings and interface/import hashes);
+  `pkg_build_store_deterministic_portable` requires byte-identical plan,
+  executable and object bytes across a repeated build and across a copied
+  workspace and store at different absolute roots. The `local_path`
+  development case builds via `--separate` and the merged default, and the
+  driver failure cases assert exit 1 with the `MOD-ERR-*`/`PKG-ERR-*` codes
+  listed above. The new cases reuse the module package fixtures; no additional
+  tracked package fixtures were added.
 
 ## Replay
 

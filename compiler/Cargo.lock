@@ -73,6 +73,7 @@ version = "0.0.1"
 dependencies = [
  "themis-modules",
  "themis-parser",
+ "themis-pkg",
  "themis-runner",
  "themis-tir",
  "themis-tir-lower",

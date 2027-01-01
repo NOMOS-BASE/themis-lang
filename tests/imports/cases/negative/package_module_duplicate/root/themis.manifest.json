@@ -1,0 +1,40 @@
+{
+  "capability_requirements": [],
+  "content_hash": {
+    "canonicalization_version": "jcs-rfc8785-1",
+    "digest": "bbcff0b327392b8b53a76b950d4296401697b5bb9f24f67f18b7c057962b1d49",
+    "hash_algorithm": "sha-256"
+  },
+  "dependencies": [
+    {
+      "name": "pkg_dup_local",
+      "requirement": "=0.1.0",
+      "source": {
+        "kind": "local_path",
+        "locator": "local_dup"
+      }
+    }
+  ],
+  "license": "Apache-2.0",
+  "modules": [
+    {
+      "id": "pkg.dup.core",
+      "path": "src/dup.themis"
+    }
+  ],
+  "name": "pkg_dup_root",
+  "policy_metadata": null,
+  "provenance": null,
+  "record_kind": "package_manifest",
+  "schema_version": "1.1",
+  "source_revision": "rev-pkg-dup-root-0-1-0",
+  "targets": [
+    {
+      "abi_profile_version": "0.0.1",
+      "cpu": "generic",
+      "features": [],
+      "triple": "arm64-apple-macosx14.0.0"
+    }
+  ],
+  "version": "0.1.0"
+}

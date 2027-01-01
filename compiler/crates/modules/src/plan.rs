@@ -100,6 +100,239 @@ pub fn build_plan_json(linked: &LinkedWorkspace) -> String {
     String::from_utf8(themis_tir::canonical_json(&value).unwrap_or_default()).unwrap_or_default()
 }
 
+fn binding_digest(value: &Value) -> String {
+    value
+        .get("digest")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string()
+}
+
+/// Deterministic `themis.build_plan.v2` record for a package-aware build.
+///
+/// It carries the complete `v1` graph summary plus package provenance:
+/// the root package record (manifest hash and content hash), the lock hash,
+/// the module-table hash, every package owning a compiled module (name,
+/// version, content hash, source kind and source locator), and per-module
+/// package/table bindings. `source` is the deterministic `<package>:<path>`
+/// display name used by the loader; the absolute resolved source path from
+/// the module table is deliberately not copied into the plan so equal package
+/// content in different checkouts or stores produces identical bytes.
+pub fn build_plan_v2_value(
+    linked: &LinkedWorkspace,
+    module_table: &Value,
+) -> Result<Value, String> {
+    if module_table.as_object().is_none() {
+        return Err("module table is not an object".to_string());
+    }
+    let root = module_table
+        .get("root")
+        .ok_or_else(|| "module table has no `root`".to_string())?;
+    let root_name = root
+        .get("name")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "module table root has no name".to_string())?;
+    let root_version = root
+        .get("version")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "module table root has no version".to_string())?;
+    let root_content_hash = root
+        .get("content_hash")
+        .cloned()
+        .ok_or_else(|| "module table root has no content_hash".to_string())?;
+    let lock_hash = module_table
+        .get("lock_hash")
+        .cloned()
+        .ok_or_else(|| "module table has no `lock_hash`".to_string())?;
+    let table_hash = module_table
+        .get("table_hash")
+        .cloned()
+        .ok_or_else(|| "module table has no `table_hash`".to_string())?;
+    let build_profile = module_table
+        .get("build_profile")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    let table_modules = module_table
+        .get("modules")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "module table has no `modules` array".to_string())?;
+    let mut bindings: BTreeMap<String, &Value> = BTreeMap::new();
+    for entry in table_modules {
+        let id = entry
+            .get("module_id")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "module table entry has no module_id".to_string())?;
+        bindings.insert(id.to_string(), entry);
+    }
+
+    // Packages are the root package plus every package owning a module in the
+    // table, deduplicated by (name, version, content-hash digest).
+    let mut packages: BTreeMap<(String, String, String), Value> = BTreeMap::new();
+    packages.insert(
+        (
+            root_name.to_string(),
+            root_version.to_string(),
+            binding_digest(&root_content_hash),
+        ),
+        object(vec![
+            ("name", string(root_name)),
+            ("version", string(root_version)),
+            ("content_hash", root_content_hash.clone()),
+            ("source_kind", string("local_path")),
+            ("source_locator", string(".")),
+        ]),
+    );
+    for binding in table_modules {
+        let name = binding
+            .get("package")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "module table entry has no package".to_string())?;
+        let version = binding
+            .get("version")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "module table entry has no version".to_string())?;
+        let content_hash = binding
+            .get("content_hash")
+            .cloned()
+            .ok_or_else(|| "module table entry has no content_hash".to_string())?;
+        let source_kind = binding
+            .get("source_kind")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "module table entry has no source_kind".to_string())?;
+        let source_locator = binding
+            .get("source_locator")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "module table entry has no source_locator".to_string())?;
+        let key = (
+            name.to_string(),
+            version.to_string(),
+            binding_digest(&content_hash),
+        );
+        packages.entry(key).or_insert_with(|| {
+            object(vec![
+                ("name", string(name)),
+                ("version", string(version)),
+                ("content_hash", content_hash.clone()),
+                ("source_kind", string(source_kind)),
+                ("source_locator", string(source_locator)),
+            ])
+        });
+    }
+
+    let mut modules: Vec<Value> = Vec::new();
+    for (module_id, interface) in &linked.interfaces {
+        let binding = bindings.get(module_id).ok_or_else(|| {
+            format!(
+                "module table has no package binding for compiled module `{}`",
+                module_id
+            )
+        })?;
+        let package = binding
+            .get("package")
+            .and_then(Value::as_str)
+            .ok_or_else(|| format!("module table binding for `{}` has no package", module_id))?;
+        let package_version = binding
+            .get("version")
+            .and_then(Value::as_str)
+            .ok_or_else(|| format!("module table binding for `{}` has no version", module_id))?;
+        let content_hash = binding.get("content_hash").cloned().ok_or_else(|| {
+            format!(
+                "module table binding for `{}` has no content_hash",
+                module_id
+            )
+        })?;
+        let source_kind = binding
+            .get("source_kind")
+            .and_then(Value::as_str)
+            .ok_or_else(|| {
+                format!(
+                    "module table binding for `{}` has no source_kind",
+                    module_id
+                )
+            })?;
+        let source_locator = binding
+            .get("source_locator")
+            .and_then(Value::as_str)
+            .ok_or_else(|| {
+                format!(
+                    "module table binding for `{}` has no source_locator",
+                    module_id
+                )
+            })?;
+        let package_path = binding
+            .get("path")
+            .and_then(Value::as_str)
+            .ok_or_else(|| format!("module table binding for `{}` has no path", module_id))?;
+        let imports: Vec<Value> = interface
+            .imports
+            .iter()
+            .map(|(provider, hash)| {
+                object(vec![
+                    ("module_id", string(provider)),
+                    ("interface_hash", hash.to_value()),
+                ])
+            })
+            .collect();
+        let direct_imports: Vec<Value> = interface
+            .imports
+            .iter()
+            .map(|(provider, _)| string(provider))
+            .collect();
+        modules.push(object(vec![
+            ("module_id", string(module_id)),
+            (
+                "source",
+                string(
+                    linked
+                        .displays
+                        .get(module_id)
+                        .map(String::as_str)
+                        .unwrap_or(package_path),
+                ),
+            ),
+            ("package", string(package)),
+            ("package_version", string(package_version)),
+            ("content_hash", content_hash),
+            ("source_kind", string(source_kind)),
+            ("source_locator", string(source_locator)),
+            ("package_path", string(package_path)),
+            ("interface_hash", interface.hash.to_value()),
+            ("imports", array(imports)),
+            ("direct_imports", array(direct_imports)),
+        ]));
+    }
+
+    Ok(object(vec![
+        ("schema_version", string("themis.build_plan.v2")),
+        ("entry_module", string(&linked.entry_id)),
+        ("abi_profile_version", string(ABI_PROFILE_VERSION)),
+        ("target_triple", string(TARGET_TRIPLE)),
+        ("tir_schema_version", string("0.0.10")),
+        ("build_profile", string(&build_profile)),
+        ("root", root.clone()),
+        ("lock_hash", lock_hash),
+        ("module_table_hash", table_hash),
+        (
+            "link_order",
+            array(linked.order.iter().map(|id| string(id)).collect()),
+        ),
+        ("packages", array(packages.into_values().collect())),
+        ("modules", array(modules)),
+    ]))
+}
+
+/// Canonical JCS JSON of the `themis.build_plan.v2` package-aware plan
+/// (single line, no trailing newline).
+pub fn build_plan_v2_json(
+    linked: &LinkedWorkspace,
+    module_table: &Value,
+) -> Result<String, String> {
+    let value = build_plan_v2_value(linked, module_table)?;
+    String::from_utf8(themis_tir::canonical_json(&value).map_err(|error| format!("{}", error))?)
+        .map_err(|error| format!("{}", error))
+}
+
 fn mismatch(display: &str, actual: String, constraint: &str) -> Diagnostic {
     diagnostic(
         "MOD-ERR-INTERFACE-MISMATCH",
@@ -261,7 +494,12 @@ fn canonical_interface_enum_with(
             .unwrap_or_default();
         let mut out_payload = Vec::new();
         for item in &payload {
-            out_payload.push(canonical_interface_type(item, interface, linked, depth + 1)?);
+            out_payload.push(canonical_interface_type(
+                item,
+                interface,
+                linked,
+                depth + 1,
+            )?);
         }
         out.push(object(vec![
             ("name", string(name)),
@@ -331,7 +569,10 @@ fn canonical_interface_type(
                     "Result" if args.len() == 2 => {
                         return Ok(object(vec![
                             ("kind", string("result")),
-                            ("ok", canonical_interface_type(&args[0], interface, linked, depth + 1)?),
+                            (
+                                "ok",
+                                canonical_interface_type(&args[0], interface, linked, depth + 1)?,
+                            ),
                             (
                                 "error",
                                 canonical_interface_type(&args[1], interface, linked, depth + 1)?,
@@ -352,7 +593,9 @@ fn canonical_interface_type(
                 if let Some(entry) = interface_type_entry(interface, name) {
                     match entry.get("kind").and_then(Value::as_str) {
                         Some("record") => {
-                            return canonical_interface_record_with(entry, interface, linked, depth);
+                            return canonical_interface_record_with(
+                                entry, interface, linked, depth,
+                            );
                         }
                         Some("enum") => {
                             return canonical_interface_enum_with(entry, interface, linked, depth);
@@ -366,7 +609,9 @@ fn canonical_interface_type(
                     if let Some(entry) = interface_type_entry(target, name) {
                         match entry.get("kind").and_then(Value::as_str) {
                             Some("record") => {
-                                return canonical_interface_record_with(entry, target, linked, depth);
+                                return canonical_interface_record_with(
+                                    entry, target, linked, depth,
+                                );
                             }
                             Some("enum") => {
                                 return canonical_interface_enum_with(entry, target, linked, depth);
@@ -401,7 +646,12 @@ fn canonical_interface_type(
                 .ok_or_else(|| "interface tuple type without elements".to_string())?;
             let mut out = Vec::new();
             for element in elements {
-                out.push(canonical_interface_type(element, interface, linked, depth + 1)?);
+                out.push(canonical_interface_type(
+                    element,
+                    interface,
+                    linked,
+                    depth + 1,
+                )?);
             }
             Ok(object(vec![
                 ("kind", string("tuple")),
@@ -495,7 +745,12 @@ fn canonical_interface_type(
                 .ok_or_else(|| "interface fn type without params".to_string())?;
             let mut out = Vec::new();
             for param in params {
-                out.push(canonical_interface_type(param, interface, linked, depth + 1)?);
+                out.push(canonical_interface_type(
+                    param,
+                    interface,
+                    linked,
+                    depth + 1,
+                )?);
             }
             let result = value
                 .get("result")
@@ -598,9 +853,10 @@ fn canonical_tir_type(
             let fields = match value.get("fields").and_then(Value::as_array) {
                 Some(fields) => fields.clone(),
                 None => {
-                    let name = value.get("name").and_then(Value::as_str).ok_or_else(|| {
-                        "TIR record type has neither fields nor name".to_string()
-                    })?;
+                    let name = value
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .ok_or_else(|| "TIR record type has neither fields nor name".to_string())?;
                     find_declaration(module, "record", name)
                         .and_then(|declaration| declaration.get("fields"))
                         .and_then(Value::as_array)
@@ -619,10 +875,7 @@ fn canonical_tir_type(
                     .ok_or_else(|| "TIR record field without type".to_string())?;
                 out.push(object(vec![
                     ("name", string(name)),
-                    (
-                        "type",
-                        canonical_tir_type(ty, module, linked, depth + 1)?,
-                    ),
+                    ("type", canonical_tir_type(ty, module, linked, depth + 1)?),
                 ]));
             }
             Ok(object(vec![
@@ -822,10 +1075,7 @@ fn canonical_tir_signature(
         .ok_or_else(|| "TIR fn signature without result".to_string())?;
     Ok(object(vec![
         ("params", array(out)),
-        (
-            "result",
-            canonical_tir_type(result, module, linked, 0)?,
-        ),
+        ("result", canonical_tir_type(result, module, linked, 0)?),
     ]))
 }
 
@@ -919,10 +1169,8 @@ fn verify_provider_surface(
                         .and_then(|signature| signature.get("effects")),
                     "",
                 );
-                let tir_effects = normalized_effects(
-                    function_effects(module, &export.name).as_ref(),
-                    "",
-                );
+                let tir_effects =
+                    normalized_effects(function_effects(module, &export.name).as_ref(), "");
                 if interface_effects != tir_effects {
                     diags.push(mismatch(
                         display,
@@ -1015,7 +1263,10 @@ fn verify_provider_surface(
             canonical_tir_type(
                 &object(vec![
                     ("kind", string("record")),
-                    ("fields", declaration.get("fields").cloned().unwrap_or(Value::Null)),
+                    (
+                        "fields",
+                        declaration.get("fields").cloned().unwrap_or(Value::Null),
+                    ),
                 ]),
                 module,
                 linked,
@@ -1242,7 +1493,10 @@ fn verify_import_contracts(
             );
         }
         for export in provider_interface.type_exports() {
-            expected.insert((export.kind.to_string(), export.name.clone()), export.version);
+            expected.insert(
+                (export.kind.to_string(), export.name.clone()),
+                export.version,
+            );
         }
 
         let mut contract: BTreeMap<(String, String), i64> = BTreeMap::new();
@@ -1275,22 +1529,27 @@ fn verify_import_contracts(
             }
             match kind {
                 "fn" => {
-                    let provider_export =
-                        interface_export(provider_interface, "fn", name);
-                    let provider_signature = provider_module
-                        .and_then(|provider| function_signature(provider, name));
+                    let provider_export = interface_export(provider_interface, "fn", name);
+                    let provider_signature =
+                        provider_module.and_then(|provider| function_signature(provider, name));
                     let contract_signature = export
                         .get("signature")
-                        .map(|signature| {
-                            canonical_tir_signature(module, signature, linked)
-                        })
+                        .map(|signature| canonical_tir_signature(module, signature, linked))
                         .transpose();
                     let interface_signature = provider_export
-                        .map(|entry| canonical_interface_signature(provider_interface, linked, entry))
+                        .map(|entry| {
+                            canonical_interface_signature(provider_interface, linked, entry)
+                        })
                         .transpose();
                     let tir_signature = provider_signature
                         .as_ref()
-                        .map(|signature| canonical_tir_signature(provider_module.unwrap_or(&Value::Null), signature, linked))
+                        .map(|signature| {
+                            canonical_tir_signature(
+                                provider_module.unwrap_or(&Value::Null),
+                                signature,
+                                linked,
+                            )
+                        })
                         .transpose();
                     match (
                         contract_signature,
@@ -1366,8 +1625,7 @@ fn verify_import_contracts(
                     }
                 }
                 "const" => {
-                    let provider_export =
-                        interface_export(provider_interface, "const", name);
+                    let provider_export = interface_export(provider_interface, "const", name);
                     let interface_type = provider_export
                         .and_then(|entry| entry.get("type"))
                         .map(|ty| canonical_interface_type(ty, provider_interface, linked, 0))
@@ -1375,7 +1633,14 @@ fn verify_import_contracts(
                     let tir_type = provider_module
                         .and_then(|provider| find_declaration(provider, "const", name))
                         .and_then(|declaration| declaration.get("type"))
-                        .map(|ty| canonical_tir_type(ty, provider_module.unwrap_or(&Value::Null), linked, 0))
+                        .map(|ty| {
+                            canonical_tir_type(
+                                ty,
+                                provider_module.unwrap_or(&Value::Null),
+                                linked,
+                                0,
+                            )
+                        })
                         .transpose();
                     let contract_type = export
                         .get("type")
@@ -1414,10 +1679,10 @@ fn verify_import_contracts(
                     }
                 }
                 "capability" => {
-                    let provider_export =
-                        interface_export(provider_interface, "capability", name);
-                    let interface_class =
-                        provider_export.and_then(|entry| entry.get("class")).and_then(Value::as_str);
+                    let provider_export = interface_export(provider_interface, "capability", name);
+                    let interface_class = provider_export
+                        .and_then(|entry| entry.get("class"))
+                        .and_then(Value::as_str);
                     let provider_tir_class = provider_module
                         .and_then(|provider| find_declaration(provider, "capability", name))
                         .and_then(|declaration| declaration.get("class"))
@@ -1440,14 +1705,16 @@ fn verify_import_contracts(
                         Some(entry) if kind == "record" => {
                             canonical_interface_record_with(entry, provider_interface, linked, 0)
                         }
-                        Some(entry) => canonical_interface_enum_with(entry, provider_interface, linked, 0),
+                        Some(entry) => {
+                            canonical_interface_enum_with(entry, provider_interface, linked, 0)
+                        }
                         None => Err(format!(
                             "provider interface `{}` has no {} export `{}`",
                             provider_id, kind, name
                         )),
                     };
-                    let provider_decl = provider_module
-                        .and_then(|provider| find_declaration(provider, kind, name));
+                    let provider_decl =
+                        provider_module.and_then(|provider| find_declaration(provider, kind, name));
                     let provider_layout = match provider_decl {
                         Some(declaration) if kind == "record" => canonical_tir_type(
                             &object(vec![
@@ -1631,7 +1898,9 @@ pub fn verify_module_tir_set(
         let interface = &linked.interfaces[module_id];
         verify_exports(&mut diags, display, module_id, module, linked, interface);
         verify_provider_surface(&mut diags, display, module_id, module, linked, interface);
-        verify_import_contracts(&mut diags, display, module_id, module, linked, set, interface);
+        verify_import_contracts(
+            &mut diags, display, module_id, module, linked, set, interface,
+        );
     }
     if !diags.is_empty() {
         sort_diagnostics(&mut diags);

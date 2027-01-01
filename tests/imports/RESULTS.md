@@ -2,10 +2,10 @@
 
 Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
 
-- Base commit: `15749ae`
+- Base commit: `ff04900`
 - Binary profile: `release` (`compiler/target/release`)
-- Recorded (UTC): 2027-01-01T16:25:37Z
-- Cases: 43/43 passed
+- Recorded (UTC): 2027-01-01T21:02:16Z
+- Cases: 50/50 passed
 
 | Case | Kind | Result | Evidence |
 |---|---|---|---|
@@ -16,6 +16,8 @@ Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
 | `positive/import_values` | run | PASS | modules=imports.values.limits,imports.values.app; exit=22; tir=f47194a65ba41255; module-tir=imports.values.limits,imports.values.app; separate=yes; deterministic=yes |
 | `positive/interface_pins` | run | PASS | modules=imports.pins.lib,imports.pins.app; exit=13; tir=d4d1739ab31e7c83; module-tir=imports.pins.lib,imports.pins.app; separate=yes; deterministic=yes |
 | `positive/manifest_modules` | run | PASS | modules=imports.manifest.tool,imports.manifest.app; exit=42; tir=a4ea077ad65def83; module-tir=imports.manifest.tool,imports.manifest.app; separate=yes; deterministic=yes |
+| `positive/package_local_import` | run | PASS | modules=pkg.local.lib,pkg.local.app; exit=42; tir=219ede17f95dda55; module-tir=pkg.local.lib,pkg.local.app; separate=yes; deterministic=yes |
+| `positive/package_store_import` | run | PASS | modules=pkg.store.lib,pkg.store.app; exit=42; tir=73cbf27867b0802c; module-tir=pkg.store.lib,pkg.store.app; separate=yes; deterministic=yes |
 | `positive/three_module_chain` | run | PASS | modules=imports.chain.base,imports.chain.middle,imports.chain.app; exit=16; tir=83ffe375eb80c023; module-tir=imports.chain.base,imports.chain.middle,imports.chain.app; separate=yes; deterministic=yes |
 | `positive/two_module_fn` | run | PASS | modules=imports.pos.math,imports.pos.app; exit=42; tir=7d8fdba29e3ebcb3; module-tir=imports.pos.math,imports.pos.app; separate=yes; deterministic=yes |
 | `negative/alias_collision_decl` | check-error | PASS | diagnostics=MOD-ERR-ALIAS-COLLISION |
@@ -38,6 +40,11 @@ Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
 | `negative/manifest_path_escape` | check-error | PASS | diagnostics=MOD-ERR-MANIFEST |
 | `negative/missing_as` | check-error | PASS | diagnostics=SYN-EXPECTED-KEYWORD |
 | `negative/missing_module` | check-error | PASS | diagnostics=MOD-ERR-MISSING |
+| `negative/package_missing_lock` | check-error | PASS | diagnostics=MOD-ERR-MANIFEST |
+| `negative/package_module_duplicate` | check-error | PASS | diagnostics=MOD-ERR-MANIFEST |
+| `negative/package_module_header_mismatch` | check-error | PASS | diagnostics=MOD-ERR-ID-MISMATCH |
+| `negative/package_module_missing_file` | check-error | PASS | diagnostics=MOD-ERR-MANIFEST |
+| `negative/package_stale_lock` | check-error | PASS | diagnostics=MOD-ERR-MANIFEST |
 | `negative/private_fn` | check-error | PASS | diagnostics=MOD-ERR-PRIVATE |
 | `negative/private_public_record` | check-error | PASS | diagnostics=MOD-ERR-PRIVATE |
 | `negative/private_public_type` | check-error | PASS | diagnostics=MOD-ERR-PRIVATE |
@@ -55,8 +62,8 @@ Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
 
 ## What each group covers
 
-- `positive/`: contributions from `themis-build --workspace`; exit codes are the value returned by `themis_main`. `two_module_fn`, `three_module_chain`, `import_values`, `import_types`, `alias_disambiguation`, `manifest_modules` and `entry_flag` rebuild twice and require byte-identical TIR, build plan and executable. `import_order_independent` builds two workspaces whose import declaration orders differ and requires identical TIR, plan, executable and module order.
-- `negative/`: exact `MOD-ERR-*` / parser / type-checker diagnostics from the workspace driver, asserted as code + file + line + column + actual/expected/constraint substrings using `--diagnostics-json`.
+- `positive/`: contributions from `themis-build --workspace`; exit codes are the value returned by `themis_main`. `two_module_fn`, `three_module_chain`, `import_values`, `import_types`, `alias_disambiguation`, `manifest_modules` and `entry_flag` rebuild twice and require byte-identical TIR, build plan and executable. `import_order_independent` builds two workspaces whose import declaration orders differ and requires identical TIR, plan, executable and module order. `package_local_import` (development lock, `local_path` dependency) and `package_store_import` (release lock, verified content-addressed store entry) are canonical package workspaces resolved through `themis-pkg`'s module table; they rebuild deterministically and emit per-module TIR and `--separate` artifacts.
+- `negative/`: exact `MOD-ERR-*` / parser / type-checker diagnostics from the workspace driver, asserted as code + file + line + column + actual/expected/constraint substrings using `--diagnostics-json`. The `package_*` cases cover missing lock, duplicate module ID across packages, module header ID mismatch, missing listed module file and stale lock.
 - `legacy/`: the existing single-file `themis-build` path and legacy multi-file unqualified `themis-check FILE...` behavior remain unchanged. `negative/legacy_import_rejected` records that legacy checking refuses to silently ignore an import declaration.
 
 Not run here: full conformance, mutation, stdlib, selfhost and release gates.

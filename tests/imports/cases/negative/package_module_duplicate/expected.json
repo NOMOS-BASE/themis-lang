@@ -1,0 +1,19 @@
+{
+  "kind": "check-error",
+  "workspace": "root",
+  "args": [
+    "--root-dir",
+    "{case}"
+  ],
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-MANIFEST",
+      "file": "themis.manifest.json",
+      "line": 1,
+      "col": 1,
+      "actual_contains": "PKG-ERR-MODULE-DUPLICATE",
+      "constraint_contains": "module table verifies the lock",
+      "expected_contains": "verified package module table"
+    }
+  ]
+}

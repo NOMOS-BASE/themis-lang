@@ -1,0 +1,5 @@
+module lib id "pkg.store.lib" generation 1 aliasing tree_borrows do
+  export version 1 fn value () -> Int effects none do
+    ret 35
+  end
+end

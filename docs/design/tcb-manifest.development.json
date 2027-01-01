@@ -114,7 +114,7 @@
   "independent_reviewer": null,
   "manifest_hash": {
     "canonicalization_version": "jcs-rfc8785-1",
-    "digest": "5e60da83b73277c8bb99543546bc0942ee816f788d63270e8f255b95aef42d8a",
+    "digest": "62663566c92d1d4e9747ca368dc044c56c09d9bfb6a48e4d6b6079c3de981f07",
     "hash_algorithm": "sha-256"
   },
   "manifest_id": "TCB-MAN-DEV-WP13-001",
@@ -197,7 +197,7 @@
       "component_kind": "llvm_lowering",
       "content_hash": {
         "canonicalization_version": "source-files-sorted",
-        "digest": "64d600875ea9f83dd4e5a8bc07d8c4abf4045a8bc2a40c2374d091604a5ffaf2",
+        "digest": "0eac7bc46b774db9d1c0aa4bed838de1c2be47778ed19743720a443dc808d8ef",
         "hash_algorithm": "sha-256"
       },
       "coverage": "uncovered",
@@ -215,7 +215,7 @@
       "component_kind": "llvm_pass",
       "content_hash": {
         "canonicalization_version": "source-files-sorted",
-        "digest": "64d600875ea9f83dd4e5a8bc07d8c4abf4045a8bc2a40c2374d091604a5ffaf2",
+        "digest": "0eac7bc46b774db9d1c0aa4bed838de1c2be47778ed19743720a443dc808d8ef",
         "hash_algorithm": "sha-256"
       },
       "coverage": "uncovered",

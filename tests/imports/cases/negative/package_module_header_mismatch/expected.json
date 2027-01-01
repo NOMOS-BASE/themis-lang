@@ -1,0 +1,15 @@
+{
+  "kind": "check-error",
+  "workspace": "root",
+  "diagnostics": [
+    {
+      "code": "MOD-ERR-ID-MISMATCH",
+      "file": "pkg_mismatch:src/app.themis",
+      "line": 1,
+      "col": 15,
+      "actual_contains": "module id \"wrong.id\"",
+      "constraint_contains": "resolved module table maps module ID `pkg.mismatch.app` to `pkg_mismatch:src/app.themis`",
+      "expected_contains": "module id \"pkg.mismatch.app\""
+    }
+  ]
+}

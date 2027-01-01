@@ -80,6 +80,24 @@ def build_binary(root: Path) -> Path:
     return binary
 
 
+def build_compiler_binary(root: Path) -> Path:
+    """Build the release themis-build driver used by the package build cases."""
+    manifest = root / "compiler" / "Cargo.toml"
+    cmd = [
+        find_cargo(), "build", "--release", "--manifest-path", str(manifest),
+        "-p", "themis-llvm", "--bin", "themis-build",
+    ]
+    proc = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True)
+    if proc.returncode != 0:
+        sys.stdout.write(proc.stdout)
+        sys.stderr.write(proc.stderr)
+        raise SystemExit("FAIL: cargo build of themis-build failed (rc=%d)" % proc.returncode)
+    binary = root / "compiler" / "target" / "release" / "themis-build"
+    if not binary.exists():
+        raise SystemExit("FAIL: missing release binary %s" % binary)
+    return binary
+
+
 def run(cmd, cwd: Path | None = None) -> tuple[int, bytes, bytes]:
     proc = subprocess.run(cmd, cwd=str(cwd) if cwd else None, capture_output=True)
     return proc.returncode, proc.stdout, proc.stderr
@@ -301,6 +319,7 @@ def validate_module_table_record(record, tag: str = "module_table") -> None:
 
 def main() -> int:
     binary = build_binary(ROOT)
+    build_bin = build_compiler_binary(ROOT)
     tmpdir = Path(tempfile.mkdtemp(prefix="packages-suite-"))
     results: list[tuple[str, bool, str]] = []
     state: dict = {}
@@ -1483,6 +1502,362 @@ def main() -> int:
             assert_true("47 negative probes rejected" in proc.stdout, "stdout %r" % proc.stdout[-200:])
             return "spec/packaging/check-package.py: 11 seed records valid, 47 negative probes rejected"
 
+        def compiler_build(args):
+            return run([str(build_bin), *args], cwd=ROOT)
+
+        def validate_plan_v2(plan: dict, expect_entry: str, expect_modules) -> None:
+            assert_true(plan.get("schema_version") == "themis.build_plan.v2", "plan schema %r" % plan.get("schema_version"))
+            assert_true(plan.get("entry_module") == expect_entry, "plan entry %r" % plan.get("entry_module"))
+            assert_true(plan.get("link_order") == expect_modules, "plan link order %r" % plan.get("link_order"))
+            for key in ("abi_profile_version", "target_triple", "tir_schema_version", "build_profile",
+                        "root", "lock_hash", "module_table_hash", "packages", "modules"):
+                assert_true(key in plan, "plan lacks %s" % key)
+            for key in ("manifest_hash", "content_hash"):
+                verify_digest(plan["root"][key], "plan.root." + key)
+            verify_digest(plan["lock_hash"], "plan.lock_hash")
+            verify_digest(plan["module_table_hash"], "plan.module_table_hash")
+            assert_true(plan["root"]["name"] and plan["root"]["version"], "plan root identity")
+            module_ids = [module["module_id"] for module in plan["modules"]]
+            assert_true(module_ids == sorted(module_ids), "plan modules not sorted by module_id")
+            assert_true(module_ids == sorted(expect_modules), "plan modules %r" % module_ids)
+            for module in plan["modules"]:
+                for key in ("package", "package_version", "source_kind", "source_locator",
+                            "package_path", "interface_hash", "imports", "direct_imports"):
+                    assert_true(key in module, "module %s lacks %s" % (module["module_id"], key))
+                verify_digest(module["content_hash"], "module.content_hash")
+                verify_digest(module["interface_hash"], "module.interface_hash")
+                assert_true(module["source_kind"] in ("store", "local_path"), "source kind %r" % module["source_kind"])
+                assert_true(not str(module.get("source", "")).startswith("/"), "plan source leaks absolute path")
+                for import_entry in module["imports"]:
+                    verify_digest(import_entry["interface_hash"], "module.imports.interface_hash")
+            for package in plan["packages"]:
+                verify_digest(package["content_hash"], "package.content_hash")
+                assert_true(package["source_kind"] in ("store", "local_path"), "package source kind")
+                assert_true(package["source_locator"], "package source locator")
+
+        def t57():
+            base, manifest = stage_module_root(
+                "pkgbuild_store",
+                [("build.app", "src/main.themis")],
+                deps=[store_dep("mod_lib", "=1.2.0", fixture_digest("mod_lib_120"))],
+                files={
+                    "src/main.themis": (
+                        "module app id \"build.app\" generation 1 aliasing tree_borrows do\n"
+                        "  import \"pkg.mod.lib\" as lib\n"
+                        "  export version 1 fn themis_main () -> Int effects none do\n"
+                        "    ret lib.lib_value() add 5\n"
+                        "  end\n"
+                        "end\n"
+                    ),
+                },
+            )
+            lock = base / "themis.lock.json"
+            rc, out, err = resolve(base, lock, store, "release")
+            assert_true(rc == 0, "resolve exit %d: %s" % (rc, text(err)[:300]))
+            outdir = tmpdir / "cases" / "pkgbuild_store_exe"
+            outdir.mkdir(parents=True, exist_ok=True)
+            exe = outdir / "app"
+            objects = outdir / "objects"
+            plan_path = outdir / "plan.json"
+            rc, out, err = compiler_build([
+                "--workspace", str(base), "--separate",
+                "--emit-module-objects", str(objects),
+                "--emit-build-plan-json", str(plan_path),
+                "--store", str(store), "-o", str(exe),
+            ])
+            assert_true(rc == 0, "package separate build exit %d: %s" % (rc, text(err)[:600]))
+            run_code, _, _ = run([str(exe)])
+            assert_true(run_code == 17, "separate run exit %d != 17" % run_code)
+            plan = json.loads(plan_path.read_text(encoding="utf-8"))
+            validate_plan_v2(plan, "build.app", ["pkg.mod.lib", "build.app"])
+            assert_true(plan["root"]["manifest_hash"] == manifest_body_hash(manifest), "plan root manifest hash")
+            assert_true(plan["root"]["content_hash"] == manifest["content_hash"], "plan root content hash")
+            assert_true(plan["lock_hash"] == digest_of_bytes(lock.read_bytes()), "plan lock hash")
+            rc, table_out, table_err = module_table(base / "themis.manifest.json", lock, store, base)
+            assert_true(rc == 0, "module-table exit %d: %s" % (rc, text(table_err)[:200]))
+            table = parse_module_output(table_out)
+            assert_true(plan["module_table_hash"] == table["table_hash"], "plan module table hash")
+            by_id = {module["module_id"]: module for module in plan["modules"]}
+            lib = by_id["pkg.mod.lib"]
+            assert_true(lib["package"] == "mod_lib" and lib["package_version"] == "1.2.0", "lib package binding")
+            assert_true(lib["content_hash"] == load_fixture_manifest("mod_lib_120")["content_hash"], "lib content hash")
+            assert_true(lib["source_kind"] == "store", "lib source kind")
+            assert_true(lib["source_locator"] == fixture_locator("mod_lib_120"), "lib locator")
+            assert_true(lib["package_path"] == "src/lib.themis", "lib package path")
+            assert_true(lib["direct_imports"] == [], "lib direct imports")
+            app = by_id["build.app"]
+            assert_true(app["package"] == "mod_case_root" and app["package_version"] == "0.1.0", "app package binding")
+            assert_true(app["source_kind"] == "local_path" and app["source_locator"] == ".", "app source")
+            assert_true(app["package_path"] == "src/main.themis", "app package path")
+            assert_true(app["direct_imports"] == ["pkg.mod.lib"], "app direct imports")
+            assert_true(app["imports"] == [{"module_id": "pkg.mod.lib", "interface_hash": lib["interface_hash"]}], "app import binding")
+            package_names = {package["name"]: package for package in plan["packages"]}
+            assert_true(set(package_names) == {"mod_case_root", "mod_lib", "mod_core"}, "packages %s" % sorted(package_names))
+            assert_true(package_names["mod_core"]["source_kind"] == "store", "transitive package source")
+            assert_true(package_names["mod_lib"]["source_locator"] == fixture_locator("mod_lib_120"), "package locator")
+            state["pkgbuild_store"] = (base, manifest, plan_path, exe, objects, store)
+            return "package separate build exit 17; plan v2 root/lock/table/packages/module bindings; modules %s" % ",".join(plan["link_order"])
+
+        def t58():
+            base, manifest, plan_path, exe, objects, base_store = state["pkgbuild_store"]
+            base2 = tmpdir / "cases" / "pkgbuild_store_portable"
+            shutil.copytree(base, base2)
+            store2 = tmpdir / "cases" / "pkgbuild_store_portable_store"
+            shutil.copytree(base_store, store2)
+            plan2_path = tmpdir / "cases" / "pkgbuild_store_portable_plan.json"
+            exe2 = tmpdir / "cases" / "pkgbuild_store_portable_app"
+            rc, out, err = compiler_build([
+                "--workspace", str(base2), "--separate",
+                "--emit-build-plan-json", str(plan2_path),
+                "--store", str(store2), "-o", str(exe2),
+            ])
+            assert_true(rc == 0, "portable separate build exit %d: %s" % (rc, text(err)[:500]))
+            assert_true(plan2_path.read_bytes() == plan_path.read_bytes(), "plan bytes differ across checkout/store locations")
+            run_code, _, _ = run([str(exe2)])
+            assert_true(run_code == 17, "portable run exit %d" % run_code)
+            assert_true(exe2.read_bytes() == exe.read_bytes(), "executable bytes differ across checkout/store locations")
+            # second build in the same workspace must be byte-identical
+            plan3_path = tmpdir / "cases" / "pkgbuild_store_plan3.json"
+            exe3 = tmpdir / "cases" / "pkgbuild_store_app3"
+            objects3 = tmpdir / "cases" / "pkgbuild_store_objects3"
+            rc, out, err = compiler_build([
+                "--workspace", str(base), "--separate",
+                "--emit-module-objects", str(objects3),
+                "--emit-build-plan-json", str(plan3_path),
+                "--store", str(base_store), "-o", str(exe3),
+            ])
+            assert_true(rc == 0, "repeat separate build exit %d: %s" % (rc, text(err)[:500]))
+            assert_true(plan3_path.read_bytes() == plan_path.read_bytes(), "repeated build plan differs")
+            assert_true(exe3.read_bytes() == exe.read_bytes(), "repeated build executable differs")
+            obj1 = {p.name: p.read_bytes() for p in objects.iterdir() if p.name.endswith(".o")}
+            obj3 = {p.name: p.read_bytes() for p in objects3.iterdir() if p.name.endswith(".o")}
+            assert_true(obj1.keys() == obj3.keys() and obj1 == obj3, "repeated build objects differ")
+            return "plan/executable/object bytes deterministic and portable across checkout and store roots"
+
+        def t59():
+            base = tmpdir / "cases" / "pkgbuild_local"
+            if base.exists():
+                shutil.rmtree(base)
+            root = base / "root"
+            (root / "src").mkdir(parents=True)
+            (root / "src" / "main.themis").write_text(
+                "module app id \"devbuild.app\" generation 1 aliasing tree_borrows do\n"
+                "  import \"pkg.mod.lib\" as lib\n"
+                "  export version 1 fn themis_main () -> Int effects none do\n"
+                "    ret lib.lib_value() add 3\n"
+                "  end\n"
+                "end\n",
+                encoding="ascii",
+            )
+            shutil.copytree(PKG_FIX / "mod_lib_100", base / "local_lib")
+            manifest = make_module_manifest(
+                "devbuild_root", "0.1.0",
+                [local_dep("mod_lib", "^1.0.0", "local_lib")],
+                content_hash(root), "rev-devbuild-root-0-1-0",
+                [("devbuild.app", "src/main.themis")],
+            )
+            (root / "themis.manifest.json").write_text(
+                json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="ascii"
+            )
+            lock = root / "themis.lock.json"
+            rc, out, err = resolve(root, lock, store, "development", root_base=base)
+            assert_true(rc == 0, "local resolve exit %d: %s" % (rc, text(err)[:400]))
+            plan_path = tmpdir / "cases" / "pkgbuild_local_plan.json"
+            exe = tmpdir / "cases" / "pkgbuild_local_app"
+            rc, out, err = compiler_build([
+                "--workspace", str(root), "--separate",
+                "--emit-build-plan-json", str(plan_path),
+                "--root-dir", str(base), "--store", str(store), "-o", str(exe),
+            ])
+            assert_true(rc == 0, "local separate build exit %d: %s" % (rc, text(err)[:600]))
+            run_code, _, _ = run([str(exe)])
+            assert_true(run_code == 13, "local separate run exit %d" % run_code)
+            plan = json.loads(plan_path.read_text(encoding="utf-8"))
+            validate_plan_v2(plan, "devbuild.app", ["pkg.mod.lib", "devbuild.app"])
+            by_id = {module["module_id"]: module for module in plan["modules"]}
+            lib = by_id["pkg.mod.lib"]
+            assert_true(lib["source_kind"] == "local_path" and lib["source_locator"] == "local_lib", "local lib source")
+            assert_true(lib["package"] == "mod_lib" and lib["package_version"] == "1.0.0", "local lib package")
+            app = by_id["devbuild.app"]
+            assert_true(app["source_kind"] == "local_path" and app["source_locator"] == ".", "local app source")
+            packages = {package["name"]: package for package in plan["packages"]}
+            assert_true(packages["mod_lib"]["source_kind"] == "local_path", "package local kind")
+            assert_true(packages["mod_core"]["source_kind"] == "store", "transitive store package")
+            # merged default path must also build and run the same package workspace
+            merged = tmpdir / "cases" / "pkgbuild_local_merged"
+            rc, out, err = compiler_build([
+                "--workspace", str(root), "--root-dir", str(base),
+                "--store", str(store), "-o", str(merged),
+            ])
+            assert_true(rc == 0, "local merged build exit %d: %s" % (rc, text(err)[:600]))
+            run_code, _, _ = run([str(merged)])
+            assert_true(run_code == 13, "local merged run exit %d" % run_code)
+            # --check goes through the package-aware loader too
+            rc, out, err = compiler_build([
+                "--workspace", str(root), "--check",
+                "--root-dir", str(base), "--store", str(store),
+            ])
+            assert_true(rc == 0, "local check exit %d: %s" % (rc, text(err)[:400]))
+            state["pkgbuild_local"] = (base, root, manifest, store)
+            return "local_path development package builds via --separate and merged default; check ok; mod_core store pin transitive"
+
+        def t60():
+            base, _ = stage_module_root(
+                "pkgbuild_bad_header",
+                [("build.bad", "src/main.themis")],
+                files={
+                    "src/main.themis": (
+                        "module app id \"wrong.id\" generation 1 aliasing tree_borrows do\n"
+                        "  export version 1 fn themis_main () -> Int effects none do\n"
+                        "    ret 0\n"
+                        "  end\n"
+                        "end\n"
+                    ),
+                },
+            )
+            rc, out, err = resolve(base, base / "themis.lock.json", store, "release")
+            assert_true(rc == 0, "resolve exit %d: %s" % (rc, text(err)[:300]))
+            rc, out, err = compiler_build(["--workspace", str(base), "--check", "--store", str(store)])
+            stderr = text(err)
+            assert_true(rc != 0, "module header mismatch must fail (exit %d)" % rc)
+            assert_true("MOD-ERR-ID-MISMATCH" in stderr, "stderr %r" % stderr[:500])
+            assert_true("wrong.id" in stderr and "build.bad" in stderr, "stderr lacks ids %r" % stderr[:500])
+            assert_true("mod_case_root:src/main.themis" in stderr, "stderr lacks package display %r" % stderr[:500])
+            return "module header id mismatch rejected with MOD-ERR-ID-MISMATCH before type checking"
+
+        def t61():
+            base, _ = stage_module_root(
+                "pkgbuild_missing_lock",
+                [("build.app", "src/main.themis")],
+                files={
+                    "src/main.themis": (
+                        "module app id \"build.app\" generation 1 aliasing tree_borrows do\n"
+                        "  export version 1 fn themis_main () -> Int effects none do\n"
+                        "    ret 0\n"
+                        "  end\n"
+                        "end\n"
+                    ),
+                },
+            )
+            rc, out, err = compiler_build(["--workspace", str(base), "--check", "--store", str(store)])
+            stderr = text(err)
+            assert_true(rc != 0, "missing lock must fail (exit %d)" % rc)
+            assert_true("MOD-ERR-MANIFEST" in stderr, "stderr %r" % stderr[:400])
+            assert_true("missing package lock" in stderr and "themis-pkg resolve" in stderr, "stderr %r" % stderr[:600])
+            return "package workspace without themis.lock.json rejected with MOD-ERR-MANIFEST and resolve guidance"
+
+        def t62():
+            base, _ = stage_module_root(
+                "pkgbuild_duplicate",
+                [("pkg.mod.core", "src/main.themis")],
+                deps=[store_dep("mod_dup", "=1.0.0", fixture_digest("mod_dup_100"))],
+                files={
+                    "src/main.themis": (
+                        "module app id \"pkg.mod.core\" generation 1 aliasing tree_borrows do\n"
+                        "  export version 1 fn themis_main () -> Int effects none do\n"
+                        "    ret 1\n"
+                        "  end\n"
+                        "end\n"
+                    ),
+                },
+            )
+            rc, out, err = resolve(base, base / "themis.lock.json", store, "release")
+            assert_true(rc == 0, "resolve exit %d: %s" % (rc, text(err)[:300]))
+            rc, out, err = compiler_build(["--workspace", str(base), "--check", "--store", str(store)])
+            stderr = text(err)
+            assert_true(rc != 0, "duplicate module ID must fail (exit %d)" % rc)
+            assert_true("PKG-ERR-MODULE-DUPLICATE" in stderr, "stderr %r" % stderr[:500])
+            assert_true("pkg.mod.core" in stderr, "stderr lacks module id %r" % stderr[:500])
+            return "duplicate module ID across packages rejected through module table with PKG-ERR-MODULE-DUPLICATE"
+
+        def t63():
+            base, _ = stage_module_root(
+                "pkgbuild_missing_module",
+                [("build.app", "src/missing.themis")],
+                files={"notes.txt": "no module source is present\n"},
+            )
+            rc, out, err = resolve(base, base / "themis.lock.json", store, "release")
+            assert_true(rc == 0, "resolve exit %d: %s" % (rc, text(err)[:300]))
+            rc, out, err = compiler_build(["--workspace", str(base), "--check", "--store", str(store)])
+            stderr = text(err)
+            assert_true(rc != 0, "missing module file must fail (exit %d)" % rc)
+            assert_true("PKG-ERR-MODULE-MISSING" in stderr, "stderr %r" % stderr[:500])
+            return "missing listed module file rejected through module table with PKG-ERR-MODULE-MISSING"
+
+        def t64():
+            base, _ = stage_module_root(
+                "pkgbuild_stale_lock",
+                [("build.app", "src/main.themis")],
+                files={
+                    "src/main.themis": (
+                        "module app id \"build.app\" generation 1 aliasing tree_borrows do\n"
+                        "  export version 1 fn themis_main () -> Int effects none do\n"
+                        "    ret 0\n"
+                        "  end\n"
+                        "end\n"
+                    ),
+                },
+            )
+            rc, out, err = resolve(base, base / "themis.lock.json", store, "release")
+            assert_true(rc == 0, "resolve exit %d: %s" % (rc, text(err)[:300]))
+            manifest_path = base / "themis.manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["source_revision"] = "rev-pkgbuild-root-stale"
+            manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="ascii")
+            rc, out, err = compiler_build(["--workspace", str(base), "--check", "--store", str(store)])
+            stderr = text(err)
+            assert_true(rc != 0, "stale lock must fail (exit %d)" % rc)
+            assert_true("PKG-ERR-LOCK-STALE" in stderr, "stderr %r" % stderr[:500])
+            return "manifest change without lock regeneration rejected with PKG-ERR-LOCK-STALE"
+
+        def t65():
+            base, _ = stage_module_root(
+                "pkgbuild_store_tamper",
+                [("build.app", "src/main.themis")],
+                deps=[store_dep("mod_lib", "=1.2.0", fixture_digest("mod_lib_120"))],
+                files={
+                    "src/main.themis": (
+                        "module app id \"build.app\" generation 1 aliasing tree_borrows do\n"
+                        "  import \"pkg.mod.lib\" as lib\n"
+                        "  export version 1 fn themis_main () -> Int effects none do\n"
+                        "    ret lib.lib_value()\n"
+                        "  end\n"
+                        "end\n"
+                    ),
+                },
+            )
+            rc, out, err = resolve(base, base / "themis.lock.json", store, "release")
+            assert_true(rc == 0, "resolve exit %d: %s" % (rc, text(err)[:300]))
+            tampered = tmpdir / "cases" / "pkgbuild_store_tamper_store"
+            shutil.copytree(store, tampered)
+            digest = fixture_digest("mod_lib_120")
+            lib_file = tampered / "sha-256" / digest[:2] / digest / "content" / "src" / "lib.themis"
+            lib_file.write_bytes(lib_file.read_bytes() + b"// store tamper\n")
+            rc, out, err = compiler_build(["--workspace", str(base), "--check", "--store", str(tampered)])
+            stderr = text(err)
+            assert_true(rc != 0, "tampered store must fail (exit %d)" % rc)
+            assert_true("PKG-ERR-HASH-MISMATCH" in stderr, "stderr %r" % stderr[:500])
+            return "tampered store package content rejected with PKG-ERR-HASH-MISMATCH before building"
+
+        def t66():
+            base, root, manifest, _ = state["pkgbuild_local"]
+            rc, out, err = compiler_build(["--workspace", str(root), "--check", "--root-dir", str(base), "--store", str(store)])
+            assert_true(rc == 0, "baseline local check exit %d: %s" % (rc, text(err)[:300]))
+            lib_file = base / "local_lib" / "src" / "lib.themis"
+            original = lib_file.read_bytes()
+            lib_file.write_bytes(original + b"// local drift\n")
+            rc, out, err = compiler_build(["--workspace", str(root), "--check", "--root-dir", str(base), "--store", str(store)])
+            stderr = text(err)
+            assert_true(rc != 0, "drifted local package must fail (exit %d)" % rc)
+            assert_true("PKG-ERR-HASH-MISMATCH" in stderr, "stderr %r" % stderr[:500])
+            lib_file.write_bytes(original)
+            shutil.rmtree(base / "local_lib")
+            rc, out, err = compiler_build(["--workspace", str(root), "--check", "--root-dir", str(base), "--store", str(store)])
+            stderr = text(err)
+            assert_true(rc != 0, "missing local package must fail (exit %d)" % rc)
+            assert_true("PKG-ERR-PACKAGE-MISSING" in stderr, "stderr %r" % stderr[:500])
+            return "local_path drift and missing package rejected with PKG-ERR-HASH-MISMATCH and PKG-ERR-PACKAGE-MISSING"
+
         cases = [
             ("pkg_resolve_release_exit0", t01),
             ("pkg_resolve_twice_byte_identical", t02),
@@ -1540,6 +1915,16 @@ def main() -> int:
             ("pkg_module_cli_out_and_human", t54),
             ("pkg_spec_module_seed_records", t55),
             ("pkg_spec_packaging_check_tool", t56),
+            ("pkg_build_store_separate_plan", t57),
+            ("pkg_build_store_deterministic_portable", t58),
+            ("pkg_build_local_path_separate_merged", t59),
+            ("pkg_build_header_mismatch_fail", t60),
+            ("pkg_build_missing_lock_fail", t61),
+            ("pkg_build_duplicate_module_fail", t62),
+            ("pkg_build_missing_module_fail", t63),
+            ("pkg_build_stale_lock_fail", t64),
+            ("pkg_build_store_tamper_fail", t65),
+            ("pkg_build_local_drift_missing_fail", t66),
         ]
 
         for name, fn in cases:

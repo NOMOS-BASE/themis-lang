@@ -1,0 +1,6 @@
+module app id "pkg.local.app" generation 1 aliasing tree_borrows do
+  import "pkg.local.lib" as lib
+  export version 1 fn themis_main () -> Int effects none do
+    ret lib.value() add 2
+  end
+end

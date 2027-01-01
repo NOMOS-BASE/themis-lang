@@ -1,0 +1,5 @@
+module app id "pkg.stale.app" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    ret 1
+  end
+end

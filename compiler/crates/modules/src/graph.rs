@@ -119,7 +119,8 @@ fn collect_facts_item(item: &Item, facts: &mut ModuleFacts) {
             }
             Exportable::Enum(e) => {
                 facts.types.insert(e.name.name.clone());
-                let variants: Vec<String> = e.variants.iter().map(|v| v.name.name.clone()).collect();
+                let variants: Vec<String> =
+                    e.variants.iter().map(|v| v.name.name.clone()).collect();
                 for variant in &variants {
                     facts.values.insert(variant.clone());
                 }
@@ -179,10 +180,7 @@ fn collect_local_names_stmts(stmts: &[Stmt], names: &mut BTreeSet<String>) {
             Stmt::Assign { value, .. } => collect_local_names_expr(value, names),
             Stmt::Ret { value, .. } => collect_local_names_expr(value, names),
             Stmt::Scope {
-                name,
-                cancel,
-                body,
-                ..
+                name, cancel, body, ..
             } => {
                 names.insert(name.name.clone());
                 if let Some(cancel) = cancel {
@@ -383,6 +381,114 @@ pub struct LinkedWorkspace {
     pub merged: Module,
 }
 
+/// One module source supplied by an external resolver (the package module
+/// table). The workspace loader parses the file, checks the header module ID
+/// against `id`, applies duplicate-ID checks and then resolves imports exactly
+/// as for a directory-scan/prototype-manifest workspace.
+#[derive(Debug, Clone)]
+pub struct SourceModule {
+    pub id: String,
+    pub path: PathBuf,
+    /// Deterministic display name used in diagnostics and build-plan `source`.
+    pub display: String,
+    /// Optional exact interface-hash pin; package manifest schema 1.1 has no
+    /// per-module pins, so this is `None` for package module tables.
+    pub interface_hash: Option<crate::interface::InterfaceHash>,
+}
+
+fn load_sources(sources: &[SourceModule]) -> Result<LoadedWorkspace, Vec<Diagnostic>> {
+    let mut modules: Vec<ParsedModule> = Vec::new();
+    let mut parse_diags: Vec<Diagnostic> = Vec::new();
+    let mut seen_ids: BTreeMap<String, (String, Span)> = BTreeMap::new();
+    for source in sources {
+        if !is_valid_module_id(&source.id) {
+            parse_diags.push(diagnostic(
+                "MOD-ERR-IMPORT-ID",
+                &file_span(&source.display),
+                vec!["a module ID matching [A-Za-z0-9][A-Za-z0-9._-]*".to_string()],
+                format!("\"{}\"", source.id),
+                vec![
+                    "module IDs are ASCII and are the only source-level module reference key"
+                        .to_string(),
+                ],
+                Vec::new(),
+            ));
+            continue;
+        }
+        if let Some((first_display, first_span)) = seen_ids.get(&source.id) {
+            parse_diags.push(diagnostic(
+                "MOD-ERR-DUPLICATE-ID",
+                &file_span(&source.display),
+                vec!["unique module IDs in the resolved module table".to_string()],
+                format!("duplicate module ID \"{}\"", source.id),
+                vec![format!(
+                    "module ID \"{}\" is also declared by `{}`; module IDs are globally unique in one build plan",
+                    source.id, first_display
+                )],
+                vec![first_span.clone()],
+            ));
+            continue;
+        }
+        let module = match parse_source(&source.path, &source.display) {
+            Ok(module) => module,
+            Err(mut diags) => {
+                parse_diags.append(&mut diags);
+                continue;
+            }
+        };
+        let header_id = themis_parser::string_literal_value(&module.id.name);
+        if header_id != source.id {
+            parse_diags.push(diagnostic(
+                "MOD-ERR-ID-MISMATCH",
+                &module.id.span,
+                vec![format!("module id \"{}\"", source.id)],
+                format!("module id \"{}\"", header_id),
+                vec![format!(
+                    "the resolved module table maps module ID `{}` to `{}`; the file header must declare the same stable identity",
+                    source.id, source.display
+                )],
+                Vec::new(),
+            ));
+            continue;
+        }
+        let facts = module_facts(&module);
+        seen_ids.insert(
+            source.id.clone(),
+            (source.display.clone(), module.id.span.clone()),
+        );
+        modules.push(ParsedModule {
+            id: source.id.clone(),
+            display: source.display.clone(),
+            module,
+            facts,
+            interface_hash: source.interface_hash.clone(),
+        });
+    }
+    if !parse_diags.is_empty() {
+        sort_diagnostics(&mut parse_diags);
+        return Err(parse_diags);
+    }
+    Ok(LoadedWorkspace {
+        root: PathBuf::from("."),
+        manifest: Some("themis.manifest.json".to_string()),
+        modules,
+    })
+}
+
+/// Resolve and link a workspace from module sources supplied by an external
+/// resolver (a `themis.package_module_table.v1` produced by `themis-pkg`).
+/// Source files are read only from the supplied paths; header IDs are checked
+/// against the resolved module table before import resolution.
+pub fn link_workspace_from_sources(
+    root: &Path,
+    entry: Option<&str>,
+    sources: &[SourceModule],
+) -> Result<LinkedWorkspace, Vec<Diagnostic>> {
+    let mut loaded = load_sources(sources)?;
+    loaded.root = root.to_path_buf();
+    link_loaded(loaded, entry)
+}
+
 fn read_utf8(path: &Path, display: &str) -> Result<String, Diagnostic> {
     fs::read_to_string(path).map_err(|error| {
         diagnostic(
@@ -430,14 +536,17 @@ fn collect_themis_files(
     root: &Path,
     out: &mut Vec<(PathBuf, String)>,
 ) -> std::io::Result<()> {
-    let mut entries: Vec<fs::DirEntry> = fs::read_dir(dir)?.filter_map(|entry| entry.ok()).collect();
+    let mut entries: Vec<fs::DirEntry> =
+        fs::read_dir(dir)?.filter_map(|entry| entry.ok()).collect();
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
         let file_type = entry.file_type()?;
         let path = entry.path();
         if file_type.is_dir() {
             collect_themis_files(&path, root, out)?;
-        } else if file_type.is_file() && path.extension().and_then(|ext| ext.to_str()) == Some("themis") {
+        } else if file_type.is_file()
+            && path.extension().and_then(|ext| ext.to_str()) == Some("themis")
+        {
             let relative = path
                 .strip_prefix(root)
                 .map(|value| value.to_string_lossy().replace('\\', "/"))
@@ -473,7 +582,8 @@ fn load_workspace(input: &Path) -> Result<LoadedWorkspace, Vec<Diagnostic>> {
 
     if let Some(manifest_path) = manifest_path {
         manifest_display = Some("themis.manifest.json".to_string());
-        let text = read_utf8(&manifest_path, "themis.manifest.json").map_err(|error| vec![error])?;
+        let text =
+            read_utf8(&manifest_path, "themis.manifest.json").map_err(|error| vec![error])?;
         let json = themis_parser::parse_json(&text).map_err(|message| {
             vec![diagnostic(
                 "MOD-ERR-MANIFEST",
@@ -495,7 +605,10 @@ fn load_workspace(input: &Path) -> Result<LoadedWorkspace, Vec<Diagnostic>> {
                     "MOD-ERR-DUPLICATE-ID",
                     &file_span("themis.manifest.json"),
                     vec!["unique module IDs in the manifest `modules` list".to_string()],
-                    format!("duplicate module ID `{}` (already listed by `{}`)", id, first),
+                    format!(
+                        "duplicate module ID `{}` (already listed by `{}`)",
+                        id, first
+                    ),
                     vec!["module IDs are globally unique in one build plan".to_string()],
                     Vec::new(),
                 ));
@@ -590,7 +703,10 @@ fn load_workspace(input: &Path) -> Result<LoadedWorkspace, Vec<Diagnostic>> {
                     &module.id.span,
                     vec!["a module ID matching [A-Za-z0-9][A-Za-z0-9._-]*".to_string()],
                     format!("\"{}\"", id),
-                    vec!["module IDs are ASCII and are the only source-level module reference key".to_string()],
+                    vec![
+                        "module IDs are ASCII and are the only source-level module reference key"
+                            .to_string(),
+                    ],
                     Vec::new(),
                 ));
                 continue;
@@ -721,7 +837,10 @@ fn manifest_module_entries(json: &Json) -> Result<Vec<ManifestEntry>, Vec<Diagno
                 &file_span("themis.manifest.json"),
                 vec!["a module ID matching [A-Za-z0-9][A-Za-z0-9._-]*".to_string()],
                 format!("\"{}\"", entry.id),
-                vec!["module IDs are ASCII and are the only source-level module reference key".to_string()],
+                vec![
+                    "module IDs are ASCII and are the only source-level module reference key"
+                        .to_string(),
+                ],
                 Vec::new(),
             ));
         }
@@ -731,7 +850,10 @@ fn manifest_module_entries(json: &Json) -> Result<Vec<ManifestEntry>, Vec<Diagno
                 &file_span("themis.manifest.json"),
                 vec!["an ASCII package-relative path without `.`/`..` segments".to_string()],
                 format!("module `{}` path `{}`", entry.id, entry.path),
-                vec!["module paths are relative to the manifest directory and may not escape it".to_string()],
+                vec![
+                    "module paths are relative to the manifest directory and may not escape it"
+                        .to_string(),
+                ],
                 Vec::new(),
             ));
         }
@@ -752,9 +874,7 @@ fn json_to_tir_value(value: &Json) -> themis_tir::Value {
             .map(themis_tir::Value::Int)
             .unwrap_or_else(|_| themis_tir::Value::String(text.clone())),
         Json::Str(text) => themis_tir::Value::String(text.clone()),
-        Json::Arr(items) => themis_tir::Value::Array(
-            items.iter().map(json_to_tir_value).collect(),
-        ),
+        Json::Arr(items) => themis_tir::Value::Array(items.iter().map(json_to_tir_value).collect()),
         Json::Obj(entries) => themis_tir::Value::Object(
             entries
                 .iter()
@@ -768,8 +888,18 @@ fn json_to_tir_value(value: &Json) -> themis_tir::Value {
 // Link: entry selection, import validation, graph order, merged module
 // ---------------------------------------------------------------------------
 
-pub fn link_workspace(input: &Path, entry: Option<&str>) -> Result<LinkedWorkspace, Vec<Diagnostic>> {
+pub fn link_workspace(
+    input: &Path,
+    entry: Option<&str>,
+) -> Result<LinkedWorkspace, Vec<Diagnostic>> {
     let loaded = load_workspace(input)?;
+    link_loaded(loaded, entry)
+}
+
+fn link_loaded(
+    loaded: LoadedWorkspace,
+    entry: Option<&str>,
+) -> Result<LinkedWorkspace, Vec<Diagnostic>> {
     let by_id: BTreeMap<String, usize> = loaded
         .modules
         .iter()
@@ -798,7 +928,9 @@ pub fn link_workspace(input: &Path, entry: Option<&str>) -> Result<LinkedWorkspa
                     &module.module.name.span,
                     vec!["an entry module exporting `fn themis_main`".to_string()],
                     format!("entry module `{}` does not export `themis_main`", requested),
-                    vec!["the entry module must export the program entry `themis_main`".to_string()],
+                    vec![
+                        "the entry module must export the program entry `themis_main`".to_string(),
+                    ],
                     Vec::new(),
                 )]);
             }
@@ -823,12 +955,17 @@ pub fn link_workspace(input: &Path, entry: Option<&str>) -> Result<LinkedWorkspa
                 }
                 1 => candidates[0].id.clone(),
                 _ => {
-                    let ids: Vec<&str> = candidates.iter().map(|module| module.id.as_str()).collect();
+                    let ids: Vec<&str> =
+                        candidates.iter().map(|module| module.id.as_str()).collect();
                     return Err(vec![diagnostic(
                         "MOD-ERR-ENTRY",
                         &candidates[0].module.name.span,
                         vec!["exactly one module exporting `themis_main`".to_string()],
-                        format!("{} modules export `themis_main`: {}", ids.len(), ids.join(", ")),
+                        format!(
+                            "{} modules export `themis_main`: {}",
+                            ids.len(),
+                            ids.join(", ")
+                        ),
                         vec!["pass `--entry MODULE_ID` to choose the program entry".to_string()],
                         candidates
                             .iter()
@@ -917,7 +1054,10 @@ pub fn link_workspace(input: &Path, entry: Option<&str>) -> Result<LinkedWorkspa
                 diagnostics.push(diagnostic(
                     "MOD-ERR-MISSING",
                     &import.module_id.span,
-                    vec![format!("a module with ID \"{}\" in the module table", target)],
+                    vec![format!(
+                        "a module with ID \"{}\" in the module table",
+                        target
+                    )],
                     format!("\"{}\"", target),
                     vec![format!("module table contains: {}", known.join(", "))],
                     Vec::new(),
@@ -1038,7 +1178,9 @@ pub fn link_workspace(input: &Path, entry: Option<&str>) -> Result<LinkedWorkspa
                 .module
                 .imports
                 .iter()
-                .find(|import| themis_parser::string_literal_value(&import.module_id.name) == *target)
+                .find(|import| {
+                    themis_parser::string_literal_value(&import.module_id.name) == *target
+                })
             {
                 related.push(import.span.clone());
             }
