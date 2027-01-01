@@ -443,6 +443,14 @@ registered diagnostics, source spans/source maps. Full V1 self-hosting is **not*
 
 ### 12.1 R4 bounded landing record (1 January 2027)
 
+**Commits:** R4 landing commit `14f47db` adds the bounded R4 compiler/launcher changes, corpus,
+runners, coverage matrix and THEMIS-SELFHOST-001 0.4.0 working docs; the follow-up results
+commit records the tracked RESULTS (corpus revision `38e320a20966902328220ef684ae89fc3dff1779`,
+canonical revision `7dcabe65c598a112e613fceb27febfe2c43d463b`, both dirty working tree; refresh
+at release freeze). R6 typecheck corpus/plan work by another task is in
+[`docs/design/selfhost-typecheck-plan.md`](selfhost-typecheck-plan.md) and should be folded
+into R6 planning.
+
 **Scope landed:** `export version 1 const` (declaration + export_table entry, tested
 `export_const` exit 45; `bad_export_const_type` rejected by stage1 and stage0); `low_level
 do fn ... end end` module/function flags with `sym.low_level.<name>` symbols (tested
@@ -484,7 +492,7 @@ and must be flagged rather than treated as permanently blocked.
 | R4 R3 scope gaps: task regions/cancel/checkpoint/join | Partial: selfhost can emit `scope`/`task` regions, `task_spawn`, `task_join`, `scope_join`, `cancel` (`checkpoint`) TIR; host runtime already has task/cancel support | Verify native support; likely no stage0 change for TIR emission, may need host-runtime/LLVM fixes for execution | 2-3 days; emitted TIR + TIR-check first, native where runtime supports |
 | R4 load/unload native execution | No: TIR emits `unsupported_construct` markers by design | Yes: backend/loader support to execute dynamic modules; out of current V1 boundary | TIR-only until stage0 decision; flag as stage0/architecture item |
 | R5 post-V1 syntax (`secret`/`declassify`, `refine`, dependent arrays/fn, user effects/handlers/perform/resume, detached task, impl special) | Partial: selfhost can parse and emit TIR only where stage0 grammar/typeck/TIR already supports; handlers/perform/resume and detached tasks run on the separate post-V1 runtime, not TIR native | Yes for full typecheck/TIR/runtime support; stage0 already supports some post-V1 syntax in grammar/typeck/TIR (`secret`/`declassify`, refinement, dependent) | 3-5 days for parse/TIR subset where stage0 supports; honest rejection elsewhere; no full V1/post-V1 claim |
-| R6 selfhost type checker (types, mutability, field kinds, effect sets, capability requirements) | Yes: implement a checking pass before TIR emission in `selfhost/compiler.themis`; stage0 `themis-check` remains reference | No for selfhost checks; shared diagnostics registry (below) needs stage0 integration | 4-6 days for a sound subset covering the corpus + negative fixtures |
+| R6 selfhost type checker (types, mutability, field kinds, effect sets, capability requirements; see [`docs/design/selfhost-typecheck-plan.md`](selfhost-typecheck-plan.md)) | Yes: implement a checking pass before TIR emission in `selfhost/compiler.themis`; stage0 `themis-check` remains reference | No for selfhost checks; shared diagnostics registry (below) needs stage0 integration | 4-6 days for a sound subset covering the corpus + negative fixtures |
 | R6 ownership/borrow/linearity/atomic/slice/capability-scope checking | Partial: selfhost can check local move/borrow/linearity/capability-rights rules; full region/borrow analysis is large | No for local checks; full analysis parity with stage0 may need stage0 analysis APIs | 4-7 days; start with linear/capability/borrow-local checks |
 | R6 registered diagnostics (codes/categories/spans) | Partial: selfhost can emit registered `SYN-*`/`TYP-*` style codes; registry itself is shared | Yes: diagnostics registry/schema and span representation in TIR/CLI are stage0 toolchain changes | 2-4 days once registry/span contract is agreed |
 | R6 source spans/source maps | No: current selfhost TIR has no span table; TIR schema/validator and build metadata need span fields | Yes: TIR span table/backend/source-map emission (stage0 Rust/LLVM/toolchain) | 3-5 days; cannot be real from selfhost alone |

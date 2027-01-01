@@ -609,7 +609,7 @@ diagnostics, source spans/source maps. Full V1 self-hosting is not claimed.
 
 ## 12. Bounded R4 extension (working record for THEMIS-SELFHOST-001 0.4.0)
 
-**Status:** Bounded R4 working record; not a release and not full V1 self-hosting. R4 lands
+**Status:** Bounded R4 working record (landing commit `14f47db`); not a release and not full V1 self-hosting. R4 lands
 `export version 1 const`, `low_level do ... end` blocks/module flags, `dispatch name(args)`
 with exported-target validation, and `load`/`unload` `unsupported_construct` TIR markers
 (TIR-checked only). The concrete R4/R5/R6 plan, feasibility split between selfhost and

@@ -949,7 +949,7 @@ diagnostics, source spans/source maps). Full V1 language self-hosting is not cla
 
 ### 8.3 R4 bounded full-language extension (working record for version 0.4.0)
 
-**Status:** Bounded R4 working record (not yet released; version 0.4.0). R4 lands
+**Status:** Bounded R4 working record (landing commit `14f47db`; not yet released; version 0.4.0). R4 lands
 `export version 1 const` declarations and export-table entries; `low_level do ... end`
 blocks with module/function `low_level` flags and `sym.low_level.<name>` symbols;
 `dispatch name(args)` with exported-target validation and incomplete coverage; and
