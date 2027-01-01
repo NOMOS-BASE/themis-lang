@@ -1,0 +1,11 @@
+{
+  "description": "The clause reads the enclosing function binding base (lexical capture at the handler expression) and calls a pure helper: resume(double(5)) gives body 10 add 5 = 15.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 1,
+    "handler_frames": 1,
+    "replay_runs": 1,
+    "resumes": 1
+  },
+  "result": 15
+}

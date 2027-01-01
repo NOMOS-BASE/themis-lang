@@ -1,0 +1,12 @@
+{
+  "description": "An abortive clause never calls resume: the handled expression evaluates to the clause value 99 and the return clause is not applied; no replay happens.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_aborts": 1,
+    "handler_dispatches": 1,
+    "handler_frames": 1,
+    "replay_runs": 0,
+    "resumes": 0
+  },
+  "result": 99
+}

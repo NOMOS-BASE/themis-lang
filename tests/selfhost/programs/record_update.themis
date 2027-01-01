@@ -1,0 +1,11 @@
+module m id "selfhost.test.record_update" generation 1 aliasing tree_borrows do
+  record point { x: Int, y: Int }
+  fn shift (p: point, dx: Int, dy: Int) -> point effects none do
+    ret { x: p.x add dx, y: p.y add dy }
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let p: point = { x: 10, y: 20 }
+    let q: point = shift(p, 5, 7)
+    ret q.x add q.y sub 2
+  end
+end

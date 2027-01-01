@@ -1,0 +1,9 @@
+{
+  "codes": [],
+  "ok": true,
+  "selection": {
+    "describe Int": "themis.specialization.chain/impl#0@1",
+    "describe Option<Bool>": "themis.specialization.chain/impl#1@1",
+    "describe Option<Int>": "themis.specialization.chain/impl#2@1"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "description": "A dynamic type error inside a task (Int add Bool) fails the task with POST-RUN-TYPE and propagates through join_tasks as POST-RUN-JOIN-FAILED.",
+  "error_code": "POST-RUN-JOIN-FAILED",
+  "error_contains": [
+    "t#1",
+    "POST-RUN-TYPE"
+  ],
+  "kind": "negative",
+  "tasks": [
+    {
+      "error_code": "POST-RUN-TYPE",
+      "joined": true,
+      "name": "t",
+      "parent": "main",
+      "state": "failed"
+    }
+  ]
+}

@@ -42,6 +42,7 @@ pub enum SymbolKind {
     Capability,
     Grant,
     Const,
+    Effect,
     GenericParam,
     Param,
     Field,
@@ -61,6 +62,7 @@ impl SymbolKind {
             SymbolKind::Capability => "capability",
             SymbolKind::Grant => "grant",
             SymbolKind::Const => "const",
+            SymbolKind::Effect => "effect",
             SymbolKind::GenericParam => "generic_param",
             SymbolKind::Param => "param",
             SymbolKind::Field => "field",
@@ -79,7 +81,7 @@ pub struct Symbol {
     pub parent: Option<String>,
 }
 
-const KIND_COUNT: usize = 9;
+const KIND_COUNT: usize = 10;
 
 fn kind_slot(kind: &SymbolKind) -> Option<usize> {
     match kind {
@@ -91,6 +93,7 @@ fn kind_slot(kind: &SymbolKind) -> Option<usize> {
         SymbolKind::Capability => Some(5),
         SymbolKind::Grant => Some(6),
         SymbolKind::Const => Some(7),
+        SymbolKind::Effect => Some(8),
         _ => None,
     }
 }
@@ -116,6 +119,7 @@ pub fn collect_symbols(module: &Module) -> Vec<Symbol> {
             Item::Capability(c) => emit_module_capability(&mut symbols, &root_id, c, &mut counts),
             Item::Grant(g) => emit_module_grant(&mut symbols, &root_id, g, &mut counts),
             Item::Const(c) => emit_module_const(&mut symbols, &root_id, c, &mut counts),
+            Item::Effect(e) => emit_module_effect(&mut symbols, &root_id, e, &mut counts),
             Item::Export(e) => match &e.declaration {
                 Exportable::Fn(f) => emit_module_fn(&mut symbols, &root_id, f, &mut counts),
                 Exportable::Capability(c) => {
@@ -138,6 +142,9 @@ pub fn collect_symbols(module: &Module) -> Vec<Symbol> {
                         }
                         Item::Grant(g) => emit_module_grant(&mut symbols, &root_id, g, &mut counts),
                         Item::Const(c) => emit_module_const(&mut symbols, &root_id, c, &mut counts),
+                        Item::Effect(e) => {
+                            emit_module_effect(&mut symbols, &root_id, e, &mut counts)
+                        }
                         Item::Export(e) => match &e.declaration {
                             Exportable::Fn(f) => {
                                 emit_module_fn(&mut symbols, &root_id, f, &mut counts)
@@ -239,6 +246,7 @@ fn collect_lets<'a>(stmts: &'a [Stmt], out: &mut Vec<&'a Ident>) {
             Stmt::Scope { body, .. } => collect_lets(body, out),
             Stmt::Task { body, .. } => collect_lets(body, out),
             Stmt::Region { body, .. } => collect_lets(body, out),
+            Stmt::DetachedTask { body, .. } => collect_lets(body, out),
             _ => {}
         }
     }
@@ -434,6 +442,43 @@ fn emit_module_const(
         &decl.name.name,
         &decl.name.span,
     );
+}
+
+fn emit_module_effect(
+    symbols: &mut Vec<Symbol>,
+    parent: &str,
+    decl: &crate::ast::EffectDecl,
+    counts: &mut [usize],
+) {
+    let ordinal = next_ordinal(counts, &SymbolKind::Effect);
+    let id = push_symbol(
+        symbols,
+        parent,
+        SymbolKind::Effect,
+        ordinal,
+        &decl.name.name,
+        &decl.name.span,
+    );
+    for (index, op) in decl.ops.iter().enumerate() {
+        let op_id = push_symbol(
+            symbols,
+            &id,
+            SymbolKind::Fn,
+            index,
+            &op.name.name,
+            &op.name.span,
+        );
+        for (param_index, param) in op.params.iter().enumerate() {
+            push_symbol(
+                symbols,
+                &op_id,
+                SymbolKind::Param,
+                param_index,
+                &param.name.name,
+                &param.name.span,
+            );
+        }
+    }
 }
 
 pub fn symbols_to_json(symbols: &[Symbol]) -> String {

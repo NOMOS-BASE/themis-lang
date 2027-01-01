@@ -12,6 +12,8 @@ name = "themis-lsp"
 path = "src/bin/themis_lsp.rs"
 
 [dependencies]
+themis-lexer = { path = "../lexer" }
+themis-parser = { path = "../parser" }
 themis-tir = { path = "../tir" }
 themis-typeck = { path = "../typeck" }
 

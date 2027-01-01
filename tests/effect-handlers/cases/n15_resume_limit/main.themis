@@ -1,0 +1,9 @@
+module m id "themis.post.effect.n15" generation 1 aliasing tree_borrows do
+  effect Flip do
+    fn flip() -> Int effects none
+  end
+  fn main() -> Int effects none do
+    let answer = handler (perform flip()) with { return x -> x, flip() -> resume(0) add resume(1) add resume(2) }
+    ret answer
+  end
+end

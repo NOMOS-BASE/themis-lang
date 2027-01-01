@@ -1,0 +1,322 @@
+{
+  "cases": 39,
+  "failed": 0,
+  "passed": 39,
+  "report_schema_version": "0.1.0",
+  "results": [
+    {
+      "expected": "result=15",
+      "kind": "positive",
+      "name": "e01_resume_transform",
+      "observed": "result=15 stats={\"handler_frames\": 1, \"handler_dispatches\": 1, \"handler_aborts\": 0, \"resumes\": 1, \"replay_runs\": 1, \"replay_recorded_returns\": 0, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=6",
+      "kind": "positive",
+      "name": "e02_multishot_nondeterminism",
+      "observed": "result=6 stats={\"handler_frames\": 1, \"handler_dispatches\": 3, \"handler_aborts\": 0, \"resumes\": 6, \"replay_runs\": 6, \"replay_recorded_returns\": 4, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=99",
+      "kind": "positive",
+      "name": "e03_abort_clause",
+      "observed": "result=99 stats={\"handler_frames\": 1, \"handler_dispatches\": 1, \"handler_aborts\": 1, \"resumes\": 0, \"replay_runs\": 0, \"replay_recorded_returns\": 0, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=50",
+      "kind": "positive",
+      "name": "e04_return_clause_after_resume",
+      "observed": "result=50 stats={\"handler_frames\": 1, \"handler_dispatches\": 1, \"handler_aborts\": 0, \"resumes\": 1, \"replay_runs\": 1, \"replay_recorded_returns\": 0, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=110",
+      "kind": "positive",
+      "name": "e05_nested_handlers",
+      "observed": "result=110 stats={\"handler_frames\": 2, \"handler_dispatches\": 1, \"handler_aborts\": 0, \"resumes\": 1, \"replay_runs\": 1, \"replay_recorded_returns\": 0, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=14",
+      "kind": "positive",
+      "name": "e06_operation_arguments",
+      "observed": "result=14 stats={\"handler_frames\": 1, \"handler_dispatches\": 1, \"handler_aborts\": 0, \"resumes\": 1, \"replay_runs\": 1, \"replay_recorded_returns\": 0, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=12",
+      "kind": "positive",
+      "name": "e07_recorded_returns",
+      "observed": "result=12 stats={\"handler_frames\": 1, \"handler_dispatches\": 3, \"handler_aborts\": 0, \"resumes\": 6, \"replay_runs\": 6, \"replay_recorded_returns\": 4, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=15",
+      "kind": "positive",
+      "name": "e08_clause_capture_and_helper",
+      "observed": "result=15 stats={\"handler_frames\": 1, \"handler_dispatches\": 1, \"handler_aborts\": 0, \"resumes\": 1, \"replay_runs\": 1, \"replay_recorded_returns\": 0, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=15",
+      "kind": "positive",
+      "name": "e09_effect_qualified",
+      "observed": "result=15 stats={\"handler_frames\": 2, \"handler_dispatches\": 2, \"handler_aborts\": 0, \"resumes\": 2, \"replay_runs\": 2, \"replay_recorded_returns\": 0, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=21",
+      "kind": "positive",
+      "name": "e10_perform_in_helper",
+      "observed": "result=21 stats={\"handler_frames\": 1, \"handler_dispatches\": 1, \"handler_aborts\": 0, \"resumes\": 1, \"replay_runs\": 1, \"replay_recorded_returns\": 0, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=12",
+      "kind": "positive",
+      "name": "e11_clause_value_after_resume",
+      "observed": "result=12 stats={\"handler_frames\": 1, \"handler_dispatches\": 1, \"handler_aborts\": 0, \"resumes\": 1, \"replay_runs\": 1, \"replay_recorded_returns\": 0, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=7",
+      "kind": "positive",
+      "name": "e12_no_return_clause",
+      "observed": "result=7 stats={\"handler_frames\": 1, \"handler_dispatches\": 1, \"handler_aborts\": 0, \"resumes\": 1, \"replay_runs\": 1, \"replay_recorded_returns\": 0, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=16",
+      "kind": "positive",
+      "name": "e13_outer_effect_from_clause",
+      "observed": "result=16 stats={\"handler_frames\": 3, \"handler_dispatches\": 3, \"handler_aborts\": 0, \"resumes\": 2, \"replay_runs\": 2, \"replay_recorded_returns\": 0, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=32",
+      "kind": "positive",
+      "name": "e14_repeated_op_trace",
+      "observed": "result=32 stats={\"handler_frames\": 1, \"handler_dispatches\": 2, \"handler_aborts\": 0, \"resumes\": 2, \"replay_runs\": 2, \"replay_recorded_returns\": 1, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=211",
+      "kind": "positive",
+      "name": "e15_conditional_replay",
+      "observed": "result=211 stats={\"handler_frames\": 1, \"handler_dispatches\": 1, \"handler_aborts\": 0, \"resumes\": 2, \"replay_runs\": 2, \"replay_recorded_returns\": 0, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=6",
+      "kind": "positive",
+      "name": "e16_return_clause_only",
+      "observed": "result=6 stats={\"handler_frames\": 1, \"handler_dispatches\": 0, \"handler_aborts\": 0, \"resumes\": 0, \"replay_runs\": 0, \"replay_recorded_returns\": 0, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=6",
+      "kind": "positive",
+      "name": "e17_clause_spawns_task",
+      "observed": "result=6 stats={\"handler_frames\": 1, \"handler_dispatches\": 1, \"handler_aborts\": 0, \"resumes\": 1, \"replay_runs\": 1, \"replay_recorded_returns\": 0, \"tasks_spawned\": 1, \"tasks_joined\": 1}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=42",
+      "kind": "positive",
+      "name": "e18_multishot_two_operations",
+      "observed": "result=42 stats={\"handler_frames\": 1, \"handler_dispatches\": 3, \"handler_aborts\": 0, \"resumes\": 4, \"replay_runs\": 4, \"replay_recorded_returns\": 2, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=6",
+      "kind": "positive",
+      "name": "e19_resume_in_clause_helper",
+      "observed": "result=6 stats={\"handler_frames\": 1, \"handler_dispatches\": 1, \"handler_aborts\": 0, \"resumes\": 1, \"replay_runs\": 1, \"replay_recorded_returns\": 0, \"tasks_spawned\": 0, \"tasks_joined\": 0}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-UNHANDLED-PERFORM",
+      "kind": "negative",
+      "name": "n01_unhandled_perform",
+      "observed": "phase=run error=POST-RUN-UNHANDLED-PERFORM",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-REPLAY-UNSAFE",
+      "kind": "negative",
+      "name": "n02_replay_unsafe_detached_transitive",
+      "observed": "phase=run error=POST-RUN-REPLAY-UNSAFE",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-REPLAY-UNSAFE",
+      "kind": "negative",
+      "name": "n03_replay_unsafe_join_tasks",
+      "observed": "phase=run error=POST-RUN-REPLAY-UNSAFE",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-REPLAY-UNSAFE",
+      "kind": "negative",
+      "name": "n04_replay_unsafe_return_clause",
+      "observed": "phase=run error=POST-RUN-REPLAY-UNSAFE",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-REPLAY-UNSAFE",
+      "kind": "negative",
+      "name": "n05_replay_unsafe_function_value",
+      "observed": "phase=run error=POST-RUN-REPLAY-UNSAFE",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-UNKNOWN-EFFECT-OP",
+      "kind": "negative",
+      "name": "n06_unknown_effect_op",
+      "observed": "phase=validate error=POST-RUN-UNKNOWN-EFFECT-OP",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-UNKNOWN-EFFECT-OP",
+      "kind": "negative",
+      "name": "n07_unknown_handler_clause_op",
+      "observed": "phase=validate error=POST-RUN-UNKNOWN-EFFECT-OP",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-AMBIGUOUS-EFFECT-OP",
+      "kind": "negative",
+      "name": "n08_ambiguous_effect_op",
+      "observed": "phase=validate error=POST-RUN-AMBIGUOUS-EFFECT-OP",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-HANDLER-ARITY",
+      "kind": "negative",
+      "name": "n09_handler_arity",
+      "observed": "phase=validate error=POST-RUN-HANDLER-ARITY",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-EFFECT-ARITY",
+      "kind": "negative",
+      "name": "n10_perform_arity",
+      "observed": "phase=validate error=POST-RUN-EFFECT-ARITY",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-DUPLICATE-HANDLER-CLAUSE",
+      "kind": "negative",
+      "name": "n11_duplicate_handler_clause",
+      "observed": "phase=validate error=POST-RUN-DUPLICATE-HANDLER-CLAUSE",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-RESUME-OUTSIDE-HANDLER",
+      "kind": "negative",
+      "name": "n12_resume_outside_handler",
+      "observed": "phase=run error=POST-RUN-RESUME-OUTSIDE-HANDLER",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-UNKNOWN-EFFECT",
+      "kind": "negative",
+      "name": "n13_unknown_effect_qualifier",
+      "observed": "phase=validate error=POST-RUN-UNKNOWN-EFFECT",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-HANDLER-DEPTH",
+      "kind": "negative",
+      "name": "n14_handler_depth_limit",
+      "observed": "phase=run error=POST-RUN-HANDLER-DEPTH",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-RESUME-LIMIT",
+      "kind": "negative",
+      "name": "n15_resume_limit",
+      "observed": "phase=run error=POST-RUN-RESUME-LIMIT",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-TRACE-LIMIT",
+      "kind": "negative",
+      "name": "n16_trace_limit",
+      "observed": "phase=run error=POST-RUN-TRACE-LIMIT",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-RESUME-OUTSIDE-HANDLER",
+      "kind": "negative",
+      "name": "n17_resume_in_handler_body",
+      "observed": "phase=run error=POST-RUN-RESUME-OUTSIDE-HANDLER",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-TYPE",
+      "kind": "negative",
+      "name": "n18_type_error_in_handler",
+      "observed": "phase=run error=POST-RUN-TYPE",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "SYN-UNEXPECTED-TOKEN",
+      "kind": "negative",
+      "name": "n19_parse_two_return_clauses",
+      "observed": "phase=parse error=None",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-UNHANDLED-PERFORM",
+      "kind": "negative",
+      "name": "n20_unhandled_inside_nested_handler",
+      "observed": "phase=run error=POST-RUN-UNHANDLED-PERFORM",
+      "pass": true,
+      "problems": []
+    }
+  ],
+  "runtime": "themis-post-run",
+  "suite": "tests/effect-handlers"
+}

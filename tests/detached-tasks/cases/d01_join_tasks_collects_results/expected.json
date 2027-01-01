@@ -1,0 +1,34 @@
+{
+  "description": "Two detached tasks run on separate real OS threads, both sleep 60ms, write shared captured cells (a=1, b=1) and finish with unit; join_tasks performs a real join of both (n=2), so a+b+n = 4. Task intervals must overlap (not sequential) and thread identities must be distinct from main and from each other.",
+  "kind": "positive",
+  "min_stats": {
+    "task_joins_called": 1,
+    "tasks_joined": 2,
+    "tasks_spawned": 2
+  },
+  "min_task_durations_us": {
+    "t1": 50000,
+    "t2": 50000
+  },
+  "require_distinct_threads": true,
+  "require_overlap": true,
+  "result": 4,
+  "tasks": [
+    {
+      "joined": true,
+      "logical_thread": 2,
+      "name": "t1",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    },
+    {
+      "joined": true,
+      "logical_thread": 3,
+      "name": "t2",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}

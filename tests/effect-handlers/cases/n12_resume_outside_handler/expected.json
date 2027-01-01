@@ -1,0 +1,5 @@
+{
+  "description": "resume evaluated outside any handler operation clause fails at runtime.",
+  "error_code": "POST-RUN-RESUME-OUTSIDE-HANDLER",
+  "kind": "negative"
+}

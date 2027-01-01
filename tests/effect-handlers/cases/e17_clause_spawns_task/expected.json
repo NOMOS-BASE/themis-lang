@@ -1,0 +1,23 @@
+{
+  "description": "A handler clause may call a function that spawns and joins a detached task (clauses are not replayed): spawn_and_count joins the helper task and returns join_tasks() = 1, resume(1) gives 1+5=6; the helper task completed and was joined by a real join and finished with unit.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 1,
+    "handler_frames": 1,
+    "resumes": 1,
+    "task_joins_called": 1,
+    "tasks_joined": 1,
+    "tasks_spawned": 1
+  },
+  "require_distinct_threads": true,
+  "result": 6,
+  "tasks": [
+    {
+      "joined": true,
+      "name": "helper",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}

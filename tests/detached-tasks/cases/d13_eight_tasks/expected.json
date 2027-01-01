@@ -1,0 +1,80 @@
+{
+  "description": "Eight concurrent tasks each write their own captured mutable cell once; join returns 8; 8+8=16. Nine distinct real thread identities (main plus eight tasks), all task intervals overlap, and 8 tasks are spawned and joined.",
+  "kind": "positive",
+  "min_stats": {
+    "task_joins_called": 1,
+    "tasks_joined": 8,
+    "tasks_spawned": 8
+  },
+  "min_task_durations_us": {
+    "t1": 10000,
+    "t2": 10000,
+    "t3": 10000,
+    "t4": 10000,
+    "t5": 10000,
+    "t6": 10000,
+    "t7": 10000,
+    "t8": 10000
+  },
+  "require_distinct_threads": true,
+  "require_overlap": true,
+  "result": 16,
+  "tasks": [
+    {
+      "joined": true,
+      "name": "t1",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    },
+    {
+      "joined": true,
+      "name": "t2",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    },
+    {
+      "joined": true,
+      "name": "t3",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    },
+    {
+      "joined": true,
+      "name": "t4",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    },
+    {
+      "joined": true,
+      "name": "t5",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    },
+    {
+      "joined": true,
+      "name": "t6",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    },
+    {
+      "joined": true,
+      "name": "t7",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    },
+    {
+      "joined": true,
+      "name": "t8",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}

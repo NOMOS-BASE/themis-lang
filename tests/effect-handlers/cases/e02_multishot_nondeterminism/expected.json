@@ -1,0 +1,13 @@
+{
+  "description": "Multi-shot nondeterminism: the flip clause resumes twice (0 and 1), enumerating (0,0)=0, (0,1)=2, (1,0)=1, (1,1)=3 and summing to 6; operations before the resumed point are answered from the trace without re-running clauses.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_aborts": 0,
+    "handler_dispatches": 3,
+    "handler_frames": 1,
+    "replay_recorded_returns": 4,
+    "replay_runs": 6,
+    "resumes": 6
+  },
+  "result": 6
+}

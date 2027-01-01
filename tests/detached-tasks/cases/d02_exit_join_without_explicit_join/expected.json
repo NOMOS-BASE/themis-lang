@@ -1,0 +1,24 @@
+{
+  "description": "No explicit join_tasks: main returns 5 immediately, the detached task sleeps 60ms, writes the captured cell and returns unit. Program exit performs the real join (stats.task_joins_called 0 but tasks_joined 1), the run waits for the task (elapsed >= 50ms) and the task record is completed and joined.",
+  "kind": "positive",
+  "min_elapsed_us": 50000,
+  "min_stats": {
+    "task_joins_called": 0,
+    "tasks_joined": 1,
+    "tasks_spawned": 1
+  },
+  "min_task_durations_us": {
+    "slow": 50000
+  },
+  "require_distinct_threads": true,
+  "result": 5,
+  "tasks": [
+    {
+      "joined": true,
+      "name": "slow",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}

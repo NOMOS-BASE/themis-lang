@@ -1,0 +1,11 @@
+module m id "themis.gx.postv1.effect_handler" generation 1 aliasing tree_borrows do
+  effect state do
+    fn get () -> Int effects none
+    fn put (v: Int) -> Unit effects none
+  end
+  fn run (x: Int) -> Int effects state do
+    let r: Int = handler perform state.get() with { return v -> v, get() -> resume(42) }
+    let s: Int = perform get()
+    ret r
+  end
+end

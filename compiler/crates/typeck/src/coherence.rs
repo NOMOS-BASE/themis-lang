@@ -56,6 +56,8 @@ pub(crate) struct ImplEntry {
     pub span: Span,
     pub trait_local: bool,
     pub local_type_names: Vec<String>,
+    /// Post-V1 `impl special` marker. Non-special impls keep V1 coherence.
+    pub special: bool,
 }
 
 pub(crate) enum ImplSelect {
@@ -455,6 +457,16 @@ fn overlap_diag(a: &ImplEntry, b: &ImplEntry) -> Diagnostic {
 }
 
 pub(crate) fn select_overlap_diag(a: &ImplEntry, b: &ImplEntry, concrete: &Ty) -> Diagnostic {
+    let mut constraints = vec![format!(
+        "trait {} has more than one impl matching {}",
+        a.trait_name,
+        type_text(concrete)
+    )];
+    constraints.push(format!(
+        "candidate impls: {} and {}",
+        a.for_type_text, b.for_type_text
+    ));
+    constraints.extend(crate::specialization::selection_overlap_constraints(a, b));
     diag::make_in(
         diag::C_OVERLAP,
         "coherence",
@@ -464,17 +476,7 @@ pub(crate) fn select_overlap_diag(a: &ImplEntry, b: &ImplEntry, concrete: &Ty) -
             "overlapping impls {} for {} and {}",
             a.trait_name, a.for_type_text, b.for_type_text
         ),
-        vec![
-            format!(
-                "trait {} has more than one impl matching {}",
-                a.trait_name,
-                type_text(concrete)
-            ),
-            format!(
-                "candidate impls: {} and {}",
-                a.for_type_text, b.for_type_text
-            ),
-        ],
+        constraints,
         vec![b.span.clone()],
     )
 }
@@ -499,7 +501,16 @@ pub(crate) fn check_static_coherence(
             let a = &impls[i];
             let b = &impls[j];
             if a.trait_name == b.trait_name && unify_heads(&a.for_type, &b.for_type) {
-                diags.push(overlap_diag(a, b));
+                if a.special || b.special {
+                    // Post-V1 specialization: an overlapping pair is coherent
+                    // only when one head is strictly more specific than the
+                    // other and the more specific impl is marked `special`.
+                    if !crate::specialization::overlap_allowed(a, b) {
+                        diags.push(crate::specialization::overlap_diag(a, b));
+                    }
+                } else {
+                    diags.push(overlap_diag(a, b));
+                }
             }
         }
     }
@@ -521,15 +532,15 @@ pub(crate) fn select_impl(impls: &[ImplEntry], trait_name: &str, concrete: &Ty) 
     for (index, entry) in impls.iter().enumerate() {
         if entry.trait_name == trait_name && unify_heads(&entry.for_type, concrete) {
             found.push(index);
-            if found.len() == 2 {
-                break;
-            }
         }
     }
     match found.len() {
         0 => ImplSelect::None,
         1 => ImplSelect::One(found[0]),
-        _ => ImplSelect::Many(found[0], found[1]),
+        _ => match crate::specialization::select_most_specific(impls, &found) {
+            Some(index) => ImplSelect::One(index),
+            None => ImplSelect::Many(found[0], found[1]),
+        },
     }
 }
 

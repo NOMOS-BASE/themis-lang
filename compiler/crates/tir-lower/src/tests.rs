@@ -4913,3 +4913,158 @@ fn byte_text_lowers_with_explicit_allocator_and_region() {
     }
     assert!(found, "byte_text instruction must be emitted");
 }
+
+// ---------------------------------------------------------------------------
+// Post-V1 language syntax: conservative lowering behavior.
+//
+// `secret`/`refine` type wrappers erase to their base type and `declassify` is
+// a runtime identity, so simple programs using them still lower. Handler
+// expressions, perform/resume, detached tasks, user effect declarations,
+// dependent functions and `impl special` have no V1 TIR representation and
+// must fail with a clear "unsupported post-V1 construct" error rather than
+// silently dropping their semantics.
+// ---------------------------------------------------------------------------
+
+fn post_v1_error(items: &str) -> String {
+    let source = module(items);
+    let outcome = lower_source("test.themis", &source, Some("test:post-v1"));
+    assert!(
+        !outcome.ok,
+        "expected post-V1 construct to be rejected by V1 TIR lowering"
+    );
+    match outcome.internal_error {
+        Some(message) => message,
+        None => panic!(
+            "expected a clear unsupported-construct internal error, got diagnostics: {:?}",
+            outcome
+                .diagnostics
+                .iter()
+                .map(|diagnostic| diagnostic.rendered.clone())
+                .collect::<Vec<_>>()
+        ),
+    }
+}
+
+#[test]
+fn post_v1_secret_refined_and_declassify_lower_erased() {
+    let outcome = assert_ok(
+        r#"  fn keep (x: secret Int, y: refine Int where it ge 0) -> Int effects none do
+    let z: secret Int = declassify x
+    ret declassify z
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let function = &functions(document)[0];
+    let params = function
+        .get("signature")
+        .and_then(|signature| signature.get("params"))
+        .and_then(Value::as_array)
+        .expect("params");
+    assert_eq!(params.len(), 2);
+    for param in params {
+        assert_eq!(
+            param.get("kind").and_then(Value::as_str),
+            Some("i64"),
+            "secret/refine wrappers must erase to the base i64 type"
+        );
+    }
+}
+
+#[test]
+fn post_v1_handler_expression_is_rejected_by_lowering() {
+    let message = post_v1_error(
+        r#"  fn f (x: Int) -> Int effects none do
+    let r: Int = handler x with { return v -> 42 }
+    ret r
+  end"#,
+    );
+    assert!(
+        message.contains("unsupported post-V1 construct"),
+        "unexpected message: {message}"
+    );
+    assert!(message.contains("handler expression"), "message: {message}");
+}
+
+#[test]
+fn post_v1_perform_and_resume_are_rejected_by_lowering() {
+    let perform = post_v1_error(
+        r#"  fn f () -> Int effects none do
+    let r: Int = perform get()
+    ret r
+  end"#,
+    );
+    assert!(
+        perform.contains("unsupported post-V1 construct") && perform.contains("perform"),
+        "message: {perform}"
+    );
+    let resume = post_v1_error(
+        r#"  fn f (x: Int) -> Int effects none do
+    let r: Int = resume(x)
+    ret r
+  end"#,
+    );
+    assert!(
+        resume.contains("unsupported post-V1 construct") && resume.contains("resume"),
+        "message: {resume}"
+    );
+}
+
+#[test]
+fn post_v1_detached_task_is_rejected_by_lowering() {
+    let message = post_v1_error(
+        r#"  fn f () -> Unit effects none do
+    detached task bg do
+      ret unit
+    end
+    ret unit
+  end"#,
+    );
+    assert!(
+        message.contains("unsupported post-V1 construct") && message.contains("detached task"),
+        "message: {message}"
+    );
+}
+
+#[test]
+fn post_v1_effect_declaration_is_rejected_by_lowering() {
+    let message = post_v1_error(
+        r#"  effect State do
+    fn get () -> Int effects none
+  end
+  fn f () -> Int effects none do
+    ret 1
+  end"#,
+    );
+    assert!(
+        message.contains("unsupported post-V1 construct")
+            && message.contains("user-defined effect declaration"),
+        "message: {message}"
+    );
+}
+
+#[test]
+fn post_v1_dependent_fn_and_special_impl_are_rejected_by_lowering() {
+    let dependent = post_v1_error(
+        r#"  dependent fn keep (n: Int) -> Int effects none do
+    ret n
+  end"#,
+    );
+    assert!(
+        dependent.contains("unsupported post-V1 construct") && dependent.contains("dependent fn"),
+        "message: {dependent}"
+    );
+    let special = post_v1_error(
+        r#"  trait Show [t] do
+    fn show (x: t) -> Int effects none
+  end
+  impl special [t] Show for t do
+    fn show (x: t) -> Int effects none do
+      ret 1
+    end
+  end"#,
+    );
+    assert!(
+        special.contains("unsupported post-V1 construct") && special.contains("impl special"),
+        "message: {special}"
+    );
+}

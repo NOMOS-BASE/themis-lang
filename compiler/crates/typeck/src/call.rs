@@ -570,7 +570,10 @@ impl Checker {
         let exp = expected.map(|e| self.resolve_ty(e));
         match exp {
             Some(Ty::Array(elem, n)) => {
-                if elems.len() as u64 != n {
+                // Size 0 is the sentinel for a symbolic/dependent size; the
+                // length relation is enforced by `refinement.rs`.
+                let literal_size = n != 0;
+                if literal_size && elems.len() as u64 != n {
                     self.emit_one(
                         diag::C_MISMATCH,
                         span,

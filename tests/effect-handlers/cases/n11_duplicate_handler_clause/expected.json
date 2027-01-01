@@ -1,0 +1,6 @@
+{
+  "description": "One handler declares the same operation clause twice; rejected by validation.",
+  "error_code": "POST-RUN-DUPLICATE-HANDLER-CLAUSE",
+  "kind": "negative",
+  "phase": "validate"
+}

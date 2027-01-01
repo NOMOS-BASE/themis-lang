@@ -1,0 +1,21 @@
+{
+  "description": "Control: a handler clause inside a task CAN resume (the task's own handler stack/context); r=3, out=3, plus 1 join = 4, the task finishes with unit.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 1,
+    "handler_frames": 1,
+    "resumes": 1,
+    "tasks_joined": 1,
+    "tasks_spawned": 1
+  },
+  "result": 4,
+  "tasks": [
+    {
+      "joined": true,
+      "name": "t",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}

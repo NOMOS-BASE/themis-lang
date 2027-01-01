@@ -324,6 +324,11 @@ impl Checker {
             ExprKind::Alloc { .. } => self.not_constant(&expr.span, "alloc"),
             ExprKind::Field { .. } => self.not_constant(&expr.span, "field"),
             ExprKind::Call { .. } => self.not_constant(&expr.span, "call"),
+            // Post-V1 forms are outside the const-expression fragment.
+            ExprKind::Declassify { .. } => self.not_constant(&expr.span, "declassify"),
+            ExprKind::Handler { .. } => self.not_constant(&expr.span, "handler"),
+            ExprKind::Perform { .. } => self.not_constant(&expr.span, "perform"),
+            ExprKind::Resume { .. } => self.not_constant(&expr.span, "resume"),
         }
     }
 

@@ -1,0 +1,23 @@
+{
+  "description": "A detached task starts with an empty handler stack, so perform ask() there fails with POST-RUN-UNHANDLED-PERFORM; join_tasks propagates it as POST-RUN-JOIN-FAILED and the task record carries the unhandled-perform error.",
+  "error_code": "POST-RUN-JOIN-FAILED",
+  "error_contains": [
+    "t#1",
+    "POST-RUN-UNHANDLED-PERFORM"
+  ],
+  "kind": "negative",
+  "min_stats": {
+    "task_joins_called": 1,
+    "tasks_joined": 1,
+    "tasks_spawned": 1
+  },
+  "tasks": [
+    {
+      "error_code": "POST-RUN-UNHANDLED-PERFORM",
+      "joined": true,
+      "name": "t",
+      "parent": "main",
+      "state": "failed"
+    }
+  ]
+}

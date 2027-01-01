@@ -1,0 +1,6 @@
+module m id "themis.refinement.dependent_let_unproven" generation 1 aliasing tree_borrows do
+  dependent fn f (n: Int) -> Int effects none do
+    let a: array Int n = array(1, 2, 3)
+    ret 0
+  end
+end

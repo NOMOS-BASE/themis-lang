@@ -1,0 +1,16 @@
+module m id "themis.post.effect.e17" generation 1 aliasing tree_borrows do
+  effect Ask do
+    fn ask() -> Int effects none
+  end
+  fn spawn_and_count() -> Int effects none do
+    detached task helper do
+      sleep_ms(10)
+      ret unit
+    end
+    ret join_tasks()
+  end
+  fn main() -> Int effects none do
+    let answer = handler (perform ask() add 5) with { return x -> x, ask() -> resume(spawn_and_count()) }
+    ret answer
+  end
+end

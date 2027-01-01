@@ -1,0 +1,9 @@
+module m id "themis.post.detach.n07" generation 1 aliasing tree_borrows do
+  fn main() -> Int effects none do
+    detached task t do
+      ret resume(1)
+    end
+    let n = join_tasks()
+    ret n
+  end
+end

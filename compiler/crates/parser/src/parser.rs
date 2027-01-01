@@ -20,14 +20,15 @@ const MISSING_RETURN_EXPECTED: &str = "return type annotation after -> at a sign
 
 /// Words that are language keywords in grammar v1.1 but also appeared as
 /// identifiers in the pre-v1.1 golden corpus (stage A compatibility). They are
-/// lexed as Keyword tokens (exact 111-keyword allowlist) and accepted as IDENT
+/// lexed as Keyword tokens (the 125-keyword allowlist of grammar v1.3) and accepted as IDENT
 /// only in identifier positions the legacy corpus uses. Deliberate ponytail
 /// compatibility shim: the new syntax never uses them in identifier position.
 const LEGACY_KEYWORD_IDENTS: [&str; 5] = ["arena", "task", "timeout", "seconds", "audit"];
 
-/// Closed effect keyword set of grammar v1.1 part 2 (accepted here because the
-/// lexer allowlist already carries all 111 keywords; any other effect name is
-/// rejected with SYN-UNKNOWN-EFFECT).
+/// Closed effect keyword set of grammar v1.1 part 2. Grammar v1.3 additionally
+/// accepts user effect names declared by `effect NAME do ... end` (collected by
+/// the pre-scan below); any other effect name is rejected with
+/// SYN-UNKNOWN-EFFECT.
 const EFFECT_KEYWORDS: [&str; 11] = [
     "memory_mutate",
     "filesystem",
@@ -41,6 +42,29 @@ const EFFECT_KEYWORDS: [&str; 11] = [
     "task_control",
     "cancel",
 ];
+
+/// Post-V1 user-effect pre-scan: every `effect NAME` declaration anywhere in
+/// the token stream makes `NAME` a legal effect reference in `effects` lists
+/// and `perform EFFECT.OP(...)` expressions. Declaring an effect does not
+/// require a production: the keyword pair is unambiguous (both are reserved
+/// words) and the parser still validates the full declaration shape when it
+/// reaches the module item. Unknown effect names still report
+/// SYN-UNKNOWN-EFFECT.
+fn scan_declared_effects(tokens: &[Token]) -> Vec<String> {
+    let mut names = Vec::new();
+    for window in tokens.windows(2) {
+        let effect = &window[0];
+        let name = &window[1];
+        if effect.kind == TokenKind::Keyword
+            && effect.text == "effect"
+            && name.kind == TokenKind::Ident
+            && !names.contains(&name.text)
+        {
+            names.push(name.text.clone());
+        }
+    }
+    names
+}
 
 const CAPABILITY_CLASSES: [&str; 5] = ["filesystem", "network", "process_control", "ffi", "device"];
 
@@ -95,6 +119,9 @@ struct Parser {
     /// Capability declarations seen so far and their optional class, used to
     /// enforce the root-grant audit marker on non-attenuable classes.
     capability_classes: Vec<(String, Option<CapabilityClass>)>,
+    /// User-defined effect names discovered by the pre-scan of `effect NAME`
+    /// declarations; accepted in `effects` lists alongside EFFECT_KEYWORDS.
+    declared_effects: Vec<String>,
 }
 
 pub fn parse_module(source: &[u8], file: &str) -> ParseResult {
@@ -113,6 +140,7 @@ pub fn parse_module(source: &[u8], file: &str) -> ParseResult {
         .into_iter()
         .filter(|token| token.kind != TokenKind::Comment)
         .collect();
+    let declared_effects = scan_declared_effects(&tokens);
     let eof_span = compute_eof_span(source, file);
     let mut parser = Parser {
         tokens,
@@ -125,6 +153,7 @@ pub fn parse_module(source: &[u8], file: &str) -> ParseResult {
         scope_cancels: Vec::new(),
         cancel_params: Vec::new(),
         capability_classes: Vec::new(),
+        declared_effects,
     };
     match parser.parse_top() {
         Ok(module) => {
@@ -570,7 +599,7 @@ impl Parser {
         };
         if kind == TokenKind::Keyword {
             match text.as_str() {
-                "fn" => return self.parse_fn_decl().map(Item::Fn),
+                "fn" | "dependent" => return self.parse_fn_decl().map(Item::Fn),
                 "record" => return self.parse_record_decl().map(Item::Record),
                 "enum" => return self.parse_enum_decl().map(Item::Enum),
                 "trait" => return self.parse_trait_decl().map(Item::Trait),
@@ -579,6 +608,7 @@ impl Parser {
                 "grant" => return self.parse_grant_decl().map(Item::Grant),
                 "const" => return self.parse_const_decl().map(Item::Const),
                 "export" => return self.parse_export_decl().map(Item::Export),
+                "effect" => return self.parse_effect_decl().map(Item::Effect),
                 "low_level" => {
                     if allow_low_level {
                         return self.parse_low_level_decl();
@@ -996,8 +1026,14 @@ impl Parser {
     }
 
     fn parse_effect_name(&mut self) -> PResult<Ident> {
+        let mut expected = diag::strings(&EFFECT_KEYWORDS);
+        expected.extend(self.declared_effects.iter().cloned());
         match self.peek_token_cloned() {
             Some((TokenKind::Keyword, text, span)) if EFFECT_KEYWORDS.contains(&text.as_str()) => {
+                self.advance();
+                Ok(Ident { name: text, span })
+            }
+            Some((TokenKind::Ident, text, span)) if self.declared_effects.contains(&text) => {
                 self.advance();
                 Ok(Ident { name: text, span })
             }
@@ -1011,11 +1047,10 @@ impl Parser {
                 self.fail(
                     "SYN-UNKNOWN-EFFECT",
                     span,
-                    diag::strings(&EFFECT_KEYWORDS),
+                    expected,
                     actual,
                     vec![
-                        "closed effect keyword set; no user-defined effect name or effect handler"
-                            .to_string(),
+                        "effect names are the closed effect keyword set or a user-defined effect declared with effect NAME do ... end".to_string(),
                     ],
                     Vec::new(),
                     Some(rem),
@@ -1026,11 +1061,10 @@ impl Parser {
                 self.fail(
                     "SYN-UNKNOWN-EFFECT",
                     span,
-                    diag::strings(&EFFECT_KEYWORDS),
+                    expected,
                     "EOF".to_string(),
                     vec![
-                        "closed effect keyword set; no user-defined effect name or effect handler"
-                            .to_string(),
+                        "effect names are the closed effect keyword set or a user-defined effect declared with effect NAME do ... end".to_string(),
                     ],
                     Vec::new(),
                     None,
@@ -1040,6 +1074,12 @@ impl Parser {
     }
 
     fn parse_fn_decl(&mut self) -> PResult<FnDecl> {
+        let dependent = if self.at_keyword("dependent") {
+            self.advance();
+            true
+        } else {
+            false
+        };
         let fn_token = self.expect_keyword_plain("fn")?;
         let name = self.parse_ident()?;
         let (generic_params, lifetime_params) = self.parse_decl_params()?;
@@ -1083,11 +1123,18 @@ impl Parser {
             ret,
             effects,
             body,
+            dependent,
             span,
         })
     }
 
     fn parse_trait_sig(&mut self) -> PResult<TraitSig> {
+        let dependent = if self.at_keyword("dependent") {
+            self.advance();
+            true
+        } else {
+            false
+        };
         let fn_token = self.expect_keyword_plain("fn")?;
         let name = self.parse_ident()?;
         let (generic_params, lifetime_params) = self.parse_decl_params()?;
@@ -1120,8 +1167,33 @@ impl Parser {
             params,
             ret,
             effects,
+            dependent,
             span,
         })
+    }
+
+    /// Post-V1 user-defined effect declaration:
+    /// `effect NAME do fn OP(params) -> T effects ... end ... end`.
+    fn parse_effect_decl(&mut self) -> PResult<EffectDecl> {
+        let effect_token = self.expect_keyword_plain("effect")?;
+        let name = self.parse_ident()?;
+        let do_token = self.expect_special_keyword("do")?;
+        self.require_sep(&do_token.span, false)?;
+        let mut ops = Vec::new();
+        loop {
+            if self.at_keyword("end") {
+                break;
+            }
+            if self.is_eof() {
+                return self.unterminated_block(&do_token.span);
+            }
+            let op = self.parse_trait_sig()?;
+            self.require_sep(&do_token.span, false)?;
+            ops.push(op);
+        }
+        let end_token = self.advance();
+        let span = combine(&effect_token.span, &end_token.span);
+        Ok(EffectDecl { name, ops, span })
     }
 
     fn parse_record_decl(&mut self) -> PResult<RecordDecl> {
@@ -1306,6 +1378,12 @@ impl Parser {
 
     fn parse_impl_decl(&mut self) -> PResult<ImplDecl> {
         let impl_token = self.expect_keyword_plain("impl")?;
+        let special = if self.at_keyword("special") {
+            self.advance();
+            true
+        } else {
+            false
+        };
         let (generic_params, lifetime_params) = self.parse_decl_params()?;
         let trait_name = self.parse_ident()?;
         self.expect_keyword_plain("for")?;
@@ -1332,6 +1410,7 @@ impl Parser {
             trait_name,
             for_type,
             items,
+            special,
             span,
         })
     }
@@ -1497,7 +1576,7 @@ impl Parser {
             span: version_token.span,
         };
         let declaration = match self.peek_token_cloned() {
-            Some((TokenKind::Keyword, text, _)) if text == "fn" => {
+            Some((TokenKind::Keyword, text, _)) if text == "fn" || text == "dependent" => {
                 Exportable::Fn(self.parse_fn_decl()?)
             }
             Some((TokenKind::Keyword, text, _)) if text == "capability" => {
@@ -1544,6 +1623,13 @@ impl Parser {
             }
         };
         if kind == TokenKind::Keyword {
+            if text == "dependent" {
+                self.advance();
+                if !self.at_keyword("fn") {
+                    return self.fail_expected_token(vec!["fn".to_string()], &[CONSTRAINT_GRAMMAR]);
+                }
+                return self.parse_fn_type(&span, true);
+            }
             match text.as_str() {
                 "linear" => {
                     self.advance();
@@ -1587,25 +1673,36 @@ impl Parser {
                         span: full,
                     });
                 }
-                "fn" => {
-                    // depth: nested function types (through params or return).
+                "fn" => return self.parse_fn_type(&span, false),
+                "secret" => {
+                    // Post-V1 IFC type prefix: `secret T`; the inner type is a
+                    // full type so `secret linear T` / `secret array T n` work.
                     self.enter_depth(&span)?;
                     self.advance();
-                    self.expect_kind(TokenKind::LParen, "(")?;
-                    let params = if self.peek_kind() == Some(TokenKind::RParen) {
-                        Vec::new()
-                    } else {
-                        self.parse_type_list()?
-                    };
-                    self.expect_kind(TokenKind::RParen, ")")?;
-                    self.expect_kind(TokenKind::Arrow, "->")?;
-                    let ret = self.parse_type()?;
+                    let inner = self.parse_type()?;
                     self.depth -= 1;
                     let end = self.prev_span();
                     let full = combine(&span, &end);
-                    return Ok(Type::Fn {
-                        params,
-                        ret: Box::new(ret),
+                    return Ok(Type::Secret {
+                        inner: Box::new(inner),
+                        span: full,
+                    });
+                }
+                "refine" => {
+                    // Post-V1 refinement type: `refine T where <expr>`. The
+                    // predicate is an ordinary expression whose `it` identifier
+                    // denotes the refined value.
+                    self.enter_depth(&span)?;
+                    self.advance();
+                    let base = self.parse_type()?;
+                    self.expect_keyword_plain("where")?;
+                    let predicate = self.parse_expr()?;
+                    self.depth -= 1;
+                    let end = self.prev_span();
+                    let full = combine(&span, &end);
+                    return Ok(Type::Refined {
+                        base: Box::new(base),
+                        predicate: Box::new(predicate),
                         span: full,
                     });
                 }
@@ -1614,6 +1711,32 @@ impl Parser {
             }
         }
         self.parse_base_type()
+    }
+
+    /// Function type: `fn (T, ...) -> T` or post-V1 `dependent fn (T, ...) -> T`.
+    /// `start` is the span of the leading `fn` or `dependent` token.
+    fn parse_fn_type(&mut self, start: &Span, dependent: bool) -> PResult<Type> {
+        // depth: nested function types (through params or return).
+        self.enter_depth(start)?;
+        self.expect_keyword_plain("fn")?;
+        self.expect_kind(TokenKind::LParen, "(")?;
+        let params = if self.peek_kind() == Some(TokenKind::RParen) {
+            Vec::new()
+        } else {
+            self.parse_type_list()?
+        };
+        self.expect_kind(TokenKind::RParen, ")")?;
+        self.expect_kind(TokenKind::Arrow, "->")?;
+        let ret = self.parse_type()?;
+        self.depth -= 1;
+        let end = self.prev_span();
+        let full = combine(start, &end);
+        Ok(Type::Fn {
+            params,
+            ret: Box::new(ret),
+            dependent,
+            span: full,
+        })
     }
 
     fn parse_base_type(&mut self) -> PResult<Type> {
@@ -1668,10 +1791,28 @@ impl Parser {
                     self.advance();
                     // depth: nested element types.
                     let elem = self.nested_at(&span, |p| p.parse_type())?;
-                    let size_token = self.expect_kind(TokenKind::Int, "INT")?;
-                    let size = Ident {
-                        name: size_token.text,
-                        span: size_token.span,
+                    // Grammar v1 size is an integer literal; post-V1 indexed
+                    // arrays also accept an identifier bound (`array T n`).
+                    let size = match self.peek_token_cloned() {
+                        Some((TokenKind::Int | TokenKind::Ident, text, size_span)) => {
+                            self.advance();
+                            Ident {
+                                name: text,
+                                span: size_span,
+                            }
+                        }
+                        Some(_) => {
+                            return self.fail_expected_token(
+                                vec!["INT".to_string(), "IDENT".to_string()],
+                                &[CONSTRAINT_GRAMMAR],
+                            );
+                        }
+                        None => {
+                            return self.unexpected_eof(
+                                vec!["INT".to_string(), "IDENT".to_string()],
+                                &[CONSTRAINT_GRAMMAR],
+                            );
+                        }
                     };
                     let full = combine(&span, &size.span);
                     return Ok(Type::Array {
@@ -1868,6 +2009,9 @@ impl Parser {
             if self.at_keyword("region") || self.looks_like_arena_stmt() {
                 return self.parse_region_stmt();
             }
+        }
+        if self.at_keyword("detached") {
+            return self.parse_detached_task_stmt();
         }
         if self.at_keyword("task") {
             let span = self.current_span();
@@ -2188,6 +2332,19 @@ impl Parser {
         Ok(Stmt::Task { name, body, span })
     }
 
+    /// Post-V1 detached task: `detached task NAME do ... end`.
+    fn parse_detached_task_stmt(&mut self) -> PResult<Stmt> {
+        let detached_token = self.advance();
+        self.expect_keyword_plain("task")?;
+        let name = self.parse_ident()?;
+        let do_token = self.expect_special_keyword("do")?;
+        self.require_sep(&do_token.span, false)?;
+        let body = self.parse_nested_stmt_block(&do_token.span)?;
+        let end = self.prev_span();
+        let span = combine(&detached_token.span, &end);
+        Ok(Stmt::DetachedTask { name, body, span })
+    }
+
     fn parse_checkpoint_stmt(&mut self) -> PResult<Stmt> {
         let checkpoint_token = self.advance();
         let token = self.parse_ident()?;
@@ -2386,8 +2543,12 @@ impl Parser {
     }
 
     fn parse_unary(&mut self) -> PResult<Expr> {
-        // depth: nested prefix operators (not / move / borrow).
-        if self.at_keyword("not") || self.at_keyword("move") || self.at_keyword("borrow") {
+        // depth: nested prefix operators (not / move / borrow / declassify).
+        if self.at_keyword("not")
+            || self.at_keyword("move")
+            || self.at_keyword("borrow")
+            || self.at_keyword("declassify")
+        {
             return self.nested(|p| p.parse_unary_prefix());
         }
         self.parse_postfix()
@@ -2437,6 +2598,19 @@ impl Parser {
                     region,
                     mutable,
                     target: Box::new(target),
+                },
+                ext: None,
+                span,
+            });
+        }
+        if self.at_keyword("declassify") {
+            let token = self.advance();
+            let expr = self.parse_unary()?;
+            let end = self.prev_span();
+            let span = combine(&token.span, &end);
+            return Ok(Expr {
+                kind: ExprKind::Declassify {
+                    expr: Box::new(expr),
                 },
                 ext: None,
                 span,
@@ -2626,6 +2800,9 @@ impl Parser {
                 "attenuate" => self.nested(|p| p.parse_attenuate_expr()),
                 "convert_to" => self.nested(|p| p.parse_convert_expr()),
                 "panic" => self.nested(|p| p.parse_panic_expr()),
+                "handler" => self.nested(|p| p.parse_handler_expr()),
+                "perform" => self.nested(|p| p.parse_perform_expr()),
+                "resume" => self.nested(|p| p.parse_resume_expr()),
                 "unwind" => self.unwind_misplaced(),
                 "if" => self.nested(|p| p.parse_if_expr()),
                 "match" => self.nested(|p| p.parse_match_expr()),
@@ -3415,6 +3592,151 @@ impl Parser {
             None,
         )
     }
+
+    /// Post-V1 handler expression:
+    /// `handler EXPR with { return IDENT -> EXPR, OP(params) -> EXPR }`.
+    fn parse_handler_expr(&mut self) -> PResult<Expr> {
+        let handler_token = self.advance();
+        let body = self.parse_expr()?;
+        self.expect_keyword_plain("with")?;
+        self.expect_kind(TokenKind::LBrace, "{")?;
+        if self.peek_kind() == Some(TokenKind::RBrace) {
+            return self
+                .fail_expected_token(vec!["handler clause".to_string()], &[CONSTRAINT_GRAMMAR]);
+        }
+        let mut clauses = Vec::new();
+        let mut seen_return = false;
+        loop {
+            let clause = self.parse_handler_clause()?;
+            if matches!(clause, HandlerClause::Return { .. }) {
+                if seen_return {
+                    let span = clause.span().clone();
+                    return self.fail(
+                        "SYN-UNEXPECTED-TOKEN",
+                        span,
+                        vec!["at most one return clause in one handler".to_string()],
+                        "return".to_string(),
+                        vec!["a handler expression has at most one return clause".to_string()],
+                        Vec::new(),
+                        None,
+                    );
+                }
+                seen_return = true;
+            }
+            clauses.push(clause);
+            match self.peek_kind() {
+                Some(TokenKind::Comma) => {
+                    self.advance();
+                }
+                Some(TokenKind::RBrace) => break,
+                None => {
+                    return self.unexpected_eof(
+                        vec![",".to_string(), "}".to_string()],
+                        &[CONSTRAINT_GRAMMAR],
+                    );
+                }
+                Some(_) => {
+                    return self.fail_expected_token(
+                        vec![",".to_string(), "}".to_string()],
+                        &[CONSTRAINT_GRAMMAR],
+                    );
+                }
+            }
+        }
+        let rbrace = self.expect_kind(TokenKind::RBrace, "}")?;
+        let span = combine(&handler_token.span, &rbrace.span);
+        Ok(Expr {
+            kind: ExprKind::Handler {
+                body: Box::new(body),
+                clauses,
+            },
+            ext: None,
+            span,
+        })
+    }
+
+    fn parse_handler_clause(&mut self) -> PResult<HandlerClause> {
+        if self.at_keyword("return") {
+            let return_token = self.advance();
+            let binding = self.parse_ident()?;
+            self.expect_kind(TokenKind::Arrow, "->")?;
+            let body = self.parse_expr()?;
+            let end = self.prev_span();
+            let span = combine(&return_token.span, &end);
+            return Ok(HandlerClause::Return {
+                binding,
+                body,
+                span,
+            });
+        }
+        let op = self.parse_ident()?;
+        self.expect_kind(TokenKind::LParen, "(")?;
+        let mut params = Vec::new();
+        if self.peek_kind() != Some(TokenKind::RParen) {
+            loop {
+                params.push(self.parse_ident()?);
+                if self.peek_kind() == Some(TokenKind::Comma) {
+                    self.advance();
+                    continue;
+                }
+                break;
+            }
+        }
+        self.expect_kind(TokenKind::RParen, ")")?;
+        self.expect_kind(TokenKind::Arrow, "->")?;
+        let body = self.parse_expr()?;
+        let end = self.prev_span();
+        let span = combine(&op.span, &end);
+        Ok(HandlerClause::Op {
+            op,
+            params,
+            body,
+            span,
+        })
+    }
+
+    /// Post-V1 effect operation invocation:
+    /// `perform OP(args)` or `perform EFFECT.OP(args)`.
+    fn parse_perform_expr(&mut self) -> PResult<Expr> {
+        let perform_token = self.advance();
+        let first = self.parse_ident()?;
+        let (effect, op) = if self.peek_kind() == Some(TokenKind::Dot) {
+            self.advance();
+            let op = self.parse_ident()?;
+            (Some(first), op)
+        } else {
+            (None, first)
+        };
+        self.expect_kind(TokenKind::LParen, "(")?;
+        let args = if self.peek_kind() == Some(TokenKind::RParen) {
+            Vec::new()
+        } else {
+            self.parse_args()?
+        };
+        let rparen = self.expect_kind(TokenKind::RParen, ")")?;
+        let span = combine(&perform_token.span, &rparen.span);
+        Ok(Expr {
+            kind: ExprKind::Perform { effect, op, args },
+            ext: None,
+            span,
+        })
+    }
+
+    /// Post-V1 handler resumption: `resume(EXPR)`.
+    fn parse_resume_expr(&mut self) -> PResult<Expr> {
+        let resume_token = self.advance();
+        self.expect_kind(TokenKind::LParen, "(")?;
+        let value = self.parse_expr()?;
+        let rparen = self.expect_kind(TokenKind::RParen, ")")?;
+        let span = combine(&resume_token.span, &rparen.span);
+        Ok(Expr {
+            kind: ExprKind::Resume {
+                value: Box::new(value),
+            },
+            ext: None,
+            span,
+        })
+    }
 }
 
 fn actual_token(token: &Token) -> String {
@@ -3779,5 +4101,484 @@ mod tests {
                 assert_eq!(result.ok, !result.symbols.is_empty());
             }
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Post-V1 language syntax surface: positive AST/canonical tests and
+    // negative malformed-form tests. All negative diagnostics reuse the
+    // existing registry SYN-* templates.
+    // ------------------------------------------------------------------
+
+    fn parse_fail(source: &str) -> Diagnostic {
+        let result = parse_module(source.as_bytes(), "test");
+        assert!(!result.ok, "expected parse failure for:\n{source}");
+        assert!(result.module.is_none());
+        assert_eq!(result.diagnostics.len(), 1, "{:?}", result.diagnostics);
+        result.diagnostics[0].clone()
+    }
+
+    fn module_with_items(items: &str) -> String {
+        format!("module m id \"m\" generation 1 aliasing tree_borrows do\n{items}end\n")
+    }
+
+    #[test]
+    fn post_v1_secret_type_prefix_and_declassify() {
+        let module = parse_ok(&module_with_items(
+            "  fn f (x: secret Int) -> secret Int effects none do\n    let y: secret linear Int = declassify x\n    ret y\n  end\n",
+        ));
+        match &module.items[0] {
+            Item::Fn(f) => {
+                assert!(!f.dependent);
+                match &f.params[0].ty {
+                    Type::Secret { inner, .. } => {
+                        assert!(matches!(
+                            inner.as_ref(),
+                            Type::Prim {
+                                kind: Prim::Int,
+                                ..
+                            }
+                        ));
+                    }
+                    other => panic!("expected Type::Secret, got {:?}", other),
+                }
+                assert!(matches!(f.ret, Type::Secret { .. }));
+                match &f.body[0] {
+                    Stmt::Let {
+                        ty: Some(Type::Secret { inner, .. }),
+                        value,
+                        ..
+                    } => {
+                        assert!(matches!(inner.as_ref(), Type::Linear { .. }));
+                        assert!(matches!(value.kind, ExprKind::Declassify { .. }));
+                    }
+                    other => panic!("unexpected let stmt {:?}", other),
+                }
+            }
+            other => panic!("unexpected item {:?}", other),
+        }
+    }
+
+    #[test]
+    fn post_v1_refined_type_with_it_predicate() {
+        let module = parse_ok(&module_with_items(
+            "  fn f (x: refine Int where it ge 0) -> Int effects none do\n    ret x\n  end\n",
+        ));
+        match &module.items[0] {
+            Item::Fn(f) => match &f.params[0].ty {
+                Type::Refined {
+                    base, predicate, ..
+                } => {
+                    assert!(matches!(
+                        base.as_ref(),
+                        Type::Prim {
+                            kind: Prim::Int,
+                            ..
+                        }
+                    ));
+                    match &predicate.kind {
+                        ExprKind::BinOp {
+                            op: BinOp::Ge,
+                            lhs,
+                            rhs,
+                        } => {
+                            match &lhs.kind {
+                                ExprKind::Ident(ident) => assert_eq!(ident.name, "it"),
+                                other => panic!("expected `it`, got {:?}", other),
+                            }
+                            assert!(matches!(&rhs.kind, ExprKind::Int { text } if text == "0"));
+                        }
+                        other => panic!("unexpected predicate {:?}", other),
+                    }
+                }
+                other => panic!("expected Type::Refined, got {:?}", other),
+            },
+            other => panic!("unexpected item {:?}", other),
+        }
+    }
+
+    #[test]
+    fn post_v1_indexed_array_size_identifier_and_dependent_markers() {
+        let module = parse_ok(&module_with_items(
+            "  dependent fn keep (n: Int, xs: array Int n) -> array Int n effects none do\n    ret xs\n  end\n  fn apply (f: dependent fn (Int) -> Int) -> Int effects none do\n    ret f(1)\n  end\n  fn plain (f: fn (Int) -> Int) -> Int effects none do\n    ret f(1)\n  end\n",
+        ));
+        match &module.items[0] {
+            Item::Fn(f) => {
+                assert!(f.dependent);
+                match &f.params[1].ty {
+                    Type::Array { elem, size, .. } => {
+                        assert!(matches!(
+                            elem.as_ref(),
+                            Type::Prim {
+                                kind: Prim::Int,
+                                ..
+                            }
+                        ));
+                        assert_eq!(size.name, "n");
+                    }
+                    other => panic!("expected Type::Array, got {:?}", other),
+                }
+                assert!(matches!(&f.ret, Type::Array { size, .. } if size.name == "n"));
+            }
+            other => panic!("unexpected item {:?}", other),
+        }
+        match &module.items[1] {
+            Item::Fn(f) => match &f.params[0].ty {
+                Type::Fn {
+                    dependent, params, ..
+                } => {
+                    assert!(*dependent);
+                    assert_eq!(params.len(), 1);
+                }
+                other => panic!("expected Type::Fn, got {:?}", other),
+            },
+            other => panic!("unexpected item {:?}", other),
+        }
+        match &module.items[2] {
+            Item::Fn(f) => match &f.params[0].ty {
+                Type::Fn { dependent, .. } => assert!(!*dependent),
+                other => panic!("expected Type::Fn, got {:?}", other),
+            },
+            other => panic!("unexpected item {:?}", other),
+        }
+    }
+
+    #[test]
+    fn post_v1_dependent_export_fn_and_trait_sig() {
+        let module = parse_ok(&module_with_items(
+            "  trait Show [t] do\n    fn show (x: t) -> Int effects none\n    dependent fn depend_show [t] (x: t) -> Int effects none\n  end\n  export version 1 dependent fn exported (n: Int, xs: array Int n) -> array Int n effects none do\n    ret xs\n  end\n",
+        ));
+        match &module.items[0] {
+            Item::Trait(trait_decl) => {
+                assert!(!trait_decl.sigs[0].dependent);
+                assert!(trait_decl.sigs[1].dependent);
+                assert_eq!(trait_decl.sigs[1].generic_params.len(), 1);
+            }
+            other => panic!("unexpected item {:?}", other),
+        }
+        match &module.items[1] {
+            Item::Export(export) => match &export.declaration {
+                Exportable::Fn(f) => {
+                    assert!(f.dependent);
+                    assert_eq!(f.name.name, "exported");
+                    assert_eq!(f.generic_params.len(), 0);
+                }
+                other => panic!("unexpected exportable {:?}", other),
+            },
+            other => panic!("unexpected item {:?}", other),
+        }
+    }
+
+    #[test]
+    fn post_v1_special_impl_with_generics() {
+        let module = parse_ok(&module_with_items(
+            "  trait Show [t] do\n    fn show (x: t) -> Int effects none\n  end\n  impl special [t] Show for t do\n    fn show (x: t) -> Int effects none do\n      ret 1\n    end\n  end\n  impl Show for Int do\n    fn show (x: Int) -> Int effects none do\n      ret x\n    end\n  end\n",
+        ));
+        match &module.items[1] {
+            Item::Impl(decl) => {
+                assert!(decl.special);
+                assert_eq!(decl.generic_params.len(), 1);
+                assert_eq!(decl.trait_name.name, "Show");
+                assert_eq!(decl.items.len(), 1);
+            }
+            other => panic!("unexpected item {:?}", other),
+        }
+        match &module.items[2] {
+            Item::Impl(decl) => assert!(!decl.special),
+            other => panic!("unexpected item {:?}", other),
+        }
+    }
+
+    #[test]
+    fn post_v1_detached_task_statement() {
+        let module = parse_ok(&module_with_items(
+            "  fn f () -> Unit effects none do\n    detached task bg do\n      ret unit\n    end\n    ret unit\n  end\n",
+        ));
+        match &module.items[0] {
+            Item::Fn(f) => match &f.body[0] {
+                Stmt::DetachedTask { name, body, .. } => {
+                    assert_eq!(name.name, "bg");
+                    assert_eq!(body.len(), 1);
+                    assert!(matches!(body[0], Stmt::Ret { .. }));
+                }
+                other => panic!("unexpected stmt {:?}", other),
+            },
+            other => panic!("unexpected item {:?}", other),
+        }
+    }
+
+    #[test]
+    fn post_v1_effect_decl_handlers_perform_resume() {
+        let module = parse_ok(&module_with_items(
+            "  effect State do\n    fn get () -> Int effects none\n    fn put (v: Int) -> Unit effects none\n  end\n  fn run (x: Int) -> Int effects State do\n    let r: Int = handler perform State.get() with { return v -> v, get() -> resume(42) }\n    let s: Int = perform get()\n    ret r\n  end\n",
+        ));
+        match &module.items[0] {
+            Item::Effect(effect) => {
+                assert_eq!(effect.name.name, "State");
+                assert_eq!(effect.ops.len(), 2);
+                assert_eq!(effect.ops[0].name.name, "get");
+                assert_eq!(effect.ops[1].name.name, "put");
+                assert_eq!(effect.ops[1].params.len(), 1);
+            }
+            other => panic!("unexpected item {:?}", other),
+        }
+        match &module.items[1] {
+            Item::Fn(f) => {
+                match &f.effects {
+                    Effects::Set { refs, .. } => {
+                        assert_eq!(refs.len(), 1);
+                        assert_eq!(refs[0].name, "State");
+                    }
+                    other => panic!("expected user effect set, got {:?}", other),
+                }
+                match &f.body[0] {
+                    Stmt::Let { value, .. } => match &value.kind {
+                        ExprKind::Handler { body, clauses } => {
+                            assert!(matches!(
+                                body.kind,
+                                ExprKind::Perform {
+                                    effect: Some(_),
+                                    ..
+                                }
+                            ));
+                            assert_eq!(clauses.len(), 2);
+                            match &clauses[0] {
+                                HandlerClause::Return { binding, .. } => {
+                                    assert_eq!(binding.name, "v");
+                                }
+                                other => panic!("expected return clause, got {:?}", other),
+                            }
+                            match &clauses[1] {
+                                HandlerClause::Op {
+                                    op, params, body, ..
+                                } => {
+                                    assert_eq!(op.name, "get");
+                                    assert!(params.is_empty());
+                                    assert!(matches!(body.kind, ExprKind::Resume { .. }));
+                                }
+                                other => panic!("expected op clause, got {:?}", other),
+                            }
+                        }
+                        other => panic!("unexpected handler value {:?}", other),
+                    },
+                    other => panic!("unexpected stmt {:?}", other),
+                }
+                match &f.body[1] {
+                    Stmt::Let { value, .. } => match &value.kind {
+                        ExprKind::Perform { effect, op, args } => {
+                            assert!(effect.is_none());
+                            assert_eq!(op.name, "get");
+                            assert!(args.is_empty());
+                        }
+                        other => panic!("unexpected perform value {:?}", other),
+                    },
+                    other => panic!("unexpected stmt {:?}", other),
+                }
+            }
+            other => panic!("unexpected item {:?}", other),
+        }
+    }
+
+    #[test]
+    fn post_v1_canonical_roundtrip_for_all_new_constructs() {
+        let source = module_with_items(
+            "  effect State do\n    fn get () -> Int effects none\n    fn put (v: Int) -> Unit effects none\n  end\n  trait Show [t] do\n    fn show (x: t) -> Int effects none\n  end\n  impl special [t] Show for t do\n    fn show (x: t) -> Int effects none do\n      ret 1\n    end\n  end\n  dependent fn keep (n: Int, xs: array Int n) -> array Int n effects none do\n    ret xs\n  end\n  fn run (x: secret Int, y: refine Int where it ge 0) -> Int effects State do\n    let plain: Int = declassify x\n    let r: Int = handler perform State.get() with { return v -> v, get() -> resume(42) }\n    detached task bg do\n      ret unit\n    end\n    ret r\n  end\n",
+        );
+        let module = parse_ok(&source);
+        let printed = crate::canonical_text(&module);
+        let expected_snippets = [
+            "effect State do",
+            "  fn get () -> Int effects none",
+            "impl special [t] Show for t do",
+            "dependent fn keep (n: Int, xs: array Int n) -> array Int n effects none do",
+            "fn run (x: secret Int, y: refine Int where it ge 0) -> Int effects State do",
+            "let plain: Int = declassify x",
+            "let r: Int = handler perform State.get() with { return v -> v, get() -> resume(42) }",
+            "detached task bg do",
+            "ret unit",
+        ];
+        for snippet in expected_snippets {
+            assert!(
+                printed.contains(snippet),
+                "canonical text missing {snippet:?}:\n{printed}"
+            );
+        }
+        let reparsed = parse_ok(&printed);
+        let printed_again = crate::canonical_text(&reparsed);
+        assert_eq!(printed, printed_again, "canonical text must be idempotent");
+    }
+
+    #[test]
+    fn post_v1_declared_effects_accepted_and_unknown_still_rejected() {
+        let module = parse_ok(&module_with_items(
+            "  effect State do\n    fn get () -> Int effects none\n  end\n  fn f () -> Int effects State do\n    ret 1\n  end\n",
+        ));
+        assert_eq!(module.items.len(), 2);
+        // A later declaration is visible to an earlier signature: the parser
+        // pre-scans `effect NAME` declarations before parsing.
+        let module = parse_ok(&module_with_items(
+            "  fn f () -> Int effects Later do\n    ret 1\n  end\n  effect Later do\n    fn op () -> Int effects none\n  end\n",
+        ));
+        assert_eq!(module.items.len(), 2);
+        let diag = parse_fail(&module_with_items(
+            "  effect State do\n    fn get () -> Int effects none\n  end\n  fn f () -> Int effects Missing do\n    ret 1\n  end\n",
+        ));
+        assert_eq!(diag.code, "SYN-UNKNOWN-EFFECT");
+        assert_eq!(diag.actual, "Missing");
+        let expected = diag.expected.join(", ");
+        assert!(expected.contains("memory_mutate"));
+        assert!(expected.contains("State"));
+        assert!(!expected.contains("Missing"));
+        assert!(diag.constraints[0].contains("user-defined effect declared with effect NAME do"));
+    }
+
+    #[test]
+    fn post_v1_negative_missing_where_and_missing_with() {
+        let diag = parse_fail(&module_with_items(
+            "  fn f (x: refine Int) -> Int effects none do\n    ret x\n  end\n",
+        ));
+        assert_eq!(diag.code, "SYN-EXPECTED-TOKEN");
+        assert_eq!(diag.expected, vec!["where"]);
+        assert_eq!(diag.actual, ")");
+
+        let diag = parse_fail(&module_with_items(
+            "  fn f () -> Int effects none do\n    let r: Int = handler 1 { return v -> v }\n    ret r\n  end\n",
+        ));
+        assert_eq!(diag.code, "SYN-EXPECTED-TOKEN");
+        assert_eq!(diag.expected, vec!["with"]);
+        assert_eq!(diag.actual, "{");
+    }
+
+    #[test]
+    fn post_v1_negative_handler_clause_shapes() {
+        // Operation clause without parentheses.
+        let source = module_with_items(
+            "  fn f () -> Int effects none do\n    let r: Int = handler 1 with { get -> 1 }\n    ret r\n  end\n",
+        );
+        let diag = parse_fail(&source);
+        assert_eq!(diag.code, "SYN-EXPECTED-TOKEN");
+        assert_eq!(diag.expected, vec!["("]);
+        assert_eq!(diag.actual, "->");
+
+        // Return clause without a binding identifier.
+        let source = module_with_items(
+            "  fn f () -> Int effects none do\n    let r: Int = handler 1 with { return -> 1 }\n    ret r\n  end\n",
+        );
+        let diag = parse_fail(&source);
+        assert_eq!(diag.code, "SYN-EXPECTED-IDENT");
+        assert_eq!(diag.actual, "->");
+
+        // Missing `->` between the operation clause head and body.
+        let source = module_with_items(
+            "  fn f () -> Int effects none do\n    let r: Int = handler 1 with { get() 1 }\n    ret r\n  end\n",
+        );
+        let diag = parse_fail(&source);
+        assert_eq!(diag.code, "SYN-EXPECTED-TOKEN");
+        assert_eq!(diag.expected, vec!["->"]);
+        assert_eq!(diag.actual, "1");
+
+        // Empty clause list.
+        let source = module_with_items(
+            "  fn f () -> Int effects none do\n    let r: Int = handler 1 with { }\n    ret r\n  end\n",
+        );
+        let diag = parse_fail(&source);
+        assert_eq!(diag.code, "SYN-EXPECTED-TOKEN");
+        assert_eq!(diag.expected, vec!["handler clause"]);
+        assert_eq!(diag.actual, "}");
+
+        // Trailing comma is not allowed.
+        let source = module_with_items(
+            "  fn f () -> Int effects none do\n    let r: Int = handler 1 with { get() -> 1, }\n    ret r\n  end\n",
+        );
+        let diag = parse_fail(&source);
+        assert_eq!(diag.code, "SYN-EXPECTED-IDENT");
+        assert_eq!(diag.actual, "}");
+
+        // At most one return clause.
+        let source = module_with_items(
+            "  fn f () -> Int effects none do\n    let r: Int = handler 1 with { return a -> a, return b -> b }\n    ret r\n  end\n",
+        );
+        let diag = parse_fail(&source);
+        assert_eq!(diag.code, "SYN-UNEXPECTED-TOKEN");
+        assert_eq!(diag.actual, "return");
+        assert_eq!(
+            diag.expected,
+            vec!["at most one return clause in one handler"]
+        );
+    }
+
+    #[test]
+    fn post_v1_negative_new_keyword_misuse_and_malformed_forms() {
+        // `handler` is a reserved keyword now, even in identifier position.
+        let source = module_with_items(
+            "  fn f () -> Int effects none do\n    let handler = 1\n    ret handler\n  end\n",
+        );
+        let diag = parse_fail(&source);
+        assert_eq!(diag.code, "SYN-RESERVED-KEYWORD");
+        assert_eq!(diag.actual, "handler");
+
+        // `handler h = 1` at module level is no longer an excluded construct;
+        // it is an unexpected module item.
+        let diag = parse_fail(&module_with_items("  handler h = 1\n"));
+        assert_eq!(diag.code, "SYN-UNEXPECTED-TOKEN");
+        assert_eq!(diag.actual, "handler");
+
+        // Detached task statement requires `task`.
+        let source = module_with_items(
+            "  fn f () -> Unit effects none do\n    detached do\n      ret unit\n    end\n    ret unit\n  end\n",
+        );
+        let diag = parse_fail(&source);
+        assert_eq!(diag.code, "SYN-EXPECTED-TOKEN");
+        assert_eq!(diag.expected, vec!["task"]);
+        assert_eq!(diag.actual, "do");
+
+        // Effect declaration requires `do`.
+        let source = module_with_items("  effect State fn get () -> Int effects none end\n");
+        let diag = parse_fail(&source);
+        assert_eq!(diag.code, "SYN-EXPECTED-KEYWORD");
+        assert_eq!(diag.expected, vec!["do"]);
+        assert_eq!(diag.actual, "fn");
+
+        // `dependent` type prefix requires `fn`.
+        let source = module_with_items(
+            "  fn f (x: dependent Int) -> Int effects none do\n    ret x\n  end\n",
+        );
+        let diag = parse_fail(&source);
+        assert_eq!(diag.code, "SYN-EXPECTED-TOKEN");
+        assert_eq!(diag.expected, vec!["fn"]);
+        assert_eq!(diag.actual, "Int");
+
+        // `special` is only accepted immediately after `impl`.
+        let source = module_with_items(
+            "  trait Show [t] do\n    fn show (x: t) -> Int effects none\n  end\n  impl [t] special Show for t do\n    fn show (x: t) -> Int effects none do\n      ret 1\n    end\n  end\n",
+        );
+        let diag = parse_fail(&source);
+        assert_eq!(diag.code, "SYN-RESERVED-KEYWORD");
+        assert_eq!(diag.actual, "special");
+
+        // `perform` requires a parenthesized argument list.
+        let source = module_with_items(
+            "  fn f () -> Int effects none do\n    let r: Int = perform get\n    ret r\n  end\n",
+        );
+        let diag = parse_fail(&source);
+        assert_eq!(diag.code, "SYN-EXPECTED-TOKEN");
+        assert_eq!(diag.expected, vec!["("]);
+        assert_eq!(diag.actual, "newline");
+
+        // `resume` requires its parenthesized operand.
+        let source = module_with_items(
+            "  fn f () -> Int effects none do\n    let r: Int = resume 1\n    ret r\n  end\n",
+        );
+        let diag = parse_fail(&source);
+        assert_eq!(diag.code, "SYN-EXPECTED-TOKEN");
+        assert_eq!(diag.expected, vec!["("]);
+        assert_eq!(diag.actual, "1");
+
+        // Array size must be an integer literal or a size identifier.
+        let source =
+            module_with_items("  fn f (xs: array Int) -> Int effects none do\n    ret 1\n  end\n");
+        let diag = parse_fail(&source);
+        assert_eq!(diag.code, "SYN-EXPECTED-TOKEN");
+        assert_eq!(diag.expected, vec!["INT", "IDENT"]);
+        assert_eq!(diag.actual, ")");
     }
 }

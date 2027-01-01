@@ -2,7 +2,7 @@
 
 use themis_lexer::{lex, LexOutput, TokenKind};
 
-const KEYWORDS: [&str; 112] = [
+const KEYWORDS: [&str; 125] = [
     "module",
     "id",
     "generation",
@@ -115,23 +115,29 @@ const KEYWORDS: [&str; 112] = [
     "Region",
     "Result",
     "Option",
+    "refine",
+    "where",
+    "secret",
+    "dependent",
+    "special",
+    "detached",
+    "handler",
+    "declassify",
+    "effect",
+    "with",
+    "perform",
+    "resume",
+    "return",
 ];
 
-const EXCLUDED: [&str; 18] = [
+const EXCLUDED: [&str; 11] = [
     "macro",
-    "handler",
-    "detached",
     "implicit",
     "operator",
     "overload",
-    "special",
     "negative",
-    "refine",
-    "dependent",
-    "where",
     "typelevel",
     "label",
-    "secret",
     "taint",
     "spawn",
     "convert",
@@ -148,7 +154,7 @@ fn kinds(source: &str) -> Vec<TokenKind> {
 
 #[test]
 fn all_keywords_are_keyword() {
-    assert_eq!(KEYWORDS.len(), 112);
+    assert_eq!(KEYWORDS.len(), 125);
     for word in KEYWORDS {
         let result = out(word);
         assert!(
@@ -179,6 +185,41 @@ fn all_excluded_words_diagnose_with_no_token() {
         assert_eq!(diag.span.start_col, 1);
         assert!(diag.related.is_empty());
         assert!(diag.remediation.is_none());
+    }
+}
+
+#[test]
+fn post_v1_keywords_are_keywords_and_no_longer_excluded() {
+    // Grammar v1.3 post-V1 language surface: these words moved from the
+    // reserved excluded list to the keyword allowlist (112 -> 125 keywords,
+    // 18 -> 11 excluded words).
+    let promoted = [
+        "refine",
+        "where",
+        "secret",
+        "dependent",
+        "special",
+        "detached",
+        "handler",
+        "declassify",
+        "effect",
+        "with",
+        "perform",
+        "resume",
+        "return",
+    ];
+    assert_eq!(promoted.len(), 13);
+    for word in promoted {
+        let result = out(word);
+        assert!(
+            result.diagnostics.is_empty(),
+            "promoted keyword still diagnoses: {word}"
+        );
+        assert_eq!(result.tokens.len(), 1, "token count for {word}");
+        assert_eq!(result.tokens[0].kind, TokenKind::Keyword, "kind for {word}");
+        assert_eq!(result.tokens[0].text, word);
+        assert!(KEYWORDS.contains(&word));
+        assert!(!EXCLUDED.contains(&word));
     }
 }
 

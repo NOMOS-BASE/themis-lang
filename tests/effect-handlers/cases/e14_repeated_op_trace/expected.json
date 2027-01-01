@@ -1,0 +1,12 @@
+{
+  "description": "Two live dispatches of the same operation with different arguments: the second dispatch replays the first from the trace (recorded return >= 1), giving 14 + 18 = 32.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 2,
+    "handler_frames": 1,
+    "replay_recorded_returns": 1,
+    "replay_runs": 2,
+    "resumes": 2
+  },
+  "result": 32
+}

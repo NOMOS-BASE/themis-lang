@@ -1,0 +1,6 @@
+module m id "themis.ifc.record_secret_field" generation 1 aliasing tree_borrows do
+  record vault { hidden: secret Int, shown: Int }
+  fn leak (v: vault) -> Int effects none do
+    ret v.hidden
+  end
+end

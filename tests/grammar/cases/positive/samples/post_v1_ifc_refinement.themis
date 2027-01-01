@@ -1,0 +1,6 @@
+module m id "themis.gx.postv1.ifc_refinement" generation 1 aliasing tree_borrows do
+  fn classify (x: secret Int, y: refine Int where it ge 0) -> secret Int effects none do
+    let z: secret Int = declassify x
+    ret z
+  end
+end

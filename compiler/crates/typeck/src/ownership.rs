@@ -161,7 +161,7 @@ fn check_items(items: &[Item], sigs: &HashMap<String, FnSig>, diags: &mut Vec<Di
                 }
             }
             Item::Impl(d) => check_impl(d, sigs, diags),
-            Item::Const(_) | Item::Capability(_) | Item::Grant(_) => {}
+            Item::Const(_) | Item::Capability(_) | Item::Grant(_) | Item::Effect(_) => {}
         }
     }
 }
@@ -305,6 +305,11 @@ fn stmt_uses(stmt: &Stmt, out: &mut BTreeSet<String>) {
                 stmt_uses(inner, out);
             }
         }
+        Stmt::DetachedTask { body, .. } => {
+            for inner in body.iter() {
+                stmt_uses(inner, out);
+            }
+        }
         Stmt::Expr { expr, .. } => expr_uses(expr, out),
         Stmt::Checkpoint { .. } | Stmt::Load { .. } | Stmt::Unload { .. } => {}
     }
@@ -390,6 +395,22 @@ fn expr_uses(expr: &Expr, out: &mut BTreeSet<String>) {
                 expr_uses(arg, out);
             }
         }
+        ExprKind::Declassify { expr: inner } => expr_uses(inner, out),
+        ExprKind::Handler { body, clauses } => {
+            expr_uses(body, out);
+            for clause in clauses {
+                match clause {
+                    themis_parser::HandlerClause::Return { body, .. } => expr_uses(body, out),
+                    themis_parser::HandlerClause::Op { body, .. } => expr_uses(body, out),
+                }
+            }
+        }
+        ExprKind::Perform { args, .. } => {
+            for arg in args {
+                expr_uses(arg, out);
+            }
+        }
+        ExprKind::Resume { value } => expr_uses(value, out),
     }
 }
 
@@ -687,6 +708,7 @@ impl<'a> FnCtx<'a> {
                 self.walk_expr(expr, None);
             }
             Stmt::Scope { body, .. } | Stmt::Task { body, .. } => self.walk_block(body),
+            Stmt::DetachedTask { body, .. } => self.walk_block(body),
             Stmt::Region { name, body, .. } => {
                 self.region_blocks.push(name.name.clone());
                 self.walk_block(body);
@@ -1018,6 +1040,44 @@ impl<'a> FnCtx<'a> {
                 }
                 ExprInfo::default()
             }
+            ExprKind::Declassify { expr: inner } => self.walk_expr(inner, bind),
+            ExprKind::Handler { body, clauses } => {
+                self.walk_expr(body, None);
+                for clause in clauses {
+                    match clause {
+                        themis_parser::HandlerClause::Return { body, .. } => {
+                            self.walk_expr(body, None);
+                        }
+                        themis_parser::HandlerClause::Op { params, body, .. } => {
+                            self.scopes.push(Vec::new());
+                            for param in params {
+                                self.declare(Binding {
+                                    name: param.name.clone(),
+                                    span: param.span.clone(),
+                                    linear: false,
+                                    storage: Storage::Local,
+                                    moved: false,
+                                    moved_fields: Vec::new(),
+                                    uses: 0,
+                                    consumed: false,
+                                    partly_consumed: false,
+                                    borrow: None,
+                                });
+                            }
+                            self.walk_expr(body, None);
+                            self.scopes.pop();
+                        }
+                    }
+                }
+                ExprInfo::default()
+            }
+            ExprKind::Perform { args, .. } => {
+                for arg in args {
+                    self.walk_expr(arg, None);
+                }
+                ExprInfo::default()
+            }
+            ExprKind::Resume { value } => self.walk_expr(value, None),
         }
     }
 

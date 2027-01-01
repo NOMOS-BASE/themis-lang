@@ -3,7 +3,7 @@
 use crate::diagnostic::{Diagnostic, Remediation, RemediationSpan};
 use crate::tokens::{LexOutput, Span, Token, TokenKind};
 
-const KEYWORDS: [&str; 112] = [
+const KEYWORDS: [&str; 125] = [
     "module",
     "id",
     "generation",
@@ -116,23 +116,29 @@ const KEYWORDS: [&str; 112] = [
     "Region",
     "Result",
     "Option",
+    "refine",
+    "where",
+    "secret",
+    "dependent",
+    "special",
+    "detached",
+    "handler",
+    "declassify",
+    "effect",
+    "with",
+    "perform",
+    "resume",
+    "return",
 ];
 
-const EXCLUDED_KEYWORDS: [&str; 18] = [
+const EXCLUDED_KEYWORDS: [&str; 11] = [
     "macro",
-    "handler",
-    "detached",
     "implicit",
     "operator",
     "overload",
-    "special",
     "negative",
-    "refine",
-    "dependent",
-    "where",
     "typelevel",
     "label",
-    "secret",
     "taint",
     "spawn",
     "convert",

@@ -1,0 +1,11 @@
+module m id "themis.gx.postv1.indexed_arrays_dependent_fn" generation 1 aliasing tree_borrows do
+  dependent fn keep (n: Int, xs: array Int n) -> array Int n effects none do
+    ret xs
+  end
+  fn apply (f: dependent fn (Int) -> Int) -> Int effects none do
+    ret f(1)
+  end
+  export version 1 dependent fn exported (n: Int, xs: array Int n) -> array Int n effects none do
+    ret xs
+  end
+end

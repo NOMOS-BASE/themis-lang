@@ -1,0 +1,49 @@
+# Distributed suite feature map
+
+Maps the requirements of THEMIS-DIST-001 version 0.1.1 to suite cases and Rust
+tests. Case names match `RESULTS.json` and `RESULTS.md`.
+
+| Requirement | Spec | Suite cases | Rust tests |
+|---|---|---|---|
+| Closed node configuration with typed exports and closed-set validation | sections 1.1 to 1.4 | `dist_check_config_ok`, `dist_invalid_configs_rejected` | `config::tests::*` |
+| Exports sorted, leak-free health and export-list records | sections 3.6 and 2.4 item 3 | `dist_health_ok`, `dist_exports_list_sorted_no_leak` | `protocol.rs` builders; Python end-to-end |
+| Loopback-only bind and dial; bounded heads, bodies and request-read timeout | section 3.1 | `dist_loopback_bind_refused`, `dist_usage_errors`, `dist_body_limit`, `dist_request_read_timeout`, `dist_client_connection_refused` | `server::tests::bind_requires_loopback`, `http::tests::*` |
+| Dispatch request/response records, canonical bodies, raw and CLI agreement | sections 3.3 and 3.4 | `dist_dispatch_add`, `dist_dispatch_deterministic`, `dist_malformed_dispatch_bodies` | `protocol.rs`; `tests/engine.rs` |
+| Typed parameters and deterministic argument errors | sections 1.2, 1.3 and 8 | `dist_dispatch_typed_values`, `dist_args_errors`, `dist_export_not_found` | `config::tests::valid_config_parses_and_validates_parent_chains`; `tests/engine.rs` |
+| Deterministic expression evaluation, checked arithmetic, indexing, limits | section 4 | `dist_dispatch_add`, `dist_dispatch_typed_values`, `dist_remote_failure_deterministic` | `eval::tests::*` |
+| Caller allowlist and caller-bound capability tokens | sections 2.1 to 2.4 | `dist_authority_caller_checks`, `dist_capability_missing`, `dist_capability_unknown` | `tests/engine.rs` |
+| Capability class and rights policy, no token echo, handler not invoked | sections 2.3, 2.4 and 8 | `dist_capability_policy_denials`, `dist_capability_unknown`, `dist_authority_caller_checks` | `config::tests::valid_config_parses_and_validates_parent_chains`, `config::tests::policy_and_grant_vocabulary_is_closed` |
+| Grant table: root audit, non-attenuable derivation, subset-only attenuation and cycles | sections 1.4, 2.2 and 8 | `dist_invalid_configs_rejected` | `config::tests::widening_parent_rights_is_rejected`, `config::tests::root_grant_requires_audit_and_cannot_be_attenuated`, `config::tests::grant_for_unlisted_caller_and_missing_parent_are_policy_errors` |
+| Process-isolated Themis executable bridge (nullary `themis_main () -> i64`, exit status result) | section 6 | `dist_exec_themis_bridge`, `dist_exec_capability_required` | `exec::tests::exit_status_is_the_integer_result`; `tests/engine.rs` |
+| Exec policy and root-grant requirement | sections 1.2, 2.3 and 6 | `dist_exec_capability_required`, `dist_invalid_configs_rejected` | `config::tests::root_grant_requires_audit_and_cannot_be_attenuated`; `tests/engine.rs` |
+| Exec deadline kill, cancel kill, signal termination and spawn failure | section 6 and section 5 | `dist_exec_timeout`, `dist_exec_cancellation`, `dist_exec_signal_failure`, `dist_exec_spawn_failure` | `exec::tests::timeout_and_cancel_kill_the_child`, `exec::tests::missing_executable_is_a_deterministic_failure`; `tests/engine.rs` |
+| Invocation timeout, deadline clamping and monotonic checkpoints | sections 5.1 and 4 | `dist_invocation_timeout`, `dist_exec_timeout` | `eval::tests::sleep_observes_deadline_and_cancellation`; `tests/engine.rs` |
+| Cooperative cancellation, cancel authority and unknown request | sections 2.5 and 5.2 | `dist_cancel_cli`, `dist_cancel_raw_authority_and_unknown`, `dist_exec_cancellation` | `tests/engine.rs` |
+| Duplicate in-flight request identifiers and reuse | section 5.4 | `dist_duplicate_request_id` | `tests/engine.rs` |
+| Client transport timeout, refused connection and protocol error | section 5.3 | `dist_client_transport_timeout`, `dist_client_connection_refused`, `dist_client_protocol_error` | `http::tests::*` |
+| Admin shutdown authority, drain and exit status | sections 2.5 and 3.7 | `dist_graceful_shutdown_drains` | `tests/engine.rs` |
+| Deterministic cluster routing and node echo | section 7 | `dist_cluster_routing_deterministic` | `cli::tests::flags_and_cluster_routing_are_deterministic` |
+| Usage errors exit 2, other errors exit 1, canonical stdout on success | section 8 | `dist_usage_errors`, `dist_malformed_dispatch_bodies`, `dist_args_errors` and every `check_error` case | `cli::tests::*` |
+
+Not covered because out of scope for version 0.1.1 (THEMIS-DIST-001 section 10):
+executing compiled Themis modules, TIR or bytecode in a node; static
+compile-time capability analysis; token issuance, rotation, expiry, revocation or
+audit; TLS and non-loopback networking; scheduling, discovery, replication,
+retry, failover, consensus, persistence or multi-hop dispatch; streaming and
+keep-alive; process-group kill or resource quotas for children; and a published
+JSON Schema or fixture directory.
+
+## Review-hardening regressions (version 0.1.1, task-12)
+
+| Review finding | Requirement | Suite cases / Rust tests |
+|---|---|---|
+| B1 accepted sockets inherit `O_NONBLOCK`, immediate request timeout on segmented requests | Section 3.1: blocking accepted sockets, one wall-clock head+body deadline, segmented/streamed bodies and `Expect: 100-continue` | `dist_segmented_requests_and_expect`, `dist_request_read_trickle_deadline`, `dist_request_read_timeout` |
+| B2 unbounded JSON nesting aborts the process | Section 3.1/1.1: bounded strict JSON parser (nesting depth at most 256), deterministic `DIST-ERR-SCHEMA` / `DIST-ERR-CONFIG` | `dist_deep_json_rejected` |
+| M1 hostile Host/Origin and non-JSON request bodies | Section 3.2: loopback Host authority, cross-origin Origin refusal, JSON media type on dispatch/cancel | `dist_host_origin_policy`, `dist_content_type_policy` |
+| M2 `cluster --cancel-after-ms` claimed but rejected | Section 5.2: both `call` and `cluster` accept `--cancel-after-ms`; bounded helper join wait | `dist_cluster_cancel_after_ms` |
+| m1 token comparison and grant-lookup overclaim | Section 2.4: fixed-length SHA-256 digest comparison and full grant-table scan; claim narrowed | `server::tests::tokens_compare_without_length_dependent_loop`, spec text |
+| m2/m3 client validation and closed envelopes | Section 3.5/3.7: per-record closed member sets, export-list entry validation, closed typed error record | `dist_client_closed_envelope_rejection`, `client::tests::*` |
+| m4/n6 duration casts and bounds | Section 5.1: timeout ranges 1..=3600000 ms, drain 0..=i64::MAX, defensive clamp | `dist_duration_bounds` |
+| m5 read-before-size-bound | Section 1.1: config length checked before allocation (4 MiB cap) | `dist_oversized_config_rejected` |
+| m7 in-flight exec child at shutdown/drain expiry | Section 3.8/6: drain expiry cancels remaining dispatches, waits grace for child kill/reap | `dist_shutdown_drain_expiry_kills_exec` |
+| n1/n2/n3/n5 headers, head bound, dead branch, helper latency | Section 3.1/5.2: strict headers, exact head bound, timeout-aware client write error mapping, bounded join wait | `dist_header_strictness`, `dist_cluster_cancel_after_ms`, Rust `http::tests::header_parsing_is_strict` |

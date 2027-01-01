@@ -1,0 +1,5 @@
+{
+  "description": "A second `let` of the same name in the same block is refused with POST-RUN-DUPLICATE-DECL, matching the static tier's TYP-DUPLICATE-DECL rule; shadowing a parameter or an enclosing-environment name remains allowed.",
+  "error_code": "POST-RUN-DUPLICATE-DECL",
+  "kind": "negative"
+}

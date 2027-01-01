@@ -78,6 +78,24 @@ STAGE_B_NEGATIVE = {
     "stage_b_neg_low_level_misplaced": 'module m id "themis.gx.stageb.neg_low_level_misplaced" generation 1 aliasing tree_borrows do\n  fn f () -> Int effects none do\n    low_level do\n      ret 1\n    end\n  end\nend\n',
 }
 
+POST_V1_POSITIVE = {
+    "post_v1_ifc_refinement": 'module m id "themis.gx.postv1.ifc_refinement" generation 1 aliasing tree_borrows do\n  fn classify (x: secret Int, y: refine Int where it ge 0) -> secret Int effects none do\n    let z: secret Int = declassify x\n    ret z\n  end\nend\n',
+    "post_v1_indexed_arrays_dependent_fn": 'module m id "themis.gx.postv1.indexed_arrays_dependent_fn" generation 1 aliasing tree_borrows do\n  dependent fn keep (n: Int, xs: array Int n) -> array Int n effects none do\n    ret xs\n  end\n  fn apply (f: dependent fn (Int) -> Int) -> Int effects none do\n    ret f(1)\n  end\n  export version 1 dependent fn exported (n: Int, xs: array Int n) -> array Int n effects none do\n    ret xs\n  end\nend\n',
+    "post_v1_special_impl": 'module m id "themis.gx.postv1.special_impl" generation 1 aliasing tree_borrows do\n  trait Show [t] do\n    fn show (x: t) -> Int effects none\n  end\n  impl [t] Show for t do\n    fn show (x: t) -> Int effects none do\n      ret 1\n    end\n  end\n  impl special Show for Int do\n    fn show (x: Int) -> Int effects none do\n      ret x\n    end\n  end\nend\n',
+    "post_v1_detached_task": 'module m id "themis.gx.postv1.detached_task" generation 1 aliasing tree_borrows do\n  fn run () -> Unit effects none do\n    detached task bg do\n      ret unit\n    end\n    ret unit\n  end\nend\n',
+    "post_v1_effect_handler": 'module m id "themis.gx.postv1.effect_handler" generation 1 aliasing tree_borrows do\n  effect state do\n    fn get () -> Int effects none\n    fn put (v: Int) -> Unit effects none\n  end\n  fn run (x: Int) -> Int effects state do\n    let r: Int = handler perform state.get() with { return v -> v, get() -> resume(42) }\n    let s: Int = perform get()\n    ret r\n  end\nend\n',
+}
+
+POST_V1_NEGATIVE = {
+    "post_v1_neg_missing_where": 'module m id "themis.gx.postv1.neg_missing_where" generation 1 aliasing tree_borrows do\n  fn f (x: refine Int) -> Int effects none do\n    ret x\n  end\nend\n',
+    "post_v1_neg_missing_with": 'module m id "themis.gx.postv1.neg_missing_with" generation 1 aliasing tree_borrows do\n  fn f () -> Int effects none do\n    let r: Int = handler 1 { return v -> v }\n    ret r\n  end\nend\n',
+    "post_v1_neg_unknown_effect": 'module m id "themis.gx.postv1.neg_unknown_effect" generation 1 aliasing tree_borrows do\n  effect state do\n    fn get () -> Int effects none\n  end\n  fn f () -> Int effects nowhere do\n    ret 1\n  end\nend\n',
+    "post_v1_neg_handler_clause_shape": 'module m id "themis.gx.postv1.neg_handler_clause_shape" generation 1 aliasing tree_borrows do\n  fn f () -> Int effects none do\n    let r: Int = handler 1 with { get() 1 }\n    ret r\n  end\nend\n',
+    "post_v1_neg_handler_missing_binding": 'module m id "themis.gx.postv1.neg_handler_missing_binding" generation 1 aliasing tree_borrows do\n  fn f () -> Int effects none do\n    let r: Int = handler 1 with { return -> 1 }\n    ret r\n  end\nend\n',
+    "post_v1_neg_detached_missing_task": 'module m id "themis.gx.postv1.neg_detached_missing_task" generation 1 aliasing tree_borrows do\n  fn f () -> Unit effects none do\n    detached do\n      ret unit\n    end\n    ret unit\n  end\nend\n',
+    "post_v1_neg_dependent_missing_fn": 'module m id "themis.gx.postv1.neg_dependent_missing_fn" generation 1 aliasing tree_borrows do\n  fn f (x: dependent Int) -> Int effects none do\n    ret x\n  end\nend\n',
+}
+
 
 def write(path: Path, text: str) -> None:
     if not text.isascii():
@@ -152,6 +170,10 @@ def main() -> None:
     for name, source in STAGE_B_POSITIVE.items():
         write(CASES / "positive" / "samples" / (name + ".themis"), source)
     for name, source in STAGE_B_NEGATIVE.items():
+        write(CASES / "negative" / "rejects" / (name + ".themis"), source)
+    for name, source in POST_V1_POSITIVE.items():
+        write(CASES / "positive" / "samples" / (name + ".themis"), source)
+    for name, source in POST_V1_NEGATIVE.items():
         write(CASES / "negative" / "rejects" / (name + ".themis"), source)
 
     probes = {

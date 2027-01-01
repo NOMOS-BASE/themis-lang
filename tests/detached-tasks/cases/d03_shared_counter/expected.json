@@ -1,0 +1,48 @@
+{
+  "description": "Four tasks each sleep 40ms, write their own captured mutable cell (a shared cell per variable; no compound read-modify-write) and return unit; join_tasks returns 4; 10+10+10+10+4 = 44. All four intervals overlap, all thread identities are distinct, and every task record has result null (unit).",
+  "kind": "positive",
+  "min_stats": {
+    "task_joins_called": 1,
+    "tasks_joined": 4,
+    "tasks_spawned": 4
+  },
+  "min_task_durations_us": {
+    "ta": 30000,
+    "tb": 30000,
+    "tc": 30000,
+    "td": 30000
+  },
+  "require_distinct_threads": true,
+  "require_overlap": true,
+  "result": 44,
+  "tasks": [
+    {
+      "joined": true,
+      "name": "ta",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    },
+    {
+      "joined": true,
+      "name": "tb",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    },
+    {
+      "joined": true,
+      "name": "tc",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    },
+    {
+      "joined": true,
+      "name": "td",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}

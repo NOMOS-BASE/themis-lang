@@ -1,0 +1,5 @@
+{
+  "description": "An operation that neither the nested nor the enclosing handler handles fails with unhandled perform at runtime.",
+  "error_code": "POST-RUN-UNHANDLED-PERFORM",
+  "kind": "negative"
+}

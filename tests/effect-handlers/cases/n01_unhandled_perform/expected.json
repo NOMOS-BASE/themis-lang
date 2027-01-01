@@ -1,0 +1,8 @@
+{
+  "description": "A perform with no enclosing handler clause fails at runtime: no handler is required statically, so this is a runtime error.",
+  "error_code": "POST-RUN-UNHANDLED-PERFORM",
+  "error_contains": [
+    "no enclosing handler clause"
+  ],
+  "kind": "negative"
+}

@@ -1,0 +1,11 @@
+{
+  "description": "The clause continues after resume: resume(5) returns 5+1=6, the clause value 6 mul 2 = 12 is the handler result (the return clause is not applied to the clause value).",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 1,
+    "handler_frames": 1,
+    "replay_runs": 1,
+    "resumes": 1
+  },
+  "result": 12
+}

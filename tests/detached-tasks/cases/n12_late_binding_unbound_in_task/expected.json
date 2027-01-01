@@ -1,0 +1,18 @@
+{
+  "description": "A task receives the environment at its spawn point (a lexical snapshot): `later` is declared only after the spawn and is not in that environment, so the task fails with POST-RUN-UNBOUND-IDENT (not a dynamic lookup of the spawner's later bindings); join_tasks propagates POST-RUN-JOIN-FAILED and the task record carries the unbound-ident error.",
+  "error_code": "POST-RUN-JOIN-FAILED",
+  "error_contains": [
+    "t#1",
+    "POST-RUN-UNBOUND-IDENT"
+  ],
+  "kind": "negative",
+  "tasks": [
+    {
+      "error_code": "POST-RUN-UNBOUND-IDENT",
+      "joined": true,
+      "name": "t",
+      "parent": "main",
+      "state": "failed"
+    }
+  ]
+}

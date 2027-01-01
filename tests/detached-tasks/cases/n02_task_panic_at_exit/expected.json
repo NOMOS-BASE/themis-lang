@@ -1,0 +1,24 @@
+{
+  "description": "No explicit join: main returns 5, but program exit joins the failed task and the run fails with POST-RUN-JOIN-FAILED (program-exit trigger); the reported result is null and the task record is failed, joined and carries POST-RUN-PANIC.",
+  "error_code": "POST-RUN-JOIN-FAILED",
+  "error_contains": [
+    "program-exit",
+    "bad#1",
+    "POST-RUN-PANIC"
+  ],
+  "kind": "negative",
+  "min_stats": {
+    "task_joins_called": 0,
+    "tasks_joined": 1,
+    "tasks_spawned": 1
+  },
+  "tasks": [
+    {
+      "error_code": "POST-RUN-PANIC",
+      "joined": true,
+      "name": "bad",
+      "parent": "main",
+      "state": "failed"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "description": "A clause performs an operation handled by the enclosing handler (the frame is off the handler stack during clause evaluation): Outer.bump resumes with 5, +10 gives 15, the inner body adds 1 and the inner clause yields 16.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 3,
+    "handler_frames": 2,
+    "replay_runs": 2,
+    "resumes": 2
+  },
+  "result": 16
+}

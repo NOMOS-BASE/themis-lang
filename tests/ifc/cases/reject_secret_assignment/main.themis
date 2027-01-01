@@ -1,0 +1,7 @@
+module m id "themis.ifc.secret_assignment" generation 1 aliasing tree_borrows do
+  fn leak (s: secret Int) -> Int effects none do
+    let mut x: Int = 0
+    x = s
+    ret x
+  end
+end

@@ -1,0 +1,5 @@
+{
+  "description": "join_tasks() in the handled body is an observable action that would be repeated by replay, so the handler is refused.",
+  "error_code": "POST-RUN-REPLAY-UNSAFE",
+  "kind": "negative"
+}

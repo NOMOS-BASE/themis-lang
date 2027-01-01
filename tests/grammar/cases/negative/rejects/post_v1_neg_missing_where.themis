@@ -1,0 +1,5 @@
+module m id "themis.gx.postv1.neg_missing_where" generation 1 aliasing tree_borrows do
+  fn f (x: refine Int) -> Int effects none do
+    ret x
+  end
+end

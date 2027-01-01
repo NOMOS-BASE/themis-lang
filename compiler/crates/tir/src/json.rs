@@ -59,7 +59,11 @@ impl Value {
 pub fn parse_json_strict(data: &[u8]) -> Result<Value, CanonicalizationError> {
     let text = std::str::from_utf8(data)
         .map_err(|_| CanonicalizationError("document is not valid UTF-8".to_string()))?;
-    let mut parser = Parser { text, position: 0 };
+    let mut parser = Parser {
+        text,
+        position: 0,
+        depth: 0,
+    };
     parser.skip_whitespace();
     let value = parser.parse_value()?;
     parser.skip_whitespace();
@@ -74,9 +78,16 @@ pub fn parse_json_strict(data: &[u8]) -> Result<Value, CanonicalizationError> {
 struct Parser<'a> {
     text: &'a str,
     position: usize,
+    /// Current array/object nesting depth. The strict parser is recursive, so
+    /// untrusted input must be bounded before it can exhaust the native stack.
+    depth: usize,
 }
 
 impl<'a> Parser<'a> {
+    /// Maximum accepted array/object nesting depth. A deeper document is a
+    /// deterministic parse error, never a stack overflow.
+    pub const MAX_DEPTH: usize = 256;
+
     fn bytes(&self) -> &'a [u8] {
         self.text.as_bytes()
     }
@@ -164,11 +175,19 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_array(&mut self) -> Result<Value, CanonicalizationError> {
+        if self.depth >= Self::MAX_DEPTH {
+            return Err(CanonicalizationError(format!(
+                "JSON nesting depth exceeds the limit of {}",
+                Self::MAX_DEPTH
+            )));
+        }
+        self.depth += 1;
         self.position += 1;
         let mut items = Vec::new();
         self.skip_whitespace();
         if self.peek() == Some(b']') {
             self.position += 1;
+            self.depth -= 1;
             return Ok(Value::Array(items));
         }
         loop {
@@ -181,6 +200,7 @@ impl<'a> Parser<'a> {
                 }
                 Some(b']') => {
                     self.position += 1;
+                    self.depth -= 1;
                     return Ok(Value::Array(items));
                 }
                 _ => {
@@ -193,11 +213,19 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_object(&mut self) -> Result<Value, CanonicalizationError> {
+        if self.depth >= Self::MAX_DEPTH {
+            return Err(CanonicalizationError(format!(
+                "JSON nesting depth exceeds the limit of {}",
+                Self::MAX_DEPTH
+            )));
+        }
+        self.depth += 1;
         self.position += 1;
         let mut map = BTreeMap::new();
         self.skip_whitespace();
         if self.peek() == Some(b'}') {
             self.position += 1;
+            self.depth -= 1;
             return Ok(Value::Object(map));
         }
         loop {
@@ -231,6 +259,7 @@ impl<'a> Parser<'a> {
                 }
                 Some(b'}') => {
                     self.position += 1;
+                    self.depth -= 1;
                     return Ok(Value::Object(map));
                 }
                 _ => {

@@ -1,0 +1,5 @@
+{
+  "description": "sleep_ms with a negative duration is rejected with POST-RUN-BAD-ARGUMENT.",
+  "error_code": "POST-RUN-BAD-ARGUMENT",
+  "kind": "negative"
+}

@@ -3,7 +3,7 @@
   "category": "syntax",
   "code": "SYN-UNKNOWN-EFFECT",
   "constraints": [
-    "closed effect keyword set; no user-defined effect name or effect handler"
+    "effect names are the closed effect keyword set or a user-defined effect declared with effect NAME do ... end"
   ],
   "expected": [
     "memory_mutate",

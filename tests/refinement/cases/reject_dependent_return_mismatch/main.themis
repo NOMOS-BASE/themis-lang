@@ -1,0 +1,5 @@
+module m id "themis.refinement.dependent_return_mismatch" generation 1 aliasing tree_borrows do
+  dependent fn bad (n: Int, xs: array Int n) -> array Int 3 effects none do
+    ret xs
+  end
+end

@@ -1062,6 +1062,7 @@ fn typed_declarations_exports_impls() {
                 assert!(matches!(decl.kind, TypedDeclarationKind::Fn { .. }));
             }
             Item::LowLevel { .. } => {}
+            Item::Effect(_) => {}
             Item::Export(_) => {
                 saw_export = true;
                 match &decl.kind {
@@ -1172,6 +1173,7 @@ fn typed_symbol_ids_match_collect_symbols() {
             Item::Const(c) => ("const", &c.name.span),
             Item::Fn(f) => ("fn", &f.name.span),
             Item::LowLevel { span, .. } => ("low_level", span),
+            Item::Effect(e) => ("effect", &e.name.span),
             Item::Export(e) => match &e.declaration {
                 Exportable::Fn(f) => ("fn", &f.name.span),
                 Exportable::Capability(c) => ("capability", &c.name.span),

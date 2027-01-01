@@ -1,7 +1,7 @@
 {
   "codes": [
-    "SYN-EXCLUDED-CONSTRUCT"
+    "SYN-EXPECTED-TOKEN"
   ],
-  "note": "out-of-subset concurrency: detached tasks are reserved excluded",
+  "note": "out-of-subset concurrency: `detached` is a post-V1 keyword; `detached do` is malformed because the detached-task statement requires `detached task NAME do ... end`",
   "ok": false
 }

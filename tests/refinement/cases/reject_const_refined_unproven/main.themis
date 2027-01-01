@@ -1,0 +1,6 @@
+module m id "themis.refinement.const_unproven" generation 1 aliasing tree_borrows do
+  const below_zero: refine Int where it ge 0 = 0 sub 1 budget 20
+  fn f () -> Int effects none do
+    ret 0
+  end
+end

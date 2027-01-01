@@ -1,0 +1,15 @@
+module m id "themis.post.detach.d04" generation 1 aliasing tree_borrows do
+  fn fib(n: Int) -> Int effects none do
+    ret if n le 1 then n else fib(n sub 1) add fib(n sub 2)
+  end
+  fn main() -> Int effects none do
+    let mut out = 0
+    detached task compute do
+      let value = fib(10)
+      out = value
+      ret unit
+    end
+    let n = join_tasks()
+    ret out add n
+  end
+end

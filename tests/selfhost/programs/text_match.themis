@@ -1,0 +1,9 @@
+module m id "selfhost.test.text_match" generation 1 aliasing tree_borrows do
+  fn first_byte (s: Text) -> Int effects none do
+    ret match text_byte_at(s, 0) { some(b) -> b, none -> 0 }
+  end
+  export version 1 fn themis_main () -> Int effects none do
+    let n: Int = first_byte("A")
+    ret if n eq 65 then 42 else 1
+  end
+end

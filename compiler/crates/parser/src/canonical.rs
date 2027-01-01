@@ -198,6 +198,19 @@ fn is_keyword(token: &str) -> bool {
             | "Region"
             | "Result"
             | "Option"
+            | "refine"
+            | "where"
+            | "secret"
+            | "dependent"
+            | "special"
+            | "detached"
+            | "handler"
+            | "declassify"
+            | "effect"
+            | "with"
+            | "perform"
+            | "resume"
+            | "return"
     )
 }
 
@@ -220,6 +233,11 @@ fn space_between(prev: &str, tok: &str, prev2: Option<&str>) -> bool {
         return false;
     }
     if prev == "." {
+        return false;
+    }
+    // Post-V1 `resume(EXPR)` keeps the call-like spelling without a space
+    // between the keyword and its mandatory operand parenthesis.
+    if prev == "resume" && tok == "(" {
         return false;
     }
     if tok == "(" {
@@ -320,6 +338,7 @@ impl Printer {
                 self.emit(depth, &line);
             }
             Item::Const(konst) => self.const_decl(depth, konst),
+            Item::Effect(effect) => self.effect_decl(depth, effect),
             Item::Export(export) => {
                 let mut line = Line::new();
                 line.tok("export").tok("version").ident(&export.version);
@@ -427,6 +446,9 @@ impl Printer {
     /// Shared `fn NAME [gen] (params) -> Type effects ...` header. `with_do`
     /// is true for a function declaration and false for a trait signature.
     fn fn_header(&self, line: &mut Line, function: &FnDecl, with_do: bool) {
+        if function.dependent {
+            line.tok("dependent");
+        }
         line.tok("fn").ident(&function.name);
         self.generic_params(line, &function.generic_params);
         self.lifetime_params(line, &function.lifetime_params);
@@ -511,13 +533,34 @@ impl Printer {
         self.emit(depth, &line);
         for sig in &trait_decl.sigs {
             let mut line = Line::new();
-            line.tok("fn").ident(&sig.name);
-            self.generic_params(&mut line, &sig.generic_params);
-            self.lifetime_params(&mut line, &sig.lifetime_params);
-            self.params(&mut line, &sig.params);
-            line.tok("->");
-            self.ty(&mut line, &sig.ret);
-            self.effects(&mut line, &sig.effects);
+            self.trait_sig(&mut line, sig);
+            self.emit(depth + 1, &line);
+        }
+        let mut line = Line::new();
+        line.tok("end");
+        self.emit(depth, &line);
+    }
+
+    fn trait_sig(&self, line: &mut Line, sig: &TraitSig) {
+        if sig.dependent {
+            line.tok("dependent");
+        }
+        line.tok("fn").ident(&sig.name);
+        self.generic_params(line, &sig.generic_params);
+        self.lifetime_params(line, &sig.lifetime_params);
+        self.params(line, &sig.params);
+        line.tok("->");
+        self.ty(line, &sig.ret);
+        self.effects(line, &sig.effects);
+    }
+
+    fn effect_decl(&mut self, depth: usize, effect: &EffectDecl) {
+        let mut line = Line::new();
+        line.tok("effect").ident(&effect.name).tok("do");
+        self.emit(depth, &line);
+        for op in &effect.ops {
+            let mut line = Line::new();
+            self.trait_sig(&mut line, op);
             self.emit(depth + 1, &line);
         }
         let mut line = Line::new();
@@ -528,6 +571,9 @@ impl Printer {
     fn impl_decl(&mut self, depth: usize, impl_decl: &ImplDecl) {
         let mut line = Line::new();
         line.tok("impl");
+        if impl_decl.special {
+            line.tok("special");
+        }
         self.generic_params(&mut line, &impl_decl.generic_params);
         self.lifetime_params(&mut line, &impl_decl.lifetime_params);
         line.ident(&impl_decl.trait_name).tok("for");
@@ -630,7 +676,15 @@ impl Printer {
                 }
                 self.ty(line, target);
             }
-            Type::Fn { params, ret, .. } => {
+            Type::Fn {
+                params,
+                ret,
+                dependent,
+                ..
+            } => {
+                if *dependent {
+                    line.tok("dependent");
+                }
                 line.tok("fn").tok("(");
                 for (index, param) in params.iter().enumerate() {
                     if index > 0 {
@@ -640,6 +694,18 @@ impl Printer {
                 }
                 line.tok(")").tok("->");
                 self.ty(line, ret);
+            }
+            Type::Secret { inner, .. } => {
+                line.tok("secret");
+                self.ty(line, inner);
+            }
+            Type::Refined {
+                base, predicate, ..
+            } => {
+                line.tok("refine");
+                self.ty(line, base);
+                line.tok("where");
+                self.expr(line, predicate);
             }
         }
     }
@@ -770,6 +836,17 @@ impl Printer {
             Stmt::Expr { expr, .. } => {
                 let mut line = Line::new();
                 self.expr(&mut line, expr);
+                self.emit(depth, &line);
+            }
+            Stmt::DetachedTask { name, body, .. } => {
+                let mut line = Line::new();
+                line.tok("detached").tok("task").ident(name).tok("do");
+                self.emit(depth, &line);
+                for statement in body {
+                    self.stmt(depth + 1, statement);
+                }
+                let mut line = Line::new();
+                line.tok("end");
                 self.emit(depth, &line);
             }
         }
@@ -996,6 +1073,63 @@ impl Printer {
                     self.expr(line, arg);
                 }
                 line.tok(")");
+            }
+            ExprKind::Declassify { expr } => {
+                line.tok("declassify");
+                self.expr(line, expr);
+            }
+            ExprKind::Handler { body, clauses } => {
+                line.tok("handler");
+                self.expr(line, body);
+                line.tok("with").tok("{");
+                for (index, clause) in clauses.iter().enumerate() {
+                    if index > 0 {
+                        line.tok(",");
+                    }
+                    self.handler_clause(line, clause);
+                }
+                line.tok("}");
+            }
+            ExprKind::Perform { effect, op, args } => {
+                line.tok("perform");
+                if let Some(effect) = effect {
+                    line.ident(effect).tok(".");
+                }
+                line.ident(op).tok("(");
+                for (index, arg) in args.iter().enumerate() {
+                    if index > 0 {
+                        line.tok(",");
+                    }
+                    self.expr(line, arg);
+                }
+                line.tok(")");
+            }
+            ExprKind::Resume { value } => {
+                line.tok("resume").tok("(");
+                self.expr(line, value);
+                line.tok(")");
+            }
+        }
+    }
+
+    fn handler_clause(&self, line: &mut Line, clause: &HandlerClause) {
+        match clause {
+            HandlerClause::Return { binding, body, .. } => {
+                line.tok("return").ident(binding).tok("->");
+                self.expr(line, body);
+            }
+            HandlerClause::Op {
+                op, params, body, ..
+            } => {
+                line.ident(op).tok("(");
+                for (index, param) in params.iter().enumerate() {
+                    if index > 0 {
+                        line.tok(",");
+                    }
+                    line.ident(param);
+                }
+                line.tok(")").tok("->");
+                self.expr(line, body);
             }
         }
     }

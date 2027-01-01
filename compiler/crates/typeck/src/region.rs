@@ -437,7 +437,9 @@ impl<'a> FnCtx<'a> {
             Stmt::Expr { expr, .. } => {
                 self.walk_expr(expr);
             }
-            Stmt::Scope { body, .. } | Stmt::Task { body, .. } => self.walk_stmts(body),
+            Stmt::Scope { body, .. }
+            | Stmt::Task { body, .. }
+            | Stmt::DetachedTask { body, .. } => self.walk_stmts(body),
             Stmt::Region {
                 name,
                 alloc,
@@ -683,6 +685,40 @@ impl<'a> FnCtx<'a> {
                 self.check_call_regions(&name.name, &arg_regions, &expr.span);
                 None
             }
+            ExprKind::Declassify { expr: inner } => self.walk_expr(inner),
+            ExprKind::Handler { body, clauses } => {
+                self.walk_expr(body);
+                for clause in clauses {
+                    match clause {
+                        themis_parser::HandlerClause::Return { body, .. } => {
+                            self.walk_expr(body);
+                        }
+                        themis_parser::HandlerClause::Op { params, body, .. } => {
+                            self.scopes.push(HashMap::new());
+                            for param in params {
+                                self.declare_binding(
+                                    &param.name,
+                                    BindingInfo {
+                                        origin: None,
+                                        static_borrow: false,
+                                        decl_depth: self.scopes.len(),
+                                    },
+                                );
+                            }
+                            self.walk_expr(body);
+                            self.scopes.pop();
+                        }
+                    }
+                }
+                None
+            }
+            ExprKind::Perform { args, .. } => {
+                for arg in args {
+                    self.walk_expr(arg);
+                }
+                None
+            }
+            ExprKind::Resume { value } => self.walk_expr(value),
         }
     }
 }

@@ -1,7 +1,7 @@
 # Themis Assurance Specification
 
 **Document ID:** THEMIS-ASSURANCE-SPEC-001  
-**Version:** 0.2.1  
+**Version:** 0.3.0  
 **Status:** Normative assurance architecture baseline  
 **Date:** 29 December 2026  
 **Authority:** Verification obligations, evidence, trust boundaries and promotion policy
@@ -1000,3 +1000,4 @@ This specification carries no revision-history table before version 0.2.0; the e
 |---|---|---|---|
 | 0.2.0 | 1 January 2027 | MINOR: release-set milestone — the consolidated V1.1/V1.2 closure release set (all fifteen gates GATE-01 to GATE-15 `Passed` at revision `4632291`, GATE-15 with declared limitations); version header aligned to 0.2.0; no assurance rule, status, obligation id or acceptance item changed. The closure evidence moves the verifier to ruleset `themis-verify.obligations.v3` 0.2.0, records the E14 mutation campaign at revision 3 of [DR-ASR-D15](../../docs/decisions/DR-ASR-D15.md) (129 mutants generated, 118 killed, 11 survived, 0 equivalent; thresholds unchanged; application-code mutation out of scope for V1) and records 35 of 35 evidence cases. | THEMIS-ASSURANCE-SPEC-001 |
 | 0.2.1 | 1 January 2027 | PATCH (compatible): release-set alignment for the WP-32 pass-3 verifier closure release set; version header aligned to 0.2.1; no assurance rule, status, obligation id or acceptance item changed. The verifier pass-3 record has V1-in-scope unknown count 0 with remaining unknowns classified out-of-subset or out-of-fragment; GATE-11 is re-recorded at revision `531b349` with 12 of 12 items unchanged after the E14 campaign re-run (counts, survivors, scores and thresholds unchanged; report SHA-256 `be2351709846cb0a31216b0fc8291d7ff61c3110bd75316116dee54fb3cf580d`); the assurance suite records 35 of 35 cases. | THEMIS-ASSURANCE-SPEC-001 |
+| 0.3.0 | 1 January 2027 | MINOR (release-set milestone): post-V1 expansion release set; version header aligned to 0.3.0; no assurance rule, status, obligation id or acceptance item changed. The E14 mutation campaign is re-run after the 11 survivors are closed by strengthened tests and the report pins are re-anchored in [DR-ASR-D15](../../docs/decisions/DR-ASR-D15.md) revision 3; post-V1 evidence retains `tested` strength only; the assurance suite records 35 of 35 cases. | THEMIS-ASSURANCE-SPEC-001 |

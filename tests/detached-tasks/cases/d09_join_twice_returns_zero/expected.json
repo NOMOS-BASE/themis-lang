@@ -1,0 +1,32 @@
+{
+  "description": "A second join_tasks() after the tasks were joined returns 0: x=1, y=1, n1=2, n2=0 => 1+1+20+0 = 22. Two join_tasks calls are recorded in stats.task_joins_called while tasks_joined stays 2 (each task is joined exactly once).",
+  "kind": "positive",
+  "min_stats": {
+    "task_joins_called": 2,
+    "tasks_joined": 2,
+    "tasks_spawned": 2
+  },
+  "min_task_durations_us": {
+    "t1": 15000,
+    "t2": 15000
+  },
+  "require_distinct_threads": true,
+  "require_overlap": true,
+  "result": 22,
+  "tasks": [
+    {
+      "joined": true,
+      "name": "t1",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    },
+    {
+      "joined": true,
+      "name": "t2",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}

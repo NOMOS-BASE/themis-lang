@@ -1,0 +1,6 @@
+{
+  "description": "perform names an operation that no effect declaration declares; rejected by module validation before execution.",
+  "error_code": "POST-RUN-UNKNOWN-EFFECT-OP",
+  "kind": "negative",
+  "phase": "validate"
+}

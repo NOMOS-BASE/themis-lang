@@ -1,0 +1,9 @@
+{
+  "args": [
+    "--max-handler-depth",
+    "2"
+  ],
+  "description": "Three nested handler frames exceed the declared --max-handler-depth 2 limit.",
+  "error_code": "POST-RUN-HANDLER-DEPTH",
+  "kind": "negative"
+}

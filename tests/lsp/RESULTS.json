@@ -497,7 +497,7 @@
       "checks": [
         {
           "check": "first pipelined response is initialize result",
-          "detail": "{\"id\":1,\"jsonrpc\":\"2.0\",\"result\":{\"capabilities\":{\"textDocumentSync\":1},\"serverInfo\":{\"name\":\"themis-lsp\",\"version\":\"0.0.1\"}}}",
+          "detail": "{\"id\":1,\"jsonrpc\":\"2.0\",\"result\":{\"capabilities\":{\"completionProvider\":{\"resolveProvider\":false,\"triggerCharacters\":[\".\",\":\"]},\"definitionProvider\":true,\"documentSymbolProvider\":true,\"hoverProvider\":true,\"positionEncoding\":\"utf-16\",\"referen...",
           "ok": true
         },
         {
@@ -573,7 +573,7 @@
         },
         {
           "check": "server alive after float JSON body",
-          "detail": "{\"id\":2,\"jsonrpc\":\"2.0\",\"result\":{\"capabilities\":{\"textDocumentSync\":1},\"serverInfo\":{\"name\":\"themis-lsp\",\"version\":\"0.0.1\"}}}",
+          "detail": "{\"id\":2,\"jsonrpc\":\"2.0\",\"result\":{\"capabilities\":{\"completionProvider\":{\"resolveProvider\":false,\"triggerCharacters\":[\".\",\":\"]},\"definitionProvider\":true,\"documentSymbolProvider\":true,\"hoverProvider\":true,\"positionEncoding\":\"utf-16\",\"referen...",
           "ok": true
         }
       ],
@@ -632,9 +632,1060 @@
       ],
       "status": "PASS",
       "title": "relatedInformation projects related span per section 6.2"
+    },
+    {
+      "checks": [
+        {
+          "check": "textDocumentSync stays 1 (Full)",
+          "detail": "observed=1",
+          "ok": true
+        },
+        {
+          "check": "completionProvider advertises . and : triggers with resolveProvider false",
+          "detail": "{\"resolveProvider\":false,\"triggerCharacters\":[\".\",\":\"]}",
+          "ok": true
+        },
+        {
+          "check": "definitionProvider is true",
+          "detail": "true",
+          "ok": true
+        },
+        {
+          "check": "referencesProvider is true",
+          "detail": "true",
+          "ok": true
+        },
+        {
+          "check": "documentSymbolProvider is true",
+          "detail": "true",
+          "ok": true
+        },
+        {
+          "check": "hoverProvider is true",
+          "detail": "true",
+          "ok": true
+        },
+        {
+          "check": "workspaceSymbolProvider is true",
+          "detail": "true",
+          "ok": true
+        },
+        {
+          "check": "positionEncoding is utf-16",
+          "detail": "utf-16",
+          "ok": true
+        },
+        {
+          "check": "serverInfo is unchanged",
+          "detail": "{\"name\":\"themis-lsp\",\"version\":\"0.0.1\"}",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C25",
+      "notes": [
+        "capability keys=completionProvider,definitionProvider,documentSymbolProvider,hoverProvider,positionEncoding,referencesProvider,textDocumentSync,workspaceSymbolProvider"
+      ],
+      "status": "PASS",
+      "title": "initialize advertises completion/navigation providers and UTF-16 position encoding"
+    },
+    {
+      "checks": [
+        {
+          "check": "documentSymbol returns one root array",
+          "detail": "[{\"children\":[{\"children\":[{\"children\":[],\"data\":{\"compilerKind\":\"field\",\"origin\":\"compiler\",\"symbolId\":\"lsp.calc/record#0/field#0\"},\"detail\":\"x: Int\",\"kind\":8,\"name\":\"x\",\"range\":{\"end\":{\"character\":23,\"line\":1},\"start\":{\"character\":17,\"lin...",
+          "ok": true
+        },
+        {
+          "check": "documentSymbol symbol count equals themis-parse symbols",
+          "detail": "lsp=37 parse=37",
+          "ok": true
+        },
+        {
+          "check": "flattened symbol ids equal themis-parse order",
+          "detail": "[\"lsp.calc\",\"lsp.calc/record#0\",\"lsp.calc/record#0/field#0\",\"lsp.calc/record#0/field#1\",\"lsp.calc/enum#0\",\"lsp.calc/enum#0/variant#0\"]",
+          "ok": true
+        },
+        {
+          "check": "documentSymbol names and kinds map from compiler symbols",
+          "ok": true
+        },
+        {
+          "check": "selectionRange equals UTF-16 mapping of the compiler symbol span",
+          "ok": true
+        },
+        {
+          "check": "documentSymbol parent links equal compiler parent ids",
+          "ok": true
+        },
+        {
+          "check": "every clean-document symbol carries compiler origin",
+          "ok": true
+        },
+        {
+          "check": "every symbol range contains its selectionRange",
+          "ok": true
+        },
+        {
+          "check": "fn combine full range spans the declaration",
+          "detail": "{\"end\":{\"character\":5,\"line\":18},\"start\":{\"character\":2,\"line\":15}}",
+          "ok": true
+        },
+        {
+          "check": "fn combine detail is the normalized signature",
+          "detail": "fn combine (a: Int, b: Int) -> Int effects none",
+          "ok": true
+        },
+        {
+          "check": "fn combine selectionRange is the UTF-16 name range",
+          "detail": "{\"end\":{\"character\":12,\"line\":15},\"start\":{\"character\":5,\"line\":15}}",
+          "ok": true
+        },
+        {
+          "check": "kind mapping covers module/fn/record/field/variant/enum/trait/impl/capability/grant/const/param/local",
+          "detail": "{\"capability\":19,\"const\":14,\"enum\":10,\"field\":8,\"fn\":12,\"grant\":7,\"impl\":5,\"local\":13,\"module\":2,\"param\":13,\"record\":23,\"trait\":11,\"variant\":22}",
+          "ok": true
+        },
+        {
+          "check": "empty document documentSymbol returns an empty array",
+          "detail": "[]",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C26",
+      "notes": [
+        "documentSymbol symbols=37; ids/order equal themis-parse --json symbols"
+      ],
+      "status": "PASS",
+      "title": "documentSymbol hierarchy and ranges match themis-parse --json symbols"
+    },
+    {
+      "checks": [
+        {
+          "check": "completion returns CompletionList with isIncomplete false",
+          "detail": "isIncomplete=False items=165",
+          "ok": true
+        },
+        {
+          "check": "completion in use_all includes n",
+          "detail": "[\"c\",\"here\",\"m\",\"n\",\"p\",\"Calc\",\"bad\",\"blue\",\"classify\",\"color\",\"combine\",\"good\",\"green\",\"limit\",\"net\",\"outcome\",\"paint\",\"point\",\"red\",\"showable\"]",
+          "ok": true
+        },
+        {
+          "check": "completion in use_all includes here",
+          "detail": "[\"c\",\"here\",\"m\",\"n\",\"p\",\"Calc\",\"bad\",\"blue\",\"classify\",\"color\",\"combine\",\"good\",\"green\",\"limit\",\"net\",\"outcome\",\"paint\",\"point\",\"red\",\"showable\"]",
+          "ok": true
+        },
+        {
+          "check": "completion in use_all includes m",
+          "detail": "[\"c\",\"here\",\"m\",\"n\",\"p\",\"Calc\",\"bad\",\"blue\",\"classify\",\"color\",\"combine\",\"good\",\"green\",\"limit\",\"net\",\"outcome\",\"paint\",\"point\",\"red\",\"showable\"]",
+          "ok": true
+        },
+        {
+          "check": "completion in use_all includes p",
+          "detail": "[\"c\",\"here\",\"m\",\"n\",\"p\",\"Calc\",\"bad\",\"blue\",\"classify\",\"color\",\"combine\",\"good\",\"green\",\"limit\",\"net\",\"outcome\",\"paint\",\"point\",\"red\",\"showable\"]",
+          "ok": true
+        },
+        {
+          "check": "completion in use_all includes combine",
+          "detail": "[\"c\",\"here\",\"m\",\"n\",\"p\",\"Calc\",\"bad\",\"blue\",\"classify\",\"color\",\"combine\",\"good\",\"green\",\"limit\",\"net\",\"outcome\",\"paint\",\"point\",\"red\",\"showable\"]",
+          "ok": true
+        },
+        {
+          "check": "completion in use_all includes point",
+          "detail": "[\"c\",\"here\",\"m\",\"n\",\"p\",\"Calc\",\"bad\",\"blue\",\"classify\",\"color\",\"combine\",\"good\",\"green\",\"limit\",\"net\",\"outcome\",\"paint\",\"point\",\"red\",\"showable\"]",
+          "ok": true
+        },
+        {
+          "check": "completion in use_all includes green",
+          "detail": "[\"c\",\"here\",\"m\",\"n\",\"p\",\"Calc\",\"bad\",\"blue\",\"classify\",\"color\",\"combine\",\"good\",\"green\",\"limit\",\"net\",\"outcome\",\"paint\",\"point\",\"red\",\"showable\"]",
+          "ok": true
+        },
+        {
+          "check": "completion in use_all includes text_len",
+          "detail": "[\"c\",\"here\",\"m\",\"n\",\"p\",\"Calc\",\"bad\",\"blue\",\"classify\",\"color\",\"combine\",\"good\",\"green\",\"limit\",\"net\",\"outcome\",\"paint\",\"point\",\"red\",\"showable\"]",
+          "ok": true
+        },
+        {
+          "check": "completion in use_all includes ret",
+          "detail": "[\"c\",\"here\",\"m\",\"n\",\"p\",\"Calc\",\"bad\",\"blue\",\"classify\",\"color\",\"combine\",\"good\",\"green\",\"limit\",\"net\",\"outcome\",\"paint\",\"point\",\"red\",\"showable\"]",
+          "ok": true
+        },
+        {
+          "check": "completion in use_all excludes combine's local total",
+          "detail": "[]",
+          "ok": true
+        },
+        {
+          "check": "local n is CompletionItemKind 6 (Variable)",
+          "detail": "6",
+          "ok": true
+        },
+        {
+          "check": "combine is CompletionItemKind 3 (Function)",
+          "detail": "3",
+          "ok": true
+        },
+        {
+          "check": "point is CompletionItemKind 22 (Struct)",
+          "detail": "22",
+          "ok": true
+        },
+        {
+          "check": "green is CompletionItemKind 20 (EnumMember)",
+          "detail": "20",
+          "ok": true
+        },
+        {
+          "check": "text_len is CompletionItemKind 3 (Function)",
+          "detail": "3",
+          "ok": true
+        },
+        {
+          "check": "ret is CompletionItemKind 14 (Keyword)",
+          "detail": "14",
+          "ok": true
+        },
+        {
+          "check": "candidates order locals < module symbols < builtins < keywords",
+          "detail": "[3,10,38,139]",
+          "ok": true
+        },
+        {
+          "check": "sortText carries the priority prefix",
+          "detail": "[\"0n\",\"1combine\",\"2text_len\",\"3ret\"]",
+          "ok": true
+        },
+        {
+          "check": "completion item detail carries the declaration signature",
+          "detail": "fn combine (a: Int, b: Int) -> Int effects none",
+          "ok": true
+        },
+        {
+          "check": "prefix 'combine' filters to the combine declaration",
+          "detail": "[\"combine\"]",
+          "ok": true
+        },
+        {
+          "check": "completion in combine includes total/a/b/combine and excludes n",
+          "detail": "[\"a\",\"b\",\"total\",\"Calc\",\"bad\",\"blue\",\"classify\",\"color\",\"combine\",\"good\",\"green\",\"limit\",\"net\",\"outcome\",\"paint\",\"point\",\"red\",\"showable\",\"size\",\"unwrap_or\"]",
+          "ok": true
+        },
+        {
+          "check": "member completion after here. returns record fields x and y in declaration order",
+          "detail": "[\"x\",\"y\"]",
+          "ok": true
+        },
+        {
+          "check": "member field items are Field kind 5 with typed detail",
+          "detail": "[[5,\"x: Int\"],[5,\"y: Int\"]]",
+          "ok": true
+        },
+        {
+          "check": "completion is deterministic across requests",
+          "ok": true
+        },
+        {
+          "check": "member completion on an unresolved base returns an empty list",
+          "detail": "{\"isIncomplete\":false,\"items\":[]}",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C27",
+      "notes": [
+        "completion kinds n=6 combine=3 point=22 green=20 text_len=3 ret=14; member fields x/y"
+      ],
+      "status": "PASS",
+      "title": "completion scope, prefix filtering, member fields, builtins and keywords"
+    },
+    {
+      "checks": [
+        {
+          "check": "definition on combine call resolves to fn declaration",
+          "detail": "{\"range\":{\"end\":{\"character\":12,\"line\":15},\"start\":{\"character\":5,\"line\":15}},\"uri\":\"file://<tmp>/calc.themis\"}",
+          "ok": true
+        },
+        {
+          "check": "definition on local n use resolves to let binding",
+          "detail": "{\"range\":{\"end\":{\"character\":9,\"line\":21},\"start\":{\"character\":8,\"line\":21}},\"uri\":\"file://<tmp>/calc.themis\"}",
+          "ok": true
+        },
+        {
+          "check": "definition on field x resolves through base type point",
+          "detail": "{\"range\":{\"end\":{\"character\":18,\"line\":1},\"start\":{\"character\":17,\"line\":1}},\"uri\":\"file://<tmp>/calc.themis\"}",
+          "ok": true
+        },
+        {
+          "check": "definition on type annotation point resolves to record",
+          "detail": "{\"range\":{\"end\":{\"character\":14,\"line\":1},\"start\":{\"character\":9,\"line\":1}},\"uri\":\"file://<tmp>/calc.themis\"}",
+          "ok": true
+        },
+        {
+          "check": "definition on const limit resolves to const declaration",
+          "detail": "{\"range\":{\"end\":{\"character\":13,\"line\":4},\"start\":{\"character\":8,\"line\":4}},\"uri\":\"file://<tmp>/calc.themis\"}",
+          "ok": true
+        },
+        {
+          "check": "definition on variant green resolves to enum variant",
+          "detail": "{\"range\":{\"end\":{\"character\":25,\"line\":2},\"start\":{\"character\":20,\"line\":2}},\"uri\":\"file://<tmp>/calc.themis\"}",
+          "ok": true
+        },
+        {
+          "check": "definition on impl header trait name resolves to trait",
+          "detail": "{\"range\":{\"end\":{\"character\":16,\"line\":7},\"start\":{\"character\":8,\"line\":7}},\"uri\":\"file://<tmp>/calc.themis\"}",
+          "ok": true
+        },
+        {
+          "check": "definition on grant capability resolves to capability declaration",
+          "detail": "{\"range\":{\"end\":{\"character\":16,\"line\":5},\"start\":{\"character\":13,\"line\":5}},\"uri\":\"file://<tmp>/calc.themis\"}",
+          "ok": true
+        },
+        {
+          "check": "definition on whitespace returns null",
+          "ok": true
+        },
+        {
+          "check": "definition on an unknown identifier returns null",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C28",
+      "notes": [
+        "definition resolved fn, local, field, record type, const, variant, trait (impl header), capability (grant)"
+      ],
+      "status": "PASS",
+      "title": "definition resolves fn, local, field, type, const, variant, trait and capability"
+    },
+    {
+      "checks": [
+        {
+          "check": "references combine includeDeclaration true -> decl then use",
+          "detail": "[{\"end\":{\"character\":12,\"line\":15},\"start\":{\"character\":5,\"line\":15}},{\"end\":{\"character\":15,\"line\":23},\"start\":{\"character\":8,\"line\":23}}]",
+          "ok": true
+        },
+        {
+          "check": "references locations carry the document uri",
+          "ok": true
+        },
+        {
+          "check": "references combine includeDeclaration false omits the declaration",
+          "detail": "[{\"end\":{\"character\":15,\"line\":23},\"start\":{\"character\":8,\"line\":23}}]",
+          "ok": true
+        },
+        {
+          "check": "references local n -> declaration and use",
+          "detail": "[{\"end\":{\"character\":9,\"line\":21},\"start\":{\"character\":8,\"line\":21}},{\"end\":{\"character\":17,\"line\":23},\"start\":{\"character\":16,\"line\":23}}]",
+          "ok": true
+        },
+        {
+          "check": "references field x -> field declaration and member use",
+          "detail": "[{\"end\":{\"character\":18,\"line\":1},\"start\":{\"character\":17,\"line\":1}},{\"end\":{\"character\":23,\"line\":21},\"start\":{\"character\":22,\"line\":21}}]",
+          "ok": true
+        },
+        {
+          "check": "references parameter a -> declaration and body use",
+          "detail": "[{\"end\":{\"character\":15,\"line\":15},\"start\":{\"character\":14,\"line\":15}},{\"end\":{\"character\":22,\"line\":16},\"start\":{\"character\":21,\"line\":16}}]",
+          "ok": true
+        },
+        {
+          "check": "references variant green -> declaration plus paint and classify uses",
+          "detail": "[{\"end\":{\"character\":25,\"line\":2},\"start\":{\"character\":20,\"line\":2}},{\"end\":{\"character\":13,\"line\":26},\"start\":{\"character\":8,\"line\":26}},{\"end\":{\"character\":33,\"line\":29},\"start\":{\"character\":28,\"line\":29}}]",
+          "ok": true
+        },
+        {
+          "check": "references variant green without declaration -> two uses",
+          "detail": "[{\"end\":{\"character\":13,\"line\":26},\"start\":{\"character\":8,\"line\":26}},{\"end\":{\"character\":33,\"line\":29},\"start\":{\"character\":28,\"line\":29}}]",
+          "ok": true
+        },
+        {
+          "check": "references trait showable include the impl header reference",
+          "detail": "[{\"end\":{\"character\":16,\"line\":7},\"start\":{\"character\":8,\"line\":7}},{\"end\":{\"character\":15,\"line\":10},\"start\":{\"character\":7,\"line\":10}}]",
+          "ok": true
+        },
+        {
+          "check": "references trait showable without declaration -> impl header only",
+          "detail": "[{\"end\":{\"character\":15,\"line\":10},\"start\":{\"character\":7,\"line\":10}}]",
+          "ok": true
+        },
+        {
+          "check": "references pattern binding v -> binding declaration and arm use",
+          "detail": "[{\"end\":{\"character\":24,\"line\":32},\"start\":{\"character\":23,\"line\":32}},{\"end\":{\"character\":30,\"line\":32},\"start\":{\"character\":29,\"line\":32}}]",
+          "ok": true
+        },
+        {
+          "check": "references pattern binding v without declaration -> arm use only",
+          "detail": "[{\"end\":{\"character\":30,\"line\":32},\"start\":{\"character\":29,\"line\":32}}]",
+          "ok": true
+        },
+        {
+          "check": "impl method parameter v is separate from trait signature and match binding",
+          "detail": "[{\"end\":{\"character\":14,\"line\":11},\"start\":{\"character\":13,\"line\":11}},{\"end\":{\"character\":11,\"line\":12},\"start\":{\"character\":10,\"line\":12}}]",
+          "ok": true
+        },
+        {
+          "check": "references builtin text_len returns its use",
+          "detail": "[{\"end\":{\"character\":16,\"line\":35},\"start\":{\"character\":8,\"line\":35}}]",
+          "ok": true
+        },
+        {
+          "check": "references on whitespace returns null",
+          "ok": true
+        },
+        {
+          "check": "references on an unknown identifier returns an empty array",
+          "detail": "[]",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C29",
+      "notes": [
+        "references checked fn, local, field, param, variant, trait, binding, impl method param and builtin"
+      ],
+      "status": "PASS",
+      "title": "references cover declarations and uses with includeDeclaration control"
+    },
+    {
+      "checks": [
+        {
+          "check": "hover contents are markdown",
+          "detail": "markdown",
+          "ok": true
+        },
+        {
+          "check": "hover on combine shows the normalized fn signature",
+          "detail": "```themis\nfn combine (a: Int, b: Int) -> Int effects none\n```\n\nkind: fn; symbol: lsp.calc/fn#0",
+          "ok": true
+        },
+        {
+          "check": "hover on combine names the compiler symbol id",
+          "detail": "```themis\nfn combine (a: Int, b: Int) -> Int effects none\n```\n\nkind: fn; symbol: lsp.calc/fn#0",
+          "ok": true
+        },
+        {
+          "check": "hover range is the UTF-16 token range",
+          "detail": "{\"end\":{\"character\":15,\"line\":23},\"start\":{\"character\":8,\"line\":23}}",
+          "ok": true
+        },
+        {
+          "check": "hover on local n shows typed let detail and symbol id",
+          "detail": "```themis\nlet n: Int\n```\n\nkind: local; symbol: lsp.calc/fn#1/local#1",
+          "ok": true
+        },
+        {
+          "check": "hover on field x shows field detail and symbol id",
+          "detail": "```themis\nx: Int\n```\n\nkind: field; symbol: lsp.calc/record#0/field#0",
+          "ok": true
+        },
+        {
+          "check": "hover on const limit shows const detail and symbol id",
+          "detail": "```themis\nconst limit: Int\n```\n\nkind: const; symbol: lsp.calc/const#0",
+          "ok": true
+        },
+        {
+          "check": "hover on param a shows param detail and symbol id",
+          "detail": "```themis\na: Int\n```\n\nkind: param; symbol: lsp.calc/fn#0/param#0",
+          "ok": true
+        },
+        {
+          "check": "hover on variant green shows variant detail and symbol id",
+          "detail": "```themis\ngreen\n```\n\nkind: variant; symbol: lsp.calc/enum#0/variant#1",
+          "ok": true
+        },
+        {
+          "check": "hover on pattern binding v shows typed let without a compiler symbol id",
+          "detail": "```themis\nlet v: Int\n```\n\nkind: local",
+          "ok": true
+        },
+        {
+          "check": "hover on builtin text_len shows its signature",
+          "detail": "```themis\nfn text_len(Text) -> Int\n```\n\nkind: builtin",
+          "ok": true
+        },
+        {
+          "check": "hover range on builtin is the token range",
+          "detail": "{\"end\":{\"character\":16,\"line\":35},\"start\":{\"character\":8,\"line\":35}}",
+          "ok": true
+        },
+        {
+          "check": "hover on whitespace returns null",
+          "ok": true
+        },
+        {
+          "check": "hover on an unknown identifier returns null",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C30",
+      "notes": [
+        "hover checked fn, local, field, const, param, variant, typed pattern binding and builtin"
+      ],
+      "status": "PASS",
+      "title": "hover shows signatures, typed locals, bindings, builtins and symbol ids"
+    },
+    {
+      "checks": [
+        {
+          "check": "non-ASCII fixture still publishes SYN-* diagnostics",
+          "detail": "[[\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1], [\"SYN-NON-ASCII-CHARACTER\", 1]]",
+          "ok": true
+        },
+        {
+          "check": "fixture exercises a UTF-16/byte column difference before the inner call",
+          "detail": "byte_col=34 utf16_col=32",
+          "ok": true
+        },
+        {
+          "check": "definition after a surrogate pair maps the UTF-16 position to the right token",
+          "detail": "{\"range\":{\"end\":{\"character\":12,\"line\":1},\"start\":{\"character\":5,\"line\":1}},\"uri\":\"file://<tmp>/unicode.themis\"}",
+          "ok": true
+        },
+        {
+          "check": "inner call range uses the UTF-16 character, not the byte column",
+          "detail": "{\"end\":{\"character\":39,\"line\":6},\"start\":{\"character\":32,\"line\":6}}",
+          "ok": true
+        },
+        {
+          "check": "hover after a surrogate pair returns the fn signature with UTF-16 range",
+          "detail": "'```themis\\nfn combine (a: Int, b: Int) -> Int effects none\\n```\\n\\nkind: fn' range={'end': {'character': 39, 'line': 6}, 'start': {'character': 32, 'line': 6}}",
+          "ok": true
+        },
+        {
+          "check": "references on a surrogate-pair line return UTF-16 ranges for decl and both calls",
+          "detail": "[{\"end\":{\"character\":12,\"line\":1},\"start\":{\"character\":5,\"line\":1}},{\"end\":{\"character\":15,\"line\":6},\"start\":{\"character\":8,\"line\":6}},{\"end\":{\"character\":39,\"line\":6},\"start\":{\"character\":32,\"line\":6}}]",
+          "ok": true
+        },
+        {
+          "check": "references without declaration returns the two call uses",
+          "detail": "[{\"range\":{\"end\":{\"character\":15,\"line\":6},\"start\":{\"character\":8,\"line\":6}},\"uri\":\"file://<tmp>/unicode.themis\"},{\"range\":{\"end\":{\"character\":39,\"line\":6},\"start\":{\"chara...",
+          "ok": true
+        },
+        {
+          "check": "completion position after two surrogate pairs filters by prefix t",
+          "detail": "[\"total\",\"tail\",\"text_byte_at\",\"text_concat\",\"text_from_bytes\",\"text_len\",\"text_slice\",\"Text\",\"task\",\"task_control\",\"termination\",\"then\",\"timeout\",\"trait\",\"tree_borrows\",\"true\"]",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C31",
+      "notes": [
+        "UTF-16: inner combine starts at character 32 (byte column 34); ranges use UTF-16"
+      ],
+      "status": "PASS",
+      "title": "UTF-16 position mapping across surrogate pairs for definition/hover/references/completion"
+    },
+    {
+      "checks": [
+        {
+          "check": "incomplete source still publishes SYN-* diagnostics",
+          "detail": "[[\"SYN-EXPECTED-TOKEN\", 1]]",
+          "ok": true
+        },
+        {
+          "check": "tolerant documentSymbol recovers module, functions, params and locals",
+          "detail": "[\"Broken\",\"combine\",\"a\",\"b\",\"sum\",\"main\",\"ready\",\"tail\",\"only_here\"]",
+          "ok": true
+        },
+        {
+          "check": "tolerant documentSymbol kinds follow the declaration structure",
+          "detail": "[\"module\",\"fn\",\"param\",\"param\",\"local\",\"fn\",\"local\",\"fn\",\"local\"]",
+          "ok": true
+        },
+        {
+          "check": "tolerant symbols carry origin tolerant and null symbolId",
+          "ok": true
+        },
+        {
+          "check": "tolerant symbol ranges are valid UTF-16 ranges containing selectionRange",
+          "ok": true
+        },
+        {
+          "check": "completion in tolerant tail scope returns only only_here",
+          "detail": "[\"only_here\"]",
+          "ok": true
+        },
+        {
+          "check": "completion in tolerant main scope includes combine and ready",
+          "detail": "[\"ready\",\"Broken\",\"combine\",\"main\",\"tail\",\"byte_text\",\"bytes_concat\",\"bytes_from_text\",\"bytes_get\",\"bytes_len\",\"bytes_slice\",\"int_and\",\"int_not\",\"int_or\",\"int_shl\",\"int_shr\",\"int_xor\",\"text_byte_at\",\"text_concat\",\"text_from_bytes\"]",
+          "ok": true
+        },
+        {
+          "check": "completion in tolerant main scope excludes add's local sum and tail's local only_here",
+          "detail": "[]",
+          "ok": true
+        },
+        {
+          "check": "tolerant definition on combine resolves to the fn declaration",
+          "detail": "{\"range\":{\"end\":{\"character\":12,\"line\":1},\"start\":{\"character\":5,\"line\":1}},\"uri\":\"file://<tmp>/broken.themis\"}",
+          "ok": true
+        },
+        {
+          "check": "tolerant hover on sum shows let detail and local kind",
+          "detail": "```themis\nlet sum: Int\n```\n\nkind: local",
+          "ok": true
+        },
+        {
+          "check": "tolerant references on sum -> declaration and use",
+          "detail": "[{\"end\":{\"character\":11,\"line\":2},\"start\":{\"character\":8,\"line\":2}},{\"end\":{\"character\":11,\"line\":3},\"start\":{\"character\":8,\"line\":3}}]",
+          "ok": true
+        },
+        {
+          "check": "truncated source recovers module, fn, param and local",
+          "detail": "[\"Cut\",\"work\",\"x\",\"partial\"]",
+          "ok": true
+        },
+        {
+          "check": "completion at EOF of a truncated document suggests partial",
+          "detail": "[\"partial\"]",
+          "ok": true
+        },
+        {
+          "check": "definition at EOF resolves the truncated local",
+          "detail": "{\"range\":{\"end\":{\"character\":15,\"line\":2},\"start\":{\"character\":8,\"line\":2}},\"uri\":\"file://<tmp>/truncated.themis\"}",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C32",
+      "notes": [
+        "tolerant fixture documentSymbol names=Broken,combine,a,b,sum,main,ready,tail,only_here"
+      ],
+      "status": "PASS",
+      "title": "tolerant parsing of incomplete and truncated source keeps editor features alive"
+    },
+    {
+      "checks": [
+        {
+          "check": "initialize with rootUri succeeds",
+          "ok": true
+        },
+        {
+          "check": "workspace/symbol returns a SymbolInformation array",
+          "detail": "list",
+          "ok": true
+        },
+        {
+          "check": "workspace query 'helper' finds alpha_helper and beta_helper",
+          "detail": "[\"beta_helper\",\"alpha_helper\"]",
+          "ok": true
+        },
+        {
+          "check": "workspace results are ordered by uri then start position",
+          "detail": "[\"beta_helper\",\"alpha_helper\"]",
+          "ok": true
+        },
+        {
+          "check": "workspace symbols carry kind, location uri/range and containerName",
+          "detail": "[{\"containerName\":\"WsLib\",\"kind\":12,\"location\":{\"range\":{\"end\":{\"character\":16,\"line\":2},\"start\":{\"character\":5,\"line\":2}},\"uri\":\"file://<tmp>/workspace/lib/util.themis\"},...",
+          "ok": true
+        },
+        {
+          "check": "alpha_helper location uri is the open main overlay uri",
+          "detail": "file://<tmp>/workspace/main.themis",
+          "ok": true
+        },
+        {
+          "check": "alpha_helper kind is Function 12",
+          "detail": "12",
+          "ok": true
+        },
+        {
+          "check": "alpha_helper containerName is WsMain",
+          "detail": "WsMain",
+          "ok": true
+        },
+        {
+          "check": "alpha_helper range is the UTF-16 name range in the overlay text",
+          "detail": "{\"end\":{\"character\":17,\"line\":4},\"start\":{\"character\":5,\"line\":4}}",
+          "ok": true
+        },
+        {
+          "check": "beta_helper comes from the nested lib/util.themis file",
+          "detail": "{\"containerName\":\"WsLib\",\"kind\":12,\"location\":{\"range\":{\"end\":{\"character\":16,\"line\":2},\"start\":{\"character\":5,\"line\":2}},\"uri\":\"file://<tmp>/workspace/lib/util.themis\"},\"...",
+          "ok": true
+        },
+        {
+          "check": "beta_helper range matches the lib file source",
+          "detail": "{\"end\":{\"character\":16,\"line\":2},\"start\":{\"character\":5,\"line\":2}}",
+          "ok": true
+        },
+        {
+          "check": "workspace/symbol sees the unsaved didOpen overlay declaration gamma_open",
+          "detail": "[{\"containerName\":\"WsMain\",\"kind\":12,\"location\":{\"range\":{\"end\":{\"character\":15,\"line\":1},\"start\":{\"character\":5,\"line\":1}},\"uri\":\"file://<tmp>/workspace/main.themis\"},\"na...",
+          "ok": true
+        },
+        {
+          "check": "workspace walk skips target directories",
+          "detail": "[]",
+          "ok": true
+        },
+        {
+          "check": "workspace query finds a nested record field with container beta_thing",
+          "detail": "[{\"containerName\":\"beta_thing\",\"kind\":8,\"location\":{\"range\":{\"end\":{\"character\":31,\"line\":1},\"start\":{\"character\":22,\"line\":1}},\"uri\":\"file://<tmp>/workspace/lib/util.them...",
+          "ok": true
+        },
+        {
+          "check": "workspace query is a case-insensitive substring match and includes module symbols",
+          "detail": "[\"WsLib\",\"WsMain\"]",
+          "ok": true
+        },
+        {
+          "check": "workspace query miss returns an empty array",
+          "detail": "[]",
+          "ok": true
+        },
+        {
+          "check": "workspace/symbol is deterministic across calls",
+          "detail": "[{\"containerName\":\"WsLib\",\"kind\":12,\"location\":{\"range\":{\"end\":{\"character\":16,\"line\":2},\"start\":{\"character\":5,\"line\":2}},\"uri\":\"file://<tmp>/workspace/lib/util.themis\"},...",
+          "ok": true
+        },
+        {
+          "check": "empty workspace query includes module, record, fn and field symbols",
+          "detail": "[\"WsLib\",\"beta_thing\",\"field_one\",\"beta_helper\",\"WsMain\",\"gamma_open\",\"alpha_helper\"]",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C33",
+      "notes": [
+        "workspace symbols under rootUri; target/ skipped; didOpen overlay visible"
+      ],
+      "status": "PASS",
+      "title": "workspace/symbol indexes rootUri recursively, skips target/, and overlays open documents"
+    },
+    {
+      "checks": [
+        {
+          "check": "v1 documentSymbol lists Rename, old_fn and local x",
+          "detail": "[\"Rename\",\"old_fn\",\"x\"]",
+          "ok": true
+        },
+        {
+          "check": "v1 completion includes old_fn and x and excludes new_fn",
+          "detail": "[\"x\",\"Rename\",\"old_fn\",\"byte_text\",\"bytes_concat\",\"bytes_from_text\",\"bytes_get\",\"bytes_len\",\"bytes_slice\",\"int_and\",\"int_not\",\"int_or\",\"int_shl\",\"int_shr\",\"int_xor\"]",
+          "ok": true
+        },
+        {
+          "check": "v1 definition on x resolves to old_fn's parameter",
+          "detail": "{\"range\":{\"end\":{\"character\":14,\"line\":1},\"start\":{\"character\":13,\"line\":1}},\"uri\":\"file://<tmp>/rename.themis\"}",
+          "ok": true
+        },
+        {
+          "check": "didChange publishes version 2 with clean diagnostics",
+          "detail": "{\"diagnostics\":[],\"uri\":\"file://<tmp>/rename.themis\",\"version\":2}",
+          "ok": true
+        },
+        {
+          "check": "v2 documentSymbol lists Rename, new_fn and local y only",
+          "detail": "[\"Rename\",\"new_fn\",\"y\"]",
+          "ok": true
+        },
+        {
+          "check": "v2 completion includes new_fn and y and excludes old_fn and x",
+          "detail": "[\"y\",\"Rename\",\"new_fn\",\"byte_text\",\"bytes_concat\",\"bytes_from_text\",\"bytes_get\",\"bytes_len\",\"bytes_slice\",\"int_and\",\"int_not\",\"int_or\",\"int_shl\",\"int_shr\",\"int_xor\"]",
+          "ok": true
+        },
+        {
+          "check": "v2 definition on y resolves to new_fn's parameter",
+          "detail": "{\"range\":{\"end\":{\"character\":14,\"line\":1},\"start\":{\"character\":13,\"line\":1}},\"uri\":\"file://<tmp>/rename.themis\"}",
+          "ok": true
+        },
+        {
+          "check": "v2 hover on y shows y: Int",
+          "detail": "```themis\ny: Int\n```\n\nkind: param; symbol: lsp.rename/fn#0/param#0",
+          "ok": true
+        },
+        {
+          "check": "v2 references for y reflect the new text only",
+          "detail": "[{\"end\":{\"character\":14,\"line\":1},\"start\":{\"character\":13,\"line\":1}},{\"end\":{\"character\":9,\"line\":2},\"start\":{\"character\":8,\"line\":2}}]",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C34",
+      "notes": [
+        "analysis cache invalidated on full-sync didChange: old_fn/x -> new_fn/y"
+      ],
+      "status": "PASS",
+      "title": "didChange reindexes symbols and invalidates the analysis cache"
+    },
+    {
+      "checks": [
+        {
+          "check": "completion missing position returns -32602",
+          "detail": "-32602",
+          "ok": true
+        },
+        {
+          "check": "hover with negative line returns -32602",
+          "detail": "-32602",
+          "ok": true
+        },
+        {
+          "check": "definition missing textDocument returns -32602",
+          "detail": "-32602",
+          "ok": true
+        },
+        {
+          "check": "references with a non-integer line returns -32602",
+          "detail": "-32602",
+          "ok": true
+        },
+        {
+          "check": "references without context defaults includeDeclaration to true",
+          "detail": "[{\"end\":{\"character\":12,\"line\":15},\"start\":{\"character\":5,\"line\":15}},{\"end\":{\"character\":15,\"line\":23},\"start\":{\"character\":8,\"line\":23}}]",
+          "ok": true
+        },
+        {
+          "check": "textDocument/definition on a missing file uri returns null",
+          "ok": true
+        },
+        {
+          "check": "textDocument/hover on a missing file uri returns null",
+          "ok": true
+        },
+        {
+          "check": "textDocument/references on a missing file uri returns null",
+          "ok": true
+        },
+        {
+          "check": "textDocument/completion on a missing file uri returns null",
+          "ok": true
+        },
+        {
+          "check": "textDocument/documentSymbol on a missing file uri returns null",
+          "ok": true
+        },
+        {
+          "check": "workspace/symbol with no roots still indexes open documents",
+          "detail": "[\"combine\"]",
+          "ok": true
+        },
+        {
+          "check": "workspace/symbol without params returns an array",
+          "detail": "list",
+          "ok": true
+        },
+        {
+          "check": "unknown method still returns -32601",
+          "detail": "-32601",
+          "ok": true
+        },
+        {
+          "check": "shutdown still returns null after navigation requests",
+          "detail": "{\"id\":133,\"jsonrpc\":\"2.0\",\"result\":null}",
+          "ok": true
+        },
+        {
+          "check": "exit after a navigation session returns rc 0",
+          "detail": "rc=0",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C35",
+      "notes": [
+        "invalid params -32602; missing file null results; default includeDeclaration; shutdown/exit intact"
+      ],
+      "status": "PASS",
+      "title": "invalid params, missing files, default reference context and lifecycle remain intact"
+    },
+    {
+      "checks": [
+        {
+          "check": "200-deep JSON array parses and yields -32600 Invalid Request",
+          "detail": "{\"error\":{\"code\":-32600,\"message\":\"Invalid Request\"},\"id\":null,\"jsonrpc\":\"2.0\"}",
+          "ok": true
+        },
+        {
+          "check": "300-deep JSON array exceeds the 256-level parser limit and yields -32700",
+          "detail": "{\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null,\"jsonrpc\":\"2.0\"}",
+          "ok": true
+        },
+        {
+          "check": "depth-limit parse error response has jsonrpc 2.0",
+          "detail": "2.0",
+          "ok": true
+        },
+        {
+          "check": "valid frame with a 30k-deep '[' body yields -32700 with id null",
+          "detail": "{\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null,\"jsonrpc\":\"2.0\"}",
+          "ok": true
+        },
+        {
+          "check": "server process is still running after deep JSON frames",
+          "detail": "poll=None",
+          "ok": true
+        },
+        {
+          "check": "server answers a request after deep JSON frames",
+          "detail": "-32601",
+          "ok": true
+        },
+        {
+          "check": "existing float rejection (-32700, id null) is unchanged",
+          "detail": "{\"error\":{\"code\":-32700,\"message\":\"Parse error\"},\"id\":null,\"jsonrpc\":\"2.0\"}",
+          "ok": true
+        },
+        {
+          "check": "shutdown still returns null after deep JSON frames",
+          "detail": "{\"id\":3,\"jsonrpc\":\"2.0\",\"result\":null}",
+          "ok": true
+        },
+        {
+          "check": "exit after deep JSON frames returns rc 0 (no SIGABRT)",
+          "detail": "rc=0",
+          "ok": true
+        },
+        {
+          "check": "stderr shows no stack overflow",
+          "detail": "",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C36",
+      "notes": [
+        "deep JSON: 200-deep -> -32600; 300-deep and 30000-deep -> -32700 id null; process alive"
+      ],
+      "status": "PASS",
+      "title": "deep JSON nesting returns -32700 without crashing and keeps existing strict-JSON behaviour"
+    },
+    {
+      "checks": [
+        {
+          "check": "symlink fixtures were created",
+          "ok": true
+        },
+        {
+          "check": "initialize with the symlink-fixture rootUri succeeds",
+          "ok": true
+        },
+        {
+          "check": "normal indexing still finds real files inside the root",
+          "detail": "[\"LinkInside\",\"inside_fn\"]",
+          "ok": true
+        },
+        {
+          "check": "symlinked directory and file outside the root are not followed",
+          "detail": "[\"LinkInside\",\"inside_fn\"]",
+          "ok": true
+        },
+        {
+          "check": "no workspace symbol location points outside the configured root",
+          "detail": "[\"file://<tmp>/linkbase/workspace/inside.themis\",\"file://<tmp>/linkbase/workspace/inside.themis\"]",
+          "ok": true
+        },
+        {
+          "check": "query for the outside function returns no symbols",
+          "detail": "[]",
+          "ok": true
+        },
+        {
+          "check": "query for the outside module returns no symbols",
+          "detail": "[]",
+          "ok": true
+        },
+        {
+          "check": "real in-root symbols remain queryable",
+          "detail": "[\"inside_fn\"]",
+          "ok": true
+        },
+        {
+          "check": "initialize with a symlinked root succeeds",
+          "ok": true
+        },
+        {
+          "check": "a configured root that is itself a symlink is followed and indexed",
+          "detail": "[\"inside_fn\"]",
+          "ok": true
+        },
+        {
+          "check": "symlinks nested under a symlinked root are still skipped",
+          "detail": "[]",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C37",
+      "notes": [
+        "symlink policy: links inside roots skipped; configured root may be a symlink; outside symbols never indexed"
+      ],
+      "status": "PASS",
+      "title": "workspace/symbol never follows symlinked dirs or files outside the root; configured root symlink is allowed"
+    },
+    {
+      "checks": [
+        {
+          "check": "initialize with the budget workspace rootUri succeeds",
+          "ok": true
+        },
+        {
+          "check": "16 one-MiB files fit the 16 MiB total-bytes budget and are indexed",
+          "detail": "[\"budget_fn_00\",\"budget_fn_01\",\"budget_fn_02\",\"budget_fn_03\",\"budget_fn_04\",\"budget_fn_05\",\"budget_fn_06\",\"budget_fn_07\",\"budget_fn_08\",\"budget_fn_09\",\"budget_fn_10\",\"budget_fn_11\",\"budget_fn_12\",\"budget_fn_13\",\"budget_fn_14\",\"budget_fn_15\"...",
+          "ok": true
+        },
+        {
+          "check": "the 17th one-MiB file is excluded by the total-bytes budget",
+          "detail": "[\"budget_fn_00\",\"budget_fn_01\",\"budget_fn_02\",\"budget_fn_03\",\"budget_fn_04\",\"budget_fn_05\",\"budget_fn_06\",\"budget_fn_07\",\"budget_fn_08\",\"budget_fn_09\",\"budget_fn_10\",\"budget_fn_11\",\"budget_fn_12\",\"budget_fn_13\",\"budget_fn_14\",\"budget_fn_15\"...",
+          "ok": true
+        },
+        {
+          "check": "budget-limited results are ordered by uri and range start",
+          "detail": "[\"budget_fn_00\",\"budget_fn_01\",\"budget_fn_02\"]",
+          "ok": true
+        },
+        {
+          "check": "budget-limited workspace result is deterministic across calls",
+          "ok": true
+        },
+        {
+          "check": "server still answers after budget-limited workspace indexing",
+          "detail": "-32601",
+          "ok": true
+        },
+        {
+          "check": "normal small file is indexed beside an oversized file",
+          "detail": "[\"small_fn\"]",
+          "ok": true
+        },
+        {
+          "check": "file larger than 1 MiB is skipped before being read or parsed",
+          "detail": "[]",
+          "ok": true
+        }
+      ],
+      "deviations": [],
+      "id": "C38",
+      "notes": [
+        "workspace budget: 16 MiB total bytes (16 x 1 MiB indexed, 17th excluded); files over 1 MiB skipped"
+      ],
+      "status": "PASS",
+      "title": "workspace/symbol enforces the 16 MiB total-bytes budget and the 1 MiB per-file cap"
     }
   ],
   "command": "python3 tests/lsp/run_lsp_suite.py",
+  "editor_features": {
+    "case_range": "C25-C38",
+    "document_symbol_reference": "themis-parse --json symbols",
+    "json_nesting_depth_limit": 256,
+    "methods": [
+      "textDocument/completion",
+      "textDocument/definition",
+      "textDocument/references",
+      "textDocument/documentSymbol",
+      "textDocument/hover",
+      "workspace/symbol"
+    ],
+    "position_encoding": "utf-16",
+    "workspace_file_bytes_budget": 1048576,
+    "workspace_symlink_policy": "symlinks inside roots skipped; configured root may be a symlink and is canonicalized",
+    "workspace_total_bytes_budget": 16777216
+  },
   "server": {
     "name": "themis-lsp",
     "version": "0.0.1"
@@ -646,7 +1697,7 @@
   "suite": "themis-lsp independent stdio JSON-RPC conformance suite",
   "summary": {
     "failed": 0,
-    "passed": 24,
-    "total": 24
+    "passed": 38,
+    "total": 38
   }
 }

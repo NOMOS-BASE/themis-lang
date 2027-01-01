@@ -1,0 +1,8 @@
+module m id "themis.ifc.secret_source_return" generation 1 aliasing tree_borrows do
+  fn get () -> secret Int effects none do
+    ret 7
+  end
+  fn leak () -> Int effects none do
+    ret get()
+  end
+end

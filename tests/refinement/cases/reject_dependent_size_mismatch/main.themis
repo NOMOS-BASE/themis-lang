@@ -1,0 +1,9 @@
+module m id "themis.refinement.dependent_size_mismatch" generation 1 aliasing tree_borrows do
+  dependent fn first (n: Int, xs: array Int n) -> Int effects none do
+    ret 0
+  end
+  fn use () -> Int effects none do
+    let a: array Int 3 = array(1, 2, 3)
+    ret first(2, a)
+  end
+end

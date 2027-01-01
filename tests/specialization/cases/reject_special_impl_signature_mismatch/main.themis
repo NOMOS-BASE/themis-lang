@@ -1,0 +1,15 @@
+module m id "themis.specialization.special_sig_mismatch" generation 1 aliasing tree_borrows do
+  trait describe do
+    fn describe () -> Text effects none
+  end
+  impl [t] describe for t do
+    fn describe () -> Text effects none do
+      ret "generic"
+    end
+  end
+  impl special describe for Int do
+    fn describe () -> Int effects none do
+      ret 1
+    end
+  end
+end

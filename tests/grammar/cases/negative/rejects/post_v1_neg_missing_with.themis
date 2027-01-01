@@ -1,0 +1,6 @@
+module m id "themis.gx.postv1.neg_missing_with" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let r: Int = handler 1 { return v -> v }
+    ret r
+  end
+end

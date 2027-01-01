@@ -1,0 +1,20 @@
+module m id "themis.specialization.incomparable_specials" generation 1 aliasing tree_borrows do
+  trait pair do
+    fn tag () -> Int effects none
+  end
+  impl [a, b] pair for (a, b) do
+    fn tag () -> Int effects none do
+      ret 0
+    end
+  end
+  impl special [b] pair for (Int, b) do
+    fn tag () -> Int effects none do
+      ret 1
+    end
+  end
+  impl special [a] pair for (a, Bool) do
+    fn tag () -> Int effects none do
+      ret 2
+    end
+  end
+end

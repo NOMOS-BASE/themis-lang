@@ -1,0 +1,8 @@
+module m id "themis.ifc.declassify_return" generation 1 aliasing tree_borrows do
+  fn reveal (x: secret Int) -> Int effects none do
+    ret declassify x
+  end
+  fn use () -> Int effects none do
+    ret reveal(1)
+  end
+end

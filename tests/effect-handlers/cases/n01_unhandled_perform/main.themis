@@ -1,0 +1,8 @@
+module m id "themis.post.effect.n01" generation 1 aliasing tree_borrows do
+  effect Ask do
+    fn ask() -> Int effects none
+  end
+  fn main() -> Int effects none do
+    ret perform ask()
+  end
+end

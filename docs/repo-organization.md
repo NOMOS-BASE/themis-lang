@@ -1,7 +1,7 @@
 # Themis Lang Repository Organization and Workflow
 
-**Status:** Draft — 0.0.12  
-**Version:** 0.0.12  
+**Status:** Draft — 0.0.13  
+**Version:** 0.0.13  
 **Date:** 1 January 2027  
 **Authority:** Working agreement for the organization of the public Themis Lang repository and for the change workflow. This document is non-normative. It does not define language semantics, the TIR schema, assurance statuses, translator profiles or TCTL rules; those authorities belong to the specifications named in the [Documentation Index](../spec/documentation-index.md).
 
@@ -150,6 +150,10 @@ spec/diagnostics/
 spec/packaging/
 spec/preservation/
 spec/stdlib/
+spec/lsp/
+spec/registry/
+spec/distributed/
+spec/selfhost/
 compiler/crates/
 compiler/crates/lexer/
 compiler/crates/parser/
@@ -168,6 +172,9 @@ compiler/crates/host-runtime/
 compiler/crates/diag/
 compiler/crates/diag-adapt/
 compiler/crates/lsp/
+compiler/crates/registry/
+compiler/crates/dist/
+compiler/crates/post/
 std/
 tests/grammar/
 tests/type/
@@ -182,6 +189,16 @@ tests/packages/
 tests/stdlib/
 tests/verify/
 tests/lsp/
+tests/registry/
+tests/distributed/
+tests/post-v1/
+tests/effect-handlers/
+tests/detached-tasks/
+tests/ifc/
+tests/refinement/
+tests/specialization/
+tests/selfhost/
+selfhost/
 examples/
 policy/
 scripts/
@@ -423,3 +440,4 @@ Push to `main`:
 | 0.0.10 | 31 December 2026 | Reconcile the layout with the tracked tree: new §1.1 records the tracked layout of record (`compiler/crates/<crate>` cargo workspace, `std/`, `tests/<suite>` conformance suites, `spec/` companion artifact directories) and the mapping from the [THEMIS-LANG-LDS-001 §21] proposal names, and carries the path list read by the `repository-layout` rule of `scripts/check-docs.py`; §1 states that §1.1 governs where a §21 proposal name and a tracked path differ; §8 states the twelve rules of the checker, including `repository-layout`. No normative specification changed. |
 | 0.0.11 | 1 January 2027 | Align the specification set version reference in §0 to 0.1.0 (the 0.1.0 V1 release-set milestone; the reference was stale at 0.0.36). No normative specification changed. |
 | 0.0.12 | 1 January 2027 | Add the `tests/verify/` independent TIR verifier conformance suite (WP-32) to the §1.1 mapping and to the §2 path inventory. It enters the §1.1 tracked layout path list when the suite is committed. No normative specification changed. |
+| 0.0.13 | 1 January 2027 | Release set 0.3.0: record the post-V1 expansion layout paths in §1.1 and §2: the `spec/lsp/`, `spec/registry/` and `spec/distributed/` companion artifact directories; the `compiler/crates/registry/`, `compiler/crates/dist/` and `compiler/crates/post/` crates; and the `tests/registry/`, `tests/distributed/`, `tests/post-v1/`, `tests/effect-handlers/`, `tests/detached-tasks/`, `tests/ifc/`, `tests/refinement/`, `tests/specialization/` and `tests/selfhost/` conformance suites. No normative specification changed. |

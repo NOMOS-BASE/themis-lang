@@ -1,0 +1,24 @@
+module m id "themis.specialization.over_blanket" generation 1 aliasing tree_borrows do
+  trait describe do
+    fn describe () -> Text effects none
+  end
+  impl [t] describe for t do
+    fn describe () -> Text effects none do
+      ret "generic"
+    end
+  end
+  impl special describe for Int do
+    fn describe () -> Text effects none do
+      ret "int"
+    end
+  end
+  fn show [x: describe] (v: x) -> Int effects none do
+    ret 1
+  end
+  fn use_int () -> Int effects none do
+    ret show(1)
+  end
+  fn use_bool () -> Int effects none do
+    ret show(true)
+  end
+end

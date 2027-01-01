@@ -13,7 +13,7 @@
 //! SYN codes used, exact names from diagnostics.md v0.0.23:
 //! - SYN-NON-ASCII-CHARACTER (byte 0x80..=0xFF)
 //! - SYN-DISALLOWED-TOKEN (character outside the 13-token punctuation allowlist)
-//! - SYN-EXCLUDED-CONSTRUCT (one of the 18 reserved excluded words; no token emitted)
+//! - SYN-EXCLUDED-CONSTRUCT (one of the 11 reserved excluded words; no token emitted)
 //! - SYN-INVALID-ESCAPE (malformed u{...} escape, raw u{, control byte inside string)
 //! - SYN-UNTERMINATED-STRING (end of line or EOF inside a string literal)
 //!

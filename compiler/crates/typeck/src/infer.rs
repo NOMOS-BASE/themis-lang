@@ -142,7 +142,9 @@ impl Infer {
                 Ok(())
             }
             (Ty::Array(ae, asz), Ty::Array(be, bsz)) => {
-                if asz != bsz {
+                // Size 0 is the sentinel for a symbolic/dependent array size;
+                // `refinement.rs` enforces the symbolic length relation.
+                if *asz != 0 && *bsz != 0 && asz != bsz {
                     return Err(UnifyError::Mismatch);
                 }
                 self.unify(ae, be)

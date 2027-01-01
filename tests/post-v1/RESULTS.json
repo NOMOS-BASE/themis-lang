@@ -1,0 +1,1119 @@
+{
+  "baseline_checks": [
+    {
+      "detail": "61 unique 3.4 symbol rows (expected 61); version 0.5.0: yes; target symbols 19/19",
+      "evidence": [
+        "spec/abi/themis-abi-arm64.md"
+      ],
+      "kind": "artifact",
+      "name": "ABI 0.5.0 closed host runtime symbol set",
+      "ok": true
+    },
+    {
+      "detail": "abi_artifact_version=0.5.0; 137 bindings (expected 137)",
+      "evidence": [
+        "std/host-bindings.json"
+      ],
+      "kind": "artifact",
+      "name": "host bindings table at ABI 0.5.0",
+      "ok": true
+    },
+    {
+      "detail": "status=complete spec=0.0.8 fixtures=358/358 failed=0 not_implemented=0 abi_symbols=61",
+      "evidence": [
+        "tests/stdlib/RESULTS.json"
+      ],
+      "kind": "artifact",
+      "name": "tracked stdlib conformance results",
+      "ok": true
+    },
+    {
+      "detail": "total=58 passed=58 failed=0",
+      "evidence": [
+        "tests/runtime-evolution/RESULTS.json"
+      ],
+      "kind": "artifact",
+      "name": "tracked runtime-evolution conformance results",
+      "ok": true
+    }
+  ],
+  "cargo_runs": [
+    {
+      "command": "cargo test -p themis-host-runtime --test host_runtime -- --test-threads=1",
+      "exit_code": 0,
+      "failed": 0,
+      "ignored": 0,
+      "ok": true,
+      "passed": 53,
+      "skipping": false,
+      "test_count": 53
+    },
+    {
+      "command": "cargo test -p themis-host-runtime --test network -- --test-threads=1",
+      "exit_code": 0,
+      "failed": 0,
+      "ignored": 0,
+      "ok": true,
+      "passed": 16,
+      "skipping": false,
+      "test_count": 16
+    },
+    {
+      "command": "cargo test -p themis-host-runtime --test network_closure -- --test-threads=1",
+      "exit_code": 0,
+      "failed": 0,
+      "ignored": 0,
+      "ok": true,
+      "passed": 14,
+      "skipping": false,
+      "test_count": 14
+    },
+    {
+      "command": "cargo test -p themis-llvm prim_tir_byte_text_some_and_none",
+      "exit_code": 0,
+      "failed": 0,
+      "ignored": 0,
+      "ok": true,
+      "passed": 1,
+      "skipping": false,
+      "test_count": 1
+    },
+    {
+      "command": "cargo test -p themis-llvm prim_tir_bytes",
+      "exit_code": 0,
+      "failed": 0,
+      "ignored": 0,
+      "ok": true,
+      "passed": 5,
+      "skipping": false,
+      "test_count": 5
+    },
+    {
+      "command": "cargo test -p themis-llvm test_capability_derive_and_revoke_lowering_and_runtime",
+      "exit_code": 0,
+      "failed": 0,
+      "ignored": 0,
+      "ok": true,
+      "passed": 1,
+      "skipping": false,
+      "test_count": 1
+    },
+    {
+      "command": "cargo test -p themis-runtime --test native_exec -- --nocapture",
+      "exit_code": 0,
+      "failed": 0,
+      "ignored": 0,
+      "ok": true,
+      "passed": 2,
+      "skipping": false,
+      "test_count": 2
+    },
+    {
+      "command": "cargo test -p themis-runtime --test stage_f -- --test-threads=1",
+      "exit_code": 0,
+      "failed": 0,
+      "ignored": 0,
+      "ok": true,
+      "passed": 51,
+      "skipping": false,
+      "test_count": 51
+    },
+    {
+      "command": "cargo test -p themis-tir byte_text",
+      "exit_code": 0,
+      "failed": 0,
+      "ignored": 0,
+      "ok": true,
+      "passed": 1,
+      "skipping": false,
+      "test_count": 1
+    },
+    {
+      "command": "cargo test -p themis-tir positive_wp27_instructions_validate_and_roundtrip",
+      "exit_code": 0,
+      "failed": 0,
+      "ignored": 0,
+      "ok": true,
+      "passed": 1,
+      "skipping": false,
+      "test_count": 1
+    },
+    {
+      "command": "cargo test -p themis-tir-lower capability_class_grant_audit_and_attenuate_round_trip",
+      "exit_code": 0,
+      "failed": 0,
+      "ignored": 0,
+      "ok": true,
+      "passed": 1,
+      "skipping": false,
+      "test_count": 1
+    },
+    {
+      "command": "cargo test -p themis-typeck attenuat",
+      "exit_code": 0,
+      "failed": 0,
+      "ignored": 0,
+      "ok": true,
+      "passed": 6,
+      "skipping": false,
+      "test_count": 6
+    },
+    {
+      "command": "cargo test -p themis-typeck byte_text",
+      "exit_code": 0,
+      "failed": 0,
+      "ignored": 0,
+      "ok": true,
+      "passed": 2,
+      "skipping": false,
+      "test_count": 2
+    },
+    {
+      "command": "cargo test -p themis-typeck requires_static_right_check",
+      "exit_code": 0,
+      "failed": 0,
+      "ignored": 0,
+      "ok": true,
+      "passed": 2,
+      "skipping": false,
+      "test_count": 2
+    }
+  ],
+  "evidence": {
+    "files": 54,
+    "sha256": "bb24768ac78b44570927ebbb7e1503c1293e87e04e90bb4a2e5f0cbd2e67b263"
+  },
+  "gaps": [],
+  "items": [
+    {
+      "checks": [
+        {
+          "detail": "10/10 required tokens in compiler/crates/host-runtime/src/tls.rs",
+          "evidence": [
+            "compiler/crates/host-runtime/src/tls.rs"
+          ],
+          "kind": "source",
+          "name": "SecureTransport/SecTrust TLS provider implementation",
+          "ok": true
+        },
+        {
+          "detail": "5/5 required tokens in compiler/crates/host-runtime/src/tls.rs",
+          "evidence": [
+            "compiler/crates/host-runtime/src/tls.rs"
+          ],
+          "kind": "source",
+          "name": "verification by default against explicit anchors only",
+          "ok": true
+        },
+        {
+          "detail": "8/8 required tokens in compiler/crates/host-runtime/src/macos.rs",
+          "evidence": [
+            "compiler/crates/host-runtime/src/macos.rs"
+          ],
+          "kind": "source",
+          "name": "host TLS entry points call the provider",
+          "ok": true
+        },
+        {
+          "detail": "6/6 required tokens in compiler/crates/host-runtime/src/lib.rs",
+          "evidence": [
+            "compiler/crates/host-runtime/src/lib.rs"
+          ],
+          "kind": "source",
+          "name": "C ABI wrappers for the three TLS symbols",
+          "ok": true
+        },
+        {
+          "detail": "7/7 required tokens in std/net/tls.themis",
+          "evidence": [
+            "std/net/tls.themis"
+          ],
+          "kind": "source",
+          "name": "stdlib TLS module binds the host symbols",
+          "ok": true
+        },
+        {
+          "detail": "host bindings verified for 3 symbols",
+          "evidence": [
+            "std/host-bindings.json"
+          ],
+          "kind": "artifact",
+          "name": "host bindings map the TLS symbols",
+          "ok": true
+        },
+        {
+          "detail": "4/4 required tokens in spec/abi/themis-abi-arm64.md",
+          "evidence": [
+            "spec/abi/themis-abi-arm64.md"
+          ],
+          "kind": "source",
+          "name": "ABI 0.5.0 real TLS provider contract and recorded limits",
+          "ok": true
+        },
+        {
+          "detail": "5/5 files contain the expected evidence",
+          "evidence": [
+            "compiler/crates/host-runtime/tests/certs/ca.crt",
+            "compiler/crates/host-runtime/tests/certs/server.crt",
+            "compiler/crates/host-runtime/tests/certs/server.key",
+            "compiler/crates/host-runtime/tests/certs/untrusted.crt",
+            "compiler/crates/host-runtime/tests/certs/untrusted.key"
+          ],
+          "kind": "source",
+          "name": "local certificate fixtures for the loopback provider",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-host-runtime --test network_closure -- --test-threads=1",
+          "detail": "14 passed, 0 failed, 0 ignored; required tests 8/8 present",
+          "kind": "test",
+          "name": "cargo: host-runtime network_closure TLS tests",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-host-runtime --test network -- --test-threads=1",
+          "detail": "16 passed, 0 failed, 0 ignored; required tests 1/1 present",
+          "kind": "test",
+          "name": "cargo: host-runtime network TLS policy and timeout test",
+          "ok": true
+        },
+        {
+          "detail": "4/4 fixtures pass in tracked tests/stdlib/RESULTS.json",
+          "evidence": [
+            "tests/stdlib/RESULTS.json"
+          ],
+          "kind": "artifact",
+          "name": "stdlib fixtures: real TLS handshake, untrusted chain, opt-in disable",
+          "ok": true
+        }
+      ],
+      "claim": "tls_handshake/tls_accept/tls_loopback perform a real TLS 1.2 handshake through macOS Security.framework SecureTransport and SecTrust with verification by default against explicit anchors only.",
+      "id": "PV-1",
+      "residual_limits": [
+        "TLS 1.2 is fixed for both sides; no TLS 1.3, ALPN or session-resumption parameter is exposed.",
+        "Verification uses the supplied anchors only; a chain that needs a system root is rejected with STD-E-NET-07.",
+        "The provider is compiled for macOS Apple Silicon arm64 only; other targets return -8.",
+        "The server identity accepts RSA (PKCS#1/PKCS#8) and P-256 EC (SEC1/PKCS#8) PEM keys."
+      ],
+      "status": "pass",
+      "title": "Real TLS provider"
+    },
+    {
+      "checks": [
+        {
+          "detail": "3/3 required tokens in spec/tir/themis-tir-schema.md",
+          "evidence": [
+            "spec/tir/themis-tir-schema.md"
+          ],
+          "kind": "source",
+          "name": "TIR 0.0.9 byte constructor byte_text in the schema",
+          "ok": true
+        },
+        {
+          "detail": "5/5 required tokens in compiler/crates/typeck/src/builtins.rs",
+          "evidence": [
+            "compiler/crates/typeck/src/builtins.rs"
+          ],
+          "kind": "source",
+          "name": "type checker predeclares byte_text returning option<text>",
+          "ok": true
+        },
+        {
+          "detail": "4/4 required tokens in compiler/crates/tir-lower/src/lower.rs",
+          "evidence": [
+            "compiler/crates/tir-lower/src/lower.rs"
+          ],
+          "kind": "source",
+          "name": "tir-lower lowers byte_text and the Bytes conversions",
+          "ok": true
+        },
+        {
+          "detail": "2/2 required tokens in compiler/crates/tir/src/validate.rs",
+          "evidence": [
+            "compiler/crates/tir/src/validate.rs"
+          ],
+          "kind": "source",
+          "name": "TIR validator accepts byte_text",
+          "ok": true
+        },
+        {
+          "detail": "6/6 required tokens in compiler/crates/llvm/src/emit.rs",
+          "evidence": [
+            "compiler/crates/llvm/src/emit.rs"
+          ],
+          "kind": "source",
+          "name": "LLVM backend lowers byte_text and the Bytes primitives",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-typeck byte_text",
+          "detail": "2 passed, 0 failed, 0 ignored; required tests 2/2 present",
+          "kind": "test",
+          "name": "cargo: typeck byte_text region tests",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-tir byte_text",
+          "detail": "1 passed, 0 failed, 0 ignored; required tests 1/1 present",
+          "kind": "test",
+          "name": "cargo: TIR byte_text validation test",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-tir positive_wp27_instructions_validate_and_roundtrip",
+          "detail": "1 passed, 0 failed, 0 ignored; required tests 1/1 present",
+          "kind": "test",
+          "name": "cargo: TIR WP-27 instruction test",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-llvm prim_tir_byte_text_some_and_none",
+          "detail": "1 passed, 0 failed, 0 ignored; required tests 1/1 present",
+          "kind": "test",
+          "name": "cargo: LLVM byte_text runtime primitive test",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-llvm prim_tir_bytes",
+          "detail": "5 passed, 0 failed, 0 ignored; required tests 2/2 present",
+          "kind": "test",
+          "name": "cargo: LLVM Bytes primitive tests",
+          "ok": true
+        },
+        {
+          "detail": "4/4 files contain the expected evidence",
+          "evidence": [
+            "tests/type/RESULTS.md",
+            "tests/type/positive/bytes_conversion_primitives/main.themis"
+          ],
+          "kind": "source",
+          "name": "type fixture uses byte_text and the Bytes conversions",
+          "ok": true
+        },
+        {
+          "detail": "8/8 required tokens in std/proto/websocket.themis",
+          "evidence": [
+            "std/proto/websocket.themis"
+          ],
+          "kind": "source",
+          "name": "SHA-1 and base64 implemented in pure Themis source",
+          "ok": true
+        },
+        {
+          "detail": "8/8 files contain the expected evidence",
+          "evidence": [
+            "tests/stdlib/modules/std.proto.websocket/positive/accept_and_frame_codec/driver.themis",
+            "tests/stdlib/modules/std.proto.websocket/positive/accept_and_frame_codec/expected.json"
+          ],
+          "kind": "source",
+          "name": "WebSocket SHA-1/base64 fixture holds the RFC 6455 and RFC 3174 vectors",
+          "ok": true
+        },
+        {
+          "detail": "8/8 required tokens in std/proto/codec.themis",
+          "evidence": [
+            "std/proto/codec.themis"
+          ],
+          "kind": "source",
+          "name": "codec encode side over byte_text/bytes_from_text/bytes_concat",
+          "ok": true
+        },
+        {
+          "detail": "8/8 files contain the expected evidence",
+          "evidence": [
+            "tests/stdlib/modules/std.proto.codec/positive/encode_roundtrip/driver.themis",
+            "tests/stdlib/modules/std.proto.codec/positive/encode_roundtrip/expected.json"
+          ],
+          "kind": "source",
+          "name": "codec encode fixture exercises the encode functions and bounds",
+          "ok": true
+        },
+        {
+          "detail": "5/5 fixtures pass in tracked tests/stdlib/RESULTS.json",
+          "evidence": [
+            "tests/stdlib/RESULTS.json"
+          ],
+          "kind": "artifact",
+          "name": "stdlib fixtures: SHA-1/base64, WebSocket frames and codec encode",
+          "ok": true
+        },
+        {
+          "detail": "1/1 required tokens in tests/native/RESULTS.md",
+          "evidence": [
+            "tests/native/RESULTS.md"
+          ],
+          "kind": "source",
+          "name": "recorded DB-1.0 boundary for byte_text",
+          "ok": true
+        }
+      ],
+      "claim": "The TIR 0.0.9 byte_text constructor, SHA-1 and base64 in pure Themis source, and the codec encode side exist and are exercised.",
+      "id": "PV-2",
+      "residual_limits": [
+        "byte_text is outside the declared DB-1.0 three-path (reference/VM/native) agreement subset; it has LLVM primitive tests, TIR/typeck tests, and executes in the natively built stdlib fixtures.",
+        "SHA-1 is bounded to 119-byte inputs (at most two 64-byte blocks) and the WebSocket decoder accepts payloads up to 256 bytes; the 64-bit length form is STD-E-PRO-03."
+      ],
+      "status": "pass",
+      "title": "Byte constructor, SHA-1/base64 and codec encode"
+    },
+    {
+      "checks": [
+        {
+          "detail": "10/10 required tokens in spec/abi/themis-abi-arm64.md",
+          "evidence": [
+            "spec/abi/themis-abi-arm64.md"
+          ],
+          "kind": "source",
+          "name": "ABI 0.5.0 host-buffer convention and producers",
+          "ok": true
+        },
+        {
+          "detail": "10/10 required tokens in compiler/crates/host-runtime/src/lib.rs",
+          "evidence": [
+            "compiler/crates/host-runtime/src/lib.rs"
+          ],
+          "kind": "source",
+          "name": "host runtime host-buffer table and accessors",
+          "ok": true
+        },
+        {
+          "detail": "10/10 required tokens in compiler/crates/host-runtime/src/lib.rs",
+          "evidence": [
+            "compiler/crates/host-runtime/src/lib.rs"
+          ],
+          "kind": "source",
+          "name": "host buffer producers are count-bounded and return handles",
+          "ok": true
+        },
+        {
+          "detail": "3/3 required tokens in compiler/crates/host-runtime/src/macos.rs",
+          "evidence": [
+            "compiler/crates/host-runtime/src/macos.rs"
+          ],
+          "kind": "source",
+          "name": "host buffer producers allocate a host buffer from the explicit heap",
+          "ok": true
+        },
+        {
+          "detail": "host bindings verified for 8 symbols",
+          "evidence": [
+            "std/host-bindings.json"
+          ],
+          "kind": "artifact",
+          "name": "host bindings map the host-buffer symbols",
+          "ok": true
+        },
+        {
+          "detail": "5/5 required tokens in std/net/socket.themis",
+          "evidence": [
+            "std/net/socket.themis"
+          ],
+          "kind": "source",
+          "name": "stdlib socket and TLS modules read host buffers",
+          "ok": true
+        },
+        {
+          "detail": "5/5 required tokens in std/net/tls.themis",
+          "evidence": [
+            "std/net/tls.themis"
+          ],
+          "kind": "source",
+          "name": "stdlib TLS module reads host buffers",
+          "ok": true
+        },
+        {
+          "detail": "5/5 required tokens in std/fs/file.themis",
+          "evidence": [
+            "std/fs/file.themis"
+          ],
+          "kind": "source",
+          "name": "stdlib file module reads host buffers",
+          "ok": true
+        },
+        {
+          "detail": "4/4 required tokens in std/fs/dir.themis",
+          "evidence": [
+            "std/fs/dir.themis"
+          ],
+          "kind": "source",
+          "name": "stdlib directory module reads host buffers",
+          "ok": true
+        },
+        {
+          "detail": "2/2 required tokens in std/net/dns.themis",
+          "evidence": [
+            "std/net/dns.themis"
+          ],
+          "kind": "source",
+          "name": "stdlib DNS module reads host buffers",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-host-runtime --test network_closure -- --test-threads=1",
+          "detail": "14 passed, 0 failed, 0 ignored; required tests 6/6 present",
+          "kind": "test",
+          "name": "cargo: host-runtime host-buffer lifecycle tests",
+          "ok": true
+        },
+        {
+          "detail": "7/7 fixtures pass in tracked tests/stdlib/RESULTS.json",
+          "evidence": [
+            "tests/stdlib/RESULTS.json"
+          ],
+          "kind": "artifact",
+          "name": "stdlib fixtures: receive, file, directory, DNS and protocol read-back bytes",
+          "ok": true
+        },
+        {
+          "detail": "2/2 required tokens in spec/abi/themis-abi-arm64.md",
+          "evidence": [
+            "spec/abi/themis-abi-arm64.md"
+          ],
+          "kind": "source",
+          "name": "recorded host-buffer limits",
+          "ok": true
+        }
+      ],
+      "claim": "Receive, file-read, directory-name and DNS address bytes are observable in module code through the ABI 0.5.0 host-buffer handles and the three portable accessors.",
+      "id": "PV-3",
+      "residual_limits": [
+        "The convention copies the whole value only; a target buffer smaller than the host buffer returns the full length and copies nothing (no partial copy).",
+        "Host-buffer handles are table handles below 2^32 and are released explicitly or at _themis_rt_fini.",
+        "UDP datagram bytes are observable but the sender address is not."
+      ],
+      "status": "pass",
+      "title": "Host read-back bytes (host-buffer convention)"
+    },
+    {
+      "checks": [
+        {
+          "detail": "10/10 required tokens in compiler/crates/host-runtime/src/lib.rs",
+          "evidence": [
+            "compiler/crates/host-runtime/src/lib.rs"
+          ],
+          "kind": "source",
+          "name": "task_spawn launches the child on its own host thread",
+          "ok": true
+        },
+        {
+          "detail": "5/5 required tokens in compiler/crates/host-runtime/src/lib.rs",
+          "evidence": [
+            "compiler/crates/host-runtime/src/lib.rs"
+          ],
+          "kind": "source",
+          "name": "task C ABI wrappers",
+          "ok": true
+        },
+        {
+          "detail": "7/7 required tokens in spec/abi/themis-abi-arm64.md",
+          "evidence": [
+            "spec/abi/themis-abi-arm64.md"
+          ],
+          "kind": "source",
+          "name": "ABI task thread, join and deadline contract",
+          "ok": true
+        },
+        {
+          "detail": "host bindings verified for 5 symbols",
+          "evidence": [
+            "std/host-bindings.json"
+          ],
+          "kind": "artifact",
+          "name": "host bindings map the task runtime symbols",
+          "ok": true
+        },
+        {
+          "detail": "10/10 required tokens in std/sync/task.themis",
+          "evidence": [
+            "std/sync/task.themis"
+          ],
+          "kind": "source",
+          "name": "stdlib task module registers the deadline with the host setter",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-host-runtime --test host_runtime -- --test-threads=1",
+          "detail": "53 passed, 0 failed, 0 ignored; required tests 10/10 present",
+          "kind": "test",
+          "name": "cargo: host-runtime task thread and deadline tests",
+          "ok": true
+        },
+        {
+          "detail": "4/4 fixtures pass in tracked tests/stdlib/RESULTS.json",
+          "evidence": [
+            "tests/stdlib/RESULTS.json"
+          ],
+          "kind": "artifact",
+          "name": "stdlib fixtures: task scope lifecycle, deadline expiry and child failure",
+          "ok": true
+        },
+        {
+          "detail": "2/2 required tokens in std/sync/task.themis",
+          "evidence": [
+            "std/sync/task.themis"
+          ],
+          "kind": "source",
+          "name": "recorded cooperative-cancellation limit",
+          "ok": true
+        }
+      ],
+      "claim": "themis_rt_task_spawn runs the child body on its own host thread; task_join waits and propagates failure; the task_set_deadline setter and checkpoint expose deadline expiry to std.sync.task.",
+      "id": "PV-4",
+      "residual_limits": [
+        "Cancellation and deadline expiry are cooperative: the host checks them at task_checkpoint and host-operation checkpoints and does not preempt a running child.",
+        "The deadline is an absolute monotonic nanosecond instant set on a positive task scope; it replaces any earlier deadline.",
+        "Child panic is reported at join as status -2; a failing child does not cancel siblings."
+      ],
+      "status": "pass",
+      "title": "Thread and deadline task runtime"
+    },
+    {
+      "checks": [
+        {
+          "detail": "9/9 required tokens in compiler/crates/host-runtime/src/lib.rs",
+          "evidence": [
+            "compiler/crates/host-runtime/src/lib.rs"
+          ],
+          "kind": "source",
+          "name": "host runtime capability_class closed class tags",
+          "ok": true
+        },
+        {
+          "detail": "1/1 required tokens in compiler/crates/host-runtime/src/lib.rs",
+          "evidence": [
+            "compiler/crates/host-runtime/src/lib.rs"
+          ],
+          "kind": "source",
+          "name": "capability_class C ABI wrapper",
+          "ok": true
+        },
+        {
+          "detail": "5/5 required tokens in spec/abi/themis-abi-arm64.md",
+          "evidence": [
+            "spec/abi/themis-abi-arm64.md"
+          ],
+          "kind": "source",
+          "name": "ABI capability-class query contract",
+          "ok": true
+        },
+        {
+          "detail": "host bindings verified for 1 symbols",
+          "evidence": [
+            "std/host-bindings.json"
+          ],
+          "kind": "artifact",
+          "name": "host bindings map capability_class in the Agent SDK modules",
+          "ok": true
+        },
+        {
+          "detail": "5/5 required tokens in std/agent/policy.themis",
+          "evidence": [
+            "std/agent/policy.themis"
+          ],
+          "kind": "source",
+          "name": "std.agent.policy compares the observed class tag with the policy class",
+          "ok": true
+        },
+        {
+          "detail": "4/4 required tokens in std/agent/tool.themis",
+          "evidence": [
+            "std/agent/tool.themis"
+          ],
+          "kind": "source",
+          "name": "std.agent.tool compares the observed class tag with the tool policy class",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-host-runtime --test host_runtime -- --test-threads=1",
+          "detail": "53 passed, 0 failed, 0 ignored; required tests 3/3 present",
+          "kind": "test",
+          "name": "cargo: host-runtime capability class, check and revoke tests",
+          "ok": true
+        },
+        {
+          "detail": "5/5 fixtures pass in tracked tests/stdlib/RESULTS.json",
+          "evidence": [
+            "tests/stdlib/RESULTS.json"
+          ],
+          "kind": "artifact",
+          "name": "stdlib fixtures: class mismatch refused and policy class checks",
+          "ok": true
+        },
+        {
+          "detail": "3/3 required tokens in std/agent/policy.themis",
+          "evidence": [
+            "std/agent/policy.themis"
+          ],
+          "kind": "source",
+          "name": "recorded class-tag closed set and dead-handle result",
+          "ok": true
+        }
+      ],
+      "claim": "themis_rt_capability_class returns the closed class tag of a live capability handle (-1 for unknown, released or non-capability handles) and std.agent.policy/std.agent.tool observe it to refuse a policy class mismatch.",
+      "id": "PV-5",
+      "residual_limits": [
+        "The class tag is observed only for a live handle at runtime; the query returns -1 after capability_revoke.",
+        "The source-level binding exists in std.agent.policy and std.agent.tool; other modules do not bind the query.",
+        "Closed class tags: 0 generic default, 1 filesystem, 2 network, 3 process_control, 4 ffi, 5 device."
+      ],
+      "status": "pass",
+      "title": "Capability class query"
+    },
+    {
+      "checks": [
+        {
+          "detail": "4/4 required tokens in compiler/crates/typeck/src/capability.rs",
+          "evidence": [
+            "compiler/crates/typeck/src/capability.rs"
+          ],
+          "kind": "source",
+          "name": "type checker handles attenuate and static right refusal",
+          "ok": true
+        },
+        {
+          "detail": "2/2 required tokens in compiler/crates/typeck/src/expr.rs",
+          "evidence": [
+            "compiler/crates/typeck/src/expr.rs"
+          ],
+          "kind": "source",
+          "name": "type checker rejects attenuate on a non-capability parent",
+          "ok": true
+        },
+        {
+          "detail": "4/4 required tokens in compiler/crates/typeck/src/tests_b7.rs",
+          "evidence": [
+            "compiler/crates/typeck/src/tests_b7.rs"
+          ],
+          "kind": "source",
+          "name": "stdlib attenuation tests cover widening and non-attenuable classes",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-typeck attenuat",
+          "detail": "6 passed, 0 failed, 0 ignored; required tests 6/6 present",
+          "kind": "test",
+          "name": "cargo: typeck attenuation tests",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-typeck requires_static_right_check",
+          "detail": "2 passed, 0 failed, 0 ignored; required tests 2/2 present",
+          "kind": "test",
+          "name": "cargo: typeck static requires-right refusal tests",
+          "ok": true
+        },
+        {
+          "detail": "6/6 required tokens in compiler/crates/tir-lower/src/lower.rs",
+          "evidence": [
+            "compiler/crates/tir-lower/src/lower.rs"
+          ],
+          "kind": "source",
+          "name": "tir-lower emits capability_derive from attenuate",
+          "ok": true
+        },
+        {
+          "detail": "2/2 required tokens in compiler/crates/tir-lower/src/tests.rs",
+          "evidence": [
+            "compiler/crates/tir-lower/src/tests.rs"
+          ],
+          "kind": "source",
+          "name": "tir-lower round-trip test asserts capability_derive",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-tir-lower capability_class_grant_audit_and_attenuate_round_trip",
+          "detail": "1 passed, 0 failed, 0 ignored; required tests 1/1 present",
+          "kind": "test",
+          "name": "cargo: tir-lower attenuate to capability_derive test",
+          "ok": true
+        },
+        {
+          "detail": "4/4 required tokens in spec/tir/themis-tir-schema.md",
+          "evidence": [
+            "spec/tir/themis-tir-schema.md"
+          ],
+          "kind": "source",
+          "name": "TIR schema capability_derive/capability_revoke rows",
+          "ok": true
+        },
+        {
+          "detail": "4/4 required tokens in compiler/crates/tir/src/validate.rs",
+          "evidence": [
+            "compiler/crates/tir/src/validate.rs"
+          ],
+          "kind": "source",
+          "name": "TIR validator checks capability_derive and capability_revoke",
+          "ok": true
+        },
+        {
+          "detail": "canonical=0.0.9 kinds=capability_derive,capability_grant,capability_revoke derive_rights=call,read",
+          "evidence": [
+            "spec/tir/fixtures/TIR-42.json"
+          ],
+          "kind": "artifact",
+          "name": "TIR-42 fixture exercises grant, derive and revoke",
+          "ok": true
+        },
+        {
+          "detail": "2/2 required tokens in tests/tir/RESULTS.md",
+          "evidence": [
+            "tests/tir/RESULTS.md"
+          ],
+          "kind": "source",
+          "name": "TIR suite records 46 of 46 fixtures",
+          "ok": true
+        },
+        {
+          "detail": "8/8 required tokens in compiler/crates/llvm/src/emit.rs",
+          "evidence": [
+            "compiler/crates/llvm/src/emit.rs"
+          ],
+          "kind": "source",
+          "name": "LLVM backend emits themis_rt_capability_derive",
+          "ok": true
+        },
+        {
+          "detail": "4/4 required tokens in compiler/crates/llvm/src/emit.rs",
+          "evidence": [
+            "compiler/crates/llvm/src/emit.rs"
+          ],
+          "kind": "source",
+          "name": "LLVM backend emits themis_rt_capability_revoke",
+          "ok": true
+        },
+        {
+          "detail": "5/5 required tokens in compiler/crates/llvm/src/build_tests.rs",
+          "evidence": [
+            "compiler/crates/llvm/src/build_tests.rs"
+          ],
+          "kind": "source",
+          "name": "LLVM build test asserts derive and injected-revoke runtime behavior",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-llvm test_capability_derive_and_revoke_lowering_and_runtime",
+          "detail": "1 passed, 0 failed, 0 ignored; required tests 1/1 present",
+          "kind": "test",
+          "name": "cargo: LLVM capability_derive lowering and runtime test",
+          "ok": true
+        },
+        {
+          "detail": "4/4 required tokens in compiler/crates/host-runtime/src/lib.rs",
+          "evidence": [
+            "compiler/crates/host-runtime/src/lib.rs"
+          ],
+          "kind": "source",
+          "name": "host runtime capability_derive narrows rights and refuses widening",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-host-runtime --test host_runtime -- --test-threads=1",
+          "detail": "53 passed, 0 failed, 0 ignored; required tests 1/1 present",
+          "kind": "test",
+          "name": "cargo: host-runtime capability_derive runtime test",
+          "ok": true
+        },
+        {
+          "detail": "6/6 fixtures pass in tracked tests/stdlib/RESULTS.json",
+          "evidence": [
+            "tests/stdlib/RESULTS.json"
+          ],
+          "kind": "artifact",
+          "name": "stdlib fixtures: attenuated rights allowed and denied",
+          "ok": true
+        },
+        {
+          "detail": "1/1 required tokens in CHANGELOG.md",
+          "evidence": [
+            "CHANGELOG.md"
+          ],
+          "kind": "source",
+          "name": "recorded source-level capability_revoke limitation",
+          "ok": true
+        },
+        {
+          "detail": "1/1 required tokens in docs/plan/build-plan.md",
+          "evidence": [
+            "docs/plan/build-plan.md"
+          ],
+          "kind": "source",
+          "name": "recorded source-level capability_revoke limitation in the build plan",
+          "ok": true
+        }
+      ],
+      "claim": "A source attenuate expression lowers to TIR capability_derive (parent, capability, rights) and then to the ABI call themis_rt_capability_derive(parent, rights_mask); widening and non-attenuable classes are refused statically and at runtime.",
+      "id": "PV-6",
+      "residual_limits": [
+        "No source construct emits capability_revoke: the TIR marker has no source revoke operator and revocation is explicit through the runtime symbol. The LLVM build test injects capability_revoke into canonical TIR to exercise the lowering and runtime revocation.",
+        "The parent handle stays live at the host after derivation; the source linear rule consumes the parent binding.",
+        "The derivation records are recorded in TIR; runtime revocation on the derivation tree has no automatic lexical emission in this release."
+      ],
+      "status": "pass",
+      "title": "capability_derive lowering"
+    },
+    {
+      "checks": [
+        {
+          "detail": "5 Rust source files scanned after comment removal; forbidden hits: none",
+          "evidence": [
+            "compiler/crates/runtime/src/bin/runtime_demo.rs",
+            "compiler/crates/runtime/src/evolution.rs",
+            "compiler/crates/runtime/src/lib.rs",
+            "compiler/crates/runtime/src/load_fixtures.rs",
+            "compiler/crates/runtime/src/sha256.rs"
+          ],
+          "kind": "absence",
+          "name": "themis-runtime has no in-process unsafe, dlopen or FFI",
+          "ok": true
+        },
+        {
+          "detail": "1/1 required tokens in compiler/crates/runtime/src/lib.rs",
+          "evidence": [
+            "compiler/crates/runtime/src/lib.rs"
+          ],
+          "kind": "source",
+          "name": "themis-runtime forbids unsafe code at the crate root",
+          "ok": true
+        },
+        {
+          "detail": "dependencies: themis-bytecode, themis-vm; external registry dependencies: none",
+          "evidence": [
+            "compiler/crates/runtime/Cargo.toml"
+          ],
+          "kind": "source",
+          "name": "themis-runtime dependencies are std-only and local",
+          "ok": true
+        },
+        {
+          "detail": "compiler/crates/runtime/build.rs absent",
+          "kind": "absence",
+          "name": "themis-runtime has no build script",
+          "ok": true
+        },
+        {
+          "detail": "8/8 required tokens in compiler/crates/runtime/src/evolution.rs",
+          "evidence": [
+            "compiler/crates/runtime/src/evolution.rs"
+          ],
+          "kind": "source",
+          "name": "evolution runs Executable-backed symbols as child processes and maps exit status",
+          "ok": true
+        },
+        {
+          "detail": "5/5 required tokens in spec/runtime/themis-runtime-evolution.md",
+          "evidence": [
+            "spec/runtime/themis-runtime-evolution.md"
+          ],
+          "kind": "source",
+          "name": "runtime specification records the DECIDED process-isolated boundary",
+          "ok": true
+        },
+        {
+          "detail": "3/3 required tokens in tests/runtime-evolution/README.md",
+          "evidence": [
+            "tests/runtime-evolution/README.md"
+          ],
+          "kind": "source",
+          "name": "runtime-evolution README states the isolation boundary",
+          "ok": true
+        },
+        {
+          "detail": "2/2 required tokens in README.md",
+          "evidence": [
+            "README.md"
+          ],
+          "kind": "source",
+          "name": "README declares the process-isolated bridge and capability_revoke limit",
+          "ok": true
+        },
+        {
+          "detail": "themis-build present at compiler/target/debug/themis-build, compiler/target/release/themis-build",
+          "kind": "test",
+          "name": "themis-build binary available for the native bridge tests",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-runtime --test native_exec -- --nocapture",
+          "detail": "2 passed, 0 failed, 0 ignored; required tests 2/2 present",
+          "kind": "test",
+          "name": "cargo: runtime native executable bridge integration test",
+          "ok": true
+        },
+        {
+          "command": "cargo test -p themis-runtime --test stage_f -- --test-threads=1",
+          "detail": "51 passed, 0 failed, 0 ignored; required tests 4/4 present",
+          "kind": "test",
+          "name": "cargo: runtime stage_f native path tests",
+          "ok": true
+        },
+        {
+          "detail": "C58 passed=True; 17 checks; required checks 5/5 present",
+          "evidence": [
+            "tests/runtime-evolution/RESULTS.json"
+          ],
+          "kind": "artifact",
+          "name": "runtime-evolution C58 native bridge case",
+          "ok": true
+        },
+        {
+          "detail": "4/4 required tokens in tests/runtime-evolution/run_runtime_evolution_suite.py",
+          "evidence": [
+            "tests/runtime-evolution/run_runtime_evolution_suite.py"
+          ],
+          "kind": "source",
+          "name": "runtime-evolution C58 case exercises LLVM-built executables",
+          "ok": true
+        },
+        {
+          "detail": "3/3 required tokens in spec/runtime/themis-runtime-evolution.md",
+          "evidence": [
+            "spec/runtime/themis-runtime-evolution.md"
+          ],
+          "kind": "source",
+          "name": "recorded bridge limits (nullary i64 entry points, no in-process loading)",
+          "ok": true
+        }
+      ],
+      "claim": "themis-runtime executes native machine code only by spawning a themis-build executable as a child process and mapping its exit status; the crate is #![forbid(unsafe_code)], std-only and contains no dlopen/dlsym/FFI in-process loader.",
+      "id": "PV-7",
+      "residual_limits": [
+        "The executable entry point is nullary themis_main () -> i64 only; multi-export units, argument-passing entry points and in-process symbol binding are not supported.",
+        "The OS truncates the exit status to 0..=255 on Unix and the bridge exposes it verbatim; a spawn failure or signal termination is REVO-ERR-VM.",
+        "L4 bytecode continues to execute on the verified VM; lifting the machine-code boundary needs a safe host-owned loader API or a launcher protocol.",
+        "themis-runtime has no unsafe code and no dlopen/dlsym/libloading; this is a DECIDED limitation of THEMIS-REVEVO-001 section 9.3 item 8."
+      ],
+      "status": "pass",
+      "title": "Process-isolated native executable bridge"
+    }
+  ],
+  "measured_head": "a9fae976095316743fc8fed0235d1d20e51b902b",
+  "measured_worktree": {
+    "clean": false,
+    "status_sha256": "6a78803f7413966b5cbf7f071f26b527917398a88891ede9d12baa82e875c195",
+    "tracked_changes": 440
+  },
+  "options": {
+    "cargo_tests": true,
+    "conformance_suites": false
+  },
+  "runner": "tests/post-v1/run_post_v1_suite.py",
+  "schema_version": "1.0",
+  "status": "complete",
+  "suite": "post-v1",
+  "suite_runs": [],
+  "summary": {
+    "cargo_runs": 14,
+    "cargo_runs_failed": 0,
+    "checks_failed": 0,
+    "checks_passed": 97,
+    "checks_skipped": 0,
+    "checks_total": 97,
+    "conformance_suites_failed": 0,
+    "conformance_suites_run": 0,
+    "gaps": 0,
+    "items_failed": 0,
+    "items_passed": 7,
+    "items_total": 7,
+    "items_with_skips": 0
+  }
+}

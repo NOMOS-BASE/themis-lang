@@ -1,0 +1,637 @@
+# Post-V1 closure evidence audit (WP-27, WP-28, WP-29, WP-31 residuals)
+
+Status: non-normative design and evidence record.
+
+## 0. Purpose and scope
+
+This record verifies the post-V1 closure items that the 0.2.0 release set
+attributes to work packages WP-27 (language and runtime prerequisites),
+WP-28 (network closure), WP-29 (system and Agent SDK closure) and WP-31
+(native execution closure). The audit covers seven claims:
+
+1. a real TLS provider;
+2. the `byte_text` byte constructor, SHA-1 and base64 in pure source, and the
+   codec encode side;
+3. host read-back bytes through the host-buffer convention;
+4. the thread and deadline task runtime;
+5. the capability class query;
+6. `capability_derive` lowering;
+7. the process-isolated native executable bridge and the absence of
+   in-process `dlopen`/`unsafe` in `themis-runtime`.
+
+The audit reads the specification artifacts, the compiler and host-runtime
+source, the standard-library modules and fixtures, and the tracked conformance
+results. It runs targeted cargo tests for each claim and re-runs the
+standard-library and runtime-evolution suites. The runner, the full check
+list and the measured revision are tracked in
+[tests/post-v1/RESULTS.md](../../tests/post-v1/RESULTS.md) and
+[tests/post-v1/RESULTS.json](../../tests/post-v1/RESULTS.json); the runner is
+[run_post_v1_suite.py](../../tests/post-v1/run_post_v1_suite.py).
+
+The audit did not modify production code, specification artifacts, standard
+library modules or another suite's tracked results. The audit is test
+evidence at the measured revision, not proof of universal correctness.
+
+## 1. Measured state
+
+- Release set: 0.2.1 (verifier pass-3 release set on the 0.2.0 V1.1/V1.2
+  closure line).
+- Measured revision: `a9fae976095316743fc8fed0235d1d20e51b902b` as recorded by
+  `measured_head` in `tests/post-v1/RESULTS.json`. The same file records the
+  tracked working-tree modification count and status digest at the run
+  (`measured_worktree`) and the digest over the evidence files read by the
+  checks (`evidence`); a re-run records the state it measures.
+- ABI artifact: [THEMIS-ABI-001](../../spec/abi/themis-abi-arm64.md) version
+  0.5.0, 61 closed host runtime symbols in section 3.4; the host bindings
+  table [std/host-bindings.json](../../std/host-bindings.json) records schema
+  `themis.host_bindings` 0.0.2, ABI 0.5.0 and 137 bindings.
+- Standard-library artifact: [THEMIS-STDLIB-001](../../spec/stdlib/themis-stdlib.md)
+  version 0.0.8; the tracked run records 358 of 358 fixtures passing, 27
+  modules, 53 conformance IDs and 61 ABI symbols.
+- TIR artifact: [THEMIS-TIR-SCHEMA-001](../../spec/tir/themis-tir-schema.md)
+  version 0.0.9, 53 instruction kinds.
+- Runtime-evolution artifact:
+  [THEMIS-REVEVO-001](../../spec/runtime/themis-runtime-evolution.md) version
+  0.1.0; the tracked run records 58 of 58 cases passing.
+- Targeted cargo runs: 14 runs, 156 tests passed, 0 failed.
+- Conformance suites re-run by the audit: standard library 358 of 358
+  fixtures passing (JSON mode, tracked result files unchanged); runtime
+  evolution 58 of 58 cases passing (tracked result files unchanged).
+- Audit checks: 99 checks passed, 0 failed, 0 skipped; 6 baseline checks, 11
+  checks for PV-1, 17 for PV-2, 13 for PV-3, 8 for PV-4, 9 for PV-5, 21 for
+  PV-6 and 14 for PV-7.
+
+The audit found no gap in the seven claims. The residual limits listed in
+section 10 remain recorded and open; they are limits of the implemented
+scope, not failures of the seven claims.
+
+## 2. Item PV-1: real TLS provider
+
+Claim: `themis_rt_tls_handshake`, `themis_rt_tls_accept` and
+`themis_rt_tls_loopback` perform a real TLS 1.2 handshake through the macOS
+Security.framework provider, with certificate verification by default
+against explicit trust anchors only.
+
+Implementation evidence:
+
+- [tls.rs](../../compiler/crates/host-runtime/src/tls.rs) declares and calls
+  the SecureTransport `SSLCreateContext`, `SSLSetIOFuncs`, `SSLSetConnection`,
+  `SSLSetCertificate`, `SSLSetProtocolVersionMin`, `SSLSetProtocolVersionMax`
+  and `SSLHandshake` functions and the SecTrust `SecPolicyCreateSSL`,
+  `SecTrustCreateWithCertificates`, `SecTrustSetAnchorCertificates`,
+  `SecTrustSetAnchorCertificatesOnly`, `SecTrustSetNetworkFetchAllowed` and
+  `SecTrustEvaluateWithError` functions. The module comment fixes TLS 1.2 for
+  both sides.
+- The verification path calls `SecTrustSetAnchorCertificatesOnly(trust, 1)`
+  and `SecTrustSetNetworkFetchAllowed(trust, 0)` so system roots are disabled
+  and only the supplied anchors are evaluated, and it creates an SSL server
+  policy with `SecPolicyCreateSSL(1, host)` for server-name matching.
+- [macos.rs](../../compiler/crates/host-runtime/src/macos.rs) implements the
+  three entry points: `tls_handshake` calls `TlsSession::client` after the
+  capability, policy, server-name and anchor checks; `tls_accept` accepts one
+  raw connection and calls `TlsSession::server` with the PEM chain and key;
+  `tls_loopback` calls `loopback_pair` over a fresh loopback TCP pair.
+- [host-runtime lib.rs](../../compiler/crates/host-runtime/src/lib.rs) exposes
+  the C ABI wrappers `themis_rt_tls_handshake`, `themis_rt_tls_accept` and
+  `themis_rt_tls_loopback`. Other targets return `-8` for the handshake.
+- [std/net/tls.themis](../../std/net/tls.themis) binds
+  `rt_tls_handshake_raw`, `rt_tls_accept_raw` and `rt_tls_loopback_raw`, and
+  the host bindings table maps those functions to the three host symbols for
+  `std.net.tls`.
+- The ABI 0.5.0 rows `_themis_rt_tls_handshake`, `_themis_rt_tls_accept` and
+  `_themis_rt_tls_loopback` state the real provider contract and the closed
+  `verify_mode`/`opt_in`/`entropy_source` parameter rules.
+
+Test evidence:
+
+- `cargo test -p themis-host-runtime --test network_closure -- --test-threads=1`
+  passes 14 tests. The TLS tests include
+  `tls_loopback_handshake_verifies_and_transfers_bytes`,
+  `tls_untrusted_chain_returns_minus_seven`, and
+  `tls_verify_disabled_by_explicit_opt_in_succeeds`,
+  `tls_hostname_mismatch_returns_minus_seven`,
+  `tls_malformed_anchors_returns_minus_nine`,
+  `tls_handshake_timeout_and_cancel`,
+  `tls_accept_rejects_malformed_identity` and
+  `tls_loopback_pair_handshakes_and_observes_bytes_both_ways`.
+- `cargo test -p themis-host-runtime --test network -- --test-threads=1`
+  passes 16 tests including `tls_policy_anchors_and_handshake_refusal`, which
+  observes that a connection with no TLS peer times out (`-3`) instead of
+  fabricating a handshake.
+- The local certificate pair and CA exist under
+  [tests/certs](../../compiler/crates/host-runtime/tests/certs); the
+  loopback tests use the committed `server.crt`/`server.key`,
+  `ca.crt` and `untrusted.crt`/`untrusted.key`.
+- Standard-library fixtures `std.net.tls/positive/verify_by_default_handshake`,
+  `std.net.tls/positive/opt_in_disable`,
+  `std.net.tls/negative/untrusted_chain` and
+  `std.net.tls/negative/hostname_mismatch` pass in the tracked 358 of 358 run.
+  The harness call mode builds the fixture object with `themis-build --lib`,
+  links a launcher against the host-runtime archive and executes it, so these
+  are native executions rather than source-only checks.
+
+Result: pass within the stated scope. Residual limits are recorded in
+section 10.1 and section 10.2.
+
+## 3. Item PV-2: byte constructor, SHA-1/base64 and codec encode
+
+Claim: TIR 0.0.9 provides the allocating one-byte constructor `byte_text`;
+`std.proto.websocket` implements SHA-1 and base64 in pure source; and
+`std.proto.codec` encodes fixed-width words and LEB128 varints over the Bytes
+primitives.
+
+Byte constructor evidence:
+
+- [THEMIS-TIR-SCHEMA-001](../../spec/tir/themis-tir-schema.md) row `byte_text`
+  fixes the operand and result shapes and the `some(t)`/`none` semantics for
+  `0 <= n <= 255`; the artifact records 53 instruction kinds.
+- [typeck builtins.rs](../../compiler/crates/typeck/src/builtins.rs)
+  predeclares `byte_text` with `(Int, Allocator) -> Option<Text>` and marks
+  the allocator parameter. The region tests
+  `byte_text_accepts_in_region_and_returns_option_text` and
+  `byte_text_outside_region_is_rejected` pass.
+- [tir-lower lower.rs](../../compiler/crates/tir-lower/src/lower.rs) lowers
+  `byte_text`; [TIR validate.rs](../../compiler/crates/tir/src/validate.rs)
+  validates its shape; [LLVM emit.rs](../../compiler/crates/llvm/src/emit.rs)
+  has `lower_byte_text` and dispatches the instruction. The LLVM primitive
+  test `prim_tir_byte_text_some_and_none` passes, as do the five
+  `prim_tir_bytes*` tests covering `bytes_from_text`, `text_from_bytes`,
+  `bytes_eq`, `bytes_concat`, `bytes_get`, `bytes_len` and `bytes_slice`.
+- [the type fixture](../../tests/type/positive/bytes_conversion_primitives/main.themis)
+  type-checks `byte_text(65, heap)` and the Bytes conversions, and
+  [tests/type/RESULTS.md](../../tests/type/RESULTS.md) records the fixture
+  among the 104 passing fixtures.
+- Standard-library modules use `byte_text` in the byte constructor path:
+  `std.proto.websocket`, `std.proto.codec` and `std.crypto.random`.
+
+SHA-1 and base64 evidence:
+
+- [std/proto/websocket.themis](../../std/proto/websocket.themis) implements
+  SHA-1 rounds and digest (`sha1_round`, `sha1_pad_byte`, `sha1_word`,
+  `sha1_block`, `sha1_digest`, `state_byte`), base64 (`b64_char`,
+  `b64_digest_from`) and the exported `ws_sha1_hex` and `ws_accept_key`
+  functions. `ws_accept_key` concatenates the client key with the RFC 6455
+  GUID `258EAFA5-E914-47DA-95CA-C5AB0DC85B11` and returns the base64 of the
+  20-byte digest.
+- The fixture
+  [accept_and_frame_codec](../../tests/stdlib/modules/std.proto.websocket/positive/accept_and_frame_codec/driver.themis)
+  checks the RFC 6455 example key to `s3pPLMBiTxaQ9kYGzzhZRbK+xOo=` and the
+  RFC 3174 vectors for `abc`, the empty input and the two-block 56-byte
+  message (`a9993e36...`, `da39a3ee...`, `84983e44...`); it also checks masked
+  client frame bytes, unmasked server frames, frame decoding, the 16-bit
+  extended length form and the negative parameter cases.
+- `accept_and_frame_codec` and `upgrade_frame_loopback` pass in the tracked
+  358 of 358 standard-library run, and the fresh suite re-run in the audit
+  records the same result.
+
+Codec encode evidence:
+
+- [std/proto/codec.themis](../../std/proto/codec.themis) encodes each byte
+  through `byte_text` plus `bytes_from_text` and appends through
+  `bytes_concat`, with `encode_byte`, `encode_le`, `encode_be`,
+  `varint_emit` and the exported `codec_encode_select`,
+  `codec_encode_u64_le`, `codec_encode_u32_le`, `codec_encode_u16_le`,
+  `codec_encode_i64_le`, `codec_encode_u64_be`, `codec_encode_u32_be`,
+  `codec_encode_u16_be` and `codec_encode_varint` functions.
+- The fixture
+  [encode_roundtrip](../../tests/stdlib/modules/std.proto.codec/positive/encode_roundtrip/expected.json)
+  checks byte-exact little-endian and big-endian words, selector bounds,
+  `out_limit` and unsupported-selector failures (`STD-E-PRO-08` and
+  `STD-E-PRO-03`), and LEB128 encodings for 0, 128, 300 and 2^63-1 with
+  decode round trips. `encode_roundtrip`, `must_bounds` and
+  `decode_roundtrip` pass in the 358 of 358 run.
+
+Result: pass within the stated scope. The `byte_text` TIR boundary is
+recorded in section 10.2.
+
+## 4. Item PV-3: host read-back bytes (host-buffer convention)
+
+Claim: receive, file-read, directory-name and DNS address bytes are
+observable in module code through the ABI 0.5.0 host-buffer handles and the
+`_themis_rt_buf_len`, `_themis_rt_buf_copy` and `_themis_rt_buf_release`
+accessors.
+
+Implementation evidence:
+
+- [THEMIS-ABI-001](../../spec/abi/themis-abi-arm64.md) section 3.4 defines the
+  host-buffer convention: a producer returns a positive handle below 2^32;
+  the length is read with `_themis_rt_buf_len`; the bytes are copied with
+  `_themis_rt_buf_copy` only when the target is at least the full length
+  (no partial copy); the buffer is released with `_themis_rt_buf_release`.
+  The producing rows are `_themis_rt_net_recv_bytes`,
+  `_themis_rt_net_udp_recv_bytes`, `_themis_rt_fs_read_bytes`,
+  `_themis_rt_fs_dir_name_bytes` and `_themis_rt_net_resolve_addr`.
+- [host-runtime lib.rs](../../compiler/crates/host-runtime/src/lib.rs) has the
+  `HostBufData` table entry, `insert_host_buf`, the portable `buf_len`,
+  `buf_copy` and `buf_release` functions and the three C ABI wrappers. The
+  copy path performs no partial copy; `buf_copy` returns the full length when
+  the target is too small or when the pointer is 0; `buf_release` returns
+  `-1` for an unknown or released handle; `finish_runtime` releases host
+  buffers still live at finalization.
+- [macos.rs](../../compiler/crates/host-runtime/src/macos.rs) allocates the
+  host buffer from the explicit allocator handle in the network, file and
+  directory producers; the address-formatting path allocates the formatted
+  text through the default heap.
+- The host bindings table maps the three accessors in 8 modules
+  (`std.fs.dir`, `std.fs.file`, `std.http.server`, `std.net.dns`,
+  `std.net.socket`, `std.net.tls`, `std.proto.http`,
+  `std.proto.websocket`) and the producers in the modules listed above.
+- [std/net/socket.themis](../../std/net/socket.themis),
+  [std/net/tls.themis](../../std/net/tls.themis),
+  [std/fs/file.themis](../../std/fs/file.themis),
+  [std/fs/dir.themis](../../std/fs/dir.themis) and
+  [std/net/dns.themis](../../std/net/dns.themis) bind the accessors and the
+  producing symbols and expose the read-back APIs (`net_recv_bytes`,
+  `tls_recv_bytes`, `file_read_into`, `dir_entry_name_into`,
+  `dns_resolve_addr`).
+
+Test evidence:
+
+- `cargo test -p themis-host-runtime --test network_closure -- --test-threads=1`
+  passes 14 tests including `host_buffer_len_copy_release_lifecycle`,
+  `net_recv_bytes_eof_and_error_codes`,
+  `net_udp_recv_bytes_returns_datagram_bytes`,
+  `net_resolve_addr_formats_address_list`,
+  `fs_read_bytes_returns_host_buffer_and_eof` and
+  `fs_dir_name_bytes_returns_entry_name_bytes`. The lifecycle test checks the
+  whole-value copy rule, the too-small target, the zero-pointer length query,
+  release idempotence and the `-1` results for unknown or released handles.
+- Standard-library fixtures `std.net.socket/positive/recv_bytes_loopback`,
+  `std.net.tls/positive/verify_by_default_handshake`,
+  `std.proto.websocket/positive/upgrade_frame_loopback`,
+  `std.proto.http/positive/loopback_exchange`,
+  `std.fs.dir/positive/dir_lifecycle`,
+  `std.fs.file/positive/file_lifecycle` and
+  `std.net.dns/positive/address_formatting` pass in the 358 of 358 run. The
+  directory and file fixtures use `dir_entry_name_into` and
+  `file_read_into`; the HTTP, TLS and WebSocket fixtures observe received
+  bytes through the host-buffer APIs.
+
+Result: pass within the stated scope. Residual limits are in section 10.3.
+
+## 5. Item PV-4: thread and deadline task runtime
+
+Claim: `themis_rt_task_spawn` runs the child body on its own host thread,
+`themis_rt_task_join` waits and propagates the child status, and the
+`themis_rt_task_set_deadline` setter with `themis_rt_task_checkpoint` exposes
+deadline expiry to `std.sync.task`.
+
+Implementation evidence:
+
+- [host-runtime lib.rs](../../compiler/crates/host-runtime/src/lib.rs)
+  implements `task_spawn` with `std::thread::Builder::new()`,
+  `.name(format!("themis-task-{handle}"))` and `.spawn(...)`; the child body
+  runs under `std::panic::catch_unwind` so a panic becomes status `-2`.
+  `task_join` joins the OS thread and waits on the shared completion cell, so
+  concurrent and repeated joins return the same status. `task_cancel` sets
+  the cooperative token; `task_set_deadline` stores an absolute monotonic
+  nanosecond deadline and replaces an earlier one; `task_checkpoint` returns
+  `1` for a cancelled scope, else `2` when the clock reaches the deadline,
+  else `0`.
+- The C ABI wrappers are `themis_rt_task_spawn`, `themis_rt_task_join`,
+  `themis_rt_task_cancel`, `themis_rt_task_checkpoint` and
+  `themis_rt_task_set_deadline`. The ABI 0.5.0 rows `_themis_rt_task_spawn`,
+  `_themis_rt_task_join`, `_themis_rt_task_cancel`,
+  `_themis_rt_task_checkpoint` and `_themis_rt_task_set_deadline` define the
+  signatures and the `0`/`1`/`2` checkpoint results.
+- [std/sync/task.themis](../../std/sync/task.themis) binds the five task
+  symbols and `themis_rt_clock_monotonic`, computes the deadline in
+  `scope_open`, registers it with `_themis_rt_task_set_deadline`, and
+  delegates scope expiry to the host `scope_checkpoint`. The module comment
+  records that cancellation is cooperative and does not preempt a running
+  child.
+
+Test evidence:
+
+- `cargo test -p themis-host-runtime --test host_runtime -- --test-threads=1`
+  passes 53 tests including `task_children_execute_on_real_threads` (the
+  child only observes the release flag set after spawn, so inline execution
+  would time out),
+  `task_join_waits_for_child_and_passes_env_ptr`,
+  `task_join_is_safe_for_concurrent_joiners`,
+  `task_child_panic_is_reported_as_failure_status`,
+  `task_checkpoint_and_cancel_state_machine`,
+  `task_deadline_setter_expires_at_checkpoint`,
+  `task_child_observes_cancellation_and_deadline` and
+  `task_spawn_on_cancelled_scope_is_refused`.
+- Standard-library fixtures `std.sync.task/positive/scope_lifecycle`
+  (deadline registered with the host setter; child runs on a host thread and
+  joins), `std.sync.task/negative/scope_timeout` (deadline-expired
+  checkpoint), `std.sync.task/negative/child_failed` and
+  `std.sync.task/negative/checkpoint_cancelled` pass in the 358 of 358 run.
+
+Result: pass within the stated scope. Residual limits are in section 10.4.
+
+## 6. Item PV-5: capability class query
+
+Claim: `themis_rt_capability_class` returns the closed class tag of a live
+capability handle and `std.agent.policy`/`std.agent.tool` observe it to refuse
+a policy class mismatch.
+
+Implementation evidence:
+
+- [host-runtime lib.rs](../../compiler/crates/host-runtime/src/lib.rs)
+  implements `capability_class`: a live capability returns `1` for
+  `filesystem`, `2` for `network`, `3` for `process_control`, `4` for `ffi`,
+  `5` for `device` and `0` for any other class; a handle that is not live
+  returns `-1`. `capability_revoke` removes the handle, so a revoked handle
+  observes `-1`. The C ABI wrapper is `themis_rt_capability_class`.
+- ABI 0.5.0 row `_themis_rt_capability_class` fixes the closed tags `0` to
+  `5` and the `-1` result for a zero, unknown or non-capability handle.
+- The host bindings table maps `rt_capability_class_raw` to
+  `themis_rt_capability_class` in `std.agent.policy` and `std.agent.tool`.
+  [std/agent/policy.themis](../../std/agent/policy.themis) and
+  [std/agent/tool.themis](../../std/agent/tool.themis) compare
+  `rt_capability_class_raw()` with the policy `class_tag` and return
+  `STD-E-AGT-08` on a class or rights mismatch.
+
+Test evidence:
+
+- `cargo test -p themis-host-runtime --test host_runtime -- --test-threads=1`
+  passes 53 tests including
+  `capability_class_reports_closed_class_tags_and_liveness`,
+  `capability_check_evaluates_rights_masks`,
+  `capability_revoke_marks_handles_dead_and_is_idempotent` and
+  `capability_derive_narrows_rights_and_refuses_widening_and_non_attenuable`.
+  The class test asserts tags 1 to 5, tag 0 for generic, `-1` for handle 0
+  and an unknown handle, and `-1` after release.
+- Standard-library fixtures `std.agent.policy/negative/class_mismatch_denied`,
+  `std.agent.policy/negative/policy_check_denied`,
+  `std.agent.policy/positive/policy_eval_allow`,
+  `std.agent.tool/negative/class_mismatch_denied` and
+  `std.agent.tool/negative/policy_denied` pass in the 358 of 358 run.
+
+Result: pass within the stated scope. Residual limits are in section 10.5.
+
+## 7. Item PV-6: capability_derive lowering
+
+Claim: the source `attenuate` expression lowers to TIR `capability_derive`
+with the parent, capability and rights, and then to the ABI call
+`themis_rt_capability_derive(parent, rights_mask)`; widening and
+non-attenuable classes are refused statically and at runtime.
+
+Implementation evidence:
+
+- The type checker handles `attenuate` in
+  [typeck capability.rs](../../compiler/crates/typeck/src/capability.rs)
+  (`handle_attenuate`) and [typeck expr.rs](../../compiler/crates/typeck/src/expr.rs)
+  (the parent must be a capability value). It rejects duplicate or moved
+  parents, widening, non-attenuable classes and a `requires` right the value
+  does not hold (`CAP-RIGHT-ABSENT`); the tests in
+  [tests_b7.rs](../../compiler/crates/typeck/src/tests_b7.rs) and
+  [tests_wp27.rs](../../compiler/crates/typeck/src/tests_wp27.rs) cover those
+  paths.
+- [tir-lower lower.rs](../../compiler/crates/tir-lower/src/lower.rs) lowers
+  `TypedExprExt::Attenuate` to a `capability_derive` instruction with
+  `parent`, `capability` and `rights`; the test
+  `capability_class_grant_audit_and_attenuate_round_trip` in
+  [tir-lower tests.rs](../../compiler/crates/tir-lower/src/tests.rs) asserts
+  the instruction is present.
+- [THEMIS-TIR-SCHEMA-001](../../spec/tir/themis-tir-schema.md) rows
+  `capability_derive` and `capability_revoke` define the shapes;
+  `capability_derive` represents `attenuate NAME { rights }`, and the
+  `capability_revoke` row records that there is no source `revoke` operator.
+  [TIR validate.rs](../../compiler/crates/tir/src/validate.rs) validates
+  `capability_derive` (capability parent, matching capability type, non-empty
+  unique closed rights) and `capability_revoke`.
+- The `TIR-42` fixture
+  ([spec/tir/fixtures/TIR-42.json](../../spec/tir/fixtures/TIR-42.json))
+  carries a network-class grant, `capability_grant`, a `capability_derive`
+  with rights `read` and `call`, and a `capability_revoke`; the TIR suite
+  records 46 of 46 fixtures passing.
+- [LLVM emit.rs](../../compiler/crates/llvm/src/emit.rs) lowers
+  `capability_derive` in `lower_capability_derive` to
+  `call i64 @themis_rt_capability_derive(i64 <parent>, i64 <mask>)`, with
+  `read = 1`, `write = 2`, `call = 4` and `attenuate = 8`, and declares the
+  symbol. `lower_capability_revoke` emits
+  `call i32 @themis_rt_capability_revoke(i64 <value>)`.
+- [host-runtime lib.rs](../../compiler/crates/host-runtime/src/lib.rs)
+  implements `capability_derive`: a fresh handle of the same class and audit
+  marker, a refused widening request, a refused empty or out-of-set mask, and
+  a refused non-attenuable class (`process_control`, `ffi`, `device`); the
+  parent stays live. The C ABI wrapper is
+  `themis_rt_capability_derive`.
+
+Test evidence:
+
+- `cargo test -p themis-typeck attenuat` passes 6 tests:
+  `positive_attenuation_rights_subset`, `positive_attenuation_full_rights`,
+  `positive_attenuation_inferred_type`,
+  `negative_attenuation_widened_rights`,
+  `negative_attenuation_non_attenuable_class` and
+  `negative_attenuation_parent_moved`.
+- `cargo test -p themis-typeck requires_static_right_check` passes 2 tests
+  covering the static refusal and the accepted case for `requires`.
+- `cargo test -p themis-tir-lower capability_class_grant_audit_and_attenuate_round_trip`
+  passes 1 test.
+- `cargo test -p themis-llvm test_capability_derive_and_revoke_lowering_and_runtime`
+  passes 1 test. It builds a library object and asserts the assembly contains
+  `bl _themis_rt_capability_derive` and no revoke; it then builds an
+  executable from canonical TIR with `capability_revoke` injected between two
+  capability checks, asserts the assembly contains both calls, and runs the
+  executable: exit status 0 means the first check observed the live derived
+  handle and the second observed the revoked handle.
+- `cargo test -p themis-host-runtime --test host_runtime -- --test-threads=1`
+  includes the passing runtime test
+  `capability_derive_narrows_rights_and_refuses_widening_and_non_attenuable`.
+- Standard-library fixtures `std.agent.policy/positive/attenuated_rights_allowed`,
+  `std.agent.policy/negative/attenuated_rights_denied`,
+  `std.agent.tool/positive/attenuated_rights_allowed`,
+  `std.agent.tool/negative/attenuated_rights_denied`,
+  `std.fs.file/capability/attenuated_read_only_write` and
+  `std.fs.file/negative/attenuated_write_denied` pass in the 358 of 358 run.
+
+Result: pass within the stated scope. The source-level `capability_revoke`
+limit is in section 10.6.
+
+## 8. Item PV-7: process-isolated native executable bridge
+
+Claim: `themis-runtime` executes native machine code only by spawning a
+`themis-build` executable as a child process and mapping its exit status; the
+crate is `#![forbid(unsafe_code)]`, std-only and contains no in-process
+`dlopen`/FFI loader.
+
+Implementation evidence:
+
+- [runtime lib.rs](../../compiler/crates/runtime/src/lib.rs) begins with
+  `#![forbid(unsafe_code)]`. The runtime crate depends only on the local path
+  crates `themis-bytecode` and `themis-vm`
+  ([Cargo.toml](../../compiler/crates/runtime/Cargo.toml)); it has no build
+  script and no registry dependency.
+- The audit removes Rust comments and the crate `forbid` attribute from the
+  five `src/**/*.rs` files and scans for `unsafe`, `dlopen`, `dlsym`,
+  `dlclose`, `libloading`, `extern "C"`, `extern "system"` and
+  `std::mem::transmute`. No occurrence remains in code.
+- [evolution.rs](../../compiler/crates/runtime/src/evolution.rs) defines
+  `NativeFunction::Executable(NativeExecutable)` and
+  `execute_native_executable`: it rejects any symbol with arguments
+  (`REVO-ERR-VM`), creates `Command::new(&executable.program)` directly (no
+  shell), sets stdin to `Stdio::null()`, runs the program, maps a normal exit
+  status to `Value::I64` and maps a spawn failure or signal termination to
+  `REVO-ERR-VM`. The module comment records the process-isolated
+  machine-code bridge and that in-process `dlopen`/FFI is outside the
+  runtime's boundary.
+- [THEMIS-REVEVO-001](../../spec/runtime/themis-runtime-evolution.md) item 8
+  records the DECIDED machine-code boundary: no `dlopen`/FFI, no JIT, no
+  in-process symbol binding; an executable-backed symbol must be a nullary
+  `i64` entry point; the runtime spawns the executable directly (no shell) and
+  maps its exit status. The specification also states the lifting condition
+  (a safe host-owned loader API or a launcher protocol emitted by the native
+  toolchain).
+- [the runtime-evolution README](../../tests/runtime-evolution/README.md)
+  states that `themis-runtime` is std-only and `#![forbid(unsafe_code)]`, and
+  [README.md](../../README.md) records the process-isolated native executable
+  bridge as a declared limitation.
+
+Test evidence:
+
+- `cargo test -p themis-runtime --test native_exec -- --nocapture` passes 2
+  tests and prints no skip message. The test builds three real Mach-O
+  executables with `themis-build` (`g1`, `g2`, `g3`), runs each directly and
+  checks the exit status, loads them through `EvolutionRuntime` and observes
+  `Value::I64(1)`, `Value::I64(2)` and `Value::I64(3)`, keeps a live frame
+  pinned to `g1` across a replacement, checks the reachability report and
+  blocks unload with `REV-E-REACHABLE`, unloads after release and quiesce,
+  rolls back to `g2` and executes it, and validates the evidence shape. The
+  companion test decodes the module metadata and export symbol of a real
+  `themis-build --lib` object.
+- `cargo test -p themis-runtime --test stage_f -- --test-threads=1` passes 51
+  tests including `native_executable_bridge_maps_exit_status`,
+  `native_executable_bridge_requires_nullary_i64_symbol`,
+  `native_generation_lifecycle_replace_rollback_unload` and
+  `native_host_symbol_runs_and_enforces_signature`.
+- The tracked runtime-evolution suite records 58 of 58 cases passing; C58
+  passes 17 checks including "LLVM-generated Mach-O executable for
+  qa.native.exec@g1 exits with 1", "real LLVM-built native generation @g1
+  loads and executes through the executable bridge", "rollback switches
+  dispatch to the @g2 native executable and executes it", "spec records the
+  DECIDED in-process boundary and the native executable bridge" and "crate
+  integration test covers LLVM-generated native execution". The audit re-ran
+  the suite and recorded the same result with the tracked result files
+  unchanged.
+
+Result: pass within the stated scope. Residual limits are in section 10.7.
+
+## 9. Check manifest and reproduction
+
+Every claim maps to three evidence classes: source facts, tracked conformance
+artifacts and targeted tests. The runner records each check by name, kind,
+result and detail:
+
+| Layer | What it checks | Recorded by |
+|---|---|---|
+| Baseline | ABI 0.5.0 61 symbols, host bindings 137 at 0.5.0, stdlib 358 of 358, runtime-evolution 58 of 58, fresh suite runs | `tests/post-v1/RESULTS.json` `baseline_checks` |
+| Source | required tokens in the implementation, specification, module and fixture files | item checks of kind `source` and `absence` |
+| Artifact | closed JSON facts, fixture outcomes, host-binding pairs, TIR-42 contents, C58 checks | item checks of kind `artifact` |
+| Test | 14 targeted cargo runs (156 tests), 2 conformance suite re-runs | `cargo_runs` and `suite_runs` |
+
+Replay commands:
+
+```text
+python3 tests/post-v1/run_post_v1_suite.py
+python3 tests/post-v1/run_post_v1_suite.py --with-suites
+python3 tests/post-v1/run_post_v1_suite.py --no-cargo
+python3 tests/post-v1/run_post_v1_suite.py --self-test
+```
+
+The default run executes the targeted cargo tests and reads the tracked
+conformance artifacts. `--with-suites` re-runs
+`tests/stdlib/run_stdlib_suite.py --json` (which writes no report file) and
+`tests/runtime-evolution/run_runtime_evolution_suite.py`, then restores the
+runtime-evolution tracked result files to their pre-run bytes and requires
+the fresh run to match them. `--no-cargo` records the cargo checks as
+skipped and is not a passing audit. `--json` prints `RESULTS.json` without
+writing a file.
+
+## 10. Residual limits and open items
+
+The audit found no gap in the seven claims. The following limits remain
+recorded in the specifications and results; they bound the claims and are not
+closed by this audit.
+
+### 10.1 TLS provider limits
+
+- TLS 1.2 is fixed for both sides; no TLS 1.3, ALPN or session-resumption
+  parameter is exposed.
+- Verification uses the supplied anchors only; a chain that needs a system
+  root is rejected with `STD-E-NET-07`.
+- The provider is compiled for macOS Apple Silicon arm64 only; other targets
+  return `-8`.
+- The server identity accepts RSA (PKCS#1 or PKCS#8) and P-256 EC (SEC1 or
+  PKCS#8) PEM keys.
+- The resolver and address formatter return at most the eight-address cap;
+  UDP does not expose a sender address.
+
+### 10.2 byte constructor and digest limits
+
+- `byte_text` is outside the declared `DB-1.0` three-path
+  (reference/VM/native) agreement subset; `tests/native/RESULTS.md` records
+  that it and the other 0.0.8 text/bytes primitives remain outside `DB-1.0`.
+  `byte_text` is covered by TIR and type-checker tests, LLVM primitive tests
+  and the natively built standard-library fixtures.
+- SHA-1 in `std.proto.websocket` is bounded to inputs of at most 119 bytes
+  (at most two 64-byte blocks); the WebSocket decoder accepts payloads up to
+  256 bytes; the 64-bit length form returns `STD-E-PRO-03`.
+- SHA-1 and base64 for the WebSocket accept key are pure-source operations;
+  the TLS-record cryptography is provided by macOS Security.framework and
+  `std.crypto.digest` provides SHA-256 and HMAC-SHA-256.
+
+### 10.3 host-buffer limits
+
+- The convention copies the whole value only. A target buffer smaller than
+  the host buffer returns the full length and copies nothing; there is no
+  partial copy.
+- Host-buffer handles are table handles below 2^32 and are released
+  explicitly or at `_themis_rt_fini`.
+- UDP datagram bytes are observable; the sender address is not.
+
+### 10.4 task runtime limits
+
+- Cancellation and deadline expiry are cooperative: the host checks them at
+  `themis_rt_task_checkpoint` and at host-operation checkpoints and does not
+  preempt a running child.
+- The deadline is an absolute monotonic nanosecond instant on a positive task
+  scope; it replaces an earlier deadline.
+- A child panic is reported at join as status `-2`; a failing child does not
+  cancel siblings.
+
+### 10.5 capability class query limits
+
+- The class tag is observed only for a live handle at runtime; a revoked
+  handle returns `-1`.
+- The source binding exists in `std.agent.policy` and `std.agent.tool`;
+  other standard-library modules use capability-gated host operations rather
+  than binding the class query.
+
+### 10.6 capability_derive and capability_revoke limits
+
+- No source construct emits `capability_revoke`. The TIR schema records that
+  there is no source `revoke` operator, and the LLVM build test injects a
+  `capability_revoke` instruction into canonical TIR to exercise the lowering
+  and runtime revocation. Revocation is explicit through the runtime symbol.
+- The parent handle stays live at the host after derivation; the source
+  linear rule consumes the parent binding.
+- Runtime revocation on the derivation tree has no automatic lexical emission
+  in this release.
+
+### 10.7 native bridge limits
+
+- The executable entry point is a nullary `themis_main () -> i64` only;
+  multi-export units, argument-passing entry points and in-process symbol
+  binding are not supported by the bridge.
+- The OS truncates the exit status to 0..=255 on Unix and the bridge exposes
+  it verbatim; a spawn failure or signal termination is `REVO-ERR-VM`.
+- L4 bytecode continues to execute on the verified VM.
+- Lifting the machine-code boundary requires a safe host-owned loader API or
+  a launcher protocol emitted by the native toolchain; this is the DECIDED
+  limitation of THEMIS-REVEVO-001 section 9.3 item 8.
+
+### 10.8 Audit scope limits
+
+- The audit re-ran the targeted cargo tests, the standard-library suite and
+  the runtime-evolution suite. It did not re-run the verifier suite,
+  translator suite, mutation campaign, native suite, preservation suite or
+  benchmark suite; their records remain as published in their own
+  `RESULTS.md` and gate records.
+- The audit verifies the seven closure claims at the measured revision. It
+  makes no claim about releases or revisions other than the measured one.

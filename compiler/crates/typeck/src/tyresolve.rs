@@ -490,12 +490,18 @@ impl Checker {
             }
             Type::Array { elem, size, .. } => {
                 let stripped: String = size.name.chars().filter(|c| *c != '_').collect();
-                let parsed = if !stripped.is_empty() && stripped.chars().all(|c| c.is_ascii_digit())
-                {
-                    stripped.parse::<u64>().ok().filter(|n| *n >= 1)
-                } else {
-                    None
-                };
+                let numeric = !stripped.is_empty() && stripped.chars().all(|c| c.is_ascii_digit());
+                if !numeric {
+                    // Post-V1 dependent/indexed array size (`array T IDENT`).
+                    // The V1 Ty model has no symbolic size: erase it to the
+                    // sentinel size 0 here. `refinement.rs` validates the size
+                    // identifier and enforces size equality at let / return /
+                    // call / assignment sites; `unify` treats size 0 as a
+                    // wildcard.
+                    let elem_ty = self.resolve_type_inner(elem, genv);
+                    return Ty::Array(Box::new(elem_ty), 0);
+                }
+                let parsed = stripped.parse::<u64>().ok().filter(|n| *n >= 1);
                 let Some(n) = parsed else {
                     self.emit_one(
                         C_ARRAY_SIZE,
@@ -534,6 +540,11 @@ impl Checker {
                     .collect(),
                 ret: Box::new(self.resolve_type_inner(ret, genv)),
             },
+            // Post-V1 type layers: the base type is what V1 type inference and
+            // unification see. `secret` labels are enforced by `ifc.rs` and
+            // refinement predicates by `refinement.rs` over the AST.
+            Type::Secret { inner, .. } => self.resolve_type_inner(inner, genv),
+            Type::Refined { base, .. } => self.resolve_type_inner(base, genv),
         }
     }
 }

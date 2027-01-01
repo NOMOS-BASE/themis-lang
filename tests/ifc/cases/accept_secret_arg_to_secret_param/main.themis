@@ -1,0 +1,8 @@
+module m id "themis.ifc.secret_arg_to_secret_param" generation 1 aliasing tree_borrows do
+  fn reveal (x: secret Int) -> Int effects none do
+    ret declassify x
+  end
+  fn use (s: secret Int) -> Int effects none do
+    ret reveal(s)
+  end
+end

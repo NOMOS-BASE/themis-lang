@@ -249,6 +249,47 @@ fn own_fails_panic_live_linear() {
     assert_fail(&document, "OWN-PANIC-LIVE-LINEAR");
 }
 
+#[test]
+fn own_panic_instruction_is_not_a_live_linear_definition() {
+    // `evaluate` is a public verifier API. A panic instruction is never a
+    // live linear definition, including when a non-canonical document types
+    // the panic instruction itself as linear: at `def.order == instr.order`
+    // the panic's own definition must not be treated as live before its use.
+    // This pins the equality boundary of `def.order >= instr.order` that
+    // canonical TIR cannot reach (`verify_bytes` rejects this document with
+    // TIR-22 before ownership evaluation).
+    let mut document = load_spec_value("TIR-43.json");
+    let function = func_mut(&mut document, 0);
+    let instructions = instructions_mut(function, 0, 0);
+    let panic = instructions
+        .iter_mut()
+        .find(|instruction| instruction.get("kind").and_then(Value::as_str) == Some("panic"))
+        .expect("TIR-43 has a panic instruction");
+    set_field(
+        panic,
+        "type",
+        parse_value(r#"{"kind":"linear","element":{"kind":"i64"}}"#),
+    );
+
+    let report = evaluate(&document, None);
+    assert!(
+        !report
+            .claims
+            .iter()
+            .any(|claim| { claim.rule_id == "OWN-PANIC-LIVE-LINEAR" && claim.verdict == "failed" }),
+        "claims: {:?}",
+        report.claims
+    );
+
+    let verified = verify_bytes(&to_bytes(&document));
+    assert_eq!(
+        verified.verdict,
+        Verdict::Fail {
+            code: "TIR-22".to_string()
+        }
+    );
+}
+
 // --- VR-LIFE --------------------------------------------------------------
 
 #[test]

@@ -1,0 +1,8 @@
+module m id "themis.refinement.unannotated_preserves" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let x: refine Int where it ge 0 = 5
+    let y = x
+    let z: refine Int where it eq 5 = y
+    ret z
+  end
+end

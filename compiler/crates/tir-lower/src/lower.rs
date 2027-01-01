@@ -33,6 +33,290 @@ fn object(pairs: Vec<(&str, Value)>) -> Value {
     Value::Object(map)
 }
 
+/// Closed V1 effect keyword set (same list the TIR validator enforces). A
+/// declared user effect name in an `effects` list is post-V1 and cannot be
+/// represented in V1 TIR.
+const V1_EFFECT_KEYWORDS: [&str; 11] = [
+    "memory_mutate",
+    "filesystem",
+    "network",
+    "process_control",
+    "clock",
+    "random",
+    "logging",
+    "device",
+    "environment",
+    "task_control",
+    "cancel",
+];
+
+/// Post-V1 syntax that the V1 TIR lowering cannot represent semantically.
+/// Returning a clear error here is deliberate: silently dropping handler
+/// clauses, effect declarations, specialization markers or detached task
+/// lifetimes would miscompile the program. `secret`/`refine` type wrappers are
+/// not listed because they erase to their base type (matching V1 type
+/// resolution), and `declassify` is a runtime identity.
+pub(crate) fn unsupported_post_v1_construct(module: &Module) -> Option<String> {
+    for item in &module.items {
+        if let Some(message) = unsupported_in_item(item) {
+            return Some(message);
+        }
+    }
+    None
+}
+
+fn unsupported_in_item(item: &Item) -> Option<String> {
+    match item {
+        Item::Effect(decl) => Some(format!(
+            "user-defined effect declaration `effect {}` (post-V1 effect handlers have no V1 TIR representation)",
+            decl.name.name
+        )),
+        Item::Fn(function) => unsupported_in_fn(function),
+        Item::Record(record) => {
+            for field in &record.fields {
+                if let Some(message) = unsupported_in_type(&field.ty) {
+                    return Some(message);
+                }
+            }
+            None
+        }
+        Item::Enum(enumeration) => {
+            for variant in &enumeration.variants {
+                for payload in &variant.payload {
+                    if let Some(message) = unsupported_in_type(payload) {
+                        return Some(message);
+                    }
+                }
+            }
+            None
+        }
+        Item::Trait(trait_decl) => {
+            for sig in &trait_decl.sigs {
+                if let Some(message) = unsupported_in_trait_sig(sig) {
+                    return Some(message);
+                }
+            }
+            None
+        }
+        Item::Impl(decl) => {
+            if decl.special {
+                return Some(
+                    "trait specialization `impl special ...` (post-V1 specialization has no V1 TIR representation)"
+                        .to_string(),
+                );
+            }
+            if let Some(message) = unsupported_in_type(&decl.for_type) {
+                return Some(message);
+            }
+            for function in &decl.items {
+                if let Some(message) = unsupported_in_fn(function) {
+                    return Some(message);
+                }
+            }
+            None
+        }
+        Item::Const(konst) => unsupported_in_type(&konst.ty)
+            .or_else(|| unsupported_in_expr(&konst.value)),
+        Item::Export(export) => match &export.declaration {
+            Exportable::Fn(function) => unsupported_in_fn(function),
+            Exportable::Const(konst) => unsupported_in_type(&konst.ty)
+                .or_else(|| unsupported_in_expr(&konst.value)),
+            Exportable::Capability(_) => None,
+        },
+        Item::Capability(_) | Item::Grant(_) => None,
+        Item::LowLevel { items, .. } => items.iter().find_map(unsupported_in_item),
+    }
+}
+
+fn unsupported_in_fn(function: &FnDecl) -> Option<String> {
+    if function.dependent {
+        return Some(
+            "dependent fn declaration (post-V1 dependent functions have no V1 TIR representation)"
+                .to_string(),
+        );
+    }
+    if let Some(message) = unsupported_in_effects(&function.effects) {
+        return Some(message);
+    }
+    for param in &function.params {
+        if let Some(message) = unsupported_in_type(&param.ty) {
+            return Some(message);
+        }
+    }
+    unsupported_in_type(&function.ret)
+        .or_else(|| function.body.iter().find_map(unsupported_in_stmt))
+}
+
+fn unsupported_in_trait_sig(sig: &themis_parser::TraitSig) -> Option<String> {
+    if sig.dependent {
+        return Some(
+            "dependent fn signature (post-V1 dependent functions have no V1 TIR representation)"
+                .to_string(),
+        );
+    }
+    if let Some(message) = unsupported_in_effects(&sig.effects) {
+        return Some(message);
+    }
+    for param in &sig.params {
+        if let Some(message) = unsupported_in_type(&param.ty) {
+            return Some(message);
+        }
+    }
+    unsupported_in_type(&sig.ret)
+}
+
+fn unsupported_in_effects(effects: &Effects) -> Option<String> {
+    match effects {
+        Effects::None { .. } => None,
+        Effects::Set { refs, .. } => refs
+            .iter()
+            .find(|reference| !V1_EFFECT_KEYWORDS.contains(&reference.name.as_str()))
+            .map(|reference| {
+                format!(
+                    "user-defined effect `{}` in an effects list (only the closed V1 effect keyword set is lowerable to V1 TIR)",
+                    reference.name
+                )
+            }),
+    }
+}
+
+fn unsupported_in_type(ty: &AstType) -> Option<String> {
+    match ty {
+        AstType::Prim { .. } => None,
+        AstType::Named { args, .. } => args.iter().find_map(unsupported_in_type),
+        AstType::Tuple { elems, .. } => elems.iter().find_map(unsupported_in_type),
+        AstType::Record { fields, .. } => fields
+            .iter()
+            .find_map(|field| unsupported_in_type(&field.ty)),
+        AstType::Array { elem, size, .. } => {
+            let numeric = !size.name.is_empty()
+                && size.name.chars().all(|ch| ch.is_ascii_digit() || ch == '_');
+            if !numeric {
+                return Some(format!(
+                    "identifier-indexed array size `array ... {}` (post-V1 dependent arrays have no V1 TIR representation)",
+                    size.name
+                ));
+            }
+            unsupported_in_type(elem)
+        }
+        AstType::Slice { elem, .. } | AstType::Linear { inner: elem, .. } => {
+            unsupported_in_type(elem)
+        }
+        AstType::Atomic { inner, .. } => unsupported_in_type(inner),
+        AstType::Borrow { target, .. } => unsupported_in_type(target),
+        AstType::Fn {
+            params,
+            ret,
+            dependent,
+            ..
+        } => {
+            if *dependent {
+                return Some(
+                    "dependent fn type (post-V1 dependent functions have no V1 TIR representation)"
+                        .to_string(),
+                );
+            }
+            params
+                .iter()
+                .find_map(unsupported_in_type)
+                .or_else(|| unsupported_in_type(ret))
+        }
+        // `secret T` / `refine T where ...` both erase to their base type in
+        // V1 TIR (the V1 resolver unwraps them). The refinement predicate is
+        // static metadata and is not lowered, but unsupported post-V1
+        // expressions inside it are still rejected so nothing hides there.
+        AstType::Secret { inner, .. } => unsupported_in_type(inner),
+        AstType::Refined {
+            base, predicate, ..
+        } => unsupported_in_type(base).or_else(|| unsupported_in_expr(predicate)),
+    }
+}
+
+fn unsupported_in_stmt(stmt: &AstStmt) -> Option<String> {
+    match stmt {
+        AstStmt::Let { ty, value, .. } => ty
+            .as_ref()
+            .and_then(unsupported_in_type)
+            .or_else(|| unsupported_in_expr(value)),
+        AstStmt::Assign { value, .. } => unsupported_in_expr(value),
+        AstStmt::Ret { value, .. } => unsupported_in_expr(value),
+        AstStmt::Scope { body, .. } | AstStmt::Task { body, .. } | AstStmt::Region { body, .. } => {
+            body.iter().find_map(unsupported_in_stmt)
+        }
+        AstStmt::DetachedTask { name, .. } => Some(format!(
+            "detached task `{}` (post-V1 detached tasks have no V1 TIR representation)",
+            name.name
+        )),
+        AstStmt::Checkpoint { .. } | AstStmt::Load { .. } | AstStmt::Unload { .. } => None,
+        AstStmt::Expr { expr, .. } => unsupported_in_expr(expr),
+    }
+}
+
+fn unsupported_in_expr(expr: &AstExpr) -> Option<String> {
+    if let Some(ext) = &expr.ext {
+        return match ext {
+            themis_parser::ExprExt::Attenuate { .. } => None,
+            themis_parser::ExprExt::Propagate { operand }
+            | themis_parser::ExprExt::ConvertTo { operand, .. }
+            | themis_parser::ExprExt::Panic { operand, .. } => unsupported_in_expr(operand),
+        };
+    }
+    match &expr.kind {
+        AstExprKind::Int { .. }
+        | AstExprKind::Float { .. }
+        | AstExprKind::String { .. }
+        | AstExprKind::Bool(_)
+        | AstExprKind::Unit
+        | AstExprKind::Ident(_)
+        | AstExprKind::Alloc { .. } => None,
+        AstExprKind::BinOp { lhs, rhs, .. } => {
+            unsupported_in_expr(lhs).or_else(|| unsupported_in_expr(rhs))
+        }
+        AstExprKind::Not { expr }
+        | AstExprKind::Move { expr }
+        | AstExprKind::Atomic { inner: expr }
+        | AstExprKind::Paren { inner: expr }
+        | AstExprKind::Declassify { expr } => unsupported_in_expr(expr),
+        AstExprKind::Borrow { target, .. } => unsupported_in_expr(target),
+        AstExprKind::Tuple(items) | AstExprKind::ArrayLit(items) => {
+            items.iter().find_map(unsupported_in_expr)
+        }
+        AstExprKind::RecordLit(fields) => {
+            fields.iter().find_map(|field| unsupported_in_expr(&field.value))
+        }
+        AstExprKind::If {
+            cond,
+            then_branch,
+            else_branch,
+        } => unsupported_in_expr(cond)
+            .or_else(|| unsupported_in_expr(then_branch))
+            .or_else(|| unsupported_in_expr(else_branch)),
+        AstExprKind::Match { scrutinee, arms } => unsupported_in_expr(scrutinee)
+            .or_else(|| arms.iter().find_map(|arm| unsupported_in_expr(&arm.body))),
+        AstExprKind::Load { .. } => None,
+        AstExprKind::Store { value, .. } => unsupported_in_expr(value),
+        AstExprKind::Cas {
+            expected, desired, ..
+        } => unsupported_in_expr(expected).or_else(|| unsupported_in_expr(desired)),
+        AstExprKind::Dispatch { args, .. } => args.iter().find_map(unsupported_in_expr),
+        AstExprKind::Field { base, .. } => unsupported_in_expr(base),
+        AstExprKind::Call { callee, args } => {
+            unsupported_in_expr(callee).or_else(|| args.iter().find_map(unsupported_in_expr))
+        }
+        AstExprKind::Handler { .. } => Some(
+            "handler expression (post-V1 effect handlers have no V1 TIR representation)".to_string(),
+        ),
+        AstExprKind::Perform { op, .. } => Some(format!(
+            "perform expression `perform {}` (post-V1 effect operations have no V1 TIR representation)",
+            op.name
+        )),
+        AstExprKind::Resume { .. } => Some(
+            "resume expression (post-V1 handler resumption has no V1 TIR representation)"
+                .to_string(),
+        ),
+    }
+}
+
 fn string(value: &str) -> Value {
     Value::String(value.to_string())
 }
@@ -211,6 +495,11 @@ fn ast_type_to_tir(ty: &AstType) -> Result<Value, String> {
                 ("result", ast_type_to_tir(ret)?),
             ]))
         }
+        // Post-V1 information-flow and refinement type wrappers have no TIR
+        // type representation in V1: unwrap to the base type, matching the
+        // V1 type resolver. The refinement predicate is not lowered.
+        AstType::Secret { inner, .. } => ast_type_to_tir(inner),
+        AstType::Refined { base, .. } => ast_type_to_tir(base),
     }
 }
 

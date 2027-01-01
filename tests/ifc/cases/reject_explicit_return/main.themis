@@ -1,0 +1,5 @@
+module m id "themis.ifc.explicit_return" generation 1 aliasing tree_borrows do
+  fn reveal (x: secret Int) -> Int effects none do
+    ret x
+  end
+end

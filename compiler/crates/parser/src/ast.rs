@@ -101,7 +101,13 @@ pub enum Item {
     Grant(GrantDecl),
     Const(ConstDecl),
     Export(ExportDecl),
-    LowLevel { items: Vec<Item>, span: Span },
+    LowLevel {
+        items: Vec<Item>,
+        span: Span,
+    },
+    /// Post-V1 user-defined effect declaration:
+    /// `effect NAME do fn OP(params) -> T effects ... end ... end`.
+    Effect(EffectDecl),
 }
 
 impl Item {
@@ -117,6 +123,7 @@ impl Item {
             Item::Const(d) => &d.span,
             Item::Export(d) => &d.span,
             Item::LowLevel { span, .. } => span,
+            Item::Effect(d) => &d.span,
         }
     }
 }
@@ -130,6 +137,8 @@ pub struct FnDecl {
     pub ret: Type,
     pub effects: Effects,
     pub body: Vec<Stmt>,
+    /// Post-V1 dependent-function marker (`dependent fn ...`).
+    pub dependent: bool,
     pub span: Span,
 }
 
@@ -232,6 +241,18 @@ pub struct TraitSig {
     pub params: Vec<Param>,
     pub ret: Type,
     pub effects: Effects,
+    /// Post-V1 dependent-function marker (`dependent fn ...`).
+    pub dependent: bool,
+    pub span: Span,
+}
+
+/// Post-V1 user-defined effect declaration:
+/// `effect NAME do fn OP(params) -> T effects ... end ... end`. The operations
+/// are declared with the same signature shape as trait signatures.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EffectDecl {
+    pub name: Ident,
+    pub ops: Vec<TraitSig>,
     pub span: Span,
 }
 
@@ -242,6 +263,8 @@ pub struct ImplDecl {
     pub trait_name: Ident,
     pub for_type: Type,
     pub items: Vec<FnDecl>,
+    /// Post-V1 trait-specialization marker (`impl special ...`).
+    pub special: bool,
     pub span: Span,
 }
 
@@ -314,6 +337,8 @@ pub enum Type {
     },
     Array {
         elem: Box<Type>,
+        /// Array size: an integer literal (grammar v1) or, post-V1, the name
+        /// of a dependent/indexed size bound (`array T IDENT`).
         size: Ident,
         span: Span,
     },
@@ -338,6 +363,20 @@ pub enum Type {
     Fn {
         params: Vec<Type>,
         ret: Box<Type>,
+        /// Post-V1 dependent-function marker (`dependent fn (T) -> T`).
+        dependent: bool,
+        span: Span,
+    },
+    /// Post-V1 information-flow-control type prefix: `secret T`.
+    Secret {
+        inner: Box<Type>,
+        span: Span,
+    },
+    /// Post-V1 refinement type: `refine T where <expr>`; the refinement
+    /// predicate binds the refined value to the identifier `it`.
+    Refined {
+        base: Box<Type>,
+        predicate: Box<Expr>,
         span: Span,
     },
 }
@@ -355,6 +394,8 @@ impl Type {
             Type::Atomic { span, .. } => span,
             Type::Borrow { span, .. } => span,
             Type::Fn { span, .. } => span,
+            Type::Secret { span, .. } => span,
+            Type::Refined { span, .. } => span,
         }
     }
 }
@@ -464,6 +505,12 @@ pub enum Stmt {
         expr: Expr,
         span: Span,
     },
+    /// Post-V1 detached task: `detached task NAME do ... end`.
+    DetachedTask {
+        name: Ident,
+        body: Vec<Stmt>,
+        span: Span,
+    },
 }
 
 impl Stmt {
@@ -479,6 +526,7 @@ impl Stmt {
             Stmt::Load { span, .. } => span,
             Stmt::Unload { span, .. } => span,
             Stmt::Expr { span, .. } => span,
+            Stmt::DetachedTask { span, .. } => span,
         }
     }
 }
@@ -685,6 +733,54 @@ pub enum ExprKind {
         callee: Box<Expr>,
         args: Vec<Expr>,
     },
+    /// Post-V1 information-flow-control declassification: `declassify expr`.
+    Declassify {
+        expr: Box<Expr>,
+    },
+    /// Post-V1 handled computation:
+    /// `handler EXPR with { return IDENT -> EXPR, OP(params) -> EXPR }`.
+    Handler {
+        body: Box<Expr>,
+        clauses: Vec<HandlerClause>,
+    },
+    /// Post-V1 effect operation invocation: `perform OP(args)` or
+    /// `perform EFFECT.OP(args)`.
+    Perform {
+        effect: Option<Ident>,
+        op: Ident,
+        args: Vec<Expr>,
+    },
+    /// Post-V1 handler resumption: `resume(EXPR)`.
+    Resume {
+        value: Box<Expr>,
+    },
+}
+
+/// One clause of a post-V1 `handler ... with { ... }` expression.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HandlerClause {
+    /// `return IDENT -> EXPR`.
+    Return {
+        binding: Ident,
+        body: Expr,
+        span: Span,
+    },
+    /// `OP(params) -> EXPR`; `params` are identifier bindings.
+    Op {
+        op: Ident,
+        params: Vec<Ident>,
+        body: Expr,
+        span: Span,
+    },
+}
+
+impl HandlerClause {
+    pub fn span(&self) -> &Span {
+        match self {
+            HandlerClause::Return { span, .. } => span,
+            HandlerClause::Op { span, .. } => span,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

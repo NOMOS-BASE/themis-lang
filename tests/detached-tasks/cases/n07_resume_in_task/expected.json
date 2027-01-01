@@ -1,0 +1,18 @@
+{
+  "description": "resume in a detached task has no active clause context (handler and resume stacks are per-thread): the task fails with POST-RUN-RESUME-OUTSIDE-HANDLER and the join propagates POST-RUN-JOIN-FAILED.",
+  "error_code": "POST-RUN-JOIN-FAILED",
+  "error_contains": [
+    "t#1",
+    "POST-RUN-RESUME-OUTSIDE-HANDLER"
+  ],
+  "kind": "negative",
+  "tasks": [
+    {
+      "error_code": "POST-RUN-RESUME-OUTSIDE-HANDLER",
+      "joined": true,
+      "name": "t",
+      "parent": "main",
+      "state": "failed"
+    }
+  ]
+}

@@ -193,9 +193,10 @@ impl FxCheck<'_> {
             Stmt::Let { value, .. } => self.walk_expr(value),
             Stmt::Assign { value, .. } => self.walk_expr(value),
             Stmt::Ret { value, .. } => self.walk_expr(value),
-            Stmt::Scope { body, .. } | Stmt::Task { body, .. } | Stmt::Region { body, .. } => {
-                self.walk_stmts(body)
-            }
+            Stmt::Scope { body, .. }
+            | Stmt::Task { body, .. }
+            | Stmt::Region { body, .. }
+            | Stmt::DetachedTask { body, .. } => self.walk_stmts(body),
             Stmt::Checkpoint { .. } | Stmt::Load { .. } | Stmt::Unload { .. } => {}
             Stmt::Expr { expr, .. } => self.walk_expr(expr),
         }
@@ -284,6 +285,26 @@ impl FxCheck<'_> {
                     self.walk_expr(arg);
                 }
             }
+            ExprKind::Declassify { expr: inner } => self.walk_expr(inner),
+            ExprKind::Handler { body, clauses } => {
+                self.walk_expr(body);
+                for clause in clauses.iter() {
+                    match clause {
+                        themis_parser::HandlerClause::Return { body, .. } => {
+                            self.walk_expr(body);
+                        }
+                        themis_parser::HandlerClause::Op { body, .. } => {
+                            self.walk_expr(body);
+                        }
+                    }
+                }
+            }
+            ExprKind::Perform { args, .. } => {
+                for arg in args.iter() {
+                    self.walk_expr(arg);
+                }
+            }
+            ExprKind::Resume { value } => self.walk_expr(value),
         }
     }
 }

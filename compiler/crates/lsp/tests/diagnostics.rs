@@ -160,6 +160,7 @@ fn initialized_state() -> ServerState {
         initialized: true,
         shutdown: false,
         documents: DocumentStore::default(),
+        ..ServerState::default()
     }
 }
 

@@ -1,0 +1,8 @@
+module m id "themis.ifc.secret_arg_public_param" generation 1 aliasing tree_borrows do
+  fn sink (x: Int) -> Int effects none do
+    ret x
+  end
+  fn leak (s: secret Int) -> Int effects none do
+    ret sink(s)
+  end
+end

@@ -1,0 +1,234 @@
+{
+  "cases": 28,
+  "failed": 0,
+  "passed": 28,
+  "report_schema_version": "0.1.0",
+  "results": [
+    {
+      "expected": "result=4",
+      "kind": "positive",
+      "name": "d01_join_tasks_collects_results",
+      "observed": "result=4 stats={\"handler_frames\": 0, \"handler_dispatches\": 0, \"handler_aborts\": 0, \"resumes\": 0, \"replay_runs\": 0, \"replay_recorded_returns\": 0, \"tasks_spawned\": 2, \"tasks_joined\": 2}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=5",
+      "kind": "positive",
+      "name": "d02_exit_join_without_explicit_join",
+      "observed": "result=5 stats={\"handler_frames\": 0, \"handler_dispatches\": 0, \"handler_aborts\": 0, \"resumes\": 0, \"replay_runs\": 0, \"replay_recorded_returns\": 0, \"tasks_spawned\": 1, \"tasks_joined\": 1}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=44",
+      "kind": "positive",
+      "name": "d03_shared_counter",
+      "observed": "result=44 stats={\"handler_frames\": 0, \"handler_dispatches\": 0, \"handler_aborts\": 0, \"resumes\": 0, \"replay_runs\": 0, \"replay_recorded_returns\": 0, \"tasks_spawned\": 4, \"tasks_joined\": 4}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=56",
+      "kind": "positive",
+      "name": "d04_task_recursive_compute",
+      "observed": "result=56 stats={\"handler_frames\": 0, \"handler_dispatches\": 0, \"handler_aborts\": 0, \"resumes\": 0, \"replay_runs\": 0, \"replay_recorded_returns\": 0, \"tasks_spawned\": 1, \"tasks_joined\": 1}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=11",
+      "kind": "positive",
+      "name": "d05_task_captures_spawn_environment",
+      "observed": "result=11 stats={\"handler_frames\": 0, \"handler_dispatches\": 0, \"handler_aborts\": 0, \"resumes\": 0, \"replay_runs\": 0, \"replay_recorded_returns\": 0, \"tasks_spawned\": 1, \"tasks_joined\": 1}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=1",
+      "kind": "positive",
+      "name": "d06_task_runs_on_other_thread",
+      "observed": "result=1 stats={\"handler_frames\": 0, \"handler_dispatches\": 0, \"handler_aborts\": 0, \"resumes\": 0, \"replay_runs\": 0, \"replay_recorded_returns\": 0, \"tasks_spawned\": 1, \"tasks_joined\": 1}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=9",
+      "kind": "positive",
+      "name": "d07_nested_tasks",
+      "observed": "result=9 stats={\"handler_frames\": 0, \"handler_dispatches\": 0, \"handler_aborts\": 0, \"resumes\": 0, \"replay_runs\": 0, \"replay_recorded_returns\": 0, \"tasks_spawned\": 2, \"tasks_joined\": 2}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=1",
+      "kind": "positive",
+      "name": "d08_cross_thread_visibility",
+      "observed": "result=1 stats={\"handler_frames\": 0, \"handler_dispatches\": 0, \"handler_aborts\": 0, \"resumes\": 0, \"replay_runs\": 0, \"replay_recorded_returns\": 0, \"tasks_spawned\": 2, \"tasks_joined\": 2}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=22",
+      "kind": "positive",
+      "name": "d09_join_twice_returns_zero",
+      "observed": "result=22 stats={\"handler_frames\": 0, \"handler_dispatches\": 0, \"handler_aborts\": 0, \"resumes\": 0, \"replay_runs\": 0, \"replay_recorded_returns\": 0, \"tasks_spawned\": 2, \"tasks_joined\": 2}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=11",
+      "kind": "positive",
+      "name": "d10_task_uses_handler",
+      "observed": "result=11 stats={\"handler_frames\": 1, \"handler_dispatches\": 1, \"handler_aborts\": 0, \"resumes\": 1, \"replay_runs\": 1, \"replay_recorded_returns\": 0, \"tasks_spawned\": 1, \"tasks_joined\": 1}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=1",
+      "kind": "positive",
+      "name": "d11_task_fallthrough_unit",
+      "observed": "result=1 stats={\"handler_frames\": 0, \"handler_dispatches\": 0, \"handler_aborts\": 0, \"resumes\": 0, \"replay_runs\": 0, \"replay_recorded_returns\": 0, \"tasks_spawned\": 1, \"tasks_joined\": 1}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=2",
+      "kind": "positive",
+      "name": "d12_join_blocks_until_slow_task",
+      "observed": "result=2 stats={\"handler_frames\": 0, \"handler_dispatches\": 0, \"handler_aborts\": 0, \"resumes\": 0, \"replay_runs\": 0, \"replay_recorded_returns\": 0, \"tasks_spawned\": 1, \"tasks_joined\": 1}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=16",
+      "kind": "positive",
+      "name": "d13_eight_tasks",
+      "observed": "result=16 stats={\"handler_frames\": 0, \"handler_dispatches\": 0, \"handler_aborts\": 0, \"resumes\": 0, \"replay_runs\": 0, \"replay_recorded_returns\": 0, \"tasks_spawned\": 8, \"tasks_joined\": 8}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "result=4",
+      "kind": "positive",
+      "name": "d14_resume_in_task_clause",
+      "observed": "result=4 stats={\"handler_frames\": 1, \"handler_dispatches\": 1, \"handler_aborts\": 0, \"resumes\": 1, \"replay_runs\": 1, \"replay_recorded_returns\": 0, \"tasks_spawned\": 1, \"tasks_joined\": 1}",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-JOIN-FAILED",
+      "kind": "negative",
+      "name": "n01_task_panic_join_failure",
+      "observed": "phase=run error=POST-RUN-JOIN-FAILED",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-JOIN-FAILED",
+      "kind": "negative",
+      "name": "n02_task_panic_at_exit",
+      "observed": "phase=run error=POST-RUN-JOIN-FAILED",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-TASK-LIMIT",
+      "kind": "negative",
+      "name": "n03_task_limit",
+      "observed": "phase=run error=POST-RUN-TASK-LIMIT",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-JOIN-FAILED",
+      "kind": "negative",
+      "name": "n04_unhandled_perform_in_task",
+      "observed": "phase=run error=POST-RUN-JOIN-FAILED",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-SLEEP-LIMIT",
+      "kind": "negative",
+      "name": "n05_sleep_limit",
+      "observed": "phase=run error=POST-RUN-SLEEP-LIMIT",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-BAD-ARGUMENT",
+      "kind": "negative",
+      "name": "n06_negative_sleep",
+      "observed": "phase=run error=POST-RUN-BAD-ARGUMENT",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-JOIN-FAILED",
+      "kind": "negative",
+      "name": "n07_resume_in_task",
+      "observed": "phase=run error=POST-RUN-JOIN-FAILED",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-JOIN-FAILED",
+      "kind": "negative",
+      "name": "n08_assign_immutable_in_task",
+      "observed": "phase=run error=POST-RUN-JOIN-FAILED",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-JOIN-FAILED",
+      "kind": "negative",
+      "name": "n09_task_step_limit",
+      "observed": "phase=run error=POST-RUN-JOIN-FAILED",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-JOIN-FAILED",
+      "kind": "negative",
+      "name": "n10_task_type_error",
+      "observed": "phase=run error=POST-RUN-JOIN-FAILED",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-JOIN-FAILED",
+      "kind": "negative",
+      "name": "n11_task_div_zero_at_exit",
+      "observed": "phase=run error=POST-RUN-JOIN-FAILED",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-JOIN-FAILED",
+      "kind": "negative",
+      "name": "n12_late_binding_unbound_in_task",
+      "observed": "phase=run error=POST-RUN-JOIN-FAILED",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-DUPLICATE-DECL",
+      "kind": "negative",
+      "name": "n13_duplicate_let_same_scope",
+      "observed": "phase=run error=POST-RUN-DUPLICATE-DECL",
+      "pass": true,
+      "problems": []
+    },
+    {
+      "expected": "POST-RUN-JOIN-FAILED",
+      "kind": "negative",
+      "name": "n14_task_non_unit_return",
+      "observed": "phase=run error=POST-RUN-JOIN-FAILED",
+      "pass": true,
+      "problems": []
+    }
+  ],
+  "runtime": "themis-post-run",
+  "suite": "tests/detached-tasks"
+}

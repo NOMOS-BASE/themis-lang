@@ -81,6 +81,9 @@ pub(crate) fn borrow_regions(ty: &Type, out: &mut Vec<(String, Span)>) {
             }
             borrow_regions(ret, out);
         }
+        // Post-V1 layers: region information is carried by the wrapped type.
+        Type::Secret { inner, .. } => borrow_regions(inner, out),
+        Type::Refined { base, .. } => borrow_regions(base, out),
     }
 }
 

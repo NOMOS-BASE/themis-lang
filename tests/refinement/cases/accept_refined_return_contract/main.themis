@@ -1,0 +1,11 @@
+module m id "themis.refinement.return_contract" generation 1 aliasing tree_borrows do
+  fn make () -> refine Int where it ge 0 and it le 10 effects none do
+    ret 5
+  end
+  fn take (x: refine Int where it ge 0 and it le 10) -> Int effects none do
+    ret x
+  end
+  fn use () -> Int effects none do
+    ret take(make())
+  end
+end

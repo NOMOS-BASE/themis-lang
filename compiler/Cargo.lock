@@ -52,6 +52,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "themis-dist"
+version = "0.1.0"
+dependencies = [
+ "themis-tir",
+]
+
+[[package]]
 name = "themis-host-runtime"
 version = "0.0.1"
 
@@ -74,6 +81,8 @@ name = "themis-lsp"
 version = "0.0.1"
 dependencies = [
  "themis-diag-adapt",
+ "themis-lexer",
+ "themis-parser",
  "themis-tir",
  "themis-typeck",
 ]
@@ -104,6 +113,21 @@ name = "themis-policy"
 version = "0.0.1"
 dependencies = [
  "themis-assurance",
+]
+
+[[package]]
+name = "themis-post"
+version = "0.0.1"
+dependencies = [
+ "themis-parser",
+]
+
+[[package]]
+name = "themis-registry"
+version = "0.1.0"
+dependencies = [
+ "themis-pkg",
+ "themis-tir",
 ]
 
 [[package]]

@@ -6,7 +6,7 @@ use themis_tir::jcs::canonical_json;
 use themis_tir::json::{parse_json_strict, Value};
 
 use themis_translator::cli;
-use themis_translator::util::{get_mut, obj, obj_mut, string, strings};
+use themis_translator::util::{digest_record, get_mut, obj, obj_mut, string, strings};
 use themis_translator::{
     evidence_package_hash, generate_report, report_content_hash, review_delta,
     tctl_validate_report, validate_report, validate_review_aggregate, validate_review_comment,
@@ -107,6 +107,27 @@ fn rule_ids(findings: &Value) -> Vec<String> {
 
 fn has_rule(findings: &Value, rule: &str) -> bool {
     rule_ids(findings).iter().any(|r| r == rule)
+}
+
+fn set_complete_coverage(report: &mut Value, semantic: &str, assurance: &str, scope_matches: bool) {
+    let scope = digest_record("a".repeat(64));
+    let basis_scope = if scope_matches {
+        scope.clone()
+    } else {
+        digest_record("b".repeat(64))
+    };
+    let coverage = get_mut(report, "coverage_summary").unwrap();
+    set_key(coverage, "coverage_status", string("complete"));
+    set_key(coverage, "scope_hash", scope);
+    set_key(
+        coverage,
+        "coverage_basis",
+        obj(vec![
+            ("semantic_query_coverage", string(semantic)),
+            ("assurance_package_coverage", string(assurance)),
+            ("assurance_package_scope_hash", basis_scope),
+        ]),
+    );
 }
 
 fn validation_findings(validation: &Value) -> &Value {
@@ -692,6 +713,75 @@ fn semantic_diff_separates_textual_change() {
     );
 }
 
+// ---- claim mapping ----
+
+#[test]
+fn claim_item_source_ref_kind_is_claim() {
+    let report = generate_aligned("security");
+    let item = item_by_id(&report, "clm_own_0001");
+    let source_ref = item.get("source_ref").unwrap();
+    assert_eq!(
+        source_ref.get("ref_kind").and_then(Value::as_str),
+        Some("claim")
+    );
+    assert_eq!(
+        source_ref.get("ref_id").and_then(Value::as_str),
+        Some("clm_own_0001")
+    );
+}
+
+#[test]
+fn claim_item_status_basis_records_assurance_claim_id() {
+    let report = generate_aligned("security");
+    let item = item_by_id(&report, "clm_own_0001");
+    let status_basis = item.get("status_basis").unwrap();
+    assert_eq!(
+        status_basis
+            .get("assurance_claim_id")
+            .and_then(Value::as_str),
+        Some("clm_own_0001")
+    );
+    assert_eq!(
+        status_basis.get("basis_kind").and_then(Value::as_str),
+        Some("proof")
+    );
+}
+
+#[test]
+fn claim_item_semantic_fact_ids_include_subject_fact() {
+    let report = generate_aligned("security");
+    let item = item_by_id(&report, "clm_own_0001");
+    assert_eq!(
+        item.get("semantic_fact_ids").unwrap().as_array().unwrap(),
+        &vec![string("fac_sym_buffer_pass_loans")]
+    );
+}
+
+#[test]
+fn claim_item_subject_id_is_the_claim_subject_not_claim_id() {
+    let report = generate_aligned("security");
+    let item = item_by_id(&report, "clm_own_0001");
+    assert_eq!(
+        item.get("subject_id").and_then(Value::as_str),
+        Some("sym_buffer_pass_loans")
+    );
+    assert_ne!(
+        item.get("subject_id").and_then(Value::as_str),
+        Some("clm_own_0001")
+    );
+}
+
+#[test]
+fn claim_item_coverage_included_carries_the_subject() {
+    let report = generate_aligned("security");
+    let item = item_by_id(&report, "clm_own_0001");
+    let coverage = item.get("coverage").unwrap();
+    assert_eq!(
+        coverage.get("included").unwrap().as_array().unwrap(),
+        &vec![string("sym_buffer_pass_loans")]
+    );
+}
+
 // ---- TCTL ----
 
 #[test]
@@ -750,6 +840,88 @@ fn tctl_missing_coverage_marks_invalid() {
 }
 
 #[test]
+fn tctl_complete_coverage_requires_complete_inputs_and_scope() {
+    let registry = registry();
+
+    let mut complete = generate_aligned("security");
+    set_complete_coverage(&mut complete, "complete", "complete", true);
+    let tctl = tctl_validate_report(&complete, &registry).unwrap();
+    assert!(
+        !has_rule(
+            tctl.get("findings").unwrap(),
+            "TCTL-COMPLETENESS-UNSUPPORTED"
+        ),
+        "{:?}",
+        tctl.get("findings")
+    );
+
+    let mut partial_input = generate_aligned("security");
+    set_complete_coverage(&mut partial_input, "partial", "complete", true);
+    let tctl = tctl_validate_report(&partial_input, &registry).unwrap();
+    assert!(
+        has_rule(
+            tctl.get("findings").unwrap(),
+            "TCTL-COMPLETENESS-UNSUPPORTED"
+        ),
+        "{:?}",
+        tctl.get("findings")
+    );
+
+    let mut mismatched_scope = generate_aligned("security");
+    set_complete_coverage(&mut mismatched_scope, "complete", "complete", false);
+    let tctl = tctl_validate_report(&mismatched_scope, &registry).unwrap();
+    assert!(
+        has_rule(
+            tctl.get("findings").unwrap(),
+            "TCTL-COMPLETENESS-UNSUPPORTED"
+        ),
+        "{:?}",
+        tctl.get("findings")
+    );
+}
+
+#[test]
+fn tctl_deprecated_term_usage_is_flagged_per_statement() {
+    let mut registry = registry();
+    {
+        let terms = get_mut(&mut registry, "terms").unwrap().arr_mut();
+        let term = terms
+            .iter_mut()
+            .find(|term| term.get("term_id").and_then(Value::as_str) == Some("TCTL-TERM-031"))
+            .expect("TCTL-TERM-031 is declared");
+        set_key(term, "status", string("deprecated"));
+        set_key(term, "deprecated_since", string("0.0.1"));
+    }
+    let mut report = generate_aligned("security");
+    {
+        let item = item_by_id_mut(&mut report, "clm_own_0001");
+        let statement = format!(
+            "{} The monomorphization result is recorded.",
+            item.get("statement").unwrap().as_str().unwrap()
+        );
+        set_key(item, "statement", string(&statement));
+    }
+    let tctl = tctl_validate_report(&report, &registry).unwrap();
+    let findings = tctl.get("findings").unwrap();
+    let flagged_for = |subject: &str| {
+        findings.as_array().unwrap().iter().any(|finding| {
+            finding.get("rule_id").and_then(Value::as_str) == Some("TCTL-DEPRECATED-TERM")
+                && finding.get("subject").and_then(Value::as_str) == Some(subject)
+        })
+    };
+    assert!(
+        flagged_for("clm_own_0001"),
+        "a statement using a deprecated term must be flagged: {:?}",
+        findings
+    );
+    assert!(
+        !flagged_for("clm_cap_0006"),
+        "a statement without a deprecated term must not be flagged: {:?}",
+        findings
+    );
+}
+
+#[test]
 fn tctl_ambiguous_wording_is_warning_only() {
     let mut report = generate_aligned("security");
     let item = item_by_id_mut(&mut report, "clm_own_0001");
@@ -803,6 +975,38 @@ fn tctl_registry_self_validation_reports_reg_rules() {
             rule_ids(&findings)
         );
     }
+}
+
+#[test]
+fn tctl_registry_deprecated_term_requires_deprecated_since() {
+    let mut missing = registry();
+    {
+        let terms = get_mut(&mut missing, "terms").unwrap().arr_mut();
+        let term = terms
+            .iter_mut()
+            .find(|term| term.get("term_id").and_then(Value::as_str) == Some("TCTL-TERM-001"))
+            .expect("TCTL-TERM-001 is declared");
+        set_key(term, "status", string("deprecated"));
+        obj_mut(term).unwrap().remove("deprecated_since");
+    }
+    let findings = Value::Array(validate_tctl_registry(&missing));
+    assert!(findings.as_array().unwrap().iter().any(|finding| {
+        finding.get("rule_id").and_then(Value::as_str) == Some("TCTL-REG-DEPRECATED-SINCE")
+            && finding.get("subject").and_then(Value::as_str) == Some("TCTL-TERM-001")
+    }));
+
+    let mut with_since = registry();
+    {
+        let terms = get_mut(&mut with_since, "terms").unwrap().arr_mut();
+        let term = terms
+            .iter_mut()
+            .find(|term| term.get("term_id").and_then(Value::as_str) == Some("TCTL-TERM-001"))
+            .expect("TCTL-TERM-001 is declared");
+        set_key(term, "status", string("deprecated"));
+        set_key(term, "deprecated_since", string("0.0.1"));
+    }
+    let findings = Value::Array(validate_tctl_registry(&with_since));
+    assert!(!has_rule(&findings, "TCTL-REG-DEPRECATED-SINCE"));
 }
 
 // ---- report validation rules ----
@@ -872,6 +1076,39 @@ fn validate_missing_coverage_is_invalid() {
     let validation = validate_report(&report, Some(&evidence), &registry());
     assert_eq!(validation.get("status").unwrap().as_str(), Some("invalid"));
     assert!(has_rule(validation_findings(&validation), "TRP-VR-02"));
+}
+
+#[test]
+fn validate_complete_coverage_requires_complete_inputs_and_scope() {
+    let tir = tir01();
+    let evidence = aligned_evidence(&tir);
+
+    let mut complete = generate_aligned("security");
+    set_complete_coverage(&mut complete, "complete", "complete", true);
+    let validation = validate_report(&complete, Some(&evidence), &registry());
+    assert!(
+        !has_rule(validation_findings(&validation), "TRP-VR-09"),
+        "{:?}",
+        validation_findings(&validation)
+    );
+
+    let mut partial_input = generate_aligned("security");
+    set_complete_coverage(&mut partial_input, "partial", "complete", true);
+    let validation = validate_report(&partial_input, Some(&evidence), &registry());
+    assert!(
+        has_rule(validation_findings(&validation), "TRP-VR-09"),
+        "{:?}",
+        validation_findings(&validation)
+    );
+
+    let mut mismatched_scope = generate_aligned("security");
+    set_complete_coverage(&mut mismatched_scope, "complete", "complete", false);
+    let validation = validate_report(&mismatched_scope, Some(&evidence), &registry());
+    assert!(
+        has_rule(validation_findings(&validation), "TRP-VR-09"),
+        "{:?}",
+        validation_findings(&validation)
+    );
 }
 
 #[test]
@@ -1323,6 +1560,44 @@ fn report_reviewed_state_without_required_review_is_invalid() {
     let validation = validate_report(&report, Some(&evidence), &registry());
     assert_eq!(validation.get("status").unwrap().as_str(), Some("invalid"));
     assert!(has_rule(validation_findings(&validation), "TRP-VR-14"));
+}
+
+#[test]
+fn validate_reviewed_report_requires_satisfied_reviews() {
+    let tir = tir01();
+    let evidence = aligned_evidence(&tir);
+
+    let mut satisfied = generate_aligned("security");
+    {
+        let review = get_mut(&mut satisfied, "review").unwrap();
+        set_key(review, "state", string("reviewed"));
+        set_key(review, "decision_ids", strings(&["rev_0001".to_string()]));
+        let requirements = get_mut(review, "required_reviews").unwrap().arr_mut();
+        set_key(
+            &mut requirements[0],
+            "satisfied_by",
+            strings(&["rev_0001".to_string()]),
+        );
+    }
+    let validation = validate_report(&satisfied, Some(&evidence), &registry());
+    assert!(
+        !has_rule(validation_findings(&validation), "TRP-VR-14"),
+        "{:?}",
+        validation_findings(&validation)
+    );
+
+    let mut unsatisfied = generate_aligned("security");
+    {
+        let review = get_mut(&mut unsatisfied, "review").unwrap();
+        set_key(review, "state", string("reviewed"));
+        set_key(review, "decision_ids", strings(&["rev_0001".to_string()]));
+    }
+    let validation = validate_report(&unsatisfied, Some(&evidence), &registry());
+    assert!(
+        has_rule(validation_findings(&validation), "TRP-VR-14"),
+        "{:?}",
+        validation_findings(&validation)
+    );
 }
 
 #[test]

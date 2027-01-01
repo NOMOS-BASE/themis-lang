@@ -1,0 +1,5 @@
+{
+  "description": "resume in the handled body is not inside a clause; the initial body evaluation fails with resume-outside-handler.",
+  "error_code": "POST-RUN-RESUME-OUTSIDE-HANDLER",
+  "kind": "negative"
+}

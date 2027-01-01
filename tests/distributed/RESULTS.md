@@ -1,0 +1,118 @@
+# Distributed runtime conformance results
+
+Conformance evidence for [THEMIS-DIST-001](../../spec/distributed/themis-distributed-runtime.md) version 0.1.1 and the `themis-dist` crate. The runner starts two real node processes on ephemeral loopback ports, drives the CLI and raw HTTP/1.1 over real sockets, and builds a real Themis executable with `themis-build` for the executable-bridge cases.
+
+## Recorded run
+
+- Date: 1 January 2027 (Asia/Ho_Chi_Minh)
+- Command (from the repository root): `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/distributed/run_distributed_suite.py --results-json tests/distributed/RESULTS.json`
+- Cases: 46, all pass, 0 skipped, 0 failed (`ALL 46 DISTRIBUTED CASES PASS`, exit 0); bridge fixture: `themis-build executable`.
+- Repeat runs: the recorded run and repeats passed 46/46, including a run concurrent with the registry suite and with the real Themis executable.
+- Suite duration in the recorded run: about 5.3 s with the release binary and `themis-build` already present; the suite builds `themis-dist` with `cargo build --release -p themis-dist` and, if needed, builds `themis-build`.
+- Rust crate tests: 30 pass (28 unit tests and 2 in-process loopback integration tests) with `cargo test --manifest-path compiler/Cargo.toml -p themis-dist`.
+- Machine-readable results: [RESULTS.json](RESULTS.json)
+- Requirement mapping: [FEATURE-MAP.md](FEATURE-MAP.md); suite description: [README.md](README.md); implementation report: [docs/design/distributed-runtime.md](../../docs/design/distributed-runtime.md)
+
+## Exactly what executed
+
+The executable-bridge cases (`exec` group) ran a real executable produced by `themis-build` from a Themis module whose `themis_main () -> Int` returns 42; the node spawned it as a child process and mapped the exit status to the integer result 42. Timeout, cancellation and drain-expiry kill of a child process used a host shell probe (`exec sleep 5` that writes its pid) because the suite does not ship a long-running Themis program. The expression cases (`dispatch`, `cancellation`, `timeouts`) ran the closed deterministic expression language of THEMIS-DIST-001 section 4; they are not compiled Themis modules. The suite does not execute TIR, bytecode or standard-library modules, and neither does the crate; see THEMIS-DIST-001 section 0.1 and section 10.
+
+## Review-hardening regressions
+
+The independent post-V1 review (task-10) found blockers B1 (non-blocking accepted sockets causing immediate 408 on segmented requests) and B2 (unbounded JSON nesting aborting the process), major M1 (no Host/Origin/Content-Type policy), M2 (`cluster --cancel-after-ms` claimed but rejected) and minors m1-m5, m7, n1, n2, n3, n5 and n6 in the distributed runtime. The following cases are the black-box regressions added for them; all pass in the recorded run:
+
+| Finding | Regression cases | Result |
+|---|---|---|
+| B1 non-blocking accepted sockets, segmented and Expect requests | `dist_segmented_requests_and_expect`, `dist_request_read_trickle_deadline`, `dist_request_read_timeout` | pass: delayed connect, segmented head, segmented body, interim `100 Continue` and a streamed larger dispatch body; a trickled head does not extend the 400 ms total deadline |
+| B2 unbounded JSON nesting | `dist_deep_json_rejected` | pass: 30000-deep dispatch/cancel bodies are deterministic 400 `DIST-ERR-SCHEMA` (nesting depth), depth 257 rejected, nodes survive and answer health, deep config is `DIST-ERR-CONFIG`; no SIGABRT |
+| M1 hostile Host/Origin and non-JSON request bodies | `dist_host_origin_policy`, `dist_content_type_policy` | pass: hostile Host/Origin reads and dispatch are 403 `DIST-ERR-AUTHORITY`, missing Host is 400 `DIST-ERR-SCHEMA`, `localhost` and same-port loopback Origin accepted, text/plain/missing Content-Type refused before parse, JSON with charset accepted |
+| M2 `cluster --cancel-after-ms` | `dist_cluster_cancel_after_ms` | pass: cluster cancels an in-flight `slow.wait` with `DIST-ERR-CANCELLED`; a 5000 ms cancel delay does not slow a fast successful cluster call |
+| m1 token comparison and grant lookup claims | Rust tests `tokens_compare_without_length_dependent_loop`, `authority_and_origin_parsing`; spec section 2.4 | pass: fixed-length SHA-256 digest compare and a full grant-table scan without early exit; the formal constant-time claim was removed |
+| m2/m3 client validation | `dist_client_closed_envelope_rejection`, Rust client tests | pass: dispatch and health responses with extra record members are rejected `DIST-ERR-PROTOCOL`; export-list entries and the error record are validated against their own closed shapes |
+| m4/n6 duration casts and bounds | `dist_duration_bounds`, `dist_oversized_config_rejected` | pass: over-limit timeout/drain flags are usage errors; `i64::MAX` drain echoes exactly and exits; 5 MiB sparse config is `DIST-ERR-CONFIG` |
+| m7 exec child on shutdown/drain expiry | `dist_shutdown_drain_expiry_kills_exec` | pass: at drain expiry the in-flight exec dispatch returns `DIST-ERR-CANCELLED`, the child pid is gone (killed and reaped) and the node exits 0 well before the 5 s child would finish |
+| n1/n2 header leniency and head bound | `dist_header_strictness` | pass: signed/duplicate/space-before-colon `Content-Length` and an oversized head are 400 `DIST-ERR-SCHEMA`, node survives |
+| n5 cancel-helper join latency | `dist_cluster_cancel_after_ms` (fast call with a 5000 ms cancel delay) | pass: successful call returns well under 1 s |
+
+## Group summary
+
+| Group | Cases | Pass | Fail | Skip |
+|---|---|---|---|---|
+| protocol | 8 | 8 | 0 | 0 |
+| config | 2 | 2 | 0 | 0 |
+| dispatch | 7 | 7 | 0 | 0 |
+| authority | 7 | 7 | 0 | 0 |
+| exec | 6 | 6 | 0 | 0 |
+| cancellation | 3 | 3 | 0 | 0 |
+| timeouts | 5 | 5 | 0 | 0 |
+| limits | 5 | 5 | 0 | 0 |
+| transport | 1 | 1 | 0 | 0 |
+| cluster | 1 | 1 | 0 | 0 |
+| shutdown | 1 | 1 | 0 | 0 |
+| total | 46 | 46 | 0 | 0 |
+
+## Case results
+
+| Case | Group | Result | Evidence |
+|---|---|---|---|
+| `dist_health_ok` | protocol | PASS | health 200 canonical, protocol themis-dist/1.0, node node-a |
+| `dist_exports_list_sorted_no_leak` | protocol | PASS | exports sorted, kind-tagged, and leak no tokens or executable paths |
+| `dist_check_config_ok` | config | PASS | check-config accepts both node configs |
+| `dist_invalid_configs_rejected` | config | PASS | 22 invalid configs rejected: root grant without audit=DIST-ERR-CAPABILITY-POLICY; derived grant of root-grant class=DIST-ERR-CAPABILITY-POLICY; attenuation parent without requested right=DIST-ERR-CAPABILITY-POLICY; attention rights widening=DIST-ERR-CAPABILITY-POLICY; derived grant with audit marker=DIST-ERR-CAPABILITY-POLICY; grant for caller not in allowed_callers=DIST-ERR-CAPABILITY-POLICY; ... |
+| `dist_loopback_bind_refused` | authority | PASS | non-loopback bind refused with DIST-ERR-BIND |
+| `dist_usage_errors` | protocol | PASS | usage errors exit 2 with DIST-ERR-USAGE (10 variants) |
+| `dist_unknown_path_and_method` | protocol | PASS | unknown path 404 DIST-ERR-NOT-FOUND; wrong methods 405 DIST-ERR-METHOD |
+| `dist_malformed_dispatch_bodies` | protocol | PASS | malformed, closed-record and field-validation dispatch bodies are 400 DIST-ERR-SCHEMA |
+| `dist_body_limit` | limits | PASS | dispatch body above --max-body-bytes is 413 DIST-ERR-BODY-LIMIT |
+| `dist_request_read_timeout` | timeouts | PASS | server request-read deadline expired -> 408 DIST-ERR-REQUEST-TIMEOUT |
+| `dist_dispatch_add` | dispatch | PASS | math.add(2,3)=5 over real loopback; CLI and raw HTTP agree |
+| `dist_dispatch_typed_values` | dispatch | PASS | text and value-typed parameters bind and evaluate deterministically |
+| `dist_dispatch_deterministic` | dispatch | PASS | identical dispatch produced byte-identical response, sha256=25fac89a28b6efea |
+| `dist_export_not_found` | dispatch | PASS | unknown export is 404 DIST-ERR-EXPORT-NOT-FOUND for an authorized caller |
+| `dist_args_errors` | dispatch | PASS | arity and declared-type violations are DIST-ERR-ARGS with deterministic messages |
+| `dist_remote_failure_deterministic` | dispatch | PASS | division by zero is 422 DIST-ERR-REMOTE with a deterministic message |
+| `dist_invocation_timeout` | timeouts | PASS | invocation timeout fired at 120 ms (DIST-ERR-TIMEOUT); timeout_ms clamps to node max |
+| `dist_cancel_cli` | cancellation | PASS | scheduled cancel-after-ms cancelled the in-flight dispatch (DIST-ERR-CANCELLED) |
+| `dist_cancel_raw_authority_and_unknown` | cancellation | PASS | out-of-band cancel: wrong capability/caller AUTHORITY, matching capability cancels, dispatch CANCELLED, re-cancel UNKNOWN-REQUEST |
+| `dist_duplicate_request_id` | dispatch | PASS | duplicate in-flight request id is 409 DIST-ERR-DUPLICATE-REQUEST; id reusable after completion |
+| `dist_capability_missing` | authority | PASS | missing capability is 401 DIST-ERR-UNAUTHORIZED; omitted field is SCHEMA |
+| `dist_capability_unknown` | authority | PASS | unknown capability is 403 DIST-ERR-CAPABILITY-DENIED without echoing the token |
+| `dist_capability_policy_denials` | authority | PASS | rights and class mismatches are DIST-ERR-CAPABILITY-DENIED; matching network grant passes |
+| `dist_authority_caller_checks` | authority | PASS | unlisted caller and capability/caller mismatch are DIST-ERR-AUTHORITY; allowed other caller passes |
+| `dist_exec_themis_bridge` | exec | PASS | process-isolated themis-build executable (themis_main -> 42) dispatched; exit status mapped to 42 |
+| `dist_exec_capability_required` | exec | PASS | exec export requires an audited process_control capability; generic/absent grants are denied |
+| `dist_exec_timeout` | exec | PASS | exec child killed at the invocation deadline (DIST-ERR-TIMEOUT) |
+| `dist_exec_cancellation` | exec | PASS | exec child killed on out-of-band cancellation (DIST-ERR-CANCELLED) |
+| `dist_exec_signal_failure` | exec | PASS | child terminated by a signal has no exit status -> 422 DIST-ERR-EXEC |
+| `dist_exec_spawn_failure` | exec | PASS | missing executable at spawn time is 422 DIST-ERR-EXEC (spawn failed: executable not found) |
+| `dist_cluster_routing_deterministic` | cluster | PASS | 8 request ids routed to both nodes by SHA-256(request_id) mod 2, deterministically |
+| `dist_client_transport_timeout` | timeouts | PASS | client transport deadline -> DIST-ERR-CLIENT-TIMEOUT for a non-responding node |
+| `dist_client_connection_refused` | timeouts | PASS | connection refused -> DIST-ERR-CONNECTION; non-loopback URL -> DIST-ERR-USAGE |
+| `dist_client_protocol_error` | protocol | PASS | non-JSON 200 response -> DIST-ERR-PROTOCOL |
+| `dist_segmented_requests_and_expect` | transport | PASS | delayed connect, segmented head, segmented body, Expect: 100-continue and a streamed dispatch body all served |
+| `dist_request_read_trickle_deadline` | timeouts | PASS | idle connection timed out at the 400 ms deadline; a trickled head did not extend it |
+| `dist_host_origin_policy` | authority | PASS | hostile Host/Origin reads and dispatch are 403 DIST-ERR-AUTHORITY; missing Host is DIST-ERR-SCHEMA; localhost Host and same-port loopback Origin are accepted |
+| `dist_content_type_policy` | authority | PASS | dispatch/cancel bodies require application/json (charset parameters accepted); text/plain and missing types are 400 DIST-ERR-SCHEMA |
+| `dist_deep_json_rejected` | limits | PASS | 30000-deep JSON is 400 DIST-ERR-SCHEMA (nesting depth), depth 257 is rejected, nodes survive; deep config is DIST-ERR-CONFIG |
+| `dist_cluster_cancel_after_ms` | cancellation | PASS | cluster --cancel-after-ms cancels an in-flight dispatch and a long delay does not slow a successful call |
+| `dist_duration_bounds` | limits | PASS | timeouts above 3,600,000 ms and drain above i64::MAX are usage errors; i64::MAX drain echoes exactly and exits |
+| `dist_oversized_config_rejected` | limits | PASS | 5 MiB sparse node config is rejected by the length bound with DIST-ERR-CONFIG before announcement |
+| `dist_client_closed_envelope_rejection` | protocol | PASS | dispatch and health responses with extra record members are rejected as DIST-ERR-PROTOCOL |
+| `dist_header_strictness` | limits | PASS | signed/duplicate/space-before-colon Content-Length and an oversized head are 400 DIST-ERR-SCHEMA |
+| `dist_shutdown_drain_expiry_kills_exec` | shutdown | PASS | at drain expiry the node cancels in-flight dispatches, returns DIST-ERR-CANCELLED, kills and reaps the exec child and exits 0 quickly |
+| `dist_graceful_shutdown_drains` | protocol | PASS | shutdown drains in-flight dispatch to completion, exits 0; later requests fail DIST-ERR-CONNECTION |
+
+## Numerical notes
+
+- Deterministic dispatch: two identical `math.add` calls returned byte-identical canonical responses; the recorded response SHA-256 was `25fac89a28b6efea...` (first 16 hex characters in the case evidence).
+- Invocation timeout: `slow.wait` with a 120 ms timeout returned `DIST-ERR-TIMEOUT` well under 1 s; a `timeout_ms` of 100000 clamped to the node maximum of 10000 ms in the response.
+- Cancellation: CLI `--cancel-after-ms 150` (call and cluster) and raw out-of-band cancel both returned `DIST-ERR-CANCELLED` well under 1.2 s; executable children were killed and reaped at the deadline, on cancel and at shutdown drain expiry.
+- Drain expiry: with `--drain-timeout-ms 150` an in-flight `exec.slow` child (a 5 s `sleep`) was killed and reaped; the node exited 0 in under 3 s and the recorded child pid no longer existed.
+- Config validation: 22 invalid node configurations were rejected with the expected `DIST-ERR-CAPABILITY-POLICY` or `DIST-ERR-CONFIG` code; the positive config had 9 exports and 7 capability grants; a 30000-deep config and a 5 MiB sparse config are `DIST-ERR-CONFIG`.
+- Cluster routing: for request ids `route-0` to `route-7`, Python computed the first eight bytes of SHA-256 as a big-endian integer modulo 2 independently and the node selected by the CLI matched every time; both nodes were selected and produced the node-specific results 5 and 1005.
+- Deep JSON and headers: 30000 nested arrays (60000 bytes) and depth 257 are deterministic 400 `DIST-ERR-SCHEMA`; signed/duplicate/space-before-colon `Content-Length` and an 8196-byte head are 400 `DIST-ERR-SCHEMA`; nodes remain responsive.
+- Error determinism: repeated malformed bodies, repeated div-by-zero failures and repeated deep-JSON failures produced byte-identical canonical error records. Response records contain no elapsed time, clock time or random value.
+
+## Recorded limitations
+
+The normative list is THEMIS-DIST-001 section 10. In particular: nodes execute the declared expression language and process-isolated host executables, not compiled Themis modules, TIR, bytecode or stdlib units; there is no scheduler, discovery, replication, retry, failover, persistence or consensus; cluster routing is a deterministic client hash only; the executable bridge is nullary, inherits environment and working directory, captures no output, applies no memory or CPU quota and kills only the direct child; capability tokens are literal configuration with no issuance, rotation, expiry, revocation or audit log; no TLS and no non-loopback networking; no chunked transfer or response streaming; thread per connection with no admission limit (at the drain deadline remaining in-flight dispatches are cancelled and up to 500 ms of grace is allowed for child kill/reap before remaining threads are detached); SHA-256 only for routing; JSON nesting is capped at 256; and no published JSON Schema or fixture directory. The Host/Origin and JSON media-type policy is a browser/DNS-rebinding boundary, not authentication against other local processes; caller authority and capability values remain required. One development run before the CLI cancel retry was hardened for transient transport errors produced a single `DIST-ERR-TIMEOUT` instead of `DIST-ERR-CANCELLED` for an exec cancellation under concurrent machine load; the retry was extended to transient connection and client-timeout failures and the timeout margin was widened, after which the recorded runs and repeats passed.

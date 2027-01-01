@@ -1,0 +1,9 @@
+module m id "selfhost.test.cond_bool" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let a: Int = 3
+    let b: Int = 9
+    let less: Bool = a lt b
+    let ok: Bool = less and (not (b eq a)) or false
+    ret if ok then 42 else 1
+  end
+end

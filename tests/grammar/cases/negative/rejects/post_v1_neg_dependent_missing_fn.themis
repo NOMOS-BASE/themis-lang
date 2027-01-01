@@ -1,0 +1,5 @@
+module m id "themis.gx.postv1.neg_dependent_missing_fn" generation 1 aliasing tree_borrows do
+  fn f (x: dependent Int) -> Int effects none do
+    ret x
+  end
+end

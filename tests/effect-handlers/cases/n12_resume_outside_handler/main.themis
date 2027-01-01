@@ -1,0 +1,5 @@
+module m id "themis.post.effect.n12" generation 1 aliasing tree_borrows do
+  fn main() -> Int effects none do
+    ret resume(1)
+  end
+end

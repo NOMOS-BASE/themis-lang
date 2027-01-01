@@ -1,0 +1,1189 @@
+{
+  "artifacts": {
+    "stage1_lowered_tir": {
+      "sha256": "5767690e5e1fbe9a7452dfc9fee5a5f662697dbabf5253840924e0a9e8878ff6",
+      "size": 3604596
+    },
+    "stage1_object": {
+      "sha256": "a0061d7e4db711b6720ed5b101e65046fbf4d976108eb8e41fb749561345e403"
+    },
+    "stage1_self_tir": {
+      "sha256": "2f591138c41c6fbb0ea68f83bbfaeff85e9c432b51ad3870908f1e859d724776",
+      "size": 3754809
+    },
+    "stage2_object": {
+      "sha256": "ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a"
+    },
+    "stage2_self_tir": {
+      "sha256": "2f591138c41c6fbb0ea68f83bbfaeff85e9c432b51ad3870908f1e859d724776",
+      "size": 3754809
+    },
+    "stage3_object": {
+      "sha256": "ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a"
+    }
+  },
+  "bootstrap_recursion_budget": 4000000,
+  "bootstrap_tier": "SB-0.1 full self-compile fixed point: stage1 and stage2 TIR byte-identical",
+  "check_count": 105,
+  "checks": [
+    {
+      "detail": "themis-lower, themis-build, tir-check",
+      "name": "toolchain_binaries_present",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "host_runtime_archive_built",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "stage1_lowered_by_stage0",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "stage1_object_built",
+      "ok": true
+    },
+    {
+      "detail": "$WORK/stage1",
+      "name": "stage1_linked",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "stage1_self_compile",
+      "ok": true
+    },
+    {
+      "detail": "bytes=3754809",
+      "name": "stage1_self_compile_produces_tir",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "stage2_object_built",
+      "ok": true
+    },
+    {
+      "detail": "$WORK/stage2",
+      "name": "stage2_linked",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "examples/hello.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"c990ffd07bdefa4e58cdfdc8729998580e5b5e9886e24cc77464d7f17f961344\"",
+      "name": "examples/hello.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage0 exit=42 expected=42",
+      "name": "examples/hello.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "examples/hello.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"641deb6efc2be90ae407230e5c10cf83604a746e93996b26b08b008da3e8e71a\"",
+      "name": "examples/hello.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage1 exit=42 expected=42",
+      "name": "examples/hello.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "examples/hello.themis :: stage0_stage1_projection_equal",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "examples/hello.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "examples/hello.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "stage2 exit=42 expected=42",
+      "name": "examples/hello.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "examples/add2.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"a37ff82c5884e710ffffbb13988eb495968b6b2652ffc7e928f7e0b3f3576776\"",
+      "name": "examples/add2.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage0 exit=42 expected=42",
+      "name": "examples/add2.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "examples/add2.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"e44ebcd9bd6fe7ebfd4570f7a446222c7f5b623cccafe757bcd2152f8e746626\"",
+      "name": "examples/add2.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage1 exit=42 expected=42",
+      "name": "examples/add2.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "examples/add2.themis :: stage0_stage1_projection_equal",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "examples/add2.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "examples/add2.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "stage2 exit=42 expected=42",
+      "name": "examples/add2.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "examples/counter.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"7703b924a170d1350db6e3b7f9ae5c99232afd172dcc3291e837af8432e6fce7\"",
+      "name": "examples/counter.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage0 exit=42 expected=42",
+      "name": "examples/counter.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "examples/counter.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"b647b6d5b385466898853ed5cae240cb481ed0034d05fe11f3aa712b1456a18e\"",
+      "name": "examples/counter.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage1 exit=42 expected=42",
+      "name": "examples/counter.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "examples/counter.themis :: stage0_stage1_projection_equal",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "examples/counter.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "examples/counter.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "stage2 exit=42 expected=42",
+      "name": "examples/counter.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/cond_bool.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"cf24fc8a706f2e1347da523a01a03722685a8ea999287cfe1f43edbabdf96ff5\"",
+      "name": "tests/selfhost/programs/cond_bool.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage0 exit=42 expected=42",
+      "name": "tests/selfhost/programs/cond_bool.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/cond_bool.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"c40fe466e5f96cedf322c405a91025c410d5398b29e8fa949606dc0459657e7c\"",
+      "name": "tests/selfhost/programs/cond_bool.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage1 exit=42 expected=42",
+      "name": "tests/selfhost/programs/cond_bool.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/cond_bool.themis :: stage0_stage1_projection_equal",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/cond_bool.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/cond_bool.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "stage2 exit=42 expected=42",
+      "name": "tests/selfhost/programs/cond_bool.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/text_match.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"d2443858bbd71a02e4b16ec4a8fbb16c67f16620769ce18399d326c0cf5fb2ee\"",
+      "name": "tests/selfhost/programs/text_match.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage0 exit=42 expected=42",
+      "name": "tests/selfhost/programs/text_match.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/text_match.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"b641eb815b27e0c860086f43c4aca40948228aacb104558645863ed94896d0fa\"",
+      "name": "tests/selfhost/programs/text_match.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage1 exit=42 expected=42",
+      "name": "tests/selfhost/programs/text_match.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/text_match.themis :: stage0_stage1_projection_equal",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/text_match.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/text_match.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "stage2 exit=42 expected=42",
+      "name": "tests/selfhost/programs/text_match.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/text_ops.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"65842048ebd1bc34b9ba7df8b2487fbda0d93af87985d0daaafc21e6f785f194\"",
+      "name": "tests/selfhost/programs/text_ops.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage0 exit=42 expected=42",
+      "name": "tests/selfhost/programs/text_ops.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/text_ops.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"1e83978cab66e10721c16595e8c83a67c96ea03d84ce4a11a3c6ddabb4afbf08\"",
+      "name": "tests/selfhost/programs/text_ops.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage1 exit=42 expected=42",
+      "name": "tests/selfhost/programs/text_ops.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/text_ops.themis :: stage0_stage1_projection_equal",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/text_ops.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/text_ops.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "stage2 exit=42 expected=42",
+      "name": "tests/selfhost/programs/text_ops.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/record_update.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"03f851c530647381700ad3ad7f228c0b0abe6548366b7d3610c8a9e9edc46b0f\"",
+      "name": "tests/selfhost/programs/record_update.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage0 exit=40 expected=40",
+      "name": "tests/selfhost/programs/record_update.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/record_update.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"7857279997ab2fa4938423bad1727074635e55052509a92870ac423b14434c7a\"",
+      "name": "tests/selfhost/programs/record_update.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage1 exit=40 expected=40",
+      "name": "tests/selfhost/programs/record_update.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/record_update.themis :: stage0_stage1_projection_equal",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/record_update.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/record_update.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "stage2 exit=40 expected=40",
+      "name": "tests/selfhost/programs/record_update.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/recursion.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"4b4181fa4d66af784b3be7110d512dc0d4fafe6caa911f44258073d4c10a1c27\"",
+      "name": "tests/selfhost/programs/recursion.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage0 exit=120 expected=120",
+      "name": "tests/selfhost/programs/recursion.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/recursion.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"063250779442508fa78c413c49fc040f53b04959fa368777581073f56520d529\"",
+      "name": "tests/selfhost/programs/recursion.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage1 exit=120 expected=120",
+      "name": "tests/selfhost/programs/recursion.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/recursion.themis :: stage0_stage1_projection_equal",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/recursion.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/recursion.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "stage2 exit=120 expected=120",
+      "name": "tests/selfhost/programs/recursion.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/mut_assign.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"d1ffe778a6c9685a949268cd8cfb45f8c28526e23f7faa5947e1d9895bc9fec0\"",
+      "name": "tests/selfhost/programs/mut_assign.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage0 exit=42 expected=42",
+      "name": "tests/selfhost/programs/mut_assign.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/mut_assign.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"442001add99b23603b3a409951937c12c76918c8b80050b10e029fdb86da8d4b\"",
+      "name": "tests/selfhost/programs/mut_assign.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage1 exit=42 expected=42",
+      "name": "tests/selfhost/programs/mut_assign.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/mut_assign.themis :: stage0_stage1_projection_equal",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/mut_assign.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/programs/mut_assign.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "stage2 exit=42 expected=42",
+      "name": "tests/selfhost/programs/mut_assign.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"80a91fab842b20e39beb7d6c76fd39f79722a4de123f98347814499422308951\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
+      "name": "stage1_self_tir_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "stage2_self_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "stage1_stage2_self_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"80a91fab842b20e39beb7d6c76fd39f79722a4de123f98347814499422308951\",\"hash_algorithm\":\"sha-256\"},\"ok\":true,\"",
+      "name": "stage2_self_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "stage2=ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a stage3=ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a",
+      "name": "stage2_stage3_object_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: SYN: expected punctuation at 146",
+      "name": "negative_program_rejected",
+      "ok": true
+    }
+  ],
+  "commands": [
+    "host runtime archive: $HOME/.cargo/bin/rustc --crate-name themis_host_runtime --edition 2021 --crate-type staticlib -C opt-level=0 -o $WORK/libthemis_host_runtime.a ./compiler/crates/host-runtime/src/lib.rs",
+    "stage0 lower selfhost source: ./compiler/target/release/themis-lower --json ./selfhost/compiler.themis",
+    "stage1 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage1_boot.tir.json -o $WORK/stage1.o --source-root .",
+    "link launcher stage1: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 ./selfhost/launcher.c $WORK/stage1.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/stage1",
+    "stage1 self compile: $WORK/stage1 ./selfhost/compiler.themis $WORK/stage1_self_out.tir.json",
+    "stage2 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage2_boot.tir.json -o $WORK/stage2.o --source-root .",
+    "link launcher stage2: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 ./selfhost/launcher.c $WORK/stage2.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/stage2",
+    "stage0 lower examples/hello.themis: ./compiler/target/release/themis-lower --json ./examples/hello.themis",
+    "stage0 build examples/hello.themis: ./compiler/target/release/themis-build ./examples/hello.themis -o $WORK/corpus_0_stage0_exe --source-root .",
+    "stage1 compile examples/hello.themis: $WORK/stage1 ./examples/hello.themis $WORK/corpus_0_stage1.tir.json",
+    "stage1 TIR build examples/hello.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_0_stage1.tir.json -o $WORK/corpus_0_stage1_exe --source-root .",
+    "stage2 compile examples/hello.themis: $WORK/stage2 ./examples/hello.themis $WORK/corpus_0_stage2.tir.json",
+    "stage2 TIR build examples/hello.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_0_stage2.tir.json -o $WORK/corpus_0_stage2_exe --source-root .",
+    "stage0 lower examples/add2.themis: ./compiler/target/release/themis-lower --json ./examples/add2.themis",
+    "stage0 build examples/add2.themis: ./compiler/target/release/themis-build ./examples/add2.themis -o $WORK/corpus_1_stage0_exe --source-root .",
+    "stage1 compile examples/add2.themis: $WORK/stage1 ./examples/add2.themis $WORK/corpus_1_stage1.tir.json",
+    "stage1 TIR build examples/add2.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_1_stage1.tir.json -o $WORK/corpus_1_stage1_exe --source-root .",
+    "stage2 compile examples/add2.themis: $WORK/stage2 ./examples/add2.themis $WORK/corpus_1_stage2.tir.json",
+    "stage2 TIR build examples/add2.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_1_stage2.tir.json -o $WORK/corpus_1_stage2_exe --source-root .",
+    "stage0 lower examples/counter.themis: ./compiler/target/release/themis-lower --json ./examples/counter.themis",
+    "stage0 build examples/counter.themis: ./compiler/target/release/themis-build ./examples/counter.themis -o $WORK/corpus_2_stage0_exe --source-root .",
+    "stage1 compile examples/counter.themis: $WORK/stage1 ./examples/counter.themis $WORK/corpus_2_stage1.tir.json",
+    "stage1 TIR build examples/counter.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_2_stage1.tir.json -o $WORK/corpus_2_stage1_exe --source-root .",
+    "stage2 compile examples/counter.themis: $WORK/stage2 ./examples/counter.themis $WORK/corpus_2_stage2.tir.json",
+    "stage2 TIR build examples/counter.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_2_stage2.tir.json -o $WORK/corpus_2_stage2_exe --source-root .",
+    "stage0 lower tests/selfhost/programs/cond_bool.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/programs/cond_bool.themis",
+    "stage0 build tests/selfhost/programs/cond_bool.themis: ./compiler/target/release/themis-build ./tests/selfhost/programs/cond_bool.themis -o $WORK/corpus_3_stage0_exe --source-root .",
+    "stage1 compile tests/selfhost/programs/cond_bool.themis: $WORK/stage1 ./tests/selfhost/programs/cond_bool.themis $WORK/corpus_3_stage1.tir.json",
+    "stage1 TIR build tests/selfhost/programs/cond_bool.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_3_stage1.tir.json -o $WORK/corpus_3_stage1_exe --source-root .",
+    "stage2 compile tests/selfhost/programs/cond_bool.themis: $WORK/stage2 ./tests/selfhost/programs/cond_bool.themis $WORK/corpus_3_stage2.tir.json",
+    "stage2 TIR build tests/selfhost/programs/cond_bool.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_3_stage2.tir.json -o $WORK/corpus_3_stage2_exe --source-root .",
+    "stage0 lower tests/selfhost/programs/text_match.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/programs/text_match.themis",
+    "stage0 build tests/selfhost/programs/text_match.themis: ./compiler/target/release/themis-build ./tests/selfhost/programs/text_match.themis -o $WORK/corpus_4_stage0_exe --source-root .",
+    "stage1 compile tests/selfhost/programs/text_match.themis: $WORK/stage1 ./tests/selfhost/programs/text_match.themis $WORK/corpus_4_stage1.tir.json",
+    "stage1 TIR build tests/selfhost/programs/text_match.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_4_stage1.tir.json -o $WORK/corpus_4_stage1_exe --source-root .",
+    "stage2 compile tests/selfhost/programs/text_match.themis: $WORK/stage2 ./tests/selfhost/programs/text_match.themis $WORK/corpus_4_stage2.tir.json",
+    "stage2 TIR build tests/selfhost/programs/text_match.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_4_stage2.tir.json -o $WORK/corpus_4_stage2_exe --source-root .",
+    "stage0 lower tests/selfhost/programs/text_ops.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/programs/text_ops.themis",
+    "stage0 build tests/selfhost/programs/text_ops.themis: ./compiler/target/release/themis-build ./tests/selfhost/programs/text_ops.themis -o $WORK/corpus_5_stage0_exe --source-root .",
+    "stage1 compile tests/selfhost/programs/text_ops.themis: $WORK/stage1 ./tests/selfhost/programs/text_ops.themis $WORK/corpus_5_stage1.tir.json",
+    "stage1 TIR build tests/selfhost/programs/text_ops.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_5_stage1.tir.json -o $WORK/corpus_5_stage1_exe --source-root .",
+    "stage2 compile tests/selfhost/programs/text_ops.themis: $WORK/stage2 ./tests/selfhost/programs/text_ops.themis $WORK/corpus_5_stage2.tir.json",
+    "stage2 TIR build tests/selfhost/programs/text_ops.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_5_stage2.tir.json -o $WORK/corpus_5_stage2_exe --source-root .",
+    "stage0 lower tests/selfhost/programs/record_update.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/programs/record_update.themis",
+    "stage0 build tests/selfhost/programs/record_update.themis: ./compiler/target/release/themis-build ./tests/selfhost/programs/record_update.themis -o $WORK/corpus_6_stage0_exe --source-root .",
+    "stage1 compile tests/selfhost/programs/record_update.themis: $WORK/stage1 ./tests/selfhost/programs/record_update.themis $WORK/corpus_6_stage1.tir.json",
+    "stage1 TIR build tests/selfhost/programs/record_update.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_6_stage1.tir.json -o $WORK/corpus_6_stage1_exe --source-root .",
+    "stage2 compile tests/selfhost/programs/record_update.themis: $WORK/stage2 ./tests/selfhost/programs/record_update.themis $WORK/corpus_6_stage2.tir.json",
+    "stage2 TIR build tests/selfhost/programs/record_update.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_6_stage2.tir.json -o $WORK/corpus_6_stage2_exe --source-root .",
+    "stage0 lower tests/selfhost/programs/recursion.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/programs/recursion.themis",
+    "stage0 build tests/selfhost/programs/recursion.themis: ./compiler/target/release/themis-build ./tests/selfhost/programs/recursion.themis -o $WORK/corpus_7_stage0_exe --source-root .",
+    "stage1 compile tests/selfhost/programs/recursion.themis: $WORK/stage1 ./tests/selfhost/programs/recursion.themis $WORK/corpus_7_stage1.tir.json",
+    "stage1 TIR build tests/selfhost/programs/recursion.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_7_stage1.tir.json -o $WORK/corpus_7_stage1_exe --source-root .",
+    "stage2 compile tests/selfhost/programs/recursion.themis: $WORK/stage2 ./tests/selfhost/programs/recursion.themis $WORK/corpus_7_stage2.tir.json",
+    "stage2 TIR build tests/selfhost/programs/recursion.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_7_stage2.tir.json -o $WORK/corpus_7_stage2_exe --source-root .",
+    "stage0 lower tests/selfhost/programs/mut_assign.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/programs/mut_assign.themis",
+    "stage0 build tests/selfhost/programs/mut_assign.themis: ./compiler/target/release/themis-build ./tests/selfhost/programs/mut_assign.themis -o $WORK/corpus_8_stage0_exe --source-root .",
+    "stage1 compile tests/selfhost/programs/mut_assign.themis: $WORK/stage1 ./tests/selfhost/programs/mut_assign.themis $WORK/corpus_8_stage1.tir.json",
+    "stage1 TIR build tests/selfhost/programs/mut_assign.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_8_stage1.tir.json -o $WORK/corpus_8_stage1_exe --source-root .",
+    "stage2 compile tests/selfhost/programs/mut_assign.themis: $WORK/stage2 ./tests/selfhost/programs/mut_assign.themis $WORK/corpus_8_stage2.tir.json",
+    "stage2 TIR build tests/selfhost/programs/mut_assign.themis: ./compiler/target/release/themis-build --tir $WORK/corpus_8_stage2.tir.json -o $WORK/corpus_8_stage2_exe --source-root .",
+    "stage2 self compile: $WORK/stage2 ./selfhost/compiler.themis $WORK/stage2_self_out.tir.json",
+    "stage3 object (themis-build --tir): ./compiler/target/release/themis-build --lib --tir $WORK/stage3_boot.tir.json -o $WORK/stage3.o --source-root .",
+    "stage1 negative examples/invalid.themis: $WORK/stage1 ./examples/invalid.themis $WORK/negative_out.tir.json"
+  ],
+  "corpus": [
+    {
+      "checks": [
+        {
+          "detail": "",
+          "name": "stage0_lower",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"c990ffd07bdefa4e58cdfdc8729998580e5b5e9886e24cc77464d7f17f961344\"",
+          "name": "stage0_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage0 exit=42 expected=42",
+          "name": "stage0_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_compile",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"641deb6efc2be90ae407230e5c10cf83604a746e93996b26b08b008da3e8e71a\"",
+          "name": "stage1_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage1 exit=42 expected=42",
+          "name": "stage1_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage0_stage1_projection_equal",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage2_compile",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_stage2_tir_byte_identical",
+          "ok": true
+        },
+        {
+          "detail": "stage2 exit=42 expected=42",
+          "name": "stage2_exit",
+          "ok": true
+        }
+      ],
+      "expected_exit": 42,
+      "program": "examples/hello.themis",
+      "stage0_exit": 42,
+      "stage1_exit": 42,
+      "stage1_tir_bytes": 2092,
+      "stage1_tir_sha256": "62123fce79b8eda4d6f85fcf462a1e68d93fa7995121d89f889118e9d5f008c1",
+      "stage2_exit": 42
+    },
+    {
+      "checks": [
+        {
+          "detail": "",
+          "name": "stage0_lower",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"a37ff82c5884e710ffffbb13988eb495968b6b2652ffc7e928f7e0b3f3576776\"",
+          "name": "stage0_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage0 exit=42 expected=42",
+          "name": "stage0_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_compile",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"e44ebcd9bd6fe7ebfd4570f7a446222c7f5b623cccafe757bcd2152f8e746626\"",
+          "name": "stage1_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage1 exit=42 expected=42",
+          "name": "stage1_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage0_stage1_projection_equal",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage2_compile",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_stage2_tir_byte_identical",
+          "ok": true
+        },
+        {
+          "detail": "stage2 exit=42 expected=42",
+          "name": "stage2_exit",
+          "ok": true
+        }
+      ],
+      "expected_exit": 42,
+      "program": "examples/add2.themis",
+      "stage0_exit": 42,
+      "stage1_exit": 42,
+      "stage1_tir_bytes": 3908,
+      "stage1_tir_sha256": "057308da9cfecd3ec9f57528b1435b053fe8db67cf1bbbb48c62612cf8e2fdc2",
+      "stage2_exit": 42
+    },
+    {
+      "checks": [
+        {
+          "detail": "",
+          "name": "stage0_lower",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"7703b924a170d1350db6e3b7f9ae5c99232afd172dcc3291e837af8432e6fce7\"",
+          "name": "stage0_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage0 exit=42 expected=42",
+          "name": "stage0_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_compile",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"b647b6d5b385466898853ed5cae240cb481ed0034d05fe11f3aa712b1456a18e\"",
+          "name": "stage1_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage1 exit=42 expected=42",
+          "name": "stage1_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage0_stage1_projection_equal",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage2_compile",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_stage2_tir_byte_identical",
+          "ok": true
+        },
+        {
+          "detail": "stage2 exit=42 expected=42",
+          "name": "stage2_exit",
+          "ok": true
+        }
+      ],
+      "expected_exit": 42,
+      "program": "examples/counter.themis",
+      "stage0_exit": 42,
+      "stage1_exit": 42,
+      "stage1_tir_bytes": 4292,
+      "stage1_tir_sha256": "c6fe2ca0aa9b821455e67cc7c6f5114cc6add7dfa0675476dc4af65d07f69e94",
+      "stage2_exit": 42
+    },
+    {
+      "checks": [
+        {
+          "detail": "",
+          "name": "stage0_lower",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"cf24fc8a706f2e1347da523a01a03722685a8ea999287cfe1f43edbabdf96ff5\"",
+          "name": "stage0_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage0 exit=42 expected=42",
+          "name": "stage0_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_compile",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"c40fe466e5f96cedf322c405a91025c410d5398b29e8fa949606dc0459657e7c\"",
+          "name": "stage1_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage1 exit=42 expected=42",
+          "name": "stage1_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage0_stage1_projection_equal",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage2_compile",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_stage2_tir_byte_identical",
+          "ok": true
+        },
+        {
+          "detail": "stage2 exit=42 expected=42",
+          "name": "stage2_exit",
+          "ok": true
+        }
+      ],
+      "expected_exit": 42,
+      "program": "tests/selfhost/programs/cond_bool.themis",
+      "stage0_exit": 42,
+      "stage1_exit": 42,
+      "stage1_tir_bytes": 3429,
+      "stage1_tir_sha256": "dec9557eed920a94c936fffe381f1adbafd7f57fde302e007b97dff67070f43e",
+      "stage2_exit": 42
+    },
+    {
+      "checks": [
+        {
+          "detail": "",
+          "name": "stage0_lower",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"d2443858bbd71a02e4b16ec4a8fbb16c67f16620769ce18399d326c0cf5fb2ee\"",
+          "name": "stage0_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage0 exit=42 expected=42",
+          "name": "stage0_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_compile",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"b641eb815b27e0c860086f43c4aca40948228aacb104558645863ed94896d0fa\"",
+          "name": "stage1_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage1 exit=42 expected=42",
+          "name": "stage1_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage0_stage1_projection_equal",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage2_compile",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_stage2_tir_byte_identical",
+          "ok": true
+        },
+        {
+          "detail": "stage2 exit=42 expected=42",
+          "name": "stage2_exit",
+          "ok": true
+        }
+      ],
+      "expected_exit": 42,
+      "program": "tests/selfhost/programs/text_match.themis",
+      "stage0_exit": 42,
+      "stage1_exit": 42,
+      "stage1_tir_bytes": 5203,
+      "stage1_tir_sha256": "f3fe63a21a575ca13a8a78b81ad5aa27d0fe0a19c4646d7548ec771bbbeb7345",
+      "stage2_exit": 42
+    },
+    {
+      "checks": [
+        {
+          "detail": "",
+          "name": "stage0_lower",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"65842048ebd1bc34b9ba7df8b2487fbda0d93af87985d0daaafc21e6f785f194\"",
+          "name": "stage0_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage0 exit=42 expected=42",
+          "name": "stage0_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_compile",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"1e83978cab66e10721c16595e8c83a67c96ea03d84ce4a11a3c6ddabb4afbf08\"",
+          "name": "stage1_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage1 exit=42 expected=42",
+          "name": "stage1_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage0_stage1_projection_equal",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage2_compile",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_stage2_tir_byte_identical",
+          "ok": true
+        },
+        {
+          "detail": "stage2 exit=42 expected=42",
+          "name": "stage2_exit",
+          "ok": true
+        }
+      ],
+      "expected_exit": 42,
+      "program": "tests/selfhost/programs/text_ops.themis",
+      "stage0_exit": 42,
+      "stage1_exit": 42,
+      "stage1_tir_bytes": 6036,
+      "stage1_tir_sha256": "eb04a6cb9a16e0656bda27b014c0d82cc3d1bbb2f3d75ea6817c04155de7fde7",
+      "stage2_exit": 42
+    },
+    {
+      "checks": [
+        {
+          "detail": "",
+          "name": "stage0_lower",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"03f851c530647381700ad3ad7f228c0b0abe6548366b7d3610c8a9e9edc46b0f\"",
+          "name": "stage0_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage0 exit=40 expected=40",
+          "name": "stage0_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_compile",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"7857279997ab2fa4938423bad1727074635e55052509a92870ac423b14434c7a\"",
+          "name": "stage1_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage1 exit=40 expected=40",
+          "name": "stage1_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage0_stage1_projection_equal",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage2_compile",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_stage2_tir_byte_identical",
+          "ok": true
+        },
+        {
+          "detail": "stage2 exit=40 expected=40",
+          "name": "stage2_exit",
+          "ok": true
+        }
+      ],
+      "expected_exit": 40,
+      "program": "tests/selfhost/programs/record_update.themis",
+      "stage0_exit": 40,
+      "stage1_exit": 40,
+      "stage1_tir_bytes": 7569,
+      "stage1_tir_sha256": "32e2eee3a61565581df8e6b92c475d950ad658caeda85b5fde5b96e760784027",
+      "stage2_exit": 40
+    },
+    {
+      "checks": [
+        {
+          "detail": "",
+          "name": "stage0_lower",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"4b4181fa4d66af784b3be7110d512dc0d4fafe6caa911f44258073d4c10a1c27\"",
+          "name": "stage0_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage0 exit=120 expected=120",
+          "name": "stage0_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_compile",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"063250779442508fa78c413c49fc040f53b04959fa368777581073f56520d529\"",
+          "name": "stage1_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage1 exit=120 expected=120",
+          "name": "stage1_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage0_stage1_projection_equal",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage2_compile",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_stage2_tir_byte_identical",
+          "ok": true
+        },
+        {
+          "detail": "stage2 exit=120 expected=120",
+          "name": "stage2_exit",
+          "ok": true
+        }
+      ],
+      "expected_exit": 120,
+      "program": "tests/selfhost/programs/recursion.themis",
+      "stage0_exit": 120,
+      "stage1_exit": 120,
+      "stage1_tir_bytes": 5662,
+      "stage1_tir_sha256": "9c86126e298ce10f6bca02bbe842fecd3999b6d958858529990b7183c959d48d",
+      "stage2_exit": 120
+    },
+    {
+      "checks": [
+        {
+          "detail": "",
+          "name": "stage0_lower",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"d1ffe778a6c9685a949268cd8cfb45f8c28526e23f7faa5947e1d9895bc9fec0\"",
+          "name": "stage0_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage0 exit=42 expected=42",
+          "name": "stage0_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_compile",
+          "ok": true
+        },
+        {
+          "detail": "{\"diagnostic_codes\":[],\"diagnostics\":[],\"digest\":{\"canonicalization_version\":\"0.0.9\",\"digest\":\"442001add99b23603b3a409951937c12c76918c8b80050b10e029fdb86da8d4b\"",
+          "name": "stage1_tir_check",
+          "ok": true
+        },
+        {
+          "detail": "stage1 exit=42 expected=42",
+          "name": "stage1_exit",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage0_stage1_projection_equal",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage2_compile",
+          "ok": true
+        },
+        {
+          "detail": "",
+          "name": "stage1_stage2_tir_byte_identical",
+          "ok": true
+        },
+        {
+          "detail": "stage2 exit=42 expected=42",
+          "name": "stage2_exit",
+          "ok": true
+        }
+      ],
+      "expected_exit": 42,
+      "program": "tests/selfhost/programs/mut_assign.themis",
+      "stage0_exit": 42,
+      "stage1_exit": 42,
+      "stage1_tir_bytes": 2849,
+      "stage1_tir_sha256": "dc29c62fe44f2c788f0b9fae57b2898a157e51f074e719ea049cdc5235b9d701",
+      "stage2_exit": 42
+    }
+  ],
+  "elapsed_seconds": 55.39,
+  "failed_count": 0,
+  "generated_utc": "2027-01-01T09:19:22Z",
+  "negative": {
+    "exit": 1,
+    "expected_diagnostic_byte_offset": 146,
+    "output_exists": false,
+    "program": "examples/invalid.themis",
+    "stderr": "ERROR: SYN: expected punctuation at 146"
+  },
+  "passed_count": 105,
+  "projection_equivalence": "stage0_stage1_projection_equal compares a declared structural projection, not bytes: records (fields with record-alias names/args stripped), exports, and per function name, signature, effects, visibility and ordered instruction summaries. Normalised: block order by numeric block id; convert failure-path markers moved to the end of their block. Excluded as non-semantic or producer-chosen: value/symbol ids, runtime_check_ids, conversion-relation ids, path ids, lifetime_params, source_revision, module metadata. stage1 vs stage2 TIR is compared byte-for-byte.",
+  "repository_revision": "a9fae976095316743fc8fed0235d1d20e51b902b",
+  "schema": "themis.selfhost_bootstrap_results.v1",
+  "status": "pass",
+  "suite": "tests/selfhost/run_selfhost_suite.py",
+  "working_tree_dirty": true
+}

@@ -1,0 +1,17 @@
+[package]
+name = "themis-registry"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "themis_registry"
+path = "src/lib.rs"
+
+[[bin]]
+name = "themis-registry"
+path = "src/main.rs"
+
+[dependencies]
+themis-tir = { path = "../tir" }
+themis-pkg = { path = "../pkg" }

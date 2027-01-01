@@ -113,6 +113,8 @@ fn ast_type_text(ty: &Type) -> String {
             let rendered: Vec<String> = params.iter().map(ast_type_text).collect();
             format!("fn ({}) -> {}", rendered.join(","), ast_type_text(ret))
         }
+        Type::Secret { inner, .. } => format!("secret {}", ast_type_text(inner)),
+        Type::Refined { base, .. } => format!("refine {} where <predicate>", ast_type_text(base)),
     }
 }
 
@@ -1036,7 +1038,10 @@ impl<'a> PanicWalker<'a> {
                     self.consume(base);
                 }
             }
-            Stmt::Scope { body, .. } | Stmt::Region { body, .. } | Stmt::Task { body, .. } => {
+            Stmt::Scope { body, .. }
+            | Stmt::Region { body, .. }
+            | Stmt::Task { body, .. }
+            | Stmt::DetachedTask { body, .. } => {
                 self.walk_block(body);
             }
             Stmt::Unload { name, .. } => {
@@ -1261,6 +1266,30 @@ impl<'a> PanicWalker<'a> {
                     self.walk_expr(arg);
                 }
             }
+            // Post-V1 expression forms: traverse operands conservatively so
+            // live-linear/capability panic obligations are not lost.
+            ExprKind::Declassify { expr: inner } => self.walk_expr(inner),
+            ExprKind::Handler { body, clauses } => {
+                self.walk_expr(body);
+                for clause in clauses {
+                    match clause {
+                        themis_parser::HandlerClause::Return { binding, body, .. } => {
+                            self.walk_expr(body);
+                            let _ = binding;
+                        }
+                        themis_parser::HandlerClause::Op { params, body, .. } => {
+                            self.walk_expr(body);
+                            let _ = params;
+                        }
+                    }
+                }
+            }
+            ExprKind::Perform { args, .. } => {
+                for arg in args {
+                    self.walk_expr(arg);
+                }
+            }
+            ExprKind::Resume { value } => self.walk_expr(value),
         }
     }
 }

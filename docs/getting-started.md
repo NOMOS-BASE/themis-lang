@@ -5,7 +5,7 @@
 **Date:** 1 January 2027  
 **Authority:** Non-normative guide for a reader who builds and runs the compiler on a workstation. Language semantics, the native ABI and the diagnostics registry belong to the specifications linked in [Where to read next](#6-where-to-read-next); where this guide and a specification differ, the specification governs.
 
-> **Release set 0.2.1.** This guide describes release set 0.2.1 (1 January 2027), the PATCH WP-32 pass-3 verifier closure on top of the 0.2.0 V1.1/V1.2 closure release. The pipeline, benchmark and verifier outputs below were refreshed with TIR schema 0.0.9, grammar artifact 0.0.39 (grammar v1.2), verifier ruleset `themis-verify.obligations.v3` 0.2.0 and `themis-build` `-O0`/`-O1`/`-O2`; the 0.1.0 and 0.2.0 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
+> **Release set 0.3.0.** This guide describes release set 0.3.0 (1 January 2027), the MINOR post-V1 expansion release under decision D-34 on top of the 0.2.0 V1.1/V1.2 closure and the 0.2.1 verifier closure. The pipeline, benchmark and verifier outputs below were refreshed with TIR schema 0.0.9, grammar artifact 0.0.40 (grammar v1.3), verifier ruleset `themis-verify.obligations.v3` 0.2.0 and `themis-build` `-O0`/`-O1`/`-O2`; the post-V1 expansion adds `themis-registry`, `themis-dist`, `themis-post-run` and LSP completion/navigation. The 0.1.0, 0.2.0 and 0.2.1 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
 
 ## 0. Purpose and scope
 
@@ -14,9 +14,10 @@ Silicon ARM64 executable built from a Themis source program, and then through
 the compiler pipeline that produces it.
 
 Themis Lang is at an early design stage. The specification set is at version
-0.2.1; all fifteen gates GATE-01 to GATE-15 are `Passed` (GATE-15 re-recorded
-for release set 0.2.1 with the WP-32 pass-3 verifier evidence and declared
-limitations) and the closure work packages WP-26 to WP-35 are complete. The project claims no production readiness and sets no
+0.3.0; the V1 gates GATE-01 to GATE-15 remain `Passed` and GATE-16 records the
+bounded post-V1 expansion with declared limitations at release set 0.3.0. The
+V1.1/V1.2 closure work packages WP-26 to WP-35 are complete and WP-36 to WP-41
+record the post-V1 expansion. The project claims no production readiness and sets no
 1.0.0 version. The native path covers one target (macOS Apple Silicon ARM64)
 and the defined-behaviour subset `DB-1.0` of TIR, described in [6. Scope and
 limitations](#6-scope-and-limitations).
@@ -83,7 +84,7 @@ cargo build --release -p themis-llvm -p themis-tir-lower -p themis-parser -p the
 ```
 
 The release binaries are written to `compiler/target/release/`. Return to the
-repository root (`cd ..`) for the steps below. The workspace builds 22
+repository root (`cd ..`) for the steps below. The workspace builds 25
 executables:
 
 | Binary | Package | Role |
@@ -110,6 +111,9 @@ executables:
 | `themis-runtime-demo` | `themis-runtime` | Runtime evolution fixtures `LOAD-01` to `LOAD-05` and `MIG-01`. |
 | `themis-supervisor` | `themis-supervisor` | External supervisor with supervisor state and restart policy. |
 | `themis-supervisor-stub` | `themis-supervisor` | Worker stub driven by the supervisor. |
+| `themis-registry` | `themis-registry` | Loopback HTTP/1.1 remote package registry server and client (publish, fetch, verify, yank, list, info, health, shutdown). |
+| `themis-dist` | `themis-dist` | Loopback distributed-runtime node server and client (remote dispatch, capability policy, deadlines, cancellation, exec bridge). |
+| `themis-post-run` | `themis-post` | Post-V1 AST runtime for user-defined effect handlers and detached tasks. |
 
 Run any binary with `--help` for its usage line, for example:
 
@@ -571,6 +575,46 @@ credentials; the gap is not closed by the stub). The metric set, the four
 corpus strata and the thresholds of record [DR-LDS-O15](decisions/DR-LDS-O15.md)
 revision 2 are defined in [`spec/benchmark/themis-benchmark.md`](../spec/benchmark/themis-benchmark.md).
 
+### Post-V1 expansion quick tour (release set 0.3.0)
+
+The post-V1 expansion is additive and bounded; each command below is described in
+the [tool and command reference](manual.md) and its companion artifact.
+
+```
+# LSP completion and navigation (38 cases; 68 crate tests)
+python3 tests/lsp/run_lsp_suite.py
+
+# Loopback remote package registry (52 cases; 26 crate tests)
+python3 tests/registry/run_registry_suite.py
+
+# Loopback distributed runtime (46 cases; 30 crate tests)
+python3 tests/distributed/run_distributed_suite.py
+
+# Post-V1 AST runtime: user-defined effect handlers and detached tasks
+python3 tests/effect-handlers/run_effect_handlers_suite.py
+python3 tests/detached-tasks/run_detached_tasks_suite.py
+
+# Post-V1 closure evidence audit (7 items, 99 checks)
+python3 tests/post-v1/run_post_v1_suite.py
+
+# Post-V1 language syntax and static semantics
+python3 tests/grammar/run_conformance.py
+python3 tests/ifc/run_ifc_suite.py
+python3 tests/refinement/run_refinement_suite.py
+python3 tests/specialization/run_specialization_suite.py
+
+# Bounded self-hosted bootstrap (105 checks; stage1/stage2 TIR fixed point)
+python3 tests/selfhost/run_selfhost_suite.py
+```
+
+`themis-registry` and `themis-dist` bind loopback addresses only; the registry
+has no TLS and the distributed runtime does not execute TIR, bytecode or
+standard-library modules. User-defined effect handlers execute in the post-V1
+AST runtime and are not lowered to TIR. The self-hosted bootstrap covers only
+the declared SB-0.1 subset. See the [feature roadmap](feature-roadmap.md) and
+the [build plan](plan/build-plan.md) GATE-16 record for the full list of
+bounded slices and retained limits.
+
 ## 6. Scope and limitations
 
 State your expectations against these recorded limits.
@@ -634,9 +678,14 @@ State your expectations against these recorded limits.
   [`tests/stdlib/`](../tests/stdlib/RESULTS.md): 358 of 358 fixtures pass, 27 of
   27 modules and 53 of 53 conformance IDs at the release revision. The examples
   in this guide use only the core subset and none of the standard library.
-- **Design stage.** The specification set is at version 0.2.1; the project is
-  an early design with all fifteen gate records and sets no 1.0.0 version. Do not treat
-  the compiler as production-ready.
+- **Design stage.** The specification set is at version 0.3.0; the project is
+  an early design with the V1 gates GATE-01 to GATE-15 and the post-V1 gate
+  GATE-16 recorded, and it sets no 1.0.0 version. Do not treat the compiler as
+  production-ready. The post-V1 capabilities are bounded slices with declared
+  limits: no general dependent types or theorem proving, no TIR lowering of
+  user effects, loopback-only registry and distributed runtime with no TLS and
+  no TIR/bytecode/stdlib execution, LSP subset limits and SB-0.1-only
+  self-hosting.
 
 ## 7. Where to read next
 
@@ -652,4 +701,6 @@ State your expectations against these recorded limits.
 | [Native Conformance Suite](../tests/native/RESULTS.md) and its [feature map](../tests/native/FEATURE-MAP.md) | Recorded native, ABI, debug, provenance, VM and negative results. |
 | [Build Plan](plan/build-plan.md) | Stage gates, work packages and the declared limitations. |
 | [Examples](../examples/README.md) | The four example programs with their expected results. |
+| [LSP editor protocol](../spec/lsp/themis-lsp.md), [remote registry](../spec/registry/themis-registry.md) and [distributed runtime](../spec/distributed/themis-distributed-runtime.md) | The post-V1 companion artifacts and their bounded contracts. |
+| [Feature roadmap](feature-roadmap.md) and [landing page](landing.md) | What release set 0.3.0 delivers, its evidence and its declared limitations. |
 | [Documentation style standard](documentation-style.md) | Conventions for documentation changes. |

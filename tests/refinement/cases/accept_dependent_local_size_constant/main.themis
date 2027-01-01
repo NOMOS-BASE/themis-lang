@@ -1,0 +1,10 @@
+module m id "themis.refinement.dependent_local_size_constant" generation 1 aliasing tree_borrows do
+  dependent fn first (n: Int, xs: array Int n) -> Int effects none do
+    ret 0
+  end
+  dependent fn f () -> Int effects none do
+    let k: Int = 3
+    let a: array Int k = array(1, 2, 3)
+    ret first(k, a)
+  end
+end

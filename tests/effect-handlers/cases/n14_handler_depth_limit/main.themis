@@ -1,0 +1,6 @@
+module m id "themis.post.effect.n14" generation 1 aliasing tree_borrows do
+  fn main() -> Int effects none do
+    let answer = handler (handler (handler 1 with { return x -> x }) with { return x -> x }) with { return x -> x }
+    ret answer
+  end
+end

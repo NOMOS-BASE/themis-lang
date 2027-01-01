@@ -1,0 +1,6 @@
+module m id "themis.refinement.field_read" generation 1 aliasing tree_borrows do
+  record bounded { n: refine Int where it ge 0 and it le 10 }
+  fn get (b: bounded) -> refine Int where it ge 0 effects none do
+    ret b.n
+  end
+end

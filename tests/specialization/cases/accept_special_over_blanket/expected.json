@@ -1,0 +1,8 @@
+{
+  "codes": [],
+  "ok": true,
+  "selection": {
+    "describe Bool": "themis.specialization.over_blanket/impl#0@1",
+    "describe Int": "themis.specialization.over_blanket/impl#1@1"
+  }
+}

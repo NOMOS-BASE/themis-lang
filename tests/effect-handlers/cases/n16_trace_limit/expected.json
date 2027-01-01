@@ -1,0 +1,9 @@
+{
+  "args": [
+    "--max-trace",
+    "2"
+  ],
+  "description": "Three live operations in one frame exceed the declared --max-trace 2 trace limit.",
+  "error_code": "POST-RUN-TRACE-LIMIT",
+  "kind": "negative"
+}

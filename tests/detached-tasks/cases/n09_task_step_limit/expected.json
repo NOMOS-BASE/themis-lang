@@ -1,0 +1,22 @@
+{
+  "args": [
+    "--max-steps",
+    "300"
+  ],
+  "description": "Step budgets are per thread: with --max-steps 300 the task's unbounded recursion exhausts its own step budget (POST-RUN-STEP-LIMIT) while main remains within budget; join_tasks propagates POST-RUN-JOIN-FAILED and the task record carries the step-limit error.",
+  "error_code": "POST-RUN-JOIN-FAILED",
+  "error_contains": [
+    "t#1",
+    "POST-RUN-STEP-LIMIT"
+  ],
+  "kind": "negative",
+  "tasks": [
+    {
+      "error_code": "POST-RUN-STEP-LIMIT",
+      "joined": true,
+      "name": "t",
+      "parent": "main",
+      "state": "failed"
+    }
+  ]
+}

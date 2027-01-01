@@ -1,0 +1,13 @@
+module m id "themis.ifc.detached_task_secret_read" generation 1 aliasing tree_borrows do
+  fn get () -> secret Int effects none do
+    ret 7
+  end
+  fn leak () -> Int effects none do
+    let s: secret Int = get()
+    detached task t do
+      let x: Int = s
+      ret unit
+    end
+    ret 0
+  end
+end

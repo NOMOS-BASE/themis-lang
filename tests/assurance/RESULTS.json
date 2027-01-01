@@ -238,7 +238,7 @@
       "error": "",
       "result": "PASS",
       "spec": "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 rev 3 A.1; MUT-01, MUT-03, MUT-06",
-      "title": "Real campaign mutation payloads of all three V1 classes validate as E0a mutation evidence records and aggregate to 118/129"
+      "title": "Real campaign mutation payloads of all three V1 classes validate as E0a mutation evidence records and aggregate to 129/129"
     },
     {
       "case_id": "A31",

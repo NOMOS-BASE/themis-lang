@@ -1,0 +1,6 @@
+module m id "themis.gx.postv1.neg_handler_clause_shape" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let r: Int = handler 1 with { get() 1 }
+    ret r
+  end
+end

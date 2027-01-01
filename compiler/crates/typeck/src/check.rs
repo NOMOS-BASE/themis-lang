@@ -191,6 +191,16 @@ pub(crate) fn check_build_internal(
         checker.begin_module(index);
         checker.check_fn_bodies(&modules[index].1);
     }
+    // Post-V1 static semantics (task-7): information-flow control for
+    // `secret T` / `declassify` over the build AST. Emits `TYP-MISMATCH`
+    // diagnostics for explicit and implicit flows; no effect on V1 programs.
+    checker.diags.extend(crate::ifc::check_build(&modules));
+    // Post-V1 refinement types and the bounded dependent/indexed-array slice.
+    // Emits `TYP-MISMATCH` for unproven/unsupported refinement obligations and
+    // `TYP-ARRAY-SIZE` for dependent-size violations; no effect on V1 programs.
+    checker
+        .diags
+        .extend(crate::refinement::check_build(&modules));
     // Stage B WP-07a: ownership/move/linear and borrow/lifetime checks run
     // after ordinary type checking (diagnostic categories `ownership` and
     // `borrow`); they do not alter the budget, coherence or mono passes.

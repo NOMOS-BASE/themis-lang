@@ -1,0 +1,6 @@
+{
+  "description": "perform supplies one argument for a two-parameter operation; rejected by validation.",
+  "error_code": "POST-RUN-EFFECT-ARITY",
+  "kind": "negative",
+  "phase": "validate"
+}

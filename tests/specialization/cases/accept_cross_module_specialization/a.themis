@@ -1,0 +1,13 @@
+module a id "themis.specialization.cross_a" generation 1 aliasing tree_borrows do
+  trait describe do
+    fn describe () -> Text effects none
+  end
+  impl [t] describe for t do
+    fn describe () -> Text effects none do
+      ret "generic"
+    end
+  end
+  fn show [x: describe] (v: x) -> Int effects none do
+    ret 1
+  end
+end

@@ -1,0 +1,9 @@
+module m id "themis.refinement.dependent_alias" generation 1 aliasing tree_borrows do
+  dependent fn first (n: Int, xs: array Int n) -> Int effects none do
+    ret 0
+  end
+  dependent fn forward (n: Int, xs: array Int n) -> Int effects none do
+    let k = n
+    ret first(k, xs)
+  end
+end

@@ -1,0 +1,11 @@
+{
+  "description": "A handler without a return clause passes the body's normal return through unchanged: 7.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 1,
+    "handler_frames": 1,
+    "replay_runs": 1,
+    "resumes": 1
+  },
+  "result": 7
+}

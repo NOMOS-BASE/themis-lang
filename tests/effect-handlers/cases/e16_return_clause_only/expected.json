@@ -1,0 +1,11 @@
+{
+  "description": "A handler expression with only a return clause transforms a pure body: 1+5=6, with no operation dispatch or resume.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 0,
+    "handler_frames": 1,
+    "replay_runs": 0,
+    "resumes": 0
+  },
+  "result": 6
+}

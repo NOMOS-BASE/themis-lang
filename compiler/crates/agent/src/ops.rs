@@ -94,6 +94,7 @@ fn symbol_kind_name(kind: &SymbolKind) -> Option<&'static str> {
         SymbolKind::Impl => Some("type"),
         SymbolKind::Capability => Some("type"),
         SymbolKind::Const => Some("constant"),
+        SymbolKind::Effect => Some("type"),
         SymbolKind::Field => Some("field"),
         SymbolKind::Variant => Some("variant"),
         SymbolKind::Grant | SymbolKind::GenericParam | SymbolKind::Param | SymbolKind::Local => {

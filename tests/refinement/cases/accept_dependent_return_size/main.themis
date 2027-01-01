@@ -1,0 +1,8 @@
+module m id "themis.refinement.dependent_return_size" generation 1 aliasing tree_borrows do
+  dependent fn identity (n: Int, xs: array Int n) -> array Int n effects none do
+    ret xs
+  end
+  fn use () -> array Int 2 effects none do
+    ret identity(2, array(1, 2))
+  end
+end

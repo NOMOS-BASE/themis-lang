@@ -1,0 +1,18 @@
+{
+  "description": "A detached task body must return Unit (the static tier checks task bodies with return type Unit): `ret 7` fails the task with POST-RUN-TASK-RET and propagates through join_tasks as POST-RUN-JOIN-FAILED; the task record carries POST-RUN-TASK-RET.",
+  "error_code": "POST-RUN-JOIN-FAILED",
+  "error_contains": [
+    "t#1",
+    "POST-RUN-TASK-RET"
+  ],
+  "kind": "negative",
+  "tasks": [
+    {
+      "error_code": "POST-RUN-TASK-RET",
+      "joined": true,
+      "name": "t",
+      "parent": "main",
+      "state": "failed"
+    }
+  ]
+}

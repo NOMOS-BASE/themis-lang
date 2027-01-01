@@ -1,5 +1,5 @@
 {
-  "actual": "handler",
+  "actual": "label",
   "category": "syntax",
   "code": "SYN-EXCLUDED-CONSTRUCT",
   "constraints": [
@@ -10,17 +10,17 @@
   ],
   "related": [],
   "remediation": null,
-  "rendered": "line 2:3: SYN-EXCLUDED-CONSTRUCT: expected no production accepts this word; identifiers cannot use it, found handler",
+  "rendered": "line 3:9: SYN-EXCLUDED-CONSTRUCT: expected no production accepts this word; identifiers cannot use it, found label",
   "schema_version": "1.2",
   "severity": "error",
   "span": {
-    "end_byte": 63,
-    "end_col": 10,
-    "end_line": 2,
+    "end_byte": 111,
+    "end_col": 14,
+    "end_line": 3,
     "file": "main",
-    "start_byte": 56,
-    "start_col": 3,
-    "start_line": 2
+    "start_byte": 106,
+    "start_col": 9,
+    "start_line": 3
   },
   "subject": null
 }

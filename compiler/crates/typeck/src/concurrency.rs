@@ -437,7 +437,11 @@ fn collect_task_stmt(
             collect_task_stmts(body, fn_names, locals, accesses, task);
             locals.pop();
         }
-        Stmt::Task { .. } | Stmt::Checkpoint { .. } | Stmt::Load { .. } | Stmt::Unload { .. } => {}
+        Stmt::Task { .. }
+        | Stmt::DetachedTask { .. }
+        | Stmt::Checkpoint { .. }
+        | Stmt::Load { .. }
+        | Stmt::Unload { .. } => {}
     }
 }
 
@@ -558,6 +562,32 @@ fn walk_expr(
             for arg in args {
                 walk_expr(arg, fn_names, locals, accesses, task);
             }
+        }
+        ExprKind::Declassify { expr: inner } => {
+            walk_expr(inner, fn_names, locals, accesses, task);
+        }
+        ExprKind::Handler { body, clauses } => {
+            walk_expr(body, fn_names, locals, accesses, task);
+            for clause in clauses {
+                match clause {
+                    themis_parser::HandlerClause::Return { body, .. } => {
+                        walk_expr(body, fn_names, locals, accesses, task);
+                    }
+                    themis_parser::HandlerClause::Op { params, body, .. } => {
+                        let mut inner = locals.to_vec();
+                        inner.push(params.iter().map(|p| p.name.clone()).collect());
+                        walk_expr(body, fn_names, &inner, accesses, task);
+                    }
+                }
+            }
+        }
+        ExprKind::Perform { args, .. } => {
+            for arg in args {
+                walk_expr(arg, fn_names, locals, accesses, task);
+            }
+        }
+        ExprKind::Resume { value } => {
+            walk_expr(value, fn_names, locals, accesses, task);
         }
     }
 }

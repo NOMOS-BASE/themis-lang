@@ -1,0 +1,6 @@
+module m id "themis.ifc.secret_sink" generation 1 aliasing tree_borrows do
+  fn stash (x: secret Int) -> secret Int effects none do
+    let y: secret Int = x
+    ret y
+  end
+end

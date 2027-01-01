@@ -246,7 +246,7 @@
     "present": true,
     "status": "built",
     "exit": 0,
-    "detail": "0.0.1 (compiler/crates/tir)\n   Compiling themis-vm v0.0.1 (compiler/crates/vm)\n   Compiling themis-runtime v0.0.1 (compiler/crates/runtime)\n   Compiling stdlib-qa-harness v0.0.1 (tests/stdlib/harness)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.77s"
+    "detail": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.01s"
   },
   "fixture_results": [
     {
@@ -4579,6 +4579,6 @@
     "errors": []
   },
   "status": "complete",
-  "commit": "531b349b167969980facaf772470edba00a25982",
+  "commit": "a9fae976095316743fc8fed0235d1d20e51b902b",
   "date": "2027-01-01"
 }

@@ -1,0 +1,8 @@
+module m id "themis.refinement.dependent_array_literal" generation 1 aliasing tree_borrows do
+  dependent fn first (n: Int, xs: array Int n) -> Int effects none do
+    ret 0
+  end
+  fn use () -> Int effects none do
+    ret first(3, array(1, 2, 3))
+  end
+end

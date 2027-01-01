@@ -1,0 +1,11 @@
+module m id "themis.ifc.public_to_secret" generation 1 aliasing tree_borrows do
+  fn get () -> secret Int effects none do
+    ret 5
+  end
+  fn reveal (x: secret Int) -> Int effects none do
+    ret declassify x
+  end
+  fn use () -> Int effects none do
+    ret reveal(get())
+  end
+end

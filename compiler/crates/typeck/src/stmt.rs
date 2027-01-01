@@ -127,6 +127,14 @@ impl Checker {
                 self.check_block(body);
                 self.return_ty = saved_return_ty;
             }
+            // Post-V1 detached task: the body is a concurrent task body, so
+            // explicit `ret` inside it returns from the task (Unit), exactly
+            // like a structured `task` body.
+            Stmt::DetachedTask { body, .. } => {
+                let saved_return_ty = self.return_ty.replace(Ty::Prim(Prim::Unit));
+                self.check_block(body);
+                self.return_ty = saved_return_ty;
+            }
             Stmt::Checkpoint { .. } | Stmt::Load { .. } | Stmt::Unload { .. } => {}
             Stmt::Expr { expr, .. } => {
                 self.check_expr(expr, None, diag::C_MISMATCH);

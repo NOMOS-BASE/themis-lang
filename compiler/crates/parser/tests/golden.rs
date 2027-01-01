@@ -90,7 +90,11 @@ fn rejects_c2_all_rejected() {
     let rejects = json.get("C2").and_then(Json::as_array).unwrap();
     assert_eq!(rejects.len(), 7);
     let expected_codes = [
-        "SYN-EXCLUDED-CONSTRUCT",
+        // reject 0 is `handler h = 1`: post-V1 `handler` is now a keyword and a
+        // handler expression needs `handler EXPR with { ... }`, so the module
+        // item is an unexpected token (the handler surface is no longer an
+        // excluded construct).
+        "SYN-UNEXPECTED-TOKEN",
         "SYN-DISALLOWED-TOKEN",
         "SYN-EXPECTED-KEYWORD",
         "SYN-DISALLOWED-TOKEN",

@@ -1,0 +1,6 @@
+module m id "themis.refinement.predicate_unsupported" generation 1 aliasing tree_borrows do
+  fn f (n: Int) -> Int effects none do
+    let x: refine Int where n ge 0 = n
+    ret x
+  end
+end

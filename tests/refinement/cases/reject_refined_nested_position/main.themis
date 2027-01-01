@@ -1,0 +1,5 @@
+module m id "themis.refinement.nested_position" generation 1 aliasing tree_borrows do
+  fn f (g: fn (refine Int where it ge 0) -> Int) -> Int effects none do
+    ret 0
+  end
+end

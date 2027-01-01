@@ -1,0 +1,8 @@
+module m id "themis.refinement.field_assignment_reject" generation 1 aliasing tree_borrows do
+  record bounded { n: refine Int where it ge 0 and it le 10 }
+  fn bad () -> Int effects none do
+    let mut b: bounded = { n: 5 }
+    b.n = 11
+    ret 0
+  end
+end

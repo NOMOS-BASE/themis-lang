@@ -1,0 +1,8 @@
+module m id "themis.gx.postv1.neg_detached_missing_task" generation 1 aliasing tree_borrows do
+  fn f () -> Unit effects none do
+    detached do
+      ret unit
+    end
+    ret unit
+  end
+end

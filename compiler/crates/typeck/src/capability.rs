@@ -912,7 +912,10 @@ impl<'a> FnChecker<'a> {
             } => self.check_let(name, ty, value),
             Stmt::Assign { target, value, .. } => self.check_assign(target, value),
             Stmt::Ret { value, .. } => self.check_ret(value),
-            Stmt::Scope { body, .. } | Stmt::Task { body, .. } | Stmt::Region { body, .. } => {
+            Stmt::Scope { body, .. }
+            | Stmt::Task { body, .. }
+            | Stmt::Region { body, .. }
+            | Stmt::DetachedTask { body, .. } => {
                 self.push_scope();
                 self.walk_stmts(body);
                 self.pop_scope();
@@ -1356,6 +1359,36 @@ impl<'a> FnChecker<'a> {
                 ExprCap::default()
             }
             ExprKind::Call { callee, args } => self.walk_call(callee, args, &expr.span),
+            ExprKind::Declassify { expr: inner } => {
+                self.walk_expr(inner);
+                ExprCap::default()
+            }
+            ExprKind::Handler { body, clauses } => {
+                self.walk_expr(body);
+                for clause in clauses {
+                    match clause {
+                        themis_parser::HandlerClause::Return { binding, body, .. } => {
+                            let _ = binding;
+                            self.walk_expr(body);
+                        }
+                        themis_parser::HandlerClause::Op { params, body, .. } => {
+                            let _ = params;
+                            self.walk_expr(body);
+                        }
+                    }
+                }
+                ExprCap::default()
+            }
+            ExprKind::Perform { args, .. } => {
+                for arg in args.iter() {
+                    self.walk_expr(arg);
+                }
+                ExprCap::default()
+            }
+            ExprKind::Resume { value } => {
+                self.walk_expr(value);
+                ExprCap::default()
+            }
         }
     }
 

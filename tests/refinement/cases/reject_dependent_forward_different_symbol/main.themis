@@ -1,0 +1,8 @@
+module m id "themis.refinement.dependent_forward_different_symbol" generation 1 aliasing tree_borrows do
+  dependent fn first (n: Int, xs: array Int n) -> Int effects none do
+    ret 0
+  end
+  dependent fn bad (n: Int, m: Int, xs: array Int n) -> Int effects none do
+    ret first(m, xs)
+  end
+end

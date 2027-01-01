@@ -1,0 +1,23 @@
+{
+  "description": "A detached task has its own handler stack: it installs a handler, performs ask() and resumes 9, giving r=10; out=10 plus 1 join = 11, the task finishes with unit, and the handler evidence counters (frame/dispatch/resume/replay) are recorded.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 1,
+    "handler_frames": 1,
+    "replay_runs": 1,
+    "resumes": 1,
+    "tasks_joined": 1,
+    "tasks_spawned": 1
+  },
+  "require_distinct_threads": true,
+  "result": 11,
+  "tasks": [
+    {
+      "joined": true,
+      "name": "t",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}

@@ -36,6 +36,17 @@
 // grant capability parameter (grant c: capability CAP requires RIGHT, ...);
 // one keyword added (112 total), no punctuation token added and the 18
 // reserved excluded words are unchanged.
+// Grammar v1.3 (artifact version 0.0.40, post-V1 language syntax surface):
+// adds information-flow secret T and declassify expr, refinement
+// refine T where <expr>, indexed/dependent arrays array T IDENT and
+// dependent fn, trait specialization impl special ..., detached tasks
+// detached task NAME do ... end, and user effects with effect NAME do ... end,
+// handler EXPR with { ... }, perform and resume. 13 keywords added (125 total);
+// 7 words leave the reserved excluded list (18 to 11); no punctuation token is
+// added. Post-V1 semantics are owned by separate language tasks; the V1
+// parser accepts the surface and the V1 checker/lowering reject or erase it
+// conservatively. The 41 diagnostic templates are unchanged: malformed new
+// forms reuse existing SYN-* codes.
 
 start: module_decl
 
@@ -56,6 +67,7 @@ module_item: fn_decl _sep
            | grant_decl _sep
            | const_decl _sep
            | export_decl _sep
+           | effect_decl _sep
            | low_level_decl _sep
 
 low_level_decl: "low_level" "do" _sep low_level_item* "end"
@@ -67,6 +79,7 @@ low_level_item: fn_decl _sep
               | capability_decl _sep
               | grant_decl _sep
               | const_decl _sep
+              | effect_decl _sep
               | export_decl _sep
 
 export_decl: "export" "version" INT exportable
@@ -79,11 +92,15 @@ exportable: fn_decl
 // lifetime list disjoint from generic_params ([T: Bound]), so no punctuation
 // token is added. "static" is the module-region lifetime name and needs no
 // parameter.
-fn_decl: "fn" IDENT generic_params? lifetime_params? "(" params? ")" "->" type effects_clause "do" _sep stmt* "end"
+fn_decl: "dependent"? "fn" IDENT generic_params? lifetime_params? "(" params? ")" "->" type effects_clause "do" _sep stmt* "end"
 effects_clause: "effects" effects_list
 // Explicit effect set (DR-LDS-O14, DR-LDS-O13): the effect names are a closed
 // keyword set, one per effect category of THEMIS-LANG-LDS-001 section 8.1 plus
-// cancel; there is no user-defined effect name and no effect handler.
+// cancel. Grammar v1.3 (post-V1) additionally accepts a user-defined effect
+// name IDENT when the module declares it with effect NAME do ... end; the
+// parser pre-scans declarations, so a later declaration is visible to an
+// earlier signature. An undeclared name is still rejected with
+// SYN-UNKNOWN-EFFECT, and the V1 TIR validator keeps the closed set.
 effects_list: "none"
             | effect_name ("," effect_name)*
 effect_name: "memory_mutate"
@@ -97,6 +114,7 @@ effect_name: "memory_mutate"
            | "environment"
            | "task_control"
            | "cancel"
+           | IDENT
 generic_params: "[" generic_param ("," generic_param)* "]"
 generic_param: IDENT (":" IDENT)?
 lifetime_params: "[" lifetime_param ("," lifetime_param)* "]"
@@ -126,8 +144,12 @@ variant: IDENT ("(" type_list? ")")?
 type_list: type ("," type)*
 
 trait_decl: "trait" IDENT generic_params? lifetime_params? "do" _sep trait_sig* "end"
-trait_sig: "fn" IDENT generic_params? lifetime_params? "(" params? ")" "->" type effects_clause _sep
-impl_decl: "impl" generic_params? lifetime_params? IDENT "for" type "do" _sep fn_item* "end"
+trait_sig: "dependent"? "fn" IDENT generic_params? lifetime_params? "(" params? ")" "->" type effects_clause _sep
+impl_decl: "impl" "special"? generic_params? lifetime_params? IDENT "for" type "do" _sep fn_item* "end"
+
+// User-defined effect declaration (grammar v1.3, post-V1): the operation
+// signatures reuse the trait signature shape (fn OP(params) -> T effects ...).
+effect_decl: "effect" IDENT "do" _sep trait_sig* "end"
 
 // Capability declaration (DR-LDS-O13): the capability class is a closed
 // keyword set; an omitted class is the default attenuable generic class. The
@@ -149,8 +171,10 @@ const_decl: "const" IDENT ":" type "=" expr "budget" INT
 type: base_type
     | "linear" base_type
     | "atomic" base_type
+    | "secret" type
+    | "refine" type "where" expr
     | "borrow" lifetime_ref "mut"? type
-    | "fn" "(" type_list? ")" "->" type
+    | "dependent"? "fn" "(" type_list? ")" "->" type
     | capability_type
 // Capability type (DR-LDS-O13): a capability value is linear by construction;
 // there is no separate linear wrapper for a capability type.
@@ -174,7 +198,7 @@ base_type: "Int"
          | slice_type
 tuple_type: "(" type "," type ("," type)* ")"
 record_type: "record" "{" field_decls? "}"
-array_type: "array" type INT
+array_type: "array" type (INT | IDENT)
 slice_type: "slice" type
 
 stmt: let_stmt _sep
@@ -183,6 +207,7 @@ stmt: let_stmt _sep
     | scope_stmt _sep
     | region_stmt _sep
     | arena_stmt _sep
+    | detached_task_stmt _sep
     | load_stmt _sep
     | unload_stmt _sep
     | checkpoint_stmt _sep
@@ -205,6 +230,9 @@ time_unit: "milliseconds"
 scope_item: task_stmt _sep
           | stmt
 task_stmt: "task" IDENT "do" _sep stmt* "end"
+// Detached task statement (grammar v1.3, post-V1): a detached task has no
+// enclosing structured scope and no join marker in this surface.
+detached_task_stmt: "detached" "task" IDENT "do" _sep stmt* "end"
 region_stmt: "region" IDENT "alloc" IDENT "do" _sep stmt* "end"
 arena_stmt: "arena" IDENT "alloc" IDENT "do" _sep stmt* "end"
 load_stmt: "load" STRING
@@ -224,6 +252,7 @@ mul_op: "mul" | "div" | "rem"
 unary: "not" unary
      | "move" unary
      | "borrow" lifetime_ref "mut"? unary
+     | "declassify" unary
      | postfix
 postfix: atom postfix_op*
 // Postfix propagation (DR-LDS-O07): "expr propagate" is the only propagation
@@ -257,6 +286,9 @@ atom: INT
     | atomic_store_expr
     | atomic_cas_expr
     | dispatch_expr
+    | handler_expr
+    | perform_expr
+    | resume_expr
 
 tuple_expr: "(" expr "," expr ("," expr)* ")"
 record_expr: "{" field_inits? "}"
@@ -308,9 +340,21 @@ atomic_load_expr: "atomic" tier "load" place
 atomic_store_expr: "atomic" tier "store" place "=" atom
 atomic_cas_expr: "atomic" tier "cas" place atom atom
 dispatch_expr: "dispatch" IDENT "(" args? ")"
+// Handled computation (grammar v1.3, post-V1): exactly one optional return
+// clause and zero or more operation clauses; clauses are comma-separated with
+// no trailing comma; handler clause parameter names are bare identifiers.
+handler_expr: "handler" expr "with" "{" handler_clause ("," handler_clause)* "}"
+handler_clause: "return" IDENT "->" expr
+              | IDENT "(" ident_list? ")" "->" expr
+ident_list: IDENT ("," IDENT)*
+// Effect operation invocation (grammar v1.3, post-V1): the effect qualifier is
+// optional; the argument list parentheses are mandatory.
+perform_expr: "perform" IDENT ("." IDENT)? "(" args? ")"
+// Handler resumption (grammar v1.3, post-V1): parentheses are mandatory.
+resume_expr: "resume" "(" expr ")"
 
 // --- lexer terminals ---
-IDENT: /(?!(?:module|id|generation|aliasing|tree_borrows|low_level|end|export|version|fn|record|enum|trait|impl|for|capability|grant|at|boundary|requires|attenuate|audit|read|write|call|ffi|const|budget|region|arena|alloc|allocator|let|mut|if|then|else|match|ret|scope|task|join|cancel|checkpoint|timeout|milliseconds|seconds|fail_fast|collect_all|move|borrow|static|linear|atomic|seq|relaxed|load|store|cas|dispatch|unload|propagate|convert_to|panic|invariant_violation|resource_exhaustion|explicit_abort|termination|abort|unwind|effects|none|memory_mutate|filesystem|network|process_control|clock|random|logging|device|environment|task_control|do|true|false|unit|not|and|or|add|sub|mul|div|rem|eq|ne|lt|le|gt|ge|array|slice|Int|Float|Bool|Text|Bytes|Unit|Allocator|Region|Result|Option|macro|handler|detached|implicit|operator|overload|special|negative|refine|dependent|where|typelevel|label|secret|taint|spawn|convert|abbrev)\b)[A-Za-z][A-Za-z0-9_]*/
+IDENT: /(?!(?:module|id|generation|aliasing|tree_borrows|low_level|end|export|version|fn|record|enum|trait|impl|for|capability|grant|at|boundary|requires|attenuate|audit|read|write|call|ffi|const|budget|region|arena|alloc|allocator|let|mut|if|then|else|match|ret|scope|task|join|cancel|checkpoint|timeout|milliseconds|seconds|fail_fast|collect_all|move|borrow|static|linear|atomic|seq|relaxed|load|store|cas|dispatch|unload|propagate|convert_to|panic|invariant_violation|resource_exhaustion|explicit_abort|termination|abort|unwind|effects|none|memory_mutate|filesystem|network|process_control|clock|random|logging|device|environment|task_control|do|true|false|unit|not|and|or|add|sub|mul|div|rem|eq|ne|lt|le|gt|ge|array|slice|Int|Float|Bool|Text|Bytes|Unit|Allocator|Region|Result|Option|refine|where|secret|dependent|special|detached|handler|declassify|effect|with|perform|resume|return|macro|implicit|operator|overload|negative|typelevel|label|taint|spawn|convert|abbrev)\b)[A-Za-z][A-Za-z0-9_]*/
 WILDCARD: "_"
 INT: /[0-9][0-9_]*/
 FLOAT: /[0-9][0-9_]*\.[0-9][0-9_]*/
@@ -329,18 +373,21 @@ _sep: NL+
 //              termination abort|unwind? do <items> end
 // Items:   fn | record | enum | trait | impl | capability NAME CLASS? |
 //          grant NAME at boundary BOUNDARY audit? | const |
-//          export version N <fn|capability|const> | low_level do <items> end
-// Fn:      fn NAME [T: Bound] [region r] (move?|allocator?|grant?|region?|cancel? p: Type, ...) -> Type
+//          export version N <fn|capability|const> | low_level do <items> end |
+//          effect NAME do <fn signatures> end
+// Fn:      dependent? fn NAME [T: Bound] [region r] (move?|allocator?|grant?|region?|cancel? p: Type, ...) -> Type
 //              effects none | effects E, ... do
 //              <statements>
 //          end
 //          E = memory_mutate | filesystem | network | process_control | clock |
-//              random | logging | device | environment | task_control | cancel
+//              random | logging | device | environment | task_control | cancel |
+//              declared user effect NAME
 //          CLASS = filesystem | network | process_control | ffi | device
 // Types:   Int Float Bool Text Bytes Unit Allocator Region | Result <T, E> |
 //          Option <T> | capability NAME | Name | Name <A, B> |
-//          (T, U) | record { f: T } | array T N | slice T |
-//          linear T | atomic T | borrow r T | borrow r mut T | borrow static T | fn (T) -> T
+//          (T, U) | record { f: T } | array T N|IDENT | slice T |
+//          linear T | atomic T | secret T | refine T where <expr> |
+//          borrow r T | borrow r mut T | borrow static T | dependent? fn (T) -> T
 // Expr:    x or y, x and y, x eq|ne|lt|le|gt|ge y, x add|sub y,
 //          x mul|div|rem y, not x; call f(a, b), field a.b;
 //          e propagate; convert_to T (e); panic invariant_violation|resource_exhaustion|explicit_abort e;
@@ -350,22 +397,29 @@ _sep: NL+
 //          move x; borrow r x; borrow r mut x; atomic(e); alloc a T;
 //          atomic seq|relaxed load place; atomic tier store place = atom;
 //          atomic tier cas place atom atom;
-//          dispatch f(args)
+//          dispatch f(args);
+//          declassify e; handler e with { return x -> e, OP(p, ...) -> e };
+//          perform OP(args) | perform EFFECT.OP(args); resume(e)
 // Stmt:    let mut? x (: T)? = e | lvalue = e | ret e | checkpoint TOKEN |
 //          scope NAME POLICY timeout N UNIT cancel TOKEN do
 //              <stmts | task NAME do <stmts> end>
 //              join
 //          end |
 //          region r alloc allocator do <stmts> end | arena r alloc allocator do <stmts> end |
+//          detached task NAME do <stmts> end |
 //          load "path" | unload NAME | expr
 // Scope:   POLICY = fail_fast | collect_all; UNIT = milliseconds | seconds
 // Pattern: _ x 1 "s" true false none Variant(p,..) Variant { f: p }
 // Tiers:   seq | relaxed (no other atomic ordering exists)
 // Panic:   invariant_violation | resource_exhaustion | explicit_abort (closed)
 // Term:    termination abort (default) | termination unwind (declared opt-in)
+// Post-V1 (grammar v1.3, artifact 0.0.40): secret/declassify, refine/where,
+//          array T IDENT, dependent fn, impl special, detached task,
+//          effect NAME do ... end, handler EXPR with { ... }, perform, resume;
+//          125 keywords, 11 reserved excluded words, 41 diagnostic templates.
 // Excluded (reserved, rejected SYN-EXCLUDED-CONSTRUCT):
-//          macro handler detached implicit operator overload special negative
-//          refine dependent where typelevel label secret taint spawn convert abbrev
+//          macro implicit operator overload negative typelevel label taint spawn
+//          convert abbrev
 // Diagnostic template ids (from diagnostics.md):
 //   SYN-AMBIGUOUS-LIFETIME SYN-ATOMIC-TIER-INVALID SYN-CANCEL-TOKEN-UNDECLARED
 //   SYN-CHILD-HANDLE-ESCAPE SYN-DISALLOWED-TOKEN SYN-DUPLICATE-EFFECT

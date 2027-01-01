@@ -1,0 +1,7 @@
+module m id "selfhost.test.mut_assign" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let mut x: Int = 40
+    x = x add 2
+    ret x
+  end
+end

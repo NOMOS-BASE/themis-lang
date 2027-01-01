@@ -1,11 +1,11 @@
 # Themis V1 Grammar Artifact
 
 **Document ID:** THEMIS-GRAMMAR-001  
-**Version:** 0.0.39  
-**Release set:** 0.2.0  
+**Version:** 0.0.40  
+**Release set:** 0.2.1  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
 **Date:** 1 January 2027  
-**Language version:** Themis V1 supported subset, release set 0.2.0 (provisional Stage 0 syntax-only selection; grammar v1.2)  
+**Language version:** Themis V1 supported subset plus post-V1 language syntax surface, release set 0.2.1 (provisional Stage 0 syntax-only selection; grammar v1.3)  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.2; §3.4](../language/themis-language-design-spec.md))  
 **Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md); identifier naming policy [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md); string literal escape form [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)
 
@@ -40,11 +40,12 @@ incomplete syntax or probabilistic context.
   syntax-surface metrics only; final grammar selection carries to the semantic verification
   obligation under decision O-15 (Stage D). A change to the selected grammar opens a new
   decision record and follows [THEMIS-VERSION-001 §5](../compatibility/versioning-policy.md).
-- **Excluded constructs:** the 18 reserved excluded-V1 words of the grammar (`macro`,
-  `handler`, `detached`, `implicit`, `operator`, `overload`, `special`, `negative`, `refine`,
-  `dependent`, `where`, `typelevel`, `label`, `secret`, `taint`, `spawn`, `convert`, `abbrev`)
-  have no production and are excluded from `IDENT`; the lexer rejects them with diagnostic
-  template `SYN-EXCLUDED-CONSTRUCT`.
+- **Excluded constructs:** the 11 reserved excluded words of the grammar (`macro`,
+  `implicit`, `operator`, `overload`, `negative`, `typelevel`, `label`, `taint`, `spawn`,
+  `convert`, `abbrev`) have no production and are excluded from `IDENT`; the lexer rejects
+  them with diagnostic template `SYN-EXCLUDED-CONSTRUCT`. Grammar v1.3 (0.0.40) moved
+  `handler`, `detached`, `special`, `refine`, `dependent`, `where` and `secret` from this
+  list to the keyword set for the post-V1 language syntax surface (§4.3).
 - **Version compatibility rule:** this artifact MUST be read with the governing specification
   release set named in its header and with a compatible parser. A source text accepted by this
   grammar version is not promised to be accepted by a later grammar version without a
@@ -94,6 +95,12 @@ Rules:
   `panic CLASS expr` and the module `termination abort|unwind?` clause are all
   keyword-form; the attenuation rights set reuses the existing `{ }` and `,` tokens and
   `convert_to` reuses `(` and `)`. No question-mark propagation token exists.
+- Grammar v1.3 adds no punctuation token: the allowlist stays at 13. `secret T`,
+  `refine T where <expr>`, `declassify expr`, `array T IDENT`, `dependent fn`,
+  `impl special ...`, `detached task NAME do ... end`, `effect NAME do ... end`,
+  `handler EXPR with { ... }`, `perform OP(args)` and `resume(EXPR)` are all keyword-form and
+  reuse the existing `( ) { } , .` punctuation. The handler clause separator is `,` and the
+  `perform` effect qualifier uses `.`; no new token exists.
 
 ## 4. Identifier naming policy and string literal escape form
 
@@ -272,6 +279,101 @@ excluded words unchanged.
   check without a failure result or termination behavior is
   `ERR-RUNTIME-CHECK-UNATTRIBUTED`.
 
+## 4.3 Grammar v1.3 post-V1 language syntax surface
+
+Grammar v1.3 (artifact version 0.0.40) publishes the post-V1 language syntax
+surface planned by `docs/design/post-v1-language-syntax.md`. The stage adds 13
+keywords (112 to 125): `refine`, `where`, `secret`, `dependent`, `special`,
+`detached`, `handler`, `declassify`, `effect`, `with`, `perform`, `resume` and
+`return`; seven words leave the reserved excluded list (`handler`, `detached`,
+`special`, `refine`, `dependent`, `where`, `secret`), so 11 excluded words
+remain. No punctuation token is added (the allowlist stays at 13) and no
+diagnostic template is added: every malformed new form reuses an existing
+`SYN-*` template; the 41 templates are unchanged. The EBNF in
+`themis-grammar-v1.ebnf` is normative and the canonical spellings are fixed in
+`canonical-format.md` §3. All grammar v1.2 source remains accepted unchanged;
+the only compatibility change is that source using one of the seven promoted
+words as an identifier is now a reserved-keyword error rather than
+`SYN-EXCLUDED-CONSTRUCT`, and source that looks like the new syntax parses as
+that syntax. The post-V1 constructs are accepted by the parser and canonical
+printer; V1 semantic checking and lowering treat them conservatively as stated
+below and in the design note. The V1 supported subset of DR-LDS-O14 and its
+conformance mapping are unchanged.
+
+- **Information-flow control (IFC).** The type prefix is `secret T`: `T` is a
+  full type, so `secret linear T` and `secret array T n` are accepted; the
+  prefix is right-associative (`secret secret T` parses, each wrapping the
+  next). The expression prefix is `declassify expr` at the same unary
+  precedence as `not`, `move` and `borrow` (so `declassify x add 1` parses as
+  `(declassify x) add 1`). Both `secret` and `declassify` are ordinary keyword
+  forms with no new punctuation. V1 type resolution unwraps `secret T` to its
+  base type; `declassify` is a runtime identity and type-checks its operand.
+  V1 does not implement label flow or a secrecy check.
+- **Refinement types.** `refine T where <expr>` is a type form: `T` is a full
+  type, `where` is mandatory, and the predicate is an expression whose `it`
+  identifier denotes the refined value. `it` is an ordinary identifier, not a
+  keyword. A missing `where` is `SYN-EXPECTED-TOKEN` with expected `where`; a
+  missing refinement base type is `SYN-EXPECTED-TYPE`. V1 type resolution
+  unwraps `refine T where ...` to `T`; the predicate is preserved in the AST
+  and canonical text but is not enforced by the V1 checker or lowered to TIR.
+- **Indexed and dependent arrays.** The `array` type size accepts an integer
+  literal (`array T 4`, grammar v1) or an identifier bound (`array T n`,
+  grammar v1.3). The `dependent` marker prefixes a function declaration
+  (`dependent fn NAME ...`), a trait/effect signature, or a function type
+  (`dependent fn (T) -> T`); the canonical spelling prints `dependent` before
+  `fn`. The V1 type checker still requires a positive integer array size and
+  rejects an identifier bound with `TYP-ARRAY-SIZE`; the V1 TIR lowering
+  rejects `dependent fn` declarations and types and identifier-indexed array
+  sizes with a clear unsupported post-V1 error.
+- **Trait specialization.** `impl special [generics] Trait for Type do ... end`
+  places `special` immediately after `impl` and before the optional generic and
+  lifetime parameter lists. `special` in any other position is a reserved
+  keyword (`SYN-RESERVED-KEYWORD`); `negative` remains an excluded word and
+  `impl !Trait ...` keeps its `SYN-DISALLOWED-TOKEN` rejection. The V1
+  coherence checker sees a `special` impl as an ordinary impl, so an
+  overlapping specialization pair is rejected with `COH-OVERLAP`; the V1 TIR
+  lowering rejects `impl special` with a clear unsupported post-V1 error.
+- **Detached tasks.** The statement form is `detached task NAME do ... end` in
+  any statement position (including inside a structured scope body).
+  `detached` followed by anything other than `task` is `SYN-EXPECTED-TOKEN`
+  with expected `task`; `detached` in module or expression position is a
+  reserved keyword. This surface adds no await or named-join form: `join`
+  remains the structured-scope exit marker of grammar v1.1. The V1 TIR
+  lowering rejects a detached task with a clear unsupported post-V1 error;
+  a detached task outside a structured scope may also be rejected by the V1
+  structured-scope checker first.
+- **User-defined effects.** A module item is
+  `effect NAME do fn OP(params) -> T effects ... end ... end`; its operation
+  signatures reuse the trait signature shape (including optional
+  `dependent`, generic and lifetime parameters), and an effect body may be
+  empty. The parser pre-scans the token stream for `effect NAME` pairs before
+  parsing, so an `effects` list (or `perform` qualifier) may name a user
+  effect declared earlier or later in the module; an undeclared name still
+  reports `SYN-UNKNOWN-EFFECT`, with the expected list containing the closed
+  effect keyword set plus every declared user effect. The `effects` list
+  syntax is otherwise unchanged. Effect declarations appear as
+  `Item::Effect(EffectDecl { name, ops, span })` and as a new `effect` symbol
+  kind in the structural symbol table. The V1 typed model skips effect
+  declarations and the V1 TIR lowering rejects user effect declarations and
+  user effect names in `effects` lists with a clear unsupported post-V1 error.
+- **Handlers, perform and resume.** The handler expression is
+  `handler EXPR with { clause, clause, ... }`. A clause is either
+  `return IDENT -> EXPR` or `OP(IDENT, ...) -> EXPR`; operation clause
+  parameters are bare identifier bindings (no type annotations), clauses are
+  comma-separated with no trailing comma, at least one clause is required, and
+  at most one `return` clause is allowed. A missing `with` is
+  `SYN-EXPECTED-TOKEN` with expected `with`; a missing handler clause `(` or
+  `->` is `SYN-EXPECTED-TOKEN`; a missing `return` binding or a trailing comma
+  is `SYN-EXPECTED-IDENT`; an empty clause list is `SYN-EXPECTED-TOKEN` with
+  expected `handler clause`; a second `return` clause is
+  `SYN-UNEXPECTED-TOKEN`. The operation invocation is `perform OP(args)` or
+  `perform EFFECT.OP(args)` with mandatory parentheses (zero arguments are
+  written `perform OP()`); `resume(EXPR)` has mandatory parentheses. The V1
+  type checker checks handler bodies and clauses conservatively without effect
+  inference, and the V1 TIR lowering rejects handler, `perform` and `resume`
+  expressions with a clear unsupported post-V1 error so handler clauses and
+  resumptions are never silently dropped.
+
 ## 5. Canonical form and diagnostics
 
 The canonical serialization and formatting rule is published in `canonical-format.md`: one
@@ -291,8 +393,14 @@ ambiguity clean, round-trip 120/120, canonical match 120/120 and canonical hash 
 The suites under `tests/grammar/` required by
 [THEMIS-LANG-LDS-001 §20 AC-01](../language/themis-language-design-spec.md) remain to be
 implemented in Stage A and are not part of this publication.
+The tracked grammar v1.3 run records 146/146 positive inputs, 151/151 rejected negative
+inputs (28 of 41 diagnostic templates observed), 2/2 ambiguity probes and 146/146
+round-trip and canonical-determinism inputs, including the 5 post-V1 positive samples and
+7 post-V1 negative rejects (`tests/grammar/RESULTS.md`).
 
 ## 7. Changes in this version
+
+Version 0.0.40 publishes grammar v1.3: the post-V1 language syntax surface planned by `docs/design/post-v1-language-syntax.md` (IFC `secret T` / `declassify expr`, refinement `refine T where <expr>` with `it`, indexed/dependent arrays `array T IDENT` and `dependent fn`, trait specialization `impl special [generics] Trait for Type do ... end`, detached task `detached task NAME do ... end`, and user effects/`handler`/`perform`/`resume`). The 13 new keywords are `refine`, `where`, `secret`, `dependent`, `special`, `detached`, `handler`, `declassify`, `effect`, `with`, `perform`, `resume` and `return` (keyword count 112 to 125); `handler`, `detached`, `special`, `refine`, `dependent`, `where` and `secret` leave the reserved excluded list (18 to 11 excluded words). The 13 punctuation tokens, the 41 diagnostic templates and the canonical format rules are unchanged apart from the new productions and new canonical forms. All grammar v1.2 source remains accepted unchanged; every malformed new form reuses an existing `SYN-*` template. V1 semantic checking and lowering treat the new surface conservatively: `secret`/`refine` erase to their base type, `declassify` is a runtime identity, and handler/`perform`/`resume`, detached tasks, user effect declarations, `dependent fn` and `impl special` are rejected with a clear unsupported post-V1 error rather than silently miscompiled. The grammar/v1.2 and earlier content below is retained.
 
 Version 0.0.39 publishes grammar v1.2: it adds the keyword `requires` (keyword count 111 to 112) and the optional `grant_requires` annotation on a `grant` capability parameter of a function or trait signature, `grant NAME: capability CAP requires RIGHT (, RIGHT)*`, where each RIGHT is a unique member of the closed rights set `read`, `write`, `call`, `attenuate` and the canonical form prints the rights in that fixed order. The annotation declares the rights the boundary grants to that function; a call to the function is statically rejected with `CAP-RIGHT-ABSENT` when the caller's live capability value does not hold every required right (THEMIS-LANG-LDS-001 §8.2). The annotation is rejected with `SYN-UNEXPECTED-TOKEN` on a parameter that is not a grant capability parameter; invalid rights keep `SYN-INVALID-CAPABILITY-RIGHT` and duplicates keep `SYN-DUPLICATE-RIGHT`. The 13 punctuation tokens and the 18 reserved excluded words are unchanged; the 41 diagnostic templates are unchanged; the grammar/v1.1 part 2 content below is retained. Version 0.0.38 published grammar v1.1 part 2: it adds productions for explicit effect sets over the closed effect keyword set (DR-LDS-O14, DR-LDS-O13), the capability type, capability classes, the root-grant audit marker and capability attenuation (DR-LDS-O13), the `Result` and `Option` builtin types, the postfix `propagate` keyword, the `convert_to` conversion expression and the three panic classes (DR-LDS-O07, DR-LDS-O08, DR-LDS-O09), and the module-level `termination abort|unwind?` boundary clause (DR-LDS-O09). The 27 new keywords are `memory_mutate`, `filesystem`, `network`, `process_control`, `clock`, `random`, `logging`, `device`, `environment`, `task_control`, `attenuate`, `audit`, `read`, `write`, `call`, `ffi`, `propagate`, `convert_to`, `panic`, `invariant_violation`, `resource_exhaustion`, `explicit_abort`, `termination`, `abort`, `unwind`, `Result` and `Option` (keyword count 84 to 111); the punctuation allowlist stays at 13 tokens and the 18 reserved excluded words are unchanged. The diagnostic templates in `diagnostics.md` grow from 32 to 41 with 9 new SYN templates, and `spec/diagnostics/registry.json` moves to registry version 0.0.4 with 120 codes and schema version 1.2. Canonical rules for every new production are added in `canonical-format.md` §3 and the conformance fixture plan for the new features is added in `conformance.md` §6 and `conformance.json`.
 
@@ -353,6 +461,7 @@ Version 0.0.22 publishes the initial V1 grammar artifact for candidate C2
 
 | Version | Date | Change | Authority |
 |---|---|---|---|
+| 0.0.40 | 1 January 2027 | Grammar v1.3 (post-V1 language syntax surface): IFC `secret T` / `declassify expr`, refinement `refine T where <expr>`, indexed/dependent arrays `array T IDENT` and `dependent fn`, trait specialization `impl special ...`, detached task `detached task NAME do ... end`, and user effects (`effect NAME do ... end`, `handler EXPR with { ... }`, `perform`, `resume`); 13 keywords added (125 total), 7 words leave the reserved excluded list (18 to 11), 13 punctuation tokens and 41 diagnostic templates unchanged; V1 semantics erase secret/refine and reject unsupported post-V1 semantics at lowering with a clear error. | THEMIS-GRAMMAR-001 |
 | 0.0.22 | 30 December 2026 | Initial publication of the V1 grammar artifact (candidate C2 `kw-record-delimited`, 13-token punctuation allowlist, canonical format, diagnostic templates, conformance suites and grammar reference); closes L-05 and O-01. | THEMIS-GRAMMAR-001 |
 | 0.0.23 | 30 December 2026 | Refined the `IDENT` and `STRING` terminals: canonical identifier naming policy lower_snake_case (DR-LDS-O02) and the `u{HEX}` string literal escape form (DR-LDS-O03); SYN-INVALID-ESCAPE reconciled; grammar family C2, punctuation allowlist, ranking and selection unchanged. | THEMIS-GRAMMAR-001 |
 | 0.0.24 | 30 December 2026 | Added the `SYN-NESTING-DEPTH` diagnostic template (19 templates) for the parser nesting depth guard of 128 and listed it in the grammar reference; no grammar production, terminal, keyword, punctuation token or selection changed. | THEMIS-GRAMMAR-001 |

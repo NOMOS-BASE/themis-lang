@@ -1,0 +1,9 @@
+module m id "themis.ifc.declassified_condition" generation 1 aliasing tree_borrows do
+  fn ping () -> Unit effects none do
+    ret unit
+  end
+  fn work (c: secret Bool) -> Unit effects none do
+    if declassify c then ping() else unit
+    ret unit
+  end
+end

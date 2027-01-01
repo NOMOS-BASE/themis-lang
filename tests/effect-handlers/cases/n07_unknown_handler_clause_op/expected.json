@@ -1,0 +1,6 @@
+{
+  "description": "A handler clause names an undeclared operation; rejected by module validation.",
+  "error_code": "POST-RUN-UNKNOWN-EFFECT-OP",
+  "kind": "negative",
+  "phase": "validate"
+}

@@ -1,0 +1,10 @@
+module m id "themis.post.effect.e18" generation 1 aliasing tree_borrows do
+  effect Calc do
+    fn get() -> Int effects none
+    fn add_pair(a: Int, b: Int) -> Int effects none
+  end
+  fn main() -> Int effects none do
+    let answer = handler (perform get() add perform add_pair(2, 3)) with { return x -> x, get() -> resume(10) add resume(20), add_pair(a, b) -> resume(a mul b) }
+    ret answer
+  end
+end

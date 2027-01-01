@@ -1,0 +1,8 @@
+{
+  "description": "Replay-purity check follows the call graph: the handled body calls a helper that spawns a detached task, so the handler is refused before its body runs.",
+  "error_code": "POST-RUN-REPLAY-UNSAFE",
+  "error_contains": [
+    "replay-pure body"
+  ],
+  "kind": "negative"
+}

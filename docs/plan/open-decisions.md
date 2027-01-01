@@ -49,7 +49,7 @@ this plan for documentation-only decisions that no architecture stage covers.
 ## 1. Open decision register
 
 Columns: `ID`; `Decision`; `Owner spec`; `Research input`; `Experiment or analysis needed`;
-`Blocks`; `Target gate`; `Status`. Of the 49 rows, none is `OPEN` and D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-10, D-11, D-12, D-13, D-14, D-15, D-16, D-17, D-18, D-19, D-20, D-21, D-22, D-23, D-24, D-25, D-26, D-27, D-28, D-29, D-30, D-31, D-32, D-33, L-05, O-01, O-02, O-03, O-04, O-05, O-06, O-07, O-08, O-09, O-10, O-11, O-12, O-13, O-14 and O-15 are `DECIDED`; every row keeps the owner specification of [THEMIS-INDEX-001 §3].
+`Blocks`; `Target gate`; `Status`. Of the 50 rows, none is `OPEN` and D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-10, D-11, D-12, D-13, D-14, D-15, D-16, D-17, D-18, D-19, D-20, D-21, D-22, D-23, D-24, D-25, D-26, D-27, D-28, D-29, D-30, D-31, D-32, D-33, D-34, L-05, O-01, O-02, O-03, O-04, O-05, O-06, O-07, O-08, O-09, O-10, O-11, O-12, O-13, O-14 and O-15 are `DECIDED`; every row keeps the owner specification of [THEMIS-INDEX-001 §3].
 
 | ID | Decision | Owner spec | Research input | Experiment or analysis needed | Blocks | Target gate | Status |
 |---|---|---|---|---|---|---|---|
@@ -102,6 +102,7 @@ Columns: `ID`; `Decision`; `Owner spec`; `Research input`; `Experiment or analys
 | D-31 | Cryptographic digest and keyed message authentication of `std.crypto.digest`: SHA-256 (FIPS 180-4) and HMAC-SHA-256 (RFC 2104) as the V1 algorithm suite, module stays pure source — record DR-LDS-D31 | THEMIS-STDLIB-001 | Cryptographic hash and keyed message authentication standards; IR and bootstrap | Published test-vector check (FIPS 180-4 SHA-256 examples and RFC 4231 HMAC-SHA-256 vectors) against the module fixtures of `STD-CRY-01` and `STD-CRY-02`; language prerequisite analysis for the pure-source implementation | [THEMIS-STDLIB-001 §10.2; §10.5]; WP-23; GATE-13; AC-03 | GATE-13 | DECIDED |
 | D-32 | Standard-library delivery as normative V1 acceptance criteria: THEMIS-LANG-LDS-001 §20 AC-15 and THEMIS-ARCH-LANG-001 §20 criterion 11; GATE-13 normative — record DR-LDS-D32 | THEMIS-LANG-LDS-001 | Standard-library delivery; acceptance criteria | Standard-library suite evidence check against the new AC-15 and criterion 11; gate re-record | [THEMIS-LANG-LDS-001 §20 AC-15; THEMIS-ARCH-LANG-001 §20 criterion 11; THEMIS-STDLIB-001 §1]; WP-22 to WP-25; GATE-13, GATE-14 | GATE-13, GATE-14 | DECIDED |
 | D-33 | Grammar-selection measurement scope: syntax metrics on all six candidate families; semantic metrics on the selected candidate C2 only; per-family semantic metrics for the rejected candidates retired — record DR-LDS-D33 | THEMIS-LANG-LDS-001 | Grammar experiment; measurement scope | GATE-02 re-record against the permanent measurement scope | [THEMIS-LANG-LDS-001 §3.4; §19.1; THEMIS-ARCH-LANG-001 §20]; WP-01; GATE-02 | GATE-02, GATE-15 | DECIDED |
+| D-34 | Post-V1 expansion scope: bounded post-V1 language extensions, LSP completion and navigation, loopback remote package registry, loopback distributed runtime and bounded self-hosted bootstrap — record DR-IDX-D34 | THEMIS-INDEX-001 | Post-V1 expansion track; owner objective | GATE-16 evidence record against the bounded fragments and limitations | [THEMIS-INDEX-001 §3; THEMIS-LANG-LDS-001 §19.2; THEMIS-ARCH-LANG-001 §18]; WP-36 to WP-41; GATE-16 | GATE-16 | DECIDED |
 
 ## 2. Decided baseline summary
 
@@ -113,8 +114,8 @@ from [THEMIS-INDEX-001 §3] and the language-domain register in [THEMIS-LANG-LDS
 | Language-domain decisions L-01 to L-20 | 20 | 20 | 0 | All decided; L-05 closed by record DR-LDS-O01 |
 | Cross-domain decisions X-01 to X-13 | 13 | 13 | 0 | All decided; X-13 records the versioning policy (Semantic Versioning 2.0.0 and the 1.0.0 approval gate) |
 | Open decisions O-01 to O-15 | 15 | 15 | 0 | Language domain, owned by [THEMIS-LANG-LDS-001]; O-01 to O-14 are DECIDED (records DR-LDS-O01 to DR-LDS-O14) and O-15 is DECIDED by record DR-LDS-O15 |
-| Open decisions D-01 to D-33 | 33 | 33 | 0 | Architecture, assurance, translation, cross-document and standard library; all 33 are DECIDED, including D-20 (record DR-TRL-D20), D-29 (record DR-ARCH-D29), D-30 (record DR-ARCH-D30), D-31 (record DR-LDS-D31), D-32 (record DR-LDS-D32) and D-33 (record DR-LDS-D33) |
-| Total decision register | 81 | 81 | 0 | No open row remains in Section 1 |
+| Open decisions D-01 to D-34 | 34 | 34 | 0 | Architecture, assurance, translation, cross-document, standard library and post-V1 expansion; all 34 are DECIDED, including D-20 (record DR-TRL-D20), D-29 (record DR-ARCH-D29), D-30 (record DR-ARCH-D30), D-31 (record DR-LDS-D31), D-32 (record DR-LDS-D32), D-33 (record DR-LDS-D33) and D-34 (record DR-IDX-D34) |
+| Total decision register | 82 | 82 | 0 | No open row remains in Section 1 |
 
 Closed groups that MUST NOT be reopened by an open decision without a new specification version:
 the locked direction in [THEMIS-INDEX-001 §2] and the `DECIDED` rows L-01 to L-20

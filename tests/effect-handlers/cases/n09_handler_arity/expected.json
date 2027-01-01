@@ -1,0 +1,6 @@
+{
+  "description": "Handler clause binds one parameter for a zero-arity operation; rejected by validation.",
+  "error_code": "POST-RUN-HANDLER-ARITY",
+  "kind": "negative",
+  "phase": "validate"
+}

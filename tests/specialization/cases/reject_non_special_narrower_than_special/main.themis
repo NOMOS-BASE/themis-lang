@@ -1,0 +1,20 @@
+module m id "themis.specialization.narrower_non_special" generation 1 aliasing tree_borrows do
+  trait describe do
+    fn describe () -> Text effects none
+  end
+  impl [t] describe for t do
+    fn describe () -> Text effects none do
+      ret "generic"
+    end
+  end
+  impl special [t] describe for Option<t> do
+    fn describe () -> Text effects none do
+      ret "option"
+    end
+  end
+  impl describe for Option<Int> do
+    fn describe () -> Text effects none do
+      ret "option int non-special"
+    end
+  end
+end

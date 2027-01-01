@@ -208,6 +208,14 @@ fn finish_lowering(
     caps: themis_typeck::MonomorphizationCaps,
     specializations: &[SpecializationEntry],
 ) -> LowerOutcome {
+    // Post-V1 syntax that has no V1 TIR semantics is rejected up front with a
+    // clear error instead of being lowered after the typed model dropped the
+    // construct (e.g. handler clauses or detached-task lifetimes).
+    if let Some(construct) = lower::unsupported_post_v1_construct(module) {
+        return LowerOutcome::internal(format!(
+            "unsupported post-V1 construct in V1 TIR lowering: {construct}"
+        ));
+    }
     let document = match lower::lower_typed(
         typed,
         module,

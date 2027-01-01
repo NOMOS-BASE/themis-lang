@@ -1,0 +1,8 @@
+module m id "themis.gx.postv1.neg_unknown_effect" generation 1 aliasing tree_borrows do
+  effect state do
+    fn get () -> Int effects none
+  end
+  fn f () -> Int effects nowhere do
+    ret 1
+  end
+end

@@ -1,0 +1,7 @@
+module m id "themis.refinement.assignment_reject" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let mut x: refine Int where it ge 0 = 0
+    x = 0 sub 1
+    ret x
+  end
+end

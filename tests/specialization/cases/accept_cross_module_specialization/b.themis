@@ -1,0 +1,11 @@
+module b id "themis.specialization.cross_b" generation 1 aliasing tree_borrows do
+  record card { n: Int }
+  impl special describe for card do
+    fn describe () -> Text effects none do
+      ret "card"
+    end
+  end
+  fn use (c: card) -> Int effects none do
+    ret show(c)
+  end
+end

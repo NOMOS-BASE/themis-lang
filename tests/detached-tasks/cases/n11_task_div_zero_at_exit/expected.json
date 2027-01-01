@@ -1,0 +1,19 @@
+{
+  "description": "A task that fails with division by zero is joined at program exit; main's normal return 7 does not hide the failure: the run fails with POST-RUN-JOIN-FAILED, result null, task error POST-RUN-DIV-ZERO.",
+  "error_code": "POST-RUN-JOIN-FAILED",
+  "error_contains": [
+    "program-exit",
+    "t#1",
+    "POST-RUN-DIV-ZERO"
+  ],
+  "kind": "negative",
+  "tasks": [
+    {
+      "error_code": "POST-RUN-DIV-ZERO",
+      "joined": true,
+      "name": "t",
+      "parent": "main",
+      "state": "failed"
+    }
+  ]
+}

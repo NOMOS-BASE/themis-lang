@@ -1,0 +1,12 @@
+{
+  "description": "Multi-shot over two operations: get() resumes 1 and 2; nested replays answer earlier operations from the trace (recorded returns >= 2), and the clause value sums both resumption results to 12.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 3,
+    "handler_frames": 1,
+    "replay_recorded_returns": 2,
+    "replay_runs": 6,
+    "resumes": 6
+  },
+  "result": 12
+}

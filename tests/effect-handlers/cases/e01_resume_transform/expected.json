@@ -1,0 +1,13 @@
+{
+  "description": "A handler clause resumes with a constant: the handled body 10 add perform ask() evaluates to 15; the return clause is the identity, the clause value after resume is the handler result.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_aborts": 0,
+    "handler_dispatches": 1,
+    "handler_frames": 1,
+    "replay_recorded_returns": 0,
+    "replay_runs": 1,
+    "resumes": 1
+  },
+  "result": 15
+}

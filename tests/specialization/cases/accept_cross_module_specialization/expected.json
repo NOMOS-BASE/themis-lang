@@ -1,0 +1,7 @@
+{
+  "codes": [],
+  "ok": true,
+  "selection": {
+    "describe record { n: Int }": "themis.specialization.cross_b/impl#0@1"
+  }
+}

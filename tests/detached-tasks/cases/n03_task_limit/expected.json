@@ -1,0 +1,29 @@
+{
+  "args": [
+    "--max-tasks",
+    "2"
+  ],
+  "description": "With --max-tasks 2 the third spawn is refused with POST-RUN-TASK-LIMIT; the two tasks already spawned are still joined at program exit and recorded completed/joined (tasks_spawned 2, tasks_joined 2).",
+  "error_code": "POST-RUN-TASK-LIMIT",
+  "kind": "negative",
+  "min_stats": {
+    "tasks_joined": 2,
+    "tasks_spawned": 2
+  },
+  "tasks": [
+    {
+      "joined": true,
+      "name": "t1",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    },
+    {
+      "joined": true,
+      "name": "t2",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}

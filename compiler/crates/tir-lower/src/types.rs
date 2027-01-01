@@ -323,6 +323,11 @@ pub fn ty_to_tir_annotated(
             }
             _ => ty_to_tir(ty),
         },
+        // Post-V1 `secret T` and `refine T where ...` both erase to their base
+        // type in V1 TIR (the V1 resolver unwraps them); the refinement
+        // predicate is not represented in TIR.
+        Ast::Secret { inner, .. } => ty_to_tir_annotated(ty, inner, insts),
+        Ast::Refined { base, .. } => ty_to_tir_annotated(ty, base, insts),
         Ast::Prim { .. } => ty_to_tir(ty),
     }
 }

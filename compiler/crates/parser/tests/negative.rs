@@ -320,11 +320,10 @@ fn neg_disallowed_angle_in_expr() {
 
 #[test]
 fn neg_excluded_construct() {
-    let source =
-        wrapped("  fn f () -> Int effects none do\n    let handler = 1\n    ret 1\n  end\n");
+    let source = wrapped("  fn f () -> Int effects none do\n    let macro = 1\n    ret 1\n  end\n");
     let diags = check(source.as_bytes(), "SYN-EXCLUDED-CONSTRUCT");
     let diag = &diags[0];
-    assert_eq!(diag.actual, "handler");
+    assert_eq!(diag.actual, "macro");
     assert_eq!(diag.span.start_line, 3);
     assert_eq!(diag.span.start_col, 9);
 }

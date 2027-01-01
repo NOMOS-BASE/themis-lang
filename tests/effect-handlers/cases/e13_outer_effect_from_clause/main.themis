@@ -1,0 +1,12 @@
+module m id "themis.post.effect.e13" generation 1 aliasing tree_borrows do
+  effect Outer do
+    fn bump() -> Int effects none
+  end
+  effect Inner do
+    fn ask() -> Int effects none
+  end
+  fn main() -> Int effects none do
+    let answer = handler (handler (perform Inner.ask() add 1) with { return x -> x, ask() -> resume(perform Outer.bump() add 10) }) with { return x -> x, bump() -> resume(5) }
+    ret answer
+  end
+end

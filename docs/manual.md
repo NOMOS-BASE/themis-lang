@@ -5,7 +5,7 @@
 **Date:** 1 January 2027  
 **Authority:** Non-normative reference for the command-line tools built from `compiler/crates/`. Where this reference and a specification differ, the specification governs.
 
-> **Release set 0.2.1.** The reference describes release set 0.2.1 (1 January 2027), the PATCH WP-32 pass-3 verifier closure on top of the 0.2.0 V1.1/V1.2 closure release. The command and output blocks below were refreshed with TIR 0.0.9, verifier ruleset `themis-verify.obligations.v3` 0.2.0, `themis-build` `-O0`/`-O1`/`-O2`, the schema 2.0 model-runner protocol and the pass-3 mutation campaign (129 generated / 118 killed / 11 survived); the 0.1.0 and 0.2.0 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
+> **Release set 0.3.0.** The reference describes release set 0.3.0 (1 January 2027), the MINOR post-V1 expansion release under decision D-34 on top of the 0.2.0 V1.1/V1.2 closure and the 0.2.1 verifier closure. The command and output blocks below were refreshed with TIR 0.0.9, verifier ruleset `themis-verify.obligations.v3` 0.2.0, `themis-build` `-O0`/`-O1`/`-O2` and grammar artifact 0.0.40 (grammar v1.3); the release adds `themis-registry`, `themis-dist`, `themis-post-run` and LSP completion/navigation. The 0.1.0, 0.2.0 and 0.2.1 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
 
 ## 0. Purpose and scope
 
@@ -23,7 +23,7 @@ Read this manual together with:
 
 ## 1. Tool map
 
-The workspace under `compiler/crates/` has 24 crates. Eighteen of them build 22 executables; 6 are libraries only (`themis-lexer`, `themis-tir`, `themis-bytecode`, `themis-vm`, `themis-host-runtime` and `themis-diag`, whose command is built by `themis-diag-adapt`).
+The workspace under `compiler/crates/` has 27 crates. Twenty of them build 25 executables; 7 are libraries only (`themis-lexer`, `themis-tir`, `themis-bytecode`, `themis-vm`, `themis-host-runtime`, `themis-diag` (whose command is built by `themis-diag-adapt`) and `themis-post` (whose command is `themis-post-run`)).
 
 | Binary | Crate (`compiler/crates/`) | Purpose | Stage |
 |---|---|---|---|
@@ -49,6 +49,9 @@ The workspace under `compiler/crates/` has 24 crates. Eighteen of them build 22 
 | `themis-runtime-demo` | `themis-runtime` | Runtime evolution fixtures `LOAD-01` to `LOAD-05` and `MIG-01`. | Runtime |
 | `themis-supervisor` | `themis-supervisor` | External supervisor: health probes, bounded restarts, retained rollback archives, durable state. | Supervisor |
 | `themis-supervisor-stub` | `themis-supervisor` | Worker stub driven by `themis-supervisor` over child-process pipes. | Supervisor |
+| `themis-registry` | `themis-registry` | Loopback HTTP/1.1 remote package registry server and client: publish, fetch, verify, yank, list, info, health and shutdown. | Post-V1 registry |
+| `themis-dist` | `themis-dist` | Loopback distributed-runtime node server and client: dispatch, cluster, cancel, health, exports, shutdown and config check. | Post-V1 distributed runtime |
+| `themis-post-run` | `themis-post` | Post-V1 AST runtime for user-defined effect handlers and detached tasks. | Post-V1 runtime |
 
 The workspace builds no standalone bytecode VM command; the `themis-bytecode` and `themis-vm` crates are libraries reached through the conformance runner and through `themis-runtime` (L4 bytecode tier).
 
@@ -648,25 +651,14 @@ Output: one summary block per target class (`generated`, `killed`, `survived`, `
 $ $B/themis-mutate --repo . --out mutation-report.json
 campaign campaign:E14:V1
 operator set ops-assurance-v1 v1.0
-  verifier_rules: generated=57 killed=56 survived=1 equivalent=0 score=56/57 duration_ms=125484
-    mut_ver_02 survived (compiler/crates/verify/src/obligations.rs:997) weaken-boundary OWN live linear definition order
-  tctl_validator_rules: generated=42 killed=37 survived=5 equivalent=0 score=37/42 duration_ms=118780
-    mut_tctl_09 survived (compiler/crates/translator/src/validate.rs:1448) invert-condition TRP-VR-14 reviewed requires satisfied reviews
-    mut_tctl_20 survived (compiler/crates/translator/src/validate.rs:893) invert-condition TRP-VR-09 complete coverage requires both inputs complete and matching scope_hash
-    mut_tctl_31 survived (compiler/crates/translator/src/tctl.rs:478) invert-condition TCTL-DEPRECATED-TERM deprecated term used in statement
-    mut_tctl_35 survived (compiler/crates/translator/src/tctl.rs:743) invert-condition TCTL-COMPLETENESS-UNSUPPORTED complete coverage requires both inputs complete and matching scope_hash
-    mut_tctl_41 survived (compiler/crates/translator/src/tctl.rs:255) invert-condition TCTL-REG-DEPRECATED-SINCE deprecated term carries deprecated_since
-  claim_mapping_rules: generated=30 killed=25 survived=5 equivalent=0 score=25/30 duration_ms=91212
-    mut_map_11 survived (compiler/crates/translator/src/generate.rs:694) swap-mapping-key claim source_ref kind mapping
-    mut_map_15 survived (compiler/crates/translator/src/generate.rs:692) swap-mapping-key status_basis assurance_claim_id mapping
-    mut_map_17 survived (compiler/crates/translator/src/generate.rs:681) swap-mapping-key claim semantic fact id mapping
-    mut_map_24 survived (compiler/crates/translator/src/generate.rs:1344) swap-mapping-key queue item subject_id mapped from the evidence claim subject
-    mut_map_25 survived (compiler/crates/translator/src/generate.rs:326) swap-mapping-key item coverage included list carries the subject
-totals: generated=129 killed=118 survived=11 equivalent=0
+  verifier_rules: generated=57 killed=57 survived=0 equivalent=0 score=57/57 duration_ms=161889
+  tctl_validator_rules: generated=42 killed=42 survived=0 equivalent=0 score=42/42 duration_ms=157546
+  claim_mapping_rules: generated=30 killed=30 survived=0 equivalent=0 score=30/30 duration_ms=105601
+totals: generated=129 killed=129 survived=0 equivalent=0
 report written to mutation-report.json
 ```
 
-The campaign modifies tracked source files while it runs and restores each one before moving to the next mutant; a surviving mutant is reported with its file, line, operator and description. The conformance suite that validates the `mutation-report` evidence format is `python3 tests/assurance/run_assurance_suite.py`.
+The campaign modifies tracked source files while it runs and restores each one before moving to the next mutant; all 11 survivors of the 0.2.1 campaign are closed by strengthened tests, so the run reports no surviving or equivalent mutant. Duration values are measured and vary per run; the tracked report and [DR-ASR-D15](decisions/DR-ASR-D15.md) revision 3 carry the pinned run. The campaign modifies tracked source files while it runs and restores each one before moving to the next mutant; a surviving mutant is reported with its file, line, operator and description. The conformance suite that validates the `mutation-report` evidence format is `python3 tests/assurance/run_assurance_suite.py`.
 
 ### 3.10 Runtime and supervisor
 
@@ -771,7 +763,7 @@ Usage: themis-lsp [--version | --help]
 Runs the Themis language server over stdio.
 ```
 
-The server speaks Language Server Protocol over standard input and output with `Content-Length` framing. `--version` prints `themis-lsp 0.0.1`. Exit status: `0` on end of input, `1` on a framing error (`themis-lsp: frame error: ...`), `2` on an unexpected argument. The server is public work package WP-26 under gate GATE-14, which is `Passed` at revision `4632291`; the conformance suite in [`tests/lsp/`](../tests/lsp/README.md) records 24 of 24 cases.
+The server speaks Language Server Protocol over standard input and output with `Content-Length` framing. `--version` prints `themis-lsp 0.0.1`. Exit status: `0` on end of input, `1` on a framing error (`themis-lsp: frame error: ...`), `2` on an unexpected argument. The retained V0 diagnostics surface is public work package WP-26 under gate GATE-14; release set 0.3.0 adds the six navigation requests (`textDocument/completion`, definition, references, documentSymbol, hover and workspace/symbol) with UTF-16 position mapping, a symbol index and tolerant recovery under WP-37 and GATE-16. The conformance suite in [`tests/lsp/`](../tests/lsp/README.md) records 38 of 38 cases (C01 to C38) and the crate tests 68 passing; full LSP 3.17 coverage, semantic tokens, code actions and formatting are not claimed. Bounded limits: JSON nesting depth 256, symlinks inside workspace roots are skipped and roots are canonicalized, and the workspace index enforces a 16 MiB total-bytes budget and a 1 MiB per-file budget.
 
 ```
 $ printf '' | $B/themis-lsp; echo "exit=$?"
@@ -782,6 +774,78 @@ exit=0
 $ $B/themis-lsp --version
 themis-lsp 0.0.1
 ```
+
+### 3.12 Remote package registry
+
+#### `themis-registry`
+
+Usage (printed by an unknown or missing command):
+
+```
+themis-registry <command> [options]
+
+Commands:
+  serve --root DIR [--bind 127.0.0.1:0] [--token TOKEN] [--admin-token TOKEN]
+        [--read-only] [--max-body-bytes N] [--request-timeout-ms N] [--drain-timeout-ms N]
+  publish --registry URL --package DIR [--token TOKEN] [--timeout-ms N]
+  fetch --registry URL --name NAME --version VERSION --out DIR [--timeout-ms N]
+  verify --registry URL --name NAME [--version VERSION] [--timeout-ms N]
+  yank --registry URL --name NAME --version VERSION --reason TEXT
+       [--source-revision REV] [--token TOKEN] [--timeout-ms N]
+  list --registry URL [--timeout-ms N]
+  info --registry URL --name NAME [--version VERSION] [--timeout-ms N]
+  health --registry URL [--timeout-ms N]
+  shutdown --registry URL --admin-token TOKEN [--timeout-ms N]
+```
+
+Exit codes: `0` success, `2` usage error (`REG-ERR-USAGE`), `1` every other error; each failure carries a closed `REG-ERR-*` code. The server binds loopback only and gates mutations with a bearer token; content is content-addressed and SHA-256 verified on both sides. Bounded protocol limits: 256-level JSON nesting, Host/Origin/Content-Type validation, path validation and non-blocking request handling. TLS, non-loopback networking, replication and remote dependency resolution are out of scope for THEMIS-REG-001 0.1.1. The suite is `python3 tests/registry/run_registry_suite.py` (52 cases; 26 crate tests).
+
+### 3.13 Distributed runtime
+
+#### `themis-dist`
+
+Usage (printed by an unknown or missing command):
+
+```
+themis-dist <command> [options]
+
+Commands:
+  serve --config FILE [--bind 127.0.0.1:0] [--admin-token TOKEN]
+        [--max-body-bytes N] [--max-timeout-ms N] [--request-timeout-ms N]
+        [--drain-timeout-ms N]
+  call --node URL --export NAME [--args JSON] [--caller ID] [--capability TOKEN]
+       [--request-id ID] [--timeout-ms N] [--cancel-after-ms N] [--client-timeout-ms N]
+  cluster --node URL [--node URL]... --export NAME [--args JSON] [--caller ID]
+          [--capability TOKEN] [--request-id ID] [--timeout-ms N]
+          [--cancel-after-ms N] [--client-timeout-ms N]
+  cancel --node URL --request-id ID [--caller ID] [--capability TOKEN]
+         [--client-timeout-ms N]
+  health --node URL [--client-timeout-ms N]
+  exports --node URL [--client-timeout-ms N]
+  shutdown --node URL --admin-token TOKEN [--client-timeout-ms N]
+  check-config --config FILE
+```
+
+Exit codes: `0` success, `2` usage error (`DIST-ERR-USAGE`), `1` every other error; deterministic failures carry `DIST-ERR-*` codes. Nodes bind loopback only and enforce allowlisted callers, caller-bound capability tokens, class and rights policy, deadlines and cancellation. Two export kinds execute: the deterministic expression evaluator and the process-isolated native executable bridge (`themis-build` executables). The runtime does not execute TIR, bytecode or standard-library modules and is not a cluster scheduler. Bounded protocol limits: 256-level JSON nesting, Host/Origin/Content-Type validation and child-process kill on exec cancellation. The suite is `python3 tests/distributed/run_distributed_suite.py` (46 cases, 0 skipped; 30 crate tests).
+
+### 3.14 Post-V1 runtime: effect handlers and detached tasks
+
+#### `themis-post-run`
+
+Usage:
+
+```
+usage: themis-post-run [--json] [--entry NAME] [--max-steps N] [--max-tasks N]
+                       [--max-call-depth N] [--max-handler-depth N]
+                       [--max-trace N] [--max-resumes N] [--max-sleep-ms N]
+                       FILE|-
+```
+
+The runtime executes the post-V1 AST subset for user-defined effect handlers (`effect`, `perform`, `handler ... with`, `resume`) and detached tasks (`detached task`). Detached tasks run as real independent workers and join at program exit. With `--json` one JSON run report is printed; exit status is `0` on success, `1` on a parse or runtime failure (a JSON report is still printed), and `2` on usage or I/O errors. User-defined effects are not lowered to TIR and structured-scope V1 tasks remain the only TIR task form. The suites are `python3 tests/effect-handlers/run_effect_handlers_suite.py` (39 cases) and `python3 tests/detached-tasks/run_detached_tasks_suite.py` (28 cases; `themis-post` 12 tests).
+
+### 3.15 Self-hosted bootstrap
+
+The bounded self-hosted bootstrap is driven by `scripts/selfhost-bootstrap.sh` and the conformance runner `python3 tests/selfhost/run_selfhost_suite.py`. It uses the existing `themis-lower`, `themis-build` and `tir-check` binaries as stage0 and builds the Themis-authored SB-0.1 compiler front end (`selfhost/compiler.themis`) through stage1, stage2 and stage3. The suite records 105 of 105 checks: stage1 and stage2 emit byte-identical TIR for the compiler source (3,754,809 bytes, sha256 `2f591138c41c6fbb0ea68f83bbfaeff85e9c432b51ad3870908f1e859d724776`), stage2 and stage3 object files are byte-identical (sha256 `ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a`), the 9-program corpus exits identically at stage0/stage1/stage2 with stage1/stage2 TIR byte-identical, and the invalid program is rejected. Stage0-to-stage1 is a declared structural projection, not byte equality; the compiler self-build declares a recursion budget of 4,000,000 frames versus the default 1024 for user programs. Only the SB-0.1 compiler front end is self-hosted; the backend, LLVM, linker, verifier, diagnostics and full V1 language are not, and the V1 compiler remains Rust and non-self-hosted.
 
 ## 4. Workflow recipes
 
@@ -1063,11 +1127,23 @@ exit=0
 
 The suite is `python3 tests/diagnostics/run_diagnostics_suite.py` (132 cases).
 
+### 4.11 Self-hosted bootstrap gate
+
+Run the bootstrap suite:
+
+```
+$ python3 tests/selfhost/run_selfhost_suite.py; echo "exit=$?"
+...
+exit=0
+```
+
+The suite records 105 of 105 checks in [`tests/selfhost/RESULTS.md`](../tests/selfhost/RESULTS.md). The companion artifact is [THEMIS-SELFHOST-001](../spec/selfhost/themis-selfhost-bootstrap.md) 0.1.0 and the design record is [`docs/design/selfhost-bootstrap.md`](design/selfhost-bootstrap.md).
+
 ## 5. Experimental, demo-only and limited scope
 
 State expectations against the recorded limits:
 
-- **Early design, no production claim.** The specification set is at version 0.2.1; all fifteen gates GATE-01 to GATE-15 are `Passed` (GATE-15 re-recorded for release set 0.2.1 with the WP-32 pass-3 verifier evidence and declared limitations), and the project sets no 1.0.0 version. Do not treat the tools as production-ready.
+- **Early design, no production claim.** The specification set is at version 0.3.0; the V1 gates GATE-01 to GATE-15 remain `Passed` and GATE-16 records the bounded post-V1 expansion with declared limitations at release set 0.3.0, and the project sets no 1.0.0 version. Do not treat the tools as production-ready.
 - **`themis-runtime-demo` is a fixture demo.** It runs the six tracked fixtures over an in-memory L4 bytecode-tier model and prints records. It accepts no input files and talks to no real host runtime. THEMIS-REVEVO-001 0.1.0 adds the L0 to L3 native path through a process-isolated native executable bridge, with the DECIDED limit of §9.3 item 8 (no in-process Mach-O loading, nullary `i64` entry points only); the 0.1.0 release record rejected L0 to L3 `aot_native` units with `REVO-ERR-TIER`. The tracked runtime-evolution suite and the crate integration test `compiler/crates/runtime/tests/native_exec.rs` exercise the native bridge; the demo itself remains the six-fixture L4 demo.
 - **The supervisor is exercised with a stub worker.** `themis-supervisor` is driven with `themis-supervisor-stub` in the tracked suite because the runtime host adapter is not integrated yet (`tests/runtime-evolution/README.md`). Behaviour of the `themis-runtime` and `themis-supervisor` libraries that the demo does not show is defined in [THEMIS-REVEVO-001](../spec/runtime/themis-runtime-evolution.md) and covered by the suite.
 - **No standalone VM command.** `themis-bytecode` and `themis-vm` are libraries. The conformance runner `tests/native/run_native_suite.py` drives the reference TIR evaluator and the validated VM.
@@ -1076,7 +1152,8 @@ State expectations against the recorded limits:
 - **Verifier scope limits (not V1-in-scope unknowns).** `tir-verify` reports all 11 obligation ids and `proven_static` for the hello program under ruleset `themis-verify.obligations.v3` 0.2.0, and the **V1-in-scope unknown count is 0**. The remaining conditions that produce `unknown` are explicitly out-of-subset or out-of-fragment: non-`tree_borrows` aliasing; `unsupported_construct` (the `load`/`unload` low-level boundary); an uninhabited `call_indirect` `fn` type matching zero module functions; and capability components carried through composite arguments or call results. `proof_rejected:<code>` is internal proof-checker consistency, never a semantic unknown. `low_level` functions are analyzed and an unresolved `call`/`dispatch` is a structural TIR-22 failure. Accepted verification-depth and fragment limitations are RC11 model-checking depth and the ABI `LOAD-01` object-file contract; `VR-SCP`, `VR-EXH` and `VR-ABI` have no unknown triggers. An `unknown` claim never counts as proven. The classification table is in [`docs/design/verifier-release-record.md`](design/verifier-release-record.md).
 - **Agent limits.** `run_compiler` supports the `tir` and `tir-opt` targets, and the bridge operations `translator_report` and `runtime_state_trace` answer `result.supported` `false` ([Build plan](plan/build-plan.md), Declared limitations).
 - **Success is not the exit status of every tool.** `themis-parse` without `--check` exits `0` on a diagnostic, and `themis-policy evaluate` exits `0` for a `block` decision. Read the printed record.
-- **Executable bytes.** At release set 0.2.1 two native builds produce byte-identical IR text, span table, source map, provenance, object file and linked executable (`reproducible_binary=true`); see [`tests/native/RESULTS.md`](../tests/native/RESULTS.md). The 0.1.0 record was not byte-reproducible (the linked Mach-O executable differed in its UUID).
+- **Executable bytes.** At release set 0.3.0 two native builds produce byte-identical IR text, span table, source map, provenance, object file and linked executable (`reproducible_binary=true`); see [`tests/native/RESULTS.md`](../tests/native/RESULTS.md). The 0.1.0 record was not byte-reproducible (the linked Mach-O executable differed in its UUID).
+- **Post-V1 expansion limits.** The post-V1 language and runtime capabilities are bounded slices: no general dependent types (Pi types, arbitrary term indices, theorem proving); user-defined effect handlers execute in `themis-post-run` and are not lowered to TIR; the refinement/dependent fragment and trait specialization cover the declared cases only. `themis-registry` and `themis-dist` are loopback-only with no TLS, non-loopback access or remote dependency resolution, and the distributed runtime does not execute TIR, bytecode or standard-library modules. The LSP surface implements the six declared navigation requests and retained diagnostics; it does not claim full LSP 3.17, semantic tokens, code actions or formatting. The self-hosted bootstrap covers only the declared SB-0.1 subset. No 1.0.0 version is set.
 - **No `--help` on some tools.** `themis-diag`, `themis-translate`, `themis-supervisor`, `themis-policy`, `themis-assurance`, `themis-agent`, `themis-llc`, `themis-runtime-demo`, `tir-opt` and `tir-verify` print a usage block on a bad argument instead of implementing `--help`. `themis-diag`, `themis-translate`, `tir-verify` and `themis-supervisor` print an error for `--help` itself and exit `2`.
 
 ## 6. Where to read next

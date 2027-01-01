@@ -1,0 +1,5 @@
+{
+  "description": "A function value (indirect call) in the handled body cannot be proven replay-pure, so the handler is refused.",
+  "error_code": "POST-RUN-REPLAY-UNSAFE",
+  "kind": "negative"
+}

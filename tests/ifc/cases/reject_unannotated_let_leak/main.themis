@@ -1,0 +1,9 @@
+module m id "themis.ifc.unannotated_let_leak" generation 1 aliasing tree_borrows do
+  fn get () -> secret Int effects none do
+    ret 7
+  end
+  fn leak () -> Int effects none do
+    let s = get()
+    ret s
+  end
+end

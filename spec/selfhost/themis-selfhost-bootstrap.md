@@ -1,0 +1,707 @@
+# Themis Self-Hosted Compiler Bootstrap, version 0.1.0
+
+## Companion artifact: the SB-0.1 subset compiler written in Themis, the stage0/stage1/stage2/stage3 bootstrap protocol, fixed-point checks, launcher boundary and declared limits
+
+**Document ID:** THEMIS-SELFHOST-001  
+**Version:** 0.1.0  
+**Status:** Normative companion artifact; additive post-V1 bounded self-hosted bootstrap path; the V1 non-self-hosted compiler is unchanged  
+**Date:** 1 January 2027  
+**Authority:** Themis-authored SB-0.1 subset compiler bootstrap path: declared SB-0.1 fragment, stage0/stage1/stage2/stage3 build protocol, fixed-point and differential checks, launcher I/O boundary, bootstrap recursion budget, limits and non-goals for [THEMIS-ARCH-LANG-001 section 6.1](../architecture/themis-architecture-spec.md)  
+**Owner:** Architecture Specification ([THEMIS-ARCH-LANG-001 section 6.1](../architecture/themis-architecture-spec.md)) bootstrap backend post-V1 track  
+**Companion artifacts:** [THEMIS-ARCH-LANG-001](../architecture/themis-architecture-spec.md) (bootstrap backend and TIR), [THEMIS-LANG-LDS-001](../language/themis-language-design-spec.md) (source language), [THEMIS-GRAMMAR-001 v1.3](../grammar/themis-grammar-v1.md) (source syntax), [THEMIS-TIR-SCHEMA-001](../tir/themis-tir-schema.md) (TIR schema and canonical form 0.0.9), [THEMIS-ABI-001](../abi/themis-abi-arm64.md) (fat `Text` value, default heap handle and host runtime symbols)  
+**Decision records:** [DR-IDX-D34](../../docs/decisions/DR-IDX-D34.md) (post-V1 expansion scope), [DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md) (V1 compiler host and non-self-hosted V1 compiler)  
+**Design record:** [`docs/design/selfhost-bootstrap.md`](../../docs/design/selfhost-bootstrap.md)  
+**Implementation:** [`selfhost/compiler.themis`](../../selfhost/compiler.themis), [`selfhost/launcher.c`](../../selfhost/launcher.c), [`scripts/selfhost-bootstrap.sh`](../../scripts/selfhost-bootstrap.sh)  
+**Conformance evidence:** [`tests/selfhost/run_selfhost_suite.py`](../../tests/selfhost/run_selfhost_suite.py), [`tests/selfhost/RESULTS.md`](../../tests/selfhost/RESULTS.md), [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json), [`tests/selfhost/README.md`](../../tests/selfhost/README.md)
+
+## 0. Authority and scope
+
+This document is the versioned normative companion artifact for the bounded
+self-hosted compiler bootstrap path of the post-V1 expansion. Version 0.1.0
+records exactly the declared bootstrap subset SB-0.1, the stage0/stage1/stage2
+build protocol and stage3 object-identity check, the fixed-point evidence on the
+declared corpus, the launcher I/O boundary, the bootstrap recursion budget and
+the declared limits.
+
+It does not change the V1 compiler host or architecture. Under
+[DR-ARCH-D11](../../docs/decisions/DR-ARCH-D11.md) and
+[THEMIS-ARCH-LANG-001 section 6.1](../architecture/themis-architecture-spec.md),
+the V1 compiler is hosted in Rust, is non-self-hosted, and remains the compiler
+for the V1 language. [THEMIS-ARCH-LANG-001 section
+6.1](../architecture/themis-architecture-spec.md) describes self-hosting as a
+staged post-V1 step (stage0 seed to stage1, stage2 and stage3 with a same-result
+comparison, and diverse double-compiling as a periodic audit). This artifact
+implements a bounded post-V1 bootstrap path for the declared SB-0.1 subset: it
+delivers stage0/stage1/stage2 with a stage3 object-identity check on the
+declared corpus. It does not claim full self-hosting of the V1 language,
+diagnostics, verifier, backend or standard library, and it does not implement
+diverse double-compiling.
+
+### 0.1 What is self-hosted and what remains
+
+| Component | Language / implementation | Role in this bootstrap |
+|---|---|---|
+| `selfhost/compiler.themis` | Themis source (SB-0.1 subset) | Themis-authored compiler: module-header and item parsing, record and function signature pre-scan, expression/statement parsing, TIR emission and bootstrap diagnostics for SB-0.1. Exports `compile_program(Text, Allocator) -> Text`. |
+| `selfhost/launcher.c` | C I/O shim | Only file I/O and process exit around `compile_program`: reads the source file, calls the exported function, writes the returned `Text` to the output path or prints a compiler diagnostic. It performs no lexing, parsing, checking or code generation. |
+| `themis-lower`, `themis-build`, `tir-check` | Rust stage0 toolchain (existing release binaries) | Trusted seed: lower SB-0.1 source to TIR (stage0), build objects/executables from TIR, and validate canonical TIR (`tir-check --document`). |
+| `compiler/crates/host-runtime/src/lib.rs` | Rust host runtime | Built as a static library and linked into the launcher; supplies host runtime symbols used by generated code. Not self-hosted. |
+| Clang / macOS toolchain | C compiler and linker | Links `launcher.c`, the generated object and the host runtime archive for ARM64 macOS. Not self-hosted. |
+| V1 compiler, verifier, diagnostics registry, TIR validator, LLVM backend, standard library | Rust and other existing components | Unchanged. Not self-hosted by this artifact. |
+
+The fixed point is a fixed point of the Themis-authored compiler at TIR level on
+the declared corpus and on the compiler's own source. The trusted seed remains
+the Rust toolchain; the host runtime and backend remain Rust/toolchain
+components.
+
+### 0.2 Declared non-goals
+
+- Full self-hosting of the V1 language, V1 diagnostics, verifier, standard
+  library, backend or host runtime; a stage3 full compiler binary; diverse
+  double-compiling; or replacing the V1 Rust compiler.
+- Bootstrapping any post-V1 language extension (IFC, refinement/dependent types,
+  user effects, handlers, specialization, detached tasks) or any language
+  construct outside SB-0.1.
+- Any change to V1 decisions, V1 gates, V1 supported subset, TIR schema, ABI or
+  diagnostics registry. The bootstrap writes only TIR documents and object/
+  executable files under a temporary directory; the V1 release artifacts and
+  gates are unchanged.
+- Any claim that the SB-0.1 compiler is a full type checker or verifier, or that
+  the fixed-point observation is a proof of compiler correctness.
+
+If this artifact and an owning specification differ, the owning specification
+wins. The source language is owned by THEMIS-LANG-LDS-001, source syntax by
+THEMIS-GRAMMAR-001, TIR by THEMIS-TIR-SCHEMA-001, and the ABI and host runtime
+symbols by THEMIS-ABI-001.
+
+## 1. The declared SB-0.1 bootstrap subset
+
+SB-0.1 is the language fragment accepted by `selfhost/compiler.themis`. It is a
+declared subset of the Themis source language and grammar; source outside SB-0.1
+is rejected with a bootstrap diagnostic and no output TIR (section 1.6).
+
+### 1.1 Module and items
+
+| Form | SB-0.1 syntax | Notes |
+|---|---|---|
+| Module | `module NAME id "MODULE_ID" generation 1 aliasing tree_borrows do ... end` | One module per file; no imports. `generation 1` and `aliasing tree_borrows` are required by SB-0.1, and the emitted TIR uses `generation_id: 1` and `aliasing: tree_borrows`. |
+| Record declaration | `record NAME { field: Type, ... }` | Non-generic record with comma-separated named fields, in declaration order. Records must be declared before use; record literals must list fields in declaration order (the emitter writes them in source order). Records are collected by the pre-scan so function signatures can name them. |
+| Function | `fn NAME (params) -> Type effects (none\|memory_mutate) do stmts end` | Top-level function; may be recursive and mutually recursive. |
+| Export | `export version 1 fn NAME (...) -> Type effects ... do ... end` | Only export version 1 is accepted; the function is also added to the export table. |
+
+No other module item is accepted. In particular there are no `enum`, `trait`,
+`impl`, `capability`, `grant`, `const`, user `effect`, `low_level`, nested
+module or post-V1 item forms in SB-0.1. The pre-scan collects record fields and
+function signatures before emission, so a function may call a function declared
+later (including mutual recursion).
+
+### 1.2 Functions, parameters and types
+
+- A parameter is `NAME: Type`, optionally prefixed by the allocator modifier:
+  `allocator NAME: Allocator`. No other parameter modifier (`move`, `borrow`,
+  `region`, `grant`, `cancel`) is part of SB-0.1. The declared subset requires an
+  allocator parameter to be named `heap`; a region is written
+  `region <rb> alloc heap do ... end`, where any region name `<rb>` is accepted
+  and the allocation uses the `heap` allocator handle passed in by the caller
+  (`0` is the default heap).
+- Types in SB-0.1 are: `Int`, `Bool`, `Text`, `Unit`, `Allocator`,
+  `Option<Int>`, `Option<Text>`, and declared record names (including nested
+  records). Integer literals are unsigned decimal digits; write `0 sub 5` for a
+  negative value. There are no floats, `Bytes`, arrays, slices, tuples, enums,
+  `Result`, other `Option` element types, generic parameters, lifetime/region
+  parameters, function types, `linear`, `atomic`, borrow types or post-V1 type
+  forms.
+- Effects are exactly `none` or `memory_mutate`. A function with another
+  effect list is rejected with a bootstrap diagnostic (`TYP: unsupported
+  effects`). User-defined effect names, handlers and `perform`/`resume` are not
+  in SB-0.1.
+- A function's return type and parameter types are names from the type list;
+  the compiler records them in the emitted TIR signature.
+- For a standalone executable, `themis_main` must be `() -> Int effects none`
+  under the ABI entry rule; it therefore cannot take an allocator parameter.
+  Allocating programs are library modules, such as the compiler's own
+  `compile_program(Text, Allocator) -> Text`.
+
+### 1.3 Statements
+
+| Statement | SB-0.1 syntax | Notes |
+|---|---|---|
+| Let | `let [mut] NAME: Type = EXPR` | The type annotation is mandatory. `let mut` marks a binding as mutable in source; the SB-0.1 compiler tracks names in its environment and does not implement the full V1 mutability, ownership or borrow check. |
+| Assignment | `NAME = EXPR` | Single identifier target only; no field assignment or destructuring. |
+| Return | `ret EXPR` | Returns from the enclosing function or task. |
+| Region | `region NAME alloc heap do stmts end` | Declares a region over the allocator handle; the allocator-taking text operations of section 1.4 require an enclosing region and the allocator identifier `heap`. At most one region is allowed per function and it is terminal in the function body. |
+
+There are no expression statements, `if` or `match` statements (they are
+expressions), `scope`, `task`, `checkpoint`, `load`, `unload`, `dispatch`,
+detached tasks, handlers or post-V1 statements in SB-0.1. There is no loop
+statement (as in the V1 language); iteration is by recursion. Field assignment
+is not supported; an assignment target is a single previously bound local name.
+
+### 1.4 Expressions and builtins
+
+Expressions, from lowest to highest precedence:
+
+- `or`;
+- `and`;
+- comparisons `eq`, `ne`, `lt`, `le`, `gt`, `ge`;
+- `add`, `sub`;
+- `mul`, `div`, `rem`;
+- prefix `not`;
+- postfix field access `base.field`;
+- atoms: integer literals, text string literals, `true`, `false`, `unit`,
+  identifiers, parenthesized expressions, record literals `{ field: expr, ... }`,
+  `if COND then EXPR else EXPR`, the Option `match` form below, calls of
+  user-defined functions and calls of the builtins below.
+
+There is no unary minus, float literal, array/tuple literal, `borrow`/`move`
+expression, cast, `declassify`, handler, `perform` or `resume` in SB-0.1.
+There is one non-chaining comparison per expression level; parentheses express
+chaining. Text literals are printable ASCII, may contain a backslash as an
+ordinary character, and may use Themis `u{HEX}` escapes (`u{22}` for quotes,
+`u{1}` for the internal template sentinel); `//` line comments are skipped.
+
+- **Call.** Direct calls only: a function name from the module or a builtin
+  name, with a parenthesized argument list. Callee signatures come from the
+  pre-scan; an unknown function, wrong argument count or unknown name is a
+  bootstrap diagnostic.
+- **Record literal and field access.** A record literal requires the expected
+  record type from its context and must list fields in declaration order;
+  fields are named and checked against the record's field table. `base.field`
+  reads a record field. `if` expressions are supported in any context with a
+  known expected type (let annotation, return type, call argument, record
+  field, another branch or arithmetic).
+- **Option match.** The only pattern form is
+
+  ```text
+  match EXPR { some(IDENT) -> EXPR, none -> EXPR }
+  ```
+
+  It matches an `Option<Int>` or `Option<Text>` value, binds the payload of
+  `some` to `IDENT` and evaluates the matching arm. In the corpus it is used on
+  the Option results of `text_byte_at`, `text_slice` and `byte_text`. There is no
+  general pattern matching, no wildcard/identifier/int/string/bool arm, no enum
+  match and no nested pattern in SB-0.1.
+- **Builtins.** The declared SB-0.1 builtins are:
+
+  | Builtin | SB-0.1 call shape | Result |
+  |---|---|---|
+  | `text_len` | `text_len(Text)` | `Int` |
+  | `text_byte_at` | `text_byte_at(Text, Int)` | `Option<Int>` |
+  | `text_slice` | `text_slice(Text, Int, Int, heap)` | `Option<Text>` |
+  | `text_concat` | `text_concat(Text, Text, heap)` | `Text` |
+  | `byte_text` | `byte_text(Int, heap)` | `Option<Text>` |
+  | `int_and`, `int_or`, `int_xor`, `int_shl`, `int_shr` | `int_and(Int, Int)` and the corresponding two-argument forms | `Int` |
+  | `int_not` | `int_not(Int)` | `Int` |
+
+  The allocator-taking builtins (`text_slice`, `text_concat`, `byte_text`)
+  require the allocator argument to be the identifier `heap` and require an
+  enclosing `region` statement; otherwise the compiler reports
+  `EFFECT: <builtin> requires region rb alloc heap`. No other builtin is part of
+  SB-0.1.
+- **Arithmetic.** Integer operations are lowered as `i64` TIR operations;
+  arithmetic overflow checks are emitted for `add`, `sub` and `mul` (with
+  `runtime_check_ids` entries) using the existing TIR runtime-check mechanism.
+
+### 1.5 Explicitly outside SB-0.1
+
+The following are explicitly outside the declared subset and are rejected or
+not accepted as stated:
+
+- enums, traits and `impl` (including `impl special`), generics,
+  capabilities/grants, and every effect set other than `none` and
+  `memory_mutate`;
+- `Float`, `Bytes`, arrays, slices, tuples, `Result`, `Option` element types
+  other than `Int` and `Text`, and `match` on records, enums or `Result`;
+- `let` without a type annotation, multiple or non-terminal regions, field
+  assignment, `const`, `arena`, `low_level` functions, `scope`/`task`,
+  `checkpoint`, `load`/`unload`, `dispatch`, `propagate`, nested modules,
+  multiple modules per file and imports;
+- any use of an allocator name other than `heap` in the allocating builtins;
+- `export` of anything other than a function, the standard library and
+  packages;
+- every post-V1 extension (`secret`, `declassify`, `refine ... where`,
+  identifier-indexed arrays, `dependent fn`, user effects, handlers,
+  `perform`/`resume`, `impl special`, detached tasks).
+
+The selfhost compiler does not implement the V1 type checker or ownership,
+borrow and effect checks. It uses the declared types to emit TIR and relies on
+`tir-check` and the backend to reject malformed TIR; it is a compiler for a
+well-typed declared subset, not a verifier. Badly typed input may be rejected
+by the backend or produce TIR diagnostics rather than a registered `TYP-*`
+diagnostic. Only the syntax-error path is exercised as a negative test.
+
+### 1.6 Diagnostics and failure
+
+The SB-0.1 compiler is not the V1 diagnostics registry front end. On a
+malformed or unsupported input it returns a text beginning with `ERROR: ` from
+`compile_program`. The launcher prints that text to standard error and exits
+with status 1; no output file is created. The message carries a bootstrap
+category prefix such as `SYN:`, `TYP:` or `EFFECT:` and a source position where
+available (for example `ERROR: SYN: expected punctuation at 146`), but it is
+not a `SYN-*`/`TYP-*` diagnostic registry record and is not JSON. The negative
+fixture `examples/invalid.themis` is rejected with expected diagnostic byte
+offset 146.
+
+## 2. Build stages and protocol
+
+### 2.1 Trusted tools and host setup
+
+The bootstrap uses the existing stage0 release toolchain:
+
+- `compiler/target/release/themis-lower` - lowers a SB-0.1 source file to a
+  canonical TIR 0.0.9 JSON document (`--json`).
+- `compiler/target/release/themis-build` - builds TIR into an object or
+  executable (`--lib --tir <tir.json> -o <object>` for a library object;
+  `--tir <tir.json> -o <exe>` for an executable).
+- `compiler/target/release/tir-check` - validates a TIR document
+  (`--document <tir.json>`): canonical JCS bytes and schema validation.
+- Rust `rustc` builds `compiler/crates/host-runtime/src/lib.rs` as the static
+  library `libthemis_host_runtime.a` (`--crate-name themis_host_runtime
+  --edition 2021 --crate-type staticlib -C opt-level=0`).
+- `/usr/bin/clang` links the launcher, generated object and host runtime
+  archive for the macOS ARM64 target
+  (`-target arm64-apple-macosx14.0.0 -O0 ... -framework Security -framework
+  CoreFoundation`).
+
+Host products, temporary TIR files and executable stages go to a fresh
+temporary directory outside the repository. The only tracked files written by
+the runner are `tests/selfhost/RESULTS.json` and `tests/selfhost/RESULTS.md`.
+
+### 2.2 Stage0: trusted seed
+
+Stage0 is the existing Rust `themis-lower` and `themis-build` toolchain. For
+the bootstrap of the compiler itself:
+
+1. `themis-lower --json selfhost/compiler.themis` produces
+   `stage1_lowered.tir.json`.
+2. The runner patches the compiler's own TIR metadata recursion budget (section
+   4) into `stage1_boot.tir.json`.
+3. `themis-build --lib --tir stage1_boot.tir.json -o stage1.o --source-root
+   <repo-root>` produces the object file.
+4. `clang` links `selfhost/launcher.c`, `stage1.o` and
+   `libthemis_host_runtime.a` into the `stage1` executable.
+
+Stage0 is the trusted seed. It also lowers, validates, builds and runs every
+corpus program for the differential comparison against stage1.
+
+### 2.3 Stage1: the selfhost compiler built by stage0
+
+Stage1 is the `stage1` executable: the Themis-authored compiler binary built by
+stage0 from the compiler's own source. It is invoked as:
+
+```text
+stage1 <source.themis> <out.tir.json>
+```
+
+Stage1 reads SB-0.1 source, applies the bootstrap checks and emits a canonical
+TIR 0.0.9 JSON document to the output path. The runner validates this TIR with
+`tir-check --document` and builds a native executable from it with
+`themis-build --tir <tir.json> -o <exe>`. In the recorded run, stage1 compiles
+its own `selfhost/compiler.themis` source to a 3,754,809-byte TIR document that
+passes `tir-check` and is larger than the declared non-triviality threshold of
+100,000 bytes.
+
+### 2.4 Stage2: the same source compiled by stage1
+
+Stage2 is built from stage1's TIR for `selfhost/compiler.themis`:
+
+1. Patch the declared recursion budget into stage1's TIR for the compiler
+   (`stage2_boot.tir.json`).
+2. `themis-build --lib --tir stage2_boot.tir.json -o stage2.o --source-root
+   <repo-root>` builds the object.
+3. Link `stage2` with `launcher.c`, `stage2.o` and the host runtime archive.
+
+Stage2 is the same Themis-authored compiler generated by stage1 instead of by
+the Rust seed. It is invoked with the same `<source.themis> <out.tir.json>`
+protocol.
+
+### 2.5 Fixed-point equations and checks
+
+The bootstrap fixed point is defined by these equations, all checked by the
+runner and the shell counterpart `scripts/selfhost-bootstrap.sh`:
+
+1. **Stage1/stage2 TIR equality on the corpus.** For every corpus program,
+   stage1's emitted TIR and stage2's emitted TIR are byte-identical.
+2. **Stage1/stage2 TIR equality on the compiler source.** Stage1's TIR for
+   `selfhost/compiler.themis` and stage2's TIR for the same source are
+   byte-identical (3,754,809 bytes, SHA-256
+   `2f591138c41c6fbb0ea68f83bbfaeff85e9c432b51ad3870908f1e859d724776` in the
+   recorded run).
+3. **Stage2/stage3 object identity.** The stage3 object is rebuilt by
+   `themis-build --lib --tir` from the TIR emitted by stage2 for the compiler
+   source (with the declared recursion budget patched in); it is byte-identical
+   to the stage2 object (SHA-256
+   `ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a` in the
+   recorded run). Stage2 and stage3 are therefore the same compiler binary.
+4. **TIR validation.** Every TIR document emitted by stage1 and stage2 (corpus
+   and self-source) is accepted by `tir-check --document`, which validates
+   canonical JCS bytes and the TIR 0.0.9 schema.
+5. **Stage0/stage1 structural projection.** For every corpus program, a declared
+   structural projection of stage0's TIR equals the projection of stage1's TIR:
+   record fields, exports, function names, signatures, effects, visibility and
+   ordered instruction summaries, with producer-chosen details normalised. This
+   is a differential check against the trusted seed; it is not byte-identity of
+   stage0 and stage1 TIR.
+6. **Execution agreement.** Stage0-built, stage1-built and stage2-built
+   executables for each corpus program exit with the same declared status.
+7. **Negative input.** Stage1 rejects `examples/invalid.themis` with a
+   diagnostic prefixed `ERROR: `, exit status 1 and no output file.
+
+The recorded stage1 object (built from the Rust seed's TIR for the compiler
+source) and stage2 object (built from stage1's TIR) have different hashes:
+stage1 is the seed-built compiler and stage2 is the stage1-generated compiler.
+The fixed point is the byte-identical TIR emitted by stage1 and stage2, plus the
+byte-identical stage2 and stage3 objects. It is not a claim that the stage1 and
+stage2 binaries or their TIR are byte-identical to the Rust seed's TIR.
+
+### 2.6 Runner protocol
+
+The suite is [`tests/selfhost/run_selfhost_suite.py`](../../tests/selfhost/run_selfhost_suite.py).
+It is Python 3 standard-library only. Run from any directory:
+
+```sh
+python3 tests/selfhost/run_selfhost_suite.py
+```
+
+Options: `--no-write` (do not rewrite `RESULTS.json`/`RESULTS.md`), `--json`
+(print the results document), `--keep-work` (keep the temporary build
+directory), and binary overrides `--themis-build`, `--themis-lower`,
+`--tir-check`, `--cargo-bin`, `--rustc`. It exits 0 only when every check
+passes. The independent shell counterpart [`scripts/selfhost-bootstrap.sh`](../../scripts/selfhost-bootstrap.sh)
+performs the same stage0/stage1/stage2/stage3 build and fixed-point equations
+without the corpus driver.
+
+### 2.7 Corpus
+
+The declared corpus is nine programs: `examples/hello.themis`,
+`examples/add2.themis`, `examples/counter.themis`,
+`tests/selfhost/programs/cond_bool.themis`,
+`tests/selfhost/programs/text_match.themis`,
+`tests/selfhost/programs/text_ops.themis`,
+`tests/selfhost/programs/record_update.themis`,
+`tests/selfhost/programs/recursion.themis` and
+`tests/selfhost/programs/mut_assign.themis`. The expected exit statuses are
+42, 42, 42, 42, 42, 42, 40, 120 and 42 respectively. The corpus exercises
+module headers, exports, arithmetic and comparisons, boolean logic, `let` and
+`let mut`, assignment, records and field access, function calls and recursion,
+`text_len`, `text_byte_at`, `text_slice`/`text_concat`/`byte_text` through
+Option match, and `if` expressions. The negative input is
+`examples/invalid.themis` with expected diagnostic byte offset 146.
+
+## 3. SB-0.1 compiler behaviour and output
+
+### 3.1 Pipeline
+
+`selfhost/compiler.themis` implements, in Themis source:
+
+1. a pre-scan that collects record field tables and function signatures
+   (including functions declared later, supporting mutual recursion);
+2. module-header parsing (`module`, `id`, `generation`, `aliasing`, `do`);
+3. record declaration parsing and record field emission;
+4. function and export parsing (parameters, allocator modifier, return type,
+   effects, body statements);
+5. expression parsing and TIR instruction emission for arithmetic, comparisons,
+   boolean operators, `not`, calls, record literals, field access, `if` and the
+   Option `match` form, plus the SB-0.1 builtins of section 1.4;
+6. canonical TIR document assembly with declarations, exports, functions,
+   regions, blocks, conversion relations/paths and runtime checks.
+
+It does not invoke the V1 type checker, diagnostics registry, verifier or any
+post-V1 tool. It performs the bootstrap checks visible in its diagnostics
+(header/item shape, known types, known names and functions, argument counts,
+record fields, effect restriction, region/allocator requirement for text
+operations and syntax shape). Those checks are not the full V1 type system; it
+has no ownership, borrow, region or effect-isolation check beyond the region
+requirement for allocating builtins.
+
+### 3.2 Emitted TIR
+
+The compiler emits canonical TIR 0.0.9 JSON:
+
+- `tir_schema_version` and `canonical_form_version` are `0.0.9`;
+- `source_revision` is `selfhost-sb0.1:<module_id>`;
+- the module carries `generation_id: 1`, `aliasing: tree_borrows`, the module
+  name and id, declarations, exports, functions, conversion relations, optional
+  runtime checks, and metadata budgets. The metadata mirrors the lowering
+  defaults: `compile_time_budgets` (`recursion_depth` 128, `type_length`
+  1048576, `const_eval_fuel` 1000000), `monomorphization_caps`
+  (`instantiation_depth` 128, `specializations_per_item` 1024,
+  `code_size_bytes` 67108864, `build_time_seconds` 300), `recursion_budget`
+  `{"limit": 1024, "source": "default"}`, and `specializations: []`;
+- symbol ids are `<module_id>/fn#<index>` and `<module_id>/record#<index>`;
+  function ids are `fN`, blocks `bN`, regions `r0`/`r1` and values `vN`; exports
+  carry the function signature and version;
+- every function has a `function_body` region, and region-allocating text
+  operations add region-allocator regions as the TIR schema requires. Each
+  function also emits a `resource_quota` runtime check (call depth); `add`,
+  `sub` and `mul` emit an `overflow` runtime check with the same condition and
+  evidence text as the Rust lowerer, while `div` and `rem` are not guarded.
+  Overflow checks are `trap`; call-depth checks are `panic_record`;
+- `if` emits `cond_br` to then/else blocks that branch to a join block with a
+  parameter; `match` emits a `switch` over the Option, a `payload` instruction
+  in the `some` arm, and a `convert` failure-path node plus a
+  `conversion_relations` entry in the `none` arm;
+- record types are emitted as named record aliases (`{"args": [], "fields":
+  [...], "kind": "record", "name": "..."}`) in signatures and body
+  instructions, with field types normalized recursively;
+- `source_revision` is `selfhost-sb0.1:<module_id>`; the Rust lowerer uses
+  `sha256:<source bytes>`;
+- selfhost TIR carries no source spans or span table. Builds from it with
+  `themis-build --tir` therefore provide no source-mapped locations; source maps
+  from source-path builds remain the stage0 path.
+
+The emitted TIR is validated by `tir-check --document` and built by
+`themis-build --tir`; both are stage0 Rust tools. The SB-0.1 compiler does not
+emit bytecode, LLVM IR or native code; native code is produced by the existing
+`themis-build` backend from the TIR.
+
+The selfhost TIR is not byte-equal to stage0 TIR and the suite does not claim
+it is. The declared non-semantic differences are: record type spelling
+(stage0 inlines anonymous record types in body positions, selfhost uses named
+aliases), `match` block order (selfhost appends the parent block after the arm
+blocks), `convert` placement (selfhost emits it before the `none` arm
+expression), path ids and conversion-relation ids (producer-chosen),
+`lifetime_params`, runtime-check ids, value ids and `source_revision`
+(producer-chosen, and metadata producer defaults). The declared structural
+projection of section 2.5 normalizes these differences; stage1/stage2 TIR is
+compared byte-for-byte, as are the stage2 and stage3 objects.
+
+### 3.3 Compiler export and launcher boundary
+
+`selfhost/compiler.themis` is a library module (module name
+`selfhost_compiler`, module id `selfhost.compiler`) that exports:
+
+```text
+compile_program (source: Text, allocator heap: Allocator) -> Text effects memory_mutate
+```
+
+The export is mangled for the ABI as the symbol
+`themis_selfhost_x2ecompiler__compile_x5fprogram`. `Text` is the ABI fat value
+`{ptr, len}`. The launcher passes the default heap handle `0` as the allocator
+argument (THEMIS-ABI-001 default heap).
+
+`selfhost/launcher.c` is compiled and linked into the stage1/stage2 launcher
+executables. It is a pure I/O shim:
+
+- usage: `<launcher> <source.themis> <out.tir.json>`; wrong argument count exits
+  2;
+- reads the source file (`fopen`/`fseek`/`ftell`/`fread`, NUL-terminated),
+  exiting 2 on failure;
+- calls the exported `compile_program` with the source buffer and default heap
+  handle 0;
+- if the returned `Text` length is at least 7 and its bytes start with
+  `ERROR: `, prints the returned text to standard error, frees the source
+  buffer and exits 1 without writing the output file;
+- otherwise writes the returned `Text` bytes to the output path and exits 0;
+  an output open failure exits 2 (the `fwrite` return value is not checked, so
+  a short or failed write is not reported).
+
+The launcher performs no lexing, parsing, type checking or code generation. It
+trusts the returned fat `Text` pointer and length, classifies diagnostics only
+by the literal `ERROR: ` prefix, does not free the returned compiler text, does
+not impose an input-size limit and reads only regular seekable files (it is not
+a pipe or standard-input compiler driver). These are declared boundaries of the
+bootstrap launcher, not features of the language.
+
+## 4. Bootstrap recursion budget
+
+TIR carries `module.metadata.recursion_budget` (default limit 1024 frames). The
+SB-0.1 compiler is a recursive-descent compiler over the compiler source
+module; compiling its own source exceeds the default 1024-frame budget.
+At the default budget the compiler fails closed with a resource-quota panic
+when it compiles itself. Stage1 is therefore built from stage0-lowered TIR with
+the budget declared, not directly from source by `themis-build`;
+`stage1_lowered.tir.json` and its hash are recorded in `RESULTS.json`.
+For the compiler's own bootstrap build only, the runner and
+`scripts/selfhost-bootstrap.sh` patch the TIR metadata:
+
+- `module.metadata.recursion_budget.limit = 4000000` (frames);
+- the matching `runtime_checks` `resource_quota` condition text is updated to
+  `call depth stays at or below 4000000 nested frames` so the TIR stays
+  truthful;
+- the same declared budget patch is applied to the stage1, stage2 and stage3
+  bootstrap TIR inputs.
+
+This is a declared bootstrap build setting written into TIR metadata, not a
+change to the TIR schema, the compiler's default budget or the language. Every
+program emitted by the SB-0.1 compiler keeps the default 1024-frame budget in
+its own metadata. A self-compile of the compiler under the default 1024 budget
+is not claimed; the recorded fixed point is on the declared 4,000,000-frame
+bootstrap build.
+
+## 5. Conformance and recorded results
+
+### 5.1 Commands
+
+```sh
+python3 tests/selfhost/run_selfhost_suite.py
+```
+
+The runner requires the stage0 release binaries under `compiler/target/release/`
+(`themis-lower`, `themis-build`, `tir-check`), Rust (`rustc`) to build the host
+runtime archive, the macOS ARM64 clang at `/usr/bin/clang`, and Python 3
+standard library. It writes build products to a fresh temporary directory and
+records `RESULTS.json` and `RESULTS.md` under `tests/selfhost/`.
+
+### 5.2 Recorded run
+
+Recorded on the final worktree (see [`tests/selfhost/RESULTS.md`](../../tests/selfhost/RESULTS.md)
+and [`tests/selfhost/RESULTS.json`](../../tests/selfhost/RESULTS.json)):
+
+- Suite status: **pass**, **105 of 105 checks passed**, 0 failed, elapsed 57.97 s.
+- Bootstrap tier: `SB-0.1 full self-compile fixed point: stage1 and stage2 TIR
+  byte-identical`.
+- Bootstrap recursion budget written to the compiler's own TIR metadata:
+  4,000,000 frames (default 1024).
+- Corpus: all nine programs exited with the expected status from the stage0-,
+  stage1- and stage2-built executables (42, 42, 42, 42, 42, 42, 40, 120, 42).
+- Stage0/stage1 structural projection equal for all nine corpus programs.
+- Stage1 and stage2 TIR byte-identical for all nine corpus programs and for the
+  compiler's own source.
+- Stage1 and stage2 TIR documents accepted by `tir-check --document`; stage1's
+  TIR for the compiler source is 3,754,809 bytes (above the declared 100,000-byte
+  non-triviality threshold).
+- Stage2 and stage3 objects byte-identical (SHA-256
+  `ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a`).
+- Stage1 and stage2 TIR for the compiler source byte-identical (3,754,809 bytes,
+  SHA-256 `2f591138c41c6fbb0ea68f83bbfaeff85e9c432b51ad3870908f1e859d724776`).
+- Negative program `examples/invalid.themis`: stage1 exit 1, no output file,
+  stderr `ERROR: SYN: expected punctuation at 146`.
+
+Fixed-point artifact hashes in the recorded run:
+
+| Artifact | Bytes | SHA-256 |
+|---|---:|---|
+| `stage1_lowered_tir` (Rust seed lowering of the compiler source) | 3,604,596 | `5767690e5e1fbe9a7452dfc9fee5a5f662697dbabf5253840924e0a9e8878ff6` |
+| `stage1_object` (built from the seed TIR) | - | `a0061d7e4db711b6720ed5b101e65046fbf4d976108eb8e41fb749561345e403` |
+| `stage1_self_tir` (stage1 TIR for the compiler source) | 3,754,809 | `2f591138c41c6fbb0ea68f83bbfaeff85e9c432b51ad3870908f1e859d724776` |
+| `stage2_self_tir` (stage2 TIR for the compiler source) | 3,754,809 | `2f591138c41c6fbb0ea68f83bbfaeff85e9c432b51ad3870908f1e859d724776` |
+| `stage2_object` (built from stage1's TIR) | - | `ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a` |
+| `stage3_object` (rebuilt from stage2's TIR) | - | `ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a` |
+
+The stage1 object hash differs from the stage2/stage3 object hash; that is
+expected because stage1 is built from the Rust seed's TIR for the compiler
+source, while stage2 and stage3 are built from the TIR emitted by the
+Themis-authored compiler. The fixed point is the equality of stage1 and stage2
+TIR and of the stage2 and stage3 objects.
+
+### 5.3 Check inventory
+
+The 105 checks cover:
+
+- presence of the stage0 binaries; build of the host runtime archive; stage1
+  lowering by stage0, stage1 object build and link; stage1 self-compile and its
+  non-trivial TIR size; stage2 object build and link;
+- for each of the nine corpus programs: stage0 lower, stage0 `tir-check`,
+  stage0 executable exit; stage1 compile, stage1 `tir-check`, stage1 executable
+  exit; stage0/stage1 structural projection equality; stage2 compile,
+  stage1/stage2 TIR byte-identity, stage2 executable exit;
+- stage1 self-TIR `tir-check`, stage2 self-compile, stage1/stage2 self-TIR
+  byte-identity, stage2 self-TIR `tir-check`, stage2/stage3 object byte-identity;
+- rejection of the negative input by stage1 with the expected diagnostic offset.
+
+The suite is a test observation of the recorded implementation on the declared
+corpus and the compiler's own source. It is not a proof of compiler correctness,
+of semantic preservation for all SB-0.1 programs, or of full self-hosting.
+
+## 6. Limitations and declared non-goals
+
+1. **SB-0.1 only.** The self-hosted compiler implements only the declared
+   subset of section 1. It is not a full Themis compiler: it accepts no enums,
+   traits, impls, traits specialization, capabilities, grants, consts, user
+   effects, handlers, arrays, slices, tuples, generics, lifetimes, modules,
+   `low_level`, `scope`/`task`, `dispatch`, borrows, atomics, or any post-V1
+   extension (`secret`, `declassify`, `refine`, `dependent fn`, indexed arrays,
+   `impl special`, detached tasks). Source outside SB-0.1 is rejected with a
+   bootstrap diagnostic, not necessarily the full V1 diagnostics.
+2. **Not a full checker or verifier.** The SB-0.1 compiler performs the
+   lightweight checks of section 3.1 and emits TIR; it does not run the V1 type
+   checker, the V1 diagnostics registry, the verifier, ownership/borrow/region
+   analyses, capability analysis or the TIR validator. Validation of its output
+   is delegated to `tir-check` and the existing backend/verifier toolchain.
+3. **Diagnostics are bootstrap text.** SB-0.1 diagnostics are returned as
+   `ERROR: <category>: <message>` text, not `SYN-*`/`TYP-*` registry records or
+   JSON. Byte offsets in messages refer to the SB-0.1 input; the negative
+   fixture expects offset 146.
+4. **Trusted Rust seed and host runtime.** Stage0, `tir-check`, the backend,
+   the host runtime archive and the C launcher are not self-hosted. The bootstrap
+   trusts them. `selfhost/launcher.c` performs only file I/O; it is not part of
+   the self-hosted compiler logic. The launcher reads regular seekable files
+   only (no pipes or standard input), has no input-size cap, classifies compiler
+   errors by the literal `ERROR: ` prefix, does not free the returned compiler
+   text and trusts the returned fat `Text` pointer and length.
+5. **Bootstrap recursion budget.** The compiler's own bootstrap build requires
+   a declared 4,000,000-frame recursion budget in TIR metadata instead of the
+   default 1024. Programs emitted by the compiler keep the default 1024. A
+   self-compile under the default budget is not claimed.
+6. **Fixed point is test evidence on a declared corpus.** The recorded run
+   covers nine corpus programs plus the compiler's own source. Stage1/stage2 TIR
+   byte-identity and stage2/stage3 object identity are observed on that corpus;
+   stage0/stage1 TIR are compared by a declared structural projection, not byte
+   identity. There is no exhaustive equivalence proof, no diverse
+   double-compiling audit and no stage3 full compiler binary beyond the
+   object-identity rebuild from stage2's TIR. Stage0 remains the trusted seed;
+   the fixed point does not eliminate trust in the Rust backend, LLVM, clang or
+   the launcher, and it is not an assurance claim. `themis-build` and
+   `tir-check` are the same release binaries the rest of the repository uses.
+7. **Platform.** The runner and shell gate use macOS Apple Silicon ARM64 with
+   the pinned `/usr/bin/clang` target `arm64-apple-macosx14.0.0`, Rust and the
+   existing release binaries. Other hosts, targets, cross-compilation and
+   toolchain pins outside the recorded environment are not covered.
+8. **No V1 or post-V1 closure change.** The V1 compiler remains the Rust
+   non-self-hosted compiler under DR-ARCH-D11 and ARCH section 6.1. This
+   artifact adds a bounded post-V1 bootstrap path for SB-0.1 only; it does not
+   change V1 gates, the V1 supported subset, the TIR schema, the ABI, the
+   diagnostics registry or any post-V1 language/runtime tier of
+   [THEMIS-POST-LANG-001](../language/themis-post-v1-extensions.md).
+9. **No source maps in selfhost TIR; hard-coded metadata defaults.** Selfhost
+   TIR carries no source spans or span table, so `themis-build --tir` builds
+   from it provide no source-mapped locations; source maps from source-path
+   builds remain the stage0 path. The emitted metadata defaults (budgets, caps
+   and evidence text) mirror the current `themis-lower` defaults; if those
+   defaults change, the selfhost emitter must follow.
+10. **No production or security claim.** The bootstrap path is early design
+   tooling; it is not a production compiler, not a replacement for the V1
+   toolchain and not an assurance evidence substitute.
+
+## 7. Versioning and revision history
+
+### 7.1 Version fields
+
+| Field | Value |
+|---|---|
+| Document ID | `THEMIS-SELFHOST-001` |
+| Artifact version | `0.1.0` |
+| Bootstrap subset | SB-0.1 |
+| Emitted TIR | TIR schema and canonical form `0.0.9` |
+| Compiler source module | `selfhost_compiler` (`selfhost.compiler`); exported `compile_program(Text, Allocator) -> Text` |
+| Launcher | `selfhost/launcher.c`; ABI fat `Text`; default heap handle 0 |
+| Bootstrap recursion budget | 4,000,000 frames in the compiler's own TIR metadata; default 1024 for emitted programs |
+| Stage tools | `themis-lower`, `themis-build`, `tir-check` (Rust, stage0) and `/usr/bin/clang` (macOS ARM64 link) |
+| Corpus | 9 programs under `examples/` and `tests/selfhost/programs/`; negative `examples/invalid.themis` |
+| Suite status | 105 of 105 checks passed |
+| Design record | [`docs/design/selfhost-bootstrap.md`](../../docs/design/selfhost-bootstrap.md) |
+| Decision records | DR-IDX-D34, DR-ARCH-D11 |
+
+### 7.2 Bump rules
+
+- Adding, removing or changing an SB-0.1 syntax form, builtin, type, effect,
+  statement or diagnostic behaviour bumps this artifact's version and requires
+  updated corpus and bootstrap evidence. A change to the surrounding language
+  syntax is owned by THEMIS-GRAMMAR-001.
+- Changing the stage0/stage1/stage2 protocol, the stage3 object check, the
+  fixed-point equations, the launcher boundary, the bootstrap recursion budget
+  or the TIR version consumed or emitted bumps this artifact's version and
+  requires the runner and shell gate to be updated and re-recorded.
+- Changing the trusted tools (`themis-lower`, `themis-build`, `tir-check`), the
+  host runtime archive or the pin of the macOS ARM64 target is a toolchain
+  change and must be recorded with the bootstrap evidence.
+- Promoting SB-0.1 toward full self-hosting or bootstrapping new language
+  features is a new capability and requires a new version of this artifact with
+  an explicit compatibility note; it does not happen by relaxing the limits of
+  section 6.
+
+### 7.3 Revision history
+
+| Version | Date | Change | Authority |
+|---|---|---|---|
+| 0.1.0 | 1 January 2027 | Initial publication of THEMIS-SELFHOST-001: the declared SB-0.1 subset; Themis-authored compiler `selfhost/compiler.themis`; C I/O launcher; stage0/stage1/stage2 bootstrap with stage3 object-identity check; fixed-point equations on a 9-program corpus and the compiler self-source; `tir-check` validation and execution agreement; bootstrap recursion budget 4,000,000 frames; recorded 105-of-105 pass; declared limits and non-goals. | THEMIS-SELFHOST-001 |

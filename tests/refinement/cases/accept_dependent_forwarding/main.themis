@@ -1,0 +1,9 @@
+module m id "themis.refinement.dependent_forwarding" generation 1 aliasing tree_borrows do
+  dependent fn first (n: Int, xs: array Int n) -> Int effects none do
+    ret 0
+  end
+  dependent fn forward (n: Int, xs: array Int n) -> Int effects none do
+    let a: array Int n = xs
+    ret first(n, a)
+  end
+end

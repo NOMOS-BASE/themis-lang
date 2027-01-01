@@ -1,0 +1,6 @@
+module m id "themis.refinement.refined_const" generation 1 aliasing tree_borrows do
+  const positive: refine Int where it ge 0 = 5 budget 20
+  fn f () -> Int effects none do
+    ret positive add 1
+  end
+end

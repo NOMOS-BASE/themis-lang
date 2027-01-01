@@ -1,0 +1,9 @@
+{
+  "args": [
+    "--max-resumes",
+    "2"
+  ],
+  "description": "A clause performing three resumes exceeds the declared --max-resumes 2 limit.",
+  "error_code": "POST-RUN-RESUME-LIMIT",
+  "kind": "negative"
+}

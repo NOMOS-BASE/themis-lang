@@ -1,0 +1,32 @@
+{
+  "description": "Concurrent cross-thread visibility: t_fast writes fast=1 after 40ms, t_slow reads fast after 120ms and stores it in seen; main joins both and returns seen=1. Both tasks are live at the same time (intervals overlap), so the slow task reads the value written by the fast task while running concurrently rather than after a sequential join.",
+  "kind": "positive",
+  "min_stats": {
+    "task_joins_called": 1,
+    "tasks_joined": 2,
+    "tasks_spawned": 2
+  },
+  "min_task_durations_us": {
+    "t_fast": 25000,
+    "t_slow": 90000
+  },
+  "require_distinct_threads": true,
+  "require_overlap": true,
+  "result": 1,
+  "tasks": [
+    {
+      "joined": true,
+      "name": "t_fast",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    },
+    {
+      "joined": true,
+      "name": "t_slow",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}

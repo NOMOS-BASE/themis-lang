@@ -1,0 +1,6 @@
+module m id "themis.refinement.base_not_int" generation 1 aliasing tree_borrows do
+  fn f () -> Int effects none do
+    let x: refine Text where it eq 0 = "a"
+    ret 0
+  end
+end

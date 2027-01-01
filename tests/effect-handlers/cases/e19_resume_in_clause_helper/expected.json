@@ -1,0 +1,11 @@
+{
+  "description": "resume resolves to the innermost active clause context dynamically: the ask clause calls helper resume_with(5), which executes resume(5); replay gives 5+1=6, so the clause and handler yield 6.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 1,
+    "handler_frames": 1,
+    "replay_runs": 1,
+    "resumes": 1
+  },
+  "result": 6
+}

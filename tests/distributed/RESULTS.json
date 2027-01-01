@@ -1,0 +1,289 @@
+{
+  "bridge_fixture": "themis-build executable",
+  "cases": [
+    {
+      "evidence": "health 200 canonical, protocol themis-dist/1.0, node node-a",
+      "group": "protocol",
+      "name": "dist_health_ok",
+      "result": "PASS"
+    },
+    {
+      "evidence": "exports sorted, kind-tagged, and leak no tokens or executable paths",
+      "group": "protocol",
+      "name": "dist_exports_list_sorted_no_leak",
+      "result": "PASS"
+    },
+    {
+      "evidence": "check-config accepts both node configs",
+      "group": "config",
+      "name": "dist_check_config_ok",
+      "result": "PASS"
+    },
+    {
+      "evidence": "22 invalid configs rejected: root grant without audit=DIST-ERR-CAPABILITY-POLICY; derived grant of root-grant class=DIST-ERR-CAPABILITY-POLICY; attenuation parent without requested right=DIST-ERR-CAPABILITY-POLICY; attention rights widening=DIST-ERR-CAPABILITY-POLICY; derived grant with audit marker=DIST-ERR-CAPABILITY-POLICY; grant for caller not in allowed_callers=DIST-ERR-CAPABILITY-POLICY; ...",
+      "group": "config",
+      "name": "dist_invalid_configs_rejected",
+      "result": "PASS"
+    },
+    {
+      "evidence": "non-loopback bind refused with DIST-ERR-BIND",
+      "group": "authority",
+      "name": "dist_loopback_bind_refused",
+      "result": "PASS"
+    },
+    {
+      "evidence": "usage errors exit 2 with DIST-ERR-USAGE (10 variants)",
+      "group": "protocol",
+      "name": "dist_usage_errors",
+      "result": "PASS"
+    },
+    {
+      "evidence": "unknown path 404 DIST-ERR-NOT-FOUND; wrong methods 405 DIST-ERR-METHOD",
+      "group": "protocol",
+      "name": "dist_unknown_path_and_method",
+      "result": "PASS"
+    },
+    {
+      "evidence": "malformed, closed-record and field-validation dispatch bodies are 400 DIST-ERR-SCHEMA",
+      "group": "protocol",
+      "name": "dist_malformed_dispatch_bodies",
+      "result": "PASS"
+    },
+    {
+      "evidence": "dispatch body above --max-body-bytes is 413 DIST-ERR-BODY-LIMIT",
+      "group": "limits",
+      "name": "dist_body_limit",
+      "result": "PASS"
+    },
+    {
+      "evidence": "server request-read deadline expired -> 408 DIST-ERR-REQUEST-TIMEOUT",
+      "group": "timeouts",
+      "name": "dist_request_read_timeout",
+      "result": "PASS"
+    },
+    {
+      "evidence": "math.add(2,3)=5 over real loopback; CLI and raw HTTP agree",
+      "group": "dispatch",
+      "name": "dist_dispatch_add",
+      "result": "PASS"
+    },
+    {
+      "evidence": "text and value-typed parameters bind and evaluate deterministically",
+      "group": "dispatch",
+      "name": "dist_dispatch_typed_values",
+      "result": "PASS"
+    },
+    {
+      "evidence": "identical dispatch produced byte-identical response, sha256=25fac89a28b6efea",
+      "group": "dispatch",
+      "name": "dist_dispatch_deterministic",
+      "result": "PASS"
+    },
+    {
+      "evidence": "unknown export is 404 DIST-ERR-EXPORT-NOT-FOUND for an authorized caller",
+      "group": "dispatch",
+      "name": "dist_export_not_found",
+      "result": "PASS"
+    },
+    {
+      "evidence": "arity and declared-type violations are DIST-ERR-ARGS with deterministic messages",
+      "group": "dispatch",
+      "name": "dist_args_errors",
+      "result": "PASS"
+    },
+    {
+      "evidence": "division by zero is 422 DIST-ERR-REMOTE with a deterministic message",
+      "group": "dispatch",
+      "name": "dist_remote_failure_deterministic",
+      "result": "PASS"
+    },
+    {
+      "evidence": "invocation timeout fired at 120 ms (DIST-ERR-TIMEOUT); timeout_ms clamps to node max",
+      "group": "timeouts",
+      "name": "dist_invocation_timeout",
+      "result": "PASS"
+    },
+    {
+      "evidence": "scheduled cancel-after-ms cancelled the in-flight dispatch (DIST-ERR-CANCELLED)",
+      "group": "cancellation",
+      "name": "dist_cancel_cli",
+      "result": "PASS"
+    },
+    {
+      "evidence": "out-of-band cancel: wrong capability/caller AUTHORITY, matching capability cancels, dispatch CANCELLED, re-cancel UNKNOWN-REQUEST",
+      "group": "cancellation",
+      "name": "dist_cancel_raw_authority_and_unknown",
+      "result": "PASS"
+    },
+    {
+      "evidence": "duplicate in-flight request id is 409 DIST-ERR-DUPLICATE-REQUEST; id reusable after completion",
+      "group": "dispatch",
+      "name": "dist_duplicate_request_id",
+      "result": "PASS"
+    },
+    {
+      "evidence": "missing capability is 401 DIST-ERR-UNAUTHORIZED; omitted field is SCHEMA",
+      "group": "authority",
+      "name": "dist_capability_missing",
+      "result": "PASS"
+    },
+    {
+      "evidence": "unknown capability is 403 DIST-ERR-CAPABILITY-DENIED without echoing the token",
+      "group": "authority",
+      "name": "dist_capability_unknown",
+      "result": "PASS"
+    },
+    {
+      "evidence": "rights and class mismatches are DIST-ERR-CAPABILITY-DENIED; matching network grant passes",
+      "group": "authority",
+      "name": "dist_capability_policy_denials",
+      "result": "PASS"
+    },
+    {
+      "evidence": "unlisted caller and capability/caller mismatch are DIST-ERR-AUTHORITY; allowed other caller passes",
+      "group": "authority",
+      "name": "dist_authority_caller_checks",
+      "result": "PASS"
+    },
+    {
+      "evidence": "process-isolated themis-build executable (themis_main -> 42) dispatched; exit status mapped to 42",
+      "group": "exec",
+      "name": "dist_exec_themis_bridge",
+      "result": "PASS"
+    },
+    {
+      "evidence": "exec export requires an audited process_control capability; generic/absent grants are denied",
+      "group": "exec",
+      "name": "dist_exec_capability_required",
+      "result": "PASS"
+    },
+    {
+      "evidence": "exec child killed at the invocation deadline (DIST-ERR-TIMEOUT)",
+      "group": "exec",
+      "name": "dist_exec_timeout",
+      "result": "PASS"
+    },
+    {
+      "evidence": "exec child killed on out-of-band cancellation (DIST-ERR-CANCELLED)",
+      "group": "exec",
+      "name": "dist_exec_cancellation",
+      "result": "PASS"
+    },
+    {
+      "evidence": "child terminated by a signal has no exit status -> 422 DIST-ERR-EXEC",
+      "group": "exec",
+      "name": "dist_exec_signal_failure",
+      "result": "PASS"
+    },
+    {
+      "evidence": "missing executable at spawn time is 422 DIST-ERR-EXEC (spawn failed: executable not found)",
+      "group": "exec",
+      "name": "dist_exec_spawn_failure",
+      "result": "PASS"
+    },
+    {
+      "evidence": "8 request ids routed to both nodes by SHA-256(request_id) mod 2, deterministically",
+      "group": "cluster",
+      "name": "dist_cluster_routing_deterministic",
+      "result": "PASS"
+    },
+    {
+      "evidence": "client transport deadline -> DIST-ERR-CLIENT-TIMEOUT for a non-responding node",
+      "group": "timeouts",
+      "name": "dist_client_transport_timeout",
+      "result": "PASS"
+    },
+    {
+      "evidence": "connection refused -> DIST-ERR-CONNECTION; non-loopback URL -> DIST-ERR-USAGE",
+      "group": "timeouts",
+      "name": "dist_client_connection_refused",
+      "result": "PASS"
+    },
+    {
+      "evidence": "non-JSON 200 response -> DIST-ERR-PROTOCOL",
+      "group": "protocol",
+      "name": "dist_client_protocol_error",
+      "result": "PASS"
+    },
+    {
+      "evidence": "delayed connect, segmented head, segmented body, Expect: 100-continue and a streamed dispatch body all served",
+      "group": "transport",
+      "name": "dist_segmented_requests_and_expect",
+      "result": "PASS"
+    },
+    {
+      "evidence": "idle connection timed out at the 400 ms deadline; a trickled head did not extend it",
+      "group": "timeouts",
+      "name": "dist_request_read_trickle_deadline",
+      "result": "PASS"
+    },
+    {
+      "evidence": "hostile Host/Origin reads and dispatch are 403 DIST-ERR-AUTHORITY; missing Host is DIST-ERR-SCHEMA; localhost Host and same-port loopback Origin are accepted",
+      "group": "authority",
+      "name": "dist_host_origin_policy",
+      "result": "PASS"
+    },
+    {
+      "evidence": "dispatch/cancel bodies require application/json (charset parameters accepted); text/plain and missing types are 400 DIST-ERR-SCHEMA",
+      "group": "authority",
+      "name": "dist_content_type_policy",
+      "result": "PASS"
+    },
+    {
+      "evidence": "30000-deep JSON is 400 DIST-ERR-SCHEMA (nesting depth), depth 257 is rejected, nodes survive; deep config is DIST-ERR-CONFIG",
+      "group": "limits",
+      "name": "dist_deep_json_rejected",
+      "result": "PASS"
+    },
+    {
+      "evidence": "cluster --cancel-after-ms cancels an in-flight dispatch and a long delay does not slow a successful call",
+      "group": "cancellation",
+      "name": "dist_cluster_cancel_after_ms",
+      "result": "PASS"
+    },
+    {
+      "evidence": "timeouts above 3,600,000 ms and drain above i64::MAX are usage errors; i64::MAX drain echoes exactly and exits",
+      "group": "limits",
+      "name": "dist_duration_bounds",
+      "result": "PASS"
+    },
+    {
+      "evidence": "5 MiB sparse node config is rejected by the length bound with DIST-ERR-CONFIG before announcement",
+      "group": "limits",
+      "name": "dist_oversized_config_rejected",
+      "result": "PASS"
+    },
+    {
+      "evidence": "dispatch and health responses with extra record members are rejected as DIST-ERR-PROTOCOL",
+      "group": "protocol",
+      "name": "dist_client_closed_envelope_rejection",
+      "result": "PASS"
+    },
+    {
+      "evidence": "signed/duplicate/space-before-colon Content-Length and an oversized head are 400 DIST-ERR-SCHEMA",
+      "group": "limits",
+      "name": "dist_header_strictness",
+      "result": "PASS"
+    },
+    {
+      "evidence": "at drain expiry the node cancels in-flight dispatches, returns DIST-ERR-CANCELLED, kills and reaps the exec child and exits 0 quickly",
+      "group": "shutdown",
+      "name": "dist_shutdown_drain_expiry_kills_exec",
+      "result": "PASS"
+    },
+    {
+      "evidence": "shutdown drains in-flight dispatch to completion, exits 0; later requests fail DIST-ERR-CONNECTION",
+      "group": "protocol",
+      "name": "dist_graceful_shutdown_drains",
+      "result": "PASS"
+    }
+  ],
+  "cases_failed": 0,
+  "cases_passed": 46,
+  "cases_skipped": 0,
+  "cases_total": 46,
+  "command": "python3 tests/distributed/run_distributed_suite.py --results-json tests/distributed/RESULTS.json",
+  "date": "2027-01-01",
+  "spec": "spec/distributed/themis-distributed-runtime.md",
+  "suite": "distributed"
+}

@@ -198,6 +198,33 @@ fn parse_rejects_duplicates_lone_surrogates_and_out_of_range_integers() {
 }
 
 #[test]
+fn parse_rejects_excessive_nesting_without_stack_overflow() {
+    // Untrusted request bodies reach this parser from the HTTP servers and
+    // the LSP transport. Deeply nested arrays and objects must be a
+    // deterministic error, never a native stack overflow.
+    let mut deep_arrays = vec![b'['; 30_000];
+    deep_arrays.extend(std::iter::repeat(b']').take(30_000));
+    let error = parse_json_strict(&deep_arrays).expect_err("deep arrays must be rejected");
+    assert!(error.0.contains("nesting depth"));
+
+    let mut deep_objects = Vec::new();
+    for _ in 0..30_000 {
+        deep_objects.extend_from_slice(b"{\"a\":");
+    }
+    deep_objects.extend_from_slice(b"1");
+    for _ in 0..30_000 {
+        deep_objects.push(b'}');
+    }
+    let error = parse_json_strict(&deep_objects).expect_err("deep objects must be rejected");
+    assert!(error.0.contains("nesting depth"));
+
+    // A document below the declared limit still parses.
+    let mut shallow = vec![b'['; 200];
+    shallow.extend(std::iter::repeat(b']').take(200));
+    assert!(parse_json_strict(&shallow).is_ok());
+}
+
+#[test]
 fn integers_only_and_i64_bounds() {
     assert_eq!(
         canonical_json(&parse_json_strict(b"9223372036854775807").unwrap()).unwrap(),

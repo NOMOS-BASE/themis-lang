@@ -1,9 +1,9 @@
 # Canonical format — Themis V1 grammar (C2 kw-record-delimited)
 
 **Document ID:** THEMIS-GRAMMAR-CANON-001  
-**Version:** 0.0.38  
+**Version:** 0.0.40  
 **Status:** Normative companion artifact to THEMIS-LANG-LDS-001 §3.4  
-**Date:** 31 December 2026  
+**Date:** 1 January 2027  
 **Owner:** Language Design Specification ([THEMIS-LANG-LDS-001 §3.4](../language/themis-language-design-spec.md))  
 **Decision record:** [DR-LDS-O01](../../docs/decisions/DR-LDS-O01.md); identifier naming policy [DR-LDS-O02](../../docs/decisions/DR-LDS-O02.md); string literal escape form [DR-LDS-O03](../../docs/decisions/DR-LDS-O03.md)
 
@@ -42,6 +42,7 @@ SYN-MISSING-TYPE-ANNOTATION), not repaired by the printer.
 - Record literal: "{ f: e, g: e }"; empty record is "{ }".
 - Every block header line ends with " do"; "end" is alone on its own line at the block indent level.
 - No blank line separates top-level items; each top-level item ends with its own end-of-line and the next item starts on the very next line.
+- Grammar v1.3 keyword forms follow the same glue rules: `resume(EXPR)` attaches its mandatory parenthesis to the keyword (no space), `perform OP(args)` keeps one space after `perform` and attaches the argument list to the operation name, `handler EXPR with { ... }` and `refine T where <expr>` keep single spaces around keywords, `dependent fn` keeps one space between the two keywords, and `{ return x -> e, OP(p) -> e }` keeps the record-brace spacing with `, ` separators and no trailing comma.
 
 ## 3. Canonical form per construct
 
@@ -77,6 +78,15 @@ SYN-MISSING-TYPE-ANNOTATION), not repaired by the printer.
 - Propagation (DR-LDS-O07): "expr propagate" with single spaces; it is postfix only and never printed in prefix position.
 - Error conversion (DR-LDS-O08): "convert_to TARGET (expr)" with one space after "convert_to" and one space before the opening paren of the parenthesised operand.
 - Panic (DR-LDS-O09): "panic CLASS expr" with single spaces and CLASS exactly one of "invariant_violation", "resource_exhaustion" and "explicit_abort".
+- Information-flow types and expressions (grammar v1.3): "secret T" with one space after the keyword and the inner type printed by the type rules (right-associative, so "secret secret T" keeps both prefixes); "declassify expr" with one space after the keyword and the operand printed by the expression rules (unary prefix form, never parenthesised implicitly).
+- Refinement types (grammar v1.3): "refine T where expr" with single spaces; the base type is printed by the type rules and the predicate by the expression rules ("refine Int where it ge 0"); the keyword "where" is always printed. The identifier "it" is an ordinary identifier and is never renamed.
+- Indexed arrays and dependent functions (grammar v1.3): the array size is printed as the declared integer literal or identifier ("array Int n", "array Int 4") with one space after "array" and before the size; a `dependent fn` declaration, trait/effect signature or function type prints "dependent" before "fn" ("dependent fn keep (n: Int, xs: array Int n) -> array Int n effects none do", "dependent fn (Int) -> Int").
+- Trait specialization (grammar v1.3): "impl special [T] Trait for Type do" with "special" immediately after "impl" and before the optional generic/lifetime lists; an ordinary impl prints no "special".
+- Detached tasks (grammar v1.3): "detached task NAME do" header line at statement indent, body statements indented one more level, "end" alone on its own line; "detached" and "task" are separated by one space.
+- User effect declarations (grammar v1.3): "effect NAME do" at module item indent, each operation signature indented one level and printed exactly like a trait signature ("fn OP (p: T) -> R effects none"), "end" alone at the item indent; an effect with no operations prints the header and end with nothing between.
+- Handler expressions (grammar v1.3): "handler EXPR with { clause, clause }" with single spaces around the operand and "with"; the operand expression is printed by the expression rules, clauses are comma-separated with ", " and no trailing comma, and the braces keep "{ " and " }". A return clause prints "return IDENT -> EXPR"; an operation clause prints "OP(name, name) -> EXPR" (empty parameter list prints "OP()"). The keyword "with" is always printed.
+- Effect operations (grammar v1.3): "perform OP(args)" and "perform EFFECT.OP(args)" with one space after "perform", no spaces around ".", and no space before the opening parenthesis of the argument list; "resume(EXPR)" prints with no space between "resume" and the opening parenthesis and the operand printed by the expression rules.
+- Effect lists with user effects (grammar v1.3): an `effects` list containing declared user effect names keeps the declared order and prints each name by its identifier spelling, exactly like the closed effect keywords ("effects State, memory_mutate").
 
 ## 4. Canonical sample
 
@@ -104,6 +114,7 @@ A rejected sample must produce a structured diagnostic with a template id from
 
 | Version | Date | Change | Authority |
 |---|---|---|---|
+| 0.0.40 | 1 January 2027 | Added canonical rules for the grammar v1.3 post-V1 language syntax surface: `secret T` / `declassify expr`, `refine T where expr`, `array T IDENT` and `dependent fn`, `impl special`, `detached task`, `effect NAME do ... end`, `handler EXPR with { ... }`, `perform` and `resume`, and user effect names in `effects` lists. Existing canonical rules unchanged. | THEMIS-GRAMMAR-CANON-001 |
 | 0.0.22 | 30 December 2026 | Initial publication as part of THEMIS-GRAMMAR-001 (candidate C2 `kw-record-delimited`). | THEMIS-GRAMMAR-CANON-001 |
 | 0.0.23 | 30 December 2026 | Added the canonical identifier spelling (lower_snake_case, DR-LDS-O02) and the canonical string literal escape form u{HEX} (DR-LDS-O03); no other canonical rule changed. | THEMIS-GRAMMAR-CANON-001 |
 | 0.0.24 | 30 December 2026 | Version header aligned to the 0.0.24 release set; no content change (SYN-NESTING-DEPTH diagnostic template recorded in the grammar artifact diagnostics registry). | THEMIS-GRAMMAR-CANON-001 |

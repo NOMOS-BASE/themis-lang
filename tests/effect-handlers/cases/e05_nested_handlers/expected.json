@@ -1,0 +1,11 @@
+{
+  "description": "Nested handlers: the inner handler returns 3+7=10, the outer return clause applied to the outer body (the inner handler value) gives 110.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 1,
+    "handler_frames": 2,
+    "replay_runs": 1,
+    "resumes": 1
+  },
+  "result": 110
+}

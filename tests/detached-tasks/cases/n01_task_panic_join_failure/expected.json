@@ -1,0 +1,23 @@
+{
+  "description": "A task that panics fails with POST-RUN-PANIC; join_tasks really joins it, marks it joined, and propagates the failure as POST-RUN-JOIN-FAILED naming the task and its error code.",
+  "error_code": "POST-RUN-JOIN-FAILED",
+  "error_contains": [
+    "bad#1",
+    "POST-RUN-PANIC"
+  ],
+  "kind": "negative",
+  "min_stats": {
+    "task_joins_called": 1,
+    "tasks_joined": 1,
+    "tasks_spawned": 1
+  },
+  "tasks": [
+    {
+      "error_code": "POST-RUN-PANIC",
+      "joined": true,
+      "name": "bad",
+      "parent": "main",
+      "state": "failed"
+    }
+  ]
+}

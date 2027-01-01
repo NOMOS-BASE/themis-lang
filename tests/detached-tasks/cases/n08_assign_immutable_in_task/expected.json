@@ -1,0 +1,18 @@
+{
+  "description": "Captured bindings keep their mutability through the shared cell: a task assigning the immutable binding x fails with POST-RUN-ASSIGN-IMMUTABLE; join_tasks propagates POST-RUN-JOIN-FAILED and the task record carries the assignment error.",
+  "error_code": "POST-RUN-JOIN-FAILED",
+  "error_contains": [
+    "t#1",
+    "POST-RUN-ASSIGN-IMMUTABLE"
+  ],
+  "kind": "negative",
+  "tasks": [
+    {
+      "error_code": "POST-RUN-ASSIGN-IMMUTABLE",
+      "joined": true,
+      "name": "t",
+      "parent": "main",
+      "state": "failed"
+    }
+  ]
+}

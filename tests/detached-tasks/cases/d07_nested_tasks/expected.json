@@ -1,0 +1,33 @@
+{
+  "description": "A task spawns and really joins its own child (inner join returns 1), then main really joins the parent (outer join returns 1): total = 7 + 1 + 1 = 9; the parent record has parent main and the child record has parent label parent#1. Three distinct real thread identities (main, parent, child), parent and child intervals overlap, both tasks return unit.",
+  "kind": "positive",
+  "min_stats": {
+    "task_joins_called": 2,
+    "tasks_joined": 2,
+    "tasks_spawned": 2
+  },
+  "min_task_durations_us": {
+    "child": 15000
+  },
+  "require_distinct_threads": true,
+  "require_overlap": true,
+  "result": 9,
+  "tasks": [
+    {
+      "joined": true,
+      "logical_thread": 2,
+      "name": "parent",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    },
+    {
+      "joined": true,
+      "logical_thread": 3,
+      "name": "child",
+      "parent": "parent#1",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}

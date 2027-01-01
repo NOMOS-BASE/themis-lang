@@ -1,0 +1,10 @@
+module m id "themis.ifc.intra_function_mixed_flow" generation 1 aliasing tree_borrows do
+  fn pick (c: secret Bool) -> secret Int effects none do
+    ret if c then 1 else 2
+  end
+  fn leak (c: secret Bool) -> Int effects none do
+    let s = pick(c)
+    let p: Int = s
+    ret p
+  end
+end

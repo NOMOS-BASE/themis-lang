@@ -1,0 +1,9 @@
+{
+  "args": [
+    "--max-sleep-ms",
+    "10"
+  ],
+  "description": "sleep_ms(50) exceeds the declared --max-sleep-ms 10 limit; the run fails with POST-RUN-SLEEP-LIMIT instead of sleeping.",
+  "error_code": "POST-RUN-SLEEP-LIMIT",
+  "kind": "negative"
+}

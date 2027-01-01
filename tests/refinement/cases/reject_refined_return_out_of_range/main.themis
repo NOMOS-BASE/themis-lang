@@ -1,0 +1,5 @@
+module m id "themis.refinement.return_out_of_range" generation 1 aliasing tree_borrows do
+  fn make () -> refine Int where it ge 0 effects none do
+    ret 0 sub 1
+  end
+end

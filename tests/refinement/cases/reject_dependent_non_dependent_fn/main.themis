@@ -1,0 +1,5 @@
+module m id "themis.refinement.dependent_non_dependent_fn" generation 1 aliasing tree_borrows do
+  fn bad (xs: array Int n) -> Int effects none do
+    ret 0
+  end
+end

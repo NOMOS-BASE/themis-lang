@@ -1,0 +1,21 @@
+{
+  "description": "thread_id() returns the logical runtime thread id: main is 1, the task is 2. The task stores thread_id() sub 1 in the shared cell (0 on main, 1 on a spawned thread), finishes with unit; main returns 1 and the task record has logical_thread 2 with a real ThreadId differing from main_thread.",
+  "kind": "positive",
+  "min_stats": {
+    "task_joins_called": 1,
+    "tasks_joined": 1,
+    "tasks_spawned": 1
+  },
+  "require_distinct_threads": true,
+  "result": 1,
+  "tasks": [
+    {
+      "joined": true,
+      "logical_thread": 2,
+      "name": "t",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}

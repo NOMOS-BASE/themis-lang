@@ -1,0 +1,11 @@
+{
+  "description": "Operation arguments bind clause parameters: add_pair(3, 4) resumes with 7, the replayed body computes 7 mul 2 = 14.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 1,
+    "handler_frames": 1,
+    "replay_runs": 1,
+    "resumes": 1
+  },
+  "result": 14
+}

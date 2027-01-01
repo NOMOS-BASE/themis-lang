@@ -120,7 +120,7 @@ impl Checker {
                     }
                     Exportable::Capability(c) => self.register_capability(c, item_idx),
                 },
-                Item::Impl(_) | Item::Grant(_) | Item::LowLevel { .. } => {}
+                Item::Impl(_) | Item::Grant(_) | Item::LowLevel { .. } | Item::Effect(_) => {}
             }
         }
     }
@@ -815,6 +815,7 @@ impl Checker {
                     span: decl.span.clone(),
                     trait_local,
                     local_type_names,
+                    special: decl.special,
                 });
             }
         }
@@ -872,6 +873,12 @@ impl Checker {
                     self.collect_local_type_names(param, impl_generics, out);
                 }
                 self.collect_local_type_names(ret, impl_generics, out);
+            }
+            themis_parser::Type::Secret { inner, .. } => {
+                self.collect_local_type_names(inner, impl_generics, out);
+            }
+            themis_parser::Type::Refined { base, .. } => {
+                self.collect_local_type_names(base, impl_generics, out);
             }
             themis_parser::Type::Prim { .. } => {}
         }

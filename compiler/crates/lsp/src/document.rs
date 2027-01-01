@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 #![forbid(unsafe_code)]
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use crate::analysis::DocumentAnalysis;
 
 #[derive(Debug, Clone)]
 pub struct Document {
@@ -13,10 +17,12 @@ pub struct Document {
 #[derive(Debug, Default, Clone)]
 pub struct DocumentStore {
     docs: BTreeMap<String, Document>,
+    analyses: RefCell<BTreeMap<String, Rc<DocumentAnalysis>>>,
 }
 
 impl DocumentStore {
     pub fn insert(&mut self, uri: &str, version: i64, text: String, fs_path: String) {
+        self.analyses.borrow_mut().remove(uri);
         self.docs.insert(
             uri.to_string(),
             Document {
@@ -32,7 +38,34 @@ impl DocumentStore {
     }
 
     pub fn remove(&mut self, uri: &str) -> Option<Document> {
+        self.analyses.borrow_mut().remove(uri);
         self.docs.remove(uri)
+    }
+
+    /// Open documents in uri order (for workspace overlays).
+    pub fn iter(&self) -> impl Iterator<Item = (&String, &Document)> {
+        self.docs.iter()
+    }
+
+    /// Cached analysis of an open document, built on first use from the
+    /// in-memory text with compiler symbols and type-checker enrichment.
+    /// `insert` and `remove` invalidate the entry, so a synced change is
+    /// always re-indexed.
+    pub fn analysis(&self, uri: &str) -> Option<Rc<DocumentAnalysis>> {
+        let document = self.docs.get(uri)?.clone();
+        if let Some(analysis) = self.analyses.borrow().get(uri) {
+            return Some(analysis.clone());
+        }
+        let analysis = Rc::new(DocumentAnalysis::build(
+            uri,
+            &document.fs_path,
+            &document.text,
+            true,
+        ));
+        self.analyses
+            .borrow_mut()
+            .insert(uri.to_string(), analysis.clone());
+        Some(analysis)
     }
 }
 

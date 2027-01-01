@@ -1,0 +1,7 @@
+module m id "themis.refinement.dependent_mutable_size_binding" generation 1 aliasing tree_borrows do
+  dependent fn f () -> Int effects none do
+    let mut k: Int = 3
+    let a: array Int k = array(1, 2, 3)
+    ret 0
+  end
+end

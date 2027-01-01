@@ -361,6 +361,9 @@ impl FnCtx {
             Stmt::Ret { value, .. } => self.walk_expr(value),
             Stmt::Expr { expr, .. } => self.walk_expr(expr),
             Stmt::Region { body, .. } => self.walk_stmts(body),
+            // Post-V1: a detached task is an explicit unstructured escape from
+            // the scope tree; its body is still walked for token checks.
+            Stmt::DetachedTask { body, .. } => self.walk_stmts(body),
             Stmt::Load { .. } | Stmt::Unload { .. } => {}
         }
     }
@@ -437,6 +440,35 @@ impl FnCtx {
                     self.walk_expr(arg);
                 }
             }
+            ExprKind::Declassify { expr: inner } => self.walk_expr(inner),
+            ExprKind::Handler { body, clauses } => {
+                self.walk_expr(body);
+                for clause in clauses {
+                    match clause {
+                        themis_parser::HandlerClause::Return { body, .. } => {
+                            self.walk_expr(body);
+                        }
+                        themis_parser::HandlerClause::Op { params, body, .. } => {
+                            self.scopes.push(ScopeCtx {
+                                name: "<handler>".to_string(),
+                                cancel_token: None,
+                                tasks: Vec::new(),
+                            });
+                            for param in params {
+                                self.check_task_ident(&param.name, &param.span);
+                            }
+                            self.walk_expr(body);
+                            self.scopes.pop();
+                        }
+                    }
+                }
+            }
+            ExprKind::Perform { args, .. } => {
+                for arg in args {
+                    self.walk_expr(arg);
+                }
+            }
+            ExprKind::Resume { value } => self.walk_expr(value),
         }
     }
 }

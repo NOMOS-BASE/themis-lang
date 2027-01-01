@@ -1,0 +1,8 @@
+module m id "themis.refinement.call_arg_out_of_range" generation 1 aliasing tree_borrows do
+  fn take (x: refine Int where it ge 0 and it le 10) -> Int effects none do
+    ret x
+  end
+  fn use () -> Int effects none do
+    ret take(11)
+  end
+end

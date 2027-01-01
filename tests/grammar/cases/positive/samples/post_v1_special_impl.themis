@@ -1,0 +1,15 @@
+module m id "themis.gx.postv1.special_impl" generation 1 aliasing tree_borrows do
+  trait Show [t] do
+    fn show (x: t) -> Int effects none
+  end
+  impl [t] Show for t do
+    fn show (x: t) -> Int effects none do
+      ret 1
+    end
+  end
+  impl special Show for Int do
+    fn show (x: Int) -> Int effects none do
+      ret x
+    end
+  end
+end

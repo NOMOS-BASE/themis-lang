@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.0.39",
+  "schema_version": "0.0.40",
   "document_id": "THEMIS-GRAMMAR-CONF-001",
   "candidate": "C2",
   "variant_name": "kw-record-delimited",
@@ -118,10 +118,10 @@
   "grammar_v1_1_part2_plan": {
     "release_set": "0.0.38",
     "decisions": ["DR-LDS-O07", "DR-LDS-O08", "DR-LDS-O09", "DR-LDS-O13", "DR-LDS-O14"],
-    "keywords": 112,
-    "grammar_v1_2_note": "artifact 0.0.39 adds the keyword requires and the grant capability parameter annotation requires RIGHT (, RIGHT)*; 112 keywords, 13 punctuation tokens, 18 excluded words, 41 diagnostic templates.",
+    "keywords": 125,
+    "grammar_v1_2_note": "artifact 0.0.39 added the keyword requires and the grant capability parameter annotation requires RIGHT (, RIGHT)* (112 keywords, 18 excluded words). Artifact 0.0.40 publishes grammar v1.3 post-V1 language syntax: 125 keywords, 13 punctuation tokens, 11 excluded words, 41 diagnostic templates unchanged.",
     "punctuation": 13,
-    "reserved_excluded_keywords": 18,
+    "reserved_excluded_keywords": 11,
     "diagnostic_templates": 41,
     "registry_version": "0.0.4",
     "registry_codes": 120,
@@ -175,6 +175,76 @@
         "negative": ["PAN-CLASS-01"],
         "round_trip": ["GX-CON-RT-01 panic expression and termination clause"],
         "diagnostic_codes": ["SYN-INVALID-PANIC-CLASS", "SYN-UNWIND-MISPLACED", "ERR-PANIC-LIVE-LINEAR", "ERR-PANIC-LIVE-CAPABILITY", "ERR-PANIC-BOUNDARY-MIX"]
+      }
+    ]
+  },
+  "grammar_v1_3_post_v1_syntax_plan": {
+    "release_set": "0.2.1",
+    "artifact_version": "0.0.40",
+    "grammar_version": "v1.3",
+    "design_note": "docs/design/post-v1-language-syntax.md",
+    "keywords": 125,
+    "punctuation": 13,
+    "reserved_excluded_keywords": 11,
+    "diagnostic_templates": 41,
+    "registry_version": "0.0.4",
+    "registry_codes": 120,
+    "diagnostic_schema_version": "1.2",
+    "status": "syntax surface only: parser, AST and canonical printer accept the post-V1 forms; V1 semantics are conservative (secret/refine erase to base, unsupported forms rejected by the checker or lowering with a clear error)",
+    "added_keywords": [
+      "refine", "where", "secret", "dependent", "special", "detached",
+      "handler", "declassify", "effect", "with", "perform", "resume", "return"
+    ],
+    "removed_excluded_keywords": [
+      "handler", "detached", "special", "refine", "dependent", "where", "secret"
+    ],
+    "fixtures": [
+      {
+        "family": "information_flow",
+        "syntax": "secret T; declassify expr",
+        "positive": ["cases/positive/samples/post_v1_ifc_refinement.themis"],
+        "negative": [],
+        "diagnostic_codes": []
+      },
+      {
+        "family": "refinement_types",
+        "syntax": "refine T where <expr> (it binds the refined value)",
+        "positive": ["cases/positive/samples/post_v1_ifc_refinement.themis"],
+        "negative": ["cases/negative/rejects/post_v1_neg_missing_where.themis"],
+        "diagnostic_codes": ["SYN-EXPECTED-TOKEN"]
+      },
+      {
+        "family": "indexed_and_dependent_arrays",
+        "syntax": "array T IDENT; dependent fn NAME ...; dependent fn (T) -> T",
+        "positive": ["cases/positive/samples/post_v1_indexed_arrays_dependent_fn.themis"],
+        "negative": ["cases/negative/rejects/post_v1_neg_dependent_missing_fn.themis"],
+        "diagnostic_codes": ["SYN-EXPECTED-TOKEN"]
+      },
+      {
+        "family": "trait_specialization",
+        "syntax": "impl special [generics] Trait for Type do ... end",
+        "positive": ["cases/positive/samples/post_v1_special_impl.themis"],
+        "negative": [],
+        "diagnostic_codes": []
+      },
+      {
+        "family": "detached_tasks",
+        "syntax": "detached task NAME do ... end",
+        "positive": ["cases/positive/samples/post_v1_detached_task.themis"],
+        "negative": ["cases/negative/rejects/post_v1_neg_detached_missing_task.themis"],
+        "diagnostic_codes": ["SYN-EXPECTED-TOKEN"]
+      },
+      {
+        "family": "user_effects_and_handlers",
+        "syntax": "effect NAME do fn OP(params) -> T effects ... end ... end; handler EXPR with { return IDENT -> EXPR, OP(params) -> EXPR }; perform OP(args); perform EFFECT.OP(args); resume(EXPR); effects lists may name declared user effects",
+        "positive": ["cases/positive/samples/post_v1_effect_handler.themis"],
+        "negative": [
+          "cases/negative/rejects/post_v1_neg_unknown_effect.themis",
+          "cases/negative/rejects/post_v1_neg_missing_with.themis",
+          "cases/negative/rejects/post_v1_neg_handler_clause_shape.themis",
+          "cases/negative/rejects/post_v1_neg_handler_missing_binding.themis"
+        ],
+        "diagnostic_codes": ["SYN-UNKNOWN-EFFECT", "SYN-EXPECTED-TOKEN", "SYN-EXPECTED-IDENT"]
       }
     ]
   },

@@ -951,7 +951,7 @@ impl Checker {
             // Stage B: a `low_level` block is a module-level marker (TIR
             // `module.low_level: true`); the checker does not type its inner
             // items, so the typed declaration stream skips the block itself.
-            if matches!(item, Item::LowLevel { .. }) {
+            if matches!(item, Item::LowLevel { .. } | Item::Effect(_)) {
                 continue;
             }
             let (symbol_id, name, span, kind) = match item {
@@ -1098,6 +1098,7 @@ impl Checker {
                     )
                 }
                 Item::LowLevel { .. } => unreachable!("low_level blocks are skipped above"),
+                Item::Effect(_) => unreachable!("effect declarations are skipped above"),
                 Item::Export(exp) => {
                     let (version, kind, symbol_id, name, function_index, inner) =
                         match &exp.declaration {
@@ -1645,6 +1646,13 @@ impl Checker {
                 name: name.name.clone(),
                 body: self.build_stmts(body, module_idx),
             },
+            // Post-V1 detached task: the typed stream has no separate detached
+            // node yet; the body is carried as a Task node so downstream typed
+            // consumers still see the statements.
+            Stmt::DetachedTask { name, body, .. } => TypedStmtKind::Task {
+                name: name.name.clone(),
+                body: self.build_stmts(body, module_idx),
+            },
             Stmt::Checkpoint { token, .. } => TypedStmtKind::Checkpoint {
                 token: token.name.clone(),
             },
@@ -1865,6 +1873,24 @@ impl Checker {
                         param_types: Vec::new(),
                         ret: ty.clone(),
                     }),
+            },
+            // Post-V1 expression forms are carried conservatively in the
+            // typed stream: declassify/resume are transparent wrappers and a
+            // perform/argument list keeps its operands. Handler clause bodies
+            // are post-V1 runtime semantics and are not represented yet.
+            themis_parser::ExprKind::Declassify { expr: inner } => TypedExprKind::Paren {
+                inner: Box::new(self.build_expr(inner, module_idx)),
+            },
+            themis_parser::ExprKind::Handler { body, .. } => TypedExprKind::Paren {
+                inner: Box::new(self.build_expr(body, module_idx)),
+            },
+            themis_parser::ExprKind::Perform { args, .. } => TypedExprKind::Tuple(
+                args.iter()
+                    .map(|a| self.build_expr(a, module_idx))
+                    .collect(),
+            ),
+            themis_parser::ExprKind::Resume { value } => TypedExprKind::Paren {
+                inner: Box::new(self.build_expr(value, module_idx)),
             },
         };
         let ext = match &expr.ext {

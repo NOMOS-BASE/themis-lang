@@ -1,0 +1,23 @@
+{
+  "description": "A task body that falls off the end without ret completes with the unit result (null); join returns 1 and main returns 1.",
+  "kind": "positive",
+  "min_stats": {
+    "task_joins_called": 1,
+    "tasks_joined": 1,
+    "tasks_spawned": 1
+  },
+  "min_task_durations_us": {
+    "t": 5000
+  },
+  "require_distinct_threads": true,
+  "result": 1,
+  "tasks": [
+    {
+      "joined": true,
+      "name": "t",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}

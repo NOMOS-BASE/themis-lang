@@ -1,0 +1,11 @@
+{
+  "description": "Replay re-executes control flow, not a cached suffix: resume(0) takes the then branch (1, return clause 101), resume(5) takes the else branch (10, return clause 110); the clause returns 211.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 1,
+    "handler_frames": 1,
+    "replay_runs": 2,
+    "resumes": 2
+  },
+  "result": 211
+}

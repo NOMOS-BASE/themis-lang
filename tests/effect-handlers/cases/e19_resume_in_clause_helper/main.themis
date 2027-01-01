@@ -1,0 +1,12 @@
+module m id "themis.post.effect.e19" generation 1 aliasing tree_borrows do
+  effect Ask do
+    fn ask() -> Int effects none
+  end
+  fn resume_with(v: Int) -> Int effects none do
+    ret resume(v)
+  end
+  fn main() -> Int effects none do
+    let answer = handler (perform ask() add 1) with { return x -> x, ask() -> resume_with(5) }
+    ret answer
+  end
+end

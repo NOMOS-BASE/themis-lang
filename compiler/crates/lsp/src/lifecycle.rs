@@ -3,18 +3,26 @@
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, Write};
+use std::rc::Rc;
 
 use themis_tir::Value;
 
+use crate::analysis::DocumentAnalysis;
 use crate::diagnostics::{diagnostics_for_source, publish_diagnostics};
 use crate::document::{uri_to_path, DocumentStore};
+use crate::features;
+use crate::json::{arr, b, obj as json_obj, s};
 use crate::transport::{read_message, write_message, FrameError};
+use crate::workspace::WorkspaceState;
+
+const MAX_DISK_DOCUMENT_BYTES: u64 = 4 * 1024 * 1024;
 
 #[derive(Debug, Default, Clone)]
 pub struct ServerState {
     pub initialized: bool,
     pub shutdown: bool,
     pub documents: DocumentStore,
+    pub workspace: WorkspaceState,
 }
 
 #[derive(Debug)]
@@ -56,6 +64,38 @@ fn valid_id(msg: &Value) -> Value {
     }
 }
 
+fn workspace_roots_from_initialize(params: Option<&Value>) -> Vec<String> {
+    let mut roots: Vec<String> = Vec::new();
+    let Some(params) = params else {
+        return roots;
+    };
+    let mut push_unique = |root: String| {
+        if !roots.contains(&root) {
+            roots.push(root);
+        }
+    };
+    if let Some(uri) = params.get("rootUri").and_then(Value::as_str) {
+        if let Some(path) = uri_to_path(uri) {
+            push_unique(path);
+        }
+    }
+    if let Some(folders) = params.get("workspaceFolders").and_then(Value::as_array) {
+        for folder in folders {
+            if let Some(uri) = folder.get("uri").and_then(Value::as_str) {
+                if let Some(path) = uri_to_path(uri) {
+                    push_unique(path);
+                }
+            }
+        }
+    }
+    if let Some(path) = params.get("rootPath").and_then(Value::as_str) {
+        if path.starts_with('/') {
+            push_unique(path.to_string());
+        }
+    }
+    roots
+}
+
 pub fn handle_message(state: &mut ServerState, msg: &Value) -> Action {
     handle_message_log(state, msg, &mut std::io::sink())
 }
@@ -91,9 +131,25 @@ pub fn handle_message_log(state: &mut ServerState, msg: &Value, log: &mut dyn Wr
             return Action::None;
         }
         state.initialized = true;
+        state
+            .workspace
+            .set_roots(workspace_roots_from_initialize(obj.get("params")));
         if has_id {
             let mut capabilities = BTreeMap::new();
             capabilities.insert("textDocumentSync".to_string(), Value::Int(1));
+            capabilities.insert(
+                "completionProvider".to_string(),
+                json_obj(vec![
+                    ("triggerCharacters", arr(vec![s("."), s(":")])),
+                    ("resolveProvider", b(false)),
+                ]),
+            );
+            capabilities.insert("definitionProvider".to_string(), b(true));
+            capabilities.insert("referencesProvider".to_string(), b(true));
+            capabilities.insert("documentSymbolProvider".to_string(), b(true));
+            capabilities.insert("hoverProvider".to_string(), b(true));
+            capabilities.insert("workspaceSymbolProvider".to_string(), b(true));
+            capabilities.insert("positionEncoding".to_string(), s("utf-16"));
             let mut server_info = BTreeMap::new();
             server_info.insert("name".to_string(), Value::String("themis-lsp".to_string()));
             server_info.insert("version".to_string(), Value::String("0.0.1".to_string()));
@@ -122,6 +178,17 @@ pub fn handle_message_log(state: &mut ServerState, msg: &Value, log: &mut dyn Wr
             "textDocument/didOpen" => return handle_did_open(state, msg, log),
             "textDocument/didChange" => return handle_did_change(state, msg, log),
             "textDocument/didClose" => return handle_did_close(state, msg, log),
+            "textDocument/completion"
+            | "textDocument/definition"
+            | "textDocument/references"
+            | "textDocument/documentSymbol"
+            | "textDocument/hover"
+            | "workspace/symbol" => {
+                if has_id {
+                    return handle_nav_request(state, id, method, obj.get("params"));
+                }
+                return Action::None;
+            }
             _ => {}
         }
     }
@@ -130,6 +197,110 @@ pub fn handle_message_log(state: &mut ServerState, msg: &Value, log: &mut dyn Wr
         return Action::Respond(error_response(id, -32601, "Method not found"));
     }
     Action::None
+}
+
+fn ok_response(id: Value, result: Value) -> Action {
+    Action::Respond(result_response(id, result))
+}
+
+fn invalid_params(id: Value) -> Action {
+    Action::Respond(error_response(id, -32602, "Invalid params"))
+}
+
+fn text_document_uri(params: Option<&Value>) -> Option<String> {
+    params?
+        .get("textDocument")?
+        .get("uri")?
+        .as_str()
+        .map(str::to_string)
+}
+
+fn uri_and_position(params: Option<&Value>) -> Option<(String, u64, u64)> {
+    let params = params?;
+    let uri = text_document_uri(Some(params))?;
+    let position = params.get("position")?;
+    let line = position.get("line")?.as_i64()?;
+    let character = position.get("character")?.as_i64()?;
+    if line < 0 || character < 0 {
+        return None;
+    }
+    Some((uri, line as u64, character as u64))
+}
+
+/// Analysis for a request: open documents use the cached in-memory analysis;
+/// a `file:` uri that is not open is read from disk with a size cap so
+/// `documentSymbol`/hover still work for unopened workspace files.
+fn document_analysis(state: &mut ServerState, uri: &str) -> Option<Rc<DocumentAnalysis>> {
+    if let Some(analysis) = state.documents.analysis(uri) {
+        return Some(analysis);
+    }
+    let fs_path = uri_to_path(uri)?;
+    let metadata = std::fs::metadata(&fs_path).ok()?;
+    if !metadata.is_file() || metadata.len() > MAX_DISK_DOCUMENT_BYTES {
+        return None;
+    }
+    let text = std::fs::read_to_string(&fs_path).ok()?;
+    Some(Rc::new(DocumentAnalysis::build(uri, &fs_path, &text, true)))
+}
+
+fn handle_nav_request(
+    state: &mut ServerState,
+    id: Value,
+    method: &str,
+    params: Option<&Value>,
+) -> Action {
+    match method {
+        "workspace/symbol" => {
+            let query = params
+                .and_then(|params| params.get("query"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let result = state.workspace.workspace_symbols(&state.documents, query);
+            ok_response(id, result)
+        }
+        "textDocument/documentSymbol" => {
+            let Some(uri) = text_document_uri(params) else {
+                return invalid_params(id);
+            };
+            let result = match document_analysis(state, &uri) {
+                Some(analysis) => features::document_symbols(&analysis),
+                None => Value::Null,
+            };
+            ok_response(id, result)
+        }
+        "textDocument/completion" | "textDocument/definition" | "textDocument/hover" => {
+            let Some((uri, line, character)) = uri_and_position(params) else {
+                return invalid_params(id);
+            };
+            let Some(analysis) = document_analysis(state, &uri) else {
+                return ok_response(id, Value::Null);
+            };
+            let result = match method {
+                "textDocument/completion" => features::completion(&analysis, line, character),
+                "textDocument/definition" => features::definition(&analysis, line, character),
+                _ => features::hover(&analysis, line, character),
+            };
+            ok_response(id, result)
+        }
+        "textDocument/references" => {
+            let Some((uri, line, character)) = uri_and_position(params) else {
+                return invalid_params(id);
+            };
+            let include_declaration = params
+                .and_then(|params| params.get("context"))
+                .and_then(|context| context.get("includeDeclaration"))
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            let Some(analysis) = document_analysis(state, &uri) else {
+                return ok_response(id, Value::Null);
+            };
+            ok_response(
+                id,
+                features::references(&analysis, line, character, include_declaration),
+            )
+        }
+        _ => Action::Respond(error_response(id, -32601, "Method not found")),
+    }
 }
 
 fn handle_did_open(state: &mut ServerState, msg: &Value, log: &mut dyn Write) -> Action {

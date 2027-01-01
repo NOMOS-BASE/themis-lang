@@ -1,0 +1,6 @@
+{
+  "description": "Parser rejects a second return clause in one handler; the runtime reports the parse phase with the parser diagnostic.",
+  "kind": "negative",
+  "parse_code": "SYN-UNEXPECTED-TOKEN",
+  "phase": "parse"
+}

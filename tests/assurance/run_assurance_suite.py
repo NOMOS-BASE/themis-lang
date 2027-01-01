@@ -46,16 +46,16 @@ CAMPAIGN_CLASSES = ["claim_mapping_rules", "tctl_validator_rules", "verifier_rul
 # Pinned facts of the tracked E14 V1 full-rule-coverage campaign report
 # (docs/design/mutation-campaign-report.json) recorded in DR-ASR-D15 revision 3
 # Annex A. Updated only together with that report and the decision record.
-CAMPAIGN_REPORT_SHA256 = "be2351709846cb0a31216b0fc8291d7ff61c3110bd75316116dee54fb3cf580d"
-CAMPAIGN_MEASURED_REVISION = "0d3607c18b039f87ef2b8a4d84ca7724d81aae48"
+CAMPAIGN_REPORT_SHA256 = "84abec715eb3394f522f278c3fdf4b92c782c974deebe4f6d36e6255d3898cf7"
+CAMPAIGN_MEASURED_REVISION = "a9fae976095316743fc8fed0235d1d20e51b902b"
 CAMPAIGN_COUNTS = {
-    "claim_mapping_rules": (30, 25, 5, 0),
-    "tctl_validator_rules": (42, 37, 5, 0),
-    "verifier_rules": (57, 56, 1, 0),
+    "claim_mapping_rules": (30, 30, 0, 0),
+    "tctl_validator_rules": (42, 42, 0, 0),
+    "verifier_rules": (57, 57, 0, 0),
 }
-CAMPAIGN_TOTAL_COUNTS = (129, 118, 11, 0)
-CAMPAIGN_CLASS_DURATIONS = {"claim_mapping_rules": 91212, "tctl_validator_rules": 118780, "verifier_rules": 125484}
-CAMPAIGN_TOTAL_DURATION = 335508
+CAMPAIGN_TOTAL_COUNTS = (129, 129, 0, 0)
+CAMPAIGN_CLASS_DURATIONS = {"claim_mapping_rules": 105601, "tctl_validator_rules": 157546, "verifier_rules": 161889}
+CAMPAIGN_TOTAL_DURATION = 425078
 CAMPAIGN_RULE_COUNTS = {"claim_mapping_rules": 30, "tctl_validator_rules": 40, "verifier_rules": 55}
 MUTATION_RECORD_REQUIRED = [
     "mutation_operator_set",
@@ -1347,7 +1347,7 @@ CASES = [
     (a27_mutation_score_record_invalid, "A27", "Mutation score record with inconsistent counts rejected", "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; D-15"),
     (a28_evidence_digest_binding, "A28", "Substituted evidence_ref output_digest rejected", "THEMIS-EVIDENCE-001 12 EVP-VR-07; 13 EVP-07"),
     (a29_campaign_report_declared_facts_valid, "A29", "Tracked E14 full-rule-coverage campaign report validates; operator set, equivalent policy, counts, score formula, scope and duration match DR-ASR-D15 revision 3 Annex A and the report hash is pinned", "THEMIS-EVIDENCE-001 7.3; DR-ASR-D15 rev 3 A.1; D-15; MUT-16"),
-    (a30_campaign_evidence_records_e0a, "A30", "Real campaign mutation payloads of all three V1 classes validate as E0a mutation evidence records and aggregate to 118/129", "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 rev 3 A.1; MUT-01, MUT-03, MUT-06"),
+    (a30_campaign_evidence_records_e0a, "A30", "Real campaign mutation payloads of all three V1 classes validate as E0a mutation evidence records and aggregate to 129/129", "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 rev 3 A.1; MUT-01, MUT-03, MUT-06"),
     (a31_campaign_score_formula_mismatch_invalid, "A31", "Campaign payload with score numerator or denominator off the killed/(generated-equivalent) formula rejected", "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 MUT-06"),
     (a32_campaign_equivalent_without_justification_invalid, "A32", "Equivalent mutant excluded without a non-empty justification rejected", "THEMIS-EVIDENCE-001 7.3, 12 EVP-VR-13; DR-ASR-D15 MUT-03, MUT-04"),
     (a33_campaign_scope_application_code_invalid, "A33", "Campaign report naming application_code as a target class rejected for the V1 gate", "DR-ASR-D15 V1 mutation scope, MUT-11; THEMIS-EVIDENCE-001 7.3"),

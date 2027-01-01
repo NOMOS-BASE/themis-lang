@@ -1,7 +1,7 @@
 # Themis Lang Versioning and Compatibility Policy
 
 **Document ID:** THEMIS-VERSION-001  
-**Version:** 0.2.1  
+**Version:** 0.3.0  
 **Status:** Normative compatibility and release policy  
 **Date:** 29 December 2026  
 **Authority:** Versioning and release policy for all Themis Lang artifacts
@@ -242,3 +242,4 @@ The following items are not resolved in version `0.0.2` of this document:
 | 0.1.0 | 1 January 2027 | MINOR: release-set milestone — the V1 release set (all thirteen gates GATE-01 to GATE-13 `Passed`, the V1 release condition of the build plan met), recorded in the change record under §5.1 with the MAJOR component at `0` and no `1.0.0` version; §10 "Starting version" records that the V1 milestone release uses `0.1.0`; no bump rule, tag rule, changelog rule or approval gate changed. | THEMIS-VERSION-001 |
 | 0.2.0 | 1 January 2027 | MINOR: release-set milestone — the consolidated V1.1/V1.2 closure release set (all fifteen gates GATE-01 to GATE-15 `Passed` at revision `4632291`, GATE-15 with declared limitations), using the release-set milestone clause of §5.1 again before `1.0.0`; §0 records the release-set document version 0.2.0; §10 "Starting version" records that a further MINOR milestone before `1.0.0` may be used; the incompatible companion-artifact changes (grammar, TIR, ABI, standard library) are recorded in the 0.2.0 compatibility record; no bump rule, tag rule, changelog rule or approval gate changed. | THEMIS-VERSION-001 |
 | 0.2.1 | 1 January 2027 | PATCH (compatible): release-set alignment for the WP-32 pass-3 verifier closure release set; §0 records the release-set document version 0.2.1; no bump rule, tag rule, changelog rule or approval gate changed. | THEMIS-VERSION-001 |
+| 0.3.0 | 1 January 2027 | MINOR: release-set milestone — the post-V1 expansion release set under decision [DR-IDX-D34](../../docs/decisions/DR-IDX-D34.md), using the release-set milestone clause of §5.1 before `1.0.0`; §0 records the release-set document version 0.3.0; no bump rule, tag rule, changelog rule or approval gate changed. | THEMIS-VERSION-001 |

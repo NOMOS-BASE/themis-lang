@@ -1,0 +1,20 @@
+{
+  "description": "A detached task runs recursive computation (fib(10)=55) on its own thread, stores the result into a shared cell and finishes with unit; main joins and reads 55, plus 1 join = 56.",
+  "kind": "positive",
+  "min_stats": {
+    "task_joins_called": 1,
+    "tasks_joined": 1,
+    "tasks_spawned": 1
+  },
+  "require_distinct_threads": true,
+  "result": 56,
+  "tasks": [
+    {
+      "joined": true,
+      "name": "compute",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}

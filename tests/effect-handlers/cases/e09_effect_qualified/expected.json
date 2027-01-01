@@ -1,0 +1,11 @@
+{
+  "description": "EFFECT.OP qualified perform and an unqualified perform with arguments: a=8, b=3+4=7, total 15.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 2,
+    "handler_frames": 2,
+    "replay_runs": 2,
+    "resumes": 2
+  },
+  "result": 15
+}

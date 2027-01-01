@@ -1,0 +1,9 @@
+module m id "themis.post.effect.n16" generation 1 aliasing tree_borrows do
+  effect Ping do
+    fn ping() -> Int effects none
+  end
+  fn main() -> Int effects none do
+    let answer = handler (perform ping() add perform ping() add perform ping()) with { return x -> x, ping() -> resume(1) }
+    ret answer
+  end
+end

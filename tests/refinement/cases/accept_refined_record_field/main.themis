@@ -1,0 +1,6 @@
+module m id "themis.refinement.record_field" generation 1 aliasing tree_borrows do
+  record bounded { n: refine Int where it ge 0 and it le 10 }
+  fn make () -> bounded effects none do
+    ret { n: 5 }
+  end
+end

@@ -1,0 +1,5 @@
+module m id "themis.refinement.param_return" generation 1 aliasing tree_borrows do
+  fn f (x: refine Int where it ge 0) -> refine Int where it ge 0 effects none do
+    ret x
+  end
+end

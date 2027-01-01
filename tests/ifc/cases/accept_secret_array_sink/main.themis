@@ -1,0 +1,8 @@
+module m id "themis.ifc.secret_array_sink" generation 1 aliasing tree_borrows do
+  fn secret_list () -> secret array Int 2 effects none do
+    ret array(1, 2)
+  end
+  fn use () -> secret array Int 2 effects none do
+    ret secret_list()
+  end
+end

@@ -1,0 +1,5 @@
+{
+  "description": "The return clause runs on every replay completion, so a return clause calling join_tasks makes the handler replay-unsafe.",
+  "error_code": "POST-RUN-REPLAY-UNSAFE",
+  "kind": "negative"
+}

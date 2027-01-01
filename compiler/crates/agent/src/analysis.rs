@@ -137,6 +137,9 @@ fn add_item(item: &Item, parent: &str, top_level: bool, counts: &mut Counts, mod
         }
         Item::Grant(decl) => add_grant(decl, parent, counts, model),
         Item::Const(decl) => add_const(decl, parent, counts, model),
+        // Post-V1 user effect declarations are not part of the V1 analysis
+        // model; they are accepted by the parser and ignored here.
+        Item::Effect(_) => {}
         Item::Export(decl) => match &decl.declaration {
             Exportable::Fn(f) => {
                 let ordinal = counts.fn_;
@@ -329,6 +332,10 @@ pub fn type_to_text(ty: &Type) -> String {
             let rendered: Vec<String> = params.iter().map(type_to_text).collect();
             format!("fn ({}) -> {}", rendered.join(","), type_to_text(ret))
         }
+        // Post-V1 type wrappers erase to their base type in the V1 analysis
+        // model, matching the V1 type resolver.
+        Type::Secret { inner, .. } => type_to_text(inner),
+        Type::Refined { base, .. } => type_to_text(base),
     }
 }
 
@@ -362,6 +369,8 @@ pub fn visit_type<F: FnMut(&Type)>(ty: &Type, f: &mut F) {
             }
             visit_type(ret, f);
         }
+        Type::Secret { inner, .. } => visit_type(inner, f),
+        Type::Refined { base, .. } => visit_type(base, f),
     }
 }
 
@@ -434,6 +443,22 @@ pub fn visit_expr<F: FnMut(&Expr)>(expr: &Expr, f: &mut F) {
                 visit_expr(arg, f);
             }
         }
+        ExprKind::Declassify { expr } => visit_expr(expr, f),
+        ExprKind::Handler { body, clauses } => {
+            visit_expr(body, f);
+            for clause in clauses {
+                match clause {
+                    themis_parser::HandlerClause::Return { body, .. }
+                    | themis_parser::HandlerClause::Op { body, .. } => visit_expr(body, f),
+                }
+            }
+        }
+        ExprKind::Perform { args, .. } => {
+            for arg in args {
+                visit_expr(arg, f);
+            }
+        }
+        ExprKind::Resume { value } => visit_expr(value, f),
     }
     if let Some(ext) = &expr.ext {
         match ext {
@@ -454,6 +479,7 @@ pub fn walk_stmt_exprs<F: FnMut(&Expr)>(stmts: &[Stmt], f: &mut F) {
             Stmt::Scope { body, .. } | Stmt::Task { body, .. } | Stmt::Region { body, .. } => {
                 walk_stmt_exprs(body, f)
             }
+            Stmt::DetachedTask { body, .. } => walk_stmt_exprs(body, f),
             Stmt::Expr { expr, .. } => visit_expr(expr, f),
             Stmt::Checkpoint { .. } | Stmt::Load { .. } | Stmt::Unload { .. } => {}
         }
@@ -467,6 +493,7 @@ fn walk_stmt_type_roots<F: FnMut(&Type)>(stmts: &[Stmt], f: &mut F) {
             Stmt::Scope { body, .. } | Stmt::Task { body, .. } | Stmt::Region { body, .. } => {
                 walk_stmt_type_roots(body, f)
             }
+            Stmt::DetachedTask { body, .. } => walk_stmt_type_roots(body, f),
             _ => {}
         }
     }

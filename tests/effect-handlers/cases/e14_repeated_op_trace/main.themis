@@ -1,0 +1,9 @@
+module m id "themis.post.effect.e14" generation 1 aliasing tree_borrows do
+  effect Echo do
+    fn echo(v: Int) -> Int effects none
+  end
+  fn main() -> Int effects none do
+    let answer = handler (perform echo(7) add perform echo(9)) with { return x -> x, echo(v) -> resume(v mul 2) }
+    ret answer
+  end
+end

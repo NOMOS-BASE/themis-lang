@@ -1,0 +1,12 @@
+{
+  "description": "Multi-shot state handler over two operations: get resumes 10 and 20; add_pair(2,3) resumes 6 in each branch; recorded returns (16 and 26) are summed to 42.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 3,
+    "handler_frames": 1,
+    "replay_recorded_returns": 2,
+    "replay_runs": 4,
+    "resumes": 4
+  },
+  "result": 42
+}

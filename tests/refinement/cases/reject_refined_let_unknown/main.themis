@@ -1,0 +1,6 @@
+module m id "themis.refinement.let_unknown" generation 1 aliasing tree_borrows do
+  fn f (n: Int) -> Int effects none do
+    let x: refine Int where it ge 0 = n
+    ret x
+  end
+end

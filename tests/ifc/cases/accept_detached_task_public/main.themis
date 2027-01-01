@@ -1,0 +1,9 @@
+module m id "themis.ifc.detached_task_public" generation 1 aliasing tree_borrows do
+  fn work () -> Int effects none do
+    detached task t do
+      let x: Int = 1
+      ret unit
+    end
+    ret 0
+  end
+end

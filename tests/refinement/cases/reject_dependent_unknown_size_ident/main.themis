@@ -1,0 +1,5 @@
+module m id "themis.refinement.dependent_unknown_size_ident" generation 1 aliasing tree_borrows do
+  dependent fn bad (xs: array Int n) -> Int effects none do
+    ret 0
+  end
+end

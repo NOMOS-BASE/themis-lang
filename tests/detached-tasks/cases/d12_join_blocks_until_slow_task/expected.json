@@ -1,0 +1,24 @@
+{
+  "description": "join_tasks really blocks until the slow task finishes: after the join the shared done flag is 1 and the join count is 1, so the result is 2; the task ran at least 60ms and the whole run at least 70ms.",
+  "kind": "positive",
+  "min_elapsed_us": 70000,
+  "min_stats": {
+    "task_joins_called": 1,
+    "tasks_joined": 1,
+    "tasks_spawned": 1
+  },
+  "min_task_durations_us": {
+    "slow": 60000
+  },
+  "require_distinct_threads": true,
+  "result": 2,
+  "tasks": [
+    {
+      "joined": true,
+      "name": "slow",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}

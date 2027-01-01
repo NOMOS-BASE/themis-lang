@@ -1,0 +1,9 @@
+module m id "themis.ifc.secret_array_return" generation 1 aliasing tree_borrows do
+  fn get () -> secret Int effects none do
+    ret 1
+  end
+  fn leak () -> array Int 2 effects none do
+    let a = array(get(), 2)
+    ret a
+  end
+end

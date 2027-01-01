@@ -1,0 +1,6 @@
+{
+  "description": "perform qualifies an operation with an undeclared effect; rejected by validation.",
+  "error_code": "POST-RUN-UNKNOWN-EFFECT",
+  "kind": "negative",
+  "phase": "validate"
+}

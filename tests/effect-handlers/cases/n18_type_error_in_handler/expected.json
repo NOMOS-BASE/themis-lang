@@ -1,0 +1,5 @@
+{
+  "description": "Runtime dynamic type check: add combines Int and Bool after replay.",
+  "error_code": "POST-RUN-TYPE",
+  "kind": "negative"
+}

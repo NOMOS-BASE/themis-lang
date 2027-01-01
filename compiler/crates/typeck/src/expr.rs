@@ -187,6 +187,74 @@ impl Checker {
                     }
                 },
                 ExprKind::Dispatch { name, args } => self.check_dispatch(name, args, &expr.span),
+                // Post-V1 information-flow declassification: the operand is
+                // typechecked at the base type; the drop from `secret T` to
+                // the public base type is checked by `ifc.rs`.
+                ExprKind::Declassify { expr: inner } => {
+                    self.check_expr(inner, expected, on_mismatch)
+                }
+                // Post-V1 handled computation. The body is checked first; the
+                // `return` clause determines the handler expression type, and
+                // each operation clause is checked with its parameters bound
+                // to opaque inference variables (the operation signature is
+                // resolved by the post-V1 handler runtime).
+                ExprKind::Handler { body, clauses } => {
+                    let body_ty = self.check_expr(body, None, diag::C_MISMATCH);
+                    let mut result_ty: Option<Ty> = None;
+                    for clause in clauses {
+                        match clause {
+                            themis_parser::HandlerClause::Return { binding, body, .. } => {
+                                let bt = self.resolve_ty(&body_ty);
+                                self.push_scope();
+                                self.declare_local(
+                                    &binding.name,
+                                    bt.clone(),
+                                    crate::check::LocalKind::Param,
+                                    &binding.span,
+                                );
+                                let ct = self.check_expr(body, expected, on_mismatch);
+                                self.pop_scope();
+                                if result_ty.is_none() {
+                                    result_ty = Some(self.resolve_ty(&ct));
+                                }
+                            }
+                            themis_parser::HandlerClause::Op { params, body, .. } => {
+                                self.push_scope();
+                                for param in params {
+                                    let fresh = self.fresh_var();
+                                    self.declare_local(
+                                        &param.name,
+                                        fresh,
+                                        crate::check::LocalKind::Param,
+                                        &param.span,
+                                    );
+                                }
+                                self.check_expr(body, None, diag::C_MISMATCH);
+                                self.pop_scope();
+                            }
+                        }
+                    }
+                    match result_ty {
+                        Some(ty) => ty,
+                        None => body_ty,
+                    }
+                }
+                // Post-V1 effect operation invocation: arguments are checked
+                // and the result type is left open (`Ty::Error` unifies with
+                // any expected type) because operation signatures live in
+                // post-V1 effect declarations handled by the handler runtime.
+                ExprKind::Perform { args, .. } => {
+                    for arg in args {
+                        self.check_expr(arg, None, diag::C_MISMATCH);
+                    }
+                    Ty::Error
+                }
+                // Post-V1 handler resumption: the resumed value is checked;
+                // the type received back depends on the handler frame.
+                ExprKind::Resume { value } => {
+                    self.check_expr(value, None, diag::C_MISMATCH);
+                    Ty::Error
+                }
                 ExprKind::Alloc { allocator, ty } => {
                     let genv = self.current_genv.clone();
                     let allocated = self.resolve_type(ty, &genv);

@@ -3,10 +3,10 @@
   "tool": "themis-parse",
   "argv": [
     "--json",
-    "tests/grammar/cases/negative/rejects/reject_0.themis"
+    "tests/diagnostics/fixtures/syntax_excluded_construct.themis"
   ],
   "files": [
-    "tests/grammar/cases/negative/rejects/reject_0.themis"
+    "tests/diagnostics/fixtures/syntax_excluded_construct.themis"
   ],
-  "note": "Reused grammar reject fixture."
+  "note": "Reserved excluded word `label` used once (handler, detached, special, refine, dependent, where and secret are grammar v1.3 keywords)."
 }

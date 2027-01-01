@@ -1,0 +1,8 @@
+module m id "selfhost.test.text_ops" generation 1 aliasing tree_borrows do
+  export version 1 fn themis_main () -> Int effects none do
+    let n: Int = text_len("themis")
+    let b: Int = match text_byte_at("themis", 0) { some(x) -> x, none -> 0 }
+    let e: Int = match text_byte_at("themis", 9) { some(x) -> x, none -> 0 }
+    ret if (n eq 6) and (b eq 116) and (e eq 0) then 42 else 1
+  end
+end

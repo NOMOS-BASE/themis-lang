@@ -1,0 +1,11 @@
+{
+  "description": "The handled body calls a helper that performs: resume(10) replays compute() to 20, then the return clause adds 1, giving 21.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_dispatches": 1,
+    "handler_frames": 1,
+    "replay_runs": 1,
+    "resumes": 1
+  },
+  "result": 21
+}

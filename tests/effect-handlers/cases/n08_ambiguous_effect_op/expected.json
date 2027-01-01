@@ -1,0 +1,6 @@
+{
+  "description": "Two effects declare the same operation name; an unqualified perform is ambiguous and must be qualified EFFECT.OP.",
+  "error_code": "POST-RUN-AMBIGUOUS-EFFECT-OP",
+  "kind": "negative",
+  "phase": "validate"
+}

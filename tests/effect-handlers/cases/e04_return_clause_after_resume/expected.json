@@ -1,0 +1,12 @@
+{
+  "description": "resume(4) returns the replayed body result 5 after the return clause x mul 10 is applied: resume returns 50, the clause yields 50.",
+  "kind": "positive",
+  "min_stats": {
+    "handler_aborts": 0,
+    "handler_dispatches": 1,
+    "handler_frames": 1,
+    "replay_runs": 1,
+    "resumes": 1
+  },
+  "result": 50
+}

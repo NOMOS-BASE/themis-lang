@@ -1,0 +1,23 @@
+{
+  "description": "Spawn-environment capture: the detached task receives the spawner's lexical environment at the spawn point (the local binding base and the mutable shared cell out), writes base mul 2 = 10 into out after 30ms and returns unit; main joins and returns 10+1 = 11. A task naming a binding declared only after its spawn is covered by n12 (lexical snapshot, not dynamic lookup).",
+  "kind": "positive",
+  "min_stats": {
+    "task_joins_called": 1,
+    "tasks_joined": 1,
+    "tasks_spawned": 1
+  },
+  "min_task_durations_us": {
+    "t": 20000
+  },
+  "require_distinct_threads": true,
+  "result": 11,
+  "tasks": [
+    {
+      "joined": true,
+      "name": "t",
+      "parent": "main",
+      "result": null,
+      "state": "completed"
+    }
+  ]
+}
