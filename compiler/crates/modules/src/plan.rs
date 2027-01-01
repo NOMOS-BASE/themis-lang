@@ -21,7 +21,7 @@
 use std::collections::BTreeMap;
 
 use themis_parser::Diagnostic;
-use themis_tir::Value;
+use themis_tir::{canonical_json, sha256_hex, tir_hash_record, Value};
 
 use crate::diag::{diagnostic, file_span, sort_diagnostics};
 use crate::graph::LinkedWorkspace;
@@ -331,6 +331,381 @@ pub fn build_plan_v2_json(
     let value = build_plan_v2_value(linked, module_table)?;
     String::from_utf8(themis_tir::canonical_json(&value).map_err(|error| format!("{}", error))?)
         .map_err(|error| format!("{}", error))
+}
+
+/// Inputs supplied by the build driver for a
+/// `themis.package_build_record.v1` record.
+///
+/// `build_mode` is `merged` or `separate`; `artifact_kind` is `executable` or
+/// `object`. The artifact hashes are lowercase hexadecimal SHA-256 digests of
+/// the bytes the driver wrote (the package digest record is constructed here).
+/// In `separate` mode `per_module_tir` and `per_module_object_hashes` must
+/// cover every module in `linked.order`; in `merged` mode `merged_tir` is the
+/// merged TIR document and per-module TIR/object hashes are absent.
+pub struct PackageBuildRecordInputs<'a> {
+    pub build_mode: &'a str,
+    pub artifact_kind: &'a str,
+    pub executable_hash: Option<&'a str>,
+    pub object_hash: Option<&'a str>,
+    pub merged_tir: Option<&'a Value>,
+    pub per_module_tir: Option<&'a ModuleTirSet>,
+    pub per_module_object_hashes: Option<&'a BTreeMap<String, String>>,
+    pub compiler_identity: &'a str,
+    pub compiler_version: &'a str,
+    pub opt_level: &'a str,
+}
+
+fn jcs_digest_record(bytes: &[u8]) -> Value {
+    object(vec![
+        ("canonicalization_version", string("jcs-rfc8785-1")),
+        ("hash_algorithm", string("sha-256")),
+        ("digest", string(&sha256_hex(bytes))),
+    ])
+}
+
+fn hex_digest_record(hex: &str, context: &str) -> Result<Value, String> {
+    if hex.len() != 64 || !hex.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')) {
+        return Err(format!(
+            "{}: expected 64 lowercase hexadecimal characters",
+            context
+        ));
+    }
+    Ok(object(vec![
+        ("canonicalization_version", string("jcs-rfc8785-1")),
+        ("hash_algorithm", string("sha-256")),
+        ("digest", string(hex)),
+    ]))
+}
+
+/// Digest record for a `themis.package_build_record.v1` value: SHA-256 over
+/// the canonical JCS bytes of the record with its top-level `record_hash`
+/// member removed. The member is removed before canonicalization, never
+/// zeroed; the same rule is used for the manifest body hash.
+pub fn package_build_record_hash_value(record: &Value) -> Result<Value, String> {
+    let mut map = match record {
+        Value::Object(map) => map.clone(),
+        _ => return Err("package build record is not an object".to_string()),
+    };
+    map.remove("record_hash");
+    let bytes = canonical_json(&Value::Object(map))
+        .map_err(|error| format!("package build record canonicalization: {}", error))?;
+    Ok(jcs_digest_record(&bytes))
+}
+
+/// Deterministic `themis.package_build_record.v1` sidecar record for one
+/// package-aware build.
+///
+/// The record binds the root package (manifest and content hashes), lock
+/// hash, module-table hash, `themis.build_plan.v2` hash, build profile and
+/// mode, entry and link order, compiler/ABI/TIR identity, the package/table
+/// binding and interface hash of every compiled module, and the TIR, object
+/// and executable hashes where the build mode produces them. No checkout,
+/// store or output path is recorded, so equal inputs produce identical bytes
+/// at any location.
+pub fn package_build_record_value(
+    linked: &LinkedWorkspace,
+    module_table: &Value,
+    inputs: &PackageBuildRecordInputs<'_>,
+) -> Result<Value, String> {
+    if module_table.as_object().is_none() {
+        return Err("module table is not an object".to_string());
+    }
+    let mode = inputs.build_mode;
+    if mode != "merged" && mode != "separate" {
+        return Err(format!(
+            "build_mode must be `merged` or `separate`, got `{}`",
+            mode
+        ));
+    }
+    let artifact_kind = inputs.artifact_kind;
+    if artifact_kind != "executable" && artifact_kind != "object" {
+        return Err(format!(
+            "artifact_kind must be `executable` or `object`, got `{}`",
+            artifact_kind
+        ));
+    }
+    if inputs.compiler_identity.is_empty()
+        || inputs.compiler_version.is_empty()
+        || inputs.opt_level.is_empty()
+    {
+        return Err("compiler identity, version and opt_level must be non-empty".to_string());
+    }
+    let root = module_table
+        .get("root")
+        .cloned()
+        .ok_or_else(|| "module table has no `root`".to_string())?;
+    let lock_hash = module_table
+        .get("lock_hash")
+        .cloned()
+        .ok_or_else(|| "module table has no `lock_hash`".to_string())?;
+    let table_hash = module_table
+        .get("table_hash")
+        .cloned()
+        .ok_or_else(|| "module table has no `table_hash`".to_string())?;
+    let build_profile = module_table
+        .get("build_profile")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "module table has no `build_profile`".to_string())?
+        .to_string();
+
+    let plan = build_plan_v2_value(linked, module_table)?;
+    let plan_bytes = canonical_json(&plan)
+        .map_err(|error| format!("build plan canonicalization: {}", error))?;
+    let plan_hash = jcs_digest_record(&plan_bytes);
+    let abi_profile_version = plan
+        .get("abi_profile_version")
+        .cloned()
+        .ok_or_else(|| "build plan has no `abi_profile_version`".to_string())?;
+    let target_triple = plan
+        .get("target_triple")
+        .cloned()
+        .ok_or_else(|| "build plan has no `target_triple`".to_string())?;
+    let tir_schema_version = plan
+        .get("tir_schema_version")
+        .cloned()
+        .ok_or_else(|| "build plan has no `tir_schema_version`".to_string())?;
+
+    let (executable_hash, object_hash) = match artifact_kind {
+        "executable" => {
+            let executable = inputs
+                .executable_hash
+                .ok_or_else(|| "executable artifact requires an executable hash".to_string())?;
+            if inputs.object_hash.is_some() {
+                return Err("executable artifact must not carry an object hash".to_string());
+            }
+            (
+                Some(hex_digest_record(executable, "outputs.executable_hash")?),
+                None,
+            )
+        }
+        "object" => {
+            let object = inputs
+                .object_hash
+                .ok_or_else(|| "object artifact requires an object hash".to_string())?;
+            if inputs.executable_hash.is_some() {
+                return Err("object artifact must not carry an executable hash".to_string());
+            }
+            (
+                None,
+                Some(hex_digest_record(object, "outputs.object_hash")?),
+            )
+        }
+        _ => unreachable!(),
+    };
+
+    let merged_tir_hash = match mode {
+        "merged" => {
+            let tir = inputs
+                .merged_tir
+                .ok_or_else(|| "merged build record requires the merged TIR document".to_string())?;
+            Some(
+                tir_hash_record(tir)
+                    .map_err(|error| format!("merged TIR hash: {}", error))?
+                    .to_value(),
+            )
+        }
+        "separate" => None,
+        _ => unreachable!(),
+    };
+
+    let (per_module_tir, object_hashes) = match mode {
+        "separate" => {
+            let set = inputs
+                .per_module_tir
+                .ok_or_else(|| "separate build record requires the per-module TIR set".to_string())?;
+            if set.order != linked.order {
+                return Err(format!(
+                    "per-module TIR order {:?} differs from link order {:?}",
+                    set.order, linked.order
+                ));
+            }
+            let hashes = inputs.per_module_object_hashes.ok_or_else(|| {
+                "separate build record requires per-module object hashes".to_string()
+            })?;
+            if hashes.len() != linked.order.len()
+                || !linked.order.iter().all(|module_id| hashes.contains_key(module_id))
+            {
+                return Err(
+                    "per-module object hashes must cover exactly the modules in link order"
+                        .to_string(),
+                );
+            }
+            (Some(set), Some(hashes))
+        }
+        "merged" => (None, None),
+        _ => unreachable!(),
+    };
+
+    let table_modules = module_table
+        .get("modules")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "module table has no `modules` array".to_string())?;
+    let mut bindings: BTreeMap<String, &Value> = BTreeMap::new();
+    for entry in table_modules {
+        let id = entry
+            .get("module_id")
+            .and_then(Value::as_str)
+            .ok_or_else(|| "module table entry has no module_id".to_string())?;
+        bindings.insert(id.to_string(), entry);
+    }
+
+    let mut modules: Vec<Value> = Vec::new();
+    for module_id in &linked.order {
+        let interface = linked.interfaces.get(module_id).ok_or_else(|| {
+            format!(
+                "linked workspace has no interface for module `{}`",
+                module_id
+            )
+        })?;
+        let binding = bindings.get(module_id).ok_or_else(|| {
+            format!(
+                "module table has no package binding for compiled module `{}`",
+                module_id
+            )
+        })?;
+        let field = |name: &str| -> Result<&str, String> {
+            binding
+                .get(name)
+                .and_then(Value::as_str)
+                .ok_or_else(|| {
+                    format!(
+                        "module table binding for `{}` has no `{}`",
+                        module_id, name
+                    )
+                })
+        };
+        let package = field("package")?;
+        let package_version = field("version")?;
+        let source_kind = field("source_kind")?;
+        let source_locator = field("source_locator")?;
+        let package_path = field("path")?;
+        let content_hash = binding
+            .get("content_hash")
+            .cloned()
+            .ok_or_else(|| {
+                format!(
+                    "module table binding for `{}` has no `content_hash`",
+                    module_id
+                )
+            })?;
+        let source = linked
+            .displays
+            .get(module_id)
+            .map(String::as_str)
+            .unwrap_or(package_path);
+        let tir_hash = match per_module_tir {
+            Some(set) => {
+                let document = set.documents.get(module_id).ok_or_else(|| {
+                    format!("per-module TIR for `{}` is missing from the TIR set", module_id)
+                })?;
+                Some(
+                    tir_hash_record(document)
+                        .map_err(|error| format!("TIR hash for `{}`: {}", module_id, error))?
+                        .to_value(),
+                )
+            }
+            None => None,
+        };
+        let object_hash = match object_hashes {
+            Some(hashes) => {
+                let hex = hashes.get(module_id).ok_or_else(|| {
+                    format!("object hash for `{}` is missing", module_id)
+                })?;
+                Some(hex_digest_record(
+                    hex,
+                    &format!("modules[{}].object_hash", module_id),
+                )?)
+            }
+            None => None,
+        };
+        modules.push(object(vec![
+            ("module_id", string(module_id)),
+            ("source", string(source)),
+            ("package", string(package)),
+            ("package_version", string(package_version)),
+            ("content_hash", content_hash),
+            ("source_kind", string(source_kind)),
+            ("source_locator", string(source_locator)),
+            ("package_path", string(package_path)),
+            ("interface_hash", interface.hash.to_value()),
+            ("tir_hash", tir_hash.unwrap_or(Value::Null)),
+            ("object_hash", object_hash.unwrap_or(Value::Null)),
+        ]));
+    }
+    modules.sort_by(|left, right| {
+        left.get("module_id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .as_bytes()
+            .cmp(
+                right
+                    .get("module_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .as_bytes(),
+            )
+    });
+
+    let compiler = object(vec![
+        ("identity", string(inputs.compiler_identity)),
+        ("version", string(inputs.compiler_version)),
+        ("opt_level", string(inputs.opt_level)),
+        ("abi_profile_version", abi_profile_version),
+        ("target_triple", target_triple),
+        ("tir_schema_version", tir_schema_version),
+    ]);
+    let outputs = object(vec![
+        (
+            "executable_hash",
+            executable_hash.unwrap_or(Value::Null),
+        ),
+        ("object_hash", object_hash.unwrap_or(Value::Null)),
+        (
+            "merged_tir_hash",
+            merged_tir_hash.unwrap_or(Value::Null),
+        ),
+    ]);
+    let mut record = object(vec![
+        (
+            "schema_version",
+            string("themis.package_build_record.v1"),
+        ),
+        ("record_kind", string("package_build_record")),
+        ("build_profile", string(&build_profile)),
+        ("build_mode", string(mode)),
+        ("artifact_kind", string(artifact_kind)),
+        ("entry_module", string(&linked.entry_id)),
+        (
+            "link_order",
+            array(linked.order.iter().map(|id| string(id)).collect()),
+        ),
+        ("root", root),
+        ("lock_hash", lock_hash),
+        ("module_table_hash", table_hash),
+        ("plan_hash", plan_hash),
+        ("compiler", compiler),
+        ("modules", array(modules)),
+        ("outputs", outputs),
+    ]);
+    let record_hash = package_build_record_hash_value(&record)?;
+    if let Value::Object(map) = &mut record {
+        map.insert("record_hash".to_string(), record_hash);
+    }
+    Ok(record)
+}
+
+/// Canonical JCS JSON of a `themis.package_build_record.v1` record (single
+/// line, no trailing newline).
+pub fn package_build_record_json(
+    linked: &LinkedWorkspace,
+    module_table: &Value,
+    inputs: &PackageBuildRecordInputs<'_>,
+) -> Result<String, String> {
+    let value = package_build_record_value(linked, module_table, inputs)?;
+    String::from_utf8(
+        canonical_json(&value).map_err(|error| format!("package build record canonicalization: {}", error))?,
+    )
+    .map_err(|error| format!("package build record JSON is not UTF-8: {}", error))
 }
 
 fn mismatch(display: &str, actual: String, constraint: &str) -> Diagnostic {
@@ -1907,4 +2282,325 @@ pub fn verify_module_tir_set(
         return Err(diags);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod package_build_record_tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn case_dir() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../tests/imports/cases/positive/two_module_fn")
+    }
+
+    fn digest(hex: &str) -> Value {
+        object(vec![
+            ("canonicalization_version", string("jcs-rfc8785-1")),
+            ("hash_algorithm", string("sha-256")),
+            ("digest", string(hex)),
+        ])
+    }
+
+    fn linked_fixture() -> (LinkedWorkspace, Value) {
+        let lowered = crate::lower_workspace(&case_dir(), None);
+        assert!(lowered.ok, "merged lowering failed: {:?}", lowered.diagnostics);
+        let linked = lowered.linked.expect("linked workspace");
+        let modules: Vec<Value> = linked
+            .order
+            .iter()
+            .map(|module_id| {
+                let display = linked
+                    .displays
+                    .get(module_id)
+                    .cloned()
+                    .unwrap_or_default();
+                let (package, path) = match display.split_once(':') {
+                    Some((package, path)) => (package.to_string(), path.to_string()),
+                    None => ("pkg_app".to_string(), display.clone()),
+                };
+                object(vec![
+                    ("module_id", string(module_id)),
+                    ("package", string(&package)),
+                    ("version", string("0.1.0")),
+                    ("content_hash", digest(&"2".repeat(64))),
+                    ("source_kind", string("local_path")),
+                    ("source_locator", string(".")),
+                    ("path", string(&path)),
+                ])
+            })
+            .collect();
+        let table = object(vec![
+            ("schema_version", string("themis.package_module_table.v1")),
+            ("record_kind", string("package_module_table")),
+            ("build_profile", string("release")),
+            (
+                "root",
+                object(vec![
+                    ("name", string("pkg_app")),
+                    ("version", string("0.1.0")),
+                    ("manifest_hash", digest(&"1".repeat(64))),
+                    ("content_hash", digest(&"2".repeat(64))),
+                ]),
+            ),
+            ("lock_hash", digest(&"3".repeat(64))),
+            ("modules", Value::Array(modules)),
+            ("table_hash", digest(&"4".repeat(64))),
+        ]);
+        (linked, table)
+    }
+
+    fn expected_plan_hash(linked: &LinkedWorkspace, table: &Value) -> String {
+        let plan = build_plan_v2_value(linked, table).unwrap();
+        let bytes = canonical_json(&plan).unwrap();
+        sha256_hex(&bytes)
+    }
+
+    #[test]
+    fn merged_build_record_binds_plan_merged_tir_and_executable() {
+        let lowered = crate::lower_workspace(&case_dir(), None);
+        let linked = lowered.linked.expect("linked workspace");
+        let merged_tir = lowered.tir.expect("merged TIR");
+        let (linked2, table) = {
+            let (linked2, table) = linked_fixture();
+            (linked2, table)
+        };
+        assert_eq!(linked.order, linked2.order);
+        let executable = "a".repeat(64);
+        let inputs = PackageBuildRecordInputs {
+            build_mode: "merged",
+            artifact_kind: "executable",
+            executable_hash: Some(&executable),
+            object_hash: None,
+            merged_tir: Some(&merged_tir),
+            per_module_tir: None,
+            per_module_object_hashes: None,
+            compiler_identity: "themis-build",
+            compiler_version: "0.0.1",
+            opt_level: "O0",
+        };
+        let record = package_build_record_value(&linked, &table, &inputs).unwrap();
+        assert_eq!(
+            record.get("schema_version").and_then(Value::as_str),
+            Some("themis.package_build_record.v1")
+        );
+        assert_eq!(
+            record.get("build_mode").and_then(Value::as_str),
+            Some("merged")
+        );
+        assert_eq!(
+            record.get("artifact_kind").and_then(Value::as_str),
+            Some("executable")
+        );
+        assert_eq!(
+            record.get("entry_module").and_then(Value::as_str),
+            Some(linked.entry_id.as_str())
+        );
+        assert_eq!(
+            record.get("link_order").and_then(Value::as_array).map(Vec::len),
+            Some(linked.order.len())
+        );
+        assert_eq!(
+            record.get("root"),
+            table.get("root"),
+            "root binding"
+        );
+        assert_eq!(record.get("lock_hash"), table.get("lock_hash"));
+        assert_eq!(record.get("module_table_hash"), table.get("table_hash"));
+        let plan_hash = record
+            .get("plan_hash")
+            .and_then(|value| value.get("digest"))
+            .and_then(Value::as_str)
+            .unwrap();
+        assert_eq!(plan_hash, expected_plan_hash(&linked, &table));
+        let merged_hash = record
+            .get("outputs")
+            .and_then(|outputs| outputs.get("merged_tir_hash"))
+            .cloned()
+            .unwrap();
+        assert_eq!(
+            merged_hash,
+            tir_hash_record(&merged_tir).unwrap().to_value()
+        );
+        assert_eq!(
+            record
+                .get("outputs")
+                .and_then(|outputs| outputs.get("executable_hash"))
+                .and_then(|value| value.get("digest"))
+                .and_then(Value::as_str),
+            Some(executable.as_str())
+        );
+        let modules = record.get("modules").and_then(Value::as_array).unwrap();
+        let ids: Vec<&str> = modules
+            .iter()
+            .filter_map(|module| module.get("module_id").and_then(Value::as_str))
+            .collect();
+        let mut sorted = ids.clone();
+        sorted.sort();
+        assert_eq!(ids, sorted, "record modules must be sorted by module_id");
+        assert_eq!(ids.len(), linked.order.len());
+        for module in modules {
+            let module_id = module.get("module_id").and_then(Value::as_str).unwrap();
+            assert_eq!(module.get("tir_hash"), Some(&Value::Null));
+            assert_eq!(module.get("object_hash"), Some(&Value::Null));
+            assert_eq!(
+                module.get("interface_hash"),
+                Some(&linked.interfaces[module_id].hash.to_value())
+            );
+        }
+        let record_hash = record.get("record_hash").cloned().unwrap();
+        assert_eq!(record_hash, package_build_record_hash_value(&record).unwrap());
+        let json = package_build_record_json(&linked, &table, &inputs).unwrap();
+        assert!(!json.ends_with('\n'));
+        assert_eq!(json, package_build_record_json(&linked, &table, &inputs).unwrap());
+    }
+
+    #[test]
+    fn separate_build_record_binds_per_module_tir_object_and_executable() {
+        let (linked, table) = linked_fixture();
+        let set = crate::build_per_module_tir(&linked).expect("per-module TIR");
+        let object_hashes: BTreeMap<String, String> = set
+            .order
+            .iter()
+            .enumerate()
+            .map(|(index, module_id)| {
+                (
+                    module_id.clone(),
+                    format!("{:064x}", index + 1),
+                )
+            })
+            .collect();
+        let executable = "c".repeat(64);
+        let inputs = PackageBuildRecordInputs {
+            build_mode: "separate",
+            artifact_kind: "executable",
+            executable_hash: Some(&executable),
+            object_hash: None,
+            merged_tir: None,
+            per_module_tir: Some(&set),
+            per_module_object_hashes: Some(&object_hashes),
+            compiler_identity: "themis-build",
+            compiler_version: "0.0.1",
+            opt_level: "O2",
+        };
+        let record = package_build_record_value(&linked, &table, &inputs).unwrap();
+        assert_eq!(
+            record.get("build_mode").and_then(Value::as_str),
+            Some("separate")
+        );
+        assert_eq!(
+            record
+                .get("outputs")
+                .and_then(|outputs| outputs.get("merged_tir_hash")),
+            Some(&Value::Null)
+        );
+        assert_eq!(
+            record
+                .get("compiler")
+                .and_then(|compiler| compiler.get("opt_level"))
+                .and_then(Value::as_str),
+            Some("O2")
+        );
+        let modules = record.get("modules").and_then(Value::as_array).unwrap();
+        for module in modules {
+            let module_id = module.get("module_id").and_then(Value::as_str).unwrap();
+            assert_eq!(
+                module.get("tir_hash").cloned().unwrap(),
+                tir_hash_record(&set.documents[module_id]).unwrap().to_value()
+            );
+            assert_eq!(
+                module
+                    .get("object_hash")
+                    .and_then(|value| value.get("digest"))
+                    .and_then(Value::as_str),
+                object_hashes.get(module_id).map(String::as_str)
+            );
+        }
+        assert_eq!(
+            record.get("record_hash").cloned().unwrap(),
+            package_build_record_hash_value(&record).unwrap()
+        );
+    }
+
+    #[test]
+    fn build_record_rejects_missing_bindings_and_inconsistent_artifacts() {
+        let (linked, table) = linked_fixture();
+        let merged_tir = crate::lower_workspace(&case_dir(), None)
+            .tir
+            .expect("merged TIR");
+        let executable = "d".repeat(64);
+        let base = PackageBuildRecordInputs {
+            build_mode: "merged",
+            artifact_kind: "object",
+            executable_hash: None,
+            object_hash: Some(&executable),
+            merged_tir: Some(&merged_tir),
+            per_module_tir: None,
+            per_module_object_hashes: None,
+            compiler_identity: "themis-build",
+            compiler_version: "0.0.1",
+            opt_level: "O0",
+        };
+        let record = package_build_record_value(&linked, &table, &base).unwrap();
+        assert_eq!(
+            record.get("artifact_kind").and_then(Value::as_str),
+            Some("object")
+        );
+        assert_eq!(
+            record
+                .get("outputs")
+                .and_then(|outputs| outputs.get("executable_hash")),
+            Some(&Value::Null)
+        );
+        assert_eq!(
+            record
+                .get("outputs")
+                .and_then(|outputs| outputs.get("object_hash"))
+                .and_then(|value| value.get("digest"))
+                .and_then(Value::as_str),
+            Some(executable.as_str())
+        );
+
+        // Missing per-module package binding is rejected rather than emitting
+        // a partial record.
+        let mut partial = table.clone();
+        if let Value::Object(map) = &mut partial {
+            map.insert("modules".to_string(), Value::Array(Vec::new()));
+        }
+        let error = package_build_record_value(&linked, &partial, &base).unwrap_err();
+        assert!(error.contains("no package binding"), "{}", error);
+
+        // A separate record without object hashes and an executable record
+        // without an executable hash fail closed.
+        let missing = PackageBuildRecordInputs {
+            build_mode: "separate",
+            artifact_kind: "executable",
+            executable_hash: Some(&executable),
+            object_hash: None,
+            merged_tir: None,
+            per_module_tir: None,
+            per_module_object_hashes: None,
+            compiler_identity: "themis-build",
+            compiler_version: "0.0.1",
+            opt_level: "O0",
+        };
+        assert!(package_build_record_value(&linked, &table, &missing)
+            .unwrap_err()
+            .contains("per-module TIR"));
+        let no_executable = PackageBuildRecordInputs {
+            build_mode: "merged",
+            artifact_kind: "executable",
+            executable_hash: None,
+            object_hash: None,
+            merged_tir: Some(&merged_tir),
+            per_module_tir: None,
+            per_module_object_hashes: None,
+            compiler_identity: "themis-build",
+            compiler_version: "0.0.1",
+            opt_level: "O0",
+        };
+        assert!(package_build_record_value(&linked, &table, &no_executable)
+            .unwrap_err()
+            .contains("executable hash"));
+    }
 }

@@ -3,16 +3,18 @@
 Tracked conformance suite for the package tool `themis-pkg`, the record
 formats of `spec/packaging/themis-package-manifest.md` (THEMIS-PKG-001,
 artifact version 0.1.1; manifest record schema 1.0 and 1.1; module table
-`themis.package_module_table.v1`), and package-aware workspace builds through
+`themis.package_module_table.v1`), package-aware workspace builds through
 `themis-build --workspace` using the verified module table and
-`themis.build_plan.v2`.
+`themis.build_plan.v2`, and the opt-in `themis.package_build_record.v1`
+build-record sidecar.
 
 The suite drives the released `themis-pkg` binary over tracked package
 fixtures, checks lock determinism, MVS selection, hard errors, yank handling,
 store immutability, build provenance, reproducibility and the
 `themis.package_module_table.v1` module table, drives the released
 `themis-build` binary for end-to-end multi-package builds (store and
-`local_path`, `--separate` and merged default, plan v2 and failure modes),
+`local_path`, `--separate` and merged default, plan v2, build record and
+failure modes),
 and cross-checks the seed records under `spec/packaging/example-package/`,
 `spec/packaging/example-evidence/`, `spec/packaging/example-module-package/`
 and `spec/packaging/example-module-evidence/`. It also runs
@@ -147,5 +149,20 @@ Checks:
   the Markdown header and JSON Schema title/description name THEMIS-PKG-001
   artifact version 0.1.1 while the record schemas remain manifest 1.0/1.1 and
   `themis.package_module_table.v1`.
+- Package build record: `--emit-build-record <file>` (alone or with
+  `--emit-build-plan-json`) writes canonical `themis.package_build_record.v1`
+  bytes without a trailing newline. Cases check the record against an
+  independent `themis-pkg module-table` run and the emitted plan: root
+  manifest/content, lock, module-table and plan hashes, build profile/mode,
+  entry/link order, compiler/ABI/TIR identity, per-module package/table
+  bindings and interface hashes, per-module TIR/object hashes for `--separate`
+  or the merged TIR hash for the default build, and the executable/object
+  hash. The store and `local_path` records, plan and artifacts are
+  byte-identical across copied checkout/store roots and repeated builds; the
+  plan and executable bytes are unchanged by adding `--emit-build-record`.
+  Tampering with or removing the recorded executable or a per-module object is
+  detected by recomputing their SHA-256 against the record; `--check`,
+  prototype/scan workspaces and single-file builds reject
+  `--emit-build-record` with exit 2 and no record.
 
 See `RESULTS.md` for the recorded run and `FEATURE-MAP.md` for the mapping.

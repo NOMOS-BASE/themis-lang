@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -11,7 +12,7 @@ use themis_llvm::build::{
 };
 use themis_runner::compiler_resource;
 
-const USAGE: &str = "usage: themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0|O1|O2] [--host-bindings <FILE>] [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE]\n       themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--lock <file>] [--store <dir>] [--root-dir <dir>] [--check] [-o <exe|object.o>] [--lib] [--emit-tir <json>] [--emit-merged-source <file>] [--emit-module-tir <dir>] [--emit-build-plan <txt>] [--emit-build-plan-json <file>] [--separate] [--emit-module-objects <dir>] [--diagnostics-json] [--opt O0|O1|O2] [--host-bindings <FILE>] [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE]";
+const USAGE: &str = "usage: themis-build [--lib] <source.themis> -o <exe|object.o> [--tir <tir.json>] [--span-table <json>] [--source-root <dir>] [--opt O0|O1|O2] [--host-bindings <FILE>] [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE]\n       themis-build --workspace <dir|themis.manifest.json> [--entry MODULE_ID] [--lock <file>] [--store <dir>] [--root-dir <dir>] [--check] [-o <exe|object.o>] [--lib] [--emit-tir <json>] [--emit-merged-source <file>] [--emit-module-tir <dir>] [--emit-build-plan <txt>] [--emit-build-plan-json <file>] [--emit-build-record <file>] [--separate] [--emit-module-objects <dir>] [--diagnostics-json] [--opt O0|O1|O2] [--host-bindings <FILE>] [--jobs N|auto] [-j N|auto] [--memory-limit SIZE|auto] [--resource-report FILE]";
 
 fn usage() -> i32 {
     eprintln!("{}", USAGE);
@@ -209,6 +210,27 @@ fn resolve_package_build(
     })
 }
 
+/// Artifact digests collected by the separate build for the package build
+/// record. Per-module object hashes are keyed by module ID and the
+/// executable hash covers the linked output file.
+struct SeparateArtifacts {
+    object_hashes: BTreeMap<String, String>,
+    executable_hash: String,
+}
+
+fn write_package_build_record(
+    path: &Path,
+    linked: &themis_modules::LinkedWorkspace,
+    table: &themis_pkg::module_table::ModuleTable,
+    inputs: themis_modules::PackageBuildRecordInputs<'_>,
+) -> Result<(), String> {
+    let record = themis_modules::package_build_record_json(linked, &table.to_value(), &inputs)?;
+    // The build record is canonical JCS bytes with no trailing newline; the
+    // record_hash projection is over exactly those bytes with record_hash
+    // removed.
+    write_output(path, &record)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn run_workspace(
     workspace: &Path,
@@ -221,6 +243,7 @@ fn run_workspace(
     emit_merged_source: Option<&Path>,
     emit_module_tir: Option<&Path>,
     emit_build_plan_json: Option<&Path>,
+    emit_build_record: Option<&Path>,
     emit_module_objects: Option<&Path>,
     separate: bool,
     emit_plan: Option<&Path>,
@@ -266,6 +289,12 @@ fn run_workspace(
         }
         None => None,
     };
+    if emit_build_record.is_some() && package_build.is_none() {
+        eprintln!(
+            "themis-build: --emit-build-record requires a canonical package workspace (themis.manifest.json schema 1.0 or 1.1) with a verified module table"
+        );
+        return 2;
+    }
 
     // `--check` without artifact emission uses the cheaper non-typed check.
     if check
@@ -417,17 +446,58 @@ fn run_workspace(
             eprintln!("themis-build: -o <exe> is required");
             return 2;
         };
-        return build_separate_link(
+        let mut built: Option<SeparateArtifacts> = None;
+        let status = build_separate_link(
             &linked,
             &set,
             &entry_id,
-            &module_list,
             output,
             emit_module_objects,
             level,
             host_bindings,
             jobs,
+            &mut built,
         );
+        if status != 0 {
+            return status;
+        }
+        if let Some(record_path) = emit_build_record {
+            let Some(package) = &package_build else {
+                eprintln!(
+                    "themis-build: --emit-build-record requires a canonical package workspace"
+                );
+                return 2;
+            };
+            let Some(built) = built else {
+                eprintln!("themis-build: separate build produced no artifact digests for the build record");
+                return 1;
+            };
+            let record_inputs = themis_modules::PackageBuildRecordInputs {
+                build_mode: "separate",
+                artifact_kind: "executable",
+                executable_hash: Some(&built.executable_hash),
+                object_hash: None,
+                merged_tir: None,
+                per_module_tir: Some(&set),
+                per_module_object_hashes: Some(&built.object_hashes),
+                compiler_identity: themis_llvm::build::BUILD_DRIVER_NAME,
+                compiler_version: themis_llvm::build::BUILD_DRIVER_VERSION,
+                opt_level: level,
+            };
+            if let Err(error) =
+                write_package_build_record(record_path, &linked, &package.table, record_inputs)
+            {
+                eprintln!("themis-build: {}", error);
+                return 1;
+            }
+        }
+        println!(
+            "themis-build: ok workspace entry={} modules={} separate=yes exe={}",
+            entry_id,
+            module_list,
+            output.display()
+        );
+        return 0;
     }
     let result = if let Some(package) = &package_build {
         themis_modules::lower_workspace_from_sources(&package.root_dir, entry, &package.sources)
@@ -515,6 +585,11 @@ fn run_workspace(
         eprintln!("themis-build: -o <exe> is required");
         return 2;
     };
+    let record_merged_tir = if emit_build_record.is_some() {
+        result.tir.clone()
+    } else {
+        None
+    };
     let Some(document) = result.tir else {
         eprintln!("themis-build: workspace lowering produced no TIR document");
         return 1;
@@ -533,6 +608,66 @@ fn run_workspace(
     };
     match built {
         Ok(artifacts) => {
+            if let Some(record_path) = emit_build_record {
+                let Some(package) = &package_build else {
+                    eprintln!(
+                        "themis-build: --emit-build-record requires a canonical package workspace"
+                    );
+                    return 2;
+                };
+                let Some(linked) = &result.linked else {
+                    eprintln!(
+                        "themis-build: --emit-build-record requires a linked workspace graph"
+                    );
+                    return 1;
+                };
+                let Some(merged_tir) = record_merged_tir.as_ref() else {
+                    eprintln!(
+                        "themis-build: --emit-build-record requires the merged TIR document"
+                    );
+                    return 1;
+                };
+                let artifact_path = if lib {
+                    &artifacts.object_path
+                } else {
+                    &artifacts.exe
+                };
+                let artifact_bytes = match std::fs::read(artifact_path) {
+                    Ok(bytes) => bytes,
+                    Err(error) => {
+                        eprintln!(
+                            "themis-build: cannot read built artifact {} for the build record: {}",
+                            artifact_path.display(),
+                            error
+                        );
+                        return 1;
+                    }
+                };
+                let artifact_hash = themis_tir::sha256_hex(&artifact_bytes);
+                let (artifact_kind, executable_hash, object_hash) = if lib {
+                    ("object", None, Some(artifact_hash.as_str()))
+                } else {
+                    ("executable", Some(artifact_hash.as_str()), None)
+                };
+                let record_inputs = themis_modules::PackageBuildRecordInputs {
+                    build_mode: "merged",
+                    artifact_kind,
+                    executable_hash,
+                    object_hash,
+                    merged_tir: Some(merged_tir),
+                    per_module_tir: None,
+                    per_module_object_hashes: None,
+                    compiler_identity: themis_llvm::build::BUILD_DRIVER_NAME,
+                    compiler_version: themis_llvm::build::BUILD_DRIVER_VERSION,
+                    opt_level: level,
+                };
+                if let Err(error) =
+                    write_package_build_record(record_path, linked, &package.table, record_inputs)
+                {
+                    eprintln!("themis-build: {}", error);
+                    return 1;
+                }
+            }
             if lib {
                 println!(
                     "themis-build: ok workspace entry={} modules={} object={} provenance={}",
@@ -566,12 +701,12 @@ fn build_separate_link(
     linked: &themis_modules::LinkedWorkspace,
     set: &themis_modules::ModuleTirSet,
     entry_id: &str,
-    module_list: &str,
     output: &Path,
     emit_module_objects: Option<&Path>,
     level: &str,
     host_bindings: Vec<themis_llvm::HostBinding>,
     jobs: u32,
+    built: &mut Option<SeparateArtifacts>,
 ) -> i32 {
     let _ = linked;
     let temp_owned = emit_module_objects.is_none();
@@ -703,21 +838,45 @@ fn build_separate_link(
     let Some(entry_meta) = entry_meta else {
         eprintln!(
             "themis-build: entry module `{}` produced no object metadata",
-            entry_id
+            set.entry_id
         );
         return 1;
     };
+    let mut object_hashes: BTreeMap<String, String> = BTreeMap::new();
+    for (module_id, object_path) in set.order.iter().zip(objects.iter()) {
+        let bytes = match std::fs::read(object_path) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                eprintln!(
+                    "themis-build: cannot read module object {}: {}",
+                    object_path.display(),
+                    error
+                );
+                return 1;
+            }
+        };
+        object_hashes.insert(module_id.clone(), themis_tir::sha256_hex(&bytes));
+    }
     match themis_llvm::build::link_module_objects(&entry_meta, &objects, output, level) {
         Ok(()) => {
+            let executable_bytes = match std::fs::read(output) {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    eprintln!(
+                        "themis-build: cannot read linked executable {}: {}",
+                        output.display(),
+                        error
+                    );
+                    return 1;
+                }
+            };
+            *built = Some(SeparateArtifacts {
+                object_hashes,
+                executable_hash: themis_tir::sha256_hex(&executable_bytes),
+            });
             if temp_owned {
                 let _ = std::fs::remove_dir_all(&object_dir);
             }
-            println!(
-                "themis-build: ok workspace entry={} modules={} separate=yes exe={}",
-                entry_id,
-                module_list,
-                output.display()
-            );
             0
         }
         Err(error) => {
@@ -776,6 +935,7 @@ fn run() -> i32 {
     let mut emit_merged_source: Option<PathBuf> = None;
     let mut emit_module_tir: Option<PathBuf> = None;
     let mut emit_build_plan_json: Option<PathBuf> = None;
+    let mut emit_build_record: Option<PathBuf> = None;
     let mut emit_module_objects: Option<PathBuf> = None;
     let mut separate = false;
     let mut emit_plan: Option<PathBuf> = None;
@@ -847,6 +1007,10 @@ fn run() -> i32 {
                 Some(value) => emit_build_plan_json = Some(PathBuf::from(value)),
                 None => return usage(),
             },
+            "--emit-build-record" => match args.next() {
+                Some(value) => emit_build_record = Some(PathBuf::from(value)),
+                None => return usage(),
+            },
             "--emit-module-objects" => match args.next() {
                 Some(value) => emit_module_objects = Some(PathBuf::from(value)),
                 None => return usage(),
@@ -898,6 +1062,7 @@ fn run() -> i32 {
             || emit_merged_source.is_some()
             || emit_module_tir.is_some()
             || emit_build_plan_json.is_some()
+            || emit_build_record.is_some()
             || emit_module_objects.is_some()
             || separate
             || emit_plan.is_some()
@@ -911,6 +1076,12 @@ fn run() -> i32 {
     }
     if emit_module_objects.is_some() && !separate {
         eprintln!("themis-build: --emit-module-objects requires --separate");
+        return 2;
+    }
+    if emit_build_record.is_some() && check {
+        eprintln!(
+            "themis-build: --emit-build-record requires a build artifact and cannot be combined with --check"
+        );
         return 2;
     }
     if source.is_some() && tir.is_some() {
@@ -962,6 +1133,7 @@ fn run() -> i32 {
             emit_merged_source.as_deref(),
             emit_module_tir.as_deref(),
             emit_build_plan_json.as_deref(),
+            emit_build_record.as_deref(),
             emit_module_objects.as_deref(),
             separate,
             emit_plan.as_deref(),

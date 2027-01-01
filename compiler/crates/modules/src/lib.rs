@@ -49,7 +49,8 @@ pub use interface::{
 pub use permodule::{build_per_module_tir, per_module_tir_for};
 pub use plan::{
     build_plan_json, build_plan_v2_json, build_plan_v2_value, build_plan_value,
-    verify_module_tir_set,
+    package_build_record_hash_value, package_build_record_json, package_build_record_value,
+    verify_module_tir_set, PackageBuildRecordInputs,
 };
 pub use split::{split_per_module_tir, ModuleTirSet};
 use themis_parser::Diagnostic;

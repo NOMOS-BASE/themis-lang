@@ -5,8 +5,8 @@
 - Date: 2027-01-02 (Asia/Ho_Chi_Minh)
 - Command (from the repository root):
   `export PATH="$HOME/.cargo/bin:$PATH"; python3 tests/packages/run_packages_suite.py`
-- Cases: 66, all pass (`ALL 66 PACKAGE CASES PASS`, exit 0)
-- Repeat run: same 66 pass results.
+- Cases: 73, all pass (`ALL 73 PACKAGE CASES PASS`, exit 0)
+- Repeat run: same 73 pass results.
 
 ## Group summary
 
@@ -24,7 +24,8 @@
 | module manifest and table | 13 | 13 | 0 |
 | published module seed records and check tool | 2 | 2 | 0 |
 | package-aware build driver | 10 | 10 | 0 |
-| total | 66 | 66 | 0 |
+| package build record | 7 | 7 | 0 |
+| total | 73 | 73 | 0 |
 
 ## Case results
 
@@ -96,6 +97,13 @@
 | `pkg_build_stale_lock_fail` | PASS | manifest change without lock regeneration rejected with PKG-ERR-LOCK-STALE |
 | `pkg_build_store_tamper_fail` | PASS | tampered store package content rejected with PKG-ERR-HASH-MISMATCH before building |
 | `pkg_build_local_drift_missing_fail` | PASS | local_path drift and missing package rejected with PKG-ERR-HASH-MISMATCH and PKG-ERR-PACKAGE-MISSING |
+| `pkg_build_record_store_separate` | PASS | separate store build record binds root/lock/table/plan, package bindings, TIR/object and executable hashes; plan/exe bytes unchanged |
+| `pkg_build_record_store_portable_deterministic` | PASS | build record, plan and artifacts deterministic and byte-identical across roots and repeated builds |
+| `pkg_build_record_local_merged` | PASS | merged local_path build record binds root/lock/table/plan, package bindings and merged TIR/executable hashes |
+| `pkg_build_record_local_separate_standalone` | PASS | separate local_path build record without --emit-build-plan-json binds the same plan hash and per-module TIR/object hashes |
+| `pkg_build_record_tamper_missing_failure` | PASS | record verification rejects tampered executable/object and missing executable/object artifacts |
+| `pkg_build_record_rejections` | PASS | --emit-build-record rejected with --check (no artifact), on prototype/scan workspaces and on single-file builds |
+| `pkg_build_record_store_merged` | PASS | merged store build record binds store package/tables, root/lock/table/plan, merged TIR and executable hashes |
 
 ## Numerical notes
 
@@ -139,6 +147,21 @@
   driver failure cases assert exit 1 with the `MOD-ERR-*`/`PKG-ERR-*` codes
   listed above. The new cases reuse the module package fixtures; no additional
   tracked package fixtures were added.
+- Package build record run: the seven `pkg_build_record_*` cases cover the
+  opt-in `themis.package_build_record.v1` sidecar in separate and merged modes
+  for store and `local_path` packages. `pkg_build_record_store_separate`
+  requires the plan and executable bytes to be unchanged by
+  `--emit-build-record`; `pkg_build_record_store_portable_deterministic`
+  requires identical record, plan, executable and object bytes across a copied
+  workspace/store and a repeated build; the tamper/missing case verifies
+  artifact SHA-256 against the record and detects modified/missing executable
+  and object files; the rejection case requires exit 2 and no record for
+  `--check`, prototype/scan workspaces and single-file builds. The record
+  carries `record_hash` over canonical bytes minus `record_hash`, `plan_hash`
+  over canonical `themis.build_plan.v2` bytes, package/table bindings and
+  interface hashes, per-module TIR/object hashes in separate mode, the merged
+  TIR hash in merged mode, and the executable hash; no checkout or store path
+  appears in the record.
 
 ## Replay
 

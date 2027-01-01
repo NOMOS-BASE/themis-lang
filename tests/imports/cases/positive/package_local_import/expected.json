@@ -12,5 +12,6 @@
     "pkg.local.app"
   ],
   "module_tir": true,
-  "separate": true
+  "separate": true,
+  "build_record": true
 }

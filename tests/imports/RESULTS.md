@@ -2,9 +2,9 @@
 
 Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
 
-- Base commit: `ff04900`
+- Base commit: `39c70df`
 - Binary profile: `release` (`compiler/target/release`)
-- Recorded (UTC): 2027-01-01T21:02:16Z
+- Recorded (UTC): 2027-01-01T22:50:42Z
 - Cases: 50/50 passed
 
 | Case | Kind | Result | Evidence |
@@ -16,8 +16,8 @@ Recorded run of `python3 tests/imports/run_imports_suite.py --write-results`.
 | `positive/import_values` | run | PASS | modules=imports.values.limits,imports.values.app; exit=22; tir=f47194a65ba41255; module-tir=imports.values.limits,imports.values.app; separate=yes; deterministic=yes |
 | `positive/interface_pins` | run | PASS | modules=imports.pins.lib,imports.pins.app; exit=13; tir=d4d1739ab31e7c83; module-tir=imports.pins.lib,imports.pins.app; separate=yes; deterministic=yes |
 | `positive/manifest_modules` | run | PASS | modules=imports.manifest.tool,imports.manifest.app; exit=42; tir=a4ea077ad65def83; module-tir=imports.manifest.tool,imports.manifest.app; separate=yes; deterministic=yes |
-| `positive/package_local_import` | run | PASS | modules=pkg.local.lib,pkg.local.app; exit=42; tir=219ede17f95dda55; module-tir=pkg.local.lib,pkg.local.app; separate=yes; deterministic=yes |
-| `positive/package_store_import` | run | PASS | modules=pkg.store.lib,pkg.store.app; exit=42; tir=73cbf27867b0802c; module-tir=pkg.store.lib,pkg.store.app; separate=yes; deterministic=yes |
+| `positive/package_local_import` | run | PASS | modules=pkg.local.lib,pkg.local.app; exit=42; tir=219ede17f95dda55; module-tir=pkg.local.lib,pkg.local.app; build-record=yes; separate=yes; deterministic=yes |
+| `positive/package_store_import` | run | PASS | modules=pkg.store.lib,pkg.store.app; exit=42; tir=73cbf27867b0802c; module-tir=pkg.store.lib,pkg.store.app; build-record=yes; separate=yes; deterministic=yes |
 | `positive/three_module_chain` | run | PASS | modules=imports.chain.base,imports.chain.middle,imports.chain.app; exit=16; tir=83ffe375eb80c023; module-tir=imports.chain.base,imports.chain.middle,imports.chain.app; separate=yes; deterministic=yes |
 | `positive/two_module_fn` | run | PASS | modules=imports.pos.math,imports.pos.app; exit=42; tir=7d8fdba29e3ebcb3; module-tir=imports.pos.math,imports.pos.app; separate=yes; deterministic=yes |
 | `negative/alias_collision_decl` | check-error | PASS | diagnostics=MOD-ERR-ALIAS-COLLISION |

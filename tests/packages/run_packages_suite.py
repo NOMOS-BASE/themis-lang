@@ -1535,6 +1535,119 @@ def main() -> int:
                 assert_true(package["source_kind"] in ("store", "local_path"), "package source kind")
                 assert_true(package["source_locator"], "package source locator")
 
+        def build_record_hash(record):
+            projection = copy.deepcopy(record)
+            projection.pop("record_hash", None)
+            return digest_of_bytes(jcs_bytes(projection))
+
+        def verify_tir_hash_digest(value, ctx: str) -> None:
+            assert_true(isinstance(value, dict) and set(value) == {
+                "canonicalization_version", "hash_algorithm", "digest"
+            }, "%s: TIR hash keys" % ctx)
+            assert_true(value["canonicalization_version"] in ("0.0.9", "0.0.10"),
+                        "%s: TIR hash canonicalization %r" % (ctx, value["canonicalization_version"]))
+            assert_true(value["hash_algorithm"] == "sha-256", "%s: TIR hash algorithm" % ctx)
+            assert_true(isinstance(value["digest"], str) and HEX64_RE.match(value["digest"]),
+                        "%s: TIR hash digest" % ctx)
+
+        def artifact_binding_failures(record, artifact_path=None, object_paths=None):
+            failures = []
+            if record.get("artifact_kind") == "executable":
+                if artifact_path is None or not Path(artifact_path).is_file():
+                    failures.append("missing executable artifact")
+                elif record["outputs"]["executable_hash"] != digest_of_bytes(Path(artifact_path).read_bytes()):
+                    failures.append("executable artifact digest mismatch")
+            elif record.get("artifact_kind") == "object":
+                if artifact_path is None or not Path(artifact_path).is_file():
+                    failures.append("missing object artifact")
+                elif record["outputs"]["object_hash"] != digest_of_bytes(Path(artifact_path).read_bytes()):
+                    failures.append("object artifact digest mismatch")
+            if record.get("build_mode") == "separate":
+                paths = object_paths or {}
+                for module in record["modules"]:
+                    path = paths.get(module["module_id"])
+                    if path is None or not Path(path).is_file():
+                        failures.append("missing object for %s" % module["module_id"])
+                    elif module["object_hash"] != digest_of_bytes(Path(path).read_bytes()):
+                        failures.append("object digest mismatch for %s" % module["module_id"])
+            return failures
+
+        def validate_build_record(record, plan, table, artifact_path=None, object_paths=None) -> None:
+            expected_keys = {
+                "schema_version", "record_kind", "build_profile", "build_mode",
+                "artifact_kind", "entry_module", "link_order", "root", "lock_hash",
+                "module_table_hash", "plan_hash", "compiler", "modules", "outputs",
+                "record_hash",
+            }
+            assert_true(set(record) == expected_keys, "build record keys %s" % sorted(record))
+            assert_true(record["schema_version"] == "themis.package_build_record.v1",
+                        "record schema %r" % record["schema_version"])
+            assert_true(record["record_kind"] == "package_build_record", "record kind")
+            assert_true(record["build_mode"] in ("merged", "separate"), "build mode %r" % record["build_mode"])
+            assert_true(record["artifact_kind"] in ("executable", "object"), "artifact kind %r" % record["artifact_kind"])
+            assert_true(record["build_profile"] == table["build_profile"], "record profile")
+            assert_true(record["entry_module"] == plan["entry_module"], "record entry")
+            assert_true(record["link_order"] == plan["link_order"], "record link order")
+            assert_true(record["root"] == table["root"], "record root binding")
+            assert_true(record["lock_hash"] == table["lock_hash"], "record lock binding")
+            assert_true(record["module_table_hash"] == table["table_hash"], "record module table binding")
+            assert_true(record["plan_hash"] == digest_of_bytes(jcs_bytes(plan)), "record plan hash")
+            compiler = record["compiler"]
+            assert_true(set(compiler) == {
+                "identity", "version", "opt_level", "abi_profile_version",
+                "target_triple", "tir_schema_version",
+            }, "compiler keys %s" % sorted(compiler))
+            assert_true(compiler["identity"] == "themis-build", "compiler identity %r" % compiler["identity"])
+            assert_true(compiler["version"] == "0.0.1", "compiler version %r" % compiler["version"])
+            assert_true(compiler["opt_level"] == "O0", "compiler opt_level %r" % compiler["opt_level"])
+            assert_true(compiler["abi_profile_version"] == plan["abi_profile_version"], "compiler abi binding")
+            assert_true(compiler["target_triple"] == plan["target_triple"], "compiler target binding")
+            assert_true(compiler["tir_schema_version"] == plan["tir_schema_version"], "compiler TIR binding")
+            plan_modules = {module["module_id"]: module for module in plan["modules"]}
+            module_ids = [module["module_id"] for module in record["modules"]]
+            assert_true(module_ids == sorted(module_ids), "record modules not sorted by module_id")
+            assert_true(module_ids == sorted(plan_modules), "record module ids %s" % module_ids)
+            for module in record["modules"]:
+                planned = plan_modules[module["module_id"]]
+                assert_true(set(module) == {
+                    "module_id", "source", "package", "package_version", "content_hash",
+                    "source_kind", "source_locator", "package_path", "interface_hash",
+                    "tir_hash", "object_hash",
+                }, "record module keys %s" % sorted(module))
+                for key in ("source", "package", "package_version", "content_hash",
+                            "source_kind", "source_locator", "package_path", "interface_hash"):
+                    assert_true(module[key] == planned[key],
+                                "module %s %s does not bind the plan" % (module["module_id"], key))
+                if record["build_mode"] == "separate":
+                    verify_tir_hash_digest(module["tir_hash"], "build_record.module.tir_hash")
+                    verify_digest(module["object_hash"], "build_record.module.object_hash")
+                else:
+                    assert_true(module["tir_hash"] is None and module["object_hash"] is None,
+                                "merged record must not carry per-module TIR/object hashes")
+            outputs = record["outputs"]
+            assert_true(set(outputs) == {"executable_hash", "object_hash", "merged_tir_hash"},
+                        "output keys %s" % sorted(outputs))
+            if record["artifact_kind"] == "executable":
+                verify_digest(outputs["executable_hash"], "build_record.outputs.executable_hash")
+                assert_true(outputs["object_hash"] is None, "executable record object hash")
+            else:
+                verify_digest(outputs["object_hash"], "build_record.outputs.object_hash")
+                assert_true(outputs["executable_hash"] is None, "object record executable hash")
+            if record["build_mode"] == "merged":
+                verify_tir_hash_digest(outputs["merged_tir_hash"], "build_record.outputs.merged_tir_hash")
+                assert_true(outputs["merged_tir_hash"]["canonicalization_version"] in ("0.0.9", "0.0.10"),
+                            "merged TIR hash canonicalization")
+            else:
+                assert_true(outputs["merged_tir_hash"] is None, "separate record merged TIR hash")
+            assert_true(record["record_hash"] == build_record_hash(record), "record hash recomputation")
+            if object_paths is not None:
+                assert_true(set(object_paths) == set(module_ids),
+                            "object paths %s != modules %s" % (sorted(object_paths), module_ids))
+            failures = artifact_binding_failures(
+                record, artifact_path, object_paths if record["build_mode"] == "separate" else None
+            )
+            assert_true(not failures, "artifact bindings: %s" % failures)
+
         def t57():
             base, manifest = stage_module_root(
                 "pkgbuild_store",
@@ -1858,6 +1971,323 @@ def main() -> int:
             assert_true("PKG-ERR-PACKAGE-MISSING" in stderr, "stderr %r" % stderr[:500])
             return "local_path drift and missing package rejected with PKG-ERR-HASH-MISMATCH and PKG-ERR-PACKAGE-MISSING"
 
+        def t67():
+            base, _manifest, _old_plan, _old_exe, _old_objects, base_store = state["pkgbuild_store"]
+            outdir = tmpdir / "cases" / "pkgbuild_record_store"
+            if outdir.exists():
+                shutil.rmtree(outdir)
+            outdir.mkdir(parents=True)
+            exe = outdir / "app"
+            objects = outdir / "objects"
+            plan_path = outdir / "plan.json"
+            record_path = outdir / "build-record.json"
+            rc, out, err = compiler_build([
+                "--workspace", str(base), "--separate",
+                "--emit-module-objects", str(objects),
+                "--emit-build-plan-json", str(plan_path),
+                "--emit-build-record", str(record_path),
+                "--store", str(base_store), "-o", str(exe),
+            ])
+            assert_true(rc == 0, "record separate build exit %d: %s" % (rc, text(err)[:700]))
+            raw = record_path.read_bytes()
+            record = json.loads(raw.decode("utf-8"))
+            assert_true(raw == jcs_bytes(record), "build record is not canonical JCS bytes")
+            assert_true(not raw.endswith(b"\n"), "build record must not have a trailing newline")
+            record_text = raw.decode("utf-8")
+            assert_true(str(base) not in record_text and str(base_store) not in record_text,
+                        "build record leaks a checkout or store path")
+            plan = json.loads(plan_path.read_text(encoding="utf-8"))
+            validate_plan_v2(plan, "build.app", ["pkg.mod.lib", "build.app"])
+            base_plan_path = state["pkgbuild_store"][2]
+            base_exe = state["pkgbuild_store"][3]
+            assert_true(plan_path.read_bytes() == base_plan_path.read_bytes(),
+                        "plan v2 bytes changed when --emit-build-record was added")
+            assert_true(exe.read_bytes() == base_exe.read_bytes(),
+                        "executable bytes changed when --emit-build-record was added")
+            rc, table_out, table_err = module_table(
+                base / "themis.manifest.json", base / "themis.lock.json", base_store, base
+            )
+            assert_true(rc == 0, "module-table exit %d: %s" % (rc, text(table_err)[:200]))
+            table = parse_module_output(table_out)
+            object_paths = {p.name[:-2]: p for p in objects.iterdir() if p.name.endswith(".o")}
+            validate_build_record(record, plan, table, artifact_path=exe, object_paths=object_paths)
+            assert_true(record["build_mode"] == "separate" and record["artifact_kind"] == "executable",
+                        "mode/kind %s/%s" % (record["build_mode"], record["artifact_kind"]))
+            assert_true(record["plan_hash"] == digest_of_bytes(jcs_bytes(plan)), "record plan hash")
+            by_id = {module["module_id"]: module for module in record["modules"]}
+            assert_true(by_id["pkg.mod.lib"]["source_kind"] == "store", "lib source kind")
+            assert_true(by_id["pkg.mod.lib"]["package"] == "mod_lib", "lib package")
+            assert_true(by_id["build.app"]["source"] == "mod_case_root:src/main.themis", "app source display")
+            assert_true(sorted(object_paths) == sorted(by_id), "object set %s" % sorted(object_paths))
+            state["pkgbuild_record_store"] = (base, base_store, record_path, raw, exe, objects, plan_path)
+            return "separate store build record binds root/lock/table/plan, package bindings, TIR/object and executable hashes"
+
+        def t68():
+            base, base_store, _record_path, raw, exe, objects, plan_path = state["pkgbuild_record_store"]
+            base2 = tmpdir / "cases" / "pkgbuild_record_store_portable"
+            store2 = tmpdir / "cases" / "pkgbuild_record_store_portable_store"
+            out2 = tmpdir / "cases" / "pkgbuild_record_store_portable_out"
+            for path in (base2, store2, out2):
+                if path.exists():
+                    shutil.rmtree(path)
+            shutil.copytree(base, base2)
+            shutil.copytree(base_store, store2)
+            out2.mkdir(parents=True)
+            rec2 = out2 / "build-record.json"
+            plan2 = out2 / "plan.json"
+            exe2 = out2 / "app"
+            objects2 = out2 / "objects"
+            rc, out, err = compiler_build([
+                "--workspace", str(base2), "--separate",
+                "--emit-module-objects", str(objects2),
+                "--emit-build-plan-json", str(plan2),
+                "--emit-build-record", str(rec2),
+                "--store", str(store2), "-o", str(exe2),
+            ])
+            assert_true(rc == 0, "portable record build exit %d: %s" % (rc, text(err)[:700]))
+            assert_true(rec2.read_bytes() == raw, "build record bytes differ across checkout/store roots")
+            assert_true(plan2.read_bytes() == plan_path.read_bytes(), "plan bytes differ across checkout/store roots")
+            assert_true(exe2.read_bytes() == exe.read_bytes(), "executable bytes differ across checkout/store roots")
+            obj1 = {p.name: p.read_bytes() for p in objects.iterdir() if p.name.endswith(".o")}
+            obj2 = {p.name: p.read_bytes() for p in objects2.iterdir() if p.name.endswith(".o")}
+            assert_true(obj1 == obj2, "object bytes differ across checkout/store roots")
+            out3 = tmpdir / "cases" / "pkgbuild_record_store_repeat"
+            if out3.exists():
+                shutil.rmtree(out3)
+            out3.mkdir(parents=True)
+            rec3 = out3 / "build-record.json"
+            plan3 = out3 / "plan.json"
+            exe3 = out3 / "app"
+            rc, out, err = compiler_build([
+                "--workspace", str(base), "--separate",
+                "--emit-build-plan-json", str(plan3),
+                "--emit-build-record", str(rec3),
+                "--store", str(base_store), "-o", str(exe3),
+            ])
+            assert_true(rc == 0, "repeated record build exit %d: %s" % (rc, text(err)[:700]))
+            assert_true(rec3.read_bytes() == raw, "repeated build record bytes differ")
+            assert_true(plan3.read_bytes() == plan_path.read_bytes(), "repeated plan bytes differ")
+            assert_true(exe3.read_bytes() == exe.read_bytes(), "repeated executable bytes differ")
+            return "build record, plan and artifacts deterministic and byte-identical across roots and repeated builds"
+
+        def ensure_local_lib():
+            local_base, root, _manifest, base_store = state["pkgbuild_local"]
+            local_lib = local_base / "local_lib"
+            if not local_lib.exists():
+                shutil.copytree(PKG_FIX / "mod_lib_100", local_lib)
+            return local_base, root, base_store
+
+        def t69():
+            local_base, root, base_store = ensure_local_lib()
+            outdir = tmpdir / "cases" / "pkgbuild_record_local_merged"
+            if outdir.exists():
+                shutil.rmtree(outdir)
+            outdir.mkdir(parents=True)
+            exe = outdir / "app"
+            plan_path = outdir / "plan.json"
+            record_path = outdir / "build-record.json"
+            rc, out, err = compiler_build([
+                "--workspace", str(root),
+                "--emit-build-plan-json", str(plan_path),
+                "--emit-build-record", str(record_path),
+                "--root-dir", str(local_base), "--store", str(base_store),
+                "-o", str(exe),
+            ])
+            assert_true(rc == 0, "record local merged build exit %d: %s" % (rc, text(err)[:700]))
+            raw = record_path.read_bytes()
+            record = json.loads(raw.decode("utf-8"))
+            assert_true(raw == jcs_bytes(record), "local build record is not canonical JCS bytes")
+            record_text = raw.decode("utf-8")
+            assert_true(str(local_base) not in record_text and str(base_store) not in record_text,
+                        "local build record leaks a checkout or store path")
+            plan = json.loads(plan_path.read_text(encoding="utf-8"))
+            validate_plan_v2(plan, "devbuild.app", ["pkg.mod.lib", "devbuild.app"])
+            rc, table_out, table_err = module_table(
+                root / "themis.manifest.json", root / "themis.lock.json", base_store, local_base
+            )
+            assert_true(rc == 0, "module-table exit %d: %s" % (rc, text(table_err)[:200]))
+            table = parse_module_output(table_out)
+            validate_build_record(record, plan, table, artifact_path=exe)
+            assert_true(record["build_mode"] == "merged" and record["artifact_kind"] == "executable",
+                        "mode/kind %s/%s" % (record["build_mode"], record["artifact_kind"]))
+            by_id = {module["module_id"]: module for module in record["modules"]}
+            assert_true(by_id["devbuild.app"]["source_kind"] == "local_path", "root source kind")
+            assert_true(by_id["pkg.mod.lib"]["source_kind"] == "local_path"
+                        and by_id["pkg.mod.lib"]["source_locator"] == "local_lib", "local lib binding")
+            assert_true(sorted(by_id) == ["devbuild.app", "pkg.mod.lib"], "compiled module set %s" % sorted(by_id))
+            run_code, _, _ = run([str(exe)])
+            assert_true(run_code == 13, "local merged run exit %d" % run_code)
+            state["pkgbuild_record_local"] = (local_base, root, base_store, record_path, raw, plan_path, exe)
+            return "merged local_path build record binds root/lock/table/plan, package bindings and merged TIR/executable hashes"
+
+        def t70():
+            local_base, root, base_store = ensure_local_lib()
+            _base, _root, _store, _record, _raw, plan_path, _exe = state["pkgbuild_record_local"]
+            outdir = tmpdir / "cases" / "pkgbuild_record_local_separate"
+            if outdir.exists():
+                shutil.rmtree(outdir)
+            outdir.mkdir(parents=True)
+            exe = outdir / "app"
+            objects = outdir / "objects"
+            record_path = outdir / "build-record.json"
+            rc, out, err = compiler_build([
+                "--workspace", str(root), "--separate",
+                "--emit-module-objects", str(objects),
+                "--emit-build-record", str(record_path),
+                "--root-dir", str(local_base), "--store", str(base_store),
+                "-o", str(exe),
+            ])
+            assert_true(rc == 0, "record local separate build exit %d: %s" % (rc, text(err)[:700]))
+            raw = record_path.read_bytes()
+            record = json.loads(raw.decode("utf-8"))
+            assert_true(raw == jcs_bytes(record), "local separate record is not canonical JCS bytes")
+            plan = json.loads(plan_path.read_text(encoding="utf-8"))
+            rc, table_out, table_err = module_table(
+                root / "themis.manifest.json", root / "themis.lock.json", base_store, local_base
+            )
+            assert_true(rc == 0, "module-table exit %d: %s" % (rc, text(table_err)[:200]))
+            table = parse_module_output(table_out)
+            object_paths = {p.name[:-2]: p for p in objects.iterdir() if p.name.endswith(".o")}
+            validate_build_record(record, plan, table, artifact_path=exe, object_paths=object_paths)
+            assert_true(record["build_mode"] == "separate", "mode %r" % record["build_mode"])
+            assert_true(record["plan_hash"] == digest_of_bytes(jcs_bytes(plan)),
+                        "standalone record plan hash differs from the plan built from the same graph")
+            by_id = {module["module_id"]: module for module in record["modules"]}
+            assert_true(by_id["pkg.mod.lib"]["source_kind"] == "local_path"
+                        and by_id["pkg.mod.lib"]["source_locator"] == "local_lib", "local lib binding")
+            run_code, _, _ = run([str(exe)])
+            assert_true(run_code == 13, "local separate run exit %d" % run_code)
+            return "separate local_path build record without --emit-build-plan-json binds the same plan hash and per-module TIR/object hashes"
+
+        def t71():
+            base, base_store, _record_path, raw, exe, objects, _plan_path = state["pkgbuild_record_store"]
+            record = json.loads(raw.decode("utf-8"))
+            object_paths = {p.name[:-2]: p for p in objects.iterdir() if p.name.endswith(".o")}
+            assert_true(artifact_binding_failures(record, exe, object_paths) == [],
+                        "valid artifacts rejected by record verification")
+            tampered_exe = tmpdir / "cases" / "pkgbuild_record_tampered_exe"
+            shutil.copy2(exe, tampered_exe)
+            tampered_exe.write_bytes(tampered_exe.read_bytes() + b"x")
+            failures = artifact_binding_failures(record, tampered_exe, object_paths)
+            assert_true(any("executable artifact digest mismatch" in failure for failure in failures),
+                        "tampered executable not detected: %s" % failures)
+            missing_exe = tmpdir / "cases" / "pkgbuild_record_missing_exe"
+            failures = artifact_binding_failures(record, missing_exe, object_paths)
+            assert_true(any("missing executable artifact" in failure for failure in failures),
+                        "missing executable not detected: %s" % failures)
+            tampered_objects = tmpdir / "cases" / "pkgbuild_record_tampered_objects"
+            if tampered_objects.exists():
+                shutil.rmtree(tampered_objects)
+            shutil.copytree(objects, tampered_objects)
+            victim = sorted(tampered_objects.glob("*.o"))[0]
+            victim.write_bytes(victim.read_bytes() + b"x")
+            tampered_paths = {p.name[:-2]: p for p in tampered_objects.iterdir() if p.name.endswith(".o")}
+            failures = artifact_binding_failures(record, exe, tampered_paths)
+            assert_true(any("object digest mismatch" in failure for failure in failures),
+                        "tampered object not detected: %s" % failures)
+            missing_objects = tmpdir / "cases" / "pkgbuild_record_missing_objects"
+            if missing_objects.exists():
+                shutil.rmtree(missing_objects)
+            shutil.copytree(objects, missing_objects)
+            missing_victim = sorted(missing_objects.glob("*.o"))[0]
+            missing_victim.unlink()
+            missing_paths = {p.name[:-2]: p for p in missing_objects.iterdir() if p.name.endswith(".o")}
+            failures = artifact_binding_failures(record, exe, missing_paths)
+            assert_true(any("missing object" in failure for failure in failures),
+                        "missing object not detected: %s" % failures)
+            return "record verification rejects tampered executable/object and missing executable/object artifacts"
+
+        def t72():
+            base, _manifest, _plan, _exe, _objects, base_store = state["pkgbuild_store"]
+            outdir = tmpdir / "cases" / "pkgbuild_record_rejections"
+            if outdir.exists():
+                shutil.rmtree(outdir)
+            outdir.mkdir(parents=True)
+            record_path = outdir / "record.json"
+            rc, out, err = compiler_build([
+                "--workspace", str(base), "--check",
+                "--emit-build-record", str(record_path),
+                "--store", str(base_store),
+            ])
+            assert_true(rc == 2, "check+record exit %d != 2" % rc)
+            stderr = text(err)
+            assert_true("--emit-build-record" in stderr and "--check" in stderr, "stderr %r" % stderr[:400])
+            assert_true(not record_path.exists(), "record must not be written in --check mode")
+            prototype = tmpdir / "cases" / "pkgbuild_record_prototype"
+            if prototype.exists():
+                shutil.rmtree(prototype)
+            (prototype / "src").mkdir(parents=True)
+            (prototype / "src" / "main.themis").write_text(
+                "module app id \"proto.app\" generation 1 aliasing tree_borrows do\n"
+                "  export version 1 fn themis_main () -> Int effects none do\n"
+                "    ret 0\n"
+                "  end\n"
+                "end\n",
+                encoding="ascii",
+            )
+            (prototype / "themis.manifest.json").write_text(json.dumps({
+                "schema_version": "themis.package_manifest.v1.1",
+                "name": "proto_root",
+                "version": "0.1.0",
+                "modules": [{"id": "proto.app", "path": "src/main.themis"}],
+            }, indent=2, sort_keys=True) + "\n", encoding="ascii")
+            proto_record = outdir / "prototype-record.json"
+            rc, out, err = compiler_build([
+                "--workspace", str(prototype),
+                "--emit-build-record", str(proto_record),
+                "-o", str(outdir / "prototype-app"),
+            ])
+            assert_true(rc == 2, "prototype workspace record exit %d != 2" % rc)
+            stderr = text(err)
+            assert_true("requires a canonical package workspace" in stderr, "stderr %r" % stderr[:400])
+            assert_true(not proto_record.exists(), "record must not be written for a prototype workspace")
+            single_record = outdir / "single-record.json"
+            rc, out, err = compiler_build([
+                str(MOD_FIX / "single" / "src" / "main.themis"),
+                "-o", str(outdir / "single-app"),
+                "--emit-build-record", str(single_record),
+            ])
+            assert_true(rc == 2, "single-file record exit %d != 2" % rc)
+            assert_true("require --workspace" in text(err), "stderr %r" % text(err)[:400])
+            assert_true(not single_record.exists(), "record must not be written for a single-file build")
+            return "--emit-build-record rejected with --check (no artifact), on prototype/scan workspaces and on single-file builds"
+
+        def t73():
+            base, _manifest, _old_plan, _old_exe, _old_objects, base_store = state["pkgbuild_store"]
+            outdir = tmpdir / "cases" / "pkgbuild_record_store_merged"
+            if outdir.exists():
+                shutil.rmtree(outdir)
+            outdir.mkdir(parents=True)
+            exe = outdir / "app"
+            plan_path = outdir / "plan.json"
+            record_path = outdir / "build-record.json"
+            rc, out, err = compiler_build([
+                "--workspace", str(base),
+                "--emit-build-plan-json", str(plan_path),
+                "--emit-build-record", str(record_path),
+                "--store", str(base_store), "-o", str(exe),
+            ])
+            assert_true(rc == 0, "merged store record build exit %d: %s" % (rc, text(err)[:700]))
+            raw = record_path.read_bytes()
+            record = json.loads(raw.decode("utf-8"))
+            assert_true(raw == jcs_bytes(record), "merged store record is not canonical JCS bytes")
+            plan = json.loads(plan_path.read_text(encoding="utf-8"))
+            validate_plan_v2(plan, "build.app", ["pkg.mod.lib", "build.app"])
+            rc, table_out, table_err = module_table(
+                base / "themis.manifest.json", base / "themis.lock.json", base_store, base
+            )
+            assert_true(rc == 0, "module-table exit %d: %s" % (rc, text(table_err)[:200]))
+            table = parse_module_output(table_out)
+            validate_build_record(record, plan, table, artifact_path=exe)
+            assert_true(record["build_mode"] == "merged", "mode %r" % record["build_mode"])
+            by_id = {module["module_id"]: module for module in record["modules"]}
+            assert_true(by_id["pkg.mod.lib"]["source_kind"] == "store", "store lib binding")
+            assert_true(by_id["pkg.mod.lib"]["tir_hash"] is None and by_id["pkg.mod.lib"]["object_hash"] is None,
+                        "merged record per-module hashes")
+            run_code, _, _ = run([str(exe)])
+            assert_true(run_code == 17, "merged store run exit %d" % run_code)
+            return "merged store build record binds store package/tables, root/lock/table/plan, merged TIR and executable hashes"
+
         cases = [
             ("pkg_resolve_release_exit0", t01),
             ("pkg_resolve_twice_byte_identical", t02),
@@ -1925,6 +2355,13 @@ def main() -> int:
             ("pkg_build_stale_lock_fail", t64),
             ("pkg_build_store_tamper_fail", t65),
             ("pkg_build_local_drift_missing_fail", t66),
+            ("pkg_build_record_store_separate", t67),
+            ("pkg_build_record_store_portable_deterministic", t68),
+            ("pkg_build_record_local_merged", t69),
+            ("pkg_build_record_local_separate_standalone", t70),
+            ("pkg_build_record_tamper_missing_failure", t71),
+            ("pkg_build_record_rejections", t72),
+            ("pkg_build_record_store_merged", t73),
         ]
 
         for name, fn in cases:

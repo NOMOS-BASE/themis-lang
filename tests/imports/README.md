@@ -60,6 +60,11 @@ tests/imports/
   with `{case}` replaced by the absolute case directory. Locks are tracked and
   regenerated with the release `themis-pkg resolve`; the store fixture under
   `.themis/store/` is tracked so the suite is reproducible.
+  `package_local_import` and `package_store_import` set `"build_record": true`:
+  their two `--separate` builds also pass `--emit-build-record` and require
+  byte-identical `themis.package_build_record.v1` records whose `record_hash`,
+  `plan_hash`, executable hash, per-module TIR/object hashes, package/table
+  bindings and interface hashes verify and whose bytes leak no case path.
 
 ## Case format
 
@@ -67,7 +72,7 @@ tests/imports/
 
 | Kind | Meaning |
 |---|---|
-| `run` | Build + run `--workspace`; fields: `exit`, optional `entry`, optional `workspace` (subdirectory of the case, default the case directory), optional `args` (extra driver flags; `{case}` expands to the absolute case directory), optional `modules` (expected topological order), optional `deterministic`, optional `module_tir`, optional `separate`. |
+| `run` | Build + run `--workspace`; fields: `exit`, optional `entry`, optional `workspace` (subdirectory of the case, default the case directory), optional `args` (extra driver flags; `{case}` expands to the absolute case directory), optional `modules` (expected topological order), optional `deterministic`, optional `module_tir`, optional `separate`, optional `build_record` (separate package-aware builds emit and validate `themis.package_build_record.v1`). |
 | `tir-equal` | Build several workspace variants (`workspaces` relative dirs); require identical TIR/plan/executable and the `exit` code from the first variant. |
 | `check-error` | `--workspace DIR --check --diagnostics-json` must exit 1 with the listed diagnostics. Optional `workspace`, `args` (`--entry ...`, package flags) and `diagnostics`. |
 | `legacy-build-run` | Build a single file with the legacy `themis-build <source>` path and run it. |

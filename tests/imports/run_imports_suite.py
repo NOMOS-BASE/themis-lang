@@ -121,6 +121,89 @@ def modules_from_json(data):
     return data.get("modules", [])
 
 
+def canonical_json_bytes(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def digest_of_bytes(data):
+    return {
+        "canonicalization_version": "jcs-rfc8785-1",
+        "hash_algorithm": "sha-256",
+        "digest": hashlib.sha256(data).hexdigest(),
+    }
+
+
+def validate_build_record(record, plan_path, exe, objects_dir, expected, case_dir):
+    """Validate a themis.package_build_record.v1 emitted by a separate build."""
+    problems = []
+    expected_keys = {
+        "schema_version", "record_kind", "build_profile", "build_mode",
+        "artifact_kind", "entry_module", "link_order", "root", "lock_hash",
+        "module_table_hash", "plan_hash", "compiler", "modules", "outputs",
+        "record_hash",
+    }
+    if set(record) != expected_keys:
+        problems.append(f"build record keys {sorted(record)}")
+    if record.get("schema_version") != "themis.package_build_record.v1":
+        problems.append(f"build record schema {record.get('schema_version')!r}")
+    if record.get("record_kind") != "package_build_record":
+        problems.append(f"build record kind {record.get('record_kind')!r}")
+    if record.get("build_mode") != "separate" or record.get("artifact_kind") != "executable":
+        problems.append(
+            f"build record mode/kind {record.get('build_mode')!r}/{record.get('artifact_kind')!r}"
+        )
+    compiler = record.get("compiler", {})
+    if compiler.get("identity") != "themis-build" or compiler.get("version") != "0.0.1":
+        problems.append(f"build record compiler {compiler.get('identity')!r} {compiler.get('version')!r}")
+    if compiler.get("opt_level") != "O0":
+        problems.append(f"build record opt_level {compiler.get('opt_level')!r}")
+    projection = dict(record)
+    projection.pop("record_hash", None)
+    if record.get("record_hash") != digest_of_bytes(canonical_json_bytes(projection)):
+        problems.append("build record record_hash does not match its canonical bytes")
+    plan = json.loads(open(plan_path, "rb").read().decode("utf-8"))
+    if record.get("plan_hash") != digest_of_bytes(canonical_json_bytes(plan)):
+        problems.append("build record plan_hash does not match the emitted build plan")
+    outputs = record.get("outputs", {})
+    if outputs.get("executable_hash") != digest_of_bytes(open(exe, "rb").read()):
+        problems.append("build record executable_hash does not match the executable")
+    if outputs.get("object_hash") is not None or outputs.get("merged_tir_hash") is not None:
+        problems.append("separate build record carries merged-only output hashes")
+    record_modules = record.get("modules", [])
+    record_ids = [module.get("module_id") for module in record_modules]
+    if record_ids != sorted(record_ids):
+        problems.append(f"build record modules not sorted: {record_ids}")
+    if set(record_ids) != set(expected.get("modules", [])):
+        problems.append(
+            f"build record modules {record_ids} != expected {expected.get('modules', [])}"
+        )
+    plan_modules = {module["module_id"]: module for module in plan.get("modules", [])}
+    for module in record_modules:
+        module_id = module.get("module_id")
+        planned = plan_modules.get(module_id)
+        if planned is None:
+            problems.append(f"build record module {module_id} has no plan binding")
+            continue
+        for key in ("package", "package_version", "content_hash", "source_kind",
+                    "source_locator", "package_path", "interface_hash"):
+            if module.get(key) != planned.get(key):
+                problems.append(f"build record module {module_id} {key} differs from the plan")
+        for key in ("tir_hash", "object_hash"):
+            digest = module.get(key)
+            if not isinstance(digest, dict) or set(digest) != {
+                "canonicalization_version", "hash_algorithm", "digest"
+            }:
+                problems.append(f"build record module {module_id} {key} is not a digest record")
+        object_path = os.path.join(objects_dir, f"{module_id}.o")
+        if not os.path.isfile(object_path):
+            problems.append(f"build record module {module_id} object is missing")
+        elif module.get("object_hash") != digest_of_bytes(open(object_path, "rb").read()):
+            problems.append(f"build record module {module_id} object_hash does not match the object")
+    if case_dir in json.dumps(record, sort_keys=True):
+        problems.append("build record leaks the case directory path")
+    return problems
+
+
 def workspace_build(build_bin, workspace, workdir, name="app", extra=None):
     exe = os.path.join(workdir, name)
     tir = os.path.join(workdir, "program.tir.json")
@@ -213,12 +296,15 @@ def run_case(category, name, case_dir, expected, bins, work_root):
             evidence.append("module-tir=" + ",".join(want_modules))
         if expected.get("separate"):
             separations = []
+            records = []
             for suffix in ("sep1", "sep2"):
                 sep_dir = os.path.join(workdir, suffix)
                 os.makedirs(sep_dir, exist_ok=True)
                 objects_dir = os.path.join(sep_dir, "objects")
                 plan_json = os.path.join(sep_dir, "build-plan.json")
                 sep_exe = os.path.join(sep_dir, "app")
+                record_json = os.path.join(sep_dir, "build-record.json")
+                record_args = ["--emit-build-record", record_json] if expected.get("build_record") else []
                 code, sep_out, sep_err = run_command(
                     [
                         bins["build"],
@@ -232,6 +318,7 @@ def run_case(category, name, case_dir, expected, bins, work_root):
                         "-o",
                         sep_exe,
                     ]
+                    + record_args
                     + entry_extra
                 )
                 if code != 0:
@@ -242,6 +329,8 @@ def run_case(category, name, case_dir, expected, bins, work_root):
                 if "modules" in expected and sep_modules != expected["modules"]:
                     problems.append(f"separate module order {sep_modules} != {expected['modules']}")
                 separations.append((sep_exe, objects_dir, plan_json))
+                if expected.get("build_record"):
+                    records.append(record_json)
             sep_run, _, _ = run_command([separations[0][0]], timeout=120)
             if sep_run != expected["exit"]:
                 problems.append(f"separate run exit {sep_run} != {expected['exit']}")
@@ -260,6 +349,24 @@ def run_case(category, name, case_dir, expected, bins, work_root):
                     os.path.join(separations[1][1], name)
                 ):
                     problems.append(f"separate object {name} differs between two builds")
+            if expected.get("build_record"):
+                if len(records) != 2 or not all(os.path.isfile(path) for path in records):
+                    problems.append("separate build records were not emitted")
+                elif sha256_file(records[0]) != sha256_file(records[1]):
+                    problems.append("separate build records differ between two builds")
+                else:
+                    record = json.loads(open(records[0], "rb").read().decode("utf-8"))
+                    problems.extend(
+                        validate_build_record(
+                            record,
+                            separations[0][2],
+                            separations[0][0],
+                            separations[0][1],
+                            expected,
+                            case_dir,
+                        )
+                    )
+                    evidence.append("build-record=yes")
             evidence.append("separate=yes")
         if expected.get("deterministic"):
             second = os.path.join(workdir, "rebuild")
