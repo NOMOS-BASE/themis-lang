@@ -582,20 +582,58 @@ signatures; no checked free is needed because release cannot fail on a live
 block and unknown pointers are no-ops.
 
 **ABI 0.6.0 status and the final symbol count.** ABI artifact 0.6.0 is
-already published with the four direct-into zero-copy read symbols
-(`_themis_rt_net_recv_into`, `_themis_rt_net_udp_recv_into`,
-`_themis_rt_net_resolve_addr_into`, `_themis_rt_fs_dir_name_into`), which moved
-the closed host symbol set from 61 to 65 symbols. `_themis_rt_alloc_checked` is
-the **fifth additive symbol in the same 0.6.0 batch**: with it the closed host
-runtime symbol set of THEMIS-ABI-001 section 3.4 has **66 symbols (61 -> 66)**.
-The ABI row was published by the zero-copy workstream (commits `ddff3fc` and
-`bb5210e`) with exactly that contract; `spec/abi/themis-abi-arm64.md` is owned
-by zero-copy/lead and is not edited by this note. The
-host-bindings artifact version is already 0.6.0; `std/host-bindings.json`,
-`compiler/crates/llvm/src/host_bindings.rs` and the stdlib binding table add
-the checked-row binding for `std.mem.allocator` and `std.mem.region` in the
-same change. The full list of files is in section 9.1; none is edited by this
-note.
+published with the closed host runtime symbol set of THEMIS-ABI-001 section
+3.4 extended from **61 to 69 published symbols**. The eight additive symbols
+are the four direct-into zero-copy read symbols (`_themis_rt_net_recv_into`,
+`_themis_rt_net_udp_recv_into`, `_themis_rt_net_resolve_addr_into`,
+`_themis_rt_fs_dir_name_into`), the explicit checked-allocation symbol
+`_themis_rt_alloc_checked(allocator, size, align) -> i64` of this design, and
+the three output-sink symbols (`_themis_rt_output_open_path`,
+`_themis_rt_output_append`, `_themis_rt_output_close`) that the selfhost
+workstream previously carried as bootstrap-private symbols and that are now
+published in the same 0.6.0 batch (lead decision after the first 0.6.0
+publication had counted 66). There is no separate private/bootstrap count in
+the closed set: **69 published symbols (61 -> 69)**, and the binding list
+`HOST_SYMBOLS` has 69 entries. The `_themis_rt_alloc_checked` row was published
+by the zero-copy workstream (commits `ddff3fc` and `bb5210e`) with exactly the
+contract above; the output-sink rows and the 69 count are added to
+`spec/abi/themis-abi-arm64.md` by the selfhost/lead workstream, which owns that
+file and which this note does not edit. The binding layer is bumped to 0.6.0
+in the first host-runtime slot: `BINDINGS_ABI_ARTIFACT_VERSION = "0.6.0"`,
+`std/host-bindings.json` `abi_artifact_version = "0.6.0"`, `HOST_SYMBOLS` with
+69 entries (the list grows from 64 to 69 by adding the five new runtime
+symbols - four direct-into plus `_themis_rt_alloc_checked`; the three
+output-sink names were already in the list and are now published in the closed
+69), and the synthetic harness manifest literal at
+`tests/stdlib/harness/tests/harness_integration.rs:1770` moves from `"0.5.0"`
+to `"0.6.0"` with its symbol-count assertion moved from 66 to **69**. The full
+list of files is in section 9.1; `spec/abi` is not edited by this note.
+
+**Allocator bindings in the standard library (lead decision: option A).**
+`themis_rt_alloc` is bound in five modules: `std.mem.allocator`,
+`std.mem.region`, `std.core.collections`, `std.fs.file` and
+`std.crypto.random`. The first host-runtime slot rebinds all five
+`rt_alloc_raw` intrinsics to `_themis_rt_alloc_checked` and makes the minimal
+check changes in the three non-`std.mem` modules so a negative status is never
+used or freed:
+
+- `std.mem.allocator`: any non-positive result -> `STD-E-MEM-01` (section 4.3).
+- `std.mem.region`: `-3` -> `STD-E-MEM-03`, every other non-positive result ->
+  `STD-E-MEM-01`.
+- `std.core.collections` (`seq_push`, `map_put` and the other allocation
+  sites): `ptr eq 0` failure checks become `ptr le 0` (a negative status is not
+  a live pointer), and the `(ptr ne 0)` free guards become `(ptr gt 0)`; a
+  failed allocation keeps returning the module's existing `STD-E-COR-02`.
+- `std.fs.file` (`file_read`): `buf ne 0` becomes `buf gt 0`; allocation
+  failure keeps returning `STD-E-FS-04`.
+- `std.crypto.random` (`rand_bytes`): `buf ne 0` becomes `buf gt 0`;
+  allocation failure keeps returning `STD-E-CRY-03`.
+
+Generated code keeps calling `_themis_rt_alloc` and therefore keeps the
+implicit fail-fast path; only the explicit stdlib allocation callers move to
+the checked error-returning path. The zero-copy workstream leaves these five
+`rt_alloc_raw` bindings/checks to this slot and only adds its read bindings on
+top.
 
 Alternatives considered:
 
@@ -971,18 +1009,26 @@ output-sink work and lead go-ahead:
    checks to `task_checkpoint` and the task/blocking host paths; add a small
    monitor thread (counted in `FIXED_THREADS`) for budget and optional memory
    pressure. CPU fail-fast exits 71.
-5. **ABI and stdlib:** ABI 0.6.0 is published with the four direct-into
-   symbols plus `_themis_rt_alloc_checked` as the fifth additive symbol
-   (61 -> 66; section 5.2). The `spec/abi` row and count are already in place
-   (zero-copy/lead published them in `ddff3fc`/`bb5210e`) and are not edited
-   here. `std/host-bindings.json` and `compiler/crates/llvm/src/host_bindings.rs`
-   are already at artifact 0.6.0 and gain the checked binding; rebind
-   `std.mem.allocator` and `std.mem.region` to `themis_rt_alloc_checked` (same
-   three-`i64` signature, negative statuses); map the statuses as in section
-   4.3. Host status `-11` (`HOST-E-RESOURCE`) and the read error mappings to
-   `STD-E-MEM-01` are owned by the zero-copy workstream and applied to the
-   existing host-buffer producers and fallback path; this change only makes
-   the allocation-backed producers return `-11` on resource failure.
+5. **ABI and stdlib:** ABI 0.6.0 publishes **69 symbols (61 -> 69)**: the
+   four direct-into symbols, `_themis_rt_alloc_checked`, and the three
+   output-sink symbols now published in the same batch (section 5.2). The
+   `spec/abi` rows/count and output-sink rows are owned by the
+   selfhost/zero-copy/lead workstream and are not edited here.
+   `BINDINGS_ABI_ARTIFACT_VERSION` and `std/host-bindings.json` move from
+   0.5.0 to 0.6.0; `compiler/crates/llvm/src/host_bindings.rs` gets the 69-entry
+   `HOST_SYMBOLS` (all five new runtime symbols; the three output-sink names
+   are already listed), and the synthetic harness manifest literal at
+   `tests/stdlib/harness/tests/harness_integration.rs:1770` moves to `"0.6.0"`
+   with its count assertion from 66 to 69. Rebind all five `rt_alloc_raw`
+   bindings (`std.mem.allocator`, `std.mem.region`, `std.core.collections`,
+   `std.fs.file`, `std.crypto.random`) to `themis_rt_alloc_checked` (same
+   three-`i64` signature, negative statuses) and apply the minimal `gt 0`
+   check and free-guard edits in the three non-`std.mem` modules described in
+   section 5.2, keeping their existing Result error codes. Host status `-11`
+   (`HOST-E-RESOURCE`) and the read error mappings to `STD-E-MEM-01` are owned
+   by the zero-copy workstream and applied to the existing host-buffer
+   producers and fallback path; this change only makes the allocation-backed
+   producers return `-11` on resource failure.
 6. **Emitter:** no change is required for the implicit path if
    `themis_rt_alloc` never returns 0 for generated code. Generated code keeps
    calling it. A defensive null check could be added later, but the contract
@@ -1073,8 +1119,9 @@ The registry is not an application runtime and has no part in this design.
   canonical names is a cleanup decision, not a blocking open question.
 - **Zero-copy host buffers** ([zero-copy-host-buffers.md](zero-copy-host-buffers.md))
   changes how host buffers are produced and consumed. The interface is agreed:
-  ABI 0.6.0 publishes the five symbols (61 -> 66), `-11` (`HOST-E-RESOURCE`) is
-  the resource failure status of the allocation-backed host-buffer producers,
+  ABI 0.6.0 publishes 69 symbols (61 -> 69; four direct-into, checked
+  allocation, three output-sink), `-11` (`HOST-E-RESOURCE`) is the resource
+  failure status of the allocation-backed host-buffer producers,
   and the stdlib read mappings map it to `STD-E-MEM-01`. Direct-into reads
   borrow the caller buffer and allocate nothing on the direct path; they do not
   consume the resource budget. The accounting rules (charge `cap` before
@@ -1279,7 +1326,8 @@ errors and implicit fail-fast for memory are not in the host runtime.
 
 | Decision | Proposed default | Owner to confirm |
 |---|---|---|
-| ABI row/count for the checked allocation symbol in the published 0.6.0 batch | **resolved**: published in `ddff3fc`/`bb5210e`; 66 symbols (61 -> 66), `_themis_rt_alloc_checked` fifth, contract matches section 5.2 | zero-copy/lead (done); R1 implementation matches it |
+| ABI row/count in the published 0.6.0 batch | **resolved (final)**: 69 published symbols (61 -> 69): four direct-into + `_themis_rt_alloc_checked` + three output-sink symbols; `spec/abi` rows/count owned by selfhost/lead; contract of section 5.2 matches the published checked row | selfhost/zero-copy/lead; R1 binding layer uses 69 |
+| Allocator bindings in the stdlib | **resolved (option A)**: first host-runtime slot rebinds all five `rt_alloc_raw` bindings (std.mem.allocator, std.mem.region, std.core.collections, std.fs.file, std.crypto.random) to `_themis_rt_alloc_checked` and makes the minimal `gt 0` check/free-guard edits in the three non-`std.mem` modules, keeping STD-E-COR-02/FS-04/CRY-03; zero-copy-dev leaves those bindings/checks to this slot | lead (authorized); R1 executes |
 | Negative host status for host-buffer resource failure (`-11`) and stdlib mapping to `STD-E-MEM-01` | **resolved**: `HOST-E-RESOURCE = -11` confirmed non-colliding; ABI 0.6.0 and zero-copy design map it to `STD-E-MEM-01`; allocation-backed producers return it on quota/OS failure | zero-copy/stdlib (confirmed); R1 sets it in the allocation-backed producers |
 | Source of shared detection/policy: `host-runtime` depends on the `themis-runner` library, or a separate `themis-resources` crate | depend on the runner library (no new crate) or split later | lead and host-runtime owner |
 | Environment names | decided: `THEMIS_RESOURCE_*` canonical and consumed by the scheduler; `THEMIS_RUNTIME_*` aliases optional/transitional | lead (decided); scheduler-dev aligning |
