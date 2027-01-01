@@ -1121,6 +1121,16 @@ def build_harness(root: Path, cargo_override) -> dict:
     if proc.returncode != 0:
         return {"status": "build_failed", "cargo": cargo,
                 "exit": proc.returncode, "detail": detail}
+    # Cargo's final "Finished ... in 0.0Ns" line carries wall-clock timing and
+    # would make the tracked RESULTS files change on every run. Keep any
+    # compiler warnings, but drop the timing line; a clean build records a
+    # stable success marker.
+    detail = "\n".join(
+        line for line in detail.splitlines()
+        if not re.match(r"^\s*Finished\b", line)
+    ).strip()
+    if not detail:
+        detail = "cargo build succeeded"
     return {"status": "built", "cargo": cargo, "exit": 0, "detail": detail}
 
 
