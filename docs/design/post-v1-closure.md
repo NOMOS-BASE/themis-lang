@@ -444,8 +444,14 @@ Test evidence:
   `std.fs.file/capability/attenuated_read_only_write` and
   `std.fs.file/negative/attenuated_write_denied` pass in the 358 of 358 run.
 
-Result: pass within the stated scope. The source-level `capability_revoke`
-limit is in section 10.6.
+Result: pass within the stated scope. The source-level `attenuate` lowering and
+runtime revocation remain as verified. Release set 0.3.0 also implements
+automatic lexical `capability_revoke`: it is emitted only for straight-line
+non-composite `attenuate`-derived handles at function, region, task or `scope`
+exit after pending joins, while returned or forwarded handles, capability-typed
+call results, branch-derived handles, handles embedded in or extracted through
+composites and provisioned root grants remain live for program lifetime and
+outside automatic ownership tracking (section 10.6).
 
 ## 8. Item PV-7: process-isolated native executable bridge
 
@@ -608,14 +614,24 @@ closed by this audit.
 
 ### 10.6 capability_derive and capability_revoke limits
 
-- No source construct emits `capability_revoke`. The TIR schema records that
-  there is no source `revoke` operator, and the LLVM build test injects a
-  `capability_revoke` instruction into canonical TIR to exercise the lowering
-  and runtime revocation. Revocation is explicit through the runtime symbol.
+- There is no source `revoke` operator. The TIR schema records that fact, and
+  the LLVM build test injects a `capability_revoke` instruction into canonical
+  TIR to exercise the lowering and runtime revocation. Automatic lexical
+  `capability_revoke` emission is compiler-generated, not a source construct.
+- Automatic lexical `capability_revoke` applies only to straight-line
+  non-composite handles derived by `attenuate`/`capability_derive` at function,
+  region, task or `scope` statement exit after pending joins. Handles returned
+  or forwarded through calls, capability-typed call results, handles derived in
+  `if`/`match` branches, handles embedded in or extracted through composites
+  (record, `Option`, tuple or composite call result), and provisioned root
+  grants are left live and are outside automatic ownership tracking for program
+  lifetime. The policy is conservative and sound: an escaping handle is kept
+  live rather than revoked.
 - The parent handle stays live at the host after derivation; the source
   linear rule consumes the parent binding.
-- Runtime revocation on the derivation tree has no automatic lexical emission
-  in this release.
+- The boundary-grant carrier for the Agent SDK grant-parameter APIs and the
+  absence of a distinct runtime capability value representation remain recorded
+  limits; automatic lexical revocation does not change them.
 
 ### 10.7 native bridge limits
 

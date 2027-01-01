@@ -763,7 +763,7 @@ Usage: themis-lsp [--version | --help]
 Runs the Themis language server over stdio.
 ```
 
-The server speaks Language Server Protocol over standard input and output with `Content-Length` framing. `--version` prints `themis-lsp 0.0.1`. Exit status: `0` on end of input, `1` on a framing error (`themis-lsp: frame error: ...`), `2` on an unexpected argument. The retained V0 diagnostics surface is public work package WP-26 under gate GATE-14; release set 0.3.0 adds the six navigation requests (`textDocument/completion`, definition, references, documentSymbol, hover and workspace/symbol) with UTF-16 position mapping, a symbol index and tolerant recovery under WP-37 and GATE-16. The conformance suite in [`tests/lsp/`](../tests/lsp/README.md) records 38 of 38 cases (C01 to C38) and the crate tests 68 passing; full LSP 3.17 coverage, semantic tokens, code actions and formatting are not claimed. Bounded limits: JSON nesting depth 256, symlinks inside workspace roots are skipped and roots are canonicalized, and the workspace index enforces a 16 MiB total-bytes budget and a 1 MiB per-file budget.
+The server speaks Language Server Protocol over standard input and output with `Content-Length` framing. `--version` prints `themis-lsp 0.0.1`. Exit status: `0` on end of input, `1` on a framing error (`themis-lsp: frame error: ...`), `2` on an unexpected argument. The retained V0 diagnostics surface is public work package WP-26 under gate GATE-14; release set 0.3.0 adds the six navigation requests (`textDocument/completion`, definition, references, documentSymbol, hover and workspace/symbol) with UTF-16 position mapping, a symbol index and tolerant recovery under WP-37 and GATE-16. The conformance suite in [`tests/lsp/`](../tests/lsp/README.md) records 38 of 38 cases (C01 to C38) and the crate tests 71 passing; full LSP 3.17 coverage, semantic tokens, code actions and formatting are not claimed. Bounded limits: JSON nesting depth 256, symlinks inside workspace roots are skipped and roots are canonicalized, and the workspace index enforces a 16 MiB total-bytes budget and a 1 MiB per-file budget.
 
 ```
 $ printf '' | $B/themis-lsp; echo "exit=$?"
@@ -786,7 +786,8 @@ themis-registry <command> [options]
 
 Commands:
   serve --root DIR [--bind 127.0.0.1:0] [--token TOKEN] [--admin-token TOKEN]
-        [--read-only] [--max-body-bytes N] [--request-timeout-ms N] [--drain-timeout-ms N]
+        [--read-only] [--max-body-bytes N] [--request-timeout-ms N]
+        [--response-timeout-ms N] [--drain-timeout-ms N]
   publish --registry URL --package DIR [--token TOKEN] [--timeout-ms N]
   fetch --registry URL --name NAME --version VERSION --out DIR [--timeout-ms N]
   verify --registry URL --name NAME [--version VERSION] [--timeout-ms N]
@@ -798,7 +799,7 @@ Commands:
   shutdown --registry URL --admin-token TOKEN [--timeout-ms N]
 ```
 
-Exit codes: `0` success, `2` usage error (`REG-ERR-USAGE`), `1` every other error; each failure carries a closed `REG-ERR-*` code. The server binds loopback only and gates mutations with a bearer token; content is content-addressed and SHA-256 verified on both sides. Bounded protocol limits: 256-level JSON nesting, Host/Origin/Content-Type validation, path validation and non-blocking request handling. TLS, non-loopback networking, replication and remote dependency resolution are out of scope for THEMIS-REG-001 0.1.1. The suite is `python3 tests/registry/run_registry_suite.py` (52 cases; 26 crate tests).
+Exit codes: `0` success, `2` usage error (`REG-ERR-USAGE`), `1` every other error; each failure carries a closed `REG-ERR-*` code. The server binds loopback only and gates mutations with a bearer token; content is content-addressed and SHA-256 verified on both sides. Bounded protocol limits: 256-level JSON nesting, Host/Origin/Content-Type validation, path validation and non-blocking request handling. Response writes use a separate `--response-timeout-ms` budget (default 5000 ms, range 1 to 3600000) from the request-read and client transport deadlines; the client transport deadline (`--timeout-ms`, default 10000 ms) starts before connect and bounds connect, write and read. TLS, non-loopback networking, replication and remote dependency resolution are out of scope for THEMIS-REG-001 0.1.1. The suite is `python3 tests/registry/run_registry_suite.py` (52 cases; 32 crate tests: 29 unit and 3 integration).
 
 ### 3.13 Distributed runtime
 
@@ -812,7 +813,7 @@ themis-dist <command> [options]
 Commands:
   serve --config FILE [--bind 127.0.0.1:0] [--admin-token TOKEN]
         [--max-body-bytes N] [--max-timeout-ms N] [--request-timeout-ms N]
-        [--drain-timeout-ms N]
+        [--response-timeout-ms N] [--drain-timeout-ms N]
   call --node URL --export NAME [--args JSON] [--caller ID] [--capability TOKEN]
        [--request-id ID] [--timeout-ms N] [--cancel-after-ms N] [--client-timeout-ms N]
   cluster --node URL [--node URL]... --export NAME [--args JSON] [--caller ID]
@@ -826,7 +827,7 @@ Commands:
   check-config --config FILE
 ```
 
-Exit codes: `0` success, `2` usage error (`DIST-ERR-USAGE`), `1` every other error; deterministic failures carry `DIST-ERR-*` codes. Nodes bind loopback only and enforce allowlisted callers, caller-bound capability tokens, class and rights policy, deadlines and cancellation. Two export kinds execute: the deterministic expression evaluator and the process-isolated native executable bridge (`themis-build` executables). The runtime does not execute TIR, bytecode or standard-library modules and is not a cluster scheduler. Bounded protocol limits: 256-level JSON nesting, Host/Origin/Content-Type validation and child-process kill on exec cancellation. The suite is `python3 tests/distributed/run_distributed_suite.py` (46 cases, 0 skipped; 30 crate tests).
+Exit codes: `0` success, `2` usage error (`DIST-ERR-USAGE`), `1` every other error; deterministic failures carry `DIST-ERR-*` codes. Nodes bind loopback only and enforce allowlisted callers, caller-bound capability tokens, class and rights policy, deadlines and cancellation. Two export kinds execute: the deterministic expression evaluator and the process-isolated native executable bridge (`themis-build` executables). The runtime does not execute TIR, bytecode or standard-library modules and is not a cluster scheduler. Bounded protocol limits: 256-level JSON nesting, Host/Origin/Content-Type validation and child-process kill on exec cancellation. Response writes use a separate `--response-timeout-ms` budget (default 5000 ms, range 1 to 3600000) from the request-read and client transport deadlines; the client transport deadline (`--client-timeout-ms`, default 10000 ms) starts before connect and bounds connect, write and read. The suite is `python3 tests/distributed/run_distributed_suite.py` (46 cases, 0 skipped; 37 crate tests: 33 unit and 4 integration).
 
 ### 3.14 Post-V1 runtime: effect handlers and detached tasks
 
@@ -841,11 +842,11 @@ usage: themis-post-run [--json] [--entry NAME] [--max-steps N] [--max-tasks N]
                        FILE|-
 ```
 
-The runtime executes the post-V1 AST subset for user-defined effect handlers (`effect`, `perform`, `handler ... with`, `resume`) and detached tasks (`detached task`). Detached tasks run as real independent workers and join at program exit. With `--json` one JSON run report is printed; exit status is `0` on success, `1` on a parse or runtime failure (a JSON report is still printed), and `2` on usage or I/O errors. User-defined effects are not lowered to TIR and structured-scope V1 tasks remain the only TIR task form. The suites are `python3 tests/effect-handlers/run_effect_handlers_suite.py` (39 cases) and `python3 tests/detached-tasks/run_detached_tasks_suite.py` (28 cases; `themis-post` 12 tests).
+The runtime executes the post-V1 AST subset for user-defined effect handlers (`effect`, `perform`, `handler ... with`, `resume`) and detached tasks (`detached task`). Detached tasks run as real independent workers and join at program exit. With `--json` one JSON run report is printed; exit status is `0` on success, `1` on a parse or runtime failure (a JSON report is still printed), and `2` on usage or I/O errors. User-defined effects are not lowered to TIR and structured-scope V1 tasks remain the only TIR task form. The suites are `python3 tests/effect-handlers/run_effect_handlers_suite.py` (42 cases: 20 positive, 22 negative) and `python3 tests/detached-tasks/run_detached_tasks_suite.py` (28 cases: 14 positive, 14 negative; `themis-post` 13 tests).
 
 ### 3.15 Self-hosted bootstrap
 
-The bounded self-hosted bootstrap is driven by `scripts/selfhost-bootstrap.sh` and the conformance runner `python3 tests/selfhost/run_selfhost_suite.py`. It uses the existing `themis-lower`, `themis-build` and `tir-check` binaries as stage0 and builds the Themis-authored SB-0.1 compiler front end (`selfhost/compiler.themis`) through stage1, stage2 and stage3. The suite records 105 of 105 checks: stage1 and stage2 emit byte-identical TIR for the compiler source (3,754,809 bytes, sha256 `2f591138c41c6fbb0ea68f83bbfaeff85e9c432b51ad3870908f1e859d724776`), stage2 and stage3 object files are byte-identical (sha256 `ccb82e02d08318cfa3880a5f662d36fdd59cae2deb3aa99ac404fa29f0d1709a`), the 9-program corpus exits identically at stage0/stage1/stage2 with stage1/stage2 TIR byte-identical, and the invalid program is rejected. Stage0-to-stage1 is a declared structural projection, not byte equality; the compiler self-build declares a recursion budget of 4,000,000 frames versus the default 1024 for user programs. Only the SB-0.1 compiler front end is self-hosted; the backend, LLVM, linker, verifier, diagnostics and full V1 language are not, and the V1 compiler remains Rust and non-self-hosted.
+The bounded self-hosted bootstrap is driven by `scripts/selfhost-bootstrap.sh` and the conformance runner `python3 tests/selfhost/run_selfhost_suite.py`. It uses the existing `themis-lower`, `themis-build` and `tir-check` binaries as stage0 and builds the Themis-authored SB-0.1 + R1 compiler front end (`selfhost/compiler.themis`) through stage1, stage2 and stage3. The canonical suite records 189 of 189 checks: 105 SB-0.1 checks, 83 R1 checks and one R1 gate check (R1 gate 83 of 83; R1 adds Result, enums, general patterns, Float, general Option and Bytes). Stage1 and stage2 emit byte-identical TIR for the compiler source (5,596,306 bytes, sha256 `9798c614dcc01a996dda70f04a4850c32aeb9e2547f1032a6a6520d30d60718b`), stage2 and stage3 object files are byte-identical (sha256 `c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c`), the 9-program SB-0.1 corpus and the 7-positive/3-negative R1 corpus exit identically at stage0/stage1/stage2 with stage1/stage2 TIR byte-identical, and the declared negative programs are rejected. Stage0-to-stage1 is a declared structural projection for the SB-0.1 corpus, not byte equality; R1 programs are verified by execution agreement, `tir-check` and byte-identical stage1/stage2 TIR. The compiler self-build declares a recursion budget of 4,000,000 frames versus the default 1024 for user programs. Only the SB-0.1 + R1 compiler front end is self-hosted; the backend, LLVM, linker, verifier, diagnostics and full V1 language are not, and the V1 compiler remains Rust and non-self-hosted.
 
 ## 4. Workflow recipes
 
@@ -1126,7 +1127,7 @@ $ python3 tests/selfhost/run_selfhost_suite.py; echo "exit=$?"
 exit=0
 ```
 
-The suite records 105 of 105 checks in [`tests/selfhost/RESULTS.md`](../tests/selfhost/RESULTS.md). The companion artifact is [THEMIS-SELFHOST-001](../spec/selfhost/themis-selfhost-bootstrap.md) 0.1.0 and the design record is [`docs/design/selfhost-bootstrap.md`](design/selfhost-bootstrap.md).
+The suite records 189 of 189 checks in [`tests/selfhost/RESULTS.md`](../tests/selfhost/RESULTS.md): 105 SB-0.1 checks, 83 R1 checks and one R1 gate check, with the R1 gate at 83 of 83. The companion artifact is [THEMIS-SELFHOST-001](../spec/selfhost/themis-selfhost-bootstrap.md) 0.1.0 (with the R1 working addendum) and the design record is [`docs/design/selfhost-bootstrap.md`](design/selfhost-bootstrap.md).
 
 ## 5. Experimental, demo-only and limited scope
 
@@ -1142,7 +1143,7 @@ State expectations against the recorded limits:
 - **Agent limits.** `run_compiler` supports the `tir` and `tir-opt` targets, and the bridge operations `translator_report` and `runtime_state_trace` answer `result.supported` `false` ([Build plan](plan/build-plan.md), Declared limitations).
 - **Success is not the exit status of every tool.** `themis-parse` without `--check` exits `0` on a diagnostic, and `themis-policy evaluate` exits `0` for a `block` decision. Read the printed record.
 - **Executable bytes.** At release set 0.3.0 two native builds produce byte-identical IR text, span table, source map, provenance, object file and linked executable (`reproducible_binary=true`); see [`tests/native/RESULTS.md`](../tests/native/RESULTS.md). The 0.1.0 record was not byte-reproducible (the linked Mach-O executable differed in its UUID).
-- **Post-V1 expansion limits.** The post-V1 language and runtime capabilities are bounded slices: no general dependent types (Pi types, arbitrary term indices, theorem proving); user-defined effect handlers execute in `themis-post-run` and are not lowered to TIR; the refinement/dependent fragment and trait specialization cover the declared cases only. `themis-registry` and `themis-dist` are loopback-only with no TLS, non-loopback access or remote dependency resolution, and the distributed runtime does not execute TIR, bytecode or standard-library modules. The LSP surface implements the six declared navigation requests and retained diagnostics; it does not claim full LSP 3.17, semantic tokens, code actions or formatting. The self-hosted bootstrap covers only the declared SB-0.1 subset. No 1.0.0 version is set.
+- **Post-V1 expansion limits.** The post-V1 language and runtime capabilities are bounded slices: no general dependent types (Pi types, arbitrary term indices, theorem proving); user-defined effect handlers execute in `themis-post-run` and are not lowered to TIR; the refinement/dependent fragment and trait specialization cover the declared cases only. `themis-registry` and `themis-dist` are loopback-only with no TLS, non-loopback access or remote dependency resolution, and the distributed runtime does not execute TIR, bytecode or standard-library modules. The LSP surface implements the six declared navigation requests and retained diagnostics; it does not claim full LSP 3.17, semantic tokens, code actions or formatting. The self-hosted bootstrap covers only the declared SB-0.1 subset plus the R1 full-language extension (Result, enums, general patterns, Float, general Option and Bytes), not full V1 self-hosting. No 1.0.0 version is set.
 - **No `--help` on some tools.** `themis-diag`, `themis-translate`, `themis-supervisor`, `themis-policy`, `themis-assurance`, `themis-agent`, `themis-llc`, `themis-runtime-demo`, `tir-opt` and `tir-verify` print a usage block on a bad argument instead of implementing `--help`. `themis-diag`, `themis-translate`, `tir-verify` and `themis-supervisor` print an error for `--help` itself and exit `2`.
 
 ## 6. Where to read next

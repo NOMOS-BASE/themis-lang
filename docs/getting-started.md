@@ -5,7 +5,7 @@
 **Date:** 1 January 2027  
 **Authority:** Non-normative guide for a reader who builds and runs the compiler on a workstation. Language semantics, the native ABI and the diagnostics registry belong to the specifications linked in [Where to read next](#6-where-to-read-next); where this guide and a specification differ, the specification governs.
 
-> **Release set 0.3.0.** This guide describes release set 0.3.0 (1 January 2027), the MINOR post-V1 expansion release under decision D-34 on top of the 0.2.0 V1.1/V1.2 closure and the 0.2.1 verifier closure. The pipeline, benchmark and verifier outputs below were refreshed with TIR schema 0.0.9, grammar artifact 0.0.40 (grammar v1.3), verifier ruleset `themis-verify.obligations.v3` 0.2.0 and `themis-build` `-O0`/`-O1`/`-O2`; the post-V1 expansion adds `themis-registry`, `themis-dist`, `themis-post-run` and LSP completion/navigation. The 0.1.0, 0.2.0 and 0.2.1 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
+> **Release set 0.3.0.** This guide describes release set 0.3.0 (1 January 2027), the MINOR post-V1 expansion release under decision D-34 on top of the 0.2.0 V1.1/V1.2 closure and the 0.2.1 verifier closure. The pipeline, benchmark and verifier outputs below were refreshed with TIR schema 0.0.9, grammar artifact 0.0.40 (grammar v1.3), verifier ruleset `themis-verify.obligations.v3` 0.2.0 and `themis-build` `-O0`/`-O1`/`-O2`; the post-V1 expansion adds `themis-registry`, `themis-dist`, `themis-post-run`, LSP completion/navigation and the bounded SB-0.1 + R1 self-hosted bootstrap. The 0.1.0, 0.2.0 and 0.2.1 recorded values are history in the [CHANGELOG](../CHANGELOG.md).
 
 ## 0. Purpose and scope
 
@@ -581,16 +581,16 @@ The post-V1 expansion is additive and bounded; each command below is described i
 the [tool and command reference](manual.md) and its companion artifact.
 
 ```
-# LSP completion and navigation (38 cases; 68 crate tests)
+# LSP completion and navigation (38 cases; 71 crate tests)
 python3 tests/lsp/run_lsp_suite.py
 
-# Loopback remote package registry (52 cases; 26 crate tests)
+# Loopback remote package registry (52 cases; 32 crate tests)
 python3 tests/registry/run_registry_suite.py
 
-# Loopback distributed runtime (46 cases; 30 crate tests)
+# Loopback distributed runtime (46 cases; 37 crate tests)
 python3 tests/distributed/run_distributed_suite.py
 
-# Post-V1 AST runtime: user-defined effect handlers and detached tasks
+# Post-V1 AST runtime: user-defined effect handlers (42 cases) and detached tasks (28 cases; themis-post 13 tests)
 python3 tests/effect-handlers/run_effect_handlers_suite.py
 python3 tests/detached-tasks/run_detached_tasks_suite.py
 
@@ -603,17 +603,23 @@ python3 tests/ifc/run_ifc_suite.py
 python3 tests/refinement/run_refinement_suite.py
 python3 tests/specialization/run_specialization_suite.py
 
-# Bounded self-hosted bootstrap (105 checks; stage1/stage2 TIR fixed point)
+# Bounded self-hosted bootstrap (189 checks: 105 SB-0.1 + 83 R1 + 1 R1 gate; stage1/stage2 TIR fixed point)
 python3 tests/selfhost/run_selfhost_suite.py
 ```
 
 `themis-registry` and `themis-dist` bind loopback addresses only; the registry
 has no TLS and the distributed runtime does not execute TIR, bytecode or
-standard-library modules. User-defined effect handlers execute in the post-V1
-AST runtime and are not lowered to TIR. The self-hosted bootstrap covers only
-the declared SB-0.1 subset. See the [feature roadmap](feature-roadmap.md) and
-the [build plan](plan/build-plan.md) GATE-16 record for the full list of
-bounded slices and retained limits.
+standard-library modules. Their response writes use a separate
+`--response-timeout-ms` budget (default 5000 ms, range 1 to 3600000), and the
+client transport deadlines (`--timeout-ms` for the registry and
+`--client-timeout-ms` for the distributed runtime, default 10000 ms) start
+before connect and bound connect, write and read. User-defined effect handlers
+execute in the post-V1 AST runtime and are not lowered to TIR. The self-hosted
+bootstrap covers the declared SB-0.1 subset plus the R1 full-language extension
+(Result, enums, general patterns, Float, general Option and Bytes), with 189 of
+189 checks and the R1 gate at 83 of 83; it is not full V1 self-hosting. See the
+[feature roadmap](feature-roadmap.md) and the [build plan](plan/build-plan.md)
+GATE-16 record for the full list of bounded slices and retained limits.
 
 ## 6. Scope and limitations
 
@@ -675,7 +681,7 @@ State your expectations against these recorded limits.
 - **Standard library.** The 27 delivered standard-library modules under `std/`
   are specified in [`spec/stdlib/themis-stdlib.md`](../spec/stdlib/themis-stdlib.md)
   (THEMIS-STDLIB-001 0.0.8) with fixtures under
-  [`tests/stdlib/`](../tests/stdlib/RESULTS.md): 358 of 358 fixtures pass, 27 of
+  [`tests/stdlib/`](../tests/stdlib/RESULTS.md): 363 of 363 fixtures pass, 27 of
   27 modules and 53 of 53 conformance IDs at the release revision. The examples
   in this guide use only the core subset and none of the standard library.
 - **Design stage.** The specification set is at version 0.3.0; the project is
@@ -684,8 +690,8 @@ State your expectations against these recorded limits.
   production-ready. The post-V1 capabilities are bounded slices with declared
   limits: no general dependent types or theorem proving, no TIR lowering of
   user effects, loopback-only registry and distributed runtime with no TLS and
-  no TIR/bytecode/stdlib execution, LSP subset limits and SB-0.1-only
-  self-hosting.
+  no TIR/bytecode/stdlib execution, LSP subset limits and SB-0.1 + R1
+  full-language-extension self-hosting (not full V1 self-hosting).
 
 ## 7. Where to read next
 

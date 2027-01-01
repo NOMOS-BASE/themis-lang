@@ -60,7 +60,7 @@ Normative companion artifacts, owned by the specification set:
 | Translator report and review records (THEMIS-REPORT-001, version 0.0.1) | Translators, reviewers | Normative companion artifact | [`spec/translation/themis-report.md`](../spec/translation/themis-report.md) |
 | Agent interface (THEMIS-AGENT-001, version 0.0.1) | Agent integrators | Normative companion artifact | [`spec/agent/themis-agent-api.md`](../spec/agent/themis-agent-api.md) |
 | Agent benchmark (THEMIS-BENCH-001, version 0.0.5, report schema 1.0 and 2.0) | Benchmark users | Normative companion artifact | [`spec/benchmark/themis-benchmark.md`](../spec/benchmark/themis-benchmark.md) |
-| Self-hosted compiler bootstrap (THEMIS-SELFHOST-001, version 0.1.0, SB-0.1 subset compiler, stage0/stage1/stage2/stage3 fixed point) | Language implementers, auditors | Normative companion artifact | [`spec/selfhost/themis-selfhost-bootstrap.md`](../spec/selfhost/themis-selfhost-bootstrap.md) |
+| Self-hosted compiler bootstrap (THEMIS-SELFHOST-001, version 0.1.0, SB-0.1 subset compiler plus the R1 full-language extension working addendum, stage0/stage1/stage2/stage3 fixed point) | Language implementers, auditors | Normative companion artifact | [`spec/selfhost/themis-selfhost-bootstrap.md`](../spec/selfhost/themis-selfhost-bootstrap.md) |
 | Post-V1 language extensions (THEMIS-POST-LANG-001, version 0.1.0, bounded IFC, refinement/dependent fragment, user effects and handlers, trait specialization and detached tasks) | Language implementers, users | Normative companion artifact | [`spec/language/themis-post-v1-extensions.md`](../spec/language/themis-post-v1-extensions.md) |
 | LSP editor protocol (THEMIS-LSP-001, version 0.1.0, six navigation requests, UTF-16 positions and symbol index) | Editor and tool implementers | Normative companion artifact | [`spec/lsp/themis-lsp.md`](../spec/lsp/themis-lsp.md) |
 | Remote package registry (THEMIS-REG-001, version 0.1.1, loopback HTTP/1.1, content-addressed publish/fetch/verify/yank) | Package tool users, registry operators | Normative companion artifact | [`spec/registry/themis-registry.md`](../spec/registry/themis-registry.md) |
@@ -106,7 +106,7 @@ Normative companion artifacts, owned by the specification set:
 | Post-V1 language syntax design record | Language implementers | Design record | [`docs/design/post-v1-language-syntax.md`](design/post-v1-language-syntax.md) |
 | Post-V1 runtime semantics design record | Runtime implementers | Design record | [`docs/design/post-v1-runtime-semantics.md`](design/post-v1-runtime-semantics.md) |
 | Post-V1 static semantics design record (IFC, refinement and dependent fragment, specialization) | Language implementers | Design record | [`docs/design/post-v1-static-semantics.md`](design/post-v1-static-semantics.md) |
-| Self-hosted bootstrap design record (SB-0.1 compiler, stage protocol and declared limits) | Language implementers, auditors | Design record | [`docs/design/selfhost-bootstrap.md`](design/selfhost-bootstrap.md) |
+| Self-hosted bootstrap design record (SB-0.1 + R1 compiler, stage protocol and declared limits) | Language implementers, auditors | Design record | [`docs/design/selfhost-bootstrap.md`](design/selfhost-bootstrap.md) |
 | Post-V1 closure evidence audit | Auditors | Design record | [`docs/design/post-v1-closure.md`](design/post-v1-closure.md) |
 | Independent whole-repo audit for release 0.3.0 (post-V1 expansion, review fixes, docs and claims) | Auditors, maintainers | Design record | [`docs/design/post-v1-audit.md`](design/post-v1-audit.md) |
 | V1 acceptance audit (GATE-09 to GATE-12 criteria to evidence) | Auditors | Design record | [`docs/design/v1-acceptance-audit.md`](design/v1-acceptance-audit.md) and [`docs/design/v1-acceptance-audit.json`](design/v1-acceptance-audit.json) |
@@ -158,17 +158,17 @@ The recorded results of the conformance suites under `tests/` are the evidence b
 | Agent benchmark | 28 cases pass (schema 1.0 deterministic arms and the schema 2.0 model-arm stub baseline, not a real-model baseline) | [`tests/bench/RESULTS.md`](../tests/bench/RESULTS.md) |
 | Runtime evolution and supervisor | 58 cases pass, 537 checks (THEMIS-REVEVO-001 0.1.0, record schema 1.1) | [`tests/runtime-evolution/RESULTS.md`](../tests/runtime-evolution/RESULTS.md) |
 | Independent verifier (WP-32) | 38 cases pass, 346 checks (ruleset `themis-verify.obligations.v3` 0.2.0; 150 crate tests; V1-in-scope unknown count 0) | [`tests/verify/RESULTS.md`](../tests/verify/RESULTS.md) |
-| LSP completion and navigation | 38 cases pass (C01 to C38); 68 crate tests | [`tests/lsp/RESULTS.md`](../tests/lsp/RESULTS.md) |
-| Remote package registry | 52 cases pass; 26 crate tests (24 unit and 2 integration) | [`tests/registry/RESULTS.md`](../tests/registry/RESULTS.md) |
-| Distributed runtime | 46 cases pass, 0 skipped; 30 crate tests (28 unit and 2 integration) | [`tests/distributed/RESULTS.md`](../tests/distributed/RESULTS.md) |
+| LSP completion and navigation | 38 cases pass (C01 to C38); 71 crate tests | [`tests/lsp/RESULTS.md`](../tests/lsp/RESULTS.md) |
+| Remote package registry | 52 cases pass; 32 crate tests (29 unit and 3 integration) | [`tests/registry/RESULTS.md`](../tests/registry/RESULTS.md) |
+| Distributed runtime | 46 cases pass, 0 skipped; 37 crate tests (33 unit and 4 integration) | [`tests/distributed/RESULTS.md`](../tests/distributed/RESULTS.md) |
 | Post-V1 closure evidence audit | 7 of 7 items pass, 99 of 99 checks | [`tests/post-v1/RESULTS.md`](../tests/post-v1/RESULTS.md) |
 | IFC (post-V1 static semantics) | 19 cases pass (7 accept, 12 reject, including 2 detached-task fixtures) | [`tests/ifc/run_ifc_suite.py`](../tests/ifc/run_ifc_suite.py) |
 | Refinement and bounded dependent fragment | 41 cases pass | [`tests/refinement/run_refinement_suite.py`](../tests/refinement/run_refinement_suite.py) |
 | Trait specialization | 10 cases pass | [`tests/specialization/run_specialization_suite.py`](../tests/specialization/run_specialization_suite.py) |
-| User-defined effect handlers | 39 cases pass | [`tests/effect-handlers/RESULTS.md`](../tests/effect-handlers/RESULTS.md) |
-| Detached tasks | 28 cases pass (14 positive, 14 negative; `themis-post` 12 tests) | [`tests/detached-tasks/RESULTS.md`](../tests/detached-tasks/RESULTS.md) |
-| Self-hosted bootstrap | 105 of 105 checks pass (9-program corpus; stage1/stage2 TIR byte-identical; stage2/stage3 object byte-identical) | [`tests/selfhost/RESULTS.md`](../tests/selfhost/RESULTS.md) |
-| Standard library | 358 of 358 fixtures pass (27 of 27 modules, 53 of 53 conformance IDs; THEMIS-STDLIB-001 0.0.8) | [`tests/stdlib/RESULTS.md`](../tests/stdlib/RESULTS.md) |
+| User-defined effect handlers | 42 cases pass (20 positive, 22 negative) | [`tests/effect-handlers/RESULTS.md`](../tests/effect-handlers/RESULTS.md) |
+| Detached tasks | 28 cases pass (14 positive, 14 negative; `themis-post` 13 tests) | [`tests/detached-tasks/RESULTS.md`](../tests/detached-tasks/RESULTS.md) |
+| Self-hosted bootstrap | 189 of 189 checks pass (105 SB-0.1 + 83 R1 + 1 R1 gate; 9-program SB-0.1 corpus plus the 7-positive/3-negative R1 corpus; stage1/stage2 TIR byte-identical; stage2/stage3 object byte-identical); SB-0.1 + R1 full-language extension, not full V1 self-hosting | [`tests/selfhost/RESULTS.md`](../tests/selfhost/RESULTS.md) |
+| Standard library | 363 of 363 fixtures pass (27 of 27 modules, 53 of 53 conformance IDs; THEMIS-STDLIB-001 0.0.8) | [`tests/stdlib/RESULTS.md`](../tests/stdlib/RESULTS.md) |
 
 ## Related entry points
 
