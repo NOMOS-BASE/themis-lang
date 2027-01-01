@@ -54,7 +54,7 @@ A V1 release is reached only when the acceptance gates GATE-09, GATE-10, GATE-11
 
 The V1.1 track adds GATE-14 (editor integration and standard-library closure) over WP-26 to WP-30. A V1.1 release is reached when GATE-01 to GATE-14 are `Passed`; the V1 release condition above and every V1 gate condition are unchanged. GATE-09 and GATE-10 are re-recorded at the V1.1 revision with 15 and 11 criteria under decision D-32; the 14-criteria and 10-criteria records remain the 0.1.0 history. GATE-14 is recorded in §Gate records at the revision that carries its evidence; it is not recorded until WP-27 to WP-30 complete.
 
-The V1.2 track adds GATE-15 (execution and verification closure) over WP-31 to WP-35. A V1.2 release is reached when GATE-01 to GATE-15 are `Passed`. The two tracks are defined by the owner-approved closure plan in the session of 1 January 2027; no 1.0.0 version is set and the project owner approval gate of [THEMIS-VERSION-001 §9](../../spec/compatibility/versioning-policy.md) is unchanged.
+The V1.2 track (GATE-15, execution and verification closure) is defined by the owner-approved closure plan of 1 January 2027; its work packages and gate record are added to this plan when that phase starts. A V1.2 release is reached when GATE-01 to GATE-15 are `Passed`. The two tracks are additive; no 1.0.0 version is set and the project owner approval gate of [THEMIS-VERSION-001 §9](../../spec/compatibility/versioning-policy.md) is unchanged.
 
 ### Non-goals
 
@@ -1617,7 +1617,7 @@ The following items need an owner decision before the affected part of this plan
 
 | BP-Q-11 | **Closed 2027-01-01.** The V1 language prerequisites for the standard-library modules are implemented and tracked: the TIR validator rules and fixtures are in `compiler/crates/tir/tests/primitive_instructions.rs` (card `STD-LANG-PRIM-TIR`, commit `c2e852d`), the prelude, type checker and lowering for the fourteen predeclared Text/Bytes/Int bitwise functions and the recursion budget are in `compiler/crates/typeck`, `compiler/crates/tir-lower` and `compiler/crates/llvm` (card `STD-LANG-PRIM-COMP`, commit `ed649a3`), and `scripts/tir_ref.py` mirrors TIR 0.0.8 (commit `b1e07fc`); `std.fs.path` and `std.crypto.digest` use the primitives and pass `tests/stdlib`. The earlier 0.0.54 and 0.0.19 plan rows are kept in the revision history. | Closed; the language prerequisite cards landed. | WP-23 (`std.fs.path`, `std.crypto.digest`); GATE-13; grammar artifact, TIR schema artifact and the language prerequisite cards |
 
-BP-Q-09 and BP-Q-11 are closed and retained in the table for traceability; the remaining rows are the historical owner-decision items of the plan. WP-26 to WP-35 are the V1.1/V1.2 closure work packages defined by the owner-approved closure plan; their stage gate rows and records are added with their evidence.
+BP-Q-09 and BP-Q-11 are closed and retained in the table for traceability; the remaining rows are the historical owner-decision items of the plan. WP-26 is the first V1.1 closure work package; the remaining V1.1 and V1.2 work packages defined by the owner-approved closure plan are added to this plan with their gates and evidence as each phase starts.
 
 ## Revision history
 
