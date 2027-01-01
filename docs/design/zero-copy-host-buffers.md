@@ -239,7 +239,7 @@ leases would couple unrelated ownership rules.
 ### 4.1 THEMIS-ABI-001 0.6.0
 
 - Add the four rows of section 2.1 to section 3.4 and the direct-into common
-  rules paragraph. The closed published symbol count goes from 61 to 66: the four direct-into read symbols plus the runtime-resource task's additive `_themis_rt_alloc_checked(allocator, size, align, status_ptr) -> i64` symbol (status 0 ok, 1 invalid arguments, 2 quota/OS exhaustion, 3 unknown/dead allocator; never terminates; the existing `_themis_rt_alloc` remains the implicit path). The
+  rules paragraph. The closed published symbol count goes from 61 to 66: the four direct-into read symbols plus the runtime-resource task's additive `_themis_rt_alloc_checked(allocator, size, align) -> i64` symbol (positive pointer on success or negative status -1 invalid arguments, -2 quota/OS exhaustion, -3 unknown/dead allocator; 0 never returned; never terminates; the existing `_themis_rt_alloc` becomes the implicit fail-fast path). The
   revision history records a MINOR additive bump 0.5.0 -> 0.6.0; the ABI
   profile version remains 0.0.1 and no layout, register, tag or entry/exit
   rule changes.
@@ -326,7 +326,15 @@ entries.
   and the server's `net_error_code`) maps `-11` to `STD-E-MEM-01` in addition
   to its existing ordinals. The `std.mem.allocator`/`std.mem.region`
   `_themis_rt_alloc_checked` status mapping is owned by the runtime-resource
-  task (not this design).
+  task (not this design). Confirmed with lang-runtime-dev: `_themis_rt_alloc_checked`
+  has the same three-i64 shape as `_themis_rt_alloc` (pointer > 0 on success or
+  negative status `-1` invalid arguments, `-2` quota/OS failure, `-3`
+  unknown/dead allocator; `0` never returned), so `rt_alloc_raw` intrinsic
+  signatures stay unchanged and only the host-symbol binding moves to
+  `themis_rt_alloc_checked`; `std.mem.allocator` maps any non-positive result
+  to `STD-E-MEM-01`, `std.mem.region` maps `-3` to `STD-E-MEM-03` and other
+  non-positive results to `STD-E-MEM-01`. `HOST-E-RESOURCE = -11` does not
+  collide with any direct-into ordinal.
 
 ## 5. Ownership, lifetime and borrow rules
 
