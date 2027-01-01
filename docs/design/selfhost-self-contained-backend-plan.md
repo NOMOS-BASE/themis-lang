@@ -86,8 +86,13 @@ kernel (exit 137). Static `LC_UNIXTHREAD` images are rejected on this arm64
 macOS, so `/usr/lib/dyld` is the unavoidable OS loader; no `LC_LOAD_DYLIB` is
 present. The bootstrap C harness (`macho_driver.c`) only writes the emitter's
 returned bytes; the target has no dependency on it or on stage0/LLVM/clang/
-host-runtime. Next: TIR constant-return ingestion and a syscall-only basic
-runtime (allocator/Text). See `selfhost/backend/README.md`.
+host-runtime. TIR constant-return ingestion is now implemented (`emit_tir_program`): a real
+stage0 TIR document for `themis_main() -> Int` returning an `i64` constant is
+parsed in Themis and emitted as a target (`ret 42` -> 16,640 bytes, sha256
+`833e293dd40aaa79cd79aead66736be888e7ec2d35f7e5f20b4db50eef2bee11`, exit 42;
+`ret 7` -> sha256 `99e12e3fd9bbb0e41ed7bfb7df298f51e6a8e956c71cd95556d4e860163e99e6`).
+Next: arithmetic/control-flow TIR selection and a syscall-only basic runtime
+(allocator/Text). See `selfhost/backend/README.md`.
 
 ### S3. Themis backend and loader
 Choose and prototype one self-contained execution path:

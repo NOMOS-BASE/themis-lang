@@ -127,6 +127,16 @@ module selfhost_backend_macho id "selfhost.backend.macho" generation 1 aliasing 
       ret text_concat(text_concat(text_concat(a, b, heap), c, heap), d, heap)
     end
   end
+  fn sl (t: Text, a: Int, b: Int, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret match text_slice(t, a, b, heap) { some(x) -> x, none -> "" }
+    end
+  end
+  fn c5 (a: Text, b: Text, c: Text, d: Text, e: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      ret text_concat(c4(a, b, c, d, heap), e, heap)
+    end
+  end
   fn bt (n: Int, allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
       ret match byte_text(int_and(n, 255), heap) { some(b) -> b, none -> "" }
@@ -226,6 +236,43 @@ module selfhost_backend_macho id "selfhost.backend.macho" generation 1 aliasing 
     ret int_or(3531603968, int_or(int_shl(int_and(imm, 65535), 5), rd))
   end
 
+  // ---- minimal TIR ingestion: constant return of themis_main ----
+  fn tir_eq (t: Text, i: Int, lit: Text, k: Int, m: Int) -> Bool effects none do
+    ret if k ge m then true else if sha_byte(t, i add k) eq sha_byte(lit, k) then tir_eq(t, i, lit, k add 1, m) else false
+  end
+  fn tir_find (t: Text, lit: Text, i: Int, n: Int, m: Int) -> Int effects none do
+    ret if m eq 0 then i else if i add m gt n then 0 sub 1 else if tir_eq(t, i, lit, 0, m) then i else tir_find(t, lit, i add 1, n, m)
+  end
+  fn tir_find_from (t: Text, lit: Text, start: Int) -> Int effects none do
+    ret tir_find(t, lit, start, text_len(t), text_len(lit))
+  end
+  fn tir_int (t: Text, i: Int, n: Int, acc: Int) -> Int effects none do
+    let b: Int = sha_byte(t, i)
+    ret if i ge n then acc else if (b ge 48) and (b le 57) then tir_int(t, i add 1, n, acc mul 10 add (b sub 48)) else acc
+  end
+  fn tir_const_return (tir: Text, allocator heap: Allocator) -> Int effects memory_mutate do
+    region rb alloc heap do
+      let fnp: Text = "u{22}display_nameu{22}:u{22}themis_mainu{22}"
+      let retp: Text = "u{22}terminatoru{22}:{u{22}kindu{22}:u{22}returnu{22},u{22}valueu{22}:u{22}"
+      let fnpos: Int = tir_find_from(tir, fnp, 0)
+      let rpos: Int = if fnpos lt 0 then 0 sub 1 else tir_find_from(tir, retp, fnpos)
+      let vstart: Int = rpos add text_len(retp)
+      let vend: Int = tir_find_from(tir, "u{22}", vstart)
+      let vid: Text = if (rpos lt 0) or (vend lt 0) then "" else sl(tir, vstart, vend, heap)
+      let cpat: Text = c5("u{22}idu{22}:u{22}", vid, "u{22},u{22}kindu{22}:u{22}constu{22}", "", "", heap)
+      let cpos: Int = if (fnpos lt 0) or (vid eq "") then 0 sub 1 else tir_find_from(tir, cpat, fnpos)
+      let vpat: Text = "u{22}valueu{22}:"
+      let vpos: Int = if cpos lt 0 then 0 sub 1 else tir_find_from(tir, vpat, cpos add text_len(cpat))
+      let num: Int = if vpos lt 0 then 0 sub 1 else tir_int(tir, vpos add text_len(vpat), text_len(tir), 0)
+      ret if (fnpos ge 0) and (rpos ge 0) and (cpos ge 0) and (vpos ge 0) then num else 0 sub 1
+    end
+  end
+  export version 1 fn emit_tir_program (tir: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    region rb alloc heap do
+      let v: Int = tir_const_return(tir, heap)
+      ret emit_program(v, "", heap)
+    end
+  end
   export version 1 fn sha_test (message: Text, allocator heap: Allocator) -> Text effects memory_mutate do
     region rb alloc heap do
       ret sha_digest(sha_range(message, 0, text_len(message), heap), heap)

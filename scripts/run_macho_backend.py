@@ -90,6 +90,7 @@ def main() -> int:
     parser.add_argument("--message", default="themis selfhost backend\n")
     parser.add_argument("--exit-code", type=int, default=42)
     parser.add_argument("--host-archive", help="reuse an existing libthemis_host_runtime.a instead of rebuilding")
+    parser.add_argument("--tir", help="emit from a stage0 TIR document (themis_main constant-return subset) instead of message/exit template")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 
@@ -124,7 +125,10 @@ def main() -> int:
         return 1
 
     artifact = out_dir / "out.macho"
-    emit = run([harness, artifact, args.message, str(args.exit_code)])
+    if args.tir:
+        emit = run([harness, "--tir", args.tir, artifact])
+    else:
+        emit = run([harness, artifact, args.message, str(args.exit_code)])
     steps.append({"name": "emit_macho", "ok": emit.returncode == 0, "stderr": (emit.stderr or "").strip()[-300:]})
     if emit.returncode != 0 or not artifact.is_file():
         print("FAIL emit_macho: %s" % (emit.stderr or emit.stdout).strip()[-500:], file=sys.stderr)
@@ -158,13 +162,17 @@ def main() -> int:
     audit["no_forbidden_strings"] = not any(tok in artifact.read_bytes() for tok in (b"execve", b"posix_spawn", b"system\x00", b"popen"))
 
     run_proc = run([artifact], timeout=15)
+    expected_stdout = "" if args.tir else args.message
     audit["run_exit"] = run_proc.returncode
     audit["run_exit_ok"] = run_proc.returncode == args.exit_code
     audit["run_stdout"] = run_proc.stdout
-    audit["run_stdout_ok"] = run_proc.stdout == args.message
+    audit["run_stdout_ok"] = run_proc.stdout == expected_stdout
 
     artifact2 = out_dir / "out2.macho"
-    emit2 = run([harness, artifact2, args.message, str(args.exit_code)])
+    if args.tir:
+        emit2 = run([harness, "--tir", args.tir, artifact2])
+    else:
+        emit2 = run([harness, artifact2, args.message, str(args.exit_code)])
     audit["deterministic"] = emit2.returncode == 0 and artifact2.is_file() and artifact2.read_bytes() == artifact.read_bytes()
     if artifact2.is_file():
         artifact2.unlink()
@@ -194,6 +202,7 @@ def main() -> int:
         "artifact_sha256": sha256_file(artifact),
         "emitter": EMITTER,
         "harness": DRIVER,
+        "tir_input": args.tir,
         "harness_note": "bootstrap seed writer only; not used by the generated executable at runtime",
         "macho": macho,
         "audit": audit,

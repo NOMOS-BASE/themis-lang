@@ -37,9 +37,22 @@ The runner writes:
 - `/tmp/themis-selfhost-backend/out.macho` — the signed target;
 - `/tmp/themis-selfhost-backend/audit.json` — audit record.
 
-Current emitter CLI: `macho_emit <out.macho> [message] [exit-code]` (default
-message `themis selfhost backend\n`, exit code 42). It is not yet a
-source/TIR compiler; TIR ingestion and a basic runtime are the next milestone.
+Emitter CLI modes:
+
+- `macho_emit <out.macho> [message] [exit-code]` — template mode (default
+  message `themis selfhost backend\n`, exit code 42);
+- `macho_emit --tir <tir.json> <out.macho>` — ingest a stage0 TIR document for
+  the current subset (`themis_main() -> Int` returning an `i64` constant) and
+  emit the Mach-O whose entry returns that constant. The TIR parser and code
+  emission are in Themis; stage0 is used only to produce the TIR input in the
+  test.
+
+`python3 scripts/run_macho_backend.py --tir <tir.json> --out-dir <dir>` audits
+the TIR mode. Observed TIR-mode artifacts: `ret 42` -> 16,640 bytes, sha256
+`833e293dd40aaa79cd79aead66736be888e7ec2d35f7e5f20b4db50eef2bee11`; `ret 7` ->
+sha256 `99e12e3fd9bbb0e41ed7bfb7df298f51e6a8e956c71cd95556d4e860163e99e6`.
+It is still not a general source compiler; a basic syscall-only runtime
+(allocator/Text) and broader TIR selection are the next milestones.
 
 Audit commands (also run by the runner):
 
@@ -74,9 +87,8 @@ otool -l <out.macho>                  # load-command shape
 
 ## Next milestones
 
-1. Consume TIR (start with `themis_main() -> Int` constant return) instead of
-   the fixed message/exit harness shape; emit a minimal ARM64 instruction
-   selector and stack/return handling.
+1. TIR constant-return ingestion is implemented (`emit_tir_program`); next add
+   arithmetic/control-flow selection, then allocator/Text runtime intrinsics.
 2. Grow the emitted runtime with direct syscalls: allocator/arena basics, Text
    storage and length/index/slice/concat, then a basic subset of the TIR.
 3. Keep the target generator independent of LLVM/clang/C/host-runtime; the
