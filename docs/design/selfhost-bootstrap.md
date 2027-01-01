@@ -453,9 +453,11 @@ spans/source maps. **Full V1 self-hosting is not claimed.**
 
 ## 10. R2 full-language extension (landed 1 January 2027)
 
-**Status:** R2 landed and tested; it extends the R1 working record. It remains an incremental
-extension of the declared bootstrap subset, not full V1 self-hosting. The full
-construct-by-construct matrix, staged plan and R1/R2 landing records are published in
+**Status:** R2 landed and tested (landing commit `791d00d`; tracked results at revision
+`f470a094feb0d45f54b6fb5d3b6c8bbf44514ae1`, dirty=true pending clean-tree re-anchor); it
+extends the R1 working record. It remains an incremental extension of the declared bootstrap
+subset, not full V1 self-hosting. The full construct-by-construct matrix, staged plan and
+R1/R2 landing records are published in
 [`docs/design/selfhost-full-language-coverage.md`](selfhost-full-language-coverage.md).
 
 ### 10.1 What R2 adds to the self-hosted front end

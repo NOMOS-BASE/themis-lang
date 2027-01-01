@@ -781,8 +781,10 @@ and source maps. Full V1 language self-hosting is not claimed.
 
 ### 8.1 R2 extension working addendum (not a published version)
 
-**Status:** Working-tree record of the R2 extension; the published artifact version remains
-0.1.0 and sections 1-7 remain the 0.1.0 SB-0.1 record. R1 and R2 are technical records for a
+**Status:** Working-tree record of the R2 extension (landing commit `791d00d`; tracked results
+at revision `f470a094feb0d45f54b6fb5d3b6c8bbf44514ae1`, dirty=true pending clean-tree
+re-anchor); the published artifact version remains 0.1.0 and sections 1-7 remain the 0.1.0
+SB-0.1 record. R1 and R2 are technical records for a
 future promotion; the owning release process must bump the artifact version and update
 cross-references when re-anchoring. Construct-by-construct status:
 [`docs/design/selfhost-full-language-coverage.md`](../../docs/design/selfhost-full-language-coverage.md).

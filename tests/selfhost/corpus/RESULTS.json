@@ -1,30 +1,30 @@
 {
   "artifacts": {
     "stage1_lowered_tir": {
-      "sha256": "4048a4a337624563d7e56ea068efde0bb7ead6b913857a862d3366890caeb861",
-      "size": 5370744
+      "sha256": "dfbb1ae7b328330b43f40831fb484e7fc5528beb5d996c34a19a9b647bd79f37",
+      "size": 6882429
     },
     "stage1_object": {
-      "sha256": "7f41706a09a8df2fc8abd9fbb86e2b3acd6065ce3a920f93a20e19074ab33dba"
+      "sha256": "35b31412d0525390ac2653e73c59d8b59311556f6fefb8b0980505a2dd0678be"
     },
     "stage1_self_tir": {
-      "sha256": "9798c614dcc01a996dda70f04a4850c32aeb9e2547f1032a6a6520d30d60718b",
-      "size": 5596306
+      "sha256": "9abdb3504be77f1abb0915672d808634d442261eecaa40e9e9088d6d4a11369b",
+      "size": 7162329
     },
     "stage2_object": {
-      "sha256": "c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c"
+      "sha256": "6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd"
     },
     "stage2_self_tir": {
-      "sha256": "9798c614dcc01a996dda70f04a4850c32aeb9e2547f1032a6a6520d30d60718b",
-      "size": 5596306
+      "sha256": "9abdb3504be77f1abb0915672d808634d442261eecaa40e9e9088d6d4a11369b",
+      "size": 7162329
     },
     "stage3_object": {
-      "sha256": "c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c"
+      "sha256": "6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd"
     }
   },
   "bootstrap_recursion_budget": 4000000,
-  "bootstrap_tier": "SB-0.1+R1 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
-  "check_count": 83,
+  "bootstrap_tier": "SB-0.1 + R1/R2 full-language extension: stage1 and stage2 TIR byte-identical; stage2 and stage3 object byte-identical",
+  "check_count": 156,
   "checks": [
     {
       "detail": "themis-lower, themis-build, tir-check, themis-check",
@@ -383,6 +383,321 @@
     },
     {
       "detail": "",
+      "name": "tests/selfhost/corpus/field_assign.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/field_assign.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=13 expected=13 ",
+      "name": "tests/selfhost/corpus/field_assign.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/field_assign.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/field_assign.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=13 expected=13 ",
+      "name": "tests/selfhost/corpus/field_assign.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/field_assign.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/field_assign.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=13 expected=13 ",
+      "name": "tests/selfhost/corpus/field_assign.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/const_eval.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/const_eval.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/const_eval.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/const_eval.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/const_eval.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/const_eval.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/const_eval.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/const_eval.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/const_eval.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/panic_expr.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/panic_expr.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/panic_expr.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/panic_expr.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/panic_expr.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/panic_expr.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/panic_expr.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/panic_expr.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/panic_expr.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/effects_clock.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/effects_clock.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/effects_clock.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/effects_clock.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/effects_clock.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/effects_clock.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/effects_clock.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/effects_clock.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/effects_clock.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/arena_alloc_lib.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/arena_alloc_lib.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/arena_alloc_lib.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/arena_alloc_lib.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/arena_alloc_lib.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/arena_alloc_lib.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/arena_alloc_lib.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/arena_alloc_lib.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/arena_alloc_lib.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/let_infer.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/let_infer.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/let_infer.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/let_infer.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/let_infer.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/let_infer.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/let_infer.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/let_infer.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=42 expected=42 ",
+      "name": "tests/selfhost/corpus/let_infer.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/tuple_array.themis :: stage0_lower",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/tuple_array.themis :: stage0_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=40 expected=40 ",
+      "name": "tests/selfhost/corpus/tuple_array.themis :: stage0_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/tuple_array.themis :: stage1_compile",
+      "ok": true
+    },
+    {
+      "detail": "ok",
+      "name": "tests/selfhost/corpus/tuple_array.themis :: stage1_tir_check",
+      "ok": true
+    },
+    {
+      "detail": "exit=40 expected=40 ",
+      "name": "tests/selfhost/corpus/tuple_array.themis :: stage1_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/tuple_array.themis :: stage2_compile",
+      "ok": true
+    },
+    {
+      "detail": "",
+      "name": "tests/selfhost/corpus/tuple_array.themis :: stage1_stage2_tir_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=40 expected=40 ",
+      "name": "tests/selfhost/corpus/tuple_array.themis :: stage2_exit",
+      "ok": true
+    },
+    {
+      "detail": "",
       "name": "stage1_self_compile",
       "ok": true
     },
@@ -407,8 +722,38 @@
       "ok": true
     },
     {
-      "detail": "stage2=c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c stage3=c68321d2362069ce58ec4dc0521190d3cea782b082bc31778f44e7dbfb35f91c",
+      "detail": "stage2=6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd stage3=6bd135c5f60114c8d2ff143d6faa6a5b1c3ceefd99aec939a8a264d71f2451cd",
       "name": "stage2_stage3_object_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: array literal type or size mismatch",
+      "name": "negative :: tests/selfhost/corpus/negative/bad_array_size.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 check exit=1",
+      "name": "negative_stage0 :: tests/selfhost/corpus/negative/bad_array_size.themis",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: const value type mismatch for x at 109",
+      "name": "negative :: tests/selfhost/corpus/negative/bad_const_type.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 check exit=1",
+      "name": "negative_stage0 :: tests/selfhost/corpus/negative/bad_const_type.themis",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: unsupported effect teleport at 116",
+      "name": "negative :: tests/selfhost/corpus/negative/bad_effect.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 check exit=1",
+      "name": "negative_stage0 :: tests/selfhost/corpus/negative/bad_effect.themis",
       "ok": true
     },
     {
@@ -419,6 +764,26 @@
     {
       "detail": "stage0 check exit=1",
       "name": "negative_stage0 :: tests/selfhost/corpus/negative/bad_enum_syntax.themis",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: field assignment requires a bound record and a known field",
+      "name": "negative :: tests/selfhost/corpus/negative/bad_field_assign.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 check exit=1",
+      "name": "negative_stage0 :: tests/selfhost/corpus/negative/bad_field_assign.themis",
+      "ok": true
+    },
+    {
+      "detail": "exit=1 output_exists=False stderr=ERROR: TYP: unknown panic class",
+      "name": "negative :: tests/selfhost/corpus/negative/bad_panic_class.themis",
+      "ok": true
+    },
+    {
+      "detail": "stage0 check exit=1",
+      "name": "negative_stage0 :: tests/selfhost/corpus/negative/bad_panic_class.themis",
       "ok": true
     },
     {
@@ -495,10 +860,60 @@
     "stage2 compile tests/selfhost/corpus/bytes_lib.themis: $WORK/stage2 ./tests/selfhost/corpus/bytes_lib.themis $WORK/corpus_6_stage2.tir.json",
     "TIR library build corpus_6_stage2: ./compiler/target/release/themis-build --lib --tir $WORK/corpus_6_stage2.tir.json -o $WORK/corpus_6_stage2.o --source-root .",
     "link C driver corpus_6_stage2_exe: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 $WORK/corpus_6_stage2_exe_driver.c $WORK/corpus_6_stage2.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/corpus_6_stage2_exe",
+    "stage0 lower tests/selfhost/corpus/field_assign.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/corpus/field_assign.themis",
+    "stage0 build tests/selfhost/corpus/field_assign.themis: ./compiler/target/release/themis-build ./tests/selfhost/corpus/field_assign.themis -o $WORK/corpus_7_stage0_exe --source-root .",
+    "stage1 compile tests/selfhost/corpus/field_assign.themis: $WORK/stage1 ./tests/selfhost/corpus/field_assign.themis $WORK/corpus_7_stage1.tir.json",
+    "TIR build corpus_7_stage1: ./compiler/target/release/themis-build --tir $WORK/corpus_7_stage1.tir.json -o $WORK/corpus_7_stage1_exe --source-root .",
+    "stage2 compile tests/selfhost/corpus/field_assign.themis: $WORK/stage2 ./tests/selfhost/corpus/field_assign.themis $WORK/corpus_7_stage2.tir.json",
+    "TIR build corpus_7_stage2: ./compiler/target/release/themis-build --tir $WORK/corpus_7_stage2.tir.json -o $WORK/corpus_7_stage2_exe --source-root .",
+    "stage0 lower tests/selfhost/corpus/const_eval.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/corpus/const_eval.themis",
+    "stage0 build tests/selfhost/corpus/const_eval.themis: ./compiler/target/release/themis-build ./tests/selfhost/corpus/const_eval.themis -o $WORK/corpus_8_stage0_exe --source-root .",
+    "stage1 compile tests/selfhost/corpus/const_eval.themis: $WORK/stage1 ./tests/selfhost/corpus/const_eval.themis $WORK/corpus_8_stage1.tir.json",
+    "TIR build corpus_8_stage1: ./compiler/target/release/themis-build --tir $WORK/corpus_8_stage1.tir.json -o $WORK/corpus_8_stage1_exe --source-root .",
+    "stage2 compile tests/selfhost/corpus/const_eval.themis: $WORK/stage2 ./tests/selfhost/corpus/const_eval.themis $WORK/corpus_8_stage2.tir.json",
+    "TIR build corpus_8_stage2: ./compiler/target/release/themis-build --tir $WORK/corpus_8_stage2.tir.json -o $WORK/corpus_8_stage2_exe --source-root .",
+    "stage0 lower tests/selfhost/corpus/panic_expr.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/corpus/panic_expr.themis",
+    "stage0 build tests/selfhost/corpus/panic_expr.themis: ./compiler/target/release/themis-build ./tests/selfhost/corpus/panic_expr.themis -o $WORK/corpus_9_stage0_exe --source-root .",
+    "stage1 compile tests/selfhost/corpus/panic_expr.themis: $WORK/stage1 ./tests/selfhost/corpus/panic_expr.themis $WORK/corpus_9_stage1.tir.json",
+    "TIR build corpus_9_stage1: ./compiler/target/release/themis-build --tir $WORK/corpus_9_stage1.tir.json -o $WORK/corpus_9_stage1_exe --source-root .",
+    "stage2 compile tests/selfhost/corpus/panic_expr.themis: $WORK/stage2 ./tests/selfhost/corpus/panic_expr.themis $WORK/corpus_9_stage2.tir.json",
+    "TIR build corpus_9_stage2: ./compiler/target/release/themis-build --tir $WORK/corpus_9_stage2.tir.json -o $WORK/corpus_9_stage2_exe --source-root .",
+    "stage0 lower tests/selfhost/corpus/effects_clock.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/corpus/effects_clock.themis",
+    "stage0 build tests/selfhost/corpus/effects_clock.themis: ./compiler/target/release/themis-build ./tests/selfhost/corpus/effects_clock.themis -o $WORK/corpus_10_stage0_exe --source-root .",
+    "stage1 compile tests/selfhost/corpus/effects_clock.themis: $WORK/stage1 ./tests/selfhost/corpus/effects_clock.themis $WORK/corpus_10_stage1.tir.json",
+    "TIR build corpus_10_stage1: ./compiler/target/release/themis-build --tir $WORK/corpus_10_stage1.tir.json -o $WORK/corpus_10_stage1_exe --source-root .",
+    "stage2 compile tests/selfhost/corpus/effects_clock.themis: $WORK/stage2 ./tests/selfhost/corpus/effects_clock.themis $WORK/corpus_10_stage2.tir.json",
+    "TIR build corpus_10_stage2: ./compiler/target/release/themis-build --tir $WORK/corpus_10_stage2.tir.json -o $WORK/corpus_10_stage2_exe --source-root .",
+    "stage0 lower tests/selfhost/corpus/arena_alloc_lib.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/corpus/arena_alloc_lib.themis",
+    "stage0 library tests/selfhost/corpus/arena_alloc_lib.themis: ./compiler/target/release/themis-build --lib ./tests/selfhost/corpus/arena_alloc_lib.themis -o $WORK/corpus_11_stage0.o --source-root .",
+    "link C driver corpus_11_stage0_exe: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 $WORK/corpus_11_stage0_exe_driver.c $WORK/corpus_11_stage0.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/corpus_11_stage0_exe",
+    "stage1 compile tests/selfhost/corpus/arena_alloc_lib.themis: $WORK/stage1 ./tests/selfhost/corpus/arena_alloc_lib.themis $WORK/corpus_11_stage1.tir.json",
+    "TIR library build corpus_11_stage1: ./compiler/target/release/themis-build --lib --tir $WORK/corpus_11_stage1.tir.json -o $WORK/corpus_11_stage1.o --source-root .",
+    "link C driver corpus_11_stage1_exe: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 $WORK/corpus_11_stage1_exe_driver.c $WORK/corpus_11_stage1.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/corpus_11_stage1_exe",
+    "stage2 compile tests/selfhost/corpus/arena_alloc_lib.themis: $WORK/stage2 ./tests/selfhost/corpus/arena_alloc_lib.themis $WORK/corpus_11_stage2.tir.json",
+    "TIR library build corpus_11_stage2: ./compiler/target/release/themis-build --lib --tir $WORK/corpus_11_stage2.tir.json -o $WORK/corpus_11_stage2.o --source-root .",
+    "link C driver corpus_11_stage2_exe: /usr/bin/clang -target arm64-apple-macosx14.0.0 -O0 $WORK/corpus_11_stage2_exe_driver.c $WORK/corpus_11_stage2.o $WORK/libthemis_host_runtime.a -framework Security -framework CoreFoundation -o $WORK/corpus_11_stage2_exe",
+    "stage0 lower tests/selfhost/corpus/let_infer.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/corpus/let_infer.themis",
+    "stage0 build tests/selfhost/corpus/let_infer.themis: ./compiler/target/release/themis-build ./tests/selfhost/corpus/let_infer.themis -o $WORK/corpus_12_stage0_exe --source-root .",
+    "stage1 compile tests/selfhost/corpus/let_infer.themis: $WORK/stage1 ./tests/selfhost/corpus/let_infer.themis $WORK/corpus_12_stage1.tir.json",
+    "TIR build corpus_12_stage1: ./compiler/target/release/themis-build --tir $WORK/corpus_12_stage1.tir.json -o $WORK/corpus_12_stage1_exe --source-root .",
+    "stage2 compile tests/selfhost/corpus/let_infer.themis: $WORK/stage2 ./tests/selfhost/corpus/let_infer.themis $WORK/corpus_12_stage2.tir.json",
+    "TIR build corpus_12_stage2: ./compiler/target/release/themis-build --tir $WORK/corpus_12_stage2.tir.json -o $WORK/corpus_12_stage2_exe --source-root .",
+    "stage0 lower tests/selfhost/corpus/tuple_array.themis: ./compiler/target/release/themis-lower --json ./tests/selfhost/corpus/tuple_array.themis",
+    "stage0 build tests/selfhost/corpus/tuple_array.themis: ./compiler/target/release/themis-build ./tests/selfhost/corpus/tuple_array.themis -o $WORK/corpus_13_stage0_exe --source-root .",
+    "stage1 compile tests/selfhost/corpus/tuple_array.themis: $WORK/stage1 ./tests/selfhost/corpus/tuple_array.themis $WORK/corpus_13_stage1.tir.json",
+    "TIR build corpus_13_stage1: ./compiler/target/release/themis-build --tir $WORK/corpus_13_stage1.tir.json -o $WORK/corpus_13_stage1_exe --source-root .",
+    "stage2 compile tests/selfhost/corpus/tuple_array.themis: $WORK/stage2 ./tests/selfhost/corpus/tuple_array.themis $WORK/corpus_13_stage2.tir.json",
+    "TIR build corpus_13_stage2: ./compiler/target/release/themis-build --tir $WORK/corpus_13_stage2.tir.json -o $WORK/corpus_13_stage2_exe --source-root .",
     "stage1 self compile: $WORK/stage1 ./selfhost/compiler.themis $WORK/self_stage1.tir.json",
     "stage2 self compile: $WORK/stage2 ./selfhost/compiler.themis $WORK/self_stage2.tir.json",
     "stage3 object: ./compiler/target/release/themis-build --lib --tir $WORK/stage3_boot.tir.json -o $WORK/stage3.o --source-root .",
+    "stage1 negative tests/selfhost/corpus/negative/bad_array_size.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_array_size.themis $WORK/neg_bad_array_size.tir.json",
+    "stage1 negative tests/selfhost/corpus/negative/bad_const_type.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_const_type.themis $WORK/neg_bad_const_type.tir.json",
+    "stage1 negative tests/selfhost/corpus/negative/bad_effect.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_effect.themis $WORK/neg_bad_effect.tir.json",
     "stage1 negative tests/selfhost/corpus/negative/bad_enum_syntax.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_enum_syntax.themis $WORK/neg_bad_enum_syntax.tir.json",
+    "stage1 negative tests/selfhost/corpus/negative/bad_field_assign.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_field_assign.themis $WORK/neg_bad_field_assign.tir.json",
+    "stage1 negative tests/selfhost/corpus/negative/bad_panic_class.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_panic_class.themis $WORK/neg_bad_panic_class.tir.json",
     "stage1 negative tests/selfhost/corpus/negative/bad_pattern_syntax.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/bad_pattern_syntax.themis $WORK/neg_bad_pattern_syntax.tir.json",
     "stage1 negative tests/selfhost/corpus/negative/unknown_type.themis: $WORK/stage1 ./tests/selfhost/corpus/negative/unknown_type.themis $WORK/neg_unknown_type.tir.json"
   ],
@@ -740,16 +1155,289 @@
         "ok": true
       },
       "stage2_exit": 42
+    },
+    {
+      "expected_exit": 13,
+      "kind": "exe",
+      "program": "tests/selfhost/corpus/field_assign.themis",
+      "stage0_exit": 13,
+      "stage0_lower": {
+        "detail": "",
+        "ok": true
+      },
+      "stage0_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_exit": 13,
+      "stage1_stage2_tir_byte_identical": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_tir_bytes": 10089,
+      "stage1_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_tir_sha256": "2450aaf21c12f8ab7777dc7fbaf843a270d4ff16c0ee8db4d93586f43527249a",
+      "stage2_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage2_exit": 13
+    },
+    {
+      "expected_exit": 42,
+      "kind": "exe",
+      "program": "tests/selfhost/corpus/const_eval.themis",
+      "stage0_exit": 42,
+      "stage0_lower": {
+        "detail": "",
+        "ok": true
+      },
+      "stage0_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_exit": 42,
+      "stage1_stage2_tir_byte_identical": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_tir_bytes": 3712,
+      "stage1_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_tir_sha256": "6c0ef410c61aec4c59388064fbd4fd6b5321c9cb26259e9de8963e7c3847a38d",
+      "stage2_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage2_exit": 42
+    },
+    {
+      "expected_exit": 42,
+      "kind": "exe",
+      "program": "tests/selfhost/corpus/panic_expr.themis",
+      "stage0_exit": 42,
+      "stage0_lower": {
+        "detail": "",
+        "ok": true
+      },
+      "stage0_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_exit": 42,
+      "stage1_stage2_tir_byte_identical": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_tir_bytes": 4452,
+      "stage1_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_tir_sha256": "8e0af22890edc19e6b315b6da03ba92598e3cc2307c9b93c20f4fc57e361496f",
+      "stage2_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage2_exit": 42
+    },
+    {
+      "expected_exit": 42,
+      "kind": "exe",
+      "program": "tests/selfhost/corpus/effects_clock.themis",
+      "stage0_exit": 42,
+      "stage0_lower": {
+        "detail": "",
+        "ok": true
+      },
+      "stage0_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_exit": 42,
+      "stage1_stage2_tir_byte_identical": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_tir_bytes": 3865,
+      "stage1_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_tir_sha256": "0e3350a23c36ea6029f6ad2bf9e9b9afae6c418d1e812a6ef8066992d59d1b50",
+      "stage2_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage2_exit": 42
+    },
+    {
+      "expected_exit": 42,
+      "kind": "lib",
+      "program": "tests/selfhost/corpus/arena_alloc_lib.themis",
+      "stage0_exit": 42,
+      "stage0_lower": {
+        "detail": "",
+        "ok": true
+      },
+      "stage0_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_exit": 42,
+      "stage1_stage2_tir_byte_identical": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_tir_bytes": 2858,
+      "stage1_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_tir_sha256": "7c23f2c206d2f940be6a34cc7f954485158308821e0873b686eedf6c7b593fae",
+      "stage2_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage2_exit": 42
+    },
+    {
+      "expected_exit": 42,
+      "kind": "exe",
+      "program": "tests/selfhost/corpus/let_infer.themis",
+      "stage0_exit": 42,
+      "stage0_lower": {
+        "detail": "",
+        "ok": true
+      },
+      "stage0_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_exit": 42,
+      "stage1_stage2_tir_byte_identical": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_tir_bytes": 4733,
+      "stage1_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_tir_sha256": "98df5544d35b0871096f4bd4b884eeed6e9df7a1ac59c5c78e04c97b26f5a04c",
+      "stage2_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage2_exit": 42
+    },
+    {
+      "expected_exit": 40,
+      "kind": "exe",
+      "program": "tests/selfhost/corpus/tuple_array.themis",
+      "stage0_exit": 40,
+      "stage0_lower": {
+        "detail": "",
+        "ok": true
+      },
+      "stage0_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_exit": 40,
+      "stage1_stage2_tir_byte_identical": {
+        "detail": "",
+        "ok": true
+      },
+      "stage1_tir_bytes": 6988,
+      "stage1_tir_check": {
+        "detail": "ok",
+        "ok": true
+      },
+      "stage1_tir_sha256": "d55c4f9ed85a426b139fa146ea5f084a23921165e8aba2b1f8cbf1bcc295434e",
+      "stage2_compile": {
+        "detail": "",
+        "ok": true
+      },
+      "stage2_exit": 40
     }
   ],
   "failed_count": 0,
   "negative": [
     {
       "output_exists": false,
+      "program": "tests/selfhost/corpus/negative/bad_array_size.themis",
+      "stage0_check_exit": 1,
+      "stage1_exit": 1,
+      "stderr": "ERROR: TYP: array literal type or size mismatch"
+    },
+    {
+      "output_exists": false,
+      "program": "tests/selfhost/corpus/negative/bad_const_type.themis",
+      "stage0_check_exit": 1,
+      "stage1_exit": 1,
+      "stderr": "ERROR: TYP: const value type mismatch for x at 109"
+    },
+    {
+      "output_exists": false,
+      "program": "tests/selfhost/corpus/negative/bad_effect.themis",
+      "stage0_check_exit": 1,
+      "stage1_exit": 1,
+      "stderr": "ERROR: TYP: unsupported effect teleport at 116"
+    },
+    {
+      "output_exists": false,
       "program": "tests/selfhost/corpus/negative/bad_enum_syntax.themis",
       "stage0_check_exit": 1,
       "stage1_exit": 1,
       "stderr": "ERROR: SYN: expected identifier at 111"
+    },
+    {
+      "output_exists": false,
+      "program": "tests/selfhost/corpus/negative/bad_field_assign.themis",
+      "stage0_check_exit": 1,
+      "stage1_exit": 1,
+      "stderr": "ERROR: TYP: field assignment requires a bound record and a known field"
+    },
+    {
+      "output_exists": false,
+      "program": "tests/selfhost/corpus/negative/bad_panic_class.themis",
+      "stage0_check_exit": 1,
+      "stage1_exit": 1,
+      "stderr": "ERROR: TYP: unknown panic class"
     },
     {
       "output_exists": false,
@@ -766,8 +1454,8 @@
       "stderr": "ERROR: TYP: unknown type Missing at 103"
     }
   ],
-  "passed_count": 83,
-  "repository_revision": "e2fbb2136a12e33b59c5099ab42aa2b86fc931ac",
+  "passed_count": 156,
+  "repository_revision": "f470a094feb0d45f54b6fb5d3b6c8bbf44514ae1",
   "schema": "themis.selfhost_full_corpus_results.v1",
   "status": "pass",
   "suite": "tests/selfhost/corpus/run_full_corpus.py",
