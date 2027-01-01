@@ -63,7 +63,7 @@
     ret if (i ge target) or (i ge n) then col else if byte_at(src, i) eq 10 then ck_col(src, target, i add 1, n, 1) else ck_col(src, target, i add 1, n, col add 1)
   end
   fn ck_cat (code: Text) -> Text effects none do
-    ret if prefix_is(code, "SYN") then "syntax" else if prefix_is(code, "TYP") then "type" else if prefix_is(code, "EFX") then "effect" else if prefix_is(code, "CAP") then "capability" else if prefix_is(code, "OWN") then "ownership" else if prefix_is(code, "SCP") then "scope" else if prefix_is(code, "BRW") then "borrow" else "error"
+    ret if prefix_is(code, "SYN") then "syntax" else if prefix_is(code, "TYP") then "type" else if prefix_is(code, "EFX") then "effect" else if prefix_is(code, "CAP") then "capability" else if prefix_is(code, "OWN") then "ownership" else if prefix_is(code, "SCP") then "scope" else if prefix_is(code, "BRW") then "borrow" else if prefix_is(code, "COH") then "coherence" else "error"
   end
   fn ck_diag (s0: st, code: Text, start: Int, endb: Int, msg: Text, force: Bool) -> st effects memory_mutate do
     let mut s: st = s0
@@ -92,7 +92,7 @@
     let item: Text = c2("{", i, heap)
     let d2: Text = if s.m.derived eq "" then item else c4(s.m.derived, ",", item, "", heap)
     let codej: Text = c3(q("u{22}", heap), code, q("u{22}", heap), heap)
-    let c2v: Text = if s.m.check_ids eq "" then codej else c4(s.m.check_ids, ",", codej, "", heap)
+    let c2v: Text = if s.m.check_ids eq "" then codej else if find_sub(s.m.check_ids, codej, 0, text_len(s.m.check_ids)) ge 0 then s.m.check_ids else c4(s.m.check_ids, ",", codej, "", heap)
     ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: c2v, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel add 1, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: d2, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err, out_rel: s.m.out_rel, out_decl: s.m.out_decl, out_func: s.m.out_func, out_checks: s.m.out_checks, out_ncheck: s.m.out_ncheck, out_nrel: s.m.out_nrel, out_ndecl: s.m.out_ndecl })
   end
   fn ck_secret_type (s0: st) -> st effects memory_mutate do
@@ -194,7 +194,7 @@
     let mut s: st = ck_ident(s0)
     let nm: Text = s.e.res
     let heap: Allocator = s.p.heap
-    ret if nm eq "" then set_res(s, "?") else if nm eq "CancelToken" then set_res(s, "enum:CancelToken") else if tbl_get(s.m.env, c2("rec:", nm, heap), heap) ne "" then set_res(s, c2("rec:", nm, heap)) else if tbl_get(s.m.env, c2("enum:", nm, heap), heap) ne "" then set_res(s, c2("enum:", nm, heap)) else set_res(s, c2("?type:", nm, heap))
+    ret if nm eq "" then set_res(s, "?") else if ck_csv_has(s.m.rels, nm, heap) then set_res(s, c2("gvar:", nm, heap)) else if nm eq "CancelToken" then set_res(s, "enum:CancelToken") else if tbl_get(s.m.env, c2("rec:", nm, heap), heap) ne "" then set_res(s, c2("rec:", nm, heap)) else if tbl_get(s.m.env, c2("enum:", nm, heap), heap) ne "" then set_res(s, c2("enum:", nm, heap)) else set_res(s, c2("?type:", nm, heap))
   end
   fn ck_put (s0: st, key: Text, val: Text) -> st effects memory_mutate do
     ret set_env(s0, env_bind(s0.m.env, key, val, s0.p.heap))
@@ -289,7 +289,8 @@
     s = ck_rec_fields(s, "")
     let def: Text = s.e.res
     s = ck_expect(s, 125)
-    ret ck_put(s, c2("rec:", nm, s.p.heap), def)
+    let s1: st = ck_put(s, c2("rec:", nm, s.p.heap), def)
+    ret ck_put(s1, c2("recd:", nm, s.p.heap), "1")
   end
   fn ck_rec_fields (s0: st, acc: Text) -> st effects memory_mutate do
     let mut s: st = skip_ws(s0)
@@ -392,9 +393,14 @@
   end
   fn ck_prescan_fn (s0: st, exported: Bool) -> st effects memory_mutate do
     let mut s: st = ck_eat_kw(s0, "fn")
+    let heap: Allocator = s.p.heap
     s = ck_ident(s)
     let fname: Text = s.e.res
-    s = ck_skip_bracket(s)
+    s = ck66_gparams(s)
+    let gps: Text = s.e.res
+    let gnames: Text = ck66_gp_names(gps, heap)
+    let saved: Text = s.m.rels
+    s = set_rels(s, gnames)
     s = ck_expect(s, 40)
     s = ck_parse_params_sig(s, "", "", "", 0)
     let ptypes: Text = s.e.res
@@ -407,20 +413,15 @@
     s = ck_eat_kw(s, "effects")
     s = ck_parse_effects(s)
     let eff: Text = s.e.res
+    s = set_rels(s, saved)
     s = ck_eat_kw(s, "do")
-    let heap: Allocator = s.p.heap
     let sig: Text = c7(ptypes, "|", rty, "|", eff, "|", greq, heap)
-    let sig2: Text = c3(sig, "|", gcap, heap)
+    let sig2: Text = c5(sig, "|", gcap, "|", gps, heap)
     s = ck_put(s, c2("fn:", fname, heap), sig2)
     ret ck_skip_block(s, 1)
   end
   fn ck_prescan_impl (s0: st) -> st effects memory_mutate do
-    let mut s: st = ck_eat_kw(s0, "impl")
-    s = skip_ws(s)
-    let s0a: st = if at_kw(s, "special") then set_pos(s, s.p.pos add 7) else s
-    s = ck_ident(s0a)
-    let tname: Text = s.e.res
-    ret if tname eq "Convert" then ck_prescan_convert_impl(s) else ck_skip_to_do_block(s)
+    ret ck66_prescan_impl(s0)
   end
   fn ck_prescan_convert_impl (s0: st) -> st effects memory_mutate do
     let mut s: st = ck_eat_kw(s0, "for")
@@ -456,7 +457,7 @@
   end
   fn ck_prescan_items (s0: st) -> st effects memory_mutate do
     let s: st = skip_ws(s0)
-    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else if at_kw(s, "record") then ck_prescan_items(ck_prescan_record(s)) else if at_kw(s, "enum") then ck_prescan_items(ck_prescan_enum(s)) else if at_kw(s, "capability") then ck_prescan_items(ck_prescan_capability(s)) else if at_kw(s, "grant") then ck_prescan_items(ck_prescan_grant(s)) else if at_kw(s, "export") then ck_prescan_items(ck_prescan_export(s)) else if at_kw(s, "fn") then ck_prescan_items(ck_prescan_fn(s, false)) else if at_kw(s, "trait") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 5))) else if at_kw(s, "impl") then ck_prescan_items(ck_prescan_impl(s)) else if at_kw(s, "const") then ck_prescan_items(ck_skip_const(s)) else if at_kw(s, "low_level") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else if at_kw(s, "effect") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 6))) else if at_kw(s, "dependent") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else ck_prescan_items(set_pos(s, s.p.pos add 1))
+    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else if at_kw(s, "record") then ck_prescan_items(ck_prescan_record(s)) else if at_kw(s, "enum") then ck_prescan_items(ck_prescan_enum(s)) else if at_kw(s, "capability") then ck_prescan_items(ck_prescan_capability(s)) else if at_kw(s, "grant") then ck_prescan_items(ck_prescan_grant(s)) else if at_kw(s, "export") then ck_prescan_items(ck_prescan_export(s)) else if at_kw(s, "fn") then ck_prescan_items(ck_prescan_fn(s, false)) else if at_kw(s, "trait") then ck_prescan_items(ck66_prescan_trait(s)) else if at_kw(s, "impl") then ck_prescan_items(ck_prescan_impl(s)) else if at_kw(s, "const") then ck_prescan_items(ck_skip_const(s)) else if at_kw(s, "low_level") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else if at_kw(s, "effect") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 6))) else if at_kw(s, "dependent") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else ck_prescan_items(set_pos(s, s.p.pos add 1))
   end
   fn ck_field (t: Text, k: Int, allocator heap: Allocator) -> Text effects memory_mutate do
     let p: Int = bar_pos(t, 0, text_len(t))
@@ -1076,7 +1077,8 @@
     let s2: st = if (comp ne "") and (aty ne comp) then ck_diag(s, "TYP-MISMATCH", 0, 1, "constructor argument type mismatch", false) else s
     s = set_ctrl(s2, oldctrl)
     s = ck_expect(s, 41)
-    ret set_ty(s, ety)
+    let built: Text = if name eq "ok" then c5("res(", aty, ")(", "?", ")", heap) else if name eq "err" then c5("res(", "?", ")(", aty, ")", heap) else c5("opt(", aty, ")", "", "", heap)
+    ret set_ty(s, if ety eq "" then built else ety)
   end
   fn ck_call_lookup (s0: st, name: Text, ety: Text, isdisp: Bool, allocator heap: Allocator) -> st effects memory_mutate do
     let mut s: st = s0
@@ -1109,6 +1111,10 @@
     let eff: Text = ck_field(sig, 2, heap)
     let greq: Text = ck_field(sig, 3, heap)
     let gcap: Text = ck_field(sig, 4, heap)
+    let gps: Text = ck_field(sig, 5, heap)
+    ret if (gps ne "") or (find_sub(pts, "gvar:", 0, text_len(pts)) ge 0) then ck66_call_fn_g(s0, pts, rty, eff, greq, gcap, gps, heap) else ck_call_fn_plain(s0, pts, rty, eff, greq, gcap, heap)
+  end
+  fn ck_call_fn_plain (s0: st, pts: Text, rty: Text, eff: Text, greq: Text, gcap: Text, allocator heap: Allocator) -> st effects memory_mutate do
     let mut s: st = ck_expect(s0, 40)
     s = ck_call_args(s, pts, 0, heap)
     let n: Int = s.e.num
@@ -1306,7 +1312,7 @@
     let isdirect: Bool = (rn ne "") and (byte_at(sB.p.src, sB.p.pos) ne 40) and (ck_vget(s, rn) ne "")
     s = ck_expr(s, rty)
     let aty: Text = s.e.ty
-    let s1: st = if (rty ne "") and (aty ne rty) then ck_diag(s, "TYP-RETURN-MISMATCH", 0, 1, c7("return type mismatch in ", s.m.mname, ": expected ", rty, " found ", aty, "", heap), false) else s
+    let s1: st = if (rty ne "") and (aty ne rty) and (aty ne "?") then ck_diag(s, "TYP-RETURN-MISMATCH", 0, 1, c7("return type mismatch in ", s.m.mname, ": expected ", rty, " found ", aty, "", heap), false) else s
     let s2: st = if isdirect then ck_envf(s1, rn, 4, "0") else s1
     ret s2
   end
@@ -1492,11 +1498,15 @@
     let mut s: st = skip_ws(s0)
     let heap: Allocator = s.p.heap
     let env0: Text = s.m.env
+    let saved: Text = s.m.rels
     s = ck_eat_kw(s, "fn")
     s = ck_ident(s)
     let fname: Text = s.e.res
     s = set_module(s, fname, "")
-    s = ck_skip_bracket(s)
+    s = ck66_gparams_check(s, heap)
+    let gps: Text = s.e.res
+    let gnames: Text = ck66_gp_names(gps, heap)
+    s = set_rels(s, gnames)
     s = ck_expect(s, 40)
     s = ck_bind_params(s, "", 0)
     let hascap: Int = s.e.num
@@ -1524,7 +1534,7 @@
     s = ck_eat_kw(s, "end")
     let lk: Text = ck_leak_scan(s.m.env, heap)
     let s_leak: st = if lk eq "" then s else ck_diag(s, "OWN-LINEAR-LEAK", s.p.pos, s.p.pos add 1, c3("linear or capability value is still live at return: ", lk, "", heap), false)
-    ret set_env(s_leak, env0)
+    ret set_rels(set_env(s_leak, env0), saved)
   end
 
   fn ck_check_export (s0: st) -> st effects memory_mutate do
@@ -1536,7 +1546,7 @@
   end
   fn ck_check_items (s0: st) -> st effects memory_mutate do
     let s: st = skip_ws(s0)
-    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else if at_kw(s, "fn") then ck_check_items(ck_check_fn(s, false)) else if at_kw(s, "export") then ck_check_items(ck_check_export(s)) else if at_kw(s, "record") then ck_check_items(ck_prescan_record(s)) else if at_kw(s, "enum") then ck_check_items(ck_prescan_enum(s)) else if at_kw(s, "capability") then ck_check_items(ck_prescan_capability(s)) else if at_kw(s, "grant") then ck_check_items(ck_prescan_grant(s)) else if at_kw(s, "const") then ck_check_items(ck_skip_const(s)) else if at_kw(s, "trait") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 5))) else if at_kw(s, "impl") then ck_check_items(ck_prescan_impl(s)) else if at_kw(s, "low_level") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else if at_kw(s, "effect") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 6))) else if at_kw(s, "dependent") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else ck_check_items(set_pos(s, s.p.pos add 1))
+    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else if at_kw(s, "fn") then ck_check_items(ck_check_fn(s, false)) else if at_kw(s, "export") then ck_check_items(ck_check_export(s)) else if at_kw(s, "record") then ck_check_items(ck_prescan_record(s)) else if at_kw(s, "enum") then ck_check_items(ck_prescan_enum(s)) else if at_kw(s, "capability") then ck_check_items(ck_prescan_capability(s)) else if at_kw(s, "grant") then ck_check_items(ck_prescan_grant(s)) else if at_kw(s, "const") then ck_check_items(ck_skip_const(s)) else if at_kw(s, "trait") then ck_check_items(ck66_check_trait_item(s)) else if at_kw(s, "impl") then ck_check_items(ck66_check_impl_item(s)) else if at_kw(s, "low_level") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else if at_kw(s, "effect") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 6))) else if at_kw(s, "dependent") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else ck_check_items(set_pos(s, s.p.pos add 1))
   end
   export version 1 fn check_program (source: Text, allocator heap: Allocator) -> Text effects memory_mutate do
     let mut s: st = ck_init(source, heap)
@@ -1544,6 +1554,7 @@
     s = ck_prescan_items(s)
     s = set_pos(s, 0)
     s = ck_header(s)
+    s = ck66_check_decls(s)
     s = ck_check_items(s)
     let okv: Bool = s.m.check_ids eq ""
     let diags: Text = if s.m.derived eq "" then "[]" else c3("[", s.m.derived, "]", heap)

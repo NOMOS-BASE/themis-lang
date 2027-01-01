@@ -1,0 +1,5 @@
+module m id "selfhost.typecheck.neg_r66_bound_trait_missing" generation 1 aliasing tree_borrows do
+  fn mark [x: missing_trait] (v: x) -> Int effects none do
+    ret 1
+  end
+end

@@ -1,0 +1,4 @@
+module m id "selfhost.typecheck.neg_r66_unknown_impl_trait" generation 1 aliasing tree_borrows do
+  impl missing_trait for Int do
+  end
+end

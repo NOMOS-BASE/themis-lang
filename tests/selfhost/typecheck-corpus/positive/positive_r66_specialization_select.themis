@@ -1,0 +1,14 @@
+module m id "selfhost.typecheck.positive_r66_specialization_select" generation 1 aliasing tree_borrows do
+  trait stamp do
+  end
+  impl [t] stamp for t do
+  end
+  impl special stamp for Int do
+  end
+  fn mark [x: stamp] (v: x) -> Int effects none do
+    ret 1
+  end
+  fn use () -> Int effects none do
+    ret mark(1)
+  end
+end

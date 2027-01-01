@@ -10,13 +10,12 @@ python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --themis-check <
 
 ## Summary
 
-- Cases: 40 (6 positive, 34 negative)
-- Passed: 40
+- Cases: 59 (9 positive, 50 negative)
+- Passed: 59
 - Failed: 0
-- Positive build/run: 5 built and ran, 1 check-only
-- Checker under test: selfhost checker (stage1) (`stage1`, sha256 `3e291be65b811d8aa46da3f1931698037bc3b0187578cb0853b6c7382067b86d`)
-- Selfhost source: `selfhost/compiler.themis` (sha256 `12f277d972f44af80395d856439bf5ce70d823484d90569d995b878f9c9a6db7`)
-- Note: stage1 built from selfhost/compiler.themis at 12f277d9...; built and ran 5 declared positives with stage0 themis-build
+- Positive build/run: 5 built and ran, 4 check-only
+- Checker under test: selfhost checker (stage1) (`stage1`, sha256 `8a11ab47a34e4c1335265ddf5e779e729ea61d9ba16d2c855ceee6d4742fcda9`)
+- Selfhost source: `selfhost/compiler.themis` (sha256 `7f3dba60deea1c365fef6dbd5774753bd35e8ce3aacf37b1aeddb5f9fb3308b5`)
 - Stage0 reference contract: `themis-check` (themis-typeck schema 1.2), registry version 0.0.8
 
 ## Positive cases
@@ -27,6 +26,9 @@ python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --themis-check <
 | `positive_conversion_propagate` | `positive.conversion-propagate` | ok=True | ok=True codes=[] | built+ran, exit 0 | PASS |
 | `positive_effects_capabilities` | `positive.effects-capabilities` | ok=True | ok=True codes=[] | built+ran, exit 0 | PASS |
 | `positive_ownership_borrow_linear` | `positive.ownership-borrow-linear` | ok=True | ok=True codes=[] | built+ran, exit 0 | PASS |
+| `positive_r66_generic_impl_and_inference` | `positive.r66-generic-impl-and-inference` | ok=True | ok=True codes=[] | check-only | PASS |
+| `positive_r66_specialization_select` | `positive.r66-specialization-select` | ok=True | ok=True codes=[] | check-only | PASS |
+| `positive_r66_trait_bound_satisfied` | `positive.r66-trait-bound-satisfied` | ok=True | ok=True codes=[] | check-only | PASS |
 | `positive_scope_task` | `positive.scope-task` | ok=True | ok=True codes=[] | check-only | PASS |
 | `positive_types_records_enums_arrays_tuples` | `positive.types-records-enums-arrays-tuples` | ok=True | ok=True codes=[] | built+ran, exit 0 | PASS |
 
@@ -60,6 +62,22 @@ python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --themis-check <
 | `neg_operator_mismatch` | `type.operator` | TYP-OPERATOR-MISMATCH (type) | TYP-OPERATOR-MISMATCH | PASS |
 | `neg_propagate_operand` | `error.propagate-operand` | ERR-PROPAGATE-OPERAND (error) | ERR-PROPAGATE-OPERAND | PASS |
 | `neg_propagate_return_mismatch` | `error.propagate-return-mismatch` | ERR-PROPAGATE-RETURN-MISMATCH (error) | ERR-PROPAGATE-RETURN-MISMATCH | PASS |
+| `neg_r66_bound_not_satisfied` | `r66.bound-not-satisfied` | TYP-TRAIT-BOUND-NOT-SATISFIED (type) | TYP-TRAIT-BOUND-NOT-SATISFIED | PASS |
+| `neg_r66_bound_trait_missing` | `r66.bound-missing-trait` | TYP-TRAIT-BOUND-NOT-SATISFIED (type) | TYP-TRAIT-BOUND-NOT-SATISFIED | PASS |
+| `neg_r66_coh_overlap_blanket` | `r66.coh-overlap-blanket` | COH-OVERLAP (coherence) | COH-OVERLAP | PASS |
+| `neg_r66_coh_overlap_same` | `r66.coh-overlap-same-head` | COH-OVERLAP (coherence) | COH-OVERLAP | PASS |
+| `neg_r66_generic_conflicting` | `r66.generic-conflicting-inference` | TYP-CONFLICTING-INFERENCE (type) | TYP-CONFLICTING-INFERENCE | PASS |
+| `neg_r66_generic_unresolved` | `r66.generic-unresolved-inference` | TYP-UNRESOLVED-INFERENCE (type) | TYP-UNRESOLVED-INFERENCE | PASS |
+| `neg_r66_impl_bound_missing` | `r66.impl-bound-missing` | TYP-TRAIT-BOUND-NOT-SATISFIED (type) | TYP-TRAIT-BOUND-NOT-SATISFIED | PASS |
+| `neg_r66_impl_effects_mismatch` | `r66.impl-effects-mismatch` | TYP-IMPL-SIGNATURE-MISMATCH (type) | TYP-IMPL-SIGNATURE-MISMATCH | PASS |
+| `neg_r66_impl_extra_method` | `r66.impl-extra-method` | TYP-IMPL-SIGNATURE-MISMATCH (type) | TYP-IMPL-SIGNATURE-MISMATCH | PASS |
+| `neg_r66_impl_missing_method` | `r66.impl-missing-method` | TYP-IMPL-SIGNATURE-MISMATCH (type) | TYP-IMPL-SIGNATURE-MISMATCH | PASS |
+| `neg_r66_impl_sig_and_overlap` | `r66.impl-signature-and-overlap` | COH-OVERLAP (coherence), TYP-IMPL-SIGNATURE-MISMATCH (type) | COH-OVERLAP, TYP-IMPL-SIGNATURE-MISMATCH | PASS |
+| `neg_r66_impl_signature_mismatch` | `r66.impl-signature-mismatch` | TYP-IMPL-SIGNATURE-MISMATCH (type) | TYP-IMPL-SIGNATURE-MISMATCH | PASS |
+| `neg_r66_special_same_head` | `r66.coh-special-same-head` | COH-OVERLAP (coherence) | COH-OVERLAP | PASS |
+| `neg_r66_trait_bound_missing` | `r66.trait-bound-missing` | TYP-TRAIT-BOUND-NOT-SATISFIED (type) | TYP-TRAIT-BOUND-NOT-SATISFIED | PASS |
+| `neg_r66_unknown_impl_trait` | `r66.impl-unknown-trait` | TYP-UNKNOWN-TYPE (type) | TYP-UNKNOWN-TYPE | PASS |
+| `neg_r66_unknown_impl_type` | `r66.impl-unknown-type` | TYP-UNKNOWN-TYPE (type) | TYP-UNKNOWN-TYPE | PASS |
 | `neg_record_field_type` | `record.field-type` | TYP-MISMATCH (type) | TYP-MISMATCH | PASS |
 | `neg_record_missing_field` | `record.missing-field` | TYP-MISSING-FIELD (type) | TYP-MISSING-FIELD | PASS |
 | `neg_record_unknown_field` | `record.unknown-field` | TYP-UNKNOWN-FIELD (type) | TYP-UNKNOWN-FIELD | PASS |
@@ -75,4 +93,5 @@ python3 tests/selfhost/typecheck-corpus/run_typecheck_corpus.py --themis-check <
 - Positive cases with `run.build: true` are built and executed; `positive_scope_task` is check-only because the native backend rejects `CancelToken` (`LLVM-E-ABI: unresolved enum declaration CancelToken`). See manifest.json for the declared reason.
 - Expected diagnostic codes are the exact sorted stage0 `themis-check --json` `diagnostic_codes`; the code -> category map is validated against `spec/diagnostics/registry.json` schema 1.2.
 - This record is selfhost-check evidence against the stage0 oracle: code sets, categories, registry validity, span presence and positive build/run match. Diagnostic text and exact span byte/line values are not compared; R6.3-R6.5 remain a bounded local analysis, not a full borrow/lifetime checker.
+- R6.6 coverage is same-module: `COH-ORPHAN` needs a multi-module build and `COH-GEN-OVERLAP` is a stage0 generation-reload API check never emitted by single-source `themis-check`, so neither is in this single-file corpus. Trait/impl method bodies, generic record/enum types, monomorphization caps and const-evaluation budgets are not checked by the R6.6 selfhost slice; see the R6 plan section 3.6.
 

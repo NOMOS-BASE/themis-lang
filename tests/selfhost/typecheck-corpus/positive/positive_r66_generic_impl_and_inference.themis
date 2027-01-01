@@ -1,0 +1,42 @@
+module m id "selfhost.typecheck.positive_r66_generic_impl_and_inference" generation 1 aliasing tree_borrows do
+  trait describe [t] do
+    fn describe (item: t) -> Int effects none
+  end
+  impl describe for Int do
+    fn describe (item: Int) -> Int effects none do
+      ret 1
+    end
+  end
+  impl describe for Bool do
+    fn describe (item: Bool) -> Int effects none do
+      ret 0
+    end
+  end
+  trait stamp [t] do
+    fn stamp (item: t) -> Int effects none
+    fn title () -> Text effects none
+  end
+  impl [t] stamp for t do
+    fn stamp (item: t) -> Int effects none do
+      ret 1
+    end
+    fn title () -> Text effects none do
+      ret "x"
+    end
+  end
+  fn pair [t] (a: t, b: t) -> t effects none do
+    ret a
+  end
+  fn same [t] (v: t) -> t effects none do
+    ret v
+  end
+  fn show [x: describe] (v: x) -> Int effects none do
+    ret 1
+  end
+  fn mark [x: stamp] (v: x) -> Int effects none do
+    ret 1
+  end
+  fn use () -> Int effects none do
+    ret show(1) add show(true) add mark(1) add pair(1, 2) add same(3)
+  end
+end

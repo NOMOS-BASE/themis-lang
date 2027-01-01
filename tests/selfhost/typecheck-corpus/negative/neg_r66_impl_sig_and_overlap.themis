@@ -1,0 +1,15 @@
+module m id "selfhost.typecheck.neg_r66_impl_sig_and_overlap" generation 1 aliasing tree_borrows do
+  trait stamp [t] do
+    fn go (x: t) -> Int effects none
+  end
+  impl [t] stamp for t do
+    fn go (x: t) -> Text effects none do
+      ret "x"
+    end
+  end
+  impl [t] stamp for t do
+    fn go (x: t) -> Int effects none do
+      ret 1
+    end
+  end
+end

@@ -1,0 +1,6 @@
+module m id "selfhost.typecheck.neg_r66_impl_bound_missing" generation 1 aliasing tree_borrows do
+  trait stamp do
+  end
+  impl [t: missing_trait] stamp for t do
+  end
+end

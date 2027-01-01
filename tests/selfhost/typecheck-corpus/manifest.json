@@ -65,6 +65,54 @@
       }
     },
     {
+      "description": "Generic trait conformance with substituted Int/Bool impls, blanket generic impl with methods, generic fn inference and return substitution.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_r66_generic_impl_and_inference",
+      "program": "positive/positive_r66_generic_impl_and_inference.themis",
+      "rule": "positive.r66-generic-impl-and-inference",
+      "run": {
+        "build": false,
+        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate"
+      }
+    },
+    {
+      "description": "Blanket impl plus strict `impl special` for Int; coherence accepts the strict specialization and bound selection succeeds.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_r66_specialization_select",
+      "program": "positive/positive_r66_specialization_select.themis",
+      "rule": "positive.r66-specialization-select",
+      "run": {
+        "build": false,
+        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate"
+      }
+    },
+    {
+      "description": "Trait declaration, impl for Int, generic fn with trait bound, bound satisfied at call.",
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "kind": "positive",
+      "name": "positive_r66_trait_bound_satisfied",
+      "program": "positive/positive_r66_trait_bound_satisfied.themis",
+      "rule": "positive.r66-trait-bound-satisfied",
+      "run": {
+        "build": false,
+        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate"
+      }
+    },
+    {
       "description": "Scope fail_fast/timeout/cancel token, task, checkpoint and join (check-only: native backend rejects the CancelToken enum).",
       "expected": {
         "categories": {},
@@ -515,6 +563,264 @@
       "rule": "error.propagate-return-mismatch"
     },
     {
+      "description": "Trait bound has no impl for the concrete argument type.",
+      "expected": {
+        "categories": {
+          "TYP-TRAIT-BOUND-NOT-SATISFIED": "type"
+        },
+        "codes": [
+          "TYP-TRAIT-BOUND-NOT-SATISFIED"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_bound_not_satisfied",
+      "program": "negative/neg_r66_bound_not_satisfied.themis",
+      "rule": "r66.bound-not-satisfied"
+    },
+    {
+      "description": "Generic bound names an undeclared trait.",
+      "expected": {
+        "categories": {
+          "TYP-TRAIT-BOUND-NOT-SATISFIED": "type"
+        },
+        "codes": [
+          "TYP-TRAIT-BOUND-NOT-SATISFIED"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_bound_trait_missing",
+      "program": "negative/neg_r66_bound_trait_missing.themis",
+      "rule": "r66.bound-missing-trait"
+    },
+    {
+      "description": "Blanket impl head unifies with a concrete impl head.",
+      "expected": {
+        "categories": {
+          "COH-OVERLAP": "coherence"
+        },
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_coh_overlap_blanket",
+      "program": "negative/neg_r66_coh_overlap_blanket.themis",
+      "rule": "r66.coh-overlap-blanket"
+    },
+    {
+      "description": "Two impls for the same trait and record type.",
+      "expected": {
+        "categories": {
+          "COH-OVERLAP": "coherence"
+        },
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_coh_overlap_same",
+      "program": "negative/neg_r66_coh_overlap_same.themis",
+      "rule": "r66.coh-overlap-same-head"
+    },
+    {
+      "description": "Generic call binds one type parameter to Int and Bool.",
+      "expected": {
+        "categories": {
+          "TYP-CONFLICTING-INFERENCE": "type"
+        },
+        "codes": [
+          "TYP-CONFLICTING-INFERENCE"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_generic_conflicting",
+      "program": "negative/neg_r66_generic_conflicting.themis",
+      "rule": "r66.generic-conflicting-inference"
+    },
+    {
+      "description": "Return-only generic parameter cannot be inferred from the arguments.",
+      "expected": {
+        "categories": {
+          "TYP-UNRESOLVED-INFERENCE": "type"
+        },
+        "codes": [
+          "TYP-UNRESOLVED-INFERENCE"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_generic_unresolved",
+      "program": "negative/neg_r66_generic_unresolved.themis",
+      "rule": "r66.generic-unresolved-inference"
+    },
+    {
+      "description": "Impl generic parameter bound names an undeclared trait.",
+      "expected": {
+        "categories": {
+          "TYP-TRAIT-BOUND-NOT-SATISFIED": "type"
+        },
+        "codes": [
+          "TYP-TRAIT-BOUND-NOT-SATISFIED"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_impl_bound_missing",
+      "program": "negative/neg_r66_impl_bound_missing.themis",
+      "rule": "r66.impl-bound-missing"
+    },
+    {
+      "description": "Impl method effect set differs from the trait signature.",
+      "expected": {
+        "categories": {
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_impl_effects_mismatch",
+      "program": "negative/neg_r66_impl_effects_mismatch.themis",
+      "rule": "r66.impl-effects-mismatch"
+    },
+    {
+      "description": "Impl declares a method absent from the trait.",
+      "expected": {
+        "categories": {
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_impl_extra_method",
+      "program": "negative/neg_r66_impl_extra_method.themis",
+      "rule": "r66.impl-extra-method"
+    },
+    {
+      "description": "Impl omits a declared trait method.",
+      "expected": {
+        "categories": {
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_impl_missing_method",
+      "program": "negative/neg_r66_impl_missing_method.themis",
+      "rule": "r66.impl-missing-method"
+    },
+    {
+      "description": "Mismatched impl method plus duplicate generic impl head: two independent diagnostics.",
+      "expected": {
+        "categories": {
+          "COH-OVERLAP": "coherence",
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "COH-OVERLAP",
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_impl_sig_and_overlap",
+      "program": "negative/neg_r66_impl_sig_and_overlap.themis",
+      "rule": "r66.impl-signature-and-overlap"
+    },
+    {
+      "description": "Impl method return type differs from the trait signature after generic substitution.",
+      "expected": {
+        "categories": {
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_impl_signature_mismatch",
+      "program": "negative/neg_r66_impl_signature_mismatch.themis",
+      "rule": "r66.impl-signature-mismatch"
+    },
+    {
+      "description": "`impl special` with the same head as the base blanket impl is not strictly more specific.",
+      "expected": {
+        "categories": {
+          "COH-OVERLAP": "coherence"
+        },
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_special_same_head",
+      "program": "negative/neg_r66_special_same_head.themis",
+      "rule": "r66.coh-special-same-head"
+    },
+    {
+      "description": "Trait generic parameter bound names an undeclared trait.",
+      "expected": {
+        "categories": {
+          "TYP-TRAIT-BOUND-NOT-SATISFIED": "type"
+        },
+        "codes": [
+          "TYP-TRAIT-BOUND-NOT-SATISFIED"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_trait_bound_missing",
+      "program": "negative/neg_r66_trait_bound_missing.themis",
+      "rule": "r66.trait-bound-missing"
+    },
+    {
+      "description": "Impl names an undeclared trait.",
+      "expected": {
+        "categories": {
+          "TYP-UNKNOWN-TYPE": "type"
+        },
+        "codes": [
+          "TYP-UNKNOWN-TYPE"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_unknown_impl_trait",
+      "program": "negative/neg_r66_unknown_impl_trait.themis",
+      "rule": "r66.impl-unknown-trait"
+    },
+    {
+      "description": "Impl for an undeclared type.",
+      "expected": {
+        "categories": {
+          "TYP-UNKNOWN-TYPE": "type"
+        },
+        "codes": [
+          "TYP-UNKNOWN-TYPE"
+        ],
+        "ok": false
+      },
+      "kind": "negative",
+      "name": "neg_r66_unknown_impl_type",
+      "program": "negative/neg_r66_unknown_impl_type.themis",
+      "rule": "r66.impl-unknown-type"
+    },
+    {
       "description": "record literal gives Bool for an Int field",
       "expected": {
         "categories": {
@@ -643,7 +949,7 @@
       "rule": "ownership.use-after-move"
     }
   ],
-  "description": "Stage0 acceptance corpus for the R6 self-hosted type/borrow checker. Each negative case records the exact sorted stage0 themis-check --json diagnostic_codes and code->category map; each positive case must pass stage0 themis-check with ok=true and zero codes, and is built and executed with stage0 themis-build where the manifest run.build flag is true.",
+  "description": "Stage0 acceptance corpus for the R6 self-hosted type/borrow checker (R6.0-R6.5 base plus R6.6 traits/impls/coherence/generics slice). Each negative case records the exact sorted stage0 themis-check --json diagnostic_codes and code->category map; each positive case must pass stage0 themis-check with ok=true and zero codes, and is built and executed with stage0 themis-build where the manifest run.build flag is true.",
   "schema": "themis-selfhost-typecheck-corpus/1",
   "stage0": {
     "builder": "themis-build",

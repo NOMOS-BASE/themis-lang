@@ -468,6 +468,14 @@ def render_markdown(record: dict) -> str:
             "not compared; R6.3-R6.5 remain a bounded local analysis, not a full "
             "borrow/lifetime checker."
         )
+        lines.append(
+            "- R6.6 coverage is same-module: `COH-ORPHAN` needs a multi-module build "
+            "and `COH-GEN-OVERLAP` is a stage0 generation-reload API check never "
+            "emitted by single-source `themis-check`, so neither is in this "
+            "single-file corpus. Trait/impl method bodies, generic record/enum "
+            "types, monomorphization caps and const-evaluation budgets are not "
+            "checked by the R6.6 selfhost slice; see the R6 plan section 3.6."
+        )
     else:
         lines.append(
             "- This is the stage0 oracle record. The selfhost checker acceptance "

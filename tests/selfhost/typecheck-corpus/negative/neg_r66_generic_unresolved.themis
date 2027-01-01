@@ -1,0 +1,5 @@
+module m id "selfhost.typecheck.neg_r66_generic_unresolved" generation 1 aliasing tree_borrows do
+  fn make [t] () -> t effects none do
+    ret make()
+  end
+end

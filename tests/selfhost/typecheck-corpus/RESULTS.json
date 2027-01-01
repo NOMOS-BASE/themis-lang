@@ -100,6 +100,78 @@
       },
       "failures": [],
       "kind": "positive",
+      "name": "positive_r66_generic_impl_and_inference",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_r66_generic_impl_and_inference.themis",
+      "result": "PASS",
+      "rule": "positive.r66-generic-impl-and-inference",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate",
+        "status": "check-only"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_r66_specialization_select",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_r66_specialization_select.themis",
+      "result": "PASS",
+      "rule": "positive.r66-specialization-select",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate",
+        "status": "check-only"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
+      "name": "positive_r66_trait_bound_satisfied",
+      "observed": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "program": "positive/positive_r66_trait_bound_satisfied.themis",
+      "result": "PASS",
+      "rule": "positive.r66-trait-bound-satisfied",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "reason": "trait/impl/generic declaration acceptance fixture without a themis_main entry; stage0 plain themis-check is the acceptance gate",
+        "status": "check-only"
+      }
+    },
+    {
+      "expected": {
+        "categories": {},
+        "codes": [],
+        "ok": true
+      },
+      "failures": [],
+      "kind": "positive",
       "name": "positive_scope_task",
       "observed": {
         "categories": {},
@@ -952,6 +1024,506 @@
     {
       "expected": {
         "categories": {
+          "TYP-TRAIT-BOUND-NOT-SATISFIED": "type"
+        },
+        "codes": [
+          "TYP-TRAIT-BOUND-NOT-SATISFIED"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_bound_not_satisfied",
+      "observed": {
+        "categories": {
+          "TYP-TRAIT-BOUND-NOT-SATISFIED": "type"
+        },
+        "codes": [
+          "TYP-TRAIT-BOUND-NOT-SATISFIED"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_bound_not_satisfied.themis",
+      "result": "PASS",
+      "rule": "r66.bound-not-satisfied",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-TRAIT-BOUND-NOT-SATISFIED": "type"
+        },
+        "codes": [
+          "TYP-TRAIT-BOUND-NOT-SATISFIED"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_bound_trait_missing",
+      "observed": {
+        "categories": {
+          "TYP-TRAIT-BOUND-NOT-SATISFIED": "type"
+        },
+        "codes": [
+          "TYP-TRAIT-BOUND-NOT-SATISFIED"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_bound_trait_missing.themis",
+      "result": "PASS",
+      "rule": "r66.bound-missing-trait",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "COH-OVERLAP": "coherence"
+        },
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_coh_overlap_blanket",
+      "observed": {
+        "categories": {
+          "COH-OVERLAP": "coherence"
+        },
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_coh_overlap_blanket.themis",
+      "result": "PASS",
+      "rule": "r66.coh-overlap-blanket",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "COH-OVERLAP": "coherence"
+        },
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_coh_overlap_same",
+      "observed": {
+        "categories": {
+          "COH-OVERLAP": "coherence"
+        },
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_coh_overlap_same.themis",
+      "result": "PASS",
+      "rule": "r66.coh-overlap-same-head",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-CONFLICTING-INFERENCE": "type"
+        },
+        "codes": [
+          "TYP-CONFLICTING-INFERENCE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_generic_conflicting",
+      "observed": {
+        "categories": {
+          "TYP-CONFLICTING-INFERENCE": "type"
+        },
+        "codes": [
+          "TYP-CONFLICTING-INFERENCE"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_generic_conflicting.themis",
+      "result": "PASS",
+      "rule": "r66.generic-conflicting-inference",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-UNRESOLVED-INFERENCE": "type"
+        },
+        "codes": [
+          "TYP-UNRESOLVED-INFERENCE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_generic_unresolved",
+      "observed": {
+        "categories": {
+          "TYP-UNRESOLVED-INFERENCE": "type"
+        },
+        "codes": [
+          "TYP-UNRESOLVED-INFERENCE"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_generic_unresolved.themis",
+      "result": "PASS",
+      "rule": "r66.generic-unresolved-inference",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-TRAIT-BOUND-NOT-SATISFIED": "type"
+        },
+        "codes": [
+          "TYP-TRAIT-BOUND-NOT-SATISFIED"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_impl_bound_missing",
+      "observed": {
+        "categories": {
+          "TYP-TRAIT-BOUND-NOT-SATISFIED": "type"
+        },
+        "codes": [
+          "TYP-TRAIT-BOUND-NOT-SATISFIED"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_impl_bound_missing.themis",
+      "result": "PASS",
+      "rule": "r66.impl-bound-missing",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_impl_effects_mismatch",
+      "observed": {
+        "categories": {
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_impl_effects_mismatch.themis",
+      "result": "PASS",
+      "rule": "r66.impl-effects-mismatch",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_impl_extra_method",
+      "observed": {
+        "categories": {
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_impl_extra_method.themis",
+      "result": "PASS",
+      "rule": "r66.impl-extra-method",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_impl_missing_method",
+      "observed": {
+        "categories": {
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_impl_missing_method.themis",
+      "result": "PASS",
+      "rule": "r66.impl-missing-method",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "COH-OVERLAP": "coherence",
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "COH-OVERLAP",
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_impl_sig_and_overlap",
+      "observed": {
+        "categories": {
+          "COH-OVERLAP": "coherence",
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "COH-OVERLAP",
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_impl_sig_and_overlap.themis",
+      "result": "PASS",
+      "rule": "r66.impl-signature-and-overlap",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_impl_signature_mismatch",
+      "observed": {
+        "categories": {
+          "TYP-IMPL-SIGNATURE-MISMATCH": "type"
+        },
+        "codes": [
+          "TYP-IMPL-SIGNATURE-MISMATCH"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_impl_signature_mismatch.themis",
+      "result": "PASS",
+      "rule": "r66.impl-signature-mismatch",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "COH-OVERLAP": "coherence"
+        },
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_special_same_head",
+      "observed": {
+        "categories": {
+          "COH-OVERLAP": "coherence"
+        },
+        "codes": [
+          "COH-OVERLAP"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_special_same_head.themis",
+      "result": "PASS",
+      "rule": "r66.coh-special-same-head",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-TRAIT-BOUND-NOT-SATISFIED": "type"
+        },
+        "codes": [
+          "TYP-TRAIT-BOUND-NOT-SATISFIED"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_trait_bound_missing",
+      "observed": {
+        "categories": {
+          "TYP-TRAIT-BOUND-NOT-SATISFIED": "type"
+        },
+        "codes": [
+          "TYP-TRAIT-BOUND-NOT-SATISFIED"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_trait_bound_missing.themis",
+      "result": "PASS",
+      "rule": "r66.trait-bound-missing",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-UNKNOWN-TYPE": "type"
+        },
+        "codes": [
+          "TYP-UNKNOWN-TYPE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_unknown_impl_trait",
+      "observed": {
+        "categories": {
+          "TYP-UNKNOWN-TYPE": "type"
+        },
+        "codes": [
+          "TYP-UNKNOWN-TYPE"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_unknown_impl_trait.themis",
+      "result": "PASS",
+      "rule": "r66.impl-unknown-trait",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
+          "TYP-UNKNOWN-TYPE": "type"
+        },
+        "codes": [
+          "TYP-UNKNOWN-TYPE"
+        ],
+        "ok": false
+      },
+      "failures": [],
+      "kind": "negative",
+      "name": "neg_r66_unknown_impl_type",
+      "observed": {
+        "categories": {
+          "TYP-UNKNOWN-TYPE": "type"
+        },
+        "codes": [
+          "TYP-UNKNOWN-TYPE"
+        ],
+        "ok": false
+      },
+      "program": "negative/neg_r66_unknown_impl_type.themis",
+      "result": "PASS",
+      "rule": "r66.impl-unknown-type",
+      "run": {
+        "expected_exit": null,
+        "observed_exit": null,
+        "status": "not-applicable"
+      }
+    },
+    {
+      "expected": {
+        "categories": {
           "TYP-MISMATCH": "type"
         },
         "codes": [
@@ -1205,7 +1777,7 @@
     "label": "stage0 themis-check",
     "note": "",
     "registry_version": "0.0.8",
-    "sha256": "e5856e3f035994e4b0247aacf5140f4e06c18ab345f6fc1c7a04d1ed688be715"
+    "sha256": "185db78e7cd3397a408f51cdd4d72897405b8130ed88fcc2c548b28d80f27c92"
   },
   "manifest": "tests/selfhost/typecheck-corpus/manifest.json",
   "results_basename": "RESULTS",
@@ -1218,11 +1790,11 @@
   },
   "summary": {
     "built_and_ran": 5,
-    "check_only": 1,
+    "check_only": 4,
     "failed": 0,
-    "negative": 34,
-    "passed": 40,
-    "positive": 6,
-    "total": 40
+    "negative": 50,
+    "passed": 59,
+    "positive": 9,
+    "total": 59
   }
 }

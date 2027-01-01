@@ -1,0 +1,12 @@
+module m id "selfhost.typecheck.positive_r66_trait_bound_satisfied" generation 1 aliasing tree_borrows do
+  trait stamp do
+  end
+  impl stamp for Int do
+  end
+  fn mark [x: stamp] (v: x) -> Int effects none do
+    ret 1
+  end
+  fn use () -> Int effects none do
+    ret mark(1)
+  end
+end

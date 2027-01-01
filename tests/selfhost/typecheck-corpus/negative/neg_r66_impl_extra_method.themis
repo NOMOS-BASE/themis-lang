@@ -1,0 +1,13 @@
+module m id "selfhost.typecheck.neg_r66_impl_extra_method" generation 1 aliasing tree_borrows do
+  trait stamp do
+    fn tag () -> Int effects none
+  end
+  impl stamp for Int do
+    fn tag () -> Int effects none do
+      ret 1
+    end
+    fn extra () -> Int effects none do
+      ret 2
+    end
+  end
+end

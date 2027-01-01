@@ -1,0 +1,10 @@
+module m id "selfhost.typecheck.neg_r66_impl_signature_mismatch" generation 1 aliasing tree_borrows do
+  trait m [t] do
+    fn go (x: t) -> Int effects none
+  end
+  impl [t] m for t do
+    fn go (x: t) -> Text effects none do
+      ret "x"
+    end
+  end
+end

@@ -323,6 +323,9 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   fn set_reltbl (s: st, VAL: Text) -> st effects none do
     ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: VAL, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err, out_rel: s.m.out_rel, out_decl: s.m.out_decl, out_func: s.m.out_func, out_checks: s.m.out_checks, out_ncheck: s.m.out_ncheck, out_nrel: s.m.out_nrel, out_ndecl: s.m.out_ndecl })
   end
+  fn set_rels (s: st, VAL: Text) -> st effects none do
+    ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: VAL, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err, out_rel: s.m.out_rel, out_decl: s.m.out_decl, out_func: s.m.out_func, out_checks: s.m.out_checks, out_ncheck: s.m.out_ncheck, out_nrel: s.m.out_nrel, out_ndecl: s.m.out_ndecl })
+  end
   fn set_ll (s: st, VAL: Text) -> st effects none do
     ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: s.m.check_ids, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: s.m.derived, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: VAL, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err, out_rel: s.m.out_rel, out_decl: s.m.out_decl, out_func: s.m.out_func, out_checks: s.m.out_checks, out_ncheck: s.m.out_ncheck, out_nrel: s.m.out_nrel, out_ndecl: s.m.out_ndecl })
   end
@@ -3393,7 +3396,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     ret if (i ge target) or (i ge n) then col else if byte_at(src, i) eq 10 then ck_col(src, target, i add 1, n, 1) else ck_col(src, target, i add 1, n, col add 1)
   end
   fn ck_cat (code: Text) -> Text effects none do
-    ret if prefix_is(code, "SYN") then "syntax" else if prefix_is(code, "TYP") then "type" else if prefix_is(code, "EFX") then "effect" else if prefix_is(code, "CAP") then "capability" else if prefix_is(code, "OWN") then "ownership" else if prefix_is(code, "SCP") then "scope" else if prefix_is(code, "BRW") then "borrow" else "error"
+    ret if prefix_is(code, "SYN") then "syntax" else if prefix_is(code, "TYP") then "type" else if prefix_is(code, "EFX") then "effect" else if prefix_is(code, "CAP") then "capability" else if prefix_is(code, "OWN") then "ownership" else if prefix_is(code, "SCP") then "scope" else if prefix_is(code, "BRW") then "borrow" else if prefix_is(code, "COH") then "coherence" else "error"
   end
   fn ck_diag (s0: st, code: Text, start: Int, endb: Int, msg: Text, force: Bool) -> st effects memory_mutate do
     let mut s: st = s0
@@ -3422,7 +3425,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let item: Text = c2("{", i, heap)
     let d2: Text = if s.m.derived eq "" then item else c4(s.m.derived, ",", item, "", heap)
     let codej: Text = c3(q("u{22}", heap), code, q("u{22}", heap), heap)
-    let c2v: Text = if s.m.check_ids eq "" then codej else c4(s.m.check_ids, ",", codej, "", heap)
+    let c2v: Text = if s.m.check_ids eq "" then codej else if find_sub(s.m.check_ids, codej, 0, text_len(s.m.check_ids)) ge 0 then s.m.check_ids else c4(s.m.check_ids, ",", codej, "", heap)
     ret st_m(s, { env: s.m.env, recs: s.m.recs, recfields: s.m.recfields, decls: s.m.decls, exports: s.m.exports, funcs: s.m.funcs, checks: s.m.checks, rels: s.m.rels, check_ids: c2v, fns: s.m.fns, mname: s.m.mname, mid: s.m.mid, nrel: s.m.nrel add 1, npath: s.m.npath, nfn: s.m.nfn, ncheck: s.m.ncheck, nrec: s.m.nrec, nenum: s.m.nenum, nconst: s.m.nconst, ncap: s.m.ncap, ngrant: s.m.ngrant, nreg: s.m.nreg, term: s.m.term, rty: s.m.rty, caps: s.m.caps, derived: d2, reltbl: s.m.reltbl, extras: s.m.extras, grantp: s.m.grantp, ll: s.m.ll, llmod: s.m.llmod, disp: s.m.disp, ctrl: s.m.ctrl, err: s.m.err, out_rel: s.m.out_rel, out_decl: s.m.out_decl, out_func: s.m.out_func, out_checks: s.m.out_checks, out_ncheck: s.m.out_ncheck, out_nrel: s.m.out_nrel, out_ndecl: s.m.out_ndecl })
   end
   fn ck_secret_type (s0: st) -> st effects memory_mutate do
@@ -3524,7 +3527,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let mut s: st = ck_ident(s0)
     let nm: Text = s.e.res
     let heap: Allocator = s.p.heap
-    ret if nm eq "" then set_res(s, "?") else if nm eq "CancelToken" then set_res(s, "enum:CancelToken") else if tbl_get(s.m.env, c2("rec:", nm, heap), heap) ne "" then set_res(s, c2("rec:", nm, heap)) else if tbl_get(s.m.env, c2("enum:", nm, heap), heap) ne "" then set_res(s, c2("enum:", nm, heap)) else set_res(s, c2("?type:", nm, heap))
+    ret if nm eq "" then set_res(s, "?") else if ck_csv_has(s.m.rels, nm, heap) then set_res(s, c2("gvar:", nm, heap)) else if nm eq "CancelToken" then set_res(s, "enum:CancelToken") else if tbl_get(s.m.env, c2("rec:", nm, heap), heap) ne "" then set_res(s, c2("rec:", nm, heap)) else if tbl_get(s.m.env, c2("enum:", nm, heap), heap) ne "" then set_res(s, c2("enum:", nm, heap)) else set_res(s, c2("?type:", nm, heap))
   end
   fn ck_put (s0: st, key: Text, val: Text) -> st effects memory_mutate do
     ret set_env(s0, env_bind(s0.m.env, key, val, s0.p.heap))
@@ -3619,7 +3622,8 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     s = ck_rec_fields(s, "")
     let def: Text = s.e.res
     s = ck_expect(s, 125)
-    ret ck_put(s, c2("rec:", nm, s.p.heap), def)
+    let s1: st = ck_put(s, c2("rec:", nm, s.p.heap), def)
+    ret ck_put(s1, c2("recd:", nm, s.p.heap), "1")
   end
   fn ck_rec_fields (s0: st, acc: Text) -> st effects memory_mutate do
     let mut s: st = skip_ws(s0)
@@ -3722,9 +3726,14 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   end
   fn ck_prescan_fn (s0: st, exported: Bool) -> st effects memory_mutate do
     let mut s: st = ck_eat_kw(s0, "fn")
+    let heap: Allocator = s.p.heap
     s = ck_ident(s)
     let fname: Text = s.e.res
-    s = ck_skip_bracket(s)
+    s = ck66_gparams(s)
+    let gps: Text = s.e.res
+    let gnames: Text = ck66_gp_names(gps, heap)
+    let saved: Text = s.m.rels
+    s = set_rels(s, gnames)
     s = ck_expect(s, 40)
     s = ck_parse_params_sig(s, "", "", "", 0)
     let ptypes: Text = s.e.res
@@ -3737,20 +3746,15 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     s = ck_eat_kw(s, "effects")
     s = ck_parse_effects(s)
     let eff: Text = s.e.res
+    s = set_rels(s, saved)
     s = ck_eat_kw(s, "do")
-    let heap: Allocator = s.p.heap
     let sig: Text = c7(ptypes, "|", rty, "|", eff, "|", greq, heap)
-    let sig2: Text = c3(sig, "|", gcap, heap)
+    let sig2: Text = c5(sig, "|", gcap, "|", gps, heap)
     s = ck_put(s, c2("fn:", fname, heap), sig2)
     ret ck_skip_block(s, 1)
   end
   fn ck_prescan_impl (s0: st) -> st effects memory_mutate do
-    let mut s: st = ck_eat_kw(s0, "impl")
-    s = skip_ws(s)
-    let s0a: st = if at_kw(s, "special") then set_pos(s, s.p.pos add 7) else s
-    s = ck_ident(s0a)
-    let tname: Text = s.e.res
-    ret if tname eq "Convert" then ck_prescan_convert_impl(s) else ck_skip_to_do_block(s)
+    ret ck66_prescan_impl(s0)
   end
   fn ck_prescan_convert_impl (s0: st) -> st effects memory_mutate do
     let mut s: st = ck_eat_kw(s0, "for")
@@ -3786,7 +3790,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   end
   fn ck_prescan_items (s0: st) -> st effects memory_mutate do
     let s: st = skip_ws(s0)
-    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else if at_kw(s, "record") then ck_prescan_items(ck_prescan_record(s)) else if at_kw(s, "enum") then ck_prescan_items(ck_prescan_enum(s)) else if at_kw(s, "capability") then ck_prescan_items(ck_prescan_capability(s)) else if at_kw(s, "grant") then ck_prescan_items(ck_prescan_grant(s)) else if at_kw(s, "export") then ck_prescan_items(ck_prescan_export(s)) else if at_kw(s, "fn") then ck_prescan_items(ck_prescan_fn(s, false)) else if at_kw(s, "trait") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 5))) else if at_kw(s, "impl") then ck_prescan_items(ck_prescan_impl(s)) else if at_kw(s, "const") then ck_prescan_items(ck_skip_const(s)) else if at_kw(s, "low_level") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else if at_kw(s, "effect") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 6))) else if at_kw(s, "dependent") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else ck_prescan_items(set_pos(s, s.p.pos add 1))
+    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else if at_kw(s, "record") then ck_prescan_items(ck_prescan_record(s)) else if at_kw(s, "enum") then ck_prescan_items(ck_prescan_enum(s)) else if at_kw(s, "capability") then ck_prescan_items(ck_prescan_capability(s)) else if at_kw(s, "grant") then ck_prescan_items(ck_prescan_grant(s)) else if at_kw(s, "export") then ck_prescan_items(ck_prescan_export(s)) else if at_kw(s, "fn") then ck_prescan_items(ck_prescan_fn(s, false)) else if at_kw(s, "trait") then ck_prescan_items(ck66_prescan_trait(s)) else if at_kw(s, "impl") then ck_prescan_items(ck_prescan_impl(s)) else if at_kw(s, "const") then ck_prescan_items(ck_skip_const(s)) else if at_kw(s, "low_level") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else if at_kw(s, "effect") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 6))) else if at_kw(s, "dependent") then ck_prescan_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else ck_prescan_items(set_pos(s, s.p.pos add 1))
   end
   fn ck_field (t: Text, k: Int, allocator heap: Allocator) -> Text effects memory_mutate do
     let p: Int = bar_pos(t, 0, text_len(t))
@@ -4406,7 +4410,8 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let s2: st = if (comp ne "") and (aty ne comp) then ck_diag(s, "TYP-MISMATCH", 0, 1, "constructor argument type mismatch", false) else s
     s = set_ctrl(s2, oldctrl)
     s = ck_expect(s, 41)
-    ret set_ty(s, ety)
+    let built: Text = if name eq "ok" then c5("res(", aty, ")(", "?", ")", heap) else if name eq "err" then c5("res(", "?", ")(", aty, ")", heap) else c5("opt(", aty, ")", "", "", heap)
+    ret set_ty(s, if ety eq "" then built else ety)
   end
   fn ck_call_lookup (s0: st, name: Text, ety: Text, isdisp: Bool, allocator heap: Allocator) -> st effects memory_mutate do
     let mut s: st = s0
@@ -4439,6 +4444,10 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let eff: Text = ck_field(sig, 2, heap)
     let greq: Text = ck_field(sig, 3, heap)
     let gcap: Text = ck_field(sig, 4, heap)
+    let gps: Text = ck_field(sig, 5, heap)
+    ret if (gps ne "") or (find_sub(pts, "gvar:", 0, text_len(pts)) ge 0) then ck66_call_fn_g(s0, pts, rty, eff, greq, gcap, gps, heap) else ck_call_fn_plain(s0, pts, rty, eff, greq, gcap, heap)
+  end
+  fn ck_call_fn_plain (s0: st, pts: Text, rty: Text, eff: Text, greq: Text, gcap: Text, allocator heap: Allocator) -> st effects memory_mutate do
     let mut s: st = ck_expect(s0, 40)
     s = ck_call_args(s, pts, 0, heap)
     let n: Int = s.e.num
@@ -4636,7 +4645,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let isdirect: Bool = (rn ne "") and (byte_at(sB.p.src, sB.p.pos) ne 40) and (ck_vget(s, rn) ne "")
     s = ck_expr(s, rty)
     let aty: Text = s.e.ty
-    let s1: st = if (rty ne "") and (aty ne rty) then ck_diag(s, "TYP-RETURN-MISMATCH", 0, 1, c7("return type mismatch in ", s.m.mname, ": expected ", rty, " found ", aty, "", heap), false) else s
+    let s1: st = if (rty ne "") and (aty ne rty) and (aty ne "?") then ck_diag(s, "TYP-RETURN-MISMATCH", 0, 1, c7("return type mismatch in ", s.m.mname, ": expected ", rty, " found ", aty, "", heap), false) else s
     let s2: st = if isdirect then ck_envf(s1, rn, 4, "0") else s1
     ret s2
   end
@@ -4822,11 +4831,15 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let mut s: st = skip_ws(s0)
     let heap: Allocator = s.p.heap
     let env0: Text = s.m.env
+    let saved: Text = s.m.rels
     s = ck_eat_kw(s, "fn")
     s = ck_ident(s)
     let fname: Text = s.e.res
     s = set_module(s, fname, "")
-    s = ck_skip_bracket(s)
+    s = ck66_gparams_check(s, heap)
+    let gps: Text = s.e.res
+    let gnames: Text = ck66_gp_names(gps, heap)
+    s = set_rels(s, gnames)
     s = ck_expect(s, 40)
     s = ck_bind_params(s, "", 0)
     let hascap: Int = s.e.num
@@ -4854,7 +4867,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     s = ck_eat_kw(s, "end")
     let lk: Text = ck_leak_scan(s.m.env, heap)
     let s_leak: st = if lk eq "" then s else ck_diag(s, "OWN-LINEAR-LEAK", s.p.pos, s.p.pos add 1, c3("linear or capability value is still live at return: ", lk, "", heap), false)
-    ret set_env(s_leak, env0)
+    ret set_rels(set_env(s_leak, env0), saved)
   end
 
   fn ck_check_export (s0: st) -> st effects memory_mutate do
@@ -4866,7 +4879,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
   end
   fn ck_check_items (s0: st) -> st effects memory_mutate do
     let s: st = skip_ws(s0)
-    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else if at_kw(s, "fn") then ck_check_items(ck_check_fn(s, false)) else if at_kw(s, "export") then ck_check_items(ck_check_export(s)) else if at_kw(s, "record") then ck_check_items(ck_prescan_record(s)) else if at_kw(s, "enum") then ck_check_items(ck_prescan_enum(s)) else if at_kw(s, "capability") then ck_check_items(ck_prescan_capability(s)) else if at_kw(s, "grant") then ck_check_items(ck_prescan_grant(s)) else if at_kw(s, "const") then ck_check_items(ck_skip_const(s)) else if at_kw(s, "trait") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 5))) else if at_kw(s, "impl") then ck_check_items(ck_prescan_impl(s)) else if at_kw(s, "low_level") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else if at_kw(s, "effect") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 6))) else if at_kw(s, "dependent") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else ck_check_items(set_pos(s, s.p.pos add 1))
+    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else if at_kw(s, "fn") then ck_check_items(ck_check_fn(s, false)) else if at_kw(s, "export") then ck_check_items(ck_check_export(s)) else if at_kw(s, "record") then ck_check_items(ck_prescan_record(s)) else if at_kw(s, "enum") then ck_check_items(ck_prescan_enum(s)) else if at_kw(s, "capability") then ck_check_items(ck_prescan_capability(s)) else if at_kw(s, "grant") then ck_check_items(ck_prescan_grant(s)) else if at_kw(s, "const") then ck_check_items(ck_skip_const(s)) else if at_kw(s, "trait") then ck_check_items(ck66_check_trait_item(s)) else if at_kw(s, "impl") then ck_check_items(ck66_check_impl_item(s)) else if at_kw(s, "low_level") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else if at_kw(s, "effect") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 6))) else if at_kw(s, "dependent") then ck_check_items(ck_skip_to_do_block(set_pos(s, s.p.pos add 9))) else ck_check_items(set_pos(s, s.p.pos add 1))
   end
   export version 1 fn check_program (source: Text, allocator heap: Allocator) -> Text effects memory_mutate do
     let mut s: st = ck_init(source, heap)
@@ -4874,6 +4887,7 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     s = ck_prescan_items(s)
     s = set_pos(s, 0)
     s = ck_header(s)
+    s = ck66_check_decls(s)
     s = ck_check_items(s)
     let okv: Bool = s.m.check_ids eq ""
     let diags: Text = if s.m.derived eq "" then "[]" else c3("[", s.m.derived, "]", heap)
@@ -4882,6 +4896,788 @@ module selfhost_compiler id "selfhost.compiler" generation 1 aliasing tree_borro
     let b: Text = c3(a, diags, q(",u{22}oku{22}:", heap), heap)
     let c: Text = c3(b, if okv then "true" else "false", q(",u{22}schema_versionu{22}:u{22}1.2u{22}}", heap), heap)
     ret q(c, heap)
+  end
+  // ================= R6.6 generics, traits, impls and coherence =================
+  // Additive R6.6 slice: generic function parameter binding and call inference,
+  // trait/impl declaration prescan, impl signature conformance, trait-bound
+  // checking and same-module coherence overlap. Diagnostics use registered
+  // codes with real source spans and force-append so multiple independent
+  // diagnostics accumulate. COH-ORPHAN needs a multi-module build and
+  // COH-GEN-OVERLAP is a generation-reload API; both are out of this
+  // single-source slice and are recorded as limits in the design note.
+
+  fn ck66_diag (s0: st, code: Text, start: Int, endb: Int, msg: Text) -> st effects memory_mutate do
+    ret ck_diag(s0, code, start, endb, msg, true)
+  end
+
+  fn ck66_csv_add (list: Text, item: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if list eq "" then item else c3(list, ",", item, heap)
+  end
+
+  fn ck66_names_join (a: Text, b: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if a eq "" then b else if b eq "" then a else c3(a, ",", b, heap)
+  end
+
+  fn ck66_trait_declared (s: st, nm: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret ck_vget(s, c2("traitd:", nm, heap)) ne ""
+  end
+
+  fn ck66_rec_declared (env: Text, code: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret if prefix_is(code, "rec:") then tbl_get(env, c2("recd:", sl(code, 4, text_len(code), heap), heap), heap) ne "" else false
+  end
+
+  // ---- generic parameter lists: [name[:bound], ...], then optional [region x] ----
+  fn ck66_lifetime_ahead (s0: st) -> Bool effects none do
+    let s: st = skip_ws(s0)
+    ret (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 91) and at_kw(skip_ws(set_pos(s, s.p.pos add 1)), "region")
+  end
+  fn ck66_gparams (s0: st) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    let islife: Bool = ck66_lifetime_ahead(s)
+    let s1: st = if (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 91) and (not islife) then ck66_gpl(set_pos(s, s.p.pos add 1), "") else set_res(s, "")
+    let gps: Text = s1.e.res
+    let s2: st = if ck66_lifetime_ahead(s1) then ck_skip_bracket(s1) else s1
+    ret set_res(s2, gps)
+  end
+
+  fn ck66_gpl (s0: st, acc: Text) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    let heap: Allocator = s.p.heap
+    ret if (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 93) then set_res(set_pos(s, s.p.pos add 1), acc) else ck66_gpl_one(s, acc, heap)
+  end
+
+  fn ck66_gpl_one (s0: st, acc: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = ck_ident(s0)
+    let nm: Text = s.e.res
+    s = skip_ws(s)
+    let hasb: Bool = (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 58)
+    let s1: st = if hasb then ck_ident(set_pos(s, s.p.pos add 1)) else s
+    let bnd: Text = if hasb then s1.e.res else ""
+    let entry: Text = c3(nm, ":", bnd, heap)
+    let acc2: Text = if acc eq "" then entry else c3(acc, ",", entry, heap)
+    let s2: st = skip_ws(s1)
+    ret if (s2.p.pos lt text_len(s2.p.src)) and (byte_at(s2.p.src, s2.p.pos) eq 44) then ck66_gpl(set_pos(s2, s2.p.pos add 1), acc2) else if (s2.p.pos lt text_len(s2.p.src)) and (byte_at(s2.p.src, s2.p.pos) eq 93) then set_res(set_pos(s2, s2.p.pos add 1), acc2) else set_res(s2, acc2)
+  end
+
+  fn ck66_gparams_check (s0: st, allocator heap: Allocator) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    let islife: Bool = ck66_lifetime_ahead(s)
+    let s1: st = if (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 91) and (not islife) then ck66_gpl_check(set_pos(s, s.p.pos add 1), "", heap) else set_res(s, "")
+    let gps: Text = s1.e.res
+    let s2: st = if ck66_lifetime_ahead(s1) then ck_skip_bracket(s1) else s1
+    ret set_res(s2, gps)
+  end
+
+  fn ck66_gpl_check (s0: st, acc: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    ret if (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 93) then set_res(set_pos(s, s.p.pos add 1), acc) else ck66_gpl_check_one(s, acc, heap)
+  end
+
+  fn ck66_gpl_check_one (s0: st, acc: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = skip_ws(s0)
+    s = ck_ident(s)
+    let nm: Text = s.e.res
+    s = skip_ws(s)
+    let hasb: Bool = (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 58)
+    let sb: st = if hasb then skip_ws(set_pos(s, s.p.pos add 1)) else s
+    let bpos: Int = sb.p.pos
+    let s1: st = if hasb then ck_ident(sb) else sb
+    let bnd: Text = if hasb then s1.e.res else ""
+    let bend: Int = s1.p.pos
+    let s1b: st = if hasb and (bnd ne "") and (not ck66_trait_declared(s1, bnd, heap)) then ck66_diag(s1, "TYP-TRAIT-BOUND-NOT-SATISFIED", bpos, bend, c5("generic parameter `", nm, "` bound `", bnd, "` is not a declared trait", heap)) else s1
+    let entry: Text = c3(nm, ":", bnd, heap)
+    let acc2: Text = if acc eq "" then entry else c3(acc, ",", entry, heap)
+    let s2: st = skip_ws(s1b)
+    ret if (s2.p.pos lt text_len(s2.p.src)) and (byte_at(s2.p.src, s2.p.pos) eq 44) then ck66_gpl_check(set_pos(s2, s2.p.pos add 1), acc2, heap) else if (s2.p.pos lt text_len(s2.p.src)) and (byte_at(s2.p.src, s2.p.pos) eq 93) then set_res(set_pos(s2, s2.p.pos add 1), acc2) else set_res(s2, acc2)
+  end
+
+  fn ck66_gp_names (gps: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if gps eq "" then "" else ck66_gp_names_at(gps, heap, comma_pos(gps, 0, text_len(gps)))
+  end
+
+  fn ck66_gp_names_at (gps: Text, allocator heap: Allocator, p: Int) -> Text effects memory_mutate do
+    let entry: Text = sl(gps, 0, p, heap)
+    let c: Int = colon_pos(entry, 0, text_len(entry))
+    let nm: Text = sl(entry, 0, c, heap)
+    let rest: Text = if p ge text_len(gps) then "" else ck66_gp_names(sl(gps, p add 1, text_len(gps), heap), heap)
+    ret if rest eq "" then nm else c3(nm, ",", rest, heap)
+  end
+
+  fn ck66_first_csv (list: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let p: Int = comma_pos(list, 0, text_len(list))
+    ret sl(list, 0, p, heap)
+  end
+
+  fn ck66_bounds_exist (s0: st, gps: Text, start: Int, endb: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    ret if gps eq "" then s0 else ck66_bounds_exist_one(s0, gps, start, endb, heap)
+  end
+
+  fn ck66_bounds_exist_one (s0: st, gps: Text, start: Int, endb: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    let p: Int = comma_pos(gps, 0, text_len(gps))
+    let entry: Text = sl(gps, 0, p, heap)
+    let rest: Text = if p ge text_len(gps) then "" else sl(gps, p add 1, text_len(gps), heap)
+    let c: Int = colon_pos(entry, 0, text_len(entry))
+    let nm: Text = sl(entry, 0, c, heap)
+    let bnd: Text = if c ge text_len(entry) then "" else sl(entry, c add 1, text_len(entry), heap)
+    let s1: st = if (bnd ne "") and (not ck66_trait_declared(s0, bnd, heap)) then ck66_diag(s0, "TYP-TRAIT-BOUND-NOT-SATISFIED", start, endb, c5("generic parameter `", nm, "` bound `", bnd, "` is not a declared trait", heap)) else s0
+    ret ck66_bounds_exist(s1, rest, start, endb, heap)
+  end
+
+  // ---- trait declaration prescan ----
+  fn ck66_prescan_trait (s0: st) -> st effects memory_mutate do
+    let mut s: st = ck_eat_kw(s0, "trait")
+    let heap: Allocator = s.p.heap
+    s = ck_ident(s)
+    let tname: Text = s.e.res
+    s = ck66_gparams(s)
+    let gps: Text = s.e.res
+    let names: Text = ck66_gp_names(gps, heap)
+    s = ck_put(s, c2("traitd:", tname, heap), "1")
+    s = ck_put(s, c2("trait:", tname, heap), gps)
+    s = ck_put(s, c2("traitml:", tname, heap), "")
+    let saved: Text = s.m.rels
+    s = set_rels(s, names)
+    s = ck_eat_kw(s, "do")
+    s = ck66_prescan_trait_methods(s, tname)
+    ret set_rels(s, saved)
+  end
+
+  fn ck66_prescan_trait_methods (s0: st, tname: Text) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else ck66_prescan_trait_methods(ck66_prescan_trait_method(s, tname), tname)
+  end
+
+  fn ck66_prescan_trait_method (s0: st, tname: Text) -> st effects memory_mutate do
+    let heap: Allocator = s0.p.heap
+    let mut s: st = ck_eat_kw(s0, "fn")
+    s = ck_ident(s)
+    let mname: Text = s.e.res
+    s = ck66_gparams(s)
+    let mgps: Text = s.e.res
+    let mnames: Text = ck66_gp_names(mgps, heap)
+    let base: Text = s.m.rels
+    s = set_rels(s, ck66_names_join(base, mnames, heap))
+    s = ck_expect(s, 40)
+    s = ck_parse_params_sig(s, "", "", "", 0)
+    let ptypes: Text = s.e.res
+    s = ck_expect(s, 41)
+    s = ck_eat_kw(s, "->")
+    s = ck_type(s)
+    let rty: Text = s.e.res
+    s = ck_eat_kw(s, "effects")
+    s = ck_parse_effects(s)
+    let eff: Text = s.e.res
+    let sig: Text = c5(ptypes, "|", rty, "|", eff, heap)
+    s = ck_put(s, c5("traitm:", tname, ":", mname, "", heap), sig)
+    let key: Text = c2("traitml:", tname, heap)
+    let oldlist: Text = ck_vget(s, key)
+    s = ck_put(s, key, ck66_csv_add(oldlist, mname, heap))
+    s = set_rels(s, base)
+    ret skip_ws(s)
+  end
+
+  // ---- impl declaration prescan ----
+  fn ck66_impl_count (s: st, allocator heap: Allocator) -> Int effects memory_mutate do
+    let t: Text = ck_vget(s, "impl:n")
+    ret if t eq "" then 0 else scan_int(t, 0, text_len(t), 0)
+  end
+
+  fn ck66_prescan_impl (s0: st) -> st effects memory_mutate do
+    let heap: Allocator = s0.p.heap
+    let impl_start: Int = skip_ws(s0).p.pos
+    let mut s: st = ck_eat_kw(s0, "impl")
+    s = skip_ws(s)
+    let issp: Bool = at_kw(s, "special")
+    s = if issp then set_pos(s, s.p.pos add 7) else s
+    s = ck66_gparams(s)
+    let gps: Text = s.e.res
+    let names: Text = ck66_gp_names(gps, heap)
+    s = skip_ws(s)
+    let tstart: Int = s.p.pos
+    s = ck_ident(s)
+    let tname: Text = s.e.res
+    let tend: Int = s.p.pos
+    s = ck_eat_kw(s, "for")
+    let saved: Text = s.m.rels
+    s = set_rels(s, names)
+    s = skip_ws(s)
+    let fstart: Int = s.p.pos
+    s = ck_type(s)
+    let forT: Text = s.e.res
+    let fend: Int = s.p.pos
+    s = ck_eat_kw(s, "do")
+    let idx: Int = ck66_impl_count(s, heap)
+    s = ck_put(s, "impl:n", int_text(idx add 1, heap))
+    let ikey: Text = c2("implml:", int_text(idx, heap), heap)
+    s = ck_put(s, ikey, "")
+    s = ck66_prescan_impl_methods(s, idx, tname, forT)
+    let impl_end: Int = s.p.pos
+    s = set_rels(s, saved)
+    let rec: Text = c7(tname, "|", forT, "|", gps, "|", int_text(impl_start, heap), heap)
+    let rec2: Text = c7(rec, "|", int_text(impl_end, heap), "|", int_text(tstart, heap), "|", int_text(tend, heap), heap)
+    let rec3: Text = c7(rec2, "|", if issp then "1" else "0", "|", int_text(fstart, heap), "|", int_text(fend, heap), heap)
+    ret ck_put(s, c2("impl:", int_text(idx, heap), heap), rec3)
+  end
+
+  fn ck66_prescan_impl_methods (s0: st, idx: Int, tname: Text, forT: Text) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if (s.p.pos ge text_len(s.p.src)) or (s.m.err ne "") then s else if at_kw(s, "end") then set_pos(s, s.p.pos add 3) else ck66_prescan_impl_methods(ck66_prescan_impl_method(s, idx, tname, forT), idx, tname, forT)
+  end
+
+  fn ck66_prescan_impl_method (s0: st, idx: Int, tname: Text, forT: Text) -> st effects memory_mutate do
+    let heap: Allocator = s0.p.heap
+    let mut s: st = ck_eat_kw(s0, "fn")
+    s = skip_ws(s)
+    let mstart: Int = s.p.pos
+    s = ck_ident(s)
+    let mname: Text = s.e.res
+    let mend: Int = s.p.pos
+    s = ck66_gparams(s)
+    let mgps: Text = s.e.res
+    let mnames: Text = ck66_gp_names(mgps, heap)
+    let base: Text = s.m.rels
+    s = set_rels(s, ck66_names_join(base, mnames, heap))
+    s = ck_expect(s, 40)
+    s = ck_parse_params_sig(s, "", "", "", 0)
+    let ptypes: Text = s.e.res
+    s = ck_expect(s, 41)
+    s = ck_eat_kw(s, "->")
+    s = ck_type(s)
+    let rty: Text = s.e.res
+    s = ck_eat_kw(s, "effects")
+    s = ck_parse_effects(s)
+    let eff: Text = s.e.res
+    s = ck_eat_kw(s, "do")
+    let sig: Text = c7(ptypes, "|", rty, "|", eff, "|", int_text(mstart, heap), heap)
+    let sig2: Text = c3(sig, "|", int_text(mend, heap), heap)
+    s = ck_put(s, c5("implm:", int_text(idx, heap), ":", mname, "", heap), sig2)
+    let key: Text = c2("implml:", int_text(idx, heap), heap)
+    let oldlist: Text = ck_vget(s, key)
+    s = ck_put(s, key, ck66_csv_add(oldlist, mname, heap))
+    let sconv: st = if tname eq "Convert" then ck_put(s, c2("conv:", forT, heap), rty) else s
+    let iend: Int = ck_skip_block(set_pos(sconv, sconv.p.pos), 1).p.pos
+    let s2: st = set_pos(sconv, iend)
+    ret set_rels(s2, base)
+  end
+
+  // ---- check-phase item headers (generic bounds with real spans) ----
+  fn ck66_check_trait_item (s0: st) -> st effects memory_mutate do
+    let heap: Allocator = s0.p.heap
+    let mut s: st = ck_eat_kw(s0, "trait")
+    s = skip_ws(s)
+    let npos: Int = s.p.pos
+    s = ck_ident(s)
+    let nend: Int = s.p.pos
+    s = ck66_gparams_check(s, heap)
+    let gps: Text = s.e.res
+    let s1: st = ck66_bounds_exist(s, gps, npos, nend, heap)
+    ret ck_skip_to_do_block(s1)
+  end
+
+  fn ck66_check_impl_item (s0: st) -> st effects memory_mutate do
+    let heap: Allocator = s0.p.heap
+    let mut s: st = ck_eat_kw(s0, "impl")
+    s = skip_ws(s)
+    let issp: Bool = at_kw(s, "special")
+    s = if issp then set_pos(s, s.p.pos add 7) else s
+    s = ck66_gparams(s)
+    let gps: Text = s.e.res
+    let names: Text = ck66_gp_names(gps, heap)
+    let saved: Text = s.m.rels
+    s = set_rels(s, names)
+    s = ck_ident(s)
+    s = ck_eat_kw(s, "for")
+    s = skip_ws(s)
+    s = ck_type(s)
+    s = ck_eat_kw(s, "do")
+    let iend: Int = ck_skip_block(set_pos(s, s.p.pos), 1).p.pos
+    ret set_rels(set_pos(s, iend), saved)
+  end
+
+  // ---- impl signature conformance and coherence ----
+  fn ck66_int_field (rec: Text, k: Int, allocator heap: Allocator) -> Int effects memory_mutate do
+    let t: Text = ck_field(rec, k, heap)
+    ret if t eq "" then 0 else scan_int(t, 0, text_len(t), 0)
+  end
+
+  fn ck66_check_decls (s0: st) -> st effects memory_mutate do
+    let heap: Allocator = s0.p.heap
+    let n: Int = ck66_impl_count(s0, heap)
+    let s1: st = ck66_decls_loop(s0, 0, n, heap)
+    ret ck66_coh_outer(s1, 0, n, heap)
+  end
+
+  fn ck66_decls_loop (s0: st, i: Int, n: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    ret if i ge n then s0 else ck66_decls_loop(ck66_decl_impl(s0, i, heap), i add 1, n, heap)
+  end
+
+  fn ck66_decl_impl (s0: st, i: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    let rec: Text = ck_vget(s0, c2("impl:", int_text(i, heap), heap))
+    let tname: Text = ck_field(rec, 0, heap)
+    let forT: Text = ck_field(rec, 1, heap)
+    let gps: Text = ck_field(rec, 2, heap)
+    let istart: Int = ck66_int_field(rec, 3, heap)
+    let iend: Int = ck66_int_field(rec, 4, heap)
+    let tstart: Int = ck66_int_field(rec, 5, heap)
+    let tend: Int = ck66_int_field(rec, 6, heap)
+    let fstart: Int = ck66_int_field(rec, 8, heap)
+    let fend: Int = ck66_int_field(rec, 9, heap)
+    let tded: Bool = ck66_trait_declared(s0, tname, heap)
+    let s1: st = if tded then s0 else ck66_diag(s0, "TYP-UNKNOWN-TYPE", tstart, tend, c3("impl names unknown trait `", tname, "`", heap))
+    let s2: st = ck66_bounds_exist(s1, gps, istart, iend, heap)
+    let known_for: Bool = not ck66_has_unknown(forT, heap)
+    let s3: st = if known_for then s2 else ck66_diag(s2, "TYP-UNKNOWN-TYPE", fstart, fend, c3("impl is for unknown type `", forT, "`", heap))
+    ret if tded and known_for then ck66_impl_conform(s3, i, tname, forT, heap) else s3
+  end
+
+  fn ck66_impl_conform (s0: st, i: Int, tname: Text, forT: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let rec: Text = ck_vget(s0, c2("impl:", int_text(i, heap), heap))
+    let istart: Int = ck66_int_field(rec, 3, heap)
+    let iend: Int = ck66_int_field(rec, 4, heap)
+    let tgps: Text = ck_vget(s0, c2("trait:", tname, heap))
+    let tg_names: Text = ck66_gp_names(tgps, heap)
+    let tg_count: Int = csv_count(tg_names)
+    let tp: Text = if tg_count eq 1 then ck66_first_csv(tg_names, heap) else ""
+    let tlist: Text = ck_vget(s0, c2("traitml:", tname, heap))
+    let ilist: Text = ck_vget(s0, c2("implml:", int_text(i, heap), heap))
+    let s1: st = ck66_conform_tmethods(s0, i, tname, forT, tp, tg_count, tlist, istart, iend, heap)
+    ret ck66_conform_extra(s1, i, tlist, ilist, heap)
+  end
+
+  fn ck66_conform_tmethods (s0: st, i: Int, tname: Text, forT: Text, tp: Text, tgc: Int, list: Text, istart: Int, iend: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    ret if (list eq "") or (tgc gt 1) then s0 else ck66_conform_tmethod(s0, i, tname, forT, tp, tgc, list, istart, iend, heap)
+  end
+
+  fn ck66_conform_tmethod (s0: st, i: Int, tname: Text, forT: Text, tp: Text, tgc: Int, list: Text, istart: Int, iend: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    let p: Int = comma_pos(list, 0, text_len(list))
+    let m: Text = sl(list, 0, p, heap)
+    let rest: Text = if p ge text_len(list) then "" else sl(list, p add 1, text_len(list), heap)
+    let isig: Text = ck_vget(s0, c5("implm:", int_text(i, heap), ":", m, "", heap))
+    let tsig: Text = ck_vget(s0, c5("traitm:", tname, ":", m, "", heap))
+    let s1: st = if isig eq "" then ck66_diag(s0, "TYP-IMPL-SIGNATURE-MISMATCH", istart, iend, c3("impl is missing trait method `", m, "`", heap)) else ck66_conform_one(s0, m, tname, tsig, isig, forT, tp, heap)
+    ret ck66_conform_tmethods(s1, i, tname, forT, tp, tgc, rest, istart, iend, heap)
+  end
+
+  fn ck66_conform_one (s0: st, m: Text, tname: Text, tsig: Text, isig: Text, forT: Text, tp: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let pts_t: Text = ck_field(tsig, 0, heap)
+    let rty_t: Text = ck_field(tsig, 1, heap)
+    let eff_t: Text = ck_field(tsig, 2, heap)
+    let pts_i: Text = ck_field(isig, 0, heap)
+    let rty_i: Text = ck_field(isig, 1, heap)
+    let eff_i: Text = ck_field(isig, 2, heap)
+    let mstart: Int = ck66_int_field(isig, 3, heap)
+    let mend: Int = ck66_int_field(isig, 4, heap)
+    let ltys: Text = ck66_split_commas(pts_t, heap)
+    let liys: Text = ck66_split_commas(pts_i, heap)
+    let pok: Bool = ck66_params_match(s0.m.env, ltys, liys, tp, forT, heap)
+    let conv: Bool = (tname eq "Convert") and (m eq "convert_err") and (tp ne "")
+    let rok: Bool = conv or ck66_tmatch_sub(s0.m.env, rty_t, rty_i, tp, forT, heap)
+    let eok: Bool = ck66_eff_eq(eff_t, eff_i, heap)
+    ret if pok and rok and eok then s0 else ck66_diag(s0, "TYP-IMPL-SIGNATURE-MISMATCH", mstart, mend, c5("impl method `", m, "` does not match the trait signature for `", tname, "`", heap))
+  end
+
+  fn ck66_conform_extra (s0: st, i: Int, tlist: Text, ilist: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    ret if ilist eq "" then s0 else ck66_conform_extra_one(s0, i, tlist, ilist, heap)
+  end
+
+  fn ck66_conform_extra_one (s0: st, i: Int, tlist: Text, ilist: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let p: Int = comma_pos(ilist, 0, text_len(ilist))
+    let m: Text = sl(ilist, 0, p, heap)
+    let rest: Text = if p ge text_len(ilist) then "" else sl(ilist, p add 1, text_len(ilist), heap)
+    let s1: st = if ck_csv_has(tlist, m, heap) then s0 else ck66_conform_extra_diag(s0, i, m, heap)
+    ret ck66_conform_extra(s1, i, tlist, rest, heap)
+  end
+
+  fn ck66_conform_extra_diag (s0: st, i: Int, m: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let isig: Text = ck_vget(s0, c5("implm:", int_text(i, heap), ":", m, "", heap))
+    let mstart: Int = ck66_int_field(isig, 3, heap)
+    let mend: Int = ck66_int_field(isig, 4, heap)
+    ret ck66_diag(s0, "TYP-IMPL-SIGNATURE-MISMATCH", mstart, mend, c3("impl declares method not in the trait: `", m, "`", heap))
+  end
+
+  fn ck66_coh_outer (s0: st, i: Int, n: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    ret if i ge n then s0 else ck66_coh_outer(ck66_coh_inner(s0, i, i add 1, n, heap), i add 1, n, heap)
+  end
+
+  fn ck66_coh_inner (s0: st, i: Int, j: Int, n: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    ret if j ge n then s0 else ck66_coh_inner(ck66_coh_pair(s0, i, j, heap), i, j add 1, n, heap)
+  end
+
+  fn ck66_coh_pair (s0: st, i: Int, j: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    let ra: Text = ck_vget(s0, c2("impl:", int_text(i, heap), heap))
+    let rb: Text = ck_vget(s0, c2("impl:", int_text(j, heap), heap))
+    let ta: Text = ck_field(ra, 0, heap)
+    let tb: Text = ck_field(rb, 0, heap)
+    let fa: Text = ck_field(ra, 1, heap)
+    let fb: Text = ck_field(rb, 1, heap)
+    let sa: Text = ck_field(ra, 7, heap)
+    let sb: Text = ck_field(rb, 7, heap)
+    let elig: Bool = (ta eq tb) and (ck66_trait_declared(s0, ta, heap)) and (not ck66_has_unknown(fa, heap)) and (not ck66_has_unknown(fb, heap))
+    ret if elig then ck66_coh_check(s0, ra, rb, fa, fb, sa, sb, heap) else s0
+  end
+
+  fn ck66_coh_check (s0: st, ra: Text, rb: Text, fa: Text, fb: Text, sa: Text, sb: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let ov: Bool = ck66_tunify(s0.m.env, fa, fb, ";", true, true, heap) ne ""
+    ret if ov then ck66_coh_decide(s0, ra, rb, fa, fb, sa, sb, heap) else s0
+  end
+
+  fn ck66_coh_decide (s0: st, ra: Text, rb: Text, fa: Text, fb: Text, sa: Text, sb: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let a_sp: Bool = sa eq "1"
+    let b_sp: Bool = sb eq "1"
+    let allowed: Bool = (a_sp and ck66_more_specific(s0.m.env, fa, fb, heap)) or (b_sp and ck66_more_specific(s0.m.env, fb, fa, heap))
+    ret if allowed then s0 else ck66_coh_diag(s0, ra, rb, sa, sb, heap)
+  end
+
+  fn ck66_coh_diag (s0: st, ra: Text, rb: Text, sa: Text, sb: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let ta: Text = ck_field(ra, 0, heap)
+    let fa: Text = ck_field(ra, 1, heap)
+    let fb: Text = ck_field(rb, 1, heap)
+    let first: Text = if (sa eq "1") and (sb ne "1") then ra else if (sb eq "1") and (sa ne "1") then rb else ra
+    let start: Int = ck66_int_field(first, 3, heap)
+    let endb: Int = ck66_int_field(first, 4, heap)
+    ret ck66_diag(s0, "COH-OVERLAP", start, endb, c7("overlapping impls of trait `", ta, "` for `", fa, "` and `", fb, "`", heap))
+  end
+
+  fn ck66_more_specific (env: Text, a: Text, b: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret ck66_covers(env, b, a, heap) and not ck66_covers(env, a, b, heap)
+  end
+
+  fn ck66_covers (env: Text, general: Text, spec: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret ck66_tunify(env, general, spec, ";", true, false, heap) ne ""
+  end
+
+  fn ck66_eff_eq (a: Text, b: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret ck_eff_sub(a, b, heap) and ck_eff_sub(b, a, heap)
+  end
+
+  fn ck66_has_unresolved (code: Text, allocator heap: Allocator) -> Bool effects none do
+    ret (find_sub(code, "gvar:", 0, text_len(code)) ge 0) or (find_sub(code, "?", 0, text_len(code)) ge 0)
+  end
+
+  fn ck66_has_unknown (code: Text, allocator heap: Allocator) -> Bool effects none do
+    ret find_sub(code, "?", 0, text_len(code)) ge 0
+  end
+
+  // ---- type-code structure helpers ----
+  fn ck66_tresolve (code: Text, binds: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if prefix_is(code, "gvar:") then ck66_tresolve_step(code, binds, heap) else code
+  end
+
+  fn ck66_tresolve_step (code: Text, binds: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let nm: Text = sl(code, 5, text_len(code), heap)
+    let v: Text = tbl_get(binds, nm, heap)
+    ret if v eq "" then code else ck66_tresolve(v, binds, heap)
+  end
+
+  fn ck66_gvar_at (t: Text, nm: Text, i: Int, n: Int, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let pat: Text = c2("gvar:", nm, heap)
+    let p: Int = find_sub(t, pat, i, n)
+    ret if p lt 0 then false else if (p add text_len(pat)) ge n then true else if is_ident_char(byte_at(t, p add text_len(pat))) then ck66_gvar_at(t, nm, p add 1, n, heap) else true
+  end
+
+  fn ck66_gvar_occurs (binds: Text, nm: Text, code: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret ck66_gvar_scan(binds, nm, code, 0, text_len(code), 0, heap)
+  end
+
+  fn ck66_gvar_scan (binds: Text, nm: Text, t: Text, i: Int, n: Int, depth: Int, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret if depth gt 32 then true else ck66_gvar_scan_at(binds, nm, t, i, n, depth, heap)
+  end
+
+  fn ck66_gvar_scan_at (binds: Text, nm: Text, t: Text, i: Int, n: Int, depth: Int, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let p: Int = find_sub(t, "gvar:", i, n)
+    ret if p lt 0 then false else ck66_gvar_scan_hit(binds, nm, t, p, n, depth, heap)
+  end
+
+  fn ck66_gvar_scan_hit (binds: Text, nm: Text, t: Text, p: Int, n: Int, depth: Int, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let s0: Int = p add 5
+    let e: Int = if s0 lt n then scan_ident_end(t, s0 add 1, n) else s0
+    let name: Text = sl(t, s0, e, heap)
+    ret if name eq nm then true else ck66_gvar_scan_bound(binds, nm, t, e, n, name, depth, heap)
+  end
+
+  fn ck66_gvar_scan_bound (binds: Text, nm: Text, t: Text, e: Int, n: Int, name: Text, depth: Int, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let v: Text = tbl_get(binds, name, heap)
+    ret if (v ne "") and (not (v eq t)) then ck66_gvar_scan(binds, nm, v, 0, text_len(v), depth add 1, heap) else ck66_gvar_scan(binds, nm, t, e, n, depth, heap)
+  end
+
+  // ---- type unification / matching engine ----
+  fn ck66_tunify (env: Text, a0: Text, b0: Text, binds: Text, fa: Bool, fb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+    let a: Text = ck66_tresolve(a0, binds, heap)
+    let b: Text = ck66_tresolve(b0, binds, heap)
+    ret if prefix_is(a, "gvar:") then ck66_tunify_va(binds, a, b, fa, fb, heap) else if prefix_is(b, "gvar:") then ck66_tunify_va(binds, b, a, fb, fa, heap) else ck66_tunify_struct(env, a, b, binds, fa, fb, heap)
+  end
+
+  fn ck66_tunify_va (binds: Text, v: Text, o: Text, vf: Bool, of: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+    let nm: Text = sl(v, 5, text_len(v), heap)
+    ret if v eq o then binds else if vf then (if ck66_gvar_occurs(binds, nm, o, heap) then "" else env_bind(binds, nm, o, heap)) else if prefix_is(o, "gvar:") and of then ck66_tunify_va(binds, o, v, true, false, heap) else ""
+  end
+
+  fn ck66_tunify_struct (env: Text, a: Text, b: Text, binds: Text, fa: Bool, fb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if a eq b then binds else if prefix_is(a, "opt(") and prefix_is(b, "opt(") then ck66_tunify(env, opt_inner(a, heap), opt_inner(b, heap), binds, fa, fb, heap) else if prefix_is(a, "res(") and prefix_is(b, "res(") then ck66_tunify_res(env, a, b, binds, fa, fb, heap) else if prefix_is(a, "arr(") and prefix_is(b, "arr(") then (if arr_size(a) ne arr_size(b) then "" else ck66_tunify(env, arr_elem(a, heap), arr_elem(b, heap), binds, fa, fb, heap)) else if prefix_is(a, "tup(") and prefix_is(b, "tup(") then ck66_tunify_list(env, ck66_tup_elems(a, heap), ck66_tup_elems(b, heap), binds, fa, fb, heap) else if prefix_is(a, "slice(") and prefix_is(b, "slice(") then ck66_tunify(env, sl(a, 6, text_len(a) sub 1, heap), sl(b, 6, text_len(b) sub 1, heap), binds, fa, fb, heap) else if prefix_is(a, "linear(") and prefix_is(b, "linear(") then ck66_tunify(env, sl(a, 7, text_len(a) sub 1, heap), sl(b, 7, text_len(b) sub 1, heap), binds, fa, fb, heap) else if prefix_is(a, "atomic(") and prefix_is(b, "atomic(") then ck66_tunify(env, sl(a, 7, text_len(a) sub 1, heap), sl(b, 7, text_len(b) sub 1, heap), binds, fa, fb, heap) else if prefix_is(a, "borrow(") and prefix_is(b, "borrow(") then (if (borrow_region(a, heap) ne borrow_region(b, heap)) or (borrow_mut(a, heap) ne borrow_mut(b, heap)) then "" else ck66_tunify(env, borrow_target(a, heap), borrow_target(b, heap), binds, fa, fb, heap)) else if prefix_is(a, "fn(") and prefix_is(b, "fn(") then ck66_tunify_fn(env, a, b, binds, fa, fb, heap) else if prefix_is(a, "rec:") or prefix_is(b, "rec:") then ck66_tunify_rec(env, a, b, binds, fa, fb, heap) else if a eq b then binds else ""
+  end
+
+  fn ck66_tunify_res (env: Text, a: Text, b: Text, binds: Text, fa: Bool, fb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+    let b1: Text = ck66_tunify(env, res_ok(a, heap), res_ok(b, heap), binds, fa, fb, heap)
+    ret if b1 eq "" then "" else ck66_tunify(env, res_err(a, heap), res_err(b, heap), b1, fa, fb, heap)
+  end
+
+  fn ck66_tunify_fn (env: Text, a: Text, b: Text, binds: Text, fa: Bool, fb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+    let pa: Text = fn_params_code(a, heap)
+    let pb: Text = fn_params_code(b, heap)
+    let b1: Text = ck66_tunify_list(env, ck66_split_commas(pa, heap), ck66_split_commas(pb, heap), binds, fa, fb, heap)
+    ret if b1 eq "" then "" else ck66_tunify(env, fn_result_code(a, heap), fn_result_code(b, heap), b1, fa, fb, heap)
+  end
+
+  fn ck66_tunify_rec (env: Text, a: Text, b: Text, binds: Text, fa: Bool, fb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+    let da: Bool = ck66_rec_declared(env, a, heap)
+    let db: Bool = ck66_rec_declared(env, b, heap)
+    ret if (not da) or (not db) then (if a eq b then binds else "") else ck66_tunify_rec_fields(env, a, b, binds, fa, fb, heap)
+  end
+
+  fn ck66_tunify_rec_fields (env: Text, a: Text, b: Text, binds: Text, fa: Bool, fb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+    let fa_f: Text = tbl_get(env, a, heap)
+    let fb_f: Text = tbl_get(env, b, heap)
+    ret if pipe_count(fa_f) ne pipe_count(fb_f) then "" else ck66_tunify_fields(env, fa_f, fb_f, binds, fa, fb, heap)
+  end
+
+  fn ck66_tunify_fields (env: Text, fa: Text, fb: Text, binds: Text, xa: Bool, xb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if fa eq "" then (if fb eq "" then binds else "") else ck66_tunify_fields_step(env, fa, fb, binds, xa, xb, heap)
+  end
+
+  fn ck66_tunify_fields_step (env: Text, fa: Text, fb: Text, binds: Text, xa: Bool, xb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+    let p: Int = bar_pos(fa, 0, text_len(fa))
+    let seg: Text = sl(fa, 0, p, heap)
+    let rest: Text = if p ge text_len(fa) then "" else sl(fa, p add 1, text_len(fa), heap)
+    let c: Int = colon_pos(seg, 0, text_len(seg))
+    let nm: Text = sl(seg, 0, c, heap)
+    let ty: Text = sl(seg, c add 1, text_len(seg), heap)
+    let tyb: Text = field_code(fb, nm, heap)
+    ret if tyb eq "" then "" else ck66_tunify_fields_typ(env, ty, tyb, rest, fb, binds, xa, xb, heap)
+  end
+
+  fn ck66_tunify_fields_typ (env: Text, ty: Text, tyb: Text, rest: Text, fb: Text, binds: Text, xa: Bool, xb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+    let b1: Text = ck66_tunify(env, ty, tyb, binds, xa, xb, heap)
+    ret if b1 eq "" then "" else ck66_tunify_fields(env, rest, fb, b1, xa, xb, heap)
+  end
+
+  fn ck66_tunify_list (env: Text, la: Text, lb: Text, binds: Text, fa: Bool, fb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if (la eq "") and (lb eq "") then binds else if (la eq "") or (lb eq "") then "" else ck66_tunify_list_step(env, la, lb, binds, fa, fb, heap)
+  end
+
+  fn ck66_tunify_list_step (env: Text, la: Text, lb: Text, binds: Text, fa: Bool, fb: Bool, allocator heap: Allocator) -> Text effects memory_mutate do
+    let pa: Int = bar_pos(la, 0, text_len(la))
+    let sa: Text = sl(la, 0, pa, heap)
+    let ra: Text = if pa ge text_len(la) then "" else sl(la, pa add 1, text_len(la), heap)
+    let pb: Int = bar_pos(lb, 0, text_len(lb))
+    let sb: Text = sl(lb, 0, pb, heap)
+    let rb: Text = if pb ge text_len(lb) then "" else sl(lb, pb add 1, text_len(lb), heap)
+    let b1: Text = ck66_tunify(env, sa, sb, binds, fa, fb, heap)
+    ret if b1 eq "" then "" else ck66_tunify_list(env, ra, rb, b1, fa, fb, heap)
+  end
+
+  fn ck66_tup_elems (t: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret ck66_tup_elems_at(t, 3, text_len(t), heap, "")
+  end
+
+  fn ck66_tup_elems_at (t: Text, i: Int, n: Int, allocator heap: Allocator, acc: Text) -> Text effects memory_mutate do
+    ret if i ge n then acc else ck66_tup_elems_step(t, i, n, heap, acc)
+  end
+
+  fn ck66_tup_elems_step (t: Text, i: Int, n: Int, allocator heap: Allocator, acc: Text) -> Text effects memory_mutate do
+    let close: Int = paren_close(t, i, n, 0)
+    ret if close lt 0 then acc else ck66_tup_elems_at(t, close add 1, n, heap, ck_bar_add(acc, sl(t, i add 1, close, heap), heap))
+  end
+
+  fn ck66_split_commas (t: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if t eq "" then "" else ck66_split_commas_at(t, 0, text_len(t), heap, "")
+  end
+
+  fn ck66_split_commas_at (t: Text, i: Int, n: Int, allocator heap: Allocator, acc: Text) -> Text effects memory_mutate do
+    let p: Int = tl_comma(t, i, n, 0)
+    let seg: Text = sl(t, i, p, heap)
+    let acc2: Text = ck_bar_add(acc, seg, heap)
+    ret if p ge n then acc2 else ck66_split_commas_at(t, p add 1, n, heap, acc2)
+  end
+
+  // ---- type substitution and substitution-aware equality ----
+  fn ck66_type_subst_one (code: Text, from: Text, to: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if from eq "" then code else if code eq c2("gvar:", from, heap) then to else ck66_tsub_struct(code, from, to, heap)
+  end
+
+  fn ck66_tsub_struct (code: Text, from: Text, to: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if prefix_is(code, "opt(") then c3("opt(", ck66_type_subst_one(opt_inner(code, heap), from, to, heap), ")", heap) else if prefix_is(code, "res(") then c5("res(", ck66_type_subst_one(res_ok(code, heap), from, to, heap), ")(", ck66_type_subst_one(res_err(code, heap), from, to, heap), ")", heap) else if prefix_is(code, "arr(") then c5("arr(", ck66_type_subst_one(arr_elem(code, heap), from, to, heap), ")(", int_text(arr_size(code), heap), ")", heap) else if prefix_is(code, "tup(") then c2("tup", ck66_tsub_tup(ck66_tup_elems(code, heap), from, to, heap), heap) else if prefix_is(code, "slice(") then c3("slice(", ck66_type_subst_one(sl(code, 6, text_len(code) sub 1, heap), from, to, heap), ")", heap) else if prefix_is(code, "linear(") then c3("linear(", ck66_type_subst_one(sl(code, 7, text_len(code) sub 1, heap), from, to, heap), ")", heap) else if prefix_is(code, "atomic(") then c3("atomic(", ck66_type_subst_one(sl(code, 7, text_len(code) sub 1, heap), from, to, heap), ")", heap) else if prefix_is(code, "borrow(") then c7("borrow(", borrow_region(code, heap), ")(", borrow_mut(code, heap), ")(", ck66_type_subst_one(borrow_target(code, heap), from, to, heap), ")", heap) else if prefix_is(code, "fn(") then c5("fn(", ck66_tsub_params(fn_params_code(code, heap), from, to, heap), ")->", ck66_type_subst_one(fn_result_code(code, heap), from, to, heap), "", heap) else code
+  end
+
+  fn ck66_tsub_tup (list: Text, from: Text, to: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if list eq "" then "" else ck66_tsub_tup_step(list, from, to, heap)
+  end
+
+  fn ck66_tsub_tup_step (list: Text, from: Text, to: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let p: Int = bar_pos(list, 0, text_len(list))
+    let seg: Text = sl(list, 0, p, heap)
+    let rest: Text = if p ge text_len(list) then "" else sl(list, p add 1, text_len(list), heap)
+    let one: Text = c3("(", ck66_type_subst_one(seg, from, to, heap), ")", heap)
+    ret c3(one, ck66_tsub_tup(rest, from, to, heap), "", heap)
+  end
+
+  fn ck66_tsub_params (t: Text, from: Text, to: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if t eq "" then "" else ck66_tsub_params_at(t, 0, text_len(t), from, to, heap)
+  end
+
+  fn ck66_tsub_params_at (t: Text, i: Int, n: Int, from: Text, to: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let p: Int = tl_comma(t, i, n, 0)
+    let seg: Text = ck66_type_subst_one(sl(t, i, p, heap), from, to, heap)
+    ret if p ge n then seg else c3(seg, ",", ck66_tsub_params_at(t, p add 1, n, from, to, heap), heap)
+  end
+
+  fn ck66_tsubst_sig (code: Text, gps: Text, binds: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    ret if gps eq "" then code else ck66_tsubst_sig_step(code, gps, binds, heap)
+  end
+
+  fn ck66_tsubst_sig_step (code: Text, gps: Text, binds: Text, allocator heap: Allocator) -> Text effects memory_mutate do
+    let p: Int = comma_pos(gps, 0, text_len(gps))
+    let entry: Text = sl(gps, 0, p, heap)
+    let rest: Text = if p ge text_len(gps) then "" else sl(gps, p add 1, text_len(gps), heap)
+    let c: Int = colon_pos(entry, 0, text_len(entry))
+    let nm: Text = sl(entry, 0, c, heap)
+    let b: Text = tbl_get(binds, nm, heap)
+    let code2: Text = if b eq "" then code else ck66_type_subst_one(code, nm, b, heap)
+    ret ck66_tsubst_sig(code2, rest, binds, heap)
+  end
+
+  fn ck66_ret_unresolved (rr: Text, gps: Text, binds: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret if gps eq "" then false else ck66_ret_unresolved_step(rr, gps, binds, heap)
+  end
+
+  fn ck66_ret_unresolved_step (rr: Text, gps: Text, binds: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let p: Int = comma_pos(gps, 0, text_len(gps))
+    let entry: Text = sl(gps, 0, p, heap)
+    let rest: Text = if p ge text_len(gps) then "" else sl(gps, p add 1, text_len(gps), heap)
+    let c: Int = colon_pos(entry, 0, text_len(entry))
+    let nm: Text = sl(entry, 0, c, heap)
+    let b: Text = tbl_get(binds, nm, heap)
+    ret if (b eq "") and ck66_gvar_at(rr, nm, 0, text_len(rr), heap) then true else ck66_ret_unresolved(rr, rest, binds, heap)
+  end
+
+  fn ck66_any_bound (want: Text, gps: Text, binds: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret if gps eq "" then false else ck66_any_bound_step(want, gps, binds, heap)
+  end
+
+  fn ck66_any_bound_step (want: Text, gps: Text, binds: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let p: Int = comma_pos(gps, 0, text_len(gps))
+    let entry: Text = sl(gps, 0, p, heap)
+    let rest: Text = if p ge text_len(gps) then "" else sl(gps, p add 1, text_len(gps), heap)
+    let c: Int = colon_pos(entry, 0, text_len(entry))
+    let nm: Text = sl(entry, 0, c, heap)
+    let b: Text = tbl_get(binds, nm, heap)
+    ret if (b ne "") and ck66_gvar_at(want, nm, 0, text_len(want), heap) then true else ck66_any_bound(want, rest, binds, heap)
+  end
+
+  fn ck66_tmatch_sub (env: Text, exp: Text, act: Text, tp: Text, forT: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let exp2: Text = if tp eq "" then exp else ck66_type_subst_one(exp, tp, forT, heap)
+    ret ck66_tunify(env, exp2, act, ";", false, false, heap) ne ""
+  end
+
+  fn ck66_params_match (env: Text, la: Text, lb: Text, tp: Text, forT: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret if (la eq "") and (lb eq "") then true else if (la eq "") or (lb eq "") then false else ck66_params_match_step(env, la, lb, tp, forT, heap)
+  end
+
+  fn ck66_params_match_step (env: Text, la: Text, lb: Text, tp: Text, forT: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let pa: Int = bar_pos(la, 0, text_len(la))
+    let sa: Text = sl(la, 0, pa, heap)
+    let ra: Text = if pa ge text_len(la) then "" else sl(la, pa add 1, text_len(la), heap)
+    let pb: Int = bar_pos(lb, 0, text_len(lb))
+    let sb: Text = sl(lb, 0, pb, heap)
+    let rb: Text = if pb ge text_len(lb) then "" else sl(lb, pb add 1, text_len(lb), heap)
+    ret if ck66_tmatch_sub(env, sa, sb, tp, forT, heap) then ck66_params_match(env, ra, rb, tp, forT, heap) else false
+  end
+
+  // ---- trait bound satisfaction ----
+  fn ck66_bound_satisfied (s0: st, tr: Text, ty: Text, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let n: Int = ck66_impl_count(s0, heap)
+    ret ck66_bound_search(s0, tr, ty, 0, n, heap)
+  end
+
+  fn ck66_bound_search (s0: st, tr: Text, ty: Text, i: Int, n: Int, allocator heap: Allocator) -> Bool effects memory_mutate do
+    ret if i ge n then false else ck66_bound_search_one(s0, tr, ty, i, n, heap)
+  end
+
+  fn ck66_bound_search_one (s0: st, tr: Text, ty: Text, i: Int, n: Int, allocator heap: Allocator) -> Bool effects memory_mutate do
+    let rec: Text = ck_vget(s0, c2("impl:", int_text(i, heap), heap))
+    let tname: Text = ck_field(rec, 0, heap)
+    let forT: Text = ck_field(rec, 1, heap)
+    let ok: Bool = (tname eq tr) and (not ck66_has_unknown(forT, heap)) and (ck66_tunify(s0.m.env, forT, ty, ";", true, false, heap) ne "")
+    ret if ok then true else ck66_bound_search(s0, tr, ty, i add 1, n, heap)
+  end
+
+  fn ck66_call_bounds (s0: st, gps: Text, binds: Text, start: Int, endb: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    ret if gps eq "" then s0 else ck66_call_bounds_step(s0, gps, binds, start, endb, heap)
+  end
+
+  fn ck66_call_bounds_step (s0: st, gps: Text, binds: Text, start: Int, endb: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    let p: Int = comma_pos(gps, 0, text_len(gps))
+    let entry: Text = sl(gps, 0, p, heap)
+    let rest: Text = if p ge text_len(gps) then "" else sl(gps, p add 1, text_len(gps), heap)
+    let c: Int = colon_pos(entry, 0, text_len(entry))
+    let nm: Text = sl(entry, 0, c, heap)
+    let bnd: Text = if c ge text_len(entry) then "" else sl(entry, c add 1, text_len(entry), heap)
+    let inf: Text = tbl_get(binds, nm, heap)
+    let s1: st = if (bnd ne "") and (inf ne "") and (not ck66_has_unresolved(inf, heap)) and (not ck66_bound_satisfied(s0, bnd, inf, heap)) then ck66_diag(s0, "TYP-TRAIT-BOUND-NOT-SATISFIED", start, endb, c7("trait bound `", bnd, "` on `", nm, "` is not satisfied by `", inf, "`", heap)) else s0
+    ret ck66_call_bounds(s1, rest, binds, start, endb, heap)
+  end
+
+  // ---- generic function call and argument inference ----
+  fn ck66_call_fn_g (s0: st, pts: Text, rty: Text, eff: Text, greq: Text, gcap: Text, gps: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let callpos: Int = skip_ws(s0).p.pos
+    let saved: Text = s0.e.rgn
+    let mut s: st = set_region(ck_expect(s0, 40), ";")
+    s = ck66_call_gargs(s, pts, 0, gps, heap)
+    let n: Int = s.e.num
+    let want: Int = csv_count(pts)
+    let binds: Text = s.e.rgn
+    s = set_region(s, saved)
+    let s1: st = if n ne want then ck66_diag(s, "TYP-ARITY-MISMATCH", callpos, callpos add 1, "call arity mismatch") else s
+    let s2: st = if ck_eff_sub(eff, s1.m.caps, heap) then s1 else ck66_diag(s1, "EFX-OUTSIDE-SET", callpos, callpos add 1, "callee effects are outside the caller effect set")
+    let s3: st = if greq ne "" then ck_check_grant(s2, gcap, greq, heap) else s2
+    let s4: st = ck66_call_bounds(s3, gps, binds, callpos, callpos add 1, heap)
+    let rr: Text = ck66_tsubst_sig(rty, gps, binds, heap)
+    let unres: Bool = ck66_ret_unresolved(rr, gps, binds, heap)
+    let s5: st = if unres then ck66_diag(s4, "TYP-UNRESOLVED-INFERENCE", callpos, callpos add 1, "generic return type cannot be inferred from the argument types") else s4
+    ret set_ty(s5, if unres then "?" else rr)
+  end
+
+  fn ck66_call_gargs (s0: st, pts: Text, k: Int, gps: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if (s.p.pos ge text_len(s.p.src)) or (byte_at(s.p.src, s.p.pos) eq 41) then set_num(set_pos(s, s.p.pos add 1), k) else ck66_call_gargs_next(ck66_garg(s, pts, k, gps, heap), pts, k, gps, heap)
+  end
+
+  fn ck66_call_gargs_next (s0: st, pts: Text, k: Int, gps: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    ret if (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 44) then ck66_call_gargs(set_pos(s, s.p.pos add 1), pts, k add 1, gps, heap) else if (s.p.pos lt text_len(s.p.src)) and (byte_at(s.p.src, s.p.pos) eq 41) then set_num(set_pos(s, s.p.pos add 1), k add 1) else set_num(s, k add 1)
+  end
+
+  fn ck66_garg (s0: st, pts: Text, k: Int, gps: Text, allocator heap: Allocator) -> st effects memory_mutate do
+    let s: st = skip_ws(s0)
+    let want: Text = param_at(pts, k, heap)
+    let pos: Int = s.p.pos
+    ret if find_sub(want, "gvar:", 0, text_len(want)) ge 0 then ck66_garg_gen(s, want, gps, pos, heap) else ck66_call_arg_plain(s, want, pos, heap)
+  end
+
+  fn ck66_garg_gen (s0: st, want: Text, gps: Text, pos: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    let binds0: Text = s0.e.rgn
+    let mut s: st = ck_expr(s0, "")
+    let aty: Text = s.e.ty
+    let nb: Text = ck66_tunify(s0.m.env, want, aty, binds0, true, false, heap)
+    let hadb: Bool = ck66_any_bound(want, gps, binds0, heap)
+    let endp: Int = s.p.pos
+    ret if nb eq "" then (if hadb then ck66_diag(s, "TYP-CONFLICTING-INFERENCE", pos, endp, "generic type inference bound a parameter to two incompatible types") else ck66_diag(s, "TYP-MISMATCH", pos, endp, "argument type does not match the generic parameter type")) else set_region(s, nb)
+  end
+
+  fn ck66_call_arg_plain (s0: st, want: Text, pos: Int, allocator heap: Allocator) -> st effects memory_mutate do
+    let mut s: st = ck_expr(s0, want)
+    let aty: Text = s.e.ty
+    let endp: Int = s.p.pos
+    ret if (want ne "") and (aty ne want) then ck66_diag(s, "TYP-MISMATCH", pos, endp, "argument type mismatch") else s
   end
   export version 1 fn compile_program (source: Text, allocator heap: Allocator, out_rel: Int, out_decl: Int, out_func: Int, out_checks: Int) -> Text effects memory_mutate do
     let mut s: st = init_state(source, heap, out_rel, out_decl, out_func, out_checks)

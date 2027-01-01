@@ -7,4 +7,5 @@
 30_tir_emit.themis
 40_parser_items.themis
 50_checker.themis
+55_r66_traits.themis
 60_driver.themis

@@ -1,14 +1,18 @@
 # Self-hosted compiler R6 plan: type/borrow checker, registered diagnostics and spans
 
-**Status:** Design and acceptance base; updated status for R6 acceptance. R6.0-R6.5
-are implemented in `selfhost/compiler.themis` to the bounded acceptance model and pass
-the 40-case typecheck corpus (40/40 on stage1 and stage2) plus the R6+Option A fixed
-point; this is not a full checker claim (R6.6, full diagnostics parity and TIR
-spans/source maps remain open). The original plan text below specifies the R6 checker architecture,
-the rule-to-stage0-diagnostic mapping for the supported V1 subset, the
-borrow/linear/capability analysis approach and its soundness limits, span and
-source-map options, and the stage0 changes that later R6 phases need.
-**Date:** 1 January 2027
+**Status:** Design, acceptance base and working R6 status. R6.0-R6.5 and a bounded
+R6.6 slice (generic function binding/inference, trait/impl declaration checks,
+impl signature conformance and same-module coherence overlap) are implemented in
+`selfhost/compiler.themis` (sources under `selfhost/src`, new fragment
+`55_r66_traits.themis`) and pass the 59-case typecheck corpus (59/59 on stage0 and on
+stage1/stage2 selfhost checkers) plus the R6+Option A fixed point. This is not a full
+checker claim: `COH-ORPHAN` (multi-module), `COH-GEN-OVERLAP` (generation reload),
+monomorphization caps, const-evaluation diagnostics, TIR spans/source maps and full
+diagnostic-text/exact-span parity remain open. The original plan text below specifies
+the R6 checker architecture, the rule-to-stage0-diagnostic mapping for the supported
+V1 subset, the borrow/linear/capability analysis approach and its soundness limits,
+span and source-map options, and the stage0 changes that later R6 phases need.
+**Date:** 2 January 2027
 **Owner context:** round R6 of the full self-hosted compiler workstream,
 following R4/R5 front-end coverage. Related records:
 [full-language coverage and R4/R5/R6 plan](selfhost-full-language-coverage.md),
@@ -29,15 +33,16 @@ registered diagnostics with spans. R6 supplies that layer.
 
 Non-claims:
 
-- R6 is **not implemented**. No selfhost checker exists at the time of this
-  note. Passing the acceptance corpus with stage0 `themis-check` does not show
-  that a selfhost checker passes it.
+- R6.0-R6.5 and the bounded R6.6 slice below are implemented for the acceptance
+  corpus, not for the full V1 language. Passing the corpus with stage0 or with
+  the selfhost checker does not show full borrow, lifetime, effect, trait or
+  coherence parity.
 - This note does not claim full V1 diagnostic parity. It defines the R6
-  architecture, a bounded acceptance base (40 cases, 30 distinct codes) and the
+  architecture, an acceptance base (59 cases, 36 distinct codes) and the
   additional code families that later R6 phases must cover.
-- This note does not change stage0, TIR, LLVM, the diagnostics registry or
-  `selfhost/compiler.themis`. Section 7 lists changes that later phases would
-  need; none are made here.
+- The R6.6 slice does not change stage0, TIR, LLVM or the diagnostics registry.
+  Section 7 lists changes that later phases would need for TIR spans, source
+  maps, a selfhost-check toolchain driver or new codes; none are made here.
 - Self-hosting remains a bounded experiment: stage0 Rust, LLVM, clang, the host
   runtime, `tir-check`, and the source-map/provenance toolchain remain the
   trusted seed and backend.
@@ -131,12 +136,18 @@ does not consume source spans for diagnostics today.
 `tests/selfhost/typecheck-corpus/` is an independent stage0 acceptance corpus.
 It is not part of `tests/selfhost/corpus` and does not use its runner.
 
-- 40 cases: 6 positive and 34 negative.
-- 34 negatives expose 30 distinct registered codes; one case
-  (`neg_capability_scope_escape`) carries two codes
-  (`CAP-SCOPE-ESCAPE`, `OWN-LINEAR-LEAK`); `TYP-MISMATCH` appears in five
-  cases (let, array element, tuple element, record field type, atomic place);
-  `OWN-LINEAR-LEAK` appears twice (capability leak and scope escape).
+- 59 cases: 9 positive and 50 negative. The 40-case R6.0-R6.5 base is
+  unchanged; R6.6 adds 3 positive and 16 negative cases.
+- 50 negatives expose 36 distinct registered codes. The R6.0-R6.5 base has 34
+  negatives with 30 distinct codes; one case (`neg_capability_scope_escape`)
+  carries two codes (`CAP-SCOPE-ESCAPE`, `OWN-LINEAR-LEAK`); `TYP-MISMATCH`
+  appears in five cases (let, array element, tuple element, record field type,
+  atomic place); `OWN-LINEAR-LEAK` appears twice (capability leak and scope
+  escape). R6.6 adds `COH-OVERLAP`, `TYP-IMPL-SIGNATURE-MISMATCH`,
+  `TYP-TRAIT-BOUND-NOT-SATISFIED`, `TYP-UNKNOWN-TYPE`,
+  `TYP-CONFLICTING-INFERENCE` and `TYP-UNRESOLVED-INFERENCE`, including one
+  two-code case (`neg_r66_impl_sig_and_overlap`: `COH-OVERLAP` plus
+  `TYP-IMPL-SIGNATURE-MISMATCH`).
 - Positive cases must pass stage0 `themis-check` with `ok: true` and zero
   codes. Five are also built and run with stage0 `themis-build` at exit status
   0. `positive_scope_task` is check-only because the native backend rejects the
@@ -154,10 +165,12 @@ It is not part of `tests/selfhost/corpus` and does not use its runner.
   `--themis-check PATH` and `--themis-build PATH` overrides are the R6
   comparison hook; `--no-run` skips positive build/run; `--no-write` keeps
   tracked result files unchanged; `--json` prints the record.
-- Recorded result: 40 passed, 0 failed, 40 total (6 positive, 34 negative; 5
-  built and ran, 1 check-only). Repeated runs produced byte-identical
-  `RESULTS.json` and `RESULTS.md` (sorted keys, manifest order, no timestamps,
-  durations or absolute paths).
+- Recorded result: 59 passed, 0 failed, 59 total (9 positive, 50 negative; 5
+  built and ran, 4 check-only). The selfhost stage1 and stage2 checkers also
+  pass 59/59 (`RESULTS-selfhost.*`); the stage2 fixed-point checker was
+  verified with `--no-run`. Repeated runs produced byte-identical `RESULTS.json`
+  and `RESULTS.md` (sorted keys, manifest order, no timestamps, durations or
+  absolute paths).
 
 ### 2.2 Coverage of the requested families
 
@@ -173,6 +186,7 @@ It is not part of `tests/selfhost/corpus` and does not use its runner.
 | Atomic place and tier | `neg_atomic_place_not_atomic` (`TYP-MISMATCH`), `neg_atomic_tier_invalid` (`SYN-ATOMIC-TIER-INVALID`) |
 | Scope and task rules | `neg_task_outside_scope` (`SYN-TASK-OUTSIDE-SCOPE`), `neg_data_race` (`SCP-DATA-RACE`), `neg_cancel_misuse` (`SCP-CANCEL-MISUSE`) |
 | Conversion, propagation and error model | `neg_propagate_operand` (`ERR-PROPAGATE-OPERAND`), `neg_propagate_return_mismatch` (`ERR-PROPAGATE-RETURN-MISMATCH`), `neg_conversion_missing` (`ERR-CONVERSION-MISSING`), `neg_conversion_not_failure_path` (`ERR-CONVERSION-NOT-FAILURE-PATH`) |
+| R6.6 traits, impls, coherence, generics | `neg_r66_bound_trait_missing`, `neg_r66_bound_not_satisfied`, `neg_r66_impl_bound_missing`, `neg_r66_trait_bound_missing` (`TYP-TRAIT-BOUND-NOT-SATISFIED`); `neg_r66_impl_signature_mismatch`, `neg_r66_impl_missing_method`, `neg_r66_impl_extra_method`, `neg_r66_impl_effects_mismatch` (`TYP-IMPL-SIGNATURE-MISMATCH`); `neg_r66_impl_sig_and_overlap` (`COH-OVERLAP`, `TYP-IMPL-SIGNATURE-MISMATCH`); `neg_r66_coh_overlap_same`, `neg_r66_coh_overlap_blanket`, `neg_r66_special_same_head` (`COH-OVERLAP`); `neg_r66_unknown_impl_trait`, `neg_r66_unknown_impl_type` (`TYP-UNKNOWN-TYPE`); `neg_r66_generic_conflicting` (`TYP-CONFLICTING-INFERENCE`); `neg_r66_generic_unresolved` (`TYP-UNRESOLVED-INFERENCE`) |
 
 The positive programs cover typed expressions/operators/control flow,
 records with field assignment, enum payload matching, arrays, tuples,
@@ -194,9 +208,12 @@ span presence. It does not compare diagnostic text (`expected`, `actual`,
 `constraints`, `rendered`), exact span byte/line values, or the `themis-check
 --json` metadata fields `compile_time_budgets`, `monomorphization_caps`,
 `impl_selection`, `modules` and `specializations`. Those are later parity
-targets. The corpus is bounded to single-file single-module programs; it does
-not cover cross-module builds, trait/impl coherence, generics/monomorphization
-or compile-time budgets.
+targets. The corpus is bounded to single-file single-module programs. It covers
+same-module trait/impl overlap, trait bounds and generic function inference;
+it does not cover cross-module builds (`COH-ORPHAN` needs a foreign trait/type
+in another module), generation/reload coherence (`COH-GEN-OVERLAP`), trait or
+impl method body checking, generic record/enum types, monomorphization or
+compile-time budgets.
 
 ## 3. Recommended R6 checker architecture
 
@@ -322,13 +339,105 @@ are single-diagnostic except the two-code capability escape case.
 | R6.5 | Error model: `Result`/`Option` propagation, conversion relations, panic classification, live linear/capability at panic, termination boundary | `ERR-PROPAGATE-OPERAND`, `ERR-PROPAGATE-RETURN-MISMATCH`, `ERR-CONVERSION-MISSING`, `ERR-CONVERSION-NOT-FAILURE-PATH`; later `ERR-CONVERSION-AMBIGUOUS`, `ERR-CONVERSION-CHAIN`, `ERR-CONVERSION-BLANKET`, `ERR-PANIC-*` |
 | R6.6 | Whole-build semantics: traits/impls and coherence, generics/monomorphization, const-evaluation limits and budget diagnostics | `TYP-TRAIT-BOUND-NOT-SATISFIED`, `TYP-IMPL-SIGNATURE-MISMATCH`, `COH-ORPHAN`, `COH-OVERLAP`, `COH-GEN-OVERLAP`, `TYP-NOT-CONSTANT`, `BUDGET-*`, `MONO-*`; also `TYP-CONFLICTING-INFERENCE`, `TYP-UNRESOLVED-INFERENCE`, `TYP-EXPORT-INVALID` as the type system reaches them |
 
-R6.0-R6.5 are the scope needed to pass the delivered corpus (plus the
-immediate neighbours named in each row). R6.6 is explicitly beyond the
-acceptance base; general trait/impl coherence, monomorphization caps and
-generation/reload coherence remain stage0-owned until then. The corpus's
-`Convert` trait/impl and `positive_conversion_propagate` need at least the
-`Convert` subset of trait/impl recognition in R6.5; general traits, generics
-and coherence are not claimed by the corpus.
+R6.0-R6.5 are the original acceptance base. The bounded R6.6 slice below now
+covers generic function parameter binding and call inference, trait and impl
+declaration prescan, impl signature conformance (including the `Convert`
+return-type exception), trait-bound existence and satisfaction, same-module
+overlap coherence with strict `impl special` ordering, and multi-diagnostic
+accumulation. `COH-ORPHAN` remains stage0-owned because it requires a
+multi-module build (single-file selfhost check has no foreign module);
+`COH-GEN-OVERLAP` remains a stage0 generation-reload API check and is never
+emitted by single-source `themis-check`. Monomorphization caps, const-evaluation
+budget diagnostics, trait/impl method body checking and generic record/enum
+types remain open. Section 3.6 records the implemented R6.6 details and limits.
+
+### 3.6 R6.6 bounded slice (implemented)
+
+The R6.6 slice lives in `selfhost/src/55_r66_traits.themis` (composed into
+`selfhost/compiler.themis` by `scripts/build_selfhost.py`, fragment 7) and adds
+minimal hooks in `50_checker.themis` and one state setter in
+`10_core_text_state.themis`.
+
+Implemented:
+
+- **Generic parameters and call inference.** Generic-parameter brackets
+  `[name[:bound], ...]` are parsed for functions, trait methods, impls and impl
+  methods; lifetime brackets `[region a, ...]` are recognised and skipped
+  (the grammar makes them disjoint from generic parameters). Generic parameter
+  names shadow type names in signatures and bodies and are encoded as
+  `gvar:name`. At a call, arguments are matched against parameter type patterns
+  with a bounded text-type unifier (primitives, records structurally by field,
+  enums nominally, Option/Result/array/tuple/slice/linear/atomic/borrow/fn/
+  capability); bindings are inferred left to right; a bound generic variable
+  reused inconsistently emits `TYP-CONFLICTING-INFERENCE`; a mismatched
+  non-generic argument emits `TYP-MISMATCH`; a callee return type that still
+  contains an unbound callee generic parameter emits
+  `TYP-UNRESOLVED-INFERENCE`. Generic arguments forwarded from a caller's generic
+  parameter to another generic call are supported (the forwarded type keeps the
+  caller's `gvar:` and is not treated as unresolved for bound checks).
+- **Trait declarations.** `trait NAME [generics] do fn ... end` is parsed into a
+  separate table of generic parameters, method list and method signatures;
+  generic bounds must name declared traits, otherwise
+  `TYP-TRAIT-BOUND-NOT-SATISFIED` is emitted at the bound span.
+- **Impl declarations and signature conformance.** `impl [special] [generics]
+  TRAIT for TYPE do fn ... end` records trait name, `for` type, generics,
+  `special` marker and method signatures with spans. For a declared trait with
+  at most one generic parameter (matching stage0's check boundary), every trait
+  method is compared with the impl method: parameter count and types after
+  substituting the trait generic parameter with the impl `for` type, return type
+  (with stage0's `Convert`/`convert_err` exception), and effect-set equality.
+  Missing methods, extra methods, parameter/return/effect mismatches emit
+  `TYP-IMPL-SIGNATURE-MISMATCH` at the impl or method span. An impl naming an
+  undeclared trait or an undeclared `for` type emits `TYP-UNKNOWN-TYPE` and is
+  excluded from coherence, matching stage0.
+- **Bound checking.** Every `gvar:` parameter with a trait bound is checked:
+  at a call, after inference, a concrete (non-`gvar`/non-unknown) type argument
+  must unify with at least one impl head for that trait, otherwise
+  `TYP-TRAIT-BOUND-NOT-SATISFIED` is emitted at the call; generic/unknown
+  argument types skip the concrete check (stage0 behavior). Impl and trait
+  generic bounds are checked for declared-trait existence at declaration spans.
+- **Same-module coherence.** For every pair of impls of the same declared trait
+  whose `for` types unify (both heads' generic parameters flexible, with occurs
+  check and consistency for repeated variables), two non-special impls are
+  `COH-OVERLAP`; a pair involving a `special` impl is allowed only when one head
+  is strictly more specific than the other (one-way coverage: the more specific
+  head is an instance of the more general head and not vice versa) and the more
+  specific impl is the `special` one. Record heads compare structurally by
+  fields; generic impl heads such as `[t] Trait for t` unify with concrete
+  heads and with each other.
+- **Diagnostics and multi-error behavior.** R6.6 diagnostics use registered
+  codes, the existing diagnostics JSON envelope with spans, and a force-append
+  path so independent declaration/coherence/call diagnostics accumulate.
+  `check_program` deduplicates emitted codes so `diagnostic_codes` is a set;
+  `ck_cat` maps `COH-*` to category `coherence`.
+
+Not implemented in this slice (declared limits):
+
+- `COH-ORPHAN`: the selfhost checker consumes one source module; a foreign
+  trait/type from another module cannot be expressed, and stage0 emits
+  `TYP-UNKNOWN-TYPE` for undeclared names in the same module. Orphan checking
+  needs multi-module selfhost input and a module interface table.
+- `COH-GEN-OVERLAP`: stage0 `themis-check` never emits it for a single build;
+  it is produced by the generation-coherence library API when a live generation
+  and an incoming generation overlap. The selfhost checker has no generation
+  pair or reload mode.
+- Trait/impl **method bodies** are still skipped by the selfhost checker: only
+  declaration headers, generic bounds and method signatures are checked. A type
+  or effect error inside an impl method body is not reported by the R6.6 slice
+  (stage0 checks those bodies).
+- Generic record/enum declarations and generic type arguments on user-defined
+  nominal types are not parsed by the selfhost type checker (the R6.6 fixtures
+  use generic functions, generic traits/impls and built-in Option/Result only).
+- Trait signature conformance is skipped when a trait has more than one generic
+  parameter, matching stage0 `check_impls`' current boundary.
+- Monomorphization caps (`MONO-*`), const-evaluation budget/validity
+  (`TYP-NOT-CONSTANT`, `BUDGET-*`), export-version and duplicate/unknown-name
+  families beyond the cases listed above remain open.
+- R6.6 diagnostics use approximate spans for some declaration-level checks
+  (impl span for missing methods/impl bounds; call position for bound failures)
+  where stage0 points at the bound or method span; exact byte/line parity and
+  diagnostic text parity are not compared by the corpus.
+
 
 ### 3.5 Diagnostic envelope and CLI
 
@@ -365,7 +474,7 @@ acceptance cases. "Phase" is from section 3.4. Additional codes are listed
 because they are part of the V1 static-semantics registry even though the
 bounded corpus does not exercise them.
 
-### 4.1 Codes exercised by the acceptance corpus (30 distinct codes)
+### 4.1 Codes exercised by the acceptance corpus (36 distinct codes)
 
 | Rule family / stage0 rule | Code (category) | Corpus negative(s) | R6 phase |
 |---|---|---|---|
@@ -402,16 +511,19 @@ bounded corpus does not exercise them.
 
 ### 4.2 Additional V1 registry codes and their R6 disposition
 
-These codes are not in the 40-case corpus; they are recorded so the mapping is
+These codes are not all in the 59-case corpus (the R6.6 codes that are in the
+corpus are listed in sections 2.2 and 4.1); they are recorded so the mapping is
 complete and so R6 does not silently ignore a family.
 
 | Family / code | Stage0 meaning | R6 disposition |
 |---|---|---|
-| `TYP-UNKNOWN-NAME`, `TYP-UNKNOWN-TYPE`, `TYP-DUPLICATE-DECL` | Unresolved value/type name; duplicate declaration or local | R6.1 (declaration and name resolution) |
-| `TYP-CONFLICTING-INFERENCE`, `TYP-UNRESOLVED-INFERENCE` | Generic/local inference conflict; return-only unresolved variable | R6.1/R6.6 (local inference first; generics later) |
-| `TYP-TRAIT-BOUND-NOT-SATISFIED`, `TYP-IMPL-SIGNATURE-MISMATCH`, `COH-ORPHAN`, `COH-OVERLAP`, `COH-GEN-OVERLAP` | Trait bounds, impl signature conformance, orphan/overlap and reload coherence | R6.6; general traits/generics/coherence stay stage0-only until then. The corpus's `Convert` subset is a narrow R6.5 prerequisite |
-| `TYP-EXPORT-INVALID`, `TYP-NOT-CONSTANT` | Export version and const-expression validity | R6.1/R6.6 (const evaluator parity) |
-| `TYP-IMPL-SIGNATURE-MISMATCH` (special impls) | Method signature mismatch, including special impls | R6.6 |
+| `TYP-UNKNOWN-NAME`, `TYP-UNKNOWN-TYPE`, `TYP-DUPLICATE-DECL` | Unresolved value/type name; duplicate declaration or local | `TYP-UNKNOWN-TYPE` is emitted by R6.6 for impls naming an undeclared trait or `for` type (corpus cases); other unknown-name/duplicate cases remain R6.1 gaps |
+| `TYP-CONFLICTING-INFERENCE`, `TYP-UNRESOLVED-INFERENCE` | Generic/local inference conflict; return-only unresolved variable | Implemented for generic function calls in the R6.6 slice (corpus cases `neg_r66_generic_conflicting`, `neg_r66_generic_unresolved`); local non-generic inference cases remain R6.1 |
+| `TYP-TRAIT-BOUND-NOT-SATISFIED`, `TYP-IMPL-SIGNATURE-MISMATCH`, `COH-OVERLAP` | Trait bound existence/satisfaction, impl signature conformance, same-module overlap coherence | Implemented in the R6.6 bounded slice (16 negative and 3 positive corpus cases; includes strict `impl special` ordering) |
+| `COH-ORPHAN` | Impl whose trait and every type are foreign to the declaring module | Not implemented: requires multi-module selfhost input (single-source `themis-check` emits it only across modules; selfhost sees one module) |
+| `COH-GEN-OVERLAP` | Live/incoming generation impl overlap | Not implemented: stage0 emits it only from the generation-coherence API, never from single-source `themis-check`; selfhost has no generation pair/reload mode |
+| `TYP-EXPORT-INVALID`, `TYP-NOT-CONSTANT` | Export version and const-expression validity | Open (not in the R6.6 bounded slice) |
+| `TYP-IMPL-SIGNATURE-MISMATCH` (special impls) | Method signature mismatch, including special impls | Implemented: signature conformance applies to `impl special` methods as to ordinary impls; strict specialization ordering is checked in coherence |
 | `CAP-UNTRACEABLE-PARENT`, `CAP-DERIVED-NON-ATTENUABLE` | Forged capability lineage; deriving a non-attenuable class | R6.2 |
 | `CAP-ANALYSIS-PARTIAL`, `EFX-ANALYSIS-PARTIAL` | Coverage markers for partial analysis (reserved; not emitted by stage0 `themis-check` in the delivered corpus) | Follow stage0 coverage rules only; do not invent partial markers. If R6 cannot analyze a construct, fail closed as stated in section 5.4 |
 | `OWN-LINEAR-DUPLICATE` | Second use of a linear binding | R6.3 |
@@ -781,15 +893,19 @@ build design if adopted.
 
 ## 9. Test and gate plan
 
-1. **Oracle stability gate (delivered):** `python3
-   tests/selfhost/typecheck-corpus/run_typecheck_corpus.py` passes 40/40 with
+1. **Oracle stability gate (delivered and extended):** `python3
+   tests/selfhost/typecheck-corpus/run_typecheck_corpus.py` passes 59/59 with
    stage0 `themis-check`; repeated runs are byte-identical; the five declared
-   positives build and run through stage0 `themis-build` at exit 0;
-   `positive_scope_task` is check-only with its reason recorded.
-2. **R6.0 gate (future):** selfhost check entry emits a deterministic,
-   registry-valid diagnostic document for the corpus; the corpus runner run
-   with `--themis-check <wrapper>` reports 40/40; no stage0 Rust/TIR/LLVM
-   changes are required for this gate.
+   positives with `run.build: true` build and run through stage0 `themis-build`
+   at exit 0; `positive_scope_task` and the three R6.6 positives are check-only
+   with their reasons recorded.
+2. **R6.0-R6.5 + R6.6 selfhost gate (working):** the selfhost check entry emits
+   a deterministic, registry-valid diagnostic document for the corpus; the
+   corpus runner run with `--themis-check <stage1-or-stage2>` reports 59/59 on
+   both stage1 and the stage2 fixed-point compiler (`RESULTS-selfhost.*`); no
+   stage0 Rust/TIR/LLVM changes were required for this slice. The R6.6 slice
+   does not yet cover `COH-ORPHAN`, `COH-GEN-OVERLAP`, method bodies, generic
+   records/enums, monomorphization or const-evaluation budgets.
 3. **Per-phase gates (future):** each R6.1-R6.5 phase adds its corpus cases
    and differential cases from `tests/type`, `tests/effects`, `tests/ownership`,
    `tests/errors` (positive and negative, single-module subset). False
@@ -851,3 +967,4 @@ build design if adopted.
 | Version | Date | Change |
 |---|---|---|
 | 0.1.0 | 1 January 2027 | Initial R6 design and acceptance-base record: 40-case stage0 typecheck corpus (6 positive, 34 negative, 30 distinct registered codes), architecture options and recommendation, rule-to-diagnostic mapping, borrow/linear/capability analysis model and soundness limits, span/source-map options, stage0 change list. R6 not implemented. |
+| 0.2.0 | 2 January 2027 | R6.0-R6.5 implementation status recorded; R6.6 bounded slice added: generic function parameters/inference, trait/impl prescan, impl signature conformance, trait-bound checks, same-module overlap coherence with strict `impl special` ordering, multi-diagnostic accumulation; corpus extended from 40 to 59 cases (9 positive, 50 negative, 36 distinct codes); selfhost checker 59/59 on stage1 and stage2; `COH-ORPHAN`/`COH-GEN-OVERLAP`, method bodies, generic record/enum types, monomorphization/const budgets and TIR spans/source maps recorded as limits. |
