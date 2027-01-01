@@ -2644,19 +2644,46 @@ impl<'a> Lowerer<'a> {
     /// their ownership is not tracked and they are not auto-revoked.
     fn mark_composite_handles(&mut self, ids: &[String]) {
         for id in ids {
-            let handle = self.resolve_alias(id);
-            if self
-                .capability_scopes
-                .iter()
-                .any(|frame| frame.derived.iter().any(|derived| derived == &handle))
-            {
-                self.composite_handles.insert(handle);
+            // Follow let/assignment/move aliases, join block parameters,
+            // field bases and call arguments, so a capability that reached the
+            // composite through a branch or an extraction is also tainted.
+            let handles = self.escape_set(id);
+            for handle in handles {
+                if self
+                    .capability_scopes
+                    .iter()
+                    .any(|frame| frame.derived.iter().any(|derived| derived == &handle))
+                {
+                    self.composite_handles.insert(handle);
+                }
             }
         }
     }
 
     fn is_auto_revocable(&self, id: &str) -> bool {
         !self.composite_handles.contains(id)
+    }
+
+    fn current_derived_len(&self) -> usize {
+        self.capability_scopes
+            .last()
+            .map(|frame| frame.derived.len())
+            .unwrap_or(0)
+    }
+
+    /// Handles derived inside an if/match branch do not dominate the join
+    /// block. Revoking them at the enclosing scope exit would reference a
+    /// value that was not defined on every path (and may be a returned/joined
+    /// handle). Treat them as opaque, so they are not auto-revoked.
+    fn taint_derives_since(&mut self, start: usize) {
+        let new_handles: Vec<String> = self
+            .capability_scopes
+            .last()
+            .map(|frame| frame.derived[start..].to_vec())
+            .unwrap_or_default();
+        for handle in new_handles {
+            self.composite_handles.insert(handle);
+        }
     }
 
     fn value_tir_type(&self, id: &str) -> Option<Value> {
@@ -3887,14 +3914,16 @@ impl<'a> Lowerer<'a> {
                             ],
                             ty_to_tir(&expr.ty)?,
                         );
-                        // A capability returned from a call is a new caller-scope
-                        // capability value; the caller revokes it at its scope
-                        // exit unless it escapes further.
-                        if capability_name_of_ty(&expr.ty).is_some() {
-                            if let Some(frame) = self.capability_scopes.last_mut() {
-                                frame.derived.push(id.clone());
-                            }
-                        } else if ty_can_carry_capability(&expr.ty) {
+                        // A capability returned from a call can alias a
+                        // provisioned root grant or a handle already owned by
+                        // an outer scope. Its provenance is not visible here,
+                        // so it is not auto-revoked; only composites carrying
+                        // handles are tainted as opaque. This avoids revoking
+                        // a root grant while still keeping direct returned
+                        // handles live for the caller.
+                        if capability_name_of_ty(&expr.ty).is_none()
+                            && ty_can_carry_capability(&expr.ty)
+                        {
                             self.mark_composite_handles(&argument_ids);
                         }
                         Ok(id)
@@ -3948,11 +3977,9 @@ impl<'a> Lowerer<'a> {
                             ],
                             ty_to_tir(&expr.ty)?,
                         );
-                        if capability_name_of_ty(&expr.ty).is_some() {
-                            if let Some(frame) = self.capability_scopes.last_mut() {
-                                frame.derived.push(id.clone());
-                            }
-                        } else if ty_can_carry_capability(&expr.ty) {
+                        if capability_name_of_ty(&expr.ty).is_none()
+                            && ty_can_carry_capability(&expr.ty)
+                        {
                             self.mark_composite_handles(&argument_ids);
                         }
                         Ok(id)
@@ -4256,6 +4283,7 @@ impl<'a> Lowerer<'a> {
         result_ty: &Ty,
     ) -> Result<String, String> {
         let cond_id = self.lower_expr(cond)?;
+        let derived_start = self.current_derived_len();
         let region = self.current.0;
         let then_block = self.new_block(region);
         let else_block = self.new_block(region);
@@ -4299,6 +4327,7 @@ impl<'a> Lowerer<'a> {
                 ("type", ty_to_tir(result_ty)?),
             ]));
         self.current = (region, join_block);
+        self.taint_derives_since(derived_start);
         Ok(param_id)
     }
 
@@ -4613,6 +4642,7 @@ impl<'a> Lowerer<'a> {
         arms: &[TypedArm],
         result_ty: &Ty,
     ) -> Result<String, String> {
+        let derived_start = self.current_derived_len();
         for arm in arms {
             if let TypedPatternKind::Variant { payload, .. } = &arm.pattern.kind {
                 for subpattern in payload {
@@ -4782,6 +4812,7 @@ impl<'a> Lowerer<'a> {
                 ("type", ty_to_tir(result_ty)?),
             ]));
         self.current = (region, join_block);
+        self.taint_derives_since(derived_start);
         Ok(param_id)
     }
 

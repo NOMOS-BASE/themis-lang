@@ -3005,9 +3005,11 @@ fn composite_capability_return_is_not_revoked() {
 }
 
 #[test]
-fn call_returned_capability_is_revoked_at_caller_exit() {
-    // A capability returned from a call is a caller-scope capability value.
-    // When the caller drops it, the caller's lexical exit revokes the handle.
+fn call_returned_capability_is_not_auto_revoked() {
+    // A capability returned from a call can alias a provisioned root grant or
+    // an outer-owned handle; its provenance is not visible here, so automatic
+    // revocation leaves it for program lifetime rather than risk killing a
+    // root grant or a live composite handle.
     let outcome = assert_ok(
         r#"  capability fs filesystem
   grant fs at boundary main
@@ -3025,14 +3027,133 @@ fn call_returned_capability_is_revoked_at_caller_exit() {
         .iter()
         .find(|f| f.get("display_name").and_then(Value::as_str) == Some("consume"))
         .expect("consume");
-    let call = instruction_of_kind(consume, "call");
-    let call_id = call.get("id").and_then(Value::as_str).expect("call id");
-    let revoke = instruction_of_kind(consume, "capability_revoke");
-    assert_eq!(
-        revoke.get("value").and_then(Value::as_str),
-        Some(call_id),
-        "the caller revokes the capability returned by the dropped call"
+    for region in consume
+        .get("regions")
+        .and_then(Value::as_array)
+        .expect("regions")
+    {
+        for block in blocks(region) {
+            for instruction in instructions(block) {
+                assert_ne!(
+                    instruction.get("kind").and_then(Value::as_str),
+                    Some("capability_revoke"),
+                    "a call-returned capability handle is not auto-revoked"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn root_grant_forwarded_through_call_is_not_revoked() {
+    // Dropping the result of an identity call on a grant must not revoke the
+    // process-wide provisioned root grant.
+    let outcome = assert_ok(
+        r#"  capability fs filesystem
+  grant fs at boundary main
+  fn identity (move v: capability fs) -> capability fs effects none do
+    ret v
+  end
+  export version 1 fn run (grant c: capability fs) -> Int effects none do
+    identity(move c)
+    ret 0
+  end"#,
     );
+    let document = outcome.tir.as_ref().expect("tir");
+    let run = functions(document)
+        .iter()
+        .find(|f| f.get("display_name").and_then(Value::as_str) == Some("run"))
+        .expect("run");
+    for region in run
+        .get("regions")
+        .and_then(Value::as_array)
+        .expect("regions")
+    {
+        for block in blocks(region) {
+            for instruction in instructions(block) {
+                assert_ne!(
+                    instruction.get("kind").and_then(Value::as_str),
+                    Some("capability_revoke"),
+                    "the provisioned root grant must stay live"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn extracted_composite_capability_is_not_revoked() {
+    // A handle extracted from a record, forwarded through a call and also
+    // retained in the returned record must stay live.
+    let outcome = assert_ok(
+        r#"  capability fs filesystem
+  grant fs at boundary main
+  record box { cap: capability fs, n: Int }
+  fn identity (move v: capability fs) -> capability fs effects none do
+    ret v
+  end
+  fn keep (c: capability fs) -> box effects filesystem do
+    let d: capability fs = attenuate c { read }
+    let t: box = { cap: move d, n: 1 }
+    let x: capability fs = t.cap
+    identity(move x)
+    ret t
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let keep = functions(document)
+        .iter()
+        .find(|f| f.get("display_name").and_then(Value::as_str) == Some("keep"))
+        .expect("keep");
+    for region in keep
+        .get("regions")
+        .and_then(Value::as_array)
+        .expect("regions")
+    {
+        for block in blocks(region) {
+            for instruction in instructions(block) {
+                assert_ne!(
+                    instruction.get("kind").and_then(Value::as_str),
+                    Some("capability_revoke"),
+                    "a capability carried by the returned record must stay live"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn branch_derived_capabilities_are_not_revoked_at_join() {
+    // A handle created inside an if branch does not dominate the join block;
+    // it must not be auto-revoked by the enclosing scope exit.
+    let outcome = assert_ok(
+        r#"  capability fs filesystem
+  grant fs at boundary main
+  fn choose (c1: capability fs, c2: capability fs, b: Bool) -> Option <capability fs> effects filesystem do
+    let x: capability fs = if b then attenuate c1 { read } else attenuate c2 { read }
+    ret some(move x)
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let choose = functions(document)
+        .iter()
+        .find(|f| f.get("display_name").and_then(Value::as_str) == Some("choose"))
+        .expect("choose");
+    for region in choose
+        .get("regions")
+        .and_then(Value::as_array)
+        .expect("regions")
+    {
+        for block in blocks(region) {
+            for instruction in instructions(block) {
+                assert_ne!(
+                    instruction.get("kind").and_then(Value::as_str),
+                    Some("capability_revoke"),
+                    "branch-derived handles are opaque and not revoked at the join"
+                );
+            }
+        }
+    }
 }
 
 #[test]
