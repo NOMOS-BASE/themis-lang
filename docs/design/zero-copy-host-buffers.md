@@ -3,20 +3,21 @@
 Status: design approved by the lead (ABI 0.6.0 additive bump with the four
 direct-into symbols, the runtime-resource task's additive `_themis_rt_alloc_checked`, and the three now-published output-sink symbols (61 -> 69 published symbols), 1 MiB network/file direct-read cap, DNS/directory any
 positive capacity, direct-into caller-buffer convention accepted as
-transitional). Selfhost-dev's A change landed as `0af9bf9`: host output
-sinks, ABI 0.6.0 with 69 published rows, `HOST_SYMBOLS` 69,
-`BINDINGS_ABI_ARTIFACT_VERSION`/`std/host-bindings.json` at 0.6.0 and the
-harness manifest literal at 0.6.0; the harness ABI count assertion 69 passes
-(24/24 integration tests). The direct-into read binding entries are NOT yet in
-`std/host-bindings.json` (runtime-resource-dev adds `_themis_rt_alloc_checked`
-and its five allocator rebindings in the memory slot; zero-copy adds the nine
-read entries in its rebase). Runtime-resource-dev is executing the
-host-runtime memory/alloc_checked/env slot; scheduler-dev follows; zero-copy
-implementation is pending those commits and lead GO. The specification edits
-(`spec/abi/themis-abi-arm64.md` 0.6.0, `spec/stdlib/themis-stdlib.md` 0.0.9),
-this design and the `tests/zero-copy` scaffolding are committed ahead of the
-GO; host-runtime, read bindings and standard-library implementation edits are
-not.
+transitional). Implemented across the dependency chain: selfhost-dev's A
+change landed as `0af9bf9` (host output sinks, ABI 0.6.0 with 69 published
+rows, `HOST_SYMBOLS` 69, `BINDINGS_ABI_ARTIFACT_VERSION`/`std/host-bindings.json`
+at 0.6.0 and the harness manifest literal at 0.6.0; harness ABI count
+assertion 69 passes 24/24 integration tests); runtime-resource-dev landed as
+`410394b` (`_themis_rt_alloc_checked`, its five allocator rebindings and the
+resource ledger); scheduler-dev's hook landed as `d30d838`; task-23 then added
+the four direct-into read symbols and counters to host-runtime, the nine read
+bindings, the direct-into standard-library read paths with `-11` ->
+`STD-E-MEM-01` mappings, the large/large/too-small fixtures and the
+`tests/zero-copy` evidence runner (12/12 cases complete), and regenerated the
+stdlib reloadable export lists and `RESULTS.*` (367/367 fixtures pass). The
+specification edits (`spec/abi/themis-abi-arm64.md` 0.6.0,
+`spec/stdlib/themis-stdlib.md` 0.0.9) and this design were committed ahead of
+the implementation and now describe the landed state.
 Date: 1 January 2027.
 Scope: `std.fs.file`, `std.fs.dir`, `std.net.socket`, `std.net.tls`,
 `std.net.dns`, `std.http.server`, `std.proto.http`, `std.proto.websocket`,

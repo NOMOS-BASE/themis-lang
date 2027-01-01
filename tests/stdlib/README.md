@@ -1069,11 +1069,12 @@ conflict; the earlier gate records are kept as history.
   straight-line `attenuate`-derived handles not returned/forwarded or placed
   in a composite are auto-revoked; returned handles transfer, capability-typed
   call results, `if`/`match`-branch derivations, composite-embedded or
-  composite-extracted handles and root grants stay live). The artifact version stays 0.0.8: the normative
-  MUST text, module inventory, error codes and conformance IDs did not
-  change; the edits are implementation-conformance clarifications. A version
-  bump, if wanted, needs the release-document pins updated together.
-  `FEATURE-MAP.md` rows and notes list the new fixtures and counts.
+  composite-extracted handles and root grants stay live). The artifact version
+  was 0.0.8 at that closure: the normative MUST text, module inventory, error
+  codes and conformance IDs did not change; the edits were
+  implementation-conformance clarifications. The ABI 0.6.0 zero-copy closure
+  below moves THEMIS-STDLIB-001 to 0.0.9. `FEATURE-MAP.md` rows and notes list
+  the new fixtures and counts.
 - **Suite.** The full suite now measures 363 fixtures, all `pass`, after the
   automatic revoke, the real LOAD-02..04 bindings and the new gap-closure
   fixtures; see `RESULTS.md`/`RESULTS.json`. Harness crate:
@@ -1081,6 +1082,80 @@ conflict; the earlier gate records are kept as history.
   and 24 integration tests; runner `--self-test` passes 62 of 62 checks. The
   `load` mode `--tir` flag and the `real_binding` descriptor fields are
   validated by the runner self-test and the embedded `expected.schema.json`.
+
+## ABI 0.6.0 zero-copy direct-into read closure
+
+The owner zero-copy requirement is implemented as the **direct-into** host
+read family in ABI 0.6.0 (design: `docs/design/zero-copy-host-buffers.md`;
+artifact THEMIS-STDLIB-001 0.0.9). The closed ABI set is 69 published symbols:
+61 base + 4 direct-into (`_themis_rt_net_recv_into`,
+`_themis_rt_net_udp_recv_into`, `_themis_rt_net_resolve_addr_into`,
+`_themis_rt_fs_dir_name_into`) + `_themis_rt_alloc_checked` (runtime-resource
+task) + 3 output-sink symbols (selfhost task, now published). `HOST_SYMBOLS`
+has 69 entries, `BINDINGS_ABI_ARTIFACT_VERSION` and
+`std/host-bindings.json` are at 0.6.0, and the harness ABI count assertion is
+69.
+
+- **Runtime.** The four direct-into functions were added to
+  `compiler/crates/host-runtime/src/macos.rs` and `lib.rs`; `themis_rt_fs_read`
+  is the direct file read and now clones the file handle and drops the table
+  lock before reading. Each direct read allocates no host buffer, creates no
+  handle, keeps no pointer and writes `[0, n)` into the caller-owned module
+  `Text` buffer. Rust-only `HostBufferStats` counters
+  (`host_buf_allocations`, `buf_copy_calls`, `buf_copy_bytes`,
+  `direct_read_calls`, `direct_read_bytes`) plus a `THEMIS_RT_STATS=1`
+  `themis-rt-stats:` stderr line prove the path; the allocation-backed
+  host-buffer producers and `buf_copy` increment the copy counters.
+  Runtime-resource's `rt_alloc`/`rt_alloc_checked` split and the scheduler hook
+  are preserved; direct-into functions are no-alloc and consume no resource
+  budget. While exercising the direct-into TLS path, the SecureTransport read
+  callback was corrected to accumulate the full blocking callback request:
+  reporting a short blocking read as success could make `SSLRead` fail
+  intermittently with `errSecParam` (`-50`) on multi-record writes. The full
+  host-runtime suite passes (120 tests), `themis_llvm` `host_bindings` tests
+  are 13/13 and the host-runtime archive exports all 69 symbols.
+- **Bindings and stdlib.** Nine read binding entries were added to
+  `std/host-bindings.json` (140 -> 149; the five `rt_alloc_raw` ->
+  `themis_rt_alloc_checked` rebindings from runtime-resource remain intact).
+  New exported raw intrinsics were added to eight modules (`std.fs.file`,
+  `std.fs.dir`, `std.net.socket`, `std.net.tls`, `std.net.dns`,
+  `std.proto.http`, `std.proto.websocket`, `std.http.server`); their
+  `reloadable/load_01/expected.json` export lists were regenerated. The public
+  read APIs keep their signatures and now use direct-into: `file_read_into`,
+  `dir_entry_name_into`, `net_recv_bytes`, `net_udp_recv_bytes`,
+  `tls_recv_bytes`, `dns_resolve_addr` and the `http.server` head receive.
+  Closed capacity is 1..1048576 for network/file reads; DNS and directory
+  names accept any positive capacity and write nothing on a too-small buffer.
+  `heap` parameters are retained for source compatibility and ignored on the
+  direct path. The ABI 0.5.0 host-buffer producers/accessors remain the
+  compatibility and length-query fallback. Read error mappings
+  (`fs_error_code`, `net_error_code`, `tls_error_code`, `dns_error_code`,
+  `proto_error_code`, server `net_error_code`) map host status `-11`
+  (`HOST-E-RESOURCE`) to `STD-E-MEM-01` and keep their existing ordinals.
+  The protocol/server fixture drivers that previously called
+  `rt_net_recv_bytes_raw` directly now call `rt_net_recv_into_raw`; the
+  `http_stream_read` count-only API and the caller-supplied frame `Text` APIs
+  are unchanged. The V1 caller-uniqueness/immutability obligation for the
+  nominally immutable `Text` buffer is documented in THEMIS-STDLIB-001
+  sections 8.2, 11.2 and 15 and the ABI direct-into convention.
+- **Fixtures and proof.** New fixtures:
+  `std.fs.file/positive/large_zero_copy_read` (1 MiB),
+  `std.net.socket/positive/large_zero_copy_recv` (262144 bytes in 32 x 8 KiB
+  rounds), `std.net.tls/positive/large_zero_copy_recv` (same over the real TLS
+  1.2 loopback) and `std.net.dns/negative/resolve_addr_buffer_too_small`.
+  Existing `file_lifecycle`, `dir_lifecycle`, `recv_bytes_loopback`,
+  `verify_by_default_handshake`, `address_formatting`,
+  `std.proto.{http,websocket}` and `std.http.server` fixtures run on the
+  direct path. Host-runtime tests `compiler/crates/host-runtime/tests/zero_copy.rs`
+  (9 tests: direct 1 MiB file, TCP/TLS/UDP direct, DNS/dir formatting and
+  too-small buffers, bound/capability refusals, fallback copy counters) pass
+  with `--test-threads=1`. `tests/zero-copy/run_zero_copy_suite.py` runs the
+  selected fixtures with `THEMIS_RT_STATS=1` and asserts zero
+  `host_buf_allocations`, zero `buf_copy_calls`/`buf_copy_bytes` and nonzero
+  direct-read calls/bytes; `tests/zero-copy/RESULTS.*` records the run.
+- **Suite.** The full suite now measures 367 fixtures, all `pass`, with
+  THEMIS-STDLIB-001 0.0.9 and ABI 0.6.0 (69 published symbols); the four new
+  fixtures account for the 363 -> 367 increase.
 
 ## Files
 

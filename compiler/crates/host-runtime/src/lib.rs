@@ -710,6 +710,20 @@ pub fn finish_runtime(status: i64) -> i32 {
         }
     }
     crate::scheduler::log_summary_if_enabled();
+    if std::env::var("THEMIS_RT_STATS")
+        .map(|value| value == "1")
+        .unwrap_or(false)
+    {
+        let stats = host_buffer_stats();
+        eprintln!(
+            "themis-rt-stats: host_buf_allocations={} buf_copy_calls={} buf_copy_bytes={} direct_read_calls={} direct_read_bytes={}",
+            stats.host_buf_allocations,
+            stats.buf_copy_calls,
+            stats.buf_copy_bytes,
+            stats.direct_read_calls,
+            stats.direct_read_bytes
+        );
+    }
     let _ = io::stdout().flush();
     let _ = io::stderr().flush();
     (status & 0xFF) as i32
@@ -1795,15 +1809,19 @@ pub fn fs_open(cap: i64, path: &[u8], flags: i64) -> i64 {
 
 /// `themis_rt_fs_read`. On non-macOS targets returns `-4`.
 pub fn fs_read(cap: i64, handle: i64, buf_ptr: i64, buf_len: i64) -> i64 {
-    #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
-    {
-        macos::fs_read(cap, handle, buf_ptr, buf_len)
-    }
-    #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
-    {
-        let _ = (cap, handle, buf_ptr, buf_len);
-        -4
-    }
+    let result = {
+        #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+        {
+            macos::fs_read(cap, handle, buf_ptr, buf_len)
+        }
+        #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+        {
+            let _ = (cap, handle, buf_ptr, buf_len);
+            -4
+        }
+    };
+    record_direct_read(result);
+    result
 }
 
 /// `themis_rt_fs_write`. On non-macOS targets returns `-4`.
@@ -2259,6 +2277,56 @@ pub fn net_recv(
     }
 }
 
+/// `themis_rt_net_recv_into` (ABI 0.6.0): reads up to `buf_len` bytes from a
+/// live TCP or TLS connection directly into the caller-owned buffer.
+pub fn net_recv_into(
+    cap: i64,
+    handle: i64,
+    buf_ptr: i64,
+    buf_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    let result = {
+        #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+        {
+            macos::net_recv_into(cap, handle, buf_ptr, buf_len, timeout_ms, cancel_scope)
+        }
+        #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+        {
+            let _ = (cap, handle, buf_ptr, buf_len, timeout_ms, cancel_scope);
+            -10
+        }
+    };
+    record_direct_read(result);
+    result
+}
+
+/// `themis_rt_net_udp_recv_into` (ABI 0.6.0): receives one datagram directly
+/// into the caller-owned buffer.
+pub fn net_udp_recv_into(
+    cap: i64,
+    handle: i64,
+    buf_ptr: i64,
+    buf_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    let result = {
+        #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+        {
+            macos::net_udp_recv_into(cap, handle, buf_ptr, buf_len, timeout_ms, cancel_scope)
+        }
+        #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+        {
+            let _ = (cap, handle, buf_ptr, buf_len, timeout_ms, cancel_scope);
+            -10
+        }
+    };
+    record_direct_read(result);
+    result
+}
+
 /// `themis_rt_net_close`. On non-macOS targets returns `-10`.
 pub fn net_close(cap: i64, handle: i64) -> i64 {
     #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
@@ -2379,6 +2447,51 @@ pub fn net_resolve(cap: i64, name: &[u8], family: i64, timeout_ms: i64, cancel_s
 // `_themis_rt_buf_copy` and releases the buffer with `_themis_rt_buf_release`.
 // The accessors are portable (no platform dependency).
 
+/// Diagnostic counters for the zero-copy proof (Rust API only, not part of the
+/// published C ABI). The direct-into functions increment the direct counters;
+/// the host-buffer producers and `buf_copy` increment the copy counters.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct HostBufferStats {
+    pub host_buf_allocations: u64,
+    pub buf_copy_calls: u64,
+    pub buf_copy_bytes: u64,
+    pub direct_read_calls: u64,
+    pub direct_read_bytes: u64,
+}
+
+static HOST_BUF_ALLOCATIONS: AtomicU64 = AtomicU64::new(0);
+static BUF_COPY_CALLS: AtomicU64 = AtomicU64::new(0);
+static BUF_COPY_BYTES: AtomicU64 = AtomicU64::new(0);
+static DIRECT_READ_CALLS: AtomicU64 = AtomicU64::new(0);
+static DIRECT_READ_BYTES: AtomicU64 = AtomicU64::new(0);
+
+/// Snapshot of the host-buffer/direct-read counters.
+pub fn host_buffer_stats() -> HostBufferStats {
+    HostBufferStats {
+        host_buf_allocations: HOST_BUF_ALLOCATIONS.load(Ordering::Relaxed),
+        buf_copy_calls: BUF_COPY_CALLS.load(Ordering::Relaxed),
+        buf_copy_bytes: BUF_COPY_BYTES.load(Ordering::Relaxed),
+        direct_read_calls: DIRECT_READ_CALLS.load(Ordering::Relaxed),
+        direct_read_bytes: DIRECT_READ_BYTES.load(Ordering::Relaxed),
+    }
+}
+
+/// Reset the host-buffer/direct-read counters (tests only).
+pub fn reset_host_buffer_stats() {
+    HOST_BUF_ALLOCATIONS.store(0, Ordering::Relaxed);
+    BUF_COPY_CALLS.store(0, Ordering::Relaxed);
+    BUF_COPY_BYTES.store(0, Ordering::Relaxed);
+    DIRECT_READ_CALLS.store(0, Ordering::Relaxed);
+    DIRECT_READ_BYTES.store(0, Ordering::Relaxed);
+}
+
+pub(crate) fn record_direct_read(result: i64) {
+    DIRECT_READ_CALLS.fetch_add(1, Ordering::Relaxed);
+    if result > 0 {
+        DIRECT_READ_BYTES.fetch_add(result as u64, Ordering::Relaxed);
+    }
+}
+
 /// Inserts a host-buffer entry for a live allocation `(ptr, cap)` carrying
 /// `len` bytes owned by allocator `heap`. Returns the positive handle or
 /// `None` when the handle table is exhausted.
@@ -2398,6 +2511,7 @@ pub(crate) fn insert_host_buf(heap: i64, ptr: i64, len: i64, cap: i64) -> Option
             heap,
         }),
     );
+    HOST_BUF_ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
     Some(handle)
 }
 
@@ -2417,6 +2531,7 @@ pub fn buf_len(handle: i64) -> i64 {
 /// (a length query when `out_ptr == 0` or the buffer is too small), or `-1`
 /// for an unknown or released handle.
 pub fn buf_copy(handle: i64, out_ptr: i64, out_cap: i64) -> i64 {
+    BUF_COPY_CALLS.fetch_add(1, Ordering::Relaxed);
     let rt = state();
     let data = match rt.handles.get(&handle) {
         Some(HandleEntry::HostBuf(data)) => data,
@@ -2437,6 +2552,7 @@ pub fn buf_copy(handle: i64, out_ptr: i64, out_cap: i64) -> i64 {
                 len,
             );
         }
+        BUF_COPY_BYTES.fetch_add(data.len as u64, Ordering::Relaxed);
     }
     data.len
 }
@@ -2611,6 +2727,51 @@ pub fn net_resolve_addr(
     }
 }
 
+/// `themis_rt_net_resolve_addr_into` (ABI 0.6.0): formats the resolved address
+/// text directly into the caller-owned buffer `(buf_ptr, buf_len)`.
+pub fn net_resolve_addr_into(
+    cap: i64,
+    name: &[u8],
+    family: i64,
+    index: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+    buf_ptr: i64,
+    buf_len: i64,
+) -> i64 {
+    let result = {
+        #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+        {
+            macos::net_resolve_addr_into(
+                cap,
+                name,
+                family,
+                index,
+                timeout_ms,
+                cancel_scope,
+                buf_ptr,
+                buf_len,
+            )
+        }
+        #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+        {
+            let _ = (
+                cap,
+                name,
+                family,
+                index,
+                timeout_ms,
+                cancel_scope,
+                buf_ptr,
+                buf_len,
+            );
+            -10
+        }
+    };
+    record_direct_read(result);
+    result
+}
+
 /// `themis_rt_fs_read_bytes`: requires the `read` right and a live file
 /// handle; reads up to `max_len` (closed `1..65536`) bytes into a host buffer
 /// allocated from the explicit allocator handle `heap` (0 = default heap) and
@@ -2643,6 +2804,24 @@ pub fn fs_dir_name_bytes(cap: i64, token: i64, heap: i64) -> i64 {
         let _ = (cap, token, heap);
         -4
     }
+}
+
+/// `themis_rt_fs_dir_name_into` (ABI 0.6.0): copies the directory-entry name
+/// directly into the caller-owned buffer `(buf_ptr, buf_len)`.
+pub fn fs_dir_name_into(cap: i64, token: i64, buf_ptr: i64, buf_len: i64) -> i64 {
+    let result = {
+        #[cfg(all(target_arch = "aarch64", target_os = "macos"))]
+        {
+            macos::fs_dir_name_into(cap, token, buf_ptr, buf_len)
+        }
+        #[cfg(not(all(target_arch = "aarch64", target_os = "macos")))]
+        {
+            let _ = (cap, token, buf_ptr, buf_len);
+            -4
+        }
+    };
+    record_direct_read(result);
+    result
 }
 
 /// `themis_rt_net_bind` wrapper.
@@ -2728,6 +2907,19 @@ pub extern "C" fn themis_rt_net_recv(
     net_recv(cap, handle, heap, max_len, timeout_ms, cancel_scope)
 }
 
+/// `themis_rt_net_recv_into` wrapper (ABI 0.6.0 direct-into zero-copy read).
+#[no_mangle]
+pub extern "C" fn themis_rt_net_recv_into(
+    cap: i64,
+    handle: i64,
+    buf_ptr: i64,
+    buf_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    net_recv_into(cap, handle, buf_ptr, buf_len, timeout_ms, cancel_scope)
+}
+
 /// `themis_rt_net_close` wrapper.
 #[no_mangle]
 pub extern "C" fn themis_rt_net_close(cap: i64, handle: i64) -> i64 {
@@ -2769,6 +2961,19 @@ pub extern "C" fn themis_rt_net_udp_recv(
     cancel_scope: i64,
 ) -> i64 {
     net_udp_recv(cap, handle, heap, max_len, timeout_ms, cancel_scope)
+}
+
+/// `themis_rt_net_udp_recv_into` wrapper (ABI 0.6.0 direct-into zero-copy read).
+#[no_mangle]
+pub extern "C" fn themis_rt_net_udp_recv_into(
+    cap: i64,
+    handle: i64,
+    buf_ptr: i64,
+    buf_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    net_udp_recv_into(cap, handle, buf_ptr, buf_len, timeout_ms, cancel_scope)
 }
 
 /// `themis_rt_tls_handshake` wrapper.
@@ -2938,6 +3143,35 @@ pub extern "C" fn themis_rt_net_resolve_addr(
     }
 }
 
+/// `themis_rt_net_resolve_addr_into` wrapper (ABI 0.6.0 direct-into zero-copy
+/// address formatting).
+#[no_mangle]
+pub extern "C" fn themis_rt_net_resolve_addr_into(
+    cap: i64,
+    name_ptr: i64,
+    name_len: i64,
+    family: i64,
+    index: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+    buf_ptr: i64,
+    buf_len: i64,
+) -> i64 {
+    match bytes_from_raw(name_ptr, name_len) {
+        Some(name) => net_resolve_addr_into(
+            cap,
+            name,
+            family,
+            index,
+            timeout_ms,
+            cancel_scope,
+            buf_ptr,
+            buf_len,
+        ),
+        None => -5,
+    }
+}
+
 /// `themis_rt_fs_read_bytes` wrapper.
 #[no_mangle]
 pub extern "C" fn themis_rt_fs_read_bytes(cap: i64, handle: i64, heap: i64, max_len: i64) -> i64 {
@@ -2948,6 +3182,18 @@ pub extern "C" fn themis_rt_fs_read_bytes(cap: i64, handle: i64, heap: i64, max_
 #[no_mangle]
 pub extern "C" fn themis_rt_fs_dir_name_bytes(cap: i64, token: i64, heap: i64) -> i64 {
     fs_dir_name_bytes(cap, token, heap)
+}
+
+/// `themis_rt_fs_dir_name_into` wrapper (ABI 0.6.0 direct-into zero-copy name
+/// read).
+#[no_mangle]
+pub extern "C" fn themis_rt_fs_dir_name_into(
+    cap: i64,
+    token: i64,
+    buf_ptr: i64,
+    buf_len: i64,
+) -> i64 {
+    fs_dir_name_into(cap, token, buf_ptr, buf_len)
 }
 
 /// `themis_rt_buf_len` wrapper.

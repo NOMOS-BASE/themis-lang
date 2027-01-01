@@ -1,0 +1,13 @@
+// Direct-into DNS address formatting (ABI 0.6.0): a target buffer smaller than
+// the formatted address returns STD-E-NET-10 with no partial write and no host
+// buffer allocation.
+export version 1 fn fixture_check (grant c: capability net_cap, allocator heap: Allocator) -> Int effects network, memory_mutate do
+  region rb alloc heap do
+    let tiny: Text = text_concat("A", "", heap)
+    let before: Bool = match text_byte_at(tiny, 0) { some(b) -> b eq 65, none -> false }
+    let r: Result <Int, Text> = dns_resolve_addr("127.0.0.1", 0, 0, 2000, 0, tiny)
+    let refused: Bool = match r { ok(_) -> false, err(m) -> m eq "STD-E-NET-10" }
+    let after: Bool = match text_byte_at(tiny, 0) { some(b) -> b eq 65, none -> false }
+    ret if before and refused and after then 1010 else 1
+  end
+end

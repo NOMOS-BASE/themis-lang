@@ -27,6 +27,11 @@
           "visibility": "global"
         },
         {
+          "export_name": "rt_fs_read_into_raw",
+          "native_symbol": "themis_std_x2efs_x2efile__rt_x5ffs_x5fread_x5finto_x5fraw",
+          "visibility": "global"
+        },
+        {
           "export_name": "rt_fs_write_raw",
           "native_symbol": "themis_std_x2efs_x2efile__rt_x5ffs_x5fwrite_x5fraw",
           "visibility": "global"

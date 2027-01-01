@@ -1,12 +1,13 @@
 {
   "schema_version": "1.0",
   "gate": "GATE-13",
-  "spec_version": "0.0.8",
-  "abi_profile_symbol_count": 61,
+  "spec_version": "0.0.9",
+  "abi_profile_symbol_count": 69,
   "abi_symbols": [
     "_themis_rt_init",
     "_themis_rt_fini",
     "_themis_rt_alloc",
+    "_themis_rt_alloc_checked",
     "_themis_rt_free",
     "_themis_rt_arena_create",
     "_themis_rt_arena_destroy",
@@ -63,6 +64,13 @@
     "_themis_rt_buf_len",
     "_themis_rt_buf_copy",
     "_themis_rt_buf_release",
+    "_themis_rt_net_recv_into",
+    "_themis_rt_net_udp_recv_into",
+    "_themis_rt_net_resolve_addr_into",
+    "_themis_rt_fs_dir_name_into",
+    "_themis_rt_output_open_path",
+    "_themis_rt_output_append",
+    "_themis_rt_output_close",
     "_themis_rt_task_set_deadline",
     "_themis_rt_tls_loopback"
   ],
@@ -232,14 +240,14 @@
     "STD-AGT-05",
     "STD-AGT-06"
   ],
-  "diagnostic_codes_count": 122,
-  "fixtures_found": 363,
-  "fixtures_total": 363,
-  "fixtures_run": 363,
-  "fixtures_passed": 363,
+  "diagnostic_codes_count": 140,
+  "fixtures_found": 367,
+  "fixtures_total": 367,
+  "fixtures_run": 367,
+  "fixtures_passed": 367,
   "fixtures_failed": 0,
   "fixtures_not_implemented": 0,
-  "expected_files": 363,
+  "expected_files": 367,
   "harness_built": true,
   "harness": {
     "binary": "tests/stdlib/harness/target/debug/stdlib-qa-harness",
@@ -1218,6 +1226,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.fs.file/positive/large_zero_copy_read",
+      "conformance_id": "STD-FS-01",
+      "module_id": "std.fs.file",
+      "kind": "positive",
+      "case": "large_zero_copy_read",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.fs.file/negative/absent_path",
       "conformance_id": "STD-FS-02",
       "module_id": "std.fs.file",
@@ -2054,6 +2073,17 @@
       "exit": 0
     },
     {
+      "fixture_id": "std.net.socket/positive/large_zero_copy_recv",
+      "conformance_id": "STD-NET-01",
+      "module_id": "std.net.socket",
+      "kind": "positive",
+      "case": "large_zero_copy_recv",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
       "fixture_id": "std.net.socket/positive/recv_bytes_loopback",
       "conformance_id": "STD-NET-01",
       "module_id": "std.net.socket",
@@ -2260,6 +2290,17 @@
       "outcome": "pass",
       "detail": "ok",
       "mode": "load05",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.tls/positive/large_zero_copy_recv",
+      "conformance_id": "STD-NET-01",
+      "module_id": "std.net.tls",
+      "kind": "positive",
+      "case": "large_zero_copy_recv",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
       "exit": 0
     },
     {
@@ -2565,6 +2606,17 @@
       "module_id": "std.net.dns",
       "kind": "negative",
       "case": "must_timeouts_cancel",
+      "outcome": "pass",
+      "detail": "ok",
+      "mode": "call",
+      "exit": 0
+    },
+    {
+      "fixture_id": "std.net.dns/negative/resolve_addr_buffer_too_small",
+      "conformance_id": "STD-NET-02",
+      "module_id": "std.net.dns",
+      "kind": "negative",
+      "case": "resolve_addr_buffer_too_small",
       "outcome": "pass",
       "detail": "ok",
       "mode": "call",
@@ -4385,7 +4437,7 @@
       ]
     },
     "std.fs.file": {
-      "positive": 1,
+      "positive": 2,
       "negative": 7,
       "capability": 3,
       "refusal": 0,
@@ -4469,7 +4521,7 @@
       ]
     },
     "std.net.socket": {
-      "positive": 3,
+      "positive": 4,
       "negative": 7,
       "capability": 4,
       "refusal": 0,
@@ -4483,7 +4535,7 @@
       ]
     },
     "std.net.tls": {
-      "positive": 4,
+      "positive": 5,
       "negative": 8,
       "capability": 5,
       "refusal": 0,
@@ -4498,7 +4550,7 @@
     },
     "std.net.dns": {
       "positive": 3,
-      "negative": 6,
+      "negative": 7,
       "capability": 2,
       "refusal": 0,
       "reloadable": 5,
@@ -4634,6 +4686,6 @@
     "errors": []
   },
   "status": "complete",
-  "commit": "2df98ea92f5ec51e2b6d2a2178e57ce2e8f47079",
+  "commit": "86cbf8cf7f1a97929b8c59ee1e0d133205a09f12",
   "date": "2027-01-01"
 }

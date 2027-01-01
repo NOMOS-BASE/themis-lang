@@ -69,8 +69,9 @@ module http_server id "std.http.server" generation 1 aliasing tree_borrows do
   //   in-flight drain is implemented by `server_serve_drain`: it sets the
   //   structured-scope deadline to the earlier of the handler timeout and the
   //   drain budget (`themis_rt_task_set_deadline`), spawns the handler body as
-  //   a real child task on a host thread (`themis_rt_task_spawn` with a
-  //   `fn (Int) -> Int` body), requests shutdown while the child is in flight
+  //   a real child task on a pool worker or helping joiner
+  //   (`themis_rt_task_spawn` with a `fn (Int) -> Int` body), requests
+  //   shutdown while the child is in flight
   //   and joins it (`themis_rt_task_join`): completion within the budget
   //   finishes the drain, handler-timeout expiry returns STD-E-HTT-10,
   //   drain-budget expiry returns STD-E-HTT-08 and a cancelled scope returns
@@ -127,6 +128,12 @@ module http_server id "std.http.server" generation 1 aliasing tree_borrows do
   export version 1 fn rt_net_recv_bytes_raw (grant cap: capability net_cap requires read, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
+  // Bound direct-into receive intrinsic (ABI 0.6.0): reads up to
+  // text_len(buf) bytes directly into the caller-owned head buffer; no host
+  // buffer is allocated and no host-to-module copy occurs.
+  export version 1 fn rt_net_recv_into_raw (grant cap: capability net_cap requires read, handle: Int, buf: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
   fn rt_buf_len_raw (handle: Int) -> Int effects none do
     ret 0
   end
@@ -175,7 +182,7 @@ module http_server id "std.http.server" generation 1 aliasing tree_borrows do
   // Maps a negative host status ordinal -1..-10 to the section 11.3 code; any
   // other negative status returns the closest listed code STD-E-NET-10.
   fn net_error_code (status: Int) -> Text effects none do
-    ret if status eq (0 sub 1) then "STD-E-NET-01" else if status eq (0 sub 2) then "STD-E-NET-02" else if status eq (0 sub 3) then "STD-E-NET-03" else if status eq (0 sub 4) then "STD-E-NET-04" else if status eq (0 sub 5) then "STD-E-NET-05" else if status eq (0 sub 6) then "STD-E-NET-06" else if status eq (0 sub 7) then "STD-E-NET-07" else if status eq (0 sub 8) then "STD-E-NET-08" else if status eq (0 sub 9) then "STD-E-NET-09" else "STD-E-NET-10"
+    ret if status eq (0 sub 1) then "STD-E-NET-01" else if status eq (0 sub 2) then "STD-E-NET-02" else if status eq (0 sub 3) then "STD-E-NET-03" else if status eq (0 sub 4) then "STD-E-NET-04" else if status eq (0 sub 5) then "STD-E-NET-05" else if status eq (0 sub 6) then "STD-E-NET-06" else if status eq (0 sub 7) then "STD-E-NET-07" else if status eq (0 sub 8) then "STD-E-NET-08" else if status eq (0 sub 9) then "STD-E-NET-09" else if status eq (0 sub 11) then "STD-E-MEM-01" else "STD-E-NET-10"
   end
 
   // Saturating addition for deadline computation (i64 max clamp).
@@ -503,8 +510,9 @@ module http_server id "std.http.server" generation 1 aliasing tree_borrows do
     end
   end
 
-  // Child handler body run on a real host thread by the structured task scope:
-  // polls the cancel/deadline checkpoint of `scope` (the env value) until it
+  // Child handler body run on a pool worker or helping joiner by the
+  // structured task scope: polls the cancel/deadline checkpoint of `scope`
+  // (the env value) until it
   // returns non-zero (1 cancelled, 2 deadline expired) or the bounded work
   // budget (980 frames) completes; returns 0 on completion, 1 cancelled, 2
   // deadline expired. The bounded per-frame host work keeps the handler in
@@ -580,11 +588,8 @@ module http_server id "std.http.server" generation 1 aliasing tree_borrows do
       let z1024: Text = text_concat(z512, z512, heap)
       let z1280: Text = text_concat(z1024, z256, heap)
       let z1296: Text = text_concat(z1280, z16, heap)
-      let hb: Int = if after_acc eq "" then rt_net_recv_bytes_raw(acc, 0, 1296, handler_timeout_ms, cancel_scope) else 0 sub 99
-      let rcv: Int = if after_acc ne "" then 0 sub 99 else if hb gt 0 then rt_buf_len_raw(hb) else hb
-      let copied: Int = if (after_acc eq "") and (hb gt 0) then rt_buf_copy_raw(hb, z1296) else 0 sub 1
-      let released: Int = if hb gt 0 then rt_buf_release_raw(hb) else 0
-      let code1: Text = if after_acc ne "" then after_acc else if hb lt 0 then net_error_code(hb) else if (rcv le 0) or (rcv gt 1284) then "STD-E-PRO-01" else if (copied ne rcv) or (released ne 0) then "STD-E-PRO-01" else ""
+      let rcv: Int = if after_acc eq "" then rt_net_recv_into_raw(acc, z1296, handler_timeout_ms, cancel_scope) else 0 sub 99
+      let code1: Text = if after_acc ne "" then after_acc else if rcv lt 0 then net_error_code(rcv) else if (rcv le 0) or (rcv gt 1284) then "STD-E-PRO-01" else ""
       let head: Text = match text_slice(z1296, 0, rcv, heap) { some(x) -> x, none -> "" }
       let pres: Result <server_request, Text> = if code1 eq "" then server_parse_head(head) else err("")
       let rres: Result <Int, Text> = match pres { ok(req) -> server_route_request(req), err(_) -> err("") }
@@ -593,8 +598,9 @@ module http_server id "std.http.server" generation 1 aliasing tree_borrows do
       let body: Text = match pres { ok(req) -> if code2 eq "" then server_body_for(tag, head, req, heap) else "", err(_) -> "" }
       let resp: Text = match server_serialize_response(200, body, heap) { ok(r) -> r, err(_) -> "" }
       // Close to the structured task scope: set the earlier of the handler and
-      // drain deadlines, spawn the handler body on a host thread, request
-      // shutdown (phase 2 while the handler is in flight) and join (drain).
+      // drain deadlines, spawn the handler body on a pool worker or helping
+      // joiner, request shutdown (phase 2 while the handler is in flight) and
+      // join (drain).
       let deadline: Int = if handler_deadline le drain_deadline then handler_deadline else drain_deadline
       let dset: Int = if (code2 eq "") and (cancel_scope gt 0) then rt_task_deadline_raw(cancel_scope, deadline) else 0
       let task: Int = if (code2 eq "") and (cancel_scope gt 0) then rt_task_spawn_raw(cancel_scope, server_handler_body, cancel_scope) else 0

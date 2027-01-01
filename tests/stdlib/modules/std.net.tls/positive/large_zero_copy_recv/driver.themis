@@ -1,0 +1,140 @@
+// Large zero-copy TLS receive (ABI 0.6.0): a real TLS 1.2 loopback pair sends
+// 32 rounds of an 8 KiB chunk and receives every round through tls_recv_bytes
+// directly into a caller-owned 1 MiB Text buffer via the direct-into
+// _themis_rt_net_recv_into path. TLS handles share the net receive dispatch;
+// each round must deliver the full 8 KiB. Total received bytes: 262144; no
+// host buffer is allocated and no buf_copy occurs.
+fn fx_grow (n: Int, heap: Allocator, acc: Text) -> Text effects memory_mutate do
+  region rb alloc heap do
+    ret if text_len(acc) ge n then acc else fx_grow(n, heap, text_concat(acc, acc, heap))
+  end
+end
+
+fn fx_byte_is (buf: Text, i: Int, b: Int) -> Bool effects none do
+  ret match text_byte_at(buf, i) { some(x) -> x eq b, none -> false }
+end
+
+fn fx_ca () -> Text effects none do
+  ret "-----BEGIN CERTIFICATE-----u{A}MIIBSzCB8qADAgECAgkAg72tLXMBml8wCgYIKoZIzj0EAwIwGTEXMBUGA1UEAwwOu{A}VGhlbWlzIFRlc3QgQ0EwHhcNMjcwMTAxMDQwNzMzWhcNMjgwMTAxMDQwNzMzWjAZu{A}MRcwFQYDVQQDDA5UaGVtaXMgVGVzdCBDQTBZMBMGByqGSM49AgEGCCqGSM49AwEHu{A}A0IABDnRdNWTMRn7qWvfzTSuIysz4rrJNBF9EQmUcLD2gwobqfeGtTuMbRsmf27Qu{A}I9gTwq0ucrlwfYw9yYIBWOZ1v1ujIzAhMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0Pu{A}AQH/BAQDAgEGMAoGCCqGSM49BAMCA0gAMEUCIQCDAZxK7W3H8TDyN6UTopsD7BKju{A}atVH0LCYpQAsmzbYtgIgaJMjOBwyP9UGeZhJTQpOI42ID125Y7RDuAY2fmyhA98=u{A}-----END CERTIFICATE-----u{A}"
+end
+
+fn fx_server_crt () -> Text effects none do
+  ret "-----BEGIN CERTIFICATE-----u{A}MIIBbzCCARWgAwIBAgIJAMt+7HUlYm8RMAoGCCqGSM49BAMCMBkxFzAVBgNVBAMMu{A}DlRoZW1pcyBUZXN0IENBMB4XDTI3MDEwMTA0MDczM1oXDTI4MDEwMTA0MDczM1owu{A}FDESMBAGA1UEAwwJbG9jYWxob3N0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEu{A}wN0Wl7wU7kytOR1yhheHWtLT+Za6gxcntZbfPf2pZhYb8bk8y9NwF3T9x315imzbu{A}bNvroF8EMq89/4WyST8EGqNLMEkwCQYDVR0TBAIwADALBgNVHQ8EBAMCB4AwEwYDu{A}VR0lBAwwCgYIKwYBBQUHAwEwGgYDVR0RBBMwEYIJbG9jYWxob3N0hwR/AAABMAoGu{A}CCqGSM49BAMCA0gAMEUCIQCCjxHGEmjJPBkx5i8MRyS8p0RHuay3I39jtsRK1eMOu{A}LAIgXtECw6UAJU9eXrA5yklffK928N3POY1m4kAmrPjXvRk=u{A}-----END CERTIFICATE-----u{A}"
+end
+
+fn fx_server_key () -> Text effects none do
+  ret "-----BEGIN EC PRIVATE KEY-----u{A}MHcCAQEEIJvkNgleut6E8dYW9szlovpLg6IZxhAsPZkNWqsiqVyzoAoGCCqGSM49u{A}AwEHoUQDQgAEwN0Wl7wU7kytOR1yhheHWtLT+Za6gxcntZbfPf2pZhYb8bk8y9Nwu{A}F3T9x315imzbbNvroF8EMq89/4WyST8EGg==u{A}-----END EC PRIVATE KEY-----u{A}"
+end
+
+export version 1 fn fixture_check (grant c: capability net_cap, allocator heap: Allocator) -> Int effects network, random, memory_mutate do
+  let chunk: Text = fx_grow(8192, heap, "x")
+  let rbuf: Text = fx_grow(1048576, heap, "y")
+  let rp: Result <Int, Text> = tls_loopback(fx_server_crt(), fx_server_key(), "localhost", fx_ca(), 1, 0, 0, 4000, 0)
+  let packed: Int = match rp { ok(v) -> v, err(_) -> 0 }
+  let server_h: Int = tls_pair_server(packed)
+  let client_h: Int = tls_pair_client(packed)
+  let hs_ok: Bool = (server_h gt 0) and (client_h gt 0)
+  let s1: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n1: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok1: Bool = s1 and (n1 eq 8192)
+  let s2: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n2: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok2: Bool = s2 and (n2 eq 8192)
+  let s3: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n3: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok3: Bool = s3 and (n3 eq 8192)
+  let s4: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n4: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok4: Bool = s4 and (n4 eq 8192)
+  let s5: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n5: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok5: Bool = s5 and (n5 eq 8192)
+  let s6: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n6: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok6: Bool = s6 and (n6 eq 8192)
+  let s7: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n7: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok7: Bool = s7 and (n7 eq 8192)
+  let s8: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n8: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok8: Bool = s8 and (n8 eq 8192)
+  let s9: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n9: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok9: Bool = s9 and (n9 eq 8192)
+  let s10: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n10: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok10: Bool = s10 and (n10 eq 8192)
+  let s11: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n11: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok11: Bool = s11 and (n11 eq 8192)
+  let s12: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n12: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok12: Bool = s12 and (n12 eq 8192)
+  let s13: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n13: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok13: Bool = s13 and (n13 eq 8192)
+  let s14: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n14: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok14: Bool = s14 and (n14 eq 8192)
+  let s15: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n15: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok15: Bool = s15 and (n15 eq 8192)
+  let s16: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n16: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok16: Bool = s16 and (n16 eq 8192)
+  let s17: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n17: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok17: Bool = s17 and (n17 eq 8192)
+  let s18: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n18: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok18: Bool = s18 and (n18 eq 8192)
+  let s19: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n19: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok19: Bool = s19 and (n19 eq 8192)
+  let s20: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n20: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok20: Bool = s20 and (n20 eq 8192)
+  let s21: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n21: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok21: Bool = s21 and (n21 eq 8192)
+  let s22: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n22: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok22: Bool = s22 and (n22 eq 8192)
+  let s23: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n23: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok23: Bool = s23 and (n23 eq 8192)
+  let s24: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n24: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok24: Bool = s24 and (n24 eq 8192)
+  let s25: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n25: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok25: Bool = s25 and (n25 eq 8192)
+  let s26: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n26: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok26: Bool = s26 and (n26 eq 8192)
+  let s27: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n27: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok27: Bool = s27 and (n27 eq 8192)
+  let s28: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n28: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok28: Bool = s28 and (n28 eq 8192)
+  let s29: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n29: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok29: Bool = s29 and (n29 eq 8192)
+  let s30: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n30: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok30: Bool = s30 and (n30 eq 8192)
+  let s31: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n31: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok31: Bool = s31 and (n31 eq 8192)
+  let s32: Bool = match tls_send(client_h, chunk, 4000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n32: Int = match tls_recv_bytes(server_h, 0, 4000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok32: Bool = s32 and (n32 eq 8192)
+  let content_ok: Bool = fx_byte_is(rbuf, 0, 120) and fx_byte_is(rbuf, 8191, 120)
+  let total: Int = n1 add n2 add n3 add n4 add n5 add n6 add n7 add n8 add n9 add n10 add n11 add n12 add n13 add n14 add n15 add n16 add n17 add n18 add n19 add n20 add n21 add n22 add n23 add n24 add n25 add n26 add n27 add n28 add n29 add n30 add n31 add n32
+  let all_ok: Bool = ok1 and ok2 and ok3 and ok4 and ok5 and ok6 and ok7 and ok8 and ok9 and ok10 and ok11 and ok12 and ok13 and ok14 and ok15 and ok16 and ok17 and ok18 and ok19 and ok20 and ok21 and ok22 and ok23 and ok24 and ok25 and ok26 and ok27 and ok28 and ok29 and ok30 and ok31 and ok32 and (total eq 262144) and content_ok
+  let cl1: Result <Unit, Text> = tls_close(server_h)
+  let cl2: Result <Unit, Text> = tls_close(client_h)
+  let closed: Bool = match cl1 { ok(_) -> match cl2 { ok(_) -> true, err(_) -> false }, err(_) -> false }
+  ret if (text_len(chunk) eq 8192) and (text_len(rbuf) eq 1048576) and hs_ok and all_ok and closed then 0 else 1
+end

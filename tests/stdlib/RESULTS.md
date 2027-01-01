@@ -2,9 +2,9 @@
 
 ## Source state
 
-- Repository HEAD at the recorded run: `2df98ea92f5ec51e2b6d2a2178e57ce2e8f47079`.
-- Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.8 (parsed at run time).
-- ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 61 host runtime symbols (parsed at run time).
+- Repository HEAD at the recorded run: `86cbf8cf7f1a97929b8c59ee1e0d133205a09f12`.
+- Standard-library artifact: `spec/stdlib/themis-stdlib.md`, version 0.0.9 (parsed at run time).
+- ABI artifact: `spec/abi/themis-abi-arm64.md` section 3.4, 69 host runtime symbols (parsed at run time).
 - Date: 2027-01-01 (Asia/Ho_Chi_Minh).
 
 ## Replay
@@ -18,13 +18,13 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 
 - Gate: GATE-13 (WP-22 to WP-25 standard-library fixtures)
 - Status: `complete`
-- Spec version: 0.0.8
+- Spec version: 0.0.9
 - Harness: `tests/stdlib/harness/target/debug/stdlib-qa-harness`, built: yes (build status: built)
-- Fixtures: total 363, passed 363, failed 0, not implemented 0
+- Fixtures: total 367, passed 367, failed 0, not implemented 0
 - Modules: 27, missing coverage: 0
 - Error codes parsed: 80
 - Conformance IDs: 53, missing fixture rows: 0
-- ABI host runtime symbols: 61
+- ABI host runtime symbols: 69
 - FEATURE-MAP: conformance IDs 53 (match spec: yes), modules 27 (match spec: yes)
 
 ### Per-module fixture counts
@@ -41,15 +41,15 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.log.trace` | 1 | 3 | 0 | 0 | 5 |
 | `std.test.introspect` | 1 | 3 | 0 | 0 | 5 |
 | `std.fs.path` | 2 | 2 | 0 | 0 | 5 |
-| `std.fs.file` | 1 | 7 | 3 | 0 | 5 |
+| `std.fs.file` | 2 | 7 | 3 | 0 | 5 |
 | `std.fs.dir` | 1 | 7 | 3 | 0 | 5 |
 | `std.os.process` | 2 | 6 | 3 | 0 | 5 |
 | `std.os.system` | 1 | 2 | 0 | 0 | 5 |
 | `std.crypto.digest` | 1 | 6 | 0 | 0 | 5 |
 | `std.crypto.random` | 1 | 2 | 0 | 1 | 5 |
-| `std.net.socket` | 3 | 7 | 4 | 0 | 5 |
-| `std.net.tls` | 4 | 8 | 5 | 0 | 5 |
-| `std.net.dns` | 3 | 6 | 2 | 0 | 5 |
+| `std.net.socket` | 4 | 7 | 4 | 0 | 5 |
+| `std.net.tls` | 5 | 8 | 5 | 0 | 5 |
+| `std.net.dns` | 3 | 7 | 2 | 0 | 5 |
 | `std.proto.http` | 4 | 9 | 3 | 0 | 5 |
 | `std.proto.websocket` | 4 | 8 | 3 | 0 | 5 |
 | `std.proto.codec` | 3 | 5 | 0 | 0 | 5 |
@@ -151,6 +151,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.fs.path/reloadable/load_04` | pass | load | 0 | ok |
 | `std.fs.path/reloadable/load_05` | pass | load05 | 0 | ok |
 | `std.fs.file/positive/file_lifecycle` | pass | call | 0 | ok |
+| `std.fs.file/positive/large_zero_copy_read` | pass | call | 0 | ok |
 | `std.fs.file/negative/absent_path` | pass | call | 0 | ok |
 | `std.fs.file/negative/attenuated_write_denied` | pass | call | 0 | ok |
 | `std.fs.file/negative/closed_handle` | pass | call | 0 | ok |
@@ -227,6 +228,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.crypto.random/reloadable/load_03` | pass | load | 0 | ok |
 | `std.crypto.random/reloadable/load_04` | pass | load | 0 | ok |
 | `std.crypto.random/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.net.socket/positive/large_zero_copy_recv` | pass | call | 0 | ok |
 | `std.net.socket/positive/recv_bytes_loopback` | pass | call | 0 | ok |
 | `std.net.socket/positive/tcp_udp_loopback` | pass | call | 0 | ok |
 | `std.net.socket/positive/timeouts_cancel_check` | pass | call | 0 | ok |
@@ -246,6 +248,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.net.socket/reloadable/load_03` | pass | load | 0 | ok |
 | `std.net.socket/reloadable/load_04` | pass | load | 0 | ok |
 | `std.net.socket/reloadable/load_05` | pass | load05 | 0 | ok |
+| `std.net.tls/positive/large_zero_copy_recv` | pass | call | 0 | ok |
 | `std.net.tls/positive/opt_in_disable` | pass | call | 0 | ok |
 | `std.net.tls/positive/policy_surface` | pass | call | 0 | ok |
 | `std.net.tls/positive/verify_by_default_handshake` | pass | call | 0 | ok |
@@ -274,6 +277,7 @@ python3 tests/stdlib/run_stdlib_suite.py --self-test
 | `std.net.dns/negative/cancelled_scope` | pass | call | 0 | ok |
 | `std.net.dns/negative/invalid_name` | pass | call | 0 | ok |
 | `std.net.dns/negative/must_timeouts_cancel` | pass | call | 0 | ok |
+| `std.net.dns/negative/resolve_addr_buffer_too_small` | pass | call | 0 | ok |
 | `std.net.dns/negative/timeout_zero` | pass | call | 0 | ok |
 | `std.net.dns/negative/unresolved` | pass | call | 0 | ok |
 | `std.net.dns/negative/unsupported_family` | pass | call | 0 | ok |

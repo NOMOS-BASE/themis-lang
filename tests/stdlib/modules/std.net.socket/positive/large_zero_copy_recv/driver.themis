@@ -1,0 +1,132 @@
+// Large zero-copy TCP receive (ABI 0.6.0): 32 rounds of an 8 KiB chunk are sent
+// and received through net_recv_bytes directly into a caller-owned 1 MiB Text
+// buffer. The direct path allocates no host buffer and performs no buf_copy;
+// each round must deliver the full 8 KiB. Total received bytes: 262144.
+fn fx_grow (n: Int, heap: Allocator, acc: Text) -> Text effects memory_mutate do
+  region rb alloc heap do
+    ret if text_len(acc) ge n then acc else fx_grow(n, heap, text_concat(acc, acc, heap))
+  end
+end
+
+fn fx_byte_is (buf: Text, i: Int, b: Int) -> Bool effects none do
+  ret match text_byte_at(buf, i) { some(x) -> x eq b, none -> false }
+end
+
+export version 1 fn fixture_check (grant c: capability net_cap, allocator heap: Allocator) -> Int effects network, memory_mutate do
+  let chunk: Text = fx_grow(8192, heap, "x")
+  let rbuf: Text = fx_grow(1048576, heap, "y")
+  let br: Result <Int, Text> = net_bind("127.0.0.1", 0, 1)
+  let packed: Int = match br { ok(v) -> v, err(_) -> 0 }
+  let port: Int = net_bound_port(packed)
+  let listener: Int = net_bound_handle(packed)
+  let listen_ok: Bool = (port gt 0) and (listener gt 0) and match net_listen(listener, 8, 1000, 0) { ok(_) -> true, err(_) -> false }
+  let cr: Result <Int, Text> = net_connect("127.0.0.1", port, 1000, 0)
+  let client: Int = match cr { ok(v) -> v, err(_) -> 0 }
+  let ar: Result <Int, Text> = net_accept(listener, 1000, 0)
+  let server: Int = match ar { ok(v) -> v, err(_) -> 0 }
+  let conns_ok: Bool = (client gt 0) and (server gt 0)
+  let s1: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n1: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok1: Bool = s1 and (n1 eq 8192)
+  let s2: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n2: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok2: Bool = s2 and (n2 eq 8192)
+  let s3: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n3: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok3: Bool = s3 and (n3 eq 8192)
+  let s4: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n4: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok4: Bool = s4 and (n4 eq 8192)
+  let s5: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n5: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok5: Bool = s5 and (n5 eq 8192)
+  let s6: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n6: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok6: Bool = s6 and (n6 eq 8192)
+  let s7: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n7: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok7: Bool = s7 and (n7 eq 8192)
+  let s8: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n8: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok8: Bool = s8 and (n8 eq 8192)
+  let s9: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n9: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok9: Bool = s9 and (n9 eq 8192)
+  let s10: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n10: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok10: Bool = s10 and (n10 eq 8192)
+  let s11: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n11: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok11: Bool = s11 and (n11 eq 8192)
+  let s12: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n12: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok12: Bool = s12 and (n12 eq 8192)
+  let s13: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n13: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok13: Bool = s13 and (n13 eq 8192)
+  let s14: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n14: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok14: Bool = s14 and (n14 eq 8192)
+  let s15: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n15: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok15: Bool = s15 and (n15 eq 8192)
+  let s16: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n16: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok16: Bool = s16 and (n16 eq 8192)
+  let s17: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n17: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok17: Bool = s17 and (n17 eq 8192)
+  let s18: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n18: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok18: Bool = s18 and (n18 eq 8192)
+  let s19: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n19: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok19: Bool = s19 and (n19 eq 8192)
+  let s20: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n20: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok20: Bool = s20 and (n20 eq 8192)
+  let s21: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n21: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok21: Bool = s21 and (n21 eq 8192)
+  let s22: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n22: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok22: Bool = s22 and (n22 eq 8192)
+  let s23: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n23: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok23: Bool = s23 and (n23 eq 8192)
+  let s24: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n24: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok24: Bool = s24 and (n24 eq 8192)
+  let s25: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n25: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok25: Bool = s25 and (n25 eq 8192)
+  let s26: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n26: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok26: Bool = s26 and (n26 eq 8192)
+  let s27: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n27: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok27: Bool = s27 and (n27 eq 8192)
+  let s28: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n28: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok28: Bool = s28 and (n28 eq 8192)
+  let s29: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n29: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok29: Bool = s29 and (n29 eq 8192)
+  let s30: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n30: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok30: Bool = s30 and (n30 eq 8192)
+  let s31: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n31: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok31: Bool = s31 and (n31 eq 8192)
+  let s32: Bool = match net_send(client, chunk, 2000, 0) { ok(n) -> n eq 8192, err(_) -> false }
+  let n32: Int = match net_recv_bytes(server, 0, 2000, 0, rbuf) { ok(n) -> n, err(_) -> 0 sub 1 }
+  let ok32: Bool = s32 and (n32 eq 8192)
+  let content_ok: Bool = fx_byte_is(rbuf, 0, 120) and fx_byte_is(rbuf, 8191, 120)
+  let total: Int = n1 add n2 add n3 add n4 add n5 add n6 add n7 add n8 add n9 add n10 add n11 add n12 add n13 add n14 add n15 add n16 add n17 add n18 add n19 add n20 add n21 add n22 add n23 add n24 add n25 add n26 add n27 add n28 add n29 add n30 add n31 add n32
+  let all_ok: Bool = ok1 and ok2 and ok3 and ok4 and ok5 and ok6 and ok7 and ok8 and ok9 and ok10 and ok11 and ok12 and ok13 and ok14 and ok15 and ok16 and ok17 and ok18 and ok19 and ok20 and ok21 and ok22 and ok23 and ok24 and ok25 and ok26 and ok27 and ok28 and ok29 and ok30 and ok31 and ok32 and (total eq 262144) and content_ok
+  let cl1: Result <Unit, Text> = net_close(server)
+  let cl2: Result <Unit, Text> = net_close(client)
+  let cl3: Result <Unit, Text> = net_close(listener)
+  let closed: Bool = match cl1 { ok(_) -> match cl2 { ok(_) -> match cl3 { ok(_) -> true, err(_) -> false }, err(_) -> false }, err(_) -> false }
+  ret if (text_len(chunk) eq 8192) and (text_len(rbuf) eq 1048576) and listen_ok and conns_ok and all_ok and closed then 0 else 1
+end

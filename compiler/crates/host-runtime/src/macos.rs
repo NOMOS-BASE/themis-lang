@@ -114,10 +114,16 @@ pub fn fs_open(cap: i64, path: &[u8], flags: i64) -> i64 {
 }
 
 /// `themis_rt_fs_read`: requires the `read` right and a live file handle.
+/// Reads up to `buf_len` bytes directly into the caller-owned buffer. The
+/// file handle is cloned and the runtime table lock released before the
+/// blocking read (the 0.6.0 direct-into zero-copy path; no host allocation and
+/// no host-to-module copy).
 pub fn fs_read(cap: i64, handle: i64, buf_ptr: i64, buf_len: i64) -> i64 {
-    let mut rt = state();
-    if !cap_ok(&rt, cap, CAP_CLASS_FILESYSTEM, RIGHTS_READ, false) {
-        return -3;
+    {
+        let rt = state();
+        if !cap_ok(&rt, cap, CAP_CLASS_FILESYSTEM, RIGHTS_READ, false) {
+            return -3;
+        }
     }
     if buf_len < 0 || (buf_len > 0 && buf_ptr <= 0) {
         return -4;
@@ -125,23 +131,28 @@ pub fn fs_read(cap: i64, handle: i64, buf_ptr: i64, buf_len: i64) -> i64 {
     if handle <= 0 {
         return -5;
     }
-    match rt.handles.get_mut(&handle) {
-        None => -5,
-        Some(HandleEntry::File(data)) => {
-            if buf_len == 0 {
-                return 0;
-            }
-            let len = buf_len as usize;
-            // SAFETY: the caller supplies a valid buffer of at least buf_len
-            // bytes per the host-call contract; negative lengths and null
-            // pointers are rejected above.
-            let slice = unsafe { std::slice::from_raw_parts_mut(buf_ptr as usize as *mut u8, len) };
-            match data.file.read(slice) {
-                Ok(n) => i64::try_from(n).unwrap_or(-4),
-                Err(err) => map_io(&err),
-            }
+    let mut file = {
+        let rt = state();
+        match rt.handles.get(&handle) {
+            None => return -5,
+            Some(HandleEntry::File(data)) => match data.file.try_clone() {
+                Ok(file) => file,
+                Err(_) => return -5,
+            },
+            Some(_) => return -6,
         }
-        Some(_) => -6,
+    };
+    if buf_len == 0 {
+        return 0;
+    }
+    let len = buf_len as usize;
+    // SAFETY: the caller supplies a valid buffer of at least buf_len bytes per
+    // the host-call contract; negative lengths and null pointers are rejected
+    // above.
+    let slice = unsafe { std::slice::from_raw_parts_mut(buf_ptr as usize as *mut u8, len) };
+    match file.read(slice) {
+        Ok(n) => i64::try_from(n).unwrap_or(-4),
+        Err(err) => map_io(&err),
     }
 }
 
@@ -1068,6 +1079,41 @@ pub fn net_recv(
     result
 }
 
+/// `themis_rt_net_recv_into` (ABI 0.6.0): reads up to `buf_len` bytes from a
+/// live TCP or TLS connection directly into the caller-owned module buffer
+/// `(buf_ptr, buf_len)`; returns the byte count (`0` = EOF) or a NET ordinal.
+/// No host allocation, no host-buffer handle and no host-to-module copy.
+pub fn net_recv_into(
+    cap: i64,
+    handle: i64,
+    buf_ptr: i64,
+    buf_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_READ) {
+        return -10;
+    }
+    if !(1..=1_048_576).contains(&buf_len) || buf_ptr <= 0 {
+        return -10;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    let mut conn = match clone_conn(handle) {
+        Some(conn) => conn,
+        None => return -1,
+    };
+    let len = buf_len as usize;
+    // SAFETY: the caller supplies a writable buffer of buf_len bytes per the
+    // host-call contract; buf_ptr <= 0 and out-of-range lengths are rejected.
+    let slice = unsafe { std::slice::from_raw_parts_mut(buf_ptr as usize as *mut u8, len) };
+    conn_read(&mut conn, slice, timeout_ms, cancel_scope)
+}
+
 /// `themis_rt_net_recv_bytes` (ABI 0.5.0): reads up to `max_len` bytes from a
 /// live connection (raw TCP or TLS) into a host buffer allocated from the
 /// explicit allocator handle `heap` and returns the host-buffer handle. Its
@@ -1258,6 +1304,40 @@ fn udp_recv_into(socket: &UdpSocket, buf: &mut [u8], timeout_ms: i64, cancel_sco
             Err(_) => return -1,
         }
     }
+}
+
+/// `themis_rt_net_udp_recv_into` (ABI 0.6.0): receives one datagram up to
+/// `buf_len` bytes directly into the caller-owned buffer; returns the datagram
+/// byte count or a NET ordinal. No host allocation or host-buffer handle.
+pub fn net_udp_recv_into(
+    cap: i64,
+    handle: i64,
+    buf_ptr: i64,
+    buf_len: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_READ) {
+        return -10;
+    }
+    if !(1..=1_048_576).contains(&buf_len) || buf_ptr <= 0 {
+        return -10;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    let socket = match clone_udp_socket(handle) {
+        Some(socket) => socket,
+        None => return -1,
+    };
+    let len = buf_len as usize;
+    // SAFETY: the caller supplies a writable buffer of buf_len bytes per the
+    // host-call contract; buf_ptr <= 0 and out-of-range lengths are rejected.
+    let slice = unsafe { std::slice::from_raw_parts_mut(buf_ptr as usize as *mut u8, len) };
+    udp_recv_into(&socket, slice, timeout_ms, cancel_scope)
 }
 
 /// `themis_rt_net_udp_recv_bytes` (ABI 0.5.0): receives one datagram into a
@@ -1582,6 +1662,44 @@ pub fn fs_dir_name_bytes(cap: i64, token: i64, heap: i64) -> i64 {
     }
 }
 
+/// `themis_rt_fs_dir_name_into` (ABI 0.6.0): copies the directory-entry name
+/// bytes directly into the caller-owned buffer `(buf_ptr, buf_len)`; returns
+/// the byte length, or `-4` when the name does not fit (nothing written).
+/// No host allocation and no host-buffer handle.
+pub fn fs_dir_name_into(cap: i64, token: i64, buf_ptr: i64, buf_len: i64) -> i64 {
+    if !cap_ok(&state(), cap, CAP_CLASS_FILESYSTEM, RIGHTS_READ, false) {
+        return -3;
+    }
+    if token <= 0 {
+        return -5;
+    }
+    if buf_len <= 0 || buf_ptr <= 0 {
+        return -4;
+    }
+    let rt = state();
+    match rt.handles.get(&token) {
+        None => -5,
+        Some(HandleEntry::DirEntry(entry)) => {
+            if entry.name.len() as i64 > buf_len {
+                return -4;
+            }
+            // SAFETY: the caller supplies a writable buffer of buf_len bytes
+            // per the host-call contract and the name fits inside it.
+            if !entry.name.is_empty() {
+                unsafe {
+                    std::ptr::copy_nonoverlapping(
+                        entry.name.as_ptr(),
+                        buf_ptr as usize as *mut u8,
+                        entry.name.len(),
+                    );
+                }
+            }
+            entry.name.len() as i64
+        }
+        Some(_) => -6,
+    }
+}
+
 /// Resolves `name` under `family` (0 default IPv4+IPv6, 1 IPv4 only, 2 IPv6
 /// only) into a bounded list of at most eight addresses, waiting until
 /// `timeout_ms` and observing the cancel token. Returns the address list or a
@@ -1727,4 +1845,83 @@ pub fn net_resolve_addr(
             -10
         }
     }
+}
+
+/// `themis_rt_net_resolve_addr_into` (ABI 0.6.0): resolves `name` under the
+/// closed family set and formats the 0-based element `index` directly into the
+/// caller-owned buffer; returns the formatted length or a NET ordinal. `-10`
+/// when the buffer is smaller than the formatted text (nothing written), family
+/// outside 0..2, bad capability or bad parameter. No host allocation and no
+/// host-buffer handle; the address is formatted into a fixed stack buffer.
+pub fn net_resolve_addr_into(
+    cap: i64,
+    name: &[u8],
+    family: i64,
+    index: i64,
+    timeout_ms: i64,
+    cancel_scope: i64,
+    buf_ptr: i64,
+    buf_len: i64,
+) -> i64 {
+    if !net_cap_ok(cap, RIGHTS_CALL) {
+        return -10;
+    }
+    if !(0..=2).contains(&family) {
+        return -10;
+    }
+    if !valid_resolve_name(name) || index < 0 {
+        return -5;
+    }
+    if task_checkpoint(cancel_scope) == 1 {
+        return -4;
+    }
+    if timeout_ms <= 0 {
+        return -3;
+    }
+    if buf_len <= 0 || buf_ptr <= 0 {
+        return -10;
+    }
+    let addrs = match resolve_addrs(name, family, timeout_ms, cancel_scope) {
+        Ok(addrs) => addrs,
+        Err(code) => return code,
+    };
+    let addr = match addrs.get(index as usize) {
+        Some(addr) => *addr,
+        None => return -6,
+    };
+    struct AddrBuf {
+        bytes: [u8; 64],
+        len: usize,
+    }
+    impl std::fmt::Write for AddrBuf {
+        fn write_str(&mut self, text: &str) -> std::fmt::Result {
+            let raw = text.as_bytes();
+            if self.len + raw.len() > self.bytes.len() {
+                return Err(std::fmt::Error);
+            }
+            self.bytes[self.len..self.len + raw.len()].copy_from_slice(raw);
+            self.len += raw.len();
+            Ok(())
+        }
+    }
+    let mut formatted = AddrBuf {
+        bytes: [0u8; 64],
+        len: 0,
+    };
+    if std::fmt::write(&mut formatted, format_args!("{}", addr.ip())).is_err() {
+        return -10;
+    }
+    if formatted.len as i64 > buf_len {
+        return -10;
+    }
+    // SAFETY: the caller supplies a writable buffer of buf_len bytes per the
+    // host-call contract and the formatted text fits inside it.
+    unsafe {
+        std::ptr::copy_nonoverlapping(
+            formatted.bytes.as_ptr(),
+            buf_ptr as usize as *mut u8,
+            formatted.len,
+        );
+    }
+    formatted.len as i64
 }

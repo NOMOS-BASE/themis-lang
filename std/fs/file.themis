@@ -96,6 +96,13 @@ module fs_file id "std.fs.file" generation 1 aliasing tree_borrows do
   export version 1 fn rt_fs_read_raw (grant cap: capability filesystem_cap, handle: Int, buf_ptr: Int, buf_len: Int) -> Int effects filesystem do
     ret 0
   end
+  // Bound direct-into intrinsic: host symbol themis_rt_fs_read (ABI 0.6.0
+  // text-buffer binding). Reads up to text_len(buf) bytes directly into the
+  // caller-owned Text buffer; returns the byte count (0 at EOF) or a negative
+  // status. No host buffer is allocated and no host-to-module copy occurs.
+  export version 1 fn rt_fs_read_into_raw (grant cap: capability filesystem_cap requires read, handle: Int, buf: Text) -> Int effects filesystem do
+    ret 0
+  end
   export version 1 fn rt_fs_write_raw (grant cap: capability filesystem_cap, handle: Int, data: Text) -> Int effects filesystem do
     ret 0
   end
@@ -140,7 +147,7 @@ module fs_file id "std.fs.file" generation 1 aliasing tree_borrows do
   // Maps a negative host status ordinal -1..-6 to the section 8.3 error code;
   // any other negative status returns the closest listed code STD-E-FS-04.
   fn fs_error_code (status: Int) -> Text effects none do
-    ret if status eq (0 sub 1) then "STD-E-FS-01" else if status eq (0 sub 2) then "STD-E-FS-02" else if status eq (0 sub 3) then "STD-E-FS-03" else if status eq (0 sub 4) then "STD-E-FS-04" else if status eq (0 sub 5) then "STD-E-FS-05" else if status eq (0 sub 6) then "STD-E-FS-06" else "STD-E-FS-04"
+    ret if status eq (0 sub 1) then "STD-E-FS-01" else if status eq (0 sub 2) then "STD-E-FS-02" else if status eq (0 sub 3) then "STD-E-FS-03" else if status eq (0 sub 4) then "STD-E-FS-04" else if status eq (0 sub 5) then "STD-E-FS-05" else if status eq (0 sub 6) then "STD-E-FS-06" else if status eq (0 sub 11) then "STD-E-MEM-01" else "STD-E-FS-04"
   end
 
   // Open a file at `path` with closed flags bits: 1 read, 2 write, 4 create,
@@ -171,23 +178,21 @@ module fs_file id "std.fs.file" generation 1 aliasing tree_borrows do
     ret if length_ok and buf_ok then (if status lt 0 then err(fs_error_code(status)) else ok(status)) else err("STD-E-FS-04")
   end
 
-  // Read up to text_len(buf) bytes into the caller-supplied Text buffer `buf`
-  // through the host-buffer API (ABI 0.5.0) and return the number of bytes read
-  // (0 is the orderly end of file). The host reads into a bounded host buffer
-  // allocated from the explicit allocator handle `heap`; the module copies the
-  // whole host buffer into `buf` and releases it before returning. An empty
-  // buffer returns STD-E-FS-04 without calling the host; an unknown or closed
-  // handle returns STD-E-FS-05; a refused capability returns STD-E-FS-03. The
-  // caller reads the copied bytes with text_len / text_byte_at / text_slice.
+  // Read up to text_len(buf) bytes directly into the caller-supplied Text
+  // buffer `buf` through the ABI 0.6.0 direct-into path `_themis_rt_fs_read`
+  // (a text-buffer binding). The closed capacity is 1..1048576; no host buffer
+  // is allocated and no host-to-module copy occurs. Returns ok(bytes read)
+  // (0 is the orderly end of file); the caller reads the initialized prefix
+  // [0, n) with text_byte_at / text_slice. An empty or oversized buffer returns
+  // STD-E-FS-04 without calling the host; an unknown or closed handle returns
+  // STD-E-FS-05; a refused capability returns STD-E-FS-03; a host resource
+  // failure (-11) maps to STD-E-MEM-01. The `heap` parameter is kept for source
+  // compatibility and ignored on the direct path.
   export version 1 fn file_read_into (grant c: capability filesystem_cap requires read, handle: Int, heap: Int, buf: Text) -> Result <Int, Text> effects filesystem, memory_mutate do
     let cap: Int = text_len(buf)
-    let buf_ok: Bool = cap gt 0
-    let h: Int = if buf_ok then rt_fs_read_bytes_raw(handle, heap, cap) else 0 sub 4
-    let ok_h: Bool = h gt 0
-    let len: Int = if ok_h then rt_buf_len_raw(h) else 0 sub 1
-    let copied: Int = if ok_h and (len ge 0) then rt_buf_copy_raw(h, buf) else 0 sub 1
-    let released: Int = if ok_h then rt_buf_release_raw(h) else 0
-    ret if not buf_ok then err("STD-E-FS-04") else if h lt 0 then err(fs_error_code(h)) else if len lt 0 then err("STD-E-FS-04") else if copied ne len then err("STD-E-FS-04") else ok(len)
+    let buf_ok: Bool = (cap ge 1) and (cap le 1048576)
+    let st: Int = if buf_ok then rt_fs_read_into_raw(handle, buf) else 0 sub 4
+    ret if not buf_ok then err("STD-E-FS-04") else if st lt 0 then err(fs_error_code(st)) else ok(st)
   end
 
   // Reposition the file handle; whence closed: 0 start, 1 current, 2 end.

@@ -1810,6 +1810,139 @@
         ],
         "result": "i32"
       }
+    },
+    {
+      "module_id": "std.fs.file",
+      "function": "rt_fs_read_into_raw",
+      "host_symbol": "themis_rt_fs_read",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.fs.dir",
+      "function": "rt_fs_dir_name_into_raw",
+      "host_symbol": "themis_rt_fs_dir_name_into",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
+      "function": "rt_net_recv_into_raw",
+      "host_symbol": "themis_rt_net_recv_into",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "text",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.socket",
+      "function": "rt_net_udp_recv_into_raw",
+      "host_symbol": "themis_rt_net_udp_recv_into",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "text",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.tls",
+      "function": "rt_net_recv_into_raw",
+      "host_symbol": "themis_rt_net_recv_into",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "text",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.net.dns",
+      "function": "rt_net_resolve_addr_into_raw",
+      "host_symbol": "themis_rt_net_resolve_addr_into",
+      "signature": {
+        "params": [
+          "i64",
+          "text",
+          "i64",
+          "i64",
+          "i64",
+          "i64",
+          "text"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.http",
+      "function": "rt_net_recv_into_raw",
+      "host_symbol": "themis_rt_net_recv_into",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "text",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.proto.websocket",
+      "function": "rt_net_recv_into_raw",
+      "host_symbol": "themis_rt_net_recv_into",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "text",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
+    },
+    {
+      "module_id": "std.http.server",
+      "function": "rt_net_recv_into_raw",
+      "host_symbol": "themis_rt_net_recv_into",
+      "signature": {
+        "params": [
+          "i64",
+          "i64",
+          "text",
+          "i64",
+          "i64"
+        ],
+        "result": "i64"
+      }
     }
   ]
 }

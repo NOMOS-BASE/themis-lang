@@ -1,0 +1,178 @@
+{
+  "schema": "themis.zero_copy.result.v1",
+  "status": "complete",
+  "repository_head": "86cbf8cf7f1a97929b8c59ee1e0d133205a09f12",
+  "date": "2027-01-01",
+  "stdlib_spec_version": "0.0.9",
+  "abi_artifact_version": "0.6.0",
+  "abi_symbol_count": 69,
+  "host_runtime": {
+    "test": "zero_copy",
+    "outcome": "pass",
+    "detail": "test fs_read_into_direct_large_no_host_buffer ... ok\ntest host_buffer_fallback_counters ... ok\ntest net_recv_into_loopback_tcp_no_host_buffer ... ok\ntest net_recv_into_loopback_tls_no_host_buffer ... ok\ntest net_resolve_addr_into_formats_and_refuses_small_buffer ... ok\ntest net_udp_recv_into_no_host_buffer ... ok\ntest stats_reset_and_capability_release_are_clean ... ok\n\ntest result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s\n     Running tests/zero_copy.rs (target/debug/build/themis-host-runtime/31d0aef2ac9a3904/out/zero_copy-31d0aef2ac9a3904)"
+  },
+  "cases": [
+    {
+      "fixture_id": "std.fs.file/positive/large_zero_copy_read",
+      "outcome": "pass",
+      "detail": "ok",
+      "min_direct_read_bytes": 1048576,
+      "stats": {
+        "host_buf_allocations": 0,
+        "buf_copy_calls": 0,
+        "buf_copy_bytes": 0,
+        "direct_read_calls": 2,
+        "direct_read_bytes": 1048576
+      }
+    },
+    {
+      "fixture_id": "std.fs.file/positive/file_lifecycle",
+      "outcome": "pass",
+      "detail": "ok",
+      "min_direct_read_bytes": 1,
+      "stats": {
+        "host_buf_allocations": 0,
+        "buf_copy_calls": 0,
+        "buf_copy_bytes": 0,
+        "direct_read_calls": 3,
+        "direct_read_bytes": 12
+      }
+    },
+    {
+      "fixture_id": "std.net.socket/positive/large_zero_copy_recv",
+      "outcome": "pass",
+      "detail": "ok",
+      "min_direct_read_bytes": 262144,
+      "stats": {
+        "host_buf_allocations": 0,
+        "buf_copy_calls": 0,
+        "buf_copy_bytes": 0,
+        "direct_read_calls": 32,
+        "direct_read_bytes": 262144
+      }
+    },
+    {
+      "fixture_id": "std.net.socket/positive/recv_bytes_loopback",
+      "outcome": "pass",
+      "detail": "ok",
+      "min_direct_read_bytes": 1,
+      "stats": {
+        "host_buf_allocations": 0,
+        "buf_copy_calls": 0,
+        "buf_copy_bytes": 0,
+        "direct_read_calls": 4,
+        "direct_read_bytes": 18
+      }
+    },
+    {
+      "fixture_id": "std.net.tls/positive/large_zero_copy_recv",
+      "outcome": "pass",
+      "detail": "ok",
+      "min_direct_read_bytes": 262144,
+      "stats": {
+        "host_buf_allocations": 0,
+        "buf_copy_calls": 0,
+        "buf_copy_bytes": 0,
+        "direct_read_calls": 32,
+        "direct_read_bytes": 262144
+      }
+    },
+    {
+      "fixture_id": "std.net.tls/positive/verify_by_default_handshake",
+      "outcome": "pass",
+      "detail": "ok",
+      "min_direct_read_bytes": 1,
+      "stats": {
+        "host_buf_allocations": 0,
+        "buf_copy_calls": 0,
+        "buf_copy_bytes": 0,
+        "direct_read_calls": 2,
+        "direct_read_bytes": 8
+      }
+    },
+    {
+      "fixture_id": "std.fs.dir/positive/dir_lifecycle",
+      "outcome": "pass",
+      "detail": "ok",
+      "min_direct_read_bytes": 1,
+      "stats": {
+        "host_buf_allocations": 0,
+        "buf_copy_calls": 0,
+        "buf_copy_bytes": 0,
+        "direct_read_calls": 1,
+        "direct_read_bytes": 9
+      }
+    },
+    {
+      "fixture_id": "std.net.dns/positive/address_formatting",
+      "outcome": "pass",
+      "detail": "ok",
+      "min_direct_read_bytes": 1,
+      "stats": {
+        "host_buf_allocations": 0,
+        "buf_copy_calls": 0,
+        "buf_copy_bytes": 0,
+        "direct_read_calls": 6,
+        "direct_read_bytes": 15
+      }
+    },
+    {
+      "fixture_id": "std.net.dns/negative/resolve_addr_buffer_too_small",
+      "outcome": "pass",
+      "detail": "ok",
+      "min_direct_read_bytes": 0,
+      "stats": {
+        "host_buf_allocations": 0,
+        "buf_copy_calls": 0,
+        "buf_copy_bytes": 0,
+        "direct_read_calls": 1,
+        "direct_read_bytes": 0
+      }
+    },
+    {
+      "fixture_id": "std.proto.http/positive/loopback_exchange",
+      "outcome": "pass",
+      "detail": "ok",
+      "min_direct_read_bytes": 1,
+      "stats": {
+        "host_buf_allocations": 0,
+        "buf_copy_calls": 0,
+        "buf_copy_bytes": 0,
+        "direct_read_calls": 2,
+        "direct_read_bytes": 89
+      }
+    },
+    {
+      "fixture_id": "std.proto.websocket/positive/upgrade_frame_loopback",
+      "outcome": "pass",
+      "detail": "ok",
+      "min_direct_read_bytes": 1,
+      "stats": {
+        "host_buf_allocations": 0,
+        "buf_copy_calls": 0,
+        "buf_copy_bytes": 0,
+        "direct_read_calls": 6,
+        "direct_read_bytes": 311
+      }
+    },
+    {
+      "fixture_id": "std.http.server/positive/drain_dynamic_body",
+      "outcome": "pass",
+      "detail": "ok",
+      "min_direct_read_bytes": 1,
+      "stats": {
+        "host_buf_allocations": 0,
+        "buf_copy_calls": 0,
+        "buf_copy_bytes": 0,
+        "direct_read_calls": 6,
+        "direct_read_bytes": 239
+      }
+    }
+  ],
+  "summary": {
+    "total": 12,
+    "passed": 12,
+    "failed": 0,
+    "error": 0
+  }
+}

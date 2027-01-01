@@ -22,8 +22,11 @@ module sync_task id "std.sync.task" generation 1 aliasing tree_borrows do
   //   functions.
   // - Host runtime execution (host-runtime crate, task_spawn/task_join/
   //   task_cancel/task_checkpoint/task_set_deadline): spawn launches the child
-  //   body on its own host thread and returns a task handle immediately. The
-  //   child body is a first-class function value `fn (Int) -> Int`: the host
+  //   body on a pool worker or helping joiner and returns a task handle
+  //   immediately (the host scheduler landed with the runtime-resource
+  //   integration; a bounded worker pool claims the child, with the joiner
+  //   helping when the pool is saturated). The child body is a first-class
+  //   function value `fn (Int) -> Int`: the host
   //   calls it with `env_ptr` and treats the returned Int as the child status
   //   (0 success, nonzero failure). join waits for the child to finish and
   //   propagates its status unchanged (nonzero = failure; -1 invalid or unknown
@@ -180,8 +183,9 @@ module sync_task id "std.sync.task" generation 1 aliasing tree_borrows do
     ret rt_clock_monotonic_raw() ge s.deadline_ns
   end
 
-  // Spawn a child body `fn (Int) -> Int` on a host thread in the scope; the
-  // host passes env_ptr and records the returned status. An unadmitted value
+  // Spawn a child body `fn (Int) -> Int` on a pool worker or helping joiner in
+  // the scope; the host passes env_ptr and records the returned status. An
+  // unadmitted value
   // class is STD-E-SYN-04 without a host call; a host refusal (0) or invalid
   // scope is STD-E-SYN-01.
   export version 1 fn scope_spawn (s: task_scope, class_code: Int, fn_ptr: fn (Int) -> Int, env_ptr: Int) -> Result <Int, Text> effects task_control do

@@ -220,17 +220,25 @@ unsafe extern "C" fn tls_read_cb(
     if want == 0 {
         return 0;
     }
-    loop {
+    // SecureTransport's blocking read callback contract requires the full
+    // requested byte count, not a short read: a blocking socket `read` may
+    // return early (especially for a multi-record 64 KiB write), and
+    // reporting that shortfall as success can make SSLRead fail with
+    // errSecParam (-50). Accumulate until `want` bytes arrive, EOF, timeout
+    // or cancellation, mirroring tls_write_cb.
+    let base = data as *mut u8;
+    let mut got = 0usize;
+    while got < want {
         if task_checkpoint(io.cancel_scope) == 1 {
             io.aborted = -4;
-            *data_len = 0;
+            *data_len = got;
             return IO_ERR;
         }
         let rem = match io.remaining() {
             Some(rem) => rem,
             None => {
                 io.timed_out = true;
-                *data_len = 0;
+                *data_len = got;
                 return ERR_SSL_WOULD_BLOCK;
             }
         };
@@ -245,28 +253,31 @@ unsafe extern "C" fn tls_read_cb(
             if last_errno() == EINTR {
                 continue;
             }
+            *data_len = got;
             return IO_ERR;
         }
         if rc == 0 {
             io.timed_out = true;
-            *data_len = 0;
+            *data_len = got;
             return ERR_SSL_WOULD_BLOCK;
         }
-        let n = read(io.fd, data, want);
+        let n = read(io.fd, base.add(got) as *mut c_void, want - got);
         if n < 0 {
             let err = last_errno();
             if err == EINTR || err == EAGAIN {
                 continue;
             }
+            *data_len = got;
             return IO_ERR;
         }
         if n == 0 {
-            *data_len = 0;
+            *data_len = got;
             return ERR_SSL_CLOSED_GRACEFUL;
         }
-        *data_len = n as usize;
-        return 0;
+        got += n as usize;
     }
+    *data_len = got;
+    0
 }
 
 unsafe extern "C" fn tls_write_cb(

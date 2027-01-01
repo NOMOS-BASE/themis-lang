@@ -1,0 +1,35 @@
+// Large zero-copy file read (ABI 0.6.0): a 1 MiB file is written and read back
+// through file_read_into directly into a caller-owned 1 MiB Text buffer; the
+// direct path allocates no host buffer and performs no host-to-module copy.
+fn fx_grow (n: Int, heap: Allocator, acc: Text) -> Text effects memory_mutate do
+  region rb alloc heap do
+    ret if text_len(acc) ge n then acc else fx_grow(n, heap, text_concat(acc, acc, heap))
+  end
+end
+
+fn fx_byte_is (buf: Text, i: Int, b: Int) -> Bool effects none do
+  ret match text_byte_at(buf, i) { some(x) -> x eq b, none -> false }
+end
+
+export version 1 fn fixture_check (grant c: capability filesystem_cap, allocator heap: Allocator) -> Int effects filesystem, memory_mutate do
+  let wbuf: Text = fx_grow(1048576, heap, "x")
+  let rbuf: Text = fx_grow(1048576, heap, "y")
+  let size_ok: Bool = (text_len(wbuf) eq 1048576) and (text_len(rbuf) eq 1048576)
+  let ro: Result <Int, Text> = file_open("wp_zero_copy_large.tmp", 15)
+  let h: Int = match ro { ok(v) -> v, err(_) -> 0 }
+  let opened: Bool = h gt 0
+  let wr: Result <Int, Text> = file_write(h, wbuf)
+  let wrote: Bool = match wr { ok(n) -> n eq 1048576, err(_) -> false }
+  let sk: Result <Int, Text> = file_seek(h, 0, 0)
+  let seek_ok: Bool = match sk { ok(p) -> p eq 0, err(_) -> false }
+  let rr: Result <Int, Text> = file_read_into(h, 0, rbuf)
+  let read_ok: Bool = match rr { ok(n) -> n eq 1048576, err(_) -> false }
+  let content_ok: Bool = fx_byte_is(rbuf, 0, 120) and fx_byte_is(rbuf, 524288, 120) and fx_byte_is(rbuf, 1048575, 120)
+  let eof: Result <Int, Text> = file_read_into(h, 0, rbuf)
+  let eof_ok: Bool = match eof { ok(n) -> n eq 0, err(_) -> false }
+  let sz: Result <Int, Text> = file_stat_size(h)
+  let size_read: Bool = match sz { ok(n) -> n eq 1048576, err(_) -> false }
+  let cl: Result <Unit, Text> = file_close(h)
+  let closed: Bool = match cl { ok(_) -> true, err(_) -> false }
+  ret if size_ok and opened and wrote and seek_ok and read_ok and content_ok and eof_ok and size_read and closed then 0 else 1
+end

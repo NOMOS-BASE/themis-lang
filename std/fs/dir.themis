@@ -109,6 +109,13 @@ module fs_dir id "std.fs.dir" generation 1 aliasing tree_borrows do
   export version 1 fn rt_fs_dir_name_bytes_raw (grant cap: capability filesystem_cap, token: Int, heap: Int) -> Int effects filesystem do
     ret 0
   end
+  // Bound direct-into intrinsic: host symbol themis_rt_fs_dir_name_into
+  // (ABI 0.6.0). Copies the entry-name bytes directly into the caller-owned
+  // Text buffer; returns the byte length or a negative status (too small -4,
+  // no partial write). No host buffer is allocated.
+  export version 1 fn rt_fs_dir_name_into_raw (grant cap: capability filesystem_cap requires read, token: Int, buf: Text) -> Int effects filesystem do
+    ret 0
+  end
 
   // Bound host-buffer accessors: themis_rt_buf_len / themis_rt_buf_copy /
   // themis_rt_buf_release (ABI 0.5.0, portable).
@@ -125,7 +132,7 @@ module fs_dir id "std.fs.dir" generation 1 aliasing tree_borrows do
   // Maps a negative host status ordinal -1..-6 to the section 8.3 error code;
   // any other negative status returns the closest listed code STD-E-FS-04.
   fn fs_error_code (status: Int) -> Text effects none do
-    ret if status eq (0 sub 1) then "STD-E-FS-01" else if status eq (0 sub 2) then "STD-E-FS-02" else if status eq (0 sub 3) then "STD-E-FS-03" else if status eq (0 sub 4) then "STD-E-FS-04" else if status eq (0 sub 5) then "STD-E-FS-05" else if status eq (0 sub 6) then "STD-E-FS-06" else "STD-E-FS-04"
+    ret if status eq (0 sub 1) then "STD-E-FS-01" else if status eq (0 sub 2) then "STD-E-FS-02" else if status eq (0 sub 3) then "STD-E-FS-03" else if status eq (0 sub 4) then "STD-E-FS-04" else if status eq (0 sub 5) then "STD-E-FS-05" else if status eq (0 sub 6) then "STD-E-FS-06" else if status eq (0 sub 11) then "STD-E-MEM-01" else "STD-E-FS-04"
   end
 
   // Open the directory at `path`. Returns a positive directory handle or a
@@ -200,13 +207,9 @@ module fs_dir id "std.fs.dir" generation 1 aliasing tree_borrows do
   // text_byte_at / text_slice.
   export version 1 fn dir_entry_name_into (grant c: capability filesystem_cap requires read, token: Int, heap: Int, buf: Text) -> Result <Int, Text> effects filesystem, memory_mutate do
     let cap: Int = text_len(buf)
-    let buf_ok: Bool = cap gt 0
-    let h: Int = if buf_ok then rt_fs_dir_name_bytes_raw(token, heap) else 0 sub 4
-    let ok_h: Bool = h gt 0
-    let len: Int = if ok_h then rt_buf_len_raw(h) else 0 sub 1
-    let copied: Int = if ok_h and (len ge 0) then rt_buf_copy_raw(h, buf) else 0 sub 1
-    let released: Int = if ok_h then rt_buf_release_raw(h) else 0
-    ret if not buf_ok then err("STD-E-FS-04") else if h lt 0 then err(fs_error_code(h)) else if len lt 0 then err("STD-E-FS-04") else if copied ne len then err("STD-E-FS-04") else ok(len)
+    let buf_ok: Bool = cap ge 1
+    let st: Int = if buf_ok then rt_fs_dir_name_into_raw(token, buf) else 0 sub 4
+    ret if not buf_ok then err("STD-E-FS-04") else if st lt 0 then err(fs_error_code(st)) else ok(st)
   end
 
   // Close a directory handle or a directory-entry token. A second close or an

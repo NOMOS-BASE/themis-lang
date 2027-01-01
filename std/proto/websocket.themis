@@ -105,6 +105,12 @@ module proto_websocket id "std.proto.websocket" generation 1 aliasing tree_borro
   export version 1 fn rt_net_recv_bytes_raw (grant cap: capability net_cap requires read, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
+  // Bound direct-into receive intrinsic (ABI 0.6.0): reads up to
+  // text_len(buf) bytes directly into the caller-owned Text buffer; no host
+  // buffer is allocated and no host-to-module copy occurs.
+  export version 1 fn rt_net_recv_into_raw (grant cap: capability net_cap requires read, handle: Int, buf: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
   fn rt_buf_len_raw (handle: Int) -> Int effects none do
     ret 0
   end
@@ -127,7 +133,7 @@ module proto_websocket id "std.proto.websocket" generation 1 aliasing tree_borro
 
   // Maps a negative host status ordinal to a section 12.3 code.
   fn proto_error_code (status: Int) -> Text effects none do
-    ret if status eq (0 sub 4) then "STD-E-PRO-05" else if status eq (0 sub 3) then "STD-E-PRO-04" else if status eq (0 sub 10) then "STD-E-PRO-03" else if status eq (0 sub 5) then "STD-E-PRO-03" else "STD-E-PRO-01"
+    ret if status eq (0 sub 4) then "STD-E-PRO-05" else if status eq (0 sub 3) then "STD-E-PRO-04" else if status eq (0 sub 10) then "STD-E-PRO-03" else if status eq (0 sub 5) then "STD-E-PRO-03" else if status eq (0 sub 11) then "STD-E-MEM-01" else "STD-E-PRO-01"
   end
 
   // Unsigned byte at index or `d` when out of range.

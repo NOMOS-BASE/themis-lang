@@ -1,10 +1,10 @@
 # tests/zero-copy -- direct host-read (zero-copy) evidence
 
-Task-23 evidence harness. `run_zero_copy_suite.py` is in place as the
-scaffolding for the lead-GO implementation; the host-runtime counters and the
-direct-into symbols it parses land with the implementation after the
-selfhost-dev output-sink commit. The authoritative design, ABI rows, lifetime
-rules and test matrix are in
+Task-23 evidence harness, implemented and running against ABI 0.6.0 (69
+published symbols). Selfhost A (`0af9bf9`), runtime-resource (`410394b`) and
+the scheduler hook (`d30d838`) are landed; the direct-into symbols, counters,
+nine read bindings and stdlib read paths are in place. The authoritative
+design, ABI rows, lifetime rules and test matrix are in
 [`docs/design/zero-copy-host-buffers.md`](../../docs/design/zero-copy-host-buffers.md).
 
 Contents:
@@ -19,19 +19,19 @@ Contents:
   `RESULTS.json` and `RESULTS.md` (revision and counters, no timestamps or
   elapsed times). `--no-write` and `--json` are supported.
 - `RESULTS.json`, `RESULTS.md` -- recorded counters and pass/fail per case
-  after implementation.
+  from the last run (regenerate with `python3 tests/zero-copy/run_zero_copy_suite.py`).
 
-Pin list for the ABI 0.6.0 / stdlib 0.0.9 update (lead updates the release,
-post-v1 and documentation-index pins at freeze): `spec/abi/themis-abi-arm64.md`
-(0.6.0, 69 published rows) and `spec/stdlib/themis-stdlib.md` (0.0.9) are updated here;
-`compiler/crates/llvm/src/host_bindings.rs` (`BINDINGS_ABI_ARTIFACT_VERSION`,
-`HOST_SYMBOLS`), `std/host-bindings.json` (`abi_artifact_version`, new
-bindings), `tests/stdlib/harness/tests/harness_integration.rs` (ABI count 69
-when the three output-sink rows land, synthetic manifest version 0.6.0),
-`tests/post-v1/run_post_v1_suite.py` and `tests/post-v1/RESULTS.*`,
-`tests/stdlib/RESULTS.*`, `docs/README.md`, `docs/technical-roadmap.md`,
-`docs/plan/build-plan.md`, `docs/feature-roadmap.md`, `spec/documentation-index.md`
-and release docs are the remaining pins.
+Pin list for the ABI 0.6.0 / stdlib 0.0.9 update: `spec/abi/themis-abi-arm64.md`
+(0.6.0, 69 published rows), `spec/stdlib/themis-stdlib.md` (0.0.9),
+`compiler/crates/llvm/src/host_bindings.rs` (`BINDINGS_ABI_ARTIFACT_VERSION`
+0.6.0, `HOST_SYMBOLS` 69), `std/host-bindings.json` (0.6.0, 149 bindings) and
+`tests/stdlib/harness/tests/harness_integration.rs` (ABI count 69, synthetic
+manifest 0.6.0) are updated and passing. Remaining for the lead at freeze:
+`tests/post-v1/run_post_v1_suite.py` (`EXPECTED_ABI_SYMBOLS = 61` -> 69, ABI
+`0.5.0` -> `0.6.0` checks, stdlib spec `0.0.8` -> `0.0.9`), `tests/post-v1/RESULTS.*`,
+`tests/stdlib/RESULTS.*` (regenerated at 69 / 0.0.9), `docs/README.md`,
+`docs/technical-roadmap.md`, `docs/plan/build-plan.md`,
+`docs/feature-roadmap.md`, `spec/documentation-index.md` and release docs.
 
 Required host-runtime evidence (in `compiler/crates/host-runtime/tests/zero_copy.rs`):
 direct-into file/socket/TLS/UDP/DNS/dir tests with payload and counter
@@ -40,7 +40,17 @@ proving the old `*_bytes` + `buf_copy` path increments
 `host_buf_allocations`/`buf_copy_bytes` while the direct path leaves them at
 zero.
 
-Planned proof matrix (once implemented):
+Host-runtime TLS note: exercising the direct-into TLS path exposed a latent
+SecureTransport callback bug. `tls_read_cb` returned a short blocking socket
+read as success, which violates SecureTransport's blocking read contract and
+made `SSLRead` intermittently return `errSecParam` (`-50`) on multi-record
+writes (a 64 KiB `net_send` followed by direct-into receive failed roughly 1
+in 8 runs). `compiler/crates/host-runtime/src/tls.rs` now accumulates the full
+requested byte count (or reports EOF/timeout/cancellation) as `tls_write_cb`
+already did; the 64 KiB TLS test then passed 100/100 stress runs and the full
+host-runtime suite passed (120 tests).
+
+Proof matrix (implemented; each row is covered by `run_zero_copy_suite.py` and `compiler/crates/host-runtime/tests/zero_copy.rs`):
 
 | Path | Direct host symbol | Fixture/evidence | Required counters |
 |---|---|---|---|

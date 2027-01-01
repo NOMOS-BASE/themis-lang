@@ -110,6 +110,15 @@ module net_socket id "std.net.socket" generation 1 aliasing tree_borrows do
   export version 1 fn rt_net_udp_recv_bytes_raw (grant cap: capability net_cap requires read, handle: Int, heap: Int, max_len: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
+  // Bound direct-into intrinsics (ABI 0.6.0): read up to text_len(buf) bytes
+  // directly into the caller-owned Text buffer and return the byte count or a
+  // negative NET ordinal. No host buffer is allocated and no copy occurs.
+  export version 1 fn rt_net_recv_into_raw (grant cap: capability net_cap requires read, handle: Int, buf: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
+  export version 1 fn rt_net_udp_recv_into_raw (grant cap: capability net_cap requires read, handle: Int, buf: Text, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
+    ret 0
+  end
   fn rt_buf_len_raw (handle: Int) -> Int effects none do
     ret 0
   end
@@ -129,7 +138,7 @@ module net_socket id "std.net.socket" generation 1 aliasing tree_borrows do
   // Maps a negative host status ordinal -1..-10 to the section 11.3 code; any
   // other negative status returns the closest listed code STD-E-NET-10.
   fn net_error_code (status: Int) -> Text effects none do
-    ret if status eq (0 sub 1) then "STD-E-NET-01" else if status eq (0 sub 2) then "STD-E-NET-02" else if status eq (0 sub 3) then "STD-E-NET-03" else if status eq (0 sub 4) then "STD-E-NET-04" else if status eq (0 sub 5) then "STD-E-NET-05" else if status eq (0 sub 6) then "STD-E-NET-06" else if status eq (0 sub 7) then "STD-E-NET-07" else if status eq (0 sub 8) then "STD-E-NET-08" else if status eq (0 sub 9) then "STD-E-NET-09" else "STD-E-NET-10"
+    ret if status eq (0 sub 1) then "STD-E-NET-01" else if status eq (0 sub 2) then "STD-E-NET-02" else if status eq (0 sub 3) then "STD-E-NET-03" else if status eq (0 sub 4) then "STD-E-NET-04" else if status eq (0 sub 5) then "STD-E-NET-05" else if status eq (0 sub 6) then "STD-E-NET-06" else if status eq (0 sub 7) then "STD-E-NET-07" else if status eq (0 sub 8) then "STD-E-NET-08" else if status eq (0 sub 9) then "STD-E-NET-09" else if status eq (0 sub 11) then "STD-E-MEM-01" else "STD-E-NET-10"
   end
 
   // Unpacks the bound port from a net_bind packed value (port << 32 | handle).
@@ -220,9 +229,9 @@ module net_socket id "std.net.socket" generation 1 aliasing tree_borrows do
   // inconsistent host-buffer result or refused read right/capability.
   export version 1 fn net_recv_bytes (grant c: capability net_cap requires read, handle: Int, heap: Int, timeout_ms: Int, cancel_scope: Int, buf: Text) -> Result <Int, Text> effects network, memory_mutate do
     let max_len: Int = text_len(buf)
-    let pre_ok: Bool = (max_len ge 1) and (max_len le 65536)
-    let st: Int = if pre_ok then rt_net_recv_bytes_raw(handle, heap, max_len, timeout_ms, cancel_scope) else 0 sub 10
-    ret if not pre_ok then err("STD-E-NET-10") else if st lt 0 then err(net_error_code(st)) else finish_recv(st, buf, max_len)
+    let pre_ok: Bool = (max_len ge 1) and (max_len le 1048576)
+    let st: Int = if pre_ok then rt_net_recv_into_raw(handle, buf, timeout_ms, cancel_scope) else 0 sub 10
+    ret if not pre_ok then err("STD-E-NET-10") else if st lt 0 then err(net_error_code(st)) else ok(st)
   end
 
   // Receives one UDP datagram into the caller-supplied writable Text buffer
@@ -234,9 +243,9 @@ module net_socket id "std.net.socket" generation 1 aliasing tree_borrows do
   // right/capability.
   export version 1 fn net_udp_recv_bytes (grant c: capability net_cap requires read, handle: Int, heap: Int, timeout_ms: Int, cancel_scope: Int, buf: Text) -> Result <Int, Text> effects network, memory_mutate do
     let max_len: Int = text_len(buf)
-    let pre_ok: Bool = (max_len ge 1) and (max_len le 65536)
-    let st: Int = if pre_ok then rt_net_udp_recv_bytes_raw(handle, heap, max_len, timeout_ms, cancel_scope) else 0 sub 10
-    ret if not pre_ok then err("STD-E-NET-10") else if st lt 0 then err(net_error_code(st)) else finish_recv(st, buf, max_len)
+    let pre_ok: Bool = (max_len ge 1) and (max_len le 1048576)
+    let st: Int = if pre_ok then rt_net_udp_recv_into_raw(handle, buf, timeout_ms, cancel_scope) else 0 sub 10
+    ret if not pre_ok then err("STD-E-NET-10") else if st lt 0 then err(net_error_code(st)) else ok(st)
   end
 
   // Closes a connection, listener or UDP socket handle. Returns ok(unit) or

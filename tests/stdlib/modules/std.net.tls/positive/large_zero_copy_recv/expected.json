@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "std.net.tls/positive/large_zero_copy_recv",
+  "module_id": "std.net.tls",
+  "kind": "positive",
+  "conformance_id": "STD-NET-01",
+  "phase": "build",
+  "description": "Large zero-copy TLS receive (ABI 0.6.0): a real TLS 1.2 loopback pair (tls_loopback with the checked-in CA-signed EC P-256 localhost certificate) sends 32 rounds of an 8 KiB chunk and receives every round through tls_recv_bytes directly into a caller-owned 1 MiB Text buffer via the direct-into _themis_rt_net_recv_into path. TLS handles share the net receive dispatch; helper loops absorb short reads. Total received bytes 262144 and sampled bytes are 'x' (120). No host buffer is allocated and no buf_copy occurs; the zero-copy runner asserts host_buf_allocations=0, buf_copy_calls=0 and direct_read_bytes >= 262144.",
+  "source": {
+    "module_source": "std/net/tls.themis",
+    "driver": "tests/stdlib/modules/std.net.tls/positive/large_zero_copy_recv/driver.themis"
+  },
+  "expected": {
+    "entries": [
+      {
+        "export_name": "fixture_check",
+        "native_symbol": "themis_std_x2enet_x2etls__fixture_x5fcheck",
+        "exercises": [
+          "tls_loopback",
+          "tls_pair_server",
+          "tls_pair_client",
+          "tls_send",
+          "tls_recv_bytes",
+          "tls_close"
+        ],
+        "arguments": [],
+        "expected_result": 0,
+        "expected_exit_status": 0
+      }
+    ],
+    "error_code": null,
+    "entry_allocator": true
+  }
+}

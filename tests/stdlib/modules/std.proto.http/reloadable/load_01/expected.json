@@ -58,6 +58,11 @@
           "visibility": "global"
         },
         {
+          "export_name": "rt_net_recv_into_raw",
+          "native_symbol": "themis_std_x2eproto_x2ehttp__rt_x5fnet_x5frecv_x5finto_x5fraw",
+          "visibility": "global"
+        },
+        {
           "export_name": "http_parse_request_line",
           "native_symbol": "themis_std_x2eproto_x2ehttp__http_x5fparse_x5frequest_x5fline",
           "visibility": "global"

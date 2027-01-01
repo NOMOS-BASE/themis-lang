@@ -53,6 +53,11 @@
           "visibility": "global"
         },
         {
+          "export_name": "rt_net_recv_into_raw",
+          "native_symbol": "themis_std_x2enet_x2etls__rt_x5fnet_x5frecv_x5finto_x5fraw",
+          "visibility": "global"
+        },
+        {
           "export_name": "rt_net_close_raw",
           "native_symbol": "themis_std_x2enet_x2etls__rt_x5fnet_x5fclose_x5fraw",
           "visibility": "global"

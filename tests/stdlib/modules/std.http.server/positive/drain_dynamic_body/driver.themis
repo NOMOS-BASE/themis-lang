@@ -39,12 +39,9 @@ export version 1 fn fixture_check (grant c: capability net_cap, allocator heap: 
     let s1: server_state = match st1 { ok(v) -> v, err(_) -> server_new() }
     let r1: Result <Int, Text> = server_serve_drain(s1, listener, 5000, 9001, 500, heap)
     let resp1: Text = "HTTP/1.1 200 OKu{D}u{A}Content-Length: 7u{D}u{A}u{D}u{A}welcome"
-    let hb1: Int = rt_net_recv_bytes_raw(c1, 0, text_len(z128), 2000, 0)
-    let n1: Int = rt_buf_len_raw(hb1)
-    let cp1: Int = rt_buf_copy_raw(hb1, z128)
-    let rl1: Int = rt_buf_release_raw(hb1)
+    let n1: Int = rt_net_recv_into_raw(c1, z128, 2000, 0)
     let body1: Text = match text_slice(z128, 0, n1, heap) { some(x) -> x, none -> "" }
-    let ok1: Bool = match r1 { ok(n) -> (n eq text_len(resp1)) and (n1 eq text_len(resp1)) and (cp1 eq n1) and (rl1 eq 0) and fx_bytes_eq(body1, resp1, 0, text_len(resp1)), err(_) -> false }
+    let ok1: Bool = match r1 { ok(n) -> (n eq text_len(resp1)) and (n1 eq text_len(resp1)) and fx_bytes_eq(body1, resp1, 0, text_len(resp1)), err(_) -> false }
 
     // POST /echo -> handler tag 2 -> dynamic body "echo:/echo".
     let c2: Int = rt_net_connect_raw("127.0.0.1", port, 1000, 0)
@@ -53,12 +50,9 @@ export version 1 fn fixture_check (grant c: capability net_cap, allocator heap: 
     let s2: server_state = match server_start(server_new()) { ok(v) -> v, err(_) -> server_new() }
     let r2: Result <Int, Text> = server_serve_drain(s2, listener, 5000, 9002, 500, heap)
     let resp2: Text = "HTTP/1.1 200 OKu{D}u{A}Content-Length: 10u{D}u{A}u{D}u{A}echo:/echo"
-    let hb2: Int = rt_net_recv_bytes_raw(c2, 0, text_len(z128), 2000, 0)
-    let n2: Int = rt_buf_len_raw(hb2)
-    let cp2: Int = rt_buf_copy_raw(hb2, z128)
-    let rl2: Int = rt_buf_release_raw(hb2)
+    let n2: Int = rt_net_recv_into_raw(c2, z128, 2000, 0)
     let body2: Text = match text_slice(z128, 0, n2, heap) { some(x) -> x, none -> "" }
-    let ok2: Bool = match r2 { ok(n) -> (n eq text_len(resp2)) and (n2 eq text_len(resp2)) and (cp2 eq n2) and (rl2 eq 0) and fx_bytes_eq(body2, resp2, 0, text_len(resp2)), err(_) -> false }
+    let ok2: Bool = match r2 { ok(n) -> (n eq text_len(resp2)) and (n2 eq text_len(resp2)) and fx_bytes_eq(body2, resp2, 0, text_len(resp2)), err(_) -> false }
 
     // Drain budget expires while the handler task is in flight: STD-E-HTT-08.
     let c3: Int = rt_net_connect_raw("127.0.0.1", port, 1000, 0)

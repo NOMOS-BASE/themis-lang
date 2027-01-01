@@ -1,6 +1,7 @@
 // Full WebSocket loopback exchange over a raw TCP loopback pair: upgrade
-// request head sent over the wire and parsed from received bytes (host-buffer
-// receive API), Sec-WebSocket-Accept derived in pure source and verified
+// request head sent over the wire and parsed from received bytes (ABI 0.6.0
+// direct-into receive API, no host buffer and no buf_copy), Sec-WebSocket-Accept
+// derived in pure source and verified
 // against the 101 response bytes, masked client frame and unmasked server
 // frame encoded and decoded from received wire bytes, close handshake.
 fn fx_bytes_eq (buf: Text, expected: Text, i: Int, n: Int) -> Bool effects none do
@@ -44,16 +45,13 @@ export version 1 fn fixture_check (grant c: capability net_cap, allocator heap: 
     let sreq: Int = rt_net_send_raw(client, req, 2000, 0)
     let req_ok: Bool = (sreq eq text_len(req))
 
-    // Server receives the wire head through the ABI 0.5.0 host-buffer API and
+    // Server receives the wire head through the ABI 0.6.0 direct-into API and
     // parses it from the received bytes.
-    let hb: Int = rt_net_recv_bytes_raw(server, 0, text_len(z256), 2000, 0)
-    let hn: Int = rt_buf_len_raw(hb)
-    let hc: Int = rt_buf_copy_raw(hb, z256)
-    let hr: Int = rt_buf_release_raw(hb)
+    let hn: Int = rt_net_recv_into_raw(server, z256, 2000, 0)
     let head: Text = match text_slice(z256, 0, hn, heap) { some(x) -> x, none -> "" }
     let upr: Result <ws_upgrade, Text> = ws_parse_upgrade_request(head)
     let up_ok: Bool = match upr { ok(up) -> (up.method eq 1) and (up.version_num eq 13) and (up.header_count eq 5) and (hn eq text_len(req)), err(_) -> false }
-    let head_ok: Bool = (hb gt 0) and (hn eq text_len(req)) and (hc eq hn) and (hr eq 0)
+    let head_ok: Bool = hn eq text_len(req)
 
     // Server derives Sec-WebSocket-Accept in pure source and sends the 101.
     let srv_key: Text = fx_key_of(head, heap)
@@ -64,59 +62,44 @@ export version 1 fn fixture_check (grant c: capability net_cap, allocator heap: 
 
     // Client receives the 101 bytes and checks the accept key against its own
     // derivation from the request key.
-    let hb2: Int = rt_net_recv_bytes_raw(client, 0, text_len(z256), 2000, 0)
-    let hn2: Int = rt_buf_len_raw(hb2)
-    let hc2: Int = rt_buf_copy_raw(hb2, z256)
-    let hr2: Int = rt_buf_release_raw(hb2)
+    let hn2: Int = rt_net_recv_into_raw(client, z256, 2000, 0)
     let resp_got: Text = match text_slice(z256, 0, hn2, heap) { some(x) -> x, none -> "" }
     let cli_acc: Text = match ws_accept_key(key, heap) { ok(a) -> a, err(_) -> "" }
     let expect_resp: Text = text_concat(resp_prefix, text_concat(cli_acc, "u{D}u{A}u{D}u{A}", heap), heap)
     let accept_ok: Bool = (text_len(cli_acc) eq 28) and (hn2 eq text_len(expect_resp)) and fx_bytes_eq(resp_got, expect_resp, 0, text_len(expect_resp))
-    let resp_ok: Bool = (sresp eq text_len(resp)) and (hb2 gt 0) and (hc2 eq hn2) and (hr2 eq 0) and accept_ok
+    let resp_ok: Bool = (sresp eq text_len(resp)) and accept_ok
 
     // Client -> server masked text frame "hello".
     let fr1: Text = match ws_frame_encode(1, "hello", "key!", 64, heap) { ok(f) -> f, err(_) -> "" }
     let sf1: Int = rt_net_send_raw(client, fr1, 2000, 0)
-    let hb3: Int = rt_net_recv_bytes_raw(server, 0, text_len(z64), 2000, 0)
-    let hn3: Int = rt_buf_len_raw(hb3)
-    let hc3: Int = rt_buf_copy_raw(hb3, z64)
-    let hr3: Int = rt_buf_release_raw(hb3)
+    let hn3: Int = rt_net_recv_into_raw(server, z64, 2000, 0)
     let wire1: Text = match text_slice(z64, 0, hn3, heap) { some(x) -> x, none -> "" }
     let r1: Result <ws_message, Text> = ws_read_frame(wire1, 1, 64, heap)
-    let in_ok: Bool = (sf1 eq text_len(fr1)) and (hb3 gt 0) and (hc3 eq hn3) and (hr3 eq 0) and match r1 { ok(m) -> (m.fin eq 1) and (m.opcode eq 1) and (text_len(m.payload) eq 5) and fx_bytes_eq(m.payload, "hello", 0, 5), err(_) -> false }
+    let in_ok: Bool = (sf1 eq text_len(fr1)) and match r1 { ok(m) -> (m.fin eq 1) and (m.opcode eq 1) and (text_len(m.payload) eq 5) and fx_bytes_eq(m.payload, "hello", 0, 5), err(_) -> false }
 
     // Server -> client unmasked text frame "world": server->client bytes are
     // observable in module code.
     let fr2: Text = match ws_frame_encode(1, "world", "", 64, heap) { ok(f) -> f, err(_) -> "" }
     let sf2: Int = rt_net_send_raw(server, fr2, 2000, 0)
-    let hb4: Int = rt_net_recv_bytes_raw(client, 0, text_len(z64), 2000, 0)
-    let hn4: Int = rt_buf_len_raw(hb4)
-    let hc4: Int = rt_buf_copy_raw(hb4, z64)
-    let hr4: Int = rt_buf_release_raw(hb4)
+    let hn4: Int = rt_net_recv_into_raw(client, z64, 2000, 0)
     let wire2: Text = match text_slice(z64, 0, hn4, heap) { some(x) -> x, none -> "" }
     let r2: Result <ws_message, Text> = ws_read_frame(wire2, 0, 64, heap)
-    let out_ok: Bool = (sf2 eq text_len(fr2)) and (hb4 gt 0) and (hc4 eq hn4) and (hr4 eq 0) and match r2 { ok(m) -> (m.fin eq 1) and (m.opcode eq 1) and (text_len(m.payload) eq 5) and fx_bytes_eq(m.payload, "world", 0, 5), err(_) -> false }
+    let out_ok: Bool = (sf2 eq text_len(fr2)) and match r2 { ok(m) -> (m.fin eq 1) and (m.opcode eq 1) and (text_len(m.payload) eq 5) and fx_bytes_eq(m.payload, "world", 0, 5), err(_) -> false }
 
     // Close handshake: masked close frame with code 1000 in both directions.
     let cp: Text = text_concat(fx_byte(3, heap), fx_byte(232, heap), heap)
     let fr3: Text = match ws_frame_encode(8, cp, "key!", 64, heap) { ok(f) -> f, err(_) -> "" }
     let sf3: Int = rt_net_send_raw(client, fr3, 2000, 0)
-    let hb5: Int = rt_net_recv_bytes_raw(server, 0, text_len(z64), 2000, 0)
-    let hn5: Int = rt_buf_len_raw(hb5)
-    let hc5: Int = rt_buf_copy_raw(hb5, z64)
-    let hr5: Int = rt_buf_release_raw(hb5)
+    let hn5: Int = rt_net_recv_into_raw(server, z64, 2000, 0)
     let wire3: Text = match text_slice(z64, 0, hn5, heap) { some(x) -> x, none -> "" }
     let r3: Result <ws_message, Text> = ws_read_frame(wire3, 1, 64, heap)
     let code_ok: Bool = match r3 { ok(m) -> (m.opcode eq 8) and match ws_close_code_parse(m.payload) { ok(c) -> c eq 1000, err(_) -> false }, err(_) -> false }
     let fr4: Text = match ws_frame_encode(8, cp, "", 64, heap) { ok(f) -> f, err(_) -> "" }
     let sf4: Int = rt_net_send_raw(server, fr4, 2000, 0)
-    let hb6: Int = rt_net_recv_bytes_raw(client, 0, text_len(z64), 2000, 0)
-    let hn6: Int = rt_buf_len_raw(hb6)
-    let hc6: Int = rt_buf_copy_raw(hb6, z64)
-    let hr6: Int = rt_buf_release_raw(hb6)
+    let hn6: Int = rt_net_recv_into_raw(client, z64, 2000, 0)
     let wire4: Text = match text_slice(z64, 0, hn6, heap) { some(x) -> x, none -> "" }
     let r4: Result <ws_message, Text> = ws_read_frame(wire4, 0, 64, heap)
-    let close_ok: Bool = (sf3 eq text_len(fr3)) and (sf4 eq text_len(fr4)) and (hb5 gt 0) and (hc5 eq hn5) and (hr5 eq 0) and (hb6 gt 0) and (hc6 eq hn6) and (hr6 eq 0) and match r4 { ok(m) -> (m.opcode eq 8) and match ws_close_code_parse(m.payload) { ok(c) -> c eq 1000, err(_) -> false }, err(_) -> false }
+    let close_ok: Bool = (sf3 eq text_len(fr3)) and (sf4 eq text_len(fr4)) and match r4 { ok(m) -> (m.opcode eq 8) and match ws_close_code_parse(m.payload) { ok(c) -> c eq 1000, err(_) -> false }, err(_) -> false }
 
     let cl1: Int = rt_net_close_raw(server)
     let cl2: Int = rt_net_close_raw(client)

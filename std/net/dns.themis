@@ -75,6 +75,12 @@ module net_dns id "std.net.dns" generation 1 aliasing tree_borrows do
   export version 1 fn rt_net_resolve_addr_raw (grant cap: capability net_cap requires call, name: Text, family: Int, index: Int, timeout_ms: Int, cancel_scope: Int) -> Int effects network do
     ret 0
   end
+  // Bound direct-into intrinsic (ABI 0.6.0): formats the address directly
+  // into the caller-owned Text buffer; returns the formatted length or -10 when
+  // the buffer is too small (nothing written). No host buffer is allocated.
+  export version 1 fn rt_net_resolve_addr_into_raw (grant cap: capability net_cap requires call, name: Text, family: Int, index: Int, timeout_ms: Int, cancel_scope: Int, buf: Text) -> Int effects network do
+    ret 0
+  end
   fn rt_buf_len_raw (handle: Int) -> Int effects none do
     ret 0
   end
@@ -94,7 +100,7 @@ module net_dns id "std.net.dns" generation 1 aliasing tree_borrows do
   // Maps a negative host status ordinal -1..-10 to the section 11.3 code; any
   // other negative status returns the closest listed code STD-E-NET-10.
   fn dns_error_code (status: Int) -> Text effects none do
-    ret if status eq (0 sub 1) then "STD-E-NET-01" else if status eq (0 sub 2) then "STD-E-NET-02" else if status eq (0 sub 3) then "STD-E-NET-03" else if status eq (0 sub 4) then "STD-E-NET-04" else if status eq (0 sub 5) then "STD-E-NET-05" else if status eq (0 sub 6) then "STD-E-NET-06" else if status eq (0 sub 7) then "STD-E-NET-07" else if status eq (0 sub 8) then "STD-E-NET-08" else if status eq (0 sub 9) then "STD-E-NET-09" else "STD-E-NET-10"
+    ret if status eq (0 sub 1) then "STD-E-NET-01" else if status eq (0 sub 2) then "STD-E-NET-02" else if status eq (0 sub 3) then "STD-E-NET-03" else if status eq (0 sub 4) then "STD-E-NET-04" else if status eq (0 sub 5) then "STD-E-NET-05" else if status eq (0 sub 6) then "STD-E-NET-06" else if status eq (0 sub 7) then "STD-E-NET-07" else if status eq (0 sub 8) then "STD-E-NET-08" else if status eq (0 sub 9) then "STD-E-NET-09" else if status eq (0 sub 11) then "STD-E-MEM-01" else "STD-E-NET-10"
   end
 
   // True when byte `b` is an ASCII host character: alphanumeric, '-', '.',
@@ -158,7 +164,7 @@ module net_dns id "std.net.dns" generation 1 aliasing tree_borrows do
     let family_ok: Bool = (family eq 0) or (family eq 1) or (family eq 2)
     let cap_ok: Bool = text_len(buf) ge 1
     let param_bad: Int = if not family_ok then 10 else if not cap_ok then 10 else if not dns_name_valid(name) then 5 else if index lt 0 then 5 else 0
-    let st: Int = if param_bad eq 0 then rt_net_resolve_addr_raw(name, family, index, timeout_ms, cancel_scope) else 0 sub 99
-    ret if param_bad eq 10 then err("STD-E-NET-10") else if param_bad eq 5 then err("STD-E-NET-05") else if st lt 0 then err(dns_error_code(st)) else finish_resolve_addr(st, buf, text_len(buf))
+    let st: Int = if param_bad eq 0 then rt_net_resolve_addr_into_raw(name, family, index, timeout_ms, cancel_scope, buf) else 0 sub 99
+    ret if param_bad eq 10 then err("STD-E-NET-10") else if param_bad eq 5 then err("STD-E-NET-05") else if st lt 0 then err(dns_error_code(st)) else ok(st)
   end
 end
