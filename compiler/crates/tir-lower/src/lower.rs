@@ -784,6 +784,141 @@ fn capability_name_of_ty(ty: &Ty) -> Option<String> {
     }
 }
 
+/// Whether a type may carry a capability component. Capability values are
+/// linear and tracked directly; a capability inside a record, tuple, sum or
+/// other composite is outside the linear capability fragment for ownership
+/// tracking, but it can still escape through a return, so value escape must
+/// look inside such composites.
+fn ty_can_carry_capability(ty: &Ty) -> bool {
+    match ty {
+        Ty::Prim(_) | Ty::Fn { .. } | Ty::Param(_) | Ty::Var(_) | Ty::Error => false,
+        Ty::Enum { name, .. } => {
+            if matches!(name.as_str(), "Region" | "Arena") {
+                false
+            } else {
+                // A capability type and any user enum (whose payload may carry
+                // a capability) are conservatively treated as carriers.
+                true
+            }
+        }
+        Ty::Record(fields) => fields
+            .iter()
+            .any(|(_, field)| ty_can_carry_capability(field)),
+        Ty::Tuple(elements) => elements.iter().any(ty_can_carry_capability),
+        Ty::Array(element, _) | Ty::Slice(element) | Ty::Option { element } => {
+            ty_can_carry_capability(element)
+        }
+        Ty::Linear(element)
+        | Ty::Atomic(element)
+        | Ty::Borrow {
+            target: element, ..
+        } => ty_can_carry_capability(element),
+        Ty::Result { ok, error } => ty_can_carry_capability(ok) || ty_can_carry_capability(error),
+    }
+}
+
+fn push_str_field(out: &mut Vec<String>, value: &Value, key: &str) {
+    if let Some(text) = value.get(key).and_then(Value::as_str) {
+        out.push(text.to_string());
+    }
+}
+
+fn push_str_array(out: &mut Vec<String>, value: &Value, key: &str) {
+    if let Some(items) = value.get(key).and_then(Value::as_array) {
+        for item in items {
+            if let Some(text) = item.as_str() {
+                out.push(text.to_string());
+            }
+        }
+    }
+}
+
+/// Value ids read by one TIR instruction, covering every instruction that can
+/// carry or wrap a capability value on a return path.
+fn instruction_operand_ids(instruction: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    match instruction
+        .get("kind")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+    {
+        "let" | "move" | "borrow" | "ok" | "err" | "some" | "atomic" | "unary" | "convert"
+        | "propagate" | "panic" => {
+            push_str_field(&mut out, instruction, "value");
+            push_str_field(&mut out, instruction, "operand");
+        }
+        "field" => push_str_field(&mut out, instruction, "base"),
+        "scrutinee_field" | "variant_payload" | "payload" => {
+            push_str_field(&mut out, instruction, "scrutinee")
+        }
+        "load_atomic" => push_str_field(&mut out, instruction, "place"),
+        "store_atomic" => {
+            push_str_field(&mut out, instruction, "place");
+            push_str_field(&mut out, instruction, "value");
+        }
+        "cas" => {
+            push_str_field(&mut out, instruction, "place");
+            push_str_field(&mut out, instruction, "expected");
+            push_str_field(&mut out, instruction, "desired");
+        }
+        "tuple" | "array_literal" => push_str_array(&mut out, instruction, "elements"),
+        "call" | "call_indirect" => push_str_array(&mut out, instruction, "arguments"),
+        "variant" => push_str_array(&mut out, instruction, "payload"),
+        "record_literal" => {
+            if let Some(fields) = instruction.get("fields").and_then(Value::as_array) {
+                for field in fields {
+                    push_str_field(&mut out, field, "value");
+                }
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+fn edge_target_and_args(edge: &Value) -> Option<(String, Vec<String>)> {
+    let target = edge.get("target")?.as_str()?.to_string();
+    let mut args = Vec::new();
+    push_str_array(&mut args, edge, "args");
+    Some((target, args))
+}
+
+fn terminator_edges(terminator: &Value) -> Vec<(String, Vec<String>)> {
+    let mut out = Vec::new();
+    match terminator.get("kind").and_then(Value::as_str).unwrap_or("") {
+        "br" => {
+            if let Some(edge) = edge_target_and_args(terminator) {
+                out.push(edge);
+            }
+        }
+        "cond_br" => {
+            for key in ["then", "else"] {
+                if let Some(edge) = terminator.get(key).and_then(edge_target_and_args) {
+                    out.push(edge);
+                }
+            }
+        }
+        "switch" => {
+            if let Some(arms) = terminator.get("arms").and_then(Value::as_array) {
+                for arm in arms {
+                    if let Some(edge) = edge_target_and_args(arm) {
+                        out.push(edge);
+                    }
+                }
+            }
+            if let Some(default) = terminator.get("default") {
+                if !matches!(default, Value::Null) {
+                    if let Some(edge) = edge_target_and_args(default) {
+                        out.push(edge);
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
 fn generic_params_value(params: &[TypedGenericParam]) -> Value {
     let mut out = Vec::new();
     for param in params {
@@ -2072,11 +2207,11 @@ struct Lowerer<'a> {
     /// Inline capability value aliases (`let`/assignment result -> value) so
     /// a returned capability can be recognised even through moves and rebinds.
     capability_aliases: HashMap<String, String>,
-    /// Value ids of call/call_indirect arguments by instruction id. When a
-    /// capability-typed call result is returned, a capability argument may be
-    /// the same handle (a transfer through an identity/forwarding call), so
-    /// those handles must stay live too.
-    call_operands: HashMap<String, Vec<String>>,
+    /// Handles placed inside a composite value. Composite capability components
+    /// are outside the linear capability fragment: their ownership is not
+    /// tracked, so they are never auto-revoked (revoking a handle still held in
+    /// a returned or outer composite would be a use-after-revoke).
+    composite_handles: HashSet<String>,
     /// Stack of indices into `capability_scopes` at task entry, so a task-local
     /// `ret` revokes only capabilities derived inside the task.
     task_capability_bases: Vec<usize>,
@@ -2132,7 +2267,7 @@ impl<'a> Lowerer<'a> {
             next_extra_relation: 0,
             capability_scopes: Vec::new(),
             capability_aliases: HashMap::new(),
-            call_operands: HashMap::new(),
+            composite_handles: HashSet::new(),
             task_capability_bases: Vec::new(),
             return_revokes: Vec::new(),
         }
@@ -2431,6 +2566,99 @@ impl<'a> Lowerer<'a> {
         handle
     }
 
+    fn instruction_operand_ids(&self, id: &str) -> Vec<String> {
+        for region in &self.regions {
+            for block in &region.blocks {
+                for instruction in &block.instructions {
+                    if instruction.get("id").and_then(Value::as_str) == Some(id) {
+                        return instruction_operand_ids(instruction);
+                    }
+                }
+            }
+        }
+        Vec::new()
+    }
+
+    /// Map each block parameter id to the value ids passed by predecessor
+    /// edges, so a return through an if/match join block follows its operands.
+    fn block_parameter_sources(&self) -> HashMap<String, Vec<String>> {
+        let mut incoming: HashMap<String, Vec<Vec<String>>> = HashMap::new();
+        for region in &self.regions {
+            for block in &region.blocks {
+                if let Some(terminator) = &block.terminator {
+                    for (target, args) in terminator_edges(terminator) {
+                        incoming.entry(target).or_default().push(args);
+                    }
+                }
+            }
+        }
+        let mut out = HashMap::new();
+        for region in &self.regions {
+            for block in &region.blocks {
+                let Some(edges) = incoming.get(&block.id) else {
+                    continue;
+                };
+                for (index, param) in block.params.iter().enumerate() {
+                    let Some(param_id) = param.get("id").and_then(Value::as_str) else {
+                        continue;
+                    };
+                    let mut sources = Vec::new();
+                    for edge in edges {
+                        if let Some(source) = edge.get(index) {
+                            sources.push(source.clone());
+                        }
+                    }
+                    if !sources.is_empty() {
+                        out.insert(param_id.to_string(), sources);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// Handles reachable from a returned value: the value itself, aggregate
+    /// operands, call arguments, field bases, and branch/join block arguments.
+    fn escape_set(&self, value_id: &str) -> HashSet<String> {
+        let parameter_sources = self.block_parameter_sources();
+        let mut escaped = HashSet::new();
+        let mut pending = vec![self.resolve_alias(value_id)];
+        while let Some(handle) = pending.pop() {
+            if !escaped.insert(handle.clone()) {
+                continue;
+            }
+            for operand in self.instruction_operand_ids(&handle) {
+                pending.push(self.resolve_alias(&operand));
+            }
+            if let Some(sources) = parameter_sources.get(&handle) {
+                for source in sources {
+                    pending.push(self.resolve_alias(source));
+                }
+            }
+        }
+        escaped
+    }
+
+    /// Mark tracked derived handles placed into a composite value. Composite
+    /// capability components are outside the linear capability fragment, so
+    /// their ownership is not tracked and they are not auto-revoked.
+    fn mark_composite_handles(&mut self, ids: &[String]) {
+        for id in ids {
+            let handle = self.resolve_alias(id);
+            if self
+                .capability_scopes
+                .iter()
+                .any(|frame| frame.derived.iter().any(|derived| derived == &handle))
+            {
+                self.composite_handles.insert(handle);
+            }
+        }
+    }
+
+    fn is_auto_revocable(&self, id: &str) -> bool {
+        !self.composite_handles.contains(id)
+    }
+
     fn lower_stmts(&mut self, stmts: &[TypedStmt]) -> Result<(), String> {
         self.env.push(HashMap::new());
         for stmt in stmts {
@@ -2518,26 +2746,15 @@ impl<'a> Lowerer<'a> {
             TypedStmtKind::Ret { value } => {
                 let value_id = self.lower_expr(value)?;
                 // A capability value returned from a task or function is
-                // transferred to the caller and must stay live. Resolve
-                // local bindings, explicit moves and forwarding calls: a call
-                // that returns a capability may return one of its capability
-                // arguments unchanged, so those argument handles escape as
-                // well. Composite values that carry capabilities are outside
-                // the linear capability fragment and are not tracked here.
-                let mut escaped: HashSet<String> = HashSet::new();
-                if capability_name_of_ty(&value.ty).is_some() {
-                    let mut pending = vec![self.resolve_alias(&value_id)];
-                    while let Some(handle) = pending.pop() {
-                        if !escaped.insert(handle.clone()) {
-                            continue;
-                        }
-                        if let Some(operands) = self.call_operands.get(&handle) {
-                            for operand in operands {
-                                pending.push(self.resolve_alias(operand));
-                            }
-                        }
-                    }
-                }
+                // transferred to the caller and must stay live. Follow local
+                // bindings, moves, forwarding calls, aggregate operands and
+                // join block parameters so a returned composite keeps every
+                // capability handle it carries alive.
+                let escaped = if ty_can_carry_capability(&value.ty) {
+                    self.escape_set(&value_id)
+                } else {
+                    HashSet::new()
+                };
                 // Revoke every capability derived in the lexical scopes that
                 // this return leaves. Scope frames inside the current task are
                 // processed innermost-first; outer tasks keep their values.
@@ -2550,10 +2767,11 @@ impl<'a> Lowerer<'a> {
                 };
                 let loc = self.current;
                 let mut revokes: Vec<String> = Vec::new();
+                let composite_handles = self.composite_handles.clone();
                 for frame in self.capability_scopes[base..].iter_mut().rev() {
                     let derived = std::mem::take(&mut frame.derived);
                     for id in derived.into_iter().rev() {
-                        if !escaped.contains(&id) {
+                        if !escaped.contains(&id) && !composite_handles.contains(&id) {
                             revokes.push(id);
                         }
                     }
@@ -2736,6 +2954,12 @@ impl<'a> Lowerer<'a> {
         let frame = self.scope_stack.pop().expect("scope frame");
         let pending = self.pending_task_joins.pop().unwrap_or_default();
         let capability_scope = self.capability_scopes.pop().expect("capability scope");
+        let revocable: Vec<String> = capability_scope
+            .derived
+            .iter()
+            .filter(|id| self.is_auto_revocable(id))
+            .cloned()
+            .collect();
         let mut emitted_blocks: Vec<(usize, usize)> = Vec::new();
         let had_ret_blocks = !frame.ret_blocks.is_empty();
         for loc in frame.ret_blocks {
@@ -2745,7 +2969,7 @@ impl<'a> Lowerer<'a> {
                     &pending,
                     frame.structured,
                     &frame.name,
-                    &capability_scope.derived,
+                    &revocable,
                 );
                 emitted_blocks.push(loc);
             }
@@ -2760,7 +2984,7 @@ impl<'a> Lowerer<'a> {
                 &pending,
                 frame.structured,
                 &frame.name,
-                &capability_scope.derived,
+                &revocable,
             );
         }
         self.capability_values = capability_scope.saved_values;
@@ -2821,10 +3045,17 @@ impl<'a> Lowerer<'a> {
         self.task_capability_bases.pop();
         let capability_scope = self.capability_scopes.pop().expect("capability scope");
         if !self.block_terminated() {
-            for id in capability_scope.derived.iter().rev() {
+            let revokes: Vec<String> = capability_scope
+                .derived
+                .iter()
+                .rev()
+                .filter(|id| self.is_auto_revocable(id))
+                .cloned()
+                .collect();
+            for id in revokes {
                 self.emit_instr(
                     "capability_revoke",
-                    vec![("value", string(id))],
+                    vec![("value", string(&id))],
                     Self::unit_type(),
                 );
             }
@@ -2898,10 +3129,17 @@ impl<'a> Lowerer<'a> {
         self.region_stack.pop();
         let capability_scope = self.capability_scopes.pop().expect("capability scope");
         if !self.block_terminated() {
-            for id in capability_scope.derived.iter().rev() {
+            let revokes: Vec<String> = capability_scope
+                .derived
+                .iter()
+                .rev()
+                .filter(|id| self.is_auto_revocable(id))
+                .cloned()
+                .collect();
+            for id in revokes {
                 self.emit_instr(
                     "capability_revoke",
-                    vec![("value", string(id))],
+                    vec![("value", string(&id))],
                     Self::unit_type(),
                 );
             }
@@ -3307,8 +3545,14 @@ impl<'a> Lowerer<'a> {
             TypedExprKind::Paren { inner } => self.lower_expr(inner),
             TypedExprKind::Tuple(elements) => {
                 let mut values = Vec::new();
+                let mut value_ids = Vec::new();
                 for element in elements {
-                    values.push(string(&self.lower_expr(element)?));
+                    let value = self.lower_expr(element)?;
+                    value_ids.push(value.clone());
+                    values.push(string(&value));
+                }
+                if ty_can_carry_capability(&expr.ty) {
+                    self.mark_composite_handles(&value_ids);
                 }
                 Ok(self.emit_instr(
                     "tuple",
@@ -3343,6 +3587,18 @@ impl<'a> Lowerer<'a> {
                 if out_fields.len() != lowered.len() {
                     return Err("record literal has fields outside the record type".to_string());
                 }
+                if ty_can_carry_capability(&expr.ty) {
+                    let value_ids: Vec<String> = out_fields
+                        .iter()
+                        .filter_map(|field| {
+                            field
+                                .get("value")
+                                .and_then(Value::as_str)
+                                .map(str::to_string)
+                        })
+                        .collect();
+                    self.mark_composite_handles(&value_ids);
+                }
                 Ok(self.emit_instr(
                     "record_literal",
                     vec![("fields", Value::Array(out_fields))],
@@ -3355,8 +3611,14 @@ impl<'a> Lowerer<'a> {
                     other => return Err(format!("array literal has non-array type {:?}", other)),
                 };
                 let mut values = Vec::new();
+                let mut value_ids = Vec::new();
                 for element in elements {
-                    values.push(string(&self.lower_expr(element)?));
+                    let value = self.lower_expr(element)?;
+                    value_ids.push(value.clone());
+                    values.push(string(&value));
+                }
+                if ty_can_carry_capability(&expr.ty) {
+                    self.mark_composite_handles(&value_ids);
                 }
                 let size = i64::try_from(values.len())
                     .map_err(|_| "array literal is too long".to_string())?;
@@ -3469,6 +3731,9 @@ impl<'a> Lowerer<'a> {
                             ));
                         }
                         let payload = self.lower_expr(&args[0])?;
+                        if ty_can_carry_capability(&expr.ty) {
+                            self.mark_composite_handles(&[payload.clone()]);
+                        }
                         return Ok(self.emit_instr(
                             name,
                             vec![("value", string(&payload))],
@@ -3483,7 +3748,7 @@ impl<'a> Lowerer<'a> {
                         ..
                     } => {
                         let arguments = self.call_arguments(symbol_id, args)?;
-                        let operand_ids: Vec<String> = arguments
+                        let argument_ids: Vec<String> = arguments
                             .iter()
                             .filter_map(|value| value.as_str().map(str::to_string))
                             .collect();
@@ -3506,7 +3771,16 @@ impl<'a> Lowerer<'a> {
                             ],
                             ty_to_tir(&expr.ty)?,
                         );
-                        self.call_operands.insert(id.clone(), operand_ids);
+                        // A capability returned from a call is a new caller-scope
+                        // capability value; the caller revokes it at its scope
+                        // exit unless it escapes further.
+                        if capability_name_of_ty(&expr.ty).is_some() {
+                            if let Some(frame) = self.capability_scopes.last_mut() {
+                                frame.derived.push(id.clone());
+                            }
+                        } else if ty_can_carry_capability(&expr.ty) {
+                            self.mark_composite_handles(&argument_ids);
+                        }
                         Ok(id)
                     }
                     themis_typeck::TypedCallTarget::Variant {
@@ -3515,8 +3789,14 @@ impl<'a> Lowerer<'a> {
                         ..
                     } => {
                         let mut payload = Vec::new();
+                        let mut payload_ids = Vec::new();
                         for arg in args {
-                            payload.push(string(&self.lower_expr(arg)?));
+                            let value = self.lower_expr(arg)?;
+                            payload_ids.push(value.clone());
+                            payload.push(string(&value));
+                        }
+                        if ty_can_carry_capability(&expr.ty) {
+                            self.mark_composite_handles(&payload_ids);
                         }
                         Ok(self.emit_instr(
                             "variant",
@@ -3538,10 +3818,10 @@ impl<'a> Lowerer<'a> {
                         // result type; the fn type carries the signature).
                         let callee_id = self.lower_expr(callee)?;
                         let mut arguments = Vec::new();
-                        let mut operand_ids = vec![callee_id.clone()];
+                        let mut argument_ids = Vec::new();
                         for arg in args {
                             let argument_id = self.lower_expr(arg)?;
-                            operand_ids.push(argument_id.clone());
+                            argument_ids.push(argument_id.clone());
                             arguments.push(string(&argument_id));
                         }
                         let id = self.emit_instr(
@@ -3552,7 +3832,13 @@ impl<'a> Lowerer<'a> {
                             ],
                             ty_to_tir(&expr.ty)?,
                         );
-                        self.call_operands.insert(id.clone(), operand_ids);
+                        if capability_name_of_ty(&expr.ty).is_some() {
+                            if let Some(frame) = self.capability_scopes.last_mut() {
+                                frame.derived.push(id.clone());
+                            }
+                        } else if ty_can_carry_capability(&expr.ty) {
+                            self.mark_composite_handles(&argument_ids);
+                        }
                         Ok(id)
                     }
                 }
@@ -4408,6 +4694,9 @@ impl<'a> Lowerer<'a> {
             let loc = self.current;
             if self.regions[loc.0].blocks[loc.1].terminator.is_none() {
                 for id in frame.derived.into_iter().rev() {
+                    if !self.is_auto_revocable(&id) {
+                        continue;
+                    }
                     let value_id = self.new_value();
                     self.regions[loc.0].blocks[loc.1]
                         .instructions

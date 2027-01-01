@@ -2832,11 +2832,26 @@ fn derived_capability_is_revoked_at_scope_exit_after_consumption() {
         .find(|f| f.get("display_name").and_then(Value::as_str) == Some("run"))
         .expect("run");
     let derive = instruction_of_kind(run, "capability_derive");
-    let revoke = instruction_of_kind(run, "capability_revoke");
-    assert_eq!(
-        revoke.get("value").and_then(Value::as_str),
-        derive.get("id").and_then(Value::as_str),
-        "the scope exit revokes the derived capability handle"
+    let derive_id = derive.get("id").and_then(Value::as_str).expect("derive id");
+    let mut revoke_values = Vec::new();
+    for region in run
+        .get("regions")
+        .and_then(Value::as_array)
+        .expect("regions")
+    {
+        for block in blocks(region) {
+            for instruction in instructions(block) {
+                if instruction.get("kind").and_then(Value::as_str) == Some("capability_revoke") {
+                    if let Some(value) = instruction.get("value").and_then(Value::as_str) {
+                        revoke_values.push(value.to_string());
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        revoke_values.iter().any(|value| value == derive_id),
+        "the scope exit revokes the derived capability handle; revokes: {revoke_values:?}"
     );
 }
 
@@ -2917,6 +2932,78 @@ fn returned_derived_capability_through_move_and_identity_call_is_not_revoked() {
             }
         }
     }
+}
+
+#[test]
+fn composite_capability_return_is_not_revoked() {
+    // Returning a tuple or Option that carries a capability transfers the
+    // handle to the caller. Revoking it at the callee exit would leave the
+    // returned composite holding a dead handle.
+    let outcome = assert_ok(
+        r#"  capability fs filesystem
+  grant fs at boundary main
+  fn make_tuple (c: capability fs) -> (capability fs, Int) effects filesystem do
+    let d: capability fs = attenuate c { read }
+    ret (move d, 1)
+  end
+  fn make_option (c: capability fs) -> Option <capability fs> effects filesystem do
+    let d: capability fs = attenuate c { read }
+    ret some(move d)
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    for name in ["make_tuple", "make_option"] {
+        let function = functions(document)
+            .iter()
+            .find(|f| f.get("display_name").and_then(Value::as_str) == Some(name))
+            .expect("function");
+        for region in function
+            .get("regions")
+            .and_then(Value::as_array)
+            .expect("regions")
+        {
+            for block in blocks(region) {
+                for instruction in instructions(block) {
+                    assert_ne!(
+                        instruction.get("kind").and_then(Value::as_str),
+                        Some("capability_revoke"),
+                        "{name}: a returned composite keeps its capability handle live"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn call_returned_capability_is_revoked_at_caller_exit() {
+    // A capability returned from a call is a caller-scope capability value.
+    // When the caller drops it, the caller's lexical exit revokes the handle.
+    let outcome = assert_ok(
+        r#"  capability fs filesystem
+  grant fs at boundary main
+  fn make_cap (c: capability fs) -> capability fs effects filesystem do
+    let d: capability fs = attenuate c { read }
+    ret d
+  end
+  fn consume (c: capability fs) -> Int effects filesystem do
+    make_cap(move c)
+    ret 0
+  end"#,
+    );
+    let document = outcome.tir.as_ref().expect("tir");
+    let consume = functions(document)
+        .iter()
+        .find(|f| f.get("display_name").and_then(Value::as_str) == Some("consume"))
+        .expect("consume");
+    let call = instruction_of_kind(consume, "call");
+    let call_id = call.get("id").and_then(Value::as_str).expect("call id");
+    let revoke = instruction_of_kind(consume, "capability_revoke");
+    assert_eq!(
+        revoke.get("value").and_then(Value::as_str),
+        Some(call_id),
+        "the caller revokes the capability returned by the dropped call"
+    );
 }
 
 #[test]
