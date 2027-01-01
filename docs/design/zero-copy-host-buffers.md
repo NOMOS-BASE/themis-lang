@@ -326,7 +326,15 @@ entries.
   and the server's `net_error_code`) maps `-11` to `STD-E-MEM-01` in addition
   to its existing ordinals. The `std.mem.allocator`/`std.mem.region`
   `_themis_rt_alloc_checked` status mapping is owned by the runtime-resource
-  task (not this design). Confirmed with lang-runtime-dev: `_themis_rt_alloc_checked`
+  task (not this design). Lead ruled Option A for the allocator rebinding:
+  lang-runtime-dev's first host-runtime slot rebinds all five `rt_alloc_raw`
+  entries (`std.mem.allocator`, `std.mem.region`, `std.core.collections`,
+  `std.fs.file`, `std.crypto.random`) to `themis_rt_alloc_checked` and changes
+  the three non-mem modules' pointer checks to `gt 0` / `le 0` (and their free
+  guards to `gt 0`), keeping `STD-E-COR-02` / `STD-E-FS-04` / `STD-E-CRY-03`;
+  the zero-copy rebase leaves those five bindings and checks to that slot and
+  only adds the read bindings/read path in `std.fs.file` (disjoint lines).
+  Confirmed with lang-runtime-dev: `_themis_rt_alloc_checked`
   has the same three-i64 shape as `_themis_rt_alloc` (pointer > 0 on success or
   negative status `-1` invalid arguments, `-2` quota/OS failure, `-3`
   unknown/dead allocator; `0` never returned), so `rt_alloc_raw` intrinsic
