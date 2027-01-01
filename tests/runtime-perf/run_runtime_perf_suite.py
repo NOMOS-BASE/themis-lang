@@ -72,15 +72,18 @@ ARCHIVE_BENCH_SRC = HERE / "fixtures" / "archive_bench.c"
 ARCHIVE_PROD_FLAGS = ["-C", "opt-level=2", "-C", "codegen-units=1"]
 # Before baseline for the archive-linked workloads (task-24/1e569b0 behavior).
 ARCHIVE_OPT0_FLAGS = ["-C", "opt-level=0"]
-# v0.5.0 (2cda6c5) pre-optimization stage1 object/sidecar digests: the build
-# optimization must keep output bytes identical. Refresh these together with
-# BASELINE-before-task56 if the selfhost source or pinned toolchain changes.
+# Stage1 object/sidecar digests for the current selfhost source and pinned
+# toolchain. Refresh these together with RESULTS/BASELINE when the selfhost
+# source or toolchain changes. The clean task-56 before/after evidence on the
+# v0.5.0 selfhost source is preserved in BASELINE-before-task56.json and
+# BASELINE-task56-after.json (digests 81fdabd5... / 18cb4595... / 3279ba3b... /
+# 27ee1996... / d5aec33f... at 2cda6c5 and 801bc5a respectively).
 STAGE1_EXPECTED_DIGESTS = {
-    "object": "81fdabd550c98d03c9c837e194cab5acc9b74f9b008f7cf04f7abeac3fe0e391",
-    "ir": "18cb45951147f9442e0dfcc2708cd7d0a337bbb9482f741801b44a9efab5abfd",
-    "provenance": "3279ba3b651bc2de588f573f1cabbaeaa5a8390dcf5453a9a484c20dd065e0fd",
-    "span_table": "27ee19965e1a4a87a95c598a78a640bee9a79bd17551a25f390f9711cdc84ca5",
-    "source_map": "d5aec33f8635d402053d0070245bccb5d2c92ae20740536b1b64c9a5f047b586",
+    "object": "b40a2cea7920c6f67eb7ceaae83a7299b2037cbe23445f36854ddec2f57af2c6",
+    "ir": "c99b0a470f30f6530e852cca5b9079fd4d20d005691b961ce289f659dfa731c2",
+    "provenance": "842ab274d421ee9ac4df1310ace60702101d34f4ea5c597a435ba5dd5a162b77",
+    "span_table": "75a51ce4f17469e9441c476e39d2eb4a1163e1c9b216cc75a44e8b5a47e7d1ec",
+    "source_map": "0727dbed681ae02cae1d4a68a07806149053a556f74e4b6ce6556d830363dd77",
 }
 RESULT_SCHEMA = "themis.runtime_perf.result.v1"
 BASELINE_SCHEMA = "themis.runtime_perf.baseline.v1"
@@ -374,7 +377,7 @@ class Suite:
                 }
                 for label, expected in STAGE1_EXPECTED_DIGESTS.items():
                     if actual_digests.get(label) != expected:
-                        identity_problems.append("%s sha256=%r expected v0.5.0 %s" % (
+                        identity_problems.append("%s sha256=%r expected %s" % (
                             label, actual_digests.get(label), expected))
             else:
                 self.check("perf_stage0_build_stage1_object", False,
@@ -383,7 +386,7 @@ class Suite:
                 compiler_metrics["stage0_build_stage1_object"] = {
                     "seconds": build["wall_seconds"], "max_rss_bytes": build["max_rss_bytes"]}
             self.check("perf_stage0_build_output_identity", not identity_problems,
-                       "stage1 object/IR/provenance/span_table/source_map byte-identical to v0.5.0 pre-optimization digests"
+                       "stage1 object/IR/provenance/span_table/source_map match the recorded expected digests for the current selfhost source"
                        if not identity_problems else "; ".join(identity_problems))
 
             # Build the production (opt2+cgu1) archive and the previous opt0
@@ -1335,22 +1338,25 @@ class Suite:
             elif key == "stage0_lower_selfhost":
                 notes = "TIR %d bytes" % item.get("output_bytes", 0)
             elif key == "stage0_build_stage1_object":
-                notes = "object %d bytes; sha256 `%s`; byte-identical to v0.5.0 pre-optimization digests (perf_stage0_build_output_identity)" % (
+                notes = "object %d bytes; sha256 `%s`; matching recorded expected digests (perf_stage0_build_output_identity)" % (
                     item.get("object_bytes", 0), item.get("object_sha256", "")[:16])
             lines.append("| `%s` | %.4f | %d | %s |" % (
                 key, item.get("seconds", 0.0), item.get("max_rss_bytes", 0), notes))
         before_path = HERE / "BASELINE-before-task56.json"
-        before_build = {}
-        before_revision = ""
-        if before_path.exists():
+        after_path = HERE / "BASELINE-task56-after.json"
+        def _stage0_build(path: Path) -> tuple[str, dict]:
             try:
-                before_payload = json.loads(before_path.read_text())
-                before_revision = str(before_payload.get("revision", ""))
-                before_build = (before_payload.get("workloads", {}).get("compiler", {})
-                                .get("stage0_build_stage1_object", {}))
+                payload = json.loads(path.read_text())
+                return (str(payload.get("revision", "")),
+                        payload.get("workloads", {}).get("compiler", {})
+                        .get("stage0_build_stage1_object", {}))
             except (OSError, ValueError, TypeError, KeyError):
-                before_build = {}
-        after_build = compiler.get("stage0_build_stage1_object", {})
+                return "", {}
+        before_revision, before_build = _stage0_build(before_path)
+        after_revision, after_build = _stage0_build(after_path)
+        after_build_current = compiler.get("stage0_build_stage1_object", {})
+        if not after_build:
+            after_revision, after_build = revision or "", compiler.get("stage0_build_stage1_object", {})
         if before_build and after_build:
             speedup = (before_build.get("seconds", 0.0) / after_build["seconds"]
                        if after_build.get("seconds", 0.0) > 0 else 0.0)
@@ -1364,12 +1370,14 @@ class Suite:
                     before_revision[:12], before_build.get("seconds", 0.0),
                     before_build.get("max_rss_bytes", 0), before_build.get("object_bytes", 0),
                     before_build.get("object_sha256", "")),
-                "| optimized (`%s`, clean) | %.4f | %d | %d | `%s` |" % (
-                    (revision or "")[:12], after_build.get("seconds", 0.0),
+                "| task-56 optimized (`%s`, clean, same v0.5.0 source) | %.4f | %d | %d | `%s` |" % (
+                    after_revision[:12], after_build.get("seconds", 0.0),
                     after_build.get("max_rss_bytes", 0), after_build.get("object_bytes", 0),
                     after_build.get("object_sha256", "")),
                 "",
-                "Measured speedup **%.2fx** on the same selfhost source; the stage1 object and sidecar digests are byte-identical to the pre-optimization capture, asserted deterministically by `perf_stage0_build_output_identity`. Timings are non-normative; profile breakdown and residual costs are in `docs/design/runtime-performance-baseline.md` and `runtime-performance-plan.md`." % speedup,
+                "Measured speedup **%.2fx** on the same v0.5.0 selfhost source; the stage1 object and sidecar digests were byte-identical between those two captures, asserted deterministically by `perf_stage0_build_output_identity` (whose expected digests are refreshed for the current selfhost source when it changes). The current capture at `%s` recorded `stage0_build_stage1_object` %.4f s / %d bytes / object sha256 `%s`; the selfhost source may have advanced since the task-56 before/after captures. Timings are non-normative; profile breakdown and residual costs are in `docs/design/runtime-performance-baseline.md` and `runtime-performance-plan.md`." % (
+                    speedup, (revision or ""), after_build_current.get("seconds", 0.0),
+                    after_build_current.get("max_rss_bytes", 0), after_build_current.get("object_sha256", "")),
             ]
         parallel = self.metrics.get("workspace_parallel")
         if parallel:

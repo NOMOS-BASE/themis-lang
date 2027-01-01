@@ -16,14 +16,14 @@ This file and `RESULTS.json` contain only deterministic checks (schema, counters
 
 | check | status | detail |
 | --- | --- | --- |
-| `perf_release_tools_built` | pass | 5 release binaries present |
+| `perf_release_tools_built` | pass | build skipped (--no-build); 5 release binaries present |
 | `perf_runtime_bench_fixture_built` | pass | runtime-bench release fixture |
 | `perf_selfhost_source_current` | pass | selfhost aggregate matches fragments |
-| `perf_stage0_lower_selfhost` | pass | exit 0; tir_schema_version=0.0.9; output_bytes=24100669 |
-| `perf_stage0_build_stage1_object` | pass | exit 0; object_bytes=14105368 |
-| `perf_stage0_build_output_identity` | pass | stage1 object/IR/provenance/span_table/source_map byte-identical to v0.5.0 pre-optimization digests |
+| `perf_stage0_lower_selfhost` | pass | exit 0; tir_schema_version=0.0.9; output_bytes=24752691 |
+| `perf_stage0_build_stage1_object` | pass | exit 0; object_bytes=14476520 |
+| `perf_stage0_build_output_identity` | pass | stage1 object/IR/provenance/span_table/source_map match the recorded expected digests for the current selfhost source |
 | `perf_selfhost_stage1_launcher_linked` | pass | stage1 executables built (opt0 and opt2 archives) |
-| `perf_selfhost_stage1_compile` | pass | exit 0; bytes=24810615; sha256=af024902272ea581 |
+| `perf_selfhost_stage1_compile` | pass | exit 0; bytes=25480539; sha256=4b6c87a6b02f1309 |
 | `perf_selfhost_archive_equivalence` | pass | same stage1 object linked with opt0 vs opt2+cgu1 archives produces byte-identical selfhost TIR |
 | `perf_stage0_build_flags_and_report` | pass | default 85% report and explicit --jobs 3 --memory-limit 64MiB report verified; artifacts byte-identical |
 | `perf_stage0_default_watchdog_report` | pass | default auto policy arms the self-process RSS watchdog at the effective 85% limit (interval 50 ms) |
@@ -39,5 +39,5 @@ This file and `RESULTS.json` contain only deterministic checks (schema, counters
 | `perf_zero_copy_large_read` | pass | 2 GiB direct (1 MiB chunks) and 2 GiB host-buffer fallback (64 KiB chunks) counters verified |
 | `perf_tls_loopback_handshakes` | pass | 512 TLS loopback handshakes completed |
 | `perf_network_tcp_loopback` | pass | 1 GiB loopback TCP transfer sent/received |
-| `perf_host_runtime_archive_optimized` | pass | opt-level=2/codegen-units=1 wired in build.rs + bootstrap; archive repeat-build byte-identical (19663488 bytes, sha e5f5869c26c23f94); 69 ABI 0.6.0 symbols; differs from opt0 |
+| `perf_host_runtime_archive_optimized` | pass | opt-level=2/codegen-units=1 wired in build.rs + bootstrap; archive repeat-build byte-identical (19663480 bytes, sha 07754f7b7a83f93f); 69 ABI 0.6.0 symbols; differs from opt0 |
 | `perf_archive_bench` | pass | opt0 and opt2 archives: scheduler/alloc/fs direct+fallback/TLS/TCP counters verified |

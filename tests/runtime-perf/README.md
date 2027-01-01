@@ -38,16 +38,16 @@ host-runtime archive.
   from `RESULTS.json`, artifact hashes and build provenance. `.json` holds the
   individual samples, host/toolchain identities and the exact workload
   parameters; `.md` is the readable summary. `BASELINE-before-task56.json`
-  preserves the clean v0.5.0 (`2cda6c5`) pre-optimization capture used for the
-  stage0 build before/after comparison; `BASELINE-before.json` preserves the
-  earlier task-24 snapshot.
+  (`2cda6c5`) and `BASELINE-task56-after.json` (`801bc5a`) preserve the clean
+  same-source v0.5.0 captures used for the stage0 build before/after
+  comparison; `BASELINE-before.json` preserves the earlier task-24 snapshot.
 
 ## Workloads
 
 | Area | Workload | Deterministic checks | Measured in baseline |
 | --- | --- | --- | --- |
-| Compiler stage0 | `themis-lower --json selfhost/compiler.themis`; `themis-build --lib --tir` (patched bootstrap recursion budget, host bindings) -> stage1 object | exit 0, TIR schema, object exists; `perf_stage0_build_output_identity` asserts stage1 object/IR/provenance/span-table/source-map byte-identical to the v0.5.0 pre-optimization digests | wall time, peak RSS, output/object bytes and SHA-256; before/after comparison in `BASELINE.md` |
-| Compiler selfhost | link stage1 launcher + host-runtime archive; `stage1 --memory-limit 3072 --jobs 2 selfhost/compiler.themis <out.tir>` | link/run exit 0, non-empty TIR, digest | wall time, peak RSS, output bytes/SHA-256 (`af024902...` in the current capture; digest recorded at runtime) |
+| Compiler stage0 | `themis-lower --json selfhost/compiler.themis`; `themis-build --lib --tir` (patched bootstrap recursion budget, host bindings) -> stage1 object | exit 0, TIR schema, object exists; `perf_stage0_build_output_identity` asserts stage1 object/IR/provenance/span-table/source-map match the recorded expected digests for the current selfhost source | wall time, peak RSS, output/object bytes and SHA-256; v0.5.0 before/after and current capture comparison in `BASELINE.md` |
+| Compiler selfhost | link stage1 launcher + host-runtime archive; `stage1 --memory-limit 3072 --jobs 2 selfhost/compiler.themis <out.tir>` | link/run exit 0, non-empty TIR, digest | wall time, peak RSS, output bytes/SHA-256 (`4b6c87a6...` in the current capture; digest recorded at runtime) |
 | Stage0 resource flags | `themis-build`/`themis-lower`/`themis-check`/`tir-check` with `--jobs`, `--memory-limit`, `--resource-report`; default 85% policy report; 12 negative cases; help | report JSON shape/arithmetic, explicit values, summary line, exit 2 + `RES-E-*`, help flags, artifacts byte-identical across limits | not timed (behavioral) |
 | Stage0 watchdog | default auto policy report arms the 50 ms own-process RSS watchdog at effective 85% limit; `themis-lower`/`themis-build --lib`/`themis-check` on selfhost source under `--memory-limit 64MiB` | default report `watchdog` fields match effective budget; 64 MiB runs exit ordinary 70 with `RES-E-COMPILER-MEMORY` (no signal) | low-cap time-to-fail recorded in BASELINE.json `compiler.watchdog_low_cap` |
 | Host-runtime archive build | `compiler/crates/llvm/build.rs` and `scripts/selfhost-bootstrap.sh` use `-C opt-level=2 -C codegen-units=1`; archive rebuilt twice; `nm` symbol count | production archive repeat-build byte-identical in the recorded environment (archive bytes can vary across build environments), 69 `_themis_rt_*` symbols, differs from opt0 | archive build time/size in `BASELINE.json` `archive_runtime.archive` |
@@ -119,11 +119,16 @@ once. `BASELINE.json` keeps individual samples so variance is inspectable.
   lowers the TIR once (patching a same-length placeholder provenance global in
   the emitted IR) and skips the redundant probe assembly pass when
   `prepare_assembly` reports no `.loc` events and leaves the assembly text
-  unchanged. The output identity check pins the v0.5.0 selfhost digests; refresh
-  those constants together with `BASELINE-before-task56.json` if the selfhost
-  source or pinned toolchain changes. The measured before/after is
-  non-normative; the optimized build still spends about 77% of its time in the
-  required clang `-S` and single `-c` passes.
+  unchanged. The clean same-source v0.5.0 before/after evidence is preserved in
+  `BASELINE-before-task56.json` and `BASELINE-task56-after.json` (36.485 s ->
+  19.759 s, 1.85x, byte-identical object/IR/provenance/span-table/source-map
+  digests at `2cda6c5` and `801bc5a`). Task-52 later changed the selfhost source
+  (current clean capture `79a8e95`: 20.387 s, larger object); the output
+  identity check pins the expected digests for the current selfhost source, so
+  refresh those constants together with `BASELINE.json`/`RESULTS.json` if the
+  selfhost source or pinned toolchain changes. Timings are non-normative; the
+  optimized build still spends most of its time in the required clang `-S` and
+  single `-c` passes.
 - PGO/LTO/SIMD/async and process-isolated exec-bridge analysis is in the plan
   document; only the low-risk parallel `--separate`, stage0 resource flags,
   task-43 archive flags, task-55 adaptive exec poll and task-56 stage0 build

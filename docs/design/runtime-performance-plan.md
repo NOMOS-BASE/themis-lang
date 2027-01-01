@@ -58,8 +58,9 @@ The settled-revision measurements are recorded in
 [`runtime-performance-baseline.md`](runtime-performance-baseline.md) and
 `tests/runtime-perf/BASELINE.json` (revision, dirty flag, host, samples).
 Highlights at the task-43 clean capture `a6963c1` (reference Apple M4, 10
-CPUs, 16 GiB; production opt2+cgu1 archive); the current clean capture is
-`801bc5a` (see the task-56 bullet and `BASELINE.json`):
+CPUs, 16 GiB; production opt2+cgu1 archive); the task-56 before/after capture is
+`801bc5a` and the current clean capture is `79a8e95` (see the task-56 bullets
+and `BASELINE.json`):
 
 - stage0 `themis-lower --json selfhost/compiler.themis`: 2.61 s,
   1.67 GB peak RSS, 22.26 MB TIR.
@@ -104,16 +105,27 @@ CPUs, 16 GiB; production opt2+cgu1 archive); the current clean capture is
   36.49 s / 1.97 GB RSS to 19.76 s / 1.84 GB RSS (**1.85x**) with
   byte-identical object, IR, provenance, span-table and source-map digests;
   profile and residuals are in section 3.5. The selfhost stage1 self-compile at
-  this capture is 14.88 s (opt2 archive) versus 16.61 s (opt0 archive, 1.12x)
-  with identical TIR; the absolute time is higher than at `a6963c1` because the
-  selfhost compiler source grew with R6.6 features.
+  that capture is 14.88 s (opt2 archive) versus 16.61 s (opt0 archive, 1.12x)
+  with identical TIR.
+- current clean capture `79a8e95` (after task-52 added R6.6 multi-module,
+  impl-body and generic nominal features to `selfhost/compiler.themis`):
+  `themis-build --lib --tir` stage1 object build is 20.39 s / 1.91 GB RSS,
+  object 14,476,520 bytes (TIR 24,752,691 bytes, up from 24,100,669 at
+  `801bc5a`); selfhost stage1 self-compile is 15.78 s (opt2 archive) versus
+  17.36 s (opt0 archive, **1.10x**) with identical TIR. This is not a
+  like-for-like timing against the 19.76 s v0.5.0 capture; the optimization code
+  is unchanged and `perf_stage0_build_output_identity` now pins the current
+  source's expected stage1 digests (section 3.5).
 
 Run-to-run timings vary with host load. The prior task-24 snapshot (opt0
 archive before the task-43 optimization and before the watchdog) is preserved as
 `tests/runtime-perf/BASELINE-before.json`; the clean v0.5.0 pre-task-56 snapshot
-is `tests/runtime-perf/BASELINE-before-task56.json`; `BASELINE.json` and this
-plan reflect the current `801bc5a` capture, which is authoritative. Artifact/TIR
-digests are unchanged by the archive and task-56 optimizations.
+is `tests/runtime-perf/BASELINE-before-task56.json`; the task-56 same-source
+after snapshot is `tests/runtime-perf/BASELINE-task56-after.json`;
+`BASELINE.json` and this plan reflect the current `79a8e95` capture, which is
+authoritative. Artifact/TIR digests are unchanged by the archive and task-56
+optimizations on a fixed selfhost source; task-52 later changed the selfhost
+source and therefore its stage1 digests.
 
 These values are non-normative snapshots; rerun `--write-baseline` on the
 target host before comparing. The baseline suite also checks artifact identity
@@ -313,19 +325,30 @@ Three redundancies were identified and removed in
    the build now compiles the original listing once with the final clang
    arguments; the debug-line two-pass path is retained whenever events exist.
 
-Measured on clean worktrees (same selfhost source, Apple M4 reference host):
+Measured on clean worktrees (same v0.5.0 selfhost source, Apple M4 reference
+host):
 
 | capture | stage0 build seconds | peak RSS bytes | object bytes | object sha256 |
 | --- | ---: | ---: | ---: | --- |
 | v0.5.0 before (`2cda6c5`, clean) | 36.485 | 1,965,178,880 | 14,105,368 | `81fdabd550c98d03c9c837e194cab5acc9b74f9b008f7cf04f7abeac3fe0e391` |
-| optimized (`801bc5a`, clean) | 19.759 | 1,836,122,112 | 14,105,368 | `81fdabd550c98d03c9c837e194cab5acc9b74f9b008f7cf04f7abeac3fe0e391` |
+| optimized task-56 after (`801bc5a`, clean) | 19.759 | 1,836,122,112 | 14,105,368 | `81fdabd550c98d03c9c837e194cab5acc9b74f9b008f7cf04f7abeac3fe0e391` |
 
 Speedup **1.85x** (16.73 s saved, 129,056,768 bytes lower peak RSS) with
 byte-identical object, IR (`18cb4595...`), provenance (`3279ba3b...`),
-span-table (`27ee1996...`) and source-map (`d5aec33f...`) digests. The
-deterministic check `perf_stage0_build_output_identity` pins the v0.5.0 digests
-and is updated together with `BASELINE-before-task56.json` only when the
-selfhost source or toolchain changes. The suite is now 25 checks.
+span-table (`27ee1996...`) and source-map (`d5aec33f...`) digests. Those two
+clean v0.5.0 snapshots are preserved as `BASELINE-before-task56.json` and
+`BASELINE-task56-after.json`.
+
+Task-52 then changed `selfhost/compiler.themis`; the current clean capture at
+`79a8e95` is 20.387 s / 1,909,374,976 bytes peak RSS with stage1 object
+14,476,520 bytes (sha256 `b40a2cea...`). This is not a like-for-like timing
+against 19.759 s (TIR grew from 24,100,669 to 24,752,691 bytes; object from
+14,105,368 to 14,476,520 bytes). The deterministic check
+`perf_stage0_build_output_identity` pins expected stage1 digests for the current
+selfhost source (object `b40a2cea...`, IR `c99b0a47...`, provenance
+`842ab274...`, span table `75a51ce4...`, source map `0727dbed...`) and must be
+refreshed together with `BASELINE.json`/`RESULTS.json` whenever the selfhost
+source or toolchain changes. The suite is now 25 checks.
 
 Residuals: clang `-S` (4.3 s) plus the single `-c` assembly pass (11.0 s) are
 about 77% of the optimized build; one validation plus one lowering accounts for
@@ -548,9 +571,12 @@ change's write scope).
   executable bytes change, so `tests/native/RESULTS.json` executable
   `stable_hashes` (e2e/opt/wp27) and release evidence citing them need refresh
   by their owners. Test-harness archive builds listed in section 3.4 remain at
-  opt0 unless separately refreshed. Task-56 keeps selfhost TIR/object pins
-  unchanged and native outputs identical in the same worktree/archive
-  environment, but changes the `compiler/crates/llvm/src` C9c source digest
+  opt0 unless separately refreshed. Task-56 kept selfhost TIR/object pins
+  identical on the v0.5.0 source and native outputs identical in the same
+  worktree/archive environment; task-52 later changed selfhost source, and
+  `perf_stage0_build_output_identity` expected digests are refreshed with the
+  current baseline capture. Task-56 changes the `compiler/crates/llvm/src` C9c
+  source digest
   (`0eac7bc4...` -> `3a0b7118...`); the four TCB manifests carrying the LLVM
   entries are refreshed, while release/assurance documents citing the old C9c
   digest or 0.5.0 runtime-perf 24/24 count remain owner refresh sites.
