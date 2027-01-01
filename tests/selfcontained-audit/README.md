@@ -8,6 +8,16 @@ This directory is the independent R9 audit toolkit. It does not share code with 
 
 The tool is a stdlib-only Python 3 script. It parses Mach-O itself and builds its own signed self-test fixtures. The only external command it uses is the OS `codesign` binary for the separate strict verification and tamper check; `codesign` is an audit tool, not part of a candidate compiler. It never invokes `otool`, `nm`, `file`, `clang` or `ld` itself.
 
+### No-argument default
+
+`scripts/run-conformance.py` invokes each suite with no arguments. The wrapper therefore treats a no-argument invocation as the toolkit `self-test`:
+
+```sh
+python3 tests/selfcontained-audit/run_selfcontained_audit.py
+```
+
+It prints the `self-test` check lines and `SUMMARY: N passed, M failed`, and exits with the self-test status (0 when all checks pass). Explicit subcommands (`self-test`, `audit`, `scan`, `compile-run`) are forwarded unchanged. Generated prototype artifacts have no stable tracked location and are not audited by the default; audit them with `audit --artifact <path>` or through the selfhost backend subset suite. This keeps the conformance default green and deterministic on a clean tree.
+
 ## Commands
 
 From the repository root:
@@ -16,6 +26,8 @@ From the repository root:
 # 1. Self-tests: synthetic signed positive fixture, tamper, negative matrix,
 #    source scan, clean-environment harness (45 checks).
 python3 scripts/audit-selfcontained.py self-test
+# No-argument wrapper default: same self-test (used by run-conformance.py).
+python3 tests/selfcontained-audit/run_selfcontained_audit.py
 
 # Same through the suite-style wrapper.
 python3 tests/selfcontained-audit/run_selfcontained_audit.py self-test
@@ -136,4 +148,4 @@ The self-test suite covers the audit's own positive and negative behavior with s
 
 ## Self-test output
 
-`python3 scripts/audit-selfcontained.py self-test` prints one `PASS` or `FAIL` line per check and a `SUMMARY: N passed, M failed` line. On the recorded host (macOS 27.3.1 arm64) the suite is 45 passed, 0 failed. The recorded run and current prototype gaps are in [`RESULTS.md`](RESULTS.md).
+`python3 scripts/audit-selfcontained.py self-test` prints one `PASS` or `FAIL` line per check and a `SUMMARY: N passed, M failed` line. On the recorded host (macOS 27.3.1 arm64) the suite is 45 passed, 0 failed. The no-argument wrapper default prints the same suite and exits 0; `scripts/run-conformance.py --only selfcontained-audit` reports one of one suites passed. The recorded run and current prototype gaps are in [`RESULTS.md`](RESULTS.md).

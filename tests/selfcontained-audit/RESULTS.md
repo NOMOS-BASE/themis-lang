@@ -15,6 +15,14 @@ Result: `SUMMARY: 45 passed, 0 failed`.
 
 The suite builds its own signed arm64 Mach-O fixture with stdlib code in `scripts/audit-selfcontained.py`; it does not use `/tmp/selfhost-spike`, clang, ld or otool. It covers parsing, embedded signature verification, `codesign --verify --strict`, tamper rejection (own hashes, `codesign` and kernel execution), 17 negative artifact mutations, Tier B and string allowlists, source scanning, comment stripping, missing paths, clean `PATH`, the compile+run harness and output mismatch detection. See [`README.md`](README.md) for the coverage list.
 
+No-argument default (the form `scripts/run-conformance.py` invokes):
+
+```sh
+python3 tests/selfcontained-audit/run_selfcontained_audit.py
+```
+
+Result: `SUMMARY: 45 passed, 0 failed`; exit 0. `python3 scripts/run-conformance.py --only selfcontained-audit` reports `CONFORMANCE SUMMARY: 1/1 suites passed, 0 failed`. Explicit subcommands are forwarded unchanged: `run_selfcontained_audit.py audit --artifact <path> --no-tamper --json` returned exit 0 with `ok: true` for the template target at this record; `run_selfcontained_audit.py scan --source selfhost/backend` returned exit 0 with 2 files and 0 findings. The no-argument default runs the self-test only; generated prototype artifacts are audited explicitly with `audit --artifact` or the selfhost backend subset suite.
+
 ## 2. Prototype target artifacts (independent audit)
 
 Prototype commits: `38c032b` (template Mach-O emitter) and `377bae8` (TIR constant-return mode). Build/emit with the backend stream's runner:
